@@ -781,7 +781,9 @@ under *What the router fetches ahead*.
   `orders:read`, on a push service's host (`isPushEndpoint()`; the server POSTs there); a push carries no customer's data. A new notification
   is a sender there that reads the membership again before each device and removes a device gone (404, 410). The phone app's devices
   (D919, `commerce.push_devices`, also written only there) get every notification through `pushToStore()` and `sendPlatformPush()`, sent
-  by `src/server/native-push.ts`: a new sender never reads `push_subscriptions` alone.
+  by `src/server/native-push.ts`: a new sender never reads `push_subscriptions` alone. The manifest's scope holds its start page (`/admin`,
+  D920: else the browser drops it and the installed admin claims the whole site); the account menu's *Install the app* uses the offer
+  `InstallPromptCatcher` keeps, as the menu draws its items only while open.
 
 ## The phone app (D908, `docs/mobile-app.md`, `capacitor.config.ts`, `src/lib/native-app.ts`)
 

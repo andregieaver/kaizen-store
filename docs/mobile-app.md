@@ -2,8 +2,12 @@
 
 Kaizena Flow's app for iPhone and Android is a Capacitor shell that loads the admin from `https://kaizenaflow.com` and starts at
 `/admin`. Everything a person sees is the deployed admin, so a web deploy reaches the app at once. A new build of the app is needed only
-when the shell's own files change: `capacitor.config.ts`, `capacitor-www/`, `android/`, `ios/`, or a Capacitor package. On a computer the
-admin is installed from the browser instead (D361's manifest and service worker), and nothing here is needed for that.
+when the shell's own files change: `capacitor.config.ts`, `capacitor-www/`, `android/`, `ios/`, or a Capacitor package.
+
+**Without an app store** (D920), as Kaizen Life is used: on an Android phone or a computer, open `kaizenaflow.com/admin` in Chrome or Edge
+and choose the account menu's *Install the app* (or the browser's own menu, Install app). It lands on the home screen and among the apps,
+opens on its own, and gets notifications through Web Push (D361). On an iPhone: Safari, Share, Add to Home Screen. Nothing here is
+needed for that; the native app is for the two stores.
 
 ## Build it
 

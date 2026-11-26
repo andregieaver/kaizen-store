@@ -260,6 +260,15 @@ export function MenuLink({ href, children }: { href: string; children: ReactNode
   );
 }
 
+/** A menu item that does something on the page rather than go somewhere (the account menu's Install the app, D920), drawn as its links. */
+export function MenuButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" role="menuitem" onClick={onClick} className={`${item} w-full text-left`}>
+      {children}
+    </button>
+  );
+}
+
 /** A row of the account menu holding a control (the colours' switch, signing out). */
 export function MenuRow({ label, children }: { label: string; children: ReactNode }) {
   return (
