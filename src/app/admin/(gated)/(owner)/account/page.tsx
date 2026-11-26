@@ -17,12 +17,13 @@ import { createClient } from "@/lib/supabase/server";
 import { todayIn } from "@/lib/work-dates";
 import { listStores, passMembership, requireAccount } from "@/server/auth";
 import { memberCan } from "@/server/permissions";
+import { nativePushPlatforms } from "@/server/native-push";
 import { pushDevicesOf, pushPublicKey } from "@/server/push";
 import { PushSettings } from "@/components/admin/push-settings";
 import { AdminUseChoice } from "@/components/admin/admin-use-choice";
 import { ADMIN_USE_WORDS } from "@/lib/admin-words/admin-use";
 import { adminSignalsFor } from "@/server/admin-signals";
-import { removePushAction, removePushDeviceAction, savePushAction } from "./push-actions";
+import { removeAppPushAction, removePushAction, removePushDeviceAction, saveAppPushAction, savePushAction } from "./push-actions";
 import { PrivacyOfficerForm } from "@/components/admin/privacy-officer-form";
 import { accountOfficer, officerCandidates, ownedAccount, storedChoice } from "@/server/privacy-officers";
 import { avatarFor } from "@/server/avatars";
@@ -283,13 +284,20 @@ export default async function AccountPage({ searchParams }: PageProps<"/admin/ac
         </div>
       )}
 
-      {/* Notifications on this device (D361): the stores whose orders this person reads. */}
+      {/* Notifications on this device (D361; in the phone app, through the phone's own push service, D919): the stores whose orders this person reads. */}
       <div className="max-w-2xl">
         <PushSettings
           publicKey={pushPublicKey()}
+          appPlatforms={nativePushPlatforms()}
           stores={pushStores}
           devices={pushDevices.map((d) => ({ id: d.id, storeId: d.storeId, storeName: d.storeName, device: d.device, endpoint: d.endpoint }))}
-          actions={{ save: savePushAction, remove: removePushAction, removeDevice: removePushDeviceAction }}
+          actions={{
+            save: savePushAction,
+            remove: removePushAction,
+            saveApp: saveAppPushAction,
+            removeApp: removeAppPushAction,
+            removeDevice: removePushDeviceAction,
+          }}
         />
       </div>
 

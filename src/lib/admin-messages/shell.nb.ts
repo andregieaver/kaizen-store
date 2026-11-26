@@ -181,6 +181,7 @@ export const shellNb: ShellMessages = {
     unsupported: "Denne nettleseren kan ikke få varsler. På iPhone eller iPad legger du først Kaizena Flow til på Hjem-skjermen (Del, så Legg til på Hjem-skjerm).",
     off: "Varsler er ikke satt opp i Kaizena Flow ennå.",
     blocked: "Varsler er blokkert for dette nettstedet i nettleserens innstillinger.",
+    appBlocked: "Varsler er slått av for Kaizena Flow i telefonens innstillinger.",
     on: "På",
     turnOn: "Slå på",
     turnOff: "Slå av",

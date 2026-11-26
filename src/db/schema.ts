@@ -21766,6 +21766,37 @@ export const pushSubscriptions = commerce.table(
 );
 
 /**
+ * A phone app's device that gets a store's notifications for a staff member (D919, `src/server/push.ts`, the only writer): the token the
+ * phone's own push service gave the app (Firebase Cloud Messaging on Android, Apple's on iPhone), which of the two it is, and a name for the
+ * person to tell devices apart. Web Push never reaches the app's web view, so the app has these instead of `push_subscriptions`, and loses
+ * them the same ways: when the push service says the token is gone, when the person no longer reads the store's orders, and by the person.
+ */
+export const pushDevices = commerce.table(
+  "push_devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    storeId: storeId().references(() => stores.id),
+    platform: text("platform").notNull(),
+    token: text("token").notNull(),
+    device: text("device").notNull().default(""),
+    failures: integer("failures").notNull().default(0),
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("push_devices_token_store_key").on(t.token, t.storeId),
+    check("push_devices_platform", sql`${t.platform} in ('android', 'ios')`),
+    check("push_devices_token", sql`length(${t.token}) between 32 and 4096`),
+    check("push_devices_device", sql`length(${t.device}) <= 60`),
+    index("push_devices_store_idx").on(t.storeId),
+    index("push_devices_account_idx").on(t.accountId, t.storeId),
+  ],
+).enableRLS();
+
+/**
  * Storefront API tokens (wave 9 unit I, D362, `src/server/storefront-api.ts`, the only writer): public by design (a site's own code holds
  * one), each for one market of the store, opening only what any visitor of that market sees. Made and revoked by owners on Apps and API.
  */

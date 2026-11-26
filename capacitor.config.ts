@@ -43,6 +43,10 @@ const config: CapacitorConfig = {
       backgroundColor: "#ffffff",
       showSpinner: false,
     },
+    PushNotifications: {
+      // On an iPhone, a notification shows even while the app is open (D919); Android shows it on its channel when the app is not.
+      presentationOptions: ["badge", "sound", "alert"],
+    },
     Keyboard: {
       // The web view shrinks while the keyboard shows, so a focused field stays in sight.
       resize: KeyboardResize.Native,
