@@ -108,6 +108,10 @@ the background); checked rows are an icon list.
    `products:manage`), a network secret of the session for `kaizena-life.kaizenstore.site` (kaizenaflow.com's `Authorization` holds the
    incident log's). Before the real import the owner makes English the store's main language with Norwegian and Swedish offered
    (Settings, Languages and currencies; Norway shows Norwegian, Sweden Swedish) and switches on Languages (Settings, Features).
+   **Imported into the real store 28 November 2026** (commit 300de361): 17 pages, the two menus, the header and footer, the look *Kaizena
+   Life* (not live) and the 38 articles with Life's dates, all drafts, with 47 pictures copied into the store's library. Left to the owner:
+   publish the pages, the header and the footer, make `home` the store's front page, and make the look live (Design settings, or the
+   importer with `--make-live` and a token with `content:publish`).
 5. Checks: every page in each language beside the old one (desktop and phone screenshots), the copy compared word for word, links,
    titles, descriptions, language links and the sitemap; redirects for addresses that change.
 6. The switch: kaizenalife.com to the store, the app to app.kaizenalife.com, only with the owner's go-ahead.
