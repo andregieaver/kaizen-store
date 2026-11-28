@@ -37,7 +37,7 @@ describe("cron routes", () => {
     }
     for (const { file, text } of sources) for (const [, job] of text.matchAll(/tracked\("([^"]+)"/g)) expect(job, `${file}: ${job}`).toMatch(JOB_KEY);
     const dispatcher = readFileSync(join(process.cwd(), "src/server/dispatcher-jobs.ts"), "utf8");
-    expect(dispatcher).toMatch(/uiTranslations: \(\) => runNightlyUiTranslations\(\)/);
+    expect(dispatcher).toMatch(/uiTranslations: async \(\) => \(await import\("@\/server\/ui-nightly"\)\)\.runNightlyUiTranslations\(\)/);
   });
 
   it.each(routes)("%s has a maxDuration and is tracked", (name) => {
