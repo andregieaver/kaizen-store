@@ -10,7 +10,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { pageIssues } from "@/lib/page-a11y";
+import { pageIssues, themeSetsOf } from "@/lib/page-a11y";
+import { parseStoreTheme } from "@/lib/theme-schema";
 import { pageInput, type PageContent, type PageTranslation } from "@/lib/page-content";
 import { cleanTranslations, pageTexts, translationOf, withTranslation } from "@/lib/page-translation";
 
@@ -253,9 +254,12 @@ async function main() {
   if (wantsBlog) await importBlog(a, blogOnly.length > 0 ? blogOnly : null);
 }
 
-/** A built page checked as the importer checks every page: what would stop its publishing stops the import. */
+/**
+ * A header or footer checked as the store checks its publishing: in the colours of Life's look, which visitors see it in, so text with no
+ * colour of its own and Life's grey are held to Life's black. What would stop its publishing stops the import.
+ */
 function checked(name: string, draft: PageContent): PageContent {
-  const issues = pageIssues(draft);
+  const issues = pageIssues(draft, { theme: { sets: themeSetsOf(parseStoreTheme(lifeTheme()).settings) } });
   const serious = issues.filter((issue) => issue.severity === "blocking");
   console.log(`${name}: ${Object.keys(draft.translations ?? {}).join(", ")} translated; ${issues.length} notes, ${serious.length} blocking`);
   for (const issue of issues) console.log(`  ${issue.severity}: ${issue.where}: ${issue.message}`);
@@ -332,19 +336,33 @@ async function importSite(a: Args, words: Record<Lang, Words>, locales: Record<L
     lookId = saved.data.id;
     console.log(`look ${LOOK_TITLE}: saved in the theme library, not live (${look ? "updated" : "new"})`);
   }
-  if (!a.makeLive || look?.live) return;
-  for (const kind of ["header", "footer"] as const) {
+  if (!a.makeLive) return;
+  // The look first: the header and footer are checked against the colours of the look visitors see, which is Life's always-dark one once
+  // it is live (until they are published, the standard header and footer show in it).
+  if (!look?.live) {
     try {
-      await api(a, `/pages/${layoutIds[kind]}/publish`, { method: "POST", body: "{}" });
+      const live = (await api(a, `/themes/${lookId}/live`, { method: "POST", body: "{}" })) as { data: { put_away: string } };
+      console.log(`look ${LOOK_TITLE}: live; ${live.data.put_away} kept in the theme library`);
     } catch (error) {
       if (!(error instanceof ApiRefused && error.status === 403)) throw error;
-      console.log(`  not made live: that takes a token with content:publish. Or publish ${HEADER_SLUG} and ${FOOTER_SLUG} and make the look live in Design settings.`);
+      console.log(`  not made live: that takes a token with content:publish. Or make the look live in Design settings and publish ${HEADER_SLUG} and ${FOOTER_SLUG}.`);
       return;
     }
+  }
+  for (const kind of ["header", "footer"] as const) {
+    await api(a, `/pages/${layoutIds[kind]}/publish`, { method: "POST", body: "{}" });
     console.log(`  ${kind} published`);
   }
-  const live = (await api(a, `/themes/${lookId}/live`, { method: "POST", body: "{}" })) as { data: { put_away: string; notes: string[] } };
-  console.log(`look ${LOOK_TITLE}: live; ${live.data.put_away} kept in the theme library${live.data.notes.length ? `; ${live.data.notes.join(" ")}` : ""}`);
+  // A look made live keeps only a header and footer that are published then: one that went live while they were drafts shows the standard
+  // ones, so it is put away for a moment (the look live before it comes back), given them, and made live again.
+  const shown = ((await api(a, `/themes/${lookId}`)) as { data: { header: string | null; footer: string | null } }).data;
+  if (shown.header === layoutIds.header && shown.footer === layoutIds.footer) return;
+  const other = (look?.live ? looks.find((l) => l.id !== lookId) : looks.find((l) => l.live && l.id !== lookId)) ?? null;
+  if (!other) throw new Error(`The look ${LOOK_TITLE} is live without its header and footer, and there is no other look to put it away for: choose them in Design settings.`);
+  await api(a, `/themes/${other.id}/live`, { method: "POST", body: "{}" });
+  await api(a, `/themes/${lookId}`, { method: "PATCH", body: JSON.stringify({ header: layoutIds.header, footer: layoutIds.footer }) });
+  await api(a, `/themes/${lookId}/live`, { method: "POST", body: "{}" });
+  console.log(`look ${LOOK_TITLE}: live with its header and footer (${other.title} was live a moment between)`);
 }
 
 /** Life's blog: each published article as a draft article of the store (`POST /articles`, or `PATCH` for one of the same address). */

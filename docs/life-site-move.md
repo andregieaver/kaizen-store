@@ -110,8 +110,11 @@ the background); checked rows are an icon list.
    (Settings, Languages and currencies; Norway shows Norwegian, Sweden Swedish) and switches on Languages (Settings, Features).
    **Imported into the real store 28 November 2026** (commit 300de361): 17 pages, the two menus, the header and footer, the look *Kaizena
    Life* (not live) and the 38 articles with Life's dates, all drafts, with 47 pictures copied into the store's library. Left to the owner:
-   publish the pages, the header and the footer, make `home` the store's front page, and make the look live (Design settings, or the
-   importer with `--make-live` and a token with `content:publish`).
+   publish the pages and articles, make `home` the store's front page, and set Life's logo. The look was made live the same day with the
+   importer's `--make-live` (a token with `content:publish`): the store's checker holds a header to the colours of the look that is live,
+   so the look goes live first and the header and footer are published in Life's colours; a look keeps only a header and footer that are
+   published when it goes live, so the importer then puts it away for a moment and brings it back with them. Menus show links to
+   published pages only, so the header and footer fill in as the pages are published.
 5. Checks: every page in each language beside the old one (desktop and phone screenshots), the copy compared word for word, links,
    titles, descriptions, language links and the sitemap; redirects for addresses that change.
 6. The switch: kaizenalife.com to the store, the app to app.kaizenalife.com, only with the owner's go-ahead.
