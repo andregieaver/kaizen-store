@@ -21,11 +21,6 @@ export function isPushEndpoint(value: string): boolean {
   return (PUSH_HOSTS as readonly string[]).includes(host) || PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix) && host.length > suffix.length);
 }
 
-/** The phone app's device's name (D919): the app, on which phone. */
-export function appDeviceName(platform: "android" | "ios"): string {
-  return `App · ${platform === "ios" ? "iOS" : "Android"}`;
-}
-
 /** Devices a person may have per store. */
 export const PUSH_DEVICES_MAX = 10;
 

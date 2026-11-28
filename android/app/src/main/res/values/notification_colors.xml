@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- The tint of the app's notifications on Android (D919): the colour of the mark. -->
-    <color name="notification_accent">#887858</color>
-</resources>

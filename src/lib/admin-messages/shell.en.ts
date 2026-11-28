@@ -196,7 +196,6 @@ export const shellEn = {
     unsupported: "This browser cannot get notifications. On an iPhone or iPad, add Kaizena Flow to the Home Screen first (Share, then Add to Home Screen).",
     off: "Notifications are not set up on Kaizena Flow yet.",
     blocked: "Notifications are blocked for this site in the browser's settings.",
-    appBlocked: "Notifications are off for Kaizena Flow in the phone's settings.",
     on: "On",
     turnOn: "Turn on",
     turnOff: "Turn off",

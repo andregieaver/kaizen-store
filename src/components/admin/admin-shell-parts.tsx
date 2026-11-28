@@ -3,7 +3,6 @@ import { cache, Suspense } from "react";
 import { AdminColorSwitch } from "@/components/admin/admin-colors";
 import { SignOutForm } from "@/components/admin/admin-trail";
 import { AccountMenu, AdminSwitcher, MenuLink, MenuRow } from "@/components/admin/admin-menus";
-import { InstallAppItem } from "@/components/admin/install-app";
 import { MenuNotices } from "@/components/admin/ai-notices";
 import { Avatar } from "@/components/avatar";
 import { platformRoleOf } from "@/lib/platform-access";
@@ -79,8 +78,6 @@ export async function AdminAccountMenu({ account, role }: { account: Account; ro
       {owner ? <MenuLink href="/admin/account/add">{w.addToAccount}</MenuLink> : null}
       <MenuNotices label={ASSISTANT_WORDS[adminLangOf(account.adminLocale)].notices.menu} href="/admin/account/notices" />
       <MenuLink href="/admin/account/kaizen-support">{w.contactSupport}</MenuLink>
-      {/* Installed from the browser, no app store (D920): only where the browser offers it, or on an iPhone, the way to. */}
-      <InstallAppItem lang={adminLangOf(account.adminLocale)} />
       <Suspense fallback={null}>
         <LifeLink accountId={account.id} label={w.kaizenLife} />
       </Suspense>

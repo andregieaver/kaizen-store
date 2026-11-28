@@ -54,8 +54,6 @@ import { HOUSE_AUTOPILOT_WORDS } from "@/lib/admin-words/house-autopilot";
 import { LEAD_SCORE_WORDS } from "@/lib/admin-words/lead-score";
 import { FLOW_SPLITS_WORDS } from "@/lib/admin-words/flow-splits";
 import { SEND_ALLOWANCE_WORDS } from "@/lib/admin-words/send-allowance";
-import { installEn } from "@/lib/admin-messages/install.en";
-import { installNb } from "@/lib/admin-messages/install.nb";
 import { EXTENSION_PITCH_WORDS } from "@/lib/admin-words/extension-pitch";
 import { PROJECT_SOURCES_WORDS } from "@/lib/admin-words/project-sources";
 import { INVENTORY_WORDS } from "@/lib/admin-words/inventory";
@@ -219,8 +217,6 @@ export const ALL_AREA_WORDS: { [A in AdminArea]: Record<AdminLang, AdminAreaMess
   leadScore: LEAD_SCORE_WORDS,
   flowSplits: FLOW_SPLITS_WORDS,
   sendAllowance: SEND_ALLOWANCE_WORDS,
-  // The account menu's Install the app (D920) loads one language itself and has no table of both.
-  install: { en: installEn, nb: installNb },
   extensionPitch: EXTENSION_PITCH_WORDS,
   projectSources: PROJECT_SOURCES_WORDS,
   kit: KIT_WORDS,

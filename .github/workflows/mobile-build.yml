@@ -58,32 +58,6 @@ jobs:
             echo "::notice::No signed bundle: set the ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS secrets for one."
           fi
 
-      # Firebase's file for push on Android (D919), from the GOOGLE_SERVICES_JSON secret (Firebase → Project settings → Your apps). Without it
-      # the app builds and never gets a push token, so a bundle for Play is refused below without it; a debug build goes on.
-      - name: Write google-services.json
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-          SIGNED: ${{ steps.signing.outputs.enabled }}
-        run: |
-          set -euo pipefail
-          if [ -z "${GOOGLE_SERVICES_JSON:-}" ]; then
-            if [ "$SIGNED" = "true" ]; then
-              echo "::error::GOOGLE_SERVICES_JSON is not set: a bundle for Play would never get notifications."
-              exit 1
-            fi
-            echo "::notice::No GOOGLE_SERVICES_JSON secret: this build gets no notifications."
-            exit 0
-          fi
-          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-          node -e '
-            const file = JSON.parse(require("fs").readFileSync("android/app/google-services.json", "utf8"));
-            const names = (file.client ?? []).map((c) => c.client_info?.android_client_info?.package_name);
-            if (!names.includes("com.humanweb.kaizenaflow")) {
-              console.error("::error::google-services.json is not for com.humanweb.kaizenaflow (it names " + names.join(", ") + ").");
-              process.exit(1);
-            }
-          '
-
       - name: Build (debug, unsigned check)
         if: steps.signing.outputs.enabled != 'true'
         working-directory: android

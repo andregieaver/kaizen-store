@@ -20,8 +20,6 @@ const pick = <T extends object, K extends keyof T>(words: T, keys: readonly K[])
 export type LaterArea = Exclude<ClientArea, "common" | "signIn">;
 const LATER: { [A in LaterArea]: () => Promise<AdminAreaMessages[A]> } = {
   domains: () => import("@/lib/admin-messages/domains.en").then((m) => m.domainsEn),
-  // The account menu's Install the app (D920) loads its own language itself; this is only the fallback every client area has.
-  install: () => import("@/lib/admin-messages/install.en").then((m) => m.installEn),
   home: () => import("@/lib/admin-messages/home.en").then((m) => m.homeEn),
   customers: () => import("@/lib/admin-messages/customers.en").then((m) => m.customersEn),
   privacy: () => import("@/lib/admin-messages/privacy.en").then((m) => m.privacyEn),

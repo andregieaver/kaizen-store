@@ -15,10 +15,9 @@ type Loads = "server" | "browser" | "both" | "build" | "test" | "peer";
 const PACKAGES: Record<string, { why: string; loads: Loads }> = {
   "@capacitor/app": { why: "The phone app's links handed to it (native-app-bridge.ts, D908), loaded only inside the app.", loads: "browser" },
   "@capacitor/browser": { why: "Closes the phone's browser after a sign-in comes back to the app (native-app-bridge.ts, D908).", loads: "browser" },
-  "@capacitor/core": { why: "The phone app's bridge: which phone the app is on (native-app-bridge.ts, native-push-client.ts, D908).", loads: "browser" },
+  "@capacitor/core": { why: "The phone app's bridge, which the Capacitor plugins above and below need (D908); nothing here imports it.", loads: "peer" },
   "@capacitor/filesystem": { why: "Saves a file downloaded in the phone app before it is shared (native-app-bridge.ts, D908).", loads: "browser" },
   "@capacitor/keyboard": { why: "The phone app's keyboard resizing, set in capacitor.config.ts and synced into the native projects (D908).", loads: "build" },
-  "@capacitor/push-notifications": { why: "The phone app's notifications: its push token and a press on one (native-push-client.ts, D919).", loads: "browser" },
   "@capacitor/share": { why: "Hands a file downloaded in the phone app to the share sheet (native-app-bridge.ts, D908).", loads: "browser" },
   "@capacitor/splash-screen": { why: "The phone app's launch screen, set in capacitor.config.ts and synced into the native projects (D908).", loads: "build" },
   "@capacitor/status-bar": { why: "The phone app's status bar colours for the admin's own colour mode (native-app-bridge.ts, D908).", loads: "browser" },

@@ -84,7 +84,6 @@ import type { HouseAutopilotMessages } from "./admin-messages/house-autopilot.en
 import type { LeadScoreMessages } from "./admin-messages/lead-score.en";
 import type { FlowSplitsMessages } from "./admin-messages/flow-splits.en";
 import type { SendAllowanceMessages } from "./admin-messages/send-allowance.en";
-import type { InstallMessages } from "./admin-messages/install.en";
 import type { ExtensionPitchMessages } from "./admin-messages/extension-pitch.en";
 import type { ProjectSourcesMessages } from "./admin-messages/project-sources.en";
 import type { GuideMessages } from "./admin-messages/guide.en";
@@ -185,7 +184,6 @@ export type AdminAreaMessages = {
   leadScore: LeadScoreMessages;
   flowSplits: FlowSplitsMessages;
   sendAllowance: SendAllowanceMessages;
-  install: InstallMessages;
   /** Each extension's line on its marker (D748 E5), handed to `ExtensionOffPanel` by `requireExtension()`. */
   extensionPitch: ExtensionPitchMessages;
   /** The card of tasks on a source's page (D904 P8.3a), handed to `SourceTasks` by the page. */
