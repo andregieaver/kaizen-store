@@ -921,6 +921,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D916 | **Kaizena Life's site moves into its Flow store, and the builder gets the parts it lacked** | 2026-11-28 | [text](decisions/D916.md) |
 | D917 | **Admin API: headers, footers, menus, looks from settings, and an article's first date** | 2026-11-28 | [text](decisions/D917.md) |
 | D918 | **A store in several countries may open at its main country** | 2026-11-28 | [text](decisions/D918.md) |
+| D919 | **Push to the phone app, through Firebase on Android and Apple's service on iPhone** | 2026-11-28 | [text](decisions/D919.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
