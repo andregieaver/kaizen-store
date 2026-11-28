@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page, type Response } from "@playwright/test";
+import { expect, test, type Browser, type Page, type Request } from "@playwright/test";
 
 import { testDb } from "../db";
 
@@ -311,7 +311,8 @@ test.describe("what a signed-in screen is handed", () => {
  * builder, and the document of a shell redraw (the store's Pages list, loaded again), each as three figures recorded in the baseline
  * (`saves`) and held to 4 %: `answer`, the whole body's bytes; `words`, the bytes of its `texts` objects (as the words handed are
  * counted); `menu`, the bytes of its `tabs` and `areas` arrays (bloat review step 2.28). An action's answer is the flight text itself,
- * read directly; the document's payload is decoded as above. The shell's answer is the whole document, which grows with the pages the
+ * read as the server sends it, in UTF-8 (`saveAnswer` sends the save's request again; the page's copy of it came back read as
+ * Windows-1252, which counted each letter outside ASCII two or three times); the document's payload is decoded as above. The shell's answer is the whole document, which grows with the pages the
  * specs before this one made (306,317 bytes on a fresh store, 318,490 after them): its baseline is what CI sees. The tabs are passed to
  * the rail first, so the payload often names them by reference and only the sidebars are counted. The smallest real change is one more
  * character in the title; the title is set back and saved again, so the store is left as it was. A save that makes more than one action
@@ -323,26 +324,37 @@ test.describe("what a save answers with", () => {
   /**
    * Presses Save and returns the bytes of the answer to the save's own server action: the action request that carries the changed
    * title (a builder's title also makes a preview action and a follow-up, which do not).
+   *
+   * The answer is read by sending that request again (the same action, arguments, router state and cookies), never from the page's
+   * copy of it. An action's answer streams, and the router may stop reading it once it has what it draws; Chromium then drops the
+   * body (`ERR_ABORTED`, "No data found for resource"), though the page said *Saved.*. On CI every press of a run could go that way
+   * (main red on fbb5732, ci-red #79). The server's answer to the request is what is measured, read whole.
    */
   async function saveAnswer(page: Page, press: () => Promise<void>, changed: string): Promise<string> {
-    const answers: string[] = [];
-    const onResponse = (response: Response) => {
-      const request = response.request();
+    const saves: Request[] = [];
+    const onRequest = (request: Request) => {
       if (request.method() !== "POST" || request.headers()["next-action"] === undefined) return;
-      if (!(request.postData() ?? "").includes(changed)) return;
-      void response.body().then((body) => void answers.push(body.toString("utf8")), () => undefined);
+      if ((request.postData() ?? "").includes(changed)) saves.push(request);
     };
-    page.on("response", onResponse);
+    page.on("request", onRequest);
     try {
-      // A press before the screen has hydrated does nothing (the typed words are put back too): change and press again until it answers.
+      // A press before the screen has hydrated does nothing (the typed words are put back too): change and press again until it saves.
+      const saved = async () => (await Promise.all(saves.map((request) => request.response()))).some((response) => response?.ok() === true);
       await expect(async () => {
         await press();
-        await expect.poll(() => answers.length, { timeout: 6000 }).toBeGreaterThan(0);
+        await expect.poll(saved, { timeout: 6000 }).toBe(true);
       }).toPass({ timeout: 40_000 });
       await page.waitForTimeout(1000);
+      const answers = await Promise.all(
+        saves.map(async (request) => {
+          const answer = await page.request.fetch(request);
+          expect(answer.ok(), `the save sent again answered ${answer.status()}`).toBe(true);
+          return answer.text();
+        }),
+      );
       return answers.reduce((largest, body) => (Buffer.byteLength(body) > Buffer.byteLength(largest) ? body : largest));
     } finally {
-      page.off("response", onResponse);
+      page.off("request", onRequest);
     }
   }
 
