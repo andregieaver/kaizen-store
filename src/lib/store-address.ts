@@ -37,6 +37,11 @@ export type StoreAddress = {
    */
   door?: { rule: LanguageRule; currencies: Record<string, string> | null };
   /**
+   * A store in several countries whose address opens its main country's front page for every visitor (D918, `marketAtDoor()`), instead of
+   * the country chooser. Never set for a store in one country, whose address is its country's anyway.
+   */
+  opensMain?: true;
+  /**
    * A choice written another way, its address to the choice (`{ no: "nb" }`): Kaizena Flow's own store (D466, `HOUSE_ALIASES`) alone, whose
    * Norwegian has been at `/no/…` since D312 and stays there when the site is served from the store (step 5 of `docs/platform-parity-plan.md`).
    */
@@ -73,6 +78,8 @@ export function storeAddressOf(store: {
   localization: Localization;
   /** Kaizena Flow's own store (D466): its choices are written as `HOUSE_ALIASES` says. */
   house?: boolean;
+  /** What its address opens (D918, `stores.front_door`): `main`, its main country, read only for a store in several countries. */
+  frontDoor?: FrontDoor;
 }): StoreAddress | null {
   const own = store.markets[0];
   if (!own) return null;
@@ -99,8 +106,14 @@ export function storeAddressOf(store: {
     owns: Object.fromEntries(store.markets.map((m) => [m.code.toLowerCase(), langOf(m.ownLocale)])),
     door: { rule: store.localization.languageRule ?? "own", currencies: doorCurrencies(store.localization.currencyByLanguage, [ownLang, ...languages], currencies) },
     ...(store.house ? { aliases: houseAliases(home, ownLang) } : {}),
+    ...(store.frontDoor === "main" && store.markets.length > 1 ? { opensMain: true as const } : {}),
   };
 }
+
+/** What the address of a store in several countries opens (D918, `stores.front_door`): the country chooser, or its main country. */
+export const FRONT_DOORS = ["chooser", "main"] as const;
+export type FrontDoor = (typeof FRONT_DOORS)[number];
+export const isFrontDoor = (value: unknown): value is FrontDoor => (FRONT_DOORS as readonly unknown[]).includes(value);
 
 /** Each language's currency at the store's own country while it follows the language: only one the country is offered in besides its own. */
 function doorCurrencies(byLanguage: Record<string, string> | null | undefined, languages: readonly string[], offered: readonly string[]): Record<string, string> | null {
@@ -127,6 +140,23 @@ export function languageAtDoor(address: StoreAddress | null, visitor: Visitor): 
   const currency = address.door.currencies?.[lang] ?? null;
   const segment = [...(lang !== own ? [lang] : []), ...(currency ? [currency] : [])].join("-");
   return segment || null;
+}
+
+/**
+ * Where the address of a store in several countries that opens its main country sends a visitor (D918): its main country's front page, the
+ * same country for every visitor wherever they are (no country is chosen from where they are, Geo-blocking Regulation art. 3(2)), in the
+ * language their own earlier choice or the store's rule picks among the country's (with its currency while the currency follows the
+ * language), as `languageAtDoor()` does for a store in one country; a crawler is sent to the country's own view. The first part of that
+ * address (`no`, `no-en`), or null for a store whose address shows the country chooser.
+ */
+export function marketAtDoor(address: StoreAddress | null, visitor: Visitor | null): string | null {
+  if (!address?.opensMain || address.marketless) return null;
+  const own = address.owns?.[address.home] ?? null;
+  const offered = [...(own ? [own] : []), ...address.languages];
+  const lang = visitor && address.door ? chosenLanguage(address.door.rule, offered, visitor) : null;
+  const currency = lang ? (address.door?.currencies?.[lang] ?? null) : null;
+  const choice = [...(lang && lang !== own ? [lang] : []), ...(currency ? [currency] : [])].join("-");
+  return choice ? `${address.home}-${choice}` : address.home;
 }
 
 /**

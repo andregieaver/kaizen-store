@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { AdminTextScope } from "@/components/admin/admin-text";
 import { CountriesForm } from "@/components/admin/countries-form";
 import { MarketPriceRules } from "@/components/admin/market-price-rules";
@@ -17,7 +18,7 @@ import { memberCan, requirePermission } from "@/server/permissions";
 import { listCountries } from "@/server/stores";
 import { ButtonLink, CARD_CLASS, PageHeader } from "@/components/admin/ui";
 
-import { previewPriceRuleAction, removePriceRuleAction, saveCountriesSettingsAction, savePriceRuleAction } from "./actions";
+import { previewPriceRuleAction, removePriceRuleAction, saveCountriesSettingsAction, saveFrontDoorAction, savePriceRuleAction } from "./actions";
 
 export const metadata: Metadata = { title: "Countries" };
 
@@ -79,6 +80,19 @@ export default async function CountriesPage({ params }: PageProps<"/admin/[store
         </section>
 
         {!several && <FeatureOffNote storeSlug={store.slug} feature="countries" owner={owner} what={w.sellingAbroad} />}
+
+        {several && home && store.markets.length > 1 && (
+          // What the store's address opens (D918): what it does now in a sentence, and the one other choice as its button.
+          <section aria-labelledby="door-heading" className={`${CARD_CLASS} flex flex-col gap-2 p-6`}>
+            <h2 id="door-heading" className="text-title text-ink">{w.door.title}</h2>
+            <p className="text-sm">{store.frontDoor === "main" ? fillWords(w.door.main, { country: nameOf(home.code) }) : w.door.chooser}</p>
+            {editor && (
+              <ActionForm action={saveFrontDoorAction.bind(null, store.slug, store.frontDoor === "main" ? "chooser" : "main")} className="mt-2">
+                <SubmitButton variant="secondary">{store.frontDoor === "main" ? w.door.toChooser : fillWords(w.door.toMain, { country: nameOf(home.code) })}</SubmitButton>
+              </ActionForm>
+            )}
+          </section>
+        )}
 
         <CountriesForm
           action={saveCountriesSettingsAction.bind(null, store.slug)}

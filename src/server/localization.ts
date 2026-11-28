@@ -8,6 +8,7 @@ import { defaultRoundTo, type StoreCurrency } from "@/lib/currency";
 import { isLanguageRule, OWN_CURRENCY, type LanguageRule } from "@/lib/language-rule";
 import { isOfferable } from "@/lib/localization";
 import { isCurrency } from "@/lib/money";
+import { isFrontDoor } from "@/lib/store-address";
 
 import { audit, type Membership } from "./auth";
 import { listLanguages } from "./languages";
@@ -124,6 +125,18 @@ export async function saveVisitorLanguage({ account, store }: Membership, input:
     where id = ${store.id}::uuid
   `);
   await audit(account.id, store.id, "localization.visitor_language", { rule: input.rule, currencyFollows: input.currencyFollows, currencies });
+  refreshTag(storeTag(store.slug));
+  return { ok: true };
+}
+
+/**
+ * What the address of a store in several countries opens (D918, `stores.front_door`): the country chooser, or its main country's front page for
+ * every visitor (`marketAtDoor()`, as the proxy reads it). Kept while the store sells in one country, whose address is its country's anyway.
+ */
+export async function saveFrontDoor({ account, store }: Membership, door: unknown): Promise<SaveResult> {
+  if (!isFrontDoor(door)) return { ok: false, problems: ["Choose what your store's address opens."] };
+  await db().execute(sql`update commerce.stores set front_door = ${door} where id = ${store.id}::uuid`);
+  await audit(account.id, store.id, "localization.front_door", { door });
   refreshTag(storeTag(store.slug));
   return { ok: true };
 }

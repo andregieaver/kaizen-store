@@ -29,7 +29,7 @@ import { returnPolicyOf, type ReturnPolicyFacts } from "@/lib/structured-data";
 import { featureOn, normaliseFeatures, type FeatureId } from "@/lib/store-features";
 import type { StoreTheme } from "@/lib/theme";
 import { parseStoreTheme } from "@/lib/theme-schema";
-import { rememberStoreAddress, type StoreAddress } from "@/lib/store-address";
+import { rememberStoreAddress, type FrontDoor, type StoreAddress } from "@/lib/store-address";
 import { localized, type LanguageSettings } from "@/lib/store-localized";
 import { isPriceDecimals, type PriceDecimals } from "@/lib/money";
 import { parseWordsByLocale, type WordsByLocale } from "@/lib/price-words";
@@ -157,6 +157,8 @@ export type Store = {
   chosenCurrencies: StoreCurrency[];
   /** How a visitor is first shown a language and whether its currency goes with it, as the owner chose (D479); what applies is in `localization`. */
   languageSettings: LanguageSettings;
+  /** What the address opens while the store sells in several countries (D918): the country chooser, or its main country for everyone. */
+  frontDoor: FrontDoor;
   /** Search and sharing settings. */
   seo: StoreSeo;
   /** Logo and menus for the storefront's header and footer (D30). */
@@ -278,7 +280,7 @@ async function readStore(slug: string): Promise<Store | null> {
       s.terms_at_checkout, s.customer_accounts, s.checkout_phone, s.checkout_name, s.audience, s.business_popup, s.open_cart_on_add, s.visit_counting, s.heatmaps, s.recordings, s.recording_share, s.recording_mask, s.company_recognition, s.private_mode, s.shopping_agents, s.private_password is not null as private_password, s.modules, s.features, s.time_zone, s.booking_reminder_hours,
       s.organisation_id, commerce.store_extension_facts(s.id) as extension_facts,
       s.price_decimals, s.price_words, s.quantity_picker,
-      s.locales, s.rates_auto, s.rates_updated_at, s.language_rule, s.currency_follows_language, s.language_currencies,
+      s.locales, s.rates_auto, s.rates_updated_at, s.language_rule, s.currency_follows_language, s.language_currencies, s.front_door,
       (
         select coalesce(json_agg(json_build_object('currency', c.currency, 'rate', c.rate, 'roundTo', c.round_to) order by c.position, c.currency), '[]')
         from commerce.store_currencies c where c.store_id = s.id

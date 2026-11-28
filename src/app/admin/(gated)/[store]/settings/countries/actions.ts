@@ -15,8 +15,10 @@ import { pagesTag } from "@/lib/cache-tags";
 import { SETTINGS_WORDS } from "@/lib/admin-words/settings";
 import { STORES_TAG } from "@/server/seo";
 import { setMarkets } from "@/server/setup";
+import { saveFrontDoor } from "@/server/localization";
+import type { FrontDoor } from "@/lib/store-address";
 import { forgetStoreFacts } from "@/server/redirect-resolve";
-import { storeTag } from "@/server/stores";
+import { listCountries, storeTag } from "@/server/stores";
 
 /**
  * The countries the store sells to (D178), from the Countries settings (`settings:write`), through the setup wizard's `setMarkets()`. The
@@ -41,6 +43,23 @@ export async function saveCountriesSettingsAction(storeSlug: string, _state: For
   updateTag(STORES_TAG);
   refresh();
   return { status: "ok", messages: [result.note ? said(result.note) : w.saved] };
+}
+
+/**
+ * What the store's address opens while it sells in several countries (D918): the country chooser, or its main country for every visitor.
+ * The proxy reads it with the store's facts, so this instance forgets them at once (others within a few seconds).
+ */
+export async function saveFrontDoorAction(storeSlug: string, door: FrontDoor): Promise<FormState> {
+  const owner = await checkPermission(storeSlug, "settings:write");
+  if (!owner) return { status: "error", messages: [SETTINGS_WORDS[await actionAdminLang()].common.noChange] };
+  const result = await saveFrontDoor(owner, door);
+  if (!result.ok) return { status: "error", messages: result.problems };
+  forgetStoreFacts(owner.store.slug);
+  refresh();
+  const w = SETTINGS_WORDS[adminLangOf(owner.account.adminLocale)].countries.door;
+  const code = owner.store.markets[0]?.code ?? "";
+  const country = (await listCountries()).find((c) => c.code === code)?.name ?? code;
+  return { status: "ok", messages: [fillWords(door === "main" ? w.savedMain : w.savedChooser, { country })] };
 }
 
 // ---------------------------------------------------------------------------

@@ -174,6 +174,16 @@ export const settingsEn = {
     noteSeveral: "A country taken off the list keeps its prices and settings, and comes back as it was when you add it again.",
     noteOne: "Choosing another country makes it the only one on your list. The others keep their prices and settings, and come back as they were when you add them again.",
     saved: "Countries saved.",
+    /** What the store's address opens while it sells in several countries (D918). */
+    door: {
+      title: "Your store's address",
+      chooser: "Shows a page where visitors choose their country.",
+      main: "Opens {country} for every visitor. They change country in your header.",
+      toMain: "Open {country} instead",
+      toChooser: "Show the country page instead",
+      savedMain: "Your address opens {country} now.",
+      savedChooser: "Your address shows the country page now.",
+    },
     problems: {
       "Choose at least one country.": "Choose at least one country.",
       "Several countries is switched off under Settings, Features: choose one country, or switch it on first.": "Several countries is switched off under Settings, Features: choose one country, or switch it on first.",

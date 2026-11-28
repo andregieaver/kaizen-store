@@ -40,7 +40,7 @@ export const FACTS_MS = 10_000;
  * company recognition (D890), the store's zone, never null in the table, and whether its pages are Kaizena Flow's own site, D484).
  */
 const factsStatement = (slug: string) => sql`
-  select s.id, s.slug, s.features, s.locales, s.house, s.language_rule, s.currency_follows_language, s.language_currencies,
+  select s.id, s.slug, s.features, s.locales, s.house, s.language_rule, s.currency_follows_language, s.language_currencies, s.front_door,
     s.visit_counting, s.company_recognition, s.time_zone,
     (s.house and coalesce((select p.site_from_store from commerce.platform_settings p), false)) as on_site,
     case when s.private_mode and not (s.is_template or s.starter) then s.private_version end as private_version,

@@ -8,7 +8,7 @@ the path, component or table you change, or list the rules with a search for lin
 
 - Kaizen is multi-tenant (`docs/platform.md`). `/` is the platform's home
   page, and Kaizen's own pages (D42) live at `/{page}`; each store lives at `/s/{store}`, a country chooser that suggests but
-  never redirects (unless the store has one market), and `/s/{store}/{market}`
+  never redirects (unless it has one market or opens its main one, D918), and `/s/{store}/{market}`
   (`no`, `se`, `dk`, …), each market its own root layout with its own
   `<html lang>`. With `NEXT_PUBLIC_STORE_DOMAIN` set (P7), stores are at
   `{store}.{domain}` on a domain of their own, routed by `src/lib/store-hosts.ts`
@@ -130,6 +130,17 @@ the path, component or table you change, or list the rules with a search for lin
   site part `languages`; its look by screen size is the part stylesheet's (`languageSwitchStyle()`), so draw it with the part's class and
   never choose a layout while rendering. A new flag goes in `public/flags/` and `FLAG_COUNTRIES` (`src/lib/language-flags.ts`) together (a test holds them).
 
+
+## The front door of a store in several countries (D918, `marketAtDoor()` in `src/lib/store-address.ts`, `stores.front_door`)
+
+- A store in several countries shows its country chooser at its address (`front_door` `chooser`, the default) or opens its main country
+  for every visitor (`main`): the proxy's 307 at the front door only (`/` on its host, `/s/{store}`), private and never cached, through
+  `storeRequestAnswer()`, the same as a store in one country's language door. The country is the main one for everyone, never one chosen
+  from where the visitor is (Geo-blocking Regulation, art. 3(2)); a person gets the language their own choice or the store's rule picks
+  among the main country's (`chosenLanguage()`), with its currency while the currency follows the language, and a crawler the country's
+  own view. Every other address names its country and is never moved. The owner switches it on the Countries settings while the store
+  sells in several countries (`saveFrontDoor()`, `settings:write`, audited `localization.front_door`); it is kept while the store sells in
+  one, whose address is its country's anyway. Kaizena Flow's site served from its store (D484) takes it as any store does.
 ## Catalogue reads in `src/server/catalog.ts` are cached (`'use cache'`, tag `catalog` and `catalog:{storeId}`); stock is read per request inside…
 
 - Catalogue reads in `src/server/catalog.ts` are cached (`'use cache'`, tag

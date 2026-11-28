@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."stores" ADD COLUMN "front_door" text DEFAULT 'chooser' NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."stores" ADD CONSTRAINT "stores_front_door" CHECK ("commerce"."stores"."front_door" in ('chooser', 'main'));

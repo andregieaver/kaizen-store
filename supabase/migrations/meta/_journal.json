@@ -1737,6 +1737,13 @@
       "when": 1795802203240,
       "tag": "20261127175643_skips_cart",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1795894763362,
+      "tag": "20261128193923_store_front_door",
+      "breakpoints": true
     }
   ]
 }

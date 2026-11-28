@@ -738,6 +738,11 @@ export const stores = commerce.table(
      * in several.
      */
     languageRule: text("language_rule").notNull().default("browser"),
+    /**
+     * What the address of a store in several countries opens (D918, `marketAtDoor()`): `chooser` (the default), the page that lists its
+     * countries, or `main`, its main country's front page for every visitor (a 307, in the language `language_rule` picks for a person).
+     */
+    frontDoor: text("front_door").notNull().default("chooser"),
     /** Choosing a language also chooses its currency (D479): `language_currencies`, else the currency of the country its variant names. */
     currencyFollowsLanguage: boolean("currency_follows_language").notNull().default(false),
     /** The owner's currency for a language while the currency follows it (D479): `{ "en": "EUR", "de": "own" }`; a language left out takes its variant's. */
@@ -989,6 +994,7 @@ export const stores = commerce.table(
     check("stores_workspace_alone", sql`not ${t.workspace} or not (${t.isTemplate} or ${t.starter} or ${t.sandbox} or ${t.house})`),
     check("stores_quantity_picker", sql`${t.quantityPicker} in ('buttons', 'box', 'hidden')`),
     check("stores_language_rule", sql`${t.languageRule} in ('own', 'location', 'location-browser', 'browser')`),
+    check("stores_front_door", sql`${t.frontDoor} in ('chooser', 'main')`),
     // A language's currency (D479): two-letter languages to a three-letter currency or `own`, at most 64 of them.
     check(
       "stores_language_currencies",

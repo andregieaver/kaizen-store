@@ -101,6 +101,7 @@ async function createStore(slug: string): Promise<Store> {
     chosenLocales: [],
     chosenCurrencies: [],
     languageSettings: { rule: "own", currencyFollows: false, currencies: {} },
+    frontDoor: "chooser",
     seo: parseStoreSeo({}),
     navigation: EMPTY_NAVIGATION,
     menus: [],

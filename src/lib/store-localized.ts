@@ -4,7 +4,7 @@ import { localizationOf, type Localization } from "./localization";
 import { offeredMarkets, toMarket, type Market, type PriceStyle } from "./markets";
 import { isPriceDecimals, type PriceDecimals } from "./money";
 import { parseWordsByLocale } from "./price-words";
-import { storeAddressOf, type StoreAddress } from "./store-address";
+import { isFrontDoor, storeAddressOf, type FrontDoor, type StoreAddress } from "./store-address";
 import { featureOn, normaliseFeatures } from "./store-features";
 
 type Row = Record<string, unknown>;
@@ -25,6 +25,8 @@ export type Localized = {
   chosenCurrencies: StoreCurrency[];
   /** What the owner chose of how a visitor is first shown a language and the currency with it (D479), kept while the features are off. */
   languageSettings: LanguageSettings;
+  /** What the store's address opens while it sells in several countries (D918): the country chooser (the default) or its main country. */
+  frontDoor: FrontDoor;
 };
 
 /** The owner's choices of D479 as the settings page edits them: `localization.languageRule` and `.currencyByLanguage` are what applies. */
@@ -83,17 +85,19 @@ export function localized(row: Row): Localized {
   const keptMarkets = keptRows.map(styled);
   const markets = offeredMarkets(keptMarkets, featureOn(features, "countries"));
   const allMarkets = allRows.map(styled);
+  const frontDoor: FrontDoor = isFrontDoor(row.front_door) ? row.front_door : "chooser";
   return {
     markets,
     keptMarkets,
     allMarkets,
     localization,
     // Kaizena Flow's own store writes Norwegian at `/no/…` (D466 step 5, `HOUSE_ALIASES`): the row's `house`, where it is read.
-    address: storeAddressOf({ markets, keptMarkets, allMarkets, localization, house: row.house === true }),
+    address: storeAddressOf({ markets, keptMarkets, allMarkets, localization, house: row.house === true, frontDoor }),
     ratesAuto: Boolean(row.rates_auto),
     ratesUpdatedAt: row.rates_updated_at ? new Date(String(row.rates_updated_at)).toISOString() : null,
     chosenLocales,
     chosenCurrencies,
     languageSettings,
+    frontDoor,
   };
 }

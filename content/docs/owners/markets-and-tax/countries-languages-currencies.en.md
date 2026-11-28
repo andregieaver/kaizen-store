@@ -9,8 +9,8 @@ features: [countries, languages, currencies]
 plans: []
 admin: /admin/{store}/settings/countries
 order: 10
-checked: 2026-11-04
-sources: [D109, D110, D111, D178, D335, D338]
+checked: 2026-11-28
+sources: [D109, D110, D111, D178, D335, D338, D918]
 ---
 
 ## How it works
@@ -35,6 +35,10 @@ Selling in more than one country is a feature you switch on first.
 
 To stop selling in a country, untick it and press **Save countries**. A country taken off the list keeps its prices and settings, and
 comes back as it was when you add it again.
+
+With several countries, your store's address shows a page where visitors choose their country. To open your own country for every
+visitor instead, press **Open** with your country's name under **Your store's address** on the same page. Visitors still change country
+in your header, and their language is chosen as under *Languages and currencies* below.
 
 While **Several countries** is off, the page asks for **The country you sell in**: one country. Choosing another makes it the only one;
 the others keep their prices and settings.

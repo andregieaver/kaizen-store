@@ -361,6 +361,15 @@ export const settingsNb: SettingsMessages = {
     noteSeveral: "Et land som tas av listen, beholder prisene og innstillingene sine, og kommer tilbake som det var når du legger det til igjen.",
     noteOne: "Velger du et annet land, blir det det eneste på listen din. De andre beholder prisene og innstillingene sine, og kommer tilbake som de var når du legger dem til igjen.",
     saved: "Landene er lagret.",
+    door: {
+      title: "Butikkens adresse",
+      chooser: "Viser en side der besøkende velger land.",
+      main: "Åpner {country} for alle besøkende. De bytter land i toppteksten.",
+      toMain: "Åpne {country} i stedet",
+      toChooser: "Vis landsiden i stedet",
+      savedMain: "Adressen åpner {country} nå.",
+      savedChooser: "Adressen viser landsiden nå.",
+    },
     problems: {
       "Choose at least one country.": "Velg minst ett land.",
       "Several countries is switched off under Settings, Features: choose one country, or switch it on first.": "Flere land er slått av under Innstillinger, Funksjoner: velg ett land, eller slå det på først.",

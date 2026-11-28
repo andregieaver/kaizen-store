@@ -148,4 +148,20 @@ describe("the same store once it sells in several countries", () => {
   it("leaves an address that is live nowhere a 404, counted by the caller", async () => {
     expect(await answer(`/s/${slug}/collections/nothing-here`)).toEqual({ miss: { storeId, path: "/collections/nothing-here" } });
   });
+
+  it("opens its main country for every visitor once the owner chooses so, in their language, a crawler in the country's own (D918)", async () => {
+    const swede = { bot: false, country: "SE", acceptLanguage: "en-GB,en;q=0.9", cookie: () => undefined };
+    // The country chooser by default: nothing decides at the front door.
+    expect(await storeRequestAnswer(`/s/${slug}`, "", null, true, "", swede)).toBeNull();
+    await db().execute(sql`update commerce.stores set front_door = 'main' where id = ${storeId}::uuid`);
+    forgetStoreFacts(slug);
+    expect((await getStore(slug))?.frontDoor).toBe("main");
+    expect(await storeRequestAnswer(`/s/${slug}`, "?ref=x", null, true, "", swede)).toEqual({ language: `/s/${slug}/no-en?ref=x` });
+    expect(await storeRequestAnswer(`/s/${slug}`, "", null, true, "", { ...swede, bot: true })).toEqual({ language: `/s/${slug}/no` });
+    // Only the front door of a page request: another country's address and a server action are left alone.
+    expect(await storeRequestAnswer(`/s/${slug}/se`, "", null, true, "", swede)).toBeNull();
+    expect(await storeRequestAnswer(`/s/${slug}`, "", null, false, "", swede)).toBeNull();
+    await db().execute(sql`update commerce.stores set front_door = 'chooser' where id = ${storeId}::uuid`);
+    forgetStoreFacts(slug);
+  });
 });

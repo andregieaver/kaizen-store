@@ -2412,6 +2412,15 @@ describe("owners' own CSS (D100)", () => {
   });
 });
 
+describe("the front door of a store in several countries (D918)", () => {
+  it("opens the country chooser until the owner chooses the main country, and takes nothing else", async () => {
+    const shop = await createStore("door-test", ["NO", "SE"]);
+    expect((await one<{ front_door: string }>("select front_door from commerce.stores where id = $1", [shop])).front_door).toBe("chooser");
+    await db.query("update commerce.stores set front_door = 'main' where id = $1", [shop]);
+    await expect(db.query("update commerce.stores set front_door = 'visitor' where id = $1", [shop])).rejects.toThrow(/stores_front_door/);
+  });
+});
+
 describe("the languages of Kaizena Flow's own site (D312)", () => {
   it("is offered in Norwegian once the migrations have run, English always first, and only the site's languages", async () => {
     // Norwegian goes live at once (migration `platform_norwegian_on`, the owner, 2026-10-22).

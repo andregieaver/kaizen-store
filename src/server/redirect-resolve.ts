@@ -11,7 +11,7 @@ import type { Market } from "@/lib/markets";
 import { countryHosts, hasMarketHosts, hostOrigin, languageHosts, marketPath, marketUrl, storeSiteUrl } from "@/lib/paths";
 import { encodeAddress, firstSegment, mergeQuery, normalisePath, pathOfTarget } from "@/lib/redirect-path";
 import { languageCookieName } from "@/lib/language-rule";
-import { MARKET_ROUTES, addressDecision, countryHostDecision, joinStorePath, languageAtDoor, languageHostDecision, storePathOf } from "@/lib/store-address";
+import { MARKET_ROUTES, addressDecision, countryHostDecision, joinStorePath, languageAtDoor, languageHostDecision, marketAtDoor, storePathOf } from "@/lib/store-address";
 import { redirectsTag } from "@/lib/redirects";
 import { catalogTag } from "@/lib/cache-tags";
 
@@ -217,7 +217,8 @@ export type DoorVisitor = { bot: boolean; country: string | null; acceptLanguage
  * product, a category or tag, a page or article), else left to the routes (the 404 it was) and returned as a `miss` for the caller to count.
  * A move is only made for a request that asks for a page (`page`: GET or HEAD): a 308 makes a client replay a POST's body. The front door of
  * a store in one country, asked on the store's own address by a visitor (`visitor`, not a crawler), may send them to the language their own
- * earlier choice or the store's rule picks (`languageAtDoor()`, D479).
+ * earlier choice or the store's rule picks (`languageAtDoor()`, D479); that of a store in several countries that opens its main country sends
+ * every visitor there, a person in that language and a crawler in the country's own (`marketAtDoor()`, D918).
  */
 export async function storeRequestAnswer(
   pathname: string,
@@ -236,12 +237,12 @@ export async function storeRequestAnswer(
   const languages = languageHosts(request.store);
   const bare = host.toLowerCase().replace(/:\d+$/, "");
   const onOwnAddress = !Object.values(countries).includes(bare) && !Object.values(languages).includes(bare);
-  if (page && visitor && !visitor.bot && request.parts.length === 0 && onOwnAddress) {
-    const segment = languageAtDoor(facts.address, {
-      country: visitor.country,
-      acceptLanguage: visitor.acceptLanguage,
-      remembered: visitor.cookie(languageCookieName(facts.id)),
-    });
+  if (page && visitor && request.parts.length === 0 && onOwnAddress) {
+    const known = visitor.bot
+      ? null
+      : { country: visitor.country, acceptLanguage: visitor.acceptLanguage, remembered: visitor.cookie(languageCookieName(facts.id)) };
+    // A store in one country may show a person their language (D479); one in several that opens its main country sends everyone there (D918).
+    const segment = (known && languageAtDoor(facts.address, known)) ?? marketAtDoor(facts.address, known);
     if (segment) return { language: `${joinStorePath(request, segment, [])}${search}` };
   }
   const decision =

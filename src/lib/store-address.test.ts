@@ -18,11 +18,13 @@ import {
   afterMarket,
   forgetStoreAddresses,
   languageAtDoor,
+  marketAtDoor,
   rememberStoreAddress,
   reservedChoiceSlugs,
   shortChoiceOf,
   storeAddressOf,
   storePathOf,
+  type FrontDoor,
   type StoreAddress,
 } from "./store-address";
 
@@ -43,6 +45,7 @@ function shape(options: {
   currencyChoice?: boolean;
   rule?: LanguageRule;
   follows?: Record<string, string>;
+  frontDoor?: FrontDoor;
 } = {}): StoreAddress {
   const kept = options.kept ?? [NO];
   const markets = options.countries ? kept : kept.slice(0, 1);
@@ -53,7 +56,7 @@ function shape(options: {
     rule: options.rule,
     currencyFollows: options.follows ? { chosen: options.follows } : null,
   });
-  const address = storeAddressOf({ markets, keptMarkets: kept, allMarkets: kept, localization });
+  const address = storeAddressOf({ markets, keptMarkets: kept, allMarkets: kept, localization, frontDoor: options.frontDoor });
   if (!address) throw new Error("no address");
   return address;
 }
@@ -277,6 +280,27 @@ describe("the market's routes", () => {
     const dir = join(process.cwd(), "src/app/s/[store]/[market]/(shop)");
     const folders = readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory() && /^[a-z]/.test(name));
     expect([...MARKET_ROUTES].sort()).toEqual(folders.sort());
+  });
+});
+
+describe("a store in several countries may open its main country (D918)", () => {
+  const several = (rule: LanguageRule, frontDoor: FrontDoor = "main", follows?: Record<string, string>) =>
+    shape({ kept: [NO, SE], countries: true, locales: ["nb-NO", "en-GB", "sv-SE"], currencies: [EUR, NOK], rule, frontDoor, follows });
+
+  it("sends every visitor to its main country, wherever they are, in the language the store's rule picks for them", () => {
+    expect(marketAtDoor(several("browser"), { country: "SE", acceptLanguage: "en-GB,en;q=0.9" })).toBe("no-en");
+    expect(marketAtDoor(several("browser"), { country: "SE", acceptLanguage: "nb-NO" })).toBe("no");
+    expect(marketAtDoor(several("browser"), { country: "DE", acceptLanguage: "de-DE" })).toBe("no");
+    // The language may follow where they are, as the store chose; the country never does.
+    expect(marketAtDoor(several("location"), { country: "SE", acceptLanguage: "en" })).toBe("no-sv");
+    expect(marketAtDoor(several("browser", "main", { en: "EUR" }), { acceptLanguage: "en" })).toBe("no-en-eur");
+  });
+
+  it("sends a crawler to the country's own view, and leaves the chooser and a store in one country alone", () => {
+    expect(marketAtDoor(several("browser"), null)).toBe("no");
+    expect(marketAtDoor(several("browser", "chooser"), { acceptLanguage: "en" })).toBeNull();
+    expect(marketAtDoor(shape({ locales: ["nb-NO", "en-GB"], rule: "browser", frontDoor: "main" }), { acceptLanguage: "en" })).toBeNull();
+    expect(shape({ frontDoor: "main" }).opensMain).toBeUndefined();
   });
 });
 

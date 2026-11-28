@@ -9,8 +9,8 @@ features: [countries, languages, currencies]
 plans: []
 admin: /admin/{store}/settings/countries
 order: 10
-checked: 2026-11-04
-sources: [D109, D110, D111, D178, D335, D338]
+checked: 2026-11-28
+sources: [D109, D110, D111, D178, D335, D338, D918]
 ---
 
 ## Slik fungerer det
@@ -35,6 +35,10 @@ Salg i mer enn ett land er en funksjon du slår på først.
 
 Vil du slutte å selge i et land, fjerner du haken og trykker **Lagre land**. Et land som tas av listen, beholder prisene og
 innstillingene sine, og kommer tilbake som det var når du legger det til igjen.
+
+Med flere land viser butikkens adresse en side der besøkende velger land. Vil du heller åpne ditt eget land for alle besøkende, trykker
+du **Åpne** med landets navn under **Butikkens adresse** på samme side. Besøkende bytter fortsatt land i toppteksten, og språket velges
+som under *Språk og valutaer* nedenfor.
 
 Så lenge **Flere land** er av, spør siden om **Landet du selger i**: ett land. Velger du et annet, blir det det eneste; de andre
 beholder prisene og innstillingene sine.
