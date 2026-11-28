@@ -75,7 +75,14 @@ export async function automaticOverview(store: { id: string } & FeatureSource): 
     ),
     typedRow(
       z.object({ devices: col.int, last_at: lastAt }),
-      sql`select count(*)::int as devices, max(last_sent_at) as last_at from commerce.push_subscriptions where store_id = ${store.id}::uuid`,
+      // Browsers' and the phone app's devices (D919) alike.
+      sql`
+        select count(*)::int as devices, max(last_sent_at) as last_at from (
+          select last_sent_at from commerce.push_subscriptions where store_id = ${store.id}::uuid
+          union all
+          select last_sent_at from commerce.push_devices where store_id = ${store.id}::uuid
+        ) d
+      `,
     ),
     listEndpoints(store.id),
     typedRows(

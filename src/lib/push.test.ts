@@ -47,7 +47,10 @@ describe("the installable admin and its notifications (D361)", () => {
     expect(sw).toContain('url.pathname.startsWith("/admin")');
     expect(sw).toContain("url.origin === self.location.origin");
     expect(sw).not.toMatch(/cache\.put/);
-    expect(adminManifest(null)).toMatchObject({ start_url: "/admin", scope: "/admin/", display: "standalone" });
+    expect(adminManifest(null)).toMatchObject({ start_url: "/admin", scope: "/admin", display: "standalone" });
+    // The start page inside the scope (D920), or the browser drops the scope and the installed admin claims the whole site.
+    const { start_url, scope } = adminManifest(null);
+    expect(start_url.startsWith(scope)).toBe(true);
     expect(adminManifest({ url: "/i/512.png", smallUrl: "/i/64.png" }).icons).toContainEqual({ src: "/i/512.png", sizes: "512x512", type: "image/png", purpose: "any" });
   });
 

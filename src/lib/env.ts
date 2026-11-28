@@ -131,6 +131,51 @@ export function appLinksEnv(
   return { appleTeamId, androidFingerprints };
 }
 
+export type FirebaseAccount = { projectId: string; clientEmail: string; privateKey: string };
+export type ApnsKey = { key: string; keyId: string; teamId: string };
+
+/**
+ * Push to the phone app (D919, `docs/mobile-app.md`): for Android, the Firebase project's service account
+ * (`FIREBASE_SERVICE_ACCOUNT_JSON`, the whole JSON file Firebase gives, Project settings → Service accounts); for iPhone, an APNs key
+ * (`APNS_KEY`, the `.p8` file's text, `\n` written as two characters allowed; `APNS_KEY_ID`, its ten-character id) and Apple's team id
+ * (`APPLE_TEAM_ID`, also the link file's). Each platform is null without its settings: the app's switch then says notifications are off.
+ */
+export function nativePushEnv(
+  source: Record<string, string | undefined> = {
+    FIREBASE_SERVICE_ACCOUNT_JSON: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
+    APNS_KEY: process.env.APNS_KEY,
+    APNS_KEY_ID: process.env.APNS_KEY_ID,
+    APPLE_TEAM_ID: process.env.APPLE_TEAM_ID,
+  },
+): { fcm: FirebaseAccount | null; apns: ApnsKey | null } {
+  let fcm: FirebaseAccount | null = null;
+  const json = source.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (json) {
+    let parsed: { project_id?: unknown; client_email?: unknown; private_key?: unknown };
+    try {
+      parsed = JSON.parse(json);
+    } catch {
+      throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON must be the service account's whole JSON file.");
+    }
+    const { project_id: projectId, client_email: clientEmail, private_key: privateKey } = parsed;
+    if (typeof projectId !== "string" || !/^[a-z][a-z0-9-]{4,29}$/.test(projectId)) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON has no project_id.");
+    if (typeof clientEmail !== "string" || !clientEmail.endsWith(".iam.gserviceaccount.com")) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON has no service account email.");
+    if (typeof privateKey !== "string" || !privateKey.includes("PRIVATE KEY")) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON has no private key.");
+    fcm = { projectId, clientEmail, privateKey: privateKey.replaceAll("\\n", "\n") };
+  }
+  let apns: ApnsKey | null = null;
+  const key = source.APNS_KEY?.replaceAll("\\n", "\n").trim();
+  const keyId = source.APNS_KEY_ID?.trim().toUpperCase();
+  const teamId = source.APPLE_TEAM_ID?.trim().toUpperCase();
+  if (key && keyId && teamId) {
+    if (!key.includes("PRIVATE KEY")) throw new Error("APNS_KEY must be the text of the .p8 key file.");
+    if (!/^[A-Z0-9]{10}$/.test(keyId)) throw new Error("APNS_KEY_ID must be the key's ten letters and digits.");
+    if (!/^[A-Z0-9]{10}$/.test(teamId)) throw new Error("APPLE_TEAM_ID must be the ten letters and digits of the Apple team id.");
+    apns = { key, keyId, teamId };
+  }
+  return { fcm, apns };
+}
+
 /**
  * Kaizena Flow's own Google OAuth client for customers' *Sign in with Google* (D375): its id and secret, from Google Cloud's console, with
  * `{SITE_URL}/api/auth/google/callback` as its one redirect address. Null without both: the button is not shown anywhere.

@@ -354,6 +354,7 @@
     "src/db/schema.ts#projectItemStages",
     "src/db/schema.ts#projectStatuses",
     "src/db/schema.ts#purchaseOrderLines",
+    "src/db/schema.ts#pushDevices",
     "src/db/schema.ts#pushSubscriptions",
     "src/db/schema.ts#recommendationAdds",
     "src/db/schema.ts#recommendationEvents",

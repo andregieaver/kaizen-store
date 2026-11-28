@@ -84,6 +84,7 @@ import type { HouseAutopilotMessages } from "./admin-messages/house-autopilot.en
 import type { LeadScoreMessages } from "./admin-messages/lead-score.en";
 import type { FlowSplitsMessages } from "./admin-messages/flow-splits.en";
 import type { SendAllowanceMessages } from "./admin-messages/send-allowance.en";
+import type { PhoneAppMessages } from "./admin-messages/phone-app.en";
 import type { ExtensionPitchMessages } from "./admin-messages/extension-pitch.en";
 import type { ProjectSourcesMessages } from "./admin-messages/project-sources.en";
 import type { GuideMessages } from "./admin-messages/guide.en";
@@ -184,6 +185,7 @@ export type AdminAreaMessages = {
   leadScore: LeadScoreMessages;
   flowSplits: FlowSplitsMessages;
   sendAllowance: SendAllowanceMessages;
+  phoneApp: PhoneAppMessages;
   /** Each extension's line on its marker (D748 E5), handed to `ExtensionOffPanel` by `requireExtension()`. */
   extensionPitch: ExtensionPitchMessages;
   /** The card of tasks on a source's page (D904 P8.3a), handed to `SourceTasks` by the page. */
@@ -241,7 +243,7 @@ export type AdminArea = keyof AdminAreaMessages;
  * (`useAdminText()` in `admin-text.tsx`) leaves them out, so they are not in every admin screen's first scripts (PSI PERF-01,
  * `admin-catalogues.scan.test.ts`), and a client part cannot ask for one.
  */
-export const SERVER_AREAS = ["carriers", "sandbox", "fiken", "deals", "screens", "storeParts", "backdrops", "animation", "consentLook", "console", "business", "books", "heatmaps", "recordings", "companies", "marketCheck", "registerFacts", "privacyOfficer", "flows", "automatic", "houseAutopilot", "leadScore", "flowSplits", "sendAllowance", "kit", "guide", "social", "projects", "extensionPitch", "projectSources"] as const;
+export const SERVER_AREAS = ["carriers", "sandbox", "fiken", "deals", "screens", "storeParts", "backdrops", "animation", "consentLook", "console", "business", "books", "heatmaps", "recordings", "companies", "marketCheck", "registerFacts", "privacyOfficer", "flows", "automatic", "houseAutopilot", "leadScore", "flowSplits", "sendAllowance", "kit", "guide", "social", "projects", "extensionPitch", "projectSources", "phoneApp"] as const;
 
 /** An area a client part may read with `useAdminText()`. */
 export type ClientArea = Exclude<AdminArea, (typeof SERVER_AREAS)[number]>;

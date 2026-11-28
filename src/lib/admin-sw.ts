@@ -81,7 +81,9 @@ export function adminManifest(favicon: { url: string; smallUrl: string } | null)
     description: "Run your stores: orders, products, customers and your site.",
     id: "/admin",
     start_url: "/admin",
-    scope: "/admin/",
+    // `/admin`, not `/admin/`: the start page must be inside the scope, or the browser drops the scope and the installed admin claims every
+    // address of the site, a store's pages and every link to them on an Android phone included (D920).
+    scope: "/admin",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#ffffff",

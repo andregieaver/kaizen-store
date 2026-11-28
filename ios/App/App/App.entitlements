@@ -4,6 +4,9 @@
 <dict>
 	<!-- An email's sign-in link (/auth/confirm) opens the app (Universal Links, D908), checked against the site's
 	     /.well-known/apple-app-site-association. Needs the Associated Domains capability on the App ID. -->
+	<!-- Push notifications through Apple's service (D919). Xcode writes `production` into the build for the App Store and TestFlight. -->
+	<key>aps-environment</key>
+	<string>development</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:kaizenaflow.com</string>

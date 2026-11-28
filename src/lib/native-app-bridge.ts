@@ -1,11 +1,14 @@
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
+import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
+import { PushNotifications } from "@capacitor/push-notifications";
 import { Share } from "@capacitor/share";
 import { StatusBar, Style } from "@capacitor/status-bar";
 
 import { showsDark } from "@/lib/color-mode";
 import { downloadName, nativeOpenPath } from "@/lib/native-app";
+import { ANDROID_CHANNEL } from "@/lib/native-push";
 
 /**
  * What the phone app adds to the admin (D908, `docs/mobile-app.md`), loaded with `import()` by `NativeApp` only inside the app, so a
@@ -17,6 +20,7 @@ import { downloadName, nativeOpenPath } from "@/lib/native-app";
  * 2. The status bar: dark or light text for the admin's own colours, which follow the account's choice and not only the phone's.
  * 3. Downloads: a web view saves no file, so a press on a download link (`<a download>`, the admin's exports and reports) fetches the file
  *    with the person's own session and hands it to the phone's share sheet, from which it is saved or sent.
+ * 4. Notifications (D919): a press on one opens the page it is about (its `url`), and Android gets the channel the messages name.
  *
  * Returns what undoes it all.
  */
@@ -26,6 +30,17 @@ export async function startNativeApp(): Promise<() => void> {
   const opened = await App.addListener("appUrlOpen", ({ url }) => open(url));
   stops.push(() => void opened.remove());
   void openLaunchUrl();
+
+  // A notification pressed, the app open or not: its page. Not once only, as the same order's notification may be pressed again.
+  const pressed = await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
+    const url: unknown = notification.data?.url;
+    if (typeof url === "string") open(url, false);
+  });
+  stops.push(() => void pressed.remove());
+  if (Capacitor.getPlatform() === "android") {
+    // Android 8 and later show a notification only on a channel; importance 4 is "high": a sound, and a banner.
+    void PushNotifications.createChannel({ id: ANDROID_CHANNEL, name: "Kaizena Flow", importance: 4 }).catch(() => {});
+  }
 
   void paintStatusBar();
   const observer = new MutationObserver(() => void paintStatusBar());
@@ -53,12 +68,12 @@ export async function startNativeApp(): Promise<() => void> {
  */
 const LAST_KEY = "kaizen_native_launch";
 
-function open(url: string): void {
+function open(url: string, once = true): void {
   const path = nativeOpenPath(url, window.location.origin);
   if (!path) return;
   try {
-    if (sessionStorage.getItem(LAST_KEY) === url) return;
-    sessionStorage.setItem(LAST_KEY, url);
+    if (once && sessionStorage.getItem(LAST_KEY) === url) return;
+    if (once) sessionStorage.setItem(LAST_KEY, url);
   } catch {
     // Storage refused: opened all the same, as a link the person tapped is worth more than a second opening it may cause.
   }

@@ -779,7 +779,11 @@ under *What the router fetches ahead*.
   only `adminServiceWorker()` at `/admin/sw.js` (scoped to `/admin/`): it caches the offline page and the icon only, never a signed-in page or
   data, and opens only admin addresses on its own site. A device's push subscription is written only by `src/server/push.ts`, for a member with
   `orders:read`, on a push service's host (`isPushEndpoint()`; the server POSTs there); a push carries no customer's data. A new notification
-  is a sender there that reads the membership again before each device and removes a device gone (404, 410).
+  is a sender there that reads the membership again before each device and removes a device gone (404, 410). The phone app's devices
+  (D919, `commerce.push_devices`, also written only there) get every notification through `pushToStore()` and `sendPlatformPush()`, sent
+  by `src/server/native-push.ts`: a new sender never reads `push_subscriptions` alone. The manifest's scope holds its start page (`/admin`,
+  D920: else the browser drops it and the installed admin claims the whole site); *Install the app* is a card on Your account
+  (`InstallCard`), never in the frame, whose budgets have no room for it.
 
 ## The phone app (D908, `docs/mobile-app.md`, `capacitor.config.ts`, `src/lib/native-app.ts`)
 

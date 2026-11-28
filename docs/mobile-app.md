@@ -2,8 +2,12 @@
 
 Kaizena Flow's app for iPhone and Android is a Capacitor shell that loads the admin from `https://kaizenaflow.com` and starts at
 `/admin`. Everything a person sees is the deployed admin, so a web deploy reaches the app at once. A new build of the app is needed only
-when the shell's own files change: `capacitor.config.ts`, `capacitor-www/`, `android/`, `ios/`, or a Capacitor package. On a computer the
-admin is installed from the browser instead (D361's manifest and service worker), and nothing here is needed for that.
+when the shell's own files change: `capacitor.config.ts`, `capacitor-www/`, `android/`, `ios/`, or a Capacitor package.
+
+**Without an app store** (D920), as Kaizen Life is used: on an Android phone or a computer, open `kaizenaflow.com/admin` in Chrome or Edge
+and choose *Install the app* on Your account (or the browser's own menu, Install app). It lands on the home screen and among the apps,
+opens on its own, and gets notifications through Web Push (D361). On an iPhone: Safari, Share, Add to Home Screen. Nothing here is
+needed for that; the native app is for the two stores.
 
 ## Build it
 
@@ -36,7 +40,13 @@ pnpm cap:open:ios        # Xcode, on a Mac only
    fingerprints of the upload key and of Google Play's app signing key (Play Console → Test and release → App integrity),
    comma-separated. Then `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` answer, and an email's sign-in link
    opens the app. Until then those links open in the browser, as now.
-4. **The store records.** App Store Connect and Play Console, under the same accounts as Kaizen Life: bundle id and package
+4. **Push to the app** (D919). Android: a Firebase project (console.firebase.google.com) with an Android app for
+   `com.humanweb.kaizenaflow`; its `google-services.json` goes in the GitHub secret `GOOGLE_SERVICES_JSON` (CI writes it into the build), and
+   a service account's key (Project settings → Service accounts → Generate new private key) in Vercel as `FIREBASE_SERVICE_ACCOUNT_JSON`,
+   the whole file. iPhone: Apple Developer → Keys → a key with Apple Push Notifications service; its `.p8` text in Vercel as `APNS_KEY` and
+   its id as `APNS_KEY_ID` (with `APPLE_TEAM_ID` from step 3), and in Xcode the **Push Notifications** capability. Without a platform's
+   settings its phones are not offered notifications.
+5. **The store records.** App Store Connect and Play Console, under the same accounts as Kaizen Life: bundle id and package
    `com.humanweb.kaizenaflow`, the privacy answers (the admin's data: account, store and orders; nothing for tracking), screenshots, and
    for review a sign-in to a demo store (an owner without two steps), since only store owners are let in.
 
@@ -50,12 +60,11 @@ pnpm cap:open:ios        # Xcode, on a Mac only
 - Turn on flight mode and open the app: the offline page; turn it off: the admin comes back by itself.
 - Android: Back goes back through the admin and leaves the app at its start. Both: the status bar is readable in light and dark.
 - A link to another site (Stripe, a store's own domain) opens in the browser.
+- Your account → Notifications on this device → Turn on for a store: the phone asks once; the device is listed as "App · iOS" or
+  "App · Android". Pay a test order: the notification shows (also with the app open on an iPhone), and pressing it opens the order.
 
 ## Not yet
 
-- **Push to the app.** Web Push (D361) never reaches a web view. The app needs Firebase Cloud Messaging (Android) and APNs (iPhone), a
-  device table beside `push_subscriptions` written only by `src/server/push.ts`, and `sendOrderPush()` sending to both. Apple also
-  reviews an app that is only a website against guideline 4.2; push is the native part that answers it.
 - **No plan purchase in the app** before App Store review: Apple's guideline 3.1.1 wants a digital plan sold in the app through in-app
   purchase, so the app shows the plan and no price, purchase or checkout (as Kaizen Life does). `isNativeAppAgent()` tells the pages.
 - **Downloads that are no `<a download>`** (the capacity CSV's button, the orders export page, a form that answers with a file) open in
