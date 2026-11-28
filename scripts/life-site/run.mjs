@@ -23,5 +23,8 @@ if (!tsx) {
   process.exit(1);
 }
 const cli = join(store, tsx, "node_modules", "tsx", "dist", "cli.mjs");
-const result = spawnSync(process.execPath, [cli, "--tsconfig", "tsconfig.json", "scripts/life-site/import.ts", ...process.argv.slice(2)], { stdio: "inherit" });
+// Node's own fetch reads HTTPS_PROXY only when told to (Node 22.21 and later): behind a proxy, such as one that adds the store's token, it is.
+const proxied = process.env.HTTPS_PROXY || process.env.https_proxy;
+const env = proxied ? { ...process.env, NODE_USE_ENV_PROXY: process.env.NODE_USE_ENV_PROXY ?? "1", NODE_NO_WARNINGS: "1" } : process.env;
+const result = spawnSync(process.execPath, [cli, "--tsconfig", "tsconfig.json", "scripts/life-site/import.ts", ...process.argv.slice(2)], { stdio: "inherit", env });
 process.exit(result.status ?? 1);

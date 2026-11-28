@@ -23,7 +23,8 @@ The Admin API makes what a site is built from (D917). `/pages` holds headers and
 `PATCH /menus/{id}`: a menu visitors see changes only with `content:publish`. Looks are made from theme settings with `POST /themes`, with
 their own CSS, header and footer, changed with `PATCH /themes/{id}` while they are not live, and made live with `POST /themes/{id}/live`
 (`content:publish`). `GET /themes/{id}` also answers a look's `header`, `footer` and `theme`. An article takes `first_published_at` on create
-and update, for one brought from another site: publishing keeps it.
+and update, for one brought from another site: publishing keeps it. `POST /media` finds the file sent to an upload's address: it
+answered that no file was sent.
 
 ## 1.73 — 2026-11-27
 

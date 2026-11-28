@@ -188,7 +188,8 @@ async function copyPicture(a: Args, library: Map<string, Media>, picture: Pictur
     const bytes = Buffer.from(await source.arrayBuffer());
     const type = source.headers.get("content-type")?.split(";")[0] ?? "image/jpeg";
     const start = (await api(a, "/media/uploads", { method: "POST", body: JSON.stringify({ content_type: type, size_bytes: bytes.length }) })) as { data: { upload_id: string; upload_url: string; headers: Record<string, string> } };
-    const put = await fetch(start.data.upload_url, { method: "PUT", headers: { ...start.data.headers, "content-type": type }, body: bytes });
+    // The upload's own headers only: its Content-Type given again in another case would be sent twice and refused.
+    const put = await fetch(start.data.upload_url, { method: "PUT", headers: start.data.headers, body: bytes });
     if (!put.ok) throw new Error(`PUT ${name}: ${put.status}`);
     media = ((await api(a, "/media", { method: "POST", body: JSON.stringify({ upload_id: start.data.upload_id, file_name: name, alt: alt.slice(0, 300) }) })) as { data: Media }).data;
     library.set(name, media);

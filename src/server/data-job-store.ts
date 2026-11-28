@@ -336,7 +336,8 @@ export function dataStorage(): DataStorage | null {
     return null;
   }
   const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-  const known = (bucket: string) => bucket === IMPORTS_BUCKET || bucket === EXPORTS_BUCKET;
+  // The private buckets this adapter reads and writes: the product file's (D165) and the Admin API's uploads (D440), which `POST /media` reads.
+  const known = (bucket: string) => bucket === IMPORTS_BUCKET || bucket === EXPORTS_BUCKET || bucket === API_UPLOADS_BUCKET;
   return {
     async signedUpload(path, bucket = IMPORTS_BUCKET) {
       const { data, error } = await client.storage.from(bucket).createSignedUploadUrl(path);
