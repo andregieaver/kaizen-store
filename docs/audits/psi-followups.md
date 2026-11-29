@@ -12,6 +12,12 @@ A new deferred item goes here and moves to its dated section when it is ticked.
       index (INFO; the advisors' other findings on Projects' tables are the commerce schema's RLS without policies, by design, and new
       indexes not used yet). Done 26 November 2026: `checklist_folds_section_idx` in `20261126032426_checklist_folds_section_idx.sql`.
 
+- [ ] **Advisor (D922)** `20261129161615_hesitant_albert_cleary.sql`: `subscriptions_app_id_store_apps_id_fk` (app_id) and
+      `store_apps_created_by_accounts_id_fk` (created_by) have no covering index, and `plan_apps` has no primary key (its key is the unique
+      (product_id, app_id)); all INFO. `subscriptions_app_ref_idx` leads with store_id, so removing a store app (ON DELETE SET NULL) reads
+      subscriptions by app_id unindexed; a store keeps at most five apps and removes one rarely. An index on `subscriptions (app_id) where
+      app_id is not null`, one on `store_apps (created_by)`, and (product_id, app_id) as `plan_apps`' primary key, when these tables are next
+      changed. The advisors' other findings on them are the commerce schema's RLS without policies, by design, and new indexes not used yet.
 - [ ] **Advisor (D748 E4)** `20261119091545_store_plans.sql`: `organisation_billing_price_plan_fk` (price_id, plan_id) has no covering
       index (INFO), as `store_billing_price_plan_fk` already had; both tables hold one row per store or account. One index on
       (price_id, plan_id) each, in place of the price_id index, when either table is next changed.
