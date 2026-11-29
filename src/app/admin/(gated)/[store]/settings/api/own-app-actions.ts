@@ -31,9 +31,16 @@ export async function connectOwnAppAction(storeSlug: string, productId: string, 
       productId,
     });
     if (!made.ok) return refused(OWN_APP_WORDS[lang].problems[made.problem], FIELD_OF[made.problem]);
-    // No refresh here: the page would draw the linked app at once and take away the secrets before they are copied. The card's *Done*
-    // refreshes it.
+    // No refresh here: the page would draw the linked app at once and take away the secrets before they are copied. *Done*
+    // (`ownAppShownAction()`) refreshes it.
     return { status: "ok", messages: [], secret: made.secret, token: made.token, appId: made.id };
+  });
+}
+
+/** *Done* once the secrets are copied: the page is drawn again with the linked app (the action refreshes, never the card). */
+export async function ownAppShownAction(storeSlug: string): Promise<Refusal | void> {
+  return storeAction({ store: storeSlug, key: "owner", action: "own_app.shown", answer: (message): Refusal | void => refused(message) }, async (): Promise<Refusal | void> => {
+    refresh();
   });
 }
 

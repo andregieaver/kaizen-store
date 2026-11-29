@@ -1,4 +1,4 @@
-import { connectOwnAppAction, linkOwnAppAction, appPathsAction, removeOwnAppAction } from "@/app/admin/(gated)/[store]/settings/api/own-app-actions";
+import { appPathsAction, connectOwnAppAction, linkOwnAppAction, ownAppShownAction, removeOwnAppAction } from "@/app/admin/(gated)/[store]/settings/api/own-app-actions";
 import { adminDate } from "@/lib/admin-date";
 import type { AdminLang } from "@/lib/admin-lang";
 import { OWN_APP_WORDS } from "@/lib/admin-words/own-app";
@@ -108,6 +108,7 @@ export async function OwnAppCard({ store, productId, lang }: { store: Store; pro
         ) : (
           <OwnAppConnect
             action={connectOwnAppAction.bind(null, store.slug, productId)}
+            done={ownAppShownAction.bind(null, store.slug)}
             handoffUrl={handoffUrl}
             words={{
               name: w.name,

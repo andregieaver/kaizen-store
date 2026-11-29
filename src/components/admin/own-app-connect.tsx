@@ -1,13 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useActionState, useId } from "react";
 
 import type { ConnectAnswer } from "@/app/admin/(gated)/[store]/settings/api/own-app-actions";
 import type { OwnAppMessages } from "@/lib/admin-messages/own-app.en";
-import { submitClass } from "@/lib/submit-class";
 
 import { SubmitButton } from "./action-form";
+import { QuietActionForm } from "./quiet-action-form";
 
 type Words = Pick<
   OwnAppMessages,
@@ -21,10 +20,20 @@ const input = "w-full rounded-md border border-line bg-card px-3 py-2 text-sm";
  * domain under *Customise* for Lisa. Once connected, the signing secret and the token are shown this once, with the app's ID and the link
  * the app sends its users to, to copy into the app; *Done* then draws the linked app.
  */
-export function OwnAppConnect({ action, words, handoffUrl }: { action: (form: FormData) => Promise<ConnectAnswer>; words: Words; handoffUrl: string }) {
+export function OwnAppConnect({
+  action,
+  done,
+  words,
+  handoffUrl,
+}: {
+  action: (form: FormData) => Promise<ConnectAnswer>;
+  /** *Done*: the action that draws the page again, with the linked app. */
+  done: (form: FormData) => Promise<unknown>;
+  words: Words;
+  handoffUrl: string;
+}) {
   const [answer, run] = useActionState<ConnectAnswer | null, FormData>((_previous, form) => action(form), null);
   const id = useId();
-  const router = useRouter();
   if (answer?.status === "ok") {
     const shown = [
       { label: words.secret, hint: words.secretHint, value: answer.secret },
@@ -46,9 +55,9 @@ export function OwnAppConnect({ action, words, handoffUrl }: { action: (form: Fo
             </div>
           ))}
         </dl>
-        <button type="button" onClick={() => router.refresh()} className={submitClass("primary")}>
-          {words.done}
-        </button>
+        <QuietActionForm action={done}>
+          <SubmitButton>{words.done}</SubmitButton>
+        </QuietActionForm>
       </div>
     );
   }
