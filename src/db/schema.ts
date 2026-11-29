@@ -5147,6 +5147,12 @@ export const carts = commerce.table(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /**
+     * The store's own app a shopper came from with a signed hand-off (D922, D912 step 2), and the app's reference for them: carried to the
+     * order and its subscription, so the app knows whose access it is without matching an email. Checked when written (`app-handoff.ts`).
+     */
+    appId: uuid("app_id"),
+    appRef: text("app_ref"),
   },
   (t) => [
     unique("carts_store_id_key").on(t.storeId, t.id),
@@ -5495,6 +5501,9 @@ export const orders = commerce.table(
      */
     replacesOrderId: uuid("replaces_order_id"),
     createdAt: createdAt(),
+    /** The store's own app and its reference for the buyer, from the cart's signed hand-off (D922). */
+    appId: uuid("app_id"),
+    appRef: text("app_ref"),
   },
   // Annotated: an order names its exchange and an exchange names its orders, so the types would otherwise infer in a circle.
   (t): PgTableExtraConfigValue[] => [
@@ -5882,8 +5891,13 @@ export const subscriptions = commerce.table(
     customerId: uuid("customer_id"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    /** The store's own app the subscriber came from and its reference for them (D922): every access event and answer carries it. */
+    appId: uuid("app_id").references(() => storeApps.id, { onDelete: "set null" }),
+    appRef: text("app_ref"),
   },
   (t) => [
+    index("subscriptions_app_ref_idx").on(t.storeId, t.appId, t.appRef).where(sql`${t.appRef} is not null`),
+    check("subscriptions_app_ref", sql`${t.appRef} is null or char_length(${t.appRef}) between 1 and 200`),
     unique("subscriptions_store_id_key").on(t.storeId, t.id),
     customerRef("subscriptions_customer_fk", t),
     index("subscriptions_customer_idx").on(t.storeId, t.customerId),
@@ -9759,6 +9773,8 @@ export const webhookEndpoints = commerce.table(
     disabledReason: text("disabled_reason"),
     /** An app's installation this endpoint is (D441): its address, secret and topics are the app's, never the owner's to change. */
     appGrantId: uuid("app_grant_id").references(() => oauthGrants.id, { onDelete: "cascade" }),
+    /** The store's own app this endpoint is (D922): it gets the `access.*` events of the plans linked to the app, and is not the owner's to change. */
+    storeAppId: uuid("store_app_id").references((): AnyPgColumn => storeApps.id, { onDelete: "cascade" }),
     createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -9770,6 +9786,7 @@ export const webhookEndpoints = commerce.table(
     check("webhook_endpoints_topics", sql`cardinality(${t.topics}) between 1 and 40`),
     check("webhook_endpoints_reason", sql`${t.disabledReason} is null or ${t.disabledReason} in ('failing', 'owner', 'uninstalled')`),
     uniqueIndex("webhook_endpoints_app_grant_key").on(t.appGrantId),
+    uniqueIndex("webhook_endpoints_store_app_key").on(t.storeAppId),
   ],
 );
 
@@ -21794,6 +21811,53 @@ export const pushDevices = commerce.table(
     index("push_devices_store_idx").on(t.storeId),
     index("push_devices_account_idx").on(t.accountId, t.storeId),
   ],
+).enableRLS();
+
+/**
+ * A store's own app (D922, D912 step 2, `src/server/store-apps.ts`, the only writer): software of the owner's that a plan gives access in,
+ * as Kaizena Life is the Kaizena Life store's. *Connect your own app* under a plan makes it with its events address (an endpoint sent the
+ * `access.*` topics, `endpoint_id`) and a key that reads access (an Admin API token with `access:read` alone, `token_id`), both shown once.
+ * Its address is where *Open {app}* leads; the paths it names are sent to that address from the store's own domains (an app that moved off
+ * the store's domain keeps its old links working). Removed, it is kept with `removed_at` and its endpoint and key are revoked.
+ */
+export const storeApps = commerce.table(
+  "store_apps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: storeId().references(() => stores.id),
+    name: text("name").notNull(),
+    /** The app's own address: an https origin, e.g. `https://app.kaizenalife.com`. */
+    appUrl: text("app_url").notNull(),
+    /** Paths on the store's own domains that belong to the app (`/app`, `/sign-in`): each, and every path under it, is sent to `app_url`. */
+    appPaths: text("app_paths").array().notNull().default(sql`'{}'::text[]`),
+    /** The token the app reads `/api/admin/v1/access` with (`access:read` only); its events go to its endpoint (`webhook_endpoints.store_app_id`). */
+    tokenId: uuid("token_id").references(() => apiTokens.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("store_apps_store_idx").on(t.storeId),
+    index("store_apps_token_idx").on(t.tokenId),
+    check("store_apps_name", sql`char_length(${t.name}) between 1 and 80`),
+    check("store_apps_url", sql`${t.appUrl} ~ '^https://[a-z0-9.-]+(:[0-9]+)?$'`),
+    check("store_apps_paths", sql`cardinality(${t.appPaths}) <= 20`),
+  ],
+).enableRLS();
+
+/** Which plans give access in which of the store's own apps (D922): a plan may be linked to more than one; an app sees only its plans. */
+export const planApps = commerce.table(
+  "plan_apps",
+  {
+    storeId: storeId().references(() => stores.id),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    appId: uuid("app_id")
+      .notNull()
+      .references(() => storeApps.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("plan_apps_product_app_key").on(t.productId, t.appId), index("plan_apps_app_idx").on(t.appId), index("plan_apps_store_idx").on(t.storeId)],
 ).enableRLS();
 
 /**

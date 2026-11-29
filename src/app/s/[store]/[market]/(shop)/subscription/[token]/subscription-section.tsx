@@ -48,6 +48,8 @@ async function Details({ store, market, token }: { store: Store; market: Market;
   const current = plans.find((plan) => plan.current);
   const otherPlans = plans.filter((plan) => !plan.current && (subscription.free ? plan.free : true));
   const pricing = isPlan && subscription.free && current ? await planPricingPath(store.id, current.handle) : null;
+  // Where the plan is used (D922): the store's own app it is linked to, opened from here while it gives access.
+  const app = isPlan && subscription.status === "active" ? await (await import("@/server/store-apps")).appOfSubscription(store.id, subscription.id) : null;
   const every = m.planEvery(subscription.interval, subscription.intervalCount);
   const base = marketPath(store.slug, market.slug);
   const now = new Date();
@@ -71,6 +73,12 @@ async function Details({ store, market, token }: { store: Store; market: Market;
         )}
         {inTrial && subscription.trialEndsAt && !subscription.endsAt && <p>{m.trialUntil(date(subscription.trialEndsAt))}</p>}
       </div>
+
+      {app && (
+        <a href={app.url} className="inline-flex min-h-11 items-center self-start button-primary px-4 text-sm font-medium">
+          {m.openApp(app.name)}
+        </a>
+      )}
 
       <section aria-label={m.subscription} className="rounded-lg border border-border p-4">
         <ul className="divide-y divide-border">

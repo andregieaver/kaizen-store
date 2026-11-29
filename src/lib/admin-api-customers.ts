@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ACCESS_SHAPE } from "./access";
 import { all, byId, currency, id, marketCode, minor, one, op, page, paging, since, when } from "./admin-api-shapes";
 import { DISCOUNT_KINDS } from "./discounts";
 import { GIFT_CARD_STATES } from "./gift-card-admin";
@@ -135,6 +136,9 @@ export const apiSubscription = z.object({
   created_at: when,
   updated_at: when,
 });
+
+/** A subscriber's access to a plan linked to the store's own app (D922): the same shape as the access.* events' `data.access`. */
+export const apiAccess = ACCESS_SHAPE;
 
 export const subscriptionPauseBody = z.object({ periods: z.int().min(1).max(12).default(1).describe("Deliveries to pause for (the store's limit applies).") });
 export const subscriptionCancelBody = z.object({
@@ -410,6 +414,42 @@ export const CUSTOMERS_API = [
     description: "One subscription with its lines and its next charge.",
     params: byId,
     response: one(apiSubscription),
+    status: 200,
+    errors: ["not_found"],
+  }),
+  op({
+    name: "access.list",
+    method: "GET",
+    path: "/access",
+    scope: "access:read",
+    permission: "orders:read",
+    feature: "subscriptions",
+    tag: "Access",
+    summary: "List access to your app's plans",
+    description:
+      "For the store's own app whose token this is (D922): who has, or had, access to the plans linked to the app, newest first, by email or by the app's own reference from the hand-off. A token of no app sees nothing.",
+    query: z.object({
+      ...paging,
+      email: z.string().trim().min(3).max(254).optional().describe("Only this subscriber's email."),
+      ref: z.string().trim().min(1).max(200).optional().describe("Only the subscriptions the app's hand-off gave this reference."),
+      active: z.enum(["true", "false"]).optional().describe("true: only who has access now; false: only who has not."),
+    }),
+    response: page(apiAccess),
+    status: 200,
+    errors: ["invalid"],
+  }),
+  op({
+    name: "access.get",
+    method: "GET",
+    path: "/access/{id}",
+    scope: "access:read",
+    permission: "orders:read",
+    feature: "subscriptions",
+    tag: "Access",
+    summary: "Get a subscriber's access",
+    description: "One subscriber's access, by the subscription's id an access event named: as it is now. Not found once the plan is no longer linked to the app.",
+    params: byId,
+    response: one(apiAccess),
     status: 200,
     errors: ["not_found"],
   }),

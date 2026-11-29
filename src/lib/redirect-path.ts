@@ -34,6 +34,7 @@ export const WORKING_SEGMENTS: readonly string[] = [
   "cookies",
   "deliveries",
   "download",
+  "from-app",
   "order",
   "request",
   "returns",

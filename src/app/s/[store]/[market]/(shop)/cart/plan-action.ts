@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { marketPath } from "@/lib/paths";
 import { siteUrl } from "@/lib/site";
-import { choosePlan } from "@/server/cart";
+import { choosePlan, readCartId } from "@/server/cart";
 import { resolveSellingShop } from "@/server/shop";
 
 const planInput = z.object({ store: z.string(), market: z.string(), variantId: z.uuid(), sellingPlanId: z.uuid() });
@@ -29,6 +29,10 @@ export async function choosePlanAction(formData: FormData): Promise<void> {
   if (!shop) redirect("/");
   const chosen = await choosePlan({ storeId: shop.store.id, market: shop.market }, parsed.data.variantId, parsed.data.sellingPlanId);
   if (chosen.outcome === "added") {
+    // Sent here by the store's own app (D922): the cart carries the app's reference for its user into the order and the subscription.
+    const handoff = await (await import("@/server/app-handoff")).rememberedHandoff(shop.store.id);
+    const cartId = handoff && (await readCartId({ storeId: shop.store.id, market: shop.market }));
+    if (handoff && cartId) await (await import("@/server/store-apps")).markCartForApp(shop.store.id, cartId, handoff);
     const header = (await headers()).get("origin");
     const direct = await import("@/server/direct-start");
     const to = await direct.startDirect(shop.store, shop.market, header ? new URL(header).origin : siteUrl(), direct.shownWith(formData));

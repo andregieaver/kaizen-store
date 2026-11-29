@@ -1124,13 +1124,20 @@ export async function placeOrder(
         sql`
         insert into commerce.subscriptions (
           store_id, number, market_code, currency, locale, interval, interval_count, min_cycles,
-          subtotal_minor, shipping_minor, total_minor, tax_minor, first_order_id, manage_token, customer_id, provider
-        ) values (
+          subtotal_minor, shipping_minor, total_minor, tax_minor, first_order_id, manage_token, customer_id, provider, app_id, app_ref
+        )
+        select
           ${storeId}::uuid, ${orderNumber}, ${market.code}, ${market.currency}, ${market.locale},
           ${rhythm.interval}, ${rhythm.intervalCount}, ${minCycles}, ${renewalSubtotal}, ${basket.renewal},
           ${renewalSubtotal + basket.renewal}, ${renewalTax}, ${orderId}::uuid,
-          replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), ${customerId}::uuid, ${free ? "none" : "stripe"}
-        )
+          replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), ${customerId}::uuid, ${free ? "none" : "stripe"},
+          handoff.app_id, handoff.app_ref
+        -- The store's own app's reference for the buyer (D922), from the hand-off the cart was marked with: only while that app still exists.
+        from (select 1) one
+        left join lateral (
+          select a.id as app_id, c.app_ref from commerce.carts c join commerce.store_apps a on a.store_id = c.store_id and a.id = c.app_id
+          where c.store_id = ${storeId}::uuid and c.id = ${cartId}::uuid
+        ) handoff on true
         returning id
       `,
         tx,
@@ -1150,8 +1157,9 @@ export async function placeOrder(
         `);
       }
       await tx.execute(sql`
-        update commerce.orders set subscription_id = ${subscriptionId}::uuid
-        where store_id = ${storeId}::uuid and id = ${orderId}::uuid
+        update commerce.orders o set subscription_id = ${subscriptionId}::uuid, app_id = s.app_id, app_ref = s.app_ref
+        from commerce.subscriptions s
+        where o.store_id = ${storeId}::uuid and o.id = ${orderId}::uuid and s.store_id = o.store_id and s.id = ${subscriptionId}::uuid
       `);
       subscription = { id: subscriptionId, ...rhythm, shippingMinor: basket.renewal, free };
     }

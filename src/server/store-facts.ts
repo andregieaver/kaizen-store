@@ -29,6 +29,8 @@ export type StoreFacts = {
   address: StoreAddress | null;
   /** The store's `private_version` while it is private (D339), else null: a store template or demo store never is. */
   privateVersion: number | null;
+  /** The store's own apps that keep paths on its domains (D922): a request under one goes to the app's address. */
+  apps: { origin: string; paths: string[] }[];
 } | null;
 
 /** How long an instance keeps a store's facts: a switch of Several countries, languages or currencies reaches other instances within it (`forgetStoreFacts()` for this one). */
@@ -51,7 +53,9 @@ const factsStatement = (slug: string) => sql`
        from commerce.markets m where m.store_id = s.id and m.active) as markets,
     (select coalesce(json_agg(json_build_object('code', a.code, 'currency', a.currency, 'defaultLocale', a.default_locale)
        order by a.active desc, (a.code = s.country) desc nulls last, a.created_at, a.code), '[]')
-       from commerce.markets a where a.store_id = s.id) as all_markets
+       from commerce.markets a where a.store_id = s.id) as all_markets,
+    (select coalesce(json_agg(json_build_object('origin', x.app_url, 'paths', x.app_paths) order by x.created_at), '[]')
+       from commerce.store_apps x where x.store_id = s.id and cardinality(x.app_paths) > 0) as apps
   from commerce.stores s where s.slug = ${slug} and s.status = 'active' and not s.workspace
 `;
 
@@ -67,11 +71,13 @@ export async function storeFactsOf(slug: string): Promise<StoreFacts> {
     const { markets, address } = localized(row);
     const main = markets[0];
     const privateVersion = row.private_version === null || row.private_version === undefined ? null : Number(row.private_version);
-    return main ? { id: String(row.id), slug: String(row.slug), mainMarket: main.slug, address, privateVersion } : null;
+    const apps = APPS.safeParse(row.apps);
+    return main ? { id: String(row.id), slug: String(row.slug), mainMarket: main.slug, address, privateVersion, apps: apps.success ? apps.data : [] } : null;
   }, FACTS_MS);
 }
 
 const factsKey = (slug: string) => `${slug}|facts`;
+const APPS = z.array(z.object({ origin: z.string(), paths: z.array(z.string()) }));
 
 /**
  * What the visit beacons need of an open store: `getOpenStore()`'s fields they read. `features` is the store's features as `getStore()`

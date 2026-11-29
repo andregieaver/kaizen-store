@@ -1191,6 +1191,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   prorated invoice is an order (`recordPlanChange()`), a credit spent at renewal is that renewal's discount (`renewSubscription()`), and a
   paid plan starting ends the subscriber's free one (`endFreePlansOf()`). A new way to change a plan (staff, the Admin API, an app) calls
   `changePlan()`, never Stripe itself.
+- **Access in the store's own app (D922):** a plan may name the store's own app; its rules are in `docs/rules/admin/integrations.md`, "The
+  store's own app". A plan change queues `access.changed`, or `access.granted`/`access.ended` where the plans' apps differ.
 - **A plan's Billing card (D912, the owner's report of 27 November 2026)**: a plan in the usual shape (its active variants a period each,
   every month or every year at its own price, no discount, one option at most) is edited as Monthly and Yearly with a price each
   (`billingOf()`/`withBilling()` in `src/lib/plan-billing.ts`); its variants and purchase options are under Customise. A period switched

@@ -1091,6 +1091,7 @@ export const da: Messages = {
   changePlanHelp: "Ændringen gælder med det samme. Går du op, betaler du forskellen for resten af perioden i dag; går du ned, trækkes det, du ikke har brugt, fra din næste betaling.",
   planToFreeHelp: (date: string) => `Vælger du Gratis, beholder du planen til ${date}, og så ophører den.`,
   switchPlan: (plan: string) => `Skift til ${plan}`,
+  openApp: (app: string) => `Åbn ${app}`,
   currentPlan: "Din plan",
   planDeclined: "Kortet blev afvist, så planen er uændret. Opdater kortet, og prøv igen.",
   freePlanUpgrade: "For at skifte til en betalt plan vælger du den på siden med planerne.",

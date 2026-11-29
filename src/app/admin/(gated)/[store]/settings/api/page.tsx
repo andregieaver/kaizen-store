@@ -226,7 +226,7 @@ export default async function ApiTokensPage({ params }: PageProps<"/admin/[store
         </PhoneRow>
         </PhoneRows>
         <Card title={w.make} description={w.makeHint}>
-          <MakeApiToken kinds scopes={API_SCOPES.filter((scope) => !isApiPower(scope))} powers={[...API_POWERS]} make={makeApiTokenAction.bind(null, store.slug)} />
+          <MakeApiToken kinds scopes={API_SCOPES.filter((scope) => !isApiPower(scope) && scope !== "access:read")} powers={[...API_POWERS]} make={makeApiTokenAction.bind(null, store.slug)} />
           <p className="mt-4 text-xs text-muted">{w.actsAs}</p>
         </Card>
         <PhoneRows>

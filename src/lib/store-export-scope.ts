@@ -230,6 +230,9 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   sandboxes: "secret",
   variant_cost_history: "catalogue",
   webhook_endpoints: "secret",
+  // The store's own app (D922): its token and its endpoint's secret are the app's keys; which plans it opens goes with it.
+  store_apps: "secret",
+  plan_apps: "secret",
   work_invoice_lines: "record",
   work_invoice_losses: "record",
   work_invoice_payments: "record",

@@ -370,6 +370,8 @@ export const NOT_PERSONAL: Record<string, string> = {
   apps: "Apps for many stores (D441): what a developer publishes about an app (its description, homepage, privacy policy and the support address it gives its users), the scopes it asks for, its events address and secret encrypted, its distribution and Kaizena Flow's review; the developer only by id, no customer.",
   oauth_clients: "The clients of Kaizena Flow's authorization server (D439): an AI assistant's or app's name, addresses and logo as it published or registered them, whether Kaizena Flow verified or blocked it, and when it was seen; no person.",
   webhook_endpoints: "An owner's own endpoints (D354): a name the owner gives, the address and secret encrypted, the topics and whether it works; no customer (the deliveries' payloads are `integration_deliveries`').",
+  store_apps: "The store's own apps (D922): a name the owner gives, the app's address and its paths on the store's domains, its token's id and who connected it (an id); no customer.",
+  plan_apps: "Which plans give access in which of the store's own apps (D922): ids only.",
   live_drills: "A run of a store's money paths in Stripe's test mode (D406): the kinds asked, who asked (an admin's account) and each outcome with order numbers and amounts; no shopper.",
   register_companies: "What Brønnøysundregistrene says of the organisation numbers stores hold (D891): a business's public facts and accounts; a sole trader, whose entry is a person's, keeps only that it is one.",
   visit_companies: "Companies the company lookup named for visits' networks (D890): a business's public facts (name, legal form, website, industry, size, place, register number) from Leadfeeder; a sole trader, whose company is a person, is never kept.",

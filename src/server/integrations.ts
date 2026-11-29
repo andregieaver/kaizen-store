@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import {
   checkWebhookUrl,
+  isAccessEvent,
   isAppEvent,
   isEvent,
   isServiceEventOf,
@@ -1066,9 +1067,15 @@ export async function buildPayload(
  */
 export async function endpointPayload(
   store: { id: string; slug: string; name: string },
-  delivery: { id: string; event: string; subjectId: string | null; createdAt: string },
+  delivery: { id: string; event: string; subjectId: string | null; createdAt: string; endpointId?: string | null },
 ): Promise<Record<string, unknown> | null> {
-  const data = delivery.event === "test" ? { test: true, order: await testOrder(store) } : await subjectData(store, delivery.event, delivery.subjectId);
+  const data =
+    delivery.event === "test"
+      ? { test: true, order: await testOrder(store) }
+      : // Access (D922) is built for the endpoint's own app: which plans and which app's reference it may see.
+        isAccessEvent(delivery.event)
+        ? delivery.subjectId && (await (await import("./store-apps")).accessForEndpoint(store.id, delivery.endpointId ?? null, delivery.subjectId))
+        : await subjectData(store, delivery.event, delivery.subjectId);
   if (!data) return null;
   return { id: delivery.id, topic: delivery.event, version: PAYLOAD_VERSION, store: { slug: store.slug, name: store.name }, created_at: delivery.createdAt, data };
 }
@@ -1675,7 +1682,7 @@ async function attempt(delivery: Claimed): Promise<Outcome> {
   const endpoint = delivery.provider === "webhook";
   if (!payload) {
     const store = { id: delivery.storeId, slug: delivery.storeSlug, name: delivery.storeName };
-    const about = { id: delivery.id, event: delivery.event, subjectId: delivery.subjectId, createdAt: delivery.createdAt };
+    const about = { id: delivery.id, event: delivery.event, subjectId: delivery.subjectId, createdAt: delivery.createdAt, endpointId: delivery.endpointId };
     payload = endpoint ? await endpointPayload(store, about) : await buildPayload(store, about);
     if (!payload) return fail("What it was about no longer exists");
     if (delivery.provider === "slack") {
@@ -1855,7 +1862,7 @@ export async function sendEndpointTest({ account, store }: Membership, endpointI
     with made as (
       insert into commerce.integration_deliveries (store_id, provider, event, endpoint_id, next_attempt_at)
       select e.store_id, 'webhook', 'test', e.id, now() + interval '5 minutes'
-      from commerce.webhook_endpoints e where e.store_id = ${store.id}::uuid and e.id = ${endpointId}::uuid and e.app_grant_id is null
+      from commerce.webhook_endpoints e where e.store_id = ${store.id}::uuid and e.id = ${endpointId}::uuid and e.app_grant_id is null and e.store_app_id is null
       returning *
     )
     select ${claimedColumns}

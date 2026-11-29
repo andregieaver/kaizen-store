@@ -229,8 +229,9 @@ describe("the scopes a token holds (D440 review)", () => {
   });
 
   it("says in the owner's words what each scope allows, in every language, and the old ones as before", () => {
+    // `access:read` (D922) is never chosen on the token page: only *Connect your own app* makes a token with it, so it has no words there.
     for (const words of [notificationsEn.apiTokens.scopeWords, notificationsNb.apiTokens.scopeWords]) {
-      expect(Object.keys(words).sort()).toEqual([...API_SCOPES].sort());
+      expect(Object.keys(words).sort()).toEqual(API_SCOPES.filter((scope) => scope !== "access:read").sort());
     }
     for (const scope of API_SCOPES) expect(SCOPE_TEXT[scope].length, scope).toBeGreaterThan(10);
     // The writes a token could hold before D440 read as they did then.

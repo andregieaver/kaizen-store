@@ -114,6 +114,8 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     };
     const answer = await storeRequestAnswer(request.nextUrl.pathname, request.nextUrl.search, hostStore, page, host, visitor);
     if (answer && "location" in answer) return NextResponse.redirect(new URL(answer.location, request.url), 308);
+    // A path of the store's own app (D922): to the app, for now (307), so a path the owner takes back is never remembered by a browser.
+    if (answer && "away" in answer) return NextResponse.redirect(answer.away, 307);
     if (answer && "language" in answer) {
       // For this visitor, now: never kept by a cache, as another visitor at the same door may be shown another language.
       const response = NextResponse.redirect(new URL(answer.language, request.url), 307);

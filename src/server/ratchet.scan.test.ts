@@ -93,6 +93,7 @@ const KEPT_ACTION_FORMS: Record<string, string> = {
   "src/components/admin/demo-home-take.tsx": OWN_STATE,
   "src/components/admin/developer-apps.tsx": OWN_TRANSITION,
   "src/components/admin/moving/woo-list.tsx": OWN_STATE,
+  "src/components/admin/own-app-connect.tsx": OWN_STATE,
   "src/components/admin/no-show-form.tsx": OWN_STATE,
   "src/components/admin/order-actions.tsx": OWN_STATE,
   "src/components/admin/orders/capture-card.tsx": OWN_STATE,

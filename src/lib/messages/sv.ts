@@ -1093,6 +1093,7 @@ export const sv: Messages = {
   changePlanHelp: "Ändringen gäller direkt. Går du upp betalar du mellanskillnaden för resten av perioden i dag; går du ner dras det du inte har använt av från nästa betalning.",
   planToFreeHelp: (date: string) => `Väljer du Gratis behåller du planen till ${date}, sedan avslutas den.`,
   switchPlan: (plan: string) => `Byt till ${plan}`,
+  openApp: (app: string) => `Öppna ${app}`,
   currentPlan: "Din plan",
   planDeclined: "Kortet nekades, så planen är oförändrad. Uppdatera kortet och försök igen.",
   freePlanUpgrade: "För att gå över till en betald plan väljer du den på sidan med planerna.",

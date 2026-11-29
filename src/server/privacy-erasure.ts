@@ -830,6 +830,8 @@ async function eraseRows(tx: Tx, s: PrivacySubject, store: PrivacyStore): Promis
   `);
   // The ad platforms' ids on the person's orders and open carts (D303 I2), and anything not yet sent for them.
   await tx.execute(sql`update commerce.orders set ad_signals = null where store_id = ${sid}::uuid and id = any(${orderIds}) and ad_signals is not null`);
+  // The store's own app's reference for the person (D922).
+  await tx.execute(sql`update commerce.orders set app_ref = null where store_id = ${sid}::uuid and id = any(${orderIds}) and app_ref is not null`);
   await tx.execute(sql`delete from commerce.ad_conversions where store_id = ${sid}::uuid and order_id = any(${orderIds}) and status = 'pending'`);
   // Shipping labels kept from a carrier that gives them only once (D458): the recipient's name and address on a PDF, not needed for any record.
   await tx.execute(sql`delete from commerce.carrier_labels where store_id = ${sid}::uuid and order_id = any(${orderIds})`);
@@ -842,8 +844,8 @@ async function eraseRows(tx: Tx, s: PrivacySubject, store: PrivacyStore): Promis
   for (const id of s.subscriptionIds) {
     const [done] = await tx.execute<Row>(sql`
       update commerce.subscriptions set email = '[removed]', shipping_address = '{}'::jsonb, manage_token = ${randomBytes(24).toString("base64url")},
-        customer_id = null, updated_at = now()
-      where store_id = ${sid}::uuid and id = ${id}::uuid and (email <> '[removed]' or customer_id is not null) returning id
+        customer_id = null, app_ref = null, updated_at = now()
+      where store_id = ${sid}::uuid and id = ${id}::uuid and (email <> '[removed]' or customer_id is not null or app_ref is not null) returning id
     `);
     if (done) counts.subscriptions++;
   }
@@ -976,7 +978,9 @@ async function eraseRows(tx: Tx, s: PrivacySubject, store: PrivacyStore): Promis
       -- The postal code typed for delivery prices and the note for the driver (D237).
       delivery_postal_code = null, delivery_note = null,
       -- The answers to the store's checkout fields (D357).
-      checkout_answers = null
+      checkout_answers = null,
+      -- The store's own app's reference for the person (D922).
+      app_ref = null
     where store_id = ${sid}::uuid and id = any(${cartIds})
   `);
   await tx.execute(sql`

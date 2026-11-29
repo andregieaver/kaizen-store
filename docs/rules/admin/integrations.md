@@ -233,6 +233,28 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   entry of `OAUTH_RESOURCES` and of `oauth_grants_resource`, and its door reads tokens with `oauthAccess()`. Never log or audit a token, code
   or secret.
 
+## The store's own app (D922, `src/lib/access.ts`, `src/lib/access-handoff.ts`, `src/server/store-apps.ts`, `src/server/app-handoff.ts`)
+
+- **What it is:** an app of the owner's own that a plan gives access in (`store_apps`, at most 5). *Connect your own app* under a plan
+  (owners only, `OwnAppCard`) makes the app, its endpoint (`webhook_endpoints.store_app_id`, topics `access.*`) and a token with
+  `access:read` alone (listed with the store's tokens), links the plan (`plan_apps`), and shows the signing secret and the token once.
+  The endpoint is not the owner's: `webhook-endpoints.ts`, workflows and *Send a test* read only endpoints with neither `app_grant_id`
+  nor `store_app_id`. Removing the app revokes its token and takes its endpoint and links; subscriptions keep `app_ref`.
+- **Access** is `accessOf()` of the subscription, never its raw state: `active` and `ending` give it, `pending`, `payment_due`, `paused`
+  and `ended` do not. A subscription whose plan is no longer linked to the app is `ended` there, with `plan: null`.
+- **Events** come only from the database (`commerce.queue_access_event()` and its triggers, migration `access_events`) and go only to the
+  endpoints of the apps linked to the subscription's plan; each is built at send time for that endpoint's app (`accessForEndpoint()`), so
+  an app never sees another app's reference. Never add `access.*` to `EVENTS`: an owner's endpoint, a service or a workflow is never sent one.
+- **The API:** `access.list` and `access.get` answer only for the app whose `token_id` the caller is, and only its linked plans; any other
+  token gets an empty list or 404.
+- **The hand-off:** `/from-app` (`src/app/s/[store]/[market]/(shop)/from-app/route.ts`) checks `?app=&ref=&ts=&sig=` against the app's
+  secret (`checkedHandoff()`, ten minutes), keeps it sealed in the browser for a day (`rememberHandoff()`), sends a user with a running
+  paid plan of the app to their subscription's page, and anyone else to `to`, a path of the store only. *Choose plan* marks the cart
+  (`markCartForApp()`); `placeOrder()` copies the reference to the subscription only while the app exists, then to the order.
+- **The app's paths** on the store's own hosts go to the app's address with the same path and query, 307 (`appAddressOf()`, read from
+  `storeFactsOf()`); never `/`, `/api/…` or `/_next`.
+- **Tests:** `src/lib/access.test.ts`, `src/server/store-apps.int.test.ts`, and the access operations in `admin-api.int.test.ts`.
+
 ## The storefront API (wave 9 unit I, D362, `src/lib/storefront-api.ts`, `src/server/storefront-api.ts`, `src/server/storefront-route.ts`)
 
 - **The storefront API (wave 9 unit I, D362, `src/lib/storefront-api.ts`, `src/server/storefront-api.ts`, `src/server/storefront-route.ts`)**:

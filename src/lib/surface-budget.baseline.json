@@ -2,7 +2,7 @@
   "dispatcherJobs": 96,
   "minuteRoutes": 9,
   "pages": 621,
-  "routeHandlers": 329,
+  "routeHandlers": 330,
   "storeLinks": 123,
   "storeLinksBySection": {
     "orders": 7,
@@ -22,7 +22,7 @@
   "shopOnlyTools": 275,
   "managerTools": 28,
   "featureIds": 15,
-  "tables": 599,
+  "tables": 601,
   "platformTables": 32,
   "hot": {
     "orders": {
@@ -958,6 +958,18 @@
       "from": 598,
       "to": 599,
       "decision": "D919"
+    },
+    {
+      "count": "routeHandlers",
+      "from": 329,
+      "to": 330,
+      "decision": "D922"
+    },
+    {
+      "count": "tables",
+      "from": 599,
+      "to": 601,
+      "decision": "D922"
     }
   ]
 }

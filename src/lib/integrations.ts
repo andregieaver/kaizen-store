@@ -251,6 +251,31 @@ export const APP_EVENTS: { id: AppEvent; label: string; hint: string }[] = [
 ];
 export const isAppEvent = (value: string): value is AppEvent => APP_EVENTS.some((e) => e.id === value);
 
+/**
+ * What a store's own app is sent about the plans linked to it (D922): never an owner's endpoint, a service, a workflow or an installed app;
+ * only the endpoint of an app a plan names (`webhook_endpoints.store_app_id`), for that plan's subscribers. Queued by the database
+ * (`commerce.queue_access_event()`) as a subscription's access changes; each carries the access as it is when it is sent.
+ */
+export type AccessEvent = "access.granted" | "access.changed" | "access.ended";
+export const ACCESS_EVENTS: { id: AccessEvent; label: string; hint: string }[] = [
+  {
+    id: "access.granted",
+    label: "Access given",
+    hint: "A subscriber has access to a plan linked to the app: its first payment went through, a failed payment was paid, a pause ended, or they moved to a linked plan.",
+  },
+  {
+    id: "access.changed",
+    label: "Access changed",
+    hint: "Something about a subscriber's access changed: another plan or billing period, a new end, a cancellation that waits for the period's end or was taken back, or, without access, how it stands.",
+  },
+  {
+    id: "access.ended",
+    label: "Access ended",
+    hint: "A subscriber no longer has access: the subscription ended or was paused, a renewal could not be charged, or they moved to a plan not linked to the app.",
+  },
+];
+export const isAccessEvent = (value: string): value is AccessEvent => ACCESS_EVENTS.some((e) => e.id === value);
+
 /** The events of D354 go to an owner's own endpoints only: Zapier, Make and Slack get the events they always had. */
 const ENDPOINT_ONLY: ReadonlySet<IntegrationEvent> = new Set([
   "return.requested",

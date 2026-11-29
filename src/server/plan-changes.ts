@@ -88,7 +88,7 @@ export async function planChoices(storeId: string, subscriptionId: string): Prom
         join commerce.terms tm on tm.store_id = pt.store_id and tm.id = pt.term_id and tm.kind = 'category'
         where pt.store_id = p.store_id and pt.product_id = p.id
       ), '{}'::uuid[]) as categories,
-      (v.id = sub.line_variant and sp.id = sub.line_plan) as current
+      coalesce(v.id = sub.line_variant and sp.id = sub.line_plan, false) as current
     from sub
     join commerce.products p on p.store_id = sub.store_id and p.kind = 'plan' and p.status = 'active'
     join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active

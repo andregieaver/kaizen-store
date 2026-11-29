@@ -1126,6 +1126,7 @@ export const en = {
   changePlanHelp: "A change takes effect now. Moving up, you pay the difference for the rest of this period today; moving down, what you have not used goes towards your next payment.",
   planToFreeHelp: (date: string) => `Choosing Free keeps your plan until ${date}, then it ends.`,
   switchPlan: (plan: string) => `Switch to ${plan}`,
+  openApp: (app: string) => `Open ${app}`,
   currentPlan: "Your plan",
   planDeclined: "Your card was declined, so your plan is unchanged. Update your card and try again.",
   freePlanUpgrade: "To move to a paid plan, choose it on the plans page.",

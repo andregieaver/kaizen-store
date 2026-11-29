@@ -930,6 +930,42 @@ describe("customers and marketing (D440 C3)", () => {
     expect((await call("GET", "subscriptions/00000000-0000-4000-8000-000000000000", marketer)).status).toBe(404);
   });
 
+  it("answers a store's own app the access to its plans only, by its reference or the subscription's id (D922)", async () => {
+    const run = Date.now().toString(36);
+    const token = await makeApiToken(store.member, { name: "Life (app)", scopes: ["access:read"] });
+    const stray = await makeApiToken(store.member, { name: "No app", scopes: ["access:read"] });
+    if (!token.ok || !stray.ok) throw new Error("no token");
+    const [app] = await db().execute<Row>(sql`
+      insert into commerce.store_apps (store_id, name, app_url, token_id) values (${store.storeId}::uuid, 'Life', 'https://app.example.com', ${token.id}::uuid) returning id
+    `);
+    const [variant] = await db().execute<Row>(sql`select id, product_id from commerce.product_variants where store_id = ${store.storeId}::uuid and sku = ${SKU}`);
+    await db().execute(sql`insert into commerce.plan_apps (store_id, product_id, app_id) values (${store.storeId}::uuid, ${String(variant.product_id)}::uuid, ${String(app.id)}::uuid)`);
+    const order = await place(store.storeId, [[SKU, 1]]);
+    const [made] = await db().execute<Row>(sql`
+      insert into commerce.subscriptions (store_id, number, status, market_code, currency, locale, email, interval, interval_count, subtotal_minor, shipping_minor,
+        total_minor, tax_minor, first_order_id, manage_token, current_period_end, provider, provider_reference, provider_account, app_id, app_ref)
+      values (${store.storeId}::uuid, ${`S-A-${run}`}, 'active', 'NO', 'NOK', 'nb-NO', 'life@example.com', 'month', 1, 19900, 0, 19900, 3980, ${order.orderId}::uuid,
+        ${`manage-a-${run}`}, now() + interval '20 days', 'stripe', ${`sub_access_${run}`}, ${store.account}, ${String(app.id)}::uuid, ${`user-${run}`})
+      returning id
+    `);
+    const id = String(made.id);
+    await db().execute(sql`
+      insert into commerce.subscription_lines (store_id, subscription_id, variant_id, sku, title, quantity, unit_price_minor, total_minor, tax_rate, tax_code, delivery)
+      values (${store.storeId}::uuid, ${id}::uuid, ${String(variant.id)}::uuid, ${SKU}, 'Plan', 1, 19900, 19900, 0.25, 'txcd_10103000', 'digital')
+    `);
+    const listed = await call("GET", `access?ref=user-${run}`, token.token);
+    expect(listed.body.data).toEqual([expect.objectContaining({ id, ref: `user-${run}`, email: "life@example.com", active: true, state: "active", renews: true })]);
+    expect((await call("GET", "access?email=LIFE@example.com&active=true", token.token)).body.data.map((a: Answer) => a.id)).toContain(id);
+    expect((await call("GET", `access/${id}`, token.token)).body.data).toMatchObject({ id, plan: { sku: SKU } });
+    // A token of no app sees no one; another scope's token is refused; the manage link is never in an answer.
+    expect((await call("GET", "access", stray.token)).body.data).toEqual([]);
+    expect((await call("GET", `access/${id}`, stray.token)).status).toBe(404);
+    expect((await call("GET", "access", marketer)).status).toBe(403);
+    expect(JSON.stringify(listed.body)).not.toContain(`manage-a-${run}`);
+    await db().execute(sql`delete from commerce.plan_apps where app_id = ${String(app.id)}::uuid`);
+    expect((await call("GET", `access/${id}`, token.token)).status).toBe(404);
+  });
+
   it("reads a customer's store credit from a refund, never its code", async () => {
     const fx = await import("./invoice-test-fixture");
     const seller = await fx.makeStore("apicredit", { rates: true });

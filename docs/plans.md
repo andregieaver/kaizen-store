@@ -43,7 +43,7 @@ It has no product page and no place in any list; a store's page shows it in the 
 - **Kaizena Life (another product):** its store makes *Kaizena Life Plus* and *Running Analyzer* as plans (no welcome PDF any more) and a
   page with the Plans component as its pricing page. Life still matches a subscription by its SKU and the buyer's email until step 2.
 
-## Step 2: access in an app (designed, not built)
+## Step 2: access in an app (built, D922)
 
 What the owner asked for: "the ability to approve access to a store owner's own app, third-party or otherwise".
 
@@ -72,11 +72,16 @@ What the owner asked for: "the ability to approve access to a store owner's own 
   address.
 - **Kaizena Life** then moves from its Admin API token, its own endpoint with the `subscription.*` topics and SKU matching to *Connect your
   own app*: `access.*` events and the hand-off from its *Upgrade* buttons. Its plans' features stay Life's to decide.
+- **As built (D922):** the owner's own app is not an installed OAuth app but the same pieces without the consent screen: *Connect your own
+  app* under a plan makes `store_apps`, its endpoint (`webhook_endpoints.store_app_id`) and an `access:read` token; the hand-off address
+  is the store's `/from-app`, and the app's paths on the store's own domains (`store_apps.app_paths`) go to its address. A third party's
+  app asking `access:read` through OAuth is still to come.
 
 ## Not done
 
-- Step 2 above.
+- A third party's app (D441) asking `access:read` on Flow's consent screen, linked to a plan the same way.
 - Changing a running plan from monthly to yearly, or to another plan, is done since D921: at once, prorated through Stripe, from the
-  subscriber's page. A staff action, the Admin API and the pricing table's *Switch* for a known subscriber come with step 2.
+  subscriber's page; the store's own app sends a known subscriber there through the hand-off (D922). A staff action and the Admin API are still
+  to come.
 - The shopper's pages still say "delivery" in places for a service, and a plan's withdrawal rules are a service's; a lawyer's reading of a
   digital service's withdrawal waiver is due before plans are sold widely (Kaizena Life's review of 25 November).

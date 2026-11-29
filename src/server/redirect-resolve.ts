@@ -11,7 +11,7 @@ import type { Market } from "@/lib/markets";
 import { countryHosts, hasMarketHosts, hostOrigin, languageHosts, marketPath, marketUrl, storeSiteUrl } from "@/lib/paths";
 import { encodeAddress, firstSegment, mergeQuery, normalisePath, pathOfTarget } from "@/lib/redirect-path";
 import { languageCookieName } from "@/lib/language-rule";
-import { MARKET_ROUTES, addressDecision, countryHostDecision, joinStorePath, languageAtDoor, languageHostDecision, marketAtDoor, storePathOf } from "@/lib/store-address";
+import { MARKET_ROUTES, addressDecision, appAddressOf, countryHostDecision, joinStorePath, languageAtDoor, languageHostDecision, marketAtDoor, storePathOf } from "@/lib/store-address";
 import { redirectsTag } from "@/lib/redirects";
 import { catalogTag } from "@/lib/cache-tags";
 
@@ -204,7 +204,7 @@ export type LegacyAnswer = { location: string } | { miss: { storeId: string; pat
  * What the proxy does with a request for a store's page (D181, D168): move it (308), serve it from another path, count it as missing, or
  * nothing; or, at the front door, send the visitor to their language for now (`language`, a 307 never cached, D479).
  */
-export type StoreRequestAnswer = { location: string } | { rewrite: string } | { miss: { storeId: string; path: string } } | { language: string } | null;
+export type StoreRequestAnswer = { location: string } | { rewrite: string } | { miss: { storeId: string; path: string } } | { language: string } | { away: string } | null;
 
 /** What the proxy knows of the visitor asking for a store's front door (D479): a crawler is never sent anywhere by it. */
 export type DoorVisitor = { bot: boolean; country: string | null; acceptLanguage: string | null; cookie: (name: string) => string | undefined };
@@ -232,6 +232,11 @@ export async function storeRequestAnswer(
   if (!request) return null;
   const facts = await storeFactsOf(request.store);
   if (!facts) return null;
+  // A path of the store's own app (D922), asked on the store's own address: to the app, with its path and query.
+  if (page && hostStore && facts.apps.length > 0) {
+    const away = appAddressOf(facts.apps, pathname, search);
+    if (away) return { away };
+  }
   // A store with countries (D338) or languages (D313) on domains of their own: the domain asked decides the country or the language.
   const countries = countryHosts(request.store);
   const languages = languageHosts(request.store);

@@ -39,6 +39,8 @@ export const API_SCOPES = [
   // D705 F5: the store's forms read, made and changed; their responses read with the right to read customers.
   "forms:read",
   "forms:write",
+  // D922: the access to the plans linked to the store's own app whose token this is (`/access`), nothing else.
+  "access:read",
   // The powers (D440).
   "products:publish",
   "orders:send",

@@ -477,6 +477,7 @@ export const MARKET_ROUTES: readonly string[] = [
   "cookies",
   "deliveries",
   "download",
+  "from-app",
   "order",
   "p",
   "products",
@@ -519,3 +520,15 @@ export const STORE_MATCHER = {
   source:
     "/((?!_next/|api/|admin/|demo/|kaizen/|favicon\\.ico|.*\\.(?:ico|png|jpg|jpeg|gif|webp|avif|svg|css|js|map|txt|xml|json|woff|woff2|ttf|pdf|csv|zip|mp4|webm)$).*)",
 } as const;
+
+/**
+ * Where a request on the store's own domain goes when its path is one of the store's own app's (D922, `store_apps.app_paths`): the app's
+ * address with the same path and query; else null.
+ */
+export function appAddressOf(apps: readonly { origin: string; paths: readonly string[] }[], pathname: string, search = ""): string | null {
+  const path = pathname.toLowerCase();
+  for (const app of apps) {
+    if (app.paths.some((p) => path === p || path.startsWith(`${p}/`))) return `${app.origin}${pathname}${search}`;
+  }
+  return null;
+}

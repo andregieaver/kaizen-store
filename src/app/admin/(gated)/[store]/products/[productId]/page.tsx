@@ -9,7 +9,7 @@ import { requireFeature } from "@/components/admin/feature-off";
 import { PageSignalsStrip } from "@/components/admin/page-signals-strip";
 import { ProductEditor } from "@/components/admin/product-editor";
 import { QuietActionForm } from "@/components/admin/quiet-action-form";
-import { adminLangOf } from "@/lib/admin-lang";
+import { adminLangOf, type AdminLang } from "@/lib/admin-lang";
 import { signalPlan } from "@/lib/page-signals";
 import { editorOptions } from "@/lib/variant-grid";
 import { areaTexts } from "@/lib/admin-area";
@@ -23,11 +23,18 @@ import { WEBSITE_PICK_WORDS } from "@/lib/admin-words/website-pick";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { fieldsForEditor } from "@/server/custom-fields";
 import { getEditorContext, getProductForEdit } from "@/server/products";
+import type { Store } from "@/server/stores";
 
 import { archiveProductAction } from "../actions";
 import { editorProps } from "../editor-props";
 
 export const metadata: Metadata = { title: "Edit product" };
+
+/** Loaded only on a plan's page for an owner: every other product's page keeps out the card and its actions. */
+async function OwnApp(props: { store: Store; productId: string; lang: AdminLang }) {
+  const { OwnAppCard } = await import("@/components/admin/own-app-card");
+  return <OwnAppCard {...props} />;
+}
 
 export default async function EditProductPage({ params }: PageProps<"/admin/[store]/products/[productId]">) {
   const { store: slug, productId } = await params;
@@ -72,6 +79,12 @@ export default async function EditProductPage({ params }: PageProps<"/admin/[sto
       <AdminTextScope texts={areaTexts(lang, { product: PRODUCT_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, canvaField: CANVA_FIELD_WORDS })}>
         <ProductEditor {...(await editorProps(store, context, lang))} productId={productId} initial={initial} fields={fields} insight={insight} />
       </AdminTextScope>
+      {/* A plan's own app (D922): owners only, read after the editor and never in its way. */}
+      {stored.kind === "plan" && memberCan(gated, "owner") && (
+        <Suspense fallback={null}>
+          <OwnApp store={store} productId={productId} lang={lang} />
+        </Suspense>
+      )}
       <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <Link href={`/admin/${store.slug}/products/${productId}/listing`} className="underline underline-offset-2">
           {PRODUCTS_WORDS[lang].listing.link}

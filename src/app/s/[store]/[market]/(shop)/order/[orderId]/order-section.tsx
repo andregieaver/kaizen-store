@@ -57,7 +57,7 @@ async function loadOrderView(store: Store, market: Market, orderId: string, quer
   const money = (minor: number) => formatMoney(minor, order.currency, market.locale, market.priceStyle);
   const digital = order.lines.some((line) => line.delivery === "digital" && line.variantId !== null && line.giftCard === null);
   const paid = order.status === "paid" || order.status === "fulfilled" || order.status === "closed";
-  const [downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange] = await Promise.all([
+  const [downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, app] = await Promise.all([
     digital && paid ? getOrderDownloads(store.id, order.id) : [],
     order.subscriptionId ? getSubscriptionForOrder(store.id, order.id) : null,
     getCheckoutAccount(store.id, order.id),
@@ -73,6 +73,8 @@ async function loadOrderView(store: Store, market: Market, orderId: string, quer
     order.ships && paid ? parcelTrackingFor(store.id, order.id) : [],
     // The exchange this order was made for (D239 2.1), so its page names the return; the original order's page is never linked (its key is another).
     exchangeOfOrder(store.id, order.id),
+    // Where a plan is used (D922): the store's own app it is linked to, once it is paid.
+    order.subscriptionId && paid ? import("@/server/store-apps").then((apps) => apps.appOfOrder(store.id, order.id)) : null,
   ]);
   // Bought on payment terms (D293): whether the balance can be paid here (Stripe connected; a Mollie-only store has none) and whether a press failed.
   const termsPay =
@@ -80,7 +82,7 @@ async function loadOrderView(store: Store, market: Market, orderId: string, quer
       ? await getCheckoutInfo(store.id, order.marketCode).then((info) => info.paymentsOn && info.provider === "stripe")
       : false;
   const payFailed = (await query).pay === "failed";
-  return { store, market, order, sessionId, m, money, digital, paid, downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, termsPay, payFailed };
+  return { store, market, order, sessionId, m, money, digital, paid, downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, termsPay, payFailed, app };
 }
 
 const FRAME = "rounded-lg border border-border p-4";
@@ -376,7 +378,7 @@ function documentsBlock({ store, market, documents }: OrderView) {
   );
 }
 
-function subscriptionBlock({ store, market, m, subscription }: OrderView) {
+function subscriptionBlock({ store, market, m, subscription, app }: OrderView) {
   if (!subscription || subscription.status === "pending" || subscription.status === "expired") return null;
   return (
     <section aria-labelledby="subscription-heading">
@@ -386,9 +388,14 @@ function subscriptionBlock({ store, market, m, subscription }: OrderView) {
       <p>
         {m.planEvery(subscription.interval, subscription.intervalCount)} · {m.subscriptionStatus[subscription.status]}
       </p>
+      {app && subscription.status === "active" && (
+        <a href={app.url} className="mt-3 inline-flex min-h-11 items-center button-primary px-4 text-sm font-medium">
+          {m.openApp(app.name)}
+        </a>
+      )}
       <Link
         href={marketPath(store.slug, market.slug, `/subscription/${subscription.manageToken}`)}
-        className="mt-2 inline-block underline"
+        className="mt-2 block underline"
       >
         {m.manageSubscription}
       </Link>

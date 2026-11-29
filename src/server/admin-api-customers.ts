@@ -384,6 +384,23 @@ export async function answerCustomers(caller: ApiCaller, route: CustomersRoute, 
     }
     case "subscriptions.get":
       return ok(route.name, { data: await subscriptionOut(storeId, route.id) });
+    // Access in the store's own app (D922): only the app whose token this is, only its plans.
+    case "access.list": {
+      const apps = await import("./store-apps");
+      const appId = await apps.appOfToken(storeId, caller.token.id);
+      const page = paging(params, sql`s.created_at`, sql`s.id`);
+      if (!appId) return ok(route.name, { data: [], next: null });
+      const active = params.get("active");
+      const rows = await apps.accessList(storeId, appId, { email: params.get("email"), ref: params.get("ref"), active: active === null ? null : active === "true" }, page);
+      return ok(route.name, { data: rows.slice(0, page.limit).map((r) => r.access), next: page.next(rows) });
+    }
+    case "access.get": {
+      const apps = await import("./store-apps");
+      const appId = await apps.appOfToken(storeId, caller.token.id);
+      const access = appId ? await apps.accessFor(storeId, appId, route.id, { linkedOnly: true }) : null;
+      if (!access) return fail("not_found", "No access to the app's plans has that id.");
+      return ok(route.name, { data: access });
+    }
     case "subscriptions.pause":
     case "subscriptions.cancel": {
       await subscriptionOut(storeId, route.id);
