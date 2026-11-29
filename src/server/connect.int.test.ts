@@ -250,7 +250,7 @@ describe("a store's own Stripe account (createStripeAccount)", () => {
     });
     // Never a payment method list: stores choose their methods in their own Stripe Dashboard.
     expect(JSON.stringify(made.args[0])).not.toContain("payment_method_types");
-    expect(made.args[1]).toEqual({ idempotencyKey: `kaizen-account-${shop.id}-live` });
+    expect(made.args[1]).toEqual({ idempotencyKey: expect.stringMatching(new RegExp(`^kaizen-account-${shop.id}-live-\\d+$`)) });
 
     const row = await accountRow(shop.id, "live");
     expect(row).toMatchObject({
@@ -288,10 +288,12 @@ describe("a store's own Stripe account (createStripeAccount)", () => {
       connect.createStripeAccount(membership, "live", "https://connect-other.example"),
     ]);
     expect(results).toEqual([{ ok: true }, { ok: true }]);
-    // Both asked with the same idempotency key, so Stripe answered both with one account.
+    // Both asked with the same idempotency key (the store, the mode and the minute), so Stripe answered both with one account.
     const asked = callsSince(mark, "accounts.create");
     expect(asked).toHaveLength(2);
-    expect(new Set(asked.map((call) => JSON.stringify(call.args[1])))).toEqual(new Set([JSON.stringify({ idempotencyKey: `kaizen-account-${other.id}-live` })]));
+    const keys = new Set(asked.map((call) => (call.args[1] as { idempotencyKey: string }).idempotencyKey));
+    expect(keys.size).toBe(1);
+    expect([...keys][0]).toMatch(new RegExp(`^kaizen-account-${other.id}-live-\\d+$`));
     const rows = await db().execute<Row>(sql`select account_id from commerce.stripe_accounts where store_id = ${other.id}::uuid`);
     expect(rows).toHaveLength(1);
     expect(stripe.accounts.has(String(rows[0].account_id))).toBe(true);

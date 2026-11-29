@@ -111,8 +111,10 @@ export async function createStripeAccount(
         metadata: { store_id: store.id, store_slug: store.slug },
         include: INCLUDE,
       },
-      // Two clicks, or a retry, must not create two accounts.
-      { idempotencyKey: `kaizen-account-${store.id}-${mode}` },
+      // Two clicks, or a retry, within the same minute must not create two accounts (a press after a saved account asks Stripe nothing,
+      // above). The minute is in the key because Stripe keeps its answer to a key, a refusal too: with the store alone in it, a press
+      // after Kaizena Flow's own account was activated got back the "must be activated" Stripe kept from a press before.
+      { idempotencyKey: `kaizen-account-${store.id}-${mode}-${Math.floor(Date.now() / 60_000)}` },
     );
   } catch (error) {
     return { ok: false, problems: [stripeProblem(error)] };
