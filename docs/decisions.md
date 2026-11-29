@@ -924,6 +924,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D919 | **Push to the phone app, through Firebase on Android and Apple's service on iPhone** | 2026-11-28 | [text](decisions/D919.md) |
 | D920 | **Install the admin from the browser, no app store, as Kaizen Life does** | 2026-11-28 | [text](decisions/D920.md) |
 | D921 | **A running plan changes at once to another plan or billing period of its family, prorated** | 2026-11-29 | [text](decisions/D921.md) |
+| D922 | **Plans give access in the store's own app: access events, the access API and the signed hand-off (D912 step 2)** | 2026-11-29 | [text](decisions/D922.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
