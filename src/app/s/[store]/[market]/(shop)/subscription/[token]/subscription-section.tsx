@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { SubscriptionButton, SubscriptionContentsForm } from "@/components/lazy/subscription";
+import { PlanSwitchButton, SubscriptionButton, SubscriptionContentsForm } from "@/components/lazy/subscription";
 import { MAX_LINE_QUANTITY } from "@/lib/cart";
 import { dateIn } from "@/lib/dates";
 import { t, type Messages } from "@/lib/i18n";
@@ -9,6 +9,8 @@ import type { Market } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
 import { marketPath } from "@/lib/paths";
 import { lineUnitWords } from "@/lib/unit-price-text";
+import { planChoices } from "@/server/plan-changes";
+import { planPricingPath } from "@/server/store-plans";
 import type { Store } from "@/server/stores";
 import { allowedChanges, getSubscriptionByToken, swapChoices, type SwapChoice } from "@/server/subscriptions";
 
@@ -37,8 +39,15 @@ async function Details({ store, market, token }: { store: Store; market: Market;
   const money = (minor: number) => formatMoney(minor, subscription.currency, market.locale, market.priceStyle);
   // The store's own day (D796): a renewal at 00:30 in New York falls on that day, not UTC's or Oslo's.
   const date = (iso: string) => dateIn(store, iso, "long", market.locale);
-  const allowed = allowedChanges(subscription);
+  // A plan (D912) changes as a whole to another plan or period (D921): no pausing, skipping or swapping of its contents.
+  const plans = await planChoices(store.id, subscription.id);
+  const isPlan = plans.length > 0;
+  const running = allowedChanges(subscription);
+  const allowed = isPlan ? { ...running, pause: false, skip: false, contents: false } : running;
   const choices = allowed.contents ? await swapChoices(store.id, subscription.id) : new Map<string, SwapChoice[]>();
+  const current = plans.find((plan) => plan.current);
+  const otherPlans = plans.filter((plan) => !plan.current && (subscription.free ? plan.free : true));
+  const pricing = isPlan && subscription.free && current ? await planPricingPath(store.id, current.handle) : null;
   const every = m.planEvery(subscription.interval, subscription.intervalCount);
   const base = marketPath(store.slug, market.slug);
   const now = new Date();
@@ -121,6 +130,54 @@ async function Details({ store, market, token }: { store: Store; market: Market;
                 />
               ))}
           </div>
+        </section>
+      )}
+
+      {isPlan && subscription.status === "active" && subscription.pausedUntil === null && (otherPlans.length > 0 || subscription.free) && (
+        <section aria-labelledby="plan-heading" className="flex flex-col gap-3">
+          <h2 id="plan-heading" className="text-xl font-heading">
+            {m.changePlanTitle}
+          </h2>
+          {subscription.free ? (
+            <p className="text-sm text-muted">
+              {m.freePlanUpgrade}{" "}
+              {pricing && (
+                <Link href={`${base}${pricing}`} className="underline">
+                  {m.plansPage}
+                </Link>
+              )}
+            </p>
+          ) : (
+            <p className="text-sm text-muted">{m.changePlanHelp}</p>
+          )}
+          <ul className="flex flex-col gap-3">
+            {current && (
+              <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
+                <span>
+                  <strong>{current.title}</strong> · {current.free ? m.freeSubscription : `${money(current.priceMinor)} ${m.planEvery(current.interval, current.intervalCount)}`}
+                </span>
+                <span className="text-sm text-muted">{m.currentPlan}</span>
+              </li>
+            )}
+            {otherPlans.map((plan) => (
+              <li key={`${plan.variantId}:${plan.sellingPlanId}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
+                <span className="flex flex-col">
+                  <span>
+                    <strong>{plan.title}</strong> · {plan.free ? m.freeSubscription : `${money(plan.priceMinor)} ${m.planEvery(plan.interval, plan.intervalCount)}`}
+                  </span>
+                  {plan.free && subscription.currentPeriodEnd && (
+                    <span className="text-sm text-muted">{m.planToFreeHelp(date(subscription.currentPeriodEnd))}</span>
+                  )}
+                </span>
+                <PlanSwitchButton
+                  {...button}
+                  variantId={plan.variantId}
+                  sellingPlanId={plan.sellingPlanId}
+                  labels={{ action: m.switchPlan(plan.title), busy: m.savingChange, failed: m.subscriptionChangeFailed, declined: m.planDeclined }}
+                />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

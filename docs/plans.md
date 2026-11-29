@@ -76,7 +76,7 @@ What the owner asked for: "the ability to approve access to a store owner's own 
 ## Not done
 
 - Step 2 above.
-- Changing a running plan from monthly to yearly, or to another plan, is still a cancel and a new purchase (D911); an upgrade that prorates
-  through Stripe comes after step 2.
+- Changing a running plan from monthly to yearly, or to another plan, is done since D921: at once, prorated through Stripe, from the
+  subscriber's page. A staff action, the Admin API and the pricing table's *Switch* for a known subscriber come with step 2.
 - The shopper's pages still say "delivery" in places for a service, and a plan's withdrawal rules are a service's; a lawyer's reading of a
   digital service's withdrawal waiver is due before plans are sold widely (Kaizena Life's review of 25 November).

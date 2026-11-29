@@ -1186,6 +1186,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   plan through `offeredTo()`; a cart holds one plan, one of it (`choosePlan()`, `ONE_RULE`). A plan renews every month or every year, as its
   pricing table shows it. Its `/p/` address leads to the page with the Plans component (`planPricingPath()`). Linking a plan to the app it
   gives access in is step 2 of D912 (not built): build it there, never as a store setting of its own.
+- **Changing a running plan (D921, `src/server/plan-changes.ts`)**: to another plan or period of its family (`planChoices()`, `sameFamily()`),
+  at once and prorated by Stripe (`always_invoice`, `error_if_incomplete`), or to a free plan as a cancellation at the period's end. The
+  prorated invoice is an order (`recordPlanChange()`), a credit spent at renewal is that renewal's discount (`renewSubscription()`), and a
+  paid plan starting ends the subscriber's free one (`endFreePlansOf()`). A new way to change a plan (staff, the Admin API, an app) calls
+  `changePlan()`, never Stripe itself.
 - **A plan's Billing card (D912, the owner's report of 27 November 2026)**: a plan in the usual shape (its active variants a period each,
   every month or every year at its own price, no discount, one option at most) is edited as Monthly and Yearly with a price each
   (`billingOf()`/`withBilling()` in `src/lib/plan-billing.ts`); its variants and purchase options are under Customise. A period switched

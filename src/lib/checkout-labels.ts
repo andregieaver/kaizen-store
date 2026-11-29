@@ -21,6 +21,7 @@ export function checkoutLabels(m: Messages, action: string = m.checkout, lang: s
       consent: m.problemConsent,
       subscription_consent: m.problemSubscriptionConsent,
       plans: m.problemPlans,
+      has_plan: m.problemHasPlan,
       discount: m.problemDiscount,
       company: m.problemCompany,
       company_number: m.problemCompanyNumber,

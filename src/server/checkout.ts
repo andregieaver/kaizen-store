@@ -208,6 +208,8 @@ export type CheckoutProblem =
   | "subscription_consent"
   | "discount"
   | "plans"
+  // A signed-in customer with a running paid plan of the store's buys no second one: changing plan is the way (D921).
+  | "has_plan"
   | "company"
   | "company_number"
   | "slot_taken"
@@ -436,6 +438,10 @@ export async function placeOrder(
     const rhythm = planned[0] && termsOf(planned[0]);
     if (rhythm && planned.some((l) => !sameRhythm(rhythm, termsOf(l)))) {
       return { ok: false, problem: "plans" };
+    }
+    // Loaded here only: a plan in the cart is rare, and every route that reaches checkout would carry plan changes (route budget).
+    if (customerId && planned.some((l) => l.kind === "plan") && (await (await import("./plan-changes")).runningPaidPlan(storeId, { customerId }))) {
+      return { ok: false, problem: "has_plan" };
     }
     // In a free trial, what renews costs nothing now (D29); commitments take the longest option's.
     const trial = Boolean(rhythm && rhythm.trialDays > 0);

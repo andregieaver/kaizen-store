@@ -10,3 +10,4 @@ import { lazyView } from "./lazy-view";
  */
 export const SubscriptionButton = lazyView(dynamic(() => import("../subscription-button").then((m) => m.SubscriptionButton)));
 export const SubscriptionContentsForm = lazyView(dynamic(() => import("../subscription-contents-form").then((m) => m.SubscriptionContentsForm)));
+export const PlanSwitchButton = lazyView(dynamic(() => import("../plan-switch-button").then((m) => m.PlanSwitchButton)));

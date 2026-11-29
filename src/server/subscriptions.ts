@@ -24,6 +24,7 @@ import {
   type PlanInterval,
   type SubscriptionStatus,
 } from "@/lib/subscriptions";
+import { creditSpent, spreadCredit } from "@/lib/plan-changes";
 
 import { insertOrder } from "./order-insert";
 import { WEBHOOK_EVENTS, platformStripe } from "./stripe";
@@ -351,7 +352,16 @@ export async function renewSubscription(storeId: string, invoice: Stripe.Invoice
       select commerce.vat_rate(${sub.market_code}, 'standard') as standard_rate, commerce.shipping_vat_rule(${sub.market_code}) as shipping_rule
     `);
     const shipRate = shippingRate(parseShippingVatRule(place?.shipping_rule), lineRates.map((r) => Number(r.rate)), Number(place?.standard_rate ?? 0));
-    const taxOf = new Map(lineRates.map((r) => [String(r.id), { rate: Number(r.rate), tax: vatIncluded(Number(r.total_minor), Number(r.rate)) }]));
+    // A plan change's credit spent on this renewal (D921: a downgrade's unused part) is its discount, spread over the lines, so the order
+    // says what was charged and its VAT is on that.
+    const credits = spreadCredit(creditSpent(invoice), lineRates.map((r) => Number(r.total_minor)));
+    const credit = credits.reduce((sum, part) => sum + part, 0);
+    const taxOf = new Map(
+      lineRates.map((r, i) => [
+        String(r.id),
+        { rate: Number(r.rate), discount: credits[i], tax: vatIncluded(Number(r.total_minor) - credits[i], Number(r.rate)) },
+      ]),
+    );
     const renewalTax = [...taxOf.values()].reduce((sum, line) => sum + line.tax, 0) + vatIncluded(Number(sub.shipping_minor), shipRate);
 
     // Numbered and written by `insertOrder()` in this transaction, like every order (D141).
@@ -363,9 +373,9 @@ export async function renewSubscription(storeId: string, invoice: Stripe.Invoice
       email: String(sub.email),
       subtotalMinor: Number(sub.subtotal_minor),
       shippingMinor: Number(sub.shipping_minor),
-      discountMinor: 0,
+      discountMinor: credit,
       taxMinor: renewalTax,
-      totalMinor: Number(sub.total_minor),
+      totalMinor: Number(sub.total_minor) - credit,
       billingAddress: (sub.billing_address ?? {}) as Record<string, unknown>,
       shippingAddress: (sub.shipping_address ?? {}) as Record<string, unknown>,
       digitalConsentAt: sub.digital_consent_at instanceof Date ? sub.digital_consent_at.toISOString() : sub.digital_consent_at ? String(sub.digital_consent_at) : null,
@@ -392,8 +402,8 @@ export async function renewSubscription(storeId: string, invoice: Stripe.Invoice
           selling_plan_id, plan_interval, plan_interval_count, unit_cost_minor,
           measure_amount, measure_unit, measure_base
         )
-        select l.store_id, ${orderId}::uuid, l.variant_id, l.sku, l.title, l.quantity, l.unit_price_minor, 0,
-               l.total_minor, ${line.tax}, ${line.rate}, l.tax_code,
+        select l.store_id, ${orderId}::uuid, l.variant_id, l.sku, l.title, l.quantity, l.unit_price_minor, ${line.discount},
+               l.total_minor - ${line.discount}, ${line.tax}, ${line.rate}, l.tax_code,
                case when l.delivery = 'digital' then 'digital_content' else 'none' end::commerce.withdrawal_exclusion,
                l.delivery, l.selling_plan_id, ${sub.interval}::commerce.plan_interval, ${sub.interval_count},
                v.cost_minor, ${measure?.amount ?? null}::numeric, ${measure?.unit ?? null}, ${measure?.base ?? null}
@@ -407,7 +417,7 @@ export async function renewSubscription(storeId: string, invoice: Stripe.Invoice
         store_id, order_id, provider, provider_reference, provider_account, amount_minor, currency, status
       ) values (
         ${storeId}::uuid, ${orderId}::uuid, 'stripe', ${invoice.id}, ${sub.provider_account},
-        ${invoice.amount_paid > 0 ? invoice.amount_paid : sub.total_minor}, ${sub.currency}, 'captured'
+        ${credit > 0 || invoice.amount_paid > 0 ? invoice.amount_paid : sub.total_minor}, ${sub.currency}, 'captured'
       )
     `);
     await tx.execute(sql`
@@ -447,8 +457,8 @@ type Connected = {
   firstOrderId: string;
 };
 
-/** A running subscription with the Stripe client for the store's account. */
-async function connected(storeId: string, subscriptionId: string): Promise<Connected | null> {
+/** A running subscription with the Stripe client for the store's account (plan changes use it too, `plan-changes.ts`). */
+export async function connected(storeId: string, subscriptionId: string): Promise<Connected | null> {
   const [row] = await db().execute<Row>(sql`
     select s.provider_reference, s.provider_account, s.first_order_id, a.mode
     from commerce.subscriptions s
@@ -470,7 +480,7 @@ async function connected(storeId: string, subscriptionId: string): Promise<Conne
 
 const unix = (date: Date) => Math.floor(date.getTime() / 1000);
 
-async function logChange(storeId: string, orderId: string, type: string, data: Record<string, unknown>, actor: string) {
+export async function logChange(storeId: string, orderId: string, type: string, data: Record<string, unknown>, actor: string) {
   await db().execute(sql`
     insert into commerce.order_events (store_id, order_id, type, data, actor)
     values (${storeId}::uuid, ${orderId}::uuid, ${type}, ${JSON.stringify(data)}::jsonb, ${actor})

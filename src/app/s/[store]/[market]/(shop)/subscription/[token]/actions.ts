@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { readContentsForm } from "@/lib/subscription-form";
+import { changePlan, type PlanChangeProblem } from "@/server/plan-changes";
 import { resolveAfterSaleShop } from "@/server/shop";
 import { sendSubscriptionChanged } from "@/server/shopper-emails";
 import {
@@ -14,7 +15,7 @@ import {
   type ChangeResult,
 } from "@/server/subscriptions";
 
-export type SubscriptionActionState = { failed: boolean; problem?: ChangeProblem; saved?: boolean };
+export type SubscriptionActionState = { failed: boolean; problem?: ChangeProblem | PlanChangeProblem; saved?: boolean };
 
 async function find(storeSlug: string, marketSlug: string, token: string) {
   const shop = await resolveAfterSaleShop(storeSlug, marketSlug);
@@ -67,4 +68,28 @@ export async function changeMyContents(
     await sendSubscriptionChanged(found.storeId, result.subscription, "change");
   }
   return answer(result);
+}
+
+const planTarget = z.object({ variantId: z.uuid(), sellingPlanId: z.uuid() });
+
+/**
+ * The subscriber moves to another plan or billing period (D921): at once and prorated, or for a free plan at the period's end. The secret in
+ * their link is all it takes, as for cancelling.
+ */
+export async function changeMyPlan(
+  storeSlug: string,
+  marketSlug: string,
+  token: string,
+  variantId: string,
+  sellingPlanId: string,
+): Promise<SubscriptionActionState> {
+  const target = planTarget.safeParse({ variantId, sellingPlanId });
+  const found = target.success ? await find(storeSlug, marketSlug, token) : null;
+  if (!target.success || !found) return { failed: true, problem: "not_found" };
+  const result = await changePlan(found.storeId, found.subscription.id, target.data);
+  if (result.ok && result.changed) {
+    await sendSubscriptionChanged(found.storeId, result.subscription, result.when === "now" ? "change" : "cancel");
+  }
+  refresh();
+  return result.ok ? { failed: false, saved: true } : { failed: true, problem: result.problem };
 }

@@ -23,6 +23,8 @@ import { readPaymentFacts } from "./payment-facts";
 import { applyStripeRefund, isRefundEvent, paymentOfIntent, stripeForAccount } from "./stripe-refunds";
 import { activateSubscription, renewSubscription, syncSubscription } from "./subscriptions";
 
+const ID_ROW = z.object({ id: col.uuid });
+
 /**
  * Records a Stripe event for a store and claims it (D529). False for an event that is done, or that another delivery
  * is working on now (Stripe retries and may send duplicates, also at the same moment): `commerce.claim_webhook_event()`.
@@ -75,7 +77,11 @@ export async function handleStripeEvent(storeId: string, event: Stripe.Event): P
   if (!(await recordEvent(storeId, event))) return;
   try {
     if (event.type === "invoice.paid") {
-      const orderId = await renewSubscription(storeId, event.data.object as Stripe.Invoice);
+      // A renewal, or a plan change's prorated charge (D921): each its own order and receipt.
+      const invoice = event.data.object as Stripe.Invoice;
+      const orderId =
+        (await renewSubscription(storeId, invoice)) ??
+        (invoice.billing_reason === "subscription_update" ? await (await import("./plan-changes")).recordPlanChange(storeId, invoice) : null);
       if (orderId) await sendOrderConfirmation(storeId, orderId);
     } else if (event.type.startsWith("customer.subscription.")) {
       await syncSubscription(storeId, event.data.object as Stripe.Subscription);
@@ -121,7 +127,15 @@ export async function applySession(
       } catch {
         // Not in a request (scripts, tests): the five-minute job reads it.
       }
-      if (session.mode === "subscription") await activateSubscription(storeId, orderId, session);
+      if (session.mode === "subscription") {
+        await activateSubscription(storeId, orderId, session);
+        // One plan runs at a time (D921): a paid plan starting ends the subscriber's free one.
+        const [started] = await typedRows(ID_ROW, sql`
+          select id from commerce.subscriptions where store_id = ${storeId}::uuid and first_order_id = ${orderId}::uuid
+        `);
+        // Loaded here only, as at checkout: every route reaching the webhook would carry plan changes (route budget).
+        if (started) await (await import("./plan-changes")).endFreePlansOf(storeId, started.id);
+      }
       if (delivery) await adoptDeliveryCard(storeId, orderId, session);
     },
   });
