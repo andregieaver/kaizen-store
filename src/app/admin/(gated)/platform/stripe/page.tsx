@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { PhoneRow, PhoneRows } from "@/components/admin/phone-row";
 import { adminDate, PLATFORM_TIME_ZONE } from "@/lib/admin-date";
-import { PAYMENT_MODES } from "@/lib/stripe-account";
+import { PAYMENT_MODES, type PaymentModeName } from "@/lib/stripe-account";
 import { getCheckoutUi, getSaleFeeBps, listPlatformWebhooks } from "@/server/connect";
 import { platformModes, WEBHOOK_KINDS } from "@/server/stripe";
+import { platformAccountStatus } from "@/server/stripe-platform-status";
 
 import { connectWebhooksAction, saveCheckoutUiAction, saveSaleFeeAction } from "../actions";
 import { requirePlatformReader } from "@/server/auth";
@@ -14,10 +16,51 @@ import { CARD_CLASS, PageHeader } from "@/components/admin/ui";
 import { fillWords } from "@/lib/admin-fill";
 import { adminLangOf } from "@/lib/admin-lang";
 import { PLATFORM_WORDS } from "@/lib/admin-words/platform";
+import type { PlatformStripeAccountMessages } from "@/lib/admin-messages/platform-stripe-account.en";
+import { PLATFORM_STRIPE_ACCOUNT_WORDS } from "@/lib/admin-words/platform-stripe-account";
 
 export const metadata: Metadata = { title: "Stripe" };
 
 const control = "min-h-10 rounded-md border border-line bg-card px-3 font-normal";
+
+type AccountWords = PlatformStripeAccountMessages;
+
+/**
+ * What Stripe says of Kaizena Flow's own account in a mode, asked when the page is opened and streamed after it: whether it is activated
+ * (a store's live account can only be made then) and, when not, the requirements Stripe still lists, by their field names.
+ */
+async function AccountStatus({ mode, words }: { mode: PaymentModeName; words: AccountWords }) {
+  const status = await platformAccountStatus(mode);
+  if (!status) return null;
+  if (!status.ok) return <p className="text-danger-text">{fillWords(words.failed, { message: status.message })}</p>;
+  const yesNo = (value: boolean) => (value ? words.yes : words.no);
+  const ready = status.chargesEnabled && status.detailsSubmitted;
+  const list = (label: string, items: string[]) =>
+    items.length > 0 && (
+      <div>
+        <p>{label}</p>
+        <ul className="list-disc pl-5">
+          {items.map((item) => (
+            <li key={item}>
+              <code>{item}</code>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  return (
+    <div className={`flex flex-col gap-1 ${ready ? "" : "text-danger-text"}`}>
+      <p>{fillWords(ready ? words.ready : words.notReady, { id: status.accountId })}</p>
+      <p className="text-ink-2">
+        {fillWords(words.flags, { charges: yesNo(status.chargesEnabled), payouts: yesNo(status.payoutsEnabled), details: yesNo(status.detailsSubmitted) })}
+      </p>
+      {status.disabledReason && <p>{fillWords(words.reason, { reason: status.disabledReason })}</p>}
+      {list(words.pastDue, status.pastDue)}
+      {list(words.due, status.currentlyDue)}
+      {list(words.pending, status.pendingVerification)}
+    </div>
+  );
+}
 
 export default async function PlatformStripePage() {
   // Per request: admin pages never read the database while the site is built.
@@ -75,6 +118,11 @@ export default async function PlatformStripePage() {
                     ? w.reconnectNeeded
                     : w.notConnected}
               </p>
+              {configured && (
+                <Suspense fallback={null}>
+                  <AccountStatus mode={mode} words={PLATFORM_STRIPE_ACCOUNT_WORDS[lang]} />
+                </Suspense>
+              )}
               </span>
               {configured && (
                 <ActionForm action={connectWebhooksAction}>
