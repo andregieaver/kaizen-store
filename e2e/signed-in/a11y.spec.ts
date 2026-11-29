@@ -36,6 +36,21 @@ test.describe("the owner's admin", () => {
     });
   }
 
+  test("the account menu and the level switcher, open, have no serious accessibility findings", async ({ page }) => {
+    await page.goto(`/admin/${E2E_STORE}`);
+    await expect(page.locator("#admin-main")).toBeVisible();
+    // Each opened as a person does; a press before the page has hydrated opens nothing, so press until it says it is open.
+    for (const opener of [page.getByRole("button", { name: /account menu/ }).first(), page.getByRole("button", { name: /^Kaizena Flow/ }).first()]) {
+      await expect(async () => {
+        if ((await opener.getAttribute("aria-expanded")) !== "true") await opener.click();
+        await expect(opener).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
+      }).toPass({ timeout: 15_000 });
+      expect(describeFindings(await violationsOn(page))).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(opener).toHaveAttribute("aria-expanded", "false");
+    }
+  });
+
   test("starts with a skip link that takes the keyboard to the page", async ({ page }) => {
     await page.goto(`/admin/${E2E_STORE}/orders`);
     // Once the page has woken up: a Tab pressed while it hydrates can be lost.

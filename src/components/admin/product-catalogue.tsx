@@ -28,7 +28,9 @@ const readView = (): "grid" | "table" => {
   }
 };
 
-const keepsStock = (p: ProductRowView) => !(p.digitalVariants > 0 && p.digitalVariants === p.variants);
+/** What a product without stock says instead: a plan (D912), a download, or another kind with nothing to count. */
+const noStockWord = (p: ProductRowView, w: { plan: string; digital: string; noStock: string }) =>
+  p.kind === "plan" ? w.plan : p.digitalVariants > 0 && p.digitalVariants === p.variants ? w.digital : w.noStock;
 
 /**
  * The products list (round 2, D597): the catalogue as pictures by default, the table (with its bulk tools) one press away. The page reads a
@@ -103,8 +105,8 @@ export function ProductCatalogue({
         // On a phone (round 8, D626) each product is a row: a small picture, the name, the price and one line of state with its action.
         <ul className="grid gap-4 max-sm:gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr))]">
           {rows.map((p) => {
-            const soldOut = keepsStock(p) && p.stock <= 0 && p.status !== "archived";
-            const low = keepsStock(p) && p.stock > 0 && p.stock <= LOW_STOCK_AT;
+            const soldOut = p.keepsStock && p.stock <= 0 && p.status !== "archived";
+            const low = p.keepsStock && p.stock > 0 && p.stock <= LOW_STOCK_AT;
             return (
               <li key={p.id}>
                 <AdminLink href={`/admin/${slug}/products/${p.id}`} className="relative flex h-full flex-col overflow-hidden rounded-card bg-card hover:ring-1 hover:ring-edge max-sm:flex-row max-sm:items-center max-sm:gap-3 max-sm:p-3 dark:ring-1 dark:ring-line">
@@ -133,8 +135,8 @@ export function ProductCatalogue({
                         <span className="text-caption text-muted">{w.hidden}</span>
                         <span className="text-body text-brand-text">{w.finish} ›</span>
                       </>
-                    ) : !keepsStock(p) ? (
-                      <span className="text-caption text-ink-2">{w.digital}</span>
+                    ) : !p.keepsStock ? (
+                      <span className="text-caption text-ink-2">{noStockWord(p, w)}</span>
                     ) : soldOut ? (
                       <>
                         <span className="text-caption text-muted max-sm:text-danger-text">

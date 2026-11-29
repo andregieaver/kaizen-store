@@ -22,6 +22,9 @@ export type ProductRowView = {
   image: string | null;
   variants: number;
   digitalVariants: number;
+  /** What it is (`products.kind`), and whether it has stock to count (`AdminProductRow.keepsStock`: goods or a bundle that is shipped). */
+  kind: string;
+  keepsStock: boolean;
   stock: number;
   price: { min: number; max: number; currency: string } | null;
   /** The feature that is off and keeps it from shoppers (D178), or null. */
@@ -297,8 +300,8 @@ export function ProductsTable({
                 {product.status === "active" && product.hiddenBy && <span className="block text-xs text-muted">{fillWords(w.notShown, { feature: product.hiddenBy })}</span>}
               </td>
               <td className="hidden px-4 py-2 sm:table-cell">
-                {product.digitalVariants > 0 && product.digitalVariants === product.variants ? (
-                  <span className="text-muted">{w.digital}</span>
+                {!product.keepsStock ? (
+                  <span className="text-muted">{product.kind === "plan" ? w.plan : product.digitalVariants > 0 && product.digitalVariants === product.variants ? w.digital : w.noStock}</span>
                 ) : product.stock === 0 ? (
                   <span className="text-muted">{w.outOfStock}</span>
                 ) : (

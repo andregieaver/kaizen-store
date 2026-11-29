@@ -665,7 +665,8 @@ async function listProductsTool({ store }: OwnerToolContext, input: OwnerToolInp
           ? money(store, p.price.min, p.price.currency)
           : `${money(store, p.price.min, p.price.currency)} – ${money(store, p.price.max, p.price.currency)}`
         : null,
-      stock: p.variants > p.digitalVariants ? p.stock : null,
+      // Null where nothing is counted (a plan, a download, a service, a booking): the model never reads such a product as sold out.
+      stock: p.keepsStock ? p.stock : null,
       variants: p.variants,
     })),
     prices: store.audience === "businesses" ? "Without VAT, as the store shows them." : "With VAT, in the main country.",

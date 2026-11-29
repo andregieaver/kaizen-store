@@ -24,7 +24,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - The list (D597, D834, `src/server/product-list.ts`): `adminProductPage()` reads a hundred a page with the count of what the view (`show`: all, active,
   draft, stock, archived) and the search (name, handle or SKU, on the server) find, All putting the sold out and the drafts first;
   `adminProductCounts()` gives the views' figures. The table's head chooses the page; *Choose all … that match, on every page* is offered only when
-  more match, and `matchingProductIds()` reads the same filter and order, at most `BULK_MAX_PRODUCTS`.
+  more match, and `matchingProductIds()` reads the same filter and order, at most `BULK_MAX_PRODUCTS`. Only goods and bundles with a shipped variant
+  keep stock (`keepsStock`, read on the server), as the cart, the stock alerts and `inStockNow()` read it: a plan (D912), a download, a service, a
+  booking or a gift card is never sold out or short of stock, and says so ("A plan, no stock kept").
 
 ## Checkout (`src/server/checkout.ts`, decision D16)
 

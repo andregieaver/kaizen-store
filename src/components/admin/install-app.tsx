@@ -95,7 +95,6 @@ export function InstallMenuItem({ className }: { className: string }) {
     <>
       <button
         type="button"
-        role="menuitem"
         aria-expanded={offer ? undefined : how}
         onClick={() => (offer ? void install() : setHow((shown) => !shown))}
         className={`${className} w-full text-left`}

@@ -202,7 +202,7 @@ async function ProductList({
               />
             }
             priceHeader={market ? fillWords(store.audience === "businesses" ? w.priceInExclVat : w.priceIn, { market: market.name }) : w.price}
-            rows={products.map((p) => ({ id: p.id, title: p.title, status: p.status, image: p.image, variants: p.variants, digitalVariants: p.digitalVariants, stock: p.stock, price: p.price }))}
+            rows={products.map((p) => ({ id: p.id, title: p.title, status: p.status, image: p.image, variants: p.variants, digitalVariants: p.digitalVariants, kind: p.kind, keepsStock: p.keepsStock, stock: p.stock, price: p.price }))}
             toolbar={
               // The kit's search (D834): a GET form over every page, by name or SKU; the views are its buttons, each a count of every current product.
               <ListSearch

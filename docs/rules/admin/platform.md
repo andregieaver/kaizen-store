@@ -9,7 +9,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`/admin/platform`), the store owner's control center (`/admin`,
   `/admin/stores`, `/admin/account/…`) and a store (`/admin/{store}`), all in
   one shell, `AdminFrame`: the level switcher and account menu in the header
-  (`LevelSwitcher`, `AdminAccountMenu`), the level's daily sections as `tabs`,
+  (`LevelSwitcher`, `AdminAccountMenu`; the account menu is a disclosure, its
+  panel plain links and controls, never `role="menu"`, `a11y.spec.ts`), the level's daily sections as `tabs`,
   the rest as sidebar `groups`. A level's layout supplies only those; a new
   page goes in exactly one level's tabs or groups and in `ADMIN_PAGES`. The
   platform's sections (D144) are one structure, `PLATFORM_SECTIONS` in `src/lib/platform-nav.ts` (D877, shaped as `STORE_SECTIONS`:

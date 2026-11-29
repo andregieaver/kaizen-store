@@ -191,7 +191,7 @@ export function NoticeList({ place, onOpen, onChange, showPlace = false }: { pla
 export function MenuNotices({ label, href }: { label: string; href: string }) {
   const [unread] = useNoticeCount("all");
   return (
-    <Link role="menuitem" href={href} className="flex min-h-10 items-center gap-2 rounded-pill px-3 text-sm hover:bg-sunken focus-visible:outline-2">
+    <Link href={href} className="flex min-h-10 items-center gap-2 rounded-pill px-3 text-sm hover:bg-sunken focus-visible:outline-2">
       {label}
       <span className="ml-auto">
         <NoticeBadge count={unread} />

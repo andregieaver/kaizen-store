@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
 import { describeFindings, violationsOn } from "../a11y";
 import { OWNER } from "./accounts";
@@ -27,12 +27,17 @@ async function offer(page: Page, outcome: "accepted" | "dismissed") {
 
 const card = (page: Page) => page.getByRole("heading", { name: "Install the app" });
 const menuButton = (page: Page) => page.getByRole("button", { name: /account menu/ }).first();
-const menuItem = (page: Page) => page.getByRole("menuitem", { name: "Install the app" });
 
-async function openMenu(page: Page) {
+/** Opens the account menu (a disclosure: its panel is drawn after its button) and returns the panel. */
+async function openMenu(page: Page): Promise<Locator> {
   await menuButton(page).click();
-  await expect(page.getByRole("menuitem", { name: /Your account/ })).toBeVisible();
+  await expect(menuButton(page)).toHaveAttribute("aria-expanded", "true");
+  const panel = menuButton(page).locator("xpath=following-sibling::div[1]");
+  await expect(panel.getByRole("link", { name: /Your account/ })).toBeVisible();
+  return panel;
 }
+
+const menuItem = (panel: Locator) => panel.getByRole("button", { name: "Install the app" });
 
 async function phone(browser: Browser, standalone: boolean): Promise<Page> {
   // The rule reads the browser, not the screen: a wide window keeps the account menu in the header.
@@ -50,19 +55,18 @@ test("a browser that offers the install shows it in the menu and on Your account
   await expect(page.getByRole("heading", { name: "Notifications on this device" })).toBeVisible();
   // No offer (installed already, or a browser that cannot install): nothing is shown.
   await expect(card(page)).toHaveCount(0);
-  await openMenu(page);
-  await expect(menuItem(page)).toHaveCount(0);
+  await expect(menuItem(await openMenu(page))).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await expect(async () => {
     await offer(page, "accepted");
     await expect(card(page)).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 20_000 });
-  await openMenu(page);
-  await menuItem(page).click();
+  const panel = await openMenu(page);
+  await menuItem(panel).click();
   await expect.poll(() => page.evaluate(() => (window as { prompted?: number }).prompted)).toBe(1);
   // Accepted: installed on this device, so neither is offered any more.
-  await expect(menuItem(page)).toHaveCount(0);
+  await expect(menuItem(panel)).toHaveCount(0);
   await expect(card(page)).toHaveCount(0);
 });
 
@@ -80,27 +84,24 @@ test("an offer turned down stays away until the browser offers again, and the br
   // Installed from the browser's own menu: the page hears `appinstalled`.
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   await expect(card(page)).toHaveCount(0);
-  await openMenu(page);
-  await expect(menuItem(page)).toHaveCount(0);
+  await expect(menuItem(await openMenu(page))).toHaveCount(0);
 });
 
 test("Safari on an iPhone is told how, and the admin added to the Home Screen offers nothing", async ({ browser }) => {
   const page = await phone(browser, false);
   await expect(card(page)).toBeVisible();
   await expect(page.getByText("open this page in Safari, tap Share, then Add to Home Screen")).toBeVisible();
-  // The card, which `a11y.spec.ts` never sees (headless Chromium offers no install), held to serious and critical findings. Scanned with
-  // the menu closed: the open account menu has a finding older than this item (aria-required-children: its `role="menu"` holds the
-  // colours' and language switches and the sign-out form).
+  const panel = await openMenu(page);
+  await menuItem(panel).click();
+  await expect(menuItem(panel)).toHaveAttribute("aria-expanded", "true");
+  await expect(panel.getByText("open this page in Safari, tap Share, then Add to Home Screen")).toBeVisible();
+  // The card and the open account menu, which `a11y.spec.ts` never sees (headless Chromium offers no install, and it opens no menu), held
+  // to serious and critical findings.
   expect(describeFindings(await violationsOn(page))).toEqual([]);
-  await openMenu(page);
-  await menuItem(page).click();
-  await expect(menuItem(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("menu").getByText("open this page in Safari, tap Share, then Add to Home Screen")).toBeVisible();
   await page.context().close();
 
   const installed = await phone(browser, true);
   await expect(card(installed)).toHaveCount(0);
-  await openMenu(installed);
-  await expect(menuItem(installed)).toHaveCount(0);
+  await expect(menuItem(await openMenu(installed))).toHaveCount(0);
   await installed.context().close();
 });

@@ -129,3 +129,33 @@ describe("a page of a store's products (D834)", () => {
     expect((await listAdminProducts(store, { archived: true })).map((p) => p.handle).filter((h) => h.startsWith("item-")).sort()).toEqual(Array.from({ length: 10 }, (_, i) => item(151 + i)));
   });
 });
+
+describe("what keeps stock", () => {
+  it("counts only shipped goods: a plan, a service, a gift card and a booking at nought are never sold out or short of stock", async () => {
+    const kinds = await makeStore(`plist-kinds-${run}`);
+    // Each kind's own rules (a plan sold only by subscription, D912) are their tests'; here only what the list reads.
+    await db().transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`);
+      await tx.execute(sql`
+        with made as (
+          insert into commerce.products (store_id, handle, tax_code, kind, status, delivery)
+          values (${kinds.id}::uuid, 'pro', 'txcd_99999999', 'plan', 'active', 'service'),
+            (${kinds.id}::uuid, 'consultation', 'txcd_99999999', 'goods', 'active', 'service'),
+            (${kinds.id}::uuid, 'gift', 'txcd_99999999', 'gift_card', 'active', 'digital'),
+            (${kinds.id}::uuid, 'massage', 'txcd_99999999', 'appointment', 'active', 'service'),
+            (${kinds.id}::uuid, 'shirt', 'txcd_99999999', 'goods', 'active', 'physical')
+          returning id, handle, delivery
+        )
+        insert into commerce.product_variants (store_id, product_id, sku, delivery)
+        select ${kinds.id}::uuid, made.id, made.handle || '-' || n, made.delivery
+        from made cross join generate_series(1, case when made.handle = 'pro' then 2 else 1 end) n
+      `);
+    });
+    const rows = (await adminProductPage(kinds, { q: "" })).rows.filter((p) => !p.handle.startsWith("demo-"));
+    const keeps = Object.fromEntries(rows.map((p) => [p.handle, p.keepsStock]));
+    expect(keeps).toEqual({ pro: false, consultation: false, gift: false, massage: false, shirt: true });
+    expect(rows.find((p) => p.handle === "pro")).toMatchObject({ kind: "plan", variants: 2, stock: 0 });
+    expect((await adminProductPage(kinds, { show: "stock" })).rows.map((p) => p.handle)).toEqual(["shirt"]);
+    expect(await adminProductCounts(kinds.id)).toEqual({ all: 5, active: 5, draft: 0, stock: 1, soldOut: 1 });
+  });
+});

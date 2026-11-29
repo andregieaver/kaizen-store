@@ -25,8 +25,8 @@ const html = (element: Parameters<typeof renderToString>[0]) =>
     .replace(/ /g, " ");
 
 const rows: ProductRowView[] = [
-  { id: "p1", title: "Red shirt", status: "active", image: null, variants: 3, digitalVariants: 0, stock: 12, price: { min: 19900, max: 24900, currency: "NOK" } },
-  { id: "p2", title: "<b>Gift card</b>", status: "draft", image: null, variants: 1, digitalVariants: 1, stock: 0, price: null },
+  { id: "p1", title: "Red shirt", status: "active", image: null, variants: 3, digitalVariants: 0, kind: "goods", keepsStock: true, stock: 12, price: { min: 19900, max: 24900, currency: "NOK" } },
+  { id: "p2", title: "<b>Gift card</b>", status: "draft", image: null, variants: 1, digitalVariants: 1, kind: "gift_card", keepsStock: false, stock: 0, price: null },
 ];
 
 const tools: BulkTools = {
@@ -99,6 +99,21 @@ describe("the products list", () => {
     expect(out).toMatch(/249[.,]00/);
     expect(out).toContain("Digital");
     expect(out).toContain("No price");
+  });
+
+  it("says a plan or a service keeps no stock, never that it is out of stock, and a shipped product at nought that it is", () => {
+    const more: ProductRowView[] = [
+      { id: "p5", title: "Pro", status: "active", image: null, variants: 2, digitalVariants: 0, kind: "plan", keepsStock: false, stock: 0, price: null },
+      { id: "p6", title: "Consultation", status: "active", image: null, variants: 1, digitalVariants: 0, kind: "goods", keepsStock: false, stock: 0, price: null },
+      { id: "p7", title: "Blue shirt", status: "active", image: null, variants: 1, digitalVariants: 0, kind: "goods", keepsStock: true, stock: 0, price: null },
+    ];
+    const cells = (title: string) => {
+      const out = html(createElement(ProductsTable, { slug: "shop", rows: more.filter((row) => row.title === title), archived: false, priceHeader: "Price", locale: "en-GB", bulk: null }));
+      return { plan: out.includes(">Plan<"), notKept: out.includes(">Not kept<"), out: out.includes("Out of stock") };
+    };
+    expect(cells("Pro")).toEqual({ plan: true, notKept: false, out: false });
+    expect(cells("Consultation")).toEqual({ plan: false, notKept: true, out: false });
+    expect(cells("Blue shirt")).toEqual({ plan: false, notKept: false, out: true });
   });
 });
 

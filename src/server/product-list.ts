@@ -33,6 +33,13 @@ export type AdminProductRow = {
   stock: number;
   /** Active variants that are downloaded, which have no stock (D24). */
   digitalVariants: number;
+  /** What it is (`products.kind`): goods, a plan (D912), a gift card, a booking. */
+  kind: string;
+  /**
+   * Whether it has stock to count: goods or a bundle (D322) with a shipped variant, as the cart (`stockOf()` on physical lines), the stock
+   * alerts and `inStockNow()` read it. A download, a service, a plan, a booking or a gift card never runs out.
+   */
+  keepsStock: boolean;
   price: { min: number; max: number; currency: string } | null;
   /** The feature that is off and keeps the product from shoppers (D178: an appointment with Appointments off), or null. */
   hiddenBy: string | null;
@@ -40,7 +47,8 @@ export type AdminProductRow = {
 
 /**
  * The products a filter finds, each with its variants, downloads and stock, and whether it keeps stock, is sold out or needs stock: the
- * `marked` rows of a `with`. A bundle's stock (D322) is what its components allow, worked out by the one reader of stock.
+ * `marked` rows of a `with`. A bundle's stock (D322) is what its components allow, worked out by the one reader of stock. Only goods and
+ * bundles with a shipped variant keep stock (`AdminProductRow.keepsStock`); one with no active variant counts as sold out, as before.
  */
 function marked(storeId: string, { show = "all", q = "" }: ProductListFilter): SQL {
   const search = q.trim().toLowerCase().slice(0, 100);
@@ -51,6 +59,7 @@ function marked(storeId: string, { show = "all", q = "" }: ProductListFilter): S
       select p.id, p.handle, p.status, p.kind, p.subscription_only, p.vat_category, p.updated_at,
         (select count(*)::int from commerce.product_variants v where v.product_id = p.id and v.active) as variants,
         (select count(*)::int from commerce.product_variants v where v.product_id = p.id and v.active and v.delivery = 'digital') as digital_variants,
+        (select count(*)::int from commerce.product_variants v where v.product_id = p.id and v.active and v.delivery = 'physical') as shipped_variants,
         case when p.kind = 'bundle' then (
           select coalesce(sum(va.in_stock), 0)::int from commerce.variant_availability va
           join commerce.product_variants v on v.store_id = va.store_id and v.id = va.variant_id
@@ -68,7 +77,7 @@ function marked(storeId: string, { show = "all", q = "" }: ProductListFilter): S
           or exists (select 1 from commerce.product_variants v where v.product_id = p.id and lower(v.sku) like ${like}))` : sql``}
     ),
     kept as (
-      select l.*, not (l.digital_variants > 0 and l.digital_variants = l.variants) as keeps_stock from listed l
+      select l.*, (l.kind in ('goods', 'bundle') and (l.variants = 0 or l.shipped_variants > 0)) as keeps_stock from listed l
     ),
     marked as (
       select k.*, (k.keeps_stock and k.stock <= 0 and k.status <> 'archived') as sold_out,
@@ -112,6 +121,7 @@ const PRODUCT_ROW = z.object({
   image: col.textOrNull,
   variants: col.int,
   digital_variants: col.int,
+  keeps_stock: col.bool,
   stock: col.int,
   min_amount: col.minorOrNull,
   max_amount: col.minorOrNull,
@@ -139,7 +149,7 @@ export async function adminProductPage(
       order by n
       ${limit === null ? sql`` : sql`limit ${limit} offset ${offset}`}
     )
-    select pg.id, pg.handle, pg.status, pg.kind, pg.subscription_only, pg.variants, pg.digital_variants, pg.stock, pg.total,
+    select pg.id, pg.handle, pg.status, pg.kind, pg.subscription_only, pg.variants, pg.digital_variants, pg.keeps_stock, pg.stock, pg.total,
       coalesce(tl.title, tf.title, pg.handle) as title,
       (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.product_id = pg.id order by m.position limit 1) as image,
       pr.min_amount, pr.max_amount, pr.currency,
@@ -169,6 +179,8 @@ export async function adminProductPage(
       variants: row.variants,
       stock: row.stock,
       digitalVariants: row.digital_variants,
+      kind: row.kind,
+      keepsStock: row.keeps_stock,
       price:
         row.min_amount === null || row.max_amount === null
           ? null

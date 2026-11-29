@@ -214,6 +214,10 @@ export function AdminSwitcher({
 /**
  * The account's menu: who is signed in, their account, the colours, and signing out. The rows come from the server. Its name starts with
  * the initials its picture shows (WCAG 2.5.3, label in name), so a person who speaks to their computer can say what they see.
+ *
+ * A disclosure, not an ARIA menu: the button says whether its panel, drawn after it, is open (`aria-expanded`) and the panel holds plain
+ * links, the colours' and language switches and the sign-out form, reached with Tab. `role="menu"` promised arrow keys it never had, and a
+ * menu may hold only menu items, so axe found it critical (aria-required-children, 29 November 2026).
  */
 export function AccountMenu({
   avatar,
@@ -237,7 +241,6 @@ export function AccountMenu({
         ref={button}
         type="button"
         onClick={toggle}
-        aria-haspopup="menu"
         aria-expanded={open}
         aria-label={fillWords(w.accountMenu, { initials, email })}
         className="flex size-10 items-center justify-center rounded-full hover:bg-sunken"
@@ -245,7 +248,7 @@ export function AccountMenu({
         {avatar}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-panel border border-line bg-card p-2 shadow-xl">
+        <div className="absolute right-0 top-full z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-panel border border-line bg-card p-2 shadow-xl">
           <div className="px-3 py-2">
             {name && <p className="truncate text-sm font-medium">{name}</p>}
             <p className="truncate text-sm text-muted">{email}</p>
@@ -263,7 +266,7 @@ export function AccountMenu({
 /** A row of the account menu that is a link. */
 export function MenuLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <AdminLink role="menuitem" href={href} className={item}>
+    <AdminLink href={href} className={item}>
       {children}
     </AdminLink>
   );
