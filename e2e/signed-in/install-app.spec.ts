@@ -1,0 +1,106 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+import { describeFindings, violationsOn } from "../a11y";
+import { OWNER } from "./accounts";
+
+/**
+ * *Install the app* in the account menu and on Your account (D920), by Kaizen Life's rule: shown only while there is something to install,
+ * hidden once the admin is installed on the device. Headless Chromium makes no offer to install, so the test makes Chrome's: an event
+ * `beforeinstallprompt` with its `prompt()` and `userChoice`, sent until the page's catcher (`NativeApp`, after hydration) has it.
+ */
+test.use({ storageState: OWNER.state });
+
+const IPHONE_SAFARI =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+
+/** Sends the browser's offer to install; `outcome` is what the person answers in Chrome's dialog. */
+async function offer(page: Page, outcome: "accepted" | "dismissed") {
+  await page.evaluate((answer) => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.assign(event, {
+      prompt: async () => void ((window as { prompted?: number }).prompted = ((window as { prompted?: number }).prompted ?? 0) + 1),
+      userChoice: Promise.resolve({ outcome: answer }),
+    });
+    window.dispatchEvent(event);
+  }, outcome);
+}
+
+const card = (page: Page) => page.getByRole("heading", { name: "Install the app" });
+const menuButton = (page: Page) => page.getByRole("button", { name: /account menu/ }).first();
+const menuItem = (page: Page) => page.getByRole("menuitem", { name: "Install the app" });
+
+async function openMenu(page: Page) {
+  await menuButton(page).click();
+  await expect(page.getByRole("menuitem", { name: /Your account/ })).toBeVisible();
+}
+
+async function phone(browser: Browser, standalone: boolean): Promise<Page> {
+  // The rule reads the browser, not the screen: a wide window keeps the account menu in the header.
+  const context = await browser.newContext({ storageState: OWNER.state, userAgent: IPHONE_SAFARI, viewport: { width: 1280, height: 900 } });
+  // Added to the Home Screen, Safari runs the admin on its own and says so here.
+  if (standalone) await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { get: () => true }));
+  const page = await context.newPage();
+  await page.goto("/admin/account");
+  await expect(page.getByRole("heading", { name: "Notifications on this device" })).toBeVisible();
+  return page;
+}
+
+test("a browser that offers the install shows it in the menu and on Your account, and hides both once it is installed", async ({ page }) => {
+  await page.goto("/admin/account");
+  await expect(page.getByRole("heading", { name: "Notifications on this device" })).toBeVisible();
+  // No offer (installed already, or a browser that cannot install): nothing is shown.
+  await expect(card(page)).toHaveCount(0);
+  await openMenu(page);
+  await expect(menuItem(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await expect(async () => {
+    await offer(page, "accepted");
+    await expect(card(page)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await openMenu(page);
+  await menuItem(page).click();
+  await expect.poll(() => page.evaluate(() => (window as { prompted?: number }).prompted)).toBe(1);
+  // Accepted: installed on this device, so neither is offered any more.
+  await expect(menuItem(page)).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
+});
+
+test("an offer turned down stays away until the browser offers again, and the browser's own install hides it", async ({ page }) => {
+  await page.goto("/admin/account");
+  await expect(async () => {
+    await offer(page, "dismissed");
+    await expect(card(page)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Install the app" }).click();
+  // Chrome's offer is used once: turned down, it is gone until the browser makes another.
+  await expect(card(page)).toHaveCount(0);
+  await offer(page, "dismissed");
+  await expect(card(page)).toBeVisible();
+  // Installed from the browser's own menu: the page hears `appinstalled`.
+  await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  await expect(card(page)).toHaveCount(0);
+  await openMenu(page);
+  await expect(menuItem(page)).toHaveCount(0);
+});
+
+test("Safari on an iPhone is told how, and the admin added to the Home Screen offers nothing", async ({ browser }) => {
+  const page = await phone(browser, false);
+  await expect(card(page)).toBeVisible();
+  await expect(page.getByText("open this page in Safari, tap Share, then Add to Home Screen")).toBeVisible();
+  // The card, which `a11y.spec.ts` never sees (headless Chromium offers no install), held to serious and critical findings. Scanned with
+  // the menu closed: the open account menu has a finding older than this item (aria-required-children: its `role="menu"` holds the
+  // colours' and language switches and the sign-out form).
+  expect(describeFindings(await violationsOn(page))).toEqual([]);
+  await openMenu(page);
+  await menuItem(page).click();
+  await expect(menuItem(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("menu").getByText("open this page in Safari, tap Share, then Add to Home Screen")).toBeVisible();
+  await page.context().close();
+
+  const installed = await phone(browser, true);
+  await expect(card(installed)).toHaveCount(0);
+  await openMenu(installed);
+  await expect(menuItem(installed)).toHaveCount(0);
+  await installed.context().close();
+});

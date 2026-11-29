@@ -2,7 +2,7 @@
 
 import { AdminLink } from "./ui/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
 import { switchHref } from "@/lib/store-switch";
@@ -45,6 +45,12 @@ function useMenu() {
 export type SwitcherStore = { slug: string; name: string; role: "owner" | "admin"; suspended?: boolean };
 
 const item = "flex min-h-10 items-center gap-2 rounded-md px-3 text-sm hover:bg-sunken aria-[current=page]:bg-sunken aria-[current=page]:font-medium";
+
+/**
+ * *Install the app* (D920): fetched when the account menu opens, with its words, so the menu on every admin page carries only this line.
+ * It draws nothing where there is nothing to install (installed on the device, or a browser that cannot).
+ */
+const InstallMenuItem = lazy(() => import("./install-app").then((m) => ({ default: m.InstallMenuItem })));
 const heading = "px-3 pb-1 pt-1 text-eyebrow text-muted uppercase";
 /** The links of a section sit a step in from its heading, with a rule down their side. */
 const indented = "ml-3 flex flex-col gap-0.5 border-l border-line pl-1";
@@ -244,6 +250,9 @@ export function AccountMenu({
             {name && <p className="truncate text-sm font-medium">{name}</p>}
             <p className="truncate text-sm text-muted">{email}</p>
           </div>
+          <Suspense fallback={null}>
+            <InstallMenuItem className={item} />
+          </Suspense>
           {children}
         </div>
       )}

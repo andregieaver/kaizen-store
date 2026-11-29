@@ -423,7 +423,7 @@
   "/admin/platform/plan-reminders": 631059,
   "/admin/platform/plan-reminders/[stepId]": 665088,
   "/admin/platform/plan-reminders/new": 660282,
-  "/admin/platform/plans": 633568,
+  "/admin/platform/plans": 634244,
   "/admin/platform/plans/accounts": 635326,
   "/admin/platform/plans/analytics": 633568,
   "/admin/platform/plans/analytics/payouts/[payoutId]": 631059,

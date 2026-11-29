@@ -782,8 +782,10 @@ under *What the router fetches ahead*.
   is a sender there that reads the membership again before each device and removes a device gone (404, 410). The phone app's devices
   (D919, `commerce.push_devices`, also written only there) get every notification through `pushToStore()` and `sendPlatformPush()`, sent
   by `src/server/native-push.ts`: a new sender never reads `push_subscriptions` alone. The manifest's scope holds its start page (`/admin`,
-  D920: else the browser drops it and the installed admin claims the whole site); *Install the app* is a card on Your account
-  (`InstallCard`), never in the frame, whose budgets have no room for it.
+  D920: else the browser drops it and the installed admin claims the whole site). *Install the app* is in the account menu and on Your
+  account (D920, amended): the menu fetches its item when it opens (`InstallMenuItem`), and `NativeApp` keeps the browser's offer
+  (`install-offer.ts`), so the frame carries one line and the document nothing. Both follow Kaizen Life's rule: shown only while the
+  browser offers the install or in Safari on an iPhone or iPad, hidden once the admin is installed on the device.
 
 ## The phone app (D908, `docs/mobile-app.md`, `capacitor.config.ts`, `src/lib/native-app.ts`)
 

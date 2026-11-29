@@ -5,9 +5,9 @@ Kaizena Flow's app for iPhone and Android is a Capacitor shell that loads the ad
 when the shell's own files change: `capacitor.config.ts`, `capacitor-www/`, `android/`, `ios/`, or a Capacitor package.
 
 **Without an app store** (D920), as Kaizen Life is used: on an Android phone or a computer, open `kaizenaflow.com/admin` in Chrome or Edge
-and choose *Install the app* on Your account (or the browser's own menu, Install app). It lands on the home screen and among the apps,
-opens on its own, and gets notifications through Web Push (D361). On an iPhone: Safari, Share, Add to Home Screen. Nothing here is
-needed for that; the native app is for the two stores.
+and choose *Install the app* in the account menu or on Your account (or the browser's own menu, Install app). It lands on the home
+screen and among the apps, opens on its own, and gets notifications through Web Push (D361); once it is installed, neither offers it
+again. On an iPhone: Safari, Share, Add to Home Screen. Nothing here is needed for that; the native app is for the two stores.
 
 ## Build it
 
