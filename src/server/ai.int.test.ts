@@ -272,7 +272,7 @@ describe("AI providers (D73)", () => {
     expect(result.text?.message).toMatch(/answered in \d+ ms: “OK”/);
 
     vi.stubGlobal("fetch", vi.fn(async () => new Response("Bad Gateway", { status: 502 })));
-    expect((await ai.testAi(connection)).text).toEqual({ ok: false, message: "anthropic/claude-haiku-4.5: 502: Bad Gateway" });
+    expect((await ai.testAi(connection)).text).toEqual({ ok: false, message: "anthropic/claude-haiku-4.5: 502: Bad Gateway", status: 502 });
   });
 
   it("makes pictures with the model named in the settings, from this provider or another with its own key (D92)", async () => {
