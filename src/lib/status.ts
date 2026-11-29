@@ -73,6 +73,11 @@ export function aiCheckDue(last: { ok: boolean; checkedAt: Date } | null, now: D
   return minutes >= (last.ok ? AI_CHECK_HOURS * 60 : AI_RETRY_MINUTES);
 }
 
+/** Why the AI check failed, from the provider's HTTP status: `http_{status}` when it refused, `no_answer` when it was not reached or said nothing. Pure. */
+export function aiProbeReason(status: number | null): string {
+  return status && status >= 400 && status < 600 ? `http_${status}` : "no_answer";
+}
+
 /** Days a service level objective is measured over (REL-09): the last 30, today included. */
 export const SLO_DAYS = 30;
 

@@ -23,6 +23,7 @@ import {
   STATUS_COMPONENTS,
   STATUS_DAYS,
   aiCheckDue,
+  aiProbeReason,
   alertDue,
   eventsProblem,
   stripeSilent,
@@ -161,7 +162,11 @@ export const PROBES: Probes = {
     const started = performance.now();
     try {
       const test = await within(testAi({ ...connection, embeddingModel: null }), AI_PROBE_MS);
-      return test.text?.ok ? { ok: true, reason: null, ms: Math.round(performance.now() - started) } : { ok: false, reason: "no_answer" };
+      if (test.text?.ok) return { ok: true, reason: null, ms: Math.round(performance.now() - started) };
+      // The provider's refusal kept, as sign-in's is (`http_429` is a spent quota, `http_401` a key no longer valid): "no_answer" alone hid it (incident d49a471a).
+      const reason = aiProbeReason(test.text?.status ?? null);
+      log("warn", "status.ai_failed", { reason, model: connection.textModel });
+      return { ok: false, reason };
     } catch (error) {
       return failed(error);
     }

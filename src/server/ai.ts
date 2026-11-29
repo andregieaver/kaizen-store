@@ -1079,7 +1079,8 @@ async function send(connection: AiConnection, path: string, body: FormData | str
 
 // Testing from the admin -------------------------------------------------
 
-export type AiTestPart = { ok: boolean; message: string };
+/** `status` is the provider's HTTP status when it refused (a 401, 429…), null when it was not reached or answered nothing usable. */
+export type AiTestPart = { ok: boolean; message: string; status?: number | null };
 export type AiTest = { embedding: AiTestPart | null; text: AiTestPart | null };
 
 /** Texts to compare: a query, a product it should find, and one it should not. */
@@ -1129,7 +1130,7 @@ export async function testAi(connection: AiConnection): Promise<AiTest> {
               message: `${connection.textModel} answered in ${Date.now() - started} ms: “${reply.text.trim().slice(0, 40)}”.${where(reply.region)}`,
             };
           } catch (error) {
-            return { ok: false, message: `${connection.textModel}: ${failed(error)}` };
+            return { ok: false, message: `${connection.textModel}: ${failed(error)}`, status: error instanceof AiError ? error.status : null };
           }
         })()
       : null,

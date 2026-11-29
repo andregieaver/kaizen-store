@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aiCheckDue, alertDue, currentState, eventsProblem, stripeSilent, dayBars, dayState, lastDays, overallState, sloOf, uptimeBasisPoints, uptimeText } from "./status";
+import { aiCheckDue, aiProbeReason, alertDue, currentState, eventsProblem, stripeSilent, dayBars, dayState, lastDays, overallState, sloOf, uptimeBasisPoints, uptimeText } from "./status";
 
 describe("the status page's rules (D360)", () => {
   it("reads a day from its checks, a day with none as missing", () => {
@@ -95,6 +95,13 @@ describe("the AI part (PSI AST-10)", () => {
     expect(aiCheckDue({ ok: true, checkedAt: at("2026-10-31T12:00:00Z") }, now)).toBe(true);
     expect(aiCheckDue({ ok: false, checkedAt: at("2026-11-01T11:30:00Z") }, now)).toBe(false);
     expect(aiCheckDue({ ok: false, checkedAt: at("2026-11-01T11:00:00Z") }, now)).toBe(true);
+  });
+
+  it("keeps the provider's refusal as the reason, so a spent quota or a dead key shows (incident d49a471a)", () => {
+    expect(aiProbeReason(429)).toBe("http_429");
+    expect(aiProbeReason(401)).toBe("http_401");
+    expect(aiProbeReason(null)).toBe("no_answer");
+    expect(aiProbeReason(200)).toBe("no_answer");
   });
 
   it("is held to 95 % of its daily checks, a failed one standing for the hour until it is asked again", () => {
