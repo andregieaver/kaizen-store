@@ -43,6 +43,15 @@ describe("the rail", () => {
     expect(lists[1]).not.toContain("Settings");
   });
 
+  it("names a tile with its visible text in order: the figure as the badge shows it, after a space (WCAG 2.5.3)", () => {
+    const many = renderToStaticMarkup(
+      h(AdminRail, { items: [{ href: "/admin/s/support", label: "Support", icon: "chat", badge: 120 }], home: { href: "/admin", label: "Home" }, label: "Main sections" }),
+    );
+    expect(many).toContain('aria-label="Support, 99+ waiting"');
+    // The name's span, a space, then the badge: read together as "Support 99+", which the tile's name holds.
+    expect(many).toMatch(/>Support<\/span> <span aria-hidden="true"[^>]*>99\+<\/span>/);
+  });
+
   it("marks Settings on a page inside it", () => {
     path.current = "/admin/s/settings/tax";
     expect(rail()).toContain('aria-label="Settings" aria-current="page"');

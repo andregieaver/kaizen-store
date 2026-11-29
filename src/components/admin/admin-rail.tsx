@@ -43,7 +43,10 @@ export function AdminRail({ items, home, label, collapseOn, areas }: { items: Na
   const foot = items.filter((item) => item.foot);
   const tile = (item: NavItem) => {
     const current = isCurrent(item);
-    const waiting = item.badge ? `, ${fillWords(shell.frame.waiting, { count: item.badge })}` : "";
+    // The badge's figure as it shows it (99+ above 99), and a space before it, so the tile's name holds its visible text in order
+    // (WCAG 2.5.3, axe's label-content-name-mismatch: "Support2" was not in "Support, 2 waiting"). The space draws nothing in the flex row.
+    const shown = item.badge && item.badge > 99 ? "99+" : item.badge;
+    const waiting = item.badge ? `, ${fillWords(shell.frame.waiting, { count: shown ?? 0 })}` : "";
     return (
       <li key={item.href}>
         <AdminLink
@@ -58,12 +61,13 @@ export function AdminRail({ items, home, label, collapseOn, areas }: { items: Na
               {item.label}
             </span>
           )}
+          {item.badge ? " " : null}
           {item.badge ? (
             <span
               aria-hidden
               className={`absolute -top-1 -right-1 min-w-[18px] rounded-pill bg-brand px-1 text-center text-[10px] leading-[18px] font-medium text-brand-ink ring-2 ring-rail tabular-nums ${collapsed ? "" : "[[data-rail=names]_&]:static [[data-rail=names]_&]:ml-auto"}`}
             >
-              {item.badge > 99 ? "99+" : item.badge}
+              {shown}
             </span>
           ) : null}
           <LinkPending className="inset-x-2 bottom-0.5" />

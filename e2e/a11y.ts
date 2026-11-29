@@ -24,8 +24,9 @@ async function settled(page: Page): Promise<void> {
     .catch(() => {});
 }
 
-async function scan(page: Page, options: { exclude?: string[] }): Promise<Finding[]> {
+async function scan(page: Page, options: { include?: string[]; exclude?: string[] }): Promise<Finding[]> {
   let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
+  for (const selector of options.include ?? []) builder = builder.include(selector);
   for (const selector of options.exclude ?? []) builder = builder.exclude(selector);
   const { violations } = await builder.analyze();
   return violations
@@ -44,7 +45,8 @@ async function scan(page: Page, options: { exclude?: string[] }): Promise<Findin
  * text read halfway through is a contrast finding that is not there (CI run 1212). So the scan waits for the page to settle, and a page
  * with findings is settled and scanned once more: what is wrong at rest is found both times, and only the second scan's findings count.
  */
-export async function violationsOn(page: Page, options: { exclude?: string[] } = {}): Promise<Finding[]> {
+/** `include` scans only those parts (a test about one part, on a page whose rest other specs change); `exclude` leaves parts out. */
+export async function violationsOn(page: Page, options: { include?: string[]; exclude?: string[] } = {}): Promise<Finding[]> {
   await settled(page);
   const first = await scan(page, options);
   if (first.length === 0) return first;

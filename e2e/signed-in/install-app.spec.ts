@@ -95,9 +95,11 @@ test("Safari on an iPhone is told how, and the admin added to the Home Screen of
   await menuItem(panel).click();
   await expect(menuItem(panel)).toHaveAttribute("aria-expanded", "true");
   await expect(panel.getByText("open this page in Safari, tap Share, then Add to Home Screen")).toBeVisible();
-  // The card and the open account menu, which `a11y.spec.ts` never sees (headless Chromium offers no install, and it opens no menu), held
-  // to serious and critical findings.
-  expect(describeFindings(await violationsOn(page))).toEqual([]);
+  // The card and the open account menu, which `a11y.spec.ts` never sees (headless Chromium offers no install), held to serious and critical
+  // findings. Only they are scanned: the rest of the page is `a11y.spec.ts`'s, and what it shows depends on the specs before this one (a
+  // waiting support conversation's count on the rail, ci-red on bd7632a).
+  for (const part of [page.getByRole("region", { name: "Install the app" }), panel]) await part.evaluate((element) => element.setAttribute("data-scanned", ""));
+  expect(describeFindings(await violationsOn(page, { include: ["[data-scanned]"] }))).toEqual([]);
   await page.context().close();
 
   const installed = await phone(browser, true);
