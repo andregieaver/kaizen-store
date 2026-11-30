@@ -115,6 +115,8 @@ export type OrderInsert = {
   checkoutAnswers?: unknown[] | null;
   ruleHiddenMethods?: string[];
   checkoutRulesApplied?: string[];
+  /** The store's own app the cart came from with a signed hand-off, and its reference for the buyer (D922, D923). */
+  app?: { id: string; ref: string } | null;
 };
 
 /** The order's own number, as `{prefix}{n}`, from the store's series (D141). Called only by `insertOrder()`. */
@@ -151,7 +153,7 @@ export async function insertOrder(tx: Db, input: OrderInsert): Promise<{ orderId
       is_gift, gift_to, gift_from, gift_message, source, draft_id, made_by, staff_discount_minor, staff_discount_label,
       delivery_method, pickup_location_id, delivery_note, exchange_id, entered_codes, campaign_shipping,
       company_location_id, po_number, approval, duties_minor, customs, checkout_answers, rule_hidden_methods, checkout_rules_applied,
-      service_request_at, replaces_order_id
+      service_request_at, replaces_order_id, app_id, app_ref
     ) values (
       ${input.storeId}::uuid, ${number}, ${input.marketCode}, ${input.currency}, ${input.locale},
       ${input.cartId ?? null}::uuid, ${input.email ?? ""}, 'pending_payment',
@@ -178,7 +180,8 @@ export async function insertOrder(tx: Db, input: OrderInsert): Promise<{ orderId
       ${input.dutiesMinor ?? 0}, ${input.customs === null || input.customs === undefined ? null : JSON.stringify(input.customs)}::jsonb,
       ${input.checkoutAnswers ? JSON.stringify(input.checkoutAnswers) : null}::jsonb, (select coalesce(array_agg(m), '{}') from jsonb_array_elements_text(${JSON.stringify(input.ruleHiddenMethods ?? [])}::jsonb) m),
       (select coalesce(array_agg(r::uuid), '{}') from jsonb_array_elements_text(${JSON.stringify(input.checkoutRulesApplied ?? [])}::jsonb) r),
-      ${input.serviceRequestAt === "now" ? sql`now()` : sql`null`}, ${input.replacement?.of ?? null}::uuid
+      ${input.serviceRequestAt === "now" ? sql`now()` : sql`null`}, ${input.replacement?.of ?? null}::uuid,
+      ${input.app?.id ?? null}::uuid, ${input.app?.ref ?? null}
     )
     returning id
   `,

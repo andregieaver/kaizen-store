@@ -233,10 +233,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   entry of `OAUTH_RESOURCES` and of `oauth_grants_resource`, and its door reads tokens with `oauthAccess()`. Never log or audit a token, code
   or secret.
 
-## The store's own app (D922, `src/lib/access.ts`, `src/lib/access-handoff.ts`, `src/server/store-apps.ts`, `src/server/app-handoff.ts`)
+## The store's own app (D922, D923, `src/lib/access.ts`, `src/lib/access-handoff.ts`, `src/server/store-apps.ts`, `src/server/app-handoff.ts`)
 
 - **What it is:** an app of the owner's own that a plan gives access in (`store_apps`, at most 5). *Connect your own app* under a plan
-  (owners only, `OwnAppCard`) makes the app, its endpoint (`webhook_endpoints.store_app_id`, topics `access.*`) and a token with
+  (owners only, `OwnAppCard`) makes the app, its endpoint (`webhook_endpoints.store_app_id`, topics `access.*` and `purchase.*`) and a token with
   `access:read` alone (listed with the store's tokens), links the plan (`plan_apps`), and shows the signing secret and the token once.
   The endpoint is not the owner's: `webhook-endpoints.ts`, workflows and *Send a test* read only endpoints with neither `app_grant_id`
   nor `store_app_id`. Removing the app revokes its token and takes its endpoint and links; subscriptions keep `app_ref`.
@@ -245,15 +245,22 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - **Events** come only from the database (`commerce.queue_access_event()` and its triggers, migration `access_events`) and go only to the
   endpoints of the apps linked to the subscription's plan; each is built at send time for that endpoint's app (`accessForEndpoint()`), so
   an app never sees another app's reference. Never add `access.*` to `EVENTS`: an owner's endpoint, a service or a workflow is never sent one.
+- **Purchases (D923):** any product can be linked (`linkProduct()`; under a product that is not a plan the card shows only when the store
+  has an app). An order's one-off lines of a linked product (never a line on a selling plan) send `purchase.paid` when the order becomes
+  paid and `purchase.refunded` when a refund of money or store credit succeeds, queued by the database (`commerce.queue_purchase_event()`,
+  migration `purchase_events`) to the linked apps' endpoints only, and built at send time for the endpoint's app (`purchaseForEndpoint()`:
+  its lines, its reference, `refunded` so far). Never add `purchase.*` to `EVENTS`.
 - **The API:** `access.list` and `access.get` answer only for the app whose `token_id` the caller is, and only its linked plans; any other
   token gets an empty list or 404.
 - **The hand-off:** `/from-app` (`src/app/s/[store]/[market]/(shop)/from-app/route.ts`) checks `?app=&ref=&ts=&sig=` against the app's
   secret (`checkedHandoff()`, ten minutes), keeps it sealed in the browser for a day (`rememberHandoff()`), sends a user with a running
-  paid plan of the app to their subscription's page, and anyone else to `to`, a path of the store only. *Choose plan* marks the cart
-  (`markCartForApp()`); `placeOrder()` copies the reference to the subscription only while the app exists, then to the order.
+  paid plan of the app to their subscription's page unless `to` is a product's page (`handoffOpensProduct()`, D923), and anyone else to
+  `to`, a path of the store only. *Choose plan* and adding to the cart mark the cart (`markCartForApp()`); `placeOrder()` copies the
+  reference to every order and to the subscription, only while the app exists.
 - **The app's paths** on the store's own hosts go to the app's address with the same path and query, 307 (`appAddressOf()`, read from
   `storeFactsOf()`); never `/`, `/api/…` or `/_next`.
-- **Tests:** `src/lib/access.test.ts`, `src/server/store-apps.int.test.ts`, and the access operations in `admin-api.int.test.ts`.
+- **Tests:** `src/lib/access.test.ts`, `src/server/store-apps.int.test.ts` (access and purchases), the access operations in
+  `admin-api.int.test.ts`, and every topic's payload in `webhook-topics.int.test.ts`.
 
 ## The storefront API (wave 9 unit I, D362, `src/lib/storefront-api.ts`, `src/server/storefront-api.ts`, `src/server/storefront-route.ts`)
 

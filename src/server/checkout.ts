@@ -81,6 +81,8 @@ const ORDER_LINE_ROW = z.looseObject({
 });
 const CART_ROW = z.looseObject({
   id: col.uuid,
+  app_id: col.uuid.nullable(),
+  app_ref: col.textOrNull,
   bonus_request_minor: col.minorOrNull,
   offered: col.bool,
   is_gift: col.bool.nullable(),
@@ -375,8 +377,11 @@ export async function placeOrder(
         case when ${STORE_AUDIENCE} <> 'consumers' then c.organisation_number end as organisation_number,
         c.bonus_request_minor, c.affiliate_code, c.is_gift, c.gift_to, c.gift_from, c.gift_message, c.company_location_id, c.po_number, c.checkout_answers,
         coalesce((select os.gift_messages from commerce.order_settings os where os.store_id = c.store_id), false) as gift_on,
-        commerce.market_offered(c.store_id, c.market_code, ${market.currency}) as offered
+        commerce.market_offered(c.store_id, c.market_code, ${market.currency}) as offered,
+        -- The store's own app the cart came from with a signed hand-off (D922), only while that app still exists; the order keeps it (D923).
+        a.id as app_id, case when a.id is not null then c.app_ref end as app_ref
       from commerce.carts c
+      left join commerce.store_apps a on a.store_id = c.store_id and a.id = c.app_id
       join commerce.stores s on s.id = c.store_id
       where c.store_id = ${storeId}::uuid and c.id = ${cartId}::uuid and c.market_code = ${market.code}
         and c.status = 'open' and c.expires_at > now()
@@ -984,6 +989,7 @@ export async function placeOrder(
     const gift: GiftFields = cart.gift_on ? giftOfRow(cart) : NO_GIFT;
     const { orderId, number: orderNumber } = await insertOrder(tx, {
       storeId,
+      app: cart.app_id && cart.app_ref ? { id: cart.app_id, ref: cart.app_ref } : null,
       marketCode: market.code,
       currency: market.currency,
       locale: market.locale,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { accessOf, appAddressOf, appOrigin, appPathsOf } from "./access";
-import { handoffParts, handoffPath, handoffSignature, handoffValid } from "./access-handoff";
+import { handoffOpensProduct, handoffParts, handoffPath, handoffSignature, handoffValid } from "./access-handoff";
 
 /** Access in a store's own app (D922): the rules that need no database. */
 describe("a subscription's access", () => {
@@ -50,6 +50,14 @@ describe("the signed hand-off", () => {
     expect(handoffParts({ app, ref: "has space", ts: "1", sig: "a".repeat(64) })).toBeNull();
     expect(handoffParts({ app, ref: "u", ts: "soon", sig: "a".repeat(64) })).toBeNull();
     expect(handoffParts({ app, ref: "u", ts: "1", sig: "short" })).toBeNull();
+  });
+
+  it("opens a product's page even for someone with a plan, and the plan's page for anything else", () => {
+    expect(handoffOpensProduct("/p/ai-credits")).toBe(true);
+    expect(handoffOpensProduct("/p/ai-credits?variant=1")).toBe(true);
+    expect(handoffOpensProduct("/plans")).toBe(false);
+    expect(handoffOpensProduct("/p/")).toBe(false);
+    expect(handoffOpensProduct("/")).toBe(false);
   });
 
   it("sends the shopper to a path of the store only", () => {

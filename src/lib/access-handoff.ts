@@ -43,3 +43,11 @@ export function handoffPath(to: string | null): string {
   if (!to || !to.startsWith("/") || to.startsWith("//") || to.includes("\\") || to.length > 300) return "/";
   return to;
 }
+
+/**
+ * Whether a hand-off's `to` is a product's page (`/p/{handle}`): the app sent its user to buy that product (credits, an add-on, D923), so
+ * they go there even with a running plan, rather than to their subscription's page.
+ */
+export function handoffOpensProduct(to: string): boolean {
+  return /^\/p\/[^/?#]+/.test(to);
+}

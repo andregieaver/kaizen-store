@@ -315,3 +315,140 @@ describe("access in the store's own app", () => {
     expect(await db().execute(sql`select 1 from commerce.plan_apps where app_id = ${appId}::uuid`)).toHaveLength(0);
   });
 });
+
+describe("purchases in the store's own app (D923)", () => {
+  const ref = `life-buyer-${run}`;
+  let appId: string;
+  let endpointId: string;
+  let ownerEndpointId: string;
+  let creditsProduct: string;
+  /** A one-off product's variants, by SKU. */
+  const variants = new Map<string, string>();
+
+  beforeAll(async () => {
+    const key = Buffer.from(process.env.SETTINGS_ENCRYPTION_KEY!, "base64");
+    const [app] = await db().execute<Row>(sql`
+      insert into commerce.store_apps (store_id, name, app_url) values (${storeId}::uuid, 'Kaizena Life', 'https://app.example.com') returning id
+    `);
+    appId = String(app.id);
+    const [endpoint] = await db().execute<Row>(sql`
+      insert into commerce.webhook_endpoints (store_id, name, url_encrypted, hint, secret_encrypted, topics, store_app_id)
+      values (${storeId}::uuid, 'Kaizena Life', ${encryptSecret("https://app.example.com/api/flow", key)}, 'app.example.com/…', ${encryptSecret(`whsec_p${run}`, key)},
+        '{access.granted,access.changed,access.ended,purchase.paid,purchase.refunded}', ${appId}::uuid)
+      returning id
+    `);
+    endpointId = String(endpoint.id);
+    // An owner's own endpoint that asks for orders: it gets order.paid, never a purchase.
+    const [owner] = await db().execute<Row>(sql`
+      insert into commerce.webhook_endpoints (store_id, name, url_encrypted, hint, secret_encrypted, topics)
+      values (${storeId}::uuid, 'Orders', ${encryptSecret("https://hooks.example.com/o", key)}, 'hooks.example.com/…', ${encryptSecret("whsec_o2", key)},
+        '{order.paid,order.refunded,purchase.paid}')
+      returning id
+    `);
+    ownerEndpointId = String(owner.id);
+    // AI credits, bought once (linked to the app), and a mug that is not.
+    for (const [handle, title, skus] of [
+      ["ai-credits", "AI-kreditter", [["AI-CREDITS-5", 5900], ["AI-CREDITS-10", 11900]]],
+      ["mug", "Krus", [["MUG", 19900]]],
+    ] as [string, string, [string, number][]][]) {
+      await db().transaction(async (tx) => {
+        const [product] = await tx.execute<Row>(sql`
+          insert into commerce.products (store_id, handle, tax_code, status, delivery)
+          values (${storeId}::uuid, ${handle}, 'txcd_10103000', 'draft', 'digital') returning id
+        `);
+        await tx.execute(sql`insert into commerce.product_translations (store_id, product_id, locale, title) values (${storeId}::uuid, ${String(product.id)}::uuid, 'nb-NO', ${title})`);
+        await tx.execute(sql`insert into commerce.product_media (store_id, product_id, url) values (${storeId}::uuid, ${String(product.id)}::uuid, 'https://example.com/m.webp')`);
+        for (const [sku, price] of skus) {
+          const [variant] = await tx.execute<Row>(sql`
+            insert into commerce.product_variants (store_id, product_id, sku, delivery, options)
+            values (${storeId}::uuid, ${String(product.id)}::uuid, ${sku}, 'digital', ${JSON.stringify(skus.length > 1 ? { Beløp: sku } : {})}::jsonb)
+            returning id
+          `);
+          variants.set(sku, String(variant.id));
+          await tx.execute(sql`select commerce.set_price(${String(variant.id)}::uuid, 'NO', ${price})`);
+        }
+        await tx.execute(sql`update commerce.products set status = 'active' where id = ${String(product.id)}::uuid`);
+        if (handle === "ai-credits") creditsProduct = String(product.id);
+      });
+    }
+    await db().execute(sql`insert into commerce.plan_apps (store_id, product_id, app_id) values (${storeId}::uuid, ${creditsProduct}::uuid, ${appId}::uuid)`);
+  });
+
+  /** A cart of one-off lines, `[sku, quantity]`. */
+  async function oneOffCart(lines: [string, number][]): Promise<string> {
+    const [row] = await db().execute<Row>(sql`
+      insert into commerce.carts (store_id, market_code, currency, locale, expires_at)
+      values (${storeId}::uuid, 'NO', 'NOK', 'nb-NO', now() + interval '1 day') returning id
+    `);
+    for (const [sku, quantity] of lines) {
+      await db().execute(sql`
+        insert into commerce.cart_lines (store_id, cart_id, variant_id, quantity) values (${storeId}::uuid, ${String(row.id)}::uuid, ${variants.get(sku)!}::uuid, ${quantity})
+      `);
+    }
+    return String(row.id);
+  }
+
+  /** Places the cart's order and pays it: its payment captured, the order paid. */
+  async function buy(cartId: string): Promise<{ orderId: string; paymentId: string; totalMinor: number }> {
+    const result = await placeOrder({ storeId, market: no }, cartId, { digital: true }, { customerId });
+    if (!result.ok) throw new Error(result.problem);
+    const { orderId, totalMinor } = result.order;
+    await db().execute(sql`update commerce.orders set email = ${`kari-${run}@example.com`} where id = ${orderId}::uuid`);
+    const [payment] = await db().execute<Row>(sql`
+      insert into commerce.payments (store_id, order_id, provider, provider_reference, provider_account, amount_minor, currency, status)
+      values (${storeId}::uuid, ${orderId}::uuid, 'stripe', ${`pi_${orderId.slice(0, 8)}`}, ${accountId}, ${totalMinor}, 'NOK', 'captured')
+      returning id
+    `);
+    await db().execute(sql`update commerce.orders set status = 'paid' where id = ${orderId}::uuid`);
+    return { orderId, paymentId: String(payment.id), totalMinor };
+  }
+
+  it("tells the app when its product is paid for, with the app's reference from the cart, and no one else", async () => {
+    const cartId = await oneOffCart([["AI-CREDITS-5", 2], ["MUG", 1]]);
+    await apps.markCartForApp(storeId, cartId, { appId, ref });
+    const { orderId } = await buy(cartId);
+    const [order] = await db().execute<Row>(sql`select app_id, app_ref from commerce.orders where id = ${orderId}::uuid`);
+    expect(order).toMatchObject({ app_id: appId, app_ref: ref });
+    expect(await queued(endpointId)).toEqual([`purchase.paid:${orderId}`]);
+    expect((await queued(ownerEndpointId)).filter((q) => q.startsWith("purchase."))).toEqual([]);
+
+    const sent = await apps.purchaseForEndpoint(storeId, endpointId, orderId);
+    expect(sent?.purchase).toMatchObject({ id: orderId, ref, email: `kari-${run}@example.com`, currency: "NOK", refunded: 0 });
+    expect(sent?.purchase.paid_at).toEqual(expect.any(String));
+    // Only the app's product: the mug is the order's, not the app's.
+    expect(sent?.purchase.lines).toEqual([
+      expect.objectContaining({ product_id: creditsProduct, handle: "ai-credits", title: "AI-kreditter", sku: "AI-CREDITS-5", quantity: 2, total: 118 }),
+    ]);
+    expect(sent?.purchase.total).toBe(317);
+    // Another app sees neither the lines nor the reference.
+    const [other] = await db().execute<Row>(sql`insert into commerce.store_apps (store_id, name, app_url) values (${storeId}::uuid, 'Other', 'https://other.example.com') returning id`);
+    expect(await apps.purchaseFor(storeId, String(other.id), orderId)).toBeNull();
+    await db().execute(sql`delete from commerce.store_apps where id = ${String(other.id)}::uuid`);
+  });
+
+  it("tells the app of each refund that goes through, with what has been refunded so far", async () => {
+    await db().execute(sql`update commerce.integration_deliveries set status = 'delivered' where endpoint_id = ${endpointId}::uuid`);
+    const { orderId, paymentId, totalMinor } = await buy(await oneOffCart([["AI-CREDITS-10", 1]]));
+    expect((await queued(endpointId)).at(-1)).toBe(`purchase.paid:${orderId}`);
+    // Pending says nothing; succeeded does.
+    const [refund] = await db().execute<Row>(sql`
+      insert into commerce.refunds (store_id, payment_id, amount_minor, reason, provider_reference, status)
+      values (${storeId}::uuid, ${paymentId}::uuid, ${totalMinor}, 'Angret', ${`re_${orderId.slice(0, 8)}`}, 'pending') returning id
+    `);
+    expect((await queued(endpointId)).at(-1)).toBe(`purchase.paid:${orderId}`);
+    await db().execute(sql`update commerce.refunds set status = 'succeeded' where id = ${String(refund.id)}::uuid`);
+    expect((await queued(endpointId)).at(-1)).toBe(`purchase.refunded:${orderId}`);
+    expect((await apps.purchaseFor(storeId, appId, orderId))?.refunded).toBe(119);
+    // No reference without a hand-off: the app matches by email.
+    expect((await apps.purchaseFor(storeId, appId, orderId))?.ref).toBeNull();
+  });
+
+  it("says nothing of an order without the app's products, or of a product no longer linked", async () => {
+    await db().execute(sql`update commerce.integration_deliveries set status = 'delivered' where endpoint_id = ${endpointId}::uuid`);
+    const before = (await queued(endpointId)).length;
+    await buy(await oneOffCart([["MUG", 1]]));
+    await db().execute(sql`delete from commerce.plan_apps where app_id = ${appId}::uuid and product_id = ${creditsProduct}::uuid`);
+    await buy(await oneOffCart([["AI-CREDITS-5", 1]]));
+    expect(await queued(endpointId)).toHaveLength(before);
+  });
+});

@@ -30,8 +30,8 @@ import { editorProps } from "../editor-props";
 
 export const metadata: Metadata = { title: "Edit product" };
 
-/** Loaded only on a plan's page for an owner: every other product's page keeps out the card and its actions. */
-async function OwnApp(props: { store: Store; productId: string; lang: AdminLang }) {
+/** Loaded only on a product's page for an owner: a plan's connects the store's own app (D922), any other's links one (D923). */
+async function OwnApp(props: { store: Store; productId: string; lang: AdminLang; plan: boolean }) {
   const { OwnAppCard } = await import("@/components/admin/own-app-card");
   return <OwnAppCard {...props} />;
 }
@@ -79,10 +79,10 @@ export default async function EditProductPage({ params }: PageProps<"/admin/[sto
       <AdminTextScope texts={areaTexts(lang, { product: PRODUCT_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, canvaField: CANVA_FIELD_WORDS })}>
         <ProductEditor {...(await editorProps(store, context, lang))} productId={productId} initial={initial} fields={fields} insight={insight} />
       </AdminTextScope>
-      {/* A plan's own app (D922): owners only, read after the editor and never in its way. */}
-      {stored.kind === "plan" && memberCan(gated, "owner") && (
+      {/* The store's own app (D922, D923): owners only, read after the editor and never in its way. */}
+      {memberCan(gated, "owner") && (
         <Suspense fallback={null}>
-          <OwnApp store={store} productId={productId} lang={lang} />
+          <OwnApp store={store} productId={productId} lang={lang} plan={stored.kind === "plan"} />
         </Suspense>
       )}
       <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">

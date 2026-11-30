@@ -15,11 +15,14 @@ const fill = (text: string, values: Record<string, string>) => text.replace(/\{(
 /**
  * Under a plan's product, for an owner (D922): the store's own app the plan gives access in. Homer sees one thing to do: connect the app
  * (or, when the store has one, give access in it), and once linked, the app and whether its events arrive. Lisa finds the app's paths on
- * the store's domain, its other plans and *Remove* one step away.
+ * the store's domain, its other plans and *Remove* one step away. Under any other product (D923) it shows only where the store has an app:
+ * whether the app is told when the product is bought, and the one button to tell it; an app is connected under a plan.
  */
-export async function OwnAppCard({ store, productId, lang }: { store: Store; productId: string; lang: AdminLang }) {
-  const w = OWN_APP_WORDS[lang];
+export async function OwnAppCard({ store, productId, lang, plan = true }: { store: Store; productId: string; lang: AdminLang; plan?: boolean }) {
+  const words = OWN_APP_WORDS[lang];
+  const w = plan ? words : { ...words, ...words.product };
   const apps = await storeAppsOf(store.id);
+  if (!plan && apps.length === 0) return null;
   const linked = apps.filter((app) => app.products.some((p) => p.id === productId));
   const others = apps.filter((app) => !linked.includes(app));
   const main = store.markets[0] ?? store.allMarkets[0];
@@ -97,7 +100,7 @@ export async function OwnAppCard({ store, productId, lang }: { store: Store; pro
       ))}
 
       {linked.length === 0 &&
-        (others.length > 0 ? (
+        (others.length > 0 || !plan ? (
           <div className="flex flex-wrap gap-3">
             {others.map((app) => (
               <QuietActionForm key={app.id} action={linkOwnAppAction.bind(null, store.slug, productId, app.id, true)}>

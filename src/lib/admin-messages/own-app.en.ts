@@ -1,4 +1,4 @@
-/** A plan's own app (D922): the card under a plan's product that connects the store's own app, in English. */
+/** A plan's own app (D922): the card under a plan's product that connects the store's own app, and under a product bought once (D923), in English. */
 export const ownAppEn = {
   title: "Your own app",
   lead: "Give this plan's subscribers access in an app of your own. Kaizena Flow tells the app who has access and until when, and the app's buttons bring its users here to buy or change plan.",
@@ -26,6 +26,12 @@ export const ownAppEn = {
   linked: "This plan gives access in {app}.",
   linkTo: "Give access in {app}",
   unlink: "Stop giving access in {app}",
+  product: {
+    lead: "Tell an app of your own when this is bought, such as credits or an add-on for the app: it gets each purchase with the buyer's reference, and each refund.",
+    linked: "{app} is told when this is bought.",
+    linkTo: "Tell {app} when this is bought",
+    unlink: "Stop telling {app}",
+  },
   events: "Events",
   eventsOk: "Last sent {when}",
   eventsFailing: "Failing since {when}",

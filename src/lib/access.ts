@@ -1,6 +1,6 @@
 /**
  * Access in a store's own app (D922, D912 step 2): what a plan's subscriber may do in the app the plan is linked to, derived from the
- * subscription so the app never reads Flow's subscription states, and the paths of the store's own domains that belong to the app (the
+ * subscription so the app never reads Flow's subscription states; what was bought once of a product linked to the app (D923); and the paths of the store's own domains that belong to the app (the
  * signed hand-off is `access-handoff.ts`). Pure.
  */
 
@@ -39,6 +39,37 @@ export const ACCESS_SHAPE = z.object({
     .describe("The plan they are on; null when it is no longer a plan linked to this app."),
   started_at: when,
   updated_at: when,
+});
+
+/**
+ * A purchase as the store's own app gets it (D923): the `purchase` of purchase.paid and purchase.refunded, built when sent. Only the order's
+ * one-off lines of products linked to the app; amounts in the currency's units, as every payload's are.
+ */
+export const PURCHASE_SHAPE = z.object({
+  id: id.describe("The order's id: the same in every event about this purchase. Do the work once per order (paid) and per delivery id (refunded)."),
+  number: z.string().describe("The order's number, as the buyer sees it."),
+  ref: z.string().nullable().describe("The app's own reference for its user, from the signed hand-off; null when it was bought without one."),
+  email: z.string().describe("The buyer's email, as the order has it."),
+  currency: z.string().describe("ISO 4217, as the order was paid in."),
+  paid_at: when.nullable().describe("When it was paid."),
+  total: z.number().describe("The whole order's total, in the currency's units (199.5, not minor units)."),
+  refunded: z
+    .number()
+    .describe("What has been refunded of the whole order so far, in the currency's units; when the order holds only these lines, refunded ÷ total of each is taken back."),
+  lines: z
+    .array(
+      z.object({
+        id: id.describe("The order line's id."),
+        product_id: id,
+        handle: z.string(),
+        title: z.string(),
+        variant_id: id,
+        sku: z.string().nullable(),
+        quantity: z.int(),
+        total: z.number().describe("The line's total after discounts, in the currency's units."),
+      }),
+    )
+    .describe("The order's one-off lines of products linked to this app, nothing else it holds."),
 });
 
 export type AccessFacts = {

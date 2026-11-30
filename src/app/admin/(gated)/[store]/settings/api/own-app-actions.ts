@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 
 import { OWN_APP_WORDS } from "@/lib/admin-words/own-app";
 import { storeAction } from "@/server/store-action";
-import { connectOwnApp, linkPlan, removeOwnApp, setAppPaths } from "@/server/store-apps";
+import { connectOwnApp, linkProduct, removeOwnApp, setAppPaths } from "@/server/store-apps";
 
 /**
  * A plan's own app (D922): the card under a plan's product, beside the store's other tokens and endpoints (Apps and API) because it makes
@@ -46,7 +46,7 @@ export async function ownAppShownAction(storeSlug: string): Promise<Refusal | vo
 
 export async function linkOwnAppAction(storeSlug: string, productId: string, appId: string, on: boolean): Promise<Refusal | void> {
   return storeAction({ store: storeSlug, key: "owner", action: "own_app.link", answer: (message): Refusal | void => refused(message) }, async (owner, lang): Promise<Refusal | void> => {
-    if (!(await linkPlan(owner, appId, productId, on))) return refused(OWN_APP_WORDS[lang].problems.gone);
+    if (!(await linkProduct(owner, appId, productId, on))) return refused(OWN_APP_WORDS[lang].problems.gone);
     refresh();
   });
 }

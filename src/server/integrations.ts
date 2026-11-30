@@ -9,6 +9,7 @@ import {
   isAccessEvent,
   isAppEvent,
   isEvent,
+  isPurchaseEvent,
   isServiceEventOf,
   webhookHint,
   type IntegrationEvent,
@@ -1072,10 +1073,12 @@ export async function endpointPayload(
   const data =
     delivery.event === "test"
       ? { test: true, order: await testOrder(store) }
-      : // Access (D922) is built for the endpoint's own app: which plans and which app's reference it may see.
+      : // Access (D922) and purchases (D923) are built for the endpoint's own app: which plans, lines and app's reference it may see.
         isAccessEvent(delivery.event)
         ? delivery.subjectId && (await (await import("./store-apps")).accessForEndpoint(store.id, delivery.endpointId ?? null, delivery.subjectId))
-        : await subjectData(store, delivery.event, delivery.subjectId);
+        : isPurchaseEvent(delivery.event)
+          ? delivery.subjectId && (await (await import("./store-apps")).purchaseForEndpoint(store.id, delivery.endpointId ?? null, delivery.subjectId))
+          : await subjectData(store, delivery.event, delivery.subjectId);
   if (!data) return null;
   return { id: delivery.id, topic: delivery.event, version: PAYLOAD_VERSION, store: { slug: store.slug, name: store.name }, created_at: delivery.createdAt, data };
 }

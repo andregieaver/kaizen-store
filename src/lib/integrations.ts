@@ -276,6 +276,26 @@ export const ACCESS_EVENTS: { id: AccessEvent; label: string; hint: string }[] =
 ];
 export const isAccessEvent = (value: string): value is AccessEvent => ACCESS_EVENTS.some((e) => e.id === value);
 
+/**
+ * What a store's own app is sent about the one-off products linked to it (D923): never an owner's endpoint, a service, a workflow or an
+ * installed app; only the endpoint of an app a product names, for orders holding it. Queued by the database (`commerce.queue_purchase_event()`)
+ * as the order is paid and as a refund of it goes through; each carries the purchase as it is when it is sent.
+ */
+export type PurchaseEvent = "purchase.paid" | "purchase.refunded";
+export const PURCHASE_EVENTS: { id: PurchaseEvent; label: string; hint: string }[] = [
+  {
+    id: "purchase.paid",
+    label: "Purchase paid",
+    hint: "An order holding products linked to the app was paid: its lines of those products, the buyer's email and the app's reference for them.",
+  },
+  {
+    id: "purchase.refunded",
+    label: "Purchase refunded",
+    hint: "A refund of such an order went through: the order as it stands, with what has been refunded of it so far.",
+  },
+];
+export const isPurchaseEvent = (value: string): value is PurchaseEvent => PURCHASE_EVENTS.some((e) => e.id === value);
+
 /** The events of D354 go to an owner's own endpoints only: Zapier, Make and Slack get the events they always had. */
 const ENDPOINT_ONLY: ReadonlySet<IntegrationEvent> = new Set([
   "return.requested",

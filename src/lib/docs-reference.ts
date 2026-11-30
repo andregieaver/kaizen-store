@@ -50,6 +50,7 @@ export const SUBJECT_AREAS: Record<WebhookSubjectName, DocArea> = {
   customer: "customers",
   subscription: "orders",
   access: "orders",
+  purchase: "orders",
   support: "customers",
   return: "returns",
   withdrawal: "returns",

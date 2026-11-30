@@ -8,7 +8,8 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { accessOf, appOrigin, appPathsOf } from "@/lib/access";
 import { handoffParts, handoffValid, type HandoffInput } from "@/lib/access-handoff";
-import { ACCESS_EVENTS } from "@/lib/integrations";
+import { ACCESS_EVENTS, PURCHASE_EVENTS } from "@/lib/integrations";
+import { minorUnitDigits } from "@/lib/money";
 import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 import { checkEndpointUrl } from "@/lib/webhook-signature";
 import type { WebhookSubject } from "@/lib/webhook-topics";
@@ -32,7 +33,8 @@ import { col, typedRow, typedRows } from "./typed-rows";
 /** Most own apps a store keeps. */
 export const STORE_APPS_MAX = 5;
 
-const ACCESS_TOPICS = ACCESS_EVENTS.map((e) => e.id);
+/** What an app's endpoint is sent: access to its plans (D922) and purchases of its products (D923). */
+const APP_TOPICS = [...ACCESS_EVENTS, ...PURCHASE_EVENTS].map((e) => e.id);
 
 export type StoreApp = {
   id: string;
@@ -108,6 +110,14 @@ async function isPlan(storeId: string, productId: string): Promise<boolean> {
   return row?.ok === true;
 }
 
+async function isProduct(storeId: string, productId: string): Promise<boolean> {
+  const row = await typedRow(
+    z.object({ ok: col.bool }),
+    sql`select exists (select 1 from commerce.products where store_id = ${storeId}::uuid and id = ${productId}::uuid) as ok`,
+  );
+  return row?.ok === true;
+}
+
 /**
  * *Connect your own app* under a plan: the app's name, its address (an https origin, where *Open {app}* goes and where the store's own
  * domains send its paths), and its events address. Answers the signing secret and the token, each shown once and never again.
@@ -151,7 +161,7 @@ export async function connectOwnApp(
     await tx.execute(sql`
       insert into commerce.webhook_endpoints (store_id, name, url_encrypted, hint, secret_encrypted, topics, store_app_id, created_by)
       values (${storeId}::uuid, ${name}, ${encryptSecret(events.url, key)}, ${events.hint}, ${encryptSecret(secret, key)},
-        ${`{${ACCESS_TOPICS.join(",")}}`}::text[], ${app.id}::uuid, ${member.account.id}::uuid)
+        ${`{${APP_TOPICS.join(",")}}`}::text[], ${app.id}::uuid, ${member.account.id}::uuid)
     `);
     await tx.execute(sql`insert into commerce.plan_apps (store_id, product_id, app_id) values (${storeId}::uuid, ${input.productId}::uuid, ${app.id}::uuid)`);
     return app.id;
@@ -160,12 +170,15 @@ export async function connectOwnApp(
   return { ok: true, id, secret, token: token.token };
 }
 
-/** Links a plan to one of the store's own apps, or takes the link away; its subscribers' access is the app's from the next change on. */
-export async function linkPlan(member: Membership, appId: string, productId: string, on: boolean): Promise<boolean> {
+/**
+ * Links a product to one of the store's own apps, or takes the link away: a plan's subscribers' access is the app's from the next change on
+ * (D922), and an order of the product bought once is told to the app from its payment on (D923).
+ */
+export async function linkProduct(member: Membership, appId: string, productId: string, on: boolean): Promise<boolean> {
   if (!memberCan(member, "owner")) return false;
   const storeId = member.store.id;
   if (on) {
-    if (!(await isPlan(storeId, productId))) return false;
+    if (!(await isProduct(storeId, productId))) return false;
     const rows = await db().execute(sql`
       insert into commerce.plan_apps (store_id, product_id, app_id)
       select ${storeId}::uuid, ${productId}::uuid, a.id from commerce.store_apps a where a.store_id = ${storeId}::uuid and a.id = ${appId}::uuid
@@ -337,6 +350,102 @@ export async function accessForEndpoint(storeId: string, endpointId: string | nu
   if (!app) return null;
   const access = await accessFor(storeId, app.app, subscriptionId);
   return access && { access };
+}
+
+const PURCHASE_ROW = z.object({
+  id: col.uuid,
+  number: col.text,
+  app_id: col.uuid.nullable(),
+  app_ref: col.textOrNull,
+  email: col.text,
+  currency: col.currency,
+  paid_at: col.timestamp.nullable(),
+  total_minor: col.minor,
+  refunded_minor: col.minor,
+  lines: z.array(
+    z.object({
+      id: z.guid(),
+      product_id: z.guid(),
+      handle: z.string(),
+      title: z.string(),
+      variant_id: z.guid(),
+      sku: z.string().nullable(),
+      quantity: z.number().int(),
+      total_minor: z.coerce.number(),
+    }),
+  ),
+});
+
+/**
+ * One order as an app sees it (D923): its one-off lines of products linked to the app, what has been refunded of it, and the app's reference
+ * only when the order carries this app's. Null when the order holds none of the app's products.
+ */
+export async function purchaseFor(storeId: string, appId: string, orderId: string): Promise<WebhookSubject<"purchase"> | null> {
+  const row = await typedRow(
+    PURCHASE_ROW,
+    sql`
+      select o.id, o.number, o.app_id, o.app_ref, o.email, trim(o.currency) as currency, o.total_minor,
+        -- When it was paid: the order's own record of it, else its first captured payment.
+        coalesce(
+          (select min(e.created_at) from commerce.order_events e where e.store_id = o.store_id and e.order_id = o.id and e.type = 'order.paid'),
+          (select min(p.created_at) from commerce.payments p where p.store_id = o.store_id and p.order_id = o.id and p.status = 'captured')
+        ) as paid_at,
+        coalesce((
+          select sum(r.amount_minor) from commerce.refunds r join commerce.payments p on p.store_id = r.store_id and p.id = r.payment_id
+          where p.store_id = o.store_id and p.order_id = o.id and r.status = 'succeeded' and r.kind in ('money', 'store_credit')
+        ), 0) as refunded_minor,
+        coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'id', l.id, 'product_id', p.id, 'handle', p.handle, 'variant_id', v.id, 'sku', l.sku, 'quantity', l.quantity, 'total_minor', l.total_minor,
+            -- The product's name in the order's language, else its first; the line's own title when it has none.
+            'title', coalesce((select t.title from commerce.product_translations t where t.store_id = p.store_id and t.product_id = p.id
+              order by (t.locale = o.locale) desc, t.locale limit 1), l.title)
+          ) order by l.id)
+          from commerce.order_lines l
+          join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
+          join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
+          join commerce.plan_apps pa on pa.store_id = p.store_id and pa.product_id = p.id and pa.app_id = ${appId}::uuid
+          where l.store_id = o.store_id and l.order_id = o.id and l.selling_plan_id is null
+        ), '[]'::jsonb) as lines
+      from commerce.orders o
+      where o.store_id = ${storeId}::uuid and o.id = ${orderId}::uuid
+    `,
+  );
+  if (!row || row.lines.length === 0) return null;
+  const units = (minor: number) => minor / 10 ** minorUnitDigits(row.currency);
+  return {
+    id: row.id,
+    number: row.number,
+    // The reference is the app's that gave it: another app linked to a product of the same order never sees it.
+    ref: row.app_id === appId ? row.app_ref : null,
+    email: row.email,
+    currency: row.currency,
+    paid_at: iso(row.paid_at),
+    total: units(row.total_minor),
+    refunded: units(row.refunded_minor),
+    lines: row.lines.map((l) => ({
+      id: l.id,
+      product_id: l.product_id,
+      handle: l.handle,
+      title: l.title,
+      variant_id: l.variant_id,
+      sku: l.sku,
+      quantity: l.quantity,
+      total: units(l.total_minor),
+    })),
+  };
+}
+
+/** The purchase an event to an endpoint of the store's own app carries: the endpoint's app decides which lines and reference it may see. */
+export async function purchaseForEndpoint(storeId: string, endpointId: string | null, orderId: string): Promise<{ purchase: WebhookSubject<"purchase"> } | null> {
+  if (!endpointId) return null;
+  const app = await typedRow(
+    z.object({ app: col.uuid }),
+    sql`select store_app_id as app from commerce.webhook_endpoints where store_id = ${storeId}::uuid and id = ${endpointId}::uuid and store_app_id is not null`,
+  );
+  if (!app) return null;
+  const purchase = await purchaseFor(storeId, app.app, orderId);
+  return purchase && { purchase };
 }
 
 /** The store's own app a token reads access for (its `token_id`); null for any other token. */

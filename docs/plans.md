@@ -76,6 +76,8 @@ What the owner asked for: "the ability to approve access to a store owner's own 
   app* under a plan makes `store_apps`, its endpoint (`webhook_endpoints.store_app_id`) and an `access:read` token; the hand-off address
   is the store's `/from-app`, and the app's paths on the store's own domains (`store_apps.app_paths`) go to its address. A third party's
   app asking `access:read` through OAuth is still to come.
+- **Bought once (D923):** a product that is not a plan, linked to the same app, sends it `purchase.paid` and `purchase.refunded` (credits,
+  an add-on bought once); the hand-off to a product's page goes there even for someone with a plan.
 
 ## Not done
 

@@ -8,13 +8,22 @@ areas: [api, webhooks, mcp]
 features: []
 plans: []
 order: 1000
-checked: 2026-11-29
-sources: [D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922]
+checked: 2026-11-30
+sources: [D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923]
 ---
 
 Every change to a published contract gets a version here, newest first: the Admin API (`/api/admin/v1/openapi.json`), the storefront API
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
+
+## 1.76 — 2026-11-30
+
+Purchases in a store's own app (D923). Any product, not only a plan, can be linked to the app, and an order holding one-off lines of a
+linked product sends the app's endpoint the new webhook topics `purchase.paid`, when the order is paid, and `purchase.refunded`, when a
+refund of it goes through. Each carries the `purchase`: the order's id and number, the app's own reference for the buyer from the signed
+hand-off (else null), their email, the currency, when it was paid, the order's `total`, what has been `refunded` so far, and only its
+`lines` of the app's products (product, variant, SKU, quantity, total). Lines bought on a selling plan stay access (`access.*`). They go to
+the app a product is linked to and to no one else.
 
 ## 1.75 — 2026-11-29
 

@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, db } from "@/db/client";
-import { ACCESS_EVENTS, APP_EVENTS, EVENTS } from "@/lib/integrations";
+import { ACCESS_EVENTS, APP_EVENTS, EVENTS, PURCHASE_EVENTS } from "@/lib/integrations";
 import { PAYLOAD_VERSION } from "@/lib/webhook-signature";
 import { WEBHOOK_TEST_DATA, WEBHOOK_TOPICS, webhookEnvelope } from "@/lib/webhook-topics";
 import { z } from "zod";
@@ -34,7 +34,7 @@ const { newStore, pay, place, variantId } = await import("./inventory-test-suppo
 
 let store: Awaited<ReturnType<typeof newStore>>;
 const subjects: Partial<Record<string, string | null>> = {};
-/** The store's own app's endpoint the access topics are built for (D922). */
+/** The store's own app's endpoint the access and purchase topics are built for (D922, D923). */
 let accessEndpoint = "";
 const SKU = "DEMO-MUG-WHITE";
 
@@ -81,10 +81,19 @@ beforeAll(async () => {
   `);
   const [appEndpoint] = await db().execute<Row>(sql`
     insert into commerce.webhook_endpoints (store_id, name, url_encrypted, hint, secret_encrypted, topics, store_app_id)
-    values (${store.storeId}::uuid, 'Topics app', 'sealed', 'app.example.com/…', 'sealed', '{access.granted,access.changed,access.ended}', ${String(app.id)}::uuid)
+    values (${store.storeId}::uuid, 'Topics app', 'sealed', 'app.example.com/…', 'sealed', '{access.granted,access.changed,access.ended,purchase.paid,purchase.refunded}', ${String(app.id)}::uuid)
     returning id
   `);
   accessEndpoint = String(appEndpoint.id);
+  // A purchase in the store's own app (D923): the same order, its products bought once linked to the app.
+  subjects.purchase = order.orderId;
+  await db().execute(sql`
+    insert into commerce.plan_apps (store_id, product_id, app_id)
+    select distinct l.store_id, v.product_id, ${String(app.id)}::uuid
+    from commerce.order_lines l join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
+    where l.store_id = ${store.storeId}::uuid and l.order_id = ${order.orderId}::uuid and l.selling_plan_id is null
+    on conflict do nothing
+  `);
 
   // A confirmed withdrawal as the database would hold it, written with the triggers off (its lines and steps are the withdrawals' own tests').
   subjects.withdrawal = await db().transaction(async (tx) => {
@@ -316,7 +325,7 @@ async function buyerReview(orderId: string): Promise<string> {
 
 describe("every webhook topic's payload (D438)", () => {
   it("is built in its topic's shape, under the envelope an endpoint gets", async () => {
-    expect(WEBHOOK_TOPICS.map((t) => t.id)).toEqual([...EVENTS, ...APP_EVENTS, ...ACCESS_EVENTS].map((e) => e.id));
+    expect(WEBHOOK_TOPICS.map((t) => t.id)).toEqual([...EVENTS, ...APP_EVENTS, ...ACCESS_EVENTS, ...PURCHASE_EVENTS].map((e) => e.id));
     for (const topic of WEBHOOK_TOPICS) {
       const subjectId = subjects[topic.subject];
       expect(subjectId, `${topic.id}: no ${topic.subject} was made`).not.toBeUndefined();
@@ -325,7 +334,7 @@ describe("every webhook topic's payload (D438)", () => {
         event: topic.id,
         subjectId: subjectId ?? null,
         createdAt: new Date().toISOString(),
-        endpointId: topic.subject === "access" ? accessEndpoint : null,
+        endpointId: topic.subject === "access" || topic.subject === "purchase" ? accessEndpoint : null,
       });
       expect(payload, topic.id).not.toBeNull();
       const checked = webhookEnvelope(z.literal(topic.id), topic.data).safeParse(payload);

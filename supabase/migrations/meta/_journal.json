@@ -1765,6 +1765,13 @@
       "when": 1795969238190,
       "tag": "20261129162038_access_events",
       "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1796040639546,
+      "tag": "20261130121039_purchase_events",
+      "breakpoints": true
     }
   ]
 }

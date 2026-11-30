@@ -130,6 +130,10 @@ export async function addToCart(
     const cartId = await readCartId(input.shop);
     const ref = formData.get("ref");
     if (cartId) await rememberAffiliate(input.shop, cartId, typeof ref === "string" ? ref.slice(0, 32) : null);
+    // Sent here by the store's own app (D922, D923): the cart carries the app's reference for its user into the order, so what is bought of
+    // a product linked to the app is told to it as theirs.
+    const handoff = cartId ? await (await import("@/server/app-handoff")).rememberedHandoff(input.shop.storeId) : null;
+    if (cartId && handoff) await (await import("@/server/store-apps")).markCartForApp(input.shop.storeId, cartId, handoff);
     // An enrolled visitor's cart (D148): tied to them so the order that follows counts in the test they were shown.
     if (cartId) await recordExperimentCart(input.shop.storeId, cartId, "cart");
     // A product opened from a recommendation (D139) is remembered with the cart, so the order that follows counts towards it.

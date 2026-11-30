@@ -2,8 +2,18 @@ import { z } from "zod";
 
 import { ACTIVITY_KINDS } from "./activities";
 import { DISCOUNT_KINDS } from "./discounts";
-import { ACCESS_SHAPE } from "./access";
-import { ACCESS_EVENTS, APP_EVENTS, EVENTS, isServiceEvent, type AccessEvent, type AppEvent, type IntegrationEvent } from "./integrations";
+import { ACCESS_SHAPE, PURCHASE_SHAPE } from "./access";
+import {
+  ACCESS_EVENTS,
+  APP_EVENTS,
+  EVENTS,
+  isServiceEvent,
+  PURCHASE_EVENTS,
+  type AccessEvent,
+  type AppEvent,
+  type IntegrationEvent,
+  type PurchaseEvent,
+} from "./integrations";
 import { LEAD_KINDS, LEAD_SOURCES } from "./leads";
 import { SUBSCRIBE_SOURCES, SUBSCRIBER_STATUSES, UNSUBSCRIBE_SOURCES } from "./marketing-consent";
 import { DELIVERIES, PRODUCT_KINDS } from "./product-input";
@@ -518,6 +528,8 @@ export const WEBHOOK_SUBJECTS = {
   }),
   // A subscriber's access to a plan linked to the store's own app (D922): what access.* are about, as it is when sent.
   access: ACCESS_SHAPE,
+  // What was bought once of products linked to the store's own app (D923): what purchase.* are about, as it is when sent.
+  purchase: PURCHASE_SHAPE,
 } as const;
 
 export type WebhookSubjectName = keyof typeof WEBHOOK_SUBJECTS;
@@ -525,7 +537,7 @@ export type WebhookSubjectName = keyof typeof WEBHOOK_SUBJECTS;
 export type WebhookSubject<S extends WebhookSubjectName> = z.input<(typeof WEBHOOK_SUBJECTS)[S]>;
 
 /** The subject each topic is about. */
-const SUBJECT_OF: Record<IntegrationEvent | AppEvent | AccessEvent, WebhookSubjectName> = {
+const SUBJECT_OF: Record<IntegrationEvent | AppEvent | AccessEvent | PurchaseEvent, WebhookSubjectName> = {
   "order.paid": "order",
   "order.sent": "order",
   "order.cancelled": "order",
@@ -596,6 +608,8 @@ const SUBJECT_OF: Record<IntegrationEvent | AppEvent | AccessEvent, WebhookSubje
   "access.granted": "access",
   "access.changed": "access",
   "access.ended": "access",
+  "purchase.paid": "purchase",
+  "purchase.refunded": "purchase",
 };
 
 /**
@@ -644,7 +658,7 @@ export const SUBJECT_READ_AREA: Partial<Record<WebhookSubjectName, string>> = {
 export type WebhookReceiver = "services" | "endpoints" | "apps";
 
 export type WebhookTopic = {
-  id: IntegrationEvent | AppEvent | AccessEvent;
+  id: IntegrationEvent | AppEvent | AccessEvent | PurchaseEvent;
   title: string;
   description: string;
   receivers: WebhookReceiver[];
@@ -664,7 +678,7 @@ export const WEBHOOK_TOPICS: WebhookTopic[] = [
     subject: SUBJECT_OF[event.id],
     data: dataOf(SUBJECT_OF[event.id]),
   })),
-  ...[...APP_EVENTS, ...ACCESS_EVENTS].map((event): WebhookTopic => ({
+  ...[...APP_EVENTS, ...ACCESS_EVENTS, ...PURCHASE_EVENTS].map((event): WebhookTopic => ({
     id: event.id,
     title: event.label,
     description: event.hint,

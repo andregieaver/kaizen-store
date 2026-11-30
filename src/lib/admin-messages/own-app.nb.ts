@@ -28,6 +28,12 @@ export const ownAppNb: OwnAppMessages = {
   linked: "Denne planen gir tilgang i {app}.",
   linkTo: "Gi tilgang i {app}",
   unlink: "Slutt å gi tilgang i {app}",
+  product: {
+    lead: "Si fra til en app du eier selv når dette kjøpes, for eksempel kreditter eller et tillegg til appen: den får hvert kjøp med kjøperens referanse, og hver refusjon.",
+    linked: "{app} får beskjed når dette kjøpes.",
+    linkTo: "Si fra til {app} når dette kjøpes",
+    unlink: "Slutt å si fra til {app}",
+  },
   events: "Hendelser",
   eventsOk: "Sist sendt {when}",
   eventsFailing: "Feiler siden {when}",

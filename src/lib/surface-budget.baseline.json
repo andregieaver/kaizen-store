@@ -27,7 +27,7 @@
   "hot": {
     "orders": {
       "indexes": 33,
-      "triggers": 28
+      "triggers": 29
     },
     "order_lines": {
       "indexes": 8,
@@ -970,6 +970,12 @@
       "from": 599,
       "to": 601,
       "decision": "D922"
+    },
+    {
+      "count": "hot.orders.triggers",
+      "from": 28,
+      "to": 29,
+      "decision": "D923"
     }
   ]
 }
