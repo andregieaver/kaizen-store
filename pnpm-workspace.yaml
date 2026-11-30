@@ -31,6 +31,11 @@ overrides:
 # Move up once the events route no longer needs that header, or a release keeps it.
 patchedDependencies:
   next: patches/next.patch
+  # jszip 3.10.2 (its latest, under mammoth, which reads a Word file for the knowledge base) keeps a new Buffer() fallback for Nodes
+  # without Buffer.from; bundled into the server, a call there would make Node write DEP0005 (incident 14e4ba3d). The patch calls
+  # Buffer.from and Buffer.alloc alone, as it already did on every Node we run. Drop it once a release of jszip no longer calls
+  # new Buffer() (src/lib/deprecated-node-apis.scan.test.ts fails while it does).
+  jszip: patches/jszip.patch
   # web-push 3.6.7 (its latest) reads a device's address with url.parse(), which Node deprecates (DEP0169) and warns about at each
   # cold start that sends a push (incident 1d8e0e66); the patch reads it with the WHATWG URL instead, the same origin, host and path.
   # Drop it once a release of web-push no longer calls url.parse() (src/lib/push.test.ts fails while it does).

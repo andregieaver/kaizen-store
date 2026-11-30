@@ -1,0 +1,39 @@
+diff --git a/lib/nodejsUtils.js b/lib/nodejsUtils.js
+index 6d9b3c3fc6335ee8273a69793ad84e8194b629b8..fc6347400a12ba0bc0e8f681391fbb992022abe2 100644
+--- a/lib/nodejsUtils.js
++++ b/lib/nodejsUtils.js
+@@ -14,16 +14,10 @@ module.exports = {
+      * @return {Buffer} a new Buffer.
+      */
+     newBufferFrom: function(data, encoding) {
+-        if (Buffer.from && Buffer.from !== Uint8Array.from) {
+-            return Buffer.from(data, encoding);
+-        } else {
+-            if (typeof data === "number") {
+-                // Safeguard for old Node.js versions. On newer versions,
+-                // Buffer.from(number) / Buffer(number, encoding) already throw.
+-                throw new Error("The \"data\" argument must not be a number");
+-            }
+-            return new Buffer(data, encoding);
++        if (typeof data === "number") {
++            throw new Error("The \"data\" argument must not be a number");
+         }
++        return Buffer.from(data, encoding);
+     },
+     /**
+      * Create a new nodejs Buffer with the specified size.
+@@ -31,13 +25,7 @@ module.exports = {
+      * @return {Buffer} a new Buffer.
+      */
+     allocBuffer: function (size) {
+-        if (Buffer.alloc) {
+-            return Buffer.alloc(size);
+-        } else {
+-            var buf = new Buffer(size);
+-            buf.fill(0);
+-            return buf;
+-        }
++        return Buffer.alloc(size);
+     },
+     /**
+      * Find out if an object is a Buffer.
