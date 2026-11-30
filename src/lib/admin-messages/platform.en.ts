@@ -234,7 +234,7 @@ export const platformEn = {
     description:
       "What stores pay Kaizena Flow: a price per month or year (excluding VAT; Norwegian stores are charged 25 % MVA on top) and a fee on each of their sales. Saving copies the plan to Stripe. A changed price applies to new subscriptions; stores on the old price keep it until you move them.",
     sayIncludes: "Say what each plan includes",
-    synced: "Plans are up to date in Stripe.",
+    synced: "Up to date in Stripe.",
     sync: "Sync to Stripe",
     needsKeys: "Needs Kaizena Flow's Stripe keys",
     inStripeCount: "{n} of {total} plans in Stripe ({mode})",
@@ -1387,7 +1387,7 @@ export const platformEn = {
     planSavedAndUpdatedIn: "Plan saved and updated in Stripe.",
     planCreatedInKaizenaFlow: "Plan created in Kaizena Flow and Stripe.",
     kaizenaFlowsStripeKeysAre: "Kaizena Flow's Stripe keys are not set.",
-    plansAreUpToDate: "Plans are up to date in Stripe.",
+    plansAreUpToDate: "Up to date in Stripe.",
     chooseAPlanAndPrice: "Choose a plan and price.",
     aFreeTrialIsBetween: "A free trial is between 0 and 730 days.",
     planSavedStripeEmailsThe:

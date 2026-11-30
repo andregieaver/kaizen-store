@@ -25,6 +25,8 @@ import { BILLING_WORDS } from "@/lib/admin-words/billing";
 import { PLATFORM_WORDS } from "@/lib/admin-words/platform";
 
 export const metadata: Metadata = { title: "Plans" };
+// Sync to Stripe makes each plan's, extension's and bundle's product and prices in turn: about a hundred calls the first time in a mode.
+export const maxDuration = 300;
 
 const control = "min-h-10 rounded-md border border-line bg-card px-3 font-normal";
 type W = PlatformMessages["plans"];

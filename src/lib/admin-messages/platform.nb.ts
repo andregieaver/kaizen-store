@@ -231,7 +231,7 @@ export const platformNb: PlatformMessages = {
     description:
       "Det butikkene betaler Kaizena Flow: en pris per måned eller år (uten merverdiavgift; norske butikker belastes 25 % merverdiavgift i tillegg) og et gebyr på hvert salg. Å lagre kopierer abonnementet til Stripe. En endret pris gjelder nye abonnementer; butikker på den gamle prisen beholder den til du flytter dem.",
     sayIncludes: "Si hva hvert abonnement inneholder",
-    synced: "Abonnementene er oppdatert i Stripe.",
+    synced: "Oppdatert i Stripe.",
     sync: "Synkroniser med Stripe",
     needsKeys: "Trenger Kaizena Flows Stripe-nøkler",
     inStripeCount: "{n} av {total} abonnementer i Stripe ({mode})",
@@ -1375,7 +1375,7 @@ export const platformNb: PlatformMessages = {
     planCreatedInKaizenaFlow:
       "Abonnementet er opprettet i Kaizena Flow og Stripe.",
     kaizenaFlowsStripeKeysAre: "Kaizena Flows Stripe-nøkler er ikke satt.",
-    plansAreUpToDate: "Abonnementene er oppdatert i Stripe.",
+    plansAreUpToDate: "Oppdatert i Stripe.",
     chooseAPlanAndPrice: "Velg abonnement og pris.",
     aFreeTrialIsBetween: "En gratis prøveperiode er mellom 0 og 730 dager.",
     planSavedStripeEmailsThe:

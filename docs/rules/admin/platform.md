@@ -325,7 +325,9 @@ under *What the router fetches ahead*.
 - Plans and billing (`src/server/billing.ts`, decision D18): `plans` and
   `plan_prices` (never edited in place: a new amount is a new row) are
   copied to Stripe by `syncPlans(mode)`, which records Stripe ids in
-  `stripe_sync`. `assignPlan()` creates a `send_invoice` subscription on
+  `stripe_sync`. Platform → Plans → *Sync to Stripe* (`syncPlansAction()`) runs it and `syncExtensions(mode)` in every mode with keys, so
+  one press after new live keys puts the whole price list in Stripe before the first owner pays (the page allows 300 seconds).
+  `assignPlan()` creates a `send_invoice` subscription on
   Kaizen's account with the store's connected account as `customer_account`;
   `applySubscription()` (from actions and `/api/stripe/billing/{mode}`) keeps
   `store_billing` current. Checkout takes `storeFeeBps()`: the store's own

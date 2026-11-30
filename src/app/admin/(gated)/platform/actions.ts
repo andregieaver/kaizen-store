@@ -12,7 +12,7 @@ import { parsePrice } from "@/lib/product-input";
 import { seoFromForm } from "@/lib/seo";
 import { designLookChoice } from "@/lib/design-presets";
 import { siteUrl } from "@/lib/site";
-import { assignAccountPlan, billedAccountOf, cancelAccountPlan } from "@/server/account-billing";
+import { assignAccountPlan, billedAccountOf, cancelAccountPlan, syncExtensions } from "@/server/account-billing";
 import { requireAccount, requirePlatform, type Account } from "@/server/auth";
 import {
   applyPlanDiscount,
@@ -220,15 +220,20 @@ export async function savePlanAction(
   return { status: "ok", messages: [result.note ?? (planId ? (await said()).planSavedAndUpdatedIn : (await said()).planCreatedInKaizenaFlow)] };
 }
 
-/** Copies every plan to Stripe again, e.g. after a failure or new keys. */
+/**
+ * Copies every plan, extension and bundle to Stripe again, e.g. after a failure or new keys. With new live keys this is the press that
+ * puts the whole price list in live Stripe before the first owner pays, rather than inside their *Choose plan* (`resolveItems()` still
+ * syncs what is missing then, as a last resort).
+ */
 export async function syncPlansAction(): Promise<FormState> {
   await requirePlatform("plans");
   const problems: string[] = [];
   const modes = platformModes();
   if (modes.length === 0) return { status: "error", messages: [(await said()).kaizenaFlowsStripeKeysAre] };
   for (const mode of modes) {
-    const result = await syncPlans(mode);
-    if (!result.ok) problems.push(...result.problems.map((p) => `${mode}: ${p}`));
+    for (const result of [await syncPlans(mode), await syncExtensions(mode)]) {
+      if (!result.ok) problems.push(...result.problems.map((p) => `${mode}: ${p}`));
+    }
   }
   refresh();
   return problems.length > 0
