@@ -22,6 +22,9 @@ patchedDependencies:
   next:
     hash: 9d7a8145e233988144d12c30a38c140f8c1afe90b80759a44753f66e90fa6cf2
     path: patches/next.patch
+  seek-bzip:
+    hash: 80f2f23864a9adda12e883cdc4203180a4cefd8a39da93d296a46c92b4cb6e27
+    path: patches/seek-bzip.patch
   web-push:
     hash: fd73a1e893f1cba8f5e4473d7d483cb0b1f90c45175409ce3b06afaec4c08ef7
     path: patches/web-push.patch
@@ -209,7 +212,7 @@ importers:
         version: 2.18.2
       seek-bzip:
         specifier: 2.0.0
-        version: 2.0.0
+        version: 2.0.0(patch_hash=80f2f23864a9adda12e883cdc4203180a4cefd8a39da93d296a46c92b4cb6e27)
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
@@ -7851,7 +7854,7 @@ snapshots:
 
   scheduler@0.28.0: {}
 
-  seek-bzip@2.0.0:
+  seek-bzip@2.0.0(patch_hash=80f2f23864a9adda12e883cdc4203180a4cefd8a39da93d296a46c92b4cb6e27):
     dependencies:
       commander: 6.2.1
 
