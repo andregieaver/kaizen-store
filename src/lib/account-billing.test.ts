@@ -46,6 +46,16 @@ describe("itemChanges", () => {
     ]);
     expect(itemChanges(running, ["price_basic", "price_work"])).toEqual([]);
   });
+
+  it("gives an added item the account's VAT, so a Norwegian account pays MVA on a plan it moves to (30 November 2026)", () => {
+    const running = [{ id: "si_plan", price: "price_basic" }];
+    expect(itemChanges(running, ["price_grow"], ["txr_mva"])).toEqual([
+      { id: "si_plan", deleted: true },
+      { price: "price_grow", tax_rates: ["txr_mva"] },
+    ]);
+    // A kept item keeps its own rates: nothing is sent for it.
+    expect(itemChanges(running, ["price_basic"], ["txr_mva"])).toEqual([]);
+  });
 });
 
 describe("endedExtensions", () => {

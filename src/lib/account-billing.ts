@@ -53,7 +53,12 @@ export type RunningItem = { id: string; price: string };
  * Stripe's item changes that turn a running subscription's items into the wanted Stripe prices: an item already billing a wanted price is
  * kept as it is (no new proration), each other wanted price is added, and every item no longer wanted is deleted.
  */
-export function itemChanges(running: readonly RunningItem[], wanted: readonly string[]): ({ id: string; deleted: true } | { price: string })[] {
+export function itemChanges(
+  running: readonly RunningItem[],
+  wanted: readonly string[],
+  /** The account's VAT for an item added (Stripe's tax rate ids); a kept item keeps its own. */
+  taxRates: readonly string[] = [],
+): ({ id: string; deleted: true } | { price: string; tax_rates?: string[] })[] {
   const left = [...wanted];
   const deleted: { id: string; deleted: true }[] = [];
   for (const item of running) {
@@ -61,7 +66,7 @@ export function itemChanges(running: readonly RunningItem[], wanted: readonly st
     if (at >= 0) left.splice(at, 1);
     else deleted.push({ id: item.id, deleted: true });
   }
-  return [...deleted, ...left.map((price) => ({ price }))];
+  return [...deleted, ...left.map((price) => ({ price, ...(taxRates.length > 0 && { tax_rates: [...taxRates] }) }))];
 }
 
 /** Stripe's statuses in which a subscription still pays for what it holds (`past_due` is Stripe's own dunning, not yet stopped). */

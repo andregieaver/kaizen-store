@@ -15,6 +15,7 @@ import type { PaymentModeName } from "@/lib/stripe-account";
 
 import { audit, type Account } from "./auth";
 import { createStripeAccount, getSaleFeeBps, getStripeAccounts } from "./connect";
+import { log } from "./log";
 import { campaignPromotion, findPlatformDiscount } from "./platform-discounts";
 import { capturePlanCheckout, markPlanCheckoutRecovered, planRemindersOn, planRemindersOptedOut } from "./plan-reminders";
 import type { SaveResult } from "./settings";
@@ -364,6 +365,7 @@ export async function syncPlans(mode: PaymentModeName): Promise<SaveResult> {
 
   try {
     await norwegianVatRate(stripe, mode);
+    await reverseChargeRate(stripe, mode);
     await portalConfiguration(stripe, mode);
   } catch (error) {
     problems.push(stripeProblem(error));
@@ -387,6 +389,27 @@ async function norwegianVatRate(stripe: Stripe, mode: PaymentModeName): Promise<
     { idempotencyKey: `kaizen-tax-no-25-${mode}` },
   );
   await recordSync(mode, "tax_rate", "NO-VAT-25", { stripeId: rate.id });
+  return rate.id;
+}
+
+/**
+ * No VAT for a business outside Norway, said on the invoice (30 November 2026, the accountant's answer): a 0 % rate whose name prints on
+ * each line, so the buyer sees they account for the VAT themselves (reverse charge) and Kaizena Flow's books see why none was charged.
+ */
+async function reverseChargeRate(stripe: Stripe, mode: PaymentModeName): Promise<string> {
+  const existing = await syncedId(mode, "tax_rate", "REVERSE-CHARGE");
+  if (existing) return existing;
+  const rate = await stripe.taxRates.create(
+    {
+      display_name: "VAT reverse charge",
+      description: "No VAT charged: the business buying accounts for VAT where it is established (reverse charge)",
+      percentage: 0,
+      inclusive: false,
+      tax_type: "vat",
+    },
+    { idempotencyKey: `kaizen-tax-reverse-charge-${mode}` },
+  );
+  await recordSync(mode, "tax_rate", "REVERSE-CHARGE", { stripeId: rate.id });
   return rate.id;
 }
 
@@ -818,12 +841,31 @@ async function vatRatesFor(p: Prepared): Promise<string[]> {
 export const NO_COUNTRY = "Add the country your business is registered in under Settings, Company first: it decides the VAT on what Kaizena Flow bills.";
 
 /**
- * The VAT on anything Kaizena Flow bills a store (its plan, a premium theme, D286, a domain): 25 % MVA for a store in Norway, none for
- * others. A store without its country is refused (`NO_COUNTRY`), never billed as Norwegian; its callers ask for the country first.
+ * The VAT on anything Kaizena Flow bills a store (its plan, a premium theme, D286, a domain): 25 % MVA for a store in Norway, and for any
+ * other a 0 % rate that says the VAT is reverse-charged. A store without its country is refused (`NO_COUNTRY`), never billed as Norwegian;
+ * its callers ask for the country first. A subscription takes them as its `default_tax_rates` too, so an item a later change adds is taxed
+ * the same.
  */
 export async function billingTaxRates(stripe: Stripe, mode: PaymentModeName, country: string | null): Promise<string[]> {
   if (!country) throw new Error(NO_COUNTRY);
-  return country === "NO" ? [await norwegianVatRate(stripe, mode)] : [];
+  return [country === "NO" ? await norwegianVatRate(stripe, mode) : await reverseChargeRate(stripe, mode)];
+}
+
+/**
+ * A Checkout for Kaizena Flow's own plans, asking for the buyer's VAT number (optional: Stripe's "purchasing as a business" box; it is saved
+ * on the store's Stripe account as a tax ID and printed on the invoices). Never `customer_update`: that would write the name typed here
+ * over the store's own Stripe account's names. Should Stripe refuse the VAT number field, the Checkout opens without it, and that is
+ * logged; a purchase is never stopped for it.
+ */
+export async function planCheckout(stripe: Stripe, params: Stripe.Checkout.SessionCreateParams): Promise<Stripe.Checkout.Session> {
+  try {
+    return await stripe.checkout.sessions.create({ ...params, tax_id_collection: { enabled: true } });
+  } catch (error) {
+    const refused = error instanceof Stripe.errors.StripeInvalidRequestError && /tax_id_collection|customer_update/.test(`${error.param ?? ""} ${error.message}`);
+    if (!refused) throw error;
+    log("warn", "billing.tax_id_collection_refused", { param: error.param ?? "", code: error.code ?? "" });
+    return stripe.checkout.sessions.create(params);
+  }
 }
 
 /**
@@ -1037,7 +1079,7 @@ async function chooseUnderLock(
     const reminders = (await planRemindersOn()) && !(await planRemindersOptedOut(owner.id));
     // A self-serve store's trial (D359): its first plan costs nothing until the trial ends (Stripe takes a trial end two days away or more).
     const trialEnd = await trialEndFor(p.store.id);
-    const session = await p.stripe.checkout.sessions.create({
+    const session = await planCheckout(p.stripe, {
       mode: "subscription",
       ...(reminders && {
         custom_text: {
@@ -1055,6 +1097,7 @@ async function chooseUnderLock(
         description: `Kaizena Flow ${p.price.planName}: ${p.store.name}`,
         metadata: { ...p.metadata, ...waiting.metadata },
         ...(trialEnd && { trial_end: trialEnd }),
+        ...(vatRates.length > 0 && { default_tax_rates: vatRates }),
       },
       metadata: p.metadata,
       locale: "auto",

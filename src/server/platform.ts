@@ -268,6 +268,10 @@ export type ApproveResult =
  * chose that was unpublished or archived since gives way to the Standard
  * store (D177, `fellBack`), as an unoffered design profile gives way to the
  * template's own look.
+ *
+ * A store a person approved (the Requests page, or the AI manager in an admin's name) starts the same free trial as a self-serve one
+ * (`grantTrial()`, once an account), so its owner is asked to choose a plan when it ends; a self-serve sign-up starts its own in
+ * `confirmSelfSignup()`, and a workspace has the extensions' trials instead.
  */
 export async function approveAccessRequest(
   /** The platform admin approving; null for a self-serve sign-up the person confirmed themselves (D359). */
@@ -281,6 +285,28 @@ export async function approveAccessRequest(
   /** The design profile to apply after (D176): an id, null for the template's own look, or left out to keep the requester's choice. */
   designPresetId?: string | null,
   /** With a design profile the admin chose: its preset's key (`docs/theme-showcase-phase-1.md` step 4), null for its own look. */
+  designVariation: string | null = null,
+): Promise<ApproveResult> {
+  const made = await approveRequest(admin, requestId, slug, storeName, origin, starterId, designPresetId, designVariation);
+  if (made.ok && admin && !made.workspace) {
+    try {
+      await (await import("./store-trial")).grantTrial(made.storeId, admin.id, "approval");
+    } catch (error) {
+      // The store is made and approved all the same; the trial can be given from its page.
+      log("error", "approval.trial_failed", { storeId: made.storeId }, error);
+    }
+  }
+  return made;
+}
+
+async function approveRequest(
+  admin: Account | null,
+  requestId: string,
+  slug: string,
+  storeName: string,
+  origin: string,
+  starterId?: string | null,
+  designPresetId?: string | null,
   designVariation: string | null = null,
 ): Promise<ApproveResult> {
   // A sign-up for extensions only (D748 E7): its workspace, not a store.

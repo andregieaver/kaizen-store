@@ -9,12 +9,14 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }));
 vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }), headers: async () => new Headers() }));
+vi.mock("@/lib/supabase/mailer", () => ({ emailSignInLink: async () => true }));
 
 const { grantTrial, pausedAfter, settleTrials, trialPausedAt, TRIAL_DAYS } = await import("./store-trial");
 const { setPrivateMode, privateState } = await import("./private-mode");
 const { completeSetup } = await import("./setup");
 const { addDrillOwner, DRILL_OWNER_DAYS } = await import("./live-drills");
 const { passMembership } = await import("./auth");
+const { approveAccessRequest, createAccessRequest } = await import("./platform");
 
 type Row = Record<string, unknown>;
 
@@ -141,5 +143,38 @@ describe("the Dream Factory drill's store (D420)", () => {
     // Once the time is up, they no longer work there.
     await db().execute(sql`update commerce.store_members set expires_at = now() - interval '1 minute' where store_id = ${fx.storeId}::uuid and account_id = ${String(admin.id)}::uuid`);
     expect(await passMembership(fx.slug, String(admin.id))).toBeNull();
+  });
+});
+
+describe("a request a person approved (30 November 2026)", () => {
+  const run = Date.now().toString(36);
+  const approve = async (admin: { id: string; email: string; name: string; platformAdmin: boolean } | null, who: string) => {
+    const email = `${who}-${run}@example.com`;
+    await createAccessRequest({ name: who, email, storeName: `${who} shop`, message: "" });
+    const [request] = await db().execute<Row>(sql`select id from commerce.access_requests where email = ${email} and status = 'pending'`);
+    const made = await approveAccessRequest(admin, String(request.id), `${who}-${run}`, `${who} shop`, "https://example.com");
+    if (!made.ok) throw new Error(made.problems.join(" "));
+    const [plan] = await db().execute<Row>(sql`select trial_ends_at from commerce.store_plans where store_id = ${made.storeId}::uuid`);
+    const [audited] = await db().execute<Row>(sql`
+      select count(*)::int as n from commerce.audit_log where store_id = ${made.storeId}::uuid and action = 'store.trial_started' and details->>'via' = 'approval'
+    `);
+    return { trialEndsAt: plan?.trial_ends_at ? new Date(String(plan.trial_ends_at)) : null, audited: Number(audited.n) };
+  };
+
+  it("starts the same free trial a self-serve sign-up gets, so its owner is asked to choose a plan when it ends", async () => {
+    const [a] = await db().execute<Row>(sql`
+      insert into commerce.accounts (email, name, platform_admin) values (${`trial-admin-${run}@example.com`}, 'Platform', true) returning id, email
+    `);
+    const admin = { id: String(a.id), email: String(a.email), name: "Platform", platformAdmin: true };
+    const approved = await approve(admin, "tove");
+    expect(approved.trialEndsAt).not.toBeNull();
+    const days = (approved.trialEndsAt!.getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(TRIAL_DAYS - 0.01);
+    expect(days).toBeLessThanOrEqual(TRIAL_DAYS);
+    expect(approved.audited).toBe(1);
+  });
+
+  it("leaves a self-serve sign-up's trial to its confirmation (`confirmSelfSignup()` starts it)", async () => {
+    expect(await approve(null, "selma")).toEqual({ trialEndsAt: null, audited: 0 });
   });
 });

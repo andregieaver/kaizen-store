@@ -564,6 +564,45 @@ describe("owners choosing their own plan", () => {
     return plan?.prices.find((x) => x.active && x.interval === interval && x.currency === "NOK");
   };
 
+  it("says on the invoice that VAT is reverse-charged for a business outside Norway, and charges 25 % MVA in Norway (30 November 2026)", async () => {
+    const client = (await import("./stripe")).platformStripe("test") as Stripe;
+    // Made afresh here, so what Stripe is asked for is seen on a database the tests ran on before.
+    await db().execute(sql`delete from commerce.stripe_sync where mode = 'test' and kind = 'tax_rate' and local_id = 'REVERSE-CHARGE'`);
+    const [sweden] = await billing.billingTaxRates(client, "test", "SE");
+    const [norway] = await billing.billingTaxRates(client, "test", "NO");
+    expect(calls("taxRates.create").at(-1)?.params).toMatchObject({ display_name: "VAT reverse charge", percentage: 0, inclusive: false, tax_type: "vat" });
+    expect(await billing.billingTaxRates(client, "test", "DE")).toEqual([sweden]);
+    const kept = await db().execute<Row>(sql`
+      select local_id, stripe_id from commerce.stripe_sync where mode = 'test' and kind = 'tax_rate' and stripe_id in (${sweden}, ${norway}) order by local_id
+    `);
+    expect(kept).toEqual([
+      { local_id: "NO-VAT-25", stripe_id: norway },
+      { local_id: "REVERSE-CHARGE", stripe_id: sweden },
+    ]);
+  });
+
+  it("opens Checkout without the VAT number field when Stripe refuses that field, and never hides another refusal", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const refusing = (param: string) => ({
+      checkout: {
+        sessions: {
+          create: async (params: Record<string, unknown>) => {
+            sent.push(params);
+            if (params.tax_id_collection || param !== "tax_id_collection") {
+              throw new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error", message: `Invalid ${param}`, param });
+            }
+            return { id: "cs_without_vat_number", url: "https://checkout.stripe.test/plain" };
+          },
+        },
+      },
+    });
+    await expect(billing.planCheckout(refusing("tax_id_collection") as never, { mode: "subscription" })).resolves.toMatchObject({ id: "cs_without_vat_number" });
+    expect(sent).toEqual([{ mode: "subscription", tax_id_collection: { enabled: true } }, { mode: "subscription" }]);
+    sent.length = 0;
+    await expect(billing.planCheckout(refusing("line_items") as never, { mode: "subscription" })).rejects.toThrow("Invalid line_items");
+    expect(sent).toHaveLength(1);
+  });
+
   it("sends a store without a plan to Stripe Checkout, paid by card, with VAT for Norway", async () => {
     const price = await activePrice("month");
     // Kaizen's plan reminders (D33) are on: Stripe's page says so, and the attempt is kept.
@@ -575,7 +614,9 @@ describe("owners choosing their own plan", () => {
       mode: "subscription",
       customer_account: expect.stringMatching(/^acct_/),
       line_items: [{ quantity: 1, tax_rates: [expect.stringMatching(/^txr_/)] }],
-      subscription_data: { metadata: { kaizen_store_id: ownerStore, kaizen_price_id: price?.id } },
+      // The rates on the subscription too, so an item a later change adds pays them as well; and the buyer's VAT number, optional.
+      subscription_data: { metadata: { kaizen_store_id: ownerStore, kaizen_price_id: price?.id }, default_tax_rates: [expect.stringMatching(/^txr_/)] },
+      tax_id_collection: { enabled: true },
       success_url: `https://kaizen.test/admin/${ownerSlug}/billing?checkout={CHECKOUT_SESSION_ID}`,
       custom_text: { submit: { message: expect.stringContaining("Kaizena Flow may email you a reminder") } },
       // No code saved on the Plan page: Stripe's page has a field for one (D38).

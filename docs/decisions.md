@@ -926,7 +926,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D921 | **A running plan changes at once to another plan or billing period of its family, prorated** | 2026-11-29 | [text](decisions/D921.md) |
 | D922 | **Plans give access in the store's own app: access events, the access API and the signed hand-off (D912 step 2)** | 2026-11-29 | [text](decisions/D922.md) |
 | D923 | **Purchases in the store's own app: purchase.paid and purchase.refunded for products bought once** | 2026-11-30 | [text](decisions/D923.md) |
-| D924 | **Kaizena Flow's plans sold live: a person's approval starts the free trial; outside Norway the invoice says reverse charg** | 2026-11-30 | [text](decisions/D924.md) |
+| D924 | **Kaizena Flow's plans sold live: a person's approval starts the free trial; outside Norway the invoice says reverse charge and Checkou…** | 2026-11-30 | [text](decisions/D924.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

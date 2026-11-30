@@ -9,13 +9,14 @@ import { pauseAfterTrial, reopenAfterPlan } from "./private-mode";
 import { col, typedRow, typedRows } from "./typed-rows";
 
 /**
- * A store's free trial and its end (D359, D420). Self-serve sign-up and every Dream Factory store start with `TRIAL_DAYS` days: the owner
+ * A store's free trial and its end (D359, D420). Self-serve sign-up, a request a person approved and every Dream Factory store start with
+ * `TRIAL_DAYS` days: the owner
  * may look, change and open the store without a plan, and a plan chosen before the end is free until then (Stripe's `trial_end`). When the
  * trial ends with no plan, an open store is made private again (`settleTrials()`, the five-minute dispatcher's `trials`): kept, with a
  * banner saying to choose a plan; once a plan starts it is made public again. Only a store the job made private is ever made public by it.
  * A store that began on a trial and later cancels its plan is made private the same way when the plan ends (decided 5 November 2026): it
  * needs a running plan to be public, so one month paid cannot keep it public for good; Billing says so while the plan is ending, and the
- * banner says the plan ended (`pausedAfter()`). A store that never had a trial (one a platform admin approved) is left as it is.
+ * banner says the plan ended (`pausedAfter()`). A store that never had a trial (one approved before 30 November 2026) is left as it is.
  */
 
 export const TRIAL_DAYS = 14;
@@ -26,7 +27,11 @@ export const TRIAL_DAYS = 14;
  * Starts the trial for a store that has none and is on no plan: a store that had one, or is on a plan, is left as it is, so starting the
  * Dream Factory again never gives a store a second trial. Returns whether a trial was started; audited as `store.trial_started`.
  */
-export async function grantTrial(storeId: string, accountId: string | null, via: "dream_factory" | "self_signup" | "workspace"): Promise<boolean> {
+export async function grantTrial(
+  storeId: string,
+  accountId: string | null,
+  via: "dream_factory" | "self_signup" | "workspace" | "approval",
+): Promise<boolean> {
   const started = await writeTrial(storeId);
   if (started) await audit(accountId, storeId, "store.trial_started", { days: TRIAL_DAYS, via }, { area: "settings", target: { type: "store", id: storeId } });
   return started;

@@ -327,6 +327,10 @@ under *What the router fetches ahead*.
   copied to Stripe by `syncPlans(mode)`, which records Stripe ids in
   `stripe_sync`. Platform → Plans → *Sync to Stripe* (`syncPlansAction()`) runs it and `syncExtensions(mode)` in every mode with keys, so
   one press after new live keys puts the whole price list in Stripe before the first owner pays (the page allows 300 seconds).
+  The VAT on what Kaizena Flow bills a store is `billingTaxRates()` alone (D924): 25 % MVA in Norway, else a 0 % *VAT reverse charge*
+  rate that prints on the invoice; a subscription takes them as its `default_tax_rates` and `changeItems()` gives an added item them too.
+  Plan Checkout goes through `planCheckout()`, which asks for the buyer's VAT number (optional, never `customer_update`, which would
+  rename the store's own Stripe account) and opens without the field if Stripe refuses it (`billing.tax_id_collection_refused`).
   `assignPlan()` creates a `send_invoice` subscription on
   Kaizen's account with the store's connected account as `customer_account`;
   `applySubscription()` (from actions and `/api/stripe/billing/{mode}`) keeps
@@ -405,7 +409,8 @@ under *What the router fetches ahead*.
 
 ## Free trials and their end (D420, `src/server/store-trial.ts`)
 
-- **Free trials and their end (D420, `src/server/store-trial.ts`)**: self-serve sign-up and every Dream Factory run give a store
+- **Free trials and their end (D420, `src/server/store-trial.ts`)**: self-serve sign-up, a request a person approves (`approveAccessRequest()`
+  with an admin: the Requests page or the AI manager, D924) and every Dream Factory run give a store
   `TRIAL_DAYS` (14) days (`grantTrial()`, once a store: a store that had a trial or is on a plan keeps what it has; after the extensions'
   launch, on its account's row). On the trial the owner
   may look, change and open the store without a plan; a plan chosen before the end is free until then. When it ends with no plan

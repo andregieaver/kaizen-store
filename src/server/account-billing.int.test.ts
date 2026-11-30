@@ -260,7 +260,8 @@ describe("an account's one subscription (D748 E4 part two)", () => {
   it("adds an extension to the running subscription and ends it again (D748 E5)", async () => {
     expect(await accounts.setAccountExtension(owner, organisation, "work", true, origin)).toEqual({ ok: true });
     const added = calls("subscriptions.update").at(-1)?.params.items as unknown[];
-    expect(added).toEqual([{ price: expect.any(String) }]);
+    // With the account's VAT: an item a change adds is taxed as the first ones were (30 November 2026).
+    expect(added).toEqual([{ price: expect.any(String), tax_rates: [expect.stringMatching(/^txr_/)] }]);
     const [on] = await db().execute<Row>(sql`select source, ended_at from commerce.organisation_extensions where organisation_id = ${organisation}::uuid and extension_id = 'work'`);
     expect(on).toEqual({ source: "bought", ended_at: null });
     expect(await accounts.setAccountExtension(owner, organisation, "work", false, origin)).toEqual({ ok: true });

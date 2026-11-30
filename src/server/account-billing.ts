@@ -18,6 +18,7 @@ import {
   billingMode,
   billingTaxRates,
   NO_COUNTRY,
+  planCheckout,
   portalConfiguration,
   recordSync,
   SUBSCRIPTION_KEPT,
@@ -426,15 +427,29 @@ const metadataOf = (organisationId: string, resolved: Resolved): Record<string, 
 
 const accountTarget = (organisationId: string) => ({ target: { type: "organisation", id: organisationId } });
 
-/** Moves the running subscription to the wanted items at once, prorated: kept items untouched, new ones added, the rest taken off. */
-async function changeItems(actor: Account, organisationId: string, mode: PaymentModeName, stripe: Stripe, subscriptionId: string, resolved: Resolved): Promise<SaveResult> {
+/**
+ * Moves the running subscription to the wanted items at once, prorated: kept items untouched, new ones added with the account's VAT (MVA
+ * in Norway, else the reverse-charge rate: a subscription Checkout made before 30 November 2026 had its rates on its first items only), the
+ * rest taken off.
+ */
+async function changeItems(
+  actor: Account,
+  organisationId: string,
+  mode: PaymentModeName,
+  stripe: Stripe,
+  subscriptionId: string,
+  resolved: Resolved,
+  country: string,
+): Promise<SaveResult> {
   let subscription: Stripe.Subscription;
   try {
     const current = await stripe.subscriptions.retrieve(subscriptionId);
+    const vatRates = await billingTaxRates(stripe, mode, country);
     subscription = await stripe.subscriptions.update(subscriptionId, {
       items: itemChanges(
         current.items.data.map((item) => ({ id: item.id, price: item.price.id })),
         resolved.stripePrices,
+        vatRates,
       ),
       proration_behavior: "create_prorations",
       cancel_at_period_end: false,
@@ -475,7 +490,7 @@ export async function chooseAccountPlan(
   return accountLock(organisationId, async () => {
     const p = await prepareAccount(owner, organisationId, items, origin);
     if (!p.ok) return p;
-    if (p.running) return changeItems(owner, organisationId, p.mode, p.stripe, p.running, p.resolved);
+    if (p.running) return changeItems(owner, organisationId, p.mode, p.stripe, p.running, p.resolved, p.customer.country);
     const back = `${origin}/admin/account/billing`;
     const metadata = metadataOf(organisationId, p.resolved);
     // The account's trial: a plan chosen before it ends costs nothing until then (Stripe takes a trial end two days away or more).
@@ -483,12 +498,18 @@ export async function chooseAccountPlan(
     const trialEnd = trialAt > Date.now() + 2 * 86_400_000 ? Math.floor(trialAt / 1000) : null;
     try {
       const vatRates = await billingTaxRates(p.stripe, p.mode, p.customer.country);
-      const session = await p.stripe.checkout.sessions.create({
+      const session = await planCheckout(p.stripe, {
         mode: "subscription",
         customer_account: p.customer.accountId,
         line_items: p.resolved.stripePrices.map((price) => ({ price, quantity: 1, ...(vatRates.length > 0 && { tax_rates: vatRates }) })),
         allow_promotion_codes: true,
-        subscription_data: { description: `Kaizena Flow: ${p.customer.name}`, metadata, ...(trialEnd && { trial_end: trialEnd }) },
+        subscription_data: {
+          description: `Kaizena Flow: ${p.customer.name}`,
+          metadata,
+          ...(trialEnd && { trial_end: trialEnd }),
+          // Every item a later change adds is taxed the same (`changeItems()` says so for older subscriptions).
+          ...(vatRates.length > 0 && { default_tax_rates: vatRates }),
+        },
         metadata,
         locale: "auto",
         success_url: `${back}?checkout={CHECKOUT_SESSION_ID}`,
@@ -564,7 +585,7 @@ export async function assignAccountPlan(actor: Account, organisationId: string, 
   return accountLock(organisationId, async () => {
     const p = await prepareAccount(actor, organisationId, items, origin);
     if (!p.ok) return p;
-    if (p.running) return changeItems(actor, organisationId, p.mode, p.stripe, p.running, p.resolved);
+    if (p.running) return changeItems(actor, organisationId, p.mode, p.stripe, p.running, p.resolved, p.customer.country);
     let subscription: Stripe.Subscription;
     try {
       const vatRates = await billingTaxRates(p.stripe, p.mode, p.customer.country);
