@@ -379,9 +379,10 @@ export async function placeOrder(
         coalesce((select os.gift_messages from commerce.order_settings os where os.store_id = c.store_id), false) as gift_on,
         commerce.market_offered(c.store_id, c.market_code, ${market.currency}) as offered,
         -- The store's own app the cart came from with a signed hand-off (D922), only while that app still exists; the order keeps it (D923).
-        a.id as app_id, case when a.id is not null then c.app_ref end as app_ref
+        -- Read only for such a cart: every other checkout never touches the apps.
+        case when c.app_id is not null then (select a.id from commerce.store_apps a where a.store_id = c.store_id and a.id = c.app_id) end as app_id,
+        c.app_ref
       from commerce.carts c
-      left join commerce.store_apps a on a.store_id = c.store_id and a.id = c.app_id
       join commerce.stores s on s.id = c.store_id
       where c.store_id = ${storeId}::uuid and c.id = ${cartId}::uuid and c.market_code = ${market.code}
         and c.status = 'open' and c.expires_at > now()
