@@ -35,6 +35,9 @@ import { pathToFileURL } from "node:url";
  */
 export function fallbackDecision({ live, newerRuns, waited = false }) {
   if (live) return "done";
+  // Newer runs that could not be read are not "none": deploying this older commit then can land after a newer run's deployment and
+  // take production back (run 2122 put f90a1427 over e8d19233 on 1 December 2026, incident 9e03f80f).
+  if (newerRuns === null) return "wait";
   if (newerRuns.some((r) => r.deploying)) return "wait";
   if (!waited && newerRuns.some((r) => r.status !== "completed")) return "wait";
   return "deploy";
@@ -42,6 +45,17 @@ export function fallbackDecision({ live, newerRuns, waited = false }) {
 
 /** The fallback's own step: a job in it is waiting on others, not deploying. */
 export const FALLBACK_STEP = "A newer run was to deploy";
+
+/**
+ * The runs started after this one, from CI's list of push runs on main; null when the list could not be read or does not hold this run
+ * (an error answer reads as an empty list), so the caller waits rather than take it for no newer runs. Pure.
+ */
+export function newerThan(list, runId) {
+  if (!Array.isArray(list)) return null;
+  const mine = list.find((r) => r.id === runId);
+  if (!mine) return null;
+  return list.filter((r) => r.run_number > mine.run_number);
+}
 
 /** Whether one of a run's jobs is putting code out now: `pending` or `release` going, and not in its own fallback wait. Pure. */
 export function isDeploying(jobs) {
@@ -90,18 +104,18 @@ async function main() {
     return { live: status === "ahead" || status === "identical", reported };
   }
 
-  /** CI's push runs on main started after this one. */
+  /** CI's push runs on main started after this one; null when they could not be read. */
   async function newerRuns() {
-    const runs = await gh(`/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=20`);
-    const list = Array.isArray(runs.body?.workflow_runs) ? runs.body.workflow_runs : [];
-    const mine = list.find((r) => r.id === runId);
-    const after = mine ? mine.run_number : Number.POSITIVE_INFINITY;
-    const newer = list.filter((r) => r.run_number > after);
+    const runs = await gh(`/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=20`).catch(() => null);
+    const newer = newerThan(runs?.ok ? runs.body?.workflow_runs : null, runId);
+    if (!newer) return null;
     return Promise.all(
       newer.map(async (r) => {
-        const jobs = r.status === "completed" ? null : await gh(`/actions/runs/${r.id}/jobs?per_page=50`).catch(() => null);
-        const list = Array.isArray(jobs?.body?.jobs) ? jobs.body.jobs : [];
-        return { number: r.run_number, status: r.status, conclusion: r.conclusion, deploying: isDeploying(list) };
+        if (r.status === "completed") return { number: r.run_number, status: r.status, conclusion: r.conclusion, deploying: false };
+        const jobs = await gh(`/actions/runs/${r.id}/jobs?per_page=50`).catch(() => null);
+        // Jobs that could not be read may be deploying: counted as such, so this older commit never goes out over theirs.
+        const deploying = jobs?.ok && Array.isArray(jobs.body?.jobs) ? isDeploying(jobs.body.jobs) : true;
+        return { number: r.run_number, status: r.status, conclusion: r.conclusion, deploying };
       }),
     );
   }
@@ -114,7 +128,7 @@ async function main() {
     const newer = await newerRuns();
     decision = fallbackDecision({ live, newerRuns: newer, waited: Date.now() >= until });
     console.log(
-      `Production runs ${reported?.slice(0, 8) ?? "?"}; newer runs ${newer.map((r) => `${r.number} ${r.deploying ? "deploying" : (r.conclusion ?? r.status)}`).join(", ") || "none"}: ${decision}`,
+      `Production runs ${reported?.slice(0, 8) ?? "?"}; newer runs ${newer === null ? "unreadable" : newer.map((r) => `${r.number} ${r.deploying ? "deploying" : (r.conclusion ?? r.status)}`).join(", ") || "none"}: ${decision}`,
     );
     if (decision !== "wait") break;
     await new Promise((resolve) => setTimeout(resolve, 60_000));

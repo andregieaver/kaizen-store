@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deploymentBody, fallbackDecision, isDeploying } from "../../scripts/deploy-fallback.mjs";
+import { deploymentBody, fallbackDecision, isDeploying, newerThan } from "../../scripts/deploy-fallback.mjs";
 
 /** A run that left its deploy to a newer run (D710) makes sure it happens (D741). */
 describe("fallbackDecision", () => {
@@ -26,6 +26,30 @@ describe("fallbackDecision", () => {
   it("waits for a newer run that is deploying, even once the wait is over", () => {
     expect(fallbackDecision({ live: false, newerRuns: [{ status: "in_progress", deploying: true }], waited: true })).toBe("wait");
     expect(fallbackDecision({ live: true, newerRuns: [{ status: "in_progress", deploying: true }], waited: true })).toBe("done");
+  });
+});
+
+// Incident 9e03f80f: run 2122's fallback read no newer runs while run 2123 was deploying e8d19233, and put the older f90a1427 over it
+// (1 December 2026). Runs that could not be read are not "none".
+describe("newerThan", () => {
+  const list = [
+    { id: 3, run_number: 2123, status: "in_progress" },
+    { id: 2, run_number: 2122, status: "in_progress" },
+    { id: 1, run_number: 2121, status: "completed" },
+  ];
+
+  it("is the runs started after this one", () => {
+    expect(newerThan(list, 2)?.map((r) => r.run_number)).toEqual([2123]);
+    expect(newerThan(list, 3)).toEqual([]);
+  });
+
+  it("is null when the list could not be read or does not hold this run, so the fallback waits instead of deploying", () => {
+    expect(newerThan(undefined, 2)).toBeNull();
+    expect(newerThan([], 2)).toBeNull();
+    expect(newerThan(list, 99)).toBeNull();
+    expect(fallbackDecision({ live: false, newerRuns: newerThan(undefined, 2) })).toBe("wait");
+    expect(fallbackDecision({ live: false, newerRuns: newerThan([], 2), waited: true })).toBe("wait");
+    expect(fallbackDecision({ live: true, newerRuns: null })).toBe("done");
   });
 });
 
