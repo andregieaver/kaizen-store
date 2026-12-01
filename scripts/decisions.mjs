@@ -5,6 +5,7 @@
 //   node scripts/decisions.mjs new "Title."   take the next number: write docs/decisions/D<n>.md, rewrite the index, print D<n>
 //   node scripts/decisions.mjs split          write a file for every old-form table row of docs/decisions.md (each proved word for word)
 //   node scripts/decisions.mjs fold           split, then take those rows out of docs/decisions.md and rewrite the index
+//   node scripts/decisions.mjs stubs          list the claimed numbers still without text, with the days left before the scan fails
 //
 // A decision's text lives in docs/decisions/D<n>.md: line 1 '# D<n>: <title>', then the text, then 'Date: <date>' and the
 // consequence when it has one. docs/decisions.md keeps one short row per decision between '<!-- decisions:index -->' and
@@ -22,6 +23,8 @@ export const RULE = "|---|---|---|---|";
 export const MAX_LINE = 500;
 export const MAX_INDEX_ROW = 190;
 export const MAX_FILE_BYTES = 200_000;
+export const STUB_FAIL_DAYS = 14;
+export const STUB_WARN_DAYS = 10;
 export const FIX = "run node scripts/decisions.mjs write; a decision's text goes in docs/decisions/D{n}.md, lines under 500 characters";
 
 const ROW = /^\| (D\d+) \|/;
@@ -253,6 +256,41 @@ export function fileStub(n, title, date) {
   return `# D${n}: ${title}\n\nDate: ${date}\n`;
 }
 
+/** The claimed date of a file that holds no text yet: a stub from before the split says so; one after it is a title and a date. */
+export function stubDate(text) {
+  const said = /\(claimed (\d{4}-\d{2}-\d{2}), text follows\)/.exec(text)?.[1];
+  if (said) return said;
+  const bare = text.split("\n").filter((line) => line.trim() !== "");
+  return bare.length === 2 ? /^Date: (\d{4}-\d{2}-\d{2})$/.exec(bare[1])?.[1] : undefined;
+}
+
+/**
+ * The claimed numbers still without text, oldest first: their age in whole days and the days left before
+ * src/lib/decisions.scan.test.ts fails on the date alone (14 days). `warn` is true from 10 days, so the session that claimed it
+ * (or the nightly incident run) has time to write it.
+ */
+export function stubs(root = ROOT, now = Date.now()) {
+  return readFiles(root)
+    .flatMap((file) => {
+      const date = stubDate(file.text);
+      if (date === undefined) return [];
+      const days = Math.floor((now - Date.parse(`${date}T00:00:00Z`)) / 86_400_000);
+      return [{ id: `D${file.n}`, title: file.title, date, days, left: STUB_FAIL_DAYS - days, warn: days >= STUB_WARN_DAYS, stale: days >= STUB_FAIL_DAYS }];
+    })
+    .sort((a, b) => b.days - a.days);
+}
+
+/** One line per stub at or past the warning: what turns main red, and when. */
+export function stubWarnings(list) {
+  return list
+    .filter((stub) => stub.warn)
+    .map((stub) =>
+      stub.stale
+        ? `${stub.id} (claimed ${stub.date}) has had no text for ${stub.days} days: decisions.scan.test.ts fails now; write it in docs/decisions/${stub.id}.md`
+        : `${stub.id} (claimed ${stub.date}) has no text after ${stub.days} days: decisions.scan.test.ts fails in ${stub.left} day(s); write it in docs/decisions/${stub.id}.md`,
+    );
+}
+
 /** The problems the files and the index have; an empty list is a pass. */
 export function check(root = ROOT) {
   const problems = [];
@@ -316,7 +354,13 @@ function main() {
         console.log(`decisions: ${problems.length} problem(s)`);
         process.exit(1);
       }
+      for (const line of stubWarnings(stubs())) console.error(`warning: ${line}`);
       console.log(`decisions: ${readFiles().length} files, longest line ${longest(ROOT)}`);
+    } else if (command === "stubs") {
+      const list = stubs();
+      for (const stub of list) console.log(`${stub.id}\t${stub.date}\t${stub.days} days\t${stub.left > 0 ? `${stub.left} left` : "due"}\t${stub.title}`);
+      for (const line of stubWarnings(list)) console.error(`warning: ${line}`);
+      if (list.length === 0) console.log("decisions: every claimed number has its text");
     } else if (command === "write") console.log(write());
     else if (command === "split") console.log(split());
     else if (command === "fold") console.log(fold());
@@ -324,7 +368,7 @@ function main() {
       const title = rest.join(" ").trim();
       if (!title) throw new Error('Give the decision a title: node scripts/decisions.mjs new "Title."');
       process.stdout.write(`${newDecision(title, new Date().toISOString().slice(0, 10))}\n`);
-    } else throw new Error('Use: check, write, split, fold or new "Title."');
+    } else throw new Error('Use: check, write, split, fold, stubs or new "Title."');
   } catch (error) {
     console.error(String(error.message ?? error));
     process.exit(1);

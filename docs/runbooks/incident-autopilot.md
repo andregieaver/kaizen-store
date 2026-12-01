@@ -68,6 +68,10 @@ Your session's link names you in every write (`session`): get it from the `get_s
      has row level security and no policy on purpose; hundreds of indexes are unused until their reads come; unindexed foreign keys are
      noted per migration in `docs/audits/psi-followups.md`), so they are left out: the first run by hand (25 November 2026) found 822 and
      40 of them.
+   - The nightly run: `node scripts/decisions.mjs stubs` on the fresh `main`. A claimed decision with no text for 10 days or more
+     (a `warning:` line) becomes an entry, `kind: "warning"`, `source: "ci"`, fingerprint `ci:decision-stub:D{n}`, facts the number, its
+     claimed date and the days left: at 14 days `src/lib/decisions.scan.test.ts` fails the next push on the date alone. Work it by writing
+     the text from the commits that cite the number (`git log -S D{n}`), as b3e87a8e did for D730.
    - Ingest in batches of up to 50. A repeat only counts; a fixed problem that came back reopens itself.
 4. **Pick.** `GET $API`. In this order: red CI, then `open` errors by occurrences, then `open` warnings, then at most one `approved`
    improvement; at most 3 in all. Claim each before you start on it; a `409` means another session has it: pick the next.

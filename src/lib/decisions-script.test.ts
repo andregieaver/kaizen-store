@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { check, fileOf, fold, indexRow, newDecision, write, oldRows, parseRow, prove, wrapParagraph } from "../../scripts/decisions.mjs";
+import { check, fileOf, fold, indexRow, newDecision, write, oldRows, parseRow, prove, stubs, stubWarnings, wrapParagraph } from "../../scripts/decisions.mjs";
 
 /** Fixture rows, never the real file: the shapes the old table has. */
 const FOUR = "| D1 | **A Norwegian company shipping from Norway.** Norway is home. | 2026-09-23 | Sales to Sweden are exports (see below). |";
@@ -96,6 +96,32 @@ describe("splitting a decision row into its file (bloat review step 2.40)", () =
       expect(newDecision("A new one.", "2026-03-03", root)).toBe("D3");
       expect(readFileSync(path.join(root, "docs", "decisions", "D3.md"), "utf8")).toBe("# D3: A new one.\n\nDate: 2026-03-03\n");
       expect(check(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("warns about a claimed number without text from 10 days, before the scan fails it at 14 (incident 9992582a)", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "decisions-"));
+    try {
+      const folder = path.join(root, "docs", "decisions");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(path.join(folder, "D1.md"), "# D1: Written\n\nIts text.\n\nDate: 2026-11-01\n");
+      writeFileSync(path.join(folder, "D2.md"), "# D2: Nine days\n\nDate: 2026-11-22\n");
+      writeFileSync(path.join(folder, "D3.md"), "# D3: Ten days\n\nDate: 2026-11-21\n");
+      writeFileSync(path.join(folder, "D4.md"), "# D4: Old stub\n\n(claimed 2026-11-17, text follows)\n\nDate: 2026-11-17\n");
+      writeFileSync(path.join(root, "docs", "decisions.md"), "<!-- decisions:index -->\n<!-- /decisions:index -->\n");
+      const now = Date.parse("2026-12-01T03:00:00Z");
+      const list = stubs(root, now);
+      expect(list.map((stub) => [stub.id, stub.days, stub.warn, stub.stale])).toEqual([
+        ["D4", 14, true, true],
+        ["D3", 10, true, false],
+        ["D2", 9, false, false],
+      ]);
+      const lines = stubWarnings(list);
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toMatch(/^D4 .*fails now/);
+      expect(lines[1]).toMatch(/^D3 \(claimed 2026-11-21\) has no text after 10 days: decisions.scan.test.ts fails in 4 day\(s\)/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { check } from "../../scripts/decisions.mjs";
+import { check, stubWarnings, stubs } from "../../scripts/decisions.mjs";
 
 /**
  * Every decision is a file docs/decisions/D<n>.md, and docs/decisions.md is its index: one short row per decision between two
@@ -38,16 +38,11 @@ describe("docs/decisions.md", () => {
     expect(new Set(numbers).size, "Two files share a number.").toBe(numbers.length);
   });
 
-  it("gives a claimed number its text within 14 days", () => {
-    const now = Date.now();
-    const stale = files.filter((name) => {
-      const text = readFileSync(path.join(folder, name), "utf8");
-      const stub = /\(claimed (\d{4}-\d{2}-\d{2}), text follows\)/.exec(text)?.[1];
-      // A stub claimed before the split says so in its text; one claimed after it is a title and a date and nothing else.
-      const bare = text.split("\n").filter((line) => line.trim() !== "");
-      const date = stub ?? (bare.length === 2 ? /^Date: (\d{4}-\d{2}-\d{2})$/.exec(bare[1])?.[1] : undefined);
-      return date !== undefined && now - Date.parse(`${date}T00:00:00Z`) >= 14 * 86_400_000;
-    });
+  it("gives a claimed number its text within 14 days, and warns from 10", () => {
+    const list = stubs();
+    // The warning is printed, never failed: it names the stubs that will fail this test in a few days on the date alone.
+    for (const line of stubWarnings(list.filter((stub) => !stub.stale))) console.warn(`warning: ${line}`);
+    const stale = list.filter((stub) => stub.stale).map((stub) => stub.id);
     expect(stale, "A claimed decision has had no text for 14 days: write it in its file, or let the number go.").toEqual([]);
   });
 
