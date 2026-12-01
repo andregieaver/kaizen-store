@@ -862,7 +862,7 @@ function namesOf(field: SourceField): string[] {
 }
 
 /** The conversions a field needs for a target, from its type and its name (a weight in kg, a description in HTML). */
-function conversionsFor(field: SourceField, target: Target): Conversion[] {
+export function conversionsFor(field: SourceField, target: Target): Conversion[] {
   const names = namesOf(field).join(" ");
   if (field.type === "html" && (target.kind === "text" || target.kind === "field")) return [{ kind: "html_to_text" }];
   if (target.kind === "variant" && target.column === "weight_grams") {
@@ -1009,4 +1009,45 @@ export function parseModelAnswer(raw: unknown, asked: readonly string[], choices
   }
   for (const f of twice) delete out[f];
   return { ok: true, answers: out };
+}
+
+/** A person's choice for one source field on the mapping screen: a target id (`targetChoices()`, or `price:XX`) and who keeps it. */
+export type FieldChoice = { target: string; owner: Owner };
+
+/**
+ * The mapping a person chose on the mapping screen (D925, Lisa's *Every field*): each source field to its target and owner, with the
+ * conversions the proposal would give it (`conversionsFor()`); the languages kept from the mapping they started from; pictures and categories
+ * kept by their owner or not read. A target id outside the closed list is not used, and a price is always on the store's own VAT basis.
+ * `checkMapping()` then says what is wrong with it, as with any mapping, before it is kept.
+ */
+export function mappingFromChoices(input: {
+  fields: readonly SourceField[];
+  choices: Readonly<Record<string, FieldChoice>>;
+  pictures: Owner | "off";
+  categories: Owner | "off";
+  base: Mapping;
+  ctx: ProductCsvContext;
+}): Mapping {
+  const includesVat = priceBasisOf(input.ctx.audience) === "incl_vat";
+  const markets = new Set(input.ctx.markets.map((m) => m.code));
+  const allowed = new Set(targetChoices(input.ctx));
+  const rows: MappingRow[] = [];
+  for (const field of input.fields) {
+    const choice = input.choices[field.id];
+    if (!choice) continue;
+    const price = /^price:([A-Z]{2})$/.exec(choice.target);
+    const target: Target | null = price
+      ? markets.has(price[1])
+        ? { kind: "price", market: price[1], includesVat }
+        : null
+      : allowed.has(choice.target)
+        ? parseTargetId(choice.target)
+        : null;
+    if (!target || target.kind === "none") continue;
+    const convert = conversionsFor(field, target);
+    rows.push({ source: field.id, target, owner: choice.owner, ...(convert.length ? { convert } : {}) });
+  }
+  // Choices keep the order the person saw them in; the variant choices first, as the proposal puts them.
+  rows.sort((a, b) => Number(b.target.kind === "option") - Number(a.target.kind === "option"));
+  return { version: 1, rows, locales: { ...input.base.locales }, pictures: input.pictures, categories: input.categories };
 }

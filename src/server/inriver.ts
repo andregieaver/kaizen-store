@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { checkMapping, mappingSchema, proposeMapping, type Mapping, type MappingProblem, type Proposal, type SourceField, type SourceProduct } from "@/lib/field-mapping";
+import { checkMapping, mappingFromChoices, mappingSchema, proposeMapping, type FieldChoice, type Mapping, type MappingProblem, type Owner, type Proposal, type SourceField, type SourceProduct } from "@/lib/field-mapping";
 import { CORE_TYPES, fieldsOf, INRIVER_HOSTS, keyHint, linkLeadsTo, linksTo, localesOf, modelFits, nameOf, productOf, readHost, readPastedKey, SAMPLE_PRODUCTS, type InriverEntity, type InriverEntityType } from "@/lib/inriver";
 import type { ProductCsvContext } from "@/lib/product-csv";
 import { decryptSecret, encryptSecret } from "@/lib/secret-box";
@@ -320,19 +320,47 @@ export async function proposeInriverMapping(storeId: string, ctx: ProductCsvCont
 export type SaveProblem = "no_connection" | "not_a_mapping" | "mapping_problems" | "unreachable";
 
 /** Saves the mapping the owner saw, after checking it against the model as it is now. A mapping with a problem is never kept. */
-export async function saveInriverMapping(accountId: string, storeId: string, raw: unknown, ctx: ProductCsvContext, deps: InriverDeps = {}): Promise<{ ok: true } | { ok: false; problem: SaveProblem; problems?: MappingProblem[] }> {
+export async function saveInriverMapping(accountId: string, storeId: string, raw: unknown, ctx: ProductCsvContext, deps: InriverDeps = {}): Promise<SaveResult> {
   const parsed = mappingSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, problem: "not_a_mapping" };
   const sample = await readInriverSample(storeId, deps);
   if (!sample.ok) return { ok: false, problem: sample.failure.key === "no_connection" ? "no_connection" : "unreachable" };
-  const problems = checkMapping(parsed.data, sample.value.fields, ctx);
+  return keepMapping(accountId, storeId, parsed.data, sample.value.fields, ctx);
+}
+
+type SaveResult = { ok: true } | { ok: false; problem: SaveProblem; problems?: MappingProblem[] };
+
+/** A mapping kept once `checkMapping()` passes against the model's fields as read now; audited by its rows' count. */
+async function keepMapping(accountId: string, storeId: string, mapping: Mapping, fields: readonly SourceField[], ctx: ProductCsvContext): Promise<SaveResult> {
+  const problems = checkMapping(mapping, fields, ctx);
   if (problems.length > 0) return { ok: false, problem: "mapping_problems", problems };
   const updated = await typedRow(
     z.object({ id: col.uuid }),
-    sql`update commerce.pim_connections set mapping = ${JSON.stringify(parsed.data)}::jsonb, state = 'mapped', problem = null, updated_at = now()
+    sql`update commerce.pim_connections set mapping = ${JSON.stringify(mapping)}::jsonb, state = 'mapped', problem = null, updated_at = now()
          where store_id = ${storeId}::uuid and source = 'inriver' returning id`,
   );
   if (!updated) return { ok: false, problem: "no_connection" };
-  await audit(accountId, storeId, "integration.inriver_mapping_saved", { rows: parsed.data.rows.length });
+  await audit(accountId, storeId, "integration.inriver_mapping_saved", { rows: mapping.rows.length });
   return { ok: true };
+}
+
+/**
+ * Lisa's *Every field* (D925): each inRiver field's target and owner as chosen on the screen, pictures and categories by their owner or not
+ * read, made into a mapping (`mappingFromChoices()`, the conversions following each choice) against the model as read now, and kept only
+ * when it passes the same check as *Looks right*. A changed mapping changes every product's hash, so the next sync reads them all again.
+ */
+export async function saveInriverChoices(
+  accountId: string,
+  storeId: string,
+  input: { choices: Readonly<Record<string, FieldChoice>>; pictures: Owner | "off"; categories: Owner | "off" },
+  ctx: ProductCsvContext,
+  deps: InriverDeps = {},
+): Promise<SaveResult> {
+  const connection = await getInriverConnection(storeId);
+  if (!connection) return { ok: false, problem: "no_connection" };
+  const sample = await readInriverSample(storeId, deps);
+  if (!sample.ok) return { ok: false, problem: sample.failure.key === "no_connection" ? "no_connection" : "unreachable" };
+  const base: Mapping = connection.mapping ?? { version: 1, rows: [], locales: {}, pictures: "source", categories: "source" };
+  const mapping = mappingFromChoices({ fields: sample.value.fields, choices: input.choices, pictures: input.pictures, categories: input.categories, base, ctx });
+  return keepMapping(accountId, storeId, mapping, sample.value.fields, ctx);
 }

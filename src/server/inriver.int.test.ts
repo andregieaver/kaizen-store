@@ -16,6 +16,7 @@ import {
   listInriverChannels,
   proposeInriverMapping,
   readInriverSample,
+  saveInriverChoices,
   saveInriverMapping,
 } from "./inriver";
 import { context } from "@/lib/product-csv-test-support";
@@ -196,5 +197,36 @@ describe("a key that stops working, a new key, and disconnecting", () => {
     expect(await inriverCredential(storeId)).toBeNull();
     expect((await lastAudit(storeId)).action).toBe("integration.inriver_disconnected");
     expect(await disconnectInriver(accountId, storeId)).toBe(false);
+  });
+});
+
+describe("every field, as Lisa chooses it", () => {
+  it("sends a field code left unplaced to one of the store's, changes who keeps one, turns pictures off, and refuses a mapping with no SKU", async () => {
+    const { storeId, fake } = await connected();
+    await chooseInriverChannel(accountId, storeId, "10", { fetch: fake.fetch });
+    const choices = {
+      ProductName: { target: "text:title", owner: "source" as const },
+      ProductDescription: { target: "text:description", owner: "store" as const },
+      ProductMaterial: { target: "field:product:material", owner: "source" as const },
+      ItemSKU: { target: "variant:sku", owner: "source" as const },
+      ItemColor: { target: "option", owner: "source" as const },
+      ItemSize: { target: "option", owner: "source" as const },
+      ItemPrice: { target: "none", owner: "source" as const },
+    };
+    expect(await saveInriverChoices(accountId, storeId, { choices, pictures: "off", categories: "source" }, ctx, { fetch: fake.fetch })).toEqual({ ok: true });
+    const saved = (await getInriverConnection(storeId))?.mapping;
+    expect(saved?.pictures).toBe("off");
+    expect(saved?.rows.find((r) => r.source === "ProductMaterial")?.target).toEqual({ kind: "field", entity: "product", name: "material" });
+    expect(saved?.rows.find((r) => r.source === "ProductDescription")).toMatchObject({ owner: "store", convert: [{ kind: "html_to_text" }] });
+    expect(saved?.rows.some((r) => r.source === "ItemPrice")).toBe(false);
+    expect((await lastAudit(storeId)).action).toBe("integration.inriver_mapping_saved");
+
+    const noSku = { ...choices, ItemSKU: { target: "none", owner: "source" as const } };
+    expect(await saveInriverChoices(accountId, storeId, { choices: noSku, pictures: "source", categories: "source" }, ctx, { fetch: fake.fetch })).toMatchObject({
+      ok: false,
+      problem: "mapping_problems",
+      problems: [{ code: "mapping.sku_unmapped" }],
+    });
+    expect((await getInriverConnection(storeId))?.mapping?.pictures).toBe("off");
   });
 });

@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { RefreshWhile } from "@/components/admin/refresh-while";
 import { IntegrationMark } from "@/components/admin/integration-mark";
-import { AdminLink, Field, List, ListRow, PageHeader, RowActions, RowLead, RowText, TextInput } from "@/components/admin/ui";
+import { AdminLink, Field, List, ListRow, PageHeader, RowActions, RowLead, RowText, Select, TextInput } from "@/components/admin/ui";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import type { InriverMessages } from "@/lib/admin-messages/inriver.en";
 import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
-import { targetId, type SourceField } from "@/lib/field-mapping";
-import { targetWords } from "@/lib/inriver-words";
+import { targetChoices, targetId, type SourceField } from "@/lib/field-mapping";
+import type { ProductCsvContext } from "@/lib/product-csv";
+import { targetIdWords, targetWords } from "@/lib/inriver-words";
 import { getInriverConnection, listInriverChannels, proposeInriverMapping, type InriverChannel, type ProposalResult } from "@/server/inriver";
 import { copyFingerprint } from "@/lib/inriver-copy";
 import { inriverCopy, inriverGone } from "@/server/inriver-copy";
@@ -17,7 +18,7 @@ import { memberCan, requirePermission } from "@/server/permissions";
 import { csvContextFor } from "@/server/product-data";
 import { getEditorContext } from "@/server/products";
 
-import { advanceCopyAction, archiveGoneAction, chooseChannelAction, connectInriverAction, disconnectInriverAction, saveMappingAction, startCopyAction } from "./actions";
+import { advanceCopyAction, archiveGoneAction, chooseChannelAction, saveChoicesAction, connectInriverAction, disconnectInriverAction, saveMappingAction, startCopyAction } from "./actions";
 
 export const metadata: Metadata = { title: "inRiver" };
 
@@ -53,6 +54,7 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
   const gone = copy ? await inriverGone(store.id) : 0;
   let channels: InriverChannel[] = [];
   let read: ProposalResult | null = null;
+  let ctx: ProductCsvContext | null = null;
   let problem: string | null = null;
   const needChannel = connection !== null && connection.state === "setup" && connection.channelId === null;
   // While products are on their way the page refreshes every few seconds: it shows the copy only, and reads nothing from inRiver.
@@ -63,7 +65,8 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
       else problem = listed.failure.key;
     }
     if (!problem && (!needChannel || channels.length === 0)) {
-      const proposed = await proposeInriverMapping(store.id, await csvContextFor(store, await getEditorContext(store)));
+      ctx = await csvContextFor(store, await getEditorContext(store));
+      const proposed = await proposeInriverMapping(store.id, ctx);
       if (proposed.ok) read = proposed.value;
       else problem = proposed.failure.key;
     }
@@ -113,6 +116,9 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
   );
 
   const mapping = read?.mapping ?? null;
+  // Every place a field may go on Lisa's *Every field*: the closed list (a new field is made from the page of fields), and a price per market.
+  const places = ctx ? [...targetChoices(ctx).filter((id) => id !== "new_field"), ...ctx.markets.map((m) => `price:${m.code}`)] : [];
+  const placeWords = (id: string) => (id.startsWith("price:") ? fillWords(w.priceTarget, { market: id.slice(6) }) : targetIdWords(w, id));
   const shown = mapping?.rows.filter((r) => r.target.kind !== "none") ?? [];
   const left = read?.proposal?.left ?? [];
   const prices = read?.proposal?.prices ?? [];
@@ -310,19 +316,52 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
         <details className={card}>
           <summary className="cursor-pointer text-title text-ink">{w.customise}</summary>
           <div className="mt-4 flex flex-col gap-6">
-            {mapping && (
+            {mapping && read && ctx && (
               <section aria-labelledby="inriver-every-field">
-                <h3 id="inriver-every-field" className="mb-2 text-sm font-medium text-ink">
+                <h3 id="inriver-every-field" className="mb-1 text-sm font-medium text-ink">
                   {w.everyField}
                 </h3>
-                <List>
-                  {mapping.rows.map((row) => (
-                    <ListRow key={`all-${sourceOf(row.source)}-${targetId(row.target)}`}>
-                      <RowLead title={sourceOf(row.source)} sub={`${w.inInriver} → ${w.inStore}: ${targetWords(w, row.target)}`} />
-                      <RowText>{`${w.owner}: ${w.owners[row.owner]}`}</RowText>
-                    </ListRow>
-                  ))}
-                </List>
+                <p className="mb-3 text-sm text-muted">{w.everyFieldLead}</p>
+                <ActionForm action={saveChoicesAction.bind(null, store.slug)} className="flex flex-col gap-4">
+                  <List>
+                    {read.sample.fields.map((field) => {
+                      const row = mapping.rows.find((r) => r.source === field.id);
+                      return (
+                        <ListRow key={field.id}>
+                          <RowLead title={fieldName(field.id)} sub={field.id} />
+                          <RowActions>
+                            <Select name={`target:${field.id}`} defaultValue={row ? targetId(row.target) : "none"} aria-label={`${fieldName(field.id)}: ${w.inStore}`} dense>
+                              {places.map((id) => (
+                                <option key={id} value={id}>
+                                  {placeWords(id)}
+                                </option>
+                              ))}
+                            </Select>
+                            <Select name={`owner:${field.id}`} defaultValue={row?.owner ?? "source"} aria-label={`${fieldName(field.id)}: ${w.owner}`} dense>
+                              <option value="source">{w.owners.source}</option>
+                              <option value="store">{w.owners.store}</option>
+                            </Select>
+                          </RowActions>
+                        </ListRow>
+                      );
+                    })}
+                    {(["pictures", "categories"] as const).map((part) => (
+                      <ListRow key={part}>
+                        <RowLead title={targetIdWords(w, part)} />
+                        <RowActions>
+                          <Select name={part} defaultValue={mapping[part]} aria-label={`${targetIdWords(w, part)}: ${w.owner}`} dense>
+                            <option value="source">{w.owners.source}</option>
+                            <option value="store">{w.owners.store}</option>
+                            <option value="off">{w.notRead}</option>
+                          </Select>
+                        </RowActions>
+                      </ListRow>
+                    ))}
+                  </List>
+                  <div>
+                    <SubmitButton variant="secondary">{w.saveFields}</SubmitButton>
+                  </div>
+                </ActionForm>
               </section>
             )}
             {channels.length > 0 && !needChannel && (

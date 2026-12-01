@@ -5,7 +5,8 @@ import { refresh } from "next/cache";
 import type { FormState } from "@/components/admin/action-form";
 import { fillWords } from "@/lib/admin-fill";
 import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
-import { chooseInriverChannel, connectInriver, disconnectInriver, getInriverConnection, saveInriverMapping } from "@/server/inriver";
+import type { FieldChoice } from "@/lib/field-mapping";
+import { chooseInriverChannel, connectInriver, disconnectInriver, getInriverConnection, saveInriverChoices, saveInriverMapping } from "@/server/inriver";
 import { csvContextFor } from "@/server/product-data";
 import { getEditorContext } from "@/server/products";
 import { copyFingerprint } from "@/lib/inriver-copy";
@@ -103,5 +104,29 @@ export async function archiveGoneAction(storeSlug: string): Promise<FormState> {
     await advanceInriverCopy(member, await csvContextFor(member.store, await getEditorContext(member.store)));
     refresh();
     return { status: "ok", messages: [w.archiving] };
+  });
+}
+
+const ownerOf = (value: FormDataEntryValue | null): "source" | "store" => (value === "store" ? "store" : "source");
+const keptBy = (value: FormDataEntryValue | null): "source" | "store" | "off" => (value === "store" || value === "off" ? value : "source");
+
+/** *Every field*: each inRiver field's target and owner as chosen (`target:{field}`, `owner:{field}`), and pictures' and categories' owners. */
+export async function saveChoicesAction(storeSlug: string, _state: FormState, form: FormData): Promise<FormState> {
+  return storeAction(asOwner(storeSlug, "save_choices"), async (member, lang) => {
+    const w = INRIVER_WORDS[lang];
+    const choices: Record<string, FieldChoice> = {};
+    for (const [name, value] of form.entries()) {
+      if (!name.startsWith("target:") || typeof value !== "string") continue;
+      const field = name.slice("target:".length);
+      choices[field] = { target: value, owner: ownerOf(form.get(`owner:${field}`)) };
+    }
+    const ctx = await csvContextFor(member.store, await getEditorContext(member.store));
+    const saved = await saveInriverChoices(member.account.id, member.store.id, { choices, pictures: keptBy(form.get("pictures")), categories: keptBy(form.get("categories")) }, ctx);
+    if (!saved.ok) {
+      const lines = saved.problems?.map((p) => w.mappingProblems[p.code as keyof typeof w.mappingProblems] ?? p.code) ?? [];
+      return refusal(w.saveProblems[saved.problem], ...lines);
+    }
+    refresh();
+    return { status: "ok", messages: [w.saved] };
   });
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   checkMapping,
+  mappingFromChoices,
   mapProducts,
   mappingSchema,
   matchLocales,
@@ -426,5 +427,34 @@ describe("a choice with no words in the store's main language", () => {
     const r = mapProducts(input({ products: [englishOnly], fields, mapping: { ...MAPPING, locales: { "sv-SE": "sv-SE" } } }));
     expect(r.problems).toEqual([]);
     expect(r.batches[0].rows.slice(0, 3).map((x) => x.v.option1_value)).toEqual(["Black", "Black", "Brown"]);
+  });
+});
+
+describe("the mapping a person chose on the screen", () => {
+  const choose = (choices: Record<string, { target: string; owner: "source" | "store" }>, over: Partial<Parameters<typeof mappingFromChoices>[0]> = {}) =>
+    mappingFromChoices({ fields: FIELDS, choices, pictures: "source", categories: "store", base: MAPPING, ctx, ...over });
+
+  it("sends each field to its target with the conversions the proposal would give, keeps the languages, and puts choices first", () => {
+    const m = choose({
+      ProductName: { target: "text:title", owner: "source" },
+      ProductDescription: { target: "text:description", owner: "store" },
+      ItemSKU: { target: "variant:sku", owner: "source" },
+      ItemWeightKg: { target: "variant:weight_grams", owner: "source" },
+      ItemSize: { target: "option", owner: "source" },
+      ProductCareInstructions: { target: "none", owner: "source" },
+    });
+    expect(m.rows[0]).toEqual({ source: "ItemSize", target: { kind: "option" }, owner: "source" });
+    expect(m.rows.find((r) => r.source === "ProductDescription")).toEqual({ source: "ProductDescription", target: { kind: "text", column: "description" }, owner: "store", convert: [{ kind: "html_to_text" }] });
+    expect(m.rows.find((r) => r.source === "ItemWeightKg")?.convert).toEqual([{ kind: "unit", from: "kg", to: "g" }]);
+    expect(m.rows.some((r) => r.source === "ProductCareInstructions")).toBe(false);
+    expect(m).toMatchObject({ locales: LOCALES, pictures: "source", categories: "store" });
+    expect(checkMapping(m, FIELDS, ctx)).toEqual([]);
+  });
+
+  it("takes a price only for a market the store sells in, on its own VAT basis, and nothing outside the closed list", () => {
+    const m = choose({ ItemSKU: { target: "variant:sku", owner: "source" }, ItemPrice: { target: "price:NO", owner: "source" }, ProductSeason: { target: "status", owner: "source" } });
+    expect(m.rows.find((r) => r.source === "ItemPrice")?.target).toEqual({ kind: "price", market: "NO", includesVat: true });
+    expect(m.rows.some((r) => r.source === "ProductSeason")).toBe(false);
+    expect(choose({ ItemPrice: { target: "price:DK", owner: "source" } }).rows).toEqual([]);
   });
 });

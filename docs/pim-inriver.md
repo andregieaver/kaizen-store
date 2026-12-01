@@ -307,7 +307,10 @@ whom to ask; the store checkup can say *14 products waiting in inRiver for a pic
    eval run; fields code cannot place are shown as *not used yet*. **3b built the same day**: the page (Connect with one key, the
    channel, *We read it like this*, Looks right; every field, the channel, the key and Disconnect under Customise), its words in English
    and Norwegian (`admin-messages/inriver.*.ts`), the row under *Products* on the Integrations list, and
-   `e2e/signed-in/inriver.spec.ts`. Still to come in step 3: the model's question, and a person's own choice per field.
+   `e2e/signed-in/inriver.spec.ts`. **Every field** (Lisa, under Customise) is built too: each inRiver field's place in the store
+   and who keeps it up to date, pictures and categories by their owner or not read, a price only there and on the store's VAT basis
+   (`mappingFromChoices()`, `saveInriverChoices()`, the same check as *Looks right*); conversions follow the place chosen. Still to
+   come in step 3: the model's question for the fields code cannot place, which ships with its prompt's eval run.
 4. **The first copy**: `pim_links`, neutral rows through the import's check and apply, drafts, picture de-duplication, matching an
    existing catalogue (6.5). The job's source `inriver` (a value of `data_jobs_format`, or a column of its own; decided in the step).
    **Built 1 December 2026** (`src/lib/inriver-copy.ts`, `src/server/inriver-copy.ts`, `commerce.pim_links` and `pim_connections.copy`):
