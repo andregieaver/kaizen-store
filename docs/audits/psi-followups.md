@@ -12,6 +12,10 @@ A new deferred item goes here and moves to its dated section when it is ticked.
       index (INFO; the advisors' other findings on Projects' tables are the commerce schema's RLS without policies, by design, and new
       indexes not used yet). Done 26 November 2026: `checklist_folds_section_idx` in `20261126032426_checklist_folds_section_idx.sql`.
 
+- [ ] **Advisor (D926)** `20261201142647_sad_maria_hill.sql`: `carts_vat_country_countries_code_fk`, `orders_vat_country_countries_code_fk`
+      and `subscriptions_vat_country_countries_code_fk` (vat_country) have no covering index (INFO). They point at `countries`, whose rows are
+      reference data never deleted or renumbered, so nothing reads these tables by `vat_country` through the keys; step 5 (reports by VAT
+      country) decides whether an index on `orders (store_id, vat_country)` earns its writes.
 - [ ] **Advisor (D922)** `20261129161615_hesitant_albert_cleary.sql`: `subscriptions_app_id_store_apps_id_fk` (app_id) and
       `store_apps_created_by_accounts_id_fk` (created_by) have no covering index, and `plan_apps` has no primary key (its key is the unique
       (product_id, app_id)); all INFO. `subscriptions_app_ref_idx` leads with store_id, so removing a store app (ON DELETE SET NULL) reads
