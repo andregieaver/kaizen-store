@@ -280,7 +280,7 @@ export const builderEn = {
   /** The palette's tiles and the Saved tab. */
   saved: {
     add: "Add {label}",
-    none: "Nothing saved yet. Open a row's, column's or component's settings (the wrench) and choose Save as, or save a whole page's layout with Save as template under the page.",
+    none: "Nothing saved yet. Open a row's, column's or component's settings and choose Save as at the bottom, or save a whole page's layout with Save as template under the page.",
     hint: "Drag one onto the page to use it, or press it to change it. A global one stays the same on every page that uses it; any other is a copy each page keeps. A page layout is used whole, on its own kind of page.",
     rows: { one: "{n} row", many: "{n} rows" },
     useLayout: "Use page layout {name}",
@@ -463,7 +463,7 @@ export const builderEn = {
     pasteOther: "The style copied is a {other}'s, and pastes on a {other}.",
     styleCopied: "Style copied. Open another {what} and choose Paste style.",
     stylePasted: "Style pasted. Undo takes it back.",
-    saveAs: "Save as reusable…",
+    saveAs: "Save as…",
     duplicate: "Duplicate",
     deleteRow: "Delete row",
     deleteColumn: "Delete column",

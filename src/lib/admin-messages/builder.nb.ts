@@ -301,7 +301,7 @@ export const builderNb: BuilderMessages = {
   },
   saved: {
     add: "Legg til {label}",
-    none: "Ingenting er lagret ennå. Åpne innstillingene til en rad, kolonne eller komponent (skiftenøkkelen) og velg Lagre som, eller lagre oppsettet til en hel side med Lagre som mal under siden.",
+    none: "Ingenting er lagret ennå. Åpne innstillingene til en rad, kolonne eller komponent og velg Lagre som nederst, eller lagre oppsettet til en hel side med Lagre som mal under siden.",
     hint: "Dra en inn på siden for å bruke den, eller trykk på den for å endre den. En global er den samme på alle sider som bruker den; alle andre er en kopi hver side beholder. Et sideoppsett brukes helt, på sin egen type side.",
     rows: { one: "{n} rad", many: "{n} rader" },
     useLayout: "Bruk sideoppsettet {name}",
@@ -473,7 +473,7 @@ export const builderNb: BuilderMessages = {
     pasteOther: "Stilen som er kopiert, er fra en {other}, og limes inn på en {other}.",
     styleCopied: "Stilen er kopiert. Åpne en annen {what} og velg Lim inn stil.",
     stylePasted: "Stilen er limt inn. Angre tar den tilbake.",
-    saveAs: "Lagre for gjenbruk …",
+    saveAs: "Lagre som …",
     duplicate: "Dupliser",
     deleteRow: "Slett rad",
     deleteColumn: "Slett kolonne",

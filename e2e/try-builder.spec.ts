@@ -83,6 +83,25 @@ test("a visitor without an account builds and publishes in a private store of th
   await page.getByRole("button", { name: "Publish changes", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Published at \/s\/try-[a-z0-9]{8}\// })).toBeVisible();
 
+  // Save as (D46) is a button in sight at the foot of a part's settings, never only in the ⋯ menu where owners lost it (D631):
+  // a row saved there is listed under Saved.
+  const rowTools = page.getByRole("button", { name: "Settings (row 1)", exact: true });
+  await rowTools.focus();
+  await page.keyboard.press("Enter");
+  const panel = page.locator("[data-settings-panel]");
+  await expect(panel.getByRole("heading", { name: "Row" })).toBeVisible();
+  await panel.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: /Save as/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await panel.getByRole("button", { name: "Save as…" }).click();
+  const saveRow = page.getByRole("dialog", { name: "Save this row" });
+  const savedName = `Kept row ${Date.now().toString(36)}`;
+  await saveRow.getByLabel("Name").fill(savedName);
+  await saveRow.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(saveRow).toHaveCount(0);
+  await page.getByRole("tab", { name: "Saved", exact: true }).click();
+  await expect(page.getByText(savedName)).toBeVisible();
+
   const sql = testDb();
   try {
     const [row] = await sql`

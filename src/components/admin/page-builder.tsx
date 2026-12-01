@@ -3886,8 +3886,8 @@ function Dialogs({
     return { label: pw.deleteComponent, icon, danger: true, onSelect: () => (blockHasContent(block) ? open({ kind: "delete", what: pw.thisComponent, run: remove }) : (remove(), onClose())) };
   };
   /**
-   * A settings panel's frame for a part (D631): the trail to its row and column, its menu (Copy and Paste style, Save as
-   * reusable, Duplicate, Delete) and a footer of Done alone, beside a global's controls and what the menu last did.
+   * A settings panel's frame for a part (D631): the trail to its row and column, its menu (Copy and Paste style, Duplicate,
+   * Delete) and a footer of Save as, a global's controls and what the menu last did, beside Done.
    */
   const chrome = (target: Styled, { save = true }: { save?: boolean } = {}) => {
     const part = partOf(rows, target);
@@ -3934,7 +3934,6 @@ function Dialogs({
         },
       },
       "line",
-      ...(save && !answer ? [{ label: pw.saveAs, icon: <BookmarkPlus aria-hidden className="size-4" />, onSelect: () => open({ kind: "save-as", part: draft, back: dialog }) }] : []),
       ...(duplicate ? [{ label: pw.duplicate, icon: <Copy aria-hidden className="size-4" />, onSelect: duplicate }] : []),
       ...(remove ? (["line", remove] as MenuItem[]) : []),
     ];
@@ -3944,6 +3943,17 @@ function Dialogs({
       footer: (
         <>
           <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
+            {/* Save as stays in sight (D46): the footer, not the ⋯ menu, where owners stopped finding it after D631. */}
+            {save && !answer && (
+              <button
+                type="button"
+                onClick={() => open({ kind: "save-as", part: draft, back: dialog })}
+                className="flex min-h-10 items-center gap-2 rounded-md border border-line px-4 text-sm hover:bg-sunken"
+              >
+                <BookmarkPlus aria-hidden className="size-4" />
+                {pw.saveAs}
+              </button>
+            )}
             {!answer && <GlobalControls id={part.id} rows={rows} onRows={onRows} nameOf={(id) => parts.find((p) => p.id === id)?.name ?? w.frame.global} />}
             <p aria-live="polite" className="text-xs text-muted">
               {notice}

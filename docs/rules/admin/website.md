@@ -148,7 +148,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 ## The settings panel (D631, `SettingsTabs` and `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.ts`, `src/lib/settings-summary.ts`, `src/lib/style-copy.ts`)
 
-- Every row's, column's and component's settings are one structure, built by `partTabs()` and `chrome()` in the builder's `Dialogs`: a trail to the part's row and column (`PanelTrail`), its ⋯ menu (`PartMenu`: Copy style, Paste style, Save as reusable, Duplicate, Delete), Done alone in the footer, and four tabs: Content (Layout for rows and columns), Design, Motion, Visibility. A new panel goes through `partTabs()`; never add a fifth tab or a field of one tab's question to another.
+- Every row's, column's and component's settings are one structure, built by `partTabs()` and `chrome()` in the builder's `Dialogs`: a trail to the part's row and column (`PanelTrail`), its ⋯ menu (`PartMenu`: Copy style, Paste style, Duplicate, Delete), Save as and Done in the footer, and four tabs: Content (Layout for rows and columns), Design, Motion, Visibility. A new panel goes through `partTabs()`; never add a fifth tab or a field of one tab's question to another.
 - Inside a tab: the few fields most owners need are open at the top; everything else is a `Fold` whose summary says its value
   while closed (`settings-summary.ts`), and Advanced is the last fold (Content: Take from field and the anchor; Design: classes).
   Design is always its own look, then the text fold (named for what it styles), Spacing, Border and shadow, Advanced; Motion is
