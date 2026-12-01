@@ -749,6 +749,22 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   own stock; an eBay order draws stock from own locations with a stock context and is never a shop order (eBay takes the payment
   and gives the receipt). Another marketplace gets its own module beside it and its own `channel` value.
 
+## A PIM: inRiver (D925, `docs/pim-inriver.md`, `src/lib/field-mapping.ts`, `src/lib/inriver.ts`, `src/server/inriver.ts`, `/admin/{store}/integrations/inriver`)
+
+- **A PIM: inRiver (D925, `docs/pim-inriver.md`, `src/lib/field-mapping.ts`, `src/lib/inriver.ts`, `src/server/inriver.ts`,
+  `/admin/{store}/integrations/inriver`)**: a store's connection is its one row of `commerce.pim_connections`, written only by
+  `src/server/inriver.ts` with every action the owner's (D41, `storeAction()` with `owner`); the key is encrypted with
+  `SETTINGS_ENCRYPTION_KEY` and decrypted only by `inriverCredential()`, never to a page, a log or the audit log. inRiver is called only
+  through `src/server/inriver-client.ts`: a host matching `INRIVER_HOST_PATTERN` (the table's check holds the same), a path of
+  `INRIVER_PATHS`, a timeout, no redirect, failures as classified values; it only reads, and a refused key pauses the connection. What is
+  read becomes the mapping engine's neutral source (`src/lib/inriver.ts`); what is not confirmed about inRiver's API is one function there
+  each, settled by spike S1. A mapping is proposed by code (`proposeMapping()`), never with a price, kept only after `checkMapping()`
+  passes against the model and the store as they are, and a sync writes products only through the product import (D165, step 4), never a
+  writer of its own; a store-owned field, a kept version, a language the source lacks or a value code cannot read leaves its column out
+  (`MappedBatch`). The model's question for what code cannot place (`targetChoices()`, `parseModelAnswer()`) ships with its prompt's
+  `UNTRUSTED_TEXT`, a version and an eval case. Tested against `fakeInriver()`; nothing in CI calls inRiver. Store-only: Kaizena Flow has
+  no catalogue a PIM feeds.
+
 ## Canva (D898, `docs/design-tools.md` C1, `src/lib/canva.ts`, `src/server/canva.ts`, `src/server/canva-route.ts`, `CanvaPanel`/`EditInCanva` in `src/components/admin/canva-media.tsx`)
 
 - **Canva (D898, `docs/design-tools.md` C1, `src/lib/canva.ts`, `src/server/canva.ts`, `src/server/canva-route.ts`)**: a person's own Canva,

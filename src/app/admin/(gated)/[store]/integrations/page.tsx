@@ -23,12 +23,14 @@ import { instagramStatus } from "@/server/instagram";
 import { canvaAccount } from "@/server/canva";
 import { pipedriveMove } from "@/server/pipedrive";
 import { getTripletexConnection, tripletexCounts } from "@/server/tripletex";
+import { getInriverConnection } from "@/server/inriver";
+import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
 import { CARD_CLASS, PageHeader } from "@/components/admin/ui";
 
 export const metadata: Metadata = { title: "Integrations" };
 
-type Group = "delivery" | "accounting" | "sell" | "crm" | "pages" | "design" | "automate";
-const GROUPS: readonly Group[] = ["delivery", "accounting", "sell", "crm", "pages", "design", "automate"];
+type Group = "delivery" | "accounting" | "products" | "sell" | "crm" | "pages" | "design" | "automate";
+const GROUPS: readonly Group[] = ["delivery", "accounting", "products", "sell", "crm", "pages", "design", "automate"];
 type Badge = { text: string; tone: string; problem?: boolean };
 /** One service as a row: what it does, how it stands, and the one action. */
 type Entry = { id: string; name: string; summary: string; group: Group; href: string; action: string; badge: Badge | null; connected: boolean; local: boolean };
@@ -55,7 +57,7 @@ export default async function IntegrationsPage({ params, searchParams }: PagePro
   const w = all.integrations;
   const h = w.hub;
   const k = w.carrier;
-  const [connected, carriers, endpoints, tripletex, tripletexSent, fiken, fikenSent, ebay, google, instagram, canva, pipedrive] = await Promise.all([
+  const [connected, carriers, endpoints, tripletex, tripletexSent, fiken, fikenSent, ebay, google, instagram, canva, pipedrive, inriver] = await Promise.all([
     listIntegrations(store.id),
     listCarriers(store.id),
     listEndpoints(store.id),
@@ -69,6 +71,7 @@ export default async function IntegrationsPage({ params, searchParams }: PagePro
     // The person's own Canva (D898): each member connects their own.
     canvaAccount(member.account.id),
     pipedriveMove(store.id),
+    getInriverConnection(store.id),
   ]);
   // Tripletex and Fiken are not webhooks (D453, D460): their state is their own connection's.
   const tx = w.tripletex.listStatus;
@@ -91,6 +94,15 @@ export default async function IntegrationsPage({ params, searchParams }: PagePro
         : fiken.state === "on"
           ? { text: fk.on, tone: ON }
           : { text: fk[fiken.state], tone: QUIET };
+  // inRiver (D925) is not a webhook either: its state is its connection's.
+  const ir = INRIVER_WORDS[lang].listStatus;
+  const inriverBadge: Badge | null = !inriver
+    ? null
+    : inriver.state === "paused"
+      ? { text: ir.paused, tone: LOOK, problem: true }
+      : inriver.state === "mapped"
+        ? { text: ir.mapped, tone: ON }
+        : { text: ir.setup, tone: QUIET };
   const base = `/admin/${store.slug}/integrations`;
   const markets = new Set(store.markets.map((m) => m.code));
 
@@ -104,6 +116,10 @@ export default async function IntegrationsPage({ params, searchParams }: PagePro
           ? fiken
             ? { enabled: fiken.state === "on" }
             : undefined
+          : info.id === "inriver"
+            ? inriver
+              ? { enabled: inriver.state === "mapped" }
+              : undefined
           : info.id === "ebay"
             ? ebay && ebay.state !== "off"
               ? { enabled: ebay.state === "connected" }
@@ -114,6 +130,8 @@ export default async function IntegrationsPage({ params, searchParams }: PagePro
         ? tripletexBadge
         : info.id === "fiken"
           ? fikenBadge
+          : info.id === "inriver"
+            ? inriverBadge
           : info.comingSoon
             ? { text: w.comingSoon, tone: QUIET }
             : !status
@@ -123,7 +141,7 @@ export default async function IntegrationsPage({ params, searchParams }: PagePro
                   ? { text: w.someFailed, tone: LOOK, problem: true }
                   : { text: all.common.on, tone: ON }
                 : { text: all.common.off, tone: QUIET };
-    const group: Group = info.id === "tripletex" || info.id === "fiken" ? "accounting" : info.id === "ebay" ? "sell" : "automate";
+    const group: Group = info.id === "tripletex" || info.id === "fiken" ? "accounting" : info.id === "inriver" ? "products" : info.id === "ebay" ? "sell" : "automate";
     return {
       id: info.id,
       name: info.name,
@@ -236,7 +254,7 @@ export default async function IntegrationsPage({ params, searchParams }: PagePro
     connected: endpoints.length > 0,
     local: true,
   };
-  const every = [...carrierEntries, ...services.filter((s) => s.group === "accounting"), ...services.filter((s) => s.group === "sell"), ...crm, ...pages, ...design, ...services.filter((s) => s.group === "automate"), endpointEntry];
+  const every = [...carrierEntries, ...services.filter((s) => s.group === "accounting"), ...services.filter((s) => s.group === "products"), ...services.filter((s) => s.group === "sell"), ...crm, ...pages, ...design, ...services.filter((s) => s.group === "automate"), endpointEntry];
   const on = every.filter((e) => e.connected);
   const problems = on.filter((e) => e.badge?.problem).length;
 

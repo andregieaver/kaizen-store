@@ -1083,6 +1083,9 @@ const PAGES: readonly MapEntry[] = [
   store("integrations.fiken", "/integrations/fiken", "Fiken", "Connects the store's Fiken company through Fiken's own page and books its invoices and credit notes there as sales; where they are booked, what needs the owner, Try again.", {
     keywords: ["fiken", "accounting", "bookkeeping", "regnskap", "bokføring", "annet salg", "bilag", "accountant"],
   }),
+  store("integrations.inriver", "/integrations/inriver", "inRiver", "Connects the store's inRiver PIM with one pasted key, read only (D925): the channel, and how each field is read into products.", {
+    keywords: ["inriver", "pim", "product information", "mapping"],
+  }),
   store("prices", "/settings/prices", "Prices and quantity", "How shoppers see prices and choose a quantity (D429, D430): whether whole amounts show ,00 (always, or hidden on whole amounts; never rounded), per country; short words before and after a product's price, per language, which a product can override; and the quantity chooser on product pages (− and + buttons, a number box or none), which a product layout's Buy component can override.", {
     keywords: ["decimals", ",00", "øre", "cents", "price format", "prefix", "suffix", "from only", "per piece", "quantity", "plus minus", "stepper", "antall"],
     tasks: ["Hide ,00 on whole prices", "Write words before or after prices", "Choose how shoppers pick a quantity"],

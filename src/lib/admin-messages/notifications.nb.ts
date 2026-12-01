@@ -536,7 +536,7 @@ export const notificationsNb: NotificationsMessages = {
       startTitle: "En god start for butikken din",
       allTitle: "Alle tjenester",
       show: "Vis",
-      groups: { all: "Alle", delivery: "Levering", accounting: "Regnskap", sell: "Selg andre steder", crm: "Salg og CRM", pages: "På sidene dine", design: "Design", automate: "Automatiser" },
+      groups: { all: "Alle", delivery: "Levering", accounting: "Regnskap", products: "Produkter", sell: "Selg andre steder", crm: "Salg og CRM", pages: "På sidene dine", design: "Design", automate: "Automatiser" },
       inYourCountries: "Levering i landene dine",
       otherCarriers: { one: "{n} fraktselskap til, for andre land", many: "{n} fraktselskaper til, for andre land" },
       nothingMatches: "Ingenting passer «{q}».",
@@ -670,6 +670,7 @@ export const notificationsNb: NotificationsMessages = {
       },
       tripletex: { summary: "Fakturaene og kreditnotaene dine rett inn i regnskapet.", steps: [] },
       fiken: { summary: "Fakturaene og kreditnotaene dine rett inn i Fiken.", steps: [] },
+      inriver: { summary: "Produktene dine fra inRiver, i butikken og alltid oppdatert.", steps: [] },
       ebay: { summary: "Legg ut produktene dine på eBays europeiske markedsplasser og håndter ordrene her.", steps: [] },
     },
     events: {

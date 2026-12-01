@@ -304,7 +304,10 @@ whom to ask; the store checkup can say *14 products waiting in inRiver for a pic
    request shapes from Umbraco's open-source inRiver client; a field's type read from sample values, since the model's answer carries no
    data type or CVL), `src/server/inriver.ts` (connect, channels, the channel's tree walked for products and category paths, the sample,
    the proposal, save, disconnect), tested against `fakeInriver()`. The proposal is code's alone until the model's question ships with its
-   eval run; fields code cannot place are shown as *not used yet*. 3b is the page.
+   eval run; fields code cannot place are shown as *not used yet*. **3b built the same day**: the page (Connect with one key, the
+   channel, *We read it like this*, Looks right; every field, the channel, the key and Disconnect under Customise), its words in English
+   and Norwegian (`admin-messages/inriver.*.ts`), the row under *Products* on the Integrations list, and
+   `e2e/signed-in/inriver.spec.ts`. Still to come in step 3: the model's question, and a person's own choice per field.
 4. **The first copy**: `pim_links`, neutral rows through the import's check and apply, drafts, picture de-duplication, matching an
    existing catalogue (6.5). The job's source `inriver` (a value of `data_jobs_format`, or a column of its own; decided in the step).
 5. **Keep in step**: the `inriver` job, changes since the cursor or the hash sweep, ownership enforced, locked fields in the editor,

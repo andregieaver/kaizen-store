@@ -382,7 +382,7 @@ export const notificationsEn = {
       startTitle: "A good start for your shop",
       allTitle: "Every service",
       show: "Show",
-      groups: { all: "All", delivery: "Delivery", accounting: "Accounting", sell: "Sell elsewhere", crm: "Sales and CRM", pages: "On your pages", design: "Design", automate: "Automate" },
+      groups: { all: "All", delivery: "Delivery", accounting: "Accounting", products: "Products", sell: "Sell elsewhere", crm: "Sales and CRM", pages: "On your pages", design: "Design", automate: "Automate" },
       inYourCountries: "Delivery in your countries",
       otherCarriers: { one: "{n} more carrier, for other countries", many: "{n} more carriers, for other countries" },
       nothingMatches: "Nothing matches “{q}”.",

@@ -1,0 +1,298 @@
+import type { Metadata } from "next";
+
+import { ActionForm, SubmitButton } from "@/components/admin/action-form";
+import { IntegrationMark } from "@/components/admin/integration-mark";
+import { Field, List, ListRow, PageHeader, RowActions, RowLead, RowText, TextInput } from "@/components/admin/ui";
+import { countWords, fillWords } from "@/lib/admin-fill";
+import { adminLangOf } from "@/lib/admin-lang";
+import type { InriverMessages } from "@/lib/admin-messages/inriver.en";
+import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
+import { targetId, type SourceField, type Target } from "@/lib/field-mapping";
+import { getInriverConnection, listInriverChannels, proposeInriverMapping, type InriverChannel, type ProposalResult } from "@/server/inriver";
+import { memberCan, requirePermission } from "@/server/permissions";
+import { csvContextFor } from "@/server/product-data";
+import { getEditorContext } from "@/server/products";
+
+import { chooseChannelAction, connectInriverAction, disconnectInriverAction, saveMappingAction } from "./actions";
+
+export const metadata: Metadata = { title: "inRiver" };
+
+const card = "rounded-lg border border-line bg-card p-5";
+
+/** A target in the page's words. */
+function targetWords(w: InriverMessages, target: Target): string {
+  if (target.kind === "field") return fillWords(w.fieldTarget, { name: target.name });
+  if (target.kind === "price") return fillWords(w.priceTarget, { market: target.market });
+  return w.targets[targetId(target) as keyof InriverMessages["targets"]] ?? targetId(target);
+}
+
+/** A source field's name for people: its label in the admin's language where inRiver has one, else any, else its id. */
+function labelOf(field: SourceField | undefined, id: string, lang: string): string {
+  if (!field) return id;
+  if (typeof field.label === "string") return field.label || id;
+  return field.label[lang] ?? field.label.en ?? Object.values(field.label)[0] ?? id;
+}
+
+/** A failure's key in words, or the key itself where the catalogue has none. */
+const failureWords = (w: InriverMessages, key: string): string => w.failures[key as keyof InriverMessages["failures"]] ?? key;
+
+/**
+ * inRiver (D925 step 3, `docs/pim-inriver.md` 4): Homer pastes one key, picks his webshop channel if inRiver has several, sees how his
+ * products will be read and presses Looks right. Lisa finds every field, who keeps it up to date, the channel, the key and Disconnect under
+ * Customise. Owners act; other members with the settings see. Nothing here writes a product.
+ */
+export default async function InriverPage({ params }: PageProps<"/admin/[store]/integrations/inriver">) {
+  const { store: slug } = await params;
+  const current = await requirePermission(slug, "settings:read");
+  const { store } = current;
+  const lang = adminLangOf(current.account.adminLocale);
+  const w = INRIVER_WORDS[lang];
+  const owner = memberCan(current, "owner");
+
+  let connection = await getInriverConnection(store.id);
+  let channels: InriverChannel[] = [];
+  let read: ProposalResult | null = null;
+  let problem: string | null = null;
+  const needChannel = connection !== null && connection.state === "setup" && connection.channelId === null;
+  if (connection && connection.state !== "paused") {
+    if (needChannel || owner) {
+      const listed = await listInriverChannels(store.id);
+      if (listed.ok) channels = listed.value;
+      else problem = listed.failure.key;
+    }
+    if (!problem && (!needChannel || channels.length === 0)) {
+      const proposed = await proposeInriverMapping(store.id, await csvContextFor(store, await getEditorContext(store)));
+      if (proposed.ok) read = proposed.value;
+      else problem = proposed.failure.key;
+    }
+    // A refused key pauses the connection while it is read: show it as it is now.
+    if (problem) connection = await getInriverConnection(store.id);
+  }
+  const fields = new Map((read?.sample.fields ?? []).map((f) => [f.id, f]));
+  const fieldName = (id: string) => labelOf(fields.get(id), id, lang);
+  const sourceOf = (source: string | readonly string[]) => (typeof source === "string" ? [source] : source).map(fieldName).join(" + ");
+
+  const keyForm = (label: string, withHost: boolean) => (
+    <ActionForm action={connectInriverAction.bind(null, store.slug)} className="flex flex-col gap-4">
+      <Field label={w.keyLabel} hint={w.keyHint} required>
+        {(control) => <TextInput name="key" type="password" autoComplete="off" spellCheck={false} full {...control} />}
+      </Field>
+      {withHost && (
+        <details>
+          <summary className="cursor-pointer text-sm text-ink-2">{w.customise}</summary>
+          <div className="mt-3">
+            <Field label={w.hostLabel} hint={w.hostHint}>
+              {(control) => <TextInput name="host" placeholder={w.hostExample} spellCheck={false} full {...control} />}
+            </Field>
+          </div>
+        </details>
+      )}
+      <div>
+        <SubmitButton>{label}</SubmitButton>
+      </div>
+    </ActionForm>
+  );
+
+  const channelList = (variant: "primary" | "secondary") => (
+    <List>
+      {channels.map((c) => (
+        <ListRow key={c.id}>
+          <RowLead title={c.name} />
+          {owner && (
+            <RowActions>
+              <ActionForm action={chooseChannelAction.bind(null, store.slug, c.id)}>
+                <SubmitButton variant={c.id === connection?.channelId ? "secondary" : variant}>{w.useChannel}</SubmitButton>
+              </ActionForm>
+            </RowActions>
+          )}
+        </ListRow>
+      ))}
+    </List>
+  );
+
+  const mapping = read?.mapping ?? null;
+  const shown = mapping?.rows.filter((r) => r.target.kind !== "none") ?? [];
+  const left = read?.proposal?.left ?? [];
+  const prices = read?.proposal?.prices ?? [];
+  const languages = read?.sample.sourceLocales ?? [];
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-start gap-3">
+        <IntegrationMark id="inriver" />
+        <PageHeader
+          back={{ href: `/admin/${store.slug}/integrations`, label: w.back }}
+          title={w.name}
+          description={connection ? fillWords(w.connectedTo, { hint: connection.keyHint }) : w.summary}
+        />
+      </div>
+
+      {!connection &&
+        (owner ? (
+          <section aria-labelledby="inriver-connect" className={card}>
+            <h2 id="inriver-connect" className="mb-1 text-title text-ink">
+              {w.connectTitle}
+            </h2>
+            <p className="mb-3 text-sm text-muted">{w.connectLead}</p>
+            <ol className="mb-4 flex list-decimal flex-col gap-1 pl-5 text-sm">
+              {w.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            {keyForm(w.connect, true)}
+          </section>
+        ) : (
+          <p className="text-sm">{w.ownerOnly}</p>
+        ))}
+
+      {connection?.state === "paused" && (
+        <section aria-labelledby="inriver-paused" className={card}>
+          <p id="inriver-paused" role="alert" className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-text">
+            {fillWords(w.paused, { problem: failureWords(w, connection.problem ?? "http_401") })}
+          </p>
+          {owner ? keyForm(w.replaceKey, false) : <p className="text-sm">{w.ownerOnly}</p>}
+        </section>
+      )}
+
+      {connection && connection.state !== "paused" && problem && (
+        <p role="alert" className="rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-text">
+          {fillWords(w.cannotRead, { problem: failureWords(w, problem) })}
+        </p>
+      )}
+
+      {needChannel && channels.length > 0 && (
+        <section aria-labelledby="inriver-channel" className={card}>
+          <h2 id="inriver-channel" className="mb-1 text-title text-ink">
+            {w.channelTitle}
+          </h2>
+          <p className="mb-4 text-sm text-muted">{w.channelLead}</p>
+          {channelList("primary")}
+        </section>
+      )}
+
+      {read && mapping && connection && (
+        <section aria-labelledby="inriver-read" className={card}>
+          <h2 id="inriver-read" className="mb-1 text-title text-ink">
+            {connection.channelId ? fillWords(w.foundChannel, { name: connection.channelName }) : w.foundAll}
+          </h2>
+          <p className="mb-4 text-sm text-muted">
+            {read.sample.countIsAtLeast ? fillWords(w.productsAtLeast, { n: read.sample.productCount }) : countWords(read.sample.productCount, w.products)}
+            {languages.length > 0 && ` ${fillWords(w.languages, { languages: languages.join(", ") })}`}
+          </p>
+          <h3 className="mb-1 text-sm font-medium text-ink">{w.readTitle}</h3>
+          <p className="mb-3 text-sm text-muted">{w.readLead}</p>
+          <List>
+            {shown.map((row) => (
+              <ListRow key={`${sourceOf(row.source)}-${targetId(row.target)}`}>
+                <RowLead title={sourceOf(row.source)} />
+                <RowText>
+                  {targetWords(w, row.target)} <span aria-hidden>✓</span>
+                </RowText>
+              </ListRow>
+            ))}
+            {mapping.pictures !== "off" && read.sample.products.some((p) => (p.pictures?.length ?? 0) > 0) && (
+              <ListRow>
+                <RowLead title={w.fromInriver} />
+                <RowText>
+                  {w.pictures} <span aria-hidden>✓</span>
+                </RowText>
+              </ListRow>
+            )}
+            {mapping.categories !== "off" && connection.channelId && (
+              <ListRow>
+                <RowLead title={w.channelCategories} />
+                <RowText>
+                  {w.targets.categories} <span aria-hidden>✓</span>
+                </RowText>
+              </ListRow>
+            )}
+            {prices.map((id) => (
+              <ListRow key={id}>
+                <RowLead title={fieldName(id)} />
+                <RowText>{w.pricesKept}</RowText>
+              </ListRow>
+            ))}
+          </List>
+          {left.length > 0 && (
+            <div className="mt-4 text-sm">
+              <p className="font-medium text-ink">{countWords(left.length, w.noPlace)}</p>
+              <p className="text-muted">
+                {left.map(fieldName).join(", ")}. {w.noPlaceLead}
+              </p>
+            </div>
+          )}
+          {read.problems.length > 0 && (
+            <div role="alert" className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-text">
+              <p>{w.saveProblems.mapping_problems}</p>
+              <ul className="list-disc pl-5">
+                {read.problems.map((p) => (
+                  <li key={`${p.code}-${p.field ?? ""}-${p.target ?? ""}`}>{w.mappingProblems[p.code as keyof InriverMessages["mappingProblems"]] ?? p.code}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {connection.state === "setup" && owner && read.problems.length === 0 && (
+            <ActionForm action={saveMappingAction.bind(null, store.slug)} className="mt-5">
+              <input type="hidden" name="mapping" value={JSON.stringify(mapping)} />
+              <SubmitButton>{w.fine}</SubmitButton>
+            </ActionForm>
+          )}
+          {connection.state === "mapped" && (
+            <div className="mt-5 text-sm">
+              <p role="status" className="font-medium text-positive-text">
+                {w.saved}
+              </p>
+              <p className="text-muted">{w.nextStep}</p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {connection && owner && (
+        <details className={card}>
+          <summary className="cursor-pointer text-title text-ink">{w.customise}</summary>
+          <div className="mt-4 flex flex-col gap-6">
+            {mapping && (
+              <section aria-labelledby="inriver-every-field">
+                <h3 id="inriver-every-field" className="mb-2 text-sm font-medium text-ink">
+                  {w.everyField}
+                </h3>
+                <List>
+                  {mapping.rows.map((row) => (
+                    <ListRow key={`all-${sourceOf(row.source)}-${targetId(row.target)}`}>
+                      <RowLead title={sourceOf(row.source)} sub={`${w.inInriver} → ${w.inStore}: ${targetWords(w, row.target)}`} />
+                      <RowText>{`${w.owner}: ${w.owners[row.owner]}`}</RowText>
+                    </ListRow>
+                  ))}
+                </List>
+              </section>
+            )}
+            {channels.length > 0 && !needChannel && (
+              <section aria-labelledby="inriver-channels">
+                <h3 id="inriver-channels" className="mb-2 text-sm font-medium text-ink">
+                  {w.channel}
+                </h3>
+                {channelList("secondary")}
+              </section>
+            )}
+            <section aria-labelledby="inriver-key">
+              <h3 id="inriver-key" className="mb-2 text-sm font-medium text-ink">
+                {w.replaceKey}
+              </h3>
+              {keyForm(w.replaceKey, true)}
+            </section>
+            <section aria-labelledby="inriver-disconnect">
+              <h3 id="inriver-disconnect" className="mb-1 text-sm font-medium text-ink">
+                {w.disconnect}
+              </h3>
+              <p className="mb-3 text-sm text-muted">{w.disconnectLead}</p>
+              <ActionForm action={disconnectInriverAction.bind(null, store.slug)}>
+                <SubmitButton variant="secondary">{w.disconnect}</SubmitButton>
+              </ActionForm>
+            </section>
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}

@@ -7,7 +7,7 @@
 export type Provider = "zapier" | "make" | "slack";
 
 export type IntegrationInfo = {
-  id: Provider | "tripletex" | "fiken" | "ebay";
+  id: Provider | "tripletex" | "fiken" | "inriver" | "ebay";
   name: string;
   /** What connecting it does, in a line. */
   summary: string;
@@ -71,6 +71,12 @@ export const INTEGRATIONS: IntegrationInfo[] = [
     name: "Fiken",
     // Not a webhook (D460): its own page, `/integrations/fiken`, connected through Fiken's own consent page.
     summary: "Your invoices and credit notes go straight into Fiken.",
+  },
+  {
+    id: "inriver",
+    name: "inRiver",
+    // Not a webhook (D925): its own page, `/integrations/inriver`, connected with one pasted API key; it only reads.
+    summary: "Your products from inRiver, in your store and kept in step.",
   },
   {
     id: "ebay",

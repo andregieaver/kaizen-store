@@ -234,8 +234,10 @@ const MEDIAN_BYTES_MAX = 900_000;
  * self sign-up the same way. On 28 November (D916) they load self sign-up only when a sandbox is kept (import()): the sandbox's editor fell to
  * 0.83 MB in 15 areas. The builder's words for rich text, text styles and responsive editing then got catalogues of their own
  * (`builder-text.{en,nb}.ts`), so an order's page reads them without the whole builder (1.40 MB); the largest is a store's home, 1.54 MB in 23.
+ * On 1 December (D925) the pages' Norwegian keywords that the page finder can never match (every word under four letters, which
+ * `findPages()` leaves out) went, which made room for the inRiver page and its row on the Integrations list: 1 543 231 bytes.
  */
-const LARGEST_MAX = { areas: 23, bytes: 1_543_892 };
+const LARGEST_MAX = { areas: 23, bytes: 1_543_231 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

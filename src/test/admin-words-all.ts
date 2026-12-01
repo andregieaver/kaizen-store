@@ -40,6 +40,7 @@ import { EXPERIMENTS_WORDS } from "@/lib/admin-words/experiments";
 import { FIELDS_WORDS } from "@/lib/admin-words/fields";
 import { FIELDS_EDITOR_WORDS } from "@/lib/admin-words/fields-editor";
 import { FIKEN_WORDS } from "@/lib/admin-words/fiken";
+import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
 import { FINANCE_WORDS } from "@/lib/admin-words/finance";
 import { FLOWS_WORDS } from "@/lib/admin-words/flows";
 import { FORM_TEMPLATES_WORDS } from "@/lib/admin-words/form-templates";
@@ -159,6 +160,7 @@ export const ALL_AREA_WORDS: { [A in AdminArea]: Record<AdminLang, AdminAreaMess
   shipping: SHIPPING_WORDS,
   carriers: CARRIERS_WORDS,
   fiken: FIKEN_WORDS,
+  inriver: INRIVER_WORDS,
   deals: DEALS_WORDS,
   console: CONSOLE_WORDS,
   business: BUSINESS_WORDS,

@@ -31,6 +31,7 @@ import type { PaymentsMessages } from "./admin-messages/payments.en";
 import type { ShippingMessages } from "./admin-messages/shipping.en";
 import type { CarriersMessages } from "./admin-messages/carriers.en";
 import type { FikenMessages } from "./admin-messages/fiken.en";
+import type { InriverMessages } from "./admin-messages/inriver.en";
 import type { ConsoleMessages } from "./admin-messages/console.en";
 import type { BusinessMessages } from "./admin-messages/business.en";
 import type { BooksMessages } from "./admin-messages/books.en";
@@ -126,6 +127,7 @@ export type AdminAreaMessages = {
   shipping: ShippingMessages;
   carriers: CarriersMessages;
   fiken: FikenMessages;
+  inriver: InriverMessages;
   deals: DealsMessages;
   console: ConsoleMessages;
   business: BusinessMessages;
@@ -243,7 +245,7 @@ export type AdminArea = keyof AdminAreaMessages;
  * (`useAdminText()` in `admin-text.tsx`) leaves them out, so they are not in every admin screen's first scripts (PSI PERF-01,
  * `admin-catalogues.scan.test.ts`), and a client part cannot ask for one.
  */
-export const SERVER_AREAS = ["carriers", "sandbox", "fiken", "deals", "screens", "storeParts", "backdrops", "animation", "consentLook", "console", "business", "books", "heatmaps", "recordings", "companies", "marketCheck", "registerFacts", "privacyOfficer", "flows", "automatic", "houseAutopilot", "leadScore", "flowSplits", "sendAllowance", "kit", "guide", "social", "projects", "extensionPitch", "projectSources", "phoneApp"] as const;
+export const SERVER_AREAS = ["carriers", "sandbox", "fiken", "inriver", "deals", "screens", "storeParts", "backdrops", "animation", "consentLook", "console", "business", "books", "heatmaps", "recordings", "companies", "marketCheck", "registerFacts", "privacyOfficer", "flows", "automatic", "houseAutopilot", "leadScore", "flowSplits", "sendAllowance", "kit", "guide", "social", "projects", "extensionPitch", "projectSources", "phoneApp"] as const;
 
 /** An area a client part may read with `useAdminText()`. */
 export type ClientArea = Exclude<AdminArea, (typeof SERVER_AREAS)[number]>;
