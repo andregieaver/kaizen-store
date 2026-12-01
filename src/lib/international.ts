@@ -13,22 +13,8 @@ export const INTERNATIONAL = "XI";
 /** Whether a market's code is the international market's. */
 export const isInternational = (code: string | null | undefined): boolean => (code ?? "").trim().toUpperCase() === INTERNATIONAL;
 
-/** The international market's name by language (two letters), English for any other. */
-const NAMES: Record<string, string> = {
-  en: "International",
-  nb: "Internasjonalt",
-  nn: "Internasjonalt",
-  no: "Internasjonalt",
-  sv: "Internationellt",
-  da: "International",
-  de: "International",
-  fi: "Kansainvälinen",
-  fr: "International",
-  nl: "Internationaal",
-  es: "Internacional",
-  it: "Internazionale",
-  pl: "Międzynarodowy",
-};
+/** The international market's name in the shop's and the admin's languages (two letters), English for any other. */
+const NAMES: Record<string, string> = { en: "International", nb: "Internasjonalt", sv: "Internationellt", da: "International", de: "International" };
 
 /** The international market's name in a language (a locale or a language subtag). */
 export function internationalName(locale: string): string {
