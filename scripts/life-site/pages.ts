@@ -708,6 +708,324 @@ function legalPage(w: Words, slug: (typeof LEGAL_PAGES)[number]): LifePage {
   };
 }
 
+type FamilyMember = { name: string; initial: string };
+type FamilyEvent = { day: number; member: number; start: number; span: number; label: string };
+type WallColumn = { lines: string[]; chore: string; choreDone: boolean };
+
+/**
+ * A family member's tone in an app preview's rows. Life's page gives each person a colour of their own (blue, green, orange, purple);
+ * an app preview has the card badges' four tones, so the fourth person is the neutral one.
+ */
+const MEMBER_TONES = ["accent", "success", "warning", "neutral"] as const;
+
+/**
+ * Families (`/families`, added to Life on 30 November 2026, after the import): the family calendar, the hallway wall, the shopping list
+ * with its insights, and challenges, sold to the parent who runs the house. Its words are Life's `families.*`; its pictures are Life's
+ * JSX illustrations drawn again from an app preview's parts, as the other pages' are: the week as rows in each person's tone, the wall
+ * as a box per person, the list with its prices, budget and shops, the challenges with the card the one challenged answers.
+ */
+export function familiesPage(w: Words): LifePage {
+  const m = (key: string) => w.t("marketing", key);
+  const raw = <T,>(key: string) => w.raw<T>("marketing", key);
+  const members = raw<FamilyMember[]>("families.members");
+  const who = (i: number) => members[i]?.name ?? "";
+  const tone = (i: number) => MEMBER_TONES[i % MEMBER_TONES.length];
+  const everyone = members.map((member) => member.name).join(" · ");
+  const id = "fam";
+
+  // The hero's picture: the family's own home in the app.
+  const days = raw<string[]>("families.calendar.illustration.days");
+  const events = raw<FamilyEvent[]>("families.calendar.illustration.events");
+  const shopping = raw<{ name: string; price: string }[]>("families.hub.shoppingItems");
+  const hub: Json = {
+    id: `${id}-app`,
+    type: "appPreview",
+    frame: "window",
+    bar: "kaizenalife.com/app/family",
+    sideTitle: "",
+    side: [],
+    alt: m("families.metaDescription"),
+    parts: [
+      { id: `${id}-app-title`, kind: "title", title: m("families.hub.familyName"), aside: everyone },
+      {
+        id: `${id}-app-week`,
+        kind: "rows",
+        icon: "calendarDays",
+        title: m("families.hub.thisWeek"),
+        boxed: true,
+        items: events.slice(0, 4).map((event, i) => ({ id: `${id}-app-week${i + 1}`, text: `${days[event.day] ?? ""} · ${event.label} · ${who(event.member)}`, tone: tone(event.member) })),
+      },
+      {
+        id: `${id}-app-shop`,
+        kind: "checklist",
+        title: m("families.hub.shoppingTitle"),
+        mark: "tick",
+        half: true,
+        boxed: true,
+        items: shopping.map((item, i) => ({ id: `${id}-app-shop${i + 1}`, text: `${item.name} · ${item.price}`, done: i === 0 })),
+      },
+      {
+        id: `${id}-app-dare`,
+        kind: "rows",
+        icon: "trophy",
+        title: m("families.hub.challengeTitle"),
+        half: true,
+        boxed: true,
+        items: [
+          { id: `${id}-app-dare1`, text: m("families.hub.challengeBody"), tone: "warning" },
+          { id: `${id}-app-dare2`, text: m("families.hub.challengeFrom"), tone: "neutral" },
+        ],
+      },
+    ],
+  };
+
+  // Each deep dive's picture.
+  const busyDay = 1;
+  const wall = raw<WallColumn[]>("families.wall.illustration.columns");
+  const items = raw<{ name: string; qty: string; price: string; by: number }[]>("families.shopping.illustration.items");
+  const weeks = raw<string[]>("families.shopping.illustration.weeks");
+  const shops = raw<{ name: string; value: string }[]>("families.shopping.illustration.topItems");
+  const dares = raw<{ emoji: string; title: string; to: number; done: boolean }[]>("families.challenges.illustration.cards");
+  const answers = raw<string[]>("families.challenges.illustration.cardAnswers");
+  const pictures: Record<"calendar" | "wall" | "shopping" | "challenges", Json[]> = {
+    calendar: [
+      { id: `${id}-cal-title`, kind: "title", title: m("families.calendar.illustration.title"), aside: everyone },
+      {
+        id: `${id}-cal-week`,
+        kind: "rows",
+        title: "",
+        items: [
+          ...events.slice(0, 7).map((event, i) => ({ id: `${id}-cal-event${i + 1}`, text: `${days[event.day] ?? ""} · ${event.label} · ${who(event.member)}`, tone: tone(event.member) })),
+          // A work calendar shared as busy: when, never what.
+          { id: `${id}-cal-busy`, text: `${days[busyDay] ?? ""} · ${m("families.calendar.illustration.busy")}`, tone: "neutral" },
+        ],
+      },
+      {
+        id: `${id}-cal-needs`,
+        kind: "title",
+        title: `${m("families.calendar.illustration.needsSomeone")}: ${m("families.calendar.illustration.needsSomeoneItem")}`,
+        aside: m("families.calendar.illustration.take"),
+        asideTone: "accent",
+        asidePill: true,
+        boxed: true,
+      },
+    ],
+    wall: [
+      { id: `${id}-wall-time`, kind: "title", title: m("families.wall.illustration.time"), aside: m("families.wall.illustration.date") },
+      ...wall.slice(0, 4).map((person, i) => ({
+        id: `${id}-wall-${i + 1}`,
+        kind: "checklist",
+        title: who(i),
+        mark: "box",
+        half: true,
+        boxed: true,
+        items: [
+          ...person.lines.map((line, l) => ({ id: `${id}-wall-${i + 1}-line${l + 1}`, text: line, done: false })),
+          { id: `${id}-wall-${i + 1}-chore`, text: person.chore, done: person.choreDone },
+        ],
+      })),
+    ],
+    shopping: [
+      { id: `${id}-shop-title`, kind: "title", title: m("families.shopping.illustration.listTitle"), aside: m("families.shopping.illustration.tripTotal") },
+      {
+        id: `${id}-shop-list`,
+        kind: "checklist",
+        title: "",
+        mark: "circle",
+        divided: true,
+        items: items.map((item, i) => ({ id: `${id}-shop-item${i + 1}`, text: `${item.name}${item.qty ? ` ${item.qty}` : ""} · ${item.price} · ${who(item.by)}`, done: i < 2 })),
+      },
+      {
+        id: `${id}-shop-out`,
+        kind: "title",
+        title: m("families.shopping.illustration.runningOut"),
+        aside: raw<string[]>("families.shopping.illustration.runningOutItems").join(" · "),
+        asideTone: "warning",
+      },
+      {
+        id: `${id}-shop-budget`,
+        kind: "bars",
+        icon: "sparkles",
+        title: m("families.shopping.illustration.insightsTitle"),
+        aside: m("families.shopping.illustration.budgetStatus"),
+        asideTone: "success",
+        values: [62, 78, 55, 70],
+        soft: 1,
+        captionStart: weeks[0] ?? "",
+        captionEnd: weeks[weeks.length - 1] ?? "",
+        boxed: true,
+      },
+      {
+        id: `${id}-shop-cheaper`,
+        kind: "rows",
+        icon: "shoppingCart",
+        title: m("families.shopping.illustration.topLabel"),
+        boxed: true,
+        items: shops.map((shop, i) => ({ id: `${id}-shop-store${i + 1}`, text: `${shop.name} · ${shop.value}`, tone: i === 0 ? "success" : "neutral" })),
+      },
+    ],
+    challenges: [
+      { id: `${id}-dare-title`, kind: "title", title: m("families.challenges.illustration.listTitle"), aside: m("families.challenges.illustration.scoreboard"), asideTone: "warning", asidePill: true },
+      {
+        id: `${id}-dare-list`,
+        kind: "checklist",
+        title: "",
+        mark: "tick",
+        divided: true,
+        items: dares.map((dare, i) => ({ id: `${id}-dare${i + 1}`, text: `${dare.emoji} ${dare.title} · ${who(dare.to)}`, done: dare.done })),
+      },
+      {
+        id: `${id}-dare-card`,
+        kind: "chat",
+        title: m("families.challenges.illustration.cardEyebrow"),
+        messages: [
+          { id: `${id}-dare-ask`, text: `${m("families.challenges.illustration.cardTitle")}. ${m("families.challenges.illustration.cardBody")}`, mine: false },
+          { id: `${id}-dare-answer`, text: `${answers[0] ?? ""} ✓`, mine: true },
+        ],
+      },
+    ],
+  };
+
+  const sections = ["calendar", "wall", "shopping", "challenges"] as const;
+  const sectionIcons = { calendar: "calendarDays", wall: "house", shopping: "shoppingCart", challenges: "trophy" } as const;
+  const sectionRows = sections.map((key, i) => {
+    const sid = `${id}-${key}`;
+    const copy = column(`${sid}-text`, [
+      eyebrow(`${sid}-eyebrow`, sectionIcons[key], m(`families.${key}.eyebrow`)),
+      heading(`${sid}-h2`, m(`families.${key}.title`), 2, { typography: { text: { size: px(36), lineHeight: { value: 1.15, unit: "" } } }, at: { sm: { typography: { text: { size: px(28) } } } } }),
+      text(`${sid}-body`, doc(m(`families.${key}.body`)), { typography: mutedText(16) }),
+      ticks(`${sid}-points`, raw<string[]>(`families.${key}.points`)),
+    ]);
+    const art = column(`${sid}-art`, [{ id: `${sid}-picture`, type: "appPreview", frame: "card", bar: "", sideTitle: "", side: [], alt: m(`families.${key}.title`), parts: pictures[key] }]);
+    const turned = i % 2 === 1;
+    const last = i === sections.length - 1;
+    return row(sid, turned ? [art, copy] : [copy, art], {
+      layout: "2",
+      top: i === 0 ? 96 : 48,
+      bottom: last ? 96 : 48,
+      // The hero's "See how it works" and the cards above lead here, as on Life's page.
+      extra: { ...band(i === 0, last), htmlId: key, align: "middle", gap: 56, ...(turned ? { at: { sm: { reverse: true, style: { padding: { top: 32, right: 20, bottom: 32, left: 20 } } } } } : {}) },
+    });
+  });
+
+  const pillars = raw<Item[]>("families.pillars");
+  const pillarLinks = [
+    { icon: "calendarDays", key: "calendar" },
+    { icon: "shoppingCart", key: "shopping" },
+    { icon: "trophy", key: "challenges" },
+  ] as const;
+
+  return {
+    slug: "families",
+    title: m("families.badge"),
+    seo: { title: m("families.metaTitle"), description: m("families.metaDescription") },
+    rows: [
+      row(
+        `${id}-hero`,
+        [
+          column(`${id}-hero-text`, [
+            eyebrow(`${id}-eyebrow`, "users", m("families.badge")),
+            heading(`${id}-h1`, m("families.heroTitle"), 1, { typography: { text: { size: px(56), lineHeight: { value: 1.05, unit: "" } } }, at: { sm: { typography: { text: { size: px(38) } } } } }),
+            text(`${id}-lead`, doc(m("families.heroBody")), { typography: mutedText(19) }),
+            buttons(`${id}-actions`, { label: m("families.heroPrimary"), href: "/plans" }, { label: m("families.heroSecondary"), href: "#calendar" }, "left"),
+            text(`${id}-note`, doc(m("families.heroNote")), { typography: mutedText(13) }),
+          ]),
+          column(`${id}-hero-app`, [hub]),
+        ],
+        { layout: "2", top: 96, bottom: 64, extra: { ...glow(0), width: "full", align: "middle", gap: 48 } },
+      ),
+      row(
+        `${id}-pillars`,
+        [
+          column(`${id}-pillars-col`, [
+            heading(`${id}-pillars-h2`, m("families.pillarsTitle"), 2, { typography: { text: { size: px(34), align: "center" } }, at: { sm: { typography: { text: { size: px(26) } } } }, style: { padding: { top: 0, right: 0, bottom: 32, left: 0 } } }),
+            cards(
+              `${id}-pillar-cards`,
+              pillars.map((pillar, i) => {
+                const link = pillarLinks[i] ?? pillarLinks[0];
+                return { id: `${id}-pillar${i + 1}`, icon: link.icon, title: pillar.title, text: pillar.body, linkLabel: m(`families.${link.key}.eyebrow`), href: `#${link.key}` };
+              }),
+              { typography: { text: { align: "left" } } },
+            ),
+          ]),
+        ],
+        { top: 64, bottom: 80 },
+      ),
+      ...sectionRows,
+      row(
+        `${id}-assistant`,
+        [
+          column(`${id}-assistant-text`, [
+            text(`${id}-assistant-eyebrow`, doc(m("families.assistant.eyebrow")), { typography: eyebrowText }),
+            heading(`${id}-assistant-h2`, m("families.assistant.title"), 2, { typography: { text: { size: px(36), lineHeight: { value: 1.15, unit: "" } } }, at: { sm: { typography: { text: { size: px(28) } } } } }),
+            text(`${id}-assistant-body`, doc(m("families.assistant.body")), { typography: mutedText(16) }),
+          ]),
+          column(`${id}-assistant-art`, [
+            {
+              id: `${id}-assistant-chat`,
+              type: "appPreview",
+              frame: "card",
+              bar: "",
+              sideTitle: "",
+              side: [],
+              alt: m("families.assistant.title"),
+              parts: [
+                {
+                  id: `${id}-assistant-talk`,
+                  kind: "chat",
+                  title: m("families.assistant.eyebrow"),
+                  messages: [
+                    { id: `${id}-assistant-you`, text: m("families.assistant.user"), mine: true },
+                    { id: `${id}-assistant-reply`, text: m("families.assistant.reply"), mine: false },
+                  ],
+                },
+              ],
+            },
+          ]),
+        ],
+        { layout: "2", extra: { align: "middle", gap: 56 } },
+      ),
+      row(
+        `${id}-steps`,
+        [
+          column(`${id}-steps-col`, [
+            heading(`${id}-steps-h2`, m("families.stepsTitle"), 2, { typography: { text: { size: px(36), align: "center" } }, at: { sm: { typography: { text: { size: px(28) } } } }, style: { padding: { top: 0, right: 0, bottom: 32, left: 0 } } }),
+            cards(`${id}-step-cards`, raw<Item[]>("families.steps").map((step, i) => ({ id: `${id}-step${i + 1}`, title: step.title, text: step.body })), { marker: "number", look: "plain" }),
+            text(`${id}-story`, doc({ text: m("families.storyLink"), href: "/use-cases/the-family" }), { typography: { text: { align: "center", size: px(15) } }, style: { padding: { top: 32, right: 0, bottom: 0, left: 0 } } }),
+          ]),
+        ],
+        { top: 80, bottom: 80, extra: band(true, true) },
+      ),
+      row(
+        `${id}-questions`,
+        [
+          column(`${id}-questions-col`, [
+            heading(`${id}-questions-h2`, m("families.faqTitle"), 2, { typography: { text: { align: "center" } }, style: { padding: { top: 0, right: 0, bottom: 24, left: 0 } } }),
+            questions(`${id}-faq`, raw<{ q: string; a: string }[]>("families.faq")),
+          ]),
+        ],
+        { width: 768 },
+      ),
+      row(
+        `${id}-call`,
+        [
+          column(
+            `${id}-call-box`,
+            [
+              heading(`${id}-call-h2`, m("families.ctaTitle"), 2, { typography: { text: { size: px(40) } }, at: { sm: { typography: { text: { size: px(30) } } } } }),
+              text(`${id}-call-body`, doc(m("families.ctaBody")), { typography: mutedText(16) }),
+              buttons(`${id}-call-actions`, { label: m("families.ctaPrimary"), href: "/plans" }, { label: m("families.ctaSecondary"), href: "/features" }),
+              text(`${id}-call-note`, doc(m("families.ctaNote")), { typography: mutedText(13) }),
+            ],
+            { ...box([72, 24, 72, 24]), ...glow(0, LIFE.surface), typography: { text: { align: "center" } } },
+          ),
+        ],
+        { top: 0 },
+      ),
+    ],
+  };
+}
+
 /** Every page the importer builds, by the name `--only` takes. */
 export const PAGES: Record<string, (w: Words, facts: StoreFacts) => LifePage> = {
   front: frontPage,
@@ -719,4 +1037,5 @@ export const PAGES: Record<string, (w: Words, facts: StoreFacts) => LifePage> = 
   ...Object.fromEntries(LEGAL_PAGES.map((slug) => [slug, (w: Words) => legalPage(w, slug)])),
   "use-cases": useCasesPage,
   ...Object.fromEntries(USE_CASES.map((use) => [use.slug, (w: Words) => useCasePage(w, use.key, `use-cases/${use.slug}`)])),
+  families: familiesPage,
 };
