@@ -205,6 +205,7 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   theme_submissions: "record",
   tripletex_connections: "secret",
   pim_connections: "secret",
+  pim_links: "record",
   tripletex_sync: "record",
   fiken_connections: "secret",
   sms_settings: "secret",

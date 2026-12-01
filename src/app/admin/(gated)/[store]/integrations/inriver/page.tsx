@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
+import { RefreshWhile } from "@/components/admin/refresh-while";
 import { IntegrationMark } from "@/components/admin/integration-mark";
-import { Field, List, ListRow, PageHeader, RowActions, RowLead, RowText, TextInput } from "@/components/admin/ui";
+import { AdminLink, Field, List, ListRow, PageHeader, RowActions, RowLead, RowText, TextInput } from "@/components/admin/ui";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { adminLangOf } from "@/lib/admin-lang";
 import type { InriverMessages } from "@/lib/admin-messages/inriver.en";
 import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
 import { targetId, type SourceField, type Target } from "@/lib/field-mapping";
 import { getInriverConnection, listInriverChannels, proposeInriverMapping, type InriverChannel, type ProposalResult } from "@/server/inriver";
+import { copyFingerprint } from "@/lib/inriver-copy";
+import { inriverCopy } from "@/server/inriver-copy";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { csvContextFor } from "@/server/product-data";
 import { getEditorContext } from "@/server/products";
 
-import { chooseChannelAction, connectInriverAction, disconnectInriverAction, saveMappingAction } from "./actions";
+import { advanceCopyAction, chooseChannelAction, connectInriverAction, disconnectInriverAction, saveMappingAction, startCopyAction } from "./actions";
 
 export const metadata: Metadata = { title: "inRiver" };
 
@@ -50,11 +53,14 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
   const owner = memberCan(current, "owner");
 
   let connection = await getInriverConnection(store.id);
+  const copy = connection ? await inriverCopy(store.id) : null;
+  const copying = copy?.status === "reading";
   let channels: InriverChannel[] = [];
   let read: ProposalResult | null = null;
   let problem: string | null = null;
   const needChannel = connection !== null && connection.state === "setup" && connection.channelId === null;
-  if (connection && connection.state !== "paused") {
+  // While products are on their way the page refreshes every few seconds: it shows the copy only, and reads nothing from inRiver.
+  if (connection && connection.state !== "paused" && !copying) {
     if (needChannel || owner) {
       const listed = await listInriverChannels(store.id);
       if (listed.ok) channels = listed.value;
@@ -238,12 +244,56 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
             </ActionForm>
           )}
           {connection.state === "mapped" && (
-            <div className="mt-5 text-sm">
-              <p role="status" className="font-medium text-positive-text">
-                {w.saved}
+            <p role="status" className="mt-5 text-sm font-medium text-positive-text">
+              {w.saved}
+            </p>
+          )}
+        </section>
+      )}
+
+      {connection?.state === "mapped" && (
+        <section aria-labelledby="inriver-bring" className={card}>
+          <h2 id="inriver-bring" className="mb-1 text-title text-ink">
+            {w.bringTitle}
+          </h2>
+          {copying && copy ? (
+            <>
+              <p role="status" className="text-sm">
+                {fillWords(w.bringing, { done: Math.min(copy.offset, copy.ids.length), total: copy.ids.length })}
               </p>
-              <p className="text-muted">{w.nextStep}</p>
-            </div>
+              {copy.waiting && copy.waiting in w.waiting && <p className="mt-1 text-sm text-muted">{w.waiting[copy.waiting as keyof InriverMessages["waiting"]]}</p>}
+              {owner && <RefreshWhile seconds={3} status={advanceCopyAction.bind(null, store.slug)} drawn={copyFingerprint(copy) ?? undefined} />}
+            </>
+          ) : (
+            <>
+              {copy?.status === "done" ? (
+                <div className="mb-4 flex flex-col gap-1 text-sm">
+                  <p role="status" className="font-medium text-ink">
+                    {fillWords(w.brought, { created: copy.counts.created, updated: copy.counts.updated })}
+                  </p>
+                  {copy.counts.skipped > 0 && <p className="text-muted">{countWords(copy.counts.skipped, w.broughtSkipped)}</p>}
+                  {copy.counts.failed > 0 && <p className="text-muted">{countWords(copy.counts.failed, w.broughtFailed)}</p>}
+                  {copy.problemCount > 0 && <p className="text-muted">{countWords(copy.problemCount, w.broughtProblems)}</p>}
+                  <p className="flex flex-wrap gap-4">
+                    <AdminLink href={`/admin/${store.slug}/products`} className="underline">
+                      {w.seeProducts}
+                    </AdminLink>
+                    {copy.jobs.length > 0 && (
+                      <AdminLink href={`/admin/${store.slug}/products/import/${copy.jobs[copy.jobs.length - 1].jobId}`} className="underline">
+                        {w.seeReport}
+                      </AdminLink>
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <p className="mb-4 text-sm text-muted">{w.bringLead}</p>
+              )}
+              {owner && (
+                <ActionForm action={startCopyAction.bind(null, store.slug)}>
+                  <SubmitButton variant={copy?.status === "done" ? "secondary" : "primary"}>{copy?.status === "done" ? w.bringAgain : w.bring}</SubmitButton>
+                </ActionForm>
+              )}
+            </>
           )}
         </section>
       )}

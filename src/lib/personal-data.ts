@@ -550,6 +550,7 @@ export const NOT_PERSONAL: Record<string, string> = {
   store_theme_installs: "The themes installed in a store (D241): a title, the theme and version, a look (theme settings, layout page ids, CSS) and the staff account that installed it.",
   design_preset_uses: "Which theme a store applied and the look it replaced (D176): a theme, page ids and CSS, and the staff account that did it.",
   shipping_carriers: "The store's own agreement and details with a carrier.",
+  pim_links: "Which of a store's products came from which product in its PIM (D925): the PIM's id, the product and when it was last seen; never a shopper's data.",
   pim_connections: "A store's connection to its PIM (D925): the PIM's API host, an encrypted API key and its last characters, the chosen channel's name, the field mapping and the staff account that connected it; never a shopper's data.",
   tripletex_connections: "A store's connection to its Tripletex company (D453): the company's name and organisation number, an encrypted token, the store's account and VAT code choices and the staff account that changed them; never a shopper's data.",
   tripletex_sync: "What was sent to Tripletex (D453): ids, states, amounts and error codes of documents and customer cards; never a name, an address or a token.",

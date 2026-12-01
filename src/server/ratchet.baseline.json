@@ -2538,6 +2538,7 @@
       "peppol_receivers",
       "pickup_options",
       "pim_connections",
+      "pim_links",
       "plan_extension_grants",
       "plan_feature_grants",
       "plan_features",

@@ -1,6 +1,6 @@
 {
-  "id": "70eab5b4-0377-459e-8823-d053f45ec172",
-  "prevId": "51e5d6ec-ccdc-4217-9a66-81978b53737a",
+  "id": "53c926b3-c7f6-48df-aac4-6d2b13caf61d",
+  "prevId": "70eab5b4-0377-459e-8823-d053f45ec172",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -64310,6 +64310,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "copy": {
+          "name": "copy",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -64430,6 +64436,121 @@
         "pim_connections_problem": {
           "name": "pim_connections_problem",
           "value": "\"commerce\".\"pim_connections\".\"problem\" is null or \"commerce\".\"pim_connections\".\"problem\" ~ '^[a-z0-9_]{1,60}$'"
+        },
+        "pim_connections_copy": {
+          "name": "pim_connections_copy",
+          "value": "\"commerce\".\"pim_connections\".\"copy\" is null or (jsonb_typeof(\"commerce\".\"pim_connections\".\"copy\") = 'object' and octet_length(\"commerce\".\"pim_connections\".\"copy\"::text) < 500000)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "commerce.pim_links": {
+      "name": "pim_links",
+      "schema": "commerce",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pim_links_product_idx": {
+          "name": "pim_links_product_idx",
+          "columns": [
+            {
+              "expression": "product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pim_links_store_id_stores_id_fk": {
+          "name": "pim_links_store_id_stores_id_fk",
+          "tableFrom": "pim_links",
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pim_links_product_id_products_id_fk": {
+          "name": "pim_links_product_id_products_id_fk",
+          "tableFrom": "pim_links",
+          "tableTo": "products",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "pim_links_entity_key": {
+          "name": "pim_links_entity_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "store_id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "pim_links_entity": {
+          "name": "pim_links_entity",
+          "value": "\"commerce\".\"pim_links\".\"entity_id\" ~ '^[0-9]{1,12}$'"
         }
       },
       "isRLSEnabled": true

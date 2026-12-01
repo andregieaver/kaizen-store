@@ -8,6 +8,9 @@ import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
 import { chooseInriverChannel, connectInriver, disconnectInriver, getInriverConnection, saveInriverMapping } from "@/server/inriver";
 import { csvContextFor } from "@/server/product-data";
 import { getEditorContext } from "@/server/products";
+import { copyFingerprint } from "@/lib/inriver-copy";
+import { advanceInriverCopy, startInriverCopy } from "@/server/inriver-copy";
+import { checkPermission } from "@/server/permissions";
 import { storeAction } from "@/server/store-action";
 
 /**
@@ -70,4 +73,23 @@ export async function disconnectInriverAction(storeSlug: string): Promise<FormSt
     refresh();
     return { status: "ok", messages: [INRIVER_WORDS[lang].disconnected] };
   });
+}
+
+/** Bring my products: the copy started, and its first step taken. */
+export async function startCopyAction(storeSlug: string): Promise<FormState> {
+  return storeAction(asOwner(storeSlug, "copy"), async (member, lang) => {
+    const w = INRIVER_WORDS[lang];
+    const started = await startInriverCopy(member);
+    if (!started.ok) return refusal(w.startProblems[started.problem]);
+    await advanceInriverCopy(member, await csvContextFor(member.store, await getEditorContext(member.store)));
+    refresh();
+    return { status: "ok", messages: [fillWords(w.bringing, { done: 0, total: started.products })] };
+  });
+}
+
+/** One step of the copy, asked by the open page while it moves (`RefreshWhile`); answers the copy's fingerprint, so the page redraws when it changed. */
+export async function advanceCopyAction(storeSlug: string): Promise<string | null> {
+  const member = await checkPermission(storeSlug, "owner");
+  if (!member) return null;
+  return copyFingerprint(await advanceInriverCopy(member, await csvContextFor(member.store, await getEditorContext(member.store))));
 }

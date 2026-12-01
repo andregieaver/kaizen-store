@@ -310,6 +310,13 @@ whom to ask; the store checkup can say *14 products waiting in inRiver for a pic
    `e2e/signed-in/inriver.spec.ts`. Still to come in step 3: the model's question, and a person's own choice per field.
 4. **The first copy**: `pim_links`, neutral rows through the import's check and apply, drafts, picture de-duplication, matching an
    existing catalogue (6.5). The job's source `inriver` (a value of `data_jobs_format`, or a column of its own; decided in the step).
+   **Built 1 December 2026** (`src/lib/inriver-copy.ts`, `src/server/inriver-copy.ts`, `commerce.pim_links` and `pim_connections.copy`):
+   *Bring my products* reads the channel 100 products at a time, maps them with the saved mapping and the fields read when the copy
+   started, writes each batch as the import's own file and hands it to the import (register, check, apply), one file at a time since a
+   store has one open import; new products arrive as drafts. The page's ticks move it on under a 90-second lease. A product matched by
+   its SKUs updates the store's product instead of a second one; one the store deleted is not brought back. Where a choice has no words
+   in the store's main language, the first language the source has is used, so a missing translation never skips a product. Tested end
+   to end through the real import (`inriver-copy.int.test.ts`).
 5. **Keep in step**: the `inriver` job, changes since the cursor or the hash sweep, ownership enforced, locked fields in the editor,
    *No longer in inRiver*.
 6. **Standard attributes in the import** (gap 2.2.4), so a CVL colour can become the taxonomy's colour as well as an option.

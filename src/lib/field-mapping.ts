@@ -680,7 +680,25 @@ function choicesOf(p: SourceProduct, input: MapInput, fields: ReadonlyMap<string
   const { ctx, mapping } = input;
   if (p.variants.length <= 1) return { names: [], values: p.variants.map(() => []) };
   // Only the choices that tell this product's variants apart: a size that is the same on every variant is not a choice of it.
-  const read = rows.map((row) => p.variants.map((v) => rowText(row, fields, { ...p.values, ...v.values }, ctx.primaryLocale, mapping, false)));
+  // A choice in the store's main language; where the source has no words in it, in the first language it has (a choice in other words
+  // still tells the variants apart, and the owner can rename it), so a product is not skipped for a missing translation.
+  const readChoice = (row: MappingRow, values: Readonly<Record<string, SourceValue>>): Read => {
+    const main = rowText(row, fields, values, ctx.primaryLocale, mapping, false);
+    if (!("absent" in main) && !(main.ok && main.text === "")) return main;
+    for (const s of sourcesOf(row)) {
+      const v = values[s];
+      const field = fields.get(s)!;
+      if (isRecord(v)) {
+        const first = Object.values(v).find((x): x is string => typeof x === "string" && x.trim() !== "");
+        if (first) return convert(first, row.convert ?? []);
+      } else if (field.type === "choice" && typeof v === "string") {
+        const words = Object.values(field.choices?.find((c) => c.key === v)?.words ?? {}).find((x) => x.trim() !== "");
+        return convert(words ?? v, row.convert ?? []);
+      }
+    }
+    return main;
+  };
+  const read = rows.map((row) => p.variants.map((v) => readChoice(row, { ...p.values, ...v.values })));
   const used = rows.map((_, i) => i).filter((i) => new Set(read[i].map((r) => ("ok" in r && r.ok ? r.text : ""))).size > 1);
   if (used.length === 0) return { code: rows.length === 0 ? "variants.no_choices" : "variants.not_distinct", product: p.id };
   const names = used.map((i) => {

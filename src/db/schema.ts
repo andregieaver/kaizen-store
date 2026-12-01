@@ -12211,6 +12211,8 @@ export const pimConnections = commerce
       channelName: text("channel_name").notNull().default(""),
       /** The mapping as the owner last saw it; null until it is proposed. */
       mapping: jsonb("mapping"),
+      /** The copy into the store as it goes (`CopyState` in `src/lib/inriver-copy.ts`), written only by `src/server/inriver-copy.ts`; null before the first. */
+      copy: jsonb("copy"),
       /** `setup` until a mapping is saved, then `mapped`; `paused` when a key stops working. */
       state: text("state").notNull().default("setup"),
       problem: text("problem"),
@@ -12228,6 +12230,34 @@ export const pimConnections = commerce
       check("pim_connections_texts", sql`char_length(${t.keyHint}) <= 8 and char_length(${t.channelName}) <= 200`),
       check("pim_connections_mapping", sql`${t.mapping} is null or (jsonb_typeof(${t.mapping}) = 'object' and octet_length(${t.mapping}::text) < 200000)`),
       check("pim_connections_problem", sql`${t.problem} is null or ${t.problem} ~ '^[a-z0-9_]{1,60}$'`),
+      check("pim_connections_copy", sql`${t.copy} is null or (jsonb_typeof(${t.copy}) = 'object' and octet_length(${t.copy}::text) < 500000)`),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * What a store's products are in its PIM (D925 step 4, `docs/pim-inriver.md` 6.4): one row per PIM product the store received, written only
+ * by `src/server/inriver-copy.ts`. A product renamed in the PIM keeps its store product (the import never changes a handle); a product
+ * deleted in the store keeps its row with `product_id` null, so the next copy does not bring it back.
+ */
+export const pimLinks = commerce
+  .table(
+    "pim_links",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: uuid("store_id")
+        .notNull()
+        .references(() => stores.id, { onDelete: "cascade" }),
+      /** The PIM's own id of the product (an inRiver entity id). */
+      entityId: text("entity_id").notNull(),
+      productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+      createdAt: createdAt(),
+      lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+      unique("pim_links_entity_key").on(t.storeId, t.entityId),
+      index("pim_links_product_idx").on(t.productId),
+      check("pim_links_entity", sql`${t.entityId} ~ '^[0-9]{1,12}$'`),
     ],
   )
   .enableRLS();

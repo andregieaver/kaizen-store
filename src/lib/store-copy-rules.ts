@@ -389,6 +389,7 @@ export const COPY_RULES: Record<string, CopyRule> = {
   tripletex_connections: never("The original's connection to its Tripletex company (D453): a token, and one company belongs to one store."),
   tripletex_sync: never("What the original sent to its Tripletex company (D453): the copy's documents are its own and start unsent."),
   pim_connections: never("The original's connection to its PIM (D925): an encrypted API key, and one webshop channel feeds one store; a copy connects its own."),
+  pim_links: never("Which of the original's products came from its PIM (D925): a copy has its own products and connects its own PIM."),
   fiken_connections: never("The original's grant to its Fiken company (D460): an encrypted token, and one company belongs to one store."),
   fiken_sync: never("What the original sent to its Fiken company (D460): the copy's documents are its own and start unsent."),
   sandboxes: never("A sandbox's own row (D457): the pass that opens it and its times; a sandbox is never copied, and a copy is never one."),

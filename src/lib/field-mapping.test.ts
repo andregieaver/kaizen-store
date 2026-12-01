@@ -415,3 +415,16 @@ describe("a stored mapping", () => {
     expect(mappingSchema.safeParse({ ...MAPPING, rows: [{ source: "x", target: { kind: "none" }, owner: "anyone" }] }).success).toBe(false);
   });
 });
+
+describe("a choice with no words in the store's main language", () => {
+  it("is read in the first language the source has, so the product is not skipped", () => {
+    const englishOnly: SourceProduct = {
+      ...BOOT,
+      variants: BOOT.variants.map((v) => ({ ...v, values: { ...v.values, ItemColor: { en: v.values.ItemColor === "BLK" ? "Black" : "Brown" } } })),
+    };
+    const fields = FIELDS.map((f) => (f.id === "ItemColor" ? { ...f, type: "text" as const, localized: true, choices: undefined } : f));
+    const r = mapProducts(input({ products: [englishOnly], fields, mapping: { ...MAPPING, locales: { "sv-SE": "sv-SE" } } }));
+    expect(r.problems).toEqual([]);
+    expect(r.batches[0].rows.slice(0, 3).map((x) => x.v.option1_value)).toEqual(["Black", "Black", "Brown"]);
+  });
+});
