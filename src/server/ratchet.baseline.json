@@ -738,6 +738,10 @@
         "statements": 3,
         "rowsRead": 1
       },
+      "dispatcher.inriver": {
+        "statements": 1,
+        "rowsRead": 0
+      },
       "dispatcher.instagram": {
         "statements": 1,
         "rowsRead": 0
@@ -1127,6 +1131,10 @@
       "dispatcher.incidents": {
         "statements": 3,
         "rowsRead": 1
+      },
+      "dispatcher.inriver": {
+        "statements": 1,
+        "rowsRead": 0
       },
       "dispatcher.instagram": {
         "statements": 1,
@@ -1519,6 +1527,10 @@
         "rowsRead": 998
       },
       "dispatcher.incidents": {
+        "statements": 0,
+        "rowsRead": 0
+      },
+      "dispatcher.inriver": {
         "statements": 0,
         "rowsRead": 0
       },

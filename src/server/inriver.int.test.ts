@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "@/db/client";
 
@@ -37,9 +37,16 @@ beforeAll(async () => {
   accountId = String(account.id);
 });
 
+/** The stores made here: their connections go at the end, so no other test's scheduled run finds them due (the database is shared). */
+const made: string[] = [];
+afterAll(async () => {
+  for (const id of made) await db().execute(sql`delete from commerce.pim_connections where store_id = ${id}::uuid`);
+});
+
 async function makeStore(): Promise<string> {
   const slug = `pim-${randomBytes(5).toString("hex")}`;
   const [store] = await db().execute<Row>(sql`insert into commerce.stores (slug, name, created_by) values (${slug}, ${slug}, ${accountId}::uuid) returning id`);
+  made.push(String(store.id));
   return String(store.id);
 }
 

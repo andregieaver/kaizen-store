@@ -765,7 +765,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `UNTRUSTED_TEXT`, a version and an eval case. *Bring my products* (`src/server/inriver-copy.ts`, the only writer of
   `pim_connections.copy` and `commerce.pim_links`) writes no product itself: each batch is the import's own file, registered, checked and
   applied one at a time as the owner, new products as drafts, moved on by the page's ticks under a lease; a link records which store
-  product each PIM product became, a product deleted in the store keeps its link with no product and is never brought back. Tested against
+  product each PIM product became, a product deleted in the store keeps its link with no product and is never brought back. The scheduled
+  sync (`syncDueInriver()`, the dispatcher's `inriver`) runs only as the owner who connected it, checked each time, and gives the import
+  only what changed (the link's content hash); a product that left the channel is marked `gone_at`, never deleted. Tested against
   `fakeInriver()`; nothing in CI calls inRiver. Store-only: Kaizena Flow has no catalogue a PIM feeds.
 
 ## Canva (D898, `docs/design-tools.md` C1, `src/lib/canva.ts`, `src/server/canva.ts`, `src/server/canva-route.ts`, `CanvaPanel`/`EditInCanva` in `src/components/admin/canva-media.tsx`)

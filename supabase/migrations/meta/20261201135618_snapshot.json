@@ -1,6 +1,6 @@
 {
-  "id": "53c926b3-c7f6-48df-aac4-6d2b13caf61d",
-  "prevId": "70eab5b4-0377-459e-8823-d053f45ec172",
+  "id": "6e7e581e-507b-444a-a742-cfe8523b563e",
+  "prevId": "53c926b3-c7f6-48df-aac4-6d2b13caf61d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -64473,6 +64473,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gone_at": {
+          "name": "gone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -64551,6 +64563,10 @@
         "pim_links_entity": {
           "name": "pim_links_entity",
           "value": "\"commerce\".\"pim_links\".\"entity_id\" ~ '^[0-9]{1,12}$'"
+        },
+        "pim_links_hash": {
+          "name": "pim_links_hash",
+          "value": "\"commerce\".\"pim_links\".\"content_hash\" is null or \"commerce\".\"pim_links\".\"content_hash\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": true

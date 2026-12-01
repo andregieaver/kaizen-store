@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db/client";
 
@@ -14,7 +14,7 @@ import type { ProductCsvContext } from "@/lib/product-csv";
 import type { Membership } from "./auth";
 import { depsWith, fakeStorage, seedProducts, type FakeStorage } from "./data-test-support";
 import { chooseInriverChannel, connectInriver, proposeInriverMapping, saveInriverMapping } from "./inriver";
-import { advanceInriverCopy, inriverCopy, startInriverCopy } from "./inriver-copy";
+import { advanceInriverCopy, inriverCopy, inriverGone, startInriverCopy, syncDueInriver } from "./inriver-copy";
 import { fakeInriver, type FakeInriver } from "./inriver-test-support";
 import { makeStore, ownerOf, type Fixture } from "./invoice-test-fixture";
 import { csvContextFor } from "./product-data";
@@ -25,11 +25,18 @@ type Row = Record<string, unknown>;
 /** A made-up key, put together here so secret scanners do not take it for a real one. */
 const KEY = ["inriver", "copy", "key", "0123456789abcdef"].join("-");
 
+/** The stores made here: their connections go at the end, so no other test's scheduled run finds them due (the database is shared). */
+const made: string[] = [];
+afterAll(async () => {
+  for (const id of made) await db().execute(sql`delete from commerce.pim_connections where store_id = ${id}::uuid`);
+});
+
 type Setup = { fx: Fixture; member: Membership; ctx: ProductCsvContext; fake: FakeInriver; storage: FakeStorage; deps: { fetch: typeof fetch; data: ReturnType<typeof depsWith> } };
 
 /** A store connected to the fake inRiver, its webshop channel chosen and the proposed mapping saved, as the owner would from the page. */
 async function connected(): Promise<Setup> {
   const fx = await makeStore("pim-copy");
+  made.push(fx.storeId);
   const member = await ownerOf(fx);
   const ctx = await csvContextFor(member.store, await getEditorContext(member.store));
   const fake = fakeInriver();
@@ -136,5 +143,89 @@ describe("bringing the products (D925 step 4)", () => {
     await startInriverCopy(s.member, s.deps);
     expect(await startInriverCopy(s.member, s.deps)).toEqual({ ok: false, problem: "running" });
     await untilDone(s);
+  });
+});
+
+/** The copy as if it ended `minutes` ago, so a sync is due. */
+const endedAgo = (storeId: string, minutes: number) =>
+  db().execute(sql`update commerce.pim_connections set copy = jsonb_set(copy, '{finishedAt}', to_jsonb((now() - make_interval(mins => ${minutes}))::text)) where store_id = ${storeId}::uuid`);
+
+/** The scheduled sync for this store until its copy is no longer reading. */
+async function syncUntilDone(s: Setup): Promise<CopyState> {
+  for (let i = 0; i < 20; i += 1) {
+    await syncDueInriver({ deps: s.deps, storeIds: [s.member.store.id] });
+    const state = await inriverCopy(s.member.store.id);
+    if (state && state.status !== "reading") return state;
+  }
+  throw new Error("the sync did not finish");
+}
+
+describe("keeping in step (D925 step 5)", () => {
+  it("passes a product read the same as last time, and brings one that changed", async () => {
+    const s = await connected();
+    await startInriverCopy(s.member, s.deps);
+    await untilDone(s);
+
+    await endedAgo(s.member.store.id, 20);
+    const same = await syncUntilDone(s);
+    expect(same).toMatchObject({ kind: "sync", status: "done", jobs: [] });
+    expect(same.counts).toMatchObject({ unchanged: 1, created: 0, updated: 0 });
+
+    const lang = s.ctx.primaryLocale.split("-")[0];
+    const boot = s.fake.entities.get(100)!;
+    boot.fields.ProductName = { ...(boot.fields.ProductName as object), [lang]: "Vinterstøvel 2" };
+    await endedAgo(s.member.store.id, 20);
+    const changed = await syncUntilDone(s);
+    expect(changed.counts).toMatchObject({ unchanged: 0, updated: 1 });
+    const [entry] = await db().execute<Row>(sql`select action from commerce.audit_log where store_id = ${s.member.store.id}::uuid order by created_at desc limit 1`);
+    expect(entry.action).toBe("integration.inriver_sync_done");
+  });
+
+  it("is not due before 15 minutes have passed since the last copy ended", async () => {
+    const s = await connected();
+    await startInriverCopy(s.member, s.deps);
+    await untilDone(s);
+    await endedAgo(s.member.store.id, 5);
+    expect(await syncDueInriver({ deps: s.deps, storeIds: [s.member.store.id] })).toMatchObject({ stores: 0, started: 0 });
+  });
+
+  it("marks a product that left the channel, keeps it in the store, and unmarks it when it comes back", async () => {
+    const s = await connected();
+    await startInriverCopy(s.member, s.deps);
+    await untilDone(s);
+    const boots = s.fake.entities.get(21)!;
+    const links = boots.links;
+    boots.links = links.filter((l) => l.linkTypeId !== "ChannelNodeProduct");
+
+    await endedAgo(s.member.store.id, 20);
+    // The channel is now empty: the sync cannot start, and nothing is marked on a read that found no products.
+    await syncDueInriver({ deps: s.deps, storeIds: [s.member.store.id] });
+    expect(await inriverGone(s.member.store.id)).toBe(0);
+
+    // Another product in the channel, so the sync runs and finds the boot gone.
+    s.fake.entities.set(150, { id: 150, type: "Product", name: "Mitten", fields: { ProductName: { en: "Mitten" } }, links: [{ linkTypeId: "ProductItem", target: 151 }] });
+    s.fake.entities.set(151, { id: 151, type: "Item", name: "MIT-1", fields: { ItemSKU: "MIT-1", ItemColor: { en: "Red" }, ItemSize: "M" }, links: [] });
+    boots.links = [{ linkTypeId: "ChannelNodeProduct", target: 150 }];
+    await syncUntilDone(s);
+    expect(await inriverGone(s.member.store.id)).toBe(1);
+    expect((await productsOf(s.member.store.id)).map((r) => r.handle)).toContain("vinterstovel");
+
+    boots.links = links;
+    await endedAgo(s.member.store.id, 20);
+    await syncUntilDone(s);
+    expect(await inriverGone(s.member.store.id)).toBe(0);
+  });
+
+  it("pauses the connection when the account that connected it is no longer an owner", async () => {
+    const s = await connected();
+    await startInriverCopy(s.member, s.deps);
+    await untilDone(s);
+    const tag = randomBytes(4).toString("hex");
+    const [someone] = await db().execute<Row>(sql`insert into commerce.accounts (email, name) values (${`gone-${tag}@example.com`}, 'Gone') returning id`);
+    await db().execute(sql`update commerce.pim_connections set connected_by = ${String(someone.id)}::uuid where store_id = ${s.member.store.id}::uuid`);
+    await endedAgo(s.member.store.id, 20);
+    expect(await syncDueInriver({ deps: s.deps, storeIds: [s.member.store.id] })).toMatchObject({ paused: 1 });
+    const [row] = await db().execute<Row>(sql`select state, problem from commerce.pim_connections where store_id = ${s.member.store.id}::uuid`);
+    expect(row).toEqual({ state: "paused", problem: "owner_gone" });
   });
 });

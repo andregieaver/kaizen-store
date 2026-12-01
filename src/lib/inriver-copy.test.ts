@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseCsv } from "./csv";
 import type { MappedBatch, SourceField, SourceProduct } from "./field-mapping";
-import { COPY_PROBLEMS_KEPT, batchFile, copyFingerprint, copyRunning, copyStateSchema, filesOf, knownOf, newCopy, withProblems } from "./inriver-copy";
+import { COPY_PROBLEMS_KEPT, SYNC_EVERY_MINUTES, batchFile, canonicalProduct, copyFingerprint, copyRunning, syncDue, copyStateSchema, filesOf, knownOf, newCopy, withProblems } from "./inriver-copy";
 
 const FIELDS: SourceField[] = [{ id: "ItemSKU", level: "variant", type: "text", label: "SKU", localized: false, choices: undefined }];
 const product = (id: string, skus: string[]): SourceProduct => ({ id, values: {}, variants: skus.map((sku, i) => ({ id: `${id}-${i}`, values: { ItemSKU: sku } })) });
@@ -49,9 +49,27 @@ describe("a batch as the import's file", () => {
     const update: MappedBatch = { ...batch, mode: "update", products: ["200"], handles: {} };
     const files = filesOf([batch, update], new Map([["200", { handle: "old-boot", variants: new Map() }]]), (i) => `store/uuid/f-${i}.csv`);
     expect(files.map((f) => f.file)).toEqual([
-      { path: "store/uuid/f-0.csv", mode: "create", entities: { "100": "boot" } },
-      { path: "store/uuid/f-1.csv", mode: "update", entities: { "200": "old-boot" } },
+      { path: "store/uuid/f-0.csv", mode: "create", entities: { "100": "boot" }, hashes: {} },
+      { path: "store/uuid/f-1.csv", mode: "update", entities: { "200": "old-boot" }, hashes: {} },
     ]);
+  });
+});
+
+describe("a product's content hash and when a sync is due", () => {
+  it("reads the same for the same content in any key order, and differs for another mapping", () => {
+    const a = canonicalProduct({ id: "1", values: { b: 1, a: { sv: "x", en: "y" } }, variants: [] }, { v: 1 });
+    const b = canonicalProduct({ variants: [], values: { a: { en: "y", sv: "x" }, b: 1 }, id: "1" }, { v: 1 });
+    expect(a).toBe(b);
+    expect(canonicalProduct({ id: "1", values: {}, variants: [] }, { v: 2 })).not.toBe(canonicalProduct({ id: "1", values: {}, variants: [] }, { v: 1 }));
+  });
+
+  it("is due 15 minutes after a copy ended, always while one runs, and never before the first", () => {
+    const now = new Date("2026-12-01T12:00:00Z");
+    const ended = (minutes: number) => ({ ...newCopy([1], FIELDS, now), status: "done" as const, finishedAt: new Date(now.getTime() - minutes * 60_000).toISOString() });
+    expect(syncDue(null, now)).toBe(false);
+    expect(syncDue(newCopy([1], FIELDS, now), now)).toBe(true);
+    expect(syncDue(ended(SYNC_EVERY_MINUTES - 1), now)).toBe(false);
+    expect(syncDue(ended(SYNC_EVERY_MINUTES), now)).toBe(true);
   });
 });
 

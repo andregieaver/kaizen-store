@@ -20,6 +20,8 @@ const fileSchema = z.object({
   mode: z.enum(["create", "update"]),
   /** Each PIM product in the file, by its id, with the store handle it has or will have. */
   entities: z.record(z.string().regex(/^[0-9]{1,12}$/), handleOf),
+  /** Each one's content hash, kept on its link once the import has it, so the next sync passes it while it is the same. */
+  hashes: z.record(z.string().regex(/^[0-9]{1,12}$/), z.string().regex(/^[0-9a-f]{64}$/)).default({}),
 });
 export type CopyFile = z.infer<typeof fileSchema>;
 
@@ -33,6 +35,8 @@ const fieldSchema = z.object({
 }) satisfies z.ZodType<SourceField>;
 
 export const copyStateSchema = z.object({
+  /** `first`: every product is given to the import (the owner's *Bring my products*); `sync`: only what changed (the scheduled one). */
+  kind: z.enum(["first", "sync"]).default("first"),
   status: z.enum(["reading", "done", "failed"]),
   startedAt: z.string(),
   finishedAt: z.string().nullable(),
@@ -55,8 +59,9 @@ export const copyStateSchema = z.object({
 });
 export type CopyState = z.infer<typeof copyStateSchema>;
 
-export function newCopy(ids: readonly number[], fields: readonly SourceField[], now: Date): CopyState {
+export function newCopy(ids: readonly number[], fields: readonly SourceField[], now: Date, kind: CopyState["kind"] = "first"): CopyState {
   return {
+    kind,
     status: "reading",
     startedAt: now.toISOString(),
     finishedAt: null,
@@ -134,14 +139,38 @@ export function knownOf(products: readonly SourceProduct[], store: StoreProducts
   return { known, skipped, problems: problems.filter((x) => !skipped.includes(x.product)) };
 }
 
-/** The files of a step's batches: each with the PIM products it holds and the handle each has or will have. */
-export function filesOf(batches: readonly MappedBatch[], known: ReadonlyMap<string, Known>, pathOf: (i: number) => string): { file: CopyFile; text: string }[] {
+/** The files of a step's batches: each with the PIM products it holds, the handle each has or will have, and its content hash. */
+export function filesOf(batches: readonly MappedBatch[], known: ReadonlyMap<string, Known>, pathOf: (i: number) => string, hashes: ReadonlyMap<string, string> = new Map()): { file: CopyFile; text: string }[] {
   return batches.map((batch, i) => ({
     file: {
       path: pathOf(i),
       mode: batch.mode,
       entities: Object.fromEntries(batch.products.map((id) => [id, batch.handles[id] ?? known.get(id)?.handle ?? ""]).filter(([, h]) => h !== "")),
+      hashes: Object.fromEntries(batch.products.flatMap((id) => (hashes.has(id) ? [[id, hashes.get(id)!]] : []))),
     },
     text: batchFile(batch),
   }));
+}
+
+/** A value with its object keys in order, so the same content always reads the same. */
+function sorted(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sorted);
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value as object).sort().map((k) => [k, sorted((value as Record<string, unknown>)[k])]));
+  return value;
+}
+
+/**
+ * What a product's content hash is made of (the server hashes it): everything read for it (its values, variants, pictures and category
+ * paths) and the mapping it is read with, so a changed mapping makes every product changed.
+ */
+export const canonicalProduct = (p: SourceProduct, mapping: unknown): string => JSON.stringify(sorted({ product: p, mapping }));
+
+/** How long after a copy ends the next sync is due. */
+export const SYNC_EVERY_MINUTES = 15;
+
+/** Whether a store's sync is due: after a copy has ended (the first is the owner's own press), every `SYNC_EVERY_MINUTES`; a running one goes on. */
+export function syncDue(state: CopyState | null, now: Date): boolean {
+  if (!state) return false;
+  if (state.status === "reading") return true;
+  return state.finishedAt !== null && now.getTime() - new Date(state.finishedAt).getTime() >= SYNC_EVERY_MINUTES * 60_000;
 }

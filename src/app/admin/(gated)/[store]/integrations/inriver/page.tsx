@@ -5,13 +5,13 @@ import { RefreshWhile } from "@/components/admin/refresh-while";
 import { IntegrationMark } from "@/components/admin/integration-mark";
 import { AdminLink, Field, List, ListRow, PageHeader, RowActions, RowLead, RowText, TextInput } from "@/components/admin/ui";
 import { countWords, fillWords } from "@/lib/admin-fill";
-import { adminLangOf } from "@/lib/admin-lang";
+import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import type { InriverMessages } from "@/lib/admin-messages/inriver.en";
 import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
 import { targetId, type SourceField, type Target } from "@/lib/field-mapping";
 import { getInriverConnection, listInriverChannels, proposeInriverMapping, type InriverChannel, type ProposalResult } from "@/server/inriver";
 import { copyFingerprint } from "@/lib/inriver-copy";
-import { inriverCopy } from "@/server/inriver-copy";
+import { inriverCopy, inriverGone } from "@/server/inriver-copy";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { csvContextFor } from "@/server/product-data";
 import { getEditorContext } from "@/server/products";
@@ -51,10 +51,12 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
   const lang = adminLangOf(current.account.adminLocale);
   const w = INRIVER_WORDS[lang];
   const owner = memberCan(current, "owner");
+  const when = (iso: string) => new Date(iso).toLocaleString(ADMIN_LANG_FACTS[lang].locale, { dateStyle: "medium", timeStyle: "short", timeZone: store.timeZone });
 
   let connection = await getInriverConnection(store.id);
   const copy = connection ? await inriverCopy(store.id) : null;
   const copying = copy?.status === "reading";
+  const gone = copy ? await inriverGone(store.id) : 0;
   let channels: InriverChannel[] = [];
   let read: ProposalResult | null = null;
   let problem: string | null = null;
@@ -259,7 +261,7 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
           {copying && copy ? (
             <>
               <p role="status" className="text-sm">
-                {fillWords(w.bringing, { done: Math.min(copy.offset, copy.ids.length), total: copy.ids.length })}
+                {fillWords(copy.kind === "sync" ? w.checking : w.bringing, { done: Math.min(copy.offset, copy.ids.length), total: copy.ids.length })}
               </p>
               {copy.waiting && copy.waiting in w.waiting && <p className="mt-1 text-sm text-muted">{w.waiting[copy.waiting as keyof InriverMessages["waiting"]]}</p>}
               {owner && <RefreshWhile seconds={3} status={advanceCopyAction.bind(null, store.slug)} drawn={copyFingerprint(copy) ?? undefined} />}
@@ -274,6 +276,8 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
                   {copy.counts.skipped > 0 && <p className="text-muted">{countWords(copy.counts.skipped, w.broughtSkipped)}</p>}
                   {copy.counts.failed > 0 && <p className="text-muted">{countWords(copy.counts.failed, w.broughtFailed)}</p>}
                   {copy.problemCount > 0 && <p className="text-muted">{countWords(copy.problemCount, w.broughtProblems)}</p>}
+                  {gone > 0 && <p className="text-muted">{countWords(gone, w.gone)}</p>}
+                  {copy.finishedAt && <p className="text-muted">{fillWords(w.keptInStep, { when: when(copy.finishedAt) })}</p>}
                   <p className="flex flex-wrap gap-4">
                     <AdminLink href={`/admin/${store.slug}/products`} className="underline">
                       {w.seeProducts}

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -8,17 +8,21 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { mapProducts, targetId, type Mapping } from "@/lib/field-mapping";
 import { CORE_TYPES, linksTo, productOf, type InriverEntityType } from "@/lib/inriver";
-import { COPY_CHUNK, copyRunning, copyStateSchema, filesOf, knownOf, newCopy, withProblems, type CopyFile, type CopyState } from "@/lib/inriver-copy";
+import { COPY_CHUNK, canonicalProduct, copyRunning, copyStateSchema, filesOf, knownOf, newCopy, syncDue, withProblems, type CopyFile, type CopyState } from "@/lib/inriver-copy";
 import type { ProductCsvContext } from "@/lib/product-csv";
 
 import type { Membership } from "./auth";
-import { audit } from "./auth";
+import { audit, passMembership } from "./auth";
+import { jobReport } from "./cache-events";
 import { IMPORTS_BUCKET, getJob, storageOf, type DataDeps } from "./data-job-store";
 import { registerImport, startImportApply, startImportCheck, tickJob } from "./data-jobs";
 import { getInriverConnection, inriverCredential, readInriverSample, walkChannel } from "./inriver";
+import { csvContextFor } from "./product-data";
+import { getEditorContext } from "./products";
 import { entityTypes, fetchEntities, idsOfType, type InriverDeps } from "./inriver-client";
 import { log } from "./log";
 import { memberCan } from "./permissions";
+import { pgTextArray } from "./pg-arrays";
 import { col, typedRow, typedRows } from "./typed-rows";
 
 /**
@@ -67,7 +71,7 @@ async function takeLease(storeId: string, now: Date): Promise<CopyState | null> 
 export type StartProblem = "not_owner" | "no_connection" | "not_mapped" | "running" | "unreachable" | "nothing";
 
 /** Starts a copy: the products to bring (the channel's, or all), read now; the rest happens tick by tick. */
-export async function startInriverCopy(member: Membership, deps: CopyDeps = {}): Promise<{ ok: true; products: number } | { ok: false; problem: StartProblem }> {
+export async function startInriverCopy(member: Membership, deps: CopyDeps = {}, kind: CopyState["kind"] = "first"): Promise<{ ok: true; products: number } | { ok: false; problem: StartProblem }> {
   if (!memberCan(member, OWNER)) return { ok: false, problem: "not_owner" };
   const storeId = member.store.id;
   const connection = await getInriverConnection(storeId);
@@ -90,16 +94,17 @@ export async function startInriverCopy(member: Membership, deps: CopyDeps = {}):
   if (ids.length === 0) return { ok: false, problem: "nothing" };
   const sample = await readInriverSample(storeId, deps);
   if (!sample.ok) return { ok: false, problem: "unreachable" };
-  await saveState(storeId, newCopy(ids, sample.value.fields, (deps.now ?? (() => new Date()))()));
-  await audit(member.account.id, storeId, "integration.inriver_copy_started", { products: ids.length, channelId: connection.channelId });
+  await saveState(storeId, newCopy(ids, sample.value.fields, (deps.now ?? (() => new Date()))(), kind));
+  // The owner's own press is audited; the scheduled sync is the connection doing what it was set up to do, and says so only when it ends.
+  if (kind === "first") await audit(member.account.id, storeId, "integration.inriver_copy_started", { products: ids.length, channelId: connection.channelId });
   return { ok: true, products: ids.length };
 }
 
 /** The store's products as the copy matches them: linked ones by the inRiver id, and every SKU's product. */
-async function storeProducts(storeId: string): Promise<{ linked: Map<string, string | null>; skuOwners: Map<string, string>; handles: Set<string> }> {
+async function storeProducts(storeId: string): Promise<{ linked: Map<string, string | null>; hashes: Map<string, string>; skuOwners: Map<string, string>; handles: Set<string> }> {
   const links = await typedRows(
-    z.object({ entity_id: col.text, handle: col.textOrNull }),
-    sql`select l.entity_id, p.handle from commerce.pim_links l left join commerce.products p on p.id = l.product_id where l.store_id = ${storeId}::uuid`,
+    z.object({ entity_id: col.text, handle: col.textOrNull, content_hash: col.textOrNull }),
+    sql`select l.entity_id, p.handle, l.content_hash from commerce.pim_links l left join commerce.products p on p.id = l.product_id where l.store_id = ${storeId}::uuid`,
   );
   const skus = await typedRows(
     z.object({ sku: col.text, handle: col.text }),
@@ -108,6 +113,7 @@ async function storeProducts(storeId: string): Promise<{ linked: Map<string, str
   const handles = await typedRows(z.object({ handle: col.text }), sql`select handle from commerce.products where store_id = ${storeId}::uuid`);
   return {
     linked: new Map(links.map((l) => [l.entity_id, l.handle])),
+    hashes: new Map(links.flatMap((l) => (l.content_hash && l.handle ? [[l.entity_id, l.content_hash] as const] : []))),
     skuOwners: new Map(skus.map((s) => [s.sku.toLowerCase(), s.handle])),
     handles: new Set(handles.map((h) => h.handle)),
   };
@@ -131,16 +137,24 @@ async function readChunk(member: Membership, state: CopyState, mapping: Mapping,
   const skuRow = mapping.rows.find((r) => targetId(r.target) === "variant:sku");
   const skuField = typeof skuRow?.source === "string" ? skuRow.source : (skuRow?.source[0] ?? "");
   const { known, skipped, problems: matchProblems } = knownOf(products, store, skuField);
-  const wanted = products.filter((p) => !skipped.includes(p.id) && !matchProblems.some((m) => m.product === p.id));
+  const hashes = new Map(products.map((p) => [p.id, createHash("sha256").update(canonicalProduct(p, mapping)).digest("hex")]));
+  // A sync passes a linked product read the same as last time: the store has it as it was brought.
+  const same = state.kind === "sync" ? products.filter((p) => store.hashes.get(p.id) === hashes.get(p.id)).map((p) => p.id) : [];
+  const wanted = products.filter((p) => !skipped.includes(p.id) && !same.includes(p.id) && !matchProblems.some((m) => m.product === p.id));
   const result = mapProducts({ mapping, fields: state.fields, products: wanted, ctx, known, takenHandles: store.handles });
 
-  let next: CopyState = { ...state, offset: state.offset + chunk.length, waiting: null, counts: { ...state.counts, skipped: state.counts.skipped + skipped.length } };
+  let next: CopyState = {
+    ...state,
+    offset: state.offset + chunk.length,
+    waiting: null,
+    counts: { ...state.counts, skipped: state.counts.skipped + skipped.length, unchanged: state.counts.unchanged + same.length },
+  };
   next = withProblems(next, [...matchProblems, ...result.problems]);
   if (result.batches.length === 0) return next;
   const storage = storageOf(deps.data ?? {});
   if (!storage) return { ...state, waiting: "storage" };
   const folder = `${storeId}/${randomUUID()}`;
-  const files = filesOf(result.batches, known, (i) => `${folder}/inriver-${state.offset}-${i}.csv`);
+  const files = filesOf(result.batches, known, (i) => `${folder}/inriver-${state.offset}-${i}.csv`, hashes);
   for (const f of files) {
     if (!(await storage.upload(IMPORTS_BUCKET, f.file.path, new TextEncoder().encode(f.text), "text/csv"))) return { ...state, waiting: "storage" };
   }
@@ -156,13 +170,40 @@ async function pathsOf(cred: { host: string; key: string }, types: InriverEntity
 /** After a file's import: each of its inRiver products linked to the store product it is now (by its handle). */
 async function linkFile(storeId: string, file: CopyFile): Promise<void> {
   for (const [entityId, handle] of Object.entries(file.entities)) {
+    // The hash is kept only where the import saved the product: one it refused is read again by the next sync.
     await db().execute(sql`
-      insert into commerce.pim_links (store_id, entity_id, product_id)
-      select ${storeId}::uuid, ${entityId}, (select id from commerce.products where store_id = ${storeId}::uuid and handle = ${handle})
+      insert into commerce.pim_links (store_id, entity_id, product_id, content_hash)
+      select ${storeId}::uuid, ${entityId}, p.id, case when p.id is null then null else ${file.hashes[entityId] ?? null} end
+        from (select (select id from commerce.products where store_id = ${storeId}::uuid and handle = ${handle}) as id) p
       on conflict (store_id, entity_id) do update set
-        product_id = coalesce(excluded.product_id, pim_links.product_id), last_seen_at = now()
+        product_id = coalesce(excluded.product_id, pim_links.product_id),
+        content_hash = coalesce(excluded.content_hash, pim_links.content_hash), gone_at = null, last_seen_at = now()
     `);
   }
+}
+
+/**
+ * At a copy's end: the store's products no longer in the channel marked gone (kept as they are; the owner chooses what happens to them),
+ * and those back in it not gone. Linked products the store deleted are left alone.
+ */
+async function markGone(storeId: string, ids: readonly number[]): Promise<void> {
+  const present = ids.map(String);
+  await db().execute(sql`
+    update commerce.pim_links set gone_at = now()
+     where store_id = ${storeId}::uuid and product_id is not null and gone_at is null and not (entity_id = any(${pgTextArray(present)}::text[]))
+  `);
+  await db().execute(sql`
+    update commerce.pim_links set gone_at = null where store_id = ${storeId}::uuid and gone_at is not null and entity_id = any(${pgTextArray(present)}::text[])
+  `);
+}
+
+/** How many of the store's products came from inRiver and are no longer in its channel. */
+export async function inriverGone(storeId: string): Promise<number> {
+  const row = await typedRow(
+    z.object({ n: col.int }),
+    sql`select count(*)::int as n from commerce.pim_links where store_id = ${storeId}::uuid and gone_at is not null and product_id is not null`,
+  );
+  return row?.n ?? 0;
 }
 
 /** The import's outcomes of a job's products. */
@@ -255,8 +296,11 @@ export async function advanceInriverCopy(member: Membership, ctx: ProductCsvCont
           if (state.offset === before) break;
           continue;
         }
+        await markGone(storeId, state.ids);
         state = { ...state, status: "done", finishedAt: now().toISOString(), waiting: null };
-        await audit(member.account.id, storeId, "integration.inriver_copy_done", { ...state.counts, problems: state.problemCount });
+        // A sync that changed nothing is not an event worth a line in the audit log.
+        const changed = state.counts.created + state.counts.updated + state.counts.failed > 0;
+        if (state.kind === "first" || changed) await audit(member.account.id, storeId, `integration.inriver_${state.kind === "first" ? "copy" : "sync"}_done`, { ...state.counts, problems: state.problemCount });
         break;
       }
     } catch (error) {
@@ -266,4 +310,61 @@ export async function advanceInriverCopy(member: Membership, ctx: ProductCsvCont
   }
   await saveState(storeId, { ...state, leaseUntil: null });
   return { ...state, leaseUntil: null };
+}
+
+/** How long one dispatcher run spends on syncs, and how many stores it takes. */
+const SYNC_BUDGET_MS = 60_000;
+const SYNC_STORES = 10;
+
+export type SyncRun = { stores: number; started: number; advanced: number; paused: number };
+
+/**
+ * The scheduled sync (D925 step 5, `docs/pim-inriver.md` 5.2), in the five-minute dispatcher: each mapped store whose copy has ended at
+ * least `SYNC_EVERY_MINUTES` ago gets a sync started, and a sync under way is moved on, within the run's budget. It runs as the owner who
+ * connected inRiver, checked again each time (`passMembership()`): an account that is no longer an owner pauses the connection. A store's
+ * first copy is the owner's own press; nothing here starts one.
+ */
+export async function syncDueInriver(options: { deps?: CopyDeps; budgetMs?: number; storeIds?: readonly string[] } = {}): Promise<SyncRun> {
+  const report = jobReport();
+  const run: SyncRun = { stores: 0, started: 0, advanced: 0, paused: 0 };
+  const deps = options.deps ?? {};
+  const now = deps.now ?? (() => new Date());
+  const deadline = Date.now() + (options.budgetMs ?? SYNC_BUDGET_MS);
+  let rows: { store_id: string; slug: string; connected_by: string | null; copy: unknown }[];
+  try {
+    rows = await typedRows(
+      z.object({ store_id: col.uuid, slug: col.text, connected_by: z.uuid().nullable(), copy: z.unknown() }),
+      sql`select c.store_id, s.slug, c.connected_by, c.copy from commerce.pim_connections c join commerce.stores s on s.id = c.store_id
+           where c.state = 'mapped' and c.copy is not null and s.status = 'active'
+           order by c.updated_at limit ${SYNC_STORES * 3}`,
+    );
+  } catch (error) {
+    report(error, "run");
+    return run;
+  }
+  const due = rows.filter((r) => (!options.storeIds || options.storeIds.includes(r.store_id)) && syncDue(stateOf(r.copy), now())).slice(0, SYNC_STORES);
+  for (const row of due) {
+    if (Date.now() > deadline) break;
+    run.stores += 1;
+    try {
+      const member = row.connected_by ? await passMembership(row.slug, row.connected_by) : null;
+      if (!member || !memberCan(member, OWNER)) {
+        await db().execute(sql`update commerce.pim_connections set state = 'paused', problem = 'owner_gone', updated_at = now() where store_id = ${row.store_id}::uuid`);
+        run.paused += 1;
+        continue;
+      }
+      if (stateOf(row.copy)?.status !== "reading") {
+        const started = await startInriverCopy(member, deps, "sync");
+        // A refused key pauses the connection where it was read; a channel emptied or inRiver away waits for the next run.
+        if (!started.ok) continue;
+        run.started += 1;
+      }
+      await advanceInriverCopy(member, await csvContextFor(member.store, await getEditorContext(member.store)), deps);
+      run.advanced += 1;
+    } catch (error) {
+      report(error, "store");
+      log("error", "inriver.sync_failed", { storeId: row.store_id }, error);
+    }
+  }
+  return run;
 }

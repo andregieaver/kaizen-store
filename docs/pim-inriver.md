@@ -319,6 +319,13 @@ whom to ask; the store checkup can say *14 products waiting in inRiver for a pic
    to end through the real import (`inriver-copy.int.test.ts`).
 5. **Keep in step**: the `inriver` job, changes since the cursor or the hash sweep, ownership enforced, locked fields in the editor,
    *No longer in inRiver*.
+   **5a built 1 December 2026**: the dispatcher's `inriver` job (`syncDueInriver()`) starts a sync 15 minutes after a copy ends and
+   moves it on, as the owner who connected inRiver (`passMembership()`; an account no longer an owner pauses the connection with
+   `owner_gone`). Since inRiver's API has no confirmed "changed since" query (S1), a sync re-reads the channel and compares each product's
+   content hash (its values, variants, pictures, paths and the mapping) with the one kept on its link (`pim_links.content_hash`): a product
+   read the same passes without the import. At a copy's end, a linked product no longer in the channel gets `gone_at` (kept as it is; the
+   page counts them), and one back in it loses it. **Still to come (5b)**: the locked fields in the product editor with *Keep my version*,
+   and *Archive* for products that left the channel.
 6. **Standard attributes in the import** (gap 2.2.4), so a CVL colour can become the taxonomy's colour as well as an option.
 7. **Instant updates**: the nudge endpoint and Kaizena Flow's extension package (5.3).
 8. **Write-back** (8), if decided.

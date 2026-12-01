@@ -61,6 +61,8 @@ export const DISPATCHER_JOBS = {
   incidents: async () => (await import("@/server/incident-jobs")).runIncidentJobs(),
   // Fiken (D460): the same for stores whose Fiken connection is on, booked as sales (Annet salg), within 40 seconds.
   fiken: async () => (await import("@/server/fiken-sync")).syncDueFiken(),
+  // inRiver (D925 step 5): each mapped store's products kept in step every 15 minutes, as the owner who connected it.
+  inriver: async () => (await import("@/server/inriver-copy")).syncDueInriver(),
   // The AI's single-use cards (D599): each open card's charges read, and the card closed once charged or out of time.
   agentPurchases: async () => (await import("@/server/agent-purchases")).syncAgentPurchases(),
   storeCopies: async () => (await import("@/server/store-copy")).runStoreCopies(),

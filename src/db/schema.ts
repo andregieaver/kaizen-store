@@ -12251,6 +12251,10 @@ export const pimLinks = commerce
       /** The PIM's own id of the product (an inRiver entity id). */
       entityId: text("entity_id").notNull(),
       productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+      /** A hash of what was last read for the product and the mapping it was read with: a sync passes a product whose hash is the same. */
+      contentHash: text("content_hash"),
+      /** When a sync last found the product no longer in the PIM's channel; null while it is there. It is never deleted for that. */
+      goneAt: timestamp("gone_at", { withTimezone: true }),
       createdAt: createdAt(),
       lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     },
@@ -12258,6 +12262,7 @@ export const pimLinks = commerce
       unique("pim_links_entity_key").on(t.storeId, t.entityId),
       index("pim_links_product_idx").on(t.productId),
       check("pim_links_entity", sql`${t.entityId} ~ '^[0-9]{1,12}$'`),
+      check("pim_links_hash", sql`${t.contentHash} is null or ${t.contentHash} ~ '^[0-9a-f]{64}$'`),
     ],
   )
   .enableRLS();
