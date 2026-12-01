@@ -59,7 +59,7 @@ export async function saveFrontDoorAction(storeSlug: string, door: FrontDoor): P
   const w = SETTINGS_WORDS[adminLangOf(owner.account.adminLocale)].countries.door;
   const code = owner.store.markets[0]?.code ?? "";
   const country = (await listCountries()).find((c) => c.code === code)?.name ?? code;
-  return { status: "ok", messages: [fillWords(door === "main" ? w.savedMain : w.savedChooser, { country })] };
+  return { status: "ok", messages: [door === "international" ? w.savedInternational : fillWords(door === "main" ? w.savedMain : w.savedChooser, { country })] };
 }
 
 // ---------------------------------------------------------------------------

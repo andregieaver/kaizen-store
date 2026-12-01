@@ -12,6 +12,7 @@
 import { chosenLanguage, type LanguageRule, type Visitor } from "./language-rule";
 import { conversionFor, type Localization } from "./localization";
 import { parseMarketSlug } from "./market-slug";
+import { INTERNATIONAL, isInternational } from "./markets";
 import { PRIVATE_SEGMENT } from "./private-mode";
 import type { Market } from "./markets";
 
@@ -41,6 +42,12 @@ export type StoreAddress = {
    * the country chooser. Never set for a store in one country, whose address is its country's anyway.
    */
   opensMain?: true;
+  /**
+   * A store in several countries whose address is its international market (D926 step 4, `stores.front_door = 'international'`): its root and
+   * every address without a country are the international market's (`/`, `/plans`), its own view is written without its code, and its
+   * countries keep theirs (`/no`, `/se`). Set only while the international market is offered beside at least one country.
+   */
+  opensInternational?: true;
   /**
    * A choice written another way, its address to the choice (`{ no: "nb" }`): Kaizena Flow's own store (D466, `HOUSE_ALIASES`) alone, whose
    * Norwegian has been at `/no/…` since D312 and stays there when the site is served from the store (step 5 of `docs/platform-parity-plan.md`).
@@ -107,11 +114,14 @@ export function storeAddressOf(store: {
     door: { rule: store.localization.languageRule ?? "own", currencies: doorCurrencies(store.localization.currencyByLanguage, [ownLang, ...languages], currencies) },
     ...(store.house ? { aliases: houseAliases(home, ownLang) } : {}),
     ...(store.frontDoor === "main" && store.markets.length > 1 ? { opensMain: true as const } : {}),
+    ...(store.frontDoor === "international" && store.markets.length > 1 && store.markets.some((m) => isInternational(m.code))
+      ? { opensInternational: true as const }
+      : {}),
   };
 }
 
 /** What the address of a store in several countries opens (D918, `stores.front_door`): the country chooser, or its main country. */
-export const FRONT_DOORS = ["chooser", "main"] as const;
+export const FRONT_DOORS = ["chooser", "main", "international"] as const;
 export type FrontDoor = (typeof FRONT_DOORS)[number];
 export const isFrontDoor = (value: unknown): value is FrontDoor => (FRONT_DOORS as readonly unknown[]).includes(value);
 
@@ -167,6 +177,9 @@ function houseAliases(home: string, ownLang: string): Record<string, string> {
   return Object.fromEntries(Object.entries(HOUSE_ALIASES).filter(([written, choice]) => written === home && choice !== ownLang));
 }
 
+/** The international market's own view's address (D926). */
+const INTERNATIONAL_SLUG = INTERNATIONAL.toLowerCase();
+
 const SHORT = /^(?:([a-z]{2})|([a-z]{3})|([a-z]{2})-([a-z]{3}))$/;
 
 /**
@@ -192,6 +205,8 @@ export function shortChoiceOf(address: StoreAddress, segment: string): "offered"
  * `en-eur`), as it is for every other store, for another country and for a view the store neither offers nor keeps (the route moves it).
  */
 export function addressSegment(address: StoreAddress | null | undefined, marketSlug: string): string {
+  // The international market's own view at the address of a store that opens it (D926): written without its code.
+  if (address?.opensInternational && marketSlug === INTERNATIONAL_SLUG) return "";
   if (!address?.marketless) return marketSlug;
   const parsed = parseMarketSlug(marketSlug);
   if (!parsed || parsed.country.toLowerCase() !== address.home) return marketSlug;
@@ -336,6 +351,16 @@ export function addressDecision(request: StorePathRequest, address: StoreAddress
     if (view === "other") return null;
     if (choice === "kept") return { rewrite: joinStorePath(request, longMarketSlug(address, lower), rest) };
     return { rewrite: joinStorePath(request, address.home, request.parts) };
+  }
+  if (address.opensInternational) {
+    // The address of a store that opens its international market (D926): its root and every address without a country are that market's,
+    // its own view's long address moves to the short one, and its countries' addresses and other views are served as they are.
+    if (request.parts.length === 0) return { rewrite: joinStorePath(request, INTERNATIONAL_SLUG, []) };
+    if (lower === INTERNATIONAL_SLUG) return { redirect: joinStorePath(request, "", rest) };
+    if (market && viewOf(address, lower, market.country.toLowerCase()) !== null) return null;
+    if (shortChoiceOf(address, lower) !== null) return { redirect: joinStorePath(request, longMarketSlug(address, lower), rest) };
+    if (NOT_STORE_PAGES.includes(lower)) return null;
+    return { rewrite: joinStorePath(request, INTERNATIONAL_SLUG, request.parts) };
   }
   if (request.parts.length === 0) return null;
   if (market && viewOf(address, lower, market.country.toLowerCase()) !== null) return null;

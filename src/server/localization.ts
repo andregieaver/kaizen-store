@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isInternational } from "@/lib/markets";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
@@ -133,8 +134,15 @@ export async function saveVisitorLanguage({ account, store }: Membership, input:
  * What the address of a store in several countries opens (D918, `stores.front_door`): the country chooser, or its main country's front page for
  * every visitor (`marketAtDoor()`, as the proxy reads it). Kept while the store sells in one country, whose address is its country's anyway.
  */
+/** Why the address cannot open the international market (D926). */
+export const INTERNATIONAL_DOOR_OFF = "Sell internationally under Countries first: tick International beside your country.";
+
 export async function saveFrontDoor({ account, store }: Membership, door: unknown): Promise<SaveResult> {
   if (!isFrontDoor(door)) return { ok: false, problems: ["Choose what your store's address opens."] };
+  // The international market (D926) opens the address only while the store sells in it beside a country.
+  if (door === "international" && !(store.markets.length > 1 && store.markets.some((m) => isInternational(m.code)))) {
+    return { ok: false, problems: [INTERNATIONAL_DOOR_OFF] };
+  }
   await db().execute(sql`update commerce.stores set front_door = ${door} where id = ${store.id}::uuid`);
   await audit(account.id, store.id, "localization.front_door", { door });
   refreshTag(storeTag(store.slug));

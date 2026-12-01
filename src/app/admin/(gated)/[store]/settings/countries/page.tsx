@@ -9,6 +9,8 @@ import { FeatureOffNote } from "@/components/admin/feature-off";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { featureOn } from "@/lib/store-features";
+import { isInternational } from "@/lib/markets";
+import { FRONT_DOORS } from "@/lib/store-address";
 import { areaTexts } from "@/lib/admin-area";
 import { SETTINGS_WORDS } from "@/lib/admin-words/settings";
 import { SETTINGS_PRICE_RULES_WORDS } from "@/lib/admin-words/settings-price-rules";
@@ -45,6 +47,10 @@ export default async function CountriesPage({ params }: PageProps<"/admin/[store
   const [beforeCompany, afterCompany = ""] = w.ownText.split("{company}");
   const [beforeCountry, afterCountry = ""] = beforeCompany.split("{country}");
   const ruled = several && store.keptMarkets.length > 1 ? await marketPriceRules(store.id) : null;
+  // What the address opens (D918, D926): International is a choice only while the store sells in it; a door it no longer may is read as the chooser.
+  const sellsInternational = store.markets.some((m) => isInternational(m.code));
+  const doors = FRONT_DOORS.filter((d) => d !== "international" || sellsInternational);
+  const door = store.frontDoor === "international" && !sellsInternational ? "chooser" : store.frontDoor;
 
   return (
     <div className="flex flex-col gap-6">
@@ -86,11 +92,22 @@ export default async function CountriesPage({ params }: PageProps<"/admin/[store
           // What the store's address opens (D918): what it does now in a sentence, and the one other choice as its button.
           <section aria-labelledby="door-heading" className={`${CARD_CLASS} flex flex-col gap-2 p-6`}>
             <h2 id="door-heading" className="text-title text-ink">{w.door.title}</h2>
-            <p className="text-sm">{store.frontDoor === "main" ? fillWords(w.door.main, { country: nameOf(home.code) }) : w.door.chooser}</p>
+            <p className="text-sm">
+              {door === "international" ? w.door.international : door === "main" ? fillWords(w.door.main, { country: nameOf(home.code) }) : w.door.chooser}
+            </p>
             {editor && (
-              <ActionForm action={saveFrontDoorAction.bind(null, store.slug, store.frontDoor === "main" ? "chooser" : "main")} className="mt-2">
-                <SubmitButton variant="secondary">{store.frontDoor === "main" ? w.door.toChooser : fillWords(w.door.toMain, { country: nameOf(home.code) })}</SubmitButton>
-              </ActionForm>
+              // The other choices as buttons: the country page, the main country, and International (D926) while the store sells in it.
+              <div className="mt-2 flex flex-wrap gap-2">
+                {doors
+                  .filter((other) => other !== door)
+                  .map((other) => (
+                    <ActionForm key={other} action={saveFrontDoorAction.bind(null, store.slug, other)}>
+                      <SubmitButton variant="secondary">
+                        {other === "international" ? w.door.toInternational : other === "main" ? fillWords(w.door.toMain, { country: nameOf(home.code) }) : w.door.toChooser}
+                      </SubmitButton>
+                    </ActionForm>
+                  ))}
+              </div>
             )}
           </section>
         )}

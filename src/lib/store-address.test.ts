@@ -347,3 +347,48 @@ describe("a one-country store's front door chooses a visitor's language (D479)",
     expect(languageAtDoor(shape({ locales: ["nb-NO", "en-GB"], rule: "browser", languages: false }), { acceptLanguage: "en" })).toBeNull();
   });
 });
+
+describe("a store whose address opens its international market (D926 step 4)", () => {
+  const XI = toMarket({ code: "XI", currency: "EUR", defaultLocale: "en-GB" });
+  const life = shape({ kept: [NO, SE, XI], countries: true, locales: ["nb-NO", "en-GB", "sv-SE"], currencies: [EUR, NOK], frontDoor: "international" });
+  const own = (parts: string[]) => ({ store: "life", hostBased: true, parts });
+  const kaizen = (parts: string[]) => ({ store: "life", hostBased: false, parts });
+
+  it("opens it only while the store sells in it beside a country", () => {
+    expect(life.opensInternational).toBe(true);
+    expect(life.opensMain).toBeUndefined();
+    expect(shape({ kept: [NO, SE], countries: true, frontDoor: "international" }).opensInternational).toBeUndefined();
+    expect(shape({ kept: [NO, XI], countries: false, frontDoor: "international" }).opensInternational).toBeUndefined();
+  });
+
+  it("serves its root and every address without a country from the international market, on the store's host and on Kaizen's address", () => {
+    expect(addressDecision(own([]), life)).toEqual({ rewrite: "/xi" });
+    expect(addressDecision(own(["plans"]), life)).toEqual({ rewrite: "/xi/plans" });
+    expect(addressDecision(own(["p", "family-plan"]), life)).toEqual({ rewrite: "/xi/p/family-plan" });
+    expect(addressDecision(kaizen([]), life)).toEqual({ rewrite: "/s/life/xi" });
+    expect(addressDecision(kaizen(["cart"]), life)).toEqual({ rewrite: "/s/life/xi/cart" });
+  });
+
+  it("keeps its countries' addresses, moves the international market's long address to the short one, and an old choice to its country", () => {
+    expect(addressDecision(own(["no"]), life)).toBeNull();
+    expect(addressDecision(own(["se", "plans"]), life)).toBeNull();
+    expect(addressDecision(own(["no-en", "plans"]), life)).toBeNull();
+    expect(addressDecision(own(["xi", "plans"]), life)).toEqual({ redirect: "/plans" });
+    expect(addressDecision(own(["xi"]), life)).toEqual({ redirect: "/" });
+    expect(addressDecision(own(["en", "plans"]), life)).toEqual({ redirect: "/no-en/plans" });
+  });
+
+  it("writes the international market's links without its code, and its countries' with theirs", () => {
+    expect(addressSegment(life, "xi")).toBe("");
+    expect(addressSegment(life, "no")).toBe("no");
+    expect(addressSegment(life, "se")).toBe("se");
+    rememberStoreAddress("life", life);
+    expect(marketPath("life", "xi", "/plans")).toBe("/s/life/plans");
+    expect(marketPath("life", "no", "/plans")).toBe("/s/life/no/plans");
+  });
+
+  it("sends nobody anywhere at the door: the root is served, never moved", () => {
+    expect(marketAtDoor(life, { acceptLanguage: "nb" })).toBeNull();
+    expect(languageAtDoor(life, { acceptLanguage: "nb" })).toBeNull();
+  });
+});

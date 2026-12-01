@@ -1000,7 +1000,7 @@ export const stores = commerce.table(
     check("stores_workspace_alone", sql`not ${t.workspace} or not (${t.isTemplate} or ${t.starter} or ${t.sandbox} or ${t.house})`),
     check("stores_quantity_picker", sql`${t.quantityPicker} in ('buttons', 'box', 'hidden')`),
     check("stores_language_rule", sql`${t.languageRule} in ('own', 'location', 'location-browser', 'browser')`),
-    check("stores_front_door", sql`${t.frontDoor} in ('chooser', 'main')`),
+    check("stores_front_door", sql`${t.frontDoor} in ('chooser', 'main', 'international')`),
     // A language's currency (D479): two-letter languages to a three-letter currency or `own`, at most 64 of them.
     check(
       "stores_language_currencies",

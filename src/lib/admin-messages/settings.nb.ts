@@ -369,6 +369,9 @@ export const settingsNb: SettingsMessages = {
       toChooser: "Vis landsiden i stedet",
       savedMain: "Adressen åpner {country} nå.",
       savedChooser: "Adressen viser landsiden nå.",
+      international: "Åpner Internasjonalt, i euro, for alle besøkende. Landene dine beholder sine egne adresser.",
+      toInternational: "Åpne Internasjonalt i stedet",
+      savedInternational: "Adressen åpner Internasjonalt nå.",
     },
     problems: {
       "Choose at least one country.": "Velg minst ett land.",

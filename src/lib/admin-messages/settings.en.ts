@@ -183,6 +183,9 @@ export const settingsEn = {
       toChooser: "Show the country page instead",
       savedMain: "Your address opens {country} now.",
       savedChooser: "Your address shows the country page now.",
+      international: "Opens International, in euros, for every visitor. Your countries keep their own addresses.",
+      toInternational: "Open International instead",
+      savedInternational: "Your address opens International now.",
     },
     problems: {
       "Choose at least one country.": "Choose at least one country.",

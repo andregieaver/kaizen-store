@@ -23,7 +23,7 @@
     "site": {
       "route": "/(platform-nb)/no/sign-up/page",
       "bytes": 10881311,
-      "max": 11335000
+      "max": 11336000
     },
     "admin-store": {
       "route": "/admin/(gated)/[store]/articles/[pageId]/preview/page",

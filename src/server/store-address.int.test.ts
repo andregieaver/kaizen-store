@@ -165,3 +165,48 @@ describe("the same store once it sells in several countries", () => {
     forgetStoreFacts(slug);
   });
 });
+
+describe("the same store once its address opens its international market (D926 step 4)", () => {
+  beforeAll(async () => {
+    await db().execute(sql`
+      insert into commerce.markets (store_id, code, currency, default_locale, locales, active)
+      values (${storeId}::uuid, 'XI', 'EUR', 'en-GB', '{en-GB}', true)
+      on conflict (store_id, code) do update set active = true
+    `);
+    await db().execute(sql`update commerce.stores set front_door = 'international' where id = ${storeId}::uuid`);
+    forgetStoreFacts(slug);
+  });
+
+  afterAll(async () => {
+    await db().execute(sql`update commerce.stores set front_door = 'chooser' where id = ${storeId}::uuid`);
+    await db().execute(sql`update commerce.markets set active = false where store_id = ${storeId}::uuid and code = 'XI'`);
+    forgetStoreFacts(slug);
+  });
+
+  it("serves its root and its addresses without a country from the international market, for everyone, and links follow", async () => {
+    const swede = { bot: false, country: "SE", acceptLanguage: "sv-SE,sv;q=0.9", cookie: () => undefined };
+    const store = await getStore(slug);
+    expect(store?.frontDoor).toBe("international");
+    expect(store?.address?.opensInternational).toBe(true);
+    expect(await storeRequestAnswer(`/s/${slug}`, "", null, true, "", swede)).toEqual({ rewrite: `/s/${slug}/xi` });
+    expect(await storeRequestAnswer(`/s/${slug}`, "", null, true, "", { ...swede, bot: true })).toEqual({ rewrite: `/s/${slug}/xi` });
+    expect(await answer(`/s/${slug}/cart`)).toEqual({ rewrite: `/s/${slug}/xi/cart` });
+    expect(await answer(`/s/${slug}/p/${handle}`)).toEqual({ rewrite: `/s/${slug}/xi/p/${handle}` });
+    expect(await answer(`/s/${slug}/xi/cart`)).toEqual({ location: `/s/${slug}/cart?a=1` });
+    expect(await answer(`/s/${slug}/no/cart`)).toBeNull();
+    expect(await answer(`/s/${slug}/se`)).toBeNull();
+    expect(marketPath(slug, "xi", "/cart")).toBe(`/s/${slug}/cart`);
+    expect(marketPath(slug, "no", "/cart")).toBe(`/s/${slug}/no/cart`);
+  });
+
+  it("is chosen only while the store sells internationally, and is read as the country page when it no longer does", async () => {
+    const { saveFrontDoor, INTERNATIONAL_DOOR_OFF } = await import("./localization");
+    await db().execute(sql`update commerce.markets set active = false where store_id = ${storeId}::uuid and code = 'XI'`);
+    forgetStoreFacts(slug);
+    const without = (await getStore(slug))!;
+    expect(without.address?.opensInternational).toBeUndefined();
+    // Refused before anything is written or audited: no account is reached.
+    expect(await saveFrontDoor({ account: { id: "nobody" }, store: without } as never, "international")).toEqual({ ok: false, problems: [INTERNATIONAL_DOOR_OFF] });
+    expect(await answer(`/s/${slug}/cart`)).not.toEqual({ rewrite: `/s/${slug}/xi/cart` });
+  });
+});
