@@ -152,14 +152,14 @@ describe("reading the sources", () => {
     expect(downloads).toBeLessThan(LEGAL_SOURCES.filter((s) => s.route.kind === "lovdata").length);
   });
 
-  it("is read again a week after a good read, keeping an unchanged text once, and a changed one beside it", async () => {
+  it("is read again within a week of a good read, keeping an unchanged text once, and a changed one beside it", async () => {
     const state: Network = { urls: [] };
     // Reads are timed by the database's clock, so the days after are counted from now.
     const start = new Date();
     const day = 86_400_000;
     await readAll(state, start);
     const [{ n: textsBefore }] = await db().execute<{ n: string }>(sql`select count(*)::text as n from commerce.legal_source_texts`);
-    expect(await legal.dueReads(new Date(start.getTime() + 6 * day))).toEqual([]);
+    expect(await legal.dueReads(new Date(start.getTime() + (legal.READ_EVERY_DAYS - legal.SPREAD_DAYS) * day - 60_000))).toEqual([]);
     const week = new Date(start.getTime() + 7 * day + 60_000);
     expect((await legal.dueReads(week)).length).toBe(PAIRS);
     await readAll(state, week);
@@ -168,6 +168,42 @@ describe("reading the sources", () => {
     await readAll({ urls: [], changed: true }, new Date(start.getTime() + 14 * day + 120_000));
     const crd = (await legal.currentLegalTexts()).find((t) => t.sourceKey === "eu-crd" && t.language === "en")!;
     expect(crd.passages[0].text).toContain("amended");
+  });
+});
+
+describe("a slow EUR-Lex (incident 6f13234d)", () => {
+  it("asks for the list of consolidated versions once more when the first ask fails, and reads it once for an act's languages", async () => {
+    const state: Network = { urls: [] };
+    const answer = network(state);
+    let refused = 0;
+    const slow: LegalFetch = async (url, options) => {
+      if (url.includes("/sparql") && refused === 0) {
+        refused++;
+        state.urls.push(url);
+        return { ok: false, problem: "The site took too long to answer." };
+      }
+      return answer(url, options);
+    };
+    const crd = LEGAL_SOURCES_BY_KEY["eu-crd"];
+    for (const language of crd.languages) expect(await legal.readSource(crd, language, { fetch: slow })).toEqual({ ok: true });
+    const asks = state.urls.filter((u) => u.includes("/sparql"));
+    expect(asks.length).toBe(2);
+  });
+
+  it("names the problem when the second ask fails too", async () => {
+    const down: LegalFetch = async () => ({ ok: false, problem: "The site took too long to answer." });
+    const result = await legal.readSource(LEGAL_SOURCES_BY_KEY["eu-gdpr"], "en", { fetch: down });
+    expect(result).toMatchObject({ ok: false, problem: expect.stringContaining("consolidated versions could not be read") });
+  });
+
+  it("spreads a source's weekly re-read over the week's last days, the same for a pair every time", () => {
+    const shares = LEGAL_SOURCES.flatMap((s) => s.languages.map((l) => legal.spreadMs(s.key, l)));
+    for (const ms of shares) {
+      expect(ms).toBeGreaterThanOrEqual(0);
+      expect(ms).toBeLessThan(legal.SPREAD_DAYS * 86_400_000);
+    }
+    expect(new Set(shares.map((ms) => Math.floor(ms / 3_600_000))).size).toBeGreaterThan(shares.length / 2);
+    expect(legal.spreadMs("eu-crd", "en")).toBe(legal.spreadMs("eu-crd", "en"));
   });
 });
 

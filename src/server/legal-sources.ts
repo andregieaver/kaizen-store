@@ -31,12 +31,18 @@ import { typedRows } from "./typed-rows";
  * Reads the official legal sources (D311, unit L, `docs/ai-autopilot.md` 8.2): each source of the register in each of its languages, fetched
  * by code from its official host only, cut into passages by `src/lib/legal-passages.ts`, checked for every passage a topic names, and kept
  * as a read (`commerce.legal_source_reads`) with its text stored once by hash (`commerce.legal_source_texts`). The only writer of both.
- * Runs in the five-minute dispatcher a few reads at a time: a source is read again a week after its last good read, a day after a failed
- * one. A failed read never replaces a good one: pages rest on the newest good read.
+ * Runs in the five-minute dispatcher a few reads at a time: a source is read again within a week of its last good read (spread over the
+ * week's last days, `SPREAD_DAYS`), a day after a failed one. A failed read never replaces a good one: pages rest on the newest good read.
  */
 
-/** A source read well is read again after this many days. */
+/** A source read well is read again after at most this many days. */
 export const READ_EVERY_DAYS = 7;
+/**
+ * How many days earlier than `READ_EVERY_DAYS` a source and language may be read again, a fixed share of them for each pair (incident
+ * 6f13234d): read together once, the EU texts came due in the same hour every week, so one slow hour of EUR-Lex failed all ten reads
+ * (29 November 2026). Spread this way, they come due over three days and drift apart further with each read.
+ */
+export const SPREAD_DAYS = 3;
 /** A failed read is tried again after this many hours. */
 export const RETRY_HOURS = 24;
 /** How many reads one run makes (each is one or two requests of up to a few hundred kilobytes). */
@@ -46,6 +52,9 @@ export const KEEP_READS_DAYS = 90;
 
 const MAX_BYTES = 4_000_000;
 const TIMEOUT_MS = 20_000;
+/** The list of consolidated versions is asked once more, with longer to answer, when the first ask fails (incident 6f13234d). */
+const LIST_RETRY_TIMEOUT_MS = 40_000;
+const LIST_KEPT_MS = 10 * 60_000;
 
 /** How a source is fetched; tests pass a stand-in. */
 export type LegalFetch = (url: string, options: FetchOptions) => Promise<Fetched>;
@@ -91,6 +100,30 @@ function lovdataArchive(get: LegalFetch, unpack: (bytes: Uint8Array) => Uint8Arr
 }
 
 const text = (bytes: Uint8Array) => new TextDecoder("utf-8").decode(bytes);
+
+/**
+ * The list of an act's consolidated versions: the same for each of its languages, so a list read well is kept ten minutes for the
+ * others; a failed ask is tried once more with longer to answer, since one slow answer from EUR-Lex used to fail the read.
+ */
+const listMemo = new Map<string, { fetch: LegalFetch; at: number; list: string }>();
+
+async function consolidationList(get: LegalFetch, celex: string): Promise<{ ok: true; list: string } | { ok: false; problem: string }> {
+  const kept = listMemo.get(celex);
+  if (kept && kept.fetch === get && Date.now() - kept.at < LIST_KEPT_MS) return { ok: true, list: kept.list };
+  const query = `https://publications.europa.eu/webapi/rdf/sparql?query=${encodeURIComponent(consolidationQuery(celex))}`;
+  let listed = await get(query, { maxBytes: 200_000, timeoutMs: TIMEOUT_MS, accept: "text/csv" });
+  if (!listed.ok) listed = await get(query, { maxBytes: 200_000, timeoutMs: LIST_RETRY_TIMEOUT_MS, accept: "text/csv" });
+  if (!listed.ok) return { ok: false, problem: listed.problem };
+  const list = text(listed.bytes);
+  listMemo.set(celex, { fetch: get, at: Date.now(), list });
+  return { ok: true, list };
+}
+
+/** A pair's fixed share of `SPREAD_DAYS`, in milliseconds, from a hash of its key and language. */
+export function spreadMs(sourceKey: string, language: string): number {
+  const n = createHash("sha256").update(`${sourceKey} ${language}`).digest().readUInt32BE(0);
+  return Math.floor((n / 0x1_0000_0000) * SPREAD_DAYS * 86_400_000);
+}
 const clip = (problem: string) => (problem.length > 500 ? `${problem.slice(0, 497)}...` : problem);
 
 /** Fetches one source in one language and cuts it into passages, without writing anything. */
@@ -103,10 +136,9 @@ export async function fetchSource(source: LegalSource, language: LegalLanguage, 
   switch (route.kind) {
     case "cellar": {
       if (language === "nb") return { ok: false, version: null, problem: "EU law has no Norwegian text in Cellar." };
-      const query = `https://publications.europa.eu/webapi/rdf/sparql?query=${encodeURIComponent(consolidationQuery(route.celex))}`;
-      const listed = await get(query, { maxBytes: 200_000, timeoutMs: TIMEOUT_MS, accept: "text/csv" });
+      const listed = await consolidationList(get, route.celex);
       if (!listed.ok) return { ok: false, version: null, problem: `The list of consolidated versions could not be read: ${listed.problem}` };
-      const version = latestConsolidation(text(listed.bytes), route.celex);
+      const version = latestConsolidation(listed.list, route.celex);
       const page = await get(`https://publications.europa.eu/resource/celex/${version}`, {
         maxBytes: MAX_BYTES,
         timeoutMs: TIMEOUT_MS,
@@ -207,7 +239,7 @@ export async function dueReads(now: Date = new Date()): Promise<{ source: LegalS
         due.push({ source, language, since: 0 });
         continue;
       }
-      const wait = row.status === "ok" ? READ_EVERY_DAYS * 86_400_000 : RETRY_HOURS * 3_600_000;
+      const wait = row.status === "ok" ? READ_EVERY_DAYS * 86_400_000 - spreadMs(source.key, language) : RETRY_HOURS * 3_600_000;
       if (now.getTime() - row.read_at.getTime() >= wait) due.push({ source, language, since: row.read_at.getTime() });
     }
   }

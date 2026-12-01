@@ -386,7 +386,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   bodies and authorities as data; which law a store's pages rest on is only `jurisdictionsFor()`/`refsFor()`, never the model.
   Texts are fetched only from `LEGAL_SOURCE_HOSTS` through `officialFetch()` (`safeFetch()`), cut by `src/lib/legal-passages.ts`
   and kept only by `src/server/legal-sources.ts` (`legal_source_reads`, `legal_source_texts`, append-only; `readDueLegalSources()`
-  in the five-minute dispatcher); a read that lacks a passage the register names fails and never replaces a good one, so a new
+  in the five-minute dispatcher, a pair read again within a week, its share of `SPREAD_DAYS` early, and Cellar's list of consolidated
+  versions asked twice and kept ten minutes for an act's languages, incident 6f13234d); a read that lacks a passage the register names fails and never replaces a good one, so a new
   reference is a passage the text as read holds. Never cite from a model's memory or a person's typing: pages read
   `currentLegalTexts()`. The writer (`src/lib/legal-writer.ts` pure, `src/server/legal-writer.ts`, the only writer of
   `commerce.legal_ai_writes`) plans a page's topics and passages in code, the model writes sentences only with tokens for every
