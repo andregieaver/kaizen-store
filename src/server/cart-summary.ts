@@ -11,7 +11,7 @@ import { venuePart } from "@/lib/pay-later";
 import { basketShipping, planPrice } from "@/lib/subscriptions";
 import { featureOn, type FeatureSource } from "@/lib/store-features";
 import { needsServiceRequest } from "@/lib/withdrawal";
-import type { Market } from "@/lib/markets";
+import { isInternational, type Market } from "@/lib/markets";
 
 import { db } from "@/db/client";
 
@@ -313,7 +313,8 @@ export async function cartSummary(
   return {
     payable,
     /** Something stops the checkout: a line's own problem, DDP chosen for a basket with no duty estimate (D343), or a checkout rule's refusal (D357). */
-    blocked: linesBlocked || customs.blocked || rules.refusal !== null,
+    // The international market (D926) checks out once the buyer has chosen their country, whose VAT the price carries.
+    blocked: linesBlocked || customs.blocked || rules.refusal !== null || (isInternational(market.code) && !cart.vatCountry),
     /** A checkout rule refuses this basket (D357): the owner's words, in the cart's language; null when none does. */
     refusal: rules.refusal?.message ?? null,
     checkout,

@@ -9,9 +9,11 @@ import { type Market, isInternational, regionName } from "@/lib/markets";
 import { marketHome } from "@/lib/paths";
 import { countryOffered, marketMoved, resolveAfterSaleShop, resolveShop, sellingPageOr404 } from "@/server/shop";
 import type { Store } from "@/server/stores";
+import { getCartVatCountry, vatCountryChoices } from "@/server/cart-vat-country";
 
 import { CartContents } from "./cart-contents";
 import { cartParts } from "./cart-parts";
+import { vatCountryAction } from "./actions";
 
 type Props = PageProps<"/s/[store]/[market]/cart">;
 
@@ -47,7 +49,7 @@ export default async function CartPage({ params, searchParams }: Props) {
       <PayRouteGuard store={store.slug} />
       <RolePage store={store} market={market} ab={shop.ab} role="cart" route={{ part: "cart", query: searchParams }} storePart={cartParts}>
         <h1 className="mb-6 text-3xl font-heading tracking-tight">{m.cart}</h1>
-        {isInternational(market.code) && <InternationalSoon store={store} market={market} />}
+        {isInternational(market.code) && <InternationalCountry store={store} market={market} />}
         {/* The placeholder holds a screen's height: React shows a streamed part at most every 300 ms, and a short placeholder put the
             footer on screen meanwhile, where its links were fetched ahead and then jumped away as the lines came (CI run 44529582895:
             the money path's cart at 21 router requests, six of them for the footer's three links; 15 without them). */}
@@ -82,22 +84,56 @@ function CountryClosed({ store, market }: { store: Store; market: Market }) {
   );
 }
 
-/** The international market's cart (D926): it sells nothing until checkout asks the buyer's country (step 3), and each country's own store is a link away. */
-function InternationalSoon({ store, market }: { store: Store; market: Market }) {
+/**
+ * The international market's cart (D926): one euro price, VAT included, whose VAT is the buyer's country's, so the buyer says which country they
+ * are in before checkout opens (`vatCountryAction()`); a buyer in a country the store sells in on its own is pointed to its store.
+ */
+async function InternationalCountry({ store, market }: { store: Store; market: Market }) {
   const m = t(market.lang);
-  const countries = store.markets.filter((other) => !isInternational(other.code));
+  const w = m.cartInternational;
+  const own = store.markets.filter((other) => !isInternational(other.code));
+  const [chosen, choices] = await Promise.all([
+    getCartVatCountry({ storeId: store.id, market }),
+    vatCountryChoices(own.map((country) => country.code)),
+  ]);
+  const named = choices
+    .map((choice) => ({ code: choice.code, name: regionName(choice.code, market.locale) }))
+    .sort((a, b) => a.name.localeCompare(b.name, market.locale));
   return (
-    <div role="status" className="mb-6 flex flex-col gap-2 rounded-lg bg-surface p-4 text-sm">
-      <p>{m.cartInternationalSoon}</p>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1">
-        {countries.map((country) => (
-          <li key={country.code}>
-            <Link href={marketHome(store.slug, country.slug)} hrefLang={country.lang} className="underline">
-              {regionName(country.code, market.locale)}
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <div className="mb-6 flex flex-col gap-3 rounded-lg bg-surface p-4 text-sm" data-international-country>
+      <form action={vatCountryAction.bind(null, store.slug, market.slug)} className="flex flex-wrap items-end gap-2">
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="font-medium">{w.label}</span>
+          <select name="country" defaultValue={chosen ?? ""} required className="min-h-11 rounded-md border border-border bg-background px-3">
+            <option value="" disabled>
+              —
+            </option>
+            {named.map((country) => (
+              <option key={country.code} value={country.code}>
+                {country.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="min-h-11 rounded-button border border-border px-4 font-medium">
+          {w.use}
+        </button>
+      </form>
+      {!chosen && <p role="status">{w.help}</p>}
+      {own.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p>{w.otherStores}</p>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {own.map((country) => (
+              <li key={country.code}>
+                <Link href={marketHome(store.slug, country.slug)} hrefLang={country.lang} className="underline">
+                  {regionName(country.code, market.locale)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

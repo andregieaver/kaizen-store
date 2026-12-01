@@ -8,7 +8,7 @@ import { db } from "@/db/client";
 import { buyerCookie, parseBuyer, parseProductAudience, type ProductAudience } from "@/lib/b2b";
 import { CART_TTL_DAYS, settleQuantity, type LineOutcome } from "@/lib/cart";
 import { lineMax, nextQuantity, quantityProblem, ruleForKind, type QuantityRule } from "@/lib/quantity-rules";
-import { isNative, shown, type Market } from "@/lib/markets";
+import { isInternational, isNative, shown, type Market } from "@/lib/markets";
 import { parsePaymentMode, type AppointmentPayment } from "@/lib/pay-later";
 import { parseRentalPeriod, rangeEndsAt, type RentalPeriod } from "@/lib/booking-ranges";
 import { parseDelivery, type Delivery } from "@/lib/product-input";
@@ -216,6 +216,8 @@ export type Cart = {
   gift: GiftFields;
   /** A company member's purchase as kept on the cart (D321 C.2): the location chosen and the PO number; `placeOrder()` checks both again. */
   companyPurchase: { locationId: string | null; poNumber: string | null };
+  /** The country whose VAT the cart carries (D926), when the buyer chose one in the international market; null or absent is the market's own. */
+  vatCountry?: string | null;
 };
 
 /** The ids of this browser's carts in a store, in every market: what orders placed from this device are found by (D139). */
@@ -274,7 +276,7 @@ export async function getCart(
       commerce.vat_rate(coalesce(c.vat_country, c.market_code), p.vat_category) as vat_rate,
       cl.starts_at, cl.resource_id, br.name as staff, st.time_zone, aps.payment, aps.deposit_percent,
       p.kind, aps.check_in_time, aps.check_out_time, v.rental_period, p.host_id, p.withdrawal_exclusion,
-      c.company_name, c.organisation_number, c.vat_number, vk.status as vat_status, vk.requested_at as vat_checked_at,
+      c.company_name, c.organisation_number, c.vat_number, vk.status as vat_status, vk.requested_at as vat_checked_at, trim(c.vat_country) as vat_country,
       c.is_gift, c.gift_to, c.gift_from, c.gift_message, c.company_location_id, c.po_number,
       coalesce((select os.gift_messages from commerce.order_settings os where os.store_id = c.store_id), false) as gift_on,
       cl.gift_card_key, cl.gift_card_to, cl.gift_card_to_name, cl.gift_card_from, cl.gift_card_message, cl.gift_card_send_on,
@@ -335,6 +337,7 @@ export async function getCart(
   const first = rows[0];
   return {
     currency: market.currency,
+    vatCountry: first?.vat_country ? String(first.vat_country) : null,
     gift: first?.gift_on ? giftOfRow(first) : NO_GIFT,
     companyPurchase: {
       locationId: first?.company_location_id ? String(first.company_location_id) : null,
@@ -397,7 +400,9 @@ export async function getCart(
           : null;
       const unitPriceMinor = price ? price.totalMinor : baseMinor;
       const status: CartLineStatus =
-        !row.sellable || !row.plan_ok || (plan !== null && !isNative(market)) || unitPriceMinor === null || available <= 0
+        !row.sellable || !row.plan_ok || (plan !== null && !isNative(market)) || unitPriceMinor === null || available <= 0 ||
+        // The international market (D926) ships nothing: its delivery and shipping are each country's.
+        (isInternational(market.code) && row.delivery === "physical")
           ? "unavailable"
           : row.unregistered
             ? "unregistered"

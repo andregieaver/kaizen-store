@@ -862,7 +862,7 @@ export const en = {
     label: "Another country",
   },
   cartCountryClosed: (country: string) => `The store no longer sells to ${country}, so this cart cannot be ordered.`,
-  cartInternationalSoon: "Ordering from the international store opens soon. Buying from one of these countries? Order in its own store:",
+  cartInternational: { label: "Your country", use: "Use", help: "The price includes your country's VAT: choose it to check out.", otherStores: "In one of these countries? Order there:" },
   cartGoHome: (home: string) => `Go to the store for ${home}`,
   testNotice: "Test mode: no real payments. Pay with the test card 4242 4242 4242 4242.",
   checkoutTitle: "Checkout",
