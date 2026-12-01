@@ -11,6 +11,7 @@ import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
 import { targetIdWords } from "@/lib/inriver-words";
 import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
+import { AiError, aiFor, completeText } from "./ai";
 import { audit } from "./auth";
 import { encryptionKey } from "./encryption-key";
 import { entityTypes, fetchEntities, idsOfType, type InriverCredential, type InriverDeps, type InriverFailure, type InriverResult } from "./inriver-client";
@@ -344,8 +345,9 @@ function proposalOf(mapping: Mapping, fields: readonly SourceField[]): Proposal 
  * else the platform's within the plan's limit). With no AI, a refusal or an answer outside the list, the mapping stays as code made it.
  */
 async function placeWithModel(storeId: string, accountId: string | null, mapping: Mapping, left: readonly string[], sample: InriverSample, ctx: ProductCsvContext): Promise<Mapping> {
-  // Loaded only when a proposal leaves fields: the AI's module is shared by many routes, and this keeps the bridge out of their chunks.
-  const [{ AiError, aiFor, completeText }, { MAPPING_OPTIONS, askedFields, mappingMessages, placeAnswers, readMappingReply }] = await Promise.all([import("./ai"), import("@/lib/field-mapping-ai")]);
+  // Loaded only when a proposal leaves fields. The AI module is imported statically: a dynamic import of it keeps its export names whole in
+  // every chunk that calls the AI (main red, 1 December).
+  const { MAPPING_OPTIONS, askedFields, mappingMessages, placeAnswers, readMappingReply } = await import("@/lib/field-mapping-ai");
   const connection = await aiFor(storeId, { feature: "pim_mapping", accountId });
   if (!connection?.textModel) return mapping;
   const asked = askedFields(sample.fields, sample.products, left.filter((id) => !looksLikePrice(sample.fields.find((f) => f.id === id)!)));

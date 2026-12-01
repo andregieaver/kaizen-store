@@ -32,6 +32,7 @@ import { AiError, chatWithTools, completeText, type AiConnection, type ToolChatM
 import type { Account } from "./auth";
 import { ownHosts } from "./docs-guide";
 import { log } from "./log";
+import { fixedPimMessages, pimPromptVersion } from "./prompt-version-pim";
 import { fixedManagerPrompt, fixedPlatformPrompt, managerPromptVersion } from "./owner-assistant";
 import {
   chatPromptVersion,
@@ -47,8 +48,6 @@ import {
   guidePromptVersion,
   legalPromptVersion,
   moderationPromptVersion,
-  fixedPimMessages,
-  pimPromptVersion,
   promptHash,
   type PromptVersions,
 } from "./prompt-versions";
