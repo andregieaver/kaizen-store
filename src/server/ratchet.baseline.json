@@ -2537,6 +2537,7 @@
       "payouts",
       "peppol_receivers",
       "pickup_options",
+      "pim_connections",
       "plan_extension_grants",
       "plan_feature_grants",
       "plan_features",

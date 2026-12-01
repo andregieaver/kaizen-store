@@ -12189,6 +12189,50 @@ export const pinterestAccounts = commerce
   .enableRLS();
 
 /**
+ * A store's connection to its PIM (D925, `docs/pim-inriver.md`, `src/server/inriver.ts`): which PIM (`inriver`), its API host (one of
+ * inRiver's, never a host a person typed beyond that pattern), the pasted API key (encrypted; decrypted only by `inriverCredential()`)
+ * and its last characters to show, the webshop channel the store receives, and the mapping the owner has seen (`mappingSchema` in
+ * `src/lib/field-mapping.ts`). One per store. `problem` is a failure's stable key, never the PIM's words.
+ */
+export const pimConnections = commerce
+  .table(
+    "pim_connections",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: uuid("store_id")
+        .notNull()
+        .references(() => stores.id, { onDelete: "cascade" }),
+      source: text("source").notNull().default("inriver"),
+      host: text("host").notNull(),
+      apiKeyEncrypted: text("api_key_encrypted").notNull(),
+      keyHint: text("key_hint").notNull().default(""),
+      /** The webshop channel (an inRiver entity id); null while the owner chooses, or for all products. */
+      channelId: text("channel_id"),
+      channelName: text("channel_name").notNull().default(""),
+      /** The mapping as the owner last saw it; null until it is proposed. */
+      mapping: jsonb("mapping"),
+      /** `setup` until a mapping is saved, then `mapped`; `paused` when a key stops working. */
+      state: text("state").notNull().default("setup"),
+      problem: text("problem"),
+      connectedBy: uuid("connected_by").references(() => accounts.id, { onDelete: "set null" }),
+      createdAt: createdAt(),
+      updatedAt: updatedAt(),
+    },
+    (t) => [
+      unique("pim_connections_store_key").on(t.storeId),
+      index("pim_connections_connected_by_idx").on(t.connectedBy),
+      check("pim_connections_source", sql`${t.source} in ('inriver')`),
+      check("pim_connections_host", sql`${t.host} ~ '^api[a-z0-9-]{1,20}\\.productmarketingcloud\\.com$'`),
+      check("pim_connections_state", sql`${t.state} in ('setup', 'mapped', 'paused')`),
+      check("pim_connections_channel", sql`${t.channelId} is null or ${t.channelId} ~ '^[0-9]{1,12}$'`),
+      check("pim_connections_texts", sql`char_length(${t.keyHint}) <= 8 and char_length(${t.channelName}) <= 200`),
+      check("pim_connections_mapping", sql`${t.mapping} is null or (jsonb_typeof(${t.mapping}) = 'object' and octet_length(${t.mapping}::text) < 200000)`),
+      check("pim_connections_problem", sql`${t.problem} is null or ${t.problem} ~ '^[a-z0-9_]{1,60}$'`),
+    ],
+  )
+  .enableRLS();
+
+/**
  * A store's TikTok account (D870 S3.5, `src/lib/tiktok.ts`, `src/server/tiktok.ts`): the account's TikTok id and name, its tokens (encrypted;
  * the access token runs a day and is renewed with the refresh token whenever it is used), and whether it allows posting. Kaizena Flow's own
  * videos are its own store's row. A refusal is kept as `problem`, in TikTok's words.

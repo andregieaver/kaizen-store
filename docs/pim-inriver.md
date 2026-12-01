@@ -300,6 +300,11 @@ whom to ask; the store checkup can say *14 products waiting in inRiver for a pic
    - **Problems are the engine's own codes** (`MAPPING_PROBLEMS`, ids only, never a value), not the import's findings: their sentences
      come with the screens of step 3.
 3. **Connect and read**: the key, the host, the model, channels, the proposal on the screen. Writes nothing to products.
+   **3a built 1 December 2026**: `commerce.pim_connections`, the client (`src/server/inriver-client.ts`), the reader (`src/lib/inriver.ts`:
+   request shapes from Umbraco's open-source inRiver client; a field's type read from sample values, since the model's answer carries no
+   data type or CVL), `src/server/inriver.ts` (connect, channels, the channel's tree walked for products and category paths, the sample,
+   the proposal, save, disconnect), tested against `fakeInriver()`. The proposal is code's alone until the model's question ships with its
+   eval run; fields code cannot place are shown as *not used yet*. 3b is the page.
 4. **The first copy**: `pim_links`, neutral rows through the import's check and apply, drafts, picture de-duplication, matching an
    existing catalogue (6.5). The job's source `inriver` (a value of `data_jobs_format`, or a column of its own; decided in the step).
 5. **Keep in step**: the `inriver` job, changes since the cursor or the hash sweep, ownership enforced, locked fields in the editor,
