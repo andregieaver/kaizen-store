@@ -59,6 +59,11 @@ A route that must grow takes it on purpose with --write --accept, so the growth 
 Step 1.1's scan looks for *.baseline.json under src only; e2e/signed-in/admin-handed.baseline.json is named here by hand, as are the two constants of step 1.14 that are not baseline files.
 
 `pnpm check` runs lint, the type check and the unit tests through the same recorder (the pre-push rule, timed): `pnpm check # lint, the type check and the unit tests, timed (the pre-push rule)` is the line CLAUDE.md's Commands would show, kept here to hold its size.
+`pnpm budgets` (scripts/budgets.mjs, incident 9b3d2c37) runs before a push every budget check CI holds after its quick gate: the scans and the
+written rules always, the four database budgets with a local `DATABASE_URL` (it refuses any other host: the tests write), the five build checks
+once `pnpm build` has run (it warns when the build is older than the last commit); server-budget needs Playwright first and stays in CI.
+It runs every step, then lists what passed, failed and was left out, and why. src/lib/budgets-command.scan.test.ts fails when ci.yml gains a
+budget step the command does not run, or runs one with another command.
 Each build ends with `Build: N s, peak memory X GB (source)` (`scripts/next-build.mjs`, on Vercel too); `docs/build-memory.md` has the figures.
 
 The server's measure 7, refreshes and store draws, is held by Platform, Usage and limits (`#cache`, `docs/capacity.md`) and `src/server/cache-events.int.test.ts`, which fails when 11 job refreshes of one subject in a day are not flagged, when 10 are, or when a platform tag is.
