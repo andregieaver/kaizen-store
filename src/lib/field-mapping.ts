@@ -591,7 +591,8 @@ function buildProduct(p: SourceProduct, input: MapInput, fields: ReadonlyMap<str
   const { mapping, ctx } = input;
   const out: Built = { product: {}, variants: p.variants.map(() => ({})), pictures: [], omit: new Set(), columns: new Set(), problems: [] };
   const overrides = input.overrides?.get(p.id) ?? new Set<string>();
-  const writes = (row: MappingRow) => isNew || (row.owner === "source" && !overrides.has(targetId(row.target)));
+  // The SKU is how the import finds a variant: always written, whoever owns it.
+  const writes = (row: MappingRow) => isNew || targetId(row.target) === "variant:sku" || (row.owner === "source" && !overrides.has(targetId(row.target)));
 
   for (const row of mapping.rows) {
     const { target } = row;

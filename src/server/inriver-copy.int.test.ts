@@ -14,7 +14,7 @@ import type { ProductCsvContext } from "@/lib/product-csv";
 import type { Membership } from "./auth";
 import { depsWith, fakeStorage, seedProducts, type FakeStorage } from "./data-test-support";
 import { chooseInriverChannel, connectInriver, proposeInriverMapping, saveInriverMapping } from "./inriver";
-import { advanceInriverCopy, inriverCopy, inriverGone, startInriverCopy, syncDueInriver } from "./inriver-copy";
+import { advanceInriverCopy, archiveGoneInriver, inriverCopy, inriverGone, inriverProduct, keepInriverField, startInriverCopy, syncDueInriver } from "./inriver-copy";
 import { fakeInriver, type FakeInriver } from "./inriver-test-support";
 import { makeStore, ownerOf, type Fixture } from "./invoice-test-fixture";
 import { csvContextFor } from "./product-data";
@@ -227,5 +227,66 @@ describe("keeping in step (D925 step 5)", () => {
     expect(await syncDueInriver({ deps: s.deps, storeIds: [s.member.store.id] })).toMatchObject({ paused: 1 });
     const [row] = await db().execute<Row>(sql`select state, problem from commerce.pim_connections where store_id = ${s.member.store.id}::uuid`);
     expect(row).toEqual({ state: "paused", problem: "owner_gone" });
+  });
+});
+
+const titleOf = async (productId: string, locale: string) =>
+  String((await db().execute<Row>(sql`select title from commerce.product_translations where product_id = ${productId}::uuid and locale = ${locale}`))[0]?.title);
+
+describe("a product from inRiver in its editor, and the products that left (D925 step 5b)", () => {
+  it("says what the product takes from inRiver, and keeps the store's version of a field until it is given back", async () => {
+    const s = await connected();
+    await startInriverCopy(s.member, s.deps);
+    await untilDone(s);
+    const [boot] = await productsOf(s.member.store.id);
+    const id = String(boot.id);
+    const info = await inriverProduct(s.member.store.id, id);
+    expect(info?.owned).toEqual(expect.arrayContaining(["text:title", "text:description", "pictures", "categories"]));
+    // The SKU is how the import finds a variant: never a field the store keeps its own version of.
+    expect(info?.owned).not.toContain("variant:sku");
+    expect(info?.kept).toEqual([]);
+
+    // The store renames it and keeps its own name; inRiver's changes.
+    await db().execute(sql`update commerce.product_translations set title = 'Our own name' where product_id = ${id}::uuid and locale = ${s.ctx.primaryLocale}`);
+    expect(await keepInriverField(s.member, id, "text:title", true)).toBe(true);
+    expect(await keepInriverField(s.member, id, "text:nonsense", true)).toBe(false);
+    const lang = s.ctx.primaryLocale.split("-")[0];
+    const entity = s.fake.entities.get(100)!;
+    entity.fields.ProductName = { ...(entity.fields.ProductName as object), [lang]: "Vinterstøvel Ny" };
+    await endedAgo(s.member.store.id, 20);
+    await syncUntilDone(s);
+    expect(await titleOf(id, s.ctx.primaryLocale)).toBe("Our own name");
+
+    // Given back: the next sync reads it from inRiver, though inRiver did not change again.
+    expect(await keepInriverField(s.member, id, "text:title", false)).toBe(true);
+    await endedAgo(s.member.store.id, 20);
+    await syncUntilDone(s);
+    expect(await titleOf(id, s.ctx.primaryLocale)).toBe("Vinterstøvel Ny");
+    const [entry] = await db().execute<Row>(sql`select action from commerce.audit_log where store_id = ${s.member.store.id}::uuid and action = 'integration.inriver_field_kept' limit 1`);
+    expect(entry.action).toBe("integration.inriver_field_kept");
+  });
+
+  it("archives the products that left the channel through the import, and keeps them linked", async () => {
+    const s = await connected();
+    await startInriverCopy(s.member, s.deps);
+    await untilDone(s);
+    expect(await archiveGoneInriver(s.member, s.deps)).toEqual({ ok: false, problem: "nothing" });
+
+    // The boot leaves the channel; another product keeps the channel from being empty.
+    s.fake.entities.set(160, { id: 160, type: "Product", name: "Scarf", fields: { ProductName: { en: "Scarf" } }, links: [{ linkTypeId: "ProductItem", target: 161 }] });
+    s.fake.entities.set(161, { id: 161, type: "Item", name: "SCF-1", fields: { ItemSKU: "SCF-1", ItemColor: { en: "Grey" }, ItemSize: "S" }, links: [] });
+    s.fake.entities.get(21)!.links = [{ linkTypeId: "ChannelNodeProduct", target: 160 }];
+    await endedAgo(s.member.store.id, 20);
+    await syncUntilDone(s);
+    expect(await inriverGone(s.member.store.id)).toBe(1);
+
+    expect(await archiveGoneInriver(s.member, s.deps)).toEqual({ ok: true, products: 1 });
+    const state = await untilDone(s);
+    expect(state).toMatchObject({ kind: "archive", status: "done" });
+    const [boot] = (await productsOf(s.member.store.id)).filter((r) => r.handle === "vinterstovel");
+    expect(boot.status).toBe("archived");
+    expect(await inriverGone(s.member.store.id)).toBe(0);
+    const [link] = await db().execute<Row>(sql`select gone_at from commerce.pim_links where product_id = ${String(boot.id)}::uuid`);
+    expect(link.gone_at).not.toBeNull();
   });
 });

@@ -30,6 +30,12 @@ import { editorProps } from "../editor-props";
 
 export const metadata: Metadata = { title: "Edit product" };
 
+/** Loaded only on a product's page: what a product from inRiver takes from it, and *Keep my version* (D925 step 5b). */
+async function FromInriver(props: { storeId: string; storeSlug: string; productId: string; lang: AdminLang; canChange: boolean }) {
+  const { InriverProductNote } = await import("@/components/admin/inriver-product-note");
+  return <InriverProductNote {...props} />;
+}
+
 /** Loaded only on a product's page for an owner: a plan's connects the store's own app (D922), any other's links one (D923). */
 async function OwnApp(props: { store: Store; productId: string; lang: AdminLang; plan: boolean }) {
   const { OwnAppCard } = await import("@/components/admin/own-app-card");
@@ -76,6 +82,9 @@ export default async function EditProductPage({ params }: PageProps<"/admin/[sto
           {w.archived}
         </p>
       )}
+      <Suspense fallback={null}>
+        <FromInriver storeId={store.id} storeSlug={store.slug} productId={productId} lang={lang} canChange={memberCan(gated, "products:write")} />
+      </Suspense>
       <AdminTextScope texts={areaTexts(lang, { product: PRODUCT_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, canvaField: CANVA_FIELD_WORDS })}>
         <ProductEditor {...(await editorProps(store, context, lang))} productId={productId} initial={initial} fields={fields} insight={insight} />
       </AdminTextScope>

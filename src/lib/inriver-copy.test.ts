@@ -39,10 +39,10 @@ describe("a batch as the import's file", () => {
 
   it("has the handle first, the rest sorted, a formula escaped, and a blank cell where a row has none", () => {
     const { rows } = parseCsv(batchFile(batch));
-    expect(rows[0]).toEqual(["handle", "sku", "status", "title"]);
+    expect(rows[0]).toEqual(["handle", "sku", "status", "title", "variant_id"]);
     expect(rows[1].slice(0, 3)).toEqual(["boot", "B-1", "draft"]);
     expect(rows[1][3]).not.toBe("=cmd");
-    expect(rows[2]).toEqual(["boot", "B-2", "", ""]);
+    expect(rows[2]).toEqual(["boot", "B-2", "", "", ""]);
   });
 
   it("names each product it holds with its handle, new or known", () => {

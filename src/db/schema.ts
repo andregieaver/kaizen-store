@@ -12270,6 +12270,8 @@ export const pimLinks = commerce
       contentHash: text("content_hash"),
       /** When a sync last found the product no longer in the PIM's channel; null while it is there. It is never deleted for that. */
       goneAt: timestamp("gone_at", { withTimezone: true }),
+      /** The fields the store keeps its own version of for this product (*Keep my version*), as the mapping's target ids: a sync leaves them. */
+      overrides: jsonb("overrides").notNull().default(sql`'[]'::jsonb`),
       createdAt: createdAt(),
       lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     },
@@ -12278,6 +12280,7 @@ export const pimLinks = commerce
       index("pim_links_product_idx").on(t.productId),
       check("pim_links_entity", sql`${t.entityId} ~ '^[0-9]{1,12}$'`),
       check("pim_links_hash", sql`${t.contentHash} is null or ${t.contentHash} ~ '^[0-9a-f]{64}$'`),
+      check("pim_links_overrides", sql`jsonb_typeof(${t.overrides}) = 'array' and octet_length(${t.overrides}::text) < 4000`),
     ],
   )
   .enableRLS();

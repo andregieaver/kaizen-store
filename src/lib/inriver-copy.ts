@@ -35,8 +35,11 @@ const fieldSchema = z.object({
 }) satisfies z.ZodType<SourceField>;
 
 export const copyStateSchema = z.object({
-  /** `first`: every product is given to the import (the owner's *Bring my products*); `sync`: only what changed (the scheduled one). */
-  kind: z.enum(["first", "sync"]).default("first"),
+  /**
+   * `first`: every product is given to the import (the owner's *Bring my products*); `sync`: only what changed (the scheduled one);
+   * `archive`: the products that left the channel archived, at the owner's press.
+   */
+  kind: z.enum(["first", "sync", "archive"]).default("first"),
   status: z.enum(["reading", "done", "failed"]),
   startedAt: z.string(),
   finishedAt: z.string().nullable(),
@@ -97,9 +100,12 @@ export function withProblems(state: CopyState, problems: readonly (MappingProble
   return { ...state, problems: [...state.problems, ...kept], problemCount: state.problemCount + problems.length };
 }
 
-/** A batch as the product import's own file (Kaizena Flow's format): its columns, handle first, then a row per neutral row. */
+/**
+ * A batch as the product import's own file (Kaizena Flow's format): its columns, handle first, then a row per neutral row. `variant_id` is
+ * always a column (blank where a variant is found by its SKU), so the import knows the file for its own by its handle, SKU and variant id.
+ */
 export function batchFile(batch: MappedBatch): string {
-  const columns = ["handle", ...[...batch.columns].filter((c) => c !== "handle").sort()];
+  const columns = ["handle", ...[...new Set([...batch.columns, "variant_id"])].filter((c) => c !== "handle").sort()];
   return writeCsv([columns, ...batch.rows.map((r) => columns.map((c) => r.v[c] ?? ""))]);
 }
 

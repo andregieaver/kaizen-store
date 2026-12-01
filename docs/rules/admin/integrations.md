@@ -767,7 +767,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   applied one at a time as the owner, new products as drafts, moved on by the page's ticks under a lease; a link records which store
   product each PIM product became, a product deleted in the store keeps its link with no product and is never brought back. The scheduled
   sync (`syncDueInriver()`, the dispatcher's `inriver`) runs only as the owner who connected it, checked each time, and gives the import
-  only what changed (the link's content hash); a product that left the channel is marked `gone_at`, never deleted. Tested against
+  only what changed (the link's content hash); a product that left the channel is marked `gone_at`, never deleted, and archived only at
+  the owner's *Archive them*, through the import. *Keep my version* (`keepInriverField()`, `products:write`) is the per-product list in
+  `pim_links.overrides`, part of the content hash; the SKU is never one of them. The copy registers a file only while no product import is
+  open, and cancels a job whose apply was refused. Tested against
   `fakeInriver()`; nothing in CI calls inRiver. Store-only: Kaizena Flow has no catalogue a PIM feeds.
 
 ## Canva (D898, `docs/design-tools.md` C1, `src/lib/canva.ts`, `src/server/canva.ts`, `src/server/canva-route.ts`, `CanvaPanel`/`EditInCanva` in `src/components/admin/canva-media.tsx`)

@@ -324,8 +324,13 @@ whom to ask; the store checkup can say *14 products waiting in inRiver for a pic
    `owner_gone`). Since inRiver's API has no confirmed "changed since" query (S1), a sync re-reads the channel and compares each product's
    content hash (its values, variants, pictures, paths and the mapping) with the one kept on its link (`pim_links.content_hash`): a product
    read the same passes without the import. At a copy's end, a linked product no longer in the channel gets `gone_at` (kept as it is; the
-   page counts them), and one back in it loses it. **Still to come (5b)**: the locked fields in the product editor with *Keep my version*,
-   and *Archive* for products that left the channel.
+   page counts them), and one back in it loses it. **5b built the same day**: a product from inRiver says on its page what comes from
+   inRiver and that changes made there are replaced at the next sync, with *Keep my version* per field under Customise (anyone who may
+   change products; kept in `pim_links.overrides`, part of the content hash, so a field given back is read again at the next sync); one
+   note above the editor rather than a lock on each input. The SKU is always inRiver's: it is how the import finds a variant. *Archive
+   them* archives the products that left the channel through the import (an update file of their status), keeping them linked. A file
+   the import refuses is counted and dropped (the import deletes it), the copy waits while another product import is open instead of
+   registering into it, and a job whose apply is refused is cancelled so it never holds the store's next import.
 6. **Standard attributes in the import** (gap 2.2.4), so a CVL colour can become the taxonomy's colour as well as an option.
 7. **Instant updates**: the nudge endpoint and Kaizena Flow's extension package (5.3).
 8. **Write-back** (8), if decided.

@@ -9,7 +9,7 @@ import { chooseInriverChannel, connectInriver, disconnectInriver, getInriverConn
 import { csvContextFor } from "@/server/product-data";
 import { getEditorContext } from "@/server/products";
 import { copyFingerprint } from "@/lib/inriver-copy";
-import { advanceInriverCopy, startInriverCopy } from "@/server/inriver-copy";
+import { advanceInriverCopy, archiveGoneInriver, startInriverCopy } from "@/server/inriver-copy";
 import { checkPermission } from "@/server/permissions";
 import { storeAction } from "@/server/store-action";
 
@@ -92,4 +92,16 @@ export async function advanceCopyAction(storeSlug: string): Promise<string | nul
   const member = await checkPermission(storeSlug, "owner");
   if (!member) return null;
   return copyFingerprint(await advanceInriverCopy(member, await csvContextFor(member.store, await getEditorContext(member.store))));
+}
+
+/** *Archive them*: the products that left the channel archived through the import, and the first step taken. */
+export async function archiveGoneAction(storeSlug: string): Promise<FormState> {
+  return storeAction(asOwner(storeSlug, "archive"), async (member, lang) => {
+    const w = INRIVER_WORDS[lang];
+    const started = await archiveGoneInriver(member);
+    if (!started.ok) return refusal(started.problem === "storage" ? w.waiting.storage : w.startProblems[started.problem]);
+    await advanceInriverCopy(member, await csvContextFor(member.store, await getEditorContext(member.store)));
+    refresh();
+    return { status: "ok", messages: [w.archiving] };
+  });
 }

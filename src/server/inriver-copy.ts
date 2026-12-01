@@ -15,7 +15,7 @@ import type { Membership } from "./auth";
 import { audit, passMembership } from "./auth";
 import { jobReport } from "./cache-events";
 import { IMPORTS_BUCKET, getJob, storageOf, type DataDeps } from "./data-job-store";
-import { registerImport, startImportApply, startImportCheck, tickJob } from "./data-jobs";
+import { cancelJob, registerImport, startImportApply, startImportCheck, tickJob } from "./data-jobs";
 import { getInriverConnection, inriverCredential, readInriverSample, walkChannel } from "./inriver";
 import { csvContextFor } from "./product-data";
 import { getEditorContext } from "./products";
@@ -101,10 +101,10 @@ export async function startInriverCopy(member: Membership, deps: CopyDeps = {}, 
 }
 
 /** The store's products as the copy matches them: linked ones by the inRiver id, and every SKU's product. */
-async function storeProducts(storeId: string): Promise<{ linked: Map<string, string | null>; hashes: Map<string, string>; skuOwners: Map<string, string>; handles: Set<string> }> {
+async function storeProducts(storeId: string): Promise<{ linked: Map<string, string | null>; hashes: Map<string, string>; overrides: Map<string, Set<string>>; skuOwners: Map<string, string>; handles: Set<string> }> {
   const links = await typedRows(
-    z.object({ entity_id: col.text, handle: col.textOrNull, content_hash: col.textOrNull }),
-    sql`select l.entity_id, p.handle, l.content_hash from commerce.pim_links l left join commerce.products p on p.id = l.product_id where l.store_id = ${storeId}::uuid`,
+    z.object({ entity_id: col.text, handle: col.textOrNull, content_hash: col.textOrNull, overrides: z.array(z.string()) }),
+    sql`select l.entity_id, p.handle, l.content_hash, l.overrides from commerce.pim_links l left join commerce.products p on p.id = l.product_id where l.store_id = ${storeId}::uuid`,
   );
   const skus = await typedRows(
     z.object({ sku: col.text, handle: col.text }),
@@ -114,6 +114,7 @@ async function storeProducts(storeId: string): Promise<{ linked: Map<string, str
   return {
     linked: new Map(links.map((l) => [l.entity_id, l.handle])),
     hashes: new Map(links.flatMap((l) => (l.content_hash && l.handle ? [[l.entity_id, l.content_hash] as const] : []))),
+    overrides: new Map(links.filter((l) => l.overrides.length > 0).map((l) => [l.entity_id, new Set(l.overrides)])),
     skuOwners: new Map(skus.map((s) => [s.sku.toLowerCase(), s.handle])),
     handles: new Set(handles.map((h) => h.handle)),
   };
@@ -137,11 +138,12 @@ async function readChunk(member: Membership, state: CopyState, mapping: Mapping,
   const skuRow = mapping.rows.find((r) => targetId(r.target) === "variant:sku");
   const skuField = typeof skuRow?.source === "string" ? skuRow.source : (skuRow?.source[0] ?? "");
   const { known, skipped, problems: matchProblems } = knownOf(products, store, skuField);
-  const hashes = new Map(products.map((p) => [p.id, createHash("sha256").update(canonicalProduct(p, mapping)).digest("hex")]));
+  // What the store keeps its own version of is part of the hash: a field given back to inRiver is read again at the next sync.
+  const hashes = new Map(products.map((p) => [p.id, createHash("sha256").update(canonicalProduct(p, { mapping, overrides: [...(store.overrides.get(p.id) ?? [])].sort() })).digest("hex")]));
   // A sync passes a linked product read the same as last time: the store has it as it was brought.
   const same = state.kind === "sync" ? products.filter((p) => store.hashes.get(p.id) === hashes.get(p.id)).map((p) => p.id) : [];
   const wanted = products.filter((p) => !skipped.includes(p.id) && !same.includes(p.id) && !matchProblems.some((m) => m.product === p.id));
-  const result = mapProducts({ mapping, fields: state.fields, products: wanted, ctx, known, takenHandles: store.handles });
+  const result = mapProducts({ mapping, fields: state.fields, products: wanted, ctx, known, takenHandles: store.handles, overrides: store.overrides });
 
   let next: CopyState = {
     ...state,
@@ -201,9 +203,20 @@ async function markGone(storeId: string, ids: readonly number[]): Promise<void> 
 export async function inriverGone(storeId: string): Promise<number> {
   const row = await typedRow(
     z.object({ n: col.int }),
-    sql`select count(*)::int as n from commerce.pim_links where store_id = ${storeId}::uuid and gone_at is not null and product_id is not null`,
+    sql`select count(*)::int as n from commerce.pim_links l join commerce.products p on p.id = l.product_id
+         where l.store_id = ${storeId}::uuid and l.gone_at is not null and p.status <> 'archived'`,
   );
   return row?.n ?? 0;
+}
+
+/** Whether the store has a product import open (`data_jobs_one_active_import_idx` allows one). */
+async function importOpen(storeId: string): Promise<boolean> {
+  const row = await typedRow(
+    z.object({ one: col.int }),
+    sql`select 1 as one from commerce.data_jobs where store_id = ${storeId}::uuid and kind = 'product_import'
+         and status in ('uploaded', 'checking', 'checked', 'queued', 'running') limit 1`,
+  );
+  return row !== null;
 }
 
 /** The import's outcomes of a job's products. */
@@ -229,7 +242,9 @@ async function stepCurrent(member: Membership, state: CopyState, deps: CopyDeps)
     case "checked": {
       const applied = await startImportApply(member, job.id, data);
       if (applied.ok) return { state, goOn: true };
-      // Nothing in the file could be applied (every product had a problem): the file is done, its problems are the import's.
+      // Nothing in the file could be applied (every product had a problem): the job is closed, so the store's next import is not held
+      // by it, and its problems stay the import's to show.
+      await cancelJob(member, job.id, data);
       const outcomes = await outcomesOf(job.id);
       return { state: { ...state, current: null, counts: { ...state.counts, failed: state.counts.failed + (outcomes.failed ?? 0) + (outcomes.checked ?? 0) }, jobs: [...state.jobs, { jobId: job.id, mode: current.mode, outcome: "failed" }] }, goOn: true };
     }
@@ -239,7 +254,8 @@ async function stepCurrent(member: Membership, state: CopyState, deps: CopyDeps)
       await tickJob(member, job.id, data);
       return { state, goOn: true };
     case "done": {
-      await linkFile(member.store.id, current);
+      // An archive's file names products already linked: their links stay as they are (still gone from the channel).
+      if (state.kind !== "archive") await linkFile(member.store.id, current);
       const o = await outcomesOf(job.id);
       const counts = {
         ...state.counts,
@@ -281,11 +297,16 @@ export async function advanceInriverCopy(member: Membership, ctx: ProductCsvCont
         if (state.pending.length > 0) {
           const file: CopyFile = state.pending[0];
           const rest: CopyFile[] = state.pending.slice(1);
-          const registered = await registerImport(member, { path: file.path, name: "inriver.csv" }, deps.data ?? {});
-          // Another import is open (the owner's own file): wait for it.
-          if (!registered.ok) {
+          // Another product import is open (the owner's own file): wait for it, before registering, as a refused file is deleted.
+          if (await importOpen(storeId)) {
             state = { ...state, waiting: "busy" };
             break;
+          }
+          const registered = await registerImport(member, { path: file.path, name: "inriver.csv" }, deps.data ?? {});
+          if (!registered.ok) {
+            log("warn", "inriver.file_refused", { storeId, problems: registered.problems.length });
+            state = withProblems({ ...state, pending: rest, counts: { ...state.counts, failed: state.counts.failed + Object.keys(file.entities).length } }, [{ code: "file.refused" }]);
+            continue;
           }
           state = { ...state, pending: rest, current: { ...file, jobId: registered.jobId }, waiting: null };
           continue;
@@ -296,11 +317,11 @@ export async function advanceInriverCopy(member: Membership, ctx: ProductCsvCont
           if (state.offset === before) break;
           continue;
         }
-        await markGone(storeId, state.ids);
+        if (state.kind !== "archive") await markGone(storeId, state.ids);
         state = { ...state, status: "done", finishedAt: now().toISOString(), waiting: null };
         // A sync that changed nothing is not an event worth a line in the audit log.
         const changed = state.counts.created + state.counts.updated + state.counts.failed > 0;
-        if (state.kind === "first" || changed) await audit(member.account.id, storeId, `integration.inriver_${state.kind === "first" ? "copy" : "sync"}_done`, { ...state.counts, problems: state.problemCount });
+        if (state.kind !== "sync" || changed) await audit(member.account.id, storeId, `integration.inriver_${state.kind === "first" ? "copy" : state.kind}_done`, { ...state.counts, problems: state.problemCount });
         break;
       }
     } catch (error) {
@@ -367,4 +388,76 @@ export async function syncDueInriver(options: { deps?: CopyDeps; budgetMs?: numb
     }
   }
   return run;
+}
+
+// ---------------------------------------------------------------------------
+// A product from inRiver, in its editor; and the products that left the channel
+// ---------------------------------------------------------------------------
+
+/** The targets a store product takes from inRiver: the mapping's rows inRiver owns, and its pictures and categories where inRiver owns those. */
+export function ownedTargets(mapping: Mapping): string[] {
+  // The SKU is how the import finds a variant: it is always inRiver's, never a field the store keeps its own version of.
+  const rows = mapping.rows.filter((r) => r.owner === "source" && r.target.kind !== "none" && r.target.kind !== "option" && targetId(r.target) !== "variant:sku").map((r) => targetId(r.target));
+  return [...new Set([...rows, ...(mapping.pictures === "source" ? ["pictures"] : []), ...(mapping.categories === "source" ? ["categories"] : [])])];
+}
+
+export type InriverProduct = { gone: boolean; owned: string[]; kept: string[] };
+
+/** What a store product takes from inRiver, and which of those the store keeps its own version of; null for a product not from inRiver. */
+export async function inriverProduct(storeId: string, productId: string): Promise<InriverProduct | null> {
+  const link = await typedRow(
+    z.object({ gone_at: col.timestampOrNull, overrides: z.array(z.string()) }),
+    sql`select gone_at, overrides from commerce.pim_links where store_id = ${storeId}::uuid and product_id = ${productId}::uuid`,
+  );
+  const connection = link ? await getInriverConnection(storeId) : null;
+  if (!link || !connection?.mapping) return null;
+  const owned = ownedTargets(connection.mapping);
+  return { gone: link.gone_at !== null, owned, kept: link.overrides.filter((t) => owned.includes(t)) };
+}
+
+/**
+ * *Keep my version* for one field of one product, or give it back to inRiver: kept, a sync leaves the field as the store has it; given back,
+ * the next sync reads it from inRiver again (the hash includes what is kept). Anyone who may change products may choose; it is audited.
+ */
+export async function keepInriverField(member: Membership, productId: string, target: string, keep: boolean): Promise<boolean> {
+  if (!memberCan(member, "products:write")) return false;
+  const info = await inriverProduct(member.store.id, productId);
+  if (!info || !info.owned.includes(target)) return false;
+  const kept = keep ? [...new Set([...info.kept, target])] : info.kept.filter((t) => t !== target);
+  await db().execute(sql`
+    update commerce.pim_links set overrides = ${JSON.stringify(kept.sort())}::jsonb where store_id = ${member.store.id}::uuid and product_id = ${productId}::uuid
+  `);
+  await audit(member.account.id, member.store.id, "integration.inriver_field_kept", { productId, target, keep }, { target: { type: "product", id: productId } });
+  return true;
+}
+
+/**
+ * *Archive them*: the store's products that left the inRiver channel archived through the product import (one file, in update mode, only
+ * their status), as a copy of its own kind; they stay linked, and one that comes back to the channel is updated as before (restoring it is
+ * the owner's). The owner's.
+ */
+export async function archiveGoneInriver(member: Membership, deps: CopyDeps = {}): Promise<{ ok: true; products: number } | { ok: false; problem: StartProblem | "storage" }> {
+  if (!memberCan(member, OWNER)) return { ok: false, problem: "not_owner" };
+  const storeId = member.store.id;
+  if (copyRunning(await inriverCopy(storeId))) return { ok: false, problem: "running" };
+  const gone = await typedRows(
+    z.object({ entity_id: col.text, handle: col.text }),
+    sql`select l.entity_id, p.handle from commerce.pim_links l join commerce.products p on p.id = l.product_id
+         where l.store_id = ${storeId}::uuid and l.gone_at is not null and p.status <> 'archived' order by p.handle`,
+  );
+  if (gone.length === 0) return { ok: false, problem: "nothing" };
+  const storage = storageOf(deps.data ?? {});
+  if (!storage) return { ok: false, problem: "storage" };
+  const batch = {
+    mode: "update" as const,
+    columns: new Set(["handle", "status", "sku"]),
+    rows: gone.map((g, i) => ({ row: i + 2, v: { handle: g.handle, status: "archived" } })),
+    products: gone.map((g) => g.entity_id),
+    handles: Object.fromEntries(gone.map((g) => [g.entity_id, g.handle])),
+  };
+  const [file] = filesOf([batch], new Map(), () => `${storeId}/${randomUUID()}/inriver-archive.csv`);
+  if (!(await storage.upload(IMPORTS_BUCKET, file.file.path, new TextEncoder().encode(file.text), "text/csv"))) return { ok: false, problem: "storage" };
+  await saveState(storeId, { ...newCopy([], [], (deps.now ?? (() => new Date()))(), "archive"), pending: [file.file] });
+  await audit(member.account.id, storeId, "integration.inriver_archive_started", { products: gone.length });
+  return { ok: true, products: gone.length };
 }

@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."pim_links" ADD COLUMN "overrides" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."pim_links" ADD CONSTRAINT "pim_links_overrides" CHECK (jsonb_typeof("commerce"."pim_links"."overrides") = 'array' and octet_length("commerce"."pim_links"."overrides"::text) < 4000);
