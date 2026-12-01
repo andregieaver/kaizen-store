@@ -7,7 +7,7 @@
  *   node scripts/life-site/run.mjs --life ../lifesaver-app --base https://kaizena-life.kaizenstore.site
  *
  * `--dry DIR` writes each page's JSON there and saves nothing; `--only front,features` builds those pages alone (`site` the menus, header,
- * footer and look; `blog` the blog's articles, read from kaizenalife.com, or `blog:slug` one of them); `--copy-pictures` copies
+ * footer and look; `menus` the two menus alone; `blog` the blog's articles, read from kaizenalife.com, or `blog:slug` one of them); `--copy-pictures` copies
  * Life's pictures into the store's media library (on the real store; a local copy has no storage) and points the pages at the copies;
  * `--make-live` publishes the header and footer and makes the look live (a token with `content:publish`). The store's main language must be
  * English, with Norwegian and Swedish offered.

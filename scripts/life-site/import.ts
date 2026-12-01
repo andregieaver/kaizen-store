@@ -222,7 +222,9 @@ async function main() {
   const blogOnly = a.only?.filter((name) => name.startsWith("blog:")).map((name) => name.slice(5)) ?? [];
   const wantsBlog = !a.only || a.only.includes("blog") || blogOnly.length > 0;
   const wantsSite = !a.only || a.only.includes("site");
-  const names = (a.only ?? Object.keys(PAGES)).filter((name) => name !== "blog" && name !== "site" && !name.startsWith("blog:"));
+  // `--only menus` updates Life's two menus alone, leaving the header, footer and look as the owner has them.
+  const wantsMenus = !wantsSite && (a.only?.includes("menus") ?? false);
+  const names = (a.only ?? Object.keys(PAGES)).filter((name) => name !== "blog" && name !== "site" && name !== "menus" && !name.startsWith("blog:"));
   if (!a.dry && !a.base) throw new Error("Give --base (the store's address) or --dry DIR.");
   const locales: Record<Lang, string> = a.dry ? { en: "en-GB", ...LOCALES } : await storeLocales(a);
   const existing = a.dry || !a.base ? new Map<string, string>() : await pagesBySlug(a);
@@ -250,7 +252,7 @@ async function main() {
     else await api(a, "/pages", { method: "POST", body: JSON.stringify({ draft: saved }) });
     console.log(`  saved as a draft (${id ? "updated" : "new"})`);
   }
-  if (wantsSite) await importSite(a, words, locales);
+  if (wantsSite || wantsMenus) await importSite(a, words, locales, wantsMenus);
   if (wantsBlog) await importBlog(a, blogOnly.length > 0 ? blogOnly : null);
 }
 
@@ -272,7 +274,7 @@ function checked(name: string, draft: PageContent): PageContent {
  * as drafts (`POST /pages` with `type`, or `PATCH`), and its theme as a look with them (`POST /themes`, or `PATCH` while it is not live).
  * With `--make-live`, the header and footer are published and the look made live, which takes `content:publish`.
  */
-async function importSite(a: Args, words: Record<Lang, Words>, locales: Record<Lang, string>) {
+async function importSite(a: Args, words: Record<Lang, Words>, locales: Record<Lang, string>, menusOnly = false) {
   const menus = lifeMenus(words, locales);
   const ids: Record<string, string> = {};
   const known = a.dry ? [] : ((await api(a, "/menus")) as { data: { id: string; name: string }[] }).data;
@@ -298,6 +300,7 @@ async function importSite(a: Args, words: Record<Lang, Words>, locales: Record<L
       console.log("  kept as it is: visitors see it, and changing it takes content:publish");
     }
   }
+  if (menusOnly) return;
   const [main, footerMenu] = menus.map((menu) => ids[menu.name]);
   const layouts = [
     { kind: "header" as const, slug: HEADER_SLUG, build: (w: Words) => lifeHeader(w, main) },

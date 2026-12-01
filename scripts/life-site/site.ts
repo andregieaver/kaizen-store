@@ -50,7 +50,8 @@ const page = (slug: string): Link => ({ kind: "page", slug });
 /** Life's two menus, as the menu editor saves them: the header's and the footer's (its cookie settings are the footer's own part). */
 export function lifeMenus(words: Record<Lang, Words>, locales: Record<Lang, string>): { name: string; items: Json[] }[] {
   const at = (key: string, link: Link) => item(words, locales, key, link);
-  const shared = [at("nav.features", page("features")), at("nav.useCases", page("use-cases")), at("nav.integrations", page("integrations")), at("nav.pricing", page("plans"))];
+  // For families (`/families`) after Features, as Life's header and footer have it since 30 November 2026.
+  const shared = [at("nav.features", page("features")), at("nav.families", page("families")), at("nav.useCases", page("use-cases")), at("nav.integrations", page("integrations")), at("nav.pricing", page("plans"))];
   return [
     { name: MENUS.main, items: [...shared, at("nav.blog", { kind: "blog" }), at("nav.about", page("about"))] },
     {
