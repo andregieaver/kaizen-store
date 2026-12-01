@@ -81,6 +81,7 @@ const ORDER_LINE_ROW = z.looseObject({
 });
 const CART_ROW = z.looseObject({
   id: col.uuid,
+  vat_country: col.textOrNull,
   app_id: col.uuid.nullable(),
   app_ref: col.textOrNull,
   bonus_request_minor: col.minorOrNull,
@@ -277,6 +278,8 @@ function bundleComponentsOf(line: Row): { variantId: string; sku: string; title:
 function orderLineRows(
   tx: Tx,
   market: Market,
+  /** The country whose VAT the order carries (D926): the cart's `vat_country`, else the market's. */
+  vatCountry: string,
   source: SQL,
   where: SQL,
   /** The buyer whose price lists price the lines (D321, `commerce.line_price()` with the line's price breaks, D323, as the cart reads it); null for the market price. */
@@ -292,7 +295,7 @@ function orderLineRows(
         -- A purchase option still offered (Subscriptions on, D178), or buying once where that is allowed.
         (case when cl.selling_plan_id is null then not p.subscription_only else coalesce(sp.active, false) and ${plansOffered(sql`cl.store_id`)} end) as plan_ok,
         coalesce(v.tax_code, p.tax_code) as tax_code, p.withdrawal_exclusion,
-        commerce.vat_rate(${market.code}, p.vat_category) as vat_rate,
+        commerce.vat_rate(${vatCountry}, p.vat_category) as vat_rate,
         coalesce(tl.title, tf.title, p.handle) as title,
         coalesce(bp.amount_minor, cp.amount_minor) as amount_minor, bp.list_id as price_list_id, bp.break_from, cl.starts_at, cl.resource_id, aps.payment, aps.deposit_percent,
         p.kind, aps.check_in_time, aps.check_out_time, v.rental_period, p.host_id, v.cost_minor,
@@ -381,7 +384,7 @@ export async function placeOrder(
         -- The store's own app the cart came from with a signed hand-off (D922), only while that app still exists; the order keeps it (D923).
         -- Read only for such a cart: every other checkout never touches the apps.
         case when c.app_id is not null then (select a.id from commerce.store_apps a where a.store_id = c.store_id and a.id = c.app_id) end as app_id,
-        c.app_ref
+        c.app_ref, trim(c.vat_country) as vat_country
       from commerce.carts c
       join commerce.stores s on s.id = c.store_id
       where c.store_id = ${storeId}::uuid and c.id = ${cartId}::uuid and c.market_code = ${market.code}
@@ -404,7 +407,9 @@ export async function placeOrder(
     // The cart's own lines first, behind `offset 0` (`cartLinesFirst()`), so the store's id never reaches the variants and products as a filter
     // of their own: with no planner statistics for a new or grown store, that made a plan that scans every variant once per product (a 20-line
     // order on 5 000 variants ran past a minute in `inventory-perf.int.test.ts`; this way it is a few lookups per line, D370).
-    const cartLines = await orderLineRows(tx, market, cartLinesFirst(storeId, cartId), sql`true`, customerId);
+    // The country whose VAT the order carries (D926): the buyer's in an international market, else the market's own.
+    const vatCountry = cart.vat_country ?? market.code;
+    const cartLines = await orderLineRows(tx, market, vatCountry, cartLinesFirst(storeId, cartId), sql`true`, customerId);
     const lines: Row[] = [...cartLines];
     if (lines.length === 0) return { ok: false, problem: "empty" };
     // A subscription is bought in the country's own currency only (D109).
@@ -683,6 +688,7 @@ export async function placeOrder(
       const [row] = await orderLineRows(
         tx,
         market,
+        vatCountry,
         sql`(values (${storeId}::uuid, ${gift.variantId}::uuid, ${gift.quantity}::int, null::uuid, null::timestamptz, null::uuid,
                      null::text, null::text, null::text, null::text, null::date))
               as cl (store_id, variant_id, quantity, selling_plan_id, starts_at, resource_id,
@@ -992,6 +998,7 @@ export async function placeOrder(
       storeId,
       app: cart.app_id && cart.app_ref ? { id: cart.app_id, ref: cart.app_ref } : null,
       marketCode: market.code,
+      vatCountry: cart.vat_country,
       currency: market.currency,
       locale: market.locale,
       cartId,
@@ -1130,11 +1137,11 @@ export async function placeOrder(
         ID_ROW,
         sql`
         insert into commerce.subscriptions (
-          store_id, number, market_code, currency, locale, interval, interval_count, min_cycles,
+          store_id, number, market_code, vat_country, currency, locale, interval, interval_count, min_cycles,
           subtotal_minor, shipping_minor, total_minor, tax_minor, first_order_id, manage_token, customer_id, provider, app_id, app_ref
         )
         select
-          ${storeId}::uuid, ${orderNumber}, ${market.code}, ${market.currency}, ${market.locale},
+          ${storeId}::uuid, ${orderNumber}, ${market.code}, ${cart.vat_country}, ${market.currency}, ${market.locale},
           ${rhythm.interval}, ${rhythm.intervalCount}, ${minCycles}, ${renewalSubtotal}, ${basket.renewal},
           ${renewalSubtotal + basket.renewal}, ${renewalTax}, ${orderId}::uuid,
           replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), ${customerId}::uuid, ${free ? "none" : "stripe"},

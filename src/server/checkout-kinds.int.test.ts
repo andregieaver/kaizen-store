@@ -4775,3 +4775,51 @@ describe("exchanges priced as the cart prices the same goods (D239)", () => {
     view = no;
   });
 });
+
+/**
+ * The country whose VAT an order carries (D926 step 1): a cart's `vat_country` prices its lines' VAT at that country's rate, the cart summary and
+ * the order agree, and the order and a subscription bought with it keep the country. Null, as on every cart before D926, is the market's own.
+ */
+describe("the VAT country of a cart (D926)", () => {
+  it("takes the buyer's country's rate where the cart names one, in kroner and in a euro view", async () => {
+    for (const euro of [false, true]) {
+      view = euro ? noInEuro : no;
+      jar.clear();
+      await add("DEMO-MUG-WHITE", 1);
+      await db().execute(sql`update commerce.carts set vat_country = 'DE' where store_id = ${storeId}::uuid and id = ${cartId()}::uuid`);
+      const [rates] = await db().execute<Row>(sql`
+        select commerce.vat_rate('DE', p.vat_category)::float8 as de, commerce.vat_rate('NO', p.vat_category)::float8 as no
+        from commerce.product_variants v join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
+        where v.store_id = ${storeId}::uuid and v.id = ${variant["DEMO-MUG-WHITE"]}::uuid
+      `);
+      expect(Number(rates.de)).not.toBe(Number(rates.no));
+      const cart = await getCart(shop());
+      expect(cart.lines[0].vatRate).toBe(Number(rates.de));
+      const summary = await cartSummary(shop(), cart);
+      expect(await startCheckout({ ...shop(), storeSlug: slug }, cartId(), origin, "Frakt", {}, { customerId: null })).toMatchObject({ ok: true });
+      const open = (await getOpenCheckout(storeId, cartId()))!;
+      const [order] = await db().execute<Row>(sql`
+        select trim(o.vat_country) as vat_country, o.tax_minor, (select l.tax_rate::float8 from commerce.order_lines l where l.order_id = o.id limit 1) as line_rate
+        from commerce.orders o where o.store_id = ${storeId}::uuid and o.id = ${open.orderId}::uuid
+      `);
+      expect(order.vat_country).toBe("DE");
+      expect(Number(order.line_rate)).toBe(Number(rates.de));
+      expect(Number(order.tax_minor)).toBe(summary.vat);
+    }
+  });
+
+  it("is the market's own while the cart names none", async () => {
+    view = no;
+    jar.clear();
+    await add("DEMO-MUG-WHITE", 1);
+    expect(await startCheckout({ ...shop(), storeSlug: slug }, cartId(), origin, "Frakt", {}, { customerId: null })).toMatchObject({ ok: true });
+    const open = (await getOpenCheckout(storeId, cartId()))!;
+    const [order] = await db().execute<Row>(sql`
+      select o.vat_country, (select l.tax_rate::float8 from commerce.order_lines l where l.order_id = o.id limit 1) as line_rate
+      from commerce.orders o where o.store_id = ${storeId}::uuid and o.id = ${open.orderId}::uuid
+    `);
+    expect(order.vat_country).toBeNull();
+    const [no25] = await db().execute<Row>(sql`select commerce.vat_rate('NO', p.vat_category)::float8 as r from commerce.products p join commerce.product_variants v on v.product_id = p.id where v.id = ${variant["DEMO-MUG-WHITE"]}::uuid`);
+    expect(Number(order.line_rate)).toBe(Number(no25.r));
+  });
+});

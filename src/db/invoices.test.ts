@@ -739,3 +739,22 @@ describe("what the migration and the registries say", () => {
     expect(await scalar(db, "select commerce.convert_with(1000, 0.08712345)::int")).toBe(87);
   });
 });
+
+describe("the country whose VAT an order carries (D926)", () => {
+  let shop: string;
+  beforeAll(async () => {
+    shop = await createInvoiceStore(db, "inv-vat-country");
+  });
+
+  it("is a country, and its standard rate is what shipping falls back to on the invoice, else the market's", async () => {
+    const o = await placeOrder(db, shop, { lines: [{ sku: "A", unit: 12500 }], shipping: 5000, shippingRate: null });
+    const shipRate = async () =>
+      Number(await scalar<string>(db, "select (commerce.build_invoice_snapshot($1::uuid, current_date, current_date) -> 'shipping' ->> 'vatRate')", [o.id]));
+    const rateOf = (country: string) => scalar<string>(db, "select commerce.vat_rate($1, 'standard')::text", [country]).then(Number);
+    expect(await shipRate()).toBe(await rateOf("NO"));
+    await db.query("update commerce.orders set vat_country = 'DE' where id = $1", [o.id]);
+    expect(await rateOf("DE")).not.toBe(await rateOf("NO"));
+    expect(await shipRate()).toBe(await rateOf("DE"));
+    await rejects("update commerce.orders set vat_country = 'QQ' where id = $1", [o.id], /vat_country_countries_code_fk/);
+  });
+});

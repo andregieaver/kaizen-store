@@ -56,7 +56,7 @@ function profitQuery(store: Store, where: SQL): SQL {
       coalesce((select jsonb_agg(sh.label_cost_minor) from commerce.shipments sh
         where sh.store_id = o.store_id and sh.order_id = o.id and sh.method = 'parcel' and sh.undone_at is null), '[]'::jsonb) as parcels,
       -- Its booked return labels (D646), without the standard VAT of its country as the Finance page counts them; test labels never.
-      coalesce((select jsonb_agg(round(rt.label_cost_minor::numeric / (1 + coalesce(commerce.vat_rate(o.market_code, 'standard', rt.label_booked_at), 0))))
+      coalesce((select jsonb_agg(round(rt.label_cost_minor::numeric / (1 + coalesce(commerce.vat_rate(coalesce(o.vat_country, o.market_code), 'standard', rt.label_booked_at), 0))))
         from commerce.returns rt where rt.store_id = o.store_id and rt.order_id = o.id and rt.label_cost_minor is not null and not rt.label_test
           and rt.label_booked_at is not null), '[]'::jsonb) as return_labels,
       -- The replacement sent for a lost or returned parcel (B3, D679): its goods at cost and its parcels.

@@ -379,7 +379,7 @@ async function loadBundles(
   const main = setBased(sql`
     with po0 as materialized (
       select o.id, o.store_id, o.customer_id, o.email, o.restricted_at, o.anonymised_at, o.source, o.currency, o.total_minor, o.tax_minor, o.shipping_minor, o.discount_minor, o.vat_relief_minor,
-        coalesce(o.shipping_tax_rate, commerce.vat_rate(o.market_code, 'standard', o.placed_at)) as ship_rate,
+        coalesce(o.shipping_tax_rate, commerce.vat_rate(coalesce(o.vat_country, o.market_code), 'standard', o.placed_at)) as ship_rate,
         (o.currency = any(${known})) as ok, (${bucketOf(grain, period, placed)})::text as bk,
         -- Gift cards sold on the order (D300 F4) are not sales, and what gift cards paid is no card payment to estimate a fee on.
         ${VOUCHER_NET} as voucher_rev,
@@ -527,7 +527,7 @@ async function loadBundles(
   const labelDay = dayOf(store, sql`rt.label_booked_at`);
   const returnLabels = setBased(sql`
     select (${bucketOf(grain, period, labelDay)})::text as bk, o.currency::text as currency, (o.currency = any(${known})) as converts, count(*) as n,
-      sum(round(rt.label_cost_minor::numeric / (1 + coalesce(commerce.vat_rate(o.market_code, 'standard', rt.label_booked_at), 0)))) as amount
+      sum(round(rt.label_cost_minor::numeric / (1 + coalesce(commerce.vat_rate(coalesce(o.vat_country, o.market_code), 'standard', rt.label_booked_at), 0)))) as amount
     from commerce.returns rt
     join commerce.orders o on o.store_id = rt.store_id and o.id = rt.order_id
     where rt.store_id = ${id}::uuid and rt.label_cost_minor is not null and not rt.label_test and rt.label_booked_at is not null

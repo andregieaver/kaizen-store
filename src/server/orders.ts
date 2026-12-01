@@ -378,7 +378,7 @@ const toOrder = (row: Row, lines: Row[]): OrderView => ({
 export async function getOrder(storeId: string, orderId: string): Promise<OrderView | null> {
   const [[order], lines] = await Promise.all([
     db().execute<Row>(sql`
-      select o.*, coalesce(o.shipping_tax_rate, commerce.vat_rate(o.market_code, 'standard', o.placed_at)) as shipping_vat_rate,
+      select o.*, coalesce(o.shipping_tax_rate, commerce.vat_rate(coalesce(o.vat_country, o.market_code), 'standard', o.placed_at)) as shipping_vat_rate,
         exists (select 1 from commerce.order_events e where e.store_id = o.store_id and e.order_id = o.id and e.type = 'order.paid') as was_paid,
         (select jsonb_build_object('terms', t.terms, 'dueOn', t.due_on::text, 'paidAt', t.paid_at, 'today', commerce.store_day(o.store_id, now())::text)
            from commerce.order_payment_terms t where t.store_id = o.store_id and t.order_id = o.id) as payment_terms,

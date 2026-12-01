@@ -112,3 +112,39 @@ describe("what is public", () => {
     expect(field.text).not.toMatch(/localStorage|sessionStorage|document\.cookie|cookies\(\)/);
   });
 });
+
+describe("the country whose VAT a cart, an order or a subscription carries (D926)", () => {
+  it("is `coalesce(vat_country, market_code)`, never the market's code alone, wherever a rate is read off one of them", () => {
+    expect(readers(/commerce\.vat_rate\(\s*(?:o|c|s|sub)\.market_code/)).toEqual([]);
+  });
+
+  it("is passed in by the readers that take a country as a value, which are looked at before they are added here", () => {
+    // Checkout and order edits pass the cart's or the order's VAT country. The others read a market's rate where the market's is the right one:
+    // what a catalogue, a price rule, a campaign or a B2B view shows at the market's price (`analytics-inventory-data`, `campaigns`, `catalog`,
+    // `market-prices`, `orders` (the cart's ex-VAT view), `product-conditions`, `product-list`, `store-plans`, `wordpress-shop`, `customs-tools`);
+    // delivery within the market's own country (`delivery-options`, `exchanges`, `draft-orders`, `standing-orders`: each takes an address in it);
+    // and where parcels leave from (`carrier-booking`, `return-labels`). A new one decides which it is.
+    expect(readers(/commerce\.vat_rate\(\$\{/)).toEqual([
+      "src/server/analytics-inventory-data.ts",
+      "src/server/campaigns.ts",
+      "src/server/carrier-booking.ts",
+      "src/server/catalog.ts",
+      "src/server/checkout.ts",
+      "src/server/customs-tools.ts",
+      "src/server/delivery-options.ts",
+      "src/server/draft-orders.ts",
+      "src/server/exchanges.ts",
+      "src/server/market-prices.ts",
+      "src/server/order-edits.ts",
+      "src/server/orders.ts",
+      "src/server/product-conditions.ts",
+      "src/server/product-list.ts",
+      "src/server/return-labels.ts",
+      "src/server/standing-orders.ts",
+      "src/server/store-plans.ts",
+      "src/server/wordpress-shop.ts",
+    ]);
+    const checkout = sources.find(({ file }) => file === "src/server/checkout.ts")!.text;
+    expect(checkout).not.toMatch(/commerce\.vat_rate\(\$\{market\.code\}/);
+  });
+});

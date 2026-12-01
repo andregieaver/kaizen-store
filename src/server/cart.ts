@@ -271,7 +271,7 @@ export async function getCart(
       cl.variant_id, cl.quantity, v.options, v.delivery, p.handle, p.id as product_id, p.audience,
       commerce.zero_shows_free(p.store_id, p.id) as zero_free,
       v.measure_amount, v.measure_unit, v.measure_base,
-      commerce.vat_rate(c.market_code, p.vat_category) as vat_rate,
+      commerce.vat_rate(coalesce(c.vat_country, c.market_code), p.vat_category) as vat_rate,
       cl.starts_at, cl.resource_id, br.name as staff, st.time_zone, aps.payment, aps.deposit_percent,
       p.kind, aps.check_in_time, aps.check_out_time, v.rental_period, p.host_id, p.withdrawal_exclusion,
       c.company_name, c.organisation_number, c.vat_number, vk.status as vat_status, vk.requested_at as vat_checked_at,

@@ -342,14 +342,17 @@ export async function renewSubscription(storeId: string, invoice: Stripe.Invoice
     // rule's rate (the standard rate unless a person verified another for the country). A renewal never has a reverse charge:
     // the buyer's VAT number is not kept on a subscription.
     const lineRates = await tx.execute<Row>(sql`
-      select l.id, l.total_minor, coalesce(commerce.vat_rate(${sub.market_code}, p.vat_category), l.tax_rate) as rate
+      select l.id, l.total_minor, coalesce(commerce.vat_rate(x.country, p.vat_category), l.tax_rate) as rate
       from commerce.subscription_lines l
       left join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
       left join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
+      cross join (select (select coalesce(s.vat_country, s.market_code) from commerce.subscriptions s where s.store_id = ${storeId}::uuid and s.id = ${sub.id}::uuid) as country) x
       where l.store_id = ${storeId}::uuid and l.subscription_id = ${sub.id}::uuid
     `);
+    // The country whose VAT it carries (D926): the subscription's `vat_country`, else its market's.
     const [place] = await tx.execute<Row>(sql`
-      select commerce.vat_rate(${sub.market_code}, 'standard') as standard_rate, commerce.shipping_vat_rule(${sub.market_code}) as shipping_rule
+      select commerce.vat_rate(x.country, 'standard') as standard_rate, commerce.shipping_vat_rule(x.country) as shipping_rule
+      from (select (select coalesce(s.vat_country, s.market_code) from commerce.subscriptions s where s.store_id = ${storeId}::uuid and s.id = ${sub.id}::uuid) as country) x
     `);
     const shipRate = shippingRate(parseShippingVatRule(place?.shipping_rule), lineRates.map((r) => Number(r.rate)), Number(place?.standard_rate ?? 0));
     // A plan change's credit spent on this renewal (D921: a downgrade's unused part) is its discount, spread over the lines, so the order
@@ -736,7 +739,8 @@ export async function changeSubscriptionContents(
       where store_id = ${storeId}::uuid and market_code = ${sub.marketCode}
     `),
     db().execute<Row>(sql`
-      select commerce.vat_rate(${sub.marketCode}, 'standard') as standard_rate, commerce.shipping_vat_rule(${sub.marketCode}) as shipping_rule
+      select commerce.vat_rate(x.country, 'standard') as standard_rate, commerce.shipping_vat_rule(x.country) as shipping_rule
+      from (select (select coalesce(s.vat_country, s.market_code) from commerce.subscriptions s where s.store_id = ${storeId}::uuid and s.id = ${sub.id}::uuid) as country) x
     `),
   ]);
   if (!rate && lines.some((line) => line.delivery === "physical")) return { ok: false, problem: "not_allowed" };

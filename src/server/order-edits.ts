@@ -187,6 +187,8 @@ export type EditableOrder = {
   copied: boolean;
   currency: string;
   marketCode: string;
+  /** The country whose VAT the order carries (D926): its `vat_country`, else its market's. */
+  vatCountry: string;
   locale: string;
   email: string | null;
   facts: EditOrderFacts;
@@ -211,7 +213,7 @@ async function loadOrder(runner: Runner, storeId: string, orderId: string, optio
     EDIT_ORDER_ROW,
     sql`
     select o.id, o.number, o.status::text as status, o.copied_from is not null as copied, o.host_id is not null as host, o.vat_kind, trim(o.currency) as currency,
-      trim(o.market_code) as market_code, o.locale, o.email, o.restricted_at is not null as restricted, o.balance_minor, o.subscription_id is not null as renewal,
+      trim(o.market_code) as market_code, trim(coalesce(o.vat_country, o.market_code)) as vat_country, o.locale, o.email, o.restricted_at is not null as restricted, o.balance_minor, o.subscription_id is not null as renewal,
       o.subtotal_minor, o.shipping_minor, o.discount_minor, o.tax_minor, o.total_minor, o.member_discount_minor, o.campaign_discount_minor, o.credit_minor,
       o.referral_discount_minor, o.staff_discount_minor, o.vat_relief_minor, o.shipping_tax_rate,
       commerce.store_is_active(o.store_id) as store_open
@@ -298,6 +300,7 @@ async function loadOrder(runner: Runner, storeId: string, orderId: string, optio
     copied: Boolean(o.copied),
     currency: String(o.currency),
     marketCode: String(o.market_code),
+    vatCountry: String(o.vat_country),
     locale: String(o.locale),
     email: o.email ? String(o.email) : null,
     facts: {
@@ -390,7 +393,7 @@ type VariantFacts = {
   inStock: number;
 };
 
-async function variantFacts(runner: Runner, storeId: string, market: Market, variantIds: readonly string[]): Promise<Map<string, VariantFacts>> {
+async function variantFacts(runner: Runner, storeId: string, market: Market, vatCountry: string, variantIds: readonly string[]): Promise<Map<string, VariantFacts>> {
   const out = new Map<string, VariantFacts>();
   if (variantIds.length === 0) return out;
   const rows = await typedRows(
@@ -398,7 +401,7 @@ async function variantFacts(runner: Runner, storeId: string, market: Market, var
     sql`
     select v.id, v.sku, v.options, v.delivery, v.active, v.cost_minor, v.measure_amount, v.measure_unit, v.measure_base, v.stock_policy, v.backorder_days,
       p.status, p.kind, p.host_id, p.subscription_only, p.withdrawal_exclusion, coalesce(v.tax_code, p.tax_code) as tax_code,
-      commerce.vat_rate(${market.code}, p.vat_category) as vat_rate, cp.amount_minor,
+      commerce.vat_rate(${vatCountry}, p.vat_category) as vat_rate, cp.amount_minor,
       coalesce(tl.title, tf.title, p.handle) as title, coalesce(va.in_stock, 0) as in_stock
     from commerce.product_variants v
     join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
@@ -509,7 +512,7 @@ async function compute(runner: Runner, storeId: string, orderId: string, input: 
   const market = store ? await orderMarket(store, order) : null;
   const problems: EditProblem[] = [];
   if (order.block) problems.push(problem(order.block));
-  const variants = market ? await variantFacts(runner, storeId, market, input.added.map((a) => a.variantId)) : new Map<string, VariantFacts>();
+  const variants = market ? await variantFacts(runner, storeId, market, order.vatCountry, input.added.map((a) => a.variantId)) : new Map<string, VariantFacts>();
   const added = input.added.map((a, i) => {
     const facts = variants.get(a.variantId) ?? null;
     const custom = a.unitPriceMinor !== undefined && a.unitPriceMinor !== null;

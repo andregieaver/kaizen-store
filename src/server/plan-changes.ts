@@ -71,7 +71,7 @@ const CHOICE_ROW = z.object({
 export async function planChoices(storeId: string, subscriptionId: string): Promise<PlanChoice[]> {
   const rows = await typedRows(CHOICE_ROW, sql`
     with sub as (
-      select s.id, s.store_id, s.market_code, s.currency, s.locale, l.variant_id as line_variant, l.selling_plan_id as line_plan, lv.product_id as line_product
+      select s.id, s.store_id, s.market_code, coalesce(s.vat_country, s.market_code) as vat_country, s.currency, s.locale, l.variant_id as line_variant, l.selling_plan_id as line_plan, lv.product_id as line_product
       from commerce.subscriptions s
       join commerce.subscription_lines l on l.store_id = s.store_id and l.subscription_id = s.id
       join commerce.product_variants lv on lv.store_id = l.store_id and lv.id = l.variant_id
@@ -81,7 +81,7 @@ export async function planChoices(storeId: string, subscriptionId: string): Prom
     )
     select p.id as product_id, p.handle, v.id as variant_id, sp.id as selling_plan_id, v.sku, v.options,
       coalesce(tl.title, tf.title, p.handle) as title, sp.interval::text as interval, sp.interval_count,
-      cp.amount_minor, sp.discount_percent, commerce.vat_rate(sub.market_code, p.vat_category) as tax_rate,
+      cp.amount_minor, sp.discount_percent, commerce.vat_rate(sub.vat_country, p.vat_category) as tax_rate,
       coalesce(v.tax_code, p.tax_code) as tax_code, sub.locale,
       coalesce(array(
         select pt.term_id from commerce.product_terms pt

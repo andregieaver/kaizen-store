@@ -5070,6 +5070,11 @@ export const carts = commerce.table(
     id: uuid("id").primaryKey().defaultRandom(),
     storeId: storeId(),
     marketCode: char("market_code", { length: 2 }).notNull(),
+    /**
+     * The country whose VAT this cart carries (D926): the buyer's, given at checkout in a store's international market. Null is the
+     * market's own country, as for every cart before D926; read only as `coalesce(vat_country, market_code)`.
+     */
+    vatCountry: char("vat_country", { length: 2 }).references(() => countries.code),
     currency: char("currency", { length: 3 }).notNull(),
     locale: text("locale").notNull(),
     customerId: uuid("customer_id"),
@@ -5250,6 +5255,11 @@ export const orders = commerce.table(
     /** The customer-facing order number, unique within the store. */
     number: text("number").notNull(),
     marketCode: char("market_code", { length: 2 }).notNull(),
+    /**
+     * The country whose VAT this order carries (D926): the buyer's, given at checkout in a store's international market. Null is the
+     * market's own country, as for every order before D926; read only as `coalesce(vat_country, market_code)`.
+     */
+    vatCountry: char("vat_country", { length: 2 }).references(() => countries.code),
     currency: char("currency", { length: 3 }).notNull(),
     locale: text("locale").notNull(),
     customerId: uuid("customer_id"),
@@ -5856,6 +5866,11 @@ export const subscriptions = commerce.table(
     number: text("number").notNull(),
     status: subscriptionStatus("status").notNull().default("pending"),
     marketCode: char("market_code", { length: 2 }).notNull(),
+    /**
+     * The country whose VAT this subscription carries (D926): the buyer's, given at checkout in a store's international market. Null is the
+     * market's own country, as for every subscription before D926; read only as `coalesce(vat_country, market_code)`.
+     */
+    vatCountry: char("vat_country", { length: 2 }).references(() => countries.code),
     currency: char("currency", { length: 3 }).notNull(),
     locale: text("locale").notNull(),
     email: text("email").notNull().default(""),

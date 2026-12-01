@@ -46,6 +46,7 @@ export type TaxFacts = {
   buyerVatNumber: string | null;
   buyerCheck: VatCheck | null;
   buyerState: BuyerVatState;
+  /** The country whose VAT the order carries (D926): the cart's `vat_country` in an international market, else the market's own. */
   deliveryCountry: string;
   deliveryInEu: boolean;
   /** The destination's standard rate now (`commerce.vat_rate(country, 'standard')`). */
@@ -81,8 +82,15 @@ export async function loadTaxFacts(runner: Runner, input: TaxFactsInput): Promis
   const [profile, country, [place], currencies, cart] = await Promise.all([
     getTaxProfile(storeId, runner),
     storeCountry(storeId, runner),
+    // The country whose VAT the cart carries (D926): the buyer's, set in an international market, else the market's own.
     runner.execute<Row>(sql`
-      select commerce.vat_rate(${market.code}, 'standard') as standard_rate, commerce.shipping_vat_rule(${market.code}) as shipping_rule
+      select x.country, commerce.vat_rate(x.country, 'standard') as standard_rate, commerce.shipping_vat_rule(x.country) as shipping_rule
+      from (
+        select coalesce(
+          (select c.vat_country from commerce.carts c where c.store_id = ${storeId}::uuid and c.id = ${cartId}::uuid),
+          ${market.code}::char(2)
+        ) as country
+      ) x
     `),
     runner.execute<Row>(sql`
       select currency, rate, round_to from commerce.store_currencies where store_id = ${storeId}::uuid
@@ -100,6 +108,7 @@ export async function loadTaxFacts(runner: Runner, input: TaxFactsInput): Promis
       : Promise.resolve([] as Row[]),
   ]);
   const row = cart[0];
+  const vatCountry = place?.country ? String(place.country).trim() : market.code;
   // A company is bought for only where the store sells to businesses (D178: with Sell to businesses off, every cart is a private buyer's).
   const business = Boolean(row?.to_business && row?.company_name && row?.organisation_number);
   const buyerVatNumber = business && row?.vat_number ? String(row.vat_number) : null;
@@ -118,8 +127,8 @@ export async function loadTaxFacts(runner: Runner, input: TaxFactsInput): Promis
     buyerVatNumber,
     buyerCheck: check,
     buyerState: !buyerVatNumber ? "none" : check ? stateOfCheck(check, now) : stateWithoutCheck(buyerVatNumber, seller.number),
-    deliveryCountry: market.code,
-    deliveryInEu: isEuMemberCountry(market.code),
+    deliveryCountry: vatCountry,
+    deliveryInEu: isEuMemberCountry(vatCountry),
     standardRate: Number(place?.standard_rate ?? 0),
     shippingRule: parseShippingVatRule(place?.shipping_rule),
     rates: toRates(stored),
