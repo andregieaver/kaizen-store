@@ -622,10 +622,14 @@ export function useCasesPage(w: Words): LifePage {
         column("ucs-list-col", [
           cards(
             "ucs-cards",
-            list.map((card, i) => {
-              const use = USE_CASES[i];
-              return { id: `ucs-${i + 1}`, icon: use?.icon ?? "sparkles", title: card.name, text: `${card.tagline}\n\n${card.who}`, ...(use ? { linkLabel: u("explore"), href: `/use-cases/${use.slug}` } : { badge: u("comingSoon") }) };
-            }),
+            [
+              ...list.map((card, i) => {
+                const use = USE_CASES[i];
+                return { id: `ucs-${i + 1}`, icon: use?.icon ?? "sparkles", title: card.name, text: `${card.tagline}\n\n${card.who}`, ...(use ? { linkLabel: u("explore"), href: `/use-cases/${use.slug}` } : { badge: u("comingSoon") }) };
+              }),
+              // The family features' own page (Life, 1 December 2026), in the grid's sixth place, marked as Life marks it.
+              { id: "ucs-families", icon: "sparkles", title: u("familiesTitle"), text: u("familiesBody"), badge: w.t("marketing", "families.badge"), badgeTone: "accent", linkLabel: u("familiesCta"), href: "/families" },
+            ],
           ),
         ]),
       ], { top: 24, bottom: 64 }),
