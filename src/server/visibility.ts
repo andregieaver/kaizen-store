@@ -23,6 +23,7 @@ import { perRequest } from "./request-memo";
 import { uuidList } from "./sql-arrays";
 import { marketIn } from "./shop";
 import { getOpenStore, type Store } from "./stores";
+import { regionName } from "@/lib/international";
 
 type Row = Record<string, unknown>;
 
@@ -238,7 +239,7 @@ export async function ruleChoices(store: Store, withCompanies: boolean): Promise
     companies: companies ? named(companies) : null,
     products: named(products),
     categories: named(categories),
-    countries: store.markets.map((m) => ({ code: m.code, name: new Intl.DisplayNames(["en"], { type: "region" }).of(m.code) ?? m.code })),
+    countries: store.markets.map((m) => ({ code: m.code, name: regionName(m.code, "en") })),
     languages: [...new Set(store.localization.locales.map((l) => new Intl.Locale(l).language))].map((code) => ({ code, name: languageName(code) })),
     currencies: store.localization.currencies.map((c) => c.currency),
   };

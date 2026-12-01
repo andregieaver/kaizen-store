@@ -1,6 +1,7 @@
 import { marketSlug, parseMarketSlug } from "./market-slug";
 import type { PriceDecimals } from "./money";
 import type { StoreWords } from "./price-words";
+import { regionName } from "@/lib/international";
 
 /**
  * A market is a country a store sells to (`commerce.markets`), shown to a
@@ -77,7 +78,8 @@ export function showMarket(row: MarketRow, view: MarketView): Market {
     currency,
     locale,
     lang,
-    name: new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? code,
+    // The country's name, or the international market's (D926), which `Intl` does not know.
+    name: regionName(code, locale),
     nativeCurrency: native,
     ownLocale: row.defaultLocale,
     conversion: currency === native ? SAME : (view.conversion ?? SAME),

@@ -13,6 +13,7 @@ import { marketingFields } from "@/server/segment-facts";
 import { viewsKept } from "@/server/flows";
 import type { Store } from "@/server/stores";
 import { dealsOn } from "@/lib/extensions";
+import { regionName } from "@/lib/international";
 
 /**
  * What the rule builder chooses from: the store's own groups, tags, countries and languages (named in the admin's language), its products and
@@ -29,7 +30,6 @@ export async function editorChoices(store: Store, lang: AdminLang = "en") {
     marketingFields(store.id),
     viewsKept(store.id),
   ]);
-  const regions = new Intl.DisplayNames([ADMIN_LANG_FACTS[lang].locale], { type: "region" });
   const tongues = new Intl.DisplayNames([ADMIN_LANG_FACTS[lang].locale], { type: "language" });
   const currency = mainCurrency(store);
   const languages = [...new Set(store.localization.keptLocales.map((l) => l.slice(0, 2).toLowerCase()))];
@@ -50,7 +50,7 @@ export async function editorChoices(store: Store, lang: AdminLang = "en") {
     digits: minorUnitDigits(currency),
     groups: tiers.map((t) => ({ id: t.id, name: t.name })),
     tags: tags.map((t) => ({ key: t.key, label: t.label })),
-    countries: store.allMarkets.map((m) => ({ code: m.code.toLowerCase(), name: regions.of(m.code.toUpperCase()) ?? m.code })),
+    countries: store.allMarkets.map((m) => ({ code: m.code.toLowerCase(), name: regionName(m.code, ADMIN_LANG_FACTS[lang].locale) })),
     languages: languages.map((code) => ({ code, name: tongues.of(code) ?? code })),
     products: bought.products,
     categories: bought.categories,

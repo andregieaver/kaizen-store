@@ -225,7 +225,8 @@ export async function vatCoverage(): Promise<{ categories: VatCategoryRow[]; cou
       select c.code::text as code, c.name,
         exists (select 1 from commerce.markets m join commerce.stores s on s.id = m.store_id
                 where m.code = c.code and m.active and s.status <> 'closed' and not (s.is_template or s.starter or s.sandbox)) as in_use
-      from commerce.countries c
+      -- Real countries: the international market's code has no VAT of its own (D926).
+      from commerce.countries c where c.code <> 'XI'
     `),
     db().execute<Row>(sql`
       select r.country_code::text as country, r.category
@@ -303,6 +304,7 @@ export async function listShippingVatRules(): Promise<ShippingRuleRow[]> {
     select c.code::text as country, c.name, s.rule, s.source, s.checked_on::text as checked_on, s.note, s.verified_at,
       commerce.shipping_vat_rule(c.code) as applied
     from commerce.countries c left join commerce.shipping_vat_rules s on s.country_code = c.code
+    where c.code <> 'XI'
     order by c.name
   `);
   const rule = (v: unknown) => (SHIPPING_VAT_RULES as readonly string[]).includes(String(v)) ? (String(v) as ShippingRuleRow["rule"]) : "standard";

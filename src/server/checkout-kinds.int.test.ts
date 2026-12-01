@@ -4823,3 +4823,32 @@ describe("the VAT country of a cart (D926)", () => {
     expect(Number(order.line_rate)).toBe(Number(no25.r));
   });
 });
+
+/**
+ * The international market (D926 step 2): a store may sell beside its countries in it, with one euro price, and a cart there fills as any
+ * other; checkout refuses it until it asks the buyer's country (step 3).
+ */
+describe("the international market (D926)", () => {
+  it("fills a cart at its own euro price and checks nothing out yet", async () => {
+    const xi = toMarket({ code: "XI", currency: "EUR", defaultLocale: "en-GB" });
+    await db().execute(sql`
+      insert into commerce.markets (store_id, code, currency, default_locale, locales, active)
+      values (${storeId}::uuid, 'XI', 'EUR', 'en-GB', '{en-GB}', true)
+      on conflict (store_id, code) do update set active = true
+    `);
+    try {
+      await db().execute(sql`select commerce.set_price(${variant["DEMO-MUG-WHITE"]}::uuid, 'XI', 1999)`);
+      view = xi;
+      jar.clear();
+      await add("DEMO-MUG-WHITE", 1);
+      const cart = await getCart(shop());
+      expect(cart.currency).toBe("EUR");
+      expect(cart.lines[0].unitPriceMinor).toBe(1999);
+      const xiCart = jar.get(`cart_${storeId}_${xi.slug}`)!;
+      expect(await startCheckout({ ...shop(), storeSlug: slug }, xiCart, origin, "Frakt", {}, { customerId: null })).toMatchObject({ ok: false, problem: "unavailable" });
+    } finally {
+      view = no;
+      await db().execute(sql`update commerce.markets set active = false where store_id = ${storeId}::uuid and code = 'XI'`);
+    }
+  });
+});

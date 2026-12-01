@@ -1,6 +1,6 @@
 {
-  "id": "9c4d4ebb-b4b7-461a-8dec-ac52e1a0467f",
-  "prevId": "6ec9120f-0169-446b-a861-23354ac2f0ce",
+  "id": "de8dfae8-3f7e-4ed4-9c9c-41d7455853e8",
+  "prevId": "c9e7ca2e-0b77-45f0-845c-670e2e0bda62",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16451,6 +16451,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "carts_vat_country_real": {
+          "name": "carts_vat_country_real",
+          "value": "\"commerce\".\"carts\".\"vat_country\" is distinct from 'XI'"
+        },
         "carts_handoff_to": {
           "name": "carts_handoff_to",
           "value": "\"commerce\".\"carts\".\"handoff_to\" is null or \"commerce\".\"carts\".\"handoff_to\" in ('cart', 'checkout')"
@@ -59129,6 +59133,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "orders_vat_country_real": {
+          "name": "orders_vat_country_real",
+          "value": "\"commerce\".\"orders\".\"vat_country\" is distinct from 'XI'"
+        },
+        "orders_international_vat_country": {
+          "name": "orders_international_vat_country",
+          "value": "\"commerce\".\"orders\".\"market_code\" <> 'XI' or \"commerce\".\"orders\".\"vat_country\" is not null"
+        },
         "orders_capture_mode": {
           "name": "orders_capture_mode",
           "value": "\"commerce\".\"orders\".\"capture_mode\" is null or \"commerce\".\"orders\".\"capture_mode\" in ('when_sent', 'by_hand')"
@@ -81763,6 +81775,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "retention_rules_country_real": {
+          "name": "retention_rules_country_real",
+          "value": "\"commerce\".\"retention_rules\".\"country\" is distinct from 'XI'"
+        },
         "retention_rules_kind": {
           "name": "retention_rules_kind",
           "value": "\"commerce\".\"retention_rules\".\"kind\" in ('bookkeeping', 'host_bookkeeping', 'unpaid_orders', 'email_bodies', 'security_emails', 'carts', 'delivery_quotes', 'customer_codes', 'customer_sessions', 'webhook_payloads', 'consents', 'privacy_request_contact', 'privacy_requests', 'search_queries', 'visits', 'audit_log', 'form_submissions', 'integration_deliveries', 'abandoned_checkouts', 'recommendation_events', 'ai_usage', 'support_transcripts', 'support_records', 'blog_comments', 'assistant_conversations', 'access_requests', 'unconfirmed_signups', 'content_report_senders', 'carrier_labels', 'sandboxes', 'recordings', 'contracts', 'form_responses', 'unanswered_questions', 'admin_recordings')"
@@ -88834,6 +88850,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "shipping_vat_rules_country_real": {
+          "name": "shipping_vat_rules_country_real",
+          "value": "\"commerce\".\"shipping_vat_rules\".\"country_code\" is distinct from 'XI'"
+        },
         "shipping_vat_rules_rule": {
           "name": "shipping_vat_rules_rule",
           "value": "\"commerce\".\"shipping_vat_rules\".\"rule\" in ('standard', 'follows_goods', 'highest')"
@@ -97924,6 +97944,14 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "store_tax_profile_oss_member_state_real": {
+          "name": "store_tax_profile_oss_member_state_real",
+          "value": "\"commerce\".\"store_tax_profile\".\"oss_member_state\" is distinct from 'XI'"
+        },
+        "store_tax_profile_dispatch_country_real": {
+          "name": "store_tax_profile_dispatch_country_real",
+          "value": "\"commerce\".\"store_tax_profile\".\"dispatch_country\" is distinct from 'XI'"
+        },
         "store_tax_profile_vat_number": {
           "name": "store_tax_profile_vat_number",
           "value": "\"commerce\".\"store_tax_profile\".\"vat_number\" is null or \"commerce\".\"store_tax_profile\".\"vat_number\" ~ '^[A-Z]{2}[0-9A-Z+*.]{2,12}$'"
@@ -99519,6 +99547,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "stores_country_real": {
+          "name": "stores_country_real",
+          "value": "\"commerce\".\"stores\".\"country\" is distinct from 'XI'"
+        },
         "stores_audience": {
           "name": "stores_audience",
           "value": "\"commerce\".\"stores\".\"audience\" in ('consumers', 'businesses', 'both')"
@@ -100530,6 +100562,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "subscriptions_vat_country_real": {
+          "name": "subscriptions_vat_country_real",
+          "value": "\"commerce\".\"subscriptions\".\"vat_country\" is distinct from 'XI'"
+        },
+        "subscriptions_international_vat_country": {
+          "name": "subscriptions_international_vat_country",
+          "value": "\"commerce\".\"subscriptions\".\"market_code\" <> 'XI' or \"commerce\".\"subscriptions\".\"vat_country\" is not null"
+        },
         "subscriptions_app_ref": {
           "name": "subscriptions_app_ref",
           "value": "\"commerce\".\"subscriptions\".\"app_ref\" is null or char_length(\"commerce\".\"subscriptions\".\"app_ref\") between 1 and 200"
@@ -108440,6 +108480,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "vat_rates_country_real": {
+          "name": "vat_rates_country_real",
+          "value": "\"commerce\".\"vat_rates\".\"country_code\" is distinct from 'XI'"
+        },
         "vat_rates_rate": {
           "name": "vat_rates_rate",
           "value": "\"commerce\".\"vat_rates\".\"rate\" >= 0 and \"commerce\".\"vat_rates\".\"rate\" < 1"
@@ -110852,6 +110896,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "work_clients_country_real": {
+          "name": "work_clients_country_real",
+          "value": "\"commerce\".\"work_clients\".\"country\" is distinct from 'XI'"
+        },
         "work_clients_name": {
           "name": "work_clients_name",
           "value": "length(trim(\"commerce\".\"work_clients\".\"name\")) between 1 and 120"

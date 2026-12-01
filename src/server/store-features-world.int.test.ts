@@ -27,7 +27,7 @@ const { changeLine, getCart, readCartId } = await import("./cart");
 const { cartSummary } = await import("./cart-summary");
 const { placeOrder } = await import("./checkout");
 const { listPublicStores } = await import("./seo");
-const { setMarkets } = await import("./setup");
+const { INTERNATIONAL_ALONE, setMarkets } = await import("./setup");
 const { createDraft } = await import("./draft-orders");
 const { saveCampaign, getCampaign } = await import("./campaigns");
 const { staffActor } = await import("./order-actor");
@@ -227,6 +227,12 @@ describe("a new store's countries, languages and currencies (D178)", () => {
     const before = await kept();
     expect(await setMarkets(await owner(), ["NO", "SE"])).toMatchObject({ ok: false, problems: [expect.stringContaining("Several countries is switched off")] });
     expect(await setMarkets(await owner(), ["NO"])).toEqual({ ok: true, note: "Nothing changed." });
+    expect(await kept()).toEqual(before);
+  });
+
+  it("never takes the international market as the store's only one (D926)", async () => {
+    const before = await kept();
+    expect(await setMarkets(await owner(), ["XI"])).toEqual({ ok: false, problems: [INTERNATIONAL_ALONE] });
     expect(await kept()).toEqual(before);
   });
 });

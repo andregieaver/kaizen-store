@@ -16,6 +16,7 @@ import { OwnerToolError } from "./owner-tool-error";
 import { listRules, ruleLog } from "./order-rules";
 import { parcelTrackingFor } from "./shipment-tracking";
 import type { Store } from "./stores";
+import { regionName } from "@/lib/international";
 
 type Row = Record<string, unknown>;
 
@@ -56,11 +57,7 @@ async function describeContext(store: Store): Promise<DescribeContext> {
   const products = await listProductChoices(store.id, store.markets[0]?.ownLocale ?? "en-GB");
   const names = new Map(products.map((p) => [p.id, p.title]));
   const countryName = (code: string) => {
-    try {
-      return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
-    } catch {
-      return code;
-    }
+    return regionName(code, "en");
   };
   return { money: (minor) => formatMoney(minor, currency, "en-GB"), countryName, productName: (id) => names.get(id) ?? "a product no longer sold" };
 }

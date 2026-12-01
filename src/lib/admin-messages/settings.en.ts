@@ -189,6 +189,7 @@ export const settingsEn = {
       "Several countries is switched off under Settings, Features: choose one country, or switch it on first.": "Several countries is switched off under Settings, Features: choose one country, or switch it on first.",
       "Nothing changed.": "Nothing changed.",
       "Unknown country.": "Unknown country.",
+      "International sells beside a country: choose the country your store is in too.": "International sells beside a country: choose the country your store is in too.",
     } as Record<string, string>,
   },
   priceRules: {
@@ -221,6 +222,7 @@ export const settingsEn = {
     problems: {
       "Choose two of the store's countries.": "Choose two of the store's countries.",
       "A country cannot take its prices from itself.": "A country cannot take its prices from itself.",
+      "International prices include VAT for every buyer: work them out with VAT included.": "International prices include VAT for every buyer: work them out with VAT included.",
       "The change is at most −90 % to +1,000 %.": "The change is at most −90 % to +1,000 %.",
       "Choose how prices are rounded.": "Choose how prices are rounded.",
       "The ending must be below the rounding step.": "The ending must be below the rounding step.",

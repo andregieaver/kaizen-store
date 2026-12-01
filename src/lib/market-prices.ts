@@ -1,4 +1,5 @@
 import { EURO_RATE, type Rates } from "./currency";
+import { isInternational } from "./international";
 import { minorUnitDigits } from "./money";
 
 /**
@@ -86,10 +87,15 @@ export function derivedPrice(rule: Pick<MarketPriceRule, "percentBps" | "basis" 
   return Number((k < BigInt(0) ? BigInt(0) : k) * step + ending);
 }
 
+/** Why a rule to or from the international market cannot work from the price without VAT (D926). */
+export const INTERNATIONAL_GROSS = "International prices include VAT for every buyer: work them out with VAT included.";
+
 /** Why a rule as typed cannot be kept, in the owner's words; null when it can. */
 export function ruleProblem(rule: MarketPriceRule, markets: readonly string[], ruled: readonly MarketPriceRule[]): string | null {
   if (!markets.includes(rule.market) || !markets.includes(rule.base)) return "Choose two of the store's countries.";
   if (rule.market === rule.base) return "A country cannot take its prices from itself.";
+  // The international market (D926) has no VAT of its own: its one price includes the buyer's VAT, so it is worked out with VAT included.
+  if (rule.basis === "net" && (isInternational(rule.market) || isInternational(rule.base))) return INTERNATIONAL_GROSS;
   if (rule.percentBps < PERCENT_MIN_BPS || rule.percentBps > PERCENT_MAX_BPS) return "The change is at most −90 % to +1,000 %.";
   if (!Number.isInteger(rule.roundToMinor) || rule.roundToMinor < 1 || rule.roundToMinor > 100_000) return "Choose how prices are rounded.";
   if (rule.endingMinor !== null && (rule.endingMinor < 0 || rule.endingMinor >= rule.roundToMinor)) return "The ending must be below the rounding step.";

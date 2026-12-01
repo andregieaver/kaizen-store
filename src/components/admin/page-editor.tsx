@@ -100,6 +100,7 @@ import { DraftOffer, useLeaveGuard } from "./leave-guard";
 import { useBrowserDraft } from "./use-browser-draft";
 import { ShareButton } from "./share-links";
 import { TextStylesProvider, useTextStylesState } from "./text-styles";
+import { regionName } from "@/lib/international";
 
 const input = "min-h-10 w-full rounded-md border border-line bg-card px-3 text-sm font-normal";
 const label = "flex flex-col gap-1 text-sm font-medium";
@@ -1611,10 +1612,7 @@ function ViewNote({ country, language, markets }: { country: string | undefined;
 /** A country's name in the admin's language (D338). */
 function useCountryName(): (code: string) => string {
   const locale = ADMIN_LANG_FACTS[useAdminLang()].locale;
-  return useMemo(() => {
-    const names = new Intl.DisplayNames([locale], { type: "region" });
-    return (code: string) => names.of(code) ?? code;
-  }, [locale]);
+  return useMemo(() => (code: string) => regionName(code, locale), [locale]);
 }
 
 /**

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isInternational } from "@/lib/international";
 import { randomBytes } from "node:crypto";
 
 import { sql, type SQL } from "drizzle-orm";
@@ -398,6 +399,8 @@ export async function placeOrder(
     if (cart.customer_accounts === "required" && !customerId) return { ok: false, problem: "sign_in_required" };
     // A country or a currency the store no longer offers (D178) sells nothing: the cart's lines are unavailable there, as the cart shows them.
     if (!cart.offered) return { ok: false, problem: "unavailable" };
+    // The international market (D926) shows its prices but sells nothing until checkout asks the buyer's country (step 3).
+    if (isInternational(market.code)) return { ok: false, problem: "unavailable" };
     // Bonus credits (D130) are taken under the customer's lock, so two checkouts cannot both spend the same credits; the
     // same lock keeps a friend's first order (D131) from being placed twice with the welcome discount at once.
     if (customerId) {

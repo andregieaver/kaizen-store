@@ -431,6 +431,8 @@ export const vatRates = commerce.table(
     createdBy: uuid("created_by").references(() => accounts.id),
   },
   (t) => [
+    // A real country, never the international market's code (D926).
+    check("vat_rates_country_real", sql`${t.countryCode} is distinct from 'XI'`),
     primaryKey({ columns: [t.countryCode, t.category, t.validFrom] }),
     index("vat_rates_category_idx").on(t.category),
     index("vat_rates_verified_by_idx").on(t.verifiedBy),
@@ -463,6 +465,8 @@ export const shippingVatRules = commerce.table(
     updatedAt: updatedAt(),
   },
   (t) => [
+    // A real country, never the international market's code (D926).
+    check("shipping_vat_rules_country_real", sql`${t.countryCode} is distinct from 'XI'`),
     index("shipping_vat_rules_verified_by_idx").on(t.verifiedBy),
     check("shipping_vat_rules_rule", sql`${t.rule} in ('standard', 'follows_goods', 'highest')`),
     check("shipping_vat_rules_source", sql`length(${t.source}) <= 400`),
@@ -975,6 +979,8 @@ export const stores = commerce.table(
     createdAt: createdAt(),
   },
   (t) => [
+    // A real country, never the international market's code (D926).
+    check("stores_country_real", sql`${t.country} is distinct from 'XI'`),
     check("stores_audience", sql`${t.audience} in ('consumers', 'businesses', 'both')`),
     check("stores_recording_share", sql`${t.recordingShare} in (10, 25, 50, 100)`),
     check("stores_recording_mask", sql`${t.recordingMask} in ('balanced', 'strict')`),
@@ -5160,6 +5166,8 @@ export const carts = commerce.table(
     appRef: text("app_ref"),
   },
   (t) => [
+    // A real country, never the international market's code (D926).
+    check("carts_vat_country_real", sql`${t.vatCountry} is distinct from 'XI'`),
     unique("carts_store_id_key").on(t.storeId, t.id),
     uniqueIndex("carts_handoff_idx").on(t.handoffHash),
     uniqueIndex("carts_api_idx").on(t.apiHash),
@@ -5517,6 +5525,10 @@ export const orders = commerce.table(
   },
   // Annotated: an order names its exchange and an exchange names its orders, so the types would otherwise infer in a circle.
   (t): PgTableExtraConfigValue[] => [
+    // A real country, never the international market's code (D926).
+    check("orders_vat_country_real", sql`${t.vatCountry} is distinct from 'XI'`),
+    // An order in the international market (D926) names the country whose VAT it carries.
+    check("orders_international_vat_country", sql`${t.marketCode} <> 'XI' or ${t.vatCountry} is not null`),
     check("orders_capture_mode", sql`${t.captureMode} is null or ${t.captureMode} in (${sqlList(CAPTURE_MODES)})`),
     /** Only an order waiting for its capture has a deadline (D289); it is kept after for the history. */
     check("orders_capture_before", sql`${t.status} <> 'authorized' or (${t.captureMode} is not null and ${t.captureBefore} is not null)`),
@@ -5911,6 +5923,10 @@ export const subscriptions = commerce.table(
     appRef: text("app_ref"),
   },
   (t) => [
+    // A real country, never the international market's code (D926).
+    check("subscriptions_vat_country_real", sql`${t.vatCountry} is distinct from 'XI'`),
+    // A subscription in the international market (D926) names the country whose VAT it carries.
+    check("subscriptions_international_vat_country", sql`${t.marketCode} <> 'XI' or ${t.vatCountry} is not null`),
     index("subscriptions_app_ref_idx").on(t.storeId, t.appId, t.appRef).where(sql`${t.appRef} is not null`),
     check("subscriptions_app_ref", sql`${t.appRef} is null or char_length(${t.appRef}) between 1 and 200`),
     unique("subscriptions_store_id_key").on(t.storeId, t.id),
@@ -7518,6 +7534,9 @@ export const storeTaxProfile = commerce.table(
     updatedBy: uuid("updated_by").references(() => accounts.id),
   },
   (t) => [
+    // Real countries, never the international market's code (D926).
+    check("store_tax_profile_oss_member_state_real", sql`${t.ossMemberState} is distinct from 'XI'`),
+    check("store_tax_profile_dispatch_country_real", sql`${t.dispatchCountry} is distinct from 'XI'`),
     index("store_tax_profile_updated_by_idx").on(t.updatedBy),
     index("store_tax_profile_oss_member_state_idx").on(t.ossMemberState),
     foreignKey({
@@ -13419,6 +13438,8 @@ export const workClients = commerce.table(
     updatedAt: updatedAt(),
   },
   (t) => [
+    // A real country, never the international market's code (D926).
+    check("work_clients_country_real", sql`${t.country} is distinct from 'XI'`),
     unique("work_clients_store_id_key").on(t.storeId, t.id),
     index("work_clients_sort_idx").on(t.storeId, t.sortOrder, t.name),
     index("work_clients_company_idx").on(t.storeId, t.customerCompanyId),
@@ -16907,6 +16928,8 @@ export const retentionRules = commerce.table(
     createdAt: createdAt(),
   },
   (t) => [
+    // A real country, never the international market's code (D926).
+    check("retention_rules_country_real", sql`${t.country} is distinct from 'XI'`),
     uniqueIndex("retention_rules_period_key").on(t.kind, sql`coalesce(${t.country}, '__')`, t.validFrom),
     uniqueIndex("retention_rules_current_key").on(t.kind, sql`coalesce(${t.country}, '__')`).where(sql`${t.validTo} is null`),
     index("retention_rules_country_idx").on(t.country),

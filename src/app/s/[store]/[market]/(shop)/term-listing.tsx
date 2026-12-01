@@ -30,6 +30,7 @@ import { libraryAlts } from "@/server/media-alts";
 import type { LibraryAlt } from "@/lib/page-images";
 
 import { termParts } from "./term-parts";
+import { hreflangOf } from "@/lib/international";
 
 /**
  * A store's products in one category (with its subcategories) or with one
@@ -80,7 +81,7 @@ export async function termMetadata(kind: TermKind, params: Params): Promise<Meta
   const indexed = (await listIndexedTerms(store.id)).find((x) => x.kind === kind && x.slug === term.slug);
   const markets = store.markets.filter((m) => m.code === market.code || (indexed?.markets.includes(m.code) ?? false));
   const views = markets.flatMap((m) =>
-    languageChoices(store.localization, m).map((locale) => ({ key: `${locale.split("-")[0]}-${m.code}`, href: path(inView(m, { locale, currency: m.nativeCurrency })) })),
+    languageChoices(store.localization, m).map((locale) => ({ key: hreflangOf(locale, m.code), href: path(inView(m, { locale, currency: m.nativeCurrency })) })),
   );
   return {
     title: typeof ownTitle === "string" ? term.name : ownTitle,

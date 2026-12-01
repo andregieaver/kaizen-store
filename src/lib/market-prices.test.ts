@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { toRates } from "./currency";
-import { derivedPrice, ruleProblem, type MarketPriceRule } from "./market-prices";
+import { INTERNATIONAL_GROSS, derivedPrice, ruleProblem, type MarketPriceRule } from "./market-prices";
 
 /** Market price rules (D335 A.2): the one sum of a derived price, and what a rule may be. */
 
@@ -71,6 +71,13 @@ describe("a rule", () => {
     expect(ruleProblem({ ...base, market: "NO", base: "DE" }, markets, [base])).toMatch(/Another country takes its prices from this one/);
     // Changing a rule is not a chain with itself.
     expect(ruleProblem({ ...base, percentBps: 500 }, markets, [base])).toBeNull();
+  });
+
+  it("works the international market's prices out with VAT included, to or from it (D926)", () => {
+    const withXi = [...markets, "XI"];
+    expect(ruleProblem({ ...base, market: "XI" }, withXi, [])).toBe(INTERNATIONAL_GROSS);
+    expect(ruleProblem({ ...base, market: "DE", base: "XI" }, withXi, [])).toBe(INTERNATIONAL_GROSS);
+    expect(ruleProblem({ ...base, market: "XI", basis: "gross" }, withXi, [])).toBeNull();
   });
 
   it("keeps the change, the step and the ending within their bounds", () => {

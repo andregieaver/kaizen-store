@@ -57,6 +57,7 @@ import { jobReport } from "./cache-events";
 import type { RedFlag } from "@/lib/register-facts";
 import { orgNumberSql } from "./register-sql";
 import { col, typedRow } from "./typed-rows";
+import { regionName } from "@/lib/international";
 
 type Row = Record<string, unknown>;
 
@@ -275,7 +276,7 @@ const adminUrl = (slug: string, path: string) => `${siteUrl()}/admin/${slug}${pa
 const countryName = (code: string | null | undefined, lang: AdminLang = "en") => {
   if (!code) return null;
   try {
-    return new Intl.DisplayNames([ADMIN_LANG_FACTS[lang].tag], { type: "region" }).of(code.toUpperCase()) ?? code;
+    return regionName(code, ADMIN_LANG_FACTS[lang].tag);
   } catch {
     return code;
   }

@@ -15,7 +15,7 @@ import { SETTINGS_PRICE_RULES_WORDS } from "@/lib/admin-words/settings-price-rul
 import { SETUP_WORDS } from "@/lib/admin-words/setup";
 import { marketPriceRules } from "@/server/market-prices";
 import { memberCan, requirePermission } from "@/server/permissions";
-import { listCountries } from "@/server/stores";
+import { listCountries, listMarketChoices } from "@/server/stores";
 import { ButtonLink, CARD_CLASS, PageHeader } from "@/components/admin/ui";
 
 import { previewPriceRuleAction, removePriceRuleAction, saveCountriesSettingsAction, saveFrontDoorAction, savePriceRuleAction } from "./actions";
@@ -34,10 +34,11 @@ export default async function CountriesPage({ params }: PageProps<"/admin/[store
   const owner = memberCan(current, "owner");
   const editor = memberCan(current, "settings:write");
   const several = featureOn(store, "countries");
-  const countries = await listCountries();
+  const lang = adminLangOf(current.account.adminLocale);
+  // With several countries, International (D926) is one more choice: it sells beside a country, never alone.
+  const countries = several ? await listMarketChoices(ADMIN_LANG_FACTS[lang].locale) : await listCountries();
   const nameOf = (code: string) => countries.find((c) => c.code === code)?.name ?? code;
   const [home, ...others] = store.keptMarkets;
-  const lang = adminLangOf(current.account.adminLocale);
   const all = SETTINGS_WORDS[lang];
   const w = all.countries;
   // "{country}, in {currency}. … under {company} …": the parts around the two filled in by elements.
