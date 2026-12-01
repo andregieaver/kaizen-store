@@ -58,6 +58,7 @@ import { getOpenStore, type Store, storeTag } from "./stores";
 import { termsTag } from "./taxonomy";
 import { OFFERED } from "./product-conditions";
 import { siteStoreCached } from "./site-store";
+import { hreflangOf, isInternational } from "@/lib/international";
 
 type Row = Record<string, unknown>;
 
@@ -415,7 +416,7 @@ export function storeShareTags(
       type: "website",
       siteName: store.name,
       locale: ogLocale(market.locale),
-      alternateLocale: languageChoices(store.localization, market).filter((locale) => locale.split("-")[0] !== market.lang).map((locale) => ogLocale(`${locale.split("-")[0]}-${market.code}`)),
+      alternateLocale: languageChoices(store.localization, market).filter((locale) => locale.split("-")[0] !== market.lang).map((locale) => ogLocale(isInternational(market.code) ? locale : `${locale.split("-")[0]}-${market.code}`)),
       url: page.url,
       title: page.title,
       description: page.description,
@@ -719,7 +720,7 @@ async function storeSitemapUrls(slug: string): Promise<string[] | null> {
   const views = (markets: readonly Market[]) =>
     markets.flatMap((m) =>
       languageChoices(store, m).map((locale) => ({
-        locale: store.house ? locale.split("-")[0] : `${locale.split("-")[0]}-${m.code}`,
+        locale: store.house ? locale.split("-")[0] : hreflangOf(locale, m.code),
         slug: inView(m, { locale, currency: m.nativeCurrency }).slug,
       })),
     );

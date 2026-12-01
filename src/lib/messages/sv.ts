@@ -833,6 +833,7 @@ export const sv: Messages = {
     label: "Ett annat land",
   },
   cartCountryClosed: (country: string) => `Butiken säljer inte längre till ${country}, så den här varukorgen kan inte beställas.`,
+  cartInternationalSoon: "Beställning från den internationella butiken öppnar snart. Handlar du från något av de här länderna? Beställ i landets egen butik:",
   cartGoHome: (home: string) => `Gå till butiken för ${home}`,
   testNotice: "Testläge: inga riktiga betalningar. Betala med testkortet 4242 4242 4242 4242.",
   checkoutTitle: "Kassa",

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isInternational } from "@/lib/international";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
@@ -144,6 +145,8 @@ export async function setMarkets(
 ): Promise<SaveResult> {
   codes = [...new Set(codes)];
   if (codes.length === 0) return { ok: false, problems: ["Choose at least one country."] };
+  // The international market (D926) is never a store's home: its own country is (VAT, the company, the home market).
+  if (codes.every(isInternational)) return { ok: false, problems: [INTERNATIONAL_ALONE] };
   if (!featureOn(store, "countries")) {
     if (codes.length > 1) return { ok: false, problems: ["Several countries is switched off under Settings, Features: choose one country, or switch it on first."] };
     if (codes[0] === store.keptMarkets[0]?.code) return { ok: true, note: "Nothing changed." };
@@ -172,6 +175,9 @@ export async function setMarkets(
   await audit(account.id, store.id, "store.markets_updated", { active: codes });
   return { ok: true };
 }
+
+/** Why the international market cannot be a store's only one (D926). */
+export const INTERNATIONAL_ALONE = "International sells beside a country: choose the country your store is in too.";
 
 /** Takes the demo products out of the store (archived, never deleted). */
 export async function archiveDemoProducts({ account, store }: Membership): Promise<number> {

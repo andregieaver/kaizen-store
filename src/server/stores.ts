@@ -5,6 +5,7 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import { readDb } from "@/db/client";
 import { storeZoneOf } from "@/lib/dates";
+import { INTERNATIONAL, internationalName } from "@/lib/international";
 import { isAccountsMode, type AccountsMode } from "@/lib/customer-accounts";
 import { isContactMode, type CheckoutContactSettings } from "@/lib/checkout-contact";
 import { parseStoreAudience, type StoreAudience } from "@/lib/b2b";
@@ -439,12 +440,12 @@ export async function templateStoreSlug(): Promise<string | null> {
   return row ? String(row.slug) : null;
 }
 
-/** Every country the platform can sell to, by English name. */
+/** Every country the platform can sell to, by English name: real countries, never the international market's code (D926). */
 export async function listCountries(): Promise<Country[]> {
   "use cache";
   cacheLife("days");
   const rows = await readDb().execute<Row>(sql`
-    select code, name, currency, in_eu from commerce.countries order by name
+    select code, name, currency, in_eu from commerce.countries where code <> ${INTERNATIONAL} order by name
   `);
   return rows.map((row) => ({
     code: String(row.code),
@@ -452,4 +453,12 @@ export async function listCountries(): Promise<Country[]> {
     currency: String(row.currency),
     inEu: Boolean(row.in_eu),
   }));
+}
+
+/**
+ * What a store can choose to sell to (D926): every country, then the international market, named in the language given. Only where a store
+ * chooses its markets (Settings, Countries); every other list of countries is `listCountries()`.
+ */
+export async function listMarketChoices(locale: string): Promise<Country[]> {
+  return [...(await listCountries()), { code: INTERNATIONAL, name: internationalName(locale), currency: "EUR", inEu: false }];
 }

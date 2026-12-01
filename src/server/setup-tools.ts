@@ -52,6 +52,7 @@ import { listCarriers } from "./shipping-carriers";
 import { getShippingSetup, saveShippingMethod } from "./shipping-methods";
 import { currentStore, storeTag, type Store } from "./stores";
 import { chargeDueThemePurchases } from "./theme-prices";
+import { regionName } from "@/lib/international";
 
 type Row = Record<string, unknown>;
 
@@ -78,11 +79,7 @@ const money = (store: Store) => (minor: number, currency: string) => formatMoney
 
 /** A country in English words, "Norway", the code where none is known. */
 export function countryName(code: string): string {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
+  return regionName(code, "en");
 }
 
 /** The store as it is now, for a change: a store that is closed or suspended is not set up further. */

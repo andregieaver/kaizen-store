@@ -12,6 +12,7 @@ import type { Store } from "@/server/stores";
 
 import { CartContents } from "./cart-contents";
 import { cartParts } from "./cart-parts";
+import { isInternational, regionName } from "@/lib/international";
 
 type Props = PageProps<"/s/[store]/[market]/cart">;
 
@@ -47,6 +48,7 @@ export default async function CartPage({ params, searchParams }: Props) {
       <PayRouteGuard store={store.slug} />
       <RolePage store={store} market={market} ab={shop.ab} role="cart" route={{ part: "cart", query: searchParams }} storePart={cartParts}>
         <h1 className="mb-6 text-3xl font-heading tracking-tight">{m.cart}</h1>
+        {isInternational(market.code) && <InternationalSoon store={store} market={market} />}
         {/* The placeholder holds a screen's height: React shows a streamed part at most every 300 ms, and a short placeholder put the
             footer on screen meanwhile, where its links were fetched ahead and then jumped away as the lines came (CI run 44529582895:
             the money path's cart at 21 router requests, six of them for the footer's three links; 15 without them). */}
@@ -68,16 +70,35 @@ export default async function CartPage({ params, searchParams }: Props) {
 function CountryClosed({ store, market }: { store: Store; market: Market }) {
   const m = t(market.lang);
   const home = store.markets[0];
-  const names = new Intl.DisplayNames([market.locale], { type: "region" });
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-heading tracking-tight">{m.cart}</h1>
-      <p role="status">{m.cartCountryClosed(names.of(market.code) ?? market.name)}</p>
+      <p role="status">{m.cartCountryClosed(regionName(market.code, market.locale))}</p>
       <p>
         <Link href={marketHome(store.slug, home.slug)} hrefLang={home.lang} className="underline">
-          {m.cartGoHome(names.of(home.code) ?? home.name)}
+          {m.cartGoHome(regionName(home.code, market.locale))}
         </Link>
       </p>
+    </div>
+  );
+}
+
+/** The international market's cart (D926): it sells nothing until checkout asks the buyer's country (step 3), and each country's own store is a link away. */
+function InternationalSoon({ store, market }: { store: Store; market: Market }) {
+  const m = t(market.lang);
+  const countries = store.markets.filter((other) => !isInternational(other.code));
+  return (
+    <div role="status" className="mb-6 flex flex-col gap-2 rounded-lg bg-surface p-4 text-sm">
+      <p>{m.cartInternationalSoon}</p>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1">
+        {countries.map((country) => (
+          <li key={country.code}>
+            <Link href={marketHome(store.slug, country.slug)} hrefLang={country.lang} className="underline">
+              {regionName(country.code, market.locale)}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

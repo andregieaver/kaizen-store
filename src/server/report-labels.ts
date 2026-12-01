@@ -13,6 +13,7 @@ import type { DimensionKey } from "@/lib/report-catalogue";
 import { CUSTOM_KEY, NONE_KEY, OTHER_KEY, REST_KEY, type ReportResult } from "./report-query";
 import { col, typedRows } from "./typed-rows";
 import type { Store } from "./stores";
+import { regionName } from "@/lib/international";
 
 /**
  * The words for a report's rows (wave 8 unit A, D345): a product's or variant's name in the store's main language, a term's name, a
@@ -98,7 +99,6 @@ export async function reportLabels(store: Store, report: Pick<ReportResult, "row
     set("category", r.id, r.name);
     set("tag", r.id, r.name);
   }
-  const regions = new Intl.DisplayNames([locale], { type: "region" });
   for (const d of report.spec.dimensions.concat(report.spec.filters.map((f) => f.dimension))) {
     for (const v of values(d)) {
       if (labels.has(`${d}:${v}`)) continue;
@@ -106,7 +106,7 @@ export async function reportLabels(store: Store, report: Pick<ReportResult, "row
       else if (v === OTHER_KEY && ["product", "variant", "kind"].includes(d)) set(d, v, words.values.other);
       else if (v === CUSTOM_KEY && ["product", "variant", "kind"].includes(d)) set(d, v, words.values.custom);
       else if (d === "day" || d === "week" || d === "month" || d === "quarter") set(d, v, timeLabel(d, v, locale, words.values));
-      else if (d === "market") set(d, v, regions.of(v.trim()) ?? v);
+      else if (d === "market") set(d, v, regionName(v, locale));
       else if (d === "category") set(d, v, v === NONE_KEY ? words.values.noCategory : v);
       else if (d === "tag") set(d, v, v === NONE_KEY ? words.values.noTag : v);
       else if (d === "discount_code") set(d, v, v === NONE_KEY ? words.values.noCode : v.toUpperCase());

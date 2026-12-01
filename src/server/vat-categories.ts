@@ -51,6 +51,8 @@ export async function ratesNow(runner: Runner = db()): Promise<Record<string, Co
           and (r.valid_to is null or r.valid_to > (now() at time zone coalesce(c.time_zone, 'UTC'))::date)
       ) as has_row
     from commerce.countries c cross join commerce.vat_categories k
+    -- Real countries: the international market's code has no VAT of its own (D926).
+    where c.code <> 'XI'
   `);
   const out: Record<string, CountryRates> = {};
   for (const row of rows) {

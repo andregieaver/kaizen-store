@@ -40,6 +40,7 @@ import { MarketExtras } from "./extras";
 import { legacyLocation } from "./legacy-redirect";
 
 import "../../../globals.css";
+import { hreflangOf } from "@/lib/international";
 
 type Props = LayoutProps<"/s/[store]/[market]">;
 
@@ -79,7 +80,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         ...Object.fromEntries(
           store.markets.flatMap((m) =>
             languageChoices(store.localization, m).map((locale) => [
-              `${locale.split("-")[0]}-${m.code}`,
+              hreflangOf(locale, m.code),
               marketMetaPath(store.slug, inView(m, { locale, currency: m.nativeCurrency }).slug),
             ]),
           ),

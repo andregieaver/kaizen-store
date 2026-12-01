@@ -375,6 +375,7 @@ export const settingsNb: SettingsMessages = {
       "Several countries is switched off under Settings, Features: choose one country, or switch it on first.": "Flere land er slått av under Innstillinger, Funksjoner: velg ett land, eller slå det på først.",
       "Nothing changed.": "Ingenting ble endret.",
       "Unknown country.": "Ukjent land.",
+      "International sells beside a country: choose the country your store is in too.": "Internasjonalt selges ved siden av et land: velg også landet butikken din er i.",
     },
   },
   priceRules: {
@@ -407,6 +408,7 @@ export const settingsNb: SettingsMessages = {
     problems: {
       "Choose two of the store's countries.": "Velg to av butikkens land.",
       "A country cannot take its prices from itself.": "Et land kan ikke hente prisene sine fra seg selv.",
+      "International prices include VAT for every buyer: work them out with VAT included.": "Internasjonale priser inkluderer mva. for alle kjøpere: regn dem ut med mva. inkludert.",
       "The change is at most −90 % to +1,000 %.": "Endringen kan være fra −90 % til +1 000 %.",
       "Choose how prices are rounded.": "Velg hvordan prisene rundes av.",
       "The ending must be below the rounding step.": "Prisslutten må være mindre enn avrundingen.",

@@ -833,6 +833,7 @@ export const da: Messages = {
     label: "Et andet land",
   },
   cartCountryClosed: (country: string) => `Butikken sælger ikke længere til ${country}, så denne kurv kan ikke bestilles.`,
+  cartInternationalSoon: "Bestilling fra den internationale butik åbner snart. Handler du fra et af disse lande? Bestil i landets egen butik:",
   cartGoHome: (home: string) => `Gå til butikken for ${home}`,
   testNotice: "Testtilstand: ingen rigtige betalinger. Betal med testkortet 4242 4242 4242 4242.",
   checkoutTitle: "Kasse",

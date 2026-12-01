@@ -758,3 +758,25 @@ describe("the country whose VAT an order carries (D926)", () => {
     await rejects("update commerce.orders set vat_country = 'QQ' where id = $1", [o.id], /vat_country_countries_code_fk/);
   });
 });
+
+describe("the international market (D926 step 2)", () => {
+  let shop: string;
+  beforeAll(async () => {
+    shop = await createInvoiceStore(db, "inv-international");
+  });
+
+  it("is a market a store can have, with no VAT of its own, and never a store's or a VAT country", async () => {
+    expect(await scalar<string>(db, "select currency::text from commerce.countries where code = 'XI'")).toBe("EUR");
+    expect(Number(await scalar<string>(db, "select commerce.vat_rate('XI', 'standard')::text"))).toBe(0);
+    await db.query("insert into commerce.markets (store_id, code, currency, default_locale, locales, active) values ($1, 'XI', 'EUR', 'en-GB', '{en-GB}', true)", [shop]);
+    await rejects("update commerce.stores set country = 'XI' where id = $1", [shop], /stores_country_real/);
+    await rejects("insert into commerce.vat_rates (country_code, category, rate, valid_from, source, checked_on) values ('XI', 'standard', 0.2, current_date, 'test', current_date)", [], /vat_rates_country_real/);
+    const o = await placeOrder(db, shop, { lines: [{ sku: "A", unit: 10000 }] });
+    await rejects("update commerce.orders set vat_country = 'XI' where id = $1", [o.id], /orders_vat_country_real/);
+  });
+
+  it("names the country whose VAT an order in it carries", async () => {
+    const o = await placeOrder(db, shop, { lines: [{ sku: "A", unit: 10000 }] });
+    await rejects("update commerce.orders set market_code = 'XI', currency = 'EUR' where id = $1", [o.id], /orders_international_vat_country/);
+  });
+});
