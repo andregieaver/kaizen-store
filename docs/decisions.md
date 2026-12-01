@@ -928,7 +928,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D923 | **Purchases in the store's own app: purchase.paid and purchase.refunded for products bought once** | 2026-11-30 | [text](decisions/D923.md) |
 | D924 | **Kaizena Flow's plans sold live: a person's approval starts the free trial; outside Norway the invoice says reverse charge and Checkou…** | 2026-11-30 | [text](decisions/D924.md) |
 | D925 | **A bridge from inRiver: product data from the owner's PIM** | 2026-12-01 | [text](decisions/D925.md) |
-| D926 | **--help** | 2026-12-01 | [text](decisions/D926.md) |
+| D926 | **An international view at a store's root: English and euros, one price for every country, VAT worked out at checkout** | 2026-12-01 | [text](decisions/D926.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
