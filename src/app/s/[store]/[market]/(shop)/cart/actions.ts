@@ -36,6 +36,7 @@ import type { CheckoutConsent, CheckoutProblem } from "@/server/checkout";
 import { resolveSellingShop } from "@/server/shop";
 import { expressOn } from "@/server/express-checkout";
 import { setCartCompanyPurchase } from "@/server/company-locations";
+import { setCartVatCountry } from "@/server/cart-vat-country";
 
 import { applyCreditsForm } from "./bonus";
 
@@ -487,4 +488,16 @@ export async function expressCheckoutAction(
     orderHref: marketPath(shop.store.slug, shop.market.slug, `/order/${started.orderId}?session_id=${encodeURIComponent(started.sessionId)}`),
     lines: started.lines,
   };
+}
+
+/**
+ * The buyer's country in the international market (D926): the VAT inside its one euro price is that country's, and checkout waits for it. A
+ * plain form (it works before the page's scripts run); the cart page shows the price's VAT for the country chosen.
+ */
+export async function vatCountryAction(storeSlug: string, marketSlug: string, form: FormData): Promise<void> {
+  const shop = await resolveSellingShop(storeSlug, marketSlug);
+  if (!shop) return;
+  const country = String(form.get("country") ?? "").slice(0, 2);
+  await setCartVatCountry({ storeId: shop.store.id, market: shop.market, ownMarkets: shop.store.markets.map((m) => m.code) }, country || null);
+  refresh();
 }

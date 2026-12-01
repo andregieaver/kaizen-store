@@ -4825,11 +4825,12 @@ describe("the VAT country of a cart (D926)", () => {
 });
 
 /**
- * The international market (D926 step 2): a store may sell beside its countries in it, with one euro price, and a cart there fills as any
- * other; checkout refuses it until it asks the buyer's country (step 3).
+ * The international market (D926 steps 2 and 3): a store sells beside its countries in it, at one euro price with VAT included. It ships nothing;
+ * checkout waits until the buyer names their country, whose VAT the price then carries, and the order keeps that country.
  */
 describe("the international market (D926)", () => {
-  it("fills a cart at its own euro price and checks nothing out yet", async () => {
+  it("ships nothing, asks the buyer's country, and charges that country's VAT inside the one price", async () => {
+    const { setCartVatCountry, vatCountryChoices } = await import("./cart-vat-country");
     const xi = toMarket({ code: "XI", currency: "EUR", defaultLocale: "en-GB" });
     await db().execute(sql`
       insert into commerce.markets (store_id, code, currency, default_locale, locales, active)
@@ -4838,14 +4839,56 @@ describe("the international market (D926)", () => {
     `);
     try {
       await db().execute(sql`select commerce.set_price(${variant["DEMO-MUG-WHITE"]}::uuid, 'XI', 1999)`);
+      await db().execute(sql`select commerce.set_price(${variant["DEMO-LAMP"]}::uuid, 'XI', 4900)`);
       view = xi;
       jar.clear();
-      await add("DEMO-MUG-WHITE", 1);
-      const cart = await getCart(shop());
-      expect(cart.currency).toBe("EUR");
-      expect(cart.lines[0].unitPriceMinor).toBe(1999);
+      // A physical product is no line of the international market's: delivery and shipping are each country's.
+      await changeLine(shop(), variant["DEMO-MUG-WHITE"], 1, "add", null);
+      expect((await getCart(shop())).lines.find((l) => l.variantId === variant["DEMO-MUG-WHITE"])?.status).toBe("unavailable");
+      await changeLine(shop(), variant["DEMO-MUG-WHITE"], 0, "set", null);
+      await add("DEMO-LAMP", 1);
       const xiCart = jar.get(`cart_${storeId}_${xi.slug}`)!;
-      expect(await startCheckout({ ...shop(), storeSlug: slug }, xiCart, origin, "Frakt", {}, { customerId: null })).toMatchObject({ ok: false, problem: "unavailable" });
+      const startNow = () => startCheckout({ ...shop(), storeSlug: slug }, xiCart, origin, "Frakt", { digital: true }, { customerId: null });
+
+      // No country yet: the cart cannot check out.
+      let cart = await getCart(shop());
+      expect(cart.currency).toBe("EUR");
+      expect(cart.lines[0].unitPriceMinor).toBe(4900);
+      expect((await cartSummary(shop(), cart)).blocked).toBe(true);
+      expect(await startNow()).toMatchObject({ ok: false, problem: "unavailable" });
+
+      // The store's own countries are not offered (their buyers order there), nor the international code; another country is.
+      const own = ["NO", "XI"];
+      const choices = (await vatCountryChoices(own)).map((c) => c.code);
+      expect(choices).toContain("DE");
+      expect(choices).not.toContain("NO");
+      expect(choices).not.toContain("XI");
+      expect(await setCartVatCountry({ ...shop(), ownMarkets: own }, "NO")).toEqual({ ok: false, problem: "country" });
+      expect(await setCartVatCountry({ ...shop(), ownMarkets: own }, "XI")).toEqual({ ok: false, problem: "country" });
+      expect(await setCartVatCountry({ ...shop(), ownMarkets: own }, "DE")).toEqual({ ok: true });
+
+      // Germany's VAT inside the same price, and checkout opens.
+      const [rate] = await db().execute<Row>(sql`
+        select commerce.vat_rate('DE', p.vat_category)::float8 as r from commerce.products p
+        join commerce.product_variants v on v.product_id = p.id where v.id = ${variant["DEMO-LAMP"]}::uuid
+      `);
+      cart = await getCart(shop());
+      expect(cart.vatCountry).toBe("DE");
+      expect(cart.lines[0].vatRate).toBe(Number(rate.r));
+      expect(cart.lines[0].unitPriceMinor).toBe(4900);
+      const summary = await cartSummary(shop(), cart);
+      expect(summary.blocked).toBe(false);
+      expect(await startNow()).toMatchObject({ ok: true });
+      const open = (await getOpenCheckout(storeId, xiCart))!;
+      const [order] = await db().execute<Row>(sql`
+        select trim(o.market_code) as market_code, trim(o.vat_country) as vat_country, trim(o.currency) as currency, o.total_minor, o.tax_minor,
+          (select l.tax_rate::float8 from commerce.order_lines l where l.order_id = o.id limit 1) as line_rate
+        from commerce.orders o where o.store_id = ${storeId}::uuid and o.id = ${open.orderId}::uuid
+      `);
+      expect(order).toMatchObject({ market_code: "XI", vat_country: "DE", currency: "EUR" });
+      expect(Number(order.total_minor)).toBe(4900);
+      expect(Number(order.line_rate)).toBe(Number(rate.r));
+      expect(Number(order.tax_minor)).toBe(summary.vat);
     } finally {
       view = no;
       await db().execute(sql`update commerce.markets set active = false where store_id = ${storeId}::uuid and code = 'XI'`);

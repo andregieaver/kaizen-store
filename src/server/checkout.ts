@@ -131,6 +131,8 @@ export type PlacedOrder = {
   orderId: string;
   number: string;
   currency: string;
+  /** The country whose VAT the order carries, when it is not the market's own (D926: the buyer's, in the international market). */
+  vatCountry?: string | null;
   lines: {
     title: string;
     unitPriceMinor: number;
@@ -398,8 +400,8 @@ export async function placeOrder(
     if (cart.customer_accounts === "required" && !customerId) return { ok: false, problem: "sign_in_required" };
     // A country or a currency the store no longer offers (D178) sells nothing: the cart's lines are unavailable there, as the cart shows them.
     if (!cart.offered) return { ok: false, problem: "unavailable" };
-    // The international market (D926) shows its prices but sells nothing until checkout asks the buyer's country (step 3).
-    if (isInternational(market.code)) return { ok: false, problem: "unavailable" };
+    // The international market (D926) sells only once the buyer has said which country's VAT the order carries (`setCartVatCountry()`).
+    if (isInternational(market.code) && !cart.vat_country) return { ok: false, problem: "unavailable" };
     // Bonus credits (D130) are taken under the customer's lock, so two checkouts cannot both spend the same credits; the
     // same lock keeps a friend's first order (D131) from being placed twice with the welcome discount at once.
     if (customerId) {
@@ -414,6 +416,8 @@ export async function placeOrder(
     const cartLines = await orderLineRows(tx, market, vatCountry, cartLinesFirst(storeId, cartId), sql`true`, customerId);
     const lines: Row[] = [...cartLines];
     if (lines.length === 0) return { ok: false, problem: "empty" };
+    // The international market (D926) ships nothing: its delivery and shipping are each country's.
+    if (isInternational(market.code) && lines.some((line) => line.delivery === "physical")) return { ok: false, problem: "unavailable" };
     // A subscription is bought in the country's own currency only (D109).
     if (!isNative(market) && lines.some((l) => l.selling_plan_id !== null)) return { ok: false, problem: "unavailable" };
     if (lines.some((l) => !l.sellable || !l.plan_ok || l.amount_minor === null)) {
@@ -1254,6 +1258,7 @@ export async function placeOrder(
         orderId,
         number: orderNumber,
         currency: market.currency,
+        vatCountry: cart.vat_country,
         lines: [
           ...priced.map((p, i) => ({
             title: p.when ? `${p.title}, ${p.when}` : p.title,
@@ -1639,6 +1644,8 @@ export async function startCheckout(
   const placed = await placeOrder(shop, cartId, consent, { customerId, terms: onTerms });
   if (!placed.ok) return placed;
   const { order } = placed;
+  // Where the payer is and which country's payment methods apply (D926): the buyer's in the international market, else the market's.
+  const buyerCountry = order.vatCountry ?? shop.market.code;
   // A checkout of an enrolled visitor (D148): counted in the tests they were shown; never fails the checkout.
   await recordExperimentCart(shop.storeId, cartId, "checkout");
   // Waiting for the company's approval (D321 C.2): nothing is paid now. On terms, who pays and the store's terms are kept now, and the approval confirms it;
@@ -1701,7 +1708,7 @@ export async function startCheckout(
       await cancelUnpaidOrder(shop.storeId, order.orderId, "the terms could not be recorded");
       return { ok: false, problem: "consent" };
     }
-    await writePayer(shop.storeId, order.orderId, cleanedPayer, shop.market.code);
+    await writePayer(shop.storeId, order.orderId, cleanedPayer, buyerCountry);
     const base = `${storeOrigin(shop.storeSlug) ?? origin}${marketPath(shop.storeSlug, shop.market.slug)}`;
     const token = await confirmPaidByGiftCards(shop.storeId, order);
     return { ok: true, url: `${base}/order/${order.orderId}?session_id=${token}` };
@@ -1718,7 +1725,7 @@ export async function startCheckout(
       return { ok: false, problem: "consent" };
     }
     const base = `${storeOrigin(shop.storeSlug) ?? origin}${marketPath(shop.storeSlug, shop.market.slug)}`;
-    const token = await confirmFree(shop.storeId, order, cleanedPayer, shop.market.code);
+    const token = await confirmFree(shop.storeId, order, cleanedPayer, buyerCountry);
     return { ok: true, url: `${base}/order/${order.orderId}?session_id=${token}` };
   }
   // On Mollie (D292), an order Mollie can take: what Stripe alone does stays Stripe's (a subscription's renewals, a deposit's saved card, a host's account).
@@ -1730,7 +1737,7 @@ export async function startCheckout(
       await cancelUnpaidOrder(shop.storeId, order.orderId, "who pays was not given");
       return { ok: false, problem: "payer" };
     }
-    await writePayer(shop.storeId, order.orderId, cleanedPayer, shop.market.code);
+    await writePayer(shop.storeId, order.orderId, cleanedPayer, buyerCountry);
     const opened = await openMolliePayment(shop, order, origin, mollieMode!, cleanedPayer);
     if (opened.ok) return { ok: true, url: opened.url };
     await cancelUnpaidOrder(shop.storeId, order.orderId, "mollie payment could not be created");
@@ -1743,7 +1750,7 @@ export async function startCheckout(
   const { connection, stripe } = connected;
   // Taken when sent or by staff (D289): the order keeps the capture it is checked out under.
   const captureLater = (await prepareCapture(shop.storeId, order)) !== null;
-  const opened = await openPaymentSession(shop, order, origin, shippingLabel, { connection, ui, stripe, captureLater });
+  const opened = await openPaymentSession(shop, order, origin, shippingLabel, { connection, ui, stripe, captureLater, allowedCountry: buyerCountry });
   if (opened.ok) return { ok: true, url: opened.url };
   // The session could not be made: nothing was paid and nothing will be, so the order waiting for it is cancelled and its stock goes back.
   await cancelUnpaidOrder(shop.storeId, order.orderId, opened.problem === "host_payments_off" ? "the host cannot take payments" : "stripe session could not be created");

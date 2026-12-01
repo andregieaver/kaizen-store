@@ -839,7 +839,7 @@ export const nb: Messages = {
     label: "Et annet land",
   },
   cartCountryClosed: (country: string) => `Butikken selger ikke lenger til ${country}, så denne handlekurven kan ikke bestilles.`,
-  cartInternationalSoon: "Bestilling fra den internasjonale butikken åpner snart. Handler du fra et av disse landene? Bestill i landets egen butikk:",
+  cartInternational: { label: "Ditt land", use: "Bruk", help: "Prisen inkluderer ditt lands mva.: velg det for å gå til kassen.", otherStores: "I et av disse landene? Bestill der:" },
   cartGoHome: (home: string) => `Gå til butikken for ${home}`,
   testNotice: "Testmodus: ingen ekte betalinger. Betal med testkortet 4242 4242 4242 4242.",
   checkoutTitle: "Kasse",
