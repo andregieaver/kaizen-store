@@ -48,7 +48,7 @@ export type ClassifyInput = {
   /** The invoice's VAT kind (`standard`, `reverse_charge` or `ioss`); a credit note takes its invoice's. */
   vatKind: string;
   buyerType: string;
-  /** The delivery country (`orders.market_code`). */
+  /** The country whose VAT the sale carries (D926): the order's `vat_country`, the buyer's in the international market, else its market. */
   market: string;
   marketInEu: boolean;
   /** Line kinds of the invoice: physical = goods or gift, download, service = service or booking. A fee follows the rest of the order. */

@@ -537,3 +537,16 @@ describe("the worked example of docs/wave-1c-reports.md 2.5, from real documents
     expect(vat.byCurrency[0]).toMatchObject({ currency: "DKK", creditVatMinor: Number(credit.tax_minor), creditNetMinor: Number(credit.net_minor) });
   });
 });
+
+describe("commerce.tax_document_groups(): the international market (D926 step 5)", () => {
+  it("reports a sale in it under the country whose VAT it carries, the buyer's, with that country's standard rate", async () => {
+    const shop = await createInvoiceStore(db, "tr-international");
+    await db.query("insert into commerce.markets (store_id, code, currency, default_locale, locales, active) values ($1, 'XI', 'EUR', 'en-GB', '{en-GB}', true)", [shop]);
+    const day = await today(shop);
+    await placeOrder(db, shop, { market: "XI", currency: "EUR", vatCountry: "DE", lines: [{ sku: "XI-1", unit: 4900, rate: 0.19, delivery: "digital" }], dispatchCountry: "NO" });
+    const groups = await groupsOf(shop, await plusDays(day, -1), await plusDays(day, 2));
+    expect(groups.map((g) => g.marketCode)).toEqual(["DE"]);
+    expect(groups[0]).toMatchObject({ marketInEu: true, currency: "EUR", rate: 0.19, grossMinor: 4900 });
+    expect(groups[0].standardRate).toBe(Number(await scalar<string>(db, "select commerce.vat_rate('DE', 'standard')::text")));
+  });
+});
