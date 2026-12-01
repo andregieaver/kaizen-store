@@ -21,6 +21,9 @@ overrides:
   # eslint and typescript-estree hold minimatch 3 and 10, both under GHSA-g3hv-75wg-m249 (fixed only in 11.0.1); the lint runs on 11
   # (checked 1 November 2026: `pnpm lint` passes, still reports a warning and still honours its ignores). Dev only: lint globs.
   minimatch: "^11.0.3"
+  # @vercel/functions > @vercel/oidc > @vercel/cli-exec > execa 5 holds cross-spawn 7.0.6, under GHSA-ghv9-86vm-4v8m (critical, command
+  # injection on Windows; fixed in 7.1.0, same major). We run on Linux, but the audit gates every migration's release (ci-red #88).
+  cross-spawn: "^7.1.0"
 # Next.js's router loads a page in full when its request for the page fails, and Safari's engine cancels that request as the visitor
 # leaves, so the visitor was taken to that page and not where they asked (D423); the patch waits instead. Applied to whichever Next.js
 # is installed, so its updates go on as before; where a new Next.js changes the lines it patches, pnpm refuses the install, and the
