@@ -28,10 +28,15 @@ builder. Steps are ticked here as they land, with the date and commit.
 | `/integrations` | `integrations` | hero; integrations explorer (filter chips by category, cards with a coloured monogram, "Mobile app" badge, capabilities list); call-out | cards' filter chips and monograms |
 | `/use-cases` | `use-cases` | hero; five use-case cards linking on; call-out | cards with a link |
 | `/use-cases/{the-entrepreneur,the-family,the-community,the-organiser,the-biohacker}` | `use-cases/…` | hero (two columns, illustration); pains (four cards); solutions band (five or six rows with eyebrow, H3, text, check list, illustration); a day in the life (timeline); roadmap (status badges); quote; call-out | cards' badges, illustrations |
-| `/families` (added to Life 30 November 2026, after the import) | `families` | hero (two columns, the family's home as an app preview); three cards leading to the sections; four rows in a band (calendar, wall, shopping list, challenges), each with eyebrow, H2, text, ticks and an app preview, alternating; the assistant beside a chat; three numbered steps and the link to the family's story; questions (FAQ component); call-out | none: the pictures are app preview parts (rows in each person's tone, a box per person on the wall, the list with its prices, budget and shops, the challenge card as a chat) |
+| `/families` (added to Life 30 November 2026, after the import) | `families` | hero; three cards to the sections; four rows in a band; the assistant; three steps; questions; call-out (below the table) | none: app preview parts (below the table) |
 | `/blog`, `/blog/{slug}` | the store's blog and 38 articles | Flow's blog listing; each article with its picture, author (Hermes) and the AI disclosure | none |
 | `/privacy`, `/terms`, `/support`, `/accessibility`, `/account-deletion` | pages of those slugs | rich text from `legal.json` (account deletion is English only in Life) | none |
 | 404 | the store's not-found page | `common.notFound` | none |
+
+`/families` in full: a hero in two columns with the family's home as an app preview; three cards leading to the sections; four rows in a
+band (calendar, wall, shopping list, challenges), each with eyebrow, H2, text, ticks and an app preview, alternating; the assistant beside
+a chat; three numbered steps and the link to the family's story; questions (FAQ component); a call-out. Its pictures are app preview parts:
+rows in each person's tone, a box per person on the wall, the list with its prices, budget and shops, the challenge card as a chat.
 
 Header: logo, Features, Use cases, Integrations, Pricing, Blog, About, languages, Sign in (to the app), "Get started". Footer: name and
 tagline, the ten links of Life's footer, cookie settings, copyright. Both are header/footer pages of `site` and `menu` parts.
