@@ -1,9 +1,9 @@
-# A bridge from inRiver: the owner's product information, kept in step (D925 proposed)
+# A bridge from inRiver: the owner's product information, kept in step (D925)
 
 The owner (1 December 2026): store owners with an external PIM need to map its fields to Kaizena Flow's product data; "focus primarily
 on a seamless bridge between Flow and inRiver." inRiver is the PIM most used by the Nordic and North European brands we sell to
-(Swedish, now part of Syndigo [3P]). This file plans that bridge. **It is a plan only: nothing here is built.** Section 12 holds the
-questions only the owner can settle, section 13 the spikes before code.
+(Swedish, now part of Syndigo [3P]). This file plans that bridge. **Being built: the mapping engine (step 2, `src/lib/field-mapping.ts`).** Section 12 holds the
+owner's decisions, section 13 the spikes before code.
 
 Diagram: `docs/pim-inriver.svg`.
 
@@ -289,7 +289,16 @@ whom to ask; the store checkup can say *14 products waiting in inRiver for a pic
 
 1. **Spikes** S1 to S4 with an inRiver sandbox (decision 1).
 2. **The mapping engine**, pure, with its tests: targets from `productColumns()`, conversions, `value_map` over CVLs, variant axes,
-   ownership. Shared with D451 step 2.
+   ownership. Shared with D451 step 2. **Built 1 December 2026** (`src/lib/field-mapping.ts`, `field-mapping.test.ts`, which runs its
+   rows through the real `planImport()`): `checkMapping()`, `mapProducts()`, `proposeMapping()` with `COLUMN_ALIASES`,
+   `matchLocales()`, `targetChoices()` and `parseModelAnswer()` for the model's closed question, `mappingSchema` for the stored
+   mapping. Two choices made while building it:
+   - **Batches by the columns a product leaves out.** A column present with a blank cell clears the product's value, so a field the
+     store owns, an owner's *Keep my version*, a language the source doesn't carry for that product, and a value code can't read all
+     leave the column out of that product's rows. Products that leave out the same columns share a batch (`MappedBatch`, `create` or
+     `update`), each its own run of the import.
+   - **Problems are the engine's own codes** (`MAPPING_PROBLEMS`, ids only, never a value), not the import's findings: their sentences
+     come with the screens of step 3.
 3. **Connect and read**: the key, the host, the model, channels, the proposal on the screen. Writes nothing to products.
 4. **The first copy**: `pim_links`, neutral rows through the import's check and apply, drafts, picture de-duplication, matching an
    existing catalogue (6.5). The job's source `inriver` (a value of `data_jobs_format`, or a column of its own; decided in the step).
@@ -303,13 +312,16 @@ whom to ask; the store checkup can say *14 products waiting in inRiver for a pic
 
 ## 12. Decisions for the owner
 
-1. **Join inRiver's partner programme** (recommended) to get the REST reference and a sandbox. Without it S1 relies on a pilot
-   customer's environment.
-2. **New products arrive as drafts** (recommended), or *published when complete* by default.
-3. **Prices stay the store's** (recommended: most inRiver customers keep prices in their ERP), or the bridge may own prices when the
-   owner maps a price field (always with its market and VAT meaning).
-4. **What leaves the channel waits for the owner** (recommended), or is archived automatically.
-5. **Write-back** (8): later (recommended), or in the first version.
+Settled by the owner on 1 December 2026 ("go with your recommendations"):
+
+1. **Join inRiver's partner programme**, for the REST reference and a sandbox (S1). An action for the owner.
+2. **New products arrive as drafts.** *Publish when complete* stays a switch under Customise, off.
+3. **Prices stay the store's.** The proposal never maps a price; Lisa may map one, always with its market and VAT meaning.
+4. **What leaves the channel waits for the owner**; *Archive automatically* stays a switch, off.
+5. **Write-back (8) comes later**, not in the first version.
+
+Still open:
+
 6. **A pilot store** with a real inRiver: which customer, if any, is waiting for this.
 
 ## 13. Spikes before code
