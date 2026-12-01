@@ -165,9 +165,10 @@ describe("the mapping", () => {
     expect(await getInriverConnection(storeId)).toMatchObject({ state: "mapped", mapping });
     expect((await lastAudit(storeId)).action).toBe("integration.inriver_mapping_saved");
 
-    // Shown again, the kept mapping comes back checked, not a new proposal.
+    // Shown again, the kept mapping comes back checked, with what it leaves, not a new proposal.
     const again = await proposeInriverMapping(storeId, ctx, { fetch: fake.fetch });
-    expect(again.ok && again.value.proposal).toBeNull();
+    expect(again.ok && again.value.mapping).toEqual(mapping);
+    expect(again.ok && again.value.proposal?.prices).toEqual(["ItemPrice"]);
   });
 });
 

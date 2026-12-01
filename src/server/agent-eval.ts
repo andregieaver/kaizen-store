@@ -19,6 +19,7 @@ import {
 import { embedTools, storeTools } from "@/lib/chat";
 import { cleanGuideReply, guideTools } from "@/lib/docs-guide";
 import { MODERATION_OPTIONS } from "@/lib/content-moderation";
+import { MAPPING_OPTIONS } from "@/lib/field-mapping-ai";
 import { BRIEF_OPTIONS, REWORK_OPTIONS, type ReworkFacts } from "@/lib/dream-factory";
 import type { ChatTurn } from "@/lib/legal-writer";
 import { ASSISTANT_SKILLS } from "@/lib/assistant-skills";
@@ -46,6 +47,8 @@ import {
   guidePromptVersion,
   legalPromptVersion,
   moderationPromptVersion,
+  fixedPimMessages,
+  pimPromptVersion,
   promptHash,
   type PromptVersions,
 } from "./prompt-versions";
@@ -69,6 +72,7 @@ export function promptVersions(): PromptVersions {
     dream: dreamPromptVersion(),
     guide: guidePromptVersion(),
     rework: reworkPromptVersion(),
+    pim: pimPromptVersion(),
   };
 }
 
@@ -180,6 +184,7 @@ async function runCase(model: EvalModel, testCase: AgentEvalCase): Promise<Agent
   }
   if (testCase.agent === "dream") return { answer: await model.write(fixedBriefMessages(testCase.says), BRIEF_OPTIONS), calls: [] };
   if (testCase.agent === "rework") return { answer: await model.write(fixedReworkMessages(testCase.says, testCase.script.facts as ReworkFacts), REWORK_OPTIONS), calls: [] };
+  if (testCase.agent === "pim") return { answer: await model.write(fixedPimMessages(testCase.script as Parameters<typeof fixedPimMessages>[0]), MAPPING_OPTIONS), calls: [] };
   const wanted: ToolArea[] = [];
   const ownTools = testCase.agent === "guide" ? guideTools() : testCase.widget ? embedTools() : storeTools(true);
   // Kaizena Flow's own manager (D854): the platform's prompt and every tool it is given, with no areas to load.

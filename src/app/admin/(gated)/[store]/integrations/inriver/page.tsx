@@ -66,7 +66,7 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
     }
     if (!problem && (!needChannel || channels.length === 0)) {
       ctx = await csvContextFor(store, await getEditorContext(store));
-      const proposed = await proposeInriverMapping(store.id, ctx);
+      const proposed = await proposeInriverMapping(store.id, ctx, {}, current.account.id);
       if (proposed.ok) read = proposed.value;
       else problem = proposed.failure.key;
     }
@@ -195,6 +195,7 @@ export default async function InriverPage({ params }: PageProps<"/admin/[store]/
                 <RowLead title={sourceOf(row.source)} />
                 <RowText>
                   {targetWords(w, row.target)} <span aria-hidden>✓</span>
+                  {row.placedBy === "model" && <span className="ml-2 text-xs text-muted">{w.byModel}</span>}
                 </RowText>
               </ListRow>
             ))}

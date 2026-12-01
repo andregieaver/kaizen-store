@@ -109,6 +109,8 @@ export type MappingRow = {
   target: Target;
   convert?: readonly Conversion[];
   owner: Owner;
+  /** Set when the model placed the field (the closed question), so the screen can say so; a person's choice leaves it out. */
+  placedBy?: "model";
 };
 
 export type Mapping = {
@@ -153,6 +155,7 @@ export const mappingSchema = z.object({
         target: targetSchema,
         convert: z.array(conversionSchema).max(6).optional(),
         owner: ownerSchema,
+        placedBy: z.literal("model").optional(),
       }),
     )
     .max(500),
@@ -839,10 +842,14 @@ export const COLUMN_ALIASES: Readonly<Record<string, readonly string[]>> = {
 const PRICE_NAMES = ["price", "pris", "preis", "prix", "precio", "prezzo", "prijs", "cena", "listprice", "rrp", "msrp", "supplierprice", "costprice", "innpris", "utpris", "veiledendepris"];
 const ENTITY_PREFIXES = ["product", "item", "variant", "article", "artikel", "sku"];
 
+/** Whether a field is a price by its id or label (`ItemPrice`, *Veiledende pris*): never proposed, and never asked of the model. */
+export const looksLikePrice = (field: SourceField): boolean =>
+  namesOf(field).some((n) => PRICE_NAMES.includes(n) || PRICE_NAMES.some((p) => n.endsWith(p) && n.length - p.length <= 6));
+
 export type Proposal = {
   rows: MappingRow[];
-  /** How each mapped field was placed (`name`: by its id or label, `choices`: a variant field that tells variants apart). */
-  how: Record<string, "name" | "choices">;
+  /** How each mapped field was placed (`name`: by its id or label, `choices`: a variant field that tells variants apart, `model`: by the model). */
+  how: Record<string, "name" | "choices" | "model">;
   /** Fields code could not place, for the model's closed question (or a person). */
   left: string[];
   /** Fields that look like a price: shown as *not used* until a person maps one with its market and VAT meaning. */
@@ -925,7 +932,7 @@ export function proposeMapping(input: {
   for (const f of input.fields) {
     if (placed.has(f.id)) continue;
     const names = namesOf(f);
-    if (names.some((n) => PRICE_NAMES.includes(n) || PRICE_NAMES.some((p) => n.endsWith(p) && n.length - p.length <= 6))) {
+    if (looksLikePrice(f)) {
       prices.push(f.id);
       continue;
     }

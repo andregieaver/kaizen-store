@@ -4,11 +4,15 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { checkMapping, mappingFromChoices, mappingSchema, proposeMapping, type FieldChoice, type Mapping, type MappingProblem, type Owner, type Proposal, type SourceField, type SourceProduct } from "@/lib/field-mapping";
+import { checkMapping, looksLikePrice, mappingFromChoices, mappingSchema, proposeMapping, targetChoices, type FieldChoice, type Mapping, type MappingProblem, type Owner, type Proposal, type SourceField, type SourceProduct } from "@/lib/field-mapping";
 import { CORE_TYPES, fieldsOf, INRIVER_HOSTS, keyHint, linkLeadsTo, linksTo, localesOf, modelFits, nameOf, productOf, readHost, readPastedKey, SAMPLE_PRODUCTS, type InriverEntity, type InriverEntityType } from "@/lib/inriver";
 import type { ProductCsvContext } from "@/lib/product-csv";
+import { INRIVER_WORDS } from "@/lib/admin-words/inriver";
+import { MAPPING_OPTIONS, askedFields, mappingMessages, placeAnswers, readMappingReply } from "@/lib/field-mapping-ai";
+import { targetIdWords } from "@/lib/inriver-words";
 import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
+import { AiError, aiFor, completeText } from "./ai";
 import { audit } from "./auth";
 import { encryptionKey } from "./encryption-key";
 import { entityTypes, fetchEntities, idsOfType, type InriverCredential, type InriverDeps, type InriverFailure, type InriverResult } from "./inriver-client";
@@ -143,7 +147,7 @@ export async function connectInriver(accountId: string, storeId: string, pasted:
       channel_id = case when ${sameHost} then pim_connections.channel_id else null end,
       channel_name = case when ${sameHost} then pim_connections.channel_name else '' end,
       mapping = case when ${sameHost} then pim_connections.mapping else null end,
-      state = case when ${sameHost} and pim_connections.mapping is not null then 'mapped' else 'setup' end,
+      state = case when ${sameHost} and pim_connections.state <> 'setup' and pim_connections.mapping is not null then 'mapped' else 'setup' end,
       problem = null, connected_by = excluded.connected_by, updated_at = now()
   `);
   await audit(accountId, storeId, before ? "integration.inriver_key_replaced" : "integration.inriver_connected", { host: found.cred.host, sameHost });
@@ -305,16 +309,58 @@ export type ProposalResult = {
  * The mapping to show: the kept one checked against the model as it is now, or a new one proposed by code from the sample. `ctx` is the
  * product file's context of the store (`csvContextFor()`), which the page has.
  */
-export async function proposeInriverMapping(storeId: string, ctx: ProductCsvContext, deps: InriverDeps = {}): Promise<InriverResult<ProposalResult>> {
+export async function proposeInriverMapping(storeId: string, ctx: ProductCsvContext, deps: InriverDeps = {}, accountId: string | null = null): Promise<InriverResult<ProposalResult>> {
   const sample = await readInriverSample(storeId, deps);
   if (!sample.ok) return sample;
   const connection = await getInriverConnection(storeId);
   if (!connection) return { ok: false, failure: { class: "auth", key: "no_connection", status: null } };
+  const fields = sample.value.fields;
   if (connection.mapping) {
-    return { ok: true, value: { sample: sample.value, mapping: connection.mapping, proposal: null, problems: checkMapping(connection.mapping, sample.value.fields, ctx) } };
+    return { ok: true, value: { sample: sample.value, mapping: connection.mapping, proposal: proposalOf(connection.mapping, fields), problems: checkMapping(connection.mapping, fields, ctx) } };
   }
-  const { mapping, proposal } = proposeMapping({ fields: sample.value.fields, ctx, sourceLocales: sample.value.sourceLocales, samples: sample.value.products });
-  return { ok: true, value: { sample: sample.value, mapping, proposal, problems: checkMapping(mapping, sample.value.fields, ctx) } };
+  const proposed = proposeMapping({ fields, ctx, sourceLocales: sample.value.sourceLocales, samples: sample.value.products });
+  // What code could not place goes to the model's closed question once; the proposal is then kept as a draft (state `setup`), so the
+  // page shows it again without asking the model again, and nothing is copied until the owner presses Looks right.
+  const placed = proposed.proposal.left.length > 0 ? await placeWithModel(storeId, accountId, proposed.mapping, proposed.proposal.left, sample.value, ctx) : proposed.mapping;
+  await db().execute(sql`
+    update commerce.pim_connections set mapping = ${JSON.stringify(placed)}::jsonb, updated_at = now()
+     where store_id = ${storeId}::uuid and source = 'inriver' and mapping is null and state = 'setup'
+  `);
+  return { ok: true, value: { sample: sample.value, mapping: placed, proposal: proposalOf(placed, fields), problems: checkMapping(placed, fields, ctx) } };
+}
+
+/** What a mapping leaves: the fields with no place (prices apart, which the store keeps), and how each placed one was placed. */
+function proposalOf(mapping: Mapping, fields: readonly SourceField[]): Proposal {
+  const placed = new Set(mapping.rows.flatMap((r) => (typeof r.source === "string" ? [r.source] : r.source)));
+  const open = fields.filter((f) => !placed.has(f.id));
+  return {
+    rows: [...mapping.rows],
+    how: Object.fromEntries(mapping.rows.filter((r) => r.placedBy === "model" && typeof r.source === "string").map((r) => [r.source as string, "model" as const])),
+    left: open.filter((f) => !looksLikePrice(f)).map((f) => f.id),
+    prices: open.filter(looksLikePrice).map((f) => f.id),
+  };
+}
+
+/**
+ * The model's closed question (`src/lib/field-mapping-ai.ts`) for the fields code left, through the store's AI (`aiFor()`: its own provider,
+ * else the platform's within the plan's limit). With no AI, a refusal or an answer outside the list, the mapping stays as code made it.
+ */
+async function placeWithModel(storeId: string, accountId: string | null, mapping: Mapping, left: readonly string[], sample: InriverSample, ctx: ProductCsvContext): Promise<Mapping> {
+  const connection = await aiFor(storeId, { feature: "pim_mapping", accountId });
+  if (!connection?.textModel) return mapping;
+  const asked = askedFields(sample.fields, sample.products, left.filter((id) => !looksLikePrice(sample.fields.find((f) => f.id === id)!)));
+  if (asked.length === 0) return mapping;
+  const places = targetChoices(ctx)
+    .filter((id) => id !== "new_field")
+    .map((id) => ({ id, words: targetIdWords(INRIVER_WORDS.en, id) }));
+  try {
+    const reply = await completeText(connection, mappingMessages(asked, places), MAPPING_OPTIONS);
+    return placeAnswers(mapping, readMappingReply(reply.text, asked, places), sample.fields, ctx).mapping;
+  } catch (error) {
+    if (!(error instanceof AiError)) throw error;
+    log("warn", "inriver.model_refused", { storeId, status: error.status ?? null });
+    return mapping;
+  }
 }
 
 export type SaveProblem = "no_connection" | "not_a_mapping" | "mapping_problems" | "unreachable";

@@ -70,6 +70,7 @@ export const inriverEn = {
   languages: "in {languages}",
   readTitle: "We read it like this",
   readLead: "Shown with your first products. Nothing is brought yet.",
+  byModel: "placed by AI: check it",
   targets: {
     "text:title": "Product name",
     "text:description": "Description",

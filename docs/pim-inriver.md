@@ -309,8 +309,12 @@ whom to ask; the store checkup can say *14 products waiting in inRiver for a pic
    and Norwegian (`admin-messages/inriver.*.ts`), the row under *Products* on the Integrations list, and
    `e2e/signed-in/inriver.spec.ts`. **Every field** (Lisa, under Customise) is built too: each inRiver field's place in the store
    and who keeps it up to date, pictures and categories by their owner or not read, a price only there and on the store's VAT basis
-   (`mappingFromChoices()`, `saveInriverChoices()`, the same check as *Looks right*); conversions follow the place chosen. Still to
-   come in step 3: the model's question for the fields code cannot place, which ships with its prompt's eval run.
+   (`mappingFromChoices()`, `saveInriverChoices()`, the same check as *Looks right*); conversions follow the place chosen. **The
+   model's question** is built too (`src/lib/field-mapping-ai.ts`): the fields code left (prices apart) are asked of the store's AI
+   (`aiFor()`, feature `pim_mapping`) once, with masked samples, `UNTRUSTED_TEXT` and the closed list; an answer outside the list is
+   refused whole, and a place is kept only while the mapping still passes (`placeAnswers()`), marked *placed by AI: check it*. The
+   proposal is then kept as a draft (state `setup`), so the page never asks again and nothing is copied before *Looks right*. Prompt
+   `pim` in `promptVersions()`, eval case `pim-fields`; the recording is behind until the next run on Platform → AI.
 4. **The first copy**: `pim_links`, neutral rows through the import's check and apply, drafts, picture de-duplication, matching an
    existing catalogue (6.5). The job's source `inriver` (a value of `data_jobs_format`, or a column of its own; decided in the step).
    **Built 1 December 2026** (`src/lib/inriver-copy.ts`, `src/server/inriver-copy.ts`, `commerce.pim_links` and `pim_connections.copy`):

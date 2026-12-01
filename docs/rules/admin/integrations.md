@@ -762,7 +762,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   passes against the model and the store as they are, and a sync writes products only through the product import (D165, step 4), never a
   writer of its own; a store-owned field, a kept version, a language the source lacks or a value code cannot read leaves its column out
   (`MappedBatch`). The model's question for what code cannot place (`targetChoices()`, `parseModelAnswer()`) ships with its prompt's
-  `UNTRUSTED_TEXT`, a version and an eval case. *Bring my products* (`src/server/inriver-copy.ts`, the only writer of
+  `UNTRUSTED_TEXT`, a version (`pim`) and an eval case (`pim-fields`); it is asked once per connection, and the proposal is kept as a
+  draft in `setup`, so a page load never asks again. *Bring my products* (`src/server/inriver-copy.ts`, the only writer of
   `pim_connections.copy` and `commerce.pim_links`) writes no product itself: each batch is the import's own file, registered, checked and
   applied one at a time as the owner, new products as drafts, moved on by the page's ticks under a lease; a link records which store
   product each PIM product became, a product deleted in the store keeps its link with no product and is never brought back. The scheduled

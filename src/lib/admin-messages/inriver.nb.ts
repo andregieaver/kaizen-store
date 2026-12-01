@@ -65,6 +65,7 @@ export const inriverNb: InriverMessages = {
   languages: "på {languages}",
   readTitle: "Slik leser vi dem",
   readLead: "Vist med de første produktene dine. Ingenting er hentet ennå.",
+  byModel: "plassert av KI: sjekk det",
   targets: {
     "text:title": "Produktnavn",
     "text:description": "Beskrivelse",

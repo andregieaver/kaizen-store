@@ -52,6 +52,7 @@ export const AI_FEATURES = {
   ui_translation: "Interface translation",
   product_writer: "Product writer",
   product_taxonomy: "Product categories",
+  pim_mapping: "Placing a PIM's fields",
   marketing_email: "Marketing emails",
   social_posts: "Social posts",
   social_adviser: "Social media adviser",

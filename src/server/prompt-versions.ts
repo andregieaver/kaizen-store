@@ -6,6 +6,7 @@ import { systemPrompt } from "@/lib/chat";
 import { SCREENING_SYSTEM, screeningPrompt, TRIAGE_SYSTEM, triagePrompt, type Listing } from "@/lib/content-moderation";
 import { guideSystemPrompt } from "@/lib/docs-guide";
 import { briefPrompt, reworkPrompt, reworkPromptInput, type ReworkFacts } from "@/lib/dream-factory";
+import { mappingMessages, type AskedField, type Place } from "@/lib/field-mapping-ai";
 import { assembleLegalFacts } from "@/lib/legal-facts";
 import { jurisdictionsFor } from "@/lib/legal-sources";
 import { starterFactWords } from "@/lib/legal-starters";
@@ -24,7 +25,7 @@ import { factSheet, planLegalPage, writerMessages, writerSettings } from "@/lib/
  * words name that assistant.
  */
 
-export type PromptAgent = "chat" | "manager" | "legal" | "moderation" | "dream" | "guide" | "rework";
+export type PromptAgent = "chat" | "manager" | "legal" | "moderation" | "dream" | "guide" | "rework" | "pim";
 export type PromptVersions = Record<PromptAgent, string>;
 
 /** A version: the first twelve hex digits of the text's SHA-256. */
@@ -163,3 +164,16 @@ export function fixedReworkMessages(says: string, facts: ReworkFacts): { role: "
 
 /** The rework plan's version: its system prompt, which takes no inputs. */
 export const reworkPromptVersion = (): string => once("rework", () => reworkPrompt());
+
+/** The PIM mapper's closed question (D925) for the case's fields and places. */
+export function fixedPimMessages(script: { fields: AskedField[]; places: Place[] }): { role: "system" | "user"; content: string }[] {
+  return mappingMessages(script.fields, script.places);
+}
+
+/** The PIM mapper's version: its system prompt and the framing of one fixed field and place. */
+export const pimPromptVersion = (): string =>
+  once("pim", () =>
+    fixedPimMessages({ fields: [{ id: "EvalField", name: "Eval field", level: "product", type: "text", samples: ["Eval sample"] }], places: [{ id: "none", words: "Not used" }] })
+      .map((m) => m.content)
+      .join("\n"),
+  );
