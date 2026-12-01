@@ -113,6 +113,8 @@ export type LineSpec = {
 
 export type OrderSpec = {
   market?: string;
+  /** The country whose VAT the order carries when it is not the market's (D926: the buyer's, in the international market). */
+  vatCountry?: string;
   currency?: string;
   locale?: string;
   email?: string;
@@ -280,8 +282,8 @@ export async function placeOrder(db: Db, store: string, spec: OrderSpec): Promis
     `insert into commerce.orders (store_id, number, market_code, currency, locale, email, status, subtotal_minor, shipping_minor, discount_minor, tax_minor, total_minor,
        billing_address, shipping_address, company_name, organisation_number, balance_minor, member_discount_minor, member_label, campaign_discount_minor, campaign_label,
        credit_minor, referral_discount_minor, discount_code, vat_kind, vat_relief_minor, shipping_tax_rate, vat_treatment, delivery, host_id, copied_from,
-       staff_discount_minor, staff_discount_label)
-     values ($1, $2, $3, $4, $5, $6, $31::commerce.order_status, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27::jsonb, $28::jsonb, $29, $30, $32, $33)
+       staff_discount_minor, staff_discount_label, vat_country)
+     values ($1, $2, $3, $4, $5, $6, $31::commerce.order_status, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27::jsonb, $28::jsonb, $29, $30, $32, $33, $34)
      returning id`,
     [
       store, number, market, currency, spec.locale ?? (market === "NO" ? "nb-NO" : market === "SE" ? "sv-SE" : market === "DK" ? "da-DK" : market === "DE" ? "de-DE" : "en-IE"),
@@ -293,6 +295,7 @@ export async function placeOrder(db: Db, store: string, spec: OrderSpec): Promis
       sum("bonus"), sum("referral"), spec.discountCode ?? null, spec.vatKind ?? "standard", relief, shippingRate, treatment ? JSON.stringify(treatment) : null,
       spec.deliveryLabel ? JSON.stringify({ label: spec.deliveryLabel }) : null, hostId, copiedFrom, spec.copied ? "paid" : "pending_payment",
       sum("staff"), sum("staff") > 0 ? (spec.staffLabel ?? "Staff discount") : null,
+      spec.vatCountry ?? null,
     ],
   );
   const lineIds: string[] = [];
