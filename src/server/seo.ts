@@ -15,7 +15,7 @@ import { STORES_TAG, pagesTag } from "@/lib/cache-tags";
 import { t } from "@/lib/i18n";
 import { languageChoices, localizationOf } from "@/lib/localization";
 import { LEGAL_ROLES } from "@/lib/legal-roles";
-import { inView, offeredMarkets, shown, toMarket, type Market } from "@/lib/markets";
+import { inView, offeredMarkets, shown, toMarket, type Market, hreflangOf, isInternational } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
 import { marketOrigin, marketPath, marketUrl, storeBase, storeDomain, storeFileUrl, storeSiteUrl } from "@/lib/paths";
 import { agentEndpoint, agentProfileUrl } from "@/lib/shopping-agents";
@@ -58,7 +58,6 @@ import { getOpenStore, type Store, storeTag } from "./stores";
 import { termsTag } from "./taxonomy";
 import { OFFERED } from "./product-conditions";
 import { siteStoreCached } from "./site-store";
-import { hreflangOf, isInternational } from "@/lib/international";
 
 type Row = Record<string, unknown>;
 

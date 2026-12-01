@@ -3,11 +3,10 @@ import "server-only";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 import type { DescribeContext } from "@/lib/order-rules";
 import { formatMoney } from "@/lib/money";
-import { mainCurrency } from "@/lib/markets";
+import { mainCurrency, regionName } from "@/lib/markets";
 import { NOTIFICATIONS_WORDS } from "@/lib/admin-words/notifications";
 import type { Store } from "@/server/stores";
 import { listProductChoices } from "@/server/discounts";
-import { regionName } from "@/lib/international";
 
 /**
  * What the automation pages need to write a rule's sentence and fill its editor: the main currency, the store's countries and products (wave 3, D238);

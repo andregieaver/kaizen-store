@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isInternational } from "@/lib/international";
+import { isInternational } from "@/lib/markets";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";

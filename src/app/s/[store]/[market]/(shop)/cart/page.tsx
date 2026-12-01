@@ -5,14 +5,13 @@ import { Suspense } from "react";
 import { PayRouteGuard } from "@/components/pay-route-guard";
 import { RolePage } from "@/components/role-page";
 import { t } from "@/lib/i18n";
-import type { Market } from "@/lib/markets";
+import { type Market, isInternational, regionName } from "@/lib/markets";
 import { marketHome } from "@/lib/paths";
 import { countryOffered, marketMoved, resolveAfterSaleShop, resolveShop, sellingPageOr404 } from "@/server/shop";
 import type { Store } from "@/server/stores";
 
 import { CartContents } from "./cart-contents";
 import { cartParts } from "./cart-parts";
-import { isInternational, regionName } from "@/lib/international";
 
 type Props = PageProps<"/s/[store]/[market]/cart">;
 

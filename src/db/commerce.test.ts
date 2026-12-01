@@ -132,7 +132,8 @@ async function createAccount(email: string): Promise<string> {
 describe("reference data", () => {
   it("has every EU member state and Norway", async () => {
     const { rows } = await db.query<{ code: string; eu: boolean }>(
-      "select code, commerce.is_eu_country(code) as eu from commerce.countries order by code",
+      // Real countries: the international market's code (D926) is no country.
+      "select code, commerce.is_eu_country(code) as eu from commerce.countries where code <> 'XI' order by code",
     );
     expect(rows).toHaveLength(28);
     expect(rows.filter((c) => c.eu)).toHaveLength(27);
@@ -1012,7 +1013,8 @@ describe("product safety publishing check", () => {
       { code: "SE", eu: true, eea: true },
     ]);
     // The countries sold to say the same as the classification (VAT reads `in_eu`).
-    const { rows: differ } = await db.query("select c.code from commerce.countries c left join commerce.country_memberships m on m.code = c.code where m.code is null or m.eu <> c.in_eu");
+    // The international market's code (D926) is no country and has no membership.
+    const { rows: differ } = await db.query("select c.code from commerce.countries c left join commerce.country_memberships m on m.code = c.code where c.code <> 'XI' and (m.code is null or m.eu <> c.in_eu)");
     expect(differ).toEqual([]);
   });
 

@@ -3,7 +3,7 @@ import { after, connection } from "next/server";
 import { hintCountry } from "@/lib/country-hint";
 import { isBot } from "@/lib/experiments";
 import { t } from "@/lib/i18n";
-import type { Market } from "@/lib/markets";
+import { type Market, regionName } from "@/lib/markets";
 import { marketLink, marketPath } from "@/lib/paths";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
@@ -14,7 +14,6 @@ import { lockedOut } from "@/server/private-mode";
 import { resolveShop } from "@/server/shop";
 import type { Store } from "@/server/stores";
 import { savedProductIds } from "@/server/wishlists";
-import { regionName } from "@/lib/international";
 
 /**
  * What is this visitor's own on a store page (bloat review step 2.4): `?store=&market=` answers the cart's count, the saved products

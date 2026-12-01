@@ -57,7 +57,7 @@ import { jobReport } from "./cache-events";
 import type { RedFlag } from "@/lib/register-facts";
 import { orgNumberSql } from "./register-sql";
 import { col, typedRow } from "./typed-rows";
-import { regionName } from "@/lib/international";
+import { regionName } from "@/lib/markets";
 
 type Row = Record<string, unknown>;
 

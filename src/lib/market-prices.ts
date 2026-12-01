@@ -1,5 +1,5 @@
 import { EURO_RATE, type Rates } from "./currency";
-import { isInternational } from "./international";
+import { isInternational } from "./markets";
 import { minorUnitDigits } from "./money";
 
 /**

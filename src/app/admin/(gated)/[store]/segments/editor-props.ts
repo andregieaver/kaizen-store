@@ -1,7 +1,7 @@
 import "server-only";
 
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
-import { mainCurrency } from "@/lib/markets";
+import { mainCurrency, regionName } from "@/lib/markets";
 import { minorUnitDigits } from "@/lib/money";
 import type { ConditionOffer } from "@/lib/segments";
 import { featureOn } from "@/lib/store-features";
@@ -13,7 +13,6 @@ import { marketingFields } from "@/server/segment-facts";
 import { viewsKept } from "@/server/flows";
 import type { Store } from "@/server/stores";
 import { dealsOn } from "@/lib/extensions";
-import { regionName } from "@/lib/international";
 
 /**
  * What the rule builder chooses from: the store's own groups, tags, countries and languages (named in the admin's language), its products and

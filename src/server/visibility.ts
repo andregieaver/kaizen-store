@@ -7,7 +7,7 @@ import { db } from "@/db/client";
 import { PLATFORM_TIME_ZONE } from "@/lib/admin-date";
 import { withoutVat } from "@/lib/b2b";
 import { cartSubtotal } from "@/lib/cart";
-import { mainCurrency } from "@/lib/markets";
+import { mainCurrency, regionName } from "@/lib/markets";
 import type { PageRow } from "@/lib/page-content";
 import { keepRuleIds, mapShows, pageRuleIds, showFacts, type Fact, type RuleIdKind, type Show, type VisibilityChoices, type VisitorFacts } from "@/lib/visibility";
 
@@ -23,7 +23,6 @@ import { perRequest } from "./request-memo";
 import { uuidList } from "./sql-arrays";
 import { marketIn } from "./shop";
 import { getOpenStore, type Store } from "./stores";
-import { regionName } from "@/lib/international";
 
 type Row = Record<string, unknown>;
 

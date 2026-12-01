@@ -52,7 +52,7 @@ import { listCarriers } from "./shipping-carriers";
 import { getShippingSetup, saveShippingMethod } from "./shipping-methods";
 import { currentStore, storeTag, type Store } from "./stores";
 import { chargeDueThemePurchases } from "./theme-prices";
-import { regionName } from "@/lib/international";
+import { regionName } from "@/lib/markets";
 
 type Row = Record<string, unknown>;
 

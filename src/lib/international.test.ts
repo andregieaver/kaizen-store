@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { INTERNATIONAL, hreflangOf, internationalName, isInternational, regionName } from "./international";
-import { toMarket } from "./markets";
+import { INTERNATIONAL, hreflangOf, internationalName, isInternational, regionName, toMarket } from "./markets";
 
 describe("the international market (D926)", () => {
   it("is the code XI, whatever its case or padding", () => {

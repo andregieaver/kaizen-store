@@ -100,7 +100,7 @@ import { DraftOffer, useLeaveGuard } from "./leave-guard";
 import { useBrowserDraft } from "./use-browser-draft";
 import { ShareButton } from "./share-links";
 import { TextStylesProvider, useTextStylesState } from "./text-styles";
-import { regionName } from "@/lib/international";
+import { regionName } from "@/lib/markets";
 
 const input = "min-h-10 w-full rounded-md border border-line bg-card px-3 text-sm font-normal";
 const label = "flex flex-col gap-1 text-sm font-medium";

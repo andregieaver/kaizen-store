@@ -136,8 +136,9 @@ describe("the seeded rates", () => {
 
   it("has a standard rate for every country, equal to the country's own", async () => {
     const missing = await rows(
+      // Real countries: the international market's code (D926) has no VAT of its own.
       `select c.code from commerce.countries c
-        where not exists (select 1 from commerce.vat_rates r where r.country_code = c.code and r.category = 'standard' and r.valid_to is null)`,
+        where c.code <> 'XI' and not exists (select 1 from commerce.vat_rates r where r.country_code = c.code and r.category = 'standard' and r.valid_to is null)`,
     );
     expect(missing).toEqual([]);
     const different = await rows(

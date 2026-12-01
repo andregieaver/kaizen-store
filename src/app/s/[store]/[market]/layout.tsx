@@ -21,7 +21,7 @@ import { StoreThemeStyles } from "@/components/store-theme";
 import { buyerScript } from "@/lib/b2b";
 import { t } from "@/lib/i18n";
 import { languageChoices } from "@/lib/localization";
-import { inView } from "@/lib/markets";
+import { inView, hreflangOf } from "@/lib/markets";
 import { looksLikeMarket } from "@/lib/redirect-path";
 import { houseLanguageAlternates } from "@/lib/house-alternates";
 import { adminOrigin, marketHome, marketMetaPath, marketOrigin, storeHome } from "@/lib/paths";
@@ -40,7 +40,6 @@ import { MarketExtras } from "./extras";
 import { legacyLocation } from "./legacy-redirect";
 
 import "../../../globals.css";
-import { hreflangOf } from "@/lib/international";
 
 type Props = LayoutProps<"/s/[store]/[market]">;
 

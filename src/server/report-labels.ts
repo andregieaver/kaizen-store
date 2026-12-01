@@ -13,7 +13,7 @@ import type { DimensionKey } from "@/lib/report-catalogue";
 import { CUSTOM_KEY, NONE_KEY, OTHER_KEY, REST_KEY, type ReportResult } from "./report-query";
 import { col, typedRows } from "./typed-rows";
 import type { Store } from "./stores";
-import { regionName } from "@/lib/international";
+import { regionName } from "@/lib/markets";
 
 /**
  * The words for a report's rows (wave 8 unit A, D345): a product's or variant's name in the store's main language, a term's name, a

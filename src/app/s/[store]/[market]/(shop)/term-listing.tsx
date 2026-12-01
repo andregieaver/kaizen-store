@@ -9,8 +9,7 @@ import { RolePage } from "@/components/role-page";
 import { groupsToShow } from "@/lib/field-parts";
 import { t } from "@/lib/i18n";
 import { languageChoices } from "@/lib/localization";
-import type { Market } from "@/lib/markets";
-import { inView } from "@/lib/markets";
+import { type Market, inView, hreflangOf } from "@/lib/markets";
 import { marketMetaPath, marketPath } from "@/lib/paths";
 import { termMetaDescription, termMetaTitle, termShare } from "@/lib/term-seo";
 import { descriptionSummary, termsIn, termTextFor } from "@/lib/term-texts";
@@ -30,7 +29,6 @@ import { libraryAlts } from "@/server/media-alts";
 import type { LibraryAlt } from "@/lib/page-images";
 
 import { termParts } from "./term-parts";
-import { hreflangOf } from "@/lib/international";
 
 /**
  * A store's products in one category (with its subcategories) or with one

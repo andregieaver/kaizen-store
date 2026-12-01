@@ -5,14 +5,13 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import { readDb } from "@/db/client";
 import { storeZoneOf } from "@/lib/dates";
-import { INTERNATIONAL, internationalName } from "@/lib/international";
+import { INTERNATIONAL, internationalName, type Market } from "@/lib/markets";
 import { isAccountsMode, type AccountsMode } from "@/lib/customer-accounts";
 import { isContactMode, type CheckoutContactSettings } from "@/lib/checkout-contact";
 import { parseStoreAudience, type StoreAudience } from "@/lib/b2b";
 import { effectiveAudience } from "@/lib/store-audience";
 import type { StoreCurrency } from "@/lib/currency";
 import type { Localization } from "@/lib/localization";
-import type { Market } from "@/lib/markets";
 import { isTermsMode, type TermsMode } from "@/lib/checkout-terms";
 import { isLegalRole, type LegalRole } from "@/lib/legal-roles";
 import { isPageRole, type PageRole } from "@/lib/page-role-copy";

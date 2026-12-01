@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isInternational } from "@/lib/international";
+import { isInternational, isNative, shown, type Market } from "@/lib/markets";
 import { randomBytes } from "node:crypto";
 
 import { sql, type SQL } from "drizzle-orm";
@@ -15,7 +15,6 @@ import { formatBookingTime } from "@/lib/booking-slots";
 import { companyRequired, parseProductAudience, parseStoreAudience } from "@/lib/b2b";
 import { CHECKOUT_MINUTES, lineWithdrawal, vatIncluded } from "@/lib/checkout";
 import { answersByField, cleanAnswers, NO_RULES, todayInZone } from "@/lib/checkout-rules";
-import { isNative, shown, type Market } from "@/lib/markets";
 import { quantityProblem, ruleForKind } from "@/lib/quantity-rules";
 import { marketPath, storeOrigin } from "@/lib/paths";
 import { shownOptions, t } from "@/lib/i18n";

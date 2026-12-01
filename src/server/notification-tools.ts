@@ -3,7 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { mainCurrency } from "@/lib/markets";
+import { mainCurrency, regionName } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
 import { NOTIFICATION_IDS } from "@/lib/notifications";
 import { deliveredByWords, outcomeWords, RULE_RUNS_MAX, shapeNotification, shapeParcel, shapeRule } from "@/lib/notification-tools";
@@ -16,7 +16,6 @@ import { OwnerToolError } from "./owner-tool-error";
 import { listRules, ruleLog } from "./order-rules";
 import { parcelTrackingFor } from "./shipment-tracking";
 import type { Store } from "./stores";
-import { regionName } from "@/lib/international";
 
 type Row = Record<string, unknown>;
 
