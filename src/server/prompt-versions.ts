@@ -6,7 +6,7 @@ import { systemPrompt } from "@/lib/chat";
 import { SCREENING_SYSTEM, screeningPrompt, TRIAGE_SYSTEM, triagePrompt, type Listing } from "@/lib/content-moderation";
 import { guideSystemPrompt } from "@/lib/docs-guide";
 import { briefPrompt, reworkPrompt, reworkPromptInput, type ReworkFacts } from "@/lib/dream-factory";
-import { mappingMessages, type AskedField, type Place } from "@/lib/field-mapping-ai";
+import { mappingMessages, type AskedField, type Place } from "@/lib/field-mapping-prompt";
 import { assembleLegalFacts } from "@/lib/legal-facts";
 import { jurisdictionsFor } from "@/lib/legal-sources";
 import { starterFactWords } from "@/lib/legal-starters";

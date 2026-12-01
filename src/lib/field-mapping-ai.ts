@@ -7,19 +7,15 @@
  */
 import { checkMapping, conversionsFor, parseModelAnswer, parseTargetId, type Mapping, type SourceField, type SourceProduct, type SourceValue } from "./field-mapping";
 import type { ProductCsvContext } from "./product-csv";
-import { UNTRUSTED_TEXT } from "./prompt-safety";
+import { MAPPING_OPTIONS, mappingMessages, type AskedField, type Place } from "./field-mapping-prompt";
 import { parseModelJson } from "./query-understanding";
 
-/** How the question is asked: a short answer, at a low effort; the server and the eval use the same. */
-export const MAPPING_OPTIONS = { maxTokens: 1500, reasoningEffort: "low" as const, timeoutMs: 45_000 };
+export { MAPPING_OPTIONS, mappingMessages, type AskedField, type Place };
 
 /** Samples per field, their length, and the most fields one question asks about. */
 export const SAMPLES_PER_FIELD = 3;
 export const SAMPLE_MAX = 80;
 export const FIELDS_PER_QUESTION = 60;
-
-export type AskedField = { id: string; name: string; level: "product" | "variant"; type: string; samples: string[] };
-export type Place = { id: string; words: string };
 
 /** A sample as the model may see it: an email or a phone number as its shape, at most `SAMPLE_MAX` characters. */
 export function maskSample(text: string): string {
@@ -46,21 +42,6 @@ export function askedFields(fields: readonly SourceField[], products: readonly S
       const name = typeof f.label === "string" ? f.label : (f.label.en ?? Object.values(f.label)[0] ?? f.id);
       return [{ id: f.id, name: maskSample(name), level: f.level, type: f.type, samples: [...new Set(values(f).map(maskSample))].slice(0, SAMPLES_PER_FIELD) }];
     });
-}
-
-const SYSTEM = [
-  "You place the fields of a product information system into a web shop's product data.",
-  "For each field you are given, choose the one place in the list where its values belong, or \"none\" when no place fits. A field may only go to a place whose meaning matches its name and its samples. Never place two fields in the same place unless it is \"option\" (a choice between variants, such as colour or size) or \"none\".",
-  "Choose only ids from the list. There is no place for a price: a price field is \"none\".",
-  'Answer with JSON only: {"answers":[{"field":"<field id>","target":"<place id>"}]}, one answer for each field.',
-].join("\n");
-
-/** The question: the places and the fields as data in the user's message. */
-export function mappingMessages(asked: readonly AskedField[], places: readonly Place[]): { role: "system" | "user"; content: string }[] {
-  return [
-    { role: "system", content: `${SYSTEM}\n${UNTRUSTED_TEXT}` },
-    { role: "user", content: JSON.stringify({ places, fields: asked }) },
-  ];
 }
 
 /** The model's reply read: for each field asked about, one place from the list, or nothing when the reply is not an answer. */

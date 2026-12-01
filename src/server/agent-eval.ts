@@ -19,7 +19,7 @@ import {
 import { embedTools, storeTools } from "@/lib/chat";
 import { cleanGuideReply, guideTools } from "@/lib/docs-guide";
 import { MODERATION_OPTIONS } from "@/lib/content-moderation";
-import { MAPPING_OPTIONS } from "@/lib/field-mapping-ai";
+import { MAPPING_OPTIONS } from "@/lib/field-mapping-prompt";
 import { BRIEF_OPTIONS, REWORK_OPTIONS, type ReworkFacts } from "@/lib/dream-factory";
 import type { ChatTurn } from "@/lib/legal-writer";
 import { ASSISTANT_SKILLS } from "@/lib/assistant-skills";
