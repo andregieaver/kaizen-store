@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" font-family="system-ui, sans-serif" font-size="14">
+  <rect width="980" height="470" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c98a1b"/></marker>
+  </defs>
+  <text x="24" y="34" font-size="18" font-weight="600" fill="#1a1a1a">A bridge from inRiver (D925): one data path, the import does the writing</text>
+
+  <!-- inRiver -->
+  <rect x="24" y="64" width="220" height="300" rx="12" fill="#f4f6fa" stroke="#7a8599" stroke-width="1.5"/>
+  <text x="134" y="90" text-anchor="middle" font-weight="600" fill="#1a1a1a">The owner's inRiver</text>
+  <g font-size="12" fill="#1a1a1a">
+    <rect x="44" y="104" width="180" height="40" rx="8" fill="#fff" stroke="#7a8599"/>
+    <text x="134" y="122" text-anchor="middle" font-weight="600">Channel "Webshop EU"</text>
+    <text x="134" y="137" text-anchor="middle" fill="#555">ChannelNodes → categories</text>
+    <rect x="44" y="154" width="180" height="40" rx="8" fill="#fff" stroke="#7a8599"/>
+    <text x="134" y="172" text-anchor="middle" font-weight="600">Product</text>
+    <text x="134" y="187" text-anchor="middle" fill="#555">texts per language, CVLs</text>
+    <rect x="44" y="204" width="180" height="40" rx="8" fill="#fff" stroke="#7a8599"/>
+    <text x="134" y="222" text-anchor="middle" font-weight="600">Item</text>
+    <text x="134" y="237" text-anchor="middle" fill="#555">SKU, EAN, colour, size</text>
+    <rect x="44" y="254" width="180" height="40" rx="8" fill="#fff" stroke="#7a8599"/>
+    <text x="134" y="272" text-anchor="middle" font-weight="600">Resource</text>
+    <text x="134" y="287" text-anchor="middle" fill="#555">pictures, image configs</text>
+    <rect x="44" y="310" width="180" height="40" rx="8" fill="#fff7e6" stroke="#c98a1b" stroke-dasharray="4 3"/>
+    <text x="134" y="328" text-anchor="middle" font-weight="600">Our extension (later)</text>
+    <text x="134" y="343" text-anchor="middle" fill="#555">sends changed ids only</text>
+  </g>
+
+  <!-- arrows from inRiver -->
+  <g stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M244 180H318"/>
+  </g>
+  <text x="281" y="170" text-anchor="middle" font-size="11" fill="#555">REST</text>
+  <text x="281" y="198" text-anchor="middle" font-size="11" fill="#555">read only</text>
+  <path d="M224 330C290 330 300 260 318 250" stroke="#c98a1b" stroke-width="1.5" fill="none" stroke-dasharray="4 3" marker-end="url(#b)"/>
+  <text x="281" y="378" text-anchor="middle" font-size="11" fill="#c98a1b">nudge (later)</text>
+
+  <!-- the bridge -->
+  <rect x="320" y="64" width="300" height="300" rx="12" fill="#f3f1ff" stroke="#6b5bd6" stroke-width="1.5"/>
+  <text x="470" y="90" text-anchor="middle" font-weight="600" fill="#1a1a1a">The bridge (Kaizena Flow)</text>
+  <g font-size="12" fill="#1a1a1a">
+    <rect x="340" y="104" width="260" height="46" rx="8" fill="#fff" stroke="#6b5bd6"/>
+    <text x="470" y="123" text-anchor="middle" font-weight="600">Read: first copy · every 15 min</text>
+    <text x="470" y="140" text-anchor="middle" fill="#555">changes since the cursor, or a hash sweep</text>
+    <rect x="340" y="160" width="260" height="62" rx="8" fill="#fff" stroke="#6b5bd6"/>
+    <text x="470" y="179" text-anchor="middle" font-weight="600">The mapping (code applies it)</text>
+    <text x="470" y="196" text-anchor="middle" fill="#555">field → target · conversion · owner</text>
+    <text x="470" y="212" text-anchor="middle" fill="#555">code first, then the model for the rest</text>
+    <rect x="340" y="232" width="260" height="46" rx="8" fill="#fff" stroke="#6b5bd6"/>
+    <text x="470" y="251" text-anchor="middle" font-weight="600">pim_links</text>
+    <text x="470" y="268" text-anchor="middle" fill="#555">entity id → product, variant, picture, hash</text>
+    <rect x="340" y="288" width="260" height="62" rx="8" fill="#fff" stroke="#6b5bd6"/>
+    <text x="470" y="307" text-anchor="middle" font-weight="600">Neutral rows</text>
+    <text x="470" y="324" text-anchor="middle" fill="#555">only fields inRiver owns</text>
+    <text x="470" y="340" text-anchor="middle" fill="#555">handle and variant_id from pim_links</text>
+  </g>
+  <g stroke="#6b5bd6" stroke-width="1.2" fill="none" marker-end="url(#a)">
+    <path d="M470 150V160"/><path d="M470 222V232"/><path d="M470 278V288"/>
+  </g>
+
+  <!-- to the import -->
+  <g stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M620 319H690"/>
+  </g>
+
+  <!-- the store -->
+  <rect x="692" y="64" width="264" height="300" rx="12" fill="#e8f6ec" stroke="#2f8a4b" stroke-width="1.5"/>
+  <text x="824" y="90" text-anchor="middle" font-weight="600" fill="#1a1a1a">The store (built today)</text>
+  <g font-size="12" fill="#1a1a1a">
+    <rect x="712" y="104" width="224" height="62" rx="8" fill="#fff" stroke="#2f8a4b"/>
+    <text x="824" y="123" text-anchor="middle" font-weight="600">Products, as drafts first</text>
+    <text x="824" y="140" text-anchor="middle" fill="#555">inRiver's fields shown locked</text>
+    <text x="824" y="156" text-anchor="middle" fill="#555">prices, stock, status stay the store's</text>
+    <rect x="712" y="176" width="224" height="46" rx="8" fill="#fff" stroke="#2f8a4b"/>
+    <text x="824" y="195" text-anchor="middle" font-weight="600">product.updated webhooks</text>
+    <text x="824" y="212" text-anchor="middle" fill="#555">the store's own integrations follow</text>
+    <rect x="712" y="288" width="224" height="62" rx="8" fill="#fff" stroke="#2f8a4b"/>
+    <text x="824" y="307" text-anchor="middle" font-weight="600">The product import (D165)</text>
+    <text x="824" y="324" text-anchor="middle" fill="#555">check → findings → apply</text>
+    <text x="824" y="340" text-anchor="middle" fill="#555">saveProduct(), never deletes</text>
+  </g>
+  <g stroke="#2f8a4b" stroke-width="1.2" fill="none" marker-end="url(#a)">
+    <path d="M936 319H946V135H938"/>
+  </g>
+  <path d="M824 222V232" stroke="none"/>
+
+  <!-- footer -->
+  <g font-size="12" fill="#1a1a1a">
+    <rect x="24" y="386" width="932" height="62" rx="10" fill="#fafafa" stroke="#ccc"/>
+    <text x="40" y="408"><tspan font-weight="600">Homer:</tspan> paste one key → "We found your webshop channel" → <tspan font-weight="600">Bring my products</tspan> → kept in step, the card speaks only when needed.</text>
+    <text x="40" y="430"><tspan font-weight="600">Lisa (Customise):</tspan> every field's target, conversion and owner · languages · channel or filter · interval · publish and archive rules · each sync's changes.</text>
+  </g>
+</svg>
