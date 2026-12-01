@@ -49,7 +49,12 @@ export default async function CartPage({ params, searchParams }: Props) {
       <PayRouteGuard store={store.slug} />
       <RolePage store={store} market={market} ab={shop.ab} role="cart" route={{ part: "cart", query: searchParams }} storePart={cartParts}>
         <h1 className="mb-6 text-3xl font-heading tracking-tight">{m.cart}</h1>
-        {isInternational(market.code) && <InternationalCountry store={store} market={market} />}
+        {isInternational(market.code) && (
+          // Reads the cart's cookie, so it streams like the cart's lines below it.
+          <Suspense fallback={null}>
+            <InternationalCountry store={store} market={market} />
+          </Suspense>
+        )}
         {/* The placeholder holds a screen's height: React shows a streamed part at most every 300 ms, and a short placeholder put the
             footer on screen meanwhile, where its links were fetched ahead and then jumped away as the lines came (CI run 44529582895:
             the money path's cart at 21 router requests, six of them for the footer's three links; 15 without them). */}
@@ -104,7 +109,7 @@ async function InternationalCountry({ store, market }: { store: Store; market: M
       <form action={vatCountryAction.bind(null, store.slug, market.slug)} className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-col gap-1">
           <span className="font-medium">{w.label}</span>
-          <select name="country" defaultValue={chosen ?? ""} required className="min-h-11 rounded-md border border-border bg-background px-3">
+          <select key={chosen ?? ""} name="country" defaultValue={chosen ?? ""} required className="min-h-11 rounded-md border border-border bg-background px-3">
             <option value="" disabled>
               —
             </option>

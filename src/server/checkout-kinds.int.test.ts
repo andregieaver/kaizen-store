@@ -4854,7 +4854,7 @@ describe("the international market (D926)", () => {
       let cart = await getCart(shop());
       expect(cart.currency).toBe("EUR");
       expect(cart.lines[0].unitPriceMinor).toBe(4900);
-      expect((await cartSummary(shop(), cart)).blocked).toBe(true);
+      expect(await cartSummary(shop(), cart)).toMatchObject({ blocked: false, needsCountry: true });
       expect(await startNow()).toMatchObject({ ok: false, problem: "unavailable" });
 
       // The store's own countries are not offered (their buyers order there), nor the international code; another country is.
@@ -4877,7 +4877,7 @@ describe("the international market (D926)", () => {
       expect(cart.lines[0].vatRate).toBe(Number(rate.r));
       expect(cart.lines[0].unitPriceMinor).toBe(4900);
       const summary = await cartSummary(shop(), cart);
-      expect(summary.blocked).toBe(false);
+      expect(summary).toMatchObject({ blocked: false, needsCountry: false });
       expect(await startNow()).toMatchObject({ ok: true });
       const open = (await getOpenCheckout(storeId, xiCart))!;
       const [order] = await db().execute<Row>(sql`

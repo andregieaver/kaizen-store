@@ -125,6 +125,7 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
   const expressable =
     expressFits(cart.lines) &&
     !summary.blocked &&
+    !summary.needsCountry &&
     !summary.giftCards.coverAll &&
     // A wallet pays something: never offered for a basket that costs nothing (D913).
     !summary.nothingDue &&

@@ -313,8 +313,9 @@ export async function cartSummary(
   return {
     payable,
     /** Something stops the checkout: a line's own problem, DDP chosen for a basket with no duty estimate (D343), or a checkout rule's refusal (D357). */
-    // The international market (D926) checks out once the buyer has chosen their country, whose VAT the price carries.
-    blocked: linesBlocked || customs.blocked || rules.refusal !== null || (isInternational(market.code) && !cart.vatCountry),
+    blocked: linesBlocked || customs.blocked || rules.refusal !== null,
+    /** The international market (D926) checks out once the buyer has chosen their country, whose VAT the price carries; the cart asks it. */
+    needsCountry: isInternational(market.code) && !cart.vatCountry,
     /** A checkout rule refuses this basket (D357): the owner's words, in the cart's language; null when none does. */
     refusal: rules.refusal?.message ?? null,
     checkout,

@@ -704,7 +704,7 @@ function checkoutAction({ store, market, m, view }: Draw) {
         <CheckoutButton
           store={store.slug}
           market={market.slug}
-          disabled={blocked}
+          disabled={blocked || summary.needsCountry}
           labels={checkoutLabels(m, atVenueOnly ? m.booking.confirmBooking : undefined, market.lang)}
           contact={
             atVenueOnly
