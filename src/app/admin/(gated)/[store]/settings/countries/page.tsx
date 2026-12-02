@@ -38,7 +38,8 @@ export default async function CountriesPage({ params }: PageProps<"/admin/[store
   const several = featureOn(store, "countries");
   const lang = adminLangOf(current.account.adminLocale);
   // With several countries, International (D926) is one more choice: it sells beside a country, never alone.
-  const countries = several ? await listMarketChoices(ADMIN_LANG_FACTS[lang].locale) : await listCountries();
+  // Not for Kaizena Flow's own store (D926 step 6): it bills businesses through the platform and keeps its addresses.
+  const countries = several && !store.house ? await listMarketChoices(ADMIN_LANG_FACTS[lang].locale) : await listCountries();
   const nameOf = (code: string) => countries.find((c) => c.code === code)?.name ?? code;
   const [home, ...others] = store.keptMarkets;
   const all = SETTINGS_WORDS[lang];

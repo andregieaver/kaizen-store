@@ -192,6 +192,7 @@ export const settingsEn = {
       "Several countries is switched off under Settings, Features: choose one country, or switch it on first.": "Several countries is switched off under Settings, Features: choose one country, or switch it on first.",
       "Nothing changed.": "Nothing changed.",
       "Unknown country.": "Unknown country.",
+      "Kaizena Flow's own store bills businesses through the platform, in every currency already: it has no international market.": "Kaizena Flow's own store bills businesses through the platform, in every currency already: it has no international market.",
       "International sells beside a country: choose the country your store is in too.": "International sells beside a country: choose the country your store is in too.",
     } as Record<string, string>,
   },

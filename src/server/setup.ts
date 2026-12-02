@@ -147,6 +147,8 @@ export async function setMarkets(
   if (codes.length === 0) return { ok: false, problems: ["Choose at least one country."] };
   // The international market (D926) is never a store's home: its own country is (VAT, the company, the home market).
   if (codes.every(isInternational)) return { ok: false, problems: [INTERNATIONAL_ALONE] };
+  // Kaizena Flow's own store (D926 step 6) bills businesses through the platform, not shoppers through its checkout, and keeps its addresses.
+  if (store.house && codes.some(isInternational)) return { ok: false, problems: [INTERNATIONAL_HOUSE] };
   if (!featureOn(store, "countries")) {
     if (codes.length > 1) return { ok: false, problems: ["Several countries is switched off under Settings, Features: choose one country, or switch it on first."] };
     if (codes[0] === store.keptMarkets[0]?.code) return { ok: true, note: "Nothing changed." };
@@ -175,6 +177,9 @@ export async function setMarkets(
   await audit(account.id, store.id, "store.markets_updated", { active: codes });
   return { ok: true };
 }
+
+/** Why Kaizena Flow's own store has no international market (D926 step 6). */
+export const INTERNATIONAL_HOUSE = "Kaizena Flow's own store bills businesses through the platform, in every currency already: it has no international market.";
 
 /** Why the international market cannot be a store's only one (D926). */
 export const INTERNATIONAL_ALONE = "International sells beside a country: choose the country your store is in too.";

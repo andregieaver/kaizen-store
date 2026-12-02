@@ -27,7 +27,7 @@ const { changeLine, getCart, readCartId } = await import("./cart");
 const { cartSummary } = await import("./cart-summary");
 const { placeOrder } = await import("./checkout");
 const { listPublicStores } = await import("./seo");
-const { INTERNATIONAL_ALONE, setMarkets } = await import("./setup");
+const { INTERNATIONAL_ALONE, INTERNATIONAL_HOUSE, setMarkets } = await import("./setup");
 const { createDraft } = await import("./draft-orders");
 const { saveCampaign, getCampaign } = await import("./campaigns");
 const { staffActor } = await import("./order-actor");
@@ -233,6 +233,14 @@ describe("a new store's countries, languages and currencies (D178)", () => {
   it("never takes the international market as the store's only one (D926)", async () => {
     const before = await kept();
     expect(await setMarkets(await owner(), ["XI"])).toEqual({ ok: false, problems: [INTERNATIONAL_ALONE] });
+    expect(await kept()).toEqual(before);
+  });
+
+  it("never gives Kaizena Flow's own store an international market (D926 step 6): it bills businesses through the platform", async () => {
+    const before = await kept();
+    const member = await owner();
+    const house = { ...member, store: { ...member.store, house: true, features: [...member.store.features, "countries"] } } as typeof member;
+    expect(await setMarkets(house, ["NO", "XI"])).toEqual({ ok: false, problems: [INTERNATIONAL_HOUSE] });
     expect(await kept()).toEqual(before);
   });
 });

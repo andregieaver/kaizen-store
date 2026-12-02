@@ -378,6 +378,7 @@ export const settingsNb: SettingsMessages = {
       "Several countries is switched off under Settings, Features: choose one country, or switch it on first.": "Flere land er slått av under Innstillinger, Funksjoner: velg ett land, eller slå det på først.",
       "Nothing changed.": "Ingenting ble endret.",
       "Unknown country.": "Ukjent land.",
+      "Kaizena Flow's own store bills businesses through the platform, in every currency already: it has no international market.": "Kaizena Flows egen butikk fakturerer bedrifter gjennom plattformen, allerede i alle valutaer: den har ikke noe internasjonalt marked.",
       "International sells beside a country: choose the country your store is in too.": "Internasjonalt selges ved siden av et land: velg også landet butikken din er i.",
     },
   },
