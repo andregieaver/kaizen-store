@@ -2711,7 +2711,8 @@ export const storeBilling = commerce.table(
       sql`${t.saleFeeBpsOverride} is null or ${t.saleFeeBpsOverride} between 0 and 2000`,
     ),
     index("store_billing_plan_idx").on(t.planId),
-    index("store_billing_price_idx").on(t.priceId),
+    /** Covers `store_billing_price_plan_fk` (price_id, plan_id), the composite key the custom migration adds (D748 E4); it serves reads by price_id too. */
+    index("store_billing_price_plan_idx").on(t.priceId, t.planId),
     index("store_billing_platform_discount_idx").on(t.platformDiscountId),
     index("store_billing_updated_by_idx").on(t.updatedBy),
   ],
@@ -2759,7 +2760,8 @@ export const organisationBilling = commerce.table(
     check("organisation_billing_extras_cap", sql`${t.extrasCapMinor} is null or ${t.extrasCapMinor} >= 0`),
     check("organisation_billing_fee_range", sql`${t.saleFeeBpsOverride} is null or ${t.saleFeeBpsOverride} between 0 and 2000`),
     index("organisation_billing_plan_idx").on(t.planId),
-    index("organisation_billing_price_idx").on(t.priceId),
+    /** Covers `organisation_billing_price_plan_fk` (price_id, plan_id) (D748 E4); it serves reads by price_id too. */
+    index("organisation_billing_price_plan_idx").on(t.priceId, t.planId),
     index("organisation_billing_platform_discount_idx").on(t.platformDiscountId),
     index("organisation_billing_updated_by_idx").on(t.updatedBy),
   ],
@@ -5928,6 +5930,8 @@ export const subscriptions = commerce.table(
     // A subscription in the international market (D926) names the country whose VAT it carries.
     check("subscriptions_international_vat_country", sql`${t.marketCode} <> 'XI' or ${t.vatCountry} is not null`),
     index("subscriptions_app_ref_idx").on(t.storeId, t.appId, t.appRef).where(sql`${t.appRef} is not null`),
+    /** Removing a store app (ON DELETE SET NULL) finds its subscriptions by app_id (D922). */
+    index("subscriptions_app_idx").on(t.appId).where(sql`${t.appId} is not null`),
     check("subscriptions_app_ref", sql`${t.appRef} is null or char_length(${t.appRef}) between 1 and 200`),
     unique("subscriptions_store_id_key").on(t.storeId, t.id),
     customerRef("subscriptions_customer_fk", t),
@@ -16887,6 +16891,7 @@ export const accountEmailChanges = commerce
     (t) => [
       unique("account_email_changes_account_key").on(t.accountId),
       unique("account_email_changes_token_key").on(t.tokenHash),
+      index("account_email_changes_requested_by_idx").on(t.requestedBy),
       check("account_email_changes_token", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
       check("account_email_changes_email", sql`${t.newEmail} = lower(btrim(${t.newEmail})) and length(${t.newEmail}) between 3 and 254 and ${t.newEmail} ~ '^[^@[:space:]]+@[^@[:space:]]+$'`),
       check("account_email_changes_times", sql`${t.expiresAt} > ${t.createdAt} and (${t.usedAt} is null or ${t.usedAt} >= ${t.createdAt})`),
@@ -21958,6 +21963,7 @@ export const storeApps = commerce.table(
   (t) => [
     index("store_apps_store_idx").on(t.storeId),
     index("store_apps_token_idx").on(t.tokenId),
+    index("store_apps_created_by_idx").on(t.createdBy),
     check("store_apps_name", sql`char_length(${t.name}) between 1 and 80`),
     check("store_apps_url", sql`${t.appUrl} ~ '^https://[a-z0-9.-]+(:[0-9]+)?$'`),
     check("store_apps_paths", sql`cardinality(${t.appPaths}) <= 20`),
@@ -21977,7 +21983,9 @@ export const planApps = commerce.table(
       .references(() => storeApps.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
   },
-  (t) => [unique("plan_apps_product_app_key").on(t.productId, t.appId), index("plan_apps_app_idx").on(t.appId), index("plan_apps_store_idx").on(t.storeId)],
+  // The primary key keeps the unique constraint's name: the migration turns its index into the key (`using index`), so
+  // `on conflict on constraint plan_apps_product_app_key` (store-apps.ts) still names it.
+  (t) => [primaryKey({ name: "plan_apps_product_app_key", columns: [t.productId, t.appId] }), index("plan_apps_app_idx").on(t.appId), index("plan_apps_store_idx").on(t.storeId)],
 ).enableRLS();
 
 /**

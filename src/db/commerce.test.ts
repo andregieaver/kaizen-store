@@ -9196,3 +9196,23 @@ describe("Guide's record and the person's choice (D909)", () => {
     await expect(db.query("update commerce.accounts set guide_off = '{toast}' where id = $1", [id])).rejects.toThrow(/accounts_guide_off/);
   });
 });
+
+describe("covering indexes and plan_apps' key (incident 147850cb, psi-followups D922, D748 E4, D836)", () => {
+  it("covers the foreign keys the advisors listed and gives plan_apps a primary key under its old name", async () => {
+    const rows = await db.query<{ indexname: string }>(
+      `select indexname from pg_indexes where schemaname = 'commerce' and indexname in
+        ('subscriptions_app_idx', 'store_apps_created_by_idx', 'store_billing_price_plan_idx', 'organisation_billing_price_plan_idx', 'account_email_changes_requested_by_idx')`,
+    );
+    expect(rows.rows.map((r) => r.indexname).sort()).toEqual([
+      "account_email_changes_requested_by_idx",
+      "organisation_billing_price_plan_idx",
+      "store_apps_created_by_idx",
+      "store_billing_price_plan_idx",
+      "subscriptions_app_idx",
+    ]);
+    const key = await one<{ contype: string; def: string }>(
+      "select c.contype, pg_get_constraintdef(c.oid) as def from pg_constraint c join pg_class t on t.oid = c.conrelid where t.relname = 'plan_apps' and c.conname = 'plan_apps_product_app_key'",
+    );
+    expect(key).toEqual({ contype: "p", def: "PRIMARY KEY (product_id, app_id)" });
+  });
+});
