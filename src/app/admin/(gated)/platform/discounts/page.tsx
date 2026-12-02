@@ -121,6 +121,8 @@ export default async function PlatformDiscountsPage({ searchParams }: PageProps<
                         </span>
                       )}
                       {platformDiscountSummary(d, money, BILLING_WORDS[adminLangOf(account.adminLocale)].discount)}
+                      {/* Monthly or yearly plans only (D927). */}
+                      {d.intervals?.length === 1 && ` · ${d.intervals[0] === "month" ? t.plans.perMonth : t.plans.perYear}`}
                       {d.syncedModes.length > 0 ? fillWords(w.inStripe, { modes: d.syncedModes.join(", ") }) : w.notInStripe}
                       {d.syncError && <span className="block text-danger-text">{d.syncError}</span>}
                     </>
@@ -153,7 +155,7 @@ export default async function PlatformDiscountsPage({ searchParams }: PageProps<
         <div className="flex flex-col gap-4 px-6 pb-6">
           {draft && !draft.campaign && offerKey && <p role="status" className="text-sm text-ink-2">{fillWords(w.filledFrom, { title: w.offers[offerKey].title })}</p>}
           <ActionForm action={createPlatformDiscountAction} className="flex flex-col gap-4" replaceOnSuccess>
-            <PlatformDiscountFields discount={null} currencies={currencies} w={t.discountFields} draft={draft && !draft.campaign ? draft : null} />
+            <PlatformDiscountFields discount={null} currencies={currencies} w={t.discountFields} intervalWords={{ month: t.plans.perMonth, year: t.plans.perYear }} draft={draft && !draft.campaign ? draft : null} />
             <SubmitButton>{w.make}</SubmitButton>
           </ActionForm>
         </div>
@@ -164,7 +166,7 @@ export default async function PlatformDiscountsPage({ searchParams }: PageProps<
         <div className="flex flex-col gap-4 px-6 pb-6">
           <p className="text-sm text-ink-2">{w.campaignDescription}</p>
           <ActionForm action={createPlatformDiscountAction} className="flex flex-col gap-4" replaceOnSuccess>
-            <PlatformDiscountFields discount={null} currencies={currencies} w={t.discountFields} campaign plans={offered} draft={draft?.campaign ? draft : null} />
+            <PlatformDiscountFields discount={null} currencies={currencies} w={t.discountFields} intervalWords={{ month: t.plans.perMonth, year: t.plans.perYear }} campaign plans={offered} draft={draft?.campaign ? draft : null} />
             <SubmitButton>{w.makeCampaign}</SubmitButton>
           </ActionForm>
         </div>

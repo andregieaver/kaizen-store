@@ -44,6 +44,7 @@ export default async function PlatformDiscountPage({ params }: PageProps<"/admin
             discount={discount}
             currencies={currencies}
             w={t.discountFields}
+            intervalWords={{ month: t.plans.perMonth, year: t.plans.perYear }}
             plans={plans.filter((plan) => plan.active).map((plan) => ({ id: plan.id, name: plan.name }))}
           />
           <SubmitButton>{w.save}</SubmitButton>

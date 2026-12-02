@@ -1,6 +1,6 @@
 {
-  "id": "c7a79776-e038-4159-aca0-49f1339e212f",
-  "prevId": "8d1d98eb-6faa-4c5c-be14-9b6937ae132f",
+  "id": "f209d91d-b852-487f-be2c-db5d31e5e0a0",
+  "prevId": "c7a79776-e038-4159-aca0-49f1339e212f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -66911,6 +66911,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::uuid[]"
+        },
+        "intervals": {
+          "name": "intervals",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
         }
       },
       "indexes": {
@@ -66958,6 +66965,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "platform_discount_codes_intervals": {
+          "name": "platform_discount_codes_intervals",
+          "value": "\"commerce\".\"platform_discount_codes\".\"intervals\" <@ array['month', 'year']::text[]"
+        },
         "platform_discount_codes_campaign": {
           "name": "platform_discount_codes_campaign",
           "value": "(\"commerce\".\"platform_discount_codes\".\"campaign_name\" is null and \"commerce\".\"platform_discount_codes\".\"starts_at\" is null and cardinality(\"commerce\".\"platform_discount_codes\".\"plan_ids\") = 0)\n        or (char_length(\"commerce\".\"platform_discount_codes\".\"campaign_name\") between 1 and 60 and \"commerce\".\"platform_discount_codes\".\"starts_at\" is not null and \"commerce\".\"platform_discount_codes\".\"expires_at\" is not null and \"commerce\".\"platform_discount_codes\".\"starts_at\" < \"commerce\".\"platform_discount_codes\".\"expires_at\")"

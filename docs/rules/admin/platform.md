@@ -594,8 +594,8 @@ under *What the router fetches ahead*.
 ## Timed plan prices (C5, D524, `src/lib/plan-campaigns.ts`, `src/server/platform-discounts.ts`)
 
 - **Timed plan prices (C5, D524, `src/lib/plan-campaigns.ts`, `src/server/platform-discounts.ts`)**: a campaign is a row of
-  `commerce.platform_discount_codes` with `campaign_name`, `starts_at`, `expires_at` and `plan_ids` (every plan when empty; the database
-  holds a campaign to a start before its end), written only by the discount service, which makes its code (never typed), refuses unknown
+  `commerce.platform_discount_codes` with `campaign_name`, `starts_at`, `expires_at`, `plan_ids` (every plan when empty) and, as any code,
+  `intervals` (D927: monthly or yearly plans only, empty both), written only by the discount service, which makes its code (never typed), refuses unknown
   plans rather than widening the campaign, and refuses a second campaign whose time and plans meet an active one's. Its coupon reaches a
   plan only through `waitingDiscount()` in `src/server/billing.ts`, for a new plan chosen while it runs and only when the owner saved no
   code of their own (theirs wins); a typed campaign code works only while it runs. What visitors see comes from `getPublicPlans()`

@@ -76,6 +76,8 @@ export const platformDiscountInput = z
     campaignName: z.string().trim().max(60, "A campaign's name is at most 60 characters.").nullable().default(null),
     startsAt: z.string().trim().nullable().default(null),
     planIds: z.array(z.uuid()).max(50).default([]),
+    /** The billing periods it is for (D927): empty is both. */
+    intervals: z.array(z.enum(["month", "year"])).max(2).default([]),
   })
   .refine((input) => input.duration !== "repeating" || input.durationMonths !== null, {
     message: "Say for how many months the discount lasts.",

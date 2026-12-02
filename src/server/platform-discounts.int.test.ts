@@ -131,6 +131,23 @@ describe("Kaizena Flow's codes for plans (D31)", () => {
     expect(await findPlatformDiscount("NO-SUCH-CODE", "test", "NOK")).toEqual({ ok: false, problem: "There is no such discount code." });
   });
 
+  it("can be for plans paid monthly or yearly only, and are refused on the other (D927)", async () => {
+    const result = await createPlatformDiscount(
+      admin,
+      { code: `YEARLY${run}`, kind: "percent", percent: "15", duration: "forever", intervals: ["year"] },
+      ["NOK", "SEK"],
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(await findPlatformDiscount(`yearly${run}`, "test", "NOK", "year")).toMatchObject({ ok: true, discount: { intervals: ["year"] } });
+    expect(await findPlatformDiscount(`yearly${run}`, "test", "NOK", "month")).toEqual({ ok: false, problem: "That discount code is for plans paid yearly." });
+    // No period known yet (a code saved before a plan is chosen): checked again when the plan is.
+    expect(await findPlatformDiscount(`yearly${run}`, "test", "NOK")).toMatchObject({ ok: true });
+    // Both periods named is every period.
+    const both = await createPlatformDiscount(admin, { code: `BOTH${run}`, kind: "percent", percent: "5", duration: "once", intervals: ["month", "year"] }, ["NOK"]);
+    expect(both).toMatchObject({ ok: true });
+    expect(await findPlatformDiscount(`both${run}`, "test", "NOK", "month")).toMatchObject({ ok: true, discount: { intervals: [] } });
+  });
+
   it("wait for the plan to be chosen when a store has none, and can be taken off", async () => {
     expect(await applyPlanDiscount(admin, storeId, `start${run}`)).toMatchObject({ ok: true });
     const billing = await getStoreBilling(storeId);

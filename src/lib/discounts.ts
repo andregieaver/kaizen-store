@@ -1,5 +1,6 @@
 import { fillWords } from "./admin-fill";
 import type { DiscountsMessages } from "./admin-messages/discounts.en";
+import type { PlanInterval } from "./plans";
 import { planPrice } from "./subscriptions";
 
 export type { StoreDiscountInput } from "./discounts-schema";
@@ -462,6 +463,8 @@ export type PlatformDiscount = {
   updatedAt: string;
   /** A campaign (D524): applied without a code to plans chosen while it runs (`starts_at` to `expires_at`); none for an ordinary code. */
   campaign?: { name: string; startsAt: string; planIds: string[] } | null;
+  /** The billing periods it is for (D927): monthly or yearly plans only; empty (or absent, as before D927) is both. */
+  intervals?: PlanInterval[];
 };
 
 /** "20 % off for 3 months", in English for store owners (the admin is in English). */

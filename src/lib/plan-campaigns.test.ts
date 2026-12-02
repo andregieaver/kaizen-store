@@ -67,3 +67,23 @@ describe("timed plan prices (D524)", () => {
     expect(planCards({ ...data, campaign: null }, {}).cards[0].campaign).toBeNull();
   });
 });
+
+describe("discounts for plans paid monthly or yearly only (D927)", () => {
+  const yearly = { ...winter, intervals: ["year" as const] };
+  const now = new Date("2026-11-10T12:00:00Z");
+
+  it("give a campaign only on a price of its period; none named, or the period unknown on a page that shows every one, is every period", () => {
+    expect(campaignFor([yearly], "p1", "NOK", now, "year")).toBe(yearly);
+    expect(campaignFor([yearly], "p1", "NOK", now, "month")).toBeNull();
+    expect(campaignFor([yearly], "p1", "NOK", now)).toBe(yearly);
+    expect(campaignFor([winter], "p1", "NOK", now, "month")).toBe(winter);
+  });
+
+  it("show the campaign's price only on a card of its period", () => {
+    const shown = publicCampaign(yearly);
+    expect(shown.intervals).toEqual(["year"]);
+    expect(cardCampaignPrice(shown, "p1", 100_000, "NOK", "year")).toBe(50_000);
+    expect(cardCampaignPrice(shown, "p1", 10_000, "NOK", "month")).toBeNull();
+    expect(publicCampaign(winter).intervals).toEqual([]);
+  });
+});

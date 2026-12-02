@@ -7,8 +7,9 @@ import { db } from "@/db/client";
 import { randomBytes } from "node:crypto";
 
 import { normalizeCode, type PlatformDiscount } from "@/lib/discounts";
+import type { PlanInterval } from "@/lib/plans";
 import { platformDiscountInput } from "@/lib/discounts-schema";
-import { campaignCode, campaignFor, campaignRuns, campaignsMeet, type PlanCampaign } from "@/lib/plan-campaigns";
+import { campaignCode, campaignFor, campaignRuns, campaignsMeet, discountFitsInterval, type PlanCampaign } from "@/lib/plan-campaigns";
 import { parsePrice } from "@/lib/product-input";
 import type { PaymentModeName } from "@/lib/stripe-account";
 
@@ -44,6 +45,7 @@ function toDiscount(row: Row): PlatformDiscount {
     campaign: row.campaign_name
       ? { name: String(row.campaign_name), startsAt: iso(row.starts_at)!, planIds: ((row.plan_ids as string[] | null) ?? []).map(String) }
       : null,
+    intervals: ((row.intervals as string[] | null) ?? []).filter((i): i is PlanInterval => i === "month" || i === "year"),
   };
 }
 
@@ -195,6 +197,8 @@ type CheckedInput = {
   expiresAt: string | null;
   maxRedemptions: number | null;
   campaign: { name: string; startsAt: string; planIds: string[] } | null;
+  /** Monthly or yearly plans only (D927); empty is both. */
+  intervals: PlanInterval[];
 };
 
 /** The name of an active campaign not ended whose time and plans meet this one's (D524), other than itself; null when none does. */
@@ -286,6 +290,8 @@ async function checkInput(
       expiresAt,
       maxRedemptions: d.maxRedemptions,
       campaign,
+      // Both periods named is every period: kept as none (D927).
+      intervals: new Set(d.intervals).size === 2 ? [] : [...new Set(d.intervals)],
     },
   };
 }
@@ -303,11 +309,12 @@ export async function createPlatformDiscount(
   try {
     [row] = await db().execute<Row>(sql`
       insert into commerce.platform_discount_codes (
-        code, kind, percent, amounts, duration, duration_months, expires_at, max_redemptions, created_by, campaign_name, starts_at, plan_ids
+        code, kind, percent, amounts, duration, duration_months, expires_at, max_redemptions, created_by, campaign_name, starts_at, plan_ids, intervals
       ) values (
         ${d.code}, ${d.kind}, ${d.percent}, ${JSON.stringify(d.amounts)}::jsonb,
         ${d.duration}, ${d.durationMonths}, ${d.expiresAt}::timestamptz, ${d.maxRedemptions}, ${actor.id}::uuid,
-        ${d.campaign?.name ?? null}, ${d.campaign?.startsAt ?? null}::timestamptz, ${`{${(d.campaign?.planIds ?? []).join(",")}}`}::uuid[]
+        ${d.campaign?.name ?? null}, ${d.campaign?.startsAt ?? null}::timestamptz, ${`{${(d.campaign?.planIds ?? []).join(",")}}`}::uuid[],
+        ${`{${d.intervals.join(",")}}`}::text[]
       )
       returning *
     `);
@@ -355,6 +362,8 @@ export async function findPlatformDiscount(
   text: string,
   mode: PaymentModeName,
   currency: string | null,
+  /** The plan's billing period, when one is known (D927): a code for the other period is refused. */
+  interval: string | null = null,
 ): Promise<UsablePlatformDiscount> {
   const code = normalizeCode(text);
   const [row] = code
@@ -370,6 +379,9 @@ export async function findPlatformDiscount(
   if (campaign && !campaignRuns(campaign, new Date())) return { ok: false, problem: "That discount code is not valid now." };
   if (discount.kind === "fixed" && currency && !discount.amounts[currency.toLowerCase()]) {
     return { ok: false, problem: `That discount code is not for plans paid in ${currency.toUpperCase()}.` };
+  }
+  if (interval && !discountFitsInterval(discount, interval)) {
+    return { ok: false, problem: interval === "year" ? "That discount code is for plans paid monthly." : "That discount code is for plans paid yearly." };
   }
   let promotionCode = await synced(mode, "promotion_code", discount.id);
   if (!promotionCode) {
@@ -442,7 +454,7 @@ export async function updatePlatformDiscount(
         duration = ${d.duration}, duration_months = ${d.durationMonths}, expires_at = ${d.expiresAt}::timestamptz,
         max_redemptions = ${d.maxRedemptions}, active = ${active},
         campaign_name = ${d.campaign?.name ?? null}, starts_at = ${d.campaign?.startsAt ?? null}::timestamptz,
-        plan_ids = ${`{${(d.campaign?.planIds ?? []).join(",")}}`}::uuid[],
+        plan_ids = ${`{${(d.campaign?.planIds ?? []).join(",")}}`}::uuid[], intervals = ${`{${d.intervals.join(",")}}`}::text[],
         updated_at = ${same ? sql`updated_at` : sql`now()`}
       where id = ${id}::uuid
       returning *
@@ -487,9 +499,15 @@ export async function listPlanCampaigns(): Promise<PlanCampaign[]> {
  * The campaign a plan chosen now gets, in its price's currency and the mode Kaizena Flow bills in (D524): its promotion code in Stripe and
  * its id, or null when none runs for the plan (or it is not in Stripe yet, which is logged by the sync).
  */
-export async function campaignPromotion(planId: string, currency: string, mode: PaymentModeName): Promise<{ promotionCode: string; discountId: string } | null> {
-  const campaign = campaignFor(await listPlanCampaigns(), planId, currency, new Date());
+export async function campaignPromotion(
+  planId: string,
+  currency: string,
+  mode: PaymentModeName,
+  /** The price's billing period (D927): a campaign for the other period gives nothing. */
+  interval: string | null = null,
+): Promise<{ promotionCode: string; discountId: string } | null> {
+  const campaign = campaignFor(await listPlanCampaigns(), planId, currency, new Date(), interval);
   if (!campaign) return null;
-  const found = await findPlatformDiscount(campaign.code, mode, currency);
+  const found = await findPlatformDiscount(campaign.code, mode, currency, interval);
   return found.ok ? { promotionCode: found.promotionCode, discountId: found.discount.id } : null;
 }

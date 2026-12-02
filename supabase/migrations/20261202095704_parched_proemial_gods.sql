@@ -1,0 +1,3 @@
+-- D927: a platform discount code or campaign may be for monthly or yearly plans only; empty is both, as every code before.
+ALTER TABLE "commerce"."platform_discount_codes" ADD COLUMN "intervals" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."platform_discount_codes" ADD CONSTRAINT "platform_discount_codes_intervals" CHECK ("commerce"."platform_discount_codes"."intervals" <@ array['month', 'year']::text[]);

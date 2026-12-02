@@ -126,7 +126,7 @@ export function planCards(
     if (!first) continue;
     const other = options.interval ? null : first === monthly ? (yearly ?? null) : null;
     const campaign = (() => {
-      const price = cardCampaignPrice(data.campaign, plan.id, first.amountMinor, currency);
+      const price = cardCampaignPrice(data.campaign, plan.id, first.amountMinor, currency, first.interval);
       return price === null || !data.campaign ? null : { amountMinor: price, lasts: campaignLasts(data.campaign, first.interval) };
     })();
     cards.push({

@@ -329,6 +329,8 @@ function platformDiscountFromForm(formData: FormData, currencies: string[]) {
     campaignName: text("campaignName"),
     startsAt: text("startsAt"),
     planIds: formData.getAll("planIds").map(String).filter(Boolean),
+    // Monthly or yearly plans only (D927); both is none named.
+    intervals: formData.getAll("interval").map(String),
   };
 }
 

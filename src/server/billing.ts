@@ -879,16 +879,18 @@ async function waitingDiscount(
   p: Prepared,
 ): Promise<{ ok: true; promotionCode: string | null; metadata: Record<string, string> } | { ok: false; problem: string }> {
   const billing = await getStoreBilling(p.store.id);
-  const price = await typedRow(z.object({ currency: col.currency }), sql`select currency from commerce.plan_prices where id = ${p.price.id}::uuid`);
+  const price = await typedRow(z.object({ currency: col.currency, interval: col.text }), sql`select currency, interval::text as interval from commerce.plan_prices where id = ${p.price.id}::uuid`);
   const currency = price ? String(price.currency).trim() : null;
+  // A code or campaign for monthly or yearly plans only (D927) gives nothing on the other.
+  const interval = price?.interval ?? null;
   if (!billing?.discount || billing.discount.appliedAt) {
     // No code saved: a campaign running for the plan (D524) gives its coupon without one being typed.
-    const campaign = currency ? await campaignPromotion(p.price.planId, currency, p.mode) : null;
+    const campaign = currency ? await campaignPromotion(p.price.planId, currency, p.mode, interval) : null;
     return campaign
       ? { ok: true, promotionCode: campaign.promotionCode, metadata: { kaizen_discount_id: campaign.discountId } }
       : { ok: true, promotionCode: null, metadata: {} };
   }
-  const found = await findPlatformDiscount(billing.discount.code, p.mode, currency);
+  const found = await findPlatformDiscount(billing.discount.code, p.mode, currency, interval);
   if (!found.ok) return { ok: false, problem: `${found.problem} Remove the code to choose the plan without it.` };
   return { ok: true, promotionCode: found.promotionCode, metadata: { kaizen_discount_id: found.discount.id } };
 }
@@ -906,7 +908,7 @@ export async function applyPlanDiscount(actor: Account, storeId: string, text: s
   const { billing, live } = await currentSubscription(storeId);
   if (billing?.byAccount) return { ok: false, problems: [ACCOUNT_BILLED] };
   const running = live && billing?.mode === mode && billing.subscriptionId ? billing.subscriptionId : null;
-  const found = await findPlatformDiscount(text, mode, running ? (billing?.price?.currency ?? null) : null);
+  const found = await findPlatformDiscount(text, mode, running ? (billing?.price?.currency ?? null) : null, running ? (billing?.price?.interval ?? null) : null);
   if (!found.ok) return { ok: false, problems: [found.problem] };
 
   if (running) {

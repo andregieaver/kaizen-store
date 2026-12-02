@@ -27,6 +27,7 @@ export function PlatformDiscountFields({
   campaign = Boolean(discount?.campaign),
   plans = [],
   draft,
+  intervalWords,
 }: {
   discount: PlatformDiscount | null;
   currencies: string[];
@@ -36,6 +37,8 @@ export function PlatformDiscountFields({
   plans?: { id: string; name: string }[];
   /** A ready offer's starting values for a new one (round 16, D650). */
   draft?: PlanOfferDraft | null;
+  /** The plan editor's words for the two billing periods (D927). */
+  intervalWords: Record<"month" | "year", string>;
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -109,6 +112,24 @@ export function PlatformDiscountFields({
         {w.months}
         <input name="durationMonths" type="number" min={1} max={36} defaultValue={discount?.durationMonths ?? draft?.durationMonths ?? 3} className={control} />
       </label>
+      <fieldset className="flex flex-col gap-2">
+        {/* Monthly or yearly plans only (D927): both ticked, as every code before, is both. */}
+        <legend className="mb-1 text-sm font-medium">{w.billed}</legend>
+        <div className="flex flex-wrap gap-4">
+          {(["month", "year"] as const).map((interval) => (
+            <label key={interval} className="flex min-h-10 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="interval"
+                value={interval}
+                defaultChecked={!discount?.intervals?.length || discount.intervals.includes(interval)}
+                className="size-4"
+              />
+              {intervalWords[interval]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {campaign && (
         <label className={label}>
           {w.starts}

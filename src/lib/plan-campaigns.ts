@@ -7,7 +7,7 @@ import type { PlatformDiscount } from "./discounts";
  * and the plans pages say so by its name. The pure parts: which campaign applies, what a price comes to under it, and whether two meet.
  */
 
-export type PlanCampaign = Pick<PlatformDiscount, "id" | "code" | "kind" | "percent" | "amounts" | "duration" | "durationMonths" | "active"> & {
+export type PlanCampaign = Pick<PlatformDiscount, "id" | "code" | "kind" | "percent" | "amounts" | "duration" | "durationMonths" | "active" | "intervals"> & {
   name: string;
   startsAt: string;
   /** A campaign always ends. */
@@ -15,6 +15,13 @@ export type PlanCampaign = Pick<PlatformDiscount, "id" | "code" | "kind" | "perc
   /** The plans it is for; empty is every plan. */
   planIds: string[];
 };
+
+/**
+ * Whether a code or campaign gives anything on a plan billed this often (D927): empty is every period, an unknown period gets nothing from a
+ * limited one. Here, beside the campaigns, so the plans' cards reach no more than they did; the codes' checks use it too.
+ */
+export const discountFitsInterval = (d: Pick<PlatformDiscount, "intervals">, interval: string | null | undefined): boolean =>
+  !d.intervals || d.intervals.length === 0 || (interval !== null && interval !== undefined && (d.intervals as string[]).includes(interval));
 
 /** Running at this moment: switched on, started and not ended. */
 export const campaignRuns = (c: Pick<PlanCampaign, "active" | "startsAt" | "expiresAt">, now: Date) =>
@@ -27,10 +34,17 @@ export const campaignGivesIn = (c: Pick<PlanCampaign, "kind" | "amounts">, curre
 const forPlan = (c: Pick<PlanCampaign, "planIds">, planId: string) => c.planIds.length === 0 || c.planIds.includes(planId);
 
 /** The campaign a plan chosen now gets, in the price's currency: the one running for it (the latest started, should two ever run). */
-export function campaignFor<C extends PlanCampaign>(campaigns: readonly C[], planId: string, currency: string, now: Date): C | null {
+export function campaignFor<C extends PlanCampaign>(
+  campaigns: readonly C[],
+  planId: string,
+  currency: string,
+  now: Date,
+  /** The price's billing period (D927); null leaves it out (a page that shows every period). */
+  interval: string | null = null,
+): C | null {
   return (
     campaigns
-      .filter((c) => campaignRuns(c, now) && forPlan(c, planId) && campaignGivesIn(c, currency))
+      .filter((c) => campaignRuns(c, now) && forPlan(c, planId) && campaignGivesIn(c, currency) && (interval === null || discountFitsInterval(c, interval)))
       .sort((a, b) => b.startsAt.localeCompare(a.startsAt))[0] ?? null
   );
 }
@@ -62,7 +76,7 @@ export function campaignCode(name: string, random: string): string {
 }
 
 /** The public plans' view of a running campaign (D142): what the cards need to show it, never its code. */
-export type PublicCampaign = Pick<PlanCampaign, "name" | "kind" | "percent" | "amounts" | "duration" | "durationMonths" | "planIds" | "expiresAt">;
+export type PublicCampaign = Pick<PlanCampaign, "name" | "kind" | "percent" | "amounts" | "duration" | "durationMonths" | "planIds" | "expiresAt" | "intervals">;
 
 export const publicCampaign = (c: PlanCampaign): PublicCampaign => ({
   name: c.name,
@@ -73,11 +87,19 @@ export const publicCampaign = (c: PlanCampaign): PublicCampaign => ({
   durationMonths: c.durationMonths,
   planIds: c.planIds,
   expiresAt: c.expiresAt,
+  intervals: c.intervals ?? [],
 });
 
 /** A card's price under the public campaign, or null when it gives nothing on this plan and currency. */
-export function cardCampaignPrice(c: PublicCampaign | null | undefined, planId: string, minor: number, currency: string): number | null {
-  if (!c || !forPlan(c, planId) || !campaignGivesIn(c, currency)) return null;
+export function cardCampaignPrice(
+  c: PublicCampaign | null | undefined,
+  planId: string,
+  minor: number,
+  currency: string,
+  /** The card's billing period (D927): a campaign for the other period shows nothing on it. */
+  interval: string | null = null,
+): number | null {
+  if (!c || !forPlan(c, planId) || !campaignGivesIn(c, currency) || (interval !== null && !discountFitsInterval(c, interval))) return null;
   const price = campaignPrice(minor, c, currency);
   return price < minor ? price : null;
 }

@@ -2648,8 +2648,11 @@ export const platformDiscountCodes = commerce.table(
     campaignName: text("campaign_name"),
     startsAt: timestamp("starts_at", { withTimezone: true }),
     planIds: uuid("plan_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    /** The billing periods it is for (D927): `month`, `year`, or empty for both. A code or campaign gives nothing on a plan billed otherwise. */
+    intervals: text("intervals").array().notNull().default(sql`'{}'::text[]`),
   },
   (t) => [
+    check("platform_discount_codes_intervals", sql`${t.intervals} <@ array['month', 'year']::text[]`),
     check(
       "platform_discount_codes_campaign",
       sql`(${t.campaignName} is null and ${t.startsAt} is null and cardinality(${t.planIds}) = 0)
