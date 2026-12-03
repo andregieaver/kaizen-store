@@ -12,7 +12,7 @@ import type { AdventWords } from "./advent-calendar";
 import { AdventCalendar } from "./lazy/blocks";
 
 /**
- * A Christmas calendar on a store's page (D___): its frame, numbered doors and words, drawn with the page and cached with it, so nothing
+ * A Christmas calendar on a store's page (D928): its frame, numbered doors and words, drawn with the page and cached with it, so nothing
  * here reads the clock or a product. What is behind the doors, and which are open, the calendar asks `/api/shop/advent` in the browser,
  * which reads the calendar from the published page and answers no door before its day. Only on a store's own page or article with its
  * online shop on: a website (D178) has nothing to sell, and Kaizena Flow's own site sells plans, not goods.

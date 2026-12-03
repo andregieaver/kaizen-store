@@ -1,7 +1,7 @@
 import { addCalendarDays, daysBetween, isDay, parseDay, type Day } from "./work-dates";
 
 /**
- * The Christmas calendar's days (D___): its first day, which door is today's and the day each door opens, counted in calendar days in the
+ * The Christmas calendar's days (D928): its first day, which door is today's and the day each door opens, counted in calendar days in the
  * store's time zone by the server and the page (never in the browser, whose clock and zone are the shopper's).
  */
 

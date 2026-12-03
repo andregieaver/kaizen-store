@@ -177,7 +177,7 @@ async function ThemeStorePart(props: { block: ThemeStoreBlock; place: GridPlace 
   return <ThemeStoreSection {...props} />;
 }
 
-/** A Christmas calendar (D___): its server code is loaded where one is drawn, not with every page of every store (bloat review step 0.6). */
+/** A Christmas calendar (D928): its server code is loaded where one is drawn, not with every page of every store (bloat review step 0.6). */
 async function AdventPart(props: { block: AdventBlock; place: GridPlace }) {
   const { AdventSection } = await import("./advent-section");
   return <AdventSection {...props} />;

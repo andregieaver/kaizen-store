@@ -94,7 +94,7 @@ async function dayPriceOf(
 }
 
 /**
- * What a calendar's open doors hold today (D___): today's door counted in the store's time zone from the calendar's first day, and for
+ * What a calendar's open doors hold today (D928): today's door counted in the store's time zone from the calendar's first day, and for
  * each door from the first to today's its product (title, picture, price in the market, stock and what Add to cart needs) or, without one,
  * a greeting. Doors still to come are never read, so their products cannot be seen before their day. Today's door adds its day price.
  */

@@ -9,7 +9,7 @@ import { resolveSellingShop } from "@/server/shop";
 const isPageType = (value: string): value is (typeof ADVENT_PAGE_TYPES)[number] => (ADVENT_PAGE_TYPES as readonly string[]).includes(value);
 
 /**
- * What a Christmas calendar's open doors hold (D___): `?store=&market=&page=&block=` (and `type=article` for an article) answers today's
+ * What a Christmas calendar's open doors hold (D928): `?store=&market=&page=&block=` (and `type=article` for an article) answers today's
  * door in the store's time zone and, for each door up to it, its product with its price in the market, stock and what Add to cart needs,
  * or a greeting. The calendar is read from the published page itself, so the browser cannot ask for a door before its day. Never cached:
  * stock and the day's price never are; no cookie is read or set. A website (the online shop off) and a private store's locked page answer

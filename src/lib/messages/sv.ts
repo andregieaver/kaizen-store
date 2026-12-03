@@ -699,7 +699,7 @@ export const sv: Messages = {
     businessOnly: "Den här varan säljs bara till företag.",
     switchToBusiness: "Handla som företag",
   },
-  // A Christmas calendar (D___): hand-written (`sv-advent.ts`).
+  // A Christmas calendar (D928): hand-written (`sv-advent.ts`).
   advent: svAdvent,
   instagram: {
     feed: (name: string) => `Instagraminlägg från @${name}`,

@@ -6,7 +6,7 @@ import { adventDay, adventStart, doorDate } from "./advent-days";
 import { pageBlockSchema } from "./page-content";
 import { newBlock } from "./page-rows";
 
-describe("a Christmas calendar's doors (D___)", () => {
+describe("a Christmas calendar's doors (D928)", () => {
   it("mixes the 24 doors once each, and the doors that take more room fill five rows of six exactly", () => {
     expect([...ADVENT_MIXED].sort((a, b) => a - b)).toEqual(Array.from({ length: ADVENT_DAYS }, (_, i) => i + 1));
     const cells = doorPlaces().reduce((sum, place) => sum + (place.span === "big" ? 4 : place.span ? 2 : 1), 0);

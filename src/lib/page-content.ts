@@ -1987,7 +1987,7 @@ export type CountdownBlock = PartBase & {
   look?: "plain";
 };
 
-/** One of a Christmas calendar's doors (D___), its day the door's place in the list: the product behind it, and its day price. */
+/** One of a Christmas calendar's doors (D928), its day the door's place in the list: the product behind it, and its day price. */
 export type AdventDoor = {
   /** The store's product behind the door; none: the door opens on a Christmas greeting. */
   productId: string | null;
@@ -2002,7 +2002,7 @@ export type AdventDoor = {
 export const ADVENT_TEXT_MAX = 300;
 
 /**
- * A Christmas calendar (D___, `src/lib/advent.ts`, `AdventSection`): 24 doors, one a day from 1 December (or the owner's `start`) at
+ * A Christmas calendar (D928, `src/lib/advent.ts`, `AdventSection`): 24 doors, one a day from 1 December (or the owner's `start`) at
  * midnight where the store is, each hiding a product of the store and, if the owner chose one, a price for that day only. The page holds
  * the doors closed and empty; what a door hides is asked of the server once its day has come (`/api/shop/advent`), so nobody can peek.
  * Mixed numbers unless `inOrder`; winter night unless another `look`; snow and lights unless `snow` is false; a bell the shopper may turn
@@ -2373,7 +2373,7 @@ export function blockOwnContent(block: PageBlock): boolean {
     // A countdown with an end, and stats with a figure (D561); a countdown past its end is gone in the browser.
     case "countdown":
       return block.endsAt !== null;
-    // A calendar always shows its doors, a door without a product opening on a greeting (D___).
+    // A calendar always shows its doors, a door without a product opening on a greeting (D928).
     case "advent":
       return true;
     case "stats":
@@ -2475,7 +2475,7 @@ export function blockText(block: PageBlock): string {
     // A countdown's words say what ends; they are about the offer, not the page (D561).
     case "countdown":
       return block.title;
-    // The owner's words above the doors; what the doors hide is not the page's to tell (D___).
+    // The owner's words above the doors; what the doors hide is not the page's to tell (D928).
     case "advent":
       return [block.title, block.text].map((t) => t.trim()).filter(Boolean).join(" ");
     case "stats":

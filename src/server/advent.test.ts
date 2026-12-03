@@ -50,7 +50,7 @@ const calendar = (campaignOnDoor?: number): AdventBlock => ({
   doors: Array.from({ length: 24 }, (_, i) => ({ productId: i === 6 ? null : id(i + 1), ...(campaignOnDoor === i + 1 && { campaignId: "c0000000-0000-4000-8000-000000000000" }) })),
 });
 
-describe("what a calendar's open doors hold (D___)", () => {
+describe("what a calendar's open doors hold (D928)", () => {
   it("answers the doors up to today's in the store's time zone, and never asks for a door still to come", async () => {
     asked.length = 0;
     // 3 December at 00:30 in Oslo is still 2 December in UTC: door 3 is open where the store is.

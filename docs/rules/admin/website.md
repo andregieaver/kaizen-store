@@ -1715,9 +1715,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 - A countdown timer and animated stats (D561, `src/lib/countdown.ts`, `src/lib/stats-count.ts`, `CountdownView`, `StatsView`): a countdown only ever counts to a fixed moment the owner chose, the same for every visitor, and draws nothing once it has passed; never add one that starts again per visitor (false urgency). Stats' figures are the owner's own, in the server's HTML as typed; the count is decoration only, never under reduced motion and never read to a screen reader.
 
-## A Christmas calendar (D___, `src/lib/advent.ts`, `src/server/advent.ts`, `AdventBlock`, `AdventSection`, `AdventCalendar`, `/api/shop/advent`)
+## A Christmas calendar (D928, `src/lib/advent.ts`, `src/server/advent.ts`, `AdventBlock`, `AdventSection`, `AdventCalendar`, `/api/shop/advent`)
 
-- A Christmas calendar (D___, `src/lib/advent.ts`, `src/lib/advent-days.ts`, `src/server/advent.ts`, `src/server/advent-admin.ts`,
+- A Christmas calendar (D928, `src/lib/advent.ts`, `src/lib/advent-days.ts`, `src/server/advent.ts`, `src/server/advent-admin.ts`,
   `AdventBlock`, `AdventSection`, `AdventCalendar`, `AdventFields`, `/api/shop/advent`): a store's page or article only, with its shop
   on (`partFeature()` "shop"); Kaizena Flow sells plans, not goods, so it stays store-only (`docs/platform-parity.md`). It has exactly
   24 doors, each a product or none (a greeting). Door `n` opens at midnight on day `n` counted from the first day (1 December, or the

@@ -1,5 +1,5 @@
 /**
- * The Christmas calendar's stylesheet (D___), drawn once a page beside the calendar that needs it (`AdventSection`: React 19 hoists a
+ * The Christmas calendar's stylesheet (D928), drawn once a page beside the calendar that needs it (`AdventSection`: React 19 hoists a
  * `<style>` with `href` and `precedence`), so no other page carries it and the site's global stylesheet stays as it was.
  *
  * Each look only sets the calendar's colours (`--kfa-*`); the doors, their swing, the sparks, the snow, the lights and the reveal are the

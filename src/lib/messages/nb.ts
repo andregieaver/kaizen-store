@@ -709,7 +709,7 @@ export const nb: Messages = {
     post: "Et innlegg på Instagram",
     opens: "(åpner Instagram)",
   },
-  // A Christmas calendar (D___): hand-written (`nb-advent.ts`).
+  // A Christmas calendar (D928): hand-written (`nb-advent.ts`).
   advent: nbAdvent,
   shopNotes: {
     freeShippingLeft: (amount: string) => `Handle for ${amount} til for fri frakt`,

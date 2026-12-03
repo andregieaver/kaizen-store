@@ -733,7 +733,7 @@ export const en = {
     post: "A post on Instagram",
     opens: "(opens Instagram)",
   },
-  // A Christmas calendar (D___): hand-written (`en-advent.ts`); `{door}`, `{days}`, `{count}` and `{name}` are filled in the browser's island.
+  // A Christmas calendar (D928): hand-written (`en-advent.ts`); `{door}`, `{days}`, `{count}` and `{name}` are filled in the browser's island.
   advent: enAdvent,
   shopNotes: {
     freeShippingLeft: (amount: string) => `Add ${amount} more for free shipping`,

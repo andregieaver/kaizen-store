@@ -1,5 +1,5 @@
 /**
- * A Christmas calendar on a store's page (D___, `AdventSection`): its heading and words, the doors' names for screen readers, the
+ * A Christmas calendar on a store's page (D928, `AdventSection`): its heading and words, the doors' names for screen readers, the
  * "No peeking" notes, the reveal and the shopper's progress. Read by `t()` on the server, which hands the calendar its words as plain
  * strings (D212: never the whole of `t()` in a visitor's browser). Written by hand in nb, sv, da and en.
  */

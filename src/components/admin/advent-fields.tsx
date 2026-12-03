@@ -35,7 +35,7 @@ const LOOK_SWATCH: Record<AdventLook, { bg: string; doors: [string, string, stri
 const labelStart = (block: AdventBlock) => block.start ?? "2001-12-01";
 
 /**
- * A Christmas calendar's settings (D___). For Homer: a product behind each door (or *Fill the empty doors* at once), a day price per door,
+ * A Christmas calendar's settings (D928). For Homer: a product behind each door (or *Fill the empty doors* at once), a day price per door,
  * the heading and words, and the look. For Lisa, under *Customise*: the first day, the doors in number order, the snow and the bell.
  * The products and each door's day price come from the store (`actions.choices`); day prices are saved as the store's campaigns at once
  * (`actions.prices`, `marketing:write`) and their campaigns written into the calendar, which is saved with the page.
@@ -271,7 +271,7 @@ function LookSwatch({ look }: { look: AdventLook }) {
 }
 
 /**
- * The calendar on the canvas (D___): its heading and its 24 doors in the chosen look and order, each filled door marked, so the owner sees
+ * The calendar on the canvas (D928): its heading and its 24 doors in the chosen look and order, each filled door marked, so the owner sees
  * the page's shape; what a shopper sees behind a door shows only on the site, on its day.
  */
 export function AdventStandIn({ block }: { block: AdventBlock }) {

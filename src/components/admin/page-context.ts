@@ -44,7 +44,7 @@ import type { Upload } from "./image-upload";
 import type { PictureEditor, PictureMaker } from "./picture-maker";
 import type { StartVideo } from "./video-upload";
 
-/** A Christmas calendar's settings' actions (D___), bound to the store. */
+/** A Christmas calendar's settings' actions (D928), bound to the store. */
 export type AdventActions = {
   choices: (campaignIds: string[]) => Promise<AdventChoices>;
   prices: (start: string | null, asks: unknown) => Promise<AdventPricesAnswer>;
@@ -307,7 +307,7 @@ export type PageOwnerContext = {
     /** Translates texts with the owner's AI (D109); null where the owner has one language only (Kaizen's pages). */
     translate: ((request: unknown) => Promise<TranslateResult>) | null;
     /**
-     * A Christmas calendar's settings (D___): the store's products to put behind its doors with each door's day price, and saving the day
+     * A Christmas calendar's settings (D928): the store's products to put behind its doors with each door's day price, and saving the day
      * prices as the store's campaigns. Absent where the calendar is not offered (Kaizena Flow's own pages, a theme's workspace).
      */
     advent?: AdventActions;

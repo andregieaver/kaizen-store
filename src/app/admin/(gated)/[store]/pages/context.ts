@@ -262,7 +262,7 @@ export async function storePageContext(
       saveSiteCss: bind(saveStoreCssAction),
       cssVersions: { list: bind(storeCssVersionsAction), read: bind(storeCssVersionAction) },
       translate: bind(translateStorePageAction),
-      // A Christmas calendar (D___) sits on a page or an article of a store with its shop on.
+      // A Christmas calendar (D928) sits on a page or an article of a store with its shop on.
       ...((type === "page" || type === "article") && !variantOf && featureOn(store, "shop") && { advent: { choices: bind(adventChoicesAction), prices: bind(adventPricesAction) } }),
     },
   };

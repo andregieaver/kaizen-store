@@ -114,7 +114,7 @@ export function PageBlockView({
       // The store's search is looked up where it is shown (`SearchSection`, D112); the editor shows a stand-in.
       return null;
     case "advent":
-      // A Christmas calendar is drawn where the page is shown (`AdventSection`, D___), its doors' contents asked in the browser; the editor shows a stand-in.
+      // A Christmas calendar is drawn where the page is shown (`AdventSection`, D928), its doors' contents asked in the browser; the editor shows a stand-in.
       return null;
     case "plans":
       // Kaizen's plans are looked up where the page is shown (`PlansSection`, D142); the editor shows a stand-in.

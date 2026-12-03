@@ -9,7 +9,7 @@ import { memberCan } from "@/server/permissions";
 import { storeAction } from "@/server/store-action";
 
 /**
- * The Christmas calendar's settings in the page builder (D___), bound to the store by its pages' context: the products to put behind its
+ * The Christmas calendar's settings in the page builder (D928), bound to the store by its pages' context: the products to put behind its
  * doors, and saving its day prices, which are the store's campaigns and so need `marketing:write`.
  */
 export async function adventChoicesAction(storeSlug: string, campaignIds: string[]): Promise<AdventChoices> {

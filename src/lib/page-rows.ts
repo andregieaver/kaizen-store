@@ -160,7 +160,7 @@ export function newBlock(type: BlockType, id: NewId, part: ProductPart | SitePar
     case "form":
       return { id: id(), type, formId: null };
     case "advent":
-      // A Christmas calendar (D___): 24 empty doors from 1 December; the owner puts a product behind each.
+      // A Christmas calendar (D928): 24 empty doors from 1 December; the owner puts a product behind each.
       return { id: id(), type, doors: Array.from({ length: 24 }, () => ({ productId: null })), title: "", text: "" };
     case "countdown":
       // Ends in a week, at the minute (D561); the owner sets the real end.
@@ -796,7 +796,7 @@ export const ON_UNLESS_OFF: ReadonlySet<string> = new Set([
   // An Instagram feed's Follow link and its videos playing in place (D560).
   "follow",
   "videos",
-  // A Christmas calendar's snow and the bell a shopper may turn on (D___).
+  // A Christmas calendar's snow and the bell a shopper may turn on (D928).
   "snow",
   "sound",
 ]);

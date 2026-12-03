@@ -462,7 +462,7 @@ export const TEXT_FIELDS: Record<string, Record<string, TextRole>> = {
   instagram: { "captions and the Follow link": "text" },
   // A countdown's words, numbers and units, and the stats' figures and labels (D561), sized and coloured as the component's text.
   countdown: { title: "text", "the numbers and units": "text" },
-  // A Christmas calendar (D___): its heading and words; the doors, the products behind them and the reveal are drawn in the calendar's look.
+  // A Christmas calendar (D928): its heading and words; the doors, the products behind them and the reveal are drawn in the calendar's look.
   advent: { title: "text", text: "text", "the doors and what is behind them": "text" },
   stats: { "*.prefix": "text", "*.suffix": "text", "*.label": "text", "the figures": "text" },
 };

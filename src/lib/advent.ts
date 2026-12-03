@@ -1,5 +1,5 @@
 /**
- * The Christmas calendar (D___, `AdventBlock` in `src/lib/page-content.ts`): pure helpers the server, the browser's island and the builder
+ * The Christmas calendar (D928, `AdventBlock` in `src/lib/page-content.ts`): pure helpers the server, the browser's island and the builder
  * share, so none of them reads the page model (and with it zod) to know a door's place or whether it is open. Counting days from the
  * calendar's first day is in `advent-days.ts`, which the browser never needs.
  *
@@ -66,7 +66,7 @@ export const daysUntil = (door: number, day: number): number => Math.max(1, door
 export type AdventPicture = { url: string; alt: string; width?: number; height?: number };
 
 /**
- * Today's door's day price (D___): the price with its campaign taken off, the lowest price of the 30 days before the door opened when that
+ * Today's door's day price (D928): the price with its campaign taken off, the lowest price of the 30 days before the door opened when that
  * is higher (what an advertised reduction is measured against), the reduction against it in per cent, and when the day price ends.
  */
 export type AdventDayPrice = { now: string; lowest: string | null; percent: number | null; ends: string };

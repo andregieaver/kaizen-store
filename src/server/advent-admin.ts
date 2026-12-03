@@ -25,7 +25,7 @@ export type AdventChoices = { products: AdventChoice[]; percents: Record<string,
 const percentRow = z.object({ id: col.uuid, percent: col.int });
 
 /**
- * The calendar's settings' lists (D___): the store's products for sale in its first country, by name, and the percent of each campaign
+ * The calendar's settings' lists (D928): the store's products for sale in its first country, by name, and the percent of each campaign
  * the calendar's doors name that is still one of the store's percentage campaigns.
  */
 export async function adventChoices(member: Membership, campaignIds: readonly string[], canPrice: boolean): Promise<AdventChoices> {
@@ -66,7 +66,7 @@ export type AdventPricesAnswer =
   | { ok: false; problems: string[] };
 
 /**
- * Saves a calendar's day prices (D___) as the store's campaigns, one a door: a percentage off its product, for everyone, from midnight
+ * Saves a calendar's day prices (D928) as the store's campaigns, one a door: a percentage off its product, for everyone, from midnight
  * on the door's day to midnight after it in the store's time zone, so the cart takes it off exactly while the door is today's. A door
  * whose day price was taken away, or that lost its product, has its campaign deleted. The answer is each door's campaign, which the
  * builder writes into the calendar (the page is saved as ever).

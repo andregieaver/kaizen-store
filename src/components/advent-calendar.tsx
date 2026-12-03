@@ -161,7 +161,7 @@ const Gift = () => (
 );
 
 /**
- * A Christmas calendar on a store's page (D___): 24 doors, one opening each day in the store's time zone. The page's HTML holds only the
+ * A Christmas calendar on a store's page (D928): 24 doors, one opening each day in the store's time zone. The page's HTML holds only the
  * frame and the numbered doors; what is behind them comes from `/api/shop/advent`, which never answers a door before its day. Today's
  * door creaks until it is opened: then it swings, sparks fly (and a bell rings, if the shopper turned the sound on) and the product is
  * revealed with its day price and Add to cart. A door still to come shakes and says how long to wait. Opened doors stay open.

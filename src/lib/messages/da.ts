@@ -699,7 +699,7 @@ export const da: Messages = {
     businessOnly: "Denne vare sælges kun til virksomheder.",
     switchToBusiness: "Handl som virksomhed",
   },
-  // A Christmas calendar (D___): hand-written (`da-advent.ts`).
+  // A Christmas calendar (D928): hand-written (`da-advent.ts`).
   advent: daAdvent,
   instagram: {
     feed: (name: string) => `Instagram-opslag fra @${name}`,
