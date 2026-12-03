@@ -37,11 +37,12 @@ const labelStart = (block: AdventBlock) => block.start ?? "2001-12-01";
 /**
  * A Christmas calendar's settings (D928). For Homer: a product behind each door (or *Fill the empty doors* at once), a day price per door,
  * the heading and words, and the look. For Lisa, under *Customise*: the first day, the doors in number order, the snow and the bell.
- * The products and each door's day price come from the store (`actions.choices`); day prices are saved as the store's campaigns at once
- * (`actions.prices`, `marketing:write`) and their campaigns written into the calendar, which is saved with the page.
+ * The products, each door's day price and the settings' words come from the store (`actions.choices`, so the builder's first load carries
+ * only the canvas's few words); day prices are saved as the store's campaigns at once (`actions.prices`, `marketing:write`) and their
+ * campaigns written into the calendar, which is saved with the page.
  */
 export function AdventFields({ block, actions, onChange }: { block: AdventBlock; actions: AdventActions | undefined; onChange: (patch: Partial<AdventBlock>) => void }) {
-  const w = useAdminText("blocks").advent;
+  const handed = useAdminText("blocks").advent;
   const lang = useAdminLang();
   const id = useId();
   const [choices, setChoices] = useState<AdventChoices | null>(null);
@@ -117,8 +118,17 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
     setSaid({ ok: true, text: answer.message });
   };
 
-  const products = choices?.products ?? [];
-  const canPrice = choices?.canPrice === true;
+  const w = choices?.words;
+  // Until the store answers there is only a line: the settings' words come with its products.
+  if (!choices || !w) {
+    return (
+      <p className="text-sm text-muted" role="status">
+        {!actions ? handed.shopOff : (choices?.problem ?? handed.loading)}
+      </p>
+    );
+  }
+
+  const { products, canPrice } = choices;
   const start = labelStart(block);
   const look = block.look ?? "night";
   const filled = block.doors.filter((door) => door.productId).length;
@@ -130,22 +140,16 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
       <section className="flex flex-col gap-3" aria-labelledby={`${id}-doors`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id={`${id}-doors`} className="text-sm font-medium">
-            {w.doors} <span className="font-normal text-muted">({fillWords(w.standInFilled, { count: filled })})</span>
+            {w.doors} <span className="font-normal text-muted">({fillWords(handed.standInFilled, { count: filled })})</span>
           </h3>
-          {choices && products.length > 0 && filled < ADVENT_DAYS && (
+          {products.length > 0 && filled < ADVENT_DAYS && (
             <Button kind="secondary" size="dense" onClick={fill} title={w.fillHint}>
               {w.fill}
             </Button>
           )}
         </div>
         {canPrice && <p className="text-xs text-muted">{w.percentHint}</p>}
-        {!choices ? (
-          <p className="text-sm text-muted" role="status">
-            {w.loading}
-          </p>
-        ) : products.length === 0 ? (
-          <p className="text-sm text-muted">{w.noProducts}</p>
-        ) : null}
+        {products.length === 0 && <p className="text-sm text-muted">{w.noProducts}</p>}
         <ol className="flex flex-col gap-2">
           {block.doors.map((door, index) => {
             const number = index + 1;
@@ -163,10 +167,10 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
                 </span>
                 <Field label={label}>
                   {(control) => (
-                    <Select {...control} dense full value={door.productId ?? ""} disabled={!choices} onChange={(event) => setDoor(index, { productId: event.target.value || null })}>
+                    <Select {...control} dense full value={door.productId ?? ""} onChange={(event) => setDoor(index, { productId: event.target.value || null })}>
                       <option value="">{w.none}</option>
                       {/* A product no longer for sale stays chosen until the owner picks another. */}
-                      {door.productId && choices && !chosen && <option value={door.productId}>{door.productId.slice(0, 8)}</option>}
+                      {door.productId && !chosen && <option value={door.productId}>{door.productId.slice(0, 8)}</option>}
                       {products.map((product) => (
                         <option key={product.id} value={product.id}>
                           {product.title} · {product.price}
@@ -201,31 +205,29 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
             );
           })}
         </ol>
-        {choices && (
-          <div className="flex flex-col gap-2 rounded-md bg-sunken p-3">
-            {canPrice ? (
-              <>
-                <p className="text-sm text-muted">{w.pricesHint}</p>
-                {changed && <p className="text-sm font-medium">{w.pricesAgain}</p>}
-                <div>
-                  <Button kind="main" size="dense" disabled={saving} onClick={() => void savePrices()}>
-                    {saving ? w.saving : w.savePrices}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-muted">{w.needsMarketing}</p>
-            )}
-            {said && (
-              <p role="status" className={`text-sm ${said.ok ? "text-positive-text" : "text-warning-text"}`}>
-                {said.text}
-              </p>
-            )}
-          </div>
-        )}
+        <div className="flex flex-col gap-2 rounded-md bg-sunken p-3">
+          {canPrice ? (
+            <>
+              <p className="text-sm text-muted">{w.pricesHint}</p>
+              {changed && <p className="text-sm font-medium">{w.pricesAgain}</p>}
+              <div>
+                <Button kind="main" size="dense" disabled={saving} onClick={() => void savePrices()}>
+                  {saving ? w.saving : w.savePrices}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-muted">{w.needsMarketing}</p>
+          )}
+          {said && (
+            <p role="status" className={`text-sm ${said.ok ? "text-positive-text" : "text-warning-text"}`}>
+              {said.text}
+            </p>
+          )}
+        </div>
       </section>
 
-      <TextField label={w.title} hint={w.wordsHint} value={block.title} max={300} placeholder={w.titleExample} onChange={(title) => onChange({ title })} />
+      <TextField label={w.title} hint={w.wordsHint} value={block.title} max={300} placeholder={handed.titleExample} onChange={(title) => onChange({ title })} />
       <TextField label={w.text} value={block.text} max={300} placeholder={w.textExample} multiline onChange={(text) => onChange({ text })} />
       <Choices
         legend={w.look}

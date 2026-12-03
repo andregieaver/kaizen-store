@@ -6,7 +6,7 @@ import { z } from "zod";
 import { ADVENT_DAYS, ADVENT_PERCENT_MAX } from "@/lib/advent";
 import { adventStart, doorDate } from "@/lib/advent-days";
 import { fillWords } from "@/lib/admin-fill";
-import type { BlocksMessages } from "@/lib/admin-messages/blocks.en";
+import type { AdventSettingsMessages } from "@/lib/admin-messages/advent-settings.en";
 import { formatMoney } from "@/lib/money";
 import { addCalendarDays, todayIn } from "@/lib/work-dates";
 
@@ -19,8 +19,12 @@ import { col, typedRows } from "./typed-rows";
 /** A product the builder can put behind a door: its title, small picture and price in the store's first country. */
 export type AdventChoice = { id: string; title: string; picture: string | null; price: string };
 
-/** What the calendar's settings open with: the store's products, each door's day price (its campaign's percent) and whether it may set them. */
-export type AdventChoices = { products: AdventChoice[]; percents: Record<string, number>; canPrice: boolean };
+/**
+ * What the calendar's settings open with: the store's products, each door's day price (its campaign's percent), whether it may set them, and
+ * the settings' words in the member's language (not handed down with the builder's, so the editor's first load stays light). A refusal or a
+ * failure has no words, only its line (`problem`).
+ */
+export type AdventChoices = { products: AdventChoice[]; percents: Record<string, number>; canPrice: boolean; words?: AdventSettingsMessages; problem?: string };
 
 const percentRow = z.object({ id: col.uuid, percent: col.int });
 
@@ -28,10 +32,15 @@ const percentRow = z.object({ id: col.uuid, percent: col.int });
  * The calendar's settings' lists (D928): the store's products for sale in its first country, by name, and the percent of each campaign
  * the calendar's doors name that is still one of the store's percentage campaigns.
  */
-export async function adventChoices(member: Membership, campaignIds: readonly string[], canPrice: boolean): Promise<AdventChoices> {
+export async function adventChoices(
+  member: Membership,
+  campaignIds: readonly string[],
+  canPrice: boolean,
+  words: AdventSettingsMessages,
+): Promise<AdventChoices> {
   const { store } = member;
   const market = store.markets[0];
-  if (!market) return { products: [], percents: {}, canPrice };
+  if (!market) return { products: [], percents: {}, canPrice, words };
   const ids = campaignIds.filter((id) => z.uuid().safeParse(id).success).slice(0, ADVENT_DAYS);
   const [cards, percents] = await Promise.all([
     listGridProducts(store.id, market, { categoryIds: [], tagIds: [], sort: "title", limit: GRID_PRODUCTS_MAX }),
@@ -50,6 +59,7 @@ export async function adventChoices(member: Membership, campaignIds: readonly st
       })),
     percents: Object.fromEntries(percents.map((row) => [row.id, row.percent])),
     canPrice,
+    words,
   };
 }
 
@@ -75,7 +85,7 @@ export async function saveAdventPrices(
   member: Membership,
   start: string | null,
   input: unknown,
-  words: BlocksMessages["advent"],
+  words: AdventSettingsMessages,
 ): Promise<AdventPricesAnswer> {
   const parsed = z.array(adventPriceAsk).max(ADVENT_DAYS).safeParse(input);
   if (!parsed.success) return { ok: false, problems: [...new Set(parsed.error.issues.map((issue) => issue.message))] };
