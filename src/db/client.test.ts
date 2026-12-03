@@ -18,6 +18,16 @@ describe("reads that meet a passing hiccup", () => {
     expect(isTransientDbError(new Error("plain"))).toBe(false);
   });
 
+  it("count a pooler that is full for a moment as passing (incident 8f9635b8)", () => {
+    // As Supavisor refused 30 renders in one burst on 3 December 2026: a FATAL with the generic code XX000, named only in words.
+    const full = Object.assign(new Error("Failed query: select 1"), {
+      cause: Object.assign(new Error("(EMAXCONN) max client connections reached"), { code: "XX000", severity: "FATAL" }),
+    });
+    expect(isTransientDbError(full)).toBe(true);
+    // XX000 alone is an internal error, not a passing one.
+    expect(isTransientDbError(failed("XX000"))).toBe(false);
+  });
+
   it("are tried once more, and only once", async () => {
     const flaky = vi.fn().mockRejectedValueOnce(failed("57014")).mockResolvedValueOnce(["row"]);
     await expect(retryTransient(flaky)).resolves.toEqual(["row"]);

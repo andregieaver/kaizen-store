@@ -163,8 +163,9 @@ export function replicaDb(): Db {
 
 /**
  * Postgres errors worth one more try: a statement cancelled or timed out,
- * a connection lost or refused, a server restarting, a serialization
- * failure or deadlock. Anything else is a real error.
+ * a connection lost or refused, a pooler with every connection taken, a
+ * server restarting, a serialization failure or deadlock. Anything else is
+ * a real error.
  */
 const TRANSIENT_CODES = new Set([
   "57014", "57P01", "57P02", "57P03", "08000", "08001", "08003", "08004", "08006", "40001", "40P01",
@@ -176,9 +177,10 @@ export function isTransientDbError(error: unknown): boolean {
   for (let e = error, depth = 0; e && depth < 5; e = (e as { cause?: unknown }).cause, depth++) {
     const code = (e as { code?: unknown }).code;
     if (typeof code === "string" && TRANSIENT_CODES.has(code)) return true;
-    // node-postgres names a lost connection or a slow connect only in words.
+    // node-postgres names a lost connection or a slow connect only in words, and the pooler a moment with every connection taken
+    // (EMAXCONN, under the generic code XX000: a burst of renders refused at once, incident 8f9635b8).
     const message = (e as { message?: unknown }).message;
-    if (typeof message === "string" && /Connection terminated|timeout exceeded when trying to connect/i.test(message)) return true;
+    if (typeof message === "string" && /Connection terminated|timeout exceeded when trying to connect|EMAXCONN/i.test(message)) return true;
   }
   return false;
 }
@@ -189,7 +191,8 @@ export async function retryTransient<T>(read: () => Promise<T>): Promise<T> {
     return await read();
   } catch (error) {
     if (!isTransientDbError(error)) throw error;
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // A short pause, spread a little so the reads of one burst do not all come back at the same moment.
+    await new Promise((resolve) => setTimeout(resolve, 200 + Math.floor(Math.random() * 300)));
     return read();
   }
 }
