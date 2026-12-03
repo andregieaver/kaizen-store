@@ -16,7 +16,6 @@ const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
 const NOT_BUDGETS: Record<string, string> = {
   lint: "pnpm check",
   typecheck: "pnpm check",
-  "typecheck-native": "a trial that cannot fail",
   unit: "pnpm check (every scan test is also in the command's scans step)",
   e2e: "the end-to-end tests, not a budget",
   "cold-loads": "a route that does not load, not a figure",
