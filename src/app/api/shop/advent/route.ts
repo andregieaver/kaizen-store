@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   const page = url.searchParams.get("page") ?? "";
   const block = url.searchParams.get("block") ?? "";
   const type = url.searchParams.get("type") ?? "page";
-  if (!store || !market || !page || !block || !isPageType(type)) return fail(400, "Name the store, the market, the page and the calendar.");
+  if (!(store && market && page && block) || !isPageType(type)) return fail(400, "Name the store, the market, the page and the calendar.");
   const shop = await resolveSellingShop(store, market);
   if (!shop || (await lockedOut(shop.store))) return fail(404, "No such store.");
   const advent = await publishedAdvent(shop.store.id, page, block, type);

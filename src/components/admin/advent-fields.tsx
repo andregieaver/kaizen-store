@@ -22,12 +22,13 @@ const LOOK_SWATCH: Record<AdventLook, { bg: string; doors: [string, string, stri
   night: { bg: "#0E211A", doors: ["#1E4B3B", "#9E3426", "#1C2E4E", "#F2E6CC"], inks: ["#F3D488", "#F3D488", "#F3D488", "#8A2F22"], gold: "#D4A443", goldInk: "#3A2508" },
   candy: { bg: "#FCE9E7", doors: ["#D6343D", "#FFFDF9", "#2F7A57", "#F7C6CB"], inks: ["#FFFFFF", "#C8323A", "#FFFFFF", "#7A1F2A"], gold: "#C8323A", goldInk: "#FFFFFF" },
   paper: { bg: "#E9DCC4", doors: ["#D2B88E", "#F6EEDF", "#A9432D", "#3F5A47"], inks: ["#3A2A18", "#A9432D", "#F6EEDF", "#F6EEDF"], gold: "#C9A24A", goldInk: "#2E2418" },
+  // The theme's own colours by their plain names: naming Tailwind's colour variables here would add them to every page's stylesheet.
   theme: {
-    bg: "var(--color-sunken)",
-    doors: ["var(--color-brand)", "var(--color-card)", "var(--color-ink)", "var(--color-brand-soft)"],
-    inks: ["var(--color-brand-ink)", "var(--color-ink)", "var(--color-card)", "var(--color-ink)"],
-    gold: "var(--color-brand)",
-    goldInk: "var(--color-brand-ink)",
+    bg: "var(--sunken)",
+    doors: ["var(--brand)", "var(--card)", "var(--ink)", "var(--brand-soft)"],
+    inks: ["var(--brand-ink)", "var(--ink)", "var(--card)", "var(--ink)"],
+    gold: "var(--brand)",
+    goldInk: "var(--brand-ink)",
   },
 };
 
@@ -156,7 +157,7 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
             const label = fillWords(w.doorDate, { door: number, date: adminDay(doorDate(start, number), "short", lang) });
             const chosen = products.find((product) => product.id === door.productId);
             return (
-              <li key={number} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-end gap-2">
+              <li key={number} className="grid items-end gap-2" style={{ gridTemplateColumns: "2.5rem minmax(0,1fr) auto" }}>
                 <span aria-hidden className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-sunken text-sm font-medium">
                   {chosen?.picture ? (
                     // eslint-disable-next-line @next/next/no-img-element -- the library's small copy, beside the choice
@@ -284,7 +285,7 @@ export function AdventStandIn({ block }: { block: AdventBlock }) {
   const filled = block.doors.filter((door) => door.productId).length;
   const priced = block.doors.filter((door) => door.productId && door.campaignId).length;
   return (
-    <div className="flex flex-col gap-3 rounded-xl p-4" style={{ background: swatch.bg, color: light ? "var(--color-ink)" : "#FBF6EC" }} data-advent-stand-in="">
+    <div className="flex flex-col gap-3 rounded-xl p-4" style={{ background: swatch.bg, color: light ? "var(--ink)" : "#FBF6EC" }} data-advent-stand-in="">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-lg font-medium">{block.title.trim() || w.titleExample}</p>
         <p className="text-xs opacity-80">
@@ -292,15 +293,16 @@ export function AdventStandIn({ block }: { block: AdventBlock }) {
           {priced > 0 && ` · ${fillWords(w.standInPrices, { count: priced })}`}
         </p>
       </div>
-      <ol className="grid grid-flow-row-dense grid-cols-6 gap-1.5 [grid-auto-rows:2.5rem]">
+      {/* The grid's rows and dense flow inline: classes only the calendar uses would weigh on every page's stylesheet. */}
+      <ol className="grid grid-cols-6 gap-1.5" style={{ gridAutoRows: "2.5rem", gridAutoFlow: "row dense" }}>
         {doorPlaces(block.inOrder === true).map((place) => {
           const door = block.doors[place.day - 1];
           const background = place.finish === "gold" ? swatch.gold : swatch.doors[place.finish];
           return (
             <li
               key={place.day}
-              className={`relative flex items-center justify-center rounded-md text-sm font-medium shadow-sm ${place.span === "big" ? "col-span-2 row-span-2 text-2xl" : place.span === "wide" ? "col-span-2" : place.span === "tall" ? "row-span-2" : ""}`}
-              style={{ background, color: place.finish === "gold" ? swatch.goldInk : swatch.inks[place.finish] }}
+              className={`relative flex items-center justify-center rounded-md text-sm font-medium shadow-sm ${place.span === "big" ? "col-span-2 text-2xl" : place.span === "wide" ? "col-span-2" : ""}`}
+              style={{ background, color: place.finish === "gold" ? swatch.goldInk : swatch.inks[place.finish], gridRow: place.span === "big" || place.span === "tall" ? "span 2" : undefined }}
             >
               {place.day}
               {door?.productId && <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-current opacity-80" />}
