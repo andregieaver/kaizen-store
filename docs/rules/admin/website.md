@@ -1733,6 +1733,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - What a shopper opened is kept in their browser only (`kf-advent:*`), never on the server; the bell is off until the shopper turns it on,
   and the owner can take it away (`sound: false`). Reduced motion stills the snow, the creak, the sparks and the swing. Words reach the
   island as plain strings in the page's language (`AdventWords`), so it carries no language's whole text.
+- The shopper's words are not in `t()`: `adventText()` reads them only where a calendar is drawn (hand-written in en, nb, sv and da,
+  another language's from its AI translation, key by key: `ui:advent.*`, kept in `fullCatalog()` and `ui-text-read.ts`). The builder
+  hands down only the canvas's words (`blocks.advent`); the settings' words (`advent-settings.{en,nb}.ts`) come with the store's products
+  from `adventChoicesAction()`, and `saveAdventPrices()` names the campaigns with them.
 
 ## Forms as their own records, kept responses and form templates (D705, D738, `docs/forms.md`; F1 to F6 built, its AI tools live)
 
