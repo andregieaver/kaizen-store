@@ -102,3 +102,20 @@ test("the products, the inventory and the team fit the phone", async ({ page }) 
     await fitsThePhone(page);
   }
 });
+
+test("the menu shows the sections as a row of icons and only the section's pages", async ({ page }) => {
+  // Code review step 2.7 (FN10): before, the menu was every section and then the section's pages, one long scroll.
+  await page.goto(`/admin/${STORE}/orders`);
+  await page.locator("[data-phone-tabs] [data-open-menu]").click();
+  const menu = page.getByRole("dialog");
+  const row = menu.locator("[data-section-row]");
+  await expect(row).toBeVisible();
+  await expect(row.getByRole("link", { name: "Products" })).toBeVisible();
+  await expect(row.locator('[aria-current="page"]')).toHaveText(/Orders/);
+  await expect(row.locator("svg").first()).toBeVisible();
+  // The pages below are the orders' own: Returns, and no other section's pages, such as Inventory.
+  const pages = menu.getByRole("navigation", { name: "All pages" });
+  await expect(pages.getByRole("link", { name: "Returns" })).toBeVisible();
+  await expect(pages.getByRole("link", { name: "Inventory" })).toHaveCount(0);
+  await expect(menu.getByRole("heading", { name: "Sections" })).toHaveCount(0);
+});

@@ -123,15 +123,49 @@ export function AreaLinks({ areas, fallback, label, tabs }: { areas: NavArea[]; 
   );
 }
 
-/** The slide-out menu on phones: the tabs, and the sidebar of the section being viewed. */
+/**
+ * The slide-out menu on phones (code review step 2.7, FN10): the level's sections as a row of icons at its top, which scrolls sideways,
+ * and below it only the pages of the section being viewed, so a phone no longer scrolls through every section and then its 40 pages.
+ */
 export function AreaMenu({ tabs, areas, fallback, label, footer }: { tabs: NavItem[]; areas: NavArea[]; fallback: NavGroup[]; label: string; footer?: ReactNode }) {
   const groups = useAreaGroups(areas, fallback, tabs);
   const sections = useAdminText("shell").frame.sections;
   return (
     <>
-      <StoreSidebar groups={[...(tabs.length > 0 ? [{ heading: sections, items: tabs, sections: true as const }] : []), ...groups]} label={label} areas={areas} />
+      {tabs.length > 0 && <SectionRow items={tabs} label={sections} areas={areas} />}
+      <StoreSidebar groups={groups} label={label} />
       {footer}
     </>
+  );
+}
+
+/**
+ * The phone menu's row of sections: each an icon over its name, the one the page is inside marked (D873). In the Basic view (D454) the
+ * Advanced sections are left out, but for the one being viewed. `data-section-row` is for the tests.
+ */
+function SectionRow({ items, label, areas }: { items: NavItem[]; label: string; areas: NavArea[] }) {
+  const isCurrent = useIsCurrent(items, areas);
+  const { view } = useAdminView();
+  const shown = items.filter((item) => shownIn(view, item, isCurrent(item)));
+  return (
+    <nav aria-label={label} data-section-row className="-mx-4 -mt-2 overflow-x-auto border-b border-line pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ul className="flex min-w-max gap-1 px-3">
+        {shown.map((item) => (
+          <li key={item.href}>
+            <AdminLink
+              href={item.href}
+              aria-current={isCurrent(item) ? "page" : undefined}
+              className="relative flex min-h-16 w-[4.5rem] flex-col items-center justify-center gap-1 rounded-card px-1 text-center text-[11px] leading-tight text-ink-2 hover:bg-sunken aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-ink"
+            >
+              {item.icon && <NavIcon name={item.icon} className="size-[22px]" />}
+              {item.label}
+              <Badge count={item.badge} />
+              <LinkPending className="inset-x-3 bottom-0.5" />
+            </AdminLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

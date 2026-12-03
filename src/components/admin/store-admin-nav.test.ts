@@ -61,6 +61,23 @@ describe("a sidebar for each section (D144)", () => {
     path.current = "/admin/p/stores";
     expect(html(createElement(AreaMenu, { tabs, areas, fallback, label: "All" }))).not.toContain("Pages");
   });
+
+  it("draws the sections as a row of icons at the top of the phone's menu, then only the section's pages (FN10)", () => {
+    const tabs: NavItem[] = [
+      { href: "/admin/p", label: "Home", exact: true, icon: "home" },
+      { href: "/admin/p/site", label: "Website", icon: "monitor", section: "site" },
+    ];
+    path.current = "/admin/p/pages";
+    const menu = html(createElement(AreaMenu, { tabs, areas: areas.map((a, i) => (i === 1 ? { ...a, section: "site" } : a)), fallback, label: "All" }));
+    const row = menu.slice(0, menu.indexOf("</nav>"));
+    expect(row).toContain("data-section-row");
+    expect(row.match(/<svg/g)).toHaveLength(2);
+    expect(row).toMatch(/aria-current="page"[^>]*><svg.*?<\/svg>Website/);
+    // No heading over the sections any more, and no other section's pages.
+    expect(menu).not.toContain(">Sections<");
+    expect(menu).not.toContain("Elsewhere");
+    expect(menu.slice(menu.indexOf("</nav>"))).toContain("Pages");
+  });
 });
 
 describe("the tabs", () => {

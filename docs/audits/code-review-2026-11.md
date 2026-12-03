@@ -90,7 +90,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 2.4 | Do the audit's phase 2 moves | (admin audit, phase 2) | M | Open | |
 | 2.5 | Add the Money section | FN3 | L | Open | |
 | 2.6 | Split Books | FS3 | L | Open | |
-| 2.7 | Fit the menu to a phone | FN10 | M | Open | |
+| 2.7 | Fit the menu to a phone | FN10 | M | Done | 3 Dec 2026, this change (incident dd8719eb): sections as a row of icons atop the phone menu, only the section's pages below; test at 390 px. Top bar name left out (the header names it, D873) |
 | 2.8 | One way to start | FS7 | M | Open | |
 | 2.9 | Empty screens with a next step | FS8 | M | Done | 20 Nov 2026, a206cc62, f02aeaa0, 56b72317, 4cf988ce, aacb659d, 07158aca, 3f7c458a, 3949058c, D845: EmptyState everywhere, hand-written blocks 88 to 4 (named); see Notes below |
 | 2.10 | Give the platform's Stores list the store admin's list | FS9 | M | Done | 20 Nov 2026, this change, D847: search by store, owner or domain; state chips, plan and subscription filters the pager keeps; the funnel on Requests; see Notes below |

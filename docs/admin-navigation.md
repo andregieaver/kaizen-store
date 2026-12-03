@@ -83,7 +83,7 @@ header's button, not a tab; its page is Home's. The sections, their items and wh
 `PLATFORM_SECTIONS` in `src/lib/platform-nav.ts` (D877), from which the tabs and their counts, the sidebars, the hub pages and
 every page's permission area are derived; a test fails when a platform page folder is in no section and not Home's, or a
 sidebar item is not in the admin map. A section's tab is marked for every page inside it, the deepest match (D873); the
-sidebar is chosen by the page's address (`NavArea`, `AreaSidebar`), and the phone's menu shows the tabs and the sidebar of
+sidebar is chosen by the page's address (`NavArea`, `AreaSidebar`), and the phone's menu shows the tabs as a sideways row of icons at its top (FN10) and below it only the sidebar of
 the section being viewed. A platform page's group in the admin map is its tab (`platformSectionOf()`, D881).
 
 The home page is the operator's first look: requests waiting, stores by state,
