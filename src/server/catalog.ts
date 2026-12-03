@@ -160,6 +160,8 @@ export type ProductDetail = {
    * structured data has no price) and it is never put in a cart. The variants' prices stay here for the server only.
    */
   priceOnRequest: boolean;
+  /** The market codes (upper case) it has a price in, for its page's other languages (code review FF5: read with it, not from the store's whole index). */
+  markets: string[];
 };
 
 type Row = Record<string, unknown>;
@@ -424,7 +426,11 @@ export async function getProduct(storeId: string, market: Market, handle: string
       rp.name as rp_name, rp.postal_address as rp_postal, rp.electronic_address as rp_electronic,
       (select h.name from commerce.hosts h where h.store_id = p.store_id and h.id = p.host_id) as host_name,
       -- Its published Digital Product Passport (D554), linked beside the safety details.
-      (select pp.id::text from commerce.product_passports pp where pp.store_id = p.store_id and pp.product_id = p.id and pp.published_at is not null) as passport_id
+      (select pp.id::text from commerce.product_passports pp where pp.store_id = p.store_id and pp.product_id = p.id and pp.published_at is not null) as passport_id,
+      -- The markets it has a price in (code review FF5), as the sitemap's index has them, for its page's other languages.
+      (select coalesce(json_agg(distinct cp.market_code), '[]')
+        from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
+        where v.product_id = p.id and v.active) as markets
     from commerce.products p
     join commerce.stores s on s.id = p.store_id
     left join commerce.product_translations tl
@@ -572,7 +578,13 @@ export async function getProduct(storeId: string, market: Market, handle: string
     standard: standardShown(product.standard_category, product.standard_attributes, product.standard_shown, locale),
     producerNumbers,
     priceOnRequest: Boolean(product.price_on_request),
+    markets: marketCodes(product.markets),
   };
+}
+
+/** Market codes as the read gives them (a JSON list of `char(2)`, maybe padded), upper case. */
+function marketCodes(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((code) => String(code).trim().toUpperCase()) : [];
 }
 
 /**

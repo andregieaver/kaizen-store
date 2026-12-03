@@ -113,7 +113,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 3.6 | A ceiling for page files | FS10 | L | Open | |
 | 3.7 | Stage `placeOrder` | FV3 | L | Open | |
 | 3.8 | Cut the repeated round trips | FF4, FV8 | S | Open | |
-| 3.9 | Stop reading the whole catalogue for one page | FF2, FF5 | S | Open | |
+| 3.9 | Stop reading the whole catalogue for one page | FF2, FF5 | S | Done | 3 Dec 2026, incident 9719be26 |
 | 3.10 | Cache tags per product | FF3 | M | Open | Pages have their own tag, page:{id}, since bloat review step 2.14. |
 | 3.11 | One card query; smaller storefront files | FF10 | M | In progress | 20 Nov 2026, D833: the card query part is done (one column list, joins and mapper in `catalog.ts`); the file splits stay open |
 | 3.12 | One accounting adapter, one `afterOrNow` | FV10 | M | Open | |
@@ -200,6 +200,7 @@ This report is a working document: the plan below is the list of work, and this 
 - 23 November 2026: step 2.2's follow-up (D873): the last 94 modules of the browser's graph that imported the kit's index (51 by `@/components/admin/ui`, 42 by `./ui`, one shared file) take each piece from its file, and `ui.test.ts` walks the graph so none returns; 150 admin routes' first scripts fell 3.2 to 7.7 KB (806,702 bytes), Home, Orders and a new product about 5.4 KB each.
 - 23 November 2026: step 2.3 done (D884, finding FN4): the platform's Settings in six groups and the owner's Account in three; every platform sidebar and Account have a Basic view (24 of 57 platform pages, 5 of 15), with the switch in the top bar and the phone's menu at all three levels and one choice per person; `platform-nav.test.ts` holds the cap; the row in `docs/platform-parity.md` added.
 - 23 November 2026: step 4.3 done (D885, finding FN11): `docs/admin-navigation.md`'s tables of each level's tabs and every page are written from the three nav files (`pnpm nav:write`); `src/lib/admin-navigation.test.ts` fails in CI while they differ; the hand tables and the words that contradicted the menu went.
+- 3 December 2026: step 3.9 done (incident 9719be26, findings FF2 and FF5): the default front page is the standard listing's first page with Show more, as *All products* (its structured data lists that page, not the catalogue); a product's markets come with `getProduct()`, so its page's metadata no longer calls `listIndexedProducts`, and `productsPageOf` runs inside the page's `Promise.all`.
 
 **Notes on the steps**
 
