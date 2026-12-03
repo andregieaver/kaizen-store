@@ -34,14 +34,15 @@ export type DoorPlace = { day: number; span: "big" | "wide" | "tall" | null; fin
 
 /**
  * The doors in the order the page draws them. Mixed (the default) they follow `ADVENT_MIXED` with their spans; in order they run 1 to 24,
- * all the same size, so four rows of six hold them with no gap. Finishes take turns so two neighbours rarely match; door 24 is gold.
+ * all the same size, so four rows of six hold them with no gap. All four finishes take turns, shifted by three each six doors, so two
+ * neighbours rarely match on a wide or a phone's grid (0 in order, 5 and 1 mixed, of the doors that touch); door 24 is gold.
  */
 export function doorPlaces(inOrder = false): DoorPlace[] {
   const days = inOrder ? Array.from({ length: ADVENT_DAYS }, (_, i) => i + 1) : [...ADVENT_MIXED];
   return days.map((day, index) => ({
     day,
     span: inOrder ? null : (ADVENT_SPANS[day] ?? null),
-    finish: day === ADVENT_DAYS ? "gold" : (((index + Math.floor(index / 3)) % 4) as 0 | 1 | 2 | 3),
+    finish: day === ADVENT_DAYS ? "gold" : (((index + 3 * Math.floor(index / 6)) % 4) as 0 | 1 | 2 | 3),
   }));
 }
 

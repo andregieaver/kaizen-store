@@ -21,10 +21,17 @@ describe("a Christmas calendar's doors (D928)", () => {
     expect(places.every((place) => place.span === null)).toBe(true);
   });
 
-  it("gives neighbours different finishes, mostly", () => {
+  it("gives neighbours different finishes, mostly, and uses every one of a look's four", () => {
     const places = doorPlaces();
     const same = places.slice(1).filter((place, i) => place.finish === places[i].finish).length;
     expect(same).toBeLessThan(4);
+    for (const order of [doorPlaces(), doorPlaces(true)]) {
+      for (const finish of [0, 1, 2, 3]) expect(order.filter((place) => place.finish === finish).length, `finish ${finish}`).toBeGreaterThanOrEqual(5);
+    }
+    // In order the doors are four rows of six: no door matches the one beside it or the one below it.
+    const grid = doorPlaces(true);
+    const touching = grid.flatMap((place, i) => [i % 6 < 5 ? grid[i + 1] : undefined, grid[i + 6]].map((next) => [place, next] as const));
+    expect(touching.filter(([place, next]) => next && next.finish === place.finish).map(([place]) => place.day)).toEqual([]);
   });
 });
 
