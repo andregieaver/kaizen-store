@@ -21,8 +21,11 @@ export const ADVENT_MIXED = [11, 24, 5, 13, 20, 2, 17, 9, 6, 22, 1, 14, 19, 3, 1
 /** The doors that take more room when mixed: door 24 is twice as wide and twice as tall, the others twice one way. */
 export const ADVENT_SPANS: Readonly<Partial<Record<number, "big" | "wide" | "tall">>> = { 24: "big", 13: "tall", 6: "wide", 1: "wide" };
 
-/** The calendar's looks: winter night unless the owner chooses another (`look`). */
-export const ADVENT_LOOKS = ["night", "candy", "paper", "theme"] as const;
+/**
+ * The calendar's looks: winter night unless the owner chooses another (`look`). Gilded and Winter wonderland (`frost`) set more than
+ * colours: their doors' shape, a typeface (`ADVENT_LOOK_FONTS`), the ornament, what is in the air, the lights, the edge and the sound.
+ */
+export const ADVENT_LOOKS = ["night", "gilded", "frost", "candy", "paper", "theme"] as const;
 export type AdventLook = (typeof ADVENT_LOOKS)[number];
 
 /** One door as the page draws it: its day, where it sits, its finish (0 to 3, or the gold of the last) and how much room it takes. */

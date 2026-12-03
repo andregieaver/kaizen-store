@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { ADVENT_CSS } from "./advent-css";
-import { ADVENT_DAYS, ADVENT_MIXED, ADVENT_SPANS, dayPriceMinor, daysUntil, doorPlaces, doorShows, doorState } from "./advent";
+import { ADVENT_DAYS, ADVENT_LOOKS, ADVENT_MIXED, ADVENT_SPANS, dayPriceMinor, daysUntil, doorPlaces, doorShows, doorState } from "./advent";
 import { adventDay, adventStart, doorDate } from "./advent-days";
-import { pageBlockSchema } from "./page-content";
+import catalogue from "./fonts/google-fonts.json";
+import { ADVENT_LOOK_FONTS, blockFonts, pageBlockSchema, type PageBlock } from "./page-content";
 import { newBlock } from "./page-rows";
 
 describe("a Christmas calendar's doors (D928)", () => {
@@ -87,7 +88,31 @@ describe("the calendar in the page model", () => {
     const filled = { ...block, doors: block.doors.map((door, i) => (i === 4 ? { productId: product, campaignId: campaign } : door)), look: "candy", start: "2026-11-28", inOrder: true };
     expect(pageBlockSchema.safeParse(filled).success).toBe(true);
     expect(pageBlockSchema.safeParse({ ...block, look: "neon" }).success).toBe(false);
+    for (const look of ADVENT_LOOKS.filter((look) => look !== "night")) expect(pageBlockSchema.safeParse({ ...block, look }).success, look).toBe(true);
     expect(pageBlockSchema.safeParse({ ...block, start: "28 November" }).success).toBe(false);
+  });
+});
+
+describe("the calendar's looks", () => {
+  let n = 0;
+  const nextId = () => `look-${++n}`;
+
+  it("installs the typeface of a look that has one with the page, as a block's own font, and no font for the others", () => {
+    const block = newBlock("advent", nextId);
+    if (block.type !== "advent") throw new Error("not a calendar");
+    expect(blockFonts({ ...block, look: "gilded" } as PageBlock)).toEqual(["Cormorant Garamond"]);
+    expect(blockFonts({ ...block, look: "frost" } as PageBlock)).toEqual(["Josefin Sans"]);
+    expect(blockFonts({ ...block, look: "candy" } as PageBlock)).toEqual([]);
+    expect(blockFonts(block)).toEqual([]);
+    const families = new Set((catalogue as [string, ...unknown[]][]).map(([family]) => family));
+    for (const family of Object.values(ADVENT_LOOK_FONTS)) expect(families.has(family), family).toBe(true);
+  });
+
+  it("gives every look but the default its own colours, and each of its animations one name", () => {
+    for (const look of ADVENT_LOOKS.filter((look) => look !== "night")) expect(ADVENT_CSS, look).toContain(`.kfa[data-look=${look}]{`);
+    const names = [...ADVENT_CSS.matchAll(/@keyframes ([\w-]+)/g)].map((match) => match[1]);
+    expect(names.length).toBe(new Set(names).size);
+    for (const look of Object.keys(ADVENT_LOOK_FONTS)) expect(ADVENT_CSS, look).toMatch(new RegExp(`\\.kfa\\[data-look=${look}\\]\\{[^}]*--kfa-font:`));
   });
 });
 

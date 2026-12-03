@@ -105,28 +105,33 @@ function clock(ms: number): string {
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-/** A little bell, played in the browser (no sound file to fetch): three notes, each a few partials that ring out. */
-function ring(context: AudioContext) {
+/**
+ * The look's sound, played in the browser (no sound file to fetch): a little bell's three notes, each a few partials that ring out;
+ * Gilded's softer, lower chime; Winter wonderland's sleigh bells, a shake of small bright tings close together.
+ */
+function ring(context: AudioContext, look: AdventLook) {
   const start = context.currentTime + 0.02;
-  [1318.5, 1661.2, 1975.5].forEach((note, index) => {
-    const at = start + index * 0.12;
-    [
-      [1, 0.22],
-      [2.76, 0.07],
-      [5.4, 0.025],
-    ].forEach(([ratio, level]) => {
+  const strike = (note: number, at: number, partials: number[][], length: number, tail: number) => {
+    for (const [ratio, level] of partials) {
       const tone = context.createOscillator();
       const gain = context.createGain();
       tone.type = "sine";
       tone.frequency.value = note * ratio;
       gain.gain.setValueAtTime(0.0001, at);
       gain.gain.exponentialRampToValueAtTime(level, at + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.4 / ratio + 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + length / ratio + tail);
       tone.connect(gain).connect(context.destination);
       tone.start(at);
-      tone.stop(at + 1.8);
-    });
-  });
+      tone.stop(at + length + tail + 0.1);
+    }
+  };
+  if (look === "frost") {
+    for (let i = 0; i < 14; i++) strike(2600 + ((i * 397) % 1300), start + i * 0.055 + (i % 3) * 0.012, [[1, 0.05], [1.51, 0.03], [2.37, 0.015]], 0.16, 0.04);
+    return;
+  }
+  const chime = look === "gilded";
+  const partials = chime ? [[1, 0.16], [3, 0.025]] : [[1, 0.22], [2.76, 0.07], [5.4, 0.025]];
+  (chime ? [1046.5, 1318.5, 1568] : [1318.5, 1661.2, 1975.5]).forEach((note, index) => strike(note, start + index * (chime ? 0.2 : 0.12), partials, chime ? 2.4 : 1.4, 0.3));
 }
 
 const BULBS = 28;
@@ -152,6 +157,13 @@ const DECOS: ((props: { className?: string }) => ReactNode)[] = [
     </svg>
   ),
 ];
+const Sparkle = (props: { className?: string }) => (
+  <svg viewBox="0 0 24 24" {...icon} {...props}>
+    <path d="M12 3l1.6 6.4L20 11l-6.4 1.6L12 19l-1.6-6.4L4 11l6.4-1.6z" />
+  </svg>
+);
+/** The ornament on every other closed door: the look's own, or the three that take turns. */
+const LOOK_DECOS: Partial<Record<AdventLook, typeof DECOS>> = { gilded: [Sparkle], frost: [DECOS[1]] };
 const Gift = () => (
   <svg viewBox="0 0 24 24" {...icon}>
     <rect x="4" y="9.5" width="16" height="10.5" rx="1.5" />
@@ -294,7 +306,7 @@ export function AdventCalendar({
       if (bell) {
         try {
           audio.current ??= new AudioContext();
-          void audio.current.resume().then(() => audio.current && ring(audio.current));
+          void audio.current.resume().then(() => audio.current && ring(audio.current, look));
         } catch {
           // No sound in this browser: the door opens all the same.
         }
@@ -322,7 +334,7 @@ export function AdventCalendar({
     if (on) {
       try {
         audio.current ??= new AudioContext();
-        void audio.current.resume().then(() => audio.current && ring(audio.current));
+        void audio.current.resume().then(() => audio.current && ring(audio.current, look));
       } catch {
         setBell(false);
       }
@@ -345,6 +357,7 @@ export function AdventCalendar({
   const onDay = kept.length;
   const today = day >= 1 && day <= ADVENT_DAYS ? day : null;
   const shown = reveal !== null ? fact(reveal) : undefined;
+  const decos = LOOK_DECOS[look] ?? DECOS;
 
   return (
     <section className="kfa" data-look={look} data-kfa-block={block} aria-labelledby={titleId}>
@@ -422,7 +435,7 @@ export function AdventCalendar({
               const state = stateOf(door);
               // Today's door holds its product behind the closed face too, so the picture is there when the door swings.
               const held = state === "open" || state === "today" ? fact(door) : undefined;
-              const Deco = DECOS[door % DECOS.length];
+              const Deco = decos[door % decos.length];
               return (
                 <li key={door} className="kfa-slot" data-span={place.span ?? undefined}>
                   <button

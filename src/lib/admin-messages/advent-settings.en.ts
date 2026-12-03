@@ -25,7 +25,7 @@ export const adventSettingsEn = {
   textExample: "Behind each door is a product at a price that lasts just that day.",
   wordsHint: "Empty shows our words in the shopper's language.",
   look: "Look",
-  looks: { night: "Winter night", candy: "Candy cane", paper: "Kraft paper", theme: "Your theme" },
+  looks: { night: "Winter night", gilded: "Gilded", frost: "Winter wonderland", candy: "Candy cane", paper: "Kraft paper", theme: "Your theme" },
   customise: "Customise",
   start: "First day",
   startHint: "Empty starts on 1 December each year.",

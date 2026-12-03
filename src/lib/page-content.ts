@@ -2019,7 +2019,7 @@ export type AdventBlock = PartBase & {
   /** The first day, `YYYY-MM-DD`; none: 1 December of each year. */
   start?: string;
   inOrder?: true;
-  look?: "candy" | "paper" | "theme";
+  look?: "gilded" | "frost" | "candy" | "paper" | "theme";
   snow?: false;
   sound?: false;
 };
@@ -2607,11 +2607,16 @@ export function repeatedHtmlId(rows: PageRow[]): string | null {
   return null;
 }
 
+/** The typeface a Christmas calendar's look draws its numbers and heading in (D928), installed with the page as a block's own font is. */
+export const ADVENT_LOOK_FONTS: Partial<Record<NonNullable<AdventBlock["look"]>, string>> = { gilded: "Cormorant Garamond", frost: "Josefin Sans" };
+
 /** The Google Fonts families a row, column or block uses (D59): its typography's, at every size and for every kind of text (D179). */
 export const partFonts = (part: PageRow | PageColumn | PageBlock): string[] => {
   // A rich text drawn with the theme's paragraphs, headings and lists (D182) also uses the families those name.
   const inner = Object.values((part as { themeInner?: Record<string, ThemeElement> }).themeInner ?? {});
-  return inner.length > 0 ? [...new Set([...typographyFamilies(part), ...inner.flatMap((element) => typographyFamilies(element))])] : typographyFamilies(part);
+  const own = inner.length > 0 ? [...new Set([...typographyFamilies(part), ...inner.flatMap((element) => typographyFamilies(element))])] : typographyFamilies(part);
+  const look = "type" in part && part.type === "advent" && part.look ? ADVENT_LOOK_FONTS[part.look] : undefined;
+  return look && !own.includes(look) ? [...own, look] : own;
 };
 /** The families a block uses. */
 export const blockFonts = (block: PageBlock): string[] => partFonts(block);
@@ -3964,7 +3969,7 @@ const adventBlock = z.object({
   text: z.string().trim().max(ADVENT_TEXT_MAX, `Keep the calendar's words under ${ADVENT_TEXT_MAX} characters.`).default(""),
   start: z.iso.date("Choose the calendar's first day.").optional(),
   inOrder: z.literal(true).optional(),
-  look: z.enum(["candy", "paper", "theme"]).optional(),
+  look: z.enum(["gilded", "frost", "candy", "paper", "theme"]).optional(),
   snow: z.literal(false).optional(),
   sound: z.literal(false).optional(),
   ...partBase,

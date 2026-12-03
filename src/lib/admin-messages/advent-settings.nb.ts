@@ -21,7 +21,7 @@ export const adventSettingsNb: AdventSettingsMessages = {
   textExample: "Bak hver luke er et produkt til en pris som bare varer den dagen.",
   wordsHint: "Tom viser vår tekst på kundens språk.",
   look: "Utseende",
-  looks: { night: "Vinternatt", candy: "Polkagris", paper: "Kraftpapir", theme: "Temaet ditt" },
+  looks: { night: "Vinternatt", gilded: "Forgylt", frost: "Vintereventyr", candy: "Polkagris", paper: "Kraftpapir", theme: "Temaet ditt" },
   customise: "Tilpass",
   start: "Første dag",
   startHint: "Tom starter 1. desember hvert år.",
