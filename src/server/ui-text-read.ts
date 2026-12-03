@@ -78,7 +78,8 @@ async function loadLanguages(langs: string[]): Promise<void> {
     registerMessages(lang, {
       makeUi: () => overlayMessages("ui", english.ui, ui, lang),
       makeEmail: () => overlayMessages("email", english.email, email, lang),
-      texts: returns,
+      // The withdrawal page's texts, and a Christmas calendar's (D928, `adventText()`): parts whose English is not in `t()`.
+      texts: { ...returns, ...Object.fromEntries([...ui].filter(([key]) => key.startsWith("ui:advent."))) },
     });
     state().browser.set(lang, pick(BROWSER_KEYS));
     state().returns.set(lang, returns);

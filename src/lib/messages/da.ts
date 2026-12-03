@@ -3,7 +3,6 @@ import { daBrowser } from "./da-browser";
 import { daReturns } from "./da-returns";
 import { daExchange, daReturnLabel } from "./da-exchange";
 import { daReviews } from "./da-reviews";
-import { daAdvent } from "./da-advent";
 import { daQuotes } from "./da-quotes";
 import type { Messages } from "./en";
 
@@ -699,8 +698,6 @@ export const da: Messages = {
     businessOnly: "Denne vare sælges kun til virksomheder.",
     switchToBusiness: "Handl som virksomhed",
   },
-  // A Christmas calendar (D928): hand-written (`da-advent.ts`).
-  advent: daAdvent,
   instagram: {
     feed: (name: string) => `Instagram-opslag fra @${name}`,
     follow: (name: string) => `Følg @${name} på Instagram`,

@@ -1,6 +1,7 @@
 import { ADVENT_DAYS, doorPlaces } from "@/lib/advent";
 import { ADVENT_CSS } from "@/lib/advent-css";
 import { adventStart, doorDate } from "@/lib/advent-days";
+import { adventText } from "@/lib/advent-text";
 import { calendarDate } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import type { AdventBlock } from "@/lib/page-content";
@@ -23,7 +24,7 @@ export async function AdventSection({ block, place }: { block: AdventBlock; plac
   if (!shop || !featureOn(shop.store, "shop")) return null;
   const { store, market } = shop;
   const m = t(market.lang);
-  const a = m.advent;
+  const a = adventText(market.lang);
   // The doors' days as the page writes them, without a year: a calendar from 1 December reads the same each year, so a December of any
   // year stands in for the one the store's clock is in (`adventAnswer()` counts the real days).
   const start = adventStart(block.start, "2001-12-01");

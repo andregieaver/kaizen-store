@@ -1,14 +1,18 @@
 import { emailText } from "./email-text";
 import { t } from "./i18n";
+import { enAdvent } from "./messages/en-advent";
 import { catalogOf, type CatalogEntry } from "./ui-catalog";
 
 export { BUILT_IN_LANGUAGES, isBuiltIn } from "./built-in-languages";
 
 let memo: CatalogEntry[] | null = null;
 
-/** Every text and message of the storefront and the emails, from English: what a language is translated from. */
+/**
+ * Every text and message of the storefront and the emails, from English: what a language is translated from. A Christmas calendar's
+ * words (D928) are not in `t()`, so only a page with a calendar loads them (`adventText()`); they are translated with the rest.
+ */
 export function fullCatalog(): CatalogEntry[] {
-  return (memo ??= [...catalogOf("ui", t("en")), ...catalogOf("email", emailText("en"))]);
+  return (memo ??= [...catalogOf("ui", t("en")), ...catalogOf("ui", { advent: enAdvent }), ...catalogOf("email", emailText("en"))]);
 }
 
 let index: Map<string, CatalogEntry> | null = null;
