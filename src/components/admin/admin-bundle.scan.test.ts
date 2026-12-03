@@ -91,6 +91,7 @@ const zodReach = () => clientsReaching("zod");
 
 /** Every admin client module that may reach zod (`rel()` names), with the schema it runs and why. Closed: a new one is named here or cut. */
 const ZOD_ALLOWED: Record<string, string> = {
+  "components/admin/advent-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/affiliate-settings-form.tsx": "readAffiliateForm: runs affiliateSettingsInput on the referral settings form",
   "components/admin/animation-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/app-preview-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",

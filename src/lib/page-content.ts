@@ -1987,6 +1987,43 @@ export type CountdownBlock = PartBase & {
   look?: "plain";
 };
 
+/** One of a Christmas calendar's doors (D___), its day the door's place in the list: the product behind it, and its day price. */
+export type AdventDoor = {
+  /** The store's product behind the door; none: the door opens on a Christmas greeting. */
+  productId: string | null;
+  /**
+   * The door's day price: a percentage campaign the builder made for this door (`saveAdventPrices()`), one product for its day where the
+   * store is. The door shows it only while the campaign is active, running and still the product's, read where the door opens.
+   */
+  campaignId?: string;
+};
+
+/** The owner's words above a Christmas calendar, at most this long. */
+export const ADVENT_TEXT_MAX = 300;
+
+/**
+ * A Christmas calendar (D___, `src/lib/advent.ts`, `AdventSection`): 24 doors, one a day from 1 December (or the owner's `start`) at
+ * midnight where the store is, each hiding a product of the store and, if the owner chose one, a price for that day only. The page holds
+ * the doors closed and empty; what a door hides is asked of the server once its day has come (`/api/shop/advent`), so nobody can peek.
+ * Mixed numbers unless `inOrder`; winter night unless another `look`; snow and lights unless `snow` is false; a bell the shopper may turn
+ * on unless `sound` is false. A store's pages only: Kaizena Flow sells plans, not products behind doors.
+ */
+export type AdventBlock = PartBase & {
+  id: string;
+  type: "advent";
+  /** Exactly 24, door 1 first. */
+  doors: AdventDoor[];
+  /** The owner's heading and words above the doors; the calendar's own in the page's language when empty. */
+  title: string;
+  text: string;
+  /** The first day, `YYYY-MM-DD`; none: 1 December of each year. */
+  start?: string;
+  inOrder?: true;
+  look?: "candy" | "paper" | "theme";
+  snow?: false;
+  sound?: false;
+};
+
 /** One of the animated stats' figures (D561): the owner's own number, with words before and after it and a label under it. */
 export type StatItem = { id: string; value: number; decimals?: number; prefix: string; suffix: string; label: string };
 
@@ -2093,6 +2130,7 @@ export type PageBlock =
   | FormBlock
   | InstagramBlock
   | CountdownBlock
+  | AdventBlock
   | StatsBlock
   | ColumnsBlock;
 export type BlockType = PageBlock["type"];
@@ -2335,6 +2373,9 @@ export function blockOwnContent(block: PageBlock): boolean {
     // A countdown with an end, and stats with a figure (D561); a countdown past its end is gone in the browser.
     case "countdown":
       return block.endsAt !== null;
+    // A calendar always shows its doors, a door without a product opening on a greeting (D___).
+    case "advent":
+      return true;
     case "stats":
       return block.items.length > 0;
     case "testimonials":
@@ -2434,6 +2475,9 @@ export function blockText(block: PageBlock): string {
     // A countdown's words say what ends; they are about the offer, not the page (D561).
     case "countdown":
       return block.title;
+    // The owner's words above the doors; what the doors hide is not the page's to tell (D___).
+    case "advent":
+      return [block.title, block.text].map((t) => t.trim()).filter(Boolean).join(" ");
     case "stats":
       return block.items.map((item) => `${item.prefix}${item.value}${item.suffix} ${item.label}`.trim()).join(". ");
   }
@@ -3905,6 +3949,27 @@ const countdownBlock = z.object({
   ...partBase,
 });
 
+const adventBlock = z.object({
+  id: itemId,
+  type: z.literal("advent"),
+  doors: z
+    .array(
+      z.object({
+        productId: z.uuid("Choose a product for the door, or none.").nullable(),
+        campaignId: z.uuid().optional(),
+      }),
+    )
+    .length(24, "A Christmas calendar has 24 doors."),
+  title: z.string().trim().max(ADVENT_TEXT_MAX, `Keep the calendar's heading under ${ADVENT_TEXT_MAX} characters.`).default(""),
+  text: z.string().trim().max(ADVENT_TEXT_MAX, `Keep the calendar's words under ${ADVENT_TEXT_MAX} characters.`).default(""),
+  start: z.iso.date("Choose the calendar's first day.").optional(),
+  inOrder: z.literal(true).optional(),
+  look: z.enum(["candy", "paper", "theme"]).optional(),
+  snow: z.literal(false).optional(),
+  sound: z.literal(false).optional(),
+  ...partBase,
+});
+
 const statText = (what: string, max: number) => z.string().trim().max(max, `Keep a figure's ${what} under ${max} characters.`).default("");
 
 const statsBlock = z.object({
@@ -3987,6 +4052,7 @@ const BLOCK_KINDS = [
   formBlock,
   instagramBlock,
   countdownBlock,
+  adventBlock,
   statsBlock,
 ] as const;
 

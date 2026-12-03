@@ -1715,6 +1715,25 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 - A countdown timer and animated stats (D561, `src/lib/countdown.ts`, `src/lib/stats-count.ts`, `CountdownView`, `StatsView`): a countdown only ever counts to a fixed moment the owner chose, the same for every visitor, and draws nothing once it has passed; never add one that starts again per visitor (false urgency). Stats' figures are the owner's own, in the server's HTML as typed; the count is decoration only, never under reduced motion and never read to a screen reader.
 
+## A Christmas calendar (D___, `src/lib/advent.ts`, `src/server/advent.ts`, `AdventBlock`, `AdventSection`, `AdventCalendar`, `/api/shop/advent`)
+
+- A Christmas calendar (D___, `src/lib/advent.ts`, `src/lib/advent-days.ts`, `src/server/advent.ts`, `src/server/advent-admin.ts`,
+  `AdventBlock`, `AdventSection`, `AdventCalendar`, `AdventFields`, `/api/shop/advent`): a store's page or article only, with its shop
+  on (`partFeature()` "shop"); Kaizena Flow sells plans, not goods, so it stays store-only (`docs/platform-parity.md`). It has exactly
+  24 doors, each a product or none (a greeting). Door `n` opens at midnight on day `n` counted from the first day (1 December, or the
+  owner's `start`) in the store's time zone, never the shopper's clock: `adventAnswer()` is the only place that counts it.
+- No peeking: the page's HTML holds the frame and the numbered doors only, and is cached with the page (nothing there reads the clock or
+  a product). What is behind the doors comes from `/api/shop/advent`, which reads the calendar from the published page by its id and
+  the block's (never a mapping the browser sends) and answers no door after today's; a door still to come is never read.
+- A day price is a percentage campaign of the store's (`saveAdventPrices()`, `marketing:write`), one a door, for everyone, running from
+  midnight to midnight of the door's day in the store's zone; the block keeps only its `campaignId`. The calendar shows a day price only
+  while that campaign runs for that product in the market, so it never shows a price the cart would not charge; the percent is taken off
+  in code (`dayPriceMinor()`), and a reduction is said only against the 30-day lowest price before the door opened (`prior_price()`), with
+  no struck price or badge when that is not higher.
+- What a shopper opened is kept in their browser only (`kf-advent:*`), never on the server; the bell is off until the shopper turns it on,
+  and the owner can take it away (`sound: false`). Reduced motion stills the snow, the creak, the sparks and the swing. Words reach the
+  island as plain strings in the page's language (`AdventWords`), so it carries no language's whole text.
+
 ## Forms as their own records, kept responses and form templates (D705, D738, `docs/forms.md`; F1 to F6 built, its AI tools live)
 
 - Read `docs/forms.md` (section 9 is F1 as built) before changing a page's form components, `src/lib/forms.ts`, `src/lib/form-records.ts`,

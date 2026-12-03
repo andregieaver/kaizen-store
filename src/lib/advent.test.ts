@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+
+import { ADVENT_CSS } from "./advent-css";
+import { ADVENT_DAYS, ADVENT_MIXED, ADVENT_SPANS, dayPriceMinor, daysUntil, doorPlaces, doorShows, doorState } from "./advent";
+import { adventDay, adventStart, doorDate } from "./advent-days";
+import { pageBlockSchema } from "./page-content";
+import { newBlock } from "./page-rows";
+
+describe("a Christmas calendar's doors (D___)", () => {
+  it("mixes the 24 doors once each, and the doors that take more room fill five rows of six exactly", () => {
+    expect([...ADVENT_MIXED].sort((a, b) => a - b)).toEqual(Array.from({ length: ADVENT_DAYS }, (_, i) => i + 1));
+    const cells = doorPlaces().reduce((sum, place) => sum + (place.span === "big" ? 4 : place.span ? 2 : 1), 0);
+    expect(cells).toBe(30);
+    expect(doorPlaces().find((place) => place.day === 24)).toEqual({ day: 24, span: ADVENT_SPANS[24], finish: "gold" });
+  });
+
+  it("in number order, runs 1 to 24 with no door larger than another", () => {
+    const places = doorPlaces(true);
+    expect(places.map((place) => place.day)).toEqual(Array.from({ length: ADVENT_DAYS }, (_, i) => i + 1));
+    expect(places.every((place) => place.span === null)).toBe(true);
+  });
+
+  it("gives neighbours different finishes, mostly", () => {
+    const places = doorPlaces();
+    const same = places.slice(1).filter((place, i) => place.finish === places[i].finish).length;
+    expect(same).toBeLessThan(4);
+  });
+});
+
+describe("which door is today's", () => {
+  it("starts on 1 December of the year it is, or the owner's own first day", () => {
+    expect(adventStart(undefined, "2026-12-03")).toBe("2026-12-01");
+    expect(adventStart(undefined, "2027-01-10")).toBe("2027-12-01");
+    expect(adventStart("2026-11-28", "2026-12-03")).toBe("2026-11-28");
+    expect(adventStart("not a day", "2026-12-03")).toBe("2026-12-01");
+  });
+
+  it("counts calendar days from the first: below 1 before it, above 24 after the last", () => {
+    expect(adventDay("2026-12-01", "2026-11-30")).toBe(0);
+    expect(adventDay("2026-12-01", "2026-12-01")).toBe(1);
+    expect(adventDay("2026-12-01", "2026-12-24")).toBe(24);
+    expect(adventDay("2026-12-01", "2026-12-25")).toBe(25);
+    // Across the end of a month and a change of clocks alike.
+    expect(adventDay("2026-10-20", "2026-11-02")).toBe(14);
+    expect(doorDate("2026-11-28", 5)).toBe("2026-12-02");
+  });
+
+  it("shows a door only on its day or after, never before", () => {
+    expect(doorShows(3, 3)).toBe(true);
+    expect(doorShows(2, 3)).toBe(true);
+    expect(doorShows(4, 3)).toBe(false);
+    expect(doorShows(1, 0)).toBe(false);
+    expect(doorShows(25, 30)).toBe(false);
+    expect([doorState(2, 3), doorState(3, 3), doorState(4, 3)]).toEqual(["open", "today", "locked"]);
+    expect([daysUntil(4, 3), daysUntil(10, 3), daysUntil(1, -2)]).toEqual([1, 7, 3]);
+  });
+});
+
+describe("a door's day price", () => {
+  it("takes the percent off in code, rounded to the nearest minor unit, at most 90 % and never below zero", () => {
+    expect(dayPriceMinor(24_900, 25)).toBe(18_675);
+    expect(dayPriceMinor(999, 33)).toBe(669);
+    expect(dayPriceMinor(1000, 0)).toBe(1000);
+    expect(dayPriceMinor(1000, undefined)).toBe(1000);
+    expect(dayPriceMinor(1000, 100)).toBe(100);
+    expect(dayPriceMinor(1000, -5)).toBe(1000);
+  });
+});
+
+describe("the calendar in the page model", () => {
+  let n = 0;
+  const nextId = () => `advent-${++n}`;
+
+  it("starts with 24 empty doors and passes the schema", () => {
+    const block = newBlock("advent", nextId);
+    expect(block.type).toBe("advent");
+    expect(pageBlockSchema.safeParse(block).success).toBe(true);
+  });
+
+  it("holds exactly 24 doors, each a product or none", () => {
+    const block = newBlock("advent", nextId);
+    if (block.type !== "advent") throw new Error("not a calendar");
+    expect(pageBlockSchema.safeParse({ ...block, doors: block.doors.slice(1) }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, doors: block.doors.map((door, i) => (i === 0 ? { productId: "not an id" } : door)) }).success).toBe(false);
+    const product = "8f0c1c4e-6a0b-4c55-9a8e-2d5b8f1d2a11";
+    const campaign = "2b8e7f61-6a4d-4f0e-8c3a-7d9e1b2c3d44";
+    const filled = { ...block, doors: block.doors.map((door, i) => (i === 4 ? { productId: product, campaignId: campaign } : door)), look: "candy", start: "2026-11-28", inOrder: true };
+    expect(pageBlockSchema.safeParse(filled).success).toBe(true);
+    expect(pageBlockSchema.safeParse({ ...block, look: "neon" }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, start: "28 November" }).success).toBe(false);
+  });
+});
+
+describe("the calendar's stylesheet", () => {
+  it("keeps every rule under its own prefix and stills the motion for those who ask", () => {
+    const selectors = ADVENT_CSS.replace(/@keyframes[^{]+\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, "")
+      .replace(/@(media|container)[^{]+\{/g, "")
+      .match(/(^|\})\s*([^{}@]+)\{/g)
+      ?.map((rule) => rule.replace(/^\}?\s*/, "").replace(/\{$/, "").trim())
+      .filter(Boolean);
+    expect(selectors?.length).toBeGreaterThan(20);
+    for (const selector of selectors ?? []) {
+      for (const part of selector.split(",")) expect(part.trim(), selector).toMatch(/^\.kfa/);
+    }
+    expect(ADVENT_CSS).toContain("prefers-reduced-motion:reduce");
+  });
+});

@@ -8,6 +8,7 @@ import { enBrowser } from "./en-browser";
 import { enReturns } from "./en-returns";
 import { enExchange, enReturnLabel } from "./en-exchange";
 import { enReviews } from "./en-reviews";
+import { enAdvent } from "./en-advent";
 import { enQuotes } from "./en-quotes";
 
 export const en = {
@@ -732,6 +733,8 @@ export const en = {
     post: "A post on Instagram",
     opens: "(opens Instagram)",
   },
+  // A Christmas calendar (D___): hand-written (`en-advent.ts`); `{door}`, `{days}`, `{count}` and `{name}` are filled in the browser's island.
+  advent: enAdvent,
   shopNotes: {
     freeShippingLeft: (amount: string) => `Add ${amount} more for free shipping`,
     freeShippingReached: "You have free shipping",

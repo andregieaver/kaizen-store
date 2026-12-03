@@ -71,6 +71,7 @@ export const BLOCK_WORDS: Record<BlockType, string> = {
   form: "form",
   instagram: "Instagram feed",
   countdown: "countdown",
+  advent: "Christmas calendar",
   stats: "stats",
 };
 

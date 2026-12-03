@@ -3,6 +3,7 @@ import { svBrowser } from "./sv-browser";
 import { svReturns } from "./sv-returns";
 import { svExchange, svReturnLabel } from "./sv-exchange";
 import { svReviews } from "./sv-reviews";
+import { svAdvent } from "./sv-advent";
 import { svQuotes } from "./sv-quotes";
 import type { Messages } from "./en";
 
@@ -698,6 +699,8 @@ export const sv: Messages = {
     businessOnly: "Den här varan säljs bara till företag.",
     switchToBusiness: "Handla som företag",
   },
+  // A Christmas calendar (D___): hand-written (`sv-advent.ts`).
+  advent: svAdvent,
   instagram: {
     feed: (name: string) => `Instagraminlägg från @${name}`,
     follow: (name: string) => `Följ @${name} på Instagram`,

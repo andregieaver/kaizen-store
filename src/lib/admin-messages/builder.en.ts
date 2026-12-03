@@ -54,6 +54,7 @@ export const builderEn = {
     form: "this form",
     instagram: "this Instagram feed",
     countdown: "this countdown",
+    advent: "this Christmas calendar",
     stats: "these stats",
   },
   /** `PRODUCT_PARTS`. */
@@ -375,6 +376,7 @@ export const builderEn = {
     newsletter: "A newsletter sign-up: it needs where to send.",
     form: "A form: choose which of your forms it shows.",
     countdown: "A countdown: it needs when it ends.",
+    advent: "A Christmas calendar: put a product behind each door.",
     stats: "Animated stats: add a figure.",
     instagram: "No Instagram account is connected yet: connect it under Integrations, Instagram. The feed then shows your posts here.",
   },

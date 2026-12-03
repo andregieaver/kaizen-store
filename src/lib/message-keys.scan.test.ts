@@ -24,7 +24,7 @@ const WRITE = process.env.WRITE_MESSAGE_KEYS_BASELINE === "1";
 const MESSAGES = join(SRC, "lib/messages");
 const CATALOGUES = [
   ...files(join(SRC, "lib/admin-messages")).filter((file) => /\.en\.ts$/.test(file)),
-  ...["en.ts", "en-browser.ts", "en-exchange.ts", "en-quotes.ts", "en-returns.ts", "en-reviews.ts", "platform-en.ts"].map((name) => join(MESSAGES, name)),
+  ...["en.ts", "en-browser.ts", "en-exchange.ts", "en-quotes.ts", "en-advent.ts", "en-returns.ts", "en-reviews.ts", "platform-en.ts"].map((name) => join(MESSAGES, name)),
 ];
 
 /**

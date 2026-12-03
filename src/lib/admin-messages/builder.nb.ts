@@ -44,6 +44,7 @@ export const builderNb: BuilderMessages = {
     form: "Skjema",
     instagram: "Instagram-feed",
     countdown: "Nedtelling",
+    advent: "Julekalender",
     stats: "Animerte tall",
   },
   blockThis: {
@@ -87,6 +88,7 @@ export const builderNb: BuilderMessages = {
     form: "dette skjemaet",
     instagram: "denne Instagram-feeden",
     countdown: "denne nedtellingen",
+    advent: "denne julekalenderen",
     stats: "disse tallene",
   },
   productParts: {
@@ -393,6 +395,7 @@ export const builderNb: BuilderMessages = {
     newsletter: "En påmelding til nyhetsbrev: den trenger hvor det skal sendes.",
     form: "Et skjema: velg hvilket av skjemaene dine det viser.",
     countdown: "En nedtelling: den trenger når den slutter.",
+    advent: "En julekalender: legg et produkt bak hver luke.",
     stats: "Animerte tall: legg til et tall.",
     instagram: "Ingen Instagram-konto er koblet til ennå: koble den til under Integrasjoner, Instagram. Feeden viser da innleggene dine her.",
   },

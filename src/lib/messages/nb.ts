@@ -3,6 +3,7 @@ import { nbBrowser } from "./nb-browser";
 import { nbReturns } from "./nb-returns";
 import { nbExchange, nbReturnLabel } from "./nb-exchange";
 import { nbReviews } from "./nb-reviews";
+import { nbAdvent } from "./nb-advent";
 import { nbQuotes } from "./nb-quotes";
 import type { Messages } from "./en";
 
@@ -708,6 +709,8 @@ export const nb: Messages = {
     post: "Et innlegg på Instagram",
     opens: "(åpner Instagram)",
   },
+  // A Christmas calendar (D___): hand-written (`nb-advent.ts`).
+  advent: nbAdvent,
   shopNotes: {
     freeShippingLeft: (amount: string) => `Handle for ${amount} til for fri frakt`,
     freeShippingReached: "Du har fri frakt",

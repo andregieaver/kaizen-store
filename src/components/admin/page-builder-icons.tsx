@@ -88,6 +88,9 @@ export function BlockIcon({ type }: { type: BlockType }) {
       return <InstagramIcon />;
     case "countdown":
       return <StrokeIcon d={["M12 8v5l3 2", "M9 2h6"]} circle />;
+    case "advent":
+      // A calendar of doors, one a day.
+      return <StrokeIcon d={["M4 5h16v15H4z", "M4 10h16", "M9.3 10v10", "M14.7 10v10", "M4 15h16", "M8 3v4", "M16 3v4"]} />;
     case "stats":
       return <StrokeIcon d={["M4 20V12", "M10 20V6", "M16 20v-9", "M22 20H2"]} />;
     default:

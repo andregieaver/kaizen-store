@@ -71,6 +71,7 @@ export const BLOCK_NAMES_EN = {
   form: "Form",
   instagram: "Instagram feed",
   countdown: "Countdown",
+  advent: "Christmas calendar",
   stats: "Animated stats",
 };
 

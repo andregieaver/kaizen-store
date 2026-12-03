@@ -62,6 +62,7 @@ import { duplicateStorePageAction } from "./duplicate-action";
 import { deleteStoreTextStyleAction, saveStoreTextStyleAction } from "./text-style-actions";
 import { listTextStyles } from "@/server/text-styles";
 import { cancelScheduleAction, readScheduleAction, scheduleAction } from "./schedule-actions";
+import { adventChoicesAction, adventPricesAction } from "./advent-actions";
 import { listPageLinksAction, makePageLinkAction, revokePageLinkAction } from "./share-actions";
 import { authorsNow, blogsNow } from "@/server/blogs";
 import { blogPath, blogTitle } from "@/lib/blogs";
@@ -261,6 +262,8 @@ export async function storePageContext(
       saveSiteCss: bind(saveStoreCssAction),
       cssVersions: { list: bind(storeCssVersionsAction), read: bind(storeCssVersionAction) },
       translate: bind(translateStorePageAction),
+      // A Christmas calendar (D___) sits on a page or an article of a store with its shop on.
+      ...((type === "page" || type === "article") && !variantOf && featureOn(store, "shop") && { advent: { choices: bind(adventChoicesAction), prices: bind(adventPricesAction) } }),
     },
   };
 }

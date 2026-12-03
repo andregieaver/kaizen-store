@@ -1,0 +1,311 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+
+import { useAdminLang, useAdminText } from "@/components/admin/admin-text";
+import { ADVENT_DAYS, ADVENT_PERCENT_MAX, doorPlaces, type AdventLook } from "@/lib/advent";
+import { doorDate } from "@/lib/advent-days";
+import { adminDay } from "@/lib/admin-date";
+import { fillWords } from "@/lib/admin-fill";
+import type { AdventBlock, AdventDoor } from "@/lib/page-content";
+import type { AdventChoices } from "@/server/advent-admin";
+
+import { Choices, TextField } from "./block-fields";
+import { Check } from "./check-field";
+import type { AdventActions } from "./page-context";
+import { Button } from "./ui/button";
+import { Field, Select, TextInput } from "./ui/field";
+
+/** The look's colours, for the choice's swatch and the canvas's stand-in: the door finishes and the night behind them. */
+/** Each look's colours as the canvas draws them: the frame, the four door finishes and the gold door, and the number on each (`inks`, then `goldInk`). */
+const LOOK_SWATCH: Record<AdventLook, { bg: string; doors: [string, string, string, string]; inks: [string, string, string, string]; gold: string; goldInk: string }> = {
+  night: { bg: "#0E211A", doors: ["#1E4B3B", "#9E3426", "#1C2E4E", "#F2E6CC"], inks: ["#F3D488", "#F3D488", "#F3D488", "#8A2F22"], gold: "#D4A443", goldInk: "#3A2508" },
+  candy: { bg: "#FCE9E7", doors: ["#D6343D", "#FFFDF9", "#2F7A57", "#F7C6CB"], inks: ["#FFFFFF", "#C8323A", "#FFFFFF", "#7A1F2A"], gold: "#C8323A", goldInk: "#FFFFFF" },
+  paper: { bg: "#E9DCC4", doors: ["#D2B88E", "#F6EEDF", "#A9432D", "#3F5A47"], inks: ["#3A2A18", "#A9432D", "#F6EEDF", "#F6EEDF"], gold: "#C9A24A", goldInk: "#2E2418" },
+  theme: {
+    bg: "var(--color-sunken)",
+    doors: ["var(--color-brand)", "var(--color-card)", "var(--color-ink)", "var(--color-brand-soft)"],
+    inks: ["var(--color-brand-ink)", "var(--color-ink)", "var(--color-card)", "var(--color-ink)"],
+    gold: "var(--color-brand)",
+    goldInk: "var(--color-brand-ink)",
+  },
+};
+
+/** A calendar's first day for the labels: the owner's own, else 1 December (any year: a label shows no year). */
+const labelStart = (block: AdventBlock) => block.start ?? "2001-12-01";
+
+/**
+ * A Christmas calendar's settings (D___). For Homer: a product behind each door (or *Fill the empty doors* at once), a day price per door,
+ * the heading and words, and the look. For Lisa, under *Customise*: the first day, the doors in number order, the snow and the bell.
+ * The products and each door's day price come from the store (`actions.choices`); day prices are saved as the store's campaigns at once
+ * (`actions.prices`, `marketing:write`) and their campaigns written into the calendar, which is saved with the page.
+ */
+export function AdventFields({ block, actions, onChange }: { block: AdventBlock; actions: AdventActions | undefined; onChange: (patch: Partial<AdventBlock>) => void }) {
+  const w = useAdminText("blocks").advent;
+  const lang = useAdminLang();
+  const id = useId();
+  const [choices, setChoices] = useState<AdventChoices | null>(null);
+  // Each door's day price as typed ("" for none), by door number; filled from the doors' campaigns once the choices arrive.
+  const [percents, setPercents] = useState<Record<number, string>>({});
+  const [changed, setChanged] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const campaignKey = block.doors.map((door) => door.campaignId ?? "").join(",");
+
+  useEffect(() => {
+    if (!actions) return;
+    let live = true;
+    const ids = campaignKey.split(",").filter(Boolean);
+    void actions.choices(ids).then((answer) => {
+      if (!live) return;
+      setChoices(answer);
+      setPercents((typed) => {
+        const next: Record<number, string> = {};
+        campaignKey.split(",").forEach((campaign, index) => {
+          const kept = campaign ? answer.percents[campaign] : undefined;
+          next[index + 1] = typed[index + 1] ?? (kept ? String(kept) : "");
+        });
+        return next;
+      });
+    });
+    return () => {
+      live = false;
+    };
+    // The campaigns are asked again only when the doors' campaigns change (after saving day prices).
+  }, [actions, campaignKey]);
+
+  const setDoor = (index: number, patch: Partial<AdventDoor>) => {
+    onChange({ doors: block.doors.map((door, i) => (i === index ? { ...door, ...patch } : door)) });
+    if (percents[index + 1]) setChanged(true);
+  };
+
+  const fill = () => {
+    if (!choices) return;
+    const used = new Set(block.doors.flatMap((door) => (door.productId ? [door.productId] : [])));
+    const free = choices.products.filter((product) => !used.has(product.id));
+    let next = 0;
+    onChange({ doors: block.doors.map((door) => (door.productId || next >= free.length ? door : { ...door, productId: free[next++].id })) });
+  };
+
+  const savePrices = async () => {
+    if (!actions) return;
+    setSaving(true);
+    setSaid(null);
+    const asks = block.doors.map((door, index) => {
+      const percent = Number.parseInt(percents[index + 1] ?? "", 10);
+      return {
+        door: index + 1,
+        productId: door.productId,
+        percent: Number.isFinite(percent) && percent >= 1 ? Math.min(ADVENT_PERCENT_MAX, percent) : null,
+        ...(door.campaignId && { campaignId: door.campaignId }),
+      };
+    });
+    const answer = await actions.prices(block.start ?? null, asks);
+    setSaving(false);
+    if (!answer.ok) {
+      setSaid({ ok: false, text: answer.problems.join(" ") });
+      return;
+    }
+    const byDoor = new Map(answer.doors.map((door) => [door.door, door.campaignId]));
+    onChange({
+      doors: block.doors.map((door, index) => {
+        const campaignId = byDoor.has(index + 1) ? byDoor.get(index + 1) : door.campaignId;
+        return campaignId ? { productId: door.productId, campaignId } : { productId: door.productId };
+      }),
+    });
+    setChanged(false);
+    setSaid({ ok: true, text: answer.message });
+  };
+
+  const products = choices?.products ?? [];
+  const canPrice = choices?.canPrice === true;
+  const start = labelStart(block);
+  const look = block.look ?? "night";
+  const filled = block.doors.filter((door) => door.productId).length;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-sm text-muted">{w.intro}</p>
+
+      <section className="flex flex-col gap-3" aria-labelledby={`${id}-doors`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={`${id}-doors`} className="text-sm font-medium">
+            {w.doors} <span className="font-normal text-muted">({fillWords(w.standInFilled, { count: filled })})</span>
+          </h3>
+          {choices && products.length > 0 && filled < ADVENT_DAYS && (
+            <Button kind="secondary" size="dense" onClick={fill} title={w.fillHint}>
+              {w.fill}
+            </Button>
+          )}
+        </div>
+        {canPrice && <p className="text-xs text-muted">{w.percentHint}</p>}
+        {!choices ? (
+          <p className="text-sm text-muted" role="status">
+            {w.loading}
+          </p>
+        ) : products.length === 0 ? (
+          <p className="text-sm text-muted">{w.noProducts}</p>
+        ) : null}
+        <ol className="flex flex-col gap-2">
+          {block.doors.map((door, index) => {
+            const number = index + 1;
+            const label = fillWords(w.doorDate, { door: number, date: adminDay(doorDate(start, number), "short", lang) });
+            const chosen = products.find((product) => product.id === door.productId);
+            return (
+              <li key={number} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-end gap-2">
+                <span aria-hidden className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-sunken text-sm font-medium">
+                  {chosen?.picture ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- the library's small copy, beside the choice
+                    <img src={chosen.picture} alt="" className="size-full object-cover" />
+                  ) : (
+                    number
+                  )}
+                </span>
+                <Field label={label}>
+                  {(control) => (
+                    <Select {...control} dense full value={door.productId ?? ""} disabled={!choices} onChange={(event) => setDoor(index, { productId: event.target.value || null })}>
+                      <option value="">{w.none}</option>
+                      {/* A product no longer for sale stays chosen until the owner picks another. */}
+                      {door.productId && choices && !chosen && <option value={door.productId}>{door.productId.slice(0, 8)}</option>}
+                      {products.map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.title} · {product.price}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+                {canPrice && (
+                  <Field label={w.percentOff}>
+                    {(control) => (
+                      <TextInput
+                        {...control}
+                        dense
+                        className="w-20"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={ADVENT_PERCENT_MAX}
+                        placeholder="–"
+                        disabled={!door.productId}
+                        value={door.productId ? (percents[number] ?? "") : ""}
+                        onChange={(event) => {
+                          setPercents((typed) => ({ ...typed, [number]: event.target.value }));
+                          setChanged(true);
+                        }}
+                      />
+                    )}
+                  </Field>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {choices && (
+          <div className="flex flex-col gap-2 rounded-md bg-sunken p-3">
+            {canPrice ? (
+              <>
+                <p className="text-sm text-muted">{w.pricesHint}</p>
+                {changed && <p className="text-sm font-medium">{w.pricesAgain}</p>}
+                <div>
+                  <Button kind="main" size="dense" disabled={saving} onClick={() => void savePrices()}>
+                    {saving ? w.saving : w.savePrices}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted">{w.needsMarketing}</p>
+            )}
+            {said && (
+              <p role="status" className={`text-sm ${said.ok ? "text-positive-text" : "text-warning-text"}`}>
+                {said.text}
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+
+      <TextField label={w.title} hint={w.wordsHint} value={block.title} max={300} placeholder={w.titleExample} onChange={(title) => onChange({ title })} />
+      <TextField label={w.text} value={block.text} max={300} placeholder={w.textExample} multiline onChange={(text) => onChange({ text })} />
+      <Choices
+        legend={w.look}
+        options={(["night", "candy", "paper", "theme"] as const).map((value) => ({ value, label: w.looks[value], picture: <LookSwatch look={value} /> }))}
+        value={look}
+        onChange={(value) => onChange({ look: value === "night" ? undefined : value })}
+      />
+
+      <details className="group rounded-md border border-line">
+        <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">{w.customise}</summary>
+        <div className="flex flex-col gap-4 border-t border-line p-3">
+          <Field label={w.start} hint={w.startHint}>
+            {(control) => (
+              <TextInput
+                {...control}
+                type="date"
+                value={block.start ?? ""}
+                onChange={(event) => {
+                  onChange({ start: event.target.value || undefined });
+                  if (Object.values(percents).some(Boolean)) setChanged(true);
+                }}
+              />
+            )}
+          </Field>
+          <Check label={w.inOrder} hint={w.inOrderHint} checked={block.inOrder === true} onChange={(on) => onChange({ inOrder: on ? true : undefined })} />
+          <Check label={w.snow} checked={block.snow !== false} onChange={(on) => onChange({ snow: on ? undefined : false })} />
+          <Check label={w.sound} hint={w.soundHint} checked={block.sound !== false} onChange={(on) => onChange({ sound: on ? undefined : false })} />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function LookSwatch({ look }: { look: AdventLook }) {
+  const swatch = LOOK_SWATCH[look];
+  return (
+    <span aria-hidden className="grid grid-cols-2 gap-0.5 rounded-sm p-0.5" style={{ background: swatch.bg }}>
+      {swatch.doors.map((colour, i) => (
+        <span key={i} className="size-2 rounded-[2px]" style={{ background: colour }} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The calendar on the canvas (D___): its heading and its 24 doors in the chosen look and order, each filled door marked, so the owner sees
+ * the page's shape; what a shopper sees behind a door shows only on the site, on its day.
+ */
+export function AdventStandIn({ block }: { block: AdventBlock }) {
+  const w = useAdminText("blocks").advent;
+  const look = block.look ?? "night";
+  const swatch = LOOK_SWATCH[look];
+  const light = look === "candy" || look === "paper" || look === "theme";
+  const filled = block.doors.filter((door) => door.productId).length;
+  const priced = block.doors.filter((door) => door.productId && door.campaignId).length;
+  return (
+    <div className="flex flex-col gap-3 rounded-xl p-4" style={{ background: swatch.bg, color: light ? "var(--color-ink)" : "#FBF6EC" }} data-advent-stand-in="">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-lg font-medium">{block.title.trim() || w.titleExample}</p>
+        <p className="text-xs opacity-80">
+          {fillWords(w.standInFilled, { count: filled })}
+          {priced > 0 && ` · ${fillWords(w.standInPrices, { count: priced })}`}
+        </p>
+      </div>
+      <ol className="grid grid-flow-row-dense grid-cols-6 gap-1.5 [grid-auto-rows:2.5rem]">
+        {doorPlaces(block.inOrder === true).map((place) => {
+          const door = block.doors[place.day - 1];
+          const background = place.finish === "gold" ? swatch.gold : swatch.doors[place.finish];
+          return (
+            <li
+              key={place.day}
+              className={`relative flex items-center justify-center rounded-md text-sm font-medium shadow-sm ${place.span === "big" ? "col-span-2 row-span-2 text-2xl" : place.span === "wide" ? "col-span-2" : place.span === "tall" ? "row-span-2" : ""}`}
+              style={{ background, color: place.finish === "gold" ? swatch.goldInk : swatch.inks[place.finish] }}
+            >
+              {place.day}
+              {door?.productId && <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-current opacity-80" />}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

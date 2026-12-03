@@ -274,6 +274,9 @@ export function mapBlockTexts(b: PageBlock, visit: Visit): PageBlock {
       };
     case "countdown":
       return { ...b, title: str("title", b.title, 200, "Countdown's words") };
+    case "advent":
+      // A Christmas calendar's own heading and words (D___); its products' titles are the catalogue's, translated there.
+      return { ...b, title: str("title", b.title, 300, "Calendar's heading"), text: str("text", b.text, 300, "Calendar's words") };
     case "stats":
       return {
         ...b,

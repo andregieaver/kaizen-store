@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 
-import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type StorePartBlock, type ThemeStoreBlock } from "@/lib/page-content";
+import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type AdventBlock, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type StorePartBlock, type ThemeStoreBlock } from "@/lib/page-content";
 import { phoneShare } from "@/lib/column-share";
 import { inlineMarkOf } from "@/lib/inline-edit";
 
@@ -175,6 +175,12 @@ export const pageRoomClass = (content: Pick<PageContent, "rows">, top: string, b
 async function ThemeStorePart(props: { block: ThemeStoreBlock; place: GridPlace }) {
   const { ThemeStoreSection } = await import("./theme-store-section");
   return <ThemeStoreSection {...props} />;
+}
+
+/** A Christmas calendar (D___): its server code is loaded where one is drawn, not with every page of every store (bloat review step 0.6). */
+async function AdventPart(props: { block: AdventBlock; place: GridPlace }) {
+  const { AdventSection } = await import("./advent-section");
+  return <AdventSection {...props} />;
 }
 
 /** A theme store part with nothing for the theme the address names (D285), which is left out. */
@@ -387,6 +393,8 @@ function RowMarkup({
                 <MenuSection block={block} place={place} />
               ) : block.type === "search" ? (
                 <SearchSection place={place} results={block.results !== false} />
+              ) : block.type === "advent" ? (
+                <AdventPart block={block} place={place} />
               ) : block.type === "plans" ? (
                 <PlansSection block={block} place={place} />
               ) : block.type === "extensions" ? (

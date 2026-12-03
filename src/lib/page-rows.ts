@@ -159,6 +159,9 @@ export function newBlock(type: BlockType, id: NewId, part: ProductPart | SitePar
     // One of the owner's forms (D705), picked in its settings.
     case "form":
       return { id: id(), type, formId: null };
+    case "advent":
+      // A Christmas calendar (D___): 24 empty doors from 1 December; the owner puts a product behind each.
+      return { id: id(), type, doors: Array.from({ length: 24 }, () => ({ productId: null })), title: "", text: "" };
     case "countdown":
       // Ends in a week, at the minute (D561); the owner sets the real end.
       return { id: id(), type, endsAt: null, title: "" };
@@ -793,6 +796,9 @@ export const ON_UNLESS_OFF: ReadonlySet<string> = new Set([
   // An Instagram feed's Follow link and its videos playing in place (D560).
   "follow",
   "videos",
+  // A Christmas calendar's snow and the bell a shopper may turn on (D___).
+  "snow",
+  "sound",
 ]);
 
 /** Merges settings in; one set to undefined or false is taken out, so the page stays as small as it can (`false` stays for the settings that are on unless off). */
