@@ -14,6 +14,7 @@ The comparison pages have their own generator (`docs/comparison-evidence/pages/`
 | Work | `/work` | `standalone-products.test.ts` | `7232b055-590c-4997-93a0-e219f47088cb` (Kaizena Flow's own store) |
 | Deals and Contracts | `/deals` | `standalone-products.test.ts` | `c1ad81a3-1d53-4a1a-a8d1-b69d7a1f1f1b` (Kaizena Flow's own store) |
 | Projects | `/projects` | `standalone-products.test.ts` | `fa016e02-6bf6-463d-b3f0-47ed756411c1` (Kaizena Flow's own store) |
+| Christmas Calendar | `/christmas-calendar` | `christmas-calendar.test.ts` | `e838d098-67f2-4e1e-a60a-3fd9e3bff92b` (own store) |
 
 `try-the-page-builder.test.ts` (*Try the page builder*, D457 S4) is here too, with its own parts and its notes in `docs/builder-sandbox.md`.
 
@@ -124,3 +125,23 @@ leads to ticks Projects (the catalogue's `standalone`, so the picker and Add to 
 *Explore* menu's *Run your business* group beside the other four (the owner's to approve). When the pairs of P8.3 are built, the generator
 gains a row for them and the draft is saved again.
 
+## Christmas Calendar, 3 December 2026
+
+The owner asked to see the Christmas calendar (D928) live and for a page about it on kaizenaflow.com "following the same design
+scheme as other pages". The draft has eight rows in the feature pages' shape (6.11): the hero (*A Little Magic Behind Every
+Door*), *Pick / Price / Publish*, three feature rows (the magic, no peeking, day prices), three highlighted cards (four looks, for
+everyone, see it live), seven questions and the main action. Every line is built; its source is beside it in the generator (D928,
+`src/lib/advent.ts`, `src/server/advent.ts`, the calendar's words). No issues and no claims found. Saved as a new draft of Kaizena
+Flow's own store (`published` null, a `saved` version, a `store.page_saved` entry), its stored draft's md5 the checked JSON's
+(`152508cf46fed42ba36d120bcee63fe4`).
+
+**The live calendar it links to:** the demo shop's page *Julekalender* (`/no/julekalender`, page
+`e2aeda1a-ccb8-42fb-903c-74594b79a805`, published, in no menu), made the same day with 21 day prices as campaigns (*Christmas
+calendar, door N*) and three greeting doors. Door 3 first held the demo lamp, which is kept sold out for the back-in-stock tests,
+so doors 3 and 4 swapped products (the tote bag today, the lamp tomorrow). The demo shop has no English market, so the card says
+the calendar is in Norwegian.
+
+**Before publishing:** looked at in a local build with the site's theme, CSS and text styles, at desktop and phone width; nothing
+is wider than a phone. Screenshots of the calendar (the doors, an opened door's reveal, a phone) would make the feature rows
+better: none were added, as the owner's feature pages have none. It belongs in the *Explore* menu's *Marketing & Analytics* group
+(the owner's to approve). After Christmas the demo calendar says it is over; the card can then go, or point to next year's.

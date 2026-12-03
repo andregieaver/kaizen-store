@@ -148,6 +148,7 @@ position:relative;overflow:hidden;isolation:isolate;border-radius:var(--kfa-radi
 .kfa-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(92px,30cqi,124px)}
 .kfa-num{font-size:34px}.kfa-slot[data-span=big] .kfa-num{font-size:84px}
 .kfa-name,.kfa-slot[data-span=wide] .kfa-name{font-size:12px}
+.kfa-in{gap:6px;padding:10px}.kfa-pic{height:44%}
 .kfa-prog{flex-basis:100%}
 .kfa-tag{right:-4px}
 }
