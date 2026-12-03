@@ -930,6 +930,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D925 | **A bridge from inRiver: product data from the owner's PIM** | 2026-12-01 | [text](decisions/D925.md) |
 | D926 | **An international view at a store's root: English and euros, one price for every country, VAT worked out at checkout** | 2026-12-01 | [text](decisions/D926.md) |
 | D927 | **Kaizena Flow's plan discounts for monthly or yearly billing** | 2026-12-02 | [text](decisions/D927.md) |
+| D928 | **A Christmas calendar block: a product behind each of 24 doors, opened only on its day** | 2026-12-03 | [text](decisions/D928.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
