@@ -405,11 +405,17 @@ test("a full-width picture on a 2x phone and a two-column picture on a 3x phone 
     const first = await twoX.newPage();
     await first.goto(url);
     await expect.poll(() => source(first.locator('img[alt="Hytte"]').first())).toBe(medium);
+    // Chromium draws a picture from a larger copy the page already holds: once the full-width picture's 1,600 px file has arrived, the
+    // two-column picture can take it in place of the 800 px copy its `sizes` asks for (main red on 286c5a7, #94: one request, for the large
+    // file). So this page never gets the large file, and the copy left is the one `sizes` chooses.
     const second = await threeX.newPage();
+    await second.route((address) => address.href === big, (route) => route.abort());
     await second.goto(url);
     await expect.poll(() => source(second.locator('img[alt="Hytte"]').nth(1))).toBe(medium);
     // At 3x a full-width picture needs 1,170 pixels, so the large file is right there.
-    await expect.poll(() => source(second.locator('img[alt="Hytte"]').first())).toBe(big);
+    const third = await threeX.newPage();
+    await third.goto(url);
+    await expect.poll(() => source(third.locator('img[alt="Hytte"]').first())).toBe(big);
   } finally {
     await twoX.close();
     await threeX.close();
