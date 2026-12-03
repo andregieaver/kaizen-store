@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { AbMarker } from "@/components/lazy/blocks";
 import { PageGoal } from "@/components/ab/page-goal";
 import { JsonLdScript } from "@/components/json-ld";
 import { PageEditLink } from "@/components/page-edit-link";
-import { ProductCard, SIGHT_TILES } from "@/components/product-card";
+import { ProductGrid, StandardListingMore, StandardListingTop } from "@/components/product-listing";
 import { StorePageArticle } from "@/components/store-page-article";
 import { t } from "@/lib/i18n";
 import { localizePage } from "@/lib/page-translation";
@@ -12,7 +13,8 @@ import { adminOrigin, marketPath, marketUrl, storeSiteUrl } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
 import { storeHomeJsonLd } from "@/lib/structured-data";
 import { campaignNotices } from "@/server/campaign-notices";
-import { listProducts } from "@/server/catalog";
+import { listGridProducts } from "@/server/catalog";
+import { LISTING_LIMIT } from "@/server/listing";
 import { publishedPageById } from "@/server/page-reads";
 import { placePageForVisitor } from "@/server/role-pages";
 import { storeFacts, storeShareImage, storeShareTags } from "@/server/seo";
@@ -64,7 +66,14 @@ export default async function MarketHome({ params, searchParams }: Props) {
   const m = t(market.lang);
   // A website (D178 step 5: the online shop off) lists no products: its front page is the page chosen for it, else its name.
   const selling = featureOn(store, "shop");
-  const [products, notices] = selling ? await Promise.all([listProducts(store.id, market), campaignNotices(store.id, market)]) : [[], null];
+  // The listing's first page, as *All products* reads it (code review FF2: never the whole catalogue); its structured data lists the same.
+  const [products, notices] = selling
+    ? await Promise.all([
+        listGridProducts(store.id, market, { categoryIds: [], tagIds: [], sort: "oldest", limit: LISTING_LIMIT }),
+        campaignNotices(store.id, market),
+      ])
+    : [[], null];
+  const base = marketPath(store.slug, market.slug);
   const origin = storeSiteUrl(store.slug);
   const productUrl = (handle: string) => marketPath(store.slug, market.slug, `/p/${handle}`);
   const jsonLd = (
@@ -120,26 +129,18 @@ export default async function MarketHome({ params, searchParams }: Props) {
     <>
       {jsonLd}
       <h1 className="mb-6 text-3xl font-heading tracking-tight">{m.products}</h1>
-      {products.length === 0 ? (
-        <p>{m.noProducts}</p>
-      ) : (
-        <ul className="grid grid-cols-2 gap-6 md:grid-cols-4">
-          {products.map((product, index) => (
-            <ProductCard
-              key={product.handle}
-              product={product}
-              href={productUrl(product.handle)}
-              policy={index < SIGHT_TILES ? "sight" : "intent"}
-              market={market}
-              m={m}
-              store={store.slug}
-              storeId={store.id}
-              base={marketPath(store.slug, market.slug)}
-              notices={notices}
-            />
-          ))}
-        </ul>
-      )}
+      {/* The standard listing (code review FF1, FF2): its first page prerendered, the controls and Show more streaming beside it. */}
+      <div className="listing flex flex-col gap-4">
+        <Suspense fallback={null}>
+          <StandardListingTop store={store} market={market} scope={{}} searchParams={searchParams} base={base} path={base} products={products} />
+        </Suspense>
+        <div data-grid-built>
+          {products.length === 0 ? <p>{m.noProducts}</p> : <ProductGrid products={products} market={market} m={m} store={store.slug} storeId={store.id} base={base} notices={notices} />}
+        </div>
+        <Suspense fallback={null}>
+          <StandardListingMore store={store} market={market} scope={{}} searchParams={searchParams} base={base} path={base} products={products} />
+        </Suspense>
+      </div>
     </>
   );
 }

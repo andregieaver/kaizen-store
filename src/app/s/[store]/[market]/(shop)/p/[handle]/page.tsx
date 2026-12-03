@@ -26,7 +26,7 @@ import { missOrRedirect } from "@/server/redirect-resolve";
 import { productLayoutForVisitor } from "@/server/product-layouts";
 import { getRecommendSettings } from "@/server/recommend-settings";
 import { siteLayoutFor } from "@/server/site-layouts";
-import { listIndexedProducts, storeShareImage, storeShareTags } from "@/server/seo";
+import { storeShareImage, storeShareTags } from "@/server/seo";
 import { marketMoved, resolveShop } from "@/server/shop";
 
 type Props = PageProps<"/s/[store]/[market]/p/[handle]">;
@@ -72,9 +72,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     product.seoDescription ||
     summarize(product.description) ||
     t(market.lang).storeSummary(store.name, market.name);
-  // The product's page in the other markets it is sold in.
-  const indexed = (await listIndexedProducts(store.id)).find((p) => p.handle === product.handle);
-  const markets = store.markets.filter((m) => indexed?.markets.includes(m.code) ?? m.code === market.code);
+  // The product's page in the other markets it is sold in (read with the product, code review FF5).
+  const markets = store.markets.filter((m) => product.markets.includes(m.code) || m.code === market.code);
   const cheapest = product.variants[0].price;
   const digits = minorUnitDigits(cheapest.currency);
   return {
@@ -126,11 +125,8 @@ export default async function ProductPage({ params }: Props) {
   }
   const { store, market, product, ab } = loaded;
   // The back link returns to the store's All products page (D83), by its title in the market's language.
-  const productsPage = await productsPageOf(store);
-  const back = productsPage
-    ? { href: marketPath(store.slug, market.slug, "/products"), title: localizePage(productsPage.content, market.locale).title }
-    : null;
-  const [chosen, header, campaigns, recommendations, reviews, buy] = await Promise.all([
+  const [productsPage, chosen, header, campaigns, recommendations, reviews, buy] = await Promise.all([
+    productsPageOf(store),
     productLayoutForVisitor(store.id, product.id, ab),
     siteLayoutFor(store.id, "header"),
     campaignNotices(store.id, market),
@@ -140,6 +136,9 @@ export default async function ProductPage({ params }: Props) {
     // What only an owner sets about buying (bloat review step 2.13): one cached read, carried in the prerendered page.
     buyFacts(store.id, market.code),
   ]);
+  const back = productsPage
+    ? { href: marketPath(store.slug, market.slug, "/products"), title: localizePage(productsPage.content, market.locale).title }
+    : null;
   // The layout the product uses, or the built-in one; the visitor's version of it while it is under an A/B test (D148).
   const layout = chosen?.content ?? DEFAULT_PRODUCT_LAYOUT;
   const ctx: ProductPageContext = { store, market, product, m: t(market.lang), back, campaigns, reviews, buy };
