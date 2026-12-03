@@ -102,6 +102,8 @@ describe("the calendar's looks", () => {
     if (block.type !== "advent") throw new Error("not a calendar");
     expect(blockFonts({ ...block, look: "gilded" } as PageBlock)).toEqual(["Cormorant Garamond"]);
     expect(blockFonts({ ...block, look: "frost" } as PageBlock)).toEqual(["Josefin Sans"]);
+    expect(blockFonts({ ...block, look: "workshop" } as PageBlock)).toEqual(["Alfa Slab One"]);
+    expect(blockFonts({ ...block, look: "hygge" } as PageBlock)).toEqual(["Jost"]);
     expect(blockFonts({ ...block, look: "candy" } as PageBlock)).toEqual([]);
     expect(blockFonts(block)).toEqual([]);
     const families = new Set((catalogue as [string, ...unknown[]][]).map(([family]) => family));
@@ -112,7 +114,10 @@ describe("the calendar's looks", () => {
     for (const look of ADVENT_LOOKS.filter((look) => look !== "night")) expect(ADVENT_CSS, look).toContain(`.kfa[data-look=${look}]{`);
     const names = [...ADVENT_CSS.matchAll(/@keyframes ([\w-]+)/g)].map((match) => match[1]);
     expect(names.length).toBe(new Set(names).size);
-    for (const look of Object.keys(ADVENT_LOOK_FONTS)) expect(ADVENT_CSS, look).toMatch(new RegExp(`\\.kfa\\[data-look=${look}\\]\\{[^}]*--kfa-font:`));
+    for (const look of Object.keys(ADVENT_LOOK_FONTS)) {
+      expect(ADVENT_CSS, look).toMatch(new RegExp(`\\.kfa\\[data-look=${look}\\]\\{[^}]*--kfa-font:`));
+      expect(ADVENT_CSS, `${look} draws its numbers and heading in its typeface`).toContain(`.kfa[data-look=${look}] :is(.kfa-title,.kfa-num`);
+    }
   });
 });
 

@@ -107,7 +107,8 @@ function clock(ms: number): string {
 
 /**
  * The look's sound, played in the browser (no sound file to fetch): a little bell's three notes, each a few partials that ring out;
- * Gilded's softer, lower chime; Winter wonderland's sleigh bells, a shake of small bright tings close together.
+ * Gilded's and Hygge's softer, lower chime; Winter wonderland's sleigh bells, a shake of small bright tings close together. Santa's
+ * workshop keeps the bell.
  */
 function ring(context: AudioContext, look: AdventLook) {
   const start = context.currentTime + 0.02;
@@ -129,7 +130,7 @@ function ring(context: AudioContext, look: AdventLook) {
     for (let i = 0; i < 14; i++) strike(2600 + ((i * 397) % 1300), start + i * 0.055 + (i % 3) * 0.012, [[1, 0.05], [1.51, 0.03], [2.37, 0.015]], 0.16, 0.04);
     return;
   }
-  const chime = look === "gilded";
+  const chime = look === "gilded" || look === "hygge";
   const partials = chime ? [[1, 0.16], [3, 0.025]] : [[1, 0.22], [2.76, 0.07], [5.4, 0.025]];
   (chime ? [1046.5, 1318.5, 1568] : [1318.5, 1661.2, 1975.5]).forEach((note, index) => strike(note, start + index * (chime ? 0.2 : 0.12), partials, chime ? 2.4 : 1.4, 0.3));
 }
@@ -162,8 +163,18 @@ const Sparkle = (props: { className?: string }) => (
     <path d="M12 3l1.6 6.4L20 11l-6.4 1.6L12 19l-1.6-6.4L4 11l6.4-1.6z" />
   </svg>
 );
+const Present = (props: { className?: string }) => (
+  <svg viewBox="0 0 24 24" {...icon} {...props}>
+    <path d="M4 11h16v9H4zM3 8h18v3H3zM12 8v12M12 8c-1.5-3.5-5.5-3.5-5 0M12 8c1.5-3.5 5.5-3.5 5 0" />
+  </svg>
+);
+const Candle = (props: { className?: string }) => (
+  <svg viewBox="0 0 24 24" {...icon} {...props}>
+    <path d="M9.5 11h5v10h-5zM12 11V9M12 3.5c1.6 1.8 1.6 3.4 0 5-1.6-1.6-1.6-3.2 0-5z" />
+  </svg>
+);
 /** The ornament on every other closed door: the look's own, or the three that take turns. */
-const LOOK_DECOS: Partial<Record<AdventLook, typeof DECOS>> = { gilded: [Sparkle], frost: [DECOS[1]] };
+const LOOK_DECOS: Partial<Record<AdventLook, typeof DECOS>> = { gilded: [Sparkle], frost: [DECOS[1]], workshop: [Present], hygge: [Candle] };
 const Gift = () => (
   <svg viewBox="0 0 24 24" {...icon}>
     <rect x="4" y="9.5" width="16" height="10.5" rx="1.5" />
