@@ -149,18 +149,19 @@ function SectionRow({ items, label, areas }: { items: NavItem[]; label: string; 
   const shown = items.filter((item) => shownIn(view, item, isCurrent(item)));
   return (
     <nav aria-label={label} data-section-row className="-mx-4 -mt-2 overflow-x-auto border-b border-line pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <ul className="flex min-w-max gap-1 px-3">
+      {/* The links' look is written once, on the list: every byte here is in each admin page's document (admin-handed.baseline.json). */}
+      <ul className="flex min-w-max gap-1 px-3 text-[11px] leading-tight text-ink-2 [&_a]:flex [&_a]:min-h-16 [&_a]:w-18 [&_a]:flex-col [&_a]:items-center [&_a]:justify-center [&_a]:gap-1 [&_a]:rounded-card [&_a]:px-1 [&_a]:text-center [&_a:hover]:bg-sunken [&_[aria-current]]:bg-sunken [&_[aria-current]]:font-medium [&_[aria-current]]:text-ink">
         {shown.map((item) => (
           <li key={item.href}>
             <AdminLink
               href={item.href}
               aria-current={isCurrent(item) ? "page" : undefined}
-              className="relative flex min-h-16 w-[4.5rem] flex-col items-center justify-center gap-1 rounded-card px-1 text-center text-[11px] leading-tight text-ink-2 hover:bg-sunken aria-[current=page]:bg-sunken aria-[current=page]:font-medium aria-[current=page]:text-ink"
+              className="relative"
             >
-              {item.icon && <NavIcon name={item.icon} className="size-[22px]" />}
+              {item.icon && <NavIcon name={item.icon} className="size-5" />}
               {item.label}
               <Badge count={item.badge} />
-              <LinkPending className="inset-x-3 bottom-0.5" />
+              <LinkPending />
             </AdminLink>
           </li>
         ))}

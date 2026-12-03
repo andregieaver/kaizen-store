@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { ActionForm, SubmitButton, type FormState } from "@/components/admin/action-form";
 
-import { StatusPill, type PillTone } from "./analytics/data-table";
+import { StatusPill, type PillTone } from "./analytics/status-pill";
 import { EmptyState } from "./ui/empty-state";
 
 /**
