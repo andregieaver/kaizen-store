@@ -73,13 +73,16 @@ async function loadCheckoutView(store: Store, market: Market) {
   const cartId = await readCartId({ storeId: store.id, market });
   noteFirstRequest("pay", after);
   const open = cartId ? await getOpenCheckout(store.id, cartId) : null;
-  const order = open ? await getOrder(store.id, open.orderId) : null;
-  if (!cartId || !open || !order) return null;
-  // The credits are the cart summary's (the render's one); a store without Bonus asks nothing, and the credits part draws nothing for 'off'
-  // (`creditsMode()` is 'off' when `enabled` is false, and `BonusCredits` then returns null).
-  const bonus = featureOn(store, "bonus") ? ((await requestCartSummary(store, market)).summary?.bonus ?? null) : cartBonusOff(false);
-  // The gift cards the order is paid with (D300 F3), as the order holds them.
-  const giftCards = await checkoutGiftCards(store.id, cartId, open.orderId, market.currency);
+  if (!cartId || !open) return null;
+  // The rest needs only the open checkout, so it is read together (code review FF4): the order; the credits, which are the cart summary's (the
+  // render's one; a store without Bonus asks nothing, and the credits part draws nothing for 'off': `creditsMode()` is 'off' when `enabled` is
+  // false, and `BonusCredits` then returns null); and the gift cards the order is paid with (D300 F3), as the order holds them.
+  const [order, bonus, giftCards] = await Promise.all([
+    getOrder(store.id, open.orderId),
+    featureOn(store, "bonus") ? requestCartSummary(store, market).then((found) => found.summary?.bonus ?? null) : cartBonusOff(false),
+    checkoutGiftCards(store.id, cartId, open.orderId, market.currency),
+  ]);
+  if (!order) return null;
   return { m, base, cartId, open, order, bonus, giftCards, timeZone: store.timeZone };
 }
 
@@ -106,6 +109,12 @@ export async function Checkout({ store, market, drawTerms = true }: { store: Sto
   const view = await requireCheckout(store, market);
   const { m, base } = view;
   const credits = creditsBlock(store, market, view);
+  // The codes, the delivery choice and the payment form read apart from one another, so they start together (code review FF4).
+  const [codes, delivery, payment] = await Promise.all([
+    cartCodesOf(store, market, view),
+    deliveryBlock(store, market, view),
+    paymentForm(store, market, view, drawTerms),
+  ]);
   return (
     <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-start">
       <section aria-labelledby="summary-heading" className="rounded-lg border border-border p-4 md:sticky md:top-4">
@@ -114,14 +123,14 @@ export async function Checkout({ store, market, drawTerms = true }: { store: Sto
         </h2>
         {itemsList(view, market)}
         <div className="mt-3 border-t border-border pt-3">
-          {codeForm(store, market, view, await cartCodesOf(store, market, view))}
+          {codeForm(store, market, view, codes)}
         </div>
         {credits && <div className="mt-3 border-t border-border pt-3">{credits}</div>}
         <div className="mt-3 border-t border-border pt-3">{totalsList(view, market)}</div>
       </section>
       <div className="flex flex-col gap-6 md:order-first">
-        {await deliveryBlock(store, market, view)}
-        {await paymentForm(store, market, view, drawTerms)}
+        {delivery}
+        {payment}
         <Link href={`${base}/cart`} className="text-sm underline">
           {m.backToCart}
         </Link>

@@ -33,6 +33,9 @@ vi.mock("@/server/b2b", () => ({ getBuyer: (...a: unknown[]) => getBuyer(...a) }
 const cartState = vi.hoisted(() => ({ empty: false, company: null as unknown, measure: null as unknown, quantity: 1, status: "ok", backorder: null as unknown }));
 // The store's gift messages (wave 3, D173): whether the switch is on, and what the cart holds of a gift.
 const giftState = vi.hoisted(() => ({ enabled: false, gift: { isGift: false, to: null, from: null, message: null } as unknown }));
+// The gift box's read and the cart's id, as spies: what else the cart asks while one of them waits (code review FF4).
+const readGift = vi.hoisted(() => vi.fn(async () => ({ enabled: giftState.enabled, gift: giftState.gift })));
+const readId = vi.hoisted(() => vi.fn(async (): Promise<string | null> => null));
 vi.mock("@/server/cart", () => ({
   getCart: async () => ({
     lines: cartState.empty ? [] : [
@@ -60,8 +63,8 @@ vi.mock("@/server/cart", () => ({
     currency: "EUR",
     company: cartState.company,
   }),
-  getCartGift: async () => ({ enabled: giftState.enabled, gift: giftState.gift }),
-  readCartId: async () => null,
+  getCartGift: () => readGift(),
+  readCartId: () => readId(),
 }));
 // The store's questions at checkout (D357): none here.
 vi.mock("@/server/checkout-rules", () => ({ checkoutQuestionsFor: async () => ({ fields: [], answers: {} }) }));
@@ -100,8 +103,9 @@ vi.mock("@/components/checkout-button", () => ({
 vi.mock("@/components/discount-code-form", () => ({ DiscountCodeForm: () => null }));
 // Request a quote (D431): whether the store offers this shopper one; the form itself is a client component with its own check.
 const quoteState = vi.hoisted(() => ({ offered: false }));
+const quotesOffered = vi.hoisted(() => vi.fn(async () => quoteState.offered));
 vi.mock("@/server/quote-requests", () => ({
-  quotesOfferedHere: async () => quoteState.offered,
+  quotesOfferedHere: () => quotesOffered(),
   quotePrefill: async () => ({ name: "", email: "", phone: "", company: "" }),
 }));
 
@@ -209,6 +213,23 @@ beforeEach(() => {
   render.on = false;
   render.resets.forEach((reset) => reset());
   cartSummary.mockResolvedValue(summary());
+});
+
+describe("the cart's reads run together (code review FF4)", () => {
+  it("asks for the cart's id and whether quotes are offered while the gift box is still being read", async () => {
+    let release = () => {};
+    readGift.mockReturnValueOnce(new Promise((resolve) => (release = () => resolve({ enabled: false, gift: giftState.gift }))));
+    const page = CartContents({ store, market, m });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(readGift).toHaveBeenCalledTimes(1);
+      expect(readId).toHaveBeenCalled();
+      expect(quotesOffered).toHaveBeenCalled();
+    } finally {
+      release();
+    }
+    expect(words(renderToString(await page))).toContain("Tea");
+  });
 });
 
 describe("the cart's totals with bonus credits", () => {

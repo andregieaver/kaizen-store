@@ -112,7 +112,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 3.5 | Split the product editor | FB10 | M | Open | |
 | 3.6 | A ceiling for page files | FS10 | L | Open | |
 | 3.7 | Stage `placeOrder` | FV3 | L | Open | |
-| 3.8 | Cut the repeated round trips | FF4, FV8 | S | Open | |
+| 3.8 | Cut the repeated round trips | FF4, FV8 | S | In progress | FF4 done 4 Dec 2026 (incident b2c53cfd): cart and checkout read in waves. FV8 (two-step cache in `auth.ts`) is sign-in: with the owner. |
 | 3.9 | Stop reading the whole catalogue for one page | FF2, FF5 | S | Done | 3 Dec 2026, incident 9719be26 |
 | 3.10 | Cache tags per product | FF3 | M | Open | Pages have their own tag, page:{id}, since bloat review step 2.14. |
 | 3.11 | One card query; smaller storefront files | FF10 | M | In progress | 20 Nov 2026, D833: the card query part is done (one column list, joins and mapper in `catalog.ts`); the file splits stay open |

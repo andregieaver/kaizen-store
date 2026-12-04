@@ -43,8 +43,6 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
   const summary = known!;
   // The credits are the summary's own (`cartSummary()` builds them with `cartBonusOf()`), so there is no second read of them.
   const bonus = summary.bonus;
-  // The gift box (wave 3, D173): whether the store offers gift messages, and what the cart holds of one.
-  const gift = await getCartGift({ storeId: store.id, market });
   const { plan, checkout, renewal } = summary;
   // The VAT wording (D157): hand-written, so apart from the interface texts the AI translates.
   const vatWords = vatText(market.lang);
@@ -62,17 +60,72 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
   // to pay at all (D913).
   const asksPayer = summary.atVenueOnly || checkout.provider === "mollie" || summary.giftCards.coverAll || summary.nothingDue;
   const mustSignIn = accountsMode(store) === "required";
-  const customer = (business && !cart.company) || asksPayer || businessOn || mustSignIn ? await getCustomer(store.id) : null;
+  // The reads that need only the store, the cart and its summary go together (code review FF4: cart and checkout are never cached): the gift
+  // box (wave 3, D173), the customer, the cart's id for its answers and the quote form.
+  const [gift, customer, cartId, quote] = await Promise.all([
+    getCartGift({ storeId: store.id, market }),
+    (business && !cart.company) || asksPayer || businessOn || mustSignIn ? getCustomer(store.id) : null,
+    readCartId({ storeId: store.id, market }),
+    cartQuote(store, cart),
+  ]);
   const saved = (business && !cart.company) || asksPayer ? customer : null;
   // Goods bought once only: no booking, subscription, venue part or host's listing (`placeOrder()` checks the same under the company's lock).
   const goodsOnly = summary.balance === 0 && cart.lines.every((line) => !line.plan && !line.booking && !line.hostId && !line.payment);
-  // Loaded only for a signed-in business buyer: the module of orders on terms is not on a page that shows products (bloat review step 2.47).
-  const termsOffer =
+  // Then what needs the customer, together: the offer of terms, the company's facts (D321 C.2), the store's questions (D357) and the saved
+  // addresses (D304), read for a business store's customer as well since terms may be offered. The module of orders on terms is loaded only
+  // for a signed-in business buyer: it is not on a page that shows products (bloat review step 2.47).
+  const [termsOffer, companyFacts, questions, addresses] = await Promise.all([
     businessOn && customer && !summary.blocked
-      ? await (await import("@/server/payment-terms")).termsForBasket(store.id, customer.id, { goodsOnly, totalMinor: summary.total, currency: cart.currency })
-      : null;
+      ? import("@/server/payment-terms").then((terms) =>
+          terms.termsForBasket(store.id, customer.id, { goodsOnly, totalMinor: summary.total, currency: cart.currency }),
+        )
+      : null,
+    businessOn && customer ? buyerFacts(store.id, customer.id) : null,
+    checkoutQuestionsFor(store.id, market.locale, cartId, market, customer?.id ?? null),
+    customer && (asksPayer || businessOn) ? listAddresses(store.id, customer.id) : null,
+  ]);
   // No payment page follows an order on terms: the store's terms of sale (D158) are shown here instead, as the checkout shows them.
-  const termsDisplay = termsOffer?.ok || summary.giftCards.coverAll || summary.atVenueOnly || summary.nothingDue ? await termsDisplayFor(store, market) : null;
+  const showTerms = Boolean(termsOffer?.ok || summary.giftCards.coverAll || summary.atVenueOnly || summary.nothingDue);
+  // A company member's purchase (D321 C.2): the location and PO number, and whether an order over the company's limit will wait for an approver.
+  const chosenPlace = companyFacts
+    ? companyFacts.places.length === 1
+      ? companyFacts.places[0]
+      : (companyFacts.places.find((p) => p.id === cart.companyPurchase.locationId) ?? null)
+    : null;
+  const companyBuy = companyFacts
+    ? {
+        facts: companyFacts,
+        chosen: chosenPlace?.id ?? null,
+        poNumber: cart.companyPurchase.poNumber,
+        limitText: companyFacts.limit && chosenPlace?.role === "orderer" ? formatMoney(companyFacts.limit.minor, companyFacts.limit.currency, market.locale, market.priceStyle) : null,
+      }
+    : null;
+  const companyNeeded = companyRequired(
+    store.audience,
+    cart.lines.map((line) => line.audience),
+  );
+  const company = cart.company ?? {
+    name: saved?.companyName ?? "",
+    number: saved?.organisationNumber ?? "",
+  };
+  // Express checkout (D373): a basket of goods sent by post, nothing to ask first (a company, questions, terms or cards that pay it all).
+  const expressable =
+    expressFits(cart.lines) &&
+    !summary.blocked &&
+    !summary.needsCountry &&
+    !summary.giftCards.coverAll &&
+    // A wallet pays something: never offered for a basket that costs nothing (D913).
+    !summary.nothingDue &&
+    !termsOffer?.ok &&
+    !companyNeeded &&
+    !business &&
+    questions.fields.length === 0;
+  // The last wave: what the answers above decide, the terms of sale and the express buttons.
+  const [termsDisplay, express, klarna] = await Promise.all([
+    showTerms ? termsDisplayFor(store, market) : null,
+    expressable ? expressAreaFor(store, market, m) : null,
+    expressable ? klarnaMessaging(store, market) : null,
+  ]);
   // Gift cards that pay it all (D300 F3): no payment page follows either, so the terms of sale are shown with the button here.
   // A booking paid wholly at the venue (D66, D379): no payment page follows, so the terms are shown here too and the button confirms the booking.
   // Nothing to pay at all (D913): the same, the button placing the order.
@@ -94,49 +147,8 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
           template: termsDisplay ? termsTemplate(m.terms, termsDisplay) : "",
         }
       : null;
-  // A company member's purchase (D321 C.2): the location and PO number, and whether an order over the company's limit will wait for an approver.
-  const companyFacts = businessOn && customer ? await buyerFacts(store.id, customer.id) : null;
-  const chosenPlace = companyFacts
-    ? companyFacts.places.length === 1
-      ? companyFacts.places[0]
-      : (companyFacts.places.find((p) => p.id === cart.companyPurchase.locationId) ?? null)
-    : null;
-  const companyBuy = companyFacts
-    ? {
-        facts: companyFacts,
-        chosen: chosenPlace?.id ?? null,
-        poNumber: cart.companyPurchase.poNumber,
-        limitText: companyFacts.limit && chosenPlace?.role === "orderer" ? formatMoney(companyFacts.limit.minor, companyFacts.limit.currency, market.locale, market.priceStyle) : null,
-      }
-    : null;
-  // The store's own questions at checkout (D357), with what the cart holds of the answers.
-  const questions = await checkoutQuestionsFor(store.id, market.locale, await readCartId({ storeId: store.id, market }), market, customer?.id ?? null);
   // A signed-in customer's saved addresses in the market's country (D304), offered where this page asks the address itself.
-  const addressChoices = customer && (asksPayer || onTerms) ? choicesFor(await listAddresses(store.id, customer.id), market.code) : [];
-  const companyNeeded = companyRequired(
-    store.audience,
-    cart.lines.map((line) => line.audience),
-  );
-  const company = cart.company ?? {
-    name: saved?.companyName ?? "",
-    number: saved?.organisationNumber ?? "",
-  };
-  // Express checkout (D373): a basket of goods sent by post, nothing to ask first (a company, questions, terms or cards that pay it all).
-  const expressable =
-    expressFits(cart.lines) &&
-    !summary.blocked &&
-    !summary.needsCountry &&
-    !summary.giftCards.coverAll &&
-    // A wallet pays something: never offered for a basket that costs nothing (D913).
-    !summary.nothingDue &&
-    !termsOffer?.ok &&
-    !companyNeeded &&
-    !business &&
-    questions.fields.length === 0;
-  const [express, klarna] = await Promise.all([
-    expressable ? expressAreaFor(store, market, m) : null,
-    expressable ? klarnaMessaging(store, market) : null,
-  ]);
+  const addressChoices = addresses && (asksPayer || onTerms) ? choicesFor(addresses, market.code) : [];
   // The subscription's terms, said the same way in the summary and the consent (D29); one that costs nothing says so (D913).
   const terms = plan
     ? renewal === 0
@@ -175,7 +187,7 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
     questions,
     express,
     klarna: klarna ? { ...klarna, currency: market.currency, country: market.code, locale: stripeLocale(market.lang) } : null,
-    quote: await cartQuote(store, cart),
+    quote,
   };
 }
 
