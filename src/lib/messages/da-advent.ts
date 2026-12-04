@@ -34,4 +34,6 @@ export const daAdvent = {
   back: "Tilbage til kalenderen",
   counted: "Du har åbnet {count} af 24 låger på den rigtige dag.",
   takenOff: "Dagens pris trækkes fra i kurven.",
+  earlier: "Tidligere låger",
+  later: "Senere låger",
 };

@@ -34,6 +34,8 @@ export const enAdvent = {
   back: "Back to the calendar",
   counted: "You have opened {count} of 24 doors on their day.",
   takenOff: "Today's price is taken off in your cart.",
+  earlier: "Earlier doors",
+  later: "Later doors",
 };
 
 export type AdventMessages = typeof enAdvent;

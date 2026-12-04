@@ -30,20 +30,36 @@ export const ADVENT_SPANS: Readonly<Partial<Record<number, "big" | "wide" | "tal
 export const ADVENT_LOOKS = ["night", "gilded", "frost", "workshop", "hygge", "gingerbread", "market", "riviera", "neon", "candy", "paper", "theme"] as const;
 export type AdventLook = (typeof ADVENT_LOOKS)[number];
 
+/**
+ * How the doors are laid out (D930): the grid (the default, mixed sizes unless in order), a coverflow (today's door in the middle, its
+ * neighbours turned away, one door a step) or a carousel (a row of doors to swipe along). Coverflow and carousel take the doors in number
+ * order, all one size; any layout takes any look.
+ */
+export const ADVENT_LAYOUTS = ["grid", "coverflow", "carousel"] as const;
+export type AdventLayout = (typeof ADVENT_LAYOUTS)[number];
+
+/**
+ * The parts around the doors the owner can turn off (D930), each on its own: the dates, heading and words (`words`; the heading stays for
+ * screen readers), the shopper's progress, the two buttons (Find today's door, Sound on) and the note under the doors.
+ */
+export const ADVENT_PARTS = ["words", "progress", "buttons", "note"] as const;
+export type AdventPart = (typeof ADVENT_PARTS)[number];
+
 /** One door as the page draws it: its day, where it sits, its finish (0 to 3, or the gold of the last) and how much room it takes. */
 export type DoorPlace = { day: number; span: "big" | "wide" | "tall" | null; finish: 0 | 1 | 2 | 3 | "gold" };
 
 /**
  * The doors in the order the page draws them. Mixed (the default) they follow `ADVENT_MIXED` with their spans; in order they run 1 to 24,
  * all the same size, so four rows of six hold them with no gap. All four finishes take turns, shifted by three each six doors, so two
- * neighbours rarely match on a wide or a phone's grid (0 in order, 5 and 1 mixed, of the doors that touch); door 24 is gold.
+ * neighbours rarely match on a wide or a phone's grid (0 in order, 5 and 1 mixed, of the doors that touch); door 24 is gold. In a `line`
+ * (a coverflow or a carousel, D930: in order, one row) they simply take turns, so no two neighbours match.
  */
-export function doorPlaces(inOrder = false): DoorPlace[] {
-  const days = inOrder ? Array.from({ length: ADVENT_DAYS }, (_, i) => i + 1) : [...ADVENT_MIXED];
+export function doorPlaces(inOrder = false, line = false): DoorPlace[] {
+  const days = inOrder || line ? Array.from({ length: ADVENT_DAYS }, (_, i) => i + 1) : [...ADVENT_MIXED];
   return days.map((day, index) => ({
     day,
-    span: inOrder ? null : (ADVENT_SPANS[day] ?? null),
-    finish: day === ADVENT_DAYS ? "gold" : (((index + 3 * Math.floor(index / 6)) % 4) as 0 | 1 | 2 | 3),
+    span: inOrder || line ? null : (ADVENT_SPANS[day] ?? null),
+    finish: day === ADVENT_DAYS ? "gold" : (((line ? index : index + 3 * Math.floor(index / 6)) % 4) as 0 | 1 | 2 | 3),
   }));
 }
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { ADVENT_DAYS, daysUntil, type AdventAnswer, type AdventDoorFact, type AdventLook, type DoorPlace } from "@/lib/advent";
+import { ADVENT_DAYS, daysUntil, type AdventAnswer, type AdventDoorFact, type AdventLayout, type AdventLook, type AdventPart, type DoorPlace } from "@/lib/advent";
 
 import { AddToCart, type AddToCartLabels } from "./add-to-cart";
 import { PolicyLink } from "./policy-link";
@@ -43,6 +43,9 @@ export type AdventWords = {
   back: string;
   counted: string;
   takenOff: string;
+  /** The arrows of a coverflow and a carousel (D930). */
+  earlier: string;
+  later: string;
   lowestNote: string;
   from: string;
   viewProduct: string;
@@ -217,11 +220,32 @@ const Gift = () => (
   </svg>
 );
 
+/** A coverflow door's place (D930) `offset` doors from the middle one: across in steps (`--kfa-cf-x`), back and turned away; gone past three. */
+function flowPlace(offset: number) {
+  const away = Math.min(4, Math.abs(offset));
+  const side = Math.sign(offset);
+  const across = away === 0 ? 0 : side * (1 + (away - 1) * 0.56);
+  return {
+    side: away > 0,
+    far: away > 3,
+    style: {
+      transform: `translateX(calc(-50% + ${across.toFixed(2)} * var(--kfa-cf-x))) translateZ(${away === 0 ? 0 : -(110 + (away - 1) * 70)}px) rotateY(${away === 0 ? 0 : -side * 50}deg)`,
+      zIndex: 10 - away,
+      opacity: away > 3 ? 0 : away === 3 ? 0.5 : 1,
+    },
+  };
+}
+
 /**
  * A Christmas calendar on a store's page (D928): 24 doors, one opening each day in the store's time zone. The page's HTML holds only the
  * frame and the numbered doors; what is behind them comes from `/api/shop/advent`, which never answers a door before its day. Today's
  * door creaks until it is opened: then it swings, sparks fly (and a bell rings, if the shopper turned the sound on) and the product is
  * revealed with its day price and Add to cart. A door still to come shakes and says how long to wait. Opened doors stay open.
+ *
+ * The doors are a grid, a coverflow or a carousel (`layout`, D930). The coverflow keeps one door in the middle, today's once the answer
+ * is here: the arrows, a swipe, the arrow keys (Home and End) or a press on a side door bring another to the middle, and only the middle
+ * door is a tab stop. The carousel is a row the browser scrolls (a swipe, the arrows, or the tab key reaching a door), today's door
+ * brought to the middle once. Each part around the doors can be off (`hide`); without the words the heading stays for screen readers.
  */
 export function AdventCalendar({
   where,
@@ -229,6 +253,8 @@ export function AdventCalendar({
   places,
   dates,
   look,
+  layout = "grid",
+  hide = [],
   snow,
   sound,
   redraw = false,
@@ -237,6 +263,8 @@ export function AdventCalendar({
   where: Where;
   ask: Ask;
   places: DoorPlace[];
+  layout?: AdventLayout;
+  hide?: AdventPart[];
   /** Each door's day as the page writes it, door 1 first. */
   dates: string[];
   look: AdventLook;
@@ -255,6 +283,16 @@ export function AdventCalendar({
   const [reveal, setReveal] = useState<number | null>(null);
   const [bell, setBell] = useState(false);
   const [now, setNow] = useState(0);
+  // The coverflow's middle door (door 1 until the answer names today's), and whether it has moved since (only then does it glide).
+  const [center, setCenter] = useState(1);
+  const [glide, setGlide] = useState(false);
+  // Whether the carousel's row is at either end; its bar (`bar`) is moved without drawing the doors again.
+  const [ends, setEnds] = useState({ start: true, end: false });
+  const list = useRef<HTMLUListElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  const placed = useRef(false);
+  const frame = useRef(0);
+  const swipe = useRef<{ x: number; moved: boolean } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const audio = useRef<AudioContext | null>(null);
   const timers = useRef<number[]>([]);
@@ -273,6 +311,7 @@ export function AdventCalendar({
     (next: AdventAnswer | null) => {
       if (!next) return;
       setAnswer(next);
+      if (!placed.current) setCenter(Math.min(ADVENT_DAYS, Math.max(1, next.day)));
       setKept(readKept(keptKey(store, block, next.start)));
       setBell(sound && readSound());
     },
@@ -323,6 +362,53 @@ export function AdventCalendar({
   }, [reveal]);
 
   const still = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const cellOf = (door: number) => list.current?.querySelector<HTMLButtonElement>(`[data-door="${door}"]`) ?? null;
+
+  // The carousel's window on its row, in per cent of the row, measured on the next frame after a scroll or a resize.
+  const measure = useCallback(() => {
+    window.cancelAnimationFrame(frame.current);
+    frame.current = window.requestAnimationFrame(() => {
+      const row = list.current;
+      if (!row || row.scrollWidth <= 0) return;
+      bar.current?.style.setProperty("left", `${(row.scrollLeft / row.scrollWidth) * 100}%`);
+      bar.current?.style.setProperty("width", `${(row.clientWidth / row.scrollWidth) * 100}%`);
+      const start = row.scrollLeft <= 1;
+      const end = row.scrollLeft >= row.scrollWidth - row.clientWidth - 1;
+      setEnds((was) => (was.start === start && was.end === end ? was : { start, end }));
+    });
+  }, []);
+  useEffect(() => {
+    if (layout !== "carousel") return;
+    measure();
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.cancelAnimationFrame(frame.current);
+    };
+  }, [layout, measure]);
+
+  /** Brings door `door` to the middle of the carousel's row. */
+  const centreRow = useCallback((door: number, behavior: ScrollBehavior) => {
+    const row = list.current;
+    const slot = row?.querySelector<HTMLElement>(`[data-door="${door}"]`)?.parentElement;
+    if (row && slot) row.scrollTo({ left: slot.offsetLeft - (row.clientWidth - slot.offsetWidth) / 2, behavior });
+  }, []);
+
+  // Once the answer is here, the carousel opens on today's door (the coverflow's middle door is set as the answer is taken in).
+  const firstDay = answer ? Math.min(ADVENT_DAYS, Math.max(1, answer.day)) : null;
+  useEffect(() => {
+    if (firstDay === null || placed.current) return;
+    placed.current = true;
+    if (layout === "carousel") centreRow(firstDay, "auto");
+  }, [firstDay, layout, centreRow]);
+
+  /** Brings door `door` to the coverflow's middle; with `focus`, the focus goes with it. */
+  function go(door: number, focus = false) {
+    const to = Math.min(ADVENT_DAYS, Math.max(1, door));
+    setGlide(true);
+    setCenter(to);
+    if (focus) cellOf(to)?.focus({ preventScroll: true });
+  }
   const day = answer?.day ?? 0;
   const isOpen = (door: number) => door < day || (door === day && (kept.includes(door) || swing === door));
   const stateOf = (door: number) => (!answer ? undefined : isOpen(door) ? "open" : door === day ? "today" : "locked");
@@ -364,9 +450,16 @@ export function AdventCalendar({
   }
 
   function findToday() {
-    const cell = document.querySelector<HTMLButtonElement>(`[data-kfa-block="${block}"] [data-door="${day}"]`);
+    const cell = cellOf(day);
     if (!cell) return;
-    cell.scrollIntoView({ behavior: still() ? "auto" : "smooth", block: "center" });
+    const behavior = still() ? "auto" : "smooth";
+    if (layout === "grid") cell.scrollIntoView({ behavior, block: "center" });
+    else {
+      // The row or the stage comes into view, then today's door to its middle: the doors' own boxes are moved, so not theirs.
+      list.current?.scrollIntoView({ behavior, block: "center" });
+      if (layout === "coverflow") go(day);
+      else centreRow(day, behavior);
+    }
     cell.focus({ preventScroll: true });
     setFind(true);
     later(2500, () => setFind(false));
@@ -403,6 +496,15 @@ export function AdventCalendar({
   const today = day >= 1 && day <= ADVENT_DAYS ? day : null;
   const shown = reveal !== null ? fact(reveal) : undefined;
   const decos = LOOK_DECOS[look] ?? DECOS;
+  const shows = (part: AdventPart) => !hide.includes(part);
+  const acts = shows("buttons") && (today !== null || sound);
+  const flow = layout === "coverflow";
+  const arrow = (back: boolean) => (
+    <svg viewBox="0 0 24 24" width="20" height="20" {...icon} strokeWidth={2}>
+      <path d={back ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
+    </svg>
+  );
+  const scroll = (by: number) => list.current?.scrollBy({ left: by * list.current.clientWidth * 0.8, behavior: still() ? "auto" : "smooth" });
 
   return (
     <section className="kfa" data-look={look} data-kfa-block={block} aria-labelledby={titleId}>
@@ -419,120 +521,214 @@ export function AdventCalendar({
           ))}
         </div>
         <div className="kfa-wrap">
-          <header className="kfa-hdr">
-            <div className="kfa-intro">
-              {words.dates && <div className="kfa-eye">{words.dates}</div>}
-              <h2 id={titleId} className="kfa-title">
-                {words.title}
-              </h2>
-              {words.text && <p className="kfa-lede">{words.text}</p>}
-              {(today !== null || sound) && (
-                <div className="kfa-acts">
-                  {today !== null && (
-                    <button type="button" className="kfa-btn" onClick={findToday}>
-                      <Star />
-                      {words.findToday}
-                    </button>
+          {!shows("words") && (
+            <h2 id={titleId} className="kfa-sr">
+              {words.title}
+            </h2>
+          )}
+          {(shows("words") || acts || shows("progress")) && (
+            <header className="kfa-hdr">
+              {(shows("words") || acts) && (
+                <div className="kfa-intro">
+                  {shows("words") && (
+                    <>
+                      {words.dates && <div className="kfa-eye">{words.dates}</div>}
+                      <h2 id={titleId} className="kfa-title">
+                        {words.title}
+                      </h2>
+                      {words.text && <p className="kfa-lede">{words.text}</p>}
+                    </>
                   )}
-                  {sound && (
-                    <button type="button" className="kfa-ghost" onClick={toggleBell} aria-pressed={bell}>
-                      <svg viewBox="0 0 24 24" width="20" height="20" {...icon}>
-                        <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
-                        <path d="M10 20a2 2 0 0 0 4 0" />
-                      </svg>
-                      {bell ? words.soundOff : words.soundOn}
-                    </button>
+                  {acts && (
+                    <div className="kfa-acts">
+                      {today !== null && (
+                        <button type="button" className="kfa-btn" onClick={findToday}>
+                          <Star />
+                          {words.findToday}
+                        </button>
+                      )}
+                      {sound && (
+                        <button type="button" className="kfa-ghost" onClick={toggleBell} aria-pressed={bell}>
+                          <svg viewBox="0 0 24 24" width="20" height="20" {...icon}>
+                            <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+                            <path d="M10 20a2 2 0 0 0 4 0" />
+                          </svg>
+                          {bell ? words.soundOff : words.soundOn}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
-            </div>
-            <aside className="kfa-prog" aria-label={words.yours}>
-              <div className="kfa-plabel">{words.yours}</div>
-              <p className="kfa-pbig">
-                <b>{answer ? opened : "–"}</b> {words.ofDoors}
-              </p>
-              <div className="kfa-dots" aria-hidden="true">
-                {Array.from({ length: ADVENT_DAYS }, (_, i) => {
-                  const door = i + 1;
-                  return <i key={door} className="kfa-dot" data-on={answer && isOpen(door) ? "" : undefined} data-now={answer && door === today && !isOpen(door) ? "" : undefined} />;
-                })}
-              </div>
-              {answer && (
-                <p className="kfa-pnext">
-                  {day < 1 ? (
-                    words.opensOn
-                  ) : day > ADVENT_DAYS ? (
-                    words.over
-                  ) : nextAt !== null && now > 0 ? (
-                    <>
-                      {words.nextDoor} <b>{clock(nextAt - now)}</b>
-                    </>
-                  ) : (
-                    words.stayOpen
-                  )}
-                </p>
-              )}
-            </aside>
-          </header>
-          <ul className="kfa-grid">
-            {places.map((place, index) => {
-              const door = place.day;
-              const state = stateOf(door);
-              // Today's door holds its product behind the closed face too, so the picture is there when the door swings.
-              const held = state === "open" || state === "today" ? fact(door) : undefined;
-              const Deco = decos[door % decos.length];
-              return (
-                <li key={door} className="kfa-slot" data-span={place.span ?? undefined}>
-                  <button
-                    type="button"
-                    className="kfa-cell"
-                    data-door={door}
-                    data-state={state}
-                    data-shake={shake === door ? "" : undefined}
-                    data-find={find && door === today ? "" : undefined}
-                    aria-label={label(door)}
-                    onClick={() => press(door)}
-                  >
-                    <span className="kfa-in">
-                      {held?.kind === "product" ? (
+              {shows("progress") && (
+                <aside className="kfa-prog" aria-label={words.yours}>
+                  <div className="kfa-plabel">{words.yours}</div>
+                  <p className="kfa-pbig">
+                    <b>{answer ? opened : "–"}</b> {words.ofDoors}
+                  </p>
+                  <div className="kfa-dots" aria-hidden="true">
+                    {Array.from({ length: ADVENT_DAYS }, (_, i) => {
+                      const door = i + 1;
+                      return <i key={door} className="kfa-dot" data-on={answer && isOpen(door) ? "" : undefined} data-now={answer && door === today && !isOpen(door) ? "" : undefined} />;
+                    })}
+                  </div>
+                  {answer && (
+                    <p className="kfa-pnext">
+                      {day < 1 ? (
+                        words.opensOn
+                      ) : day > ADVENT_DAYS ? (
+                        words.over
+                      ) : nextAt !== null && now > 0 ? (
                         <>
-                          {held.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- the library's own copy, already sized; an open door is small
-                            <img className="kfa-pic" src={held.image.url} alt="" loading={state === "today" ? "eager" : "lazy"} decoding={state === "today" ? "sync" : "async"} />
-                          ) : (
-                            <span className="kfa-gift">
-                              <Gift />
-                            </span>
-                          )}
-                          <span className="kfa-name">{held.title}</span>
+                          {words.nextDoor} <b>{clock(nextAt - now)}</b>
                         </>
-                      ) : held ? (
-                        <span className="kfa-gift">
-                          <Gift />
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="kfa-door">
-                      <span className="kfa-face" data-finish={place.finish}>
-                        {index % 2 === 0 && <Deco className="kfa-deco" />}
-                        <span className="kfa-num">{door}</span>
-                        {door === ADVENT_DAYS && words.lastDoor && <span className="kfa-cap">{words.lastDoor}</span>}
-                        <span className="kfa-knob" />
-                      </span>
-                      <span className="kfa-back" />
-                    </span>
-                    {swing === door && <span className="kfa-burst">{SPARKS}</span>}
-                  </button>
-                  {state === "today" && (
-                    <span className="kfa-tag" aria-hidden="true">
-                      {words.openMe}
-                    </span>
+                      ) : (
+                        words.stayOpen
+                      )}
+                    </p>
                   )}
-                </li>
-              );
-            })}
-          </ul>
-          <p className="kfa-foot">{words.stayOpen}</p>
+                </aside>
+              )}
+            </header>
+          )}
+          {/* The carousel's arrows sit over its row's ends. */}
+          <div className={layout === "carousel" ? "kfa-carbox" : undefined}>
+            <ul
+              ref={list}
+              className={flow ? "kfa-cf" : layout === "carousel" ? "kfa-car" : "kfa-grid"}
+              data-glide={flow && glide ? "" : undefined}
+              onScroll={layout === "carousel" ? measure : undefined}
+              onKeyDown={
+                flow
+                  ? (event) => {
+                      const to = event.key === "ArrowLeft" ? center - 1 : event.key === "ArrowRight" ? center + 1 : event.key === "Home" ? 1 : event.key === "End" ? ADVENT_DAYS : null;
+                      if (to === null) return;
+                      event.preventDefault();
+                      go(to, true);
+                    }
+                  : undefined
+              }
+              // A swipe (or a drag) across the coverflow moves it a door, two for a long one; the press that ends it opens nothing.
+              onPointerDown={flow ? (event) => event.isPrimary && (swipe.current = { x: event.clientX, moved: false }) : undefined}
+              onPointerUp={
+                flow
+                  ? (event) => {
+                      const moved = swipe.current ? event.clientX - swipe.current.x : 0;
+                      if (!swipe.current || Math.abs(moved) < 40) return;
+                      swipe.current.moved = true;
+                      go(center + (moved < 0 ? 1 : -1) * (Math.abs(moved) > 160 ? 2 : 1));
+                    }
+                  : undefined
+              }
+              onClickCapture={
+                flow
+                  ? (event) => {
+                      if (swipe.current?.moved) event.stopPropagation();
+                      swipe.current = null;
+                    }
+                  : undefined
+              }
+            >
+              {places.map((place, index) => {
+                const door = place.day;
+                const state = stateOf(door);
+                // Today's door holds its product behind the closed face too, so the picture is there when the door swings.
+                const held = state === "open" || state === "today" ? fact(door) : undefined;
+                const Deco = decos[door % decos.length];
+                const spot = flow ? flowPlace(door - center) : null;
+                return (
+                  <li
+                    key={door}
+                    className="kfa-slot"
+                    data-span={place.span ?? undefined}
+                    data-side={spot?.side ? "" : undefined}
+                    data-far={spot?.far ? "" : undefined}
+                    style={spot?.style}
+                  >
+                    <button
+                      type="button"
+                      className="kfa-cell"
+                      data-door={door}
+                      data-state={state}
+                      data-shake={shake === door ? "" : undefined}
+                      data-find={find && door === today ? "" : undefined}
+                      aria-label={label(door)}
+                      // In the coverflow only the middle door is a tab stop; a press on a side door brings it to the middle.
+                      tabIndex={flow && door !== center ? -1 : undefined}
+                      onClick={() => (flow && door !== center ? go(door, true) : press(door))}
+                    >
+                      <span className="kfa-in">
+                        {held?.kind === "product" ? (
+                          <>
+                            {held.image ? (
+                              // eslint-disable-next-line @next/next/no-img-element -- the library's own copy, already sized; an open door is small
+                              <img className="kfa-pic" src={held.image.url} alt="" loading={state === "today" ? "eager" : "lazy"} decoding={state === "today" ? "sync" : "async"} />
+                            ) : (
+                              <span className="kfa-gift">
+                                <Gift />
+                              </span>
+                            )}
+                            <span className="kfa-name">{held.title}</span>
+                          </>
+                        ) : held ? (
+                          <span className="kfa-gift">
+                            <Gift />
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="kfa-door">
+                        <span className="kfa-face" data-finish={place.finish}>
+                          {index % 2 === 0 && <Deco className="kfa-deco" />}
+                          <span className="kfa-num">{door}</span>
+                          {door === ADVENT_DAYS && words.lastDoor && <span className="kfa-cap">{words.lastDoor}</span>}
+                          <span className="kfa-knob" />
+                        </span>
+                        <span className="kfa-back" />
+                      </span>
+                      {swing === door && <span className="kfa-burst">{SPARKS}</span>}
+                    </button>
+                    {state === "today" && (
+                      <span className="kfa-tag" aria-hidden="true">
+                        {words.openMe}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {layout === "carousel" && (
+              <>
+                <button type="button" className="kfa-arrow" aria-label={words.earlier} disabled={ends.start} onClick={() => scroll(-1)}>
+                  {arrow(true)}
+                </button>
+                <button type="button" className="kfa-arrow" aria-label={words.later} disabled={ends.end} onClick={() => scroll(1)}>
+                  {arrow(false)}
+                </button>
+                <div className="kfa-scrub" aria-hidden="true">
+                  <i ref={bar} />
+                </div>
+              </>
+            )}
+          </div>
+          {flow && (
+            <div className="kfa-nav">
+              <button type="button" className="kfa-arrow" aria-label={words.earlier} disabled={center <= 1} onClick={() => go(center - 1)}>
+                {arrow(true)}
+              </button>
+              <div className="kfa-navmid" aria-hidden="true">
+                <p className="kfa-navcap">{label(center) ?? center}</p>
+                <div className="kfa-pips">
+                  {places.map((place) => (
+                    <i key={place.day} className="kfa-pip" data-at={place.day === center ? "" : undefined} data-on={answer && isOpen(place.day) ? "" : undefined} />
+                  ))}
+                </div>
+              </div>
+              <button type="button" className="kfa-arrow" aria-label={words.later} disabled={center >= ADVENT_DAYS} onClick={() => go(center + 1)}>
+                {arrow(false)}
+              </button>
+            </div>
+          )}
+          {shows("note") && <p className="kfa-foot">{words.stayOpen}</p>}
         </div>
       </div>
       <svg className="kfa-drift" viewBox="0 0 1440 110" preserveAspectRatio="none" aria-hidden="true">

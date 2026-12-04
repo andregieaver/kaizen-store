@@ -60,6 +60,8 @@ export async function AdventSection({ block, place }: { block: AdventBlock; plac
     back: a.back,
     counted: a.counted,
     takenOff: a.takenOff,
+    earlier: a.earlier,
+    later: a.later,
     lowestNote: m.shopNotes.savedProductNote,
     from: m.fromPrice,
     viewProduct: m.viewProduct,
@@ -75,7 +77,10 @@ export async function AdventSection({ block, place }: { block: AdventBlock; plac
       <AdventCalendar
         where={{ store: store.slug, market: market.slug, cart: marketPath(store.slug, market.slug, "/cart"), locale: market.locale }}
         ask={{ page: place.pageId, block: block.id, type: place.pageType ?? "page" }}
-        places={doorPlaces(block.inOrder === true)}
+        // The grid mixes the doors unless `inOrder`; a coverflow and a carousel go 1 to 24 (D930).
+        places={doorPlaces(block.inOrder === true, block.layout !== undefined)}
+        layout={block.layout ?? "grid"}
+        hide={block.hide ?? []}
         dates={dates}
         look={block.look ?? "night"}
         snow={block.snow !== false}

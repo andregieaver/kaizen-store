@@ -1736,6 +1736,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   it (D59) and the page links it, never a font from another host; the block's schema accepts the looks named there, and one without a
   typeface is listed in it by hand. A new look adds its tokens, its swatch in `AdventFields` and its name in `advent-settings.{en,nb}.ts`;
   `advent.test.ts` holds each look to its own block of tokens.
+- A layout (`ADVENT_LAYOUTS`, D930) only places the doors (the grid, a coverflow or a carousel), with any look; `hide` (`ADVENT_PARTS`)
+  turns parts around the doors off, the heading staying for screen readers. The coverflow's glide is stilled with the rest.
 - What a shopper opened is kept in their browser only (`kf-advent:*`), never on the server; the bell is off until the shopper turns it on,
   and the owner can take it away (`sound: false`). Reduced motion stills the snow, the creak, the sparks, the swing and each look's own
   motion (`!important`, which a look's rule cannot outrank). Words reach the

@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 
 import { useAdminLang, useAdminText } from "@/components/admin/admin-text";
-import { ADVENT_DAYS, ADVENT_LOOKS, ADVENT_PERCENT_MAX, doorPlaces, type AdventLook } from "@/lib/advent";
+import {
+  ADVENT_DAYS,
+  ADVENT_LAYOUTS,
+  ADVENT_LOOKS,
+  ADVENT_PARTS,
+  ADVENT_PERCENT_MAX,
+  doorPlaces,
+  type AdventLayout,
+  type AdventLook,
+  type AdventPart,
+  type DoorPlace,
+} from "@/lib/advent";
 import { doorDate } from "@/lib/advent-days";
 import { adminDay } from "@/lib/admin-date";
 import { fillWords } from "@/lib/admin-fill";
@@ -119,7 +130,8 @@ const labelStart = (block: AdventBlock) => block.start ?? "2001-12-01";
 
 /**
  * A Christmas calendar's settings (D928). For Homer: a product behind each door (or *Fill the empty doors* at once), a day price per door,
- * the heading and words, and the look. For Lisa, under *Customise*: the first day, the doors in number order, the snow and the bell.
+ * the layout and what shows around the doors (D930: each part a tick, *Just the calendar* all at once), the heading and words while they
+ * show, and the look. For Lisa, under *Customise*: the first day, the grid's doors in number order, the snow and the bell.
  * The products, each door's day price and the settings' words come from the store (`actions.choices`, so the builder's first load carries
  * only the canvas's few words); day prices are saved as the store's campaigns at once (`actions.prices`, `marketing:write`) and their
  * campaigns written into the calendar, which is saved with the page.
@@ -214,7 +226,11 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
   const { products, canPrice } = choices;
   const start = labelStart(block);
   const look = block.look ?? "night";
+  const layout = block.layout ?? "grid";
+  const hidden = block.hide ?? [];
+  const allOff = ADVENT_PARTS.every((part) => hidden.includes(part));
   const filled = block.doors.filter((door) => door.productId).length;
+  const setHidden = (parts: readonly AdventPart[]) => onChange({ hide: parts.length ? ADVENT_PARTS.filter((part) => parts.includes(part)) : undefined });
 
   return (
     <div className="flex flex-col gap-5">
@@ -310,8 +326,36 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
         </div>
       </section>
 
-      <TextField label={w.title} hint={w.wordsHint} value={block.title} max={300} placeholder={handed.titleExample} onChange={(title) => onChange({ title })} />
-      <TextField label={w.text} value={block.text} max={300} placeholder={w.textExample} multiline onChange={(text) => onChange({ text })} />
+      <Choices
+        legend={w.layout}
+        hint={w.layoutHints[layout]}
+        options={ADVENT_LAYOUTS.map((value) => ({ value, label: w.layouts[value], picture: <LayoutPicture layout={value} look={look} /> }))}
+        value={layout}
+        onChange={(value) => onChange({ layout: value === "grid" ? undefined : value })}
+      />
+      <fieldset className="flex flex-col gap-3">
+        <legend className="float-left mb-2 w-full text-sm font-medium">{w.show}</legend>
+        {ADVENT_PARTS.map((part) => (
+          <Check
+            key={part}
+            label={w.parts[part]}
+            hint={w.partHints[part]}
+            checked={!hidden.includes(part)}
+            onChange={(on) => setHidden(on ? hidden.filter((other) => other !== part) : [...hidden, part])}
+          />
+        ))}
+        <div>
+          <Button kind="secondary" size="dense" onClick={() => setHidden(allOff ? [] : ADVENT_PARTS)}>
+            {allOff ? w.showAll : w.justDoors}
+          </Button>
+        </div>
+      </fieldset>
+      {!hidden.includes("words") && (
+        <>
+          <TextField label={w.title} hint={w.wordsHint} value={block.title} max={300} placeholder={handed.titleExample} onChange={(title) => onChange({ title })} />
+          <TextField label={w.text} value={block.text} max={300} placeholder={w.textExample} multiline onChange={(text) => onChange({ text })} />
+        </>
+      )}
       <Choices
         legend={w.look}
         options={ADVENT_LOOKS.map((value) => ({ value, label: w.looks[value], picture: <LookSwatch look={value} /> }))}
@@ -335,7 +379,9 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
               />
             )}
           </Field>
-          <Check label={w.inOrder} hint={w.inOrderHint} checked={block.inOrder === true} onChange={(on) => onChange({ inOrder: on ? true : undefined })} />
+          {layout === "grid" && (
+            <Check label={w.inOrder} hint={w.inOrderHint} checked={block.inOrder === true} onChange={(on) => onChange({ inOrder: on ? true : undefined })} />
+          )}
           <Check label={w.snow} checked={block.snow !== false} onChange={(on) => onChange({ snow: on ? undefined : false })} />
           <Check label={w.sound} hint={w.soundHint} checked={block.sound !== false} onChange={(on) => onChange({ sound: on ? undefined : false })} />
         </div>
@@ -355,9 +401,32 @@ function LookSwatch({ look }: { look: AdventLook }) {
   );
 }
 
+/** A layout's little picture (D930) in the chosen look's colours: a grid of doors, a door between two turned away, or a row running off. */
+function LayoutPicture({ layout, look }: { layout: AdventLayout; look: AdventLook }) {
+  const swatch = LOOK_SWATCH[look];
+  const doors: CSSProperties[] =
+    layout === "grid"
+      ? [0, 1, 2, 3, 4, 5].map((i) => ({ left: 4 + (i % 3) * 12, top: 4 + Math.floor(i / 3) * 10, width: 9, height: 8 }))
+      : layout === "coverflow"
+        ? [
+            { left: 3, top: 7, width: 10, height: 14, transform: "rotateY(40deg)" },
+            { left: 31, top: 7, width: 10, height: 14, transform: "rotateY(-40deg)" },
+            { left: 15, top: 4, width: 14, height: 20 },
+          ]
+        : [-5, 7, 19, 31].map((left) => ({ left, top: 5, width: 10, height: 18 }));
+  return (
+    <span aria-hidden className="relative block h-7 w-11 overflow-hidden rounded-sm" style={{ background: swatch.bg, perspective: 60 }}>
+      {doors.map((style, i) => (
+        <span key={i} className="absolute rounded-[2px]" style={{ ...style, background: swatch.doors[i % 4] }} />
+      ))}
+    </span>
+  );
+}
+
 /**
- * The calendar on the canvas (D928): its heading and its 24 doors in the chosen look and order, each filled door marked, so the owner sees
- * the page's shape; what a shopper sees behind a door shows only on the site, on its day.
+ * The calendar on the canvas (D928): its heading (unless the owner hid the words) and its 24 doors in the chosen look, order and layout
+ * (D930: the grid, a coverflow around door 4 or a row running off the edge), each filled door marked, so the owner sees the page's shape;
+ * what a shopper sees behind a door shows only on the site, on its day.
  */
 export function AdventStandIn({ block }: { block: AdventBlock }) {
   const w = useAdminText("blocks").advent;
@@ -366,37 +435,76 @@ export function AdventStandIn({ block }: { block: AdventBlock }) {
   const light = swatch.light === true;
   const filled = block.doors.filter((door) => door.productId).length;
   const priced = block.doors.filter((door) => door.productId && door.campaignId).length;
+  const layout = block.layout ?? "grid";
+  const face = (place: DoorPlace, style: CSSProperties, className = "") => {
+    const door = block.doors[place.day - 1];
+    return (
+      <li
+        key={place.day}
+        className={`relative flex items-center justify-center rounded-md text-sm font-medium shadow-sm ${className}`}
+        style={{
+          background: place.finish === "gold" ? swatch.gold : swatch.doors[place.finish],
+          color: place.finish === "gold" ? swatch.goldInk : swatch.inks[place.finish],
+          borderRadius: swatch.radius,
+          ...style,
+        }}
+      >
+        {place.day}
+        {door?.productId && <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-current opacity-80" />}
+      </li>
+    );
+  };
   return (
     <div className="flex flex-col gap-3 rounded-xl p-4" style={{ background: swatch.bg, color: light ? "var(--ink)" : "#FBF6EC", fontFamily: swatch.font }} data-advent-stand-in="">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-lg font-medium">{block.title.trim() || w.titleExample}</p>
+        {!block.hide?.includes("words") && <p className="text-lg font-medium">{block.title.trim() || w.titleExample}</p>}
         <p className="text-xs opacity-80">
           {fillWords(w.standInFilled, { count: filled })}
           {priced > 0 && ` · ${fillWords(w.standInPrices, { count: priced })}`}
         </p>
       </div>
-      {/* The grid's rows and dense flow inline: classes only the calendar uses would weigh on every page's stylesheet. */}
-      <ol className="grid grid-cols-6 gap-1.5" style={{ gridAutoRows: "2.5rem", gridAutoFlow: "row dense" }}>
-        {doorPlaces(block.inOrder === true).map((place) => {
-          const door = block.doors[place.day - 1];
-          const background = place.finish === "gold" ? swatch.gold : swatch.doors[place.finish];
-          return (
-            <li
-              key={place.day}
-              className={`relative flex items-center justify-center rounded-md text-sm font-medium shadow-sm ${place.span === "big" ? "col-span-2 text-2xl" : place.span === "wide" ? "col-span-2" : ""}`}
-              style={{
-                background,
-                color: place.finish === "gold" ? swatch.goldInk : swatch.inks[place.finish],
-                gridRow: place.span === "big" || place.span === "tall" ? "span 2" : undefined,
-                borderRadius: swatch.radius,
-              }}
-            >
-              {place.day}
-              {door?.productId && <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-current opacity-80" />}
-            </li>
-          );
-        })}
-      </ol>
+      {/* The grid's rows and dense flow, and the other layouts' places, inline: classes only the calendar uses would weigh on every page's stylesheet. */}
+      {layout === "grid" ? (
+        <ol className="grid grid-cols-6 gap-1.5" style={{ gridAutoRows: "2.5rem", gridAutoFlow: "row dense" }}>
+          {doorPlaces(block.inOrder === true).map((place) =>
+            face(
+              place,
+              { gridRow: place.span === "big" || place.span === "tall" ? "span 2" : undefined },
+              place.span === "big" ? "col-span-2 text-2xl" : place.span === "wide" ? "col-span-2" : "",
+            ),
+          )}
+        </ol>
+      ) : layout === "coverflow" ? (
+        <ol className="relative h-32 overflow-hidden" style={{ perspective: 700 }}>
+          {doorPlaces(true, true)
+            .filter((place) => place.day <= 7)
+            .map((place) => {
+              const offset = place.day - 4;
+              const away = Math.abs(offset);
+              const side = Math.sign(offset);
+              return face(
+                place,
+                {
+                  position: "absolute",
+                  left: "50%",
+                  top: 8,
+                  width: 84,
+                  height: 105,
+                  zIndex: 10 - away,
+                  opacity: away === 3 ? 0.5 : 1,
+                  transform: `translateX(calc(-50% + ${side * [0, 70, 110, 150][away]}px)) translateZ(${-[0, 60, 100, 140][away]}px) rotateY(${-side * (away ? 50 : 0)}deg)`,
+                },
+                away === 0 ? "text-2xl" : "",
+              );
+            })}
+        </ol>
+      ) : (
+        <ol className="flex gap-1.5 overflow-hidden">
+          {doorPlaces(true, true)
+            .filter((place) => place.day <= 10)
+            .map((place) => face(place, { flex: "none", width: 64, height: 80 }))}
+        </ol>
+      )}
     </div>
   );
 }

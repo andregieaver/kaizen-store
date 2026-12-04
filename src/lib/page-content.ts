@@ -2006,7 +2006,8 @@ export const ADVENT_TEXT_MAX = 300;
  * midnight where the store is, each hiding a product of the store and, if the owner chose one, a price for that day only. The page holds
  * the doors closed and empty; what a door hides is asked of the server once its day has come (`/api/shop/advent`), so nobody can peek.
  * Mixed numbers unless `inOrder`; winter night unless another `look`; snow and lights unless `snow` is false; a bell the shopper may turn
- * on unless `sound` is false. A store's pages only: Kaizena Flow sells plans, not products behind doors.
+ * on unless `sound` is false; a grid unless another `layout`; every part unless `hide` names it. A store's pages only: Kaizena Flow sells
+ * plans, not products behind doors.
  */
 export type AdventBlock = PartBase & {
   id: string;
@@ -2022,6 +2023,10 @@ export type AdventBlock = PartBase & {
   look?: "gilded" | "frost" | "workshop" | "hygge" | "gingerbread" | "market" | "riviera" | "neon" | "candy" | "paper" | "theme";
   snow?: false;
   sound?: false;
+  /** How the doors are laid out (D930, `ADVENT_LAYOUTS`): none is the grid; any layout takes any look. */
+  layout?: "coverflow" | "carousel";
+  /** The parts the owner turned off (`ADVENT_PARTS`), down to the doors alone; none: all of them show. */
+  hide?: ("words" | "progress" | "buttons" | "note")[];
 };
 
 /** One of the animated stats' figures (D561): the owner's own number, with words before and after it and a label under it. */
@@ -3963,6 +3968,9 @@ const countdownBlock = z.object({
   ...partBase,
 });
 
+// The calendar's heading and words, one rule for both (D930: the site's chunks carry it once).
+const adventWords = (what: string) => z.string().trim().max(ADVENT_TEXT_MAX, `Keep the calendar's ${what} under ${ADVENT_TEXT_MAX} characters.`).default("");
+
 const adventBlock = z.object({
   id: itemId,
   type: z.literal("advent"),
@@ -3974,14 +3982,16 @@ const adventBlock = z.object({
       }),
     )
     .length(24, "A Christmas calendar has 24 doors."),
-  title: z.string().trim().max(ADVENT_TEXT_MAX, `Keep the calendar's heading under ${ADVENT_TEXT_MAX} characters.`).default(""),
-  text: z.string().trim().max(ADVENT_TEXT_MAX, `Keep the calendar's words under ${ADVENT_TEXT_MAX} characters.`).default(""),
+  title: adventWords("heading"),
+  text: adventWords("words"),
   start: z.iso.date("Choose the calendar's first day.").optional(),
   inOrder: z.literal(true).optional(),
   // The looks with their own typeface come from ADVENT_LOOK_FONTS, so a new one is named once (D929).
   look: z.enum([...(Object.keys(ADVENT_LOOK_FONTS) as NonNullable<AdventBlock["look"]>[]), "candy", "paper", "theme"]).optional(),
   snow: z.literal(false).optional(),
   sound: z.literal(false).optional(),
+  layout: z.enum(["coverflow", "carousel"]).optional(),
+  hide: z.enum(["words", "progress", "buttons", "note"]).array().optional(),
   ...partBase,
 });
 

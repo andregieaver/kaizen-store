@@ -10,7 +10,9 @@ import { ADVENT_LOOK_FONTS } from "@/lib/page-content";
  * the numbers, heading and price (`--kfa-font`, installed with the page: `ADVENT_LOOK_FONTS`, which also lists the looks the typeface rule
  * names), the trim, knobs and awnings, what is in the air (gold dust, snow, warm motes, sprinkles, sun glints, confetti or nothing), the lights and the edge (a
  * snowdrift, a workbench's shelf or none); their ornament and sound are the island's. A shopper who asks for less motion gets the calendar still: no snow or dust, no twinkle, no creak, no flicker, no sparks, and
- * doors that open at once (`!important`, so no look's own motion outranks it).
+ * doors that open at once (`!important`, so no look's own motion outranks it). The layouts (D930): the grid, a coverflow (`.kfa-cf`: the island
+ * places each door, its steps and size set here by the container's width; it glides only once the shopper has moved it, never with less
+ * motion) and a carousel (`.kfa-car`: a row the browser scrolls and snaps, its arrows gone on a phone's width, where a swipe moves it).
  */
 const TYPED = Object.keys(ADVENT_LOOK_FONTS)
   .map((look) => `.kfa[data-look=${look}] :is(.kfa-title,.kfa-num,.kfa-now,.kfa-rvh,.kfa-pbig b)`)
@@ -280,6 +282,37 @@ ${TYPED}{font-family:var(--kfa-font);font-weight:var(--kfa-weight)}
 .kfa-buy .kfa-ghost{color:var(--kfa-card-ink)}
 .kfa-link{color:inherit;font-weight:600;text-underline-offset:3px}
 .kfa-stamp{display:flex;align-items:center;gap:10px;margin:4px 0 0;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--kfa-card-ink) 14%,transparent);font-size:14px;line-height:1.45;color:var(--kfa-card-soft)}
+.kfa-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.kfa-acts:first-child{margin-top:0}
+.kfa-cf,.kfa-car{position:relative;margin:0;padding:0;list-style:none}
+.kfa-cf{--kfa-cf-w:clamp(176px,28cqi,270px);--kfa-cf-x:clamp(112px,17cqi,190px);height:calc(var(--kfa-cf-w)*1.25 + 28px);perspective:1400px;touch-action:pan-y}
+.kfa-cf .kfa-slot{position:absolute;left:50%;top:14px;width:var(--kfa-cf-w);aspect-ratio:4/5}
+.kfa-cf[data-glide] .kfa-slot{transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .5s}
+.kfa-cf .kfa-slot[data-far]{pointer-events:none}
+.kfa-cf .kfa-slot[data-side] .kfa-cell[data-state=open] .kfa-door{opacity:0}
+.kfa .kfa-cf .kfa-num{font-size:clamp(58px,8.5cqi,96px)}
+.kfa .kfa-car .kfa-num{font-size:clamp(40px,5.5cqi,60px)}
+.kfa-cf .kfa-pic{height:min(56%,170px)}.kfa-car .kfa-pic{height:min(52%,120px)}
+.kfa-cf .kfa-name{font-size:16px}
+.kfa-carbox{position:relative}
+.kfa-car{display:flex;gap:clamp(10px,1.4cqi,16px);margin:0 calc(-1*clamp(16px,3cqi,32px));padding:14px clamp(16px,3cqi,32px) 8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:clamp(16px,3cqi,32px);scrollbar-width:none}
+.kfa-car::-webkit-scrollbar{display:none}
+.kfa-car .kfa-slot{flex:none;width:clamp(148px,20cqi,196px);aspect-ratio:4/5;scroll-snap-align:center}
+.kfa-arrow{display:flex;flex:none;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border:1.5px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.kfa-arrow:disabled{opacity:.35;cursor:default}
+.kfa-arrow:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.kfa-carbox>.kfa-arrow{position:absolute;top:calc(50% - 30px);left:-6px;z-index:8;border:0;background:var(--kfa-card);color:var(--kfa-card-ink);box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.kfa-carbox>.kfa-arrow+.kfa-arrow{left:auto;right:-6px}
+.kfa-carbox>.kfa-arrow:disabled{opacity:0;pointer-events:none}
+.kfa-scrub{position:relative;height:4px;margin-top:14px;border-radius:999px;background:var(--kfa-line)}
+.kfa-scrub i{position:absolute;top:0;bottom:0;left:0;width:20%;border-radius:inherit;background:var(--kfa-gold)}
+.kfa-nav{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:-6px}
+.kfa-navmid{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+.kfa-navcap{margin:0;font-size:15px;font-weight:600;text-align:center}
+.kfa-pips{display:flex;align-items:center;gap:5px}
+.kfa-pip{display:block;width:6px;height:6px;border-radius:50%;background:var(--kfa-line)}
+.kfa-pip[data-on]{background:var(--kfa-gold)}
+.kfa-pip[data-at]{width:10px;height:10px;background:var(--kfa-ink)}
 .kfa-x{position:absolute;right:14px;top:14px;z-index:3;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:50%;background:color-mix(in srgb,var(--kfa-card) 92%,transparent);color:var(--kfa-card-ink);cursor:pointer}
 @container (max-width:640px){
 .kfa-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(92px,30cqi,124px)}
@@ -288,10 +321,13 @@ ${TYPED}{font-family:var(--kfa-font);font-weight:var(--kfa-weight)}
 .kfa-in{gap:6px;padding:10px}.kfa-pic{height:44%}
 .kfa-prog{flex-basis:100%}
 .kfa-tag{right:-4px}
+.kfa-carbox>.kfa-arrow{display:none}
+.kfa-nav{gap:10px}.kfa-navcap{font-size:14px}
+.kfa-pips{gap:3px}.kfa-pip{width:4px;height:4px}.kfa-pip[data-at]{width:8px;height:8px}
 }
 @media (prefers-reduced-motion:reduce){
 .kfa-snow,.kfa-bulb,.kfa-dot[data-now],.kfa-rays,.kfa-cell[data-state=today] .kfa-door,.kfa-cell[data-find] .kfa-face,.kfa-cell[data-shake] .kfa-door,.kfa[data-look=hygge] .kfa-cell[data-state=today]:not([data-find]) .kfa-face{animation:none!important}
-.kfa-door{transition:none}
+.kfa-door,.kfa-cf .kfa-slot{transition:none!important}
 .kfa-burst{display:none}
 .kfa-rv[open],.kfa-toast{animation:none}
 }

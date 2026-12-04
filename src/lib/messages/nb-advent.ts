@@ -34,4 +34,6 @@ export const nbAdvent = {
   back: "Tilbake til kalenderen",
   counted: "Du har åpnet {count} av 24 luker på riktig dag.",
   takenOff: "Dagens pris trekkes fra i handlekurven.",
+  earlier: "Tidligere luker",
+  later: "Senere luker",
 };

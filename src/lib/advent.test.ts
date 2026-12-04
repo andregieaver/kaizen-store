@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ADVENT_CSS } from "./advent-css";
-import { ADVENT_DAYS, ADVENT_LOOKS, ADVENT_MIXED, ADVENT_SPANS, dayPriceMinor, daysUntil, doorPlaces, doorShows, doorState } from "./advent";
+import { ADVENT_DAYS, ADVENT_LAYOUTS, ADVENT_LOOKS, ADVENT_MIXED, ADVENT_PARTS, ADVENT_SPANS, dayPriceMinor, daysUntil, doorPlaces, doorShows, doorState } from "./advent";
 import { adventDay, adventStart, doorDate } from "./advent-days";
 import catalogue from "./fonts/google-fonts.json";
 import { ADVENT_LOOK_FONTS, blockFonts, pageBlockSchema, type PageBlock } from "./page-content";
@@ -13,6 +13,14 @@ describe("a Christmas calendar's doors (D928)", () => {
     const cells = doorPlaces().reduce((sum, place) => sum + (place.span === "big" ? 4 : place.span ? 2 : 1), 0);
     expect(cells).toBe(30);
     expect(doorPlaces().find((place) => place.day === 24)).toEqual({ day: 24, span: ADVENT_SPANS[24], finish: "gold" });
+  });
+
+  it("in a line (a coverflow or a carousel, D930), runs 1 to 24 with no two neighbours alike", () => {
+    const places = doorPlaces(false, true);
+    expect(places.map((place) => place.day)).toEqual(Array.from({ length: ADVENT_DAYS }, (_, i) => i + 1));
+    expect(places.every((place) => place.span === null)).toBe(true);
+    for (let i = 1; i < places.length; i++) expect(places[i].finish, `doors ${i} and ${i + 1}`).not.toBe(places[i - 1].finish);
+    expect(new Set(places.map((place) => place.finish))).toEqual(new Set([0, 1, 2, 3, "gold"]));
   });
 
   it("in number order, runs 1 to 24 with no door larger than another", () => {
@@ -98,6 +106,19 @@ describe("the calendar in the page model", () => {
     for (const look of ADVENT_LOOKS.filter((look) => look !== "night")) expect(pageBlockSchema.safeParse({ ...block, look }).success, look).toBe(true);
     expect(pageBlockSchema.safeParse({ ...block, start: "28 November" }).success).toBe(false);
   });
+
+  it("takes any layout but the grid's default, and hides only the parts it knows, down to the doors alone (D930)", () => {
+    const block = newBlock("advent", nextId);
+    if (block.type !== "advent") throw new Error("not a calendar");
+    for (const layout of ADVENT_LAYOUTS.filter((layout) => layout !== "grid")) {
+      for (const look of ADVENT_LOOKS) expect(pageBlockSchema.safeParse({ ...block, layout, look: look === "night" ? undefined : look }).success, `${layout} ${look}`).toBe(true);
+    }
+    expect(pageBlockSchema.safeParse({ ...block, layout: "grid" }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, layout: "spiral" }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, hide: [...ADVENT_PARTS] }).success).toBe(true);
+    for (const part of ADVENT_PARTS) expect(pageBlockSchema.safeParse({ ...block, hide: [part] }).success, part).toBe(true);
+    expect(pageBlockSchema.safeParse({ ...block, hide: ["doors"] }).success).toBe(false);
+  });
 });
 
 describe("the calendar's looks", () => {
@@ -148,5 +169,13 @@ describe("the calendar's stylesheet", () => {
     // `!important`, never by order.
     const still = ADVENT_CSS.slice(ADVENT_CSS.indexOf("prefers-reduced-motion:reduce"));
     expect(still).toMatch(/^[^}]*\.kfa-snow[^{]*\{animation:none!important\}/);
+    // The coverflow's glide is set by a rule of more weight than the stilling's, so it too goes by `!important` (D930).
+    expect(still).toMatch(/\.kfa-cf \.kfa-slot[^{]*\{transition:none!important\}/);
+  });
+
+  it("sizes the coverflow from the container and lets the carousel's row scroll and snap (D930)", () => {
+    expect(ADVENT_CSS).toMatch(/\.kfa-cf\{--kfa-cf-w:[^;]+;--kfa-cf-x:/);
+    expect(ADVENT_CSS).toMatch(/\.kfa-car\{[^}]*overflow-x:auto[^}]*scroll-snap-type:x mandatory/);
+    expect(ADVENT_CSS).toContain(".kfa-car .kfa-slot{flex:none;");
   });
 });

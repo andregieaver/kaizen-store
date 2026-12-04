@@ -34,4 +34,6 @@ export const svAdvent = {
   back: "Tillbaka till kalendern",
   counted: "Du har öppnat {count} av 24 luckor på rätt dag.",
   takenOff: "Dagens pris dras av i varukorgen.",
+  earlier: "Tidigare luckor",
+  later: "Senare luckor",
 };
