@@ -936,6 +936,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D931 | **The Christmas calendar's start door and doors in view, for a coverflow or a carousel** | 2026-12-04 | [text](decisions/D931.md) |
 | D932 | **Claim your discount: a cart left for some hours condition, and a link that puts a code on the cart** | 2026-12-04 | [text](decisions/D932.md) |
 | D933 | **First visit: a Display condition that tells a first visit from a return, under preference consent** | 2026-12-04 | [text](decisions/D933.md) |
+| D934 | **A plan code link: a discount code kept through sign-up to the first plan** | 2026-12-04 | [text](decisions/D934.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
