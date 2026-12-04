@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, db } from "@/db/client";
-import { privacyDeadline, receivedInstant } from "@/lib/privacy-request";
+import { extensionLimit, privacyDeadline, receivedInstant } from "@/lib/privacy-request";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }));
@@ -84,7 +84,8 @@ describe("extending the answer (Art. 12(3))", () => {
     const result = await requests.extendRequest(actor, id, { reason: "A large number of orders" });
     expect(result).toEqual({ ok: true, emailed: true });
     const view = (await requests.getRequest(store.storeId, id))!;
-    expect(view.extendedUntil!.toISOString()).toBe(new Date(Date.UTC(receivedInstant(day(-5)).getUTCFullYear(), receivedInstant(day(-5)).getUTCMonth() + 3, receivedInstant(day(-5)).getUTCDate())).toISOString().replace(/T.*/, "T00:00:00.000Z"));
+    // Three months from receipt, on the month's last day when it is shorter (29 November gives 28 February).
+    expect(view.extendedUntil!.toISOString()).toBe(extensionLimit(receivedInstant(day(-5))).toISOString());
     expect(view.extensionReason).toBe("A large number of orders");
     expect(view.overdue).toBe(false);
     // Once only.
