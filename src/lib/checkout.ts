@@ -9,6 +9,25 @@ export function vatIncluded(amountMinor: number, rate: number): number {
   return Math.round((amountMinor * rate) / (1 + rate));
 }
 
+/** A part of the shipping as the order keeps it (`orders.shipping_vat_parts`, D935). */
+export type ShippingVatPart = { rate: number; grossMinor: number; taxMinor: number };
+
+/** The stored parts, read defensively: two or more well-formed parts, else null (the order's one shipping rate applies). */
+export function readShippingParts(value: unknown): ShippingVatPart[] | null {
+  if (!Array.isArray(value) || value.length < 2) return null;
+  const parts: ShippingVatPart[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") return null;
+    const { rate, grossMinor, taxMinor } = item as Record<string, unknown>;
+    const r = Number(rate);
+    const g = Number(grossMinor);
+    const t = Number(taxMinor);
+    if (!Number.isFinite(r) || r < 0 || r >= 1 || !Number.isInteger(g) || !Number.isInteger(t)) return null;
+    parts.push({ rate: r, grossMinor: g, taxMinor: t });
+  }
+  return parts;
+}
+
 export type ShippingRate = { amountMinor: number; freeOverMinor: number | null };
 
 /** What shipping costs for a basket of this value. */

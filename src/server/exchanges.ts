@@ -44,6 +44,7 @@ import { splitRefund } from "@/lib/refund-split";
 import type { WorkingRow } from "@/lib/return-refund";
 import { shownMeasureFromColumns } from "@/lib/unit-price-rules";
 import type { ShownMeasure } from "@/lib/unit-price";
+import { storedShippingParts } from "@/lib/vat-relief";
 
 import { audit, type Membership } from "./auth";
 import { recordTermsSnapshotsForOrder } from "./checkout-terms";
@@ -1276,6 +1277,7 @@ export async function processExchange(storeId: string, actor: OrderActor, exchan
         vatKind: tax.decision.kind,
         vatReliefMinor: tax.reliefMinor,
         shippingTaxRate: tax.shippingRate,
+        shippingVatParts: storedShippingParts(tax.result.shipping),
         vatTreatment: tax.treatment,
         exchange: { id: exchangeId, madeBy: actor.accountId! },
       });

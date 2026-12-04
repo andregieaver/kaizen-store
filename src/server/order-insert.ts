@@ -87,6 +87,8 @@ export type OrderInsert = {
   vatKind?: string;
   vatReliefMinor?: number;
   shippingTaxRate?: number | null;
+  /** The shipping's parts when it is split among the goods' rates (D935, `storedShippingParts()`); null or absent for one rate. */
+  shippingVatParts?: readonly { rate: number; grossMinor: number; taxMinor: number }[] | null;
   vatTreatment?: unknown | null;
   vatCheckId?: string | null;
   subscriptionId?: string | null;
@@ -151,7 +153,7 @@ export async function insertOrder(tx: Db, input: OrderInsert): Promise<{ orderId
       company_name, organisation_number, balance_minor, host_id,
       member_discount_minor, member_label, member_percent, campaign_discount_minor, campaign_label, credit_minor,
       referral_discount_minor, delivery, standard_shipping_minor, return_cost_payer,
-      vat_kind, vat_relief_minor, shipping_tax_rate, vat_treatment, vat_check_id, subscription_id,
+      vat_kind, vat_relief_minor, shipping_tax_rate, shipping_vat_parts, vat_treatment, vat_check_id, subscription_id,
       is_gift, gift_to, gift_from, gift_message, source, draft_id, made_by, staff_discount_minor, staff_discount_label,
       delivery_method, pickup_location_id, delivery_note, exchange_id, entered_codes, campaign_shipping,
       company_location_id, po_number, approval, duties_minor, customs, checkout_answers, rule_hidden_methods, checkout_rules_applied,
@@ -168,6 +170,7 @@ export async function insertOrder(tx: Db, input: OrderInsert): Promise<{ orderId
       ${input.referralDiscountMinor ?? 0}, ${input.delivery === null || input.delivery === undefined ? null : JSON.stringify(input.delivery)}::jsonb,
       ${input.standardShippingMinor ?? null}::bigint, ${input.returnCostPayer ?? null},
       ${input.vatKind ?? "standard"}, ${input.vatReliefMinor ?? 0}, ${input.shippingTaxRate ?? null},
+      ${input.shippingVatParts && input.shippingVatParts.length > 1 ? JSON.stringify(input.shippingVatParts) : null}::jsonb,
       ${input.vatTreatment === null || input.vatTreatment === undefined ? null : JSON.stringify(input.vatTreatment)}::jsonb,
       ${input.vatCheckId ?? null}::uuid, ${input.subscriptionId ?? null}::uuid,
       ${gift !== null}, ${gift?.to ?? null}, ${gift?.from ?? null}, ${gift?.message ?? null},

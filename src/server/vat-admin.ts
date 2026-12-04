@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { SHIPPING_VAT_RULES } from "@/lib/shipping-vat";
+import { CHOOSABLE_SHIPPING_VAT_RULES, SHIPPING_VAT_RULES } from "@/lib/shipping-vat";
 import {
   VAT_CATEGORY_CODE,
   VAT_CATEGORY_DESCRIPTION_MAX,
@@ -257,7 +257,7 @@ export async function vatCoverage(): Promise<{ categories: VatCategoryRow[]; cou
 
 const shippingRuleInput = z.object({
   country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Choose a country."),
-  rule: z.enum(SHIPPING_VAT_RULES, "Choose a rule."),
+  rule: z.enum(CHOOSABLE_SHIPPING_VAT_RULES, "Choose a rule."),
   source: z.string().trim().max(400, "The source is at most 400 characters.").default(""),
   checkedOn: day.nullable().default(null),
   note: z.string().trim().max(400, "The note is at most 400 characters.").default(""),
