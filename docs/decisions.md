@@ -934,6 +934,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D929 | **The Christmas calendar's looks set more than colours: eight new looks** | 2026-12-03 | [text](decisions/D929.md) |
 | D930 | **The Christmas calendar's layouts and parts: grid, coverflow, carousel; each part around the doors can be turned off** | 2026-12-04 | [text](decisions/D930.md) |
 | D931 | **The Christmas calendar's start door and doors in view, for a coverflow or a carousel** | 2026-12-04 | [text](decisions/D931.md) |
+| D932 | **Claim your discount: a cart left for some hours condition, and a link that puts a code on the cart** | 2026-12-04 | [text](decisions/D932.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
