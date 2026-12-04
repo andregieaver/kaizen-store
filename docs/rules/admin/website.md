@@ -1382,19 +1382,6 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   page like any empty row, so its dialog is not there and no link or class can open it (D188): the canvas badge (`ModalBar`), the
   Modal settings and a button's `ModalPicker` say so (`MODAL_LEFT_OUT`).
 
-## Claim your discount: a cart left, and a claim link (D932, `cartLeft`, `src/lib/claim-link.ts`, the route `cart/code/[code]`, `claimCartCode()`, `ClaimCodeField`)
-
-- **Cart untouched for** (Display's `cartLeft`) is the hours since the shopper last changed a cart that holds something, read only from
-  `carts.updated_at` through `getCart()`'s `changedAt`: a new writer of a cart that is not the shopper's own change (a job, a sweep) must
-  not set `updated_at`, or every popup on a cart left would wait again.
-- **A claim link**: a button's *Link to* *Discount* writes `/cart/code/{CODE}` (`claimHref()`, read back by
-  `claimCodeOf()`/`linkKindOf()`), choosing among the store's shared codes only (`claimCodeChoices()`, the editor's `ClaimCodesContext`; never
-  a single-use or reward code; absent on Kaizena Flow's own pages). The route puts the code on the cart only through `claimCartCode()` (a
-  cart made only for a code the store has, then `addCartCode()`), answers the same whatever the code, and opens the cart or a store path in
-  `?to=` (`claimTarget()`, never another site). The link stays under `/cart`: a pay path, so a full page load that nothing fetches ahead, and
-  a store path drawn under the visitor's market (`withStoreLinks()`); never move it to a path a link may prefetch. A claimed code on an empty
-  cart is said by the empty cart (`codeSaved`).
-
 ## Headers and footers (D80, `src/lib/site-layout.ts`, `src/components/site-parts.tsx`, `src/server/site-layouts.ts`)
 
 - Headers and footers (D80, `src/lib/site-layout.ts`, `src/components/site-parts.tsx`,

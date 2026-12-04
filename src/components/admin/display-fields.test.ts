@@ -114,18 +114,6 @@ describe("the rule builder", () => {
     expect(out).toContain('value="100"');
   });
 
-  it("asks how many hours a cart was left, and says what counts (D932)", () => {
-    const left = (hours: number) =>
-      clean(renderToString(createElement(RuleBuilder, { rules: [[{ fact: "cartLeft", op: "gte", value: { hours } }]], onChange: () => {}, setup: store, choices })));
-    const out = left(3);
-    expect(out).toMatch(/<option value="cartLeft" selected="">Cart untouched for<\/option>/);
-    expect(out).toMatch(/<option value="gte" selected="">is at least<\/option>/);
-    expect(out).toContain('value="3"');
-    expect(out).toContain("left and came back");
-    expect(out).not.toContain("Choose a whole number of hours");
-    expect(left(0)).toContain("Choose a whole number of hours from 1 to 720.");
-  });
-
   it("waits for the store's choices before listing them", () => {
     expect(draw(store, null)).toContain("Loading the store");
   });

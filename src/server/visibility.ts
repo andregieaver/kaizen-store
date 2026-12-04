@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
 const KAIZEN_TIME_ZONE = PLATFORM_TIME_ZONE;
 
 const CUSTOMER_FACTS: readonly Fact[] = ["customerGroup", "company", "boughtBefore"];
-const CART_FACTS: readonly Fact[] = ["cartValue", "cartProduct", "cartCategory", "cartLeft"];
+const CART_FACTS: readonly Fact[] = ["cartValue", "cartProduct", "cartCategory"];
 
 /**
  * What the server knows about the visitor of this request, for the parts a display rule draws (D179 phase 4,
@@ -78,7 +78,7 @@ export async function visitorFacts(place: GridPlace, show: Show): Promise<Visito
     currency: market.currency,
     now,
     timeZone: store.timeZone,
-    cart: cart ?? { minor: 0, currency: market.currency, products: [], categories: [], changedAt: null },
+    cart: cart ?? { minor: 0, currency: market.currency, products: [], categories: [] },
     rates: store.localization.rates,
     query,
   };
@@ -140,8 +140,8 @@ async function memberFacts(storeId: string, customerId: string | null): Promise<
 
 /**
  * The cart as the shopper sees it: its items' value in the currency shown, without VAT for a business buyer (D63), before
- * shipping and discounts, the products and categories in it (a category's parents count too), and when the shopper last changed it
- * (D932). Lines that cannot be bought are left out of the value, as the cart's own subtotal does.
+ * shipping and discounts, and the products and categories in it (a category's parents count too). Lines that cannot be
+ * bought are left out, as the cart's own subtotal does.
  */
 async function cartFacts(store: Store, market: NonNullable<ReturnType<typeof marketIn>>, buyer: "business" | "private"): Promise<NonNullable<VisitorFacts["cart"]>> {
   const cart = await getCart({ storeId: store.id, market });
@@ -154,7 +154,7 @@ async function cartFacts(store: Store, market: NonNullable<ReturnType<typeof mar
   );
   const products = [...new Set(cart.lines.map((line) => line.productId))];
   const categories = products.length === 0 ? [] : await categoriesOf(store.id, products);
-  return { minor, currency: market.currency, products, categories, changedAt: cart.changedAt ? new Date(cart.changedAt) : null };
+  return { minor, currency: market.currency, products, categories };
 }
 
 async function categoriesOf(storeId: string, products: string[]): Promise<string[]> {

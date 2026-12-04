@@ -14,7 +14,7 @@ Read page by page on 6 November 2026: every page in a store's sections (`src/lib
 
 ## Missing or partial on the platform, and it applies
 
-7 rows (read again 9 November 2026, after the site switch, D484; Kaizena Flow's money in the books and its payouts, D508, D509; the team's roles, D510; the home's figures, targets and briefing, D513; its own endpoints and *Add to Slack*, D515; workflows on its events, D516; its own API, D518; its owners by the month they joined and by channel, D522; sign-ups and first paid plans as ad conversions, D523; timed plan prices, D524;
+6 rows (read again 9 November 2026, after the site switch, D484; Kaizena Flow's money in the books and its payouts, D508, D509; the team's roles, D510; the home's figures, targets and briefing, D513; its own endpoints and *Add to Slack*, D515; workflows on its events, D516; its own API, D518; its owners by the month they joined and by channel, D522; sign-ups and first paid plans as ad conversions, D523; timed plan prices, D524;
 Kaizena Flow's own site's alerts on the home and in the briefing, D757).
 
 ### Website
@@ -24,12 +24,8 @@ Website section is the site's (see *Built for both*).
 
 ### Marketing
 
-Kaizena Flow's sign-ups and paid plans go to the ad platforms as conversions (D523) and its plans have timed prices (D524; see *Built
-for both*).
-
-| Store page | Kaizena Flow today | Comes by |
-|---|---|---|
-| A button that claims a discount code (D932) | kaizenaflow.com is its house store's, so the builder's *Discount* claims that store's own codes into its cart; a plan's code (Plans → Discounts) is typed at the plan's checkout after sign-up, and no link carries one there | Console: a claim link on the site that keeps a plan code through sign-up to the plan's checkout, as `?ref=` keeps a referral (D932's next step) |
+Nothing left: Kaizena Flow's sign-ups and paid plans go to the ad platforms as conversions (D523) and its plans have timed prices
+(D524; see *Built for both*).
 
 ### Analytics
 
@@ -77,7 +73,6 @@ Nothing left: the platform home shows this month's revenue and sales, what needs
 | Social posts (D870 C1b) | Marketing → Social posts, from a product, a page or a topic | Kaizena Flow's store, Marketing → Social posts: from a page of kaizenaflow.com or a topic (it sells no products) |
 | Facebook Page figures (D870 S1.2b) | Marketing → Social posts, the Facebook card | Kaizena Flow's store, Marketing → Social posts, the same card (its own Page) |
 | Payments | Settings → Payments (Stripe Connect) | Settings → Stripe (Stripe Billing) |
-| A part shown by a cart left for some hours (D932: *Cart untouched for*, at least or at most so many hours) | The page builder, Display | kaizenaflow.com is its house store's pages, which offer it; the platform's own pages (`KAIZEN_FACTS`) have no cart, so they do not |
 | Referrals and affiliates | Affiliates | Plans → Referrals (creators: referrers with a commission) |
 | Abandoned checkout reminders | Cart reminders | Plans → Reminders |
 | Discount codes | Discounts | Plans → Discounts |

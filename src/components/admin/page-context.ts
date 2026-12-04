@@ -159,8 +159,6 @@ export type PageOwnerContext = {
   aiChange?: { endpoint: string } | null;
   /** The store's discounts with single-use codes, for a newsletter form's welcome code (D304 J3); absent on Kaizena Flow's own pages. */
   signupCodes?: { id: string; code: string }[];
-  /** The store's shared discount codes, for a button that claims one (D932, `ClaimCodesContext`); absent on Kaizena Flow's own pages. */
-  claimCodes?: { code: string; active: boolean }[];
   /** The owner's forms (D705), for a `form` component, and where they are made; absent where an editor has none (a theme's workspace). */
   forms?: BuilderForms | null;
   /** Starts a row's background video upload from the browser; null where uploads are not set up. */

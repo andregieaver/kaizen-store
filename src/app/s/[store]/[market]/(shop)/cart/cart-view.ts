@@ -14,7 +14,6 @@ import { marketPath } from "@/lib/paths";
 import { formatMoney } from "@/lib/money";
 import { vatText } from "@/lib/vat-text";
 import { getBuyer } from "@/server/b2b";
-import { getCartCodes } from "@/server/discounts";
 import { getCart, getCartGift, readCartId } from "@/server/cart";
 import { checkoutQuestionsFor } from "@/server/checkout-rules";
 import { perRequest } from "@/server/request-memo";
@@ -40,8 +39,7 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
   // The cart and its summary are worked out once for the render, whichever pieces and the checkout ask (bloat review step 0.22).
   const [{ cart, summary: known }, buyer] = await Promise.all([requestCartSummary(store, market), getBuyer(store)]);
   const home = marketPath(store.slug, market.slug);
-  // A code claimed by a link before anything was added (D932) waits on the empty cart, which says so.
-  if (cart.lines.length === 0) return { empty: true as const, home, codes: await getCartCodes({ storeId: store.id, market }) };
+  if (cart.lines.length === 0) return { empty: true as const, home };
   const summary = known!;
   // The credits are the summary's own (`cartSummary()` builds them with `cartBonusOf()`), so there is no second read of them.
   const bonus = summary.bonus;

@@ -49,7 +49,6 @@ export const FACTS = [
   "cartValue",
   "cartProduct",
   "cartCategory",
-  "cartLeft",
   "query",
 ] as const;
 export type Fact = (typeof FACTS)[number];
@@ -73,7 +72,6 @@ export const FACT_INFO: Record<Fact, { label: string; group: "Visitor" | "Place 
   cartValue: { label: "Cart value", group: "Cart and address", ops: ["gte", "lte", "between"] },
   cartProduct: { label: "Cart contains product", group: "Cart and address", ops: ["in", "notIn"] },
   cartCategory: { label: "Cart contains a product in category", group: "Cart and address", ops: ["in", "notIn"] },
-  cartLeft: { label: "Cart untouched for", group: "Cart and address", ops: ["gte", "lte"] },
   query: { label: "Address parameter", group: "Cart and address", ops: ["is", "isNot", "contains", "exists", "notExists"] },
 };
 
@@ -111,16 +109,6 @@ export const CONDITIONAL_PARTS_MAX = 30;
 export const GROUPS_MAX = 10;
 export const CONDITIONS_MAX = 10;
 export const VALUES_MAX = 50;
-/**
- * A cart left (D932): how many hours since the shopper last changed a cart that holds something, from one hour to the cart's whole life
- * (`CART_TTL_DAYS` in `src/lib/cart.ts`, not imported so the builder's bundle stays as it is; `visibility.test.ts` holds the two together),
- * after which it is gone. A new condition asks for three hours: long enough that the shopper went away and came back.
- */
-export const CART_LEFT_HOURS_MIN = 1;
-export const CART_LEFT_HOURS_MAX = 720;
-const CART_LEFT_HOURS_START = 3;
-/** Written out, not built from the two numbers, so the admin's translations (`display.problems`) are found by their key. */
-export const CART_LEFT_HOURS_PROBLEM = "Choose a whole number of hours from 1 to 720.";
 
 export type ConditionGroup = Condition[];
 export type Show = "always" | "never" | "signedIn" | "signedOut" | { rules: ConditionGroup[] };
@@ -143,8 +131,6 @@ export function conditionProblem(c: Condition): string | null {
       if (c.op === "between" && min! > max!) return "A cart value's lower amount must not be above its upper amount.";
       return null;
     }
-    case "cartLeft":
-      return Number.isInteger(c.value.hours) && c.value.hours >= CART_LEFT_HOURS_MIN && c.value.hours <= CART_LEFT_HOURS_MAX ? null : CART_LEFT_HOURS_PROBLEM;
     case "query":
       return (c.op === "is" || c.op === "isNot" || c.op === "contains") && !c.value.text ? "Give the address parameter a value to compare." : null;
     default:
@@ -229,8 +215,6 @@ export function newCondition(fact: Fact, currency = "NOK"): Condition {
       return { fact, op: "between", value: { from: "09:00", to: "17:00" } };
     case "cartValue":
       return { fact, op: "gte", value: { currency, min: 0 } };
-    case "cartLeft":
-      return { fact, op: "gte", value: { hours: CART_LEFT_HOURS_START } };
     case "query":
       return { fact, op: "exists", value: { name: "" } };
   }
@@ -261,11 +245,8 @@ export type VisitorFacts = {
   currency: string | null;
   now: Date;
   timeZone: string;
-  /**
-   * The cart's items as shown (currency and VAT display), in minor units, and when the shopper last changed it (D932: a line, a code, a
-   * checkout detail; null for a browser with no cart); null where there is no cart fact.
-   */
-  cart: { minor: number; currency: string; products: string[]; categories: string[]; changedAt: Date | null } | null;
+  /** The cart's items as shown (currency and VAT display), in minor units; null where there is no cart fact. */
+  cart: { minor: number; currency: string; products: string[]; categories: string[] } | null;
   /** The store's rates, to compare a cart value written in another currency. */
   rates: Rates | null;
   /** The address's parameters, or null where the page cannot read them. */
@@ -319,16 +300,6 @@ function cartMeets(cart: NonNullable<VisitorFacts["cart"]>, value: { currency: s
   return low !== null && high !== null && cart.minor >= low && cart.minor <= high;
 }
 
-/**
- * Whether a cart was left (D932): it holds something and was last changed at least (`gte`) or at most (`lte`) so many hours ago. An empty
- * cart, or a browser with none, was never left: neither holds for it, so a popup about a cart left never meets a visitor with nothing in it.
- */
-function cartLeftFor(cart: NonNullable<VisitorFacts["cart"]>, hours: number, op: "gte" | "lte", now: Date): boolean {
-  if (cart.products.length === 0 || cart.changedAt === null) return false;
-  const since = now.getTime() - cart.changedAt.getTime();
-  return op === "gte" ? since >= hours * 3_600_000 : since <= hours * 3_600_000;
-}
-
 /** Whether one condition holds for the visitor. */
 export function conditionHolds(c: Condition, facts: VisitorFacts): boolean {
   switch (c.fact) {
@@ -368,8 +339,6 @@ export function conditionHolds(c: Condition, facts: VisitorFacts): boolean {
       return anyAmong(facts.cart?.products ?? null, c.value, c.op);
     case "cartCategory":
       return anyAmong(facts.cart?.categories ?? null, c.value, c.op);
-    case "cartLeft":
-      return facts.cart ? cartLeftFor(facts.cart, c.value.hours, c.op, facts.now) : false;
     case "query": {
       if (facts.query === null) return false;
       const raw = facts.query[c.value.name];

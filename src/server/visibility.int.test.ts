@@ -183,7 +183,7 @@ describe("the visitor's facts", () => {
     const valueRule = rules({ fact: "cartValue", op: "gte", value: { currency: "EUR", min: 1 } });
     const facts = await visitorFacts(place("no-eur"), valueRule);
     expect(facts.currency).toBe("EUR");
-    expect(facts.cart).toEqual({ minor: shown, currency: "EUR", products: [mug.product], categories: expect.arrayContaining([category]), changedAt: expect.any(Date) });
+    expect(facts.cart).toEqual({ minor: shown, currency: "EUR", products: [mug.product], categories: expect.arrayContaining([category]) });
     // The mug's own category (the demo's and Cups) and Cups' parent.
     expect(facts.cart!.categories).toEqual(expect.arrayContaining([cups, category]));
     // At exactly the value it holds; a cent more and it does not.
@@ -202,32 +202,10 @@ describe("the visitor's facts", () => {
     expect(own.cart!.currency).toBe("NOK");
   });
 
-  it("a cart left (D932): just changed it is not; four hours after the shopper last changed it, it is", async () => {
-    jar.clear();
-    const store = (await getStore(slug))!;
-    const euro = marketIn(store, "no-eur")!;
-    await changeLine({ storeId, market: euro }, mug.variant, 1, "add");
-    const leftRule = rules({ fact: "cartLeft", op: "gte", value: { hours: 3 } });
-    const justRule = rules({ fact: "cartLeft", op: "lte", value: { hours: 1 } });
-    const fresh = await visitorFacts(place("no-eur"), leftRule);
-    expect(Math.abs(fresh.cart!.changedAt!.getTime() - Date.now())).toBeLessThan(60_000);
-    expect(showsFor(leftRule, fresh)).toBe(false);
-    expect(showsFor(justRule, fresh)).toBe(true);
-    const cartId = [...jar].find(([name]) => name.startsWith(`cart_${storeId}_`))![1];
-    await db().execute(sql`update commerce.carts set updated_at = now() - interval '4 hours' where store_id = ${storeId}::uuid and id = ${cartId}::uuid`);
-    const later = await visitorFacts(place("no-eur"), leftRule);
-    expect(showsFor(leftRule, later)).toBe(true);
-    expect(showsFor(justRule, later)).toBe(false);
-    // Emptied, it was never left.
-    await changeLine({ storeId, market: euro }, mug.variant, 0, "set");
-    await db().execute(sql`update commerce.carts set updated_at = now() - interval '4 hours' where store_id = ${storeId}::uuid and id = ${cartId}::uuid`);
-    expect(showsFor(leftRule, await visitorFacts(place("no-eur"), leftRule))).toBe(false);
-  });
-
   it("reads only what a rule asks: a sign-in rule has no cart", async () => {
     jar.clear();
     const facts = await visitorFacts(place(), "signedIn");
-    expect(facts.cart).toEqual({ minor: 0, currency: "NOK", products: [], categories: [], changedAt: null });
+    expect(facts.cart).toEqual({ minor: 0, currency: "NOK", products: [], categories: [] });
   });
 
   it("Kaizena Flow's pages: the admin's sign-in, English, Kaizena Flow's time zone and none of a store's facts", async () => {

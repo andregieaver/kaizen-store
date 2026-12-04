@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CART_TTL_DAYS } from "./cart";
 import { toRates } from "./currency";
 import { pageKnowledgeText } from "./knowledge";
 import { newPageContent, pageExcerpt, pageInput, type PageBlock, type PageRow } from "./page-content";
 import { sanitizeTemplate } from "./template-content";
 import {
-  CART_LEFT_HOURS_MAX,
-  CART_LEFT_HOURS_MIN,
-  CART_LEFT_HOURS_PROBLEM,
   CONDITIONAL_PARTS_MAX,
   KAIZEN_FACTS,
   conditionHolds,
@@ -53,7 +49,7 @@ const guest: VisitorFacts = {
   currency: "NOK",
   now: new Date("2026-10-08T10:00:00Z"),
   timeZone: "Europe/Oslo",
-  cart: { minor: 0, currency: "NOK", products: [], categories: [], changedAt: null },
+  cart: { minor: 0, currency: "NOK", products: [], categories: [] },
   rates: toRates([{ currency: "NOK", rate: 11.5, roundTo: 1 }]),
   query: {},
 };
@@ -64,7 +60,7 @@ const member: VisitorFacts = {
   company: { id: COMPANY },
   buyer: "business",
   boughtBefore: true,
-  cart: { minor: 50_000, currency: "NOK", products: [PRODUCT], categories: [CATEGORY], changedAt: new Date("2026-10-08T06:00:00Z") },
+  cart: { minor: 50_000, currency: "NOK", products: [PRODUCT], categories: [CATEGORY] },
 };
 /** Kaizen's own pages: no store's facts at all. */
 const kaizen: VisitorFacts = {
@@ -116,11 +112,6 @@ describe("the shapes of a display", () => {
       { fact: "country", op: "in", value: [] },
       { fact: "country", op: "in", value: ["no"] },
       { fact: "weekday", op: "in", value: [8] },
-      { fact: "cartLeft", op: "gte", value: { hours: 0 } },
-      { fact: "cartLeft", op: "gte", value: { hours: 1.5 } },
-      { fact: "cartLeft", op: "gte", value: { hours: 721 } },
-      { fact: "cartLeft", op: "between", value: { hours: 3 } },
-      { fact: "cartLeft", op: "gte", value: {} },
     ];
     for (const c of bad) expect(showSchema.safeParse({ rules: [[c]] }).success, JSON.stringify(c)).toBe(false);
   });
@@ -294,7 +285,7 @@ describe("time, in the store's time zone", () => {
 });
 
 describe("the cart's value, in minor units", () => {
-  const cart = (minor: number, currency = "NOK") => ({ ...guest, currency, cart: { minor, currency, products: [], categories: [], changedAt: null } });
+  const cart = (minor: number, currency = "NOK") => ({ ...guest, currency, cart: { minor, currency, products: [], categories: [] } });
 
   it("at least, at most and between, at their edges", () => {
     const atLeast: Condition = { fact: "cartValue", op: "gte", value: { currency: "NOK", min: 50_000 } };
@@ -329,42 +320,6 @@ describe("the cart's value, in minor units", () => {
     // 10 000 öre is 100 SEK, 68.18… DKK: 6 818 øre is below it, 6 819 above (the DKK step of 100 rounds prices, not a threshold).
     expect(holds({ fact: "cartValue", op: "gte", value: { currency: "DKK", min: 6818 } }, sek)).toBe(true);
     expect(holds({ fact: "cartValue", op: "gte", value: { currency: "DKK", min: 6819 } }, sek)).toBe(false);
-  });
-});
-
-describe("a cart left for some hours (D932)", () => {
-  const now = new Date("2026-10-08T10:00:00Z");
-  const left = (hoursAgo: number | null, products: string[] = [PRODUCT]): VisitorFacts => ({
-    ...guest,
-    now,
-    cart: { minor: 10_000, currency: "NOK", products, categories: [], changedAt: hoursAgo === null ? null : new Date(now.getTime() - hoursAgo * 3_600_000) },
-  });
-  const atLeast3: Condition = { fact: "cartLeft", op: "gte", value: { hours: 3 } };
-  const atMost1: Condition = { fact: "cartLeft", op: "lte", value: { hours: 1 } };
-
-  it("at least and at most so many hours since the shopper last changed it, at their edges", () => {
-    expect(holds(atLeast3, left(2.99))).toBe(false);
-    expect(holds(atLeast3, left(3))).toBe(true);
-    expect(holds(atLeast3, left(72))).toBe(true);
-    expect(holds(atMost1, left(0))).toBe(true);
-    expect(holds(atMost1, left(1))).toBe(true);
-    expect(holds(atMost1, left(1.01))).toBe(false);
-  });
-
-  it("never holds for an empty cart, a browser with no cart, or a page with no cart at all", () => {
-    expect(holds(atLeast3, left(10, []))).toBe(false);
-    expect(holds(atMost1, left(0, []))).toBe(false);
-    expect(holds(atLeast3, left(null))).toBe(false);
-    expect(holds(atMost1, guest)).toBe(false);
-    expect(holds(atLeast3, kaizen)).toBe(false);
-  });
-
-  it("reaches no further than a cart lives, and is not offered on Kaizena Flow's pages", () => {
-    expect(CART_LEFT_HOURS_MAX).toBe(CART_TTL_DAYS * 24);
-    expect(CART_LEFT_HOURS_PROBLEM).toBe(`Choose a whole number of hours from ${CART_LEFT_HOURS_MIN} to ${CART_LEFT_HOURS_MAX}.`);
-    expect(showSchema.safeParse({ rules: [[{ fact: "cartLeft", op: "gte", value: { hours: CART_LEFT_HOURS_MAX } }]] }).success).toBe(true);
-    expect(KAIZEN_FACTS).not.toContain("cartLeft");
-    expect(factsOffered("store", "footer")).toContain("cartLeft");
   });
 });
 

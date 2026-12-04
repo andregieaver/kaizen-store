@@ -10,7 +10,7 @@ plans: []
 admin: /admin/{store}/discounts
 order: 10
 checked: 2026-11-04
-sources: [D31, D114, D115, D116, D299, D367, D380, D392, D932]
+sources: [D31, D114, D115, D116, D299, D367, D380, D392]
 ---
 
 ## A code or a campaign?
@@ -70,19 +70,6 @@ code's page, under **Single-use codes**:
 3. Press **Download the codes** for a CSV file of the codes, whether each was used, and when it was made.
 
 Each single-use code works for one order. **Uses in all (optional)** and **Once per customer** do not apply to them.
-
-## A button that hands out a code
-
-Put a code where shoppers can take it with one press, such as a popup that says *Claim your discount*:
-
-1. In the page builder, add a **Button** and give it its text.
-2. Under **Link to**, choose **Discount**, then the code. Single-use codes are not offered: each of those is one shopper's.
-
-A press puts the code in the shopper's cart and opens the cart, which shows what it takes off. If the cart is empty, the code waits there
-for what they add.
-
-To show the popup only to shoppers who left something in the cart and came back, set the popup row's **Who sees it** to **Conditional
-logic**: **Cart untouched for** **is at least** 3 hours. Once they claim the code the cart has changed, so the popup stops showing.
 
 ## Start a campaign
 

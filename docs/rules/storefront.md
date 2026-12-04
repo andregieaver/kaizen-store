@@ -739,8 +739,6 @@ the path, component or table you change, or list the rules with a search for lin
   two together, so a new kind of product gets a scenario there.
   A line's quantity is `CartQuantity` (D430): the − and + chooser (`QuantityStepper`), saved through `updateCartLine` a
   moment after the last change; its Update button is drawn only without a script, so the form still works without one.
-  A claim link (D932, `/cart/code/{CODE}`, `src/lib/claim-link.ts`) is a GET that writes a cart, as a reminder's restore link is: it
-  makes a cart only for a code the store has (`claimCartCode()`), and its empty cart then says the code waits (`codeSaved`).
 
 ## Payment credentials and payment-method switches are store settings edited in the admin, never environment variables (decision D15)
 
