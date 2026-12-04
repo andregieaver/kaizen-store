@@ -671,6 +671,7 @@ export const da: Messages = {
   cart: "Kurv",
   cartCount: (n: number) => `Kurv (${n})`,
   emptyCart: "Kurven er tom.",
+  codeSaved: (code: string) => `Din rabatkode ${code} er gemt. Den trækkes fra, når du lægger noget i kurven.`,
   update: "Opdater",
   quantitySaving: "Opdaterer kurven …",
   remove: "Fjern",

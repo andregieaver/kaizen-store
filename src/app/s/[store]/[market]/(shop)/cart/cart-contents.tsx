@@ -46,9 +46,11 @@ type Draw = { store: Store; market: Market; m: Messages; view: Filled };
 /** The cart's units as `getCartCount()` counts them (a booking is one), for the header's count: this page draws the cart anyway. */
 const unitsOf = (view: Filled) => view.cart.lines.reduce((sum, line) => sum + (line.booking ? 1 : line.quantity), 0);
 
-const EMPTY_CART = (home: string, m: Messages) => (
+/** The empty cart, and the codes a claim link put on it (D932), which come off once something is added. */
+const EMPTY_CART = (home: string, m: Messages, codes: string[] = []) => (
   <div className="flex flex-col items-start gap-4">
     <p>{m.emptyCart}</p>
+    {codes.length > 0 && <p data-claimed-code="">{m.codeSaved(codes.join(", "))}</p>}
     <Link href={home || "/"} className="underline">
       {m.continueShopping}
     </Link>
@@ -74,7 +76,7 @@ export async function CartContents({
   drawer?: boolean;
 }) {
   const view = await cartView(store, market, m);
-  if (view.empty) return <>{EMPTY_CART(view.home, m)}<CartCountSeed count={0} /></>;
+  if (view.empty) return <>{EMPTY_CART(view.home, m, view.codes)}<CartCountSeed count={0} /></>;
   const draw = { store, market, m, view };
   // What goes with the cart (D559): in the standard cart and the slide-out cart while the store's recommendations are on.
   const upsell = (await getRecommendSettings(store.id)).enabled ? (
@@ -110,7 +112,7 @@ export async function CartLines({ store, market, m }: { store: Store; market: Ma
   const view = await cartView(store, market, m);
   return (
     <>
-      {view.empty ? EMPTY_CART(view.home, m) : linesList({ store, market, m, view }, false)}
+      {view.empty ? EMPTY_CART(view.home, m, view.codes) : linesList({ store, market, m, view }, false)}
       <CartCountSeed count={view.empty ? 0 : unitsOf(view)} />
     </>
   );

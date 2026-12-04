@@ -1533,6 +1533,7 @@ export const blocksEn = {
       cartValue: "Cart value",
       cartProduct: "Cart contains product",
       cartCategory: "Cart contains a product in category",
+      cartLeft: "Cart untouched (hours)",
       query: "Address parameter",
     },
     groups: {
@@ -1571,6 +1572,7 @@ export const blocksEn = {
       "Give the cart value both amounts.": "Give the cart value both amounts.",
       "A cart value's lower amount must not be above its upper amount.": "A cart value's lower amount must not be above its upper amount.",
       "Give the address parameter a value to compare.": "Give the address parameter a value to compare.",
+      "Use 1 to 720 hours.": "Use 1 to 720 hours.",
     },
     display: "Who sees it",
     kaizenHint: "Signed in is a person signed in to Kaizena Flow's admin. Hidden parts are left out of the page by the server, not just hidden.",

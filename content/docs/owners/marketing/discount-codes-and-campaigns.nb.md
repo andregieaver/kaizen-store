@@ -10,7 +10,7 @@ plans: []
 admin: /admin/{store}/discounts
 order: 10
 checked: 2026-11-04
-sources: [D31, D114, D115, D116, D299, D367, D380, D392]
+sources: [D31, D114, D115, D116, D299, D367, D380, D392, D932]
 ---
 
 ## Kode eller kampanje?
@@ -71,6 +71,20 @@ kodens side, under **Engangskoder**:
 3. Trykk **Last ned kodene** for å få en CSV-fil med kodene, om hver er brukt, og når den ble laget.
 
 Hver engangskode virker for én bestilling. **Bruk i alt (valgfritt)** og **Én gang per kunde** gjelder ikke for dem.
+
+## En knapp som deler ut en kode
+
+Legg en kode der kundene kan ta den med ett trykk, for eksempel i en popup som sier *Hent rabatten din*:
+
+1. I sidebyggeren legger du til en **Knapp** og gir den tekst.
+2. Under **Lenke til** velger du **Rabatt**, og så koden. Engangskoder tilbys ikke: hver av dem er én kundes.
+
+Et trykk legger koden i kundens handlekurv og åpner handlekurven, som viser hva den trekker fra. Er handlekurven tom, venter koden der på
+det kunden legger til.
+
+For å vise popupen bare til kunder som la igjen noe i handlekurven og kom tilbake, sett popup-radens **Hvem ser den** til **Betingelser**:
+**Handlekurv urørt (timer)** **er minst** 3. Bare en handlekurv med noe i teller, og timene regnes fra kundens siste endring av den.
+Når kunden henter koden, er handlekurven endret, så popupen slutter å vises.
 
 ## Start en kampanje
 

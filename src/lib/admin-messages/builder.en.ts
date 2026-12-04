@@ -487,7 +487,7 @@ export const builderEn = {
     inside: "Inside (padding)",
     sameEverySide: "Same on every side",
     linkTo: "Link to",
-    linkKinds: { address: "Address", popup: "Popup", email: "Email", phone: "Phone" },
+    linkKinds: { address: "Address", popup: "Popup", discount: "Discount", email: "Email", phone: "Phone" },
     emailAddress: "Email address",
     phoneNumber: "Phone number",
     emailPlaceholder: "hello@example.com",

@@ -674,6 +674,7 @@ export const nb: Messages = {
   cart: "Handlekurv",
   cartCount: (n: number) => `Handlekurv (${n})`,
   emptyCart: "Handlekurven er tom.",
+  codeSaved: (code: string) => `Rabattkoden ${code} er lagret. Den trekkes fra når du legger noe i handlekurven.`,
   update: "Oppdater",
   quantitySaving: "Oppdaterer handlekurven …",
   remove: "Fjern",

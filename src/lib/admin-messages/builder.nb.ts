@@ -498,7 +498,7 @@ export const builderNb: BuilderMessages = {
     inside: "Innenfor (utfylling)",
     sameEverySide: "Likt på alle sider",
     linkTo: "Lenke til",
-    linkKinds: { address: "Adresse", popup: "Popup", email: "E-post", phone: "Telefon" },
+    linkKinds: { address: "Adresse", popup: "Popup", discount: "Rabatt", email: "E-post", phone: "Telefon" },
     emailAddress: "E-postadresse",
     phoneNumber: "Telefonnummer",
     emailPlaceholder: "hei@eksempel.no",

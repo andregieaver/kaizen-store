@@ -38,6 +38,7 @@ import type { TextStyle } from "@/lib/text-styles";
 import type { SavedResult } from "@/server/saved-parts";
 import type { TermsResult } from "@/server/taxonomy";
 import type { AdventChoices, AdventPricesAnswer } from "@/server/advent-admin";
+import type { ClaimChoices } from "@/server/claim-codes";
 
 import type { StartFieldFile } from "./field-file-upload";
 import type { Upload } from "./image-upload";
@@ -159,6 +160,11 @@ export type PageOwnerContext = {
   aiChange?: { endpoint: string } | null;
   /** The store's discounts with single-use codes, for a newsletter form's welcome code (D304 J3); absent on Kaizena Flow's own pages. */
   signupCodes?: { id: string; code: string }[];
+  /**
+   * The store's shared discount codes and the field's words, asked for when a button's *Discount* opens (D932, `ClaimCodesContext`); absent or
+   * null where nothing can be claimed (Kaizena Flow's own pages, a store with its shop off).
+   */
+  claimChoices?: (() => Promise<ClaimChoices>) | null;
   /** The owner's forms (D705), for a `form` component, and where they are made; absent where an editor has none (a theme's workspace). */
   forms?: BuilderForms | null;
   /** Starts a row's background video upload from the browser; null where uploads are not set up. */

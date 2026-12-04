@@ -671,6 +671,7 @@ export const sv: Messages = {
   cart: "Varukorg",
   cartCount: (n: number) => `Varukorg (${n})`,
   emptyCart: "Varukorgen är tom.",
+  codeSaved: (code: string) => `Din rabattkod ${code} är sparad. Den dras av när du lägger något i varukorgen.`,
   update: "Uppdatera",
   quantitySaving: "Uppdaterar varukorgen …",
   remove: "Ta bort",

@@ -38,7 +38,11 @@ import { ButtonLookFields, CarouselFields, Check, Choices, ColorField, TileField
 import { ImageUploadButton, type Upload } from "./image-upload";
 import { VideoUploadButton, type StartVideo } from "./video-upload";
 import type { GridContext } from "./page-builder";
-import { ThemeRowWidths, ThemeSections, useStyleName, linkKindOf, type LinkKind } from "./page-builder-fields-base";
+import { ClaimCodesContext, ThemeRowWidths, ThemeSections, useStyleName, linkKindOf, type LinkKind } from "./page-builder-fields-base";
+import { claimCodeOf, claimHref, claimToOf } from "@/lib/claim-link";
+import { EmptyState } from "./ui/empty-state";
+import { Select } from "./ui/field";
+import type { ClaimChoices } from "@/server/claim-codes";
 
 /**
  * The page builder's settings fields (D43, D179, D182, CODE-06): a row's, column's and component's spacing, background, frame,
@@ -1542,7 +1546,11 @@ export function ButtonFields({ block, popup, onChange }: { block: ButtonBlock; /
   const href = block.href.trim();
   // Chosen before anything is typed, the kind is kept here; once there is an address, the address says it.
   const [chosen, setChosen] = useState<LinkKind>(() => linkKindOf(block.href) ?? "address");
-  const kind = linkKindOf(block.href) ?? chosen;
+  // The store's codes a press can claim (D932); none on Kaizena Flow's own pages, where Discount is not offered and a claim link written by
+  // hand stays an address.
+  const claimAsk = useContext(ClaimCodesContext);
+  const read = linkKindOf(block.href);
+  const kind = (read === "discount" && !claimAsk ? "address" : read) ?? chosen;
   const problem = href === "" ? bw.needsAddress : isLinkAddress(href) ? null : w.link.badAddress;
   const plain = kind === "email" ? href.replace(/^mailto:/i, "") : kind === "phone" ? href.replace(/^tel:/i, "") : href;
   const write = (next: LinkKind, text: string) => {
@@ -1559,7 +1567,9 @@ export function ButtonFields({ block, popup, onChange }: { block: ButtonBlock; /
       </div>
       <Choices
         legend={pw.linkTo}
-        options={(["address", "popup", "email", "phone"] as const).filter((value) => value !== "popup" || popup || kind === "popup").map((value) => ({ value, label: pw.linkKinds[value] }))}
+        options={(["address", "popup", "discount", "email", "phone"] as const)
+          .filter((value) => (value !== "popup" || popup || kind === "popup") && (value !== "discount" || claimAsk))
+          .map((value) => ({ value, label: pw.linkKinds[value] }))}
         value={kind}
         onChange={(next) => {
           setChosen(next);
@@ -1569,6 +1579,8 @@ export function ButtonFields({ block, popup, onChange }: { block: ButtonBlock; /
       />
       {kind === "popup" && popup ? (
         popup
+      ) : kind === "discount" && claimAsk ? (
+        <ClaimCodeField href={block.href} ask={claimAsk} onChange={(next) => onChange({ ...block, href: next, newTab: undefined })} />
       ) : (
         <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-href`} className="text-sm font-medium">
@@ -1591,6 +1603,57 @@ export function ButtonFields({ block, popup, onChange }: { block: ButtonBlock; /
           </span>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The code a button claims (D932, `src/lib/claim-link.ts`): one of the store's codes, written as `/cart/code/{CODE}`, which puts it in the
+ * shopper's cart and opens the cart. A store path to open instead (`?to=`, typed under Address) is kept when the code changes.
+ */
+function ClaimCodeField({ href, ask, onChange }: { href: string; ask: () => Promise<ClaimChoices>; onChange: (href: string) => void }) {
+  const id = useId();
+  const loading = useAdminText("builder").dual.loading;
+  const [choices, setChoices] = useState<ClaimChoices | null>(null);
+  // Asked once the field has opened: the codes and the field's words (`claimChoicesAction()`), never with the editor's first load, and never
+  // while rendering (an action called then would update the router mid-render).
+  useEffect(() => {
+    let live = true;
+    void ask().then((answer) => {
+      if (live) setChoices(answer);
+    });
+    return () => {
+      live = false;
+    };
+  }, [ask]);
+  if (!choices?.words) return <p className="text-sm text-muted">{choices?.problem ?? loading}</p>;
+  const { codes, words } = choices;
+  const chosen = claimCodeOf(href) ?? "";
+  const to = claimToOf(href) ?? undefined;
+  if (codes.length === 0 && !chosen) {
+    return (
+      <EmptyState compact title={words.label}>
+        {words.none}
+      </EmptyState>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        {words.label}
+      </label>
+      <Select id={id} full value={chosen} aria-describedby={`${id}-hint`} onChange={(event) => onChange(event.target.value ? claimHref(event.target.value, to) : "")}>
+        <option value="">{words.choose}</option>
+        {chosen && !codes.some((c) => c.code === chosen) && <option value={chosen}>{chosen}</option>}
+        {codes.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.active ? c.code : fillWords(words.off, { code: c.code })}
+          </option>
+        ))}
+      </Select>
+      <span id={`${id}-hint`} className="text-xs text-muted">
+        {words.hint}
+      </span>
     </div>
   );
 }

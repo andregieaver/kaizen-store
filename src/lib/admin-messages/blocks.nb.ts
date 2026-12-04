@@ -1526,6 +1526,7 @@ export const blocksNb: BlocksMessages = {
       cartValue: "Verdi i handlekurven",
       cartProduct: "Handlekurven inneholder produkt",
       cartCategory: "Handlekurven inneholder et produkt i kategori",
+      cartLeft: "Handlekurv urørt (timer)",
       query: "Adresseparameter",
     },
     groups: {
@@ -1564,6 +1565,7 @@ export const blocksNb: BlocksMessages = {
       "Give the cart value both amounts.": "Gi verdien i handlekurven begge beløpene.",
       "A cart value's lower amount must not be above its upper amount.": "Det laveste beløpet for verdien i handlekurven kan ikke være over det høyeste.",
       "Give the address parameter a value to compare.": "Gi adresseparameteren en verdi å sammenligne med.",
+      "Use 1 to 720 hours.": "Bruk 1 til 720 timer.",
     },
     display: "Hvem ser den",
     kaizenHint: "Logget inn er en person som er logget inn i Kaizena Flows administrasjon. Skjulte deler utelates fra siden av serveren, de skjules ikke bare.",

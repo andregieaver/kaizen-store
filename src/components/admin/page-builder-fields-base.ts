@@ -1,5 +1,7 @@
 import { createContext } from "react";
+import type { ClaimChoices } from "@/server/claim-codes";
 
+import { claimCodeOf } from "@/lib/claim-link";
 import { keyFromHash } from "@/lib/page-modal";
 import { sectionStyleLabel } from "@/lib/section-styles";
 import type { ThemeTabValue } from "@/lib/theme";
@@ -26,14 +28,24 @@ export function useStyleName(): (name: string) => string {
   return (name) => names[name] ?? sectionStyleLabel(name);
 }
 
-/** What a button's address is, read from it: a page or web address, a popup on the page, an email or a phone number (D631). */
-export type LinkKind = "address" | "popup" | "email" | "phone";
+/**
+ * What a button's address is, read from it: a page or web address, a popup on the page, a discount it claims (D932, `/cart/code/{CODE}`),
+ * an email or a phone number (D631).
+ */
+export type LinkKind = "address" | "popup" | "discount" | "email" | "phone";
 
 export const linkKindOf = (href: string): LinkKind | null => {
   const value = href.trim();
   if (!value) return null;
   if (keyFromHash(value)) return "popup";
+  if (claimCodeOf(value)) return "discount";
   if (/^mailto:/i.test(value)) return "email";
   if (/^tel:/i.test(value)) return "phone";
   return "address";
 };
+
+/**
+ * Asks for the store's discount codes a button can claim (D932), with the field's words, from the page editor: shared codes, not single-use ones
+ * or loyalty rewards; null where nothing can be claimed (Kaizena Flow's own pages, a sandbox), and the button then offers no *Discount*.
+ */
+export const ClaimCodesContext = createContext<(() => Promise<ClaimChoices>) | null>(null);

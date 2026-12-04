@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CONDITIONS_MAX, GROUPS_MAX, VALUES_MAX, conditionProblem } from "./visibility";
+import { CART_LEFT_HOURS_MAX, CART_LEFT_HOURS_MIN, CART_LEFT_HOURS_PROBLEM, CONDITIONS_MAX, GROUPS_MAX, VALUES_MAX, conditionProblem } from "./visibility";
 
 /**
  * A part's Display rules as they are checked (D179 phase 4, bloat review step 2.46): the condition and show schemas, apart from the
@@ -52,6 +52,11 @@ const condition = z.discriminatedUnion("fact", [
   }),
   z.object({ fact: z.literal("cartProduct"), op: z.enum(["in", "notIn"]), value: ids }),
   z.object({ fact: z.literal("cartCategory"), op: z.enum(["in", "notIn"]), value: ids }),
+  z.object({
+    fact: z.literal("cartLeft"),
+    op: z.enum(["gte", "lte"]),
+    value: z.object({ hours: z.number().int(CART_LEFT_HOURS_PROBLEM).min(CART_LEFT_HOURS_MIN, CART_LEFT_HOURS_PROBLEM).max(CART_LEFT_HOURS_MAX, CART_LEFT_HOURS_PROBLEM) }),
+  }),
   z.object({
     fact: z.literal("query"),
     op: z.enum(["is", "isNot", "contains", "exists", "notExists"]),
