@@ -21,6 +21,12 @@ export function normalizeCode(value: string): string {
   return value.trim().replace(/\s+/g, "").toUpperCase();
 }
 
+/** A code as typed or carried in a claim link (D932), kept as the store keeps codes; null where it cannot be one (`CODE_PATTERN`). */
+export function claimableCode(text: string): string | null {
+  const code = normalizeCode(text);
+  return CODE_PATTERN.test(code) ? code : null;
+}
+
 export const DISCOUNT_KINDS = ["percent", "fixed", "free_shipping"] as const;
 export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
 

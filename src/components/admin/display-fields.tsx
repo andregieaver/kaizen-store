@@ -5,6 +5,8 @@ import { useEffect, useId, useState } from "react";
 
 import { minorUnitDigits } from "@/lib/money";
 import {
+  CART_LEFT_HOURS_MAX,
+  CART_LEFT_HOURS_MIN,
   DISPLAY_LABELS,
   DISPLAYS,
   FACT_INFO,
@@ -471,6 +473,27 @@ function ValueField({
         </div>
       );
     }
+    case "cartLeft":
+      // A cart left (D932): whole hours since the shopper last changed a cart that holds something.
+      return (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1 text-xs" htmlFor={`${id}-hours`}>
+            {w.hours}
+            <input
+              id={`${id}-hours`}
+              type="number"
+              min={CART_LEFT_HOURS_MIN}
+              max={CART_LEFT_HOURS_MAX}
+              step={1}
+              inputMode="numeric"
+              value={Number.isFinite(c.value.hours) ? String(c.value.hours) : ""}
+              onChange={(event) => set({ hours: event.target.value.trim() === "" ? 0 : Number(event.target.value) })}
+              className={`${fieldClass} w-24`}
+            />
+          </label>
+          <p className="w-full text-xs text-muted">{w.cartLeftHint}</p>
+        </div>
+      );
     case "query": {
       const needsText = c.op === "is" || c.op === "isNot" || c.op === "contains";
       return (

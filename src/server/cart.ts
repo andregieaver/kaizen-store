@@ -218,6 +218,8 @@ export type Cart = {
   companyPurchase: { locationId: string | null; poNumber: string | null };
   /** The country whose VAT the cart carries (D926), when the buyer chose one in the international market; null or absent is the market's own. */
   vatCountry?: string | null;
+  /** When the shopper last changed the cart (`carts.updated_at`, D932: a cart left for some hours); null or absent for a cart with no lines. */
+  changedAt?: string | null;
 };
 
 /** The ids of this browser's carts in a store, in every market: what orders placed from this device are found by (D139). */
@@ -278,6 +280,7 @@ export async function getCart(
       p.kind, aps.check_in_time, aps.check_out_time, v.rental_period, p.host_id, p.withdrawal_exclusion,
       c.company_name, c.organisation_number, c.vat_number, vk.status as vat_status, vk.requested_at as vat_checked_at, trim(c.vat_country) as vat_country,
       c.is_gift, c.gift_to, c.gift_from, c.gift_message, c.company_location_id, c.po_number,
+      (extract(epoch from c.updated_at) * 1000)::bigint as cart_changed_ms,
       coalesce((select os.gift_messages from commerce.order_settings os where os.store_id = c.store_id), false) as gift_on,
       cl.gift_card_key, cl.gift_card_to, cl.gift_card_to_name, cl.gift_card_from, cl.gift_card_message, cl.gift_card_send_on,
       cl.selling_plan_id, sp.interval, sp.interval_count, sp.discount_percent, sp.trial_days, sp.min_cycles,
@@ -338,6 +341,7 @@ export async function getCart(
   return {
     currency: market.currency,
     vatCountry: first?.vat_country ? String(first.vat_country) : null,
+    changedAt: first?.cart_changed_ms ? new Date(Number(first.cart_changed_ms)).toISOString() : null,
     gift: first?.gift_on ? giftOfRow(first) : NO_GIFT,
     companyPurchase: {
       locationId: first?.company_location_id ? String(first.company_location_id) : null,
@@ -689,6 +693,14 @@ export async function sellableQuantity(
   // An appointment's time must be one the product page would offer now.
   const free = await freeResourcesAt(tx, storeId, String(row.product_id), booking.startsAt, booking.resourceId);
   return { available: free && free.resourceIds.length > 0 ? 1 : 0, kind, giftCard: false, ...room };
+}
+
+/**
+ * The shopper's open cart, made (with its cookie) where there is none yet: for a discount claimed before anything is in it (D932, a claim
+ * link), so the code waits on the cart for what the shopper adds.
+ */
+export async function ensureCart(shop: Shop): Promise<string> {
+  return db().transaction((tx) => openCart(tx, shop));
 }
 
 /** Locks and returns the shopper's open cart, creating one if needed. */

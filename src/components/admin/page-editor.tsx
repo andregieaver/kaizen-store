@@ -81,6 +81,7 @@ import { LibraryButton, MediaPickerProvider } from "./media-picker";
 import { PictureEditorProvider, PictureMakerProvider } from "./picture-maker";
 import { CanvaFieldProvider, EditInCanvaButton } from "./canva-field";
 import { FormsContext, SignupCodesContext } from "./block-fields";
+import { ClaimCodesContext } from "./page-builder-fields-base";
 import { HeaderStageFields } from "./header-stage-fields";
 import { newId, PageBuilder, type DualBuilder } from "./page-builder";
 import { PageIssuesPanel } from "./page-issues-panel";
@@ -754,6 +755,7 @@ export function PageEditor({
     {/* And edit it in the person's own Canva (D898 C2), where Canva is set up. */}
     <CanvaFieldProvider canva={context.canva}>
     <SignupCodesContext value={context.signupCodes ?? null}>
+    <ClaimCodesContext value={context.claimCodes ?? null}>
     <FormsContext value={context.forms ?? null}>
     {/* The store's saved colours and gradients (D183), kept on its theme; none on Kaizen's own pages. */}
     <ColourLibraryProvider
@@ -1493,6 +1495,7 @@ export function PageEditor({
     </div>
     </ColourLibraryProvider>
     </FormsContext>
+    </ClaimCodesContext>
     </SignupCodesContext>
     </CanvaFieldProvider>
     </PictureEditorProvider>

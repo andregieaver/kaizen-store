@@ -695,6 +695,8 @@ export const en = {
   cart: "Cart",
   cartCount: (n: number) => `Cart (${n})`,
   emptyCart: "Your cart is empty.",
+  /** A code claimed by a link (D932) waiting on an empty cart. */
+  codeSaved: (code: string) => `Your discount code ${code} is saved. It comes off when you add something to your cart.`,
   update: "Update",
   /** Said while a cart line's new quantity is being saved (D430). */
   quantitySaving: "Updating the cart…",

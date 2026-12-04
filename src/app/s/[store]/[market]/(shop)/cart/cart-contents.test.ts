@@ -66,6 +66,9 @@ vi.mock("@/server/cart", () => ({
   getCartGift: () => readGift(),
   readCartId: () => readId(),
 }));
+// The codes on an empty cart (D932): one a claim link put there before anything was added.
+const claimed = vi.hoisted(() => ({ codes: [] as string[] }));
+vi.mock("@/server/discounts", () => ({ getCartCodes: async () => claimed.codes }));
 // The store's questions at checkout (D357): none here.
 vi.mock("@/server/checkout-rules", () => ({ checkoutQuestionsFor: async () => ({ fields: [], answers: {} }) }));
 // Express checkout and Klarna's line (D373) are not offered here: their own tests hold them.
@@ -268,6 +271,17 @@ describe("the cart's credits piece", () => {
     const markup = renderToString(await CartCredits({ store, market, m }));
     expect(words(markup)).toContain("Sign in to earn 5% back in bonus credits");
     expect(markup).toContain('href="/s/demo/ie/account"');
+  });
+
+  it("says on an empty cart that a claimed code waits for what is added (D932)", async () => {
+    cartState.empty = true;
+    claimed.codes = [];
+    expect(words(renderToString(await CartContents({ store, market, m })))).not.toContain("is saved");
+    claimed.codes = ["SOMMER10"];
+    const markup = renderToString(await CartContents({ store, market, m }));
+    expect(words(markup)).toContain("Your cart is empty.");
+    expect(words(markup)).toContain("Your discount code SOMMER10 is saved. It comes off when you add something to your cart.");
+    claimed.codes = [];
   });
 
   it("draws nothing in a store without the program, or for an empty cart", async () => {
