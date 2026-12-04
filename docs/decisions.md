@@ -932,6 +932,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D927 | **Kaizena Flow's plan discounts for monthly or yearly billing** | 2026-12-02 | [text](decisions/D927.md) |
 | D928 | **A Christmas calendar block: a product behind each of 24 doors, opened only on its day** | 2026-12-03 | [text](decisions/D928.md) |
 | D929 | **The Christmas calendar's looks set more than colours: eight new looks** | 2026-12-03 | [text](decisions/D929.md) |
+| D930 | **The Christmas calendar's layouts and parts: grid, coverflow, carousel; each part around the doors can be turned off** | 2026-12-04 | [text](decisions/D930.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
