@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { FormState } from "@/components/admin/action-form";
 import { formProblems } from "@/lib/form-problems";
+import { planCodeText } from "@/lib/claim-link";
 import { REFERRAL_COOKIE, referralCodeFor } from "@/lib/referrals";
 import { designLookChoice } from "@/lib/design-presets";
 import { contentForLook } from "@/server/design-presets";
@@ -63,6 +64,7 @@ export async function requestAccess(_state: FormState, formData: FormData): Prom
     const input = {
       ...parsed.data,
       referralCode: context.referralCode,
+      planCode: context.planCode,
       starterId: await contentForLook(look),
       designPresetId: look?.id ?? null,
       designVariation: look?.variation ?? null,
@@ -83,15 +85,17 @@ export async function requestAccess(_state: FormState, formData: FormData): Prom
 /**
  * What every sign-up carries besides its fields: a referral (D131: the code the link put in the form, else the cookie, which only exists
  * when the visitor allowed it; an unknown or blocked code is dropped inside), where the person first came from (C2, D522: the house store's
- * first-touch cookie, only with statistics cookies allowed) and the ad platforms' ids (C2, D523: only with marketing cookies allowed).
+ * first-touch cookie, only with statistics cookies allowed), the ad platforms' ids (C2, D523: only with marketing cookies allowed) and a plan
+ * code (D934: the one the link put in the form, kept with the request only when it is offered).
  */
 async function signupContext(formData: FormData) {
+  const planCode = planCodeText(String(formData.get("code") ?? ""));
   const referralCode = referralCodeFor(String(formData.get("ref") ?? ""), (await cookies()).get(REFERRAL_COOKIE)?.value);
   const house = await houseStoreId();
   const jar = await cookies();
   const firstTouch = house ? signupFirstTouch(jar.get(touchCookieName(house))?.value) : null;
   const adSignals = house ? signupAdSignals((name) => jar.get(name)?.value, jar.get(consentCookieName(house))?.value) : null;
-  return { referralCode, house, firstTouch, adSignals };
+  return { referralCode, planCode, house, firstTouch, adSignals };
 }
 
 /**

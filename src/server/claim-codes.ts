@@ -46,7 +46,13 @@ async function storeHasCode(storeId: string, code: string): Promise<boolean> {
 const CLAIM_CODE_ROW = z.object({ code: col.text, active: col.bool });
 
 /** What a button's *Discount* field is answered when it opens (`claimChoicesAction()`): the codes, the field's words, or a refusal. */
-export type ClaimChoices = { codes: { code: string; active: boolean }[]; words?: ClaimCodeMessages; problem?: string };
+export type ClaimChoices = {
+  codes: { code: string; active: boolean }[];
+  words?: ClaimCodeMessages;
+  problem?: string;
+  /** Kaizena Flow's plan codes (D934), on its own site: the button opens sign-up with the code (`planClaimHref()`), not a cart. */
+  plan?: boolean;
+};
 
 /**
  * The store's codes a page's button can claim (the builder's choice): shared codes, not one with single-use codes (each of those is one

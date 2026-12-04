@@ -84,6 +84,26 @@ describe("a site's facts (bloat review step 2.18)", () => {
     `);
     expect((await agrees()).modals).toBe(true);
 
+    // A first visit (D933): asked only by a published page whose part (here a component in a pop-up's column) has the condition; a draft
+    // that asks does not count, and the site's cookies then list the first-visit cookie as a preference, which brings the banner.
+    expect(plain.firstVisit).toBe(false);
+    const asks = (published: boolean) => {
+      const content = JSON.stringify({
+        rows: [{ id: "row-first", type: "row", modal: {}, columns: [{ id: "c", blocks: [{ id: "b", type: "separator", visibility: { show: { rules: [[{ fact: "firstVisit", op: "is", value: true }]] } } }] }] }],
+      });
+      return db().execute(sql`
+        insert into commerce.pages (store_id, slug, type, draft, published, published_at)
+        values (${storeId}::uuid, ${`facts-first-${published}-${run}`}, 'page', ${content}::jsonb, ${published ? content : null}::jsonb, ${published ? sql`now()` : sql`null`})
+      `);
+    };
+    await asks(false);
+    expect((await siteFacts(storeId)).firstVisit).toBe(false);
+    await asks(true);
+    expect((await siteFacts(storeId)).firstVisit).toBe(true);
+    const { cookies, categories } = await siteCookies(storeId, {});
+    expect(cookies.find((cookie) => cookie.name === "kaizen_visit_…")?.category).toBe("preferences");
+    expect(categories).toContain("preferences");
+
     await db().execute(sql`update commerce.stores set features = features || array['bonus', 'referrals'] where id = ${storeId}::uuid`);
     await db().execute(sql`insert into commerce.bonus_settings (store_id, enabled, currency) values (${storeId}::uuid, true, 'NOK')`);
     await db().execute(sql`insert into commerce.affiliate_settings (store_id, enabled, cookie_days) values (${storeId}::uuid, true, 45)`);

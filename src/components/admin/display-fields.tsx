@@ -369,6 +369,7 @@ function ValueField({
   switch (c.fact) {
     case "signedIn":
     case "boughtBefore":
+    case "firstVisit":
       return <YesNo label={label} value={c.value} onChange={set} />;
     case "company":
       if (c.op === "is") return <YesNo label={label} value={c.value === true} onChange={set} />;

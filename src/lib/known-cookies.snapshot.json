@@ -273,6 +273,21 @@
  },
  {
   "category": "preferences",
+  "days": 365,
+  "firstVisit": true,
+  "name": "kaizen_visit_…",
+  "on": "both",
+  "pattern": "^kaizen_visit_(?:[0-9a-f-]{36}|kaizen)$/",
+  "provider": "Kaizena Flow",
+  "purpose": {
+   "en": "Remembers when this browser last opened a page here, to tell a first visit from a later one.",
+   "nb": "Husker når denne nettleseren sist åpnet en side her, for å skille et første besøk fra et senere.",
+   "sv": "Kommer ihåg när den här webbläsaren senast öppnade en sida här, för att skilja ett första besök från ett senare.",
+   "da": "Husker, hvornår denne browser sidst åbnede en side her, for at skelne et første besøg fra et senere."
+  }
+ },
+ {
+  "category": "preferences",
   "days": null,
   "languages": true,
   "name": "kaizen_lang_hint",

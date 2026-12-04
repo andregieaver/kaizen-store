@@ -28,6 +28,9 @@ describe("a button that claims a discount", () => {
   it("reads a claim link as a discount, and every other address as before", () => {
     expect(linkKindOf("/cart/code/SOMMER10")).toBe("discount");
     expect(linkKindOf("/cart/code/SOMMER10?to=%2Fproducts")).toBe("discount");
+    // Kaizena Flow's own site (D934): a plan's code, claimed at sign-up; a sign-up link without one stays an address.
+    expect(linkKindOf("/sign-up?code=START20")).toBe("discount");
+    expect(linkKindOf("/sign-up")).toBe("address");
     expect(linkKindOf("/cart")).toBe("address");
     expect(linkKindOf("#modal-offer")).toBe("popup");
   });

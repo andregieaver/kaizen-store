@@ -680,6 +680,11 @@ export const accessRequests = commerce.table(
      * store over (`commerce.adopt_sandbox()`) instead of copying a template.
      */
     sandboxId: uuid("sandbox_id").references((): AnyPgColumn => sandboxes.id),
+    /**
+     * The plan code the sign-up came with (D934, `/sign-up?code=`): kept only when it named a typed code (not a campaign's) switched on and
+     * not expired, any other dropped without a word; saved for the new store's first plan when the store is made (`keepRequestPlanCode()`).
+     */
+    planDiscountId: uuid("plan_discount_id").references((): AnyPgColumn => platformDiscountCodes.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -708,6 +713,7 @@ export const accessRequests = commerce.table(
     index("access_requests_starter_idx").on(t.starterId),
     index("access_requests_design_preset_idx").on(t.designPresetId),
     index("access_requests_sandbox_idx").on(t.sandboxId),
+    index("access_requests_plan_discount_idx").on(t.planDiscountId),
   ],
 );
 

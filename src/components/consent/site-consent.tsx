@@ -1,8 +1,9 @@
 import type { ConsentExtra, OptionalCategory, TrackingSettings } from "@/lib/cookie-consent";
 import { allowedCode, CODE_PLACES, type CustomCode } from "@/lib/custom-code";
-import { ConsentManager, StoreCustomCode } from "@/components/lazy/extras";
+import { ConsentManager, FirstVisitKeeper, StoreCustomCode } from "@/components/lazy/extras";
 import { t } from "@/lib/i18n";
 import { siteCookies } from "@/server/site-cookies";
+import { siteFacts } from "@/server/site-facts";
 
 import type { ConsentTexts } from "./consent-manager";
 
@@ -55,6 +56,8 @@ export async function SiteConsent({
   cookiePage: string;
 }) {
   const { categories, extras } = await siteCookies(storeId, tracking, code);
+  // A page that asks about a first visit (D933): its keeper, which writes nothing without consent to preferences (cached, as siteCookies read).
+  const firstVisit = categories.includes("preferences") && (await siteFacts(storeId)).firstVisit;
   const necessary = Object.fromEntries(allowedCode(code, null).map((place) => [place, code[place]])) as CustomCode;
   const optional = Object.fromEntries(
     CODE_PLACES.filter((place) => code[place] && !(place in necessary)).map((place) => [place, code[place]]),
@@ -62,6 +65,7 @@ export async function SiteConsent({
   return (
     <>
       {Object.keys(necessary).length > 0 && <StoreCustomCode code={necessary} />}
+      {firstVisit && <FirstVisitKeeper storeId={storeId} />}
       {categories.length > 0 && (
         <ConsentManager
           storeId={storeId}

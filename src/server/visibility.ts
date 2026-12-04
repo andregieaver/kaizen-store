@@ -1,12 +1,14 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 
 import { db } from "@/db/client";
 import { PLATFORM_TIME_ZONE } from "@/lib/admin-date";
 import { withoutVat } from "@/lib/b2b";
 import { cartSubtotal } from "@/lib/cart";
+import { consentCookieName, decodeConsent } from "@/lib/cookie-consent";
 import { mainCurrency, regionName } from "@/lib/markets";
 import type { PageRow } from "@/lib/page-content";
 import { keepRuleIds, mapShows, pageRuleIds, showFacts, type Fact, type RuleIdKind, type Show, type VisibilityChoices, type VisitorFacts } from "@/lib/visibility";
@@ -37,8 +39,8 @@ const CART_FACTS: readonly Fact[] = ["cartValue", "cartProduct", "cartCategory",
  * `docs/responsive-editing.md` 6): read inside the part's `<Suspense>` hole, each kind of fact once per request
  * (`perRequest()`), and only the kinds the rule asks about, so a sign-in rule reads the session and nothing more. Facts are
  * read from what the request already carries (the store's customer session, the buyer's choice, the cart) and from the
- * store's own rows; nothing is written and no cookie or storage is set. A fact the place does not have is null, and a
- * condition on it never holds.
+ * store's own rows; nothing is written and no cookie or storage is set (a first visit is read from the cookie `FirstVisitKeeper` writes
+ * after consent, D933). A fact the place does not have is null, and a condition on it never holds.
  */
 export async function visitorFacts(place: GridPlace, show: Show): Promise<VisitorFacts> {
   // Time and sign-in are of this request, never of a prerender.
@@ -51,6 +53,7 @@ export async function visitorFacts(place: GridPlace, show: Show): Promise<Visito
     return {
       ...NOBODY,
       signedIn,
+      firstVisit: needs.has("firstVisit") ? await firstVisitOf(null, now) : null,
       language: "en",
       now,
       timeZone: KAIZEN_TIME_ZONE,
@@ -73,6 +76,7 @@ export async function visitorFacts(place: GridPlace, show: Show): Promise<Visito
     company: { id: member?.companyId ?? null },
     buyer: buyer ?? "private",
     boughtBefore: member?.boughtBefore ?? false,
+    firstVisit: needs.has("firstVisit") ? await firstVisitOf(store.id, now) : null,
     country: market.code,
     language: market.lang,
     currency: market.currency,
@@ -91,6 +95,7 @@ const NOBODY: VisitorFacts = {
   company: null,
   buyer: null,
   boughtBefore: null,
+  firstVisit: null,
   country: null,
   language: null,
   currency: null,
@@ -100,6 +105,17 @@ const NOBODY: VisitorFacts = {
   rates: null,
   query: null,
 };
+
+/**
+ * Whether this page view is in the browser's first visit to the site (D933): from the site's visit cookie, only while its consent cookie
+ * allows preferences; null without that consent, so the condition holds for nobody. Read before the keeper writes this page's view.
+ */
+async function firstVisitOf(storeId: string | null, now: Date): Promise<boolean | null> {
+  // Loaded only where a page asks (the route-load budget): every other page draws without it.
+  const [jar, { decodeVisit, firstVisitCookieName, isFirstVisit, visitMinute }] = await Promise.all([cookies(), import("@/lib/first-visit")]);
+  const preferences = decodeConsent(jar.get(consentCookieName(storeId))?.value)?.choices.preferences === true;
+  return isFirstVisit(decodeVisit(jar.get(firstVisitCookieName(storeId))?.value), preferences, visitMinute(now));
+}
 
 /** The address's parameters, where the route hands them to the page (a page, a working page, a listing); else null. */
 async function queryOf(place: GridPlace): Promise<VisitorFacts["query"]> {

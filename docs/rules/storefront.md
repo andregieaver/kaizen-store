@@ -787,6 +787,13 @@ the path, component or table you change, or list the rules with a search for lin
   corners, heading font and shadow), never the variables of the part they sit over. Anything new drawn inside them uses the theme's
   classes as before (`bg-background`, `text-muted`, `button-primary`, `consent-secondary` for the other buttons), which `.consent-look` maps.
 
+## The first-visit cookie (D933, `src/lib/first-visit.ts`, `src/components/first-visit-keeper.tsx`)
+
+- `kaizen_visit_{store id|kaizen}` is a preference: `FirstVisitKeeper` writes it only after preferences are allowed, and `SiteConsent` mounts
+  the keeper, and the site's cookie list declares it, only while a published page asks about a first visit (`siteFacts()`'s `firstVisit`).
+  Without consent the server answers unknown, and Display's *First visit* holds for nobody: never read a missing cookie as a first visit.
+  `known-cookies.ts` takes its lifetime from `CONSENT_DAYS`, not `first-visit.ts`, which the pages' load cannot take (route-load budget).
+
 ## Links say what they may fetch ahead (bloat review step 2.6)
 
 A storefront or site link is a `PolicyLink` with one of three policies (sight: fetched when in view; intent: when the pointer, a touch or focus

@@ -24,6 +24,7 @@ const condition = z.discriminatedUnion("fact", [
   z.object({ fact: z.literal("company"), op: z.enum(["is", "in", "notIn"]), value: z.union([z.boolean(), ids]) }),
   z.object({ fact: z.literal("buyer"), op: z.enum(["is", "isNot"]), value: z.enum(["business", "private"]) }),
   z.object({ fact: z.literal("boughtBefore"), op: z.literal("is"), value: z.boolean() }),
+  z.object({ fact: z.literal("firstVisit"), op: z.literal("is"), value: z.boolean() }),
   z.object({ fact: z.literal("country"), op: z.enum(["in", "notIn"]), value: some(z.string().regex(/^[A-Z]{2}$/, "A country is two capital letters.")) }),
   z.object({ fact: z.literal("language"), op: z.enum(["in", "notIn"]), value: some(z.string().regex(/^[a-z]{2,3}$/, "A language is its code, such as nb or en.")) }),
   z.object({ fact: z.literal("currency"), op: z.enum(["in", "notIn"]), value: some(z.string().regex(/^[A-Z]{3}$/, "A currency is its code, such as NOK.")) }),

@@ -39,7 +39,7 @@ import { ImageUploadButton, type Upload } from "./image-upload";
 import { VideoUploadButton, type StartVideo } from "./video-upload";
 import type { GridContext } from "./page-builder";
 import { ClaimCodesContext, ThemeRowWidths, ThemeSections, useStyleName, linkKindOf, type LinkKind } from "./page-builder-fields-base";
-import { claimCodeOf, claimHref, claimToOf } from "@/lib/claim-link";
+import { claimCodeOf, claimHref, claimToOf, planClaimHref, planCodeOf } from "@/lib/claim-link";
 import { EmptyState } from "./ui/empty-state";
 import { Select } from "./ui/field";
 import type { ClaimChoices } from "@/server/claim-codes";
@@ -1609,7 +1609,8 @@ export function ButtonFields({ block, popup, onChange }: { block: ButtonBlock; /
 
 /**
  * The code a button claims (D932, `src/lib/claim-link.ts`): one of the store's codes, written as `/cart/code/{CODE}`, which puts it in the
- * shopper's cart and opens the cart. A store path to open instead (`?to=`, typed under Address) is kept when the code changes.
+ * shopper's cart and opens the cart. A store path to open instead (`?to=`, typed under Address) is kept when the code changes. On Kaizena
+ * Flow's own site, one of its plans' codes, written as `/sign-up?code={CODE}` (D934).
  */
 function ClaimCodeField({ href, ask, onChange }: { href: string; ask: () => Promise<ClaimChoices>; onChange: (href: string) => void }) {
   const id = useId();
@@ -1627,9 +1628,11 @@ function ClaimCodeField({ href, ask, onChange }: { href: string; ask: () => Prom
     };
   }, [ask]);
   if (!choices?.words) return <p className="text-sm text-muted">{choices?.problem ?? loading}</p>;
-  const { codes, words } = choices;
-  const chosen = claimCodeOf(href) ?? "";
+  const { codes, words, plan } = choices;
+  // Kaizena Flow's own site (D934): a plan's code, claimed at sign-up; a store's, on the shopper's cart.
+  const chosen = (plan ? planCodeOf(href) : claimCodeOf(href)) ?? "";
   const to = claimToOf(href) ?? undefined;
+  const write = (code: string) => (code ? (plan ? planClaimHref(code) : claimHref(code, to)) : "");
   if (codes.length === 0 && !chosen) {
     return (
       <EmptyState compact title={words.label}>
@@ -1642,7 +1645,7 @@ function ClaimCodeField({ href, ask, onChange }: { href: string; ask: () => Prom
       <label htmlFor={id} className="text-sm font-medium">
         {words.label}
       </label>
-      <Select id={id} full value={chosen} aria-describedby={`${id}-hint`} onChange={(event) => onChange(event.target.value ? claimHref(event.target.value, to) : "")}>
+      <Select id={id} full value={chosen} aria-describedby={`${id}-hint`} onChange={(event) => onChange(write(event.target.value))}>
         <option value="">{words.choose}</option>
         {chosen && !codes.some((c) => c.code === chosen) && <option value={chosen}>{chosen}</option>}
         {codes.map((c) => (

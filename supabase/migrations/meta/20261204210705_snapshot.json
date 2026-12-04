@@ -1,6 +1,6 @@
 {
-  "id": "f209d91d-b852-487f-be2c-db5d31e5e0a0",
-  "prevId": "c7a79776-e038-4159-aca0-49f1339e212f",
+  "id": "b21a8777-cee0-422a-a66b-44f80ed794f0",
+  "prevId": "f209d91d-b852-487f-be2c-db5d31e5e0a0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -682,6 +682,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "plan_discount_id": {
+          "name": "plan_discount_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -817,6 +823,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "access_requests_plan_discount_idx": {
+          "name": "access_requests_plan_discount_idx",
+          "columns": [
+            {
+              "expression": "plan_discount_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -888,6 +909,20 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "access_requests_plan_discount_id_platform_discount_codes_id_fk": {
+          "name": "access_requests_plan_discount_id_platform_discount_codes_id_fk",
+          "tableFrom": "access_requests",
+          "tableTo": "platform_discount_codes",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "plan_discount_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

@@ -10,6 +10,7 @@ import { selfServeShown } from "@/server/self-signup";
 
 import { requestAccess } from "@/app/(platform)/sign-up/actions";
 import { KaizenLifePrefill } from "@/app/(platform)/sign-up/kaizen-life-prefill";
+import { PlanCodeKeeper } from "@/app/(platform)/sign-up/plan-code-keeper";
 import { ReferralKeeper } from "@/app/(platform)/sign-up/referral-keeper";
 import { SignUpWizard, type SignUpStep } from "@/app/(platform)/sign-up/sign-up-wizard";
 import { ThemeFromAddress } from "@/app/(platform)/sign-up/theme-from-address";
@@ -128,6 +129,8 @@ export async function SignUpRoute({ lang }: { lang: PlatformLang }) {
           id="sign-up-form"
         >
           <ReferralKeeper enabled={referrals.enabled} days={referrals.cookieDays} />
+          {/* A plan code the link carried (D934), kept with the request for the store's first plan. */}
+          <PlanCodeKeeper words={w.planCode} />
           {/* The language the request was made in, for the emails that answer it (D312 P6). */}
           <input type="hidden" name="locale" value={PLATFORM_LANG_FACTS[lang].locale} />
           <SignUpWizard

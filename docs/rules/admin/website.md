@@ -1397,6 +1397,13 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `?to=` (`claimTarget()`, never another site). The link stays under `/cart`: a pay path, so a full page load that nothing fetches ahead, and
   a store path drawn under the visitor's market (`withStoreLinks()`); never move it to a path a link may prefetch. A claimed code on an empty
   cart is said by the empty cart (`codeSaved`).
+- **A plan's code** (D934): on Kaizena Flow's own site (the house store's builder, `claimChoicesAction()`, and the platform's,
+  `platformClaimChoicesAction()`) the field answers `plan: true` with the platform's typed plan codes (`planCodeChoices()`) and writes
+  `/sign-up?code={CODE}` (`planClaimHref()`, read back by `planCodeOf()`). Its path to the plan is in `docs/rules/admin/platform.md`
+  (*Self-serve sign-up*).
+- **First visit** (D933, Display's `firstVisit`, *Yes* or *No*) reads the browser's first-visit cookie per request (`firstVisitOf()` in
+  `src/server/visibility.ts`, loaded by `import()`), under preference consent: unknown holds for nobody. Its cookie and banner are in
+  `docs/rules/storefront.md` (*The first-visit cookie*).
 
 ## Headers and footers (D80, `src/lib/site-layout.ts`, `src/components/site-parts.tsx`, `src/server/site-layouts.ts`)
 

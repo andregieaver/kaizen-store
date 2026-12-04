@@ -99,6 +99,12 @@ export const COOKIE_PATTERNS = [
     category: "preferences",
   },
   {
+    // A first visit (D933): when this browser last opened a page here, only after consent to preferences.
+    name: "kaizen_visit_…",
+    pattern: /^kaizen_visit_(?:[0-9a-f-]{36}|kaizen)$/,
+    category: "preferences",
+  },
+  {
     name: "kaizen_lang_hint",
     pattern: /^kaizen_lang_hint$/,
     category: "preferences",

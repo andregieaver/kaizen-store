@@ -1,0 +1,3 @@
+ALTER TABLE "commerce"."access_requests" ADD COLUMN "plan_discount_id" uuid;--> statement-breakpoint
+ALTER TABLE "commerce"."access_requests" ADD CONSTRAINT "access_requests_plan_discount_id_platform_discount_codes_id_fk" FOREIGN KEY ("plan_discount_id") REFERENCES "commerce"."platform_discount_codes"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "access_requests_plan_discount_idx" ON "commerce"."access_requests" USING btree ("plan_discount_id");

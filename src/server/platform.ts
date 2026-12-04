@@ -38,6 +38,8 @@ export type AccessRequestInput = {
   message: string;
   /** The referral code the sign-up came with (D131): from the link's address or form, else the cookie kept after consent. */
   referralCode?: string | null;
+  /** The plan code the sign-up came with (D934, `/sign-up?code=`): kept only when it is offered (`usablePlanCode()`), else dropped without a word. */
+  planCode?: string | null;
   /** The store template chosen (D175): a published starter's id, else nothing (the Standard store). */
   starterId?: string | null;
   /** The design profile chosen (D176): a published profile's id, else nothing (the template's own look). */
@@ -101,7 +103,7 @@ export async function createAccessRequest(
   const [made] = await db().execute<Row>(sql`
     insert into commerce.access_requests (email, name, store_name, message, referral_code, starter_id, design_preset_id, design_variation, locale, domain, dream,
       terms_accepted_at, terms_version, sandbox_id, first_channel, first_source, first_campaign, ad_consent_at, ad_signals,
-      wants_store, extensions, country)
+      wants_store, extensions, country, plan_discount_id)
     values (${input.email}, ${input.name}, ${input.storeName}, ${input.message}, ${referralCode},
       (select st.id from commerce.store_starters st where st.id = ${input.starterId ?? null}::uuid and st.published and st.kind = 'content'),
       (select d.id from commerce.design_presets d where d.id = ${input.designPresetId ?? null}::uuid and d.published),
@@ -116,7 +118,8 @@ export async function createAccessRequest(
       (select x.id from commerce.sandboxes x where x.id = ${input.sandboxId ?? null}::uuid and x.state = 'open'),
       ${input.firstTouch?.channel ?? null}, ${input.firstTouch ? input.firstTouch.source || null : null}, ${input.firstTouch ? input.firstTouch.campaign || null : null},
       ${input.adSignals ? sql`now()` : sql`null`}, ${input.adSignals ? JSON.stringify(cleanAdSignals(input.adSignals)) : null}::jsonb,
-      ${wantsStore}, ${`{${extensions.join(",")}}`}::text[], (select c.code from commerce.countries c where c.code = ${input.country ?? null}))
+      ${wantsStore}, ${`{${extensions.join(",")}}`}::text[], (select c.code from commerce.countries c where c.code = ${input.country ?? null}),
+      ${input.planCode ? (await import("./plan-claim")).usablePlanCode(input.planCode) : sql`null::uuid`})
     on conflict ((lower(email))) where status = 'pending' do nothing
     returning id
   `);
@@ -288,6 +291,14 @@ export async function approveAccessRequest(
   designVariation: string | null = null,
 ): Promise<ApproveResult> {
   const made = await approveRequest(admin, requestId, slug, storeName, origin, starterId, designPresetId, designVariation);
+  // The plan code the sign-up came with (D934), saved for the store's first plan. Best effort: the store stands without it.
+  if (made.ok && !made.workspace) {
+    // Loaded here (the route-load budget): the pages that reach this file never call it.
+    const { keepRequestPlanCode } = await import("./plan-claim");
+    await keepRequestPlanCode(requestId, made.storeId, admin?.id ?? (await requesterOf(requestId))).catch((error) =>
+      log("error", "approval.plan_code_failed", { storeId: made.storeId }, error),
+    );
+  }
   if (made.ok && admin && !made.workspace) {
     try {
       await (await import("./store-trial")).grantTrial(made.storeId, admin.id, "approval");

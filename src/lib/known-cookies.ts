@@ -32,6 +32,8 @@ export type KnownCookie = {
   colorMode?: boolean;
   /** Set only on sites with a modal that opens by itself and is not shown every time (D121). */
   modals?: boolean;
+  /** Set only on sites whose published pages ask about a first visit (D933). */
+  firstVisit?: boolean;
   /** Set only on Kaizen's site while its referral program is on (D131). */
   referrals?: boolean;
   /** Set only on a site offered in more than one language: Kaizena Flow's own (D312), a store with Several languages on (D479). */
@@ -302,6 +304,20 @@ const DETAILS: Record<KnownCookieName, Omit<KnownCookie, "name" | "pattern" | "c
       nb: "Husker at du lukket et popup-vindu, slik at det ikke åpnes igjen med en gang; lagres til du lukker fanen, eller i så mange dager nettstedet har valgt.",
       sv: "Kommer ihåg att du stängde ett popup-fönster, så att det inte öppnas igen direkt; sparas tills du stänger fliken eller så många dagar som webbplatsen har valt.",
       da: "Husker, at du lukkede et popup-vindue, så det ikke åbner igen med det samme; gemmes, til du lukker fanen, eller i det antal dage, webstedet har valgt.",
+    },
+  },
+  "kaizen_visit_…": {
+    // Only once a visitor allowed preferences, on a site whose published pages ask about a first visit (D933, `FirstVisitKeeper`).
+    provider: "Kaizena Flow",
+    // As long as a consent choice (`FIRST_VISIT_DAYS`, not imported here: the cookie list stays out of the pages' load).
+    days: CONSENT_DAYS,
+    on: "both",
+    firstVisit: true,
+    purpose: {
+      en: "Remembers when this browser last opened a page here, to tell a first visit from a later one.",
+      nb: "Husker når denne nettleseren sist åpnet en side her, for å skille et første besøk fra et senere.",
+      sv: "Kommer ihåg när den här webbläsaren senast öppnade en sida här, för att skilja ett första besök från ett senare.",
+      da: "Husker, hvornår denne browser sidst åbnede en side her, for at skelne et første besøg fra et senere.",
     },
   },
   "kaizen_lang_hint": {
@@ -636,6 +652,7 @@ export function declaredCookies(
     chat = false,
     colorMode = false,
     modals = false,
+    firstVisit = false,
     referrals = false,
     affiliate = false,
     recommendations = false,
@@ -644,7 +661,7 @@ export function declaredCookies(
     languages = false,
     touch = false,
     privateStore = false,
-  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
+  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; firstVisit?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
 ): KnownCookie[] {
   return KNOWN_COOKIES.filter(
     (cookie) =>
@@ -653,6 +670,7 @@ export function declaredCookies(
       (!cookie.chat || chat) &&
       (!cookie.colorMode || colorMode) &&
       (!cookie.modals || modals) &&
+      (!cookie.firstVisit || firstVisit) &&
       (!cookie.affiliate || affiliate) &&
       (!cookie.recommendations || recommendations) &&
       (!cookie.experiments || experiments) &&

@@ -22,7 +22,7 @@ import { col, typedRow } from "./typed-rows";
  * What a site's frame asks about its optional features, in one statement (bloat review step 2.18, DQ-7): `siteCookies()` read it with nine
  * readers one after another, one per feature whether the site used it or not. It folds the store's features and visit counting with heatmaps
  * and recordings (`storeFeatures()`, tag `cookiesTag`), whether the chat agent is on (`getChatAgent()`, `chatTag`), whether a published
- * pop-up remembers being closed (`usesRememberedModals()`, `pagesTag`), a store's referral and creator programmes (`affiliateSite()`,
+ * pop-up remembers being closed (`usesRememberedModals()`, `pagesTag`) or a published page asks about a first visit (D933, `pagesTag`), a store's referral and creator programmes (`affiliateSite()`,
  * `affiliateTag`) or Kaizena Flow's referral program (`referralPublicSettings()`, `REFERRALS_TAG`), recommendations (`getRecommendSettings()`,
  * `recommendTag`), running A/B tests (`storeHasExperiments()`, `experimentsTag`), Kaizena Flow's languages (`getPlatformLangs()`,
  * `PLATFORM_NAVIGATION_TAG`), and the latest finished scan with the owner's notes (`siteFindings()`, `cookiesTag`). It keeps exactly the
@@ -43,6 +43,8 @@ export type SiteFacts = {
   chat: boolean;
   /** A published pop-up remembers being closed (D121). */
   modals: boolean;
+  /** A published page asks about a first visit (D933), so the site keeps one once a visitor allows preferences. */
+  firstVisit: boolean;
   /** Kaizena Flow's referral program (D131); null for a store. */
   referral: { enabled: boolean; cookieDays: number } | null;
   /** A store's referral or creator link capture (D131, D386); null for Kaizena Flow. */
@@ -64,6 +66,7 @@ const FACTS = z.object({
   recordings: col.bool,
   chat: col.bool,
   modals: col.bool,
+  first_visit: col.bool,
   referral: z.object({ enabled: z.boolean().nullable(), cookieDays: z.number().nullable() }).nullable(),
   affiliate_on: col.bool,
   affiliate_days: col.int,
@@ -75,6 +78,17 @@ const FACTS = z.object({
   scan_items: z.unknown(),
   notes: z.array(z.unknown()),
 });
+
+/**
+ * Whether one of the site's published pages has a part shown by a *First visit* condition (D933), anywhere in it (a row, a column, a
+ * component, a pop-up's row): the pages' tag already refreshes this statement when a page is published.
+ */
+function firstVisitAsked(storeId: string | null) {
+  return sql`exists (
+      select 1 from commerce.pages
+      where ${owned(storeId)} and published is not null and jsonb_path_exists(published, '$.** ? (@.fact == "firstVisit")')
+    )`;
+}
 
 export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
   "use cache";
@@ -92,6 +106,7 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
         ${store ? sql`coalesce(st.recordings, false)` : sql`false`} as recordings,
         exists (select 1 from commerce.chat_agents where ${owned(storeId)} and enabled) as chat,
         ${rememberedModalExists(storeId)} as modals,
+        ${firstVisitAsked(storeId)} as first_visit,
         ${store ? sql`null::jsonb` : sql`(select jsonb_build_object('enabled', r.enabled, 'cookieDays', r.cookie_days) from commerce.referral_program() r)`} as referral,
         ${store ? sql`coalesce(commerce.affiliate_program_on(${store}), false)` : sql`false`} as affiliate_on,
         ${store ? sql`coalesce((select cookie_days from commerce.affiliate_settings where store_id = ${store}), 30)` : sql`30`}::int as affiliate_days,
@@ -122,6 +137,7 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
     recordings: row.recordings,
     chat: row.chat,
     modals: row.modals,
+    firstVisit: row.first_visit,
     referral:
       storeId === null ? { enabled: Boolean(row.referral?.enabled), cookieDays: Number(row.referral?.cookieDays ?? REFERRAL_DEFAULTS.cookieDays) } : null,
     affiliate:

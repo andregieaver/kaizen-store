@@ -10,7 +10,7 @@ plans: []
 admin: /admin/{store}/discounts
 order: 10
 checked: 2026-11-04
-sources: [D31, D114, D115, D116, D299, D367, D380, D392, D932]
+sources: [D31, D114, D115, D116, D299, D367, D380, D392, D932, D933]
 ---
 
 ## Kode eller kampanje?
@@ -85,6 +85,10 @@ det kunden legger til.
 For å vise popupen bare til kunder som la igjen noe i handlekurven og kom tilbake, sett popup-radens **Hvem ser den** til **Betingelser**:
 **Handlekurv urørt (timer)** **er minst** 3. Bare en handlekurv med noe i teller, og timene regnes fra kundens siste endring av den.
 Når kunden henter koden, er handlekurven endret, så popupen slutter å vises.
+
+For å ønske førstegangsbesøkende velkommen i stedet, bruk **Første besøk** **er** **Ja** (eller **Nei** for dem som kommer tilbake).
+Det krever at besøkende tillater informasjonskapsler for preferanser, så informasjonskapselbanneret ditt spør om det når en publisert
+side bruker betingelsen. En besøkende som avslår, ser ingen av popupene.
 
 ## Start en kampanje
 

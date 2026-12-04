@@ -729,6 +729,11 @@ under *What the router fetches ahead*.
   `signUpWorkspaceText(lang).picker`, kept out of the storefront's messages. The page is prerendered: every read it makes is cached
   (`getPublicExtensions()`, `publicUpsellPercent()`, under `EXTENSIONS_TAG`) or inside its `<Suspense>`; a plain read breaks the build,
   so build it (`pnpm build`) after changing what it reads.
+- **A plan's code through sign-up (D934, `src/server/plan-claim.ts`)**: `/sign-up?code=` puts the code in the form (`PlanCodeKeeper`);
+  `createAccessRequest()` keeps it in `access_requests.plan_discount_id` only through `usablePlanCode()` (typed, on, not expired; never a
+  campaign's), dropping any other without a word; `approveAccessRequest()` saves it on the new store's `store_billing` through
+  `keepRequestPlanCode()`, only while still offered, never over a saved code nor for a store billed by its account, audited
+  (`billing.discount_applied`, `from: sign-up`) and best effort. A new way to make a store from a request calls it too.
 
 ## Notices of illegal content (D411, `docs/dsa.md`, `src/lib/content-reports.ts`, `src/server/content-reports.ts`, `src/server/content-moderation.ts`)
 

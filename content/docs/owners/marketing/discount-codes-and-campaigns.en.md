@@ -10,7 +10,7 @@ plans: []
 admin: /admin/{store}/discounts
 order: 10
 checked: 2026-11-04
-sources: [D31, D114, D115, D116, D299, D367, D380, D392, D932]
+sources: [D31, D114, D115, D116, D299, D367, D380, D392, D932, D933]
 ---
 
 ## A code or a campaign?
@@ -84,6 +84,10 @@ for what they add.
 To show the popup only to shoppers who left something in the cart and came back, set the popup row's **Who sees it** to **Conditional
 logic**: **Cart untouched (hours)** **is at least** 3. Only a cart with something in it counts, and the hours run from the shopper's last
 change to it. Once they claim the code the cart has changed, so the popup stops showing.
+
+To welcome first-time visitors instead, use **First visit** **is** **Yes** (or **No** for those who come back). It needs the visitor's
+permission for preference cookies, so your cookie banner asks for it once a published page uses the condition. A visitor who declines
+sees neither popup.
 
 ## Start a campaign
 

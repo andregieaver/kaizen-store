@@ -17,5 +17,7 @@ export const ChatWidget = whenIdle(lazyView(dynamic(() => import("../chat-widget
  * and kept hidden until the chat says it is ready, where browsers run no idle callbacks.
  */
 export const FrameChatWidget = lazyView(dynamic(() => import("../chat-widget").then((m) => m.ChatWidget)));
+/** The keeper of a first visit (D933): writes one cookie after consent, so it waits for the browser to be idle. */
+export const FirstVisitKeeper = whenIdle(lazyView(dynamic(() => import("../first-visit-keeper").then((m) => m.FirstVisitKeeper))));
 export const AffiliateCapture = whenIdle(lazyView(dynamic(() => import("../affiliate-capture").then((m) => m.AffiliateCapture))));
 

@@ -24,12 +24,8 @@ Website section is the site's (see *Built for both*).
 
 ### Marketing
 
-Kaizena Flow's sign-ups and paid plans go to the ad platforms as conversions (D523) and its plans have timed prices (D524; see *Built
-for both*).
-
-| Store page | Kaizena Flow today | Comes by |
-|---|---|---|
-| A button that claims a discount code (D932) | kaizenaflow.com is its house store's, so the builder's *Discount* claims that store's own codes into its cart; a plan's code (Plans → Discounts) is typed at the plan's checkout after sign-up, and no link carries one there | Console: a claim link on the site that keeps a plan code through sign-up to the plan's checkout, as `?ref=` keeps a referral (D932's next step) |
+Nothing left: Kaizena Flow's sign-ups and paid plans go to the ad platforms as conversions (D523), its plans have timed prices (D524),
+and a button on its site claims a plan's code through sign-up (D934; see *Built for both*).
 
 ### Analytics
 
@@ -78,6 +74,8 @@ Nothing left: the platform home shows this month's revenue and sales, what needs
 | Facebook Page figures (D870 S1.2b) | Marketing → Social posts, the Facebook card | Kaizena Flow's store, Marketing → Social posts, the same card (its own Page) |
 | Payments | Settings → Payments (Stripe Connect) | Settings → Stripe (Stripe Billing) |
 | A part shown by a cart left for some hours (D932: *Cart untouched (hours)*, at least or at most so many hours) | The page builder, Display | kaizenaflow.com is its house store's pages, which offer it; the platform's own pages (`KAIZEN_FACTS`) have no cart, so they do not |
+| A part shown by a first visit (D933: *First visit*, yes or no, under preference consent) | The page builder, Display | Kaizena Flow's own pages (`KAIZEN_FACTS`) with their own cookie and consent; kaizenaflow.com, its house store's pages, as every store |
+| A button that claims a discount code (D932, D934) | The page builder, a button's *Discount*: one of the store's codes, put on the cart | A plan's code (Plans → Discounts), in the house store's builder and the platform's own: `/sign-up?code=` carries it through sign-up, the request keeps it, and the new store has it saved for its first plan (D934) |
 | Referrals and affiliates | Affiliates | Plans → Referrals (creators: referrers with a commission) |
 | Abandoned checkout reminders | Cart reminders | Plans → Reminders |
 | Discount codes | Discounts | Plans → Discounts |

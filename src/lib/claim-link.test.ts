@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { isAppAddress } from "@/components/block-link";
 
-import { claimCodeOf, claimHref, claimTarget, claimToOf } from "./claim-link";
+import { claimCodeOf, claimHref, claimTarget, claimToOf, planClaimHref, planCodeOf, planCodeText } from "./claim-link";
 import { isPayPath } from "./pay-routes";
 import { storeLink, withStoreLinks } from "./store-links";
 
@@ -55,5 +55,23 @@ describe("a claim link in a page", () => {
       expect(isPayPath(href), href).toBe(true);
       expect(isAppAddress(href), href).toBe(false);
     }
+  });
+});
+
+describe("a plan's code claimed at sign-up (D934)", () => {
+  it("opens the sign-up with the code as codes are kept, and reads it back", () => {
+    expect(planClaimHref("start 20")).toBe("/sign-up?code=START20");
+    expect(planCodeOf("/sign-up?code=START20")).toBe("START20");
+    expect(planCodeOf("/sign-up?ref=abc&code=start20#plans")).toBe("START20");
+    expect(planCodeOf(planClaimHref("ÆRLIG-20"))).toBe("ÆRLIG-20");
+  });
+
+  it("reads no code from any other address, or text that cannot be one", () => {
+    for (const other of ["/sign-up", "/sign-up?ref=abc", "/sign-up?code=", "/sign-up?code=A", "/cart/code/START20", "https://x.example/sign-up?code=START20", "/sign-upx?code=START20"]) {
+      expect(planCodeOf(other), other).toBeNull();
+    }
+    expect(planCodeText(null)).toBeNull();
+    expect(planCodeText("  start 20 ")).toBe("START20");
+    expect(planCodeText("<script>")).toBeNull();
   });
 });

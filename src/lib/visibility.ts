@@ -40,6 +40,7 @@ export const FACTS = [
   "company",
   "buyer",
   "boughtBefore",
+  "firstVisit",
   "country",
   "language",
   "currency",
@@ -64,6 +65,7 @@ export const FACT_INFO: Record<Fact, { label: string; group: "Visitor" | "Place 
   company: { label: "Company account", group: "Visitor", ops: ["is", "in", "notIn"] },
   buyer: { label: "Buys as", group: "Visitor", ops: ["is", "isNot"] },
   boughtBefore: { label: "Has bought before", group: "Visitor", ops: ["is"] },
+  firstVisit: { label: "First visit", group: "Visitor", ops: ["is"] },
   country: { label: "Country", group: "Place and language", ops: ["in", "notIn"] },
   language: { label: "Language", group: "Place and language", ops: ["in", "notIn"] },
   currency: { label: "Currency", group: "Place and language", ops: ["in", "notIn"] },
@@ -91,7 +93,7 @@ export const OP_LABELS: Record<Op, string> = {
 };
 
 /** The facts Kaizen's own pages offer: there is no shop, cart, market or customer there (docs/responsive-editing.md 6). */
-export const KAIZEN_FACTS: readonly Fact[] = ["signedIn", "language", "date", "weekday", "hour", "query"];
+export const KAIZEN_FACTS: readonly Fact[] = ["signedIn", "firstVisit", "language", "date", "weekday", "hour", "query"];
 
 /**
  * The facts a page offers. Address parameters are read only where the route hands its page the address (pages, the front
@@ -208,6 +210,7 @@ export function newCondition(fact: Fact, currency = "NOK"): Condition {
   switch (fact) {
     case "signedIn":
     case "boughtBefore":
+    case "firstVisit":
       return { fact, op: "is", value: true };
     case "customerGroup":
     case "cartProduct":
@@ -253,6 +256,11 @@ export type VisitorFacts = {
   company: { id: string | null } | null;
   buyer: "business" | "private" | null;
   boughtBefore: boolean | null;
+  /**
+   * Whether this page view is in the browser's first visit to the site (D933, `src/lib/first-visit.ts`): null without the visitor's
+   * consent to preference cookies, so a condition on it holds for nobody.
+   */
+  firstVisit: boolean | null;
   /** The market's country, upper case. */
   country: string | null;
   /** The language shown, its subtag (`nb`). */
@@ -344,6 +352,8 @@ export function conditionHolds(c: Condition, facts: VisitorFacts): boolean {
       return facts.buyer === null ? false : (facts.buyer === c.value) === (c.op === "is");
     case "boughtBefore":
       return facts.boughtBefore === null ? false : facts.boughtBefore === c.value;
+    case "firstVisit":
+      return facts.firstVisit === null ? false : facts.firstVisit === c.value;
     case "country":
       return among(facts.country, c.value, c.op);
     case "language":

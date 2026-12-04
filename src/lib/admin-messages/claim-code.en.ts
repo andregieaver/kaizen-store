@@ -10,6 +10,9 @@ export const claimCodeEn = {
   off: "{code} (switched off)",
   none: "The store has no discount codes yet. Make one under Discounts, then choose it here.",
   hint: "A press puts the code in the shopper's cart and opens the cart, which shows what it takes off.",
+  // Kaizena Flow's own site (D934): its plans' codes, claimed at sign-up.
+  planNone: "Kaizena Flow has no plan discount codes yet. Make one in the platform admin under Discounts, then choose it here.",
+  planHint: "A press opens sign-up with the code, which is saved for the new store's first plan.",
 };
 
 export type ClaimCodeMessages = Widen<typeof claimCodeEn>;

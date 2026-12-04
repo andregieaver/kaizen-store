@@ -1,7 +1,7 @@
 import { createContext } from "react";
 import type { ClaimChoices } from "@/server/claim-codes";
 
-import { claimCodeOf } from "@/lib/claim-link";
+import { claimCodeOf, planCodeOf } from "@/lib/claim-link";
 import { keyFromHash } from "@/lib/page-modal";
 import { sectionStyleLabel } from "@/lib/section-styles";
 import type { ThemeTabValue } from "@/lib/theme";
@@ -29,8 +29,8 @@ export function useStyleName(): (name: string) => string {
 }
 
 /**
- * What a button's address is, read from it: a page or web address, a popup on the page, a discount it claims (D932, `/cart/code/{CODE}`),
- * an email or a phone number (D631).
+ * What a button's address is, read from it: a page or web address, a popup on the page, a discount it claims (D932, `/cart/code/{CODE}`; on
+ * Kaizena Flow's own site a plan's, D934, `/sign-up?code={CODE}`), an email or a phone number (D631).
  */
 export type LinkKind = "address" | "popup" | "discount" | "email" | "phone";
 
@@ -38,7 +38,7 @@ export const linkKindOf = (href: string): LinkKind | null => {
   const value = href.trim();
   if (!value) return null;
   if (keyFromHash(value)) return "popup";
-  if (claimCodeOf(value)) return "discount";
+  if (claimCodeOf(value) || planCodeOf(value)) return "discount";
   if (/^mailto:/i.test(value)) return "email";
   if (/^tel:/i.test(value)) return "phone";
   return "address";

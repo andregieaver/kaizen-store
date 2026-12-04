@@ -48,7 +48,7 @@ describe("Display", () => {
     expect(out.indexOf("On which screens")).toBeLessThan(out.indexOf("Who sees it"));
     for (const label of ["Always", "Never", "Signed-out visitors", "Signed-in visitors", "Conditional logic"]) expect(out).toContain(`>${label}</option>`);
     expect(out).toMatch(/<option value="always" selected="">Always<\/option>/);
-    expect(out).toContain("left out of the page by the server");
+    expect(out).toContain("left out of the page, not just hidden");
   });
 
   it("is locked on what every buyer must see, and says why", () => {

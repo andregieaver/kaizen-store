@@ -131,6 +131,8 @@ export const platformNb: PlatformMessages = {
         "Ingen Kaizena Flow-konto bruker {email} ennå. Be om en nettbutikk nedenfor. Har du allerede en nettbutikk med en annen e-postadresse, logger du inn med den og kobler til Kaizen Life under Kontoen din.",
       thatEmail: "den e-postadressen",
     },
+    // En abonnementskode lenken hadde med (D934), med `{code}`: ordene går til en klientkomponent, som ikke kan ta en funksjon.
+    planCode: "Rabattkoden {code} følger med registreringen, til ditt første abonnement.",
   },
   themeCards: {
     preview: "Forhåndsvis",

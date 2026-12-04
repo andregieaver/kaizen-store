@@ -1,10 +1,12 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, db } from "@/db/client";
 import { withoutVat } from "@/lib/b2b";
+import { consentCookieName } from "@/lib/cookie-consent";
+import { encodeVisit, firstVisitCookieName, visitMinute } from "@/lib/first-visit";
 import type { PageRow } from "@/lib/page-content";
 import { pageRuleIds, showsFor, type Show } from "@/lib/visibility";
 
@@ -222,6 +224,33 @@ describe("the visitor's facts", () => {
     await changeLine({ storeId, market: euro }, mug.variant, 0, "set");
     await db().execute(sql`update commerce.carts set updated_at = now() - interval '4 hours' where store_id = ${storeId}::uuid and id = ${cartId}::uuid`);
     expect(showsFor(leftRule, await visitorFacts(place("no-eur"), leftRule))).toBe(false);
+  });
+
+  it("a first visit (D933): unknown without consent to preferences; then first, and a return after a visit's gap", async () => {
+    jar.clear();
+    const first = rules({ fact: "firstVisit", op: "is", value: true });
+    const back = rules({ fact: "firstVisit", op: "is", value: false });
+    const consent = (preferences: boolean) => `1.${randomUUID()}.preferences.${preferences ? 1 : 0}00`;
+    // No consent cookie, or one that refused preferences: nothing is known, so neither yes nor no holds, whatever the visit cookie says.
+    jar.set(firstVisitCookieName(storeId), encodeVisit({ last: visitMinute(new Date()), returned: true }));
+    expect((await visitorFacts(place(), first)).firstVisit).toBeNull();
+    jar.set(consentCookieName(storeId), consent(false));
+    const refused = await visitorFacts(place(), first);
+    expect([showsFor(first, refused), showsFor(back, refused)]).toEqual([false, false]);
+    // Allowed, and no visit cookie yet: the first visit (the keeper writes it on this page).
+    jar.set(consentCookieName(storeId), consent(true));
+    jar.delete(firstVisitCookieName(storeId));
+    expect(showsFor(first, await visitorFacts(place(), first))).toBe(true);
+    // A page ten minutes ago: still the first visit; two hours ago: a return.
+    jar.set(firstVisitCookieName(storeId), encodeVisit({ last: visitMinute(new Date()) - 10, returned: false }));
+    expect(showsFor(first, await visitorFacts(place(), first))).toBe(true);
+    jar.set(firstVisitCookieName(storeId), encodeVisit({ last: visitMinute(new Date()) - 120, returned: false }));
+    expect(showsFor(back, await visitorFacts(place(), back))).toBe(true);
+    // Kaizena Flow's own pages read their own cookies, by the same rule.
+    const kaizen = { pageId: null, owner: null } as const;
+    expect((await visitorFacts(kaizen, first)).firstVisit).toBeNull();
+    jar.set(consentCookieName(null), consent(true));
+    expect((await visitorFacts(kaizen, first)).firstVisit).toBe(true);
   });
 
   it("reads only what a rule asks: a sign-in rule has no cart", async () => {

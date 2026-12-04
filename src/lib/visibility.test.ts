@@ -15,6 +15,7 @@ import {
   displayFactsProblem,
   displaysProblem,
   factsOffered,
+  newCondition,
   keepRuleIds,
   localClock,
   pageRuleIds,
@@ -48,6 +49,7 @@ const guest: VisitorFacts = {
   company: { id: null },
   buyer: "private",
   boughtBefore: false,
+  firstVisit: null,
   country: "NO",
   language: "nb",
   currency: "NOK",
@@ -365,6 +367,29 @@ describe("a cart left for some hours (D932)", () => {
     expect(showSchema.safeParse({ rules: [[{ fact: "cartLeft", op: "gte", value: { hours: CART_LEFT_HOURS_MAX } }]] }).success).toBe(true);
     expect(KAIZEN_FACTS).not.toContain("cartLeft");
     expect(factsOffered("store", "footer")).toContain("cartLeft");
+  });
+});
+
+describe("a first visit (D933)", () => {
+  const yes = { fact: "firstVisit", op: "is", value: true } as const;
+  const no = { fact: "firstVisit", op: "is", value: false } as const;
+
+  it("holds yes in the first visit and no after a return, and for nobody without consent to preference cookies", () => {
+    expect(holds(yes, { ...guest, firstVisit: true })).toBe(true);
+    expect(holds(no, { ...guest, firstVisit: true })).toBe(false);
+    expect(holds(no, { ...guest, firstVisit: false })).toBe(true);
+    expect(holds(yes, { ...guest, firstVisit: false })).toBe(false);
+    // Unknown (no consent): neither.
+    expect(holds(yes, guest)).toBe(false);
+    expect(holds(no, guest)).toBe(false);
+  });
+
+  it("is offered on stores' pages and on Kaizena Flow's own, and starts as yes", () => {
+    expect(KAIZEN_FACTS).toContain("firstVisit");
+    expect(factsOffered("store", "page")).toContain("firstVisit");
+    expect(newCondition("firstVisit")).toEqual(yes);
+    expect(showSchema.safeParse({ rules: [[no]] }).success).toBe(true);
+    expect(showSchema.safeParse({ rules: [[{ fact: "firstVisit", op: "is", value: "yes" }]] }).success).toBe(false);
   });
 });
 

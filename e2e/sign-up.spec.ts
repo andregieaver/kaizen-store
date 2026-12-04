@@ -36,6 +36,27 @@ test("anyone can ask for a store, and the form does not reveal repeat requests",
   }
 });
 
+test("a link with a plan's code brings it into the sign-up, and the request keeps it for the store's first plan (D934)", async ({ page }) => {
+  const run = Date.now().toString(36).toUpperCase();
+  const code = `START${run}`;
+  const email = `plan-code-${Date.now()}@example.com`;
+  const sql = testDb();
+  try {
+    const [made] = await sql`
+      insert into commerce.platform_discount_codes (code, kind, percent, duration) values (${code}, 'percent', 20, 'once') returning id`;
+    await page.goto(`/sign-up?code=${code.toLowerCase()}`);
+    await expect(page.getByRole("status").filter({ hasText: code })).toContainText(`Discount code ${code} comes with your sign-up, for your first plan.`);
+    await walkSteps(page, { storeName: "Kodebutikken", email });
+    await page.getByRole("button", { name: "Request a store" }).click();
+    await expect(page.getByRole("status").first()).toContainText("We have your request.");
+    const rows = await sql`select plan_discount_id from commerce.access_requests where email = ${email}`;
+    expect(rows).toEqual([{ plan_discount_id: made.id }]);
+  } finally {
+    await sql`delete from commerce.platform_discount_codes where code = ${code}`;
+    await sql.end();
+  }
+});
+
 test("a refused field is marked, described by its problem and focused, on its own step (PSI ACC-05, D456)", async ({ page }) => {
   await page.goto("/sign-up");
   // Spaces pass the browser's own check; the server's trims them away.

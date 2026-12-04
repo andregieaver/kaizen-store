@@ -49,6 +49,22 @@ export function claimTarget(to: string | null | undefined): string | null {
   return isStorePath(path) ? path : null;
 }
 
+/**
+ * Kaizena Flow's own site (D934): a plan's discount code is claimed at sign-up. `/sign-up?code={CODE}` opens the sign-up with the code, which
+ * travels in its form and is kept with the request (`createAccessRequest()`), then saved for the new store's first plan when it is made.
+ * The sign-up is a platform route, so the link is the same on Kaizena Flow's own pages and its store's.
+ */
+export const planClaimHref = (code: string) => `/sign-up?code=${encodeURIComponent(normalizeCode(code))}`;
+
+/** The plan code a sign-up link carries (`?code=`), as codes are kept; null for any other address. */
+export function planCodeOf(href: string): string | null {
+  const found = /^\/sign-up\?([^#]*)/.exec(href.trim());
+  return found ? planCodeText(new URLSearchParams(found[1]).get("code")) : null;
+}
+
+/** A plan code from a sign-up's address or form, as codes are kept; null where it cannot be one. */
+export const planCodeText = (text: string | null | undefined) => (text ? claimableCode(text) : null);
+
 /** A code as typed or carried in an address, kept as the store keeps codes; null where it cannot be one (`CODE_PATTERN`). */
 export function claimableCode(text: string): string | null {
   const code = normalizeCode(text);

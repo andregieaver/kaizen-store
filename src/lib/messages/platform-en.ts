@@ -140,6 +140,8 @@ export const platformEn = {
         "No Kaizena Flow account uses {email} yet. Ask for a store below. If you already have a store under another email, sign in with that and connect Kaizen Life under Your account.",
       thatEmail: "that email address",
     },
+    // A plan code the link carried (D934), with `{code}`: the words go to a client component, which cannot take a function.
+    planCode: "Discount code {code} comes with your sign-up, for your first plan.",
   },
   themeCards: {
     preview: "Preview",

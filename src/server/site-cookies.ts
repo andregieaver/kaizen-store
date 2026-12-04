@@ -72,6 +72,8 @@ export async function siteCookies(
   const chat = facts.chat;
   // Pop-ups that remember being closed keep it in the browser, as a preference (D121).
   const modals = facts.modals;
+  // A page that asks about a first visit keeps when the browser last opened a page, as a preference (D933).
+  const firstVisit = facts.firstVisit;
   // Kaizen's referral link is kept in a cookie, as marketing, while its program is on (D131): the banner asks for it.
   const referral = facts.referral;
   // A store with a referral program keeps the link a visitor opened, as marketing, once they allow it (D131).
@@ -90,7 +92,7 @@ export async function siteCookies(
   const heatmaps = facts.heatmaps;
   const recordings = facts.recordings;
   const touch = facts.visitCounting && (toolCategories(tracking).includes("statistics") || experiments);
-  declaredCookies(storeId === null ? "platform" : "store", tracking, { ...options, chat, modals, referrals: referral?.enabled ?? false, affiliate, recommendations, experiments, recordings, languages, touch })
+  declaredCookies(storeId === null ? "platform" : "store", tracking, { ...options, chat, modals, firstVisit, referrals: referral?.enabled ?? false, affiliate, recommendations, experiments, recordings, languages, touch })
     .map((cookie) => (cookie.referrals && referral ? { ...cookie, days: referral.cookieDays } : cookie))
     .map((cookie) => (cookie.affiliate && site ? { ...cookie, days: site.captureDays } : cookie))
     .forEach(list);
