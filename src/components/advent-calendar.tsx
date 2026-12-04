@@ -107,16 +107,17 @@ function clock(ms: number): string {
 
 /**
  * The look's sound, played in the browser (no sound file to fetch): a little bell's three notes, each a few partials that ring out;
- * Gilded's and Hygge's softer, lower chime; Winter wonderland's and the Christmas market's sleigh bells, a shake of small bright tings
- * close together. Santa's workshop and Gingerbread keep the bell.
+ * Gilded's, Hygge's and Riviera's softer, lower chime; Winter wonderland's and the Christmas market's sleigh bells, a shake of small bright
+ * tings close together; Electric's synth chime, four rising notes of two slightly detuned triangle waves. Santa's workshop and Gingerbread
+ * keep the bell.
  */
 function ring(context: AudioContext, look: AdventLook) {
   const start = context.currentTime + 0.02;
-  const strike = (note: number, at: number, partials: number[][], length: number, tail: number) => {
+  const strike = (note: number, at: number, partials: number[][], length: number, tail: number, wave: OscillatorType = "sine") => {
     for (const [ratio, level] of partials) {
       const tone = context.createOscillator();
       const gain = context.createGain();
-      tone.type = "sine";
+      tone.type = wave;
       tone.frequency.value = note * ratio;
       gain.gain.setValueAtTime(0.0001, at);
       gain.gain.exponentialRampToValueAtTime(level, at + 0.006);
@@ -130,7 +131,11 @@ function ring(context: AudioContext, look: AdventLook) {
     for (let i = 0; i < 14; i++) strike(2600 + ((i * 397) % 1300), start + i * 0.055 + (i % 3) * 0.012, [[1, 0.05], [1.51, 0.03], [2.37, 0.015]], 0.16, 0.04);
     return;
   }
-  const chime = look === "gilded" || look === "hygge";
+  if (look === "neon") {
+    [659.3, 830.6, 987.8, 1318.5].forEach((note, index) => strike(note, start + index * 0.08, [[1, 0.09], [1.006, 0.07], [2, 0.02]], 0.7, 0.15, "triangle"));
+    return;
+  }
+  const chime = look === "gilded" || look === "hygge" || look === "riviera";
   const partials = chime ? [[1, 0.16], [3, 0.025]] : [[1, 0.22], [2.76, 0.07], [5.4, 0.025]];
   (chime ? [1046.5, 1318.5, 1568] : [1318.5, 1661.2, 1975.5]).forEach((note, index) => strike(note, start + index * (chime ? 0.2 : 0.12), partials, chime ? 2.4 : 1.4, 0.3));
 }
@@ -183,6 +188,16 @@ const Twinkle = (props: { className?: string }) => (
     <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" />
   </svg>
 );
+const Olive = (props: { className?: string }) => (
+  <svg viewBox="0 0 24 24" {...icon} {...props}>
+    <path d="M5 20C9 15 13 10 19 4M9 15.5c-2.2-.4-3.4-2-3.2-4 2 .1 3.5 1.6 3.2 4zM13 11.5c-2.2-.4-3.4-2-3.2-4 2 .1 3.5 1.6 3.2 4zM11 13.5c.4-2.2 2-3.4 4-3.2-.1 2-1.6 3.5-4 3.2zM15 9.5c.4-2.2 2-3.4 4-3.2-.1 2-1.6 3.5-4 3.2z" />
+  </svg>
+);
+const Bolt = (props: { className?: string }) => (
+  <svg viewBox="0 0 24 24" {...icon} {...props}>
+    <path d="M13 3L5 13.5h6L10 21l8-10.5h-6z" />
+  </svg>
+);
 /** The ornament on every other closed door: the look's own, or the three that take turns. */
 const LOOK_DECOS: Partial<Record<AdventLook, typeof DECOS>> = {
   gilded: [Sparkle],
@@ -191,6 +206,8 @@ const LOOK_DECOS: Partial<Record<AdventLook, typeof DECOS>> = {
   hygge: [Candle],
   gingerbread: [Heart],
   market: [Twinkle],
+  riviera: [Olive],
+  neon: [Bolt],
 };
 const Gift = () => (
   <svg viewBox="0 0 24 24" {...icon}>

@@ -23,10 +23,11 @@ export const ADVENT_SPANS: Readonly<Partial<Record<number, "big" | "wide" | "tal
 
 /**
  * The calendar's looks: winter night unless the owner chooses another (`look`). Gilded, Winter wonderland (`frost`), Santa's workshop
- * (`workshop`), Hygge (`hygge`), Gingerbread (`gingerbread`) and Christmas market (`market`) set more than colours: their doors' shape, a
- * typeface (`ADVENT_LOOK_FONTS`), the ornament, what is in the air, the lights, the edge and the sound.
+ * (`workshop`), Hygge (`hygge`), Gingerbread (`gingerbread`), Christmas market (`market`), Riviera (`riviera`) and Electric (`neon`) set
+ * more than colours: their doors' shape, a typeface (`ADVENT_LOOK_FONTS`), the ornament, what is in the air, the lights, the edge and the
+ * sound.
  */
-export const ADVENT_LOOKS = ["night", "gilded", "frost", "workshop", "hygge", "gingerbread", "market", "candy", "paper", "theme"] as const;
+export const ADVENT_LOOKS = ["night", "gilded", "frost", "workshop", "hygge", "gingerbread", "market", "riviera", "neon", "candy", "paper", "theme"] as const;
 export type AdventLook = (typeof ADVENT_LOOKS)[number];
 
 /** One door as the page draws it: its day, where it sits, its finish (0 to 3, or the gold of the last) and how much room it takes. */

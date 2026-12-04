@@ -33,6 +33,8 @@ export const adventSettingsEn = {
     hygge: "Hygge",
     gingerbread: "Gingerbread",
     market: "Christmas market",
+    riviera: "Riviera",
+    neon: "Electric",
     candy: "Candy cane",
     paper: "Kraft paper",
     theme: "Your theme",

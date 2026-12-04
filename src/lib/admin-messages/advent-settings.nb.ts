@@ -29,6 +29,8 @@ export const adventSettingsNb: AdventSettingsMessages = {
     hygge: "Hygge",
     gingerbread: "Pepperkake",
     market: "Julemarked",
+    riviera: "Riviera",
+    neon: "Elektrisk",
     candy: "Polkagris",
     paper: "Kraftpapir",
     theme: "Temaet ditt",

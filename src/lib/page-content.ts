@@ -2019,7 +2019,7 @@ export type AdventBlock = PartBase & {
   /** The first day, `YYYY-MM-DD`; none: 1 December of each year. */
   start?: string;
   inOrder?: true;
-  look?: "gilded" | "frost" | "workshop" | "hygge" | "gingerbread" | "market" | "candy" | "paper" | "theme";
+  look?: "gilded" | "frost" | "workshop" | "hygge" | "gingerbread" | "market" | "riviera" | "neon" | "candy" | "paper" | "theme";
   snow?: false;
   sound?: false;
 };
@@ -2615,6 +2615,8 @@ export const ADVENT_LOOK_FONTS: Partial<Record<NonNullable<AdventBlock["look"]>,
   hygge: "Jost",
   gingerbread: "Fredoka",
   market: "Bree Serif",
+  riviera: "Fraunces",
+  neon: "Unbounded",
 };
 
 /** The Google Fonts families a row, column or block uses (D59): its typography's, at every size and for every kind of text (D179). */

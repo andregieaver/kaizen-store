@@ -1737,7 +1737,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   typeface is listed in it by hand. A new look adds its tokens, its swatch in `AdventFields` and its name in `advent-settings.{en,nb}.ts`;
   `advent.test.ts` holds each look to its own block of tokens.
 - What a shopper opened is kept in their browser only (`kf-advent:*`), never on the server; the bell is off until the shopper turns it on,
-  and the owner can take it away (`sound: false`). Reduced motion stills the snow, the creak, the sparks and the swing. Words reach the
+  and the owner can take it away (`sound: false`). Reduced motion stills the snow, the creak, the sparks, the swing and each look's own
+  motion (`!important`, which a look's rule cannot outrank). Words reach the
   island as plain strings in the page's language (`AdventWords`), so it carries no language's whole text.
 - The shopper's words are not in `t()`: `adventText()` reads them only where a calendar is drawn (hand-written in en, nb, sv and da,
   another language's from its AI translation, key by key: `ui:advent.*`, kept in `fullCatalog()` and `ui-text-read.ts`). The builder

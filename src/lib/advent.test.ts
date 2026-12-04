@@ -94,7 +94,7 @@ describe("the calendar in the page model", () => {
     const campaign = "2b8e7f61-6a4d-4f0e-8c3a-7d9e1b2c3d44";
     const filled = { ...block, doors: block.doors.map((door, i) => (i === 4 ? { productId: product, campaignId: campaign } : door)), look: "candy", start: "2026-11-28", inOrder: true };
     expect(pageBlockSchema.safeParse(filled).success).toBe(true);
-    expect(pageBlockSchema.safeParse({ ...block, look: "neon" }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, look: "disco" }).success).toBe(false);
     for (const look of ADVENT_LOOKS.filter((look) => look !== "night")) expect(pageBlockSchema.safeParse({ ...block, look }).success, look).toBe(true);
     expect(pageBlockSchema.safeParse({ ...block, start: "28 November" }).success).toBe(false);
   });
@@ -113,6 +113,8 @@ describe("the calendar's looks", () => {
     expect(blockFonts({ ...block, look: "hygge" } as PageBlock)).toEqual(["Jost"]);
     expect(blockFonts({ ...block, look: "gingerbread" } as PageBlock)).toEqual(["Fredoka"]);
     expect(blockFonts({ ...block, look: "market" } as PageBlock)).toEqual(["Bree Serif"]);
+    expect(blockFonts({ ...block, look: "riviera" } as PageBlock)).toEqual(["Fraunces"]);
+    expect(blockFonts({ ...block, look: "neon" } as PageBlock)).toEqual(["Unbounded"]);
     expect(blockFonts({ ...block, look: "candy" } as PageBlock)).toEqual([]);
     expect(blockFonts(block)).toEqual([]);
     const families = new Set((catalogue as [string, ...unknown[]][]).map(([family]) => family));
@@ -142,5 +144,9 @@ describe("the calendar's stylesheet", () => {
       for (const part of selector.split(",")) expect(part.trim(), selector).toMatch(/^\.kfa/);
     }
     expect(ADVENT_CSS).toContain("prefers-reduced-motion:reduce");
+    // A look's own motion (gold dust, sprinkles, glints, confetti) is drawn by a rule that outranks `.kfa-snow`, so the stilling wins by
+    // `!important`, never by order.
+    const still = ADVENT_CSS.slice(ADVENT_CSS.indexOf("prefers-reduced-motion:reduce"));
+    expect(still).toMatch(/^[^}]*\.kfa-snow[^{]*\{animation:none!important\}/);
   });
 });
