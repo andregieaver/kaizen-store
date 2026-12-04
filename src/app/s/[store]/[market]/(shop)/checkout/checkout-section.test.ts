@@ -48,8 +48,10 @@ vi.mock("@/server/orders", () => ({ getOrder: (...a: unknown[]) => getOrder(...a
 vi.mock("@/server/cart-reminders", () => ({ cartRemindersOn: async () => false, checkoutOptedOut: async () => false }));
 vi.mock("@/server/sms", () => ({ smsOffered: async () => false }));
 vi.mock("@/server/customers", () => ({ getCustomer: async () => null }));
-vi.mock("@/server/discounts", () => ({ orderCodeOutcomes: async () => null }));
-vi.mock("@/server/gift-card-cart", () => ({ checkoutGiftCards: async () => [] }));
+const orderCodeOutcomes = vi.fn(async (): Promise<null> => null);
+vi.mock("@/server/discounts", () => ({ orderCodeOutcomes: () => orderCodeOutcomes() }));
+const checkoutGiftCards = vi.fn(async (): Promise<unknown[]> => []);
+vi.mock("@/server/gift-card-cart", () => ({ checkoutGiftCards: () => checkoutGiftCards() }));
 vi.mock("@/components/gift-card-form", () => ({ GiftCardForm: () => null }));
 const stripeNow = vi.hoisted(() => ({ key: null as string | null }));
 vi.mock("@/server/stripe", () => ({ platformPublishableKey: () => stripeNow.key }));
@@ -273,6 +275,48 @@ describe("the checkout's reads of the cart summary (bloat review step 0.22)", ()
     render.resets.forEach((reset) => reset());
     renderToString(await Checkout({ store, market }));
     expect(summaryWork).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the checkout's reads run together (code review FF4)", () => {
+  /** A read held open until `release()`, to see what else has started while it waits. */
+  const held = <T,>(value: T) => {
+    let release = () => {};
+    const promise = new Promise<T>((resolve) => (release = () => resolve(value)));
+    return { promise, release: () => release() };
+  };
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("asks for the gift cards and the credits while the order is still being read", async () => {
+    const orderRead = held(order());
+    getOrder.mockReturnValueOnce(orderRead.promise);
+    const page = Checkout({ store, market });
+    try {
+      await tick();
+      expect(checkoutGiftCards).toHaveBeenCalledTimes(1);
+      expect(summaryWork).toHaveBeenCalled();
+    } finally {
+      orderRead.release();
+    }
+    expect(renderToString(await page)).toContain("Tea");
+  });
+
+  it("starts the delivery choice and the payment form while the codes are still being read", async () => {
+    deliveryNow.options = { postalCode: null, options: [{ id: "flat" }] };
+    getOrder.mockResolvedValue(order({ ships: true, shippingMinor: 9900 }));
+    const codesRead = held(null);
+    orderCodeOutcomes.mockReturnValueOnce(codesRead.promise);
+    const delivery = vi.spyOn(await import("@/server/delivery-choice"), "deliveryView");
+    const page = Checkout({ store, market });
+    try {
+      await tick();
+      expect(orderCodeOutcomes).toHaveBeenCalledTimes(1);
+      expect(delivery).toHaveBeenCalledTimes(1);
+    } finally {
+      codesRead.release();
+      delivery.mockRestore();
+    }
+    expect(renderToString(await page)).toContain("DELIVERY-CHOICE");
   });
 });
 
