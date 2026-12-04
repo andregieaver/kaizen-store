@@ -221,6 +221,8 @@ ${TYPED}{font-family:var(--kfa-font);font-weight:var(--kfa-weight)}
 .kfa[data-look=market] .kfa-rv::backdrop{background:rgba(20,12,22,.76)}
 .kfa[data-look=gilded] .kfa-rv{border-radius:4px}
 .kfa[data-look=gilded] .kfa-rvpic{border-radius:3px}
+.kfa[data-look=market] .kfa-rv{border-radius:8px}
+.kfa[data-look=market] .kfa-rvpic{border-radius:6px}
 .kfa-art .kfa-burst i{animation-duration:1.6s;animation-iteration-count:infinite}
 .kfa-art .kfa-burst i:nth-child(3n){animation-delay:.5s}.kfa-art .kfa-burst i:nth-child(3n+1){animation-delay:1s}
 .kfa-rvpic{position:relative;display:block;width:min(240px,70%);aspect-ratio:1;border-radius:32px;object-fit:cover;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.35)}

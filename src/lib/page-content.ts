@@ -3976,7 +3976,8 @@ const adventBlock = z.object({
   text: z.string().trim().max(ADVENT_TEXT_MAX, `Keep the calendar's words under ${ADVENT_TEXT_MAX} characters.`).default(""),
   start: z.iso.date("Choose the calendar's first day.").optional(),
   inOrder: z.literal(true).optional(),
-  look: z.enum(["gilded", "frost", "workshop", "hygge", "gingerbread", "market", "candy", "paper", "theme"]).optional(),
+  // The looks with their own typeface come from ADVENT_LOOK_FONTS, so a new one is named once (D929).
+  look: z.enum([...(Object.keys(ADVENT_LOOK_FONTS) as NonNullable<AdventBlock["look"]>[]), "candy", "paper", "theme"]).optional(),
   snow: z.literal(false).optional(),
   sound: z.literal(false).optional(),
   ...partBase,
