@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import { ADVENT_CSS } from "./advent-css";
-import { ADVENT_DAYS, ADVENT_LAYOUTS, ADVENT_LOOKS, ADVENT_MIXED, ADVENT_PARTS, ADVENT_SPANS, dayPriceMinor, daysUntil, doorPlaces, doorShows, doorState } from "./advent";
+import {
+  ADVENT_DAYS,
+  ADVENT_IN_VIEW,
+  ADVENT_LAYOUTS,
+  ADVENT_LOOKS,
+  ADVENT_MIXED,
+  ADVENT_PARTS,
+  ADVENT_SPANS,
+  dayPriceMinor,
+  daysUntil,
+  doorPlaces,
+  doorShows,
+  doorState,
+  flowSides,
+  rowDoors,
+} from "./advent";
 import { adventDay, adventStart, doorDate } from "./advent-days";
 import catalogue from "./fonts/google-fonts.json";
 import { ADVENT_LOOK_FONTS, blockFonts, pageBlockSchema, type PageBlock } from "./page-content";
@@ -119,6 +134,26 @@ describe("the calendar in the page model", () => {
     for (const part of ADVENT_PARTS) expect(pageBlockSchema.safeParse({ ...block, hide: [part] }).success, part).toBe(true);
     expect(pageBlockSchema.safeParse({ ...block, hide: ["doors"] }).success).toBe(false);
   });
+
+  it("starts a coverflow or a carousel at door 1 or today's, and shows the doors the owner chose, whole numbers only (D931)", () => {
+    const block = newBlock("advent", nextId);
+    if (block.type !== "advent") throw new Error("not a calendar");
+    expect(pageBlockSchema.safeParse({ ...block, layout: "coverflow", from: 1 }).success).toBe(true);
+    expect(pageBlockSchema.safeParse({ ...block, from: 2 }).success).toBe(false);
+    for (const layout of ["coverflow", "carousel"] as const) {
+      for (const inView of ADVENT_IN_VIEW[layout].filter(Boolean)) expect(pageBlockSchema.safeParse({ ...block, layout, inView }).success, `${layout} ${inView}`).toBe(true);
+    }
+    for (const inView of [0, 2, 10, 4.5, "5"]) expect(pageBlockSchema.safeParse({ ...block, layout: "carousel", inView }).success, String(inView)).toBe(false);
+  });
+
+  it("counts a coverflow's doors either side and a carousel's doors in view from the one number, within each layout's own (D931)", () => {
+    expect(flowSides(undefined)).toBe(3);
+    expect(ADVENT_IN_VIEW.coverflow.map((inView) => 2 * flowSides(inView) + 1)).toEqual([...ADVENT_IN_VIEW.coverflow]);
+    expect([3, 4, 6, 8].map(flowSides)).toEqual([2, 2, 2, 3]);
+    expect(rowDoors(undefined)).toBeNull();
+    expect(ADVENT_IN_VIEW.carousel.filter(Boolean).map(rowDoors)).toEqual([3, 4, 5]);
+    expect([7, 9].map(rowDoors)).toEqual([5, 5]);
+  });
 });
 
 describe("the calendar's looks", () => {
@@ -177,5 +212,11 @@ describe("the calendar's stylesheet", () => {
     expect(ADVENT_CSS).toMatch(/\.kfa-cf\{--kfa-cf-w:[^;]+;--kfa-cf-x:/);
     expect(ADVENT_CSS).toMatch(/\.kfa-car\{[^}]*overflow-x:auto[^}]*scroll-snap-type:x mandatory/);
     expect(ADVENT_CSS).toContain(".kfa-car .kfa-slot{flex:none;");
+  });
+
+  it("fills a carousel's width with the doors in view, whole and snapped to their start, three at most on a phone (D931)", () => {
+    expect(ADVENT_CSS).toContain(".kfa-car[data-n] .kfa-slot{width:calc((100% - (var(--kfa-n) - 1)*var(--kfa-g))/var(--kfa-n));scroll-snap-align:start}");
+    const phone = ADVENT_CSS.slice(ADVENT_CSS.indexOf("@container (max-width:640px)"));
+    expect(phone.slice(0, phone.indexOf("\n}"))).toContain(".kfa-car[data-n]{--kfa-n:min(var(--kfa-v),3)}");
   });
 });

@@ -13,6 +13,7 @@ import { ADVENT_LOOK_FONTS } from "@/lib/page-content";
  * doors that open at once (`!important`, so no look's own motion outranks it). The layouts (D930): the grid, a coverflow (`.kfa-cf`: the island
  * places each door, its steps and size set here by the container's width; it glides only once the shopper has moved it, never with less
  * motion) and a carousel (`.kfa-car`: a row the browser scrolls and snaps, its arrows gone on a phone's width, where a swipe moves it).
+ * A carousel with a number of doors in view (`data-n`, its number in `--kfa-v`, D931) sizes them to fill its width, three at most on a phone.
  */
 const TYPED = Object.keys(ADVENT_LOOK_FONTS)
   .map((look) => `.kfa[data-look=${look}] :is(.kfa-title,.kfa-num,.kfa-now,.kfa-rvh,.kfa-pbig b)`)
@@ -295,9 +296,11 @@ ${TYPED}{font-family:var(--kfa-font);font-weight:var(--kfa-weight)}
 .kfa-cf .kfa-pic{height:min(56%,170px)}.kfa-car .kfa-pic{height:min(52%,120px)}
 .kfa-cf .kfa-name{font-size:16px}
 .kfa-carbox{position:relative}
-.kfa-car{display:flex;gap:clamp(10px,1.4cqi,16px);margin:0 calc(-1*clamp(16px,3cqi,32px));padding:14px clamp(16px,3cqi,32px) 8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:clamp(16px,3cqi,32px);scrollbar-width:none}
+.kfa-car{--kfa-g:clamp(10px,1.4cqi,16px);display:flex;gap:var(--kfa-g);margin:0 calc(-1*clamp(16px,3cqi,32px));padding:14px clamp(16px,3cqi,32px) 8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:clamp(16px,3cqi,32px);scrollbar-width:none}
 .kfa-car::-webkit-scrollbar{display:none}
 .kfa-car .kfa-slot{flex:none;width:clamp(148px,20cqi,196px);aspect-ratio:4/5;scroll-snap-align:center}
+.kfa-car[data-n]{--kfa-n:var(--kfa-v)}
+.kfa-car[data-n] .kfa-slot{width:calc((100% - (var(--kfa-n) - 1)*var(--kfa-g))/var(--kfa-n));scroll-snap-align:start}
 .kfa-arrow{display:flex;flex:none;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border:1.5px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:50%;background:transparent;color:inherit;cursor:pointer}
 .kfa-arrow:disabled{opacity:.35;cursor:default}
 .kfa-arrow:focus-visible{outline:3px solid currentColor;outline-offset:3px}
@@ -322,6 +325,7 @@ ${TYPED}{font-family:var(--kfa-font);font-weight:var(--kfa-weight)}
 .kfa-prog{flex-basis:100%}
 .kfa-tag{right:-4px}
 .kfa-carbox>.kfa-arrow{display:none}
+.kfa-car[data-n]{--kfa-n:min(var(--kfa-v),3)}
 .kfa-nav{gap:10px}.kfa-navcap{font-size:14px}
 .kfa-pips{gap:3px}.kfa-pip{width:4px;height:4px}.kfa-pip[data-at]{width:8px;height:8px}
 }

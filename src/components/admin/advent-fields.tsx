@@ -9,7 +9,10 @@ import {
   ADVENT_LOOKS,
   ADVENT_PARTS,
   ADVENT_PERCENT_MAX,
+  ADVENT_IN_VIEW,
   doorPlaces,
+  flowSides,
+  rowDoors,
   type AdventLayout,
   type AdventLook,
   type AdventPart,
@@ -131,7 +134,8 @@ const labelStart = (block: AdventBlock) => block.start ?? "2001-12-01";
 /**
  * A Christmas calendar's settings (D928). For Homer: a product behind each door (or *Fill the empty doors* at once), a day price per door,
  * the layout and what shows around the doors (D930: each part a tick, *Just the calendar* all at once), the heading and words while they
- * show, and the look. For Lisa, under *Customise*: the first day, the grid's doors in number order, the snow and the bell.
+ * show, and the look. For Lisa, under *Customise*: the first day, the grid's doors in number order or where a coverflow or a carousel starts
+ * and how many doors it shows (D931), the snow and the bell.
  * The products, each door's day price and the settings' words come from the store (`actions.choices`, so the builder's first load carries
  * only the canvas's few words); day prices are saved as the store's campaigns at once (`actions.prices`, `marketing:write`) and their
  * campaigns written into the calendar, which is saved with the page.
@@ -231,6 +235,8 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
   const allOff = ADVENT_PARTS.every((part) => hidden.includes(part));
   const filled = block.doors.filter((door) => door.productId).length;
   const setHidden = (parts: readonly AdventPart[]) => onChange({ hide: parts.length ? ADVENT_PARTS.filter((part) => parts.includes(part)) : undefined });
+  // How many doors show at once (D931): a coverflow's middle door with those either side, a carousel's count or 0, as many as fit.
+  const inView = (value: number | undefined) => (layout === "coverflow" ? 2 * flowSides(value) + 1 : (rowDoors(value) ?? 0));
 
   return (
     <div className="flex flex-col gap-5">
@@ -331,7 +337,8 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
         hint={w.layoutHints[layout]}
         options={ADVENT_LAYOUTS.map((value) => ({ value, label: w.layouts[value], picture: <LayoutPicture layout={value} look={look} /> }))}
         value={layout}
-        onChange={(value) => onChange({ layout: value === "grid" ? undefined : value })}
+        // A number of doors in view belongs to one layout (seven in a coverflow is no carousel's), so it goes with a change.
+        onChange={(value) => onChange({ layout: value === "grid" ? undefined : value, inView: undefined })}
       />
       <fieldset className="flex flex-col gap-3">
         <legend className="float-left mb-2 w-full text-sm font-medium">{w.show}</legend>
@@ -379,6 +386,23 @@ export function AdventFields({ block, actions, onChange }: { block: AdventBlock;
               />
             )}
           </Field>
+          {layout !== "grid" && (
+            <>
+              <Choices
+                legend={w.from}
+                options={(["today", "first"] as const).map((value) => ({ value, label: w.froms[value] }))}
+                value={block.from ? "first" : "today"}
+                onChange={(value) => onChange({ from: value === "first" ? 1 : undefined })}
+              />
+              <Choices
+                legend={w.inView}
+                hint={layout === "carousel" ? w.inViewHint : undefined}
+                options={ADVENT_IN_VIEW[layout].map((count) => ({ value: String(count), label: count ? String(count) : w.inViewFit }))}
+                value={String(inView(block.inView))}
+                onChange={(value) => onChange({ inView: Number(value) === inView(undefined) ? undefined : Number(value) })}
+              />
+            </>
+          )}
           {layout === "grid" && (
             <Check label={w.inOrder} hint={w.inOrderHint} checked={block.inOrder === true} onChange={(on) => onChange({ inOrder: on ? true : undefined })} />
           )}
@@ -436,6 +460,12 @@ export function AdventStandIn({ block }: { block: AdventBlock }) {
   const filled = block.doors.filter((door) => door.productId).length;
   const priced = block.doors.filter((door) => door.productId && door.campaignId).length;
   const layout = block.layout ?? "grid";
+  // Where the layouts start (D931): a coverflow's middle door with all its neighbours either side, or door 1; a carousel with a count of
+  // doors in view so that door 4 (standing for today's) sits in their middle, or at door 1.
+  const sides = flowSides(block.inView);
+  const middle = block.from ? 1 : 1 + sides;
+  const count = rowDoors(block.inView);
+  const first = block.from || !count ? 1 : Math.max(1, 4 - Math.floor((count - 1) / 2));
   const face = (place: DoorPlace, style: CSSProperties, className = "") => {
     const door = block.doors[place.day - 1];
     return (
@@ -477,11 +507,13 @@ export function AdventStandIn({ block }: { block: AdventBlock }) {
       ) : layout === "coverflow" ? (
         <ol className="relative h-32 overflow-hidden" style={{ perspective: 700 }}>
           {doorPlaces(true, true)
-            .filter((place) => place.day <= 7)
+            .filter((place) => Math.abs(place.day - middle) <= sides)
             .map((place) => {
-              const offset = place.day - 4;
+              const offset = place.day - middle;
               const away = Math.abs(offset);
               const side = Math.sign(offset);
+              // The outermost doors as far out and as deep whatever their number, as on the page (D931).
+              const step = away ? (away - 1) * (80 / (sides - 1)) : 0;
               return face(
                 place,
                 {
@@ -491,8 +523,8 @@ export function AdventStandIn({ block }: { block: AdventBlock }) {
                   width: 84,
                   height: 105,
                   zIndex: 10 - away,
-                  opacity: away === 3 ? 0.5 : 1,
-                  transform: `translateX(calc(-50% + ${side * [0, 70, 110, 150][away]}px)) translateZ(${-[0, 60, 100, 140][away]}px) rotateY(${-side * (away ? 50 : 0)}deg)`,
+                  opacity: away === sides ? 0.5 : 1,
+                  transform: `translateX(calc(-50% + ${side * (away ? 70 + step : 0)}px)) translateZ(${away ? -(60 + step) : 0}px) rotateY(${-side * (away ? 50 : 0)}deg)`,
                 },
                 away === 0 ? "text-2xl" : "",
               );
@@ -501,8 +533,8 @@ export function AdventStandIn({ block }: { block: AdventBlock }) {
       ) : (
         <ol className="flex gap-1.5 overflow-hidden">
           {doorPlaces(true, true)
-            .filter((place) => place.day <= 10)
-            .map((place) => face(place, { flex: "none", width: 64, height: 80 }))}
+            .filter((place) => place.day >= first && place.day < first + (count ?? 10))
+            .map((place) => face(place, count ? { flex: "1 1 0", height: 80 } : { flex: "none", width: 64, height: 80 }))}
         </ol>
       )}
     </div>

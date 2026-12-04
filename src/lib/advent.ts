@@ -45,6 +45,18 @@ export type AdventLayout = (typeof ADVENT_LAYOUTS)[number];
 export const ADVENT_PARTS = ["words", "progress", "buttons", "note"] as const;
 export type AdventPart = (typeof ADVENT_PARTS)[number];
 
+/**
+ * How many doors a coverflow or a carousel can show at once (`inView`, D931): a coverflow today's door with two, three or four either side
+ * (seven unless set); a carousel as many as fit (0, unless set), or three to five, at most three on a phone.
+ */
+export const ADVENT_IN_VIEW = { coverflow: [5, 7, 9], carousel: [0, 3, 4, 5] } as const;
+
+/** The doors either side of a coverflow's middle one for `inView` (two to four, three unless set). */
+export const flowSides = (inView: number | undefined): number => (inView ? Math.min(4, Math.max(2, Math.floor((inView - 1) / 2))) : 3);
+
+/** The doors a carousel shows at once for `inView` (three to five), or null: as many as fit. */
+export const rowDoors = (inView: number | undefined): number | null => (inView ? Math.min(5, Math.max(3, inView)) : null);
+
 /** One door as the page draws it: its day, where it sits, its finish (0 to 3, or the gold of the last) and how much room it takes. */
 export type DoorPlace = { day: number; span: "big" | "wide" | "tall" | null; finish: 0 | 1 | 2 | 3 | "gold" };
 

@@ -81,6 +81,8 @@ export async function AdventSection({ block, place }: { block: AdventBlock; plac
         places={doorPlaces(block.inOrder === true, block.layout !== undefined)}
         layout={block.layout ?? "grid"}
         hide={block.hide ?? []}
+        from={block.from}
+        inView={block.inView}
         dates={dates}
         look={block.look ?? "night"}
         snow={block.snow !== false}

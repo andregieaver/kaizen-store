@@ -2027,6 +2027,10 @@ export type AdventBlock = PartBase & {
   layout?: "coverflow" | "carousel";
   /** The parts the owner turned off (`ADVENT_PARTS`), down to the doors alone; none: all of them show. */
   hide?: ("words" | "progress" | "buttons" | "note")[];
+  /** A coverflow or a carousel starts at door 1 (D931); none: at today's door. */
+  from?: 1;
+  /** How many doors a coverflow or a carousel shows at once (`ADVENT_IN_VIEW`, D931); none: seven, or as many as fit. */
+  inView?: number;
 };
 
 /** One of the animated stats' figures (D561): the owner's own number, with words before and after it and a label under it. */
@@ -3041,6 +3045,9 @@ export const customGridItemSchema = z.object({
     .default([]),
 });
 
+// A block's button text, written once for the five blocks that have one (D931: the site's chunks carry it once).
+const buttonText = z.string().trim().max(BUTTON_LABEL_MAX, `Keep the button's text under ${BUTTON_LABEL_MAX} characters.`).default("");
+
 const contentGridBlock = z
   .object({
   id: itemId,
@@ -3085,7 +3092,7 @@ const contentGridBlock = z
     price: z.boolean(),
     button: z.boolean(),
   }),
-  buttonLabel: z.string().trim().max(BUTTON_LABEL_MAX, `Keep the button's text under ${BUTTON_LABEL_MAX} characters.`).default(""),
+  buttonLabel: buttonText,
   emptyText: z.string().trim().max(300, "Keep the text for an empty grid under 300 characters.").default(""),
   filters: z.boolean().optional(),
   shopTiles: z
@@ -3279,7 +3286,7 @@ const plansBlock = z.object({
   highlightId: z.uuid().optional(),
   categoryId: z.uuid().optional(),
   comparison: z.boolean().optional(),
-  buttonLabel: z.string().trim().max(BUTTON_LABEL_MAX, `Keep the button's text under ${BUTTON_LABEL_MAX} characters.`).default(""),
+  buttonLabel: buttonText,
   buttonHref: z
     .string()
     .trim()
@@ -3299,7 +3306,7 @@ const extensionsBlock = z.object({
   comparison: z.boolean().optional(),
   bundles: z.boolean().optional(),
   hide: z.array(z.string().trim().min(1).max(64)).max(40).optional(),
-  buttonLabel: z.string().trim().max(BUTTON_LABEL_MAX, `Keep the button's text under ${BUTTON_LABEL_MAX} characters.`).default(""),
+  buttonLabel: buttonText,
   buttonHref: z
     .string()
     .trim()
@@ -3316,7 +3323,7 @@ const domainSearchBlock = z.object({
   type: z.literal("domainSearch"),
   heading: z.string().trim().max(160, "Keep the line under 160 characters.").optional(),
   placeholder: z.string().trim().max(80, "Keep the placeholder under 80 characters.").optional(),
-  buttonLabel: z.string().trim().max(BUTTON_LABEL_MAX, `Keep the button's text under ${BUTTON_LABEL_MAX} characters.`).default(""),
+  buttonLabel: buttonText,
   tlds: z
     .array(
       z
@@ -3329,7 +3336,7 @@ const domainSearchBlock = z.object({
     .max(DOMAIN_SEARCH_TLDS_MAX, `At most ${DOMAIN_SEARCH_TLDS_MAX} endings.`)
     .optional(),
   currency: z.string().trim().regex(/^[A-Z]{3}$/, "Choose a currency such as NOK or EUR.").optional(),
-  ctaLabel: z.string().trim().max(BUTTON_LABEL_MAX, `Keep the button's text under ${BUTTON_LABEL_MAX} characters.`).default(""),
+  ctaLabel: buttonText,
   ctaHref: z
     .string()
     .trim()
@@ -3992,6 +3999,8 @@ const adventBlock = z.object({
   sound: z.literal(false).optional(),
   layout: z.enum(["coverflow", "carousel"]).optional(),
   hide: z.enum(["words", "progress", "buttons", "note"]).array().optional(),
+  from: z.literal(1).optional(),
+  inView: z.number().int().min(3).max(9).optional(),
   ...partBase,
 });
 

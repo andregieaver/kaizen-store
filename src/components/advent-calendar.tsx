@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import { ADVENT_DAYS, daysUntil, type AdventAnswer, type AdventDoorFact, type AdventLayout, type AdventLook, type AdventPart, type DoorPlace } from "@/lib/advent";
+import { ADVENT_DAYS, daysUntil, flowSides, rowDoors, type AdventAnswer, type AdventDoorFact, type AdventLayout, type AdventLook, type AdventPart, type DoorPlace } from "@/lib/advent";
 
 import { AddToCart, type AddToCartLabels } from "./add-to-cart";
 import { PolicyLink } from "./policy-link";
@@ -220,21 +220,29 @@ const Gift = () => (
   </svg>
 );
 
-/** A coverflow door's place (D930) `offset` doors from the middle one: across in steps (`--kfa-cf-x`), back and turned away; gone past three. */
-function flowPlace(offset: number) {
-  const away = Math.min(4, Math.abs(offset));
+/**
+ * A coverflow door's place (D930) `offset` doors from the middle one, with `sides` doors either side (D931, three unless the owner chose
+ * two or four): across in steps (`--kfa-cf-x`), back and turned away, the outermost as far out and as deep whatever their number, half
+ * seen; gone past them.
+ */
+function flowPlace(offset: number, sides: number) {
+  const away = Math.min(sides + 1, Math.abs(offset));
   const side = Math.sign(offset);
-  const across = away === 0 ? 0 : side * (1 + (away - 1) * 0.56);
+  const step = 1.12 / (sides - 1);
+  const across = away === 0 ? 0 : side * (1 + (away - 1) * step);
   return {
     side: away > 0,
-    far: away > 3,
+    far: away > sides,
     style: {
-      transform: `translateX(calc(-50% + ${across.toFixed(2)} * var(--kfa-cf-x))) translateZ(${away === 0 ? 0 : -(110 + (away - 1) * 70)}px) rotateY(${away === 0 ? 0 : -side * 50}deg)`,
+      transform: `translateX(calc(-50% + ${across.toFixed(2)} * var(--kfa-cf-x))) translateZ(${away === 0 ? 0 : Math.round(-110 - (away - 1) * 125 * step)}px) rotateY(${away === 0 ? 0 : -side * 50}deg)`,
       zIndex: 10 - away,
-      opacity: away > 3 ? 0 : away === 3 ? 0.5 : 1,
+      opacity: away > sides ? 0 : away === sides ? 0.5 : 1,
     },
   };
 }
+
+/** The room between a carousel's doors, in pixels. */
+const gapOf = (row: HTMLElement) => parseFloat(getComputedStyle(row).columnGap) || 0;
 
 /**
  * A Christmas calendar on a store's page (D928): 24 doors, one opening each day in the store's time zone. The page's HTML holds only the
@@ -246,6 +254,7 @@ function flowPlace(offset: number) {
  * is here: the arrows, a swipe, the arrow keys (Home and End) or a press on a side door bring another to the middle, and only the middle
  * door is a tab stop. The carousel is a row the browser scrolls (a swipe, the arrows, or the tab key reaching a door), today's door
  * brought to the middle once. Each part around the doors can be off (`hide`); without the words the heading stays for screen readers.
+ * Both start at today's door unless at door 1 (`from`), and show the doors `inView` sets (D931): a carousel's then fill its width, whole.
  */
 export function AdventCalendar({
   where,
@@ -255,6 +264,8 @@ export function AdventCalendar({
   look,
   layout = "grid",
   hide = [],
+  from,
+  inView,
   snow,
   sound,
   redraw = false,
@@ -265,6 +276,8 @@ export function AdventCalendar({
   places: DoorPlace[];
   layout?: AdventLayout;
   hide?: AdventPart[];
+  from?: 1;
+  inView?: number;
   /** Each door's day as the page writes it, door 1 first. */
   dates: string[];
   look: AdventLook;
@@ -311,11 +324,11 @@ export function AdventCalendar({
     (next: AdventAnswer | null) => {
       if (!next) return;
       setAnswer(next);
-      if (!placed.current) setCenter(Math.min(ADVENT_DAYS, Math.max(1, next.day)));
+      if (!placed.current && !from) setCenter(Math.min(ADVENT_DAYS, Math.max(1, next.day)));
       setKept(readKept(keptKey(store, block, next.start)));
       setBell(sound && readSound());
     },
-    [store, block, sound],
+    [store, block, sound, from],
   );
   const asking = useRef(false);
   const load = useCallback(() => {
@@ -387,20 +400,30 @@ export function AdventCalendar({
     };
   }, [layout, measure]);
 
-  /** Brings door `door` to the middle of the carousel's row. */
-  const centreRow = useCallback((door: number, behavior: ScrollBehavior) => {
-    const row = list.current;
-    const slot = row?.querySelector<HTMLElement>(`[data-door="${door}"]`)?.parentElement;
-    if (row && slot) row.scrollTo({ left: slot.offsetLeft - (row.clientWidth - slot.offsetWidth) / 2, behavior });
-  }, []);
+  // The doors a carousel shows at once, when the owner chose (D931): its row then snaps to whole doors.
+  const count = layout === "carousel" ? rowDoors(inView) : null;
+  /** Brings door `door` to the middle of the carousel's row; with a `count`, to the middle of the whole doors in view (second of four). */
+  const centreRow = useCallback(
+    (door: number, behavior: ScrollBehavior) => {
+      const row = list.current;
+      const slot = (n: number) => row?.querySelector<HTMLElement>(`[data-door="${n}"]`)?.parentElement;
+      const one = slot(door);
+      if (!row || !one) return;
+      if (!count) return row.scrollTo({ left: one.offsetLeft - (row.clientWidth - one.offsetWidth) / 2, behavior });
+      const pad = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      const shown = Math.round((row.clientWidth - 2 * pad + gapOf(row)) / (one.offsetWidth + gapOf(row)));
+      row.scrollTo({ left: (slot(Math.max(1, door - Math.floor((shown - 1) / 2))) ?? one).offsetLeft - pad, behavior });
+    },
+    [count],
+  );
 
-  // Once the answer is here, the carousel opens on today's door (the coverflow's middle door is set as the answer is taken in).
+  // Once the answer is here, the carousel opens on today's door unless it starts at door 1 (the coverflow's is set as the answer comes).
   const firstDay = answer ? Math.min(ADVENT_DAYS, Math.max(1, answer.day)) : null;
   useEffect(() => {
     if (firstDay === null || placed.current) return;
     placed.current = true;
-    if (layout === "carousel") centreRow(firstDay, "auto");
-  }, [firstDay, layout, centreRow]);
+    if (layout === "carousel" && !from) centreRow(firstDay, "auto");
+  }, [firstDay, layout, centreRow, from]);
 
   /** Brings door `door` to the coverflow's middle; with `focus`, the focus goes with it. */
   function go(door: number, focus = false) {
@@ -504,7 +527,14 @@ export function AdventCalendar({
       <path d={back ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
     </svg>
   );
-  const scroll = (by: number) => list.current?.scrollBy({ left: by * list.current.clientWidth * 0.8, behavior: still() ? "auto" : "smooth" });
+  // A carousel's arrow moves it most of a view, or a whole view of doors when the owner chose how many show (D931).
+  const scroll = (by: number) => {
+    const row = list.current;
+    if (!row) return;
+    const page = count ? row.clientWidth - 2 * (parseFloat(getComputedStyle(row).paddingLeft) || 0) + gapOf(row) : row.clientWidth * 0.8;
+    row.scrollBy({ left: by * page, behavior: still() ? "auto" : "smooth" });
+  };
+  const sides = flowSides(inView);
 
   return (
     <section className="kfa" data-look={look} data-kfa-block={block} aria-labelledby={titleId}>
@@ -597,6 +627,8 @@ export function AdventCalendar({
               ref={list}
               className={flow ? "kfa-cf" : layout === "carousel" ? "kfa-car" : "kfa-grid"}
               data-glide={flow && glide ? "" : undefined}
+              data-n={count ?? undefined}
+              style={count ? ({ "--kfa-v": count } as CSSProperties) : undefined}
               onScroll={layout === "carousel" ? measure : undefined}
               onKeyDown={
                 flow
@@ -635,7 +667,7 @@ export function AdventCalendar({
                 // Today's door holds its product behind the closed face too, so the picture is there when the door swings.
                 const held = state === "open" || state === "today" ? fact(door) : undefined;
                 const Deco = decos[door % decos.length];
-                const spot = flow ? flowPlace(door - center) : null;
+                const spot = flow ? flowPlace(door - center, sides) : null;
                 return (
                   <li
                     key={door}
