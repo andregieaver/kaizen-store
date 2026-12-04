@@ -107,8 +107,8 @@ function clock(ms: number): string {
 
 /**
  * The look's sound, played in the browser (no sound file to fetch): a little bell's three notes, each a few partials that ring out;
- * Gilded's and Hygge's softer, lower chime; Winter wonderland's sleigh bells, a shake of small bright tings close together. Santa's
- * workshop keeps the bell.
+ * Gilded's and Hygge's softer, lower chime; Winter wonderland's and the Christmas market's sleigh bells, a shake of small bright tings
+ * close together. Santa's workshop and Gingerbread keep the bell.
  */
 function ring(context: AudioContext, look: AdventLook) {
   const start = context.currentTime + 0.02;
@@ -126,7 +126,7 @@ function ring(context: AudioContext, look: AdventLook) {
       tone.stop(at + length + tail + 0.1);
     }
   };
-  if (look === "frost") {
+  if (look === "frost" || look === "market") {
     for (let i = 0; i < 14; i++) strike(2600 + ((i * 397) % 1300), start + i * 0.055 + (i % 3) * 0.012, [[1, 0.05], [1.51, 0.03], [2.37, 0.015]], 0.16, 0.04);
     return;
   }
@@ -173,8 +173,25 @@ const Candle = (props: { className?: string }) => (
     <path d="M9.5 11h5v10h-5zM12 11V9M12 3.5c1.6 1.8 1.6 3.4 0 5-1.6-1.6-1.6-3.2 0-5z" />
   </svg>
 );
+const Heart = (props: { className?: string }) => (
+  <svg viewBox="0 0 24 24" {...icon} {...props}>
+    <path d="M12 20s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.4C19 15.7 12 20 12 20z" />
+  </svg>
+);
+const Twinkle = (props: { className?: string }) => (
+  <svg viewBox="0 0 24 24" {...icon} {...props}>
+    <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" />
+  </svg>
+);
 /** The ornament on every other closed door: the look's own, or the three that take turns. */
-const LOOK_DECOS: Partial<Record<AdventLook, typeof DECOS>> = { gilded: [Sparkle], frost: [DECOS[1]], workshop: [Present], hygge: [Candle] };
+const LOOK_DECOS: Partial<Record<AdventLook, typeof DECOS>> = {
+  gilded: [Sparkle],
+  frost: [DECOS[1]],
+  workshop: [Present],
+  hygge: [Candle],
+  gingerbread: [Heart],
+  market: [Twinkle],
+};
 const Gift = () => (
   <svg viewBox="0 0 24 24" {...icon}>
     <rect x="4" y="9.5" width="16" height="10.5" rx="1.5" />

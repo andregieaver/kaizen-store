@@ -111,6 +111,8 @@ describe("the calendar's looks", () => {
     expect(blockFonts({ ...block, look: "frost" } as PageBlock)).toEqual(["Josefin Sans"]);
     expect(blockFonts({ ...block, look: "workshop" } as PageBlock)).toEqual(["Alfa Slab One"]);
     expect(blockFonts({ ...block, look: "hygge" } as PageBlock)).toEqual(["Jost"]);
+    expect(blockFonts({ ...block, look: "gingerbread" } as PageBlock)).toEqual(["Fredoka"]);
+    expect(blockFonts({ ...block, look: "market" } as PageBlock)).toEqual(["Bree Serif"]);
     expect(blockFonts({ ...block, look: "candy" } as PageBlock)).toEqual([]);
     expect(blockFonts(block)).toEqual([]);
     const families = new Set((catalogue as [string, ...unknown[]][]).map(([family]) => family));

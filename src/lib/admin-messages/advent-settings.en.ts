@@ -31,6 +31,8 @@ export const adventSettingsEn = {
     frost: "Winter wonderland",
     workshop: "Santa's workshop",
     hygge: "Hygge",
+    gingerbread: "Gingerbread",
+    market: "Christmas market",
     candy: "Candy cane",
     paper: "Kraft paper",
     theme: "Your theme",

@@ -2019,7 +2019,7 @@ export type AdventBlock = PartBase & {
   /** The first day, `YYYY-MM-DD`; none: 1 December of each year. */
   start?: string;
   inOrder?: true;
-  look?: "gilded" | "frost" | "workshop" | "hygge" | "candy" | "paper" | "theme";
+  look?: "gilded" | "frost" | "workshop" | "hygge" | "gingerbread" | "market" | "candy" | "paper" | "theme";
   snow?: false;
   sound?: false;
 };
@@ -2613,6 +2613,8 @@ export const ADVENT_LOOK_FONTS: Partial<Record<NonNullable<AdventBlock["look"]>,
   frost: "Josefin Sans",
   workshop: "Alfa Slab One",
   hygge: "Jost",
+  gingerbread: "Fredoka",
+  market: "Bree Serif",
 };
 
 /** The Google Fonts families a row, column or block uses (D59): its typography's, at every size and for every kind of text (D179). */
@@ -3974,7 +3976,7 @@ const adventBlock = z.object({
   text: z.string().trim().max(ADVENT_TEXT_MAX, `Keep the calendar's words under ${ADVENT_TEXT_MAX} characters.`).default(""),
   start: z.iso.date("Choose the calendar's first day.").optional(),
   inOrder: z.literal(true).optional(),
-  look: z.enum(["gilded", "frost", "workshop", "hygge", "candy", "paper", "theme"]).optional(),
+  look: z.enum(["gilded", "frost", "workshop", "hygge", "gingerbread", "market", "candy", "paper", "theme"]).optional(),
   snow: z.literal(false).optional(),
   sound: z.literal(false).optional(),
   ...partBase,
