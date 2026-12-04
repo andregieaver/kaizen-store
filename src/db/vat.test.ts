@@ -383,9 +383,17 @@ describe("a rate's history", () => {
 describe("shipping VAT rules", () => {
   it("is the standard rule in every country and ignores an unverified rule", async () => {
     expect(await scalar("select count(*)::int from commerce.shipping_vat_rules")).toBe(28);
-    expect(await scalar("select count(*)::int from commerce.shipping_vat_rules where rule <> 'standard' or verified_at is not null")).toBe(0);
+    expect(await scalar("select count(*)::int from commerce.shipping_vat_rules where verified_at is not null")).toBe(0);
+    expect(await scalar("select count(*)::int from commerce.countries c where c.code <> 'XI' and commerce.shipping_vat_rule(c.code) <> 'standard'")).toBe(0);
     expect(await scalar("select commerce.shipping_vat_rule('DE')")).toBe("standard");
     expect(await scalar("select commerce.shipping_vat_rule('ZZ')")).toBe("standard");
+  });
+
+  it("holds a draft from each country's law, with its source and the day it was read (D935)", async () => {
+    expect(await scalar("select count(*)::int from commerce.shipping_vat_rules where rule = 'follows_goods'")).toBe(27);
+    expect(await scalar("select rule from commerce.shipping_vat_rules where country_code = 'PT'")).toBe("highest");
+    expect(await scalar("select count(*)::int from commerce.shipping_vat_rules where length(source) < 40 or checked_on <> date '2026-12-04' or note = ''")).toBe(0);
+    expect(await scalar("select count(*)::int from commerce.audit_log where action = 'vat.shipping_rule_set' and (details->>'verified')::boolean")).toBe(0);
   });
 
   it("applies a rule only once it is verified, and says so in the audit log", async () => {
@@ -395,7 +403,7 @@ describe("shipping VAT rules", () => {
     await db.query("select commerce.set_shipping_vat_rule('DE', 'follows_goods', 'Accountant, UStG commentary', '2026-10-03', 'Verified', true, $1)", [owner]);
     expect(await scalar("select commerce.shipping_vat_rule('DE')")).toBe("follows_goods");
     expect(await scalar("select verified_by from commerce.shipping_vat_rules where country_code = 'DE'")).toBe(owner);
-    expect(await scalar("select count(*)::int from commerce.audit_log where action = 'vat.shipping_rule_set' and details->>'country' = 'DE'")).toBe(2);
+    expect(await scalar("select count(*)::int from commerce.audit_log where action = 'vat.shipping_rule_set' and details->>'country' = 'DE' and account_id is not null")).toBe(2);
     // changing it unverifies it
     await db.query("select commerce.set_shipping_vat_rule('DE', 'highest', 'Accountant, a new reading', '2026-10-03', '', false, $1)", [owner]);
     expect(await scalar("select commerce.shipping_vat_rule('DE')")).toBe("standard");

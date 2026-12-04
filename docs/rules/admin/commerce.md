@@ -101,7 +101,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`commerce.vat_categories`; a product's `vat_category` is a foreign key); rates are `commerce.vat_rates` with validity dates,
   source, checked-on date and a verified flag, written only by `commerce.set_vat_rate()` (audit-logged, never edited in place) and
   read only through `commerce.vat_rate(country, category, at)` (`vat-readers.test.ts` scans the source); no row means the standard
-  rate, and shipping takes the standard rate unless a person verified a country's rule (`shipping-vat.ts`). Never read `vat_rates`
+  rate, and shipping takes the standard rate unless a person verified a country's rule (`shipping-vat.ts`; each country's law and draft rule: `docs/shipping-vat-by-country.md`, D935). Never read `vat_rates`
   or `countries.standard_vat_rate` elsewhere. The store's registration is `store_tax_profile` (settings in `COPY_RULES`;
   `duplicate_store()` blanks the numbers, `clone_store()` copies none). What VAT an order carries is only `vatTreatment()` (pure,
   one reason code per refusal) through `decideTax()` in `tax-treatment.ts`, which `cartSummary()` and `placeOrder()` both call; a

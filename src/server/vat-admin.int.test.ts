@@ -156,6 +156,7 @@ describe("shipping VAT rules", () => {
   const country = "MT";
 
   it("keeps a rule that was not verified as a draft that never applies, and a verified one needs its source and date", async () => {
+    const [found] = (await admin.listShippingVatRules()).filter((r) => r.country === country);
     expect(await admin.setShippingVatRule(platform, { country, rule: "highest", source: "", checkedOn: null, note: "to look into", verified: false })).toEqual({ ok: true });
     let [row] = (await admin.listShippingVatRules()).filter((r) => r.country === country);
     expect(row).toMatchObject({ rule: "highest", verified: false, applied: "standard" });
@@ -168,8 +169,8 @@ describe("shipping VAT rules", () => {
     [row] = (await admin.listShippingVatRules()).filter((r) => r.country === country);
     expect(row).toMatchObject({ rule: "highest", verified: false, applied: "standard" });
     expect((await auditOf("vat.shipping_rule_set", `"country": "${country}"`)).length).toBeGreaterThanOrEqual(3);
-    // Left as it was found.
-    await admin.setShippingVatRule(platform, { country, rule: "standard", source: "", checkedOn: null, verified: false });
+    // Left as it was found (the D935 draft).
+    await admin.setShippingVatRule(platform, { country, rule: found.rule, source: found.source, checkedOn: found.checkedOn, note: found.note, verified: false });
   });
 
   it("refuses a rule that is not one, and an unknown country", async () => {
