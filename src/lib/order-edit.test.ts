@@ -168,7 +168,6 @@ describe("which orders can be changed (4.4)", () => {
     ["a venue balance", { balanceMinor: 1 }, "venue_balance"],
     ["reverse charge", { vatKind: "reverse_charge" }, "vat_kind"],
     ["IOSS", { vatKind: "ioss" }, "vat_kind"],
-    ["shipping split among VAT rates (D935)", { splitShipping: true }, "split_shipping"],
     ["a return or withdrawal", { returnOrWithdrawal: true }, "return"],
     ["units taken off what is still to send", { unsentClosed: true }, "unsent_closed"],
     ["an erased person's order", { restricted: true }, "restricted"],

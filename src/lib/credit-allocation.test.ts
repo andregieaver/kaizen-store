@@ -12,7 +12,6 @@ import {
   refundRows,
   type BucketLeft,
   type ReturnWorking,
-  shareByParts,
 } from "./credit-allocation";
 import { buildInvoiceSnapshot, vatIncludedExact, type InvoiceFacts, type InvoiceLineFacts, type OrderInvoiceSnapshot, type SnapshotBucket } from "./invoice-snapshot";
 
@@ -319,13 +318,5 @@ describe("the VAT of split credit notes in another currency (D159)", () => {
   it("with no earlier note it is the plain conversion, bucket by bucket", () => {
     const note = [bucket(0.24, 1000, 240), bucket(0.14, 500, 70)];
     expect(creditVatConverted(note, [], FX)).toBe(convert(240) + convert(70));
-  });
-});
-
-describe("shareByParts (D935)", () => {
-  it("shares an amount across the shipping's parts by their gross, exactly, ties to the higher rate", () => {
-    expect(shareByParts(1200, [{ vatRate: 0.135, grossMinor: 900 }, { vatRate: 0.255, grossMinor: 300 }])).toEqual([900, 300]);
-    expect(shareByParts(101, [{ vatRate: 0.12, grossMinor: 1 }, { vatRate: 0.25, grossMinor: 1 }])).toEqual([50, 51]);
-    expect(shareByParts(0, [{ vatRate: 0.12, grossMinor: 5 }, { vatRate: 0.25, grossMinor: 7 }])).toEqual([0, 0]);
   });
 });

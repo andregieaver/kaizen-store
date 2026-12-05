@@ -25,15 +25,10 @@ export type ReliefInput = {
   lines: readonly ReliefLineInput[];
   /** Shipping with VAT, after the shipping discount; 0 when free. */
   shippingMinor: number;
-  /** The rate of the shipping (`shippingRate()`); with parts, the largest part's. */
+  /** The rate of the shipping (`shippingRate()`). */
   shippingRate: number;
-  /** The shipping in parts at their rates (`shippingParts()`, D935), adding up to `shippingMinor`; absent is one part at `shippingRate`. */
-  shippingParts?: readonly { rate: number; grossMinor: number }[];
   reverseCharge: boolean;
 };
-
-/** A part of the shipping as charged (D935): its share with VAT, the VAT in it (or its relief with reverse charge). */
-export type ShippingPartResult = { rate: number; grossMinor: number; totalMinor: number; taxMinor: number; reliefMinor: number };
 
 export type ReliefLine = {
   key: string;
@@ -48,8 +43,7 @@ export type ReliefLine = {
 
 export type ReliefResult = {
   lines: ReliefLine[];
-  /** The shipping as a whole; `rate` is the largest part's. `parts` has one entry, or one per rate when the shipping is split (D935). */
-  shipping: { rate: number; totalMinor: number; taxMinor: number; reliefMinor: number; parts?: ShippingPartResult[] };
+  shipping: { rate: number; totalMinor: number; taxMinor: number; reliefMinor: number };
   /** The VAT the order carries (0 when reverse charge). */
   taxMinor: number;
   /** The VAT not charged: the lines' relief and the shipping's, the part of `orders.discount_minor` that is VAT relief. */
@@ -64,43 +58,16 @@ export function reliefFor(input: ReliefInput): ReliefResult {
       ? { key: line.key, rate: line.rate, totalMinor: line.totalMinor - tax, taxMinor: 0, reliefMinor: tax }
       : { key: line.key, rate: line.rate, totalMinor: line.totalMinor, taxMinor: tax, reliefMinor: 0 };
   });
-  const given = input.shippingParts && input.shippingParts.length > 0 ? input.shippingParts : [{ rate: input.shippingRate, grossMinor: input.shippingMinor }];
-  if (given.reduce((sum, part) => sum + part.grossMinor, 0) !== input.shippingMinor) throw new Error("reliefFor: the shipping's parts do not add up to the shipping");
-  const parts = given.map((part): ShippingPartResult => {
-    const tax = vatIncluded(part.grossMinor, part.rate);
-    return input.reverseCharge
-      ? { rate: part.rate, grossMinor: part.grossMinor, totalMinor: part.grossMinor - tax, taxMinor: 0, reliefMinor: tax }
-      : { rate: part.rate, grossMinor: part.grossMinor, totalMinor: part.grossMinor, taxMinor: tax, reliefMinor: 0 };
-  });
-  const shipping = {
-    rate: parts[0].rate,
-    totalMinor: parts.reduce((sum, part) => sum + part.totalMinor, 0),
-    taxMinor: parts.reduce((sum, part) => sum + part.taxMinor, 0),
-    reliefMinor: parts.reduce((sum, part) => sum + part.reliefMinor, 0),
-    parts,
-  };
+  const shippingTax = vatIncluded(input.shippingMinor, input.shippingRate);
+  const shipping = input.reverseCharge
+    ? { rate: input.shippingRate, totalMinor: input.shippingMinor - shippingTax, taxMinor: 0, reliefMinor: shippingTax }
+    : { rate: input.shippingRate, totalMinor: input.shippingMinor, taxMinor: shippingTax, reliefMinor: 0 };
   return {
     lines,
     shipping,
     taxMinor: lines.reduce((sum, line) => sum + line.taxMinor, 0) + shipping.taxMinor,
     reliefMinor: lines.reduce((sum, line) => sum + line.reliefMinor, 0) + shipping.reliefMinor,
   };
-}
-
-/** The shipping's parts (D935); a result without them (an older caller's) is one part at its rate. */
-export function shippingPartsOf(shipping: ReliefResult["shipping"]): ShippingPartResult[] {
-  return shipping.parts && shipping.parts.length > 0
-    ? shipping.parts
-    : [{ rate: shipping.rate, grossMinor: shipping.totalMinor + shipping.reliefMinor, totalMinor: shipping.totalMinor, taxMinor: shipping.taxMinor, reliefMinor: shipping.reliefMinor }];
-}
-
-/** A part as `orders.shipping_vat_parts` keeps it: the share with VAT and the VAT it carries charged in the ordinary way. */
-export type StoredShippingPart = { rate: number; grossMinor: number; taxMinor: number };
-
-/** What `orders.shipping_vat_parts` keeps (D935): the parts when the shipping is split, else null (one rate, `shipping_tax_rate`). */
-export function storedShippingParts(shipping: ReliefResult["shipping"]): StoredShippingPart[] | null {
-  const parts = shippingPartsOf(shipping);
-  return parts.length < 2 ? null : parts.map((part) => ({ rate: part.rate, grossMinor: part.grossMinor, taxMinor: part.taxMinor + part.reliefMinor }));
 }
 
 /** Whether the order carries any VAT at all (what `vatTreatment()` calls `taxedAmountPositive`): from the ordinary result. */
@@ -116,7 +83,7 @@ export function vatPerRate(result: ReliefResult, reverseCharge: boolean): RateTo
   const totals = new Map<number, number>();
   const add = (rate: number, minor: number) => totals.set(rate, (totals.get(rate) ?? 0) + minor);
   for (const line of result.lines) add(line.rate, reverseCharge ? line.reliefMinor : line.taxMinor);
-  for (const part of shippingPartsOf(result.shipping)) add(part.rate, reverseCharge ? part.reliefMinor : part.taxMinor);
+  add(result.shipping.rate, reverseCharge ? result.shipping.reliefMinor : result.shipping.taxMinor);
   return [...totals]
     .filter(([, minor]) => minor !== 0)
     .map(([rate, taxMinor]) => ({ rate, taxMinor }))

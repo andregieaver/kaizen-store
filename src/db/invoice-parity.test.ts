@@ -79,7 +79,7 @@ async function factsOf(orderId: string): Promise<InvoiceFacts> {
       shippingMinor: num(o.shipping_minor)!, discountMinor: num(o.discount_minor)!, taxMinor: num(o.tax_minor)!, totalMinor: num(o.total_minor)!,
       memberDiscountMinor: num(o.member_discount_minor)!, memberLabel: o.member_label, campaignDiscountMinor: num(o.campaign_discount_minor)!, campaignLabel: o.campaign_label,
       creditMinor: num(o.credit_minor)!, referralDiscountMinor: num(o.referral_discount_minor)!, staffDiscountMinor: num(o.staff_discount_minor)!, staffLabel: o.staff_discount_label, discountCode: o.discount_code, vatKind: o.vat_kind,
-      vatReliefMinor: num(o.vat_relief_minor)!, shippingTaxRate: num(o.shipping_tax_rate), shippingVatParts: o.shipping_vat_parts ?? null, marketStandardRate: num(o.market_rate), companyName: o.company_name,
+      vatReliefMinor: num(o.vat_relief_minor)!, shippingTaxRate: num(o.shipping_tax_rate), marketStandardRate: num(o.market_rate), companyName: o.company_name,
       organisationNumber: o.organisation_number, poNumber: o.po_number, balanceMinor: num(o.balance_minor)!, billingAddress: o.billing_address, shippingAddress: o.shipping_address,
       deliveryLabel: (o.delivery as { label?: string } | null)?.label ?? null, onlineProvider: o.online_provider ?? "stripe", onlineMethod: o.online_method ?? null,
       settledByReturn: o.settled_minor ? { amountMinor: Number(o.settled_minor), returnNumber: o.settled_from?.returnNumber ?? null, orderNumber: o.settled_from?.orderNumber ?? null } : null,
@@ -136,27 +136,6 @@ describe("the invoice's snapshot: SQL and the oracle agree", () => {
       expect(snap.buckets.length).toBeGreaterThanOrEqual(4);
       expect(snap.notes).toContain("unit_price_rounded");
       expect(snap.treatment.statements).toContain("exempt");
-    });
-  });
-
-  it("a shipping split among the goods' rates (D935): a bucket per part, the parts on the shipping, the largest part's rate", async () => {
-    await expectParity(no, {
-      lines: [
-        { sku: "F", unit: 6000, rate: 0.15, category: "food" },
-        { sku: "S", unit: 2000, rate: 0.25 },
-      ],
-      shipping: 9900,
-      shippingDiscount: 1900,
-      shippingParts: [{ rate: 0.15, grossMinor: 6000 }, { rate: 0.25, grossMinor: 2000 }],
-    }, (snap) => {
-      expect(snap.shipping?.parts?.map((p) => [p.vatRate, p.grossMinor])).toEqual([[0.15, 6000], [0.25, 2000]]);
-      expect(snap.shipping?.vatRate).toBe(0.15);
-      expect(snap.shipping?.grossMinor).toBe(8000);
-      expect(snap.shipping?.netBeforeMinor).toBeGreaterThan(snap.shipping?.netMinor ?? 0);
-      const at = (rate: number) => snap.buckets.find((b) => b.rate === rate && b.basis === "standard");
-      expect(at(0.15)?.grossMinor).toBe(6000 + 6000);
-      expect(at(0.25)?.grossMinor).toBe(2000 + 2000);
-      expect(snap.totals.vatMinor).toBe(snap.buckets.reduce((sum, b) => sum + b.vatMinor, 0));
     });
   });
 
@@ -463,18 +442,6 @@ describe("a return's credit note: SQL and the oracle agree", () => {
   it("an amount staff raised, and one lowered", async () => {
     await returnParity(no, twoRates, ([a]) => workingOf({ lines: [{ lineId: a, quantity: 1, valueMinor: 10000, deductionMinor: 0 }], deliveryMinor: 0, returnShippingMinor: 0, amountMinor: 10700 }));
     await returnParity(no, twoRates, ([a, b]) => workingOf({ lines: [{ lineId: a, quantity: 2, valueMinor: 20000, deductionMinor: 0 }, { lineId: b, quantity: 1, valueMinor: 5000, deductionMinor: 0 }], deliveryMinor: 0, returnShippingMinor: 0, amountMinor: 21111 }));
-  });
-
-  it("a split shipping (D935): the delivery given back and the return shipping are shared among its parts", async () => {
-    const split: OrderSpec = {
-      lines: [{ sku: "SP1", unit: 10000, quantity: 2, rate: 0.25 }, { sku: "SP2", unit: 5000, rate: 0.15, category: "food" }],
-      shipping: 4901,
-      shippingParts: [{ rate: 0.25, grossMinor: 3921 }, { rate: 0.15, grossMinor: 980 }],
-    };
-    const { notes } = await returnParity(no, split, ([a, b]) => workingOf({ lines: [{ lineId: a, quantity: 1, valueMinor: 10000, deductionMinor: 0 }, { lineId: b, quantity: 1, valueMinor: 5000, deductionMinor: 0 }], deliveryMinor: 4901, returnShippingMinor: 1001, amountMinor: 18900 }));
-    const rows = notes[0].snapshot.lines as any[];
-    expect(rows.filter((l) => l.kind === "delivery").map((l) => [l.vatRate, l.grossMinor])).toEqual([[0.25, 3921], [0.15, 980]]);
-    expect(rows.filter((l) => l.kind === "return_shipping").map((l) => [l.vatRate, l.grossMinor])).toEqual([[0.25, -801], [0.15, -200]]);
   });
 
   it("refunded outside Kaizena Flow, in euros in a store of kroner", async () => {

@@ -1,6 +1,6 @@
 import type { FormState } from "@/components/admin/action-form";
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
-import { CHOOSABLE_SHIPPING_VAT_RULES, type ShippingVatRule } from "@/lib/shipping-vat";
+import { SHIPPING_VAT_RULE_LABELS, SHIPPING_VAT_RULES } from "@/lib/shipping-vat";
 import type { ShippingRuleRow } from "@/server/vat-admin";
 
 import { fillWords } from "@/lib/admin-fill";
@@ -29,8 +29,7 @@ export function ShippingRulesCard({
   locale?: string;
 }) {
   const sw = w.shipping;
-  // The rules' names live in the admin's words only: shipping-vat.ts is in every page's chunks (D935).
-  const ruleLabel = (rule: ShippingVatRule) => sw.rules[rule] ?? rule;
+  const ruleLabel = (rule: keyof typeof SHIPPING_VAT_RULE_LABELS) => sw.rules[rule] ?? SHIPPING_VAT_RULE_LABELS[rule].label;
   const [beforeFollows, rest] = sw.text.split("{follows}");
   const [betweenHighest, afterHighest] = (rest ?? "").split("{highest}");
   const shown = country ? rules.filter((r) => r.country === country) : rules.filter((r) => r.rule !== "standard" || r.verified || r.source !== "");
@@ -106,7 +105,7 @@ export function ShippingRulesCard({
           <label className={label}>
             {sw.rule}
             <select name="rule" required defaultValue={current?.rule ?? "standard"} className={input}>
-              {CHOOSABLE_SHIPPING_VAT_RULES.map((rule) => (
+              {SHIPPING_VAT_RULES.map((rule) => (
                 <option key={rule} value={rule}>
                   {ruleLabel(rule)}
                 </option>

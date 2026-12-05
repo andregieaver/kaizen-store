@@ -9,7 +9,7 @@ import type { OrderView } from "@/server/orders";
  * with both VAT numbers or the IOSS statement. Amounts are the order's own (`order_lines.tax_minor`, `vat_relief_minor`):
  * nothing is worked out again. The buyer's number comes only from the shopper's own order page.
  */
-type VatOrder = Pick<OrderView, "vatKind" | "vatReliefMinor" | "taxMinor" | "shippingVatRate" | "shippingVatParts" | "lines" | "vat" | "status">;
+type VatOrder = Pick<OrderView, "vatKind" | "vatReliefMinor" | "taxMinor" | "shippingVatRate" | "lines" | "vat" | "status">;
 
 /** An order whose VAT has been collected: paid, sent or closed. Anything else (waiting for payment, cancelled) has collected nothing. */
 export const vatCollected = (order: Pick<OrderView, "status">): boolean =>

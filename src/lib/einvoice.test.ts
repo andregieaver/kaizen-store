@@ -5,7 +5,6 @@ import { creditNoteSnapshot } from "./credit-allocation";
 import { invoicesEn } from "./admin-messages/invoices.en";
 import { invoicesNb } from "./admin-messages/invoices.nb";
 import { amount, creditNoteUbl, einvoiceRefusedPage, invoiceUbl, unitPrice, vatCategory, xmlText } from "./einvoice";
-import { shippingParts } from "./shipping-vat";
 import { buildInvoiceSnapshot, type InvoiceFacts, type InvoiceLineFacts, type InvoiceOrderFacts } from "./invoice-snapshot";
 
 /** Invoices as EN 16931 UBL (D403): from the frozen snapshot only, totals that add up as the rules ask, or the reason it cannot be one. */
@@ -129,27 +128,6 @@ describe("an invoice as UBL", () => {
     const tax = amounts(xml, "TaxAmount");
     expect(tax.slice(1).reduce((s, v) => Math.round((s + v) * 100) / 100, 0)).toBe(tax[0]);
     expect(xml.match(/<cac:TaxSubtotal>/g)).toHaveLength(2);
-  });
-
-  it("charges a shipping split among the goods' rates once per part, each in its own category, and still adds up (D935)", () => {
-    const goods = [paidLine("a", 12500, 2, 0.25), paidLine("b", 9900, 1, 0.15)];
-    const parts = shippingParts("split", goods.map((g) => ({ grossMinor: g.totalMinor, rate: g.taxRate })), 0.25, 5900).map((p) => ({ ...p, taxMinor: vatIncluded(p.grossMinor, p.rate) }));
-    const tax = goods.reduce((s, g) => s + g.taxMinor, 0) + parts.reduce((s, p) => s + p.taxMinor, 0);
-    const snap = buildInvoiceSnapshot(facts(goods, { shippingMinor: 5900, shippingTaxRate: parts[0].rate, shippingVatParts: parts, taxMinor: tax }), ctx);
-    expect(snap.shipping?.parts).toHaveLength(2);
-    const out = invoiceUbl(snap);
-    if (!out.ok) throw new Error(out.problems.join(", "));
-    const xml = out.xml;
-    const charges = [...xml.matchAll(/<cac:AllowanceCharge>.*?<cbc:Amount currencyID="NOK">([0-9.]+)<\/cbc:Amount>.*?<cbc:Percent>([0-9.]+)<\/cbc:Percent>/g)].map((m) => [Number(m[1]), Number(m[2])]);
-    expect(charges.map((c) => c[1]).sort()).toEqual([15, 25]);
-    expect(Math.round(charges.reduce((s, c) => s + c[0] * 100, 0))).toBe(snap.shipping?.netMinor);
-    expect(one(xml, "ChargeTotalAmount")).toBe((snap.shipping?.netMinor ?? 0) / 100);
-    const [lineTotal] = amounts(xml, "LineExtensionAmount");
-    expect(Math.round((lineTotal + one(xml, "ChargeTotalAmount")) * 100) / 100).toBe(one(xml, "TaxExclusiveAmount"));
-    expect(Math.round((one(xml, "TaxExclusiveAmount") + one(xml, "TaxAmount")) * 100) / 100).toBe(one(xml, "TaxInclusiveAmount"));
-    expect(one(xml, "TaxInclusiveAmount")).toBe(snap.totals.grossMinor / 100);
-    const each = amounts(xml, "TaxAmount");
-    expect(each.slice(1).reduce((s, v) => Math.round((s + v) * 100) / 100, 0)).toBe(each[0]);
   });
 
   it("marks a reverse-charge sale and carries the buyer's VAT number", () => {

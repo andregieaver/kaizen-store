@@ -6,7 +6,6 @@ import { db } from "@/db/client";
 
 import type { OrderBonus } from "@/lib/bonus-shopper";
 import { readAnswers, type CheckoutAnswer } from "@/lib/checkout-rules";
-import type { ShippingVatPart } from "@/lib/checkout";
 import { giftOfRow, type GiftFields } from "@/lib/gift";
 import { parseOrderCustoms, type OrderCustoms } from "@/lib/duties";
 import { giftCardRecipientOfRow, type GiftCardRecipient } from "@/lib/gift-card-line";
@@ -187,8 +186,6 @@ export type OrderView = {
   checkoutAnswers: CheckoutAnswer[];
   /** The VAT rate the shipping was charged at, as it was then (`orders.shipping_tax_rate`; the country's rate for an order that has none), for showing businesses amounts without VAT. */
   shippingVatRate: number;
-  /** The shipping in parts at their rates when it was split among the goods' rates (D935, `orders.shipping_vat_parts`); null for one rate. */
-  shippingVatParts: ShippingVatPart[] | null;
   /**
    * History copied from another store (D129): numbered `C-{original number}`, read-only. Nothing can be paid, sent, refunded,
    * cancelled or changed on it, and it counts in no sales figure.
@@ -375,8 +372,6 @@ const toOrder = (row: Row, lines: Row[]): OrderView => ({
   },
   checkoutAnswers: readAnswers(row.checkout_answers),
   shippingVatRate: Number(row.shipping_vat_rate ?? 0),
-  // The column's check holds its shape (two or more parts); what reads it checks the parts add up (`orderVatByRate`). Parsed here it cost every page bytes.
-  shippingVatParts: (row.shipping_vat_parts as ShippingVatPart[] | null | undefined) ?? null,
   copied: row.copied_from !== null && row.copied_from !== undefined,
 });
 

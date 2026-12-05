@@ -39,7 +39,6 @@ export const EDIT_BLOCKS = {
   venue_balance: "Part of this order is paid at the venue, so it cannot be changed.",
   terms_unpaid: "This order is bought on payment terms and its invoice is not paid yet, so it cannot be changed. Cancel it and place a new one, or change it once it is paid.",
   vat_kind: "This order carries reverse charge or IOSS, which a change could alter, so it cannot be changed.",
-  split_shipping: "This order's shipping is split across VAT rates, so its items cannot be changed. Refund instead.",
   return: "This order has a withdrawal or a return, so its items cannot be changed.",
   unsent_closed: "Units of this order were taken off what is still to send (refunded or put back as not sent), so its items cannot be changed.",
   bundle: "This order holds a bundle, and an order with a bundle cannot be changed yet. Refund or cancel it instead.",
@@ -66,8 +65,6 @@ export type EditFacts = {
   /** Bought on payment terms and not paid yet (D293); absent is false. Its balance is its invoice, not a venue's part. */
   termsUnpaid?: boolean;
   vatKind: "standard" | "reverse_charge" | "ioss";
-  /** The shipping was split among the goods' VAT rates (D935, `orders.shipping_vat_parts`): a change would have to split it again; absent is false. */
-  splitShipping?: boolean;
   /** A withdrawal request was confirmed, or a return exists that is not cancelled. */
   returnOrWithdrawal: boolean;
   /** Units were taken off what is still to send (`commerce.unsent_closures`, D174); absent is false. The database refuses a change then too. */
@@ -93,7 +90,6 @@ export function editBlock(f: EditFacts): EditBlockReason | null {
   if (f.termsUnpaid) return "terms_unpaid";
   if (f.balanceMinor > 0) return "venue_balance";
   if (f.vatKind !== "standard") return "vat_kind";
-  if (f.splitShipping) return "split_shipping";
   if (f.returnOrWithdrawal) return "return";
   if (f.unsentClosed) return "unsent_closed";
   if (f.bundle) return "bundle";

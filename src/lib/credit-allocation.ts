@@ -156,30 +156,6 @@ export type ReturnCredit = Allocation & { rows: CreditRow[]; usedWorking: boolea
 
 type InvoiceView = Pick<OrderInvoiceSnapshot, "lines" | "shipping" | "buckets">;
 
-/**
- * An amount shared among a split shipping's parts (D935) by their gross, largest remainder, ties to the higher rate: the twin of
- * `commerce.shipping_part_shares()`. In the parts' order; the shares add up to the amount.
- */
-export function shareByParts(amountMinor: number, parts: readonly { vatRate: number; grossMinor: number }[]): number[] {
-  const zero = BigInt(0);
-  const one = BigInt(1);
-  const total = BigInt(parts.reduce((sum, part) => sum + part.grossMinor, 0));
-  if (total <= zero) return parts.map(() => 0);
-  const amount = BigInt(amountMinor);
-  const shares = parts.map((part, i) => {
-    const exact = amount * BigInt(part.grossMinor);
-    return { i, rate: part.vatRate, base: exact / total, rest: exact % total };
-  });
-  let left = amount - shares.reduce((sum, share) => sum + share.base, zero);
-  const out = shares.map((share) => share.base);
-  for (const share of [...shares].sort((a, b) => (a.rest === b.rest ? b.rate - a.rate : a.rest > b.rest ? -1 : 1))) {
-    if (left <= zero) break;
-    out[share.i] += one;
-    left -= one;
-  }
-  return out.map(Number);
-}
-
 const bucketIndex = (left: readonly BucketLeft[], rate: number, basis: BucketBasis) => left.findIndex((b) => b.rate === rate && b.basis === basis);
 
 /** The refund rows of the plain way: one per bucket that was credited. */
@@ -219,17 +195,8 @@ export function creditForReturn(invoice: InvoiceView, left: readonly BucketLeft[
   if (working.deliveryMinor > 0 || working.returnShippingMinor > 0) {
     const s = invoice.shipping;
     if (!s) return plain();
-    // A shipping split among the goods' rates (D935): the delivery given back and the return shipping are shared among its parts.
-    const parts = s.parts && s.parts.length > 0 ? s.parts : [{ vatRate: s.vatRate, grossMinor: 1 }];
-    const basis: BucketBasis = s.parts && s.parts.length > 0 ? "standard" : s.basis;
-    const deliveries = working.deliveryMinor > 0 ? shareByParts(working.deliveryMinor, parts) : [];
-    for (const [i, share] of deliveries.entries()) {
-      if (share > 0 && !put({ kind: "delivery", lineId: null, sku: null, title: s.label, quantity: null, grossMinor: share }, parts[i].vatRate, basis)) return plain();
-    }
-    const returns = working.returnShippingMinor > 0 ? shareByParts(working.returnShippingMinor, parts) : [];
-    for (const [i, share] of returns.entries()) {
-      if (share > 0 && !put({ kind: "return_shipping", lineId: null, sku: null, title: null, quantity: null, grossMinor: -share }, parts[i].vatRate, basis)) return plain();
-    }
+    if (working.deliveryMinor > 0 && !put({ kind: "delivery", lineId: null, sku: null, title: s.label, quantity: null, grossMinor: working.deliveryMinor }, s.vatRate, s.basis)) return plain();
+    if (working.returnShippingMinor > 0 && !put({ kind: "return_shipping", lineId: null, sku: null, title: null, quantity: null, grossMinor: -working.returnShippingMinor }, s.vatRate, s.basis)) return plain();
   }
 
   const room = left.reduce((s, b) => s + b.grossLeft, 0);

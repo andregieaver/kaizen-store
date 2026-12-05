@@ -212,11 +212,13 @@ export function shopInvoiceDoc(id: string, snapshot: OrderInvoiceSnapshot): Book
     vatMinor: l.vatMinor,
   }));
   if (snapshot.shipping && snapshot.shipping.grossMinor !== 0) {
-    const ship = snapshot.shipping;
-    // A shipping split among the goods' rates (D935) is booked part by part, each at its rate.
-    for (const part of ship.parts && ship.parts.length > 0 ? ship.parts.map((p) => ({ ...p, basis: "standard" as const })) : [ship]) {
-      lines.push({ key: shopKey(part.basis, part.vatRate), text: ship.label ?? "Shipping", grossMinor: part.grossMinor, netMinor: part.netMinor, vatMinor: part.vatMinor });
-    }
+    lines.push({
+      key: shopKey(snapshot.shipping.basis, snapshot.shipping.vatRate),
+      text: snapshot.shipping.label ?? "Shipping",
+      grossMinor: snapshot.shipping.grossMinor,
+      netMinor: snapshot.shipping.netMinor,
+      vatMinor: snapshot.shipping.vatMinor,
+    });
   }
   return {
     source: "shop",

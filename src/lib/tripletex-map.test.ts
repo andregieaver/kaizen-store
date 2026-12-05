@@ -193,21 +193,6 @@ describe("a shop invoice as a voucher", () => {
     ]);
   });
 
-  it("books a shipping split among the goods' rates part by part, each on its rate's account (D935)", () => {
-    const shipping = { label: "Posten", netBeforeMinor: 0, discountNetMinor: 0, netMinor: 0, vatRate: 0.25, basis: "standard", vatMinor: 0, grossMinor: 9_900, wouldHaveRate: null,
-      parts: [{ vatRate: 0.15, netMinor: 6_000, vatMinor: 900, grossMinor: 6_900 }, { vatRate: 0.25, netMinor: 2_400, vatMinor: 600, grossMinor: 3_000 }] };
-    const result = voucherBody(shopInvoiceDoc("si-3", shopInvoice({ shipping } as never)), IDS, { storeId: STORE, language: "nb" });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.body.postings.map((p) => [p.vatType?.id ?? null, p.amountGross])).toEqual([
-      [null, 569],
-      [131, -345],
-      [103, -125],
-      [131, -69],
-      [103, -30],
-    ]);
-  });
-
   it("books a Norwegian business on its own customer card, by organisation number", () => {
     const doc = shopInvoiceDoc("si-2", shopInvoice({ buyer: { type: "business", name: "Kari", company: "Kafé Nord AS", organisationNumber: "NO 912 345 678 MVA", vatNumber: null, address: {} } as never }));
     expect(doc.customer).toEqual({ kind: "shop_business", orgNumber: "912345678", name: "Kafé Nord AS" });

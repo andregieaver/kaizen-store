@@ -45,16 +45,6 @@ export function vatIncludedExact(amountMinor: number, rate: number): number {
   return Number((BigInt(amountMinor) * r * BigInt(2) + (RATE_SCALE + r)) / (BigInt(2) * (RATE_SCALE + r)));
 }
 
-/** `round(amount × part / whole)` as the database's `round(numeric)` gives it (half away from zero), exactly, for positive amounts. */
-export function roundedShare(amountMinor: number, part: number, whole: number): number {
-  if (whole === 0) return 0;
-  const a = BigInt(amountMinor) * BigInt(part);
-  const w = BigInt(whole);
-  const two = BigInt(2);
-  const q = (two * a + (a >= BigInt(0) ? w : -w)) / (two * w);
-  return Number(q);
-}
-
 export const withoutVatExact = (amountMinor: number, rate: number): number => amountMinor - vatIncludedExact(amountMinor, rate);
 
 /** `round_half_up(a / b)` for a >= 0, b > 0. */
@@ -168,11 +158,7 @@ export type SnapshotShipping = {
   vatMinor: number;
   grossMinor: number;
   wouldHaveRate: number | null;
-  /** The shipping split among the goods' rates (D935): a part per rate, the largest first (its rate is `vatRate`); absent for one rate. */
-  parts?: SnapshotShippingPart[];
 };
-
-export type SnapshotShippingPart = { vatRate: number; netMinor: number; vatMinor: number; grossMinor: number };
 
 export type SnapshotDiscount = { kind: "campaign" | "member" | "welcome" | "code" | "staff" | "credit"; label: string | null; grossMinor: number };
 
@@ -286,8 +272,6 @@ export type InvoiceOrderFacts = {
   vatKind: VatKindName;
   vatReliefMinor: number;
   shippingTaxRate: number | null;
-  /** The shipping's parts when it was split among the goods' rates (`orders.shipping_vat_parts`, D935); null or absent for one rate. */
-  shippingVatParts?: readonly { rate: number; grossMinor: number; taxMinor: number }[] | null;
   /** The market's standard rate at the time, for an order from before shipping kept its own rate. */
   marketStandardRate: number | null;
   companyName: string | null;
@@ -573,21 +557,8 @@ export function buildInvoiceSnapshot(facts: InvoiceFacts, ctx: InvoiceContext): 
   const shipGross = order.totalMinor - linesTotal;
   const shipVat = rc ? 0 : order.taxMinor - linesTax;
   const shipNet = shipGross - shipVat;
-  // A shipping split among the goods' rates (D935): a part per rate, when the order's parts carry exactly what was paid and its VAT.
-  const stored = order.shippingVatParts ?? null;
-  const parts: SnapshotShippingPart[] | null =
-    !rc &&
-    stored &&
-    stored.length > 1 &&
-    shipGross > 0 &&
-    stored.reduce((sum, part) => sum + part.grossMinor, 0) === shipGross &&
-    stored.reduce((sum, part) => sum + part.taxMinor, 0) === shipVat
-      ? stored.map((part) => ({ vatRate: part.rate, netMinor: part.grossMinor - part.taxMinor, vatMinor: part.taxMinor, grossMinor: part.grossMinor }))
-      : null;
-  const shipRate = parts ? parts[0].vatRate : (order.shippingTaxRate ?? order.marketStandardRate ?? 0);
-  const shipListNet = parts
-    ? Math.max(roundedShare(order.shippingMinor, shipNet, shipGross), shipNet)
-    : Math.max(withoutVatExact(order.shippingMinor, shipRate), shipNet);
+  const shipRate = order.shippingTaxRate ?? order.marketStandardRate ?? 0;
+  const shipListNet = Math.max(withoutVatExact(order.shippingMinor, shipRate), shipNet);
   const shipping: SnapshotShipping | null =
     order.shippingMinor === 0 && shipGross === 0
       ? null
@@ -601,13 +572,11 @@ export function buildInvoiceSnapshot(facts: InvoiceFacts, ctx: InvoiceContext): 
           vatMinor: shipVat,
           grossMinor: shipGross,
           wouldHaveRate: rc ? shipRate : null,
-          ...(parts ? { parts } : {}),
         };
 
   const buckets = bucketsOf([
     ...lines.map((l) => ({ rate: l.vatRate, basis: l.basis, netMinor: l.netMinor, vatMinor: l.vatMinor, grossMinor: l.grossMinor })),
-    ...(shipping && !parts ? [{ rate: shipping.vatRate, basis: shipping.basis, netMinor: shipping.netMinor, vatMinor: shipping.vatMinor, grossMinor: shipping.grossMinor }] : []),
-    ...(parts ?? []).map((p) => ({ rate: p.vatRate, basis: "standard" as const, netMinor: p.netMinor, vatMinor: p.vatMinor, grossMinor: p.grossMinor })),
+    ...(shipping ? [{ rate: shipping.vatRate, basis: shipping.basis, netMinor: shipping.netMinor, vatMinor: shipping.vatMinor, grossMinor: shipping.grossMinor }] : []),
   ]);
   const totals = totalsOf(buckets);
 

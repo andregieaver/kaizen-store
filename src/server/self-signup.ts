@@ -17,6 +17,7 @@ import { slugProblem, suggestSlug } from "@/lib/slug";
 import { audit, passMembership, type Account } from "./auth";
 import { afterAnswer } from "./after-answer";
 import { offerLinkByEmail } from "./kaizen-life-accounts";
+import { startDreamRun } from "./dream-factory";
 import { log } from "./log";
 import { TRIAL_DAYS, writeTrial } from "./store-trial";
 import { col, typedRow } from "./typed-rows";
@@ -254,9 +255,6 @@ export async function confirmSelfSignup(
 async function startDreamFromSignup(slug: string, ownerId: string, prompt: string, requestId: string): Promise<void> {
   try {
     const member = await passMembership(slug, ownerId);
-    // Loaded here, not at the top: the Dream Factory reaches the owner assistant, orders and tax, and the sign-up's actions are in
-    // every site page's chunks (D935 made the room this way).
-    const { startDreamRun } = await import("./dream-factory");
     const started = member ? await startDreamRun(member, prompt) : { ok: false as const, problem: "no owner" };
     if (!started.ok) log("warn", "self_signup.dream_not_started", { requestId });
   } catch (error) {

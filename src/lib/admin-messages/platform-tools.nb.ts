@@ -514,7 +514,7 @@ export const platformToolsNb: PlatformToolsMessages = {
     shipping: {
       title: "Merverdiavgift på frakt",
       text:
-        "Frakt belastes den alminnelige satsen i landet den går til, med mindre en regel er verifisert for det. {follows} bruker varenes sats når alle har samme, og ellers den alminnelige satsen; {highest} bruker den høyeste satsen blant varene; Fordelt på varene deler frakten på varenes satser etter verdien, hver del med sin sats. En regel som ikke er verifisert, lagres som utkast og brukes ikke.",
+        "Frakt belastes den alminnelige satsen i landet den går til, med mindre en regel er verifisert for det. {follows} bruker varenes sats når alle har samme, og ellers den alminnelige satsen; {highest} bruker den høyeste satsen blant varene. En regel som ikke er verifisert, lagres som utkast og brukes ikke.",
       follows: "Følger varene",
       highest: "høyeste",
       none: "Ingen land har en egen regel: alle land bruker den alminnelige satsen.",
@@ -529,7 +529,7 @@ export const platformToolsNb: PlatformToolsMessages = {
       verifiedBox: "En person har verifisert denne regelen",
       verifiedHint: "Krever en kilde og datoen den ble kontrollert. Uten dette er regelen et utkast, og den alminnelige satsen brukes.",
       save: "Lagre regelen",
-      rules: { standard: "Alminnelig sats", follows_goods: "Følger varene", highest: "Høyeste sats i handlekurven", split: "Fordelt på varene" },
+      rules: { standard: "Alminnelig sats", follows_goods: "Følger varene", highest: "Høyeste sats i handlekurven" },
     },
     actions: {
       added: "Kategorien er lagt til.",

@@ -243,15 +243,9 @@ export function invoiceUbl(doc: OrderInvoiceSnapshot): Einvoice {
     doc.poNumber ? `<cac:OrderReference>${el("ID", doc.poNumber)}</cac:OrderReference>` : "",
     sellerParty(doc.seller, sellerVat),
     buyerParty(doc.buyer, buyerVat),
-    // The shipping is a charge in its VAT category; a shipping split among the goods' rates (D935) is a charge per part, each in its own.
-    ...(charge
-      ? (charge.parts && charge.parts.length > 0 ? charge.parts.map((p) => ({ net: p.netMinor, basis: "standard" as const, rate: p.vatRate })) : [{ net: charge.netMinor, basis: charge.basis, rate: charge.vatRate }])
-          .filter((part) => part.net !== 0)
-          .map(
-            (part) =>
-              `<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>${xmlText(charge.label ?? "Shipping")}</cbc:AllowanceChargeReason><cbc:Amount currencyID="${c}">${amount(part.net, c)}</cbc:Amount>${taxCategory("TaxCategory", vatCategory(part.basis, part.rate, registered), part.rate, false)}</cac:AllowanceCharge>`,
-          )
-      : []),
+    charge
+      ? `<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>${xmlText(charge.label ?? "Shipping")}</cbc:AllowanceChargeReason><cbc:Amount currencyID="${c}">${amount(charge.netMinor, c)}</cbc:Amount>${taxCategory("TaxCategory", vatCategory(charge.basis, charge.vatRate, registered), charge.vatRate, false)}</cac:AllowanceCharge>`
+      : "",
     taxTotals(doc.buckets, c, registered, doc.vatHome),
     "<cac:LegalMonetaryTotal>",
     `<cbc:LineExtensionAmount currencyID="${c}">${amount(lineSum, c)}</cbc:LineExtensionAmount>`,

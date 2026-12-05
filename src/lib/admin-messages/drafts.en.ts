@@ -427,7 +427,6 @@ export const draftsEn = {
       terms_unpaid:
         "This order is bought on payment terms and its invoice is not paid yet, so it cannot be changed. Cancel it and place a new one, or change it once it is paid.",
       vat_kind: "This order carries reverse charge or IOSS, which a change could alter, so it cannot be changed.",
-      split_shipping: "This order's shipping is split across VAT rates, so its items cannot be changed. Refund instead.",
       return: "This order has a withdrawal or a return, so its items cannot be changed.",
       unsent_closed: "Units of this order were taken off what is still to send (refunded or put back as not sent), so its items cannot be changed.",
       bundle: "This order holds a bundle, and an order with a bundle cannot be changed yet. Refund or cancel it instead.",
