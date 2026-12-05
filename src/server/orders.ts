@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 
 import type { OrderBonus } from "@/lib/bonus-shopper";
 import { readAnswers, type CheckoutAnswer } from "@/lib/checkout-rules";
-import { readShippingParts, type ShippingVatPart } from "@/lib/checkout";
+import type { ShippingVatPart } from "@/lib/checkout";
 import { giftOfRow, type GiftFields } from "@/lib/gift";
 import { parseOrderCustoms, type OrderCustoms } from "@/lib/duties";
 import { giftCardRecipientOfRow, type GiftCardRecipient } from "@/lib/gift-card-line";
@@ -375,7 +375,8 @@ const toOrder = (row: Row, lines: Row[]): OrderView => ({
   },
   checkoutAnswers: readAnswers(row.checkout_answers),
   shippingVatRate: Number(row.shipping_vat_rate ?? 0),
-  shippingVatParts: readShippingParts(row.shipping_vat_parts),
+  // The column's check holds its shape (two or more parts); what reads it checks the parts add up (`orderVatByRate`). Parsed here it cost every page bytes.
+  shippingVatParts: (row.shipping_vat_parts as ShippingVatPart[] | null | undefined) ?? null,
   copied: row.copied_from !== null && row.copied_from !== undefined,
 });
 

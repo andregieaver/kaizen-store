@@ -215,7 +215,7 @@ async function loadOrder(runner: Runner, storeId: string, orderId: string, optio
     select o.id, o.number, o.status::text as status, o.copied_from is not null as copied, o.host_id is not null as host, o.vat_kind, trim(o.currency) as currency,
       trim(o.market_code) as market_code, trim(coalesce(o.vat_country, o.market_code)) as vat_country, o.locale, o.email, o.restricted_at is not null as restricted, o.balance_minor, o.subscription_id is not null as renewal,
       o.subtotal_minor, o.shipping_minor, o.discount_minor, o.tax_minor, o.total_minor, o.member_discount_minor, o.campaign_discount_minor, o.credit_minor,
-      o.referral_discount_minor, o.staff_discount_minor, o.vat_relief_minor, o.shipping_tax_rate,
+      o.referral_discount_minor, o.staff_discount_minor, o.vat_relief_minor, o.shipping_tax_rate, o.shipping_vat_parts is not null as split_shipping,
       commerce.store_is_active(o.store_id) as store_open
     from commerce.orders o where o.store_id = ${storeId}::uuid and o.id = ${orderId}::uuid
     ${options.lock ? sql`for update of o` : sql``}
@@ -329,6 +329,7 @@ async function loadOrder(runner: Runner, storeId: string, orderId: string, optio
       booking: Boolean(facts?.booking),
       balanceMinor: Number(o.balance_minor ?? 0),
       vatKind: (String(o.vat_kind) as "standard" | "reverse_charge" | "ioss") ?? "standard",
+      splitShipping: Boolean(o.split_shipping),
       returnOrWithdrawal: Boolean(facts?.returned),
       unsentClosed: Boolean(facts?.unsent_closed),
       bundle: Boolean(facts?.bundle),
