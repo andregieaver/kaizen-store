@@ -24,19 +24,6 @@ export type ShippingVatRule = (typeof SHIPPING_VAT_RULES)[number];
  */
 export const CHOOSABLE_SHIPPING_VAT_RULES = ["standard", "follows_goods", "highest"] as const satisfies readonly ShippingVatRule[];
 
-export const SHIPPING_VAT_RULE_LABELS: Record<ShippingVatRule, { label: string; hint: string }> = {
-  standard: { label: "Standard rate", hint: "Shipping takes the country's standard rate, whatever the goods." },
-  follows_goods: {
-    label: "Follows the goods",
-    hint: "Shipping takes the goods' rate when all taxable goods share one; otherwise the standard rate.",
-  },
-  highest: { label: "Highest rate in the basket", hint: "Shipping takes the highest rate among the goods." },
-  split: {
-    label: "Split by the goods",
-    hint: "Shipping is divided among the goods' rates by their value, each part taxed at its rate.",
-  },
-};
-
 export const parseShippingVatRule = (value: unknown): ShippingVatRule =>
   SHIPPING_VAT_RULES.includes(value as ShippingVatRule) ? (value as ShippingVatRule) : "standard";
 

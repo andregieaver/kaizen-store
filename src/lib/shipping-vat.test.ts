@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { CHOOSABLE_SHIPPING_VAT_RULES, SHIPPING_VAT_RULES, SHIPPING_VAT_RULE_LABELS, parseShippingVatRule, shippingParts, shippingRate } from "./shipping-vat";
+import { CHOOSABLE_SHIPPING_VAT_RULES, SHIPPING_VAT_RULES, parseShippingVatRule, shippingParts, shippingRate } from "./shipping-vat";
+import { platformToolsEn } from "./admin-messages/platform-tools.en";
+import { platformToolsNb } from "./admin-messages/platform-tools.nb";
 import { vatIncluded } from "./checkout";
 
 const STANDARD = 0.25;
@@ -55,7 +57,7 @@ describe("shippingRate", () => {
 describe("the rules", () => {
   it("are four, each with a label, and anything else is standard", () => {
     expect(SHIPPING_VAT_RULES).toEqual(["standard", "follows_goods", "highest", "split"]);
-    for (const rule of SHIPPING_VAT_RULES) expect(SHIPPING_VAT_RULE_LABELS[rule].label.length).toBeGreaterThan(3);
+    for (const rule of SHIPPING_VAT_RULES) for (const words of [platformToolsEn, platformToolsNb]) expect(words.vat.shipping.rules[rule].length).toBeGreaterThan(3);
     expect(parseShippingVatRule("highest")).toBe("highest");
     expect(parseShippingVatRule("bogus")).toBe("standard");
     expect(parseShippingVatRule(undefined)).toBe("standard");
