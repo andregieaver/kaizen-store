@@ -1,6 +1,6 @@
 {
-  "id": "4a715247-d674-491b-8276-1bb171a7ed49",
-  "prevId": "04d56610-8283-4d19-a75b-709229d289f4",
+  "id": "c7926cb7-c3d1-498d-970d-da8fc5fda538",
+  "prevId": "5a785841-da78-4a0c-a296-c6bd5ab6a8cc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -89055,7 +89055,7 @@
         },
         "shipping_vat_rules_rule": {
           "name": "shipping_vat_rules_rule",
-          "value": "\"commerce\".\"shipping_vat_rules\".\"rule\" in ('standard', 'follows_goods', 'highest')"
+          "value": "\"commerce\".\"shipping_vat_rules\".\"rule\" in ('standard', 'follows_goods', 'highest', 'split')"
         },
         "shipping_vat_rules_source": {
           "name": "shipping_vat_rules_source",

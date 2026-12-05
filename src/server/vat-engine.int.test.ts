@@ -1,3 +1,4 @@
+import type { OrderInvoiceSnapshot } from "@/lib/invoice-snapshot";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -1050,6 +1051,32 @@ describe("the invoice of a reverse-charge or IOSS order (D159)", () => {
     for (const private_ of ["KUNDE GMBH", "HAUPTSTRASSE", "BERLIN", "requestIdentifier", "WAPI"]) expect(text).not.toContain(private_);
     // The number in the hosted page's data is the buyer's own number, once, in the buyer block and the treatment.
     expect(text.split(DE_NUMBER).length - 1).toBe(2);
+  });
+
+  it("splits the shipping among the goods' rates once a person verified split for the country, on the order and its invoice (D935)", async () => {
+    reset(de);
+    await db().execute(sql`update commerce.products set vat_category = 'exempt' where store_id = ${storeId}::uuid and id = ${product["demo-keramikkopp"]}::uuid`);
+    await db().execute(sql`select commerce.set_shipping_vat_rule('DE', 'split', 'https://example.org/act (test data)', date '2026-12-05', '', true, ${member.account.id}::uuid)`);
+    try {
+      await add("DEMO-MUG-WHITE", 2);
+      await add("DEMO-NOTEBOOK-LINED", 1);
+      const { order, open, params } = await checkout();
+      const placed = (await getOrder(storeId, order.id))!;
+      const parts = placed.shippingVatParts!;
+      expect(parts.map((p) => p.rate).sort()).toEqual([0, 0.19]);
+      expect(parts.reduce((sum, p) => sum + p.grossMinor, 0)).toBe(placed.shippingMinor);
+      expect(parts.find((p) => p.rate === 0)!.taxMinor).toBe(0);
+      const invoice = (await invoiceOf(open, params))!;
+      const s = invoice.snapshot as OrderInvoiceSnapshot;
+      expect(s.shipping!.parts!.map((p) => p.vatRate).sort()).toEqual([0, 0.19]);
+      expect(s.shipping!.parts!.reduce((sum, p) => sum + p.grossMinor, 0)).toBe(placed.shippingMinor);
+      // The buckets add up to the invoice: its VAT is the goods' and the shipping parts' VAT, nothing else.
+      expect(s.buckets.reduce((sum: number, b: { vatMinor: number }) => sum + b.vatMinor, 0)).toBe(invoice.taxMinor);
+      expect(s.buckets.reduce((sum: number, b: { grossMinor: number }) => sum + b.grossMinor, 0)).toBe(invoice.totalMinor);
+    } finally {
+      await db().execute(sql`select commerce.set_shipping_vat_rule('DE', 'standard', '', null, '', false, ${member.account.id}::uuid)`);
+      await db().execute(sql`update commerce.products set vat_category = 'standard' where store_id = ${storeId}::uuid and id = ${product["demo-keramikkopp"]}::uuid`);
+    }
   });
 
   it("credits a reverse-charge invoice with a note that carries the same statement and no VAT", async () => {

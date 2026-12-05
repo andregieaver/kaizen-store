@@ -390,8 +390,12 @@ describe("shipping VAT rules", () => {
   });
 
   it("holds a draft from each country's law, with its source and the day it was read (D935)", async () => {
-    expect(await scalar("select count(*)::int from commerce.shipping_vat_rules where rule = 'follows_goods'")).toBe(27);
+    expect(await scalar("select count(*)::int from commerce.shipping_vat_rules where rule = 'follows_goods'")).toBe(19);
     expect(await scalar("select rule from commerce.shipping_vat_rules where country_code = 'PT'")).toBe("highest");
+    // Where the law splits a mixed parcel by the goods' value, the draft is split (step 2c), still unverified, still standard.
+    expect(await scalar("select string_agg(country_code, ',' order by country_code) from commerce.shipping_vat_rules where rule = 'split'")).toBe("BE,DE,ES,FI,IE,NL,NO,SE");
+    expect(await scalar("select commerce.shipping_vat_rule('SE')")).toBe("standard");
+    expect(await scalar("select count(*)::int from commerce.shipping_vat_rules where rule = 'split' and note not like 'Goods at different rates:%'")).toBe(0);
     expect(await scalar("select count(*)::int from commerce.shipping_vat_rules where length(source) < 40 or checked_on <> date '2026-12-04' or note = ''")).toBe(0);
     expect(await scalar("select count(*)::int from commerce.audit_log where action = 'vat.shipping_rule_set' and (details->>'verified')::boolean")).toBe(0);
   });
@@ -409,10 +413,12 @@ describe("shipping VAT rules", () => {
     expect(await scalar("select commerce.shipping_vat_rule('DE')")).toBe("standard");
   });
 
-  it("refuses a verified rule without its source, date or person, an unknown rule and an unknown country", async () => {
+  it("takes a verified split; refuses a verified rule without its source, date or person, an unknown rule and an unknown country", async () => {
     await rejects("select commerce.set_shipping_vat_rule('SE', 'highest', '', '2026-10-03', '', true, $1)", [owner], /shipping_vat_verified/);
     await rejects("select commerce.set_shipping_vat_rule('SE', 'highest', 'Accountant, a reading', null, '', true, $1)", [owner], /shipping_vat_verified/);
     await rejects("select commerce.set_shipping_vat_rule('SE', 'highest', 'Accountant, a reading', '2026-10-03', '', true, null)", [], /shipping_vat_verified/);
+    await db.query("select commerce.set_shipping_vat_rule('SE', 'split', 'Accountant, SKV 553 avsnitt 11', '2026-10-03', '', true, $1)", [owner]);
+    expect(await scalar("select commerce.shipping_vat_rule('SE')")).toBe("split");
     await rejects("select commerce.set_shipping_vat_rule('SE', 'sometimes', 'Accountant, a reading', '2026-10-03', '', false, $1)", [owner], /shipping_vat_rules_rule/);
     await rejects("select commerce.set_shipping_vat_rule('ZZ', 'highest', 'Accountant, a reading', '2026-10-03', '', false, $1)", [owner], /shipping_vat_country/);
   });

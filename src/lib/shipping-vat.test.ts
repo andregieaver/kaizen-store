@@ -131,7 +131,7 @@ describe("shippingRate under split", () => {
 });
 
 describe("the rules a person can choose", () => {
-  it("leave split out until the invoice carries it (D935 step 2)", () => {
-    expect(CHOOSABLE_SHIPPING_VAT_RULES).toEqual(["standard", "follows_goods", "highest"]);
+  it("are all four, split included now the invoice carries it (D935)", () => {
+    expect(CHOOSABLE_SHIPPING_VAT_RULES).toEqual(["standard", "follows_goods", "highest", "split"]);
   });
 });

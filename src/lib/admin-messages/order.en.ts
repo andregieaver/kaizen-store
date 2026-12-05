@@ -750,7 +750,7 @@ export const orderEn = {
     consignment: "Consignment value (EUR, without VAT)",
     shippingVat: "Shipping VAT",
     shippingRule: "{rate} (rule: {rule})",
-    rules: { standard: "Standard rate", follows_goods: "Follows the goods", highest: "Highest rate in the basket" } as Record<string, string>,
+    rules: { standard: "Standard rate", follows_goods: "Follows the goods", highest: "Highest rate", split: "Split by the goods" } as Record<string, string>,
     nameDiffers:
       "The name VIES holds is not the company the buyer typed. That can be harmless (a trading name). Nothing was blocked because of it: compare them if the order looks wrong.",
     frozen: "Frozen when the order was placed. The buyer's number and VIES's answer are shown only to staff and to the buyer on their own order.",

@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."shipping_vat_rules" DROP CONSTRAINT "shipping_vat_rules_rule";--> statement-breakpoint
+ALTER TABLE "commerce"."shipping_vat_rules" ADD CONSTRAINT "shipping_vat_rules_rule" CHECK ("commerce"."shipping_vat_rules"."rule" in ('standard', 'follows_goods', 'highest', 'split'));

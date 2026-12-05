@@ -18,11 +18,8 @@
 export const SHIPPING_VAT_RULES = ["standard", "follows_goods", "highest", "split"] as const;
 export type ShippingVatRule = (typeof SHIPPING_VAT_RULES)[number];
 
-/**
- * The rules a platform admin can choose. `split` joins once the invoice, its credit notes and the e-invoice carry a split shipping
- * (D935 step 2); until then the database refuses it too (`shipping_vat_rules_rule`).
- */
-export const CHOOSABLE_SHIPPING_VAT_RULES = ["standard", "follows_goods", "highest"] as const satisfies readonly ShippingVatRule[];
+/** The rules a platform admin can choose: all four, since the invoice, its credit notes and the e-invoice carry a split shipping (D935). */
+export const CHOOSABLE_SHIPPING_VAT_RULES = ["standard", "follows_goods", "highest", "split"] as const satisfies readonly ShippingVatRule[];
 
 export const parseShippingVatRule = (value: unknown): ShippingVatRule =>
   SHIPPING_VAT_RULES.includes(value as ShippingVatRule) ? (value as ShippingVatRule) : "standard";

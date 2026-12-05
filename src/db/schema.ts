@@ -447,7 +447,8 @@ export const vatRates = commerce.table(
 
 /**
  * How shipping is taxed in a country (D157): `standard` (the country's standard rate, the default everywhere),
- * `follows_goods` (the goods' rate when every taxable line has the same one) or `highest`. Only a rule a person has
+ * `follows_goods` (the goods' rate when every taxable line has the same one), `highest` or `split` (the shipping divided among the
+ * goods' rates by their value, D935). Only a rule a person has
  * verified is ever applied (`commerce.shipping_vat_rule()` answers `standard` for an unverified one). Reference data.
  */
 export const shippingVatRules = commerce.table(
@@ -468,7 +469,7 @@ export const shippingVatRules = commerce.table(
     // A real country, never the international market's code (D926).
     check("shipping_vat_rules_country_real", sql`${t.countryCode} is distinct from 'XI'`),
     index("shipping_vat_rules_verified_by_idx").on(t.verifiedBy),
-    check("shipping_vat_rules_rule", sql`${t.rule} in ('standard', 'follows_goods', 'highest')`),
+    check("shipping_vat_rules_rule", sql`${t.rule} in ('standard', 'follows_goods', 'highest', 'split')`),
     check("shipping_vat_rules_source", sql`length(${t.source}) <= 400`),
   ],
 );

@@ -34,7 +34,8 @@ net goods N_i at rates r_i and shipping G, net parts k·N_i with Σ k·N_i(1+r_i
 gives the standard rate) and `highest`. `follows_goods` is right for every parcel at one rate in all 28 countries; for a mixed parcel
 its fallback to the standard rate is what no source says. **The `split` rule (D935 step 2)** charges each part of the shipping at its
 goods' rate: the order keeps the parts (step 2a), and the invoice, credit notes, e-invoice and accounting voucher carry them (step 2b).
-A country moves to `split` when it becomes choosable (step 2c); the drafts are `follows_goods` until then.
+Since step 2c (5 December 2026, migration `20261205205239_shipping_vat_split_drafts`) `split` is choosable on `/admin/platform/vat`, and
+the drafts of SE, FI, NL, BE and ES (read) and DE, IE and NO (inferred from their general rule) are `split`; none applies until verified.
 
 ## The split rule (D935 step 2)
 

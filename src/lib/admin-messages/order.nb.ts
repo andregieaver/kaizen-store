@@ -737,7 +737,7 @@ export const orderNb: OrderMessages = {
     consignment: "Forsendelsens verdi (EUR, uten mva.)",
     shippingVat: "Mva. på frakt",
     shippingRule: "{rate} (regel: {rule})",
-    rules: { standard: "Alminnelig sats", follows_goods: "Følger varene", highest: "Høyeste sats i handlekurven" },
+    rules: { standard: "Alminnelig sats", follows_goods: "Følger varene", highest: "Høyeste sats", split: "Fordelt på varene" },
     nameDiffers:
       "Navnet VIES har, er ikke firmaet kjøperen skrev inn. Det kan være helt greit (et forretningsnavn). Ingenting ble stoppet på grunn av det: sammenlign dem hvis bestillingen ser feil ut.",
     frozen: "Låst da bestillingen ble lagt inn. Kjøperens nummer og svaret fra VIES vises bare for ansatte og for kjøperen på egen bestilling.",

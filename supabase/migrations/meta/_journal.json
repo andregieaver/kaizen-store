@@ -1926,6 +1926,20 @@
       "when": 1796502251123,
       "tag": "20261205202411_drill_store_stripe",
       "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1796503944968,
+      "tag": "20261205205224_shipping_vat_split_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1796503959376,
+      "tag": "20261205205239_shipping_vat_split_drafts",
+      "breakpoints": true
     }
   ]
 }
