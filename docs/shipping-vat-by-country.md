@@ -32,9 +32,9 @@ net goods N_i at rates r_i and shipping G, net parts k·N_i with Σ k·N_i(1+r_i
 
 `src/lib/shipping-vat.ts` has `standard`, `follows_goods` (the goods' rate when every taxable line shares one; all exempt gives 0; mixed
 gives the standard rate) and `highest`. `follows_goods` is right for every parcel at one rate in all 28 countries; for a mixed parcel
-its fallback to the standard rate is what no source says. **Next (D935 step 2):** a `split` rule that charges each part of the shipping
-at its goods' rate, carried by the order, the invoice and e-invoice, the VAT report, refunds and order edits (each reads one
-`orders.shipping_tax_rate` today). The drafts are `follows_goods` until then; a country moves to `split` when it is built.
+its fallback to the standard rate is what no source says. **The `split` rule (D935 step 2)** charges each part of the shipping at its
+goods' rate: the order keeps the parts (step 2a), and the invoice, credit notes, e-invoice and accounting voucher carry them (step 2b).
+A country moves to `split` when it becomes choosable (step 2c); the drafts are `follows_goods` until then.
 
 ## By country
 

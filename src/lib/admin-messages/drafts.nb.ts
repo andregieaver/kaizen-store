@@ -422,6 +422,7 @@ export const draftsNb: DraftsMessages = {
       terms_unpaid:
         "Denne bestillingen er kjøpt med betalingsfrist, og fakturaen er ikke betalt ennå, så den kan ikke endres. Kanseller den og legg inn en ny, eller endre den når den er betalt.",
       vat_kind: "Denne bestillingen har omvendt avgiftsplikt eller EUs IOSS-ordning, som en endring kan påvirke, så den kan ikke endres.",
+      split_shipping: "Frakten på denne bestillingen er delt på flere mva-satser, så varene kan ikke endres. Refunder i stedet.",
       return: "Denne bestillingen har en angring eller en retur, så varene kan ikke endres.",
       unsent_closed: "Enheter av denne bestillingen er tatt ut av det som skal sendes (tilbakebetalt eller lagt tilbake som ikke sendt), så varene kan ikke endres.",
       bundle: "Denne bestillingen har en pakke, og en bestilling med en pakke kan ikke endres ennå. Tilbakebetal eller kanseller den i stedet.",
