@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { toRates, type Rates, type StoreCurrency } from "@/lib/currency";
 import { consignmentEurMinor, goodsWithoutVat, iossOutcome, showImportNotice, type IossOutcome } from "@/lib/ioss";
 import { vatIncluded } from "@/lib/checkout";
-import { parseShippingVatRule, shippingRate, type ShippingVatRule } from "@/lib/shipping-vat";
+import { parseShippingVatRule, shippingParts, type ShippingPart, type ShippingVatRule } from "@/lib/shipping-vat";
 import { sellerFacts, type TaxProfile } from "@/lib/tax-profile";
 import { countryOfVatPrefix, isEuMemberCountry, sameVatNumber } from "@/lib/vat-number";
 import { carriesVat, reliefFor, type ReliefResult } from "@/lib/vat-relief";
@@ -169,7 +169,10 @@ export type TaxOutcome = {
   taxMinor: number;
   /** The VAT not charged (part of the order's discount); 0 unless reverse charge. */
   reliefMinor: number;
+  /** The shipping's rate; when it is split (D935), the largest part's. */
   shippingRate: number;
+  /** The shipping in parts at their rates (`shippingParts()`): one part unless the destination's verified rule is `split` and the goods carry more than one rate. */
+  shippingParts: ShippingPart[];
   consignmentEurMinor: number | null;
   ioss: IossOutcome;
   /** The cart says *Import VAT and customs charges may be collected on delivery* (goods from outside the EU, not an IOSS sale). */
@@ -181,11 +184,16 @@ export type TaxOutcome = {
 /** The decision and the arithmetic over the facts and the basket. Pure. */
 export function decideTax(facts: TaxFacts, basket: TaxBasket): TaxOutcome {
   const goods = basket.lines.filter((l) => !l.gift);
-  const rate = shippingRate(facts.shippingRule, goods.map((l) => l.rate), facts.standardRate);
+  // The shipping follows the goods it carries: the shipped lines when there are any (a download or a booking is not in the parcel).
+  const shipped = goods.filter((l) => l.physical && !l.booking);
+  const carried = shipped.length > 0 ? shipped : goods;
+  const parts = shippingParts(facts.shippingRule, carried.map((l) => ({ grossMinor: l.totalMinor, rate: l.rate })), facts.standardRate, basket.shippingMinor);
+  const rate = parts[0].rate;
   const input = {
     lines: basket.lines.map((l) => ({ key: l.key, totalMinor: l.totalMinor, rate: l.rate })),
     shippingMinor: basket.shippingMinor,
     shippingRate: rate,
+    shippingParts: parts,
   };
   const ordinary = reliefFor({ ...input, reverseCharge: false });
   const feeTax = basket.fees.reduce((sum, fee) => sum + vatIncluded(fee.amountMinor, fee.rate), 0);
@@ -237,6 +245,7 @@ export function decideTax(facts: TaxFacts, basket: TaxBasket): TaxOutcome {
     taxMinor: result.taxMinor + feeTax,
     reliefMinor: result.reliefMinor,
     shippingRate: rate,
+    shippingParts: parts,
     consignmentEurMinor: consignment,
     ioss,
     importNotice,

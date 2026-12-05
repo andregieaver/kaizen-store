@@ -5335,6 +5335,14 @@ export const orders = commerce.table(
     /** The rate the shipping was charged at, as it was then (the country's rate changes over time); null on older orders. */
     shippingTaxRate: numeric("shipping_tax_rate", { precision: 6, scale: 4 }),
     /**
+     * The shipping in parts at their rates when the destination's rule split it among the goods' rates (D935,
+     * `shippingParts()`): `[{ rate, grossMinor, taxMinor }]`, the largest part first (whose rate is `shipping_tax_rate`), each
+     * share VAT-inclusive after the shipping discount with the VAT it carries charged in the ordinary way (its relief with
+     * reverse charge). Null when the shipping has one rate. Frozen with the treatment; not copied (a copied order counts in
+     * no VAT figure).
+     */
+    shippingVatParts: jsonb("shipping_vat_parts"),
+    /**
      * The treatment as it was decided (`OrderVatTreatment`, `src/lib/vat-treatment.ts`): kind, reason, both VAT numbers,
      * the VIES answer, the IOSS number. Frozen once the order leaves `pending_payment`; the invoice (unit 1b) reads
      * the seller's number from here, never from the live profile. Never copied.
@@ -5620,6 +5628,10 @@ export const orders = commerce.table(
       sql`(${t.vatKind} = 'reverse_charge' and ${t.taxMinor} = 0 and ${t.vatReliefMinor} > 0) or (${t.vatKind} <> 'reverse_charge' and ${t.vatReliefMinor} = 0)`,
     ),
     check("orders_shipping_tax_rate", sql`${t.shippingTaxRate} is null or (${t.shippingTaxRate} >= 0 and ${t.shippingTaxRate} < 1)`),
+    check(
+      "orders_shipping_vat_parts",
+      sql`${t.shippingVatParts} is null or (jsonb_typeof(${t.shippingVatParts}) = 'array' and jsonb_array_length(${t.shippingVatParts}) >= 2 and ${t.shippingTaxRate} is not null)`,
+    ),
     foreignKey({
       name: "orders_vat_check_fk",
       columns: [t.storeId, t.vatCheckId],

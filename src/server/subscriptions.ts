@@ -9,7 +9,7 @@ import { MAX_LINE_QUANTITY } from "@/lib/cart";
 import { vatIncluded } from "@/lib/checkout";
 import { shownOptions, t } from "@/lib/i18n";
 import { parseDelivery, variantLabel, type Delivery } from "@/lib/product-input";
-import { parseShippingVatRule, shippingRate } from "@/lib/shipping-vat";
+import { parseShippingVatRule, shippingParts } from "@/lib/shipping-vat";
 import type { PaymentModeName } from "@/lib/stripe-account";
 import type { ShownMeasure } from "@/lib/unit-price";
 import { shownMeasureFromColumns } from "@/lib/unit-price-rules";
@@ -354,7 +354,6 @@ export async function renewSubscription(storeId: string, invoice: Stripe.Invoice
       select commerce.vat_rate(x.country, 'standard') as standard_rate, commerce.shipping_vat_rule(x.country) as shipping_rule
       from (select (select coalesce(s.vat_country, s.market_code) from commerce.subscriptions s where s.store_id = ${storeId}::uuid and s.id = ${sub.id}::uuid) as country) x
     `);
-    const shipRate = shippingRate(parseShippingVatRule(place?.shipping_rule), lineRates.map((r) => Number(r.rate)), Number(place?.standard_rate ?? 0));
     // A plan change's credit spent on this renewal (D921: a downgrade's unused part) is its discount, spread over the lines, so the order
     // says what was charged and its VAT is on that.
     const credits = spreadCredit(creditSpent(invoice), lineRates.map((r) => Number(r.total_minor)));
@@ -365,7 +364,16 @@ export async function renewSubscription(storeId: string, invoice: Stripe.Invoice
         { rate: Number(r.rate), discount: credits[i], tax: vatIncluded(Number(r.total_minor) - credits[i], Number(r.rate)) },
       ]),
     );
-    const renewalTax = [...taxOf.values()].reduce((sum, line) => sum + line.tax, 0) + vatIncluded(Number(sub.shipping_minor), shipRate);
+    // The shipping follows the goods it carries (D935): one part, or one per rate when the country's verified rule splits it.
+    const shipParts = shippingParts(
+      parseShippingVatRule(place?.shipping_rule),
+      lineRates.map((r, i) => ({ grossMinor: Number(r.total_minor) - credits[i], rate: Number(r.rate) })),
+      Number(place?.standard_rate ?? 0),
+      Number(sub.shipping_minor),
+    );
+    const shipRate = shipParts[0].rate;
+    const shipTaxed = shipParts.map((part) => ({ ...part, taxMinor: vatIncluded(part.grossMinor, part.rate) }));
+    const renewalTax = [...taxOf.values()].reduce((sum, line) => sum + line.tax, 0) + shipTaxed.reduce((sum, part) => sum + part.taxMinor, 0);
 
     // Numbered and written by `insertOrder()` in this transaction, like every order (D141).
     const { orderId } = await insertOrder(tx, {
@@ -387,6 +395,7 @@ export async function renewSubscription(storeId: string, invoice: Stripe.Invoice
       returnCostPayer: sub.return_cost_payer ? String(sub.return_cost_payer) : null,
       standardShippingMinor: sub.standard_shipping_minor === null || sub.standard_shipping_minor === undefined ? null : Number(sub.standard_shipping_minor),
       shippingTaxRate: shipRate,
+      shippingVatParts: shipTaxed.length > 1 ? shipTaxed : null,
     });
     for (const [lineId, line] of taxOf) {
       // The variant's content as it is when this delivery is placed (D160), like its cost: the renewal's line keeps the
@@ -753,11 +762,17 @@ export async function changeSubscriptionContents(
         }
       : null,
   ).renewal;
-  // Shipping takes the standard rate unless a person verified another rule for the country (D157).
-  const vatRate = shippingRate(parseShippingVatRule(country?.shipping_rule), lines.map((line) => line.taxRate), Number(country?.standard_rate ?? 0));
+  // Shipping follows the country's verified rule (the standard rate until a person verified one, D157), in parts when it splits (D935).
+  const shipParts = shippingParts(
+    parseShippingVatRule(country?.shipping_rule),
+    lines.map((line) => ({ grossMinor: line.totalMinor, rate: line.taxRate })),
+    Number(country?.standard_rate ?? 0),
+    shipping,
+  );
   const subtotal = lines.reduce((sum, line) => sum + line.totalMinor, 0);
   // Each line keeps its rate (a swap stays within one product, D65).
-  const tax = lines.reduce((sum, line) => sum + vatIncluded(line.totalMinor, line.taxRate), 0) + vatIncluded(shipping, vatRate);
+  const tax =
+    lines.reduce((sum, line) => sum + vatIncluded(line.totalMinor, line.taxRate), 0) + shipParts.reduce((sum, part) => sum + vatIncluded(part.grossMinor, part.rate), 0);
 
   try {
     // Stripe's items are replaced: one per line, and one for shipping.
