@@ -20,7 +20,7 @@ async function refused(sql: string, params: unknown[], reason: RegExp): Promise<
 }
 
 /** A store as the drill's sign-up leaves it: the test account its owner, an admin for a while, rows in the tables whose guards keep them. */
-async function makeDrillStore(due = true): Promise<{ store: string; account: string; admin: string }> {
+async function makeDrillStore(due = true): Promise<{ store: string; account: string; admin: string; slug: string; email: string }> {
   counter += 1;
   const stamp = `20261205${String(counter).padStart(4, "0")}`;
   const { id: account } = await one<{ id: string }>("insert into commerce.accounts (email) values ($1) returning id", [`delivered+dream${stamp}@resend.dev`]);
@@ -48,7 +48,7 @@ async function makeDrillStore(due = true): Promise<{ store: string; account: str
     `dream-drill-${stamp}`,
     due ? "-1 minute" : "14 days",
   ]);
-  return { store, account, admin };
+  return { store, account, admin, slug: `dream-drill-${stamp}`, email: `delivered+dream${stamp}@resend.dev` };
 }
 
 /** The rows of a store in every table of `commerce` with a `store_id`, read from the catalogue, so a table added later is counted too. */
@@ -76,7 +76,28 @@ afterAll(async () => {
 
 describe("purging a drill store (D936)", () => {
   it("leaves nothing of the store, its test account or its organisation but the drill's record", async () => {
-    const { store, account, admin } = await makeDrillStore();
+    const { store, account, admin, slug, email } = await makeDrillStore();
+    // Its traces outside its own rows: the sign-up's mail, the cache's counts, the drill's result (alone, and beside another drill's).
+    await db.query("insert into commerce.email_messages (kind, to_address, subject, html, text) values ('platform.access_confirm', $1, 'Confirm', '', '')", [email]);
+    await db.query("insert into commerce.email_messages (kind, to_address, subject, html, text) values ('platform.access_confirm', 'someone@example.com', 'Confirm', '', '')");
+    await db.query(
+      "insert into commerce.cache_events_daily (day, kind, family, subject, source) values (current_date, 'draw', 'store', $1, 'render'), (current_date, 'draw', 'products', $2, 'render'), (current_date, 'draw', 'store', 'demo', 'render')",
+      [slug, store],
+    );
+    const { id: home } = await one<{ id: string }>("insert into commerce.stores (slug, name) values ($1, 'Home') returning id", [`home-${slug}`]);
+    const result = (kind: string, detail: string) => JSON.stringify({ kind, outcome: "passed", detail });
+    const { id: alone } = await one<{ id: string }>(
+      "insert into commerce.live_drills (store_id, kinds, status, results) values ($1, '{dream_factory}', 'done', jsonb_build_array($2::jsonb)) returning id",
+      [home, result("dream_factory", `Store ${slug} made through sign-up.`)],
+    );
+    const { id: mixed } = await one<{ id: string }>(
+      "insert into commerce.live_drills (store_id, kinds, status, results) values ($1, '{agent_eval,dream_factory}', 'done', jsonb_build_array($2::jsonb, $3::jsonb)) returning id",
+      [home, result("agent_eval", "14 of 14 cases passed."), result("dream_factory", `Store ${slug} made through sign-up.`)],
+    );
+    const { id: otherDrill } = await one<{ id: string }>(
+      "insert into commerce.live_drills (store_id, kinds, status, results) values ($1, '{dream_factory}', 'done', jsonb_build_array($2::jsonb)) returning id",
+      [home, result("dream_factory", "Store dream-drill-other made through sign-up.")],
+    );
     const { org } = await one<{ org: string }>("select organisation_id as org from commerce.organisation_members where account_id = $1", [account]);
     expect(org).toBeTruthy();
     const before = await rowsLeft(store);
@@ -94,6 +115,16 @@ describe("purging a drill store (D936)", () => {
     );
     // The admin who asked keeps their account; only the test address goes.
     expect(after).toEqual({ stores: 0, account: 0, org: 0, admin: 1, purged: true });
+    const traces = await one<Record<string, unknown>>(
+      `select (select array_agg(to_address order by to_address) from commerce.email_messages where to_address in ($1, 'someone@example.com')) as mail,
+              (select array_agg(subject order by subject) from commerce.cache_events_daily where subject in ($2, $3, 'demo')) as cache,
+              (select count(*)::int from commerce.live_drills where id = $4) as alone,
+              (select kinds from commerce.live_drills where id = $5) as mixed_kinds,
+              (select results->0->>'kind' from commerce.live_drills where id = $5) as mixed_left,
+              (select count(*)::int from commerce.live_drills where id = $6) as other`,
+      [email, slug, store, alone, mixed, otherDrill],
+    );
+    expect(traces).toEqual({ mail: ["someone@example.com"], cache: ["demo"], alone: 0, mixed_kinds: ["agent_eval"], mixed_left: "agent_eval", other: 1 });
     await refused("select commerce.purge_drill_store($1)", [store], /drill_stores\.not_due/);
   });
 

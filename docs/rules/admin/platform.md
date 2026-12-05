@@ -711,10 +711,11 @@ under *What the router fetches ahead*.
   `test_mode` is always false (closing a store and switching off selling abroad still ask the flag, counting test orders as
   obligations on the safe side). Kaizena Flow's Stripe endpoints follow the site's address (`keepStripeWebhooksCurrent()`).
 - **Drill stores delete themselves (D936)**: a store the Dream Factory drill makes is written to `commerce.drill_stores` and purged
-  `DRILL_OWNER_DAYS` later by `purgeDrillStores()` (in `runLiveDrills()`): `commerce.purge_drill_store()` deletes its rows, the store and
-  its test account, then its Auth user and Storage folders go and its test-mode Stripe accounts are closed (`stripe_account_ids`, never live).
-  It is the only way a drill store is deleted; one with an order, a live Stripe account or a lasting member is kept for a person. A new drill that makes a store writes `drill_stores` too. A new guard that keeps rows for ever asks
-  `commerce.sandbox_purging()` in its `WHEN`, so both purges pass it.
+  `DRILL_OWNER_DAYS` later by `purgeDrillStores()` (in `runLiveDrills()`): `commerce.purge_drill_store()` deletes its rows, the store
+  and its test account, the mail to that address, its cache counts and the drill's result naming it, then its Auth user and Storage
+  folders go and its test-mode Stripe accounts are closed (`stripe_account_ids`, never live). It is the only way a drill store is
+  deleted; one with an order, a live Stripe account or a lasting member is kept for a person. A new drill that makes a store writes
+  `drill_stores` too. A new guard that keeps rows for ever asks `commerce.sandbox_purging()` in its `WHEN`, so both purges pass it.
 
 ## Self-serve sign-up (wave 9 unit F, D359, `src/server/self-signup.ts`)
 
