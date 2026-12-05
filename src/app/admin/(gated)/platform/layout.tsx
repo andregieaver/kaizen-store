@@ -61,7 +61,9 @@ export default async function PlatformLayout({ children }: LayoutProps<"/admin/p
   const { tabs, areas }: { tabs: NavItem[]; areas: NavArea[] } = platformNav({ requests: waiting, support: supportWaiting + supportRequests });
   const lang = adminLangOf(account.adminLocale);
   const w = SHELL_WORDS[lang];
-  const pw = PLATFORM_FINDER_WORDS[lang];
+  // The platform's own finder words (code review 2.1), only what the browser draws: the rest are the finder action's.
+  const { placeholder, hint, groups } = PLATFORM_FINDER_WORDS[lang];
+  const finderMore = { placeholder, hint, groups };
   // Basic or Advanced (D454, D884): the person's own choice, the one a store's admin shows them, around the whole frame.
   return (
     <AdminViewProvider saved={account.adminView ?? "basic"} save={adminViewAction}>
@@ -76,10 +78,7 @@ export default async function PlatformLayout({ children }: LayoutProps<"/admin/p
         actions={
           <>
           {/* The page finder (round 1): any platform page by name, and its stores and customers (code review 2.1), ⌘K. */}
-          <PageFinder
-            find={findPlatformPagesAction}
-            words={{ ...w.finder, placeholder: pw.placeholder, hint: pw.hint, groups: { ...w.finder.groups, ...pw.groups } }}
-          />
+          <PageFinder find={findPlatformPagesAction} words={w.finder} more={finderMore} />
           {/* Basic or Advanced (D884), as in a store; on phones it is in the menu. */}
           <div className="hidden md:block">
             <AdminViewToggle compact />

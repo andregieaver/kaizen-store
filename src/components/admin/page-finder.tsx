@@ -39,7 +39,17 @@ function watchAiManager(changed: () => void): () => void {
  * is on the page, the last option asks it about the words typed (`ASK_AI_MANAGER_EVENT`, sent as the person's message), so a search that
  * finds nothing still leads somewhere. The search is sent a moment after the typing stops, and an answer to an older question is dropped.
  */
-export function PageFinder({ find, words }: { find: (query: string) => Promise<FinderGroup[]>; words: FinderWords }) {
+export function PageFinder({
+  find,
+  words: shared,
+  more,
+}: {
+  find: (query: string) => Promise<FinderGroup[]>;
+  words: ShellMessages["finder"];
+  /** A level's own words over the shared ones (the platform's, code review 2.1): a prop of its own, so the shared object stays one in the payload. */
+  more?: { placeholder: string; hint: string; groups: Partial<Record<PlatformRecordKind, string>> };
+}) {
+  const words: FinderWords = more ? { ...shared, placeholder: more.placeholder, hint: more.hint, groups: { ...shared.groups, ...more.groups } } : shared;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
