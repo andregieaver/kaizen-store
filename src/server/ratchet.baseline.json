@@ -775,7 +775,7 @@
         "rowsRead": 1
       },
       "dispatcher.live-drills": {
-        "statements": 2,
+        "statements": 3,
         "rowsRead": 0
       },
       "dispatcher.low-stock": {
@@ -1173,7 +1173,7 @@
         "rowsRead": 1
       },
       "dispatcher.live-drills": {
-        "statements": 2,
+        "statements": 3,
         "rowsRead": 0
       },
       "dispatcher.low-stock": {

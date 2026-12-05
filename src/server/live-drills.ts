@@ -412,13 +412,17 @@ const KEPT = /drill_stores\.(has_orders|kept)/;
  */
 export async function purgeDrillStores(limit = 5, deps: PurgeDrillDeps = {}): Promise<{ purged: number; filesCleared: number }> {
   const report = jobReport();
-  const due = await typedRows(
-    z.object({ store_id: col.uuid, slug: col.text, email: col.textOrNull }),
-    sql`select d.store_id, d.slug, a.email from commerce.drill_stores d left join commerce.accounts a on a.id = d.account_id
-        where d.purged_at is null and d.purge_after <= now() order by d.purge_after limit ${limit}`,
+  // One read for both steps (the dispatcher's idle tick sends it every five minutes): stores due, then stores whose files are left.
+  const rows = await typedRows(
+    z.object({ store_id: col.uuid, slug: col.text, email: col.textOrNull, purged: z.boolean() }),
+    sql`select d.store_id, d.slug, a.email, d.purged_at is not null as purged
+          from commerce.drill_stores d left join commerce.accounts a on a.id = d.account_id
+         where (d.purged_at is null and d.purge_after <= now()) or (d.purged_at is not null and d.files_removed_at is null)
+         order by d.purged_at nulls first, d.purge_after limit ${limit * 2}`,
   );
+  const withFiles = rows.filter((r) => r.purged).map((r) => r.store_id);
   let purged = 0;
-  for (const store of due) {
+  for (const store of rows.filter((r) => !r.purged).slice(0, limit)) {
     try {
       const deleted = await db().transaction(async (tx) => {
         await longerTimeout(tx, 55);
@@ -426,6 +430,7 @@ export async function purgeDrillStores(limit = 5, deps: PurgeDrillDeps = {}): Pr
         return row?.deleted ?? 0;
       });
       purged += 1;
+      withFiles.push(store.store_id);
       refreshTag(storeTag(store.slug));
       log("info", "live_drill.store_purged", { storeId: store.store_id, rows: deleted });
       if (store.email) {
@@ -437,12 +442,8 @@ export async function purgeDrillStores(limit = 5, deps: PurgeDrillDeps = {}): Pr
       else report(error, "drill-store-purge");
     }
   }
-  const files = await typedRows(
-    z.object({ store_id: col.uuid }),
-    sql`select store_id from commerce.drill_stores where purged_at is not null and files_removed_at is null order by purged_at limit ${limit}`,
-  );
   let filesCleared = 0;
-  for (const { store_id } of files) {
+  for (const store_id of withFiles) {
     let cleared = true;
     for (const bucket of DRILL_BUCKETS) {
       if (!(await (deps.removeFolder ?? removeStoreFolder)(bucket, store_id))) cleared = false;
