@@ -35,6 +35,7 @@ import { tagsOf } from "@/lib/order-tags";
 import { GENERAL_TAX_CODE, formatPriceInput, parsePrice, variantLabel } from "@/lib/product-input";
 import { shownMeasureFromColumns } from "@/lib/unit-price-rules";
 import type { ShownMeasure } from "@/lib/unit-price";
+import { storedShippingParts } from "@/lib/vat-relief";
 
 import { audit, type Membership } from "./auth";
 import { log } from "./log";
@@ -1122,6 +1123,7 @@ export async function placeDraftOrder(
     vatKind: outcome.decision.kind,
     vatReliefMinor: outcome.reliefMinor,
     shippingTaxRate: outcome.shippingRate,
+    shippingVatParts: storedShippingParts(outcome.result.shipping),
     vatTreatment: outcome.treatment,
     draft: { id: draftId, madeBy: staffActorId },
     staffDiscountMinor: pricing.staffDiscountMinor,

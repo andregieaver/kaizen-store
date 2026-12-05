@@ -523,7 +523,7 @@ export const platformToolsEn = {
     shipping: {
       title: "VAT on shipping",
       text:
-        "Shipping is charged the standard rate of the destination country unless a rule has been verified for it. {follows} uses the goods' rate when all of them share one, and the standard rate otherwise; {highest} uses the highest rate among the goods. A rule that is not verified is saved as a draft and is not applied.",
+        "Shipping is charged the standard rate of the destination country unless a rule has been verified for it. {follows} uses the goods' rate when all of them share one, and the standard rate otherwise; {highest} uses the highest rate among the goods; Split by the goods divides it among the goods' rates by their value, each part at its rate. A rule that is not verified is saved as a draft and is not applied.",
       follows: "Follows the goods",
       highest: "highest",
       none: "No country has a rule of its own: every country uses the standard rate.",
@@ -538,7 +538,7 @@ export const platformToolsEn = {
       verifiedBox: "A person has verified this rule",
       verifiedHint: "Needs a source and the date it was checked. Without this the rule is a draft and the standard rate is charged.",
       save: "Save the rule",
-      rules: { standard: "Standard rate", follows_goods: "Follows the goods", highest: "Highest rate in the basket" },
+      rules: { standard: "Standard rate", follows_goods: "Follows the goods", highest: "Highest rate in the basket", split: "Split by the goods" },
     },
     actions: {
       added: "The category is added.",

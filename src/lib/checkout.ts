@@ -9,6 +9,9 @@ export function vatIncluded(amountMinor: number, rate: number): number {
   return Math.round((amountMinor * rate) / (1 + rate));
 }
 
+/** A part of the shipping as the order keeps it (`orders.shipping_vat_parts`, D935). */
+export type ShippingVatPart = { rate: number; grossMinor: number; taxMinor: number };
+
 export type ShippingRate = { amountMinor: number; freeOverMinor: number | null };
 
 /** What shipping costs for a basket of this value. */

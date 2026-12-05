@@ -123,6 +123,8 @@ export type OrderSpec = {
   shipping?: number;
   /** null: the order keeps no shipping rate (an order from before D157). */
   shippingRate?: number | null;
+  /** The shipping split among the goods' rates (D935): each part's share of the shipping after its discount, with VAT, largest first. */
+  shippingParts?: { rate: number; grossMinor: number }[];
   shippingDiscount?: number;
   vatKind?: "standard" | "reverse_charge" | "ioss";
   company?: { name: string; number?: string; vatNumber?: string };
@@ -231,7 +233,9 @@ export async function placeOrder(db: Db, store: string, spec: OrderSpec): Promis
   const shipping = spec.shipping ?? 0;
   const shippingDiscount = Math.min(spec.shippingDiscount ?? 0, shipping);
   const shippingRelief = rc ? vatIncludedExact(shipping - shippingDiscount, rateForShipping) : 0;
-  const shippingTax = rc ? 0 : vatIncludedExact(shipping - shippingDiscount, rateForShipping);
+  const split = spec.shippingParts && spec.shippingParts.length > 1 && !rc ? spec.shippingParts.map((p) => ({ ...p, taxMinor: vatIncludedExact(p.grossMinor, p.rate) })) : null;
+  if (split && split.reduce((s, p) => s + p.grossMinor, 0) !== shipping - shippingDiscount) throw new Error("placeOrder: the shipping's parts do not add up");
+  const shippingTax = rc ? 0 : split ? split.reduce((s, p) => s + p.taxMinor, 0) : vatIncludedExact(shipping - shippingDiscount, rateForShipping);
   const subtotal = rows.reduce((s, r) => s + r.unit * r.quantity, 0);
   const discount = rows.reduce((s, r) => s + r.discount, 0) + shippingDiscount + shippingRelief;
   const total = subtotal + shipping - discount;
@@ -298,6 +302,7 @@ export async function placeOrder(db: Db, store: string, spec: OrderSpec): Promis
       spec.vatCountry ?? null,
     ],
   );
+  if (split) await db.query("update commerce.orders set shipping_tax_rate = $2, shipping_vat_parts = $3::jsonb where id = $1", [order.id, split[0].rate, JSON.stringify(split)]);
   const lineIds: string[] = [];
   for (const r of rows) {
     const category = r.spec.category ?? "standard";
