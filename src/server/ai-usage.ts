@@ -93,8 +93,22 @@ export async function recordUsage(context: UsageContext, event: UsageEvent): Pro
       )
     `);
   } catch (error) {
-    log("error", "ai_usage.record_failed", {}, error);
+    // A store deleted while a call for it was running (a cron's pass over every store, a sandbox purge) has nowhere to keep the row:
+    // that is expected, not a failure (incident 4d79005e).
+    if (context.storeId && storeGone(error)) log("info", "ai_usage.store_gone", { storeId: context.storeId });
+    else log("error", "ai_usage.record_failed", {}, error);
   }
+}
+
+/** The insert was refused because its store no longer exists (Drizzle wraps the driver's error, so the causes are walked). */
+export function storeGone(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth++) {
+    const failure = current as { code?: unknown; constraint?: unknown; cause?: unknown };
+    if (failure.code === "23503" && failure.constraint === "ai_usage_store_id_stores_id_fk") return true;
+    current = failure.cause;
+  }
+  return false;
 }
 
 /** The length of a live voice call, added to the row its start made; only what the person's own page reported, capped at four hours. */

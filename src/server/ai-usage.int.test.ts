@@ -139,6 +139,22 @@ describe("AI usage (D106)", () => {
     expect((await db().execute<Row>(sql`select count(*)::int as n from commerce.ai_usage`))[0].n).toBe(before[0].n);
   });
 
+  it("keeps quiet when the store was deleted while its call ran, and still reports any other failure (incident 4d79005e)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const info = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const gone = "00000000-0000-4000-8000-000000000abc";
+      await usage.recordUsage({ storeId: gone, feature: "search", accountId: null }, { source: "store", provider: "openai", model: "gone-a", kind: "text" });
+      expect(error).not.toHaveBeenCalled();
+      expect(info.mock.calls.map((c) => String(c[0])).join("\n")).toContain('"event":"ai_usage.store_gone"');
+      await usage.recordUsage({ storeId: one.id, feature: "search", accountId: "not-a-uuid" }, { source: "store", provider: "openai", model: "bad-a", kind: "text" });
+      expect(error.mock.calls.map((c) => String(c[0])).join("\n")).toContain('"event":"ai_usage.record_failed"');
+    } finally {
+      error.mockRestore();
+      info.mockRestore();
+    }
+  });
+
   it("adds a live call's length to the row its start made, only for its own person and only once", async () => {
     await usage.recordUsage({ storeId: one.id, feature: "ai_manager", accountId: one.owner }, { source: "store", provider: "openai", model: "live-a", kind: "live", sessionRef: `sess-${run}` });
     await usage.recordLiveSeconds(two.owner, one.id, `sess-${run}`, 90);
