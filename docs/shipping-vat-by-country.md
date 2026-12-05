@@ -36,6 +36,21 @@ its fallback to the standard rate is what no source says. **The `split` rule (D9
 goods' rate: the order keeps the parts (step 2a), and the invoice, credit notes, e-invoice and accounting voucher carry them (step 2b).
 A country moves to `split` when it becomes choosable (step 2c); the drafts are `follows_goods` until then.
 
+## The split rule (D935 step 2)
+
+- **The order** (2a): `shippingParts()` divides the shipping by the goods it carries (the shipped lines; a download or a booking is not
+  in the parcel), largest remainder to the minor unit, the largest part first; exempt goods take an exempt part, goods at one rate one
+  part. `reliefFor()` taxes each part (and relieves each under reverse charge). Placing an order, a draft order, an exchange and a
+  renewal keep `orders.shipping_vat_parts` (`[{ rate, grossMinor, taxMinor }]`, two or more, else null; `shipping_tax_rate` is the
+  largest part's). The order page lists each part at its rate (`orderVatByRate()`, `shippingWithoutVat()`). A copied order has none.
+- **The documents** (2b): `commerce.build_invoice_snapshot()` and `buildInvoiceSnapshot()` put the parts on the snapshot's shipping
+  (`shipping.parts`) with a VAT bucket each, when they add up to the shipping and its VAT (else, and under reverse charge, one rate). A
+  return's credit note shares delivery and return shipping across the parts by gross, ties to the higher rate
+  (`commerce.shipping_part_shares()`, `shareByParts()`). `invoiceUbl()` charges once per part in its own category; `shopInvoiceDoc()`
+  books a line per part. Parity tests: `src/db/invoice-parity.test.ts`.
+- **Edits**: an order whose shipping is split cannot be edited (`split_shipping`); staff refund instead.
+- **Approximations**: analytics' shipping rate is the largest part's; a 0 % part is booked `standard`, not `exempt`.
+
 ## By country
 
 Confidence: *read* means a page or statute states it; *inferred* means the act puts transport in the goods' taxable amount and the rate
