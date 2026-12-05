@@ -6,9 +6,10 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition
 import { fillWords } from "@/lib/admin-fill";
 import type { ShellMessages } from "@/lib/admin-messages/shell.en";
 import { ASK_AI_MANAGER_EVENT, type AskDetail } from "@/lib/alert-ask";
-import { finderOptions, type FinderGroup, type FinderItem } from "@/lib/finder-groups";
+import { finderOptions, type FinderGroup, type FinderItem, type PlatformRecordKind } from "@/lib/finder-groups";
 
-export type FinderWords = ShellMessages["finder"];
+/** The finder's words; the platform's own kinds (code review 2.1) are headed where the platform hands their words. */
+export type FinderWords = ShellMessages["finder"] & { groups: Partial<Record<PlatformRecordKind, string>> };
 
 const inField = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
@@ -275,7 +276,7 @@ export function FinderList({
         return (
           <div key={group.kind} role="presentation" className="flex flex-col">
             <div id={headingId} role="presentation" className="px-3 pb-1 pt-3 text-caption text-muted">
-              {words.groups[group.kind]}
+              {words.groups[group.kind] ?? ""}
             </div>
             <div role="group" aria-labelledby={headingId} className="flex flex-col">
               {rows}

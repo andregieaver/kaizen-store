@@ -17,6 +17,7 @@ import { platformRoleOf } from "@/lib/platform-access";
 import { PLATFORM_BASE, platformNav } from "@/lib/platform-nav";
 import { areaTexts } from "@/lib/admin-area";
 import { ASSISTANT_BAR_WORDS } from "@/lib/admin-words/assistant-bar";
+import { PLATFORM_FINDER_WORDS } from "@/lib/admin-words/platform-finder";
 import { SHELL_WORDS } from "@/lib/admin-words/shell";
 import { requirePlatformReader } from "@/server/auth";
 import { noteFirstRequest } from "@/server/instance-start";
@@ -60,6 +61,7 @@ export default async function PlatformLayout({ children }: LayoutProps<"/admin/p
   const { tabs, areas }: { tabs: NavItem[]; areas: NavArea[] } = platformNav({ requests: waiting, support: supportWaiting + supportRequests });
   const lang = adminLangOf(account.adminLocale);
   const w = SHELL_WORDS[lang];
+  const pw = PLATFORM_FINDER_WORDS[lang];
   // Basic or Advanced (D454, D884): the person's own choice, the one a store's admin shows them, around the whole frame.
   return (
     <AdminViewProvider saved={account.adminView ?? "basic"} save={adminViewAction}>
@@ -74,7 +76,10 @@ export default async function PlatformLayout({ children }: LayoutProps<"/admin/p
         actions={
           <>
           {/* The page finder (round 1): any platform page by name, and its stores and customers (code review 2.1), ⌘K. */}
-          <PageFinder find={findPlatformPagesAction} words={{ ...w.finder, placeholder: w.finder.placeholderPlatform, hint: w.finder.hintPlatform }} />
+          <PageFinder
+            find={findPlatformPagesAction}
+            words={{ ...w.finder, placeholder: pw.placeholder, hint: pw.hint, groups: { ...w.finder.groups, ...pw.groups } }}
+          />
           {/* Basic or Advanced (D884), as in a store; on phones it is in the menu. */}
           <div className="hidden md:block">
             <AdminViewToggle compact />

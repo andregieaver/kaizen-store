@@ -21,8 +21,8 @@ export const shellEn = {
   },
   /**
    * The page finder (admin redesign round 1): the search button in the top bar and ⌘K. `{query}` is what was typed. In a store and at the
-   * owner's level it finds records too (ecosystem plan E2.2, D713): `placeholderRecords` and `hintRecords` say so, `groups` head each kind;
-   * on the platform it finds its stores and customers (code review 2.1), as `placeholderPlatform` and `hintPlatform` say.
+   * owner's level it finds records too (ecosystem plan E2.2, D713): `placeholderRecords` and `hintRecords` say so, `groups` head each kind
+   * (the platform's stores and customers have their words in `admin-words/platform-finder.ts`, code review 2.1).
    */
   finder: {
     open: "Search the admin",
@@ -30,14 +30,10 @@ export const shellEn = {
     placeholderRecords: "Search orders, customers, products and pages",
     hint: "Type a page or a task. Every page is found here, in Basic view too.",
     hintRecords: "Type an order number, a name, an email, a SKU, a page or a task.",
-    placeholderPlatform: "Search stores, customers and pages",
-    hintPlatform: "Type a store, a domain, a name, an email, a page or a task.",
-    storeClosed: "Closed",
-    noPlan: "No plan",
     none: "Nothing matches “{query}”. Try another word, or ask the AI manager.",
     results: "Results",
     close: "Close",
-    groups: { pages: "Pages", order: "Orders", customer: "Customers", conversation: "Conversations", deal: "Deals", product: "Products", store: "Stores", account: "Customers" },
+    groups: { pages: "Pages", order: "Orders", customer: "Customers", conversation: "Conversations", deal: "Deals", product: "Products" },
     ask: "Ask the AI manager about “{query}”",
     askWhat: "Opens the AI manager with these words as your message.",
   },

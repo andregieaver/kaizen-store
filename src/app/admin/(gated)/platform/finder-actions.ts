@@ -2,7 +2,7 @@
 
 import { adminLangOf } from "@/lib/admin-lang";
 import { navWord } from "@/lib/admin-nav-words";
-import { SHELL_WORDS } from "@/lib/admin-words/shell";
+import { PLATFORM_FINDER_WORDS } from "@/lib/admin-words/platform-finder";
 import { recordQuery } from "@/lib/finder-records";
 import { finderAnswer, finderResults, type FinderGroup } from "@/lib/page-finder";
 import { platformRecordGroups } from "@/lib/platform-finder";
@@ -25,7 +25,7 @@ export async function findPlatformPagesAction(query: string): Promise<FinderGrou
   if (!q) return finderAnswer(pages);
   try {
     const [stores, customers] = await Promise.all([storeBillingPage({ q: q.text, limit: 5 }), platformCustomerPage({ q: q.text, limit: 5 })]);
-    const w = SHELL_WORDS[lang].finder;
+    const w = PLATFORM_FINDER_WORDS[lang];
     return finderAnswer(pages, platformRecordGroups({ stores: stores.rows, accounts: customers.rows }, { closed: w.storeClosed, noPlan: w.noPlan }));
   } catch (error) {
     log("error", "finder.records_failed", { accountId: account.id, level: "platform" }, error);
