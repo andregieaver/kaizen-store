@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { db, longerTimeout } from "@/db/client";
 import { DRILL_PROMPT } from "@/lib/dream-factory";
+import { sameEmail } from "@/lib/email-address";
 import { DRILL_EMAIL_DOMAIN, DRILL_WORDS, dreamDrillOutcome, drillPlan, PILOT_TASKS, pilotProblems, publishOutcome, type DrillKind, type DrillResult, type PilotProduct, type PilotTurn } from "@/lib/live-drills";
 import { siteUrl } from "@/lib/site";
 
@@ -385,7 +386,7 @@ const deleteDrillAuthUserWithSupabase: DeleteDrillAuthUser = async (email) => {
   for (let page = 1; page <= 20; page++) {
     const listed = await client.admin.listUsers({ page, perPage: 200 });
     if (listed.error) throw listed.error;
-    const user = listed.data.users.find((u) => (u.email ?? "").toLowerCase() === email.toLowerCase());
+    const user = listed.data.users.find((u) => sameEmail(u.email ?? "", email));
     if (user) {
       const { error } = await client.admin.deleteUser(user.id);
       if (error) throw error;

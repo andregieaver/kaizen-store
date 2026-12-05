@@ -446,6 +446,7 @@ export const COPY_RULES: Record<string, CopyRule> = {
   return_exchange_lines: never("The replacement goods of the original's exchanges (D239): copied orders have no returns."),
   search_clicks: never("A log of the original's searches."),
   live_drills: never("Drills run on the original's test payments (D406); a copy is drilled on its own."),
+  drill_stores: never("The record that a Dream Factory drill made the original and when it is purged (D936); a copy is no drill's store."),
   platform_incident_stores: never("Kaizena Flow's record of problems it saw on the original (D895 IA-18): a copy has seen none."),
   page_heat_days: never("Heatmaps' daily totals of the original's visitors (D656); a copy counts its own."),
   click_cells: never("Clicks per part of the original's pages (D656); a copy counts its own."),

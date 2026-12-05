@@ -92,6 +92,7 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   legal_snapshots: "record",
   limit_overrides: "record",
   live_drills: "record",
+  drill_stores: "record",
   look_versions: "record",
   market_availability: "catalogue",
   marketing_spend: "record",
