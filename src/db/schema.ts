@@ -22097,6 +22097,31 @@ export const liveDrills = commerce.table(
 );
 
 /**
+ * The stores the Dream Factory drill made (D936): written by `dreamDrill()` when its sign-up makes a store, and the record that outlives it.
+ * When `purge_after` passes (`DRILL_OWNER_DAYS` after), `commerce.purge_drill_store()` deletes the store, every row of it and its test
+ * account and organisation (`purged_at`); then `purgeDrillStores()` removes its files from Storage (`files_removed_at`). No foreign key:
+ * the row stays when the store is gone.
+ */
+export const drillStores = commerce.table(
+  "drill_stores",
+  {
+    storeId: uuid("store_id").primaryKey(),
+    /** The test account the drill signed up with, deleted with the store when nothing else holds it. */
+    accountId: uuid("account_id"),
+    slug: text("slug").notNull(),
+    purgeAfter: timestamp("purge_after", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
+    filesRemovedAt: timestamp("files_removed_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("drill_stores_files_after_purge", sql`${t.filesRemovedAt} is null or ${t.purgedAt} is not null`),
+    index("drill_stores_due_idx").on(t.purgeAfter).where(sql`${t.purgedAt} is null`),
+    index("drill_stores_files_idx").on(t.purgedAt).where(sql`${t.purgedAt} is not null and ${t.filesRemovedAt} is null`),
+  ],
+).enableRLS();
+
+/**
  * The Dream Factory (D409, `docs/dream-factory.md`): one run from an owner's description to a store ready to open. Its steps and their needs
  * are code (`DREAM_STEPS` in `src/lib/dream-factory.ts`); `steps` keeps each one's state (status, tries, times, what its check found) and is
  * written only by `src/server/dream-factory.ts`. One run in progress a store. A test run (`test`, an owner at the drills' test address) stays

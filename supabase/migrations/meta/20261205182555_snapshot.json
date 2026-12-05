@@ -1,6 +1,6 @@
 {
-  "id": "2e2bfea0-45c4-49d2-a9af-101fadad810e",
-  "prevId": "df8358a7-7e02-42e7-92d1-cc514a048408",
+  "id": "6a41d5ff-cc4e-4ab8-b596-fcd625bd6ce6",
+  "prevId": "deb1cef0-215b-4b40-be22-45928780e452",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -35575,6 +35575,100 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "commerce.drill_stores": {
+      "name": "drill_stores",
+      "schema": "commerce",
+      "columns": {
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purge_after": {
+          "name": "purge_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "purged_at": {
+          "name": "purged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "files_removed_at": {
+          "name": "files_removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "drill_stores_due_idx": {
+          "name": "drill_stores_due_idx",
+          "columns": [
+            {
+              "expression": "purge_after",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"drill_stores\".\"purged_at\" is null",
+          "concurrently": false
+        },
+        "drill_stores_files_idx": {
+          "name": "drill_stores_files_idx",
+          "columns": [
+            {
+              "expression": "purged_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"drill_stores\".\"purged_at\" is not null and \"commerce\".\"drill_stores\".\"files_removed_at\" is null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "drill_stores_files_after_purge": {
+          "name": "drill_stores_files_after_purge",
+          "value": "\"commerce\".\"drill_stores\".\"files_removed_at\" is null or \"commerce\".\"drill_stores\".\"purged_at\" is not null"
+        }
+      },
+      "isRLSEnabled": true
     },
     "commerce.duty_rates": {
       "name": "duty_rates",

@@ -3,7 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "@/db/client";
+import { db, longerTimeout } from "@/db/client";
 import { DRILL_PROMPT } from "@/lib/dream-factory";
 import { DRILL_EMAIL_DOMAIN, DRILL_WORDS, dreamDrillOutcome, drillPlan, PILOT_TASKS, pilotProblems, publishOutcome, type DrillKind, type DrillResult, type PilotProduct, type PilotTurn } from "@/lib/live-drills";
 import { siteUrl } from "@/lib/site";
@@ -14,16 +14,18 @@ import { activeAccount, audit, passMembership } from "./auth";
 import { log } from "./log";
 import { markSent, refundOrder, getOrderAdmin } from "./order-admin";
 import { decideApproval, runTurn, type Principal } from "./owner-assistant";
-import { pagesTag } from "@/lib/cache-tags";
+import { pagesTag, storeTag } from "@/lib/cache-tags";
 import { memberCan } from "./permissions";
 import { readMissingPaymentFacts } from "./payment-facts";
 import { writePlatformLegalPages } from "./platform-legal";
 import { testPayment } from "./payment-mode-sql";
+import { removeStoreFolder } from "./media";
 import { setArchived } from "./products";
 import { refreshTag } from "./refresh";
 import { confirmSelfSignup, selfServeOn, startSelfSignup } from "./self-signup";
 import { storeSlugOf } from "./stores";
 import { connectWebhookUrl, type WebhookKind } from "./stripe";
+import { adminAuth } from "./supabase-admin";
 import { col, typedRows } from "./typed-rows";
 import type { PaymentModeName } from "@/lib/stripe-account";
 import { jobReport } from "./cache-events";
@@ -293,11 +295,17 @@ async function dreamDrill(requestedBy: string | null): Promise<DrillResult> {
   const confirmed = await confirmSelfSignup(token);
   if (!confirmed.ok) return { kind: "dream_factory", outcome: "failed", detail: `The confirmation did not make the store: ${confirmed.problem}.` };
   const [run] = await typedRows(
-    z.object({ id: col.uuid, slug: col.text }),
-    sql`select r.id, s.slug from commerce.dream_runs r join commerce.stores s on s.id = r.store_id join commerce.accounts a on a.id = r.account_id
+    z.object({ id: col.uuid, slug: col.text, store_id: col.uuid, account_id: col.uuid }),
+    sql`select r.id, s.slug, s.id as store_id, a.id as account_id from commerce.dream_runs r join commerce.stores s on s.id = r.store_id join commerce.accounts a on a.id = r.account_id
         where lower(a.email) = lower(${email}) order by r.created_at desc limit 1`,
   );
   if (!run) return { kind: "dream_factory", outcome: "failed", detail: `The store ${confirmed.storeName} was made, but its Dream Factory run did not start.` };
+  // The store deletes itself when the admin's time in it is over (D936, `purgeDrillStores()`).
+  await db().execute(sql`
+    insert into commerce.drill_stores (store_id, account_id, slug, purge_after)
+    values (${run.store_id}::uuid, ${run.account_id}::uuid, ${run.slug}, now() + make_interval(days => ${DRILL_OWNER_DAYS}))
+    on conflict (store_id) do nothing
+  `);
   // The platform admin who asked for the drill works in its store for a while (D420), so they can look at it, change it and discard it.
   const member = await addDrillOwner(run.slug, requestedBy);
   // Passed only once the run is ready (PSI AGT-06): `settleDreamDrills()` writes the outcome when the run ends.
@@ -305,7 +313,7 @@ async function dreamDrill(requestedBy: string | null): Promise<DrillResult> {
     kind: "dream_factory",
     outcome: "waiting",
     run: run.id,
-    detail: `Store ${run.slug} made through sign-up and its run ${run.id} started; it counts once the run is ready.${member ? ` The admin who asked works in it for ${DRILL_OWNER_DAYS} days.` : ""}`,
+    detail: `Store ${run.slug} made through sign-up and its run ${run.id} started; it counts once the run is ready.${member ? ` The admin who asked works in it for ${DRILL_OWNER_DAYS} days.` : ""} The store deletes itself after ${DRILL_OWNER_DAYS} days.`,
   };
 }
 
@@ -368,6 +376,87 @@ export async function settleDreamDrills(): Promise<number> {
   return settled;
 }
 
+/** Deletes a Supabase Auth user at the drill's test address, if there is one. Injectable for tests. */
+export type DeleteDrillAuthUser = (email: string) => Promise<void>;
+
+const deleteDrillAuthUserWithSupabase: DeleteDrillAuthUser = async (email) => {
+  const client = adminAuth();
+  if (!client.ok) return;
+  for (let page = 1; page <= 20; page++) {
+    const listed = await client.admin.listUsers({ page, perPage: 200 });
+    if (listed.error) throw listed.error;
+    const user = listed.data.users.find((u) => (u.email ?? "").toLowerCase() === email.toLowerCase());
+    if (user) {
+      const { error } = await client.admin.deleteUser(user.id);
+      if (error) throw error;
+      return;
+    }
+    if (listed.data.users.length < 200) return;
+  }
+};
+
+export type PurgeDrillDeps = { removeFolder?: typeof removeStoreFolder; deleteAuthUser?: DeleteDrillAuthUser };
+
+/** The buckets a store keeps its own files in, each under a folder named by the store's id. */
+const DRILL_BUCKETS = ["product-media", "page-videos"];
+
+/** A store `purge_drill_store()` keeps for a person (orders, a lasting member): a named state, not a failure of the job. */
+const KEPT = /drill_stores\.(has_orders|kept)/;
+
+/**
+ * The Dream Factory drill's stores delete themselves (D936): each store past its `purge_after` (`DRILL_OWNER_DAYS` after the drill) is
+ * deleted with every row of it and its test account (`commerce.purge_drill_store()`, which keeps a store with orders or a lasting member
+ * for a person), then its Auth user at the test address; each purged store's files are then removed from Storage until its folders are
+ * empty. Each store on its own, a few a run. Run by `runLiveDrills()` after the waiting drills are settled. Returns what it did.
+ */
+export async function purgeDrillStores(limit = 5, deps: PurgeDrillDeps = {}): Promise<{ purged: number; filesCleared: number }> {
+  const report = jobReport();
+  const due = await typedRows(
+    z.object({ store_id: col.uuid, slug: col.text, email: col.textOrNull }),
+    sql`select d.store_id, d.slug, a.email from commerce.drill_stores d left join commerce.accounts a on a.id = d.account_id
+        where d.purged_at is null and d.purge_after <= now() order by d.purge_after limit ${limit}`,
+  );
+  let purged = 0;
+  for (const store of due) {
+    try {
+      const deleted = await db().transaction(async (tx) => {
+        await longerTimeout(tx, 55);
+        const [row] = await typedRows(z.object({ deleted: col.int }), sql`select commerce.purge_drill_store(${store.store_id}::uuid) as deleted`, tx);
+        return row?.deleted ?? 0;
+      });
+      purged += 1;
+      refreshTag(storeTag(store.slug));
+      log("info", "live_drill.store_purged", { storeId: store.store_id, rows: deleted });
+      if (store.email) {
+        const [left] = await typedRows(z.object({ n: col.int }), sql`select count(*)::int as n from commerce.accounts where lower(email) = lower(${store.email})`);
+        if (left?.n === 0) await (deps.deleteAuthUser ?? deleteDrillAuthUserWithSupabase)(store.email).catch((error) => report(error, "drill-auth-user"));
+      }
+    } catch (error) {
+      if (error instanceof Error && KEPT.test(error.message)) log("warn", "live_drill.store_kept", { storeId: store.store_id });
+      else report(error, "drill-store-purge");
+    }
+  }
+  const files = await typedRows(
+    z.object({ store_id: col.uuid }),
+    sql`select store_id from commerce.drill_stores where purged_at is not null and files_removed_at is null order by purged_at limit ${limit}`,
+  );
+  let filesCleared = 0;
+  for (const { store_id } of files) {
+    let cleared = true;
+    for (const bucket of DRILL_BUCKETS) {
+      if (!(await (deps.removeFolder ?? removeStoreFolder)(bucket, store_id))) cleared = false;
+    }
+    if (!cleared) {
+      log("warn", "live_drill.store_files_left", { storeId: store_id });
+      continue;
+    }
+    await db().execute(sql`update commerce.drill_stores set files_removed_at = now() where store_id = ${store_id}::uuid and files_removed_at is null`);
+    filesCleared += 1;
+  }
+  if (purged + filesCleared > 0) log("info", "live_drill.stores_cleaned", { purged, filesCleared });
+  return { purged, filesCleared };
+}
+
 /**
  * The door drill on the daily schedule (PSI SEC-03), not only on request: a door found open throws, so `commerce.cron_jobs` keeps the job
  * failing with what is open (role names and counts, nothing else) and the platform home and Usage and limits say so until it is closed.
@@ -405,6 +494,11 @@ export async function runLiveDrills(): Promise<number> {
   } catch (error) {
     report(error, "dream-settle");
     log("error", "live_drill.dream_settle_failed", {}, error);
+  }
+  try {
+    await purgeDrillStores();
+  } catch (error) {
+    report(error, "drill-stores");
   }
   const [claimed] = await typedRows(
     z.object({ id: col.uuid, store_id: col.uuid, requested_by: col.uuid.nullable(), kinds: z.array(z.string()) }),

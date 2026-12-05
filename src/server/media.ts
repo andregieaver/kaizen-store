@@ -146,6 +146,34 @@ export async function removeStoredFiles(bucket: string, paths: string[]): Promis
 }
 
 /**
+ * Removes every file directly in a store's own folder of a public bucket (`{storeId}/…`), for a store that is gone (D936): read from
+ * Storage itself, so files no row names any more go too. True once the folder is empty; false if Storage refused (try again later).
+ */
+export async function removeStoreFolder(bucket: string, storeId: string): Promise<boolean> {
+  if (![BUCKET, VIDEOS_BUCKET].includes(bucket) || !/^[0-9a-f-]{36}$/.test(storeId)) return false;
+  const secret = secretKey();
+  if ("problem" in secret) return false;
+  const storage = createClient(publicEnv().NEXT_PUBLIC_SUPABASE_URL, secret.key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  }).storage.from(bucket);
+  for (let page = 0; page < 50; page++) {
+    const listed = await storage.list(storeId, { limit: 1000 });
+    if (listed.error) {
+      log("error", "media.folder_list_failed", {}, listed.error);
+      return false;
+    }
+    const paths = listed.data.filter((f) => f.id).map((f) => `${storeId}/${f.name}`);
+    if (paths.length === 0) return true;
+    const { error } = await storage.remove(paths);
+    if (error) {
+      log("error", "media.files_remove_failed", {}, error);
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
  * Copies a file inside one of the public media buckets, in Storage itself (nothing is downloaded): a template's
  * picture or video into the store that uses it (D125), or a store's files into its copy (D129). The new file's public address, or null if it could not be copied.
  */
