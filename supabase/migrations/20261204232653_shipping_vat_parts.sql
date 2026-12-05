@@ -1,3 +1,0 @@
--- D935 step 2: the shipping in parts at their rates. The check is added NOT VALID on the hot table and validated in the next file.
-ALTER TABLE "commerce"."orders" ADD COLUMN "shipping_vat_parts" jsonb;--> statement-breakpoint
-ALTER TABLE "commerce"."orders" ADD CONSTRAINT "orders_shipping_vat_parts" CHECK ("commerce"."orders"."shipping_vat_parts" is null or (jsonb_typeof("commerce"."orders"."shipping_vat_parts") = 'array' and jsonb_array_length("commerce"."orders"."shipping_vat_parts") >= 2 and "commerce"."orders"."shipping_tax_rate" is not null)) NOT VALID;

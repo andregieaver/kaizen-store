@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { vatIncluded } from "./checkout";
-import { carriesVat, reliefFor, shippingPartsOf, vatPerRate, type ReliefInput } from "./vat-relief";
+import { carriesVat, reliefFor, vatPerRate, type ReliefInput } from "./vat-relief";
 
 const basket = (over: Partial<ReliefInput> = {}): ReliefInput => ({
   lines: [
@@ -20,7 +20,7 @@ describe("reliefFor, the ordinary order", () => {
     const r = reliefFor(basket());
     expect(r.lines.map((l) => l.taxMinor)).toEqual([2_500, 600, 0]);
     expect(r.lines.map((l) => l.totalMinor)).toEqual([12_500, 4_599, 2_000]);
-    expect(r.shipping).toMatchObject({ rate: 0.25, totalMinor: 4_900, taxMinor: 980, reliefMinor: 0 });
+    expect(r.shipping).toEqual({ rate: 0.25, totalMinor: 4_900, taxMinor: 980, reliefMinor: 0 });
     expect(r.taxMinor).toBe(2_500 + 600 + 980);
     expect(r.reliefMinor).toBe(0);
     expect(r.lines.every((l) => l.reliefMinor === 0)).toBe(true);
@@ -44,7 +44,7 @@ describe("reliefFor, reverse charge", () => {
     expect(reversed.lines.map((l) => l.taxMinor)).toEqual([0, 0, 0]);
     expect(reversed.lines.map((l) => l.reliefMinor)).toEqual([2_500, 600, 0]);
     expect(reversed.lines.map((l) => l.totalMinor)).toEqual([10_000, 3_999, 2_000]);
-    expect(reversed.shipping).toMatchObject({ rate: 0.25, totalMinor: 3_920, taxMinor: 0, reliefMinor: 980 });
+    expect(reversed.shipping).toEqual({ rate: 0.25, totalMinor: 3_920, taxMinor: 0, reliefMinor: 980 });
     expect(reversed.taxMinor).toBe(0);
   });
 
@@ -110,39 +110,5 @@ describe("carriesVat and vatPerRate", () => {
       { rate: 0.15, taxMinor: 600 },
     ]);
     expect(vatPerRate(reliefFor(basket({ reverseCharge: true })), false)).toEqual([]);
-  });
-});
-
-describe("reliefFor with the shipping split (D935)", () => {
-  const parts = [{ rate: 0.25, grossMinor: 3_000 }, { rate: 0.15, grossMinor: 1_900 }];
-
-  it("taxes each part at its rate, and the shipping is their sum", () => {
-    const r = reliefFor(basket({ shippingParts: parts }));
-    expect(r.shipping.parts).toEqual([
-      { rate: 0.25, grossMinor: 3_000, totalMinor: 3_000, taxMinor: vatIncluded(3_000, 0.25), reliefMinor: 0 },
-      { rate: 0.15, grossMinor: 1_900, totalMinor: 1_900, taxMinor: vatIncluded(1_900, 0.15), reliefMinor: 0 },
-    ]);
-    expect(r.shipping).toMatchObject({ rate: 0.25, totalMinor: 4_900, taxMinor: 600 + 248, reliefMinor: 0 });
-    expect(r.taxMinor).toBe(2_500 + 600 + 0 + 600 + 248);
-    expect(vatPerRate(r, false)).toEqual([
-      { rate: 0.25, taxMinor: 2_500 + 600 },
-      { rate: 0.15, taxMinor: 600 + 248 },
-    ]);
-  });
-
-  it("relieves each part with reverse charge, so the total is still the ordinary total minus the ordinary VAT", () => {
-    const ordinary = reliefFor(basket({ shippingParts: parts }));
-    const rc = reliefFor(basket({ shippingParts: parts, reverseCharge: true }));
-    expect(rc.taxMinor).toBe(0);
-    expect(rc.reliefMinor).toBe(ordinary.taxMinor);
-    expect(rc.shipping.totalMinor).toBe(4_900 - ordinary.shipping.taxMinor);
-    expect(vatPerRate(rc, true)).toEqual(vatPerRate(ordinary, false));
-  });
-
-  it("refuses parts that do not add up to the shipping, and reads a result without parts as one part", () => {
-    expect(() => reliefFor(basket({ shippingParts: [{ rate: 0.25, grossMinor: 4_000 }] }))).toThrow(/do not add up/);
-    expect(shippingPartsOf({ rate: 0.25, totalMinor: 3_920, taxMinor: 0, reliefMinor: 980 })).toEqual([
-      { rate: 0.25, grossMinor: 4_900, totalMinor: 3_920, taxMinor: 0, reliefMinor: 980 },
-    ]);
   });
 });

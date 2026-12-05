@@ -36,8 +36,6 @@ import type { PaymentModeName } from "@/lib/stripe-account";
 import { shownMeasureFromColumns } from "@/lib/unit-price-rules";
 import { giftOfRow, NO_GIFT, type GiftFields } from "@/lib/gift";
 import { needsServiceRequest } from "@/lib/withdrawal";
-import { shippingParts } from "@/lib/shipping-vat";
-import { storedShippingParts } from "@/lib/vat-relief";
 
 import { holdAppointment } from "./appointments";
 import { cartGiftCards } from "./gift-card-cart";
@@ -1044,7 +1042,6 @@ export async function placeOrder(
       vatKind: taxOutcome.decision.kind,
       vatReliefMinor: taxOutcome.reliefMinor,
       shippingTaxRate: taxOutcome.shippingRate,
-      shippingVatParts: storedShippingParts(taxOutcome.result.shipping),
       vatTreatment: taxOutcome.treatment,
       vatCheckId: taxFacts.buyerCheck?.id ?? null,
       gift,
@@ -1139,11 +1136,7 @@ export async function placeOrder(
       const renewing = priced.filter((p) => p.recurring);
       const renewalSubtotal = renewing.reduce((sum, p) => sum + p.renewUnit * p.quantity, 0);
       const renewalTax =
-        renewing.reduce((sum, p) => sum + vatIncluded(p.renewUnit * p.quantity, p.rate), 0) +
-        shippingParts(taxFacts.shippingRule, renewing.map((p) => ({ grossMinor: p.renewUnit * p.quantity, rate: p.rate })), taxFacts.standardRate, basket.renewal).reduce(
-          (sum, part) => sum + vatIncluded(part.grossMinor, part.rate),
-          0,
-        );
+        renewing.reduce((sum, p) => sum + vatIncluded(p.renewUnit * p.quantity, p.rate), 0) + vatIncluded(basket.renewal, taxOutcome.shippingRate);
       // Renewing at nothing (D913), it is Kaizena Flow's own: no Stripe subscription, switched on when the order is paid (`activate_free_subscription()`).
       const free = renewalSubtotal + basket.renewal === 0;
       const row = await typedRow(

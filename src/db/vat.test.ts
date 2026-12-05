@@ -710,18 +710,6 @@ describe("what an order may hold", () => {
     await rejects("delete from commerce.vat_checks where id = $1", [check], /orders_vat_check_fk/);
   });
 
-  it("keeps the shipping's parts with its rate, two or more, and fixes them with the treatment (D935)", async () => {
-    const parts = JSON.stringify([{ rate: 0.25, grossMinor: 3000, taxMinor: 600 }, { rate: 0.15, grossMinor: 1900, taxMinor: 248 }]);
-    const id = await order({ kind: "standard", tax: 2_598, relief: 0, discount: 0, treatment: { kind: "standard" }, checkId: null, shippingRate: 0.25 });
-    await db.query("update commerce.orders set shipping_vat_parts = $2::jsonb where id = $1", [id, parts]);
-    await rejects("update commerce.orders set shipping_vat_parts = '[{\"rate\": 0.25}]'::jsonb where id = $1", [id], /orders_shipping_vat_parts/);
-    await rejects("update commerce.orders set shipping_vat_parts = '{}'::jsonb where id = $1", [id], /orders_shipping_vat_parts/);
-    await rejects("update commerce.orders set shipping_tax_rate = null where id = $1", [id], /orders_shipping_vat_parts/);
-    await db.query("update commerce.orders set status = 'paid' where id = $1", [id]);
-    await rejects("update commerce.orders set shipping_vat_parts = null where id = $1", [id], /order_vat_frozen/);
-    await rejects("update commerce.orders set shipping_vat_parts = $2::jsonb where id = $1", [id, parts.replace("3000", "3001")], /order_vat_frozen/);
-  });
-
   it("is refused a check from another store", async () => {
     const other = (await one<{ id: string }>("select id from commerce.stores where slug = 'vat-other'")).id;
     const foreign = (

@@ -1,6 +1,6 @@
 {
-  "id": "df8358a7-7e02-42e7-92d1-cc514a048408",
-  "prevId": "487b6dd3-f269-4e94-ba77-b248e5b938dd",
+  "id": "25b3d4c4-9ba8-48a6-893a-3c41e303eb82",
+  "prevId": "b21a8777-cee0-422a-a66b-44f80ed794f0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -58071,12 +58071,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "shipping_vat_parts": {
-          "name": "shipping_vat_parts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "vat_treatment": {
           "name": "vat_treatment",
           "type": "jsonb",
@@ -59293,10 +59287,6 @@
         "orders_shipping_tax_rate": {
           "name": "orders_shipping_tax_rate",
           "value": "\"commerce\".\"orders\".\"shipping_tax_rate\" is null or (\"commerce\".\"orders\".\"shipping_tax_rate\" >= 0 and \"commerce\".\"orders\".\"shipping_tax_rate\" < 1)"
-        },
-        "orders_shipping_vat_parts": {
-          "name": "orders_shipping_vat_parts",
-          "value": "\"commerce\".\"orders\".\"shipping_vat_parts\" is null or (jsonb_typeof(\"commerce\".\"orders\".\"shipping_vat_parts\") = 'array' and jsonb_array_length(\"commerce\".\"orders\".\"shipping_vat_parts\") >= 2 and \"commerce\".\"orders\".\"shipping_tax_rate\" is not null)"
         },
         "orders_anonymised": {
           "name": "orders_anonymised",

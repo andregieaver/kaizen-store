@@ -36,7 +36,7 @@ import { termsTemplate, type TermsDisplay } from "@/lib/checkout-terms";
 import { t } from "@/lib/i18n";
 import type { Market } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
-import { IMPORT_NOTICE_REASONS, shippingWithoutVat, vatRowsWhenMixed } from "@/lib/order-vat";
+import { IMPORT_NOTICE_REASONS, vatRowsWhenMixed } from "@/lib/order-vat";
 import { marketPath } from "@/lib/paths";
 import { vatText } from "@/lib/vat-text";
 import { readCartId } from "@/server/cart";
@@ -311,11 +311,12 @@ function totalsList(view: CheckoutView, market: Market) {
       )
     : null;
   const business = order.company !== null;
+  const net = (minor: number, rate: number) => money(business ? withoutVat(minor, rate) : minor);
   const linesNet = order.lines.reduce(
     (sum, line) => sum + withoutVat(line.unitPriceMinor * line.quantity, line.taxRate),
     0,
   );
-  const shippingNet = shippingWithoutVat(order.shippingMinor, order);
+  const shippingNet = withoutVat(order.shippingMinor, order.shippingVatRate);
   const bonusMinor = order.bonus?.usedMinor ?? 0;
   // Bonus credits (D130) are a line of their own, so a business's discount, worked out from the total, leaves them out.
   const bonusNet = business
@@ -342,7 +343,7 @@ function totalsList(view: CheckoutView, market: Market) {
           <dt>{m.subtotal}</dt>
           <dd>{money(business ? linesNet : order.subtotalMinor)}</dd>
         </div>
-        <OrderDeliveryRows order={order} m={m} timeZone={view.timeZone} amount={order.shippingMinor === 0 ? m.freeShipping : money(business ? shippingNet : order.shippingMinor)} />
+        <OrderDeliveryRows order={order} m={m} timeZone={view.timeZone} amount={order.shippingMinor === 0 ? m.freeShipping : net(order.shippingMinor, order.shippingVatRate)} />
         {order.discountMinor > 0 && (
           <div className="flex justify-between">
             <dt>
