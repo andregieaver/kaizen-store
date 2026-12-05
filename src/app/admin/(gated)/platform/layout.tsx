@@ -73,8 +73,8 @@ export default async function PlatformLayout({ children }: LayoutProps<"/admin/p
         }
         actions={
           <>
-          {/* The page finder (round 1): any platform page by name, ⌘K. */}
-          <PageFinder find={findPlatformPagesAction} words={w.finder} />
+          {/* The page finder (round 1): any platform page by name, and its stores and customers (code review 2.1), ⌘K. */}
+          <PageFinder find={findPlatformPagesAction} words={{ ...w.finder, placeholder: w.finder.placeholderPlatform, hint: w.finder.hintPlatform }} />
           {/* Basic or Advanced (D884), as in a store; on phones it is in the menu. */}
           <div className="hidden md:block">
             <AdminViewToggle compact />

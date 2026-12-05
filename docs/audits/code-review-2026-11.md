@@ -84,7 +84,7 @@ This report is a working document: the plan below is the list of work, and this 
 
 | Step | What | Closes | Effort | Status | Notes |
 |---|---|---|---|---|---|
-| 2.1 | Build *Go to* | FN1 | M | Open | The page finder is built for the store and the platform (D595, round 1, 14 Nov 2026: ⌘K, Ctrl+K or `/`); the owner's level has none yet, and it finds pages, not records (ecosystem plan E2.2, 17 Nov 2026). |
+| 2.1 | Build *Go to* | FN1 | M | Done | 5 Dec 2026, this change (incident c95ccb6e): ⌘K at all three levels (D595, round 1); records at the store and owner's level since ecosystem plan E2.2 (17 Nov 2026), and now the platform's own: its stores and customers, five of each, read as the Stores and Customers lists read them (`src/lib/platform-finder.ts`). |
 | 2.2 | Say where you are | FN7, FN6 (and FN12) | S | Done | 23 Nov 2026, this change, D873: each `PageHeader` names its section at all three levels; one link marked per list (walk test); heading style, badge words, switcher keeps the page; see Notes below |
 | 2.3 | Bring Basic and groups to the platform and the account | FN4 | M | Done | 23 Nov 2026, 48a4af330, 0e0b5566f, D884: Settings in six groups, Account in three; Basic on every platform sidebar and Account, one choice at all three levels; the cap test; see Notes below |
 | 2.4 | Do the audit's phase 2 moves | (admin audit, phase 2) | M | Open | |

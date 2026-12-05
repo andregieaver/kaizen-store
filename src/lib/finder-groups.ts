@@ -9,8 +9,11 @@ import type { RecordKind } from "./finder-records";
 /** One row of the finder: what it is called, a word on the right (a page's section, a record's store), a line under it, and where it opens. */
 export type FinderItem = { title: string; group: string; what: string; href: string };
 
+/** The platform's own records (code review 2.1): the stores on Kaizena Flow and the people who run them (its customers). */
+export type PlatformRecordKind = "store" | "account";
+
 /** The rows under one heading: the pages, or one kind of record. */
-export type FinderGroup = { kind: "pages" | RecordKind; items: FinderItem[] };
+export type FinderGroup = { kind: "pages" | RecordKind | PlatformRecordKind; items: FinderItem[] };
 
 /** The finder's answer: the pages (when any matched) and then each kind of record, as given. */
 export function finderAnswer(pages: FinderItem[], records: readonly FinderGroup[] = []): FinderGroup[] {
