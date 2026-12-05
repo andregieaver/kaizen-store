@@ -1,0 +1,5 @@
+DROP INDEX "commerce"."drill_stores_files_idx";--> statement-breakpoint
+ALTER TABLE "commerce"."drill_stores" ADD COLUMN "stripe_account_ids" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."drill_stores" ADD COLUMN "stripe_closed_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "drill_stores_files_idx" ON "commerce"."drill_stores" USING btree ("purged_at") WHERE "commerce"."drill_stores"."purged_at" is not null and ("commerce"."drill_stores"."files_removed_at" is null or (cardinality("commerce"."drill_stores"."stripe_account_ids") > 0 and "commerce"."drill_stores"."stripe_closed_at" is null));--> statement-breakpoint
+ALTER TABLE "commerce"."drill_stores" ADD CONSTRAINT "drill_stores_stripe_accounts" CHECK (cardinality("commerce"."drill_stores"."stripe_account_ids") <= 10);

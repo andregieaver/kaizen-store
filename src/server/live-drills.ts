@@ -25,7 +25,7 @@ import { setArchived } from "./products";
 import { refreshTag } from "./refresh";
 import { confirmSelfSignup, selfServeOn, startSelfSignup } from "./self-signup";
 import { storeSlugOf } from "./stores";
-import { connectWebhookUrl, type WebhookKind } from "./stripe";
+import { connectWebhookUrl, platformStripe, type WebhookKind } from "./stripe";
 import { adminAuth } from "./supabase-admin";
 import { col, typedRows } from "./typed-rows";
 import type { PaymentModeName } from "@/lib/stripe-account";
@@ -396,31 +396,60 @@ const deleteDrillAuthUserWithSupabase: DeleteDrillAuthUser = async (email) => {
   }
 };
 
-export type PurgeDrillDeps = { removeFolder?: typeof removeStoreFolder; deleteAuthUser?: DeleteDrillAuthUser };
+/** Closes a Stripe account in test mode; true once it is closed or Stripe has no such account. Injectable for tests. */
+export type CloseDrillStripeAccount = (accountId: string) => Promise<boolean>;
+
+const isMissing = (error: unknown): boolean => {
+  const e = error as { code?: string; statusCode?: number; raw?: { code?: string } } | null;
+  return e?.code === "resource_missing" || e?.raw?.code === "resource_missing" || e?.statusCode === 404;
+};
+
+/** Through Kaizena Flow's own Stripe account in test mode (never live): every configuration on the account is closed with it. */
+const closeTestStripeAccount: CloseDrillStripeAccount = async (accountId) => {
+  const stripe = platformStripe("test");
+  if (!stripe) return false;
+  try {
+    const account = await stripe.v2.core.accounts.retrieve(accountId);
+    if (account.closed) return true;
+    await stripe.v2.core.accounts.close(accountId, { applied_configurations: account.applied_configurations });
+    return true;
+  } catch (error) {
+    if (isMissing(error)) return true;
+    throw error;
+  }
+};
+
+export type PurgeDrillDeps = { removeFolder?: typeof removeStoreFolder; deleteAuthUser?: DeleteDrillAuthUser; closeStripeAccount?: CloseDrillStripeAccount };
 
 /** The buckets a store keeps its own files in, each under a folder named by the store's id. */
 const DRILL_BUCKETS = ["product-media", "page-videos"];
 
-/** A store `purge_drill_store()` keeps for a person (orders, a lasting member): a named state, not a failure of the job. */
-const KEPT = /drill_stores\.(has_orders|kept)/;
+/** A store `purge_drill_store()` keeps for a person (orders, a live Stripe account, a lasting member): a named state, not a failure of the job. */
+const KEPT = /drill_stores\.(has_orders|has_live_payments|kept)/;
 
 /**
  * The Dream Factory drill's stores delete themselves (D936): each store past its `purge_after` (`DRILL_OWNER_DAYS` after the drill) is
  * deleted with every row of it and its test account (`commerce.purge_drill_store()`, which keeps a store with orders or a lasting member
- * for a person), then its Auth user at the test address; each purged store's files are then removed from Storage until its folders are
- * empty. Each store on its own, a few a run. Run by `runLiveDrills()` after the waiting drills are settled. Returns what it did.
+ * or a live Stripe account for a person), then its Auth user at the test address; from the next run on, each purged store's files are
+ * removed from Storage until its folders are empty and its test-mode Stripe accounts are closed, each retried until done. Each store on its
+ * own, a few a run. Run by `runLiveDrills()` after the waiting drills are settled. Returns what it did.
  */
-export async function purgeDrillStores(limit = 5, deps: PurgeDrillDeps = {}): Promise<{ purged: number; filesCleared: number }> {
+export async function purgeDrillStores(
+  limit = 5,
+  deps: PurgeDrillDeps = {},
+): Promise<{ purged: number; filesCleared: number; stripeClosed: number }> {
   const report = jobReport();
-  // One read for both steps (the dispatcher's idle tick sends it every five minutes): stores due, then stores whose files are left.
+  // One read for every step (the dispatcher's idle tick sends it every five minutes): stores due, then purged stores with files or
+  // Stripe accounts left.
   const rows = await typedRows(
-    z.object({ store_id: col.uuid, slug: col.text, email: col.textOrNull, purged: z.boolean() }),
-    sql`select d.store_id, d.slug, a.email, d.purged_at is not null as purged
+    z.object({ store_id: col.uuid, slug: col.text, email: col.textOrNull, purged: z.boolean(), files_left: z.boolean(), stripe: z.array(z.string()) }),
+    sql`select d.store_id, d.slug, a.email, d.purged_at is not null as purged, d.files_removed_at is null as files_left,
+               case when d.stripe_closed_at is null then d.stripe_account_ids else '{}'::text[] end as stripe
           from commerce.drill_stores d left join commerce.accounts a on a.id = d.account_id
-         where (d.purged_at is null and d.purge_after <= now()) or (d.purged_at is not null and d.files_removed_at is null)
+         where (d.purged_at is null and d.purge_after <= now())
+            or (d.purged_at is not null and (d.files_removed_at is null or (cardinality(d.stripe_account_ids) > 0 and d.stripe_closed_at is null)))
          order by d.purged_at nulls first, d.purge_after limit ${limit * 2}`,
   );
-  const withFiles = rows.filter((r) => r.purged).map((r) => r.store_id);
   let purged = 0;
   for (const store of rows.filter((r) => !r.purged).slice(0, limit)) {
     try {
@@ -430,7 +459,6 @@ export async function purgeDrillStores(limit = 5, deps: PurgeDrillDeps = {}): Pr
         return row?.deleted ?? 0;
       });
       purged += 1;
-      withFiles.push(store.store_id);
       refreshTag(storeTag(store.slug));
       log("info", "live_drill.store_purged", { storeId: store.store_id, rows: deleted });
       if (store.email) {
@@ -438,12 +466,17 @@ export async function purgeDrillStores(limit = 5, deps: PurgeDrillDeps = {}): Pr
         if (left?.n === 0) await (deps.deleteAuthUser ?? deleteDrillAuthUserWithSupabase)(store.email).catch((error) => report(error, "drill-auth-user"));
       }
     } catch (error) {
-      if (error instanceof Error && KEPT.test(error.message)) log("warn", "live_drill.store_kept", { storeId: store.store_id });
-      else report(error, "drill-store-purge");
+      // The database's reason is on the driver's error or on its cause.
+      const reason = error instanceof Error ? `${error.message} ${error.cause instanceof Error ? error.cause.message : ""}` : "";
+      if (KEPT.test(reason)) {
+        // Asked again in 30 days, not every five minutes: a person decides in the meantime.
+        await db().execute(sql`update commerce.drill_stores set purge_after = now() + interval '30 days' where store_id = ${store.store_id}::uuid and purged_at is null`);
+        log("warn", "live_drill.store_kept", { storeId: store.store_id });
+      } else report(error, "drill-store-purge");
     }
   }
   let filesCleared = 0;
-  for (const store_id of withFiles) {
+  for (const { store_id } of rows.filter((r) => r.purged && r.files_left)) {
     let cleared = true;
     for (const bucket of DRILL_BUCKETS) {
       if (!(await (deps.removeFolder ?? removeStoreFolder)(bucket, store_id))) cleared = false;
@@ -455,8 +488,26 @@ export async function purgeDrillStores(limit = 5, deps: PurgeDrillDeps = {}): Pr
     await db().execute(sql`update commerce.drill_stores set files_removed_at = now() where store_id = ${store_id}::uuid and files_removed_at is null`);
     filesCleared += 1;
   }
-  if (purged + filesCleared > 0) log("info", "live_drill.stores_cleaned", { purged, filesCleared });
-  return { purged, filesCleared };
+  let stripeClosed = 0;
+  for (const { store_id, stripe } of rows.filter((r) => r.purged && r.stripe.length > 0)) {
+    let closed = true;
+    for (const accountId of stripe) {
+      try {
+        if (!(await (deps.closeStripeAccount ?? closeTestStripeAccount)(accountId))) closed = false;
+      } catch (error) {
+        closed = false;
+        report(error, "drill-stripe-close");
+      }
+    }
+    if (!closed) {
+      log("warn", "live_drill.stripe_accounts_left", { storeId: store_id });
+      continue;
+    }
+    await db().execute(sql`update commerce.drill_stores set stripe_closed_at = now() where store_id = ${store_id}::uuid and stripe_closed_at is null`);
+    stripeClosed += stripe.length;
+  }
+  if (purged + filesCleared + stripeClosed > 0) log("info", "live_drill.stores_cleaned", { purged, filesCleared, stripeClosed });
+  return { purged, filesCleared, stripeClosed };
 }
 
 /**

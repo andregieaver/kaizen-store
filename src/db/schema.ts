@@ -22113,11 +22113,17 @@ export const drillStores = commerce.table(
     createdAt: createdAt(),
     purgedAt: timestamp("purged_at", { withTimezone: true }),
     filesRemovedAt: timestamp("files_removed_at", { withTimezone: true }),
+    /** The store's test-mode Stripe accounts, kept by the purge so `purgeDrillStores()` can close them in Stripe (D936). */
+    stripeAccountIds: text("stripe_account_ids").array().notNull().default(sql`'{}'::text[]`),
+    stripeClosedAt: timestamp("stripe_closed_at", { withTimezone: true }),
   },
   (t) => [
     check("drill_stores_files_after_purge", sql`${t.filesRemovedAt} is null or ${t.purgedAt} is not null`),
     index("drill_stores_due_idx").on(t.purgeAfter).where(sql`${t.purgedAt} is null`),
-    index("drill_stores_files_idx").on(t.purgedAt).where(sql`${t.purgedAt} is not null and ${t.filesRemovedAt} is null`),
+    index("drill_stores_files_idx")
+      .on(t.purgedAt)
+      .where(sql`${t.purgedAt} is not null and (${t.filesRemovedAt} is null or (cardinality(${t.stripeAccountIds}) > 0 and ${t.stripeClosedAt} is null))`),
+    check("drill_stores_stripe_accounts", sql`cardinality(${t.stripeAccountIds}) <= 10`),
   ],
 ).enableRLS();
 
