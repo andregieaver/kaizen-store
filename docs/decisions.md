@@ -938,6 +938,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D933 | **First visit: a Display condition that tells a first visit from a return, under preference consent** | 2026-12-04 | [text](decisions/D933.md) |
 | D934 | **A plan code link: a discount code kept through sign-up to the first plan** | 2026-12-04 | [text](decisions/D934.md) |
 | D935 | **Shipping VAT follows the goods: each country's rule from its law, drafts to verify, a split rule next** | 2026-12-04 | [text](decisions/D935.md) |
+| D936 | **--help** | 2026-12-05 | [text](decisions/D936.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
