@@ -36,17 +36,6 @@ export const homeNb: HomeMessages = {
     done: "Ferdig: ",
     toDo: "Gjenstår: ",
     doItNow: "Gjør det nå",
-    steps: {
-      details: "Firmaopplysninger",
-      countriesSold: "Land du selger til",
-      countries: "Land",
-      shipping: "Fraktpriser for hvert land",
-      checkout: "Kassen slått på, så kundene kan betale",
-      stripe: "Stripe satt opp for ekte betalinger",
-      plan: "Velg et abonnement",
-      replaceDemo: "Bytt ut demoproduktene",
-      products: "Produkter",
-    },
   },
   today: {
     eyebrow: "Hjem · {date}",
@@ -120,15 +109,6 @@ export const homeNb: HomeMessages = {
       describeText: "Fortell KI-assistenten hva du selger. Den lager utkast til produkter, sider og utseende, og ingenting publiseres før du sier ja.",
       describeButton: "Beskriv butikken min",
       learn: "Ny til netthandel?",
-      steps: {
-        details: { short: "Bedriften", title: "Bedriftsopplysningene dine", text: "Firmanavnet og adressen står på kvitteringer og fakturaer.", action: "Legg inn bedriftsopplysninger" },
-        countries: { short: "Land", title: "Hvor du selger", text: "Velg landene du selger til. Hvert land får egne priser og egen mva.", action: "Velg land" },
-        shipping: { short: "Levering", title: "Fraktpriser", text: "Sett hva frakt koster i hvert land, eller gjør den gratis over et beløp.", action: "Sett fraktpriser" },
-        checkout: { short: "Kassen", title: "La kundene betale", text: "Slå på kassen så kundene kan betale deg.", action: "Slå på kassen" },
-        stripe: { short: "Ekte betalinger", title: "Ekte betalinger", text: "Koble til Stripe så ekte penger kommer inn på bankkontoen din.", action: "Sett opp Stripe" },
-        plan: { short: "Plan", title: "Planen din", text: "Velg planen som passer. Du kan bytte senere.", action: "Velg en plan" },
-        products: { short: "Produkter", title: "Legg til ditt første produkt", text: "Et bilde, et navn og en pris er alt et produkt trenger for å legges ut for salg.", action: "Legg til et produkt" },
-      },
       after: {
         title: "Dette skjer når du åpner",
         buy: { title: "Kundene finner og kjøper", text: "Butikkens adresse virker for alle, og kassen tar betalingsmåtene du har slått på." },

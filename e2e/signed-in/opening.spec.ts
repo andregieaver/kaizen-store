@@ -6,8 +6,13 @@ import { OWNER } from "./accounts";
 /**
  * A new store's way to opening as its owner meets it (D937), in a store of the owner's own that is not open yet: Home is the way there (the
  * wizard's steps and one press into it) and no longer sends the owner into the wizard, so *Leave setup* leads somewhere; the wizard's last
- * step opens the store and then says so, with the address and the two places to go; Home then says the store is open.
+ * step opens the store and then says so, with the address and the two places to go; Home then says the store is open. And the way is one
+ * path (D939): the wizard's steps, opening the store, then what is left before a first sale, by the same names with the same ticks before
+ * the store opens and after.
  */
+
+/** The path of a store that sells, as Home lists it: the wizard's steps, opening in the middle, then delivery and the plan. */
+const PATH = [/What you sell/, /Your business/, /Where you sell/, /Payments/, /Products/, /Open your store/, /Delivery/, /Plan/];
 
 test.use({ storageState: OWNER.state });
 test.describe.configure({ mode: "serial" });
@@ -31,10 +36,11 @@ test("Home of a store not open yet shows the way to opening, and Leave setup com
   await page.goto(`/admin/${store.slug}`);
   await expect(page).toHaveURL(new RegExp(`/admin/${store.slug}$`));
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Let's open Testbutikk.");
-  // The wizard's own steps by their names, with the first one to do marked.
+  // The whole path by its steps' names, with the first one to do marked; checkout came with the store, as its country did.
   const path = page.locator('[data-guide="todo"]');
-  await expect(path.getByRole("listitem")).toHaveText([/What you sell/, /Your business/, /Where you sell/, /Payments/, /Products/, /Open your store/]);
+  await expect(path.getByRole("listitem")).toHaveText(PATH);
   await expect(path.locator('[aria-current="step"]')).toContainText("What you sell");
+  await expect(path.getByRole("listitem").filter({ hasText: "Payments" })).toContainText("Done");
 
   await path.getByRole("link", { name: /Start setup/ }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/${store.slug}/setup/features$`), { timeout: 30_000 });
@@ -65,11 +71,20 @@ test("the last step opens the store and says so, with its address and the way to
   await expect(page.getByRole("heading", { name: "Your store is open" })).toBeVisible({ timeout: 30_000 });
   const opened = page.getByRole("status").filter({ hasText: "Its address" });
   await expect(opened.getByRole("link", { name: "View your store" })).toHaveAttribute("href", new RegExp(`/s/${store.slug}`));
-  // What is done has had its use: only what is left is listed.
+  // What is done has had its use: only what is left is listed, and it is the path's own (the step skipped and the one after opening).
   await expect(page.getByText("Still to do, when you like")).toBeVisible();
   await expect(page.locator("main").getByText("Business details")).toHaveCount(0);
+  const left = page.locator("main ul").filter({ hasText: "Plan" });
+  await expect(left.getByRole("listitem")).toHaveText([/Products/, /Plan/]);
+  await expect(left.getByRole("listitem").filter({ hasText: "Products" }).getByRole("link", { name: "Finish" })).toHaveAttribute("href", `/admin/${store.slug}/setup/products`);
+  await expect(left.getByRole("listitem").filter({ hasText: "Plan" }).getByRole("link", { name: "Finish" })).toHaveAttribute("href", `/admin/${store.slug}/billing`);
 
   await opened.getByRole("link", { name: "Go to Home" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/${store.slug}$`), { timeout: 30_000 });
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Testbutikk is open");
+  // One path: the same steps by the same names, the ticks carried over, opening ticked in the middle, and the next step where it lives.
+  await expect(path.getByRole("listitem")).toHaveText(PATH);
+  for (const done of ["What you sell", "Your business", "Open your store", "Delivery"]) await expect(path.getByRole("listitem").filter({ hasText: done })).toContainText("Done");
+  await expect(path.locator('[aria-current="step"]')).toContainText("Products");
+  await expect(path.getByRole("link", { name: /Add a product/ })).toHaveAttribute("href", `/admin/${store.slug}/setup/products`);
 });

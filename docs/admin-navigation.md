@@ -165,7 +165,7 @@ The store (D147) is built like the platform: the whole width of the screen, tabs
 section that has pages of its own. The AI manager is in the header (owners), not a tab. Sections and their pages are data
 in `src/lib/store-nav.ts`; the layout, the hub pages and the tests read from it. Home is the store's week and its setup
 checklist (the setup steps and the AI manager's page are Home's), and before the store is open the way to opening it (D937: the
-setup wizard's steps and one press into it); Support shows the number of conversations waiting. A section or
+path's steps, D939, and one press into the wizard); Support shows the number of conversations waiting. A section or
 page that needs a feature (D178) or a paid extension (D748) is in the menu only while the store has it.
 
 <!-- nav:generated:start store-tabs -->

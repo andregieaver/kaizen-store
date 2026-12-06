@@ -2,7 +2,7 @@
  * The setup wizard's steps (`/admin/{store}/setup/{step}`), pure. Since D178 step 6 the wizard follows the store's features: it asks first
  * what the store will sell (`features`), and the steps that need the online shop (payments, products) are left out for a website, while the
  * bookings step is there only while Appointments or Stays and rentals is on. Progress is read from the store's data (`getSetupProgress()`),
- * never stored.
+ * never stored; what is done, and where the wizard resumes, is the path's to say (`setup-path.ts`, D939).
  */
 
 import { featureOn, type FeatureSource } from "./store-features";
@@ -49,9 +49,4 @@ export function nextSetupStep(step: SetupStepId, features: FeatureSource): Setup
   const steps = setupStepsFor(features);
   const index = steps.findIndex((s) => s.id === step);
   return index >= 0 && steps[index + 1] ? steps[index + 1].id : "launch";
-}
-
-/** Where the wizard resumes: the first step of the store's that is not done (the launch step when all are). */
-export function firstOpenStep(features: FeatureSource, done: Partial<Record<SetupStepId, boolean>>): SetupStepId {
-  return setupStepsFor(features).find((step) => step.id !== "launch" && !done[step.id])?.id ?? "launch";
 }

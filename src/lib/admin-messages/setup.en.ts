@@ -86,6 +86,9 @@ export const setupEn = {
   countriesForm: {
     several: "Countries you sell to",
     one: "The country you sell in",
+    /** The countries the store does not sell to yet, behind one press (D939). */
+    addAnother: "Add another country",
+    another: "Choose another country",
   },
   bookings: {
     title: "Bookings",
@@ -153,18 +156,38 @@ export const setupEn = {
     themeCharge:
       "Opening charges your premium theme {theme}: {price} excl. VAT, once, by Kaizena Flow (by your plan's card, otherwise an invoice due in 14 days). Switch to a free theme on Design settings first if you would rather not.",
   },
-  /** What a store's Home says on the way to opening and once it is open (D937): the wizard's steps as Home shows them, one line each. */
+  /**
+   * What a store's Home says on the way to opening and once it is open (D937), along the one path from sign-up to the first sale (D939,
+   * `setup-path.ts`): the steps after opening by name (the wizard's own are `steps`), one line for each step, and the press that does a
+   * step once the store is open (before, the one press is into the wizard).
+   */
   home: {
     start: "Start setup",
     continue: "Continue setup",
+    after: { shipping: "Delivery", stripe: "Real payments", plan: "Plan" },
     steps: {
       features: "Say what you will sell. Kaizena Flow switches on what your store needs and keeps the rest out of your way.",
       details: "Your company's name and address go on receipts and invoices.",
       countries: "Choose where you sell. You can add countries later.",
       bookings: "Add who or what can be booked.",
-      payments: "See how shoppers will pay. You can test the whole checkout right away.",
-      products: "Your store starts with demo products. Keep them while you look around, or add your own.",
+      payments: "Switch checkout on so shoppers can pay you. You can test the whole of it right away.",
+      products: "Your store starts with demo products. Add your own: a photo, a name and a price is all a product needs.",
       launch: "What a store needs is in place. Open it when you are ready.",
+      shipping: "Set what delivery costs in each country, or make it free above an amount.",
+      stripe: "Connect Stripe so real money reaches your bank account.",
+      plan: "Choose the plan that fits. You can change it later.",
+    },
+    actions: {
+      features: "Say what you sell",
+      details: "Add business details",
+      countries: "Choose countries",
+      bookings: "Set up bookings",
+      payments: "Switch on checkout",
+      products: "Add a product",
+      launch: "Open your store",
+      shipping: "Set delivery prices",
+      stripe: "Set up Stripe",
+      plan: "Choose a plan",
     },
     openTitle: "{store} is open, {name}.",
     openTitlePlain: "{store} is open.",

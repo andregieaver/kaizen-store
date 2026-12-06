@@ -1,5 +1,5 @@
 import { askedAlert } from "@/lib/briefing-actions";
-import { Check } from "lucide-react";
+import { Check, Store as StoreIcon } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -35,7 +35,7 @@ import { KEEP_PARAM } from "@/lib/store-switch";
 import { keptPageFor } from "@/server/store-switch";
 import { demoContent } from "@/server/demo-content";
 import { latestDreamRun } from "@/server/dream-factory";
-import { platformModes } from "@/server/stripe";
+import { setupPathOf } from "@/server/setup-path";
 
 import { removeDemoContentAction } from "./demo-actions";
 import { shopifyClosedAction } from "./settings/moving/actions";
@@ -49,7 +49,7 @@ import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { HOME_WORDS } from "@/lib/admin-words/home";
 import { HOME_DRAFTS_WORDS } from "@/lib/admin-words/home-drafts";
 import { NOTIFICATIONS_WORDS } from "@/lib/admin-words/notifications";
-import { firstOpenStep, setupStepsFor, type SetupStepId } from "@/lib/setup-steps";
+import { pathNow, pathStepName } from "@/lib/setup-path";
 
 type Props = PageProps<"/admin/[store]">;
 
@@ -95,32 +95,10 @@ export default async function AdminOverview({ params, searchParams }: Props) {
   const now = new Date();
   // A website (D178 step 5: the online shop off) sells nothing: no sales figures, latest orders or selling steps to set up.
   const selling = featureOn(store, "shop");
-  const steps = [
-    { key: "details" as const, done: progress.details, label: h.steps.details, step: "details" },
-    { key: "countries" as const, done: progress.countries, label: selling ? h.steps.countriesSold : h.steps.countries, step: "countries" },
-    ...(selling
-      ? [
-          { key: "shipping" as const, done: progress.shipping, label: h.steps.shipping, href: "settings/shipping" },
-          { key: "checkout" as const, done: progress.paymentsOn, label: h.steps.checkout, href: "settings/payments" },
-          // Real payments only once Kaizen itself is live; test payments need no setup.
-          ...(platformModes().includes("live")
-            ? [{ key: "stripe" as const, done: progress.payments, label: h.steps.stripe, href: "settings/payments" }]
-            : []),
-        ]
-      : []),
-    // Kaizena Flow's own store has no plan (D466).
-    ...(store.house ? [] : [{ key: "plan" as const, done: progress.plan, label: h.steps.plan, href: "billing" }]),
-    ...(selling
-      ? [
-          {
-            key: "products" as const,
-            done: progress.products,
-            label: progress.counts.demoProducts > 0 ? h.steps.replaceDemo : h.steps.products,
-            step: "products",
-          },
-        ]
-      : []),
-  ];
+  // One path from sign-up to the first sale (D939, `setupPath()`): the wizard's steps, opening the store, then what is left before a sale
+  // (delivery prices, real payments once Kaizena Flow takes them, the plan), each step with one name and one rule for done. Home draws it
+  // before the store opens and after, so a tick made in the wizard is a tick here.
+  const steps = setupPathOf(store, progress);
   const remaining = steps.filter((s) => !s.done).length;
 
   // The redesigned Home (admin redesign round 1, `docs/audits/admin-redesign-round-1.md`): a greeting and one sentence, the one next step,
@@ -155,8 +133,13 @@ export default async function AdminOverview({ params, searchParams }: Props) {
     .filter((item) => !(toSend > 0 && item.kind === "to_send"))
     .filter((item) => !(todayShown && (item.kind === "activities_overdue" || item.kind === "activities_today")))
     .map((item) => ({ ...item, text: withoutStoreName(item.text, store.name) }));
-  const nextStep = steps.find((s) => !s.done);
-  const stepHref = (step: (typeof steps)[number]) => `${base}/${"href" in step ? step.href : `setup/${step.step}`}`;
+  const nextStep = pathNow(steps);
+  const stepHref = (step: (typeof steps)[number]) => `${base}/${step.href}`;
+  // The path's words are the setup wizard's (D937): the steps' names, a line and a press for each, and what Home says on the way to opening
+  // and in the first week after. Loaded only while a step is left, so the Home of a store that is up and running reads no setup words
+  // (`admin-text-reach.scan.test.ts` counts what is imported at start).
+  const wizardWords = opening || (owner && nextStep) ? (await import("@/lib/admin-words/setup")).SETUP_WORDS[lang] : null;
+  const stepName = (step: (typeof steps)[number]) => (wizardWords ? pathStepName(wizardWords, step.id, selling) : "");
   // A store that sells and has had no sale yet, with steps left, opens on its path to opening (the first week).
   const firstWeek = Boolean(store.setupCompletedAt && owner && selling && remaining > 0 && orderCount === 0 && !salesHidden);
   const dayName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { weekday: "short", timeZone: "UTC" });
@@ -227,12 +210,12 @@ export default async function AdminOverview({ params, searchParams }: Props) {
           })}
         </ul>
       </NextUp>
-    ) : owner && nextStep ? (
+    ) : owner && nextStep && wizardWords ? (
       <NextUp
         eyebrow={t.nextUp}
-        title={t.first.steps[nextStep.key].title}
-        text={t.first.steps[nextStep.key].text}
-        action={{ href: stepHref(nextStep), label: t.first.steps[nextStep.key].action }}
+        title={stepName(nextStep)}
+        text={wizardWords.home.steps[nextStep.id]}
+        action={{ href: stepHref(nextStep), label: wizardWords.home.actions[nextStep.id] }}
       />
     ) : needs[0] ? (
       <NextUp eyebrow={t.nextUp} title={needs[0].text} action={{ href: needs[0].href, label: needs[0].action }} />
@@ -251,7 +234,7 @@ export default async function AdminOverview({ params, searchParams }: Props) {
       <ProgressRing done={steps.length - remaining} total={steps.length} label={fillWords(t.setupDone, { done: steps.length - remaining, total: steps.length })} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body-strong text-ink">{t.setup}</span>
-        <span className="text-caption text-ink-2">{fillWords(t.setupNext, { step: nextStep.label })}</span>
+        <span className="text-caption text-ink-2">{fillWords(t.setupNext, { step: stepName(nextStep) })}</span>
       </span>
       <AdminLink href={stepHref(nextStep)} className="text-body text-brand-text hover:underline">
         {t.continue} ›
@@ -416,7 +399,8 @@ export default async function AdminOverview({ params, searchParams }: Props) {
   );
 
   // The way to a goal as numbered steps with the one to do now (the first week's, and before it the way to opening, D937).
-  type PathStep = { key: string; short: string; done: boolean };
+  // Opening the store is the milestone in its middle (D939): drawn as a storefront, not a number.
+  type PathStep = { key: string; short: string; done: boolean; milestone: boolean };
   const pathOf = (list: PathStep[], at: number, now: { title: string; text: string; href: string; action: string }) => {
     const doneCount = list.filter((step) => step.done).length;
     return (
@@ -426,11 +410,22 @@ export default async function AdminOverview({ params, searchParams }: Props) {
           {list.map((step, i) => {
             const current = i === at;
             return (
-              <li key={step.key} aria-current={current ? "step" : undefined} className="flex flex-col items-center gap-2.5 text-center">
+              // What comes after opening starts a row of its own, so the milestone ends the first at every width.
+              <li
+                key={step.key}
+                aria-current={current ? "step" : undefined}
+                className={`flex flex-col items-center gap-2.5 text-center ${list[i - 1]?.milestone ? "col-start-1" : ""}`}
+              >
                 <span
                   className={`flex size-12 items-center justify-center rounded-pill ${step.done ? "bg-brand text-brand-ink" : current ? "bg-inverse text-inverse-ink ring-6 ring-brand-soft" : "bg-sunken text-ink-2"}`}
                 >
-                  {step.done ? <Check aria-hidden className="size-5" /> : <span className="text-body-strong">{i + 1}</span>}
+                  {step.milestone ? (
+                    <StoreIcon aria-hidden className="size-5" />
+                  ) : step.done ? (
+                    <Check aria-hidden className="size-5" />
+                  ) : (
+                    <span className="text-body-strong">{i + 1}</span>
+                  )}
                 </span>
                 <span className={`text-caption ${current ? "font-medium text-ink" : "text-ink-2"}`}>
                   <span className="sr-only">{step.done ? h.done : h.toDo}</span>
@@ -459,37 +454,20 @@ export default async function AdminOverview({ params, searchParams }: Props) {
     );
   };
 
-  const firstWeekPath =
-    firstWeek &&
+  // Before the store is open the one press is into the wizard, where it resumes; once it is open, each step is done where it lives.
+  const storePathCard =
+    (opening || firstWeek) &&
     nextStep &&
-    pathOf(
-      steps.map((step) => ({ key: step.key, short: t.first.steps[step.key].short, done: step.done })),
-      steps.indexOf(nextStep),
-      { title: t.first.steps[nextStep.key].title, text: t.first.steps[nextStep.key].text, href: stepHref(nextStep), action: t.first.steps[nextStep.key].action },
-    );
-
-  // The setup wizard's words (D937): its steps' names, and what Home says on the way to opening and in the first week after. Loaded only
-  // then, so the Home of a store that is up and running reads no setup words (`admin-text-reach.scan.test.ts` counts what is imported at start).
-  const wizardWords = opening || firstWeek ? (await import("@/lib/admin-words/setup")).SETUP_WORDS[lang] : null;
-  // Before the store is open: the wizard's own steps, the first one not done marked, and one press into the wizard where it resumes.
-  const wizard = opening ? setupStepsFor(store) : [];
-  const wizardNames = wizardWords?.steps;
-  const wizardAt = wizard.findIndex((step) => step.id === firstOpenStep(store, progress));
-  const wizardDone = (id: SetupStepId) => id !== "launch" && progress[id];
-  const openingPath =
     wizardWords &&
-    wizardNames &&
-    opening &&
-    wizardAt >= 0 &&
     pathOf(
-      wizard.map((step) => ({ key: step.id, short: step.id === "countries" && !selling ? wizardNames.countriesWebsite : wizardNames[step.id], done: wizardDone(step.id) })),
-      wizardAt,
+      steps.map((step) => ({ key: step.id, short: stepName(step), done: step.done, milestone: step.id === "launch" })),
+      steps.indexOf(nextStep),
       {
-        title: wizard[wizardAt].id === "countries" && !selling ? wizardNames.countriesWebsite : wizardNames[wizard[wizardAt].id],
-        text: wizardWords.home.steps[wizard[wizardAt].id],
-        href: `${base}/setup`,
-        // Started once the owner has answered something themselves; the country and the demo products came with the store.
-        action: progress.features || progress.details ? wizardWords.home.continue : wizardWords.home.start,
+        title: stepName(nextStep),
+        text: wizardWords.home.steps[nextStep.id],
+        href: opening ? `${base}/setup` : stepHref(nextStep),
+        // Started once the owner has answered something themselves; the country and the checkout came with the store.
+        action: !opening ? wizardWords.home.actions[nextStep.id] : progress.features || progress.details ? wizardWords.home.continue : wizardWords.home.start,
       },
     );
 
@@ -612,7 +590,7 @@ export default async function AdminOverview({ params, searchParams }: Props) {
       <HomeColumns
         main={
           <>
-            <HomeSlot at={1}>{opening ? openingPath : firstWeek ? firstWeekPath : store.setupCompletedAt ? nextUp : null}</HomeSlot>
+            <HomeSlot at={1}>{opening || firstWeek ? storePathCard : store.setupCompletedAt ? nextUp : null}</HomeSlot>
             <HomeSlot at={2}>{firstWeek || opening ? afterCards : weekCard}</HomeSlot>
             {/* Today's calls, meetings and tasks (S3, D468), the viewer's or the team's: read after the page is shown. */}
             <HomeSlot at={7}>

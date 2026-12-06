@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { firstOpenStep, isSetupStep, nextSetupStep, setupStepsFor, stepApplies } from "./setup-steps";
+import { isSetupStep, nextSetupStep, setupStepsFor, stepApplies } from "./setup-steps";
 
 const ids = (features: string[]) => setupStepsFor(features).map((s) => s.id);
 
@@ -31,13 +31,6 @@ describe("the setup wizard's steps follow the store's features (D178 step 6)", (
     expect(nextSetupStep("bookings", ["shop", "appointments"])).toBe("payments");
     // A step the store does not have goes to the end.
     expect(nextSetupStep("payments", [])).toBe("launch");
-  });
-
-  it("resumes at the first step not done, skipping the ones the store does not have", () => {
-    expect(firstOpenStep(["shop"], {})).toBe("features");
-    expect(firstOpenStep([], { features: true, details: true, countries: true, payments: false, products: false })).toBe("launch");
-    expect(firstOpenStep(["shop"], { features: true, details: true, countries: true, payments: false })).toBe("payments");
-    expect(firstOpenStep(["shop", "bookings"], { features: true, details: true, countries: true, bookings: false })).toBe("bookings");
   });
 
   it("knows its step names", () => {

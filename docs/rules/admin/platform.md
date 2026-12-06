@@ -267,15 +267,20 @@ under *What the router fetches ahead*.
   `commerce.approve_access_request()` (account + `clone_store()` + decision in
   one transaction) and emails a sign-in link. The owner of a store that is not
   open yet lands on its Home (D937), also from the control center's address when
-  it is their only place (as it does once the store is open, D938): Home shows the way to opening, the
-  setup wizard's own steps by their names with the first one not done marked
-  and one press into the wizard (`/admin/{store}/setup/{step}`), and nothing to
+  it is their only place (as it does once the store is open, D938): Home shows the way to opening, with
+  one press into the wizard (`/admin/{store}/setup/{step}`), and nothing to
   oversee; *Leave setup* comes back to it. Home never sends an owner into the
   wizard (only a store the Dream Factory is building opens on its run). The
   wizard's last step opens the store and then says so: the address, *View your
   store*, *Go to Home*, and only what is left to do; Home's title then says the
-  store is open while its first-week steps run. Progress is derived from data
+  store is open until its first sale. Progress is derived from data
   in `src/server/setup.ts`, never stored separately.
+- One path from sign-up to the first sale (D939, `setupPath()` in `src/lib/setup-path.ts`, read by `setupPathOf()`): the wizard's
+  steps, opening the store (the milestone in the middle), then delivery prices, real payments and the plan. A step has one name
+  (`pathStepName()`, the `setup` catalogue) and one rule for done wherever it is shown: Home before the store opens and after, the
+  wizard's ticks and where it resumes (`wizardDone()`, `wizardResume()`), its *Still to do*, Home's next step and setup card. Never
+  a second list of setup steps for a person or a rule of its own for done: add the step to the path (the AI manager's
+  `setupStatus()`, `src/lib/setup-tools.ts`, is the model's list of what its tools can do). `opening.spec.ts`.
 
 ## `src/server/*.int.test.ts` are integration tests against a real database (`pnpm test:int`, after `scripts/db-setup.mjs --seed`); CI runs them
 

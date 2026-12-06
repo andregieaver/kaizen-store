@@ -3,7 +3,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { SetupStep, SetupStepId } from "@/lib/setup-steps";
-import type { SetupProgress } from "@/server/setup";
 import { ButtonLink, CARD_CLASS } from "@/components/admin/ui";
 import { fillWords } from "@/lib/admin-fill";
 import type { SetupMessages } from "@/lib/admin-messages/setup.en";
@@ -17,7 +16,7 @@ export function SetupFrame({
   storeSlug,
   steps,
   step,
-  progress,
+  done,
   title,
   intro,
   children,
@@ -28,7 +27,8 @@ export function SetupFrame({
   storeName?: string;
   steps: SetupStep[];
   step: SetupStepId;
-  progress: SetupProgress;
+  /** Which steps are done, by the path's one rule (`wizardDone()`, D939): a tick here is a tick on Home. */
+  done: Partial<Record<SetupStepId, boolean>>;
   title: string;
   intro: ReactNode;
   children: ReactNode;
@@ -38,7 +38,6 @@ export function SetupFrame({
   const index = steps.findIndex((s) => s.id === step);
   const previous = steps[index - 1];
   const next = steps[index + 1];
-  const done = (id: SetupStepId) => id !== "launch" && progress[id];
   const base = `/admin/${storeSlug}/setup`;
 
   return (
@@ -55,10 +54,10 @@ export function SetupFrame({
                 aria-current={s.id === step ? "step" : undefined}
                 className="flex flex-col gap-1.5 rounded-pill py-1 text-ink-2 hover:text-ink aria-[current=step]:text-body-strong aria-[current=step]:text-ink"
               >
-                <span aria-hidden="true" className={`h-1.5 rounded-pill ${s.id === step ? "bg-brand" : done(s.id) ? "bg-brand/50" : "bg-line"}`} />
+                <span aria-hidden="true" className={`h-1.5 rounded-pill ${s.id === step ? "bg-brand" : done[s.id] ? "bg-brand/50" : "bg-line"}`} />
                 <span className="truncate">
                   <span className="sr-only">
-                    {fillWords(done(s.id) ? w.stepDone : w.stepNumber, { n: i + 1 })}
+                    {fillWords(done[s.id] ? w.stepDone : w.stepNumber, { n: i + 1 })}
                   </span>
                   {s.title}
                 </span>

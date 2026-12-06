@@ -41,17 +41,6 @@ export const homeEn = {
     done: "Done: ",
     toDo: "To do: ",
     doItNow: "Do it now",
-    steps: {
-      details: "Business details",
-      countriesSold: "Countries you sell to",
-      countries: "Countries",
-      shipping: "Shipping prices for every country",
-      checkout: "Checkout switched on, so shoppers can pay",
-      stripe: "Stripe set up for real payments",
-      plan: "Choose a plan",
-      replaceDemo: "Replace the demo products",
-      products: "Products",
-    },
   },
   /** The store's Home (round 1, `docs/audits/admin-redesign-round-1.md`). */
   today: {
@@ -126,15 +115,6 @@ export const homeEn = {
       describeText: "Tell the AI manager what you sell. It drafts your products, pages and look, and nothing goes live until you say so.",
       describeButton: "Describe my shop",
       learn: "New to selling online?",
-      steps: {
-        details: { short: "Business", title: "Your business details", text: "Your company's name and address go on receipts and invoices.", action: "Add business details" },
-        countries: { short: "Countries", title: "Where you sell", text: "Choose the countries you sell to. Each gets its own prices and VAT.", action: "Choose countries" },
-        shipping: { short: "Delivery", title: "Delivery prices", text: "Set what delivery costs in each country, or make it free above an amount.", action: "Set delivery prices" },
-        checkout: { short: "Checkout", title: "Let shoppers pay", text: "Switch checkout on so shoppers can pay you.", action: "Switch on checkout" },
-        stripe: { short: "Real payments", title: "Real payments", text: "Connect Stripe so real money reaches your bank account.", action: "Set up Stripe" },
-        plan: { short: "Plan", title: "Your plan", text: "Choose the plan that fits. You can change it later.", action: "Choose a plan" },
-        products: { short: "Products", title: "Add your first product", text: "A photo, a name and a price is all a product needs to go on sale.", action: "Add a product" },
-      },
       after: {
         title: "What happens when you open",
         buy: { title: "Shoppers find and buy", text: "Your store's address works for everyone, and checkout takes the ways to pay you turned on." },

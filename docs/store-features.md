@@ -379,7 +379,7 @@ chosen"). The wizard says the owner changes everything later under Settings, Fea
 **The wizard follows the features** (`src/lib/setup-steps.ts`, pure): `setupStepsFor(features)` gives the store's steps: *What you sell*, *Your
 business*, *Where you sell* (a website's *Your country*), *Bookings* only while Appointments or Stays and rentals is on (staff, or rooms and
 items, with links to their pages and the store's time zone; done when there is one of each that is on), *Payments* and *Products* only with the
-shop, and *Open your store*. A step the store does not have resumes the wizard (`firstOpenStep()`); "next" skips to the store's own next step
+shop, and *Open your store*. A step the store does not have resumes the wizard (`wizardResume()`, `src/lib/setup-path.ts`, D939); "next" skips to the store's own next step
 (`nextSetupStep()`). Opening needs the business details and a country only (`completeSetup()`, unchanged), so a website opens without products
 or payments; the launch step lists the shop's items only with the shop and says *Open my website*. `store_is_active()` asks only the status and that the store is no starter, never selling setup.
 The AI manager's `setup_progress` follows the same rules (a website has no shipping, payments or products to set up).

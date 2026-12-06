@@ -25,11 +25,13 @@ import {
   starterTitleOf,
   type SetupProgress,
 } from "@/server/setup";
+import { setupPathOf } from "@/server/setup-path";
 import { featureFacts } from "@/server/store-features";
 import { listCountries } from "@/server/stores";
 import { storeThemePurchases } from "@/server/theme-prices";
 
 import { answersForFeatures, QUESTION_FEATURES } from "@/lib/onboarding";
+import { pathStepName, wizardDone, type PathStep } from "@/lib/setup-path";
 import { nextSetupStep, stepApplies } from "@/lib/setup-steps";
 import { FEATURES_BY_ID, featureOn, kindFeature, kindOffered } from "@/lib/store-features";
 import { featureWarnings } from "@/lib/feature-words";
@@ -79,7 +81,9 @@ export default async function SetupStepPage({ params }: Props) {
   const w = SETUP_WORDS[adminLangOf(member.account.adminLocale)];
   // The steps named in the account's language: the countries step is "Your country" for a website, as `setupStepsFor()` names it.
   const steps = setupStepsFor(member.store).map((s) => ({ ...s, title: s.id === "countries" && !selling ? w.steps.countriesWebsite : w.steps[s.id] }));
-  const frame = { storeSlug: member.store.slug, storeName: member.store.name, steps, step, progress, w: w.frame };
+  // One path, one rule for done (D939): the frame's ticks are Home's.
+  const path = setupPathOf(member.store, progress);
+  const frame = { storeSlug: member.store.slug, storeName: member.store.name, steps, step, done: wizardDone(path), w: w.frame };
 
   switch (step) {
     case "features":
@@ -166,7 +170,7 @@ export default async function SetupStepPage({ params }: Props) {
           title={member.store.setupCompletedAt ? (selling ? w.launch.openTitleStore : w.launch.openTitleWebsite) : w.launch.title}
           intro={member.store.setupCompletedAt ? (selling ? w.launch.openIntroStore : w.launch.openIntroWebsite) : w.launch.intro}
         >
-          <LaunchStep member={member} progress={progress} w={w} />
+          <LaunchStep member={member} progress={progress} path={path} w={w} />
         </SetupFrame>
       );
   }
@@ -374,33 +378,33 @@ async function ProductsStep({ member, progress, w }: { member: Membership; progr
   );
 }
 
-async function LaunchStep({ member, progress, w }: { member: Membership; progress: SetupProgress; w: SetupMessages }) {
+async function LaunchStep({ member, progress, path, w }: { member: Membership; progress: SetupProgress; path: PathStep[]; w: SetupMessages }) {
   // A premium theme live before opening is paid when the store opens (D286): said before the button that opens it.
   const owed = (await storeThemePurchases(member.store.id)).filter((purchase) => purchase.status === "owed");
   const { store } = member;
   // A website (the online shop off, D178) has no checkout or products to set up: it opens with its details and country.
   const selling = featureOn(store, "shop");
   const items = [
-    { done: progress.features, label: w.launch.whatYouSell, href: "features", required: false },
-    { done: progress.details, label: w.launch.details, href: "details", required: true },
-    { done: progress.countries, label: selling ? w.launch.oneCountry : w.launch.yourCountry, href: "countries", required: true },
-    ...(stepApplies("bookings", store) ? [{ done: progress.bookings, label: w.launch.bookings, href: "bookings", required: false }] : []),
+    { done: progress.features, label: w.launch.whatYouSell, href: "setup/features", required: false },
+    { done: progress.details, label: w.launch.details, href: "setup/details", required: true },
+    { done: progress.countries, label: selling ? w.launch.oneCountry : w.launch.yourCountry, href: "setup/countries", required: true },
+    ...(stepApplies("bookings", store) ? [{ done: progress.bookings, label: w.launch.bookings, href: "setup/bookings", required: false }] : []),
     ...(selling
       ? [
-          { done: progress.paymentsOn, label: w.launch.checkout, href: "payments", required: false },
+          { done: progress.paymentsOn, label: w.launch.checkout, href: "setup/payments", required: false },
           {
             done: progress.products,
             label: progress.counts.demoProducts > 0 ? w.launch.demoReplaced : w.launch.products,
-            href: "products",
+            href: "setup/products",
             required: false,
           },
         ]
       : []),
   ];
-  const checklist = (list: typeof items) => (
+  const checklist = (list: { done: boolean; label: string; href: string; required: boolean }[]) => (
     <ul className="flex flex-col gap-2 text-sm">
       {list.map((item) => (
-        <li key={item.href} className="flex items-baseline gap-2">
+        <li key={item.label} className="flex items-baseline gap-2">
           <span aria-hidden="true">{item.done ? "✓" : "○"}</span>
           <span className="flex-1">
             <span className="sr-only">{item.done ? w.done : w.notDone}</span>
@@ -408,7 +412,7 @@ async function LaunchStep({ member, progress, w }: { member: Membership; progres
             {!item.required && !item.done && <span className="text-muted">{w.launch.canWait}</span>}
           </span>
           {!item.done && (
-            <Link href={`/admin/${store.slug}/setup/${item.href}`} className="underline">
+            <Link href={`/admin/${store.slug}/${item.href}`} className="underline">
               {w.launch.finish}
             </Link>
           )}
@@ -417,7 +421,11 @@ async function LaunchStep({ member, progress, w }: { member: Membership; progres
     </ul>
   );
   const address = storeHref(store.slug, storeBase(store.slug));
-  const left = items.filter((item) => !item.done);
+  // What is left once the store is open is the path's (D939): the wizard's steps that were skipped and the ones after opening, by the
+  // names and the rule Home shows them with.
+  const left = path
+    .filter((item) => !item.done && item.id !== "launch")
+    .map((item) => ({ done: false, label: pathStepName(w, item.id, selling), href: item.href, required: true }));
   // Open (D937): the address to share and the two places to go, then only what is left; the checklist of what is done has had its use.
   if (store.setupCompletedAt) {
     return (
