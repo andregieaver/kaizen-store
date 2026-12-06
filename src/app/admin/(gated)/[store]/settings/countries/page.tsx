@@ -19,7 +19,7 @@ import { marketPriceRules } from "@/server/market-prices";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { productsMissingResponsible } from "@/server/product-safety";
 import { listCountries, listMarketChoices } from "@/server/stores";
-import { ButtonLink, CARD_CLASS, PageHeader } from "@/components/admin/ui";
+import { ButtonLink, CARD_CLASS, Chip, PageHeader } from "@/components/admin/ui";
 
 import { previewPriceRuleAction, removePriceRuleAction, saveCountriesSettingsAction, saveFrontDoorAction, savePriceRuleAction } from "./actions";
 
@@ -73,7 +73,8 @@ export default async function CountriesPage({ params }: PageProps<"/admin/[store
       />
 
       {unsafe.total > 0 && (
-        <section aria-labelledby="safety-heading" role="note" className={`${CARD_CLASS} flex flex-col gap-2 border-brand p-6`}>
+        <section aria-labelledby="safety-heading" role="note" className={`${CARD_CLASS} flex flex-col items-start gap-2 p-6`}>
+          <Chip signal="warning" dot>{w.safety.chip}</Chip>
           <h2 id="safety-heading" className="text-title text-ink">{countWords(unsafe.total, w.safety.title)}</h2>
           <p className="text-sm">{w.safety.text}</p>
           <ul className="flex flex-col gap-1 text-sm">

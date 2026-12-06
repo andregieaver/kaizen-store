@@ -357,6 +357,7 @@ export const settingsNb: SettingsMessages = {
     none: "Butikken selger ikke til noe land ennå.",
     kept: "Beholdes til Flere land er på igjen, med prisene og innstillingene sine: {list}.",
     safety: {
+      chip: "Produktsikkerhet",
       title: { one: "{n} produkt som er til salgs, trenger en ansvarlig person", many: "{n} produkter som er til salgs, trenger en ansvarlig person" },
       text: "Et land du selger i, krever at et selskap som er etablert der (i EU, for et EU-land), står ansvarlig for et produkt som har produsent utenfor. Åpne hvert produkt og legg til en under Avansert, Produktsikkerhet.",
       more: { one: "og {n} til", many: "og {n} til" },

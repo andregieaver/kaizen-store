@@ -176,6 +176,7 @@ export const settingsEn = {
     saved: "Countries saved.",
     /** Products on sale that lack the responsible person a country the store sells in asks for (D943). */
     safety: {
+      chip: "Product safety",
       title: { one: "{n} product on sale needs a responsible person", many: "{n} products on sale need a responsible person" },
       text: "A country you sell in asks for a company established there (in the EU, for an EU country) to answer for a product whose manufacturer is outside it. Open each product and add one under Advanced, Product safety.",
       more: { one: "and {n} more", many: "and {n} more" },
