@@ -102,7 +102,9 @@ test.describe("as the owner", () => {
     await rows.first().getByRole("link", { name: "Watch" }).click();
     await expect(page.getByRole("heading", { name: /A visit/, level: 1 })).toBeVisible();
     const frame = page.locator("[data-recording-stage] iframe");
-    await expect(frame).toBeAttached();
+    // The frame is there once the player has fetched and unpacked the recording and loaded the replayer's own code, which the page
+    // brings in only then (`import("@rrweb/replay")`): a load, so it gets the time this suite gives a load, not an assertion's five seconds.
+    await expect(frame).toBeAttached({ timeout: 30_000 });
     const sandbox = (await frame.getAttribute("sandbox")) ?? "";
     expect(sandbox).toContain("allow-same-origin");
     expect(sandbox).not.toContain("allow-scripts");
@@ -121,7 +123,7 @@ test.describe("as the owner", () => {
     if (shots) {
       await feed(page, COMPUTER, process.env.RECORDING_EVENTS_DESKTOP ? (JSON.parse(readFileSync(process.env.RECORDING_EVENTS_DESKTOP, "utf8")) as unknown[]) : fixture(1440, 900));
       await page.goto(`/admin/${E2E_STORE}/analytics/recordings/${COMPUTER}`);
-      await expect(page.locator("[data-recording-stage] iframe")).toBeAttached();
+      await expect(page.locator("[data-recording-stage] iframe")).toBeAttached({ timeout: 30_000 });
       await page.waitForTimeout(1000);
       await page.screenshot({ path: `${shots}/player-computer-recording.png`, fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });
