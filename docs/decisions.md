@@ -945,6 +945,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D940 | **Phone menu: pressing a section shows its pages and every section fits; Settings' page of cards drops its sidebar** | 2026-12-06 | [text](decisions/D940.md) |
 | D941 | **A first product in four fields, empty lists that lead to the next step, and demo products labelled and without stock warnings** | 2026-12-06 | [text](decisions/D941.md) |
 | D942 | **A new product's maker is the store's own company, never one that came with the store** | 2026-12-06 | [text](decisions/D942.md) |
+| D943 | **The publish check asks for a responsible person only for the countries a store offers, and the checkup names live produc** | 2026-12-06 | [text](decisions/D943.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
