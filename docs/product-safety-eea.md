@@ -33,7 +33,9 @@ Each row also has `status` (`in_force`, `not_incorporated`, `incorporated_not_in
 `note`. A rule whose status is not `in_force` must ask for `none` (a database check). An EU member state without a row is held to `eu`,
 so the EU's rule never lapses for want of a row. Any other country without a row asks for nothing.
 
-**How a product is checked.** The destinations are the countries the store sells to (its active markets). For each one whose rule asks
+**How a product is checked.** The destinations are the countries the store offers (D178, D943): every active market while *Several
+countries* is on, else its own country alone. A market row left active behind *Several countries* is not sold in and is not counted.
+For each one whose rule asks
 for a responsible person, and where the manufacturer is not itself established in the area the rule names, a responsible person
 established in that area is required. A store that sells to Sweden and Norway, with a Norwegian maker, needs an **EU** responsible person,
 because Sweden asks for one and Norway is not in the EU. The same rule runs in three places, and each is tested on the same cases:
@@ -42,9 +44,17 @@ because Sweden asks for one and Norway is not in the EU. The same rule runs in t
   *Who makes your products?* (D445 step 6).
 - `src/server/product-safety.ts`: `productSafety()` reads the two tables for the server.
 - The database: `commerce.responsible_person_areas(store, maker_country)` and `commerce.is_established_in(area, country)`, used by the
-  publish check `commerce.assert_product_publishable()`. The database refuses a product the code would refuse.
+  publish check `commerce.assert_product_publishable()`. The database refuses a product the code would refuse, and passes one the code
+  passes: both read the countries offered (D943; before it the database counted every active market row).
 
-A product's per-country availability (D335) is not taken into account. The check uses every active market, so it can only be stricter.
+A product's per-country availability (D335) is not taken into account. The check uses every country the store offers, so it can only be
+stricter.
+
+**A country offered later.** The check runs when a product is saved. When a store starts to sell in a country that asks for a
+responsible person (*Several countries* turned on, a market activated, a rule changed), products already on sale are not checked again.
+One read finds them (`src/server/product-safety.ts`, by the database's own function): Settings, Countries names them in a note, each a
+link to its editor, and the store checkup counts them (`responsible_person` in `checkupFindings()`), so the morning briefing and the AI
+manager say so. A save of such a product is refused until a responsible person is added.
 
 Every physical product still needs a manufacturer, wherever it is sold. That rule is unchanged.
 

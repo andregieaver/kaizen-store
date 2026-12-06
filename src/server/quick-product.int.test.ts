@@ -17,6 +17,8 @@ const { inventoryCounts, inventoryPage } = await import("./inventory");
 const { archiveDemoProducts, getSetupProgress } = await import("./setup");
 const { storeOf } = await import("./product-data");
 const { chooseOperator, emptyProduct, getEditorContext } = await import("./products");
+const { checkupFindings } = await import("./store-checkup");
+const { productsMissingResponsible } = await import("./product-safety");
 const { MANUFACTURER_NEEDED } = await import("@/lib/product-input");
 
 /**
@@ -48,8 +50,8 @@ beforeAll(async () => {
     where id = ${store.storeId}::uuid
   `);
   await db().execute(sql`update commerce.stores set legal_name = null, postal_address = null where id = ${bare.storeId}::uuid`);
-  // Both sell in Norway alone to begin with, as a new Norwegian store does: a maker in Norway needs nobody else named there.
-  await db().execute(sql`update commerce.markets set active = false where store_id in (${store.storeId}::uuid, ${bare.storeId}::uuid) and code <> 'NO'`);
+  // Both are as a new store is: Norway its own country, and the template's other countries left active behind Several countries, which
+  // is off. Neither the product check nor the database's counts those (D943): a maker in Norway needs nobody else named.
 });
 
 afterAll(async () => {
@@ -117,8 +119,7 @@ describe("a first product from the quick form", () => {
   });
 
   it("is saved as a draft when the store also sells in the EU and its maker is outside it, and says a responsible person is needed", async () => {
-    // Several countries on (D178), and Sweden one of them.
-    await db().execute(sql`update commerce.markets set active = true where store_id = ${store.storeId}::uuid and code = 'SE'`);
+    // Several countries on (D178): Sweden, which came with the store, is now one it sells in.
     await db().execute(sql`update commerce.stores set features = array_append(features, 'countries') where id = ${store.storeId}::uuid`);
     try {
       const at = await member(store);
@@ -128,9 +129,37 @@ describe("a first product from the quick form", () => {
       expect(result.waiting.join(" ")).toMatch(/responsible person/);
       expect(await addedProduct(at.store, result.productId)).toMatchObject({ live: false, needsDetails: false, waiting: result.waiting });
     } finally {
-      await db().execute(sql`update commerce.markets set active = false where store_id = ${store.storeId}::uuid and code = 'SE'`);
       await db().execute(sql`update commerce.stores set features = array_remove(features, 'countries') where id = ${store.storeId}::uuid`);
     }
+  });
+
+  it("names the products on sale that lack a responsible person once a country that asks for one is sold in (D943)", async () => {
+    const missing = async () => (await checkupFindings((await member(store)).store, store.accountId)).find((f) => f.key === "responsible_person");
+    // Norway alone: the store's other active countries are not offered, so nothing is asked and nothing found.
+    expect((await member(store)).store.markets.map((m) => m.code)).toEqual(["NO"]);
+    expect(await one(sql`select commerce.responsible_person_areas(${store.storeId}::uuid, 'NO') as areas`)).toEqual({ areas: [] });
+    expect(await missing()).toBeUndefined();
+    expect(await productsMissingResponsible(store.storeId, "nb")).toEqual({ total: 0, first: [] });
+
+    await db().execute(sql`update commerce.stores set features = array_append(features, 'countries') where id = ${store.storeId}::uuid`);
+    try {
+      // The two vases went on sale with a Norwegian maker and nobody else; the demo products name the EU company that came with them.
+      expect(await missing()).toMatchObject({ count: 2, page: "/products" });
+      // Settings, Countries names them: how many in all, and the first few by name.
+      expect(await productsMissingResponsible(store.storeId, "nb")).toMatchObject({ total: 2, first: [{ title: "Blå vase" }, { title: "Blå vase" }] });
+      expect((await productsMissingResponsible(store.storeId, "nb", 1)).first).toHaveLength(1);
+      const [eu] = await db().execute<Row>(sql`
+        select id from commerce.economic_operators where store_id = ${store.storeId}::uuid and commerce.is_established_in('eu', country) order by name limit 1
+      `);
+      await db().execute(sql`update commerce.products set responsible_person_id = ${String(eu.id)}::uuid where id = ${first}::uuid`);
+      expect(await missing()).toMatchObject({ count: 1 });
+      // While Sweden is sold in, the publish check refuses to take the responsible person away again.
+      await expect(db().execute(sql`update commerce.products set responsible_person_id = null where id = ${first}::uuid`)).rejects.toThrow();
+    } finally {
+      await db().execute(sql`update commerce.stores set features = array_remove(features, 'countries') where id = ${store.storeId}::uuid`);
+      await db().execute(sql`update commerce.products set responsible_person_id = null where id = ${first}::uuid`);
+    }
+    expect(await missing()).toBeUndefined();
   });
 
   it("refuses a price that is not a number, and saves nothing", async () => {

@@ -17,7 +17,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   by language) are `ProductInput.priceWords`, left out by an import or a tool so the product keeps them; `saveProduct()` checks
   each word (`priceWordProblem()`) for the store's languages and writes SQL null, never a JSON null, to follow the store.
   The responsible person a manufacturer established elsewhere needs (D452, `docs/product-safety-eea.md`) is worked out per country
-  the store sells to from `commerce.country_memberships` (EU and EEA, never one inferred from the other) and the configured
+  the store offers (D943, below) from `commerce.country_memberships` (EU and EEA, never one inferred from the other) and the configured
   `commerce.product_safety_rules`, by `src/lib/product-safety.ts` in code and `commerce.responsible_person_areas()` in the publish
   trigger; read them through `productSafety()`, never `countries.in_eu`, and change a rule only by a migration of those rows.
   EEA establishment never satisfies an `eu` rule.
@@ -60,6 +60,23 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `clone_store()` writes them must keep that, or mark them: `quick-product.int.test.ts` fails otherwise.
 - They stay in the editor's list (`context.operators`), for the demo products that name them. Moving in's *Who makes your products?*
   (`makersView()`) offers only the store's own.
+
+## A responsible person is asked for the countries a store offers (D943, `commerce.responsible_person_areas()`, `checkupFindings()`)
+
+- The countries that count are the ones the store offers (D178): every active market while *Several countries* is on, else its own
+  alone. The product check reads them from `store.markets` (`context.markets`); the publish trigger from
+  `commerce.responsible_person_areas()`, which makes the test `commerce.market_offered()` makes (`feature_on(store, 'countries')`
+  or `home_market(store)`). Never count every active `commerce.markets` row: a store made from the template keeps Sweden and
+  Denmark active behind *Several countries*, and was asked for an EU responsible person for countries it does not sell in.
+- The check runs when a product is saved, so a country offered later (*Several countries* turned on, a market activated, a rule
+  changed) leaves products on sale without the responsible person it asks for. One read finds them
+  (`src/server/product-safety.ts`, by the same function, asked once for each maker's country): Settings, Countries names them in a
+  note, each a link to its editor (`productsMissingResponsible()`), and the store checkup counts them (`responsible_person`,
+  `missingResponsibleCount()`), which the briefing and the AI manager's `store_checkup` say. Read them through these two, never
+  with a second query. Until one is added, a save of such a product is refused with the check's own sentence.
+- Tests: `src/db/commerce.test.ts` (its own country alone, *Several countries* on, an EU country as its own);
+  `quick-product.int.test.ts` (a new store's first product goes on sale with its Norwegian business as its maker; the finding and
+  the list); `e2e/signed-in/countries-safety.spec.ts` (the note).
 
 ## Checkout (`src/server/checkout.ts`, decision D16)
 

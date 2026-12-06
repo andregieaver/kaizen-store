@@ -356,6 +356,12 @@ export const settingsNb: SettingsMessages = {
       "{country}, i {currency}. Det er landet til virksomheten din under {company} når du selger der, ellers det første landet på listen din. Beløp i rapportene er i landets valuta.",
     none: "Butikken selger ikke til noe land ennå.",
     kept: "Beholdes til Flere land er på igjen, med prisene og innstillingene sine: {list}.",
+    safety: {
+      title: { one: "{n} produkt som er til salgs, trenger en ansvarlig person", many: "{n} produkter som er til salgs, trenger en ansvarlig person" },
+      text: "Et land du selger i, krever at et selskap som er etablert der (i EU, for et EU-land), står ansvarlig for et produkt som har produsent utenfor. Åpne hvert produkt og legg til en under Avansert, Produktsikkerhet.",
+      more: { one: "og {n} til", many: "og {n} til" },
+      all: "Alle produkter",
+    },
     sellingAbroad: "Salg i mer enn ett land",
     save: "Lagre land",
     noteSeveral: "Et land som tas av listen, beholder prisene og innstillingene sine, og kommer tilbake som det var når du legger det til igjen.",

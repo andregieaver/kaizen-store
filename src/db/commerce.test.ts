@@ -1000,7 +1000,12 @@ describe("product safety publishing check", () => {
     )).id;
   const withResponsible = (productId: string, responsibleId: string | null) =>
     db.query("update commerce.products set status = 'active', responsible_person_id = $2 where id = $1", [productId, responsibleId]);
-  const sellingIn = async (markets: string[]) => createStore(`gpsr-${markets.join("-").toLowerCase()}-${counter++}`, markets);
+  /** A store that offers each of the countries: Several countries is on (D178), so every active market counts (D943). */
+  const sellingIn = async (markets: string[]) => {
+    const storeId = await createStore(`gpsr-${markets.join("-").toLowerCase()}-${counter++}`, markets);
+    await db.query("update commerce.stores set features = features || array['countries'] where id = $1", [storeId]);
+    return storeId;
+  };
 
   it("keeps EU and EEA membership apart: the EEA EFTA states are in the EEA and not in the EU", async () => {
     const { rows } = await db.query<{ code: string; eu: boolean; eea: boolean }>(
@@ -1061,6 +1066,34 @@ describe("product safety publishing check", () => {
     } finally {
       await db.query("update commerce.product_safety_rules set responsible_person = 'none', status = 'not_incorporated' where destination = 'NO'");
     }
+  });
+
+  it("counts only the countries the store offers: its own alone while Several countries is off (D943)", async () => {
+    // A store made from the template: Norway its own, Sweden and Denmark left active behind Several countries.
+    const storeId = await createStore(`gpsr-own-${counter++}`, ["NO", "SE", "DK"]);
+    await db.query("update commerce.stores set country = 'NO' where id = $1", [storeId]);
+    const areas = async (maker: string) =>
+      (await one<{ areas: string[] }>("select commerce.responsible_person_areas($1, $2) as areas", [storeId, maker])).areas;
+    expect(await one("select commerce.home_market($1) as home, commerce.feature_on($1, 'countries') as several", [storeId])).toEqual({ home: "NO", several: false });
+    expect(await areas("NO")).toEqual([]);
+    expect(await areas("CN")).toEqual([]);
+    const { productId } = await createProduct({ storeId, manufacturerCountry: "NO" });
+    await activate(productId);
+
+    // Several countries on: Sweden and Denmark are offered, and each asks for an EU responsible person.
+    await db.query("update commerce.stores set features = features || array['countries'] where id = $1", [storeId]);
+    expect(await areas("NO")).toEqual(["eu"]);
+    expect(await areas("SE")).toEqual([]);
+    const { productId: later } = await createProduct({ storeId, manufacturerCountry: "NO" });
+    await expect(activate(later)).rejects.toThrow(/needs an EU responsible person/);
+    await withResponsible(later, await operator(storeId, "SE"));
+
+    // Off again, with an EU country as its own: that one still asks, and no other row does.
+    await db.query("update commerce.stores set features = array_remove(features, 'countries'), country = 'SE' where id = $1", [storeId]);
+    expect(await areas("NO")).toEqual(["eu"]);
+    await db.query("update commerce.markets set active = false where store_id = $1 and code = 'SE'", [storeId]);
+    await db.query("update commerce.stores set country = 'NO' where id = $1", [storeId]);
+    expect(await areas("NO")).toEqual([]);
   });
 
   it("keeps a rule that is not law from asking for anything", async () => {

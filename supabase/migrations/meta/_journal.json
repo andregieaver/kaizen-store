@@ -1947,6 +1947,13 @@
       "when": 1796506565283,
       "tag": "20261205213605_drill_store_traces",
       "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1796595393800,
+      "tag": "20261206221633_responsible_person_offered",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@ import { SETTINGS_PRICE_RULES_WORDS } from "@/lib/admin-words/settings-price-rul
 import { SETUP_WORDS } from "@/lib/admin-words/setup";
 import { marketPriceRules } from "@/server/market-prices";
 import { memberCan, requirePermission } from "@/server/permissions";
+import { productsMissingResponsible } from "@/server/product-safety";
 import { listCountries, listMarketChoices } from "@/server/stores";
 import { ButtonLink, CARD_CLASS, PageHeader } from "@/components/admin/ui";
 
@@ -48,6 +49,8 @@ export default async function CountriesPage({ params }: PageProps<"/admin/[store
   const [beforeCompany, afterCompany = ""] = w.ownText.split("{company}");
   const [beforeCountry, afterCountry = ""] = beforeCompany.split("{country}");
   const ruled = several && store.keptMarkets.length > 1 ? await marketPriceRules(store.id) : null;
+  // Products on sale that lack the responsible person a country now sold in asks for (D943): the publish check ran before it was.
+  const unsafe = await productsMissingResponsible(store.id, store.markets[0]?.locale ?? "en");
   // What the address opens (D918, D926): International is a choice only while the store sells in it; a door it no longer may is read as the chooser.
   const sellsInternational = store.markets.some((m) => isInternational(m.code));
   const doors = FRONT_DOORS.filter((d) => d !== "international" || sellsInternational);
@@ -68,6 +71,27 @@ export default async function CountriesPage({ params }: PageProps<"/admin/[store
           </span>,
         ]}
       />
+
+      {unsafe.total > 0 && (
+        <section aria-labelledby="safety-heading" role="note" className={`${CARD_CLASS} flex flex-col gap-2 border-brand p-6`}>
+          <h2 id="safety-heading" className="text-title text-ink">{countWords(unsafe.total, w.safety.title)}</h2>
+          <p className="text-sm">{w.safety.text}</p>
+          <ul className="flex flex-col gap-1 text-sm">
+            {unsafe.first.map((product) => (
+              <li key={product.id}>
+                <Link href={`/admin/${store.slug}/products/${product.id}`} className="underline">{product.title}</Link>
+              </li>
+            ))}
+            {unsafe.total > unsafe.first.length && (
+              <li className="text-muted">
+                {countWords(unsafe.total - unsafe.first.length, w.safety.more)}
+                {": "}
+                <Link href={`/admin/${store.slug}/products?show=active`} className="underline">{w.safety.all}</Link>
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
 
       {several || !home ? (
         <>

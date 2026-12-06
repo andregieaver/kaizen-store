@@ -174,6 +174,13 @@ export const settingsEn = {
     noteSeveral: "A country taken off the list keeps its prices and settings, and comes back as it was when you add it again.",
     noteOne: "Choosing another country makes it the only one on your list. The others keep their prices and settings, and come back as they were when you add them again.",
     saved: "Countries saved.",
+    /** Products on sale that lack the responsible person a country the store sells in asks for (D943). */
+    safety: {
+      title: { one: "{n} product on sale needs a responsible person", many: "{n} products on sale need a responsible person" },
+      text: "A country you sell in asks for a company established there (in the EU, for an EU country) to answer for a product whose manufacturer is outside it. Open each product and add one under Advanced, Product safety.",
+      more: { one: "and {n} more", many: "and {n} more" },
+      all: "All products",
+    },
     /** What the store's address opens while it sells in several countries (D918). */
     door: {
       title: "Your store's address",

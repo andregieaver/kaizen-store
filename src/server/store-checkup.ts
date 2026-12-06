@@ -14,6 +14,7 @@ import { inventoryCounts, ledgerProblems } from "./inventory";
 import { invoiceCheckupFindings } from "./invoices";
 import { orderNumberAudit } from "./order-numbers";
 import { restockSuggestions } from "./owner-insights";
+import { missingResponsibleCount } from "./product-safety";
 import { greenClaimsReport } from "./green-claims";
 import { getSetupProgress } from "./setup";
 import { onHandActive } from "./stock-sql";
@@ -58,6 +59,8 @@ export const CHECKUP_KEYS = [
   "green_claims",
   // Drop shipping (D553): supplier orders not sent within the supplier's dispatch days.
   "supplier_late",
+  // Product safety (D943): products on sale without the responsible person the countries the store offers ask for.
+  "responsible_person",
 ] as const;
 export type CheckupKey = (typeof CHECKUP_KEYS)[number];
 
@@ -88,7 +91,10 @@ export async function checkupFindings(store: Store, accountId: string): Promise<
              and so.sent_at < now() - make_interval(days => (ceil(s.dispatch_days * 7 / 5.0) + 1)::int)) as supplier_late,
         (select string_agg(distinct s.name, ', ') from commerce.supplier_orders so join commerce.suppliers s on s.store_id = so.store_id and s.id = so.supplier_id
            where so.store_id = ${store.id}::uuid and so.state = 'sent'
-             and so.sent_at < now() - make_interval(days => (ceil(s.dispatch_days * 7 / 5.0) + 1)::int)) as late_suppliers
+             and so.sent_at < now() - make_interval(days => (ceil(s.dispatch_days * 7 / 5.0) + 1)::int)) as late_suppliers,
+        -- Product safety (D943): goods on sale whose maker needs a responsible person the product does not name, by the publish
+        -- check's own function. A product published before a country was added is found here.
+        ${missingResponsibleCount(store.id)} as responsible_missing
     `),
     db().execute<Row>(sql`
       select count(*)::int as n from commerce.product_variants v
@@ -142,6 +148,8 @@ export async function checkupFindings(store: Store, accountId: string): Promise<
   add(watches.length > 0, "turnover", watches.length, watches.map((w) => watchText(w, WATCH_EN, "en-GB")).join(" "), "/settings/books");
   add(Number(counts.supplier_late) > 0, "supplier_late", Number(counts.supplier_late), `${counts.supplier_late} order(s) have not been sent by their drop-shipping supplier within its working days (${String(counts.late_suppliers ?? "")}). Each supplier's page under Inventory, Suppliers shows them, to send again or cancel.`, "/inventory/suppliers");
   add(green.claims > 0, "green_claims", green.claims, `${green.claims} vague environmental claim(s) ("eco-friendly", "sustainable", "climate neutral") are on the live site; EU law bans them since 27 September 2026 unless proven. Environmental claims lists each.`, "/products/claims");
+  // Product safety (D943): the publish check runs when a product is saved, so a country added later is caught here.
+  add(Number(counts.responsible_missing) > 0, "responsible_person", Number(counts.responsible_missing), `${counts.responsible_missing} product(s) on sale lack the responsible person a country the store sells in asks for (a manufacturer outside the EU needs one established in the EU to sell there). Add one under Product safety on each product, or the countries are sold to without it.`, "/products");
   return findings;
 }
 
