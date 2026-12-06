@@ -64,7 +64,6 @@ import { stopPageBuild } from "./page-jobs";
 import { listPlatformMenus, listStoreMenus, menuUses, savePlatformMenu, saveStoreMenu } from "./menus";
 import { saveNavigation } from "./navigation";
 import { getPageForEdit, savePage, setFrontPage, setPageRole, setProductsPage } from "./pages";
-import { newestVersion } from "./page-versions";
 import { pagesTag } from "@/lib/cache-tags";
 import { tagsAfterPublish } from "./page-refresh";
 import { memberCan } from "./permissions";
@@ -323,30 +322,25 @@ export async function editPageTool(ctx: SiteToolContext, { page: ref, type, chan
     done.push(...next.done);
   }
   // The version the draft was before this change, where one holds it, and the one this save kept: the chat's Undo (code review step 2.16).
-  const before = await newestVersion(ownerOf(ctx), id, type);
-  const saved = await savePage(ctx.account, ownerOf(ctx), id, content, { publish: false, type });
+  const { saved, versions, queued, words } = await (await import("./page-edit-save")).saveEdit(
+    ownerOf(ctx),
+    ctx.account.id,
+    id,
+    type,
+    () => savePage(ctx.account, ownerOf(ctx), id, content, { publish: false, type }),
+    backgroundRefusal(ctx) ? null : pictures,
+    page.state === "draft",
+  );
   if (!saved.ok) return fail(`The page could not be saved: ${saved.problems.join(" ")}`);
-  const after = before?.same ? await newestVersion(ownerOf(ctx), id, type) : null;
-  const queued = backgroundRefusal(ctx) ? 0 : await queuePictures(ctx, id, pictures);
   if (queued > 0) schedule(deps, () => runPageJobs(Date.now() + 60_000, deps));
   return {
-    done: [...done, page.state === "draft" ? "Saved as the draft." : "Saved as the page's draft: the site shows it as it was until it is published (publish_page)."].join(" "),
+    done: [...done, words].join(" "),
     editor: editorLink(ctx, type, id),
-    versions: before?.same && after && after.id !== before.id ? { before: before.id, after: after.id } : undefined,
+    versions,
     notes: notes.length > 0 ? notes : undefined,
     pictures_coming: queued > 0 ? queued : undefined,
     pictures_not_made: pictures.length > queued ? "The pictures of the new sections are not made in the background for this store: add them in the builder." : undefined,
   };
-}
-
-async function queuePictures(ctx: SiteToolContext, pageId: string, jobs: readonly PictureJob[]): Promise<number> {
-  for (const job of jobs) {
-    await db().execute(sql`
-      insert into commerce.page_ai_jobs (store_id, kind, page_id, asked_by, input, acted_by)
-      values (${ownerOf(ctx)}::uuid, 'picture', ${pageId}::uuid, ${ctx.account.id}::uuid, ${JSON.stringify(job)}::jsonb, ${currentActor()})
-    `);
-  }
-  return jobs.length;
 }
 
 // The page studio's pictures ----------------------------------------------------------------

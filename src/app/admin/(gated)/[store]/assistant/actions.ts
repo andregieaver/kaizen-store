@@ -58,7 +58,7 @@ export async function rateAnswerAction(storeSlug: string, messageId: string, val
 /** *Undo* under an answer (code review step 2.16): the page a call changed, put back as its draft was before the call. */
 export async function undoChangeAction(storeSlug: string, messageId: string, index: number) {
   const member = await requireOwner(storeSlug);
-  const { undoChange } = await assistant();
+  const { undoChange } = await import("@/server/assistant-undo");
   return undoChange(member, String(messageId), Number(index));
 }
 

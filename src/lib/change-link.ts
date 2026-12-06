@@ -1,3 +1,5 @@
+import { reportOfResult } from "./report-link";
+
 /**
  * What an AI manager's tool changed, as the chat shows it after the answer (code review step 2.16, FA7): the page's place in the admin and,
  * where the change kept a version, the two versions an *Undo* needs. Read from the tool's own answer only, in the shapes the tool writes
@@ -37,4 +39,22 @@ export function changeOfResult(name: string, result: unknown): TrailChange | und
   const { before, after } = (versions && typeof versions === "object" ? versions : {}) as { before?: unknown; after?: unknown };
   const undo = typeof before === "string" && typeof after === "string" && VERSION.test(before) && VERSION.test(after) && before !== after;
   return { href: editor, ...(undo ? { undo: { before, after } } : {}) };
+}
+
+/** One call of a turn as the conversation keeps it. */
+export type ToolTrail = {
+  name: string;
+  ok: boolean;
+  /** A report run_report answered (D346): its page's address, made by the tool, never the model; the panel offers *Save as report*. */
+  report?: string;
+  /** What a call changed without a yes: its page's editor and the versions an Undo needs, made by the tool, never the model. */
+  changed?: TrailChange;
+};
+
+/** A call's entry in the trail, from its name and the tool's own answer. */
+export function trailEntry(name: string, result: unknown): ToolTrail {
+  const report = reportOfResult(name, result);
+  const changed = changeOfResult(name, result);
+  const ok = !(result && typeof result === "object" && "error" in result);
+  return { name, ok, ...(report ? { report } : {}), ...(changed ? { changed } : {}) };
 }

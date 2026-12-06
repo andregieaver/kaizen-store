@@ -13,12 +13,12 @@ const PLATFORM = "src/app/admin/(gated)/platform/assistant/actions.ts";
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 
 const ENGINE_ACTIONS = {
-  [STORE]: ["startAssistantAction", "loadConversationAction", "decideApprovalAction", "deleteConversationAction", "rateAnswerAction", "undoChangeAction"],
-  [PLATFORM]: ["startPlatformAssistantAction", "loadPlatformConversationAction", "decidePlatformApprovalAction", "deletePlatformConversationAction", "ratePlatformAnswerAction", "undoPlatformChangeAction"],
+  [STORE]: ["startAssistantAction", "loadConversationAction", "decideApprovalAction", "deleteConversationAction", "rateAnswerAction"],
+  [PLATFORM]: ["startPlatformAssistantAction", "loadPlatformConversationAction", "decidePlatformApprovalAction", "deletePlatformConversationAction", "ratePlatformAnswerAction"],
 };
 const OTHER_ACTIONS = {
-  [STORE]: ["assistantHearAction", "saveSkillAction", "deleteSkillAction", "pageHereAction"],
-  [PLATFORM]: ["platformHearAction", "savePlatformSkillAction", "deletePlatformSkillAction", "pagePlatformHereAction"],
+  [STORE]: ["assistantHearAction", "saveSkillAction", "deleteSkillAction", "pageHereAction", "undoChangeAction"],
+  [PLATFORM]: ["platformHearAction", "savePlatformSkillAction", "deletePlatformSkillAction", "pagePlatformHereAction", "undoPlatformChangeAction"],
 };
 const GUARD = { [STORE]: "requireOwner(", [PLATFORM]: "principal()" };
 

@@ -1,14 +1,12 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
-import { z } from "zod";
 
 import { db } from "@/db/client";
 import { parsePageContent, type PageContent, type PageType } from "@/lib/page-content";
 import { VERSIONS_KEPT, type PageVersionItem, type VersionKind } from "@/lib/page-versions";
 
 import { owned } from "./owned";
-import { col, typedRows } from "./typed-rows";
 
 /**
  * A page's versions (D305): what was saved, published or changed on the site, kept so a person can look back and take an earlier version
@@ -44,28 +42,6 @@ export async function keepVersion(
       order by created_at desc, id desc offset ${VERSIONS_KEPT}
     )
   `);
-}
-
-const newestRow = z.object({ id: col.uuid, same: col.bool });
-
-/**
- * A page's newest version, and whether the page's draft is still what it holds (code review step 2.16): what the AI manager's `edit_page`
- * reads before and after its save, so the chat's *Undo* knows the version to put back and that nothing was saved since. Null for a page
- * with no version, or another owner's.
- */
-export async function newestVersion(owner: string | null, page: string, type: PageType): Promise<{ id: string; same: boolean } | null> {
-  const [row] = await typedRows(
-    newestRow,
-    sql`
-      select v.id, md5(v.content::text) = md5(p.draft::text) as same
-      from commerce.page_versions v
-      join commerce.pages p on p.id = v.page_id
-      where v.page_id = ${page}::uuid and ${owned(owner, sql`p.store_id`)} and p.type = ${type}
-      order by v.created_at desc, v.id desc
-      limit 1
-    `,
-  );
-  return row ?? null;
 }
 
 /** A page's versions, newest first, for one owner's page of one type (another owner's page has none). */

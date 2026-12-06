@@ -1,16 +1,13 @@
 import "server-only";
 
 import { sql, type SQL } from "drizzle-orm";
-import { z } from "zod";
 
 import { zoneOf } from "@/lib/dates";
 import { adminLangOf } from "@/lib/admin-lang";
-import { reportOfResult } from "@/lib/report-link";
-import { changeOfResult, pageOfChange, type TrailChange } from "@/lib/change-link";
+import type { ToolTrail } from "@/lib/change-link";
 import { assistantLanguageLines } from "@/lib/assistant-lang";
 
 import { db } from "@/db/client";
-import { typedRows } from "./typed-rows";
 import { storeExtensionsOn } from "@/lib/extensions";
 import { adminMapText, matchPath, pageName, pageParams, type SiteFlags } from "@/lib/admin-map";
 import { skillsText } from "@/lib/assistant-skills";
@@ -165,14 +162,7 @@ const RESULT_MAX = 12_000;
 /** The report tools (D346): the rounds after one are metered as `analytics_question`. */
 const REPORT_TOOLS: ReadonlySet<string> = new Set(["report_catalogue", "run_report", "save_report"]);
 
-export type ToolTrail = {
-  name: string;
-  ok: boolean;
-  /** A report run_report answered (D346): its page's address, made by the tool, never the model; the panel offers *Save as report*. */
-  report?: string;
-  /** What a call changed without a yes (code review step 2.16): its page's editor and the versions an Undo needs, made by the tool, never the model. */
-  changed?: TrailChange;
-};
+export type { ToolTrail };
 
 export type AssistantMessage = {
   id: string;
@@ -909,9 +899,8 @@ export async function runTurn(input: TurnInput): Promise<void> {
               ? await callApp(ctx, conversationId, appTools, call.function.name, call.function.arguments, emit)
               : await callTool(ctx, conversationId, call.function.name, call.function.arguments, emit);
         if (REPORT_TOOLS.has(call.function.name) && connection.usage) metered = { ...connection, usage: { ...connection.usage, feature: "analytics_question" } };
-        const report = reportOfResult(call.function.name, result);
-        const changed = changeOfResult(call.function.name, result);
-        trail.push({ name: call.function.name, ok: !("error" in result), ...(report ? { report } : {}), ...(changed ? { changed } : {}) });
+        // Loaded when a call ran, not with every route that reaches the engine (the site chunk's budget, ci-red #101).
+        trail.push((await import("@/lib/change-link")).trailEntry(call.function.name, result));
         messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result).slice(0, RESULT_MAX) });
       }
     }
@@ -1429,47 +1418,6 @@ async function settleStepAfterApproval(stepId: string): Promise<void> {
  * it learn, what it says about how they like to be answered is learned
  * afterwards. A null value takes the thumb back.
  */
-const trailRow = z.object({ tools: z.unknown() });
-
-/** Why an Undo did nothing: the page was saved again since (`changed`), the change or its version is gone (`gone`), or the save was refused. */
-export type UndoChangeResult = { ok: true } | { ok: false; problem: "changed" | "gone" | "failed" };
-
-/**
- * *Undo* under an answer (code review step 2.16, FA7): the draft of the page a call changed, put back as it was before the call. Only the
- * person's own conversation, only a change the trail holds with its two versions, and only while the draft is still what that change
- * saved: a page saved again since is left alone, and its Versions list is where an earlier one is taken back. It saves a draft through
- * `savePage()` (never a publish), which keeps a version of its own, and marks the change undone in the trail.
- */
-export async function undoChange(p: Principal, messageId: string, index: number): Promise<UndoChangeResult> {
-  if (!/^[0-9a-f-]{36}$/i.test(messageId) || !Number.isInteger(index) || index < 0 || index > 500) return { ok: false, problem: "gone" };
-  const [row] = await typedRows(
-    trailRow,
-    sql`
-      select m.tools from commerce.assistant_messages m
-      join commerce.assistant_conversations c on c.id = m.conversation_id
-      where m.id = ${messageId}::uuid and m.role = 'assistant' and c.account_id = ${p.account.id}::uuid and ${inScope(p, sql`c.store_id`)}
-    `,
-  );
-  const change = ((row?.tools as ToolTrail[] | null) ?? [])[index]?.changed;
-  const target = change?.undo && !change.undone ? pageOfChange(change.href) : null;
-  if (!change?.undo || !target) return { ok: false, problem: "gone" };
-  const owner = p.store?.id ?? null;
-  const [{ newestVersion, readVersion }, { savePage }] = await Promise.all([import("./page-versions"), import("./pages")]);
-  const newest = await newestVersion(owner, target.page, target.type);
-  if (!newest) return { ok: false, problem: "gone" };
-  if (newest.id !== change.undo.after || !newest.same) return { ok: false, problem: "changed" };
-  const content = await readVersion(owner, target.page, target.type, change.undo.before);
-  if (!content) return { ok: false, problem: "gone" };
-  const saved = await savePage(p.account, owner, target.page, content, { publish: false, type: target.type });
-  if (!saved.ok) return { ok: false, problem: "failed" };
-  await db().execute(sql`
-    update commerce.assistant_messages m set tools = jsonb_set(m.tools, ${`{${index},changed,undone}`}::text[], 'true'::jsonb)
-    from commerce.assistant_conversations c
-    where m.id = ${messageId}::uuid and c.id = m.conversation_id and c.account_id = ${p.account.id}::uuid and ${inScope(p, sql`c.store_id`)}
-  `);
-  return { ok: true };
-}
-
 export async function rateAnswer(
   p: Principal,
   messageId: string,

@@ -287,7 +287,7 @@ describe("get_page and edit_page", () => {
 
   it("names the versions its change lies between, and the chat's Undo puts the draft back only while nothing was saved since", async () => {
     const { changeOfResult } = await import("@/lib/change-link");
-    const { undoChange } = await import("./owner-assistant");
+    const { undoChange } = await import("./assistant-undo");
     const p = { account: store.member.account, store: store.member.store };
     const draftOf = async () => (await getPageForEdit(store.storeId, builtId, "page"))!.draft;
     const before = await draftOf();

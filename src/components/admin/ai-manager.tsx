@@ -9,6 +9,7 @@ import { ASK_AI_MANAGER_EVENT, askFrom, type AskDetail } from "@/lib/alert-ask";
 import { alreadySaid, answerToAnnounce } from "@/lib/answer-announce";
 import { lifeReportOf } from "@/lib/kaizen-life-handoffs";
 import { TOOL_WORDS } from "@/lib/tool-words";
+import type { UndoChangeResult } from "@/server/assistant-undo";
 import { fillWords } from "@/lib/admin-fill";
 
 import { useAdminText } from "./admin-text";
@@ -17,7 +18,7 @@ import { MicIcon } from "./mic-icon";
 import { SkillForm, type SaveSkill } from "./ai-skills";
 import { useLiveVoice, type LiveState } from "./live-voice";
 import { useVoice, type VoiceStatus } from "./voice-mode";
-import type { Approval, AssistantEvent, AssistantMessage, Conversation, ConversationSummary, UndoChangeResult } from "@/server/owner-assistant";
+import type { Approval, AssistantEvent, AssistantMessage, Conversation, ConversationSummary } from "@/server/owner-assistant";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; problem: string };
 

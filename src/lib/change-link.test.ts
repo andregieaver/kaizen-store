@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changeOfResult, pageOfChange } from "./change-link";
+import { changeOfResult, pageOfChange, trailEntry } from "./change-link";
 
 const PAGE = "0b0e7c58-6a36-4f0e-9d53-0a4b1a7f3c11";
 const BEFORE = "11111111-1111-4111-8111-111111111111";
@@ -36,5 +36,15 @@ describe("pageOfChange", () => {
     expect(pageOfChange(`/admin/bakery/pages/${PAGE}`)).toEqual({ page: PAGE, type: "page" });
     expect(pageOfChange(`/admin/platform/articles/${PAGE}`)).toEqual({ page: PAGE, type: "article" });
     expect(pageOfChange("/admin/bakery/pages/new")).toBeNull();
+  });
+});
+
+describe("trailEntry", () => {
+  it("keeps the name, whether it worked, and what the answer says it ran or changed", () => {
+    expect(trailEntry("list_orders", { result: { orders: [] } })).toEqual({ name: "list_orders", ok: true });
+    expect(trailEntry("edit_page", { error: "No page." })).toEqual({ name: "edit_page", ok: false });
+    expect(trailEntry("edit_page", { result: { editor: `/admin/bakery/pages/${PAGE}` } })).toEqual({ name: "edit_page", ok: true, changed: { href: `/admin/bakery/pages/${PAGE}` } });
+    const link = "/admin/bakery/analytics/reports/view?q=%7B%7D";
+    expect(trailEntry("run_report", { result: { link } })).toEqual({ name: "run_report", ok: true, report: link });
   });
 });
