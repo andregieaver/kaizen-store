@@ -944,6 +944,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D939 | **One path from sign-up to the first sale: the wizard's steps and Home's are one list, opening in the middle** | 2026-12-06 | [text](decisions/D939.md) |
 | D940 | **Phone menu: pressing a section shows its pages and every section fits; Settings' page of cards drops its sidebar** | 2026-12-06 | [text](decisions/D940.md) |
 | D941 | **A first product in four fields, empty lists that lead to the next step, and demo products labelled and without stock warnings** | 2026-12-06 | [text](decisions/D941.md) |
+| D942 | **A new product's maker is the store's own company, never one that came with the store** | 2026-12-06 | [text](decisions/D942.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
