@@ -13090,7 +13090,7 @@ export const assistantMessages = commerce.table(
     /** `user` or `assistant`. */
     role: text("role").notNull(),
     content: text("content").notNull(),
-    /** The assistant's tool calls that turn: name and whether it worked, never their data. */
+    /** The assistant's tool calls that turn: name, whether it worked and, for a change, its page's editor and version ids; never their data. */
     tools: jsonb("tools").notNull().default([]),
     /** The person's thumbs on an answer (D103): 1 up, -1 down; it learns from them. */
     feedback: integer("feedback"),

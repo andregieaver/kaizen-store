@@ -17,7 +17,7 @@ import { MicIcon } from "./mic-icon";
 import { SkillForm, type SaveSkill } from "./ai-skills";
 import { useLiveVoice, type LiveState } from "./live-voice";
 import { useVoice, type VoiceStatus } from "./voice-mode";
-import type { Approval, AssistantEvent, AssistantMessage, Conversation, ConversationSummary } from "@/server/owner-assistant";
+import type { Approval, AssistantEvent, AssistantMessage, Conversation, ConversationSummary, UndoChangeResult } from "@/server/owner-assistant";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; problem: string };
 
@@ -28,6 +28,8 @@ export type AiManagerActions = {
   remove: (conversationId: string) => Promise<boolean>;
   load: (conversationId: string) => Promise<Conversation | null>;
   rate: (messageId: string, value: 1 | -1 | null) => Promise<boolean>;
+  /** *Undo* on a change an answer made (code review step 2.16): the message and the place of the call in its trail. */
+  undo?: (messageId: string, index: number) => Promise<UndoChangeResult>;
   hear: ((form: FormData) => Promise<Result<{ text: string }>>) | null;
   /** *Save as skill* on a request (D350); none where skills cannot be saved. */
   saveSkill?: SaveSkill;
@@ -393,6 +395,17 @@ export function AiManagerChat({
     router.refresh();
   }
 
+  /** Takes a change back, and shows it as undone in the trail the conversation holds. */
+  async function undo(message: AssistantMessage, index: number): Promise<UndoChangeResult> {
+    const result = (await actions.undo?.(message.id, index)) ?? { ok: false as const, problem: "failed" as const };
+    if (result.ok) {
+      setMessages((current) =>
+        current.map((m) => (m.id === message.id ? { ...m, tools: m.tools.map((t, i) => (i === index && t.changed ? { ...t, changed: { ...t.changed, undone: true as const } } : t)) } : m)),
+      );
+    }
+    return result;
+  }
+
   async function rate(message: AssistantMessage, value: 1 | -1) {
     const next = message.feedback === value ? null : value;
     setMessages((current) => current.map((m) => (m.id === message.id ? { ...m, feedback: next } : m)));
@@ -425,7 +438,7 @@ export function AiManagerChat({
   const thread: ReactNode[] = [];
   const shown = new Set<string>();
   for (const message of messages) {
-    thread.push(<Bubble key={message.id} message={message} onRate={rate} onOpen={onNavigate} saveSkill={actions.saveSkill} canShare={area === "store"} />);
+    thread.push(<Bubble key={message.id} message={message} onRate={rate} onUndo={actions.undo ? undo : undefined} onOpen={onNavigate} saveSkill={actions.saveSkill} canShare={area === "store"} />);
     if (message.role !== "assistant" || !message.createdAt) continue;
     for (const approval of approvals) {
       if (shown.has(approval.id) || approval.createdAt > message.createdAt) continue;
@@ -704,19 +717,25 @@ function CallBar({ state, working, muted, onMute, onEnd }: { state: LiveState; w
 function Bubble({
   message,
   onRate,
+  onUndo,
   onOpen,
   saveSkill,
   canShare = false,
 }: {
   message: AssistantMessage;
   onRate?: (message: AssistantMessage, value: 1 | -1) => void;
+  onUndo?: (message: AssistantMessage, index: number) => Promise<UndoChangeResult>;
   onOpen?: () => void;
   saveSkill?: SaveSkill;
   canShare?: boolean;
 }) {
   const mine = message.role === "user";
   const w = useAdminText("assistant").chat;
+  const toolWords = useAdminText("assistant").tools;
   const sw = useAdminText("assistant").skills;
+  // An Undo that is running, by the call's place in the trail, and why the last one did nothing.
+  const [undoing, setUndoing] = useState<number | null>(null);
+  const [undoRefused, setUndoRefused] = useState(false);
   const [saving, setSaving] = useState<"form" | "saved" | null>(null);
   const savable = mine && saveSkill && !message.id.startsWith("local-") && message.content.trim().length >= 10;
   // Kaizen Life's report on a task handed to it (docs/assistants-together.md, step 3): another app's words, drawn as its own card.
@@ -770,11 +789,48 @@ function Bubble({
           {w.saveReport}
         </Link>
       )}
+      {message.tools.map((tool, index) =>
+        tool.changed ? (
+          <p key={index} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted" data-changed>
+            <Link href={tool.changed.href} onClick={onOpen} className="text-ink underline">
+              {w.changed}
+            </Link>
+            {tool.changed.undone ? (
+              <span role="status">{w.undone}</span>
+            ) : (
+              tool.changed.undo &&
+              onUndo &&
+              message.id !== "live" && (
+                <button
+                  type="button"
+                  disabled={undoing !== null}
+                  onClick={async () => {
+                    setUndoing(index);
+                    setUndoRefused(false);
+                    const result = await onUndo(message, index);
+                    setUndoing(null);
+                    setUndoRefused(!result.ok);
+                  }}
+                  className="text-ink underline disabled:opacity-50"
+                  data-undo-change
+                >
+                  {w.undo}
+                </button>
+              )
+            )}
+          </p>
+        ) : null,
+      )}
+      {undoRefused && (
+        <p className="max-w-[46rem] text-xs text-muted" role="status">
+          {w.undoRefused}
+        </p>
+      )}
       {(message.tools.length > 0 || rateable) && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           {message.tools.length > 0 && (
             <span>
-              {fillWords(w.used, { tools: [...new Set(message.tools.map((t) => t.name.replaceAll("_", " ")))].join(", ") })}
+              {fillWords(w.used, { tools: [...new Set(message.tools.map((t) => toolWords[t.name] ?? TOOL_WORDS[t.name] ?? t.name.replaceAll("_", " ")))].join(", ") })}
               {message.tools.some((t) => !t.ok) ? w.someProblem : ""}
             </span>
           )}

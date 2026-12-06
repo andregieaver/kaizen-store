@@ -54,6 +54,13 @@ export async function ratePlatformAnswerAction(messageId: string, value: 1 | -1 
   return rateAnswer(p, String(messageId), thumb, null, (task) => after(task));
 }
 
+/** *Undo* under an answer (code review step 2.16): the page a call changed, put back as its draft was before the call. */
+export async function undoPlatformChangeAction(messageId: string, index: number) {
+  const p = await principal();
+  const { undoChange } = await assistant();
+  return undoChange(p, String(messageId), Number(index));
+}
+
 export async function platformHearAction(form: FormData) {
   await principal();
   const audio = readRecording(form);

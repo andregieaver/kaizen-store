@@ -30,6 +30,7 @@ import {
   pagePlatformHereAction,
   platformHearAction,
   ratePlatformAnswerAction,
+  undoPlatformChangeAction,
   startPlatformAssistantAction,
   savePlatformSkillAction,
 } from "./assistant/actions";
@@ -97,6 +98,7 @@ export default async function PlatformLayout({ children }: LayoutProps<"/admin/p
                 remove: deletePlatformConversationAction,
                 load: loadPlatformConversationAction,
                 rate: ratePlatformAnswerAction,
+                undo: undoPlatformChangeAction,
                 hear: platformHearAction,
                 saveSkill: savePlatformSkillAction,
                 pageHere: pagePlatformHereAction,

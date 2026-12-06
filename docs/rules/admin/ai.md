@@ -91,6 +91,17 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   the server for the page's name through the `pageHere` action (`pageHereAction`, `pagePlatformHereAction`).
   `e2e/signed-in/ai-manager-panel.spec.ts` holds the scripts fetched on first opening to 130,000 bytes (bloat review step 0.11).
 
+## What an answer changed (code review step 2.16, FA7; `src/lib/change-link.ts`, `undoChange()`)
+
+- Under an answer the chat names the tools it used in the words shown while they ran (`TOOL_WORDS`, the account's language), never raw
+  names. A call that changed something without a yes says so in its trail entry (`ToolTrail.changed`): `changeOfResult()` reads the
+  tool's own answer, only in the shapes the tool writes (`edit_page`: its `editor` address and the `versions` it lies between, read by
+  `newestVersion()` before and after its save), so the *Changed* line never opens an address, and never restores a version, the model
+  wrote. *Undo* (`undoChangeAction`, `undoPlatformChangeAction`) works on the person's own conversation, saves the earlier version as
+  the page's draft through `savePage()` (never a publish), only while the draft is still what the change saved (a page saved again since
+  is left alone: its Versions list takes an earlier one back), and marks the entry `undone`. A new tool that changes a thing with
+  versions joins with a name in `CHANGING` and an answer of that shape; a thing without versions gets the link and no Undo.
+
 ## The AI manager's marketing tools (PSI AGT-01, D318, `src/server/marketing-tools.ts`)
 
 - **The AI manager's marketing tools (PSI AGT-01, D318, `src/server/marketing-tools.ts`)**: broadcasts, segments, customer tags

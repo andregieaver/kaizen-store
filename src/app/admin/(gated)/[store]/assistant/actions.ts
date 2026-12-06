@@ -55,6 +55,13 @@ export async function rateAnswerAction(storeSlug: string, messageId: string, val
   return rateAnswer(member, String(messageId), thumb, null, (task) => after(task));
 }
 
+/** *Undo* under an answer (code review step 2.16): the page a call changed, put back as its draft was before the call. */
+export async function undoChangeAction(storeSlug: string, messageId: string, index: number) {
+  const member = await requireOwner(storeSlug);
+  const { undoChange } = await assistant();
+  return undoChange(member, String(messageId), Number(index));
+}
+
 export async function assistantHearAction(storeSlug: string, form: FormData) {
   const member = await requireOwner(storeSlug);
   const audio = readRecording(form);

@@ -1,9 +1,6 @@
 import type { Widen } from "./common.en";
 
-/**
- * The words of the AI manager's chat, launcher, memory, voice and approvals as people read them (D312 A10; D94, D103–D105); the model's own words and the tools' answers are not here. `{name}`-style placeholders are filled by `fillWords()`; a count is a `{ one, many }` pair read by
- * `countWords()`, with `{n}` the number.
- */
+/** The AI manager's words as people read them (D312 A10), not the model's own nor the tools' answers. `fillWords()` fills `{name}`; a count is `{ one, many }` read by `countWords()`. */
 export const assistantEn = {
   name: "AI manager",
   page: {
@@ -13,7 +10,7 @@ export const assistantEn = {
     memory: "Memory",
     skills: "Skills",
   },
-  /** What it finished or waits on while the person was away (D350): `{title}`, `{summary}`, `{plan}`, `{step}`, `{task}` from the notice. */
+  /** What it finished or waits on while the person was away (D350). */
   notices: {
     button: "Notices",
     count: { one: "{n} new notice", many: "{n} new notices" },
@@ -112,6 +109,10 @@ export const assistantEn = {
     newConversation: "New conversation",
     used: "Used: {tools}",
     someProblem: " (some answered with a problem)",
+    changed: "See what changed",
+    undo: "Undo",
+    undone: "Undone.",
+    undoRefused: "Saved again since: use the page's Versions.",
     /** Under an answer that ran a report (D346): opens the report, where it can be changed and saved. */
     saveReport: "Save as report",
     /** Kaizen Life's report on a task handed to it, drawn as its own card (docs/assistants-together.md, step 3). */
@@ -216,7 +217,7 @@ export const assistantEn = {
       payments: "Set up payments, so shoppers can pay (Settings, Payments).",
       plan: "Choose a plan with Kaizena Flow (Settings, Billing).",
       open: "Open",
-      /** A failing step's three choices (`RETRY_OPTIONS`, in their order): shown in the admin's language, answered as the plan wrote them. */
+      /** A failing step's choices, in `RETRY_OPTIONS`' order. */
       retryOptions: ["Try again", "Skip this step", "Stop the plan"] as string[],
     },
     plans: {

@@ -99,7 +99,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 2.13 | A trail on the storefront | FF7 | S | Open | |
 | 2.14 | Search in the header | FF8 | M | Open | |
 | 2.15 | Filters that work without script | FF6 | M | Open | |
-| 2.16 | Show what the AI changed | FA7 | M | Open | |
+| 2.16 | Show what the AI changed | FA7 | M | Done | 6 Dec 2026, this change (incident 8970f912): translated tool names after the answer, *Changed* with a link, *Undo* for `edit_page`; rule *What an answer changed* in `ai.md` |
 
 **Phase 3: Depth**
 

@@ -64,6 +64,7 @@ import { stopPageBuild } from "./page-jobs";
 import { listPlatformMenus, listStoreMenus, menuUses, savePlatformMenu, saveStoreMenu } from "./menus";
 import { saveNavigation } from "./navigation";
 import { getPageForEdit, savePage, setFrontPage, setPageRole, setProductsPage } from "./pages";
+import { newestVersion } from "./page-versions";
 import { pagesTag } from "@/lib/cache-tags";
 import { tagsAfterPublish } from "./page-refresh";
 import { memberCan } from "./permissions";
@@ -321,13 +322,17 @@ export async function editPageTool(ctx: SiteToolContext, { page: ref, type, chan
     content = next.content;
     done.push(...next.done);
   }
+  // The version the draft was before this change, where one holds it, and the one this save kept: the chat's Undo (code review step 2.16).
+  const before = await newestVersion(ownerOf(ctx), id, type);
   const saved = await savePage(ctx.account, ownerOf(ctx), id, content, { publish: false, type });
   if (!saved.ok) return fail(`The page could not be saved: ${saved.problems.join(" ")}`);
+  const after = before?.same ? await newestVersion(ownerOf(ctx), id, type) : null;
   const queued = backgroundRefusal(ctx) ? 0 : await queuePictures(ctx, id, pictures);
   if (queued > 0) schedule(deps, () => runPageJobs(Date.now() + 60_000, deps));
   return {
     done: [...done, page.state === "draft" ? "Saved as the draft." : "Saved as the page's draft: the site shows it as it was until it is published (publish_page)."].join(" "),
     editor: editorLink(ctx, type, id),
+    versions: before?.same && after && after.id !== before.id ? { before: before.id, after: after.id } : undefined,
     notes: notes.length > 0 ? notes : undefined,
     pictures_coming: queued > 0 ? queued : undefined,
     pictures_not_made: pictures.length > queued ? "The pictures of the new sections are not made in the background for this store: add them in the builder." : undefined,

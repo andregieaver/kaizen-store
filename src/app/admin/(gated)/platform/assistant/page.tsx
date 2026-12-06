@@ -12,6 +12,7 @@ import {
   pagePlatformHereAction,
   platformHearAction,
   ratePlatformAnswerAction,
+  undoPlatformChangeAction,
   deletePlatformSkillAction,
   savePlatformSkillAction,
 } from "./actions";
@@ -46,6 +47,7 @@ export default async function PlatformAssistantPage({ searchParams }: PageProps<
         remove: deletePlatformConversationAction,
         load: loadPlatformConversationAction,
         rate: ratePlatformAnswerAction,
+        undo: undoPlatformChangeAction,
         hear: abilities.hear ? platformHearAction : null,
         saveSkill: savePlatformSkillAction,
         pageHere: pagePlatformHereAction,

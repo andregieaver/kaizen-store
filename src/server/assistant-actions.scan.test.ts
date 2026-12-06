@@ -13,8 +13,8 @@ const PLATFORM = "src/app/admin/(gated)/platform/assistant/actions.ts";
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 
 const ENGINE_ACTIONS = {
-  [STORE]: ["startAssistantAction", "loadConversationAction", "decideApprovalAction", "deleteConversationAction", "rateAnswerAction"],
-  [PLATFORM]: ["startPlatformAssistantAction", "loadPlatformConversationAction", "decidePlatformApprovalAction", "deletePlatformConversationAction", "ratePlatformAnswerAction"],
+  [STORE]: ["startAssistantAction", "loadConversationAction", "decideApprovalAction", "deleteConversationAction", "rateAnswerAction", "undoChangeAction"],
+  [PLATFORM]: ["startPlatformAssistantAction", "loadPlatformConversationAction", "decidePlatformApprovalAction", "deletePlatformConversationAction", "ratePlatformAnswerAction", "undoPlatformChangeAction"],
 };
 const OTHER_ACTIONS = {
   [STORE]: ["assistantHearAction", "saveSkillAction", "deleteSkillAction", "pageHereAction"],
@@ -48,7 +48,7 @@ describe.each([STORE, PLATFORM])("%s", (file) => {
     expect(text).not.toContain("export const assistant");
   });
 
-  it("exports its nine actions and nothing else", () => {
+  it("exports its ten actions and nothing else", () => {
     const names = [...text.matchAll(/^export async function (\w+)/gm)].map((m) => m[1]).sort();
     expect(names).toEqual([...ENGINE_ACTIONS[file as keyof typeof ENGINE_ACTIONS], ...OTHER_ACTIONS[file as keyof typeof OTHER_ACTIONS]].sort());
     const exports = [...text.matchAll(/^export .*$/gm)].map((m) => m[0]).filter((line) => !line.startsWith("export async function "));

@@ -285,6 +285,53 @@ describe("get_page and edit_page", () => {
     expect(await count(sql`select count(*)::int as n from commerce.page_versions where page_id = ${builtId}::uuid`)).toBe(versions + 1);
   });
 
+  it("names the versions its change lies between, and the chat's Undo puts the draft back only while nothing was saved since", async () => {
+    const { changeOfResult } = await import("@/lib/change-link");
+    const { undoChange } = await import("./owner-assistant");
+    const p = { account: store.member.account, store: store.member.store };
+    const draftOf = async () => (await getPageForEdit(store.storeId, builtId, "page"))!.draft;
+    const before = await draftOf();
+    const heading = pageBlocks(before).find((block) => block.type === "heading" && block.text === "Where we deliver")!;
+    const edit = (text: string) => run("edit_page", { page: builtId, changes: [{ do: "set_text", key: `block.${heading.id}.text`, text }] });
+    const keep = async (answer: Answer, account = store.member.account.id) => {
+      const [conversation] = await db().execute<Row>(sql`
+        insert into commerce.assistant_conversations (store_id, account_id) values (${store.storeId}::uuid, ${account}::uuid) returning id
+      `);
+      const trail = [{ name: "get_page", ok: true }, { name: "edit_page", ok: true, changed: changeOfResult("edit_page", { result: answer }) }];
+      const [message] = await db().execute<Row>(sql`
+        insert into commerce.assistant_messages (store_id, conversation_id, role, content, tools)
+        values (${store.storeId}::uuid, ${String(conversation.id)}::uuid, 'assistant', 'Done.', ${JSON.stringify(trail)}::jsonb) returning id
+      `);
+      return String(message.id);
+    };
+
+    const done = await edit("Delivery days");
+    expect(done.versions.before).toMatch(/^[0-9a-f-]{36}$/);
+    expect(done.versions.after).not.toBe(done.versions.before);
+    const message = await keep(done);
+    // A call that changed nothing, another person's conversation and another store's owner undo nothing.
+    expect(await undoChange(p, message, 0)).toEqual({ ok: false, problem: "gone" });
+    expect(await undoChange({ account: other.member.account, store: store.member.store }, message, 1)).toEqual({ ok: false, problem: "gone" });
+    expect(await undoChange({ account: store.member.account, store: other.member.store }, message, 1)).toEqual({ ok: false, problem: "gone" });
+    expect(JSON.stringify(await draftOf())).toContain("Delivery days");
+
+    expect(await undoChange(p, message, 1)).toEqual({ ok: true });
+    expect(JSON.stringify(await draftOf())).toBe(JSON.stringify(before));
+    const [kept] = await db().execute<Row>(sql`select tools from commerce.assistant_messages where id = ${message}::uuid`);
+    expect((kept.tools as Answer[])[1].changed.undone).toBe(true);
+    expect((kept.tools as Answer[])[0]).toEqual({ name: "get_page", ok: true });
+    // Once is all: the change is marked undone.
+    expect(await undoChange(p, message, 1)).toEqual({ ok: false, problem: "gone" });
+
+    // A page saved again since the change is left alone.
+    const first = await keep(await edit("Delivery days"));
+    await edit("Delivery weeks");
+    expect(await undoChange(p, first, 1)).toEqual({ ok: false, problem: "changed" });
+    expect(JSON.stringify(await draftOf())).toContain("Delivery weeks");
+    // Back to the words the next tests look for.
+    await edit("Where we deliver");
+  });
+
   it("adds a section written by the studio's writer between the rows asked, and refuses what cannot be made before writing anything", async () => {
     const page = await run("get_page", { page: builtId });
     const done = await run("edit_page", { page: builtId, changes: [{ do: "add_section", pattern: "text", name: "Our story", brief: "How we began", facts: ["Since 1990"], at: 2 }] });
