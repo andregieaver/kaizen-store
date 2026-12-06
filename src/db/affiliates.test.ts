@@ -61,7 +61,7 @@ async function customer(email?: string): Promise<string> {
 }
 const emailOf = async (id: string) => (await one<{ email: string }>("select email from commerce.customers where id = $1", [id])).email;
 
-/** Deletes a customer as the store does (`deleteCustomer()`): their orders let go of them first. */
+/** Deletes a customer as the store does (`eraseSubject()`): their orders let go of them first. */
 async function deleteCustomer(id: string) {
   await db.query("update commerce.orders set customer_id = null where customer_id = $1", [id]);
   await db.query("delete from commerce.customers where id = $1", [id]);

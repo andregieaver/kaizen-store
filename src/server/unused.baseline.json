@@ -863,7 +863,6 @@
     "src/server/content-types.ts#contentTypeByKey",
     "src/server/content-types.ts#orderContentTypes",
     "src/server/contracts.ts#SignerInput",
-    "src/server/customers.ts#deleteCustomer",
     "src/server/delivery-options.ts#chosenDelivery",
     "src/server/developer-apps.ts#directoryApps",
     "src/server/discounts.ts#setCartCode",

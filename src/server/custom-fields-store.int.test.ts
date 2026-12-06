@@ -31,7 +31,7 @@ vi.mock("next/cache", () => ({
 const fields = await import("./custom-fields");
 const entities = await import("./field-entities");
 const binding = await import("./field-binding");
-const customers = await import("./customers");
+const { eraseSubject } = await import("./privacy-erasure");
 const ownerTools = await import("./owner-tools");
 const { getStore } = await import("./stores");
 
@@ -329,7 +329,8 @@ describe("a customer's fields are for staff only", () => {
     expect((await entities.customerFieldExport(store, customerId)).length).toBe(2);
     await db().execute(sql`update commerce.field_groups set active = true where store_id = ${store.id}::uuid and slug = 'customer-notes'`);
 
-    await customers.deleteCustomer(store.id, customerId);
+    const erased = await eraseSubject(store.id, { customerId }, { channel: "shopper", accountId: null });
+    expect(erased.ok).toBe(true);
     const left = await db().execute<Row>(
       sql`select 1 from commerce.field_values where store_id = ${store.id}::uuid and entity = 'customer' and entity_id = ${customerId}::uuid`,
     );

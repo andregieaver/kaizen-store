@@ -497,18 +497,6 @@ export async function updateCustomerDetails(
   `);
 }
 
-/**
- * The shopper deletes their own account (D162, `eraseSubject()`): the account, sessions, wishlists, standing lists and the picture go,
- * subscriptions end now, and orders the bookkeeping duty keeps are restricted (cut loose from the person, anonymised when the period ends), never
- * deleted. Throws with the plain message when Stripe did not answer (nothing was changed). The caller ends the session.
- */
-export async function deleteCustomer(storeId: string, customerId: string): Promise<void> {
-  // Loaded here, not at the top: the shop's read path must not import the erasure, which leads to retention, sign-up and the AI manager's tools (bloat review step 0.6).
-  const { eraseSubject } = await import("./privacy-erasure");
-  const result = await eraseSubject(storeId, { customerId }, { channel: "shopper", accountId: null });
-  if (!result.ok) throw new Error(result.message);
-}
-
 // ---------------------------------------------------------------------------
 // A fresh sign-in (D162): downloading or deleting one's own data needs a proof within FRESH_SIGN_IN_MINUTES
 // ---------------------------------------------------------------------------

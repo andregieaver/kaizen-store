@@ -17,7 +17,14 @@ vi.mock("./media", () => ({
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }) }));
 
 const { avatarFor, removeAccountAvatar, removeCustomerAvatar, setAccountAvatar, setCustomerAvatar } = await import("./avatars");
-const { deleteCustomer, registerCustomer } = await import("./customers");
+const { registerCustomer } = await import("./customers");
+const { eraseSubject } = await import("./privacy-erasure");
+
+/** The shopper deletes their own account, as the store does (`deleteOwnAccount()` in privacy-shopper.ts): the erasure itself, which throws when refused. */
+const deleteCustomer = async (ofStore: string, customer: string): Promise<void> => {
+  const result = await eraseSubject(ofStore, { customerId: customer }, { channel: "shopper", accountId: null });
+  if (!result.ok) throw new Error(result.message);
+};
 const { listCustomers } = await import("./customer-admin");
 
 type Row = Record<string, unknown>;
