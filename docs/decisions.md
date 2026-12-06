@@ -939,6 +939,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D934 | **A plan code link: a discount code kept through sign-up to the first plan** | 2026-12-04 | [text](decisions/D934.md) |
 | D935 | **Shipping VAT follows the goods: each country's rule from its law, drafts to verify, a split rule next** | 2026-12-04 | [text](decisions/D935.md) |
 | D936 | **Dream Factory drill stores delete themselves after the admin's 14 days** | 2026-12-05 | [text](decisions/D936.md) |
+| D937 | **A new store's first stop is its Home: the way to opening, a setup that can be left, and a store that says it is open** | 2026-12-06 | [text](decisions/D937.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
