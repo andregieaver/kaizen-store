@@ -280,7 +280,7 @@ function Badge({ count }: { count?: number }) {
 
 /**
  * The store's settings in groups, each under its heading. In the Basic view (D454) the links marked `advanced` are left out, but for the
- * page being viewed; a group with none left is not drawn, and the foot says how many more Advanced has, with the switch to it.
+ * page being viewed; a group with none left is not drawn, and the foot says how many more Advanced has: one line, which is the press that shows them (D938).
  */
 export function StoreSidebar({ groups, label, hint = true, areas }: { groups: NavGroup[]; label: string; hint?: boolean; areas?: NavArea[] }) {
   // The phone's menu holds the level's sections and the section's pages: one marked among each (D873), as the rail and the sidebar mark them.

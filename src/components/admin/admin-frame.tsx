@@ -55,9 +55,9 @@ export function AdminFrame({
   lang = "en",
   children,
 }: {
-  /** The level switcher (`AdminSwitcher`). */
+  /** The level switcher (`LevelSwitcher`) and, in a store, the way to its storefront beside it (D938). */
   switcher: ReactNode;
-  /** The level's own actions, beside the account menu: the AI manager, "View store". */
+  /** The level's own tools, beside the account menu: the page finder and the AI manager, nothing more (D938). */
   actions?: ReactNode;
   /** The account menu (`AccountMenu`). */
   account: ReactNode;

@@ -12,11 +12,14 @@ import { ADMIN, E2E_STORE, OWNER } from "./accounts";
 test.use({ storageState: OWNER.state });
 
 async function openGuide(page: Page) {
-  const button = page.getByRole("button", { name: /^Guide \d+ of \d+ found$/ });
+  // One item on the rail, its name alone (D938): how far the person is, is said in the panel it opens.
+  const button = page.getByRole("button", { name: "Guide", exact: true });
   await expect(button).toBeVisible();
+  await expect(page.locator("[data-admin-rail]").getByText(/\d+ of \d+ found/)).toHaveCount(0);
   await button.click();
   const panel = page.getByRole("dialog", { name: "Guide" });
   await expect(panel).toBeVisible();
+  await expect(panel.getByText(/^You have found \d+ of \d+ places$/)).toBeVisible();
   return panel;
 }
 

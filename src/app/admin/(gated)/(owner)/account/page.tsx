@@ -194,7 +194,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/admin/ac
         </Link>
       </section>
 
-      {/* Basic or Advanced (D454): the switch at the top of the admin, held by the level's layout (D884), so Account's sidebar follows it. */}
+      {/* Basic or Advanced (D454): the account menu's switch (D938), held by the level's layout (D884), so Account's sidebar follows it. */}
       <section aria-labelledby="view-heading" className="flex max-w-md flex-col gap-3">
         <h2 id="view-heading" className="text-title text-ink">
           {vw.label}

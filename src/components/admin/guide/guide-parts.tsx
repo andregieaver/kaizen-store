@@ -1,6 +1,5 @@
 "use client";
 
-import { fillWords } from "@/lib/admin-fill";
 import type { GuideMessages } from "@/lib/admin-messages/guide.en";
 
 import type { GuideHintPlace } from "./guide-slots";
@@ -10,8 +9,6 @@ import type { GuideHintPlace } from "./guide-slots";
  * runtime (`guide-runtime.tsx`) into the slots the server sent, so none of it is in a screen's first scripts.
  */
 export type GuideShown = {
-  found: number;
-  total: number;
   button: GuideMessages["button"];
   panel: boolean;
   setPanel: (open: boolean) => void;
@@ -28,11 +25,11 @@ export function GuideIcon({ className = "size-5" }: { className?: string }) {
 }
 
 /**
- * Guide's tile at the foot of the rail: its name and how far the person is, read out as it is shown. In the rail's classes, so it adds no rule
- * to the stylesheet every page shares; the runtime leaves it out of a workspace tool's narrow rail.
+ * Guide's tile at the foot of the rail: one item like the sections above it, its name and nothing that counts (D938: how far the person
+ * is, and what is left to find, are in the panel it opens). In the rail's classes, so it adds no rule to the stylesheet every page
+ * shares; the runtime leaves it out of a workspace tool's narrow rail.
  */
 export function GuideRailButton({ shown }: { shown: GuideShown }) {
-  const progress = fillWords(shown.button.progress, { found: shown.found, total: shown.total });
   return (
     <button
       type="button"
@@ -44,17 +41,11 @@ export function GuideRailButton({ shown }: { shown: GuideShown }) {
       <span style={{ color: "var(--brand)" }}>
         <GuideIcon />
       </span>
-      {/* Named by its words, read as they are shown when the rail shows names (no label of its own to disagree with them, axe's rule). */}
-      <span className="sr-only">{`${shown.button.label} ${progress}`}</span>
+      {/* Named by its word, read as it is shown when the rail shows names (no label of its own to disagree with it, axe's rule). */}
+      <span className="sr-only">{shown.button.label}</span>
       <span aria-hidden className="hidden flex-1 truncate text-left text-body-strong [[data-rail=names]_&]:inline">
         {shown.button.label}
       </span>
-      <span aria-hidden className="hidden text-caption tabular-nums [[data-rail=names]_&]:inline">
-        {progress}
-      </span>
-      {shown.found < shown.total && (
-        <span aria-hidden className="absolute top-2 right-2 size-2 rounded-pill bg-brand ring-2 ring-rail [[data-rail=names]_&]:hidden" />
-      )}
     </button>
   );
 }
@@ -77,7 +68,6 @@ export function GuideMenuLink({ shown, href }: { shown: GuideShown; href: string
         <GuideIcon className="size-4" />
       </span>
       <span className="flex-1">{shown.button.label}</span>
-      <span className="text-caption text-muted tabular-nums">{fillWords(shown.button.progress, { found: shown.found, total: shown.total })}</span>
     </a>
   );
 }

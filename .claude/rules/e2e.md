@@ -12,6 +12,10 @@ CI's `signed-in` job does; `auth.setup.ts` signs an owner and a Read-only member
 states (`test.use({ storageState: OWNER.state })`); a platform admin (`ADMIN`, D254) signs in through the real two-step page, the
 stand-in checking a code from `e2e/fixtures/totp.mjs`.
 
+The owner has two stores from the setup (`E2E_STORE` and `E2E_SECOND`), so the control center and the level switcher are theirs in
+every spec; the Norwegian owner (`OWNER_NB`) has one store and nowhere else to go, so `/admin` is their store and their top bar has no
+switcher (one store, one level, D938). Never give the Norwegian owner a second store, a workspace or a hosting.
+
 Never add a bypass to the app's sign-in for a test: the stand-in is the only fake, and only it is told it is one.
 
 The specs that switch the one test store's Deals and Projects on and off (`contracts`, `deals`, `projects`) run one at a time in the project

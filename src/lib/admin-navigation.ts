@@ -37,8 +37,10 @@ export type NavData = { platform: readonly PlatformSection[]; account: readonly 
 
 const MENUS: NavData = { platform: PLATFORM_SECTIONS, account: ACCOUNT_GROUPS, store: STORE_SECTIONS };
 
+/** `OwnerWho`'s flags that show something; `single` only takes Home away (D938). */
+type WhoFlag = Exclude<keyof OwnerWho, "single">;
 /** Who the owner's level shows a tab or a page to, beyond everyone, by `OwnerWho`'s flags. */
-const ONLY_FOR: Record<keyof OwnerWho, string> = {
+const ONLY_FOR: Record<WhoFlag, string> = {
   owner: "owners",
   work: "people with Work in a store",
   support: "people who may read a store's support",
@@ -117,7 +119,7 @@ function platformPages(sections: readonly PlatformSection[]): string {
 function tabOnlyFor(href: string): string {
   const shows = (who: OwnerWho) => ownerTabs(who).some((t) => t.href === href);
   if (shows(NOBODY)) return "";
-  return (Object.keys(ONLY_FOR) as (keyof OwnerWho)[])
+  return (Object.keys(ONLY_FOR) as WhoFlag[])
     .filter((flag) => shows({ ...NOBODY, [flag]: true }))
     .map((flag) => ONLY_FOR[flag])
     .join(" or ");

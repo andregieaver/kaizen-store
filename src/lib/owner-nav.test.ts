@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_PAGES } from "./admin-map";
-import { ACCOUNT_EXTRA, ACCOUNT_GROUPS, ACCOUNT_ITEMS, BOOKS_PATH, SUPPORT_PATH, ownerAreas, ownerOpens, ownerTabs } from "./owner-nav";
+import { ACCOUNT_EXTRA, ACCOUNT_GROUPS, ACCOUNT_ITEMS, BOOKS_PATH, SUPPORT_PATH, hasControlCenter, ownerAreas, ownerOpens, ownerTabs } from "./owner-nav";
 
 const ROOT = "src/app/admin/(gated)/(owner)";
 
@@ -17,6 +17,18 @@ describe("the store owner's sections (D147)", () => {
     ]);
     expect(ownerTabs({ owner: false, work: false }).map((t) => t.label)).toEqual(["Stores", "Account"]);
     expect(ownerTabs({ owner: false, work: true }).map((t) => t.label)).toEqual(["Stores", "Work", "Account"]);
+  });
+
+  it("has no Home for the owner of one store with nowhere else to go, whose Home is the store's (D938)", () => {
+    const single = { owner: true, work: false, single: true };
+    expect(ownerTabs(single).map((t) => t.label)).toEqual(["Stores", "Account"]);
+    expect(hasControlCenter(single)).toBe(false);
+    expect(hasControlCenter({ owner: true, work: false })).toBe(true);
+    expect(hasControlCenter({ owner: false, work: false })).toBe(false);
+    // The page finder offers them no control center either; the owners' pages of Account stay theirs.
+    expect(ownerOpens(single, "")).toBe(false);
+    expect(ownerOpens(single, "/account/billing")).toBe(true);
+    expect(ownerAreas(single).at(-1)!.groups.flatMap((g) => g.items).some((i) => i.label === "Billing")).toBe(true);
   });
 
   it("marks Account on its own pages, and not on Work, which is under the same address", () => {

@@ -1,16 +1,30 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { testDb } from "../db";
 
 import { ADMIN, E2E_STORE, OWNER } from "./accounts";
 
 /**
- * Basic and Advanced (D454): a store's admin starts in Basic, lists each section's everyday pages, says where the rest are and switches
- * with one press; the choice is kept with the account, and holds at the owner's level and on the platform too (D884). Each test sets the
- * person's view first and puts Basic back after, so the other specs find the default.
+ * Basic and Advanced (D454): a store's admin starts in Basic, lists each section's everyday pages, says in one line how many more there
+ * are and shows them with that one press (D938); the switch back is in the account menu, the choice is kept with the account, and holds
+ * at the owner's level and on the platform too (D884). Each test sets the person's view first and puts Basic back after, so the other
+ * specs find the default.
  */
 test.use({ storageState: OWNER.state });
 test.describe.configure({ mode: "serial" });
+
+/**
+ * The switch (D938): a row of the account menu, on every page of every level. Opened as a person does; a press before the page has
+ * hydrated opens nothing, so press until the menu says it is open. It stays open while the view is chosen.
+ */
+async function viewSwitch(page: Page) {
+  const opener = page.getByRole("button", { name: /account menu/ }).first();
+  await expect(async () => {
+    if ((await opener.getAttribute("aria-expanded")) !== "true") await opener.click();
+    await expect(opener).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  return page.locator("header").getByRole("group", { name: "How much the admin shows" });
+}
 
 async function setView(view: "basic" | "advanced") {
   const sql = testDb();
@@ -41,15 +55,17 @@ test("Basic lists the everyday pages, says where the rest are, and switches to A
   await expect(sidebar.getByRole("link", { name: "Menus" })).toBeVisible();
   await expect(sidebar.getByRole("link", { name: "Redirects" })).toHaveCount(0);
 
-  const note = sidebar.getByRole("note");
-  await expect(note).toContainText("more in Advanced view");
-  await expect(note).toContainText("Can't find what you're looking for? Switch to Advanced view");
-  await note.getByRole("button", { name: /^Switch to Advanced/ }).click();
+  // One line, and nothing in the top bar (D938): the count is the press that shows the rest.
+  await expect(page.locator("header").getByRole("group", { name: "How much the admin shows" })).toHaveCount(0);
+  const more = sidebar.getByRole("button", { name: /^\d+ more in Advanced view$/ });
+  await expect(more).toBeVisible();
+  await expect(sidebar.getByText("Can't find what you're looking for?")).toHaveCount(0);
+  await more.click();
 
-  // At once, without a reload: every link, no note, and the switch at the top says Advanced.
+  // At once, without a reload: every link, no line, and the account menu's switch says Advanced.
   await expect(sidebar.getByRole("link", { name: "Redirects" })).toBeVisible();
-  await expect(sidebar.getByRole("note")).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "How much the admin shows" }).getByRole("button", { name: "Advanced" })).toHaveAttribute("aria-pressed", "true");
+  await expect(more).toHaveCount(0);
+  await expect((await viewSwitch(page)).getByRole("button", { name: "Advanced" })).toHaveAttribute("aria-pressed", "true");
 
   // Kept with the account, so it is there on the next visit.
   await expect.poll(storedView).toBe("advanced");
@@ -57,12 +73,12 @@ test("Basic lists the everyday pages, says where the rest are, and switches to A
   await expect(sidebar.getByRole("link", { name: "Redirects" })).toBeVisible();
 });
 
-test("the switch at the top goes back to Basic", async ({ page }) => {
+test("the account menu's switch goes back to Basic", async ({ page }) => {
   await setView("advanced");
   await page.goto(`/admin/${E2E_STORE}/pages`);
   const sidebar = page.getByRole("navigation", { name: "More" });
   await expect(sidebar.getByRole("link", { name: "Redirects" })).toBeVisible();
-  await page.getByRole("group", { name: "How much the admin shows" }).getByRole("button", { name: "Basic" }).click();
+  await (await viewSwitch(page)).getByRole("button", { name: "Basic" }).click();
   await expect(sidebar.getByRole("link", { name: "Redirects" })).toHaveCount(0);
   await expect.poll(storedView).toBe("basic");
 });
@@ -74,34 +90,36 @@ test("an advanced page opened from a link stays in its sidebar in Basic", async 
   const sidebar = page.getByRole("navigation", { name: "More" });
   await expect(sidebar.getByRole("link", { name: "Checkout rules" })).toHaveAttribute("aria-current", "page");
   await expect(sidebar.getByRole("link", { name: "Prices and quantity" })).toHaveCount(0);
-  await expect(sidebar.getByRole("note")).toContainText("more in Advanced view");
+  await expect(sidebar.getByRole("button", { name: /more in Advanced view$/ })).toBeVisible();
 });
 
-test("Home says where the rest of the admin is while Basic is on", async ({ page }) => {
+test("Home says nothing about views: the sidebars say it, and the account menu switches (D938)", async ({ page }) => {
   await setView("basic");
   await page.goto(`/admin/${E2E_STORE}`);
-  await expect(page.locator("#admin-main").getByRole("note").filter({ hasText: "You are in Basic view" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("#admin-main").getByText(/Basic view|Advanced view/)).toHaveCount(0);
+  await expect((await viewSwitch(page)).getByRole("button", { name: "Basic" })).toHaveAttribute("aria-pressed", "true");
 });
 
 // D884: the owner's level and the platform have the same two views, and one choice is the person's at every level.
 test("the choice made in a store holds at the owner's level, whose Account is in groups", async ({ page }) => {
   await setView("basic");
   await page.goto(`/admin/${E2E_STORE}/pages`);
-  await page.getByRole("group", { name: "How much the admin shows" }).getByRole("button", { name: "Advanced" }).click();
+  await (await viewSwitch(page)).getByRole("button", { name: "Advanced" }).click();
   await expect.poll(storedView).toBe("advanced");
 
   await page.goto("/admin/account/billing");
   const sidebar = page.getByRole("navigation", { name: "More" });
   await expect(sidebar.getByRole("heading", { name: "Billing and usage" })).toBeVisible();
   await expect(sidebar.getByRole("link", { name: "Appearance" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "How much the admin shows" }).first().getByRole("button", { name: "Advanced" })).toHaveAttribute("aria-pressed", "true");
+  await expect((await viewSwitch(page)).getByRole("button", { name: "Advanced" })).toHaveAttribute("aria-pressed", "true");
 
   // Your account's own switch is the layout's: the sidebar beside it follows at once.
   await page.goto("/admin/account");
   await page.locator("#admin-main").getByRole("group", { name: "How much the admin shows" }).getByRole("button", { name: "Basic" }).click();
   await expect(sidebar.getByRole("link", { name: "Appearance" })).toHaveCount(0);
   await expect(sidebar.getByRole("link", { name: "Billing" })).toBeVisible();
-  await expect(sidebar.getByRole("note")).toContainText("more in Advanced view");
+  await expect(sidebar.getByRole("button", { name: /more in Advanced view$/ })).toBeVisible();
   await expect.poll(storedView).toBe("basic");
 });
 
@@ -130,11 +148,10 @@ test.describe("Kaizena Flow's admin", () => {
     await expect(sidebar.getByRole("link", { name: "Duty rates" })).toHaveCount(0);
     await expect(sidebar.getByRole("link", { name: "Team" })).toHaveAttribute("aria-current", "page");
 
-    const note = sidebar.getByRole("note");
-    await expect(note).toContainText("19 more in Advanced view");
-    await note.getByRole("button", { name: /^Switch to Advanced/ }).click();
+    const more = sidebar.getByRole("button", { name: "19 more in Advanced view" });
+    await more.click();
     await expect(sidebar.getByRole("link", { name: "Duty rates" })).toBeVisible();
-    await expect(sidebar.getByRole("note")).toHaveCount(0);
+    await expect(more).toHaveCount(0);
   });
 
   test("the platform's Settings hub shows every setting in its six groups, in either view", async ({ page }) => {
@@ -145,10 +162,10 @@ test.describe("Kaizena Flow's admin", () => {
       await expect(main.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     }
     await expect(main.getByRole("region", { name: "Money and tax" }).getByRole("link", { name: /Duty rates/ })).toBeVisible();
-    // The switch is in the top bar, as in a store: the sidebar beside the cards follows it, the cards stay.
+    // The switch is in the account menu, as in a store: the sidebar beside the cards follows it, the cards stay.
     const sidebar = page.getByRole("navigation", { name: "More" });
     await expect(sidebar.getByRole("link", { name: "Duty rates" })).toHaveCount(0);
-    await page.getByRole("group", { name: "How much the admin shows" }).getByRole("button", { name: "Advanced" }).click();
+    await (await viewSwitch(page)).getByRole("button", { name: "Advanced" }).click();
     await expect(sidebar.getByRole("link", { name: "Duty rates" })).toBeVisible();
     await expect(main.getByRole("region", { name: "Money and tax" }).getByRole("link", { name: /Duty rates/ })).toBeVisible();
   });

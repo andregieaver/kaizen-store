@@ -9,7 +9,7 @@ import type { AdminView } from "@/lib/admin-view";
 import { ownerAreas } from "@/lib/owner-nav";
 import { platformAreas } from "@/lib/platform-nav";
 
-import { AdminViewProvider, AdminViewToggle, BasicViewHint } from "./admin-view";
+import { AdminViewProvider, AdminViewRow, AdminViewToggle, BasicViewHint } from "./admin-view";
 import { HubCards } from "./section-hub-cards";
 import { StoreSidebar, type NavGroup } from "./store-admin-nav";
 
@@ -41,9 +41,10 @@ describe("the sidebar in each view", () => {
     expect(out).toContain("Payments");
     expect(out).not.toContain("Checkout rules");
     expect(out).not.toContain(">Tools<");
-    expect(out).toContain("3 more in Advanced view");
-    expect(out).toContain("Can&#x27;t find what you&#x27;re looking for? Switch to Advanced view");
-    expect(out).toContain(">Switch to Advanced</button>");
+    // Said once, in one line (D938): the count is the button that shows them, and nothing explains the view under it.
+    expect(out).toMatch(/<button type="button" title="Switch to Advanced view"[^>]*>.*3 more in Advanced view<\/button>/);
+    expect(out).not.toMatch(/<p[ >]/);
+    expect(out.match(/<button/g)).toHaveLength(1);
   });
 
   it("keeps the page being viewed in Basic, even an advanced one", () => {
@@ -76,7 +77,7 @@ describe("the sidebar in each view", () => {
 describe("the pages of cards in each view", () => {
   const lists = groups.map((g) => ({ heading: g.heading ?? "", items: g.items.map((i) => ({ href: i.href, label: i.label, description: `About ${i.label}`, icon: i.icon, advanced: i.advanced })) }));
 
-  it("leaves the advanced cards out of Basic, with a note and the switch at the foot", () => {
+  it("leaves the advanced cards out of Basic, with the one line at the foot", () => {
     const out = inView("basic", h(HubCards, { lists }));
     expect(out).toContain("About Payments");
     expect(out).not.toContain("About Checkout rules");
@@ -134,16 +135,18 @@ describe("the switch and the note", () => {
     expect(out.match(/<svg/g)).toHaveLength(2);
   });
 
-  it("keeps its names for screen readers where it is compact, and says what each view shows", () => {
-    const out = inView("advanced", h(AdminViewToggle, { compact: true }));
-    expect(out).toContain('class="sr-only xl:not-sr-only">Advanced</span>');
-    expect(out).toMatch(/aria-pressed="false" title="Basic view: the pages you use every day"/);
-    expect(out).toMatch(/aria-pressed="true" title="Advanced view: every page and setting"/);
+  it("is a row of the account menu, named and without its icons (D938)", () => {
+    const out = inView("advanced", h(AdminViewRow));
+    expect(out).toContain("<span>View</span>");
+    expect(out).toContain('role="group" aria-label="How much the admin shows"');
+    expect(out).toMatch(/aria-pressed="true"[^>]*>Advanced<\/button>/);
+    expect(out).not.toContain("<svg");
   });
 
   it("is not drawn outside a level's provider, and the note only in Basic", () => {
     expect(inView(null, h(AdminViewToggle))).toBe("<div></div>");
-    expect(inView("advanced", h(BasicViewHint, { card: true }))).toBe("");
-    expect(inView("basic", h(BasicViewHint, { card: true }))).toContain("You are in Basic view");
+    expect(inView(null, h(AdminViewRow))).toBe("<div></div>");
+    expect(inView("advanced", h(BasicViewHint, { hidden: 3 }))).toBe("");
+    expect(inView("basic", h(BasicViewHint, { hidden: 3 }))).toContain("3 more in Advanced view");
   });
 });

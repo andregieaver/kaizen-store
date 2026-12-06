@@ -13,7 +13,7 @@ export type HubList = { heading: string; items: HubCard[] };
 /**
  * A page of cards' cards (D144, D147), in the words already chosen for the account: an icon, the page's name and its line, under a heading
  * for each group. In the Basic view (D454) the cards marked `advanced` are left out, a group with none left is not drawn, and a note at
- * the foot says how many more Advanced has, with the switch to it.
+ * the foot says how many more Advanced has: one line, which is the press that shows them (D938).
  */
 export function HubCards({ lists }: { lists: HubList[] }) {
   const { view } = useAdminView();
@@ -49,7 +49,7 @@ export function HubCards({ lists }: { lists: HubList[] }) {
           </section>
         );
       })}
-      {hidden > 0 && <BasicViewHint hidden={hidden} card />}
+      {hidden > 0 && <BasicViewHint hidden={hidden} />}
     </>
   );
 }

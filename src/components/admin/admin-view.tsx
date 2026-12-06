@@ -45,10 +45,7 @@ export function useAdminView(): ViewState {
   return useContext(ViewContext);
 }
 
-/**
- * The two views' icons (lucide's rows-2 and rows-4 at the sections' stroke), drawn inline: the switch is in every admin document twice (the
- * top bar and the phone's menu), at all three levels since D884, so its markup is kept to what draws it.
- */
+/** The two views' icons (lucide's rows-2 and rows-4 at the sections' stroke), drawn inline, so the markup is kept to what draws it. */
 function RowsIcon({ rows }: { rows: 2 | 4 }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round">
@@ -59,65 +56,65 @@ function RowsIcon({ rows }: { rows: 2 | 4 }) {
 }
 
 /**
- * The switch between the two views: both named, the one in force marked, so what it does is read rather than guessed. `compact` keeps to
- * the icons below `xl`, for the top bar; the names are still each button's accessible name, and its title says what the view shows. The
- * full switch (the phone's menu, Your account) shows its names, so it needs no title.
+ * The switch between the two views: both named, the one in force marked, so what it does is read rather than guessed. `plain` leaves the
+ * icons out, for the account menu's row, where its names are all there is room for.
  */
-export function AdminViewToggle({ compact = false }: { compact?: boolean }) {
+export function AdminViewToggle({ plain = false }: { plain?: boolean }) {
   const { view, setView, offered } = useAdminView();
   const w = useAdminText("shell").view;
   if (!offered) return null;
-  const option = (value: AdminView, rows: 2 | 4, label: string, title: string) => (
+  const option = (value: AdminView, rows: 2 | 4, label: string) => (
     <button
       type="button"
       aria-pressed={view === value}
-      title={compact ? title : undefined}
       onClick={() => setView(value)}
       className="flex min-h-9 items-center gap-1.5 rounded-pill px-3 text-sm text-ink-2 hover:text-ink aria-pressed:bg-inverse aria-pressed:text-inverse-ink"
     >
-      <RowsIcon rows={rows} />
-      {compact ? <span className="sr-only xl:not-sr-only">{label}</span> : label}
+      {!plain && <RowsIcon rows={rows} />}
+      {label}
     </button>
   );
   return (
     <div role="group" aria-label={w.label} className="flex shrink-0 items-center gap-0.5 self-start rounded-pill border border-edge p-0.5">
-      {option("basic", 2, w.basic, w.basicTitle)}
-      {option("advanced", 4, w.advanced, w.advancedTitle)}
+      {option("basic", 2, w.basic)}
+      {option("advanced", 4, w.advanced)}
     </div>
   );
 }
 
 /**
- * What Basic says while it is in force (D454): that this is the everyday view, how many pages it leaves out here (`hidden`, when known),
- * and one press to see them all. Nothing in Advanced, or outside a provider. `card` is the box for a page; the default sits at a
- * sidebar's foot.
+ * The switch as a row of the account menu (D938): the one place it is in on every page, at every level and on a phone (Your account
+ * has it too, with what the two views are). Not drawn outside a provider (the hosts' area), as the switch itself.
  */
-export function BasicViewHint({ hidden, card = false }: { hidden?: number; card?: boolean }) {
+export function AdminViewRow() {
+  const { offered } = useAdminView();
+  const w = useAdminText("shell").view;
+  if (!offered) return null;
+  return (
+    <div className="flex min-h-10 items-center justify-between gap-2 rounded-md px-3 text-sm">
+      <span>{w.row}</span>
+      <AdminViewToggle plain />
+    </div>
+  );
+}
+
+/**
+ * What Basic says while it is in force (D454), once and in one line (D938): how many pages it leaves out here, which is also the press
+ * that shows them. At a sidebar's foot and under a page of cards that follows the view; nothing in Advanced, or outside a provider.
+ */
+export function BasicViewHint({ hidden }: { hidden: number }) {
   const { view, setView, offered } = useAdminView();
   const w = useAdminText("shell").view;
   if (!offered || view !== "basic") return null;
-  const more = hidden ? fillWords(w.more, { count: hidden }) : null;
   return (
-    <div
-      role="note"
-      className={
-        card
-          ? "flex flex-col gap-3 rounded-card border border-dashed border-edge p-4 sm:flex-row sm:items-center sm:gap-4"
-          : "flex flex-col gap-2 rounded-panel bg-sunken px-3 py-3"
-      }
+    <button
+      type="button"
+      onClick={() => setView("advanced")}
+      title={w.showAdvanced}
+      className="flex min-h-10 items-center gap-2 self-start rounded-pill px-3 text-left text-caption text-ink-2 hover:bg-sunken hover:text-ink"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-body-strong text-ink">{more ?? w.hintTitle}</p>
-        <p className="text-caption text-ink-2">{w.hint}</p>
-      </div>
-      <button
-        type="button"
-        onClick={() => setView("advanced")}
-        className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-pill border border-edge bg-card px-3 text-ink hover:bg-sunken ${card ? "self-start text-sm sm:self-auto" : "w-full text-caption"}`}
-      >
-        <RowsIcon rows={4} />
-        {card ? w.showAdvanced : w.showAdvancedShort}
-      </button>
-    </div>
+      <RowsIcon rows={4} />
+      {fillWords(w.more, { count: hidden })}
+    </button>
   );
 }

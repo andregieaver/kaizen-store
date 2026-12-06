@@ -11,14 +11,14 @@ import { adminDate } from "@/lib/admin-date";
 import { fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { attentionFor, changeText, money, totalSales } from "@/lib/control-center";
-import { isLegalReviewer } from "@/lib/platform-access";
+import { onlyStore } from "@/lib/one-store";
+import { isLegalReviewer, platformRoleOf } from "@/lib/platform-access";
 import { platformPath } from "@/lib/platform-lang";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { HOME_WORDS } from "@/lib/admin-words/home";
 import { requireAccount } from "@/server/auth";
 import { controlCenter } from "@/server/control-center";
 import { listHostings } from "@/server/hosts";
-import { getStore } from "@/server/stores";
 
 export const metadata: Metadata = { title: "Control center" };
 
@@ -26,7 +26,8 @@ export const metadata: Metadata = { title: "Control center" };
  * The store owner's control center (D107): every store they run at a glance,
  * what needs them first, the week's figures and the latest orders. Where
  * someone has no stores of their own to run, the way in is the place they
- * work: their store, the platform, or their hosting.
+ * work: their store, the platform, or their hosting; and the owner of one
+ * store with nowhere else to go is sent to it, their one level (D938).
  */
 export default async function ControlCenterPage() {
   const account = await requireAccount();
@@ -67,9 +68,10 @@ export default async function ControlCenterPage() {
     );
   }
 
-  // One store, not opened yet (D937): there is nothing to oversee, so the way in is the store, whose Home is the way to opening it.
-  const only = stores.length === 1 && hostings.length === 0 && !account.platformAdmin ? stores[0].slug : null;
-  if (only && !(await getStore(only))?.setupCompletedAt) redirect(`/admin/${only}`);
+  // One store and nowhere else to go (D938): there is nothing to oversee, so the store is the person's one level and its Home their Home,
+  // before it opens (D937) and after. The day they have a second place, this page is theirs.
+  const only = stores.length === 1 && onlyStore(stores, { workspaces: (await workspacesOf(account)).length, hostings: hostings.length, team: platformRoleOf(account) !== null });
+  if (only) redirect(`/admin/${only.slug}`);
 
   const center = await controlCenter(account);
   const attention = attentionFor(center.stores, undefined, words.attention);

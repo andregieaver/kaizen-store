@@ -115,14 +115,11 @@ export const shellEn = {
     label: "How much the admin shows",
     basic: "Basic",
     advanced: "Advanced",
-    basicTitle: "Basic view: the pages you use every day",
-    advancedTitle: "Advanced view: every page and setting",
-    hintTitle: "You are in Basic view",
-    hint: "It shows the pages most people use every day. Can't find what you're looking for? Switch to Advanced view to see every page and setting.",
+    /** The switch's row in the account menu (D938). */
+    row: "View",
     more: "{count} more in Advanced view",
     showAdvanced: "Switch to Advanced view",
-    showAdvancedShort: "Switch to Advanced",
-    accountHint: "Basic shows each section's everyday pages; Advanced shows every page and setting. Switch at any time from the top of the admin.",
+    accountHint: "Basic shows each section's everyday pages; Advanced shows every page and setting. Switch here, or from the menu under your picture.",
   },
   switcher: {
     goTo: "Go to",

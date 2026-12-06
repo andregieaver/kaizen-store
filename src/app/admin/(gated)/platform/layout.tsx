@@ -9,7 +9,7 @@ import { GuideProvider } from "@/components/admin/guide/guide-provider";
 import { PageFinder } from "@/components/admin/page-finder";
 import { PlatformRoleNotice } from "@/components/admin/platform-role-notice";
 import { AdminTextScope } from "@/components/admin/admin-text";
-import { AdminViewProvider, AdminViewToggle } from "@/components/admin/admin-view";
+import { AdminViewProvider } from "@/components/admin/admin-view";
 import type { NavArea, NavItem } from "@/components/admin/store-admin-nav";
 import { adminLangOf } from "@/lib/admin-lang";
 import { LEVEL_LAYOUTS } from "@/lib/admin-layouts";
@@ -80,10 +80,6 @@ export default async function PlatformLayout({ children }: LayoutProps<"/admin/p
           <>
           {/* The page finder (round 1): any platform page by name, and its stores and customers (code review 2.1), ⌘K. */}
           <PageFinder find={findPlatformPagesAction} words={w.finder} more={finderMore} />
-          {/* Basic or Advanced (D884), as in a store; on phones it is in the menu. */}
-          <div className="hidden md:block">
-            <AdminViewToggle compact />
-          </div>
           {/* The AI manager can do anything on the platform, so it is the owners' (D510). */}
           {account.platformAdmin && (
           <AdminTextScope texts={areaTexts(lang, { assistantBar: ASSISTANT_BAR_WORDS })}>
@@ -117,7 +113,6 @@ export default async function PlatformLayout({ children }: LayoutProps<"/admin/p
         menuTitle={<span className="font-medium">{w.levels.platform}</span>}
         menuFooter={
           <>
-            <AdminViewToggle />
             <MenuFooterLink href="/admin">{w.levels.controlCenter}</MenuFooterLink>
             <MenuFooterLink href="/admin/account">{w.store.yourAccount}</MenuFooterLink>
           </>

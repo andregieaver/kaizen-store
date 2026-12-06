@@ -54,7 +54,7 @@ function Spark({ className }: { className?: string }) {
 }
 
 /**
- * The AI manager's launcher (D103): a button in the admin's header and
+ * The AI manager's launcher (D103): a button in the admin's header (the microphone inside its outline, D938) and
  * ⌘J / Ctrl+J anywhere in the admin (⌘K is the page finder's, admin redesign round 1) open the AI manager as a panel at the
  * side. The panel is not modal: the page stays usable beside it, pages the
  * AI manager opens load behind it, and the conversation carries on across
@@ -273,37 +273,39 @@ export function AiManagerLauncher({
 
   return (
     <>
-      <button
-        ref={buttonRef}
-        type="button"
-        data-guide="ai"
-        onClick={() => toggle()}
-        aria-expanded={open && !onItsPage}
-        aria-keyshortcuts="Meta+J Control+J"
-        title={w.launcher.title}
-        className="inline-flex min-h-10 items-center gap-2 rounded-full border border-edge bg-card px-3 text-sm text-ink hover:bg-sunken"
-      >
-        {/* A secondary button with the AI's sign in green (round 1): the page's own main action is its only green fill. */}
-        <Spark className="size-4 text-brand-text" />
-        <span className="sr-only sm:not-sr-only">{w.name}</span>
-        <NoticeBadge count={unread} />
-      </button>
-      {!onItsPage && (
+      {/* One control in the bar (D938): the AI manager's button, and inside its outline the microphone that opens it listening. */}
+      <span data-guide="ai" className="inline-flex shrink-0 items-center rounded-full border border-edge bg-card p-px text-sm text-ink">
         <button
+          ref={buttonRef}
           type="button"
-          onClick={() => {
-            // Sound is allowed only from a click: unlock it now, before the panel loads.
-            unlockVoiceAudio();
-            setTalk((n) => n + 1);
-            toggle(true);
-          }}
-          title={w.launcher.talkTitle}
-          aria-label={w.launcher.talk}
-          className="inline-flex size-9 items-center justify-center rounded-full border border-edge hover:bg-sunken"
+          onClick={() => toggle()}
+          aria-expanded={open && !onItsPage}
+          aria-keyshortcuts="Meta+J Control+J"
+          title={w.launcher.title}
+          className={`inline-flex min-h-9 items-center gap-2 rounded-full pl-3 hover:bg-sunken ${onItsPage ? "pr-3" : "pr-1"}`}
         >
-          <MicIcon className="size-4" />
+          {/* A secondary button with the AI's sign in green (round 1): the page's own main action is its only green fill. */}
+          <Spark className="size-4 text-brand-text" />
+          <span className="sr-only sm:not-sr-only">{w.name}</span>
+          <NoticeBadge count={unread} />
         </button>
-      )}
+        {!onItsPage && (
+          <button
+            type="button"
+            onClick={() => {
+              // Sound is allowed only from a click: unlock it now, before the panel loads.
+              unlockVoiceAudio();
+              setTalk((n) => n + 1);
+              toggle(true);
+            }}
+            title={w.launcher.talkTitle}
+            aria-label={w.launcher.talk}
+            className="inline-flex size-9 items-center justify-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink"
+          >
+            <MicIcon className="size-4" />
+          </button>
+        )}
+      </span>
       {/* Only open after a click, so only in the browser: drawn over the page from the body. */}
       {panel ? createPortal(panel, document.body) : null}
     </>

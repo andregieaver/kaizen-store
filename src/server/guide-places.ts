@@ -4,7 +4,7 @@ import type { AdminLang } from "@/lib/admin-lang";
 import { navAreasIn, navItemsIn, navWord } from "@/lib/admin-nav-words";
 import { GUIDE_WORDS } from "@/lib/admin-words/guide";
 import { OWNER_CORE_PLACES, PLATFORM_CORE_PLACES, STORE_CORE_PLACES, guidePlaces, guidePlacesFromNav, type GuidePlace } from "@/lib/guide";
-import { OWNER_BASE, ownerAreas, ownerTabs } from "@/lib/owner-nav";
+import { OWNER_BASE, hasControlCenter, ownerAreas, ownerTabs } from "@/lib/owner-nav";
 import { canOpenPath, permissionOfPath } from "@/lib/permissions";
 import { PLATFORM_BASE, PLATFORM_SECTIONS, platformNav } from "@/lib/platform-nav";
 import { keyAllowedWhenNotOpen } from "@/lib/store-closure";
@@ -85,5 +85,5 @@ export async function ownerGuidePlaces(account: Account, lang: AdminLang): Promi
       },
     ];
   });
-  return guidePlaces({ home: OWNER_BASE, sections, words: GUIDE_WORDS[lang], core: OWNER_CORE_PLACES, welcome: who.owner ? ["rail"] : [] });
+  return guidePlaces({ home: OWNER_BASE, sections, words: GUIDE_WORDS[lang], core: OWNER_CORE_PLACES, welcome: hasControlCenter(who) ? ["rail"] : [] });
 }

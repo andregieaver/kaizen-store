@@ -7,7 +7,6 @@ import { AfterSaleNote } from "@/components/admin/after-sale-gate";
 import { BriefingOffer } from "@/components/admin/briefing-offer";
 import { StoreDraftsSection } from "@/components/admin/store-drafts-section";
 import { AdminTextScope } from "@/components/admin/admin-text";
-import { BasicViewHint } from "@/components/admin/admin-view";
 import { DemoContentCard } from "@/components/admin/demo-content-card";
 import { WorkspaceHome } from "@/components/admin/workspace-home";
 import { HomeAnalyticsAlerts, HomeAnalyticsAlertsFallback } from "@/components/admin/analytics/home-alerts";
@@ -682,8 +681,6 @@ export default async function AdminOverview({ params, searchParams }: Props) {
             <BriefingOffer storeId={store.id} lang={lang} turnOn={turnOnBriefingAction.bind(null, store.slug)} dismiss={dismissBriefingAction.bind(null, store.slug)} />
           </Suspense>
         )}
-        {/* Home has no sidebar to say it (D454): in the Basic view, where the rest of the admin is and the switch to it. */}
-        <BasicViewHint card />
       </div>
     </div>
   );

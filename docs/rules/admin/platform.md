@@ -11,7 +11,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   one shell, `AdminFrame`: the level switcher and account menu in the header
   (`LevelSwitcher`, `AdminAccountMenu`; the account menu is a disclosure, its
   panel plain links and controls, never `role="menu"`, `a11y.spec.ts`), the level's daily sections as `tabs`,
-  the rest as sidebar `groups`. A level's layout supplies only those; a new
+  the rest as sidebar `groups`. The top bar's right side holds three things (D938): the page finder,
+  the AI manager, the account menu; a new control goes elsewhere, a level's own link (*View store*) beside its name. A level's
+  layout supplies only those; a new
   page goes in exactly one level's tabs or groups and in `ADMIN_PAGES`. The
   platform's sections (D144) are one structure, `PLATFORM_SECTIONS` in `src/lib/platform-nav.ts` (D877, shaped as `STORE_SECTIONS`:
   key, label, icon, start, hub, intro, area, groups of items each naming its area); its tabs with their counts, sidebars, pages of cards
@@ -31,6 +33,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   Owner pages go under `/admin/account/…`, never a new `/admin/{word}`, which
   would take a store address. A layout's auth check does not stop its page
   streaming: every page checks for itself.
+- One store, one level (D938): a person with one store and nowhere else to go (`onlyStore()`,
+  `src/lib/one-store.ts`) has no control center, no switcher and no Home tab at the owner's level. Whatever offers the control
+  center asks that rule (`hasControlCenter()`, `ControlCenterLink`), never `stores.length === 1`: it forgets workspaces, hostings
+  and the team.
 - The menu is built by `storeNav()` once per shell render; `permissionOfPath()` is memoised by path and access,
   never by anything of the member.
 - `docs/admin-navigation.md`'s tables of each level's tabs and every page are written from the three nav files (D885,
@@ -164,14 +170,14 @@ under *What the router fetches ahead*.
 
 - Basic and Advanced views (D454, `src/lib/admin-view.ts`, `docs/audits/admin-usability-2026-11.md`): every level of the admin (a store, the platform and the owner's level, D884) lists each section's everyday pages in **Basic**, the default for every account, and every page in
   **Advanced**. The choice is the account's, one for every level (`accounts.admin_view`, saved by `adminViewAction()` from the switch in
-  each level's top bar, the phone's menu and Your account) and is held for the page by `AdminViewProvider` in each level's layout, from the
+  the account menu, `AdminViewRow`, and on Your account: never in the top bar, D938) and is held for the page by `AdminViewProvider` in each level's layout, from the
   account the layout already reads (no new `cookies()` or `headers()` read), so the sidebar (`StoreSidebar`, `AreaLinks`), the phone's
   menu and the pages of cards that follow it (`HubCards`) change at once without a reload. A page is in Basic when its item says
   `basic: true` (`StoreItem`, `PlatformItem`, `OwnerItem`) or it is where its section's tab leads (`advancedIn()`, the one rule of the
   three levels). Basic hides links, never pages: an address, Home, the setup checklist or the AI manager still open any page, and its
-  sidebar then shows it (`shownIn()`). While Basic is on, each sidebar's foot, each page of cards that follows the view and a store's Home (the
-  platform's has no note, to keep its document in its room, D884) say how many pages Advanced adds and that it is where to look when something is missing, with one press to switch
-  (`BasicViewHint`). A Settings page of cards lists every setting in either view (D597; the platform's too). A new page chooses:
+  sidebar then shows it (`shownIn()`). While Basic is on, each sidebar's foot and each page of cards that follows the view say it once, in one line
+  (D938): how many pages Advanced adds here, which is the press that shows them (`BasicViewHint`, a button, no paragraph); no Home says
+  it and nothing else explains the view. A Settings page of cards lists every setting in either view (D597; the platform's too). A new page chooses:
   `basic: true` only for what most people at that level use every week (`store-nav.test.ts`, `platform-nav.test.ts` and
   `owner-nav.test.ts` keep Basic under half the pages, at most 12 a section, some in every sidebar, and list each section's by name). A
   sidebar of many pages is in groups under headings, as a store's: the platform's Settings in six (Site, Money and tax, AI, Apps and
@@ -208,7 +214,8 @@ under *What the router fetches ahead*.
   never a server action, which Next queues with the router's own moves and the signed-in specs count. The layout renders `GuideProvider`
   with one prop, the level (all a screen's first scripts and document carry of Guide; an empty page's hint is a `GuideSlot`, server
   markup); the runtime (`guide-runtime.tsx`) is a chunk loaded once the screen is drawn, adds its own items to the rail's foot and beside
-  the phone menu's Your account, and fills the hint slots by portal, and
+  the phone menu's Your account (each Guide's name alone: no count and no dot, D938; how far the person is, is said in the panel), and
+  fills the hint slots by portal, and
   what it shows (`guide-layer.tsx`) a chunk loaded only when something is shown. Guide's own looks (a shadow, a width, a layer) are styles,
   not classes, so it adds nothing to the stylesheet store pages share (`e2e/performance.spec.ts`). `e2e/signed-in/prefetch.spec.ts` names
   the route's one read.
@@ -260,7 +267,7 @@ under *What the router fetches ahead*.
   `commerce.approve_access_request()` (account + `clone_store()` + decision in
   one transaction) and emails a sign-in link. The owner of a store that is not
   open yet lands on its Home (D937), also from the control center's address when
-  it is their only store: Home shows the way to opening, the
+  it is their only place (as it does once the store is open, D938): Home shows the way to opening, the
   setup wizard's own steps by their names with the first one not done marked
   and one press into the wizard (`/admin/{store}/setup/{step}`), and nothing to
   oversee; *Leave setup* comes back to it. Home never sends an owner into the

@@ -20,8 +20,10 @@ The tables of each level's tabs, and of every page under *Every page* at the foo
 Every level is drawn by `AdminFrame` (`src/components/admin/admin-frame.tsx`):
 
 - **A header that hides while scrolling down.** On the left the *level
-  switcher* (below), on the right the level's own actions (the AI manager
-  where there is one, "View store" or "View site") and the *account menu*.
+  switcher* (below) and, in a store, *View store* beside its name; on the
+  right three things and no more (D938): the page finder, the AI manager where
+  there is one (its microphone inside its outline) and the *account menu*,
+  which also holds the Basic | Advanced switch.
 - **Tabs** along the header: the level's daily sections.
 - **A sidebar** for everything else, in groups under headings. On phones it
   is the slide-out menu, which also holds the tabs.
@@ -45,14 +47,29 @@ Because the switcher is in the same place on every page, nobody needs to
 remember a URL: the control center is one click from any store, and any store
 is one click from the control center.
 
+**One store, one level (D938).** A person with one store and nowhere else to
+go (no second store, workspace or hosting, not on Kaizena Flow's team:
+`onlyStore()` in `src/lib/one-store.ts`) has nothing to switch between, so no
+switcher is drawn: in the store its name stands alone, the rail's logo is the
+store's Home, and on their own pages (Stores, Account) the top bar is the way
+back to the store. The day a second place exists, the switcher is there.
+`LevelSwitcher` draws both (`PlaceName`, the way back); the owner's level has
+no Home tab for them (`OwnerWho.single`, `hasControlCenter()`, which the tabs,
+the page finder and Guide's places ask), and the phone menu's link to the
+control center asks the same rule (`ControlCenterLink`). `onlyStoreOf()`
+(`src/server/only-store.ts`) reads the hostings only for someone who would
+otherwise have one place, once per request.
+
 ## Landing
 
-- An owner lands on the **control center**, also with a single store: it is
-  the place to see how the business is doing, and the store is one click
-  away. (Before, a single store was opened at once, which hid the level.)
-  The one exception (D937): an owner whose only store is not open yet goes
-  straight to that store's Home, the way to opening it; there is nothing to
-  oversee before then. Once it is open they land on the control center.
+- An owner with more than one place lands on the **control center**: it is
+  where to see how the business is doing, and each store is one click away.
+- An owner with one store and nowhere else to go lands on that store's Home
+  (D938, before the store opens, D937, and after): there is nothing to
+  oversee across one store, and its Home says the same. They have no control
+  center until a second place exists; their level of Stores and Account has
+  no Home tab. (D107 sent them to the control center so the level was not
+  hidden; it was a second Home.)
 - Staff who own nothing, with one store, go straight to it.
 - A platform admin with no store of their own lands on the platform.
 - An outside host lands on their hosting.
@@ -191,9 +208,9 @@ Editor, Stores' support for Stores, Control center for Home), listed with their 
 
 Every level lists each section's everyday pages in **Basic**, every account's default, and every page in **Advanced**
 (`src/lib/admin-view.ts`, the audit behind it in `docs/audits/admin-usability-2026-11.md`): a store since D454, the platform and the
-owner's level since D884. The switch, **Basic | Advanced**, is in the top bar beside the page finder (icons only below 1280 px), at the
-foot of the phone's menu and on Your account; the choice is kept on the account, one for every level, so it follows the person from a
-store to the platform and back, and the sidebar follows it at once.
+owner's level since D884. The switch, **Basic | Advanced**, is a row of the account menu, on every page of every level and on a phone
+(D938), and on Your account; the choice is kept on the account, one for every level, so it follows the person from a store to the
+platform and back, and the sidebar follows it at once.
 
 - A page is in Basic when its item says `basic: true` (`StoreItem`, `PlatformItem`, `OwnerItem`), or when its section's tab leads to it
   (`advancedIn()`). In a store about two in five are (45 of the 115 pages on 17 November 2026; Settings 11 of 33 when D454 was built); on
@@ -201,8 +218,9 @@ store to the platform and back, and the sidebar follows it at once.
   tabs counts them as the menu stands.
 - Basic hides links, never pages. A link from Home, the setup checklist, a notice or the AI manager opens any page, and its sidebar then
   lists it where it lives, marked as the page being viewed.
-- While Basic is on, the foot of each sidebar and a store's Home say how many more pages Advanced has here, that it
-  is where to look when something is missing, and switch with one press. The pages of cards list every page in either view (D597, D603).
+- While Basic is on, the foot of each sidebar says it once, in one line (D938): how many more pages Advanced has here, which is the
+  press that shows them. Nothing else explains the view: not Home, not the top bar. The pages of cards list every page in either view
+  (D597, D603).
 
 Every page in a sidebar and on a page of cards has an icon beside its name (`icon`, drawn by `NavIcon`), at all three levels. The rail
 shows its sections' names on screens 1280 px and wider until the person narrows it.

@@ -2,7 +2,7 @@ import { expect, test as setup, type Page } from "@playwright/test";
 
 import { testDb } from "../db";
 import { totp } from "../fixtures/totp.mjs";
-import { ADMIN, ADMIN_NB, E2E_PASSWORD, E2E_STORE, E2E_STORE_NB, OWNER, OWNER_NB, QUIET, READER } from "./accounts";
+import { ADMIN, ADMIN_NB, E2E_PASSWORD, E2E_SECOND, E2E_STORE, E2E_STORE_NB, OWNER, OWNER_NB, QUIET, READER } from "./accounts";
 
 /**
  * Signs the test people in through the admin's own sign-in form, against the Auth stand-in (e2e/fixtures/auth-stub.mjs), and
@@ -56,8 +56,14 @@ setup("the owner and the reader sign in", async ({ browser }) => {
         insert into commerce.access_requests (email, name, store_name) values (${OWNER.email}, ${OWNER.name}, 'E2E Shop') returning id`;
       await sql`select commerce.approve_access_request(${request.id}, ${E2E_STORE}, 'E2E Shop', null)`;
     }
-    // A store past its setup wizard, as most stores an owner works in are (the wizard is a page of its own).
-    await sql`update commerce.stores set setup_completed_at = coalesce(setup_completed_at, now()) where slug = ${E2E_STORE}`;
+    // A second store for the owner (D938): with two places they have a control center and a level switcher from the first spec on.
+    if ((await sql`select 1 from commerce.stores where slug = ${E2E_SECOND}`).length === 0) {
+      const [request] = await sql`
+        insert into commerce.access_requests (email, name, store_name) values (${OWNER.email}, ${OWNER.name}, 'E2E Second') returning id`;
+      await sql`select commerce.approve_access_request(${request.id}, ${E2E_SECOND}, 'E2E Second', null)`;
+    }
+    // Stores past their setup wizard, as most stores an owner works in are (the wizard is a page of its own).
+    await sql`update commerce.stores set setup_completed_at = coalesce(setup_completed_at, now()) where slug in (${E2E_STORE}, ${E2E_SECOND})`;
     for (const person of [READER, QUIET]) {
       await sql`
         insert into commerce.accounts (email, name) select ${person.email}, ${person.name}

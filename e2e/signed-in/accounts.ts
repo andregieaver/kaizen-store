@@ -5,6 +5,12 @@
  */
 export const E2E_PASSWORD = "e2e-Password-1";
 export const E2E_STORE = "e2e-shop";
+/**
+ * The owner's second store, which no spec works in: with it the owner has two places from the first spec on, so the control center and
+ * the level switcher are theirs whatever ran before (one store, one level, D938; the specs' own stores come and go). The person with
+ * one store is the Norwegian owner below.
+ */
+export const E2E_SECOND = "e2e-second";
 export const OWNER = { email: "e2e-owner@example.com", name: "Eva Owner", state: "e2e/.auth/owner.json" } as const;
 export const READER = { email: "e2e-reader@example.com", name: "Rune Reader", state: "e2e/.auth/reader.json" } as const;
 /**
@@ -22,7 +28,8 @@ export const QUIET = { email: "e2e-quiet@example.com", name: "Quentin Quiet" } a
 
 /**
  * Two accounts that read the admin in Norwegian (`accounts.admin_locale = 'nb-NO'`, set by `auth.setup.ts` after they sign in through
- * the English form). The owner has a store of their own, so no other spec's store changes; the admin runs Kaizena Flow like `ADMIN`.
+ * the English form). The owner has one store of their own and works nowhere else, so no other spec's store changes and they are the
+ * person with one store (D938: no control center, no level switcher; never give them a second place); the admin runs Kaizena Flow like `ADMIN`.
  */
 export const E2E_STORE_NB = "e2e-butikk";
 export const OWNER_NB = { email: "e2e-eier@example.com", name: "Nora Eier", state: "e2e/.auth/owner-nb.json" } as const;

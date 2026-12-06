@@ -6,11 +6,11 @@ import { adminViewAction } from "@/app/admin/(gated)/(owner)/account/shell-actio
 import { AdminFrame, MenuFooterLink } from "@/components/admin/admin-frame";
 import { ExtensionBanner } from "@/components/admin/extension-banner";
 import { GuideProvider } from "@/components/admin/guide/guide-provider";
-import { AdminAccountMenu, LevelSwitcher } from "@/components/admin/admin-shell-parts";
+import { AdminAccountMenu, ControlCenterLink, LevelSwitcher, PlaceName } from "@/components/admin/admin-shell-parts";
 import { AdminTrail } from "@/components/admin/admin-trail";
 import { AiManagerLauncher } from "@/components/admin/ai-manager-launcher";
 import { AdminTextScope } from "@/components/admin/admin-text";
-import { AdminViewProvider, AdminViewToggle } from "@/components/admin/admin-view";
+import { AdminViewProvider } from "@/components/admin/admin-view";
 import { PageFinder } from "@/components/admin/page-finder";
 import type { NavArea, NavItem } from "@/components/admin/store-admin-nav";
 import { adminDate, PLATFORM_TIME_ZONE } from "@/lib/admin-date";
@@ -61,7 +61,9 @@ const SETUP = String.raw`^/admin/[^/]+/setup(/|$)`;
  * sections as tabs with icons, each section's own pages in its sidebar (the
  * slide-out menu on phones) and the whole width of the screen to work in, as
  * the platform's (D144). The level switcher takes the person to any other
- * store, the control center or the platform. Drawn in the `rail` layout
+ * store, the control center or the platform; with one store and nowhere else
+ * to go the store's name stands alone (D938). The top bar holds three things:
+ * the page finder, the AI manager and the account menu. Drawn in the `rail` layout
  * (docs/admin-style.md 6.3): the sections are the rail's icons.
  */
 export default async function StoreAdminLayout({ children, params }: LayoutProps<"/admin/[store]">) {
@@ -108,6 +110,8 @@ export default async function StoreAdminLayout({ children, params }: LayoutProps
       {guide && <GuideProvider level={store.slug} />}
     </>
   );
+  // With one store the rail's logo is its Home (D938); with more it is the way to all of them.
+  const oneStore = stores.length === 1 && stores[0].slug === store.slug;
   // Basic or Advanced (D454): the person's own, around the whole frame, so the sidebar, the phone's menu and the pages of cards follow it.
   return (
     <AdminViewProvider saved={account.adminView ?? "basic"} save={adminViewAction}>
@@ -115,21 +119,32 @@ export default async function StoreAdminLayout({ children, params }: LayoutProps
       <AdminFrame
         layout={LEVEL_LAYOUTS.store}
         lang={lang}
-        home={{ href: "/admin", label: w.store.homeLabel }}
+        home={oneStore ? { href: base, label: store.name } : { href: "/admin", label: w.store.homeLabel }}
         before={<AdminTrail storeSlug={store.slug} storeOrigins={storeOrigins(store.slug)} />}
         switcher={
-          <Suspense fallback={<span className="px-2 font-medium">{store.name}</span>}>
-            <LevelSwitcher account={account} level="store" label={store.name} currentSlug={store.slug} />
-          </Suspense>
+          <>
+            <Suspense fallback={<PlaceName name={store.name} />}>
+              <LevelSwitcher account={account} level="store" label={store.name} currentSlug={store.slug} />
+            </Suspense>
+            {/* The way to the storefront sits with the store's name (D938): where the store is, not among the tools. */}
+            {!store.workspace && (
+              <Link
+                href={storeHref(store.slug, storeBase(store.slug))}
+                prefetch={false}
+                className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-pill px-3 text-sm text-ink-2 hover:bg-sunken hover:text-ink"
+              >
+                <span className="sr-only sm:not-sr-only">{w.store.viewStore}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M14 5h5v5M19 5l-8 8M10 5H5v14h14v-5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Link>
+            )}
+          </>
         }
         actions={
           <>
             {/* The page finder (round 1): any page by name, ⌘K; and the store's records, or a question for the AI manager (ecosystem plan E2.2, D713). */}
             <PageFinder find={findStorePagesAction.bind(null, store.slug)} words={{ ...w.finder, placeholder: w.finder.placeholderRecords, hint: w.finder.hintRecords }} />
-            {/* Basic or Advanced (D454), from every page; on phones it is in the menu. */}
-            <div className="hidden md:block">
-              <AdminViewToggle compact />
-            </div>
             {/* The AI manager (D103), from every page of the store's admin, for owners. */}
             {isOwner && open && (
               <AdminTextScope texts={areaTexts(lang, { assistantBar: ASSISTANT_BAR_WORDS })}>
@@ -153,15 +168,6 @@ export default async function StoreAdminLayout({ children, params }: LayoutProps
                 />
               </AdminTextScope>
             )}
-            {!store.workspace && (
-              <Link href={storeHref(store.slug, storeBase(store.slug))} prefetch={false} className="flex min-h-10 items-center gap-1.5 rounded-pill border border-edge px-3 hover:bg-sunken">
-                <span className="hidden sm:inline">{w.store.viewStore}</span>
-                <span className="sr-only sm:hidden">{w.store.viewStore}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M14 5h5v5M19 5l-8 8M10 5H5v14h14v-5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </Link>
-            )}
           </>
         }
         account={<AdminAccountMenu account={account} role={member.roleName ?? (member.kind === "collaborator" ? "collaborator" : role)} />}
@@ -173,8 +179,9 @@ export default async function StoreAdminLayout({ children, params }: LayoutProps
         menuTitle={<span className="font-medium">{store.name}</span>}
         menuFooter={
           <>
-            <AdminViewToggle />
-            {stores.some((s) => s.role === "owner") && <MenuFooterLink href="/admin">{w.levels.controlCenter}</MenuFooterLink>}
+            <Suspense fallback={null}>
+              <ControlCenterLink account={account} label={w.levels.controlCenter} />
+            </Suspense>
             <MenuFooterLink href="/admin/stores">{w.store.allYourStores}</MenuFooterLink>
             {account.platformAdmin && <MenuFooterLink href="/admin/platform">{w.levels.platform}</MenuFooterLink>}
             <MenuFooterLink href="/admin/account">{w.store.yourAccount}</MenuFooterLink>

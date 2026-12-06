@@ -13,7 +13,6 @@ import {
   WELCOME,
   applyGuideEvent,
   guideMoment,
-  guideTally,
   kindOn,
   placeAt,
   type GuideAsk,
@@ -299,8 +298,7 @@ export default function GuideRuntime({ level }: { level: string }) {
   }, [needed, Drawn]);
 
   if (!read || !progress) return null;
-  const { found, total } = guideTally(read.places, progress);
-  const shownState = { found, total, button: read.words.button, panel, setPanel };
+  const shownState = { button: read.words.button, panel, setPanel };
   const hints = kindOn("hint", settings, progress, now) ? read.words.hints : null;
   const state: GuideState = {
     now,

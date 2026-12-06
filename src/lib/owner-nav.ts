@@ -68,8 +68,14 @@ const ACCOUNT_START = { start: "/account" };
 export const ACCOUNT_EXTRA = ["/account/kaizen-life", "/account/delete", "/account/email", "/account/plugin", "/account/admin-use"];
 
 type Link = { href: string; label: string; exact?: boolean; icon?: NavIconName; advanced?: true };
-/** Who the person is at this level: an owner of a store, someone with Work in a store, someone who may read a store's support inbox (D216). */
-export type OwnerWho = { owner: boolean; work: boolean; support?: boolean; domains?: boolean; books?: boolean };
+/**
+ * Who the person is at this level: an owner of a store, someone with Work in a store, someone who may read a store's support inbox (D216).
+ * `single` is a person with one store and nowhere else to go (D938, `onlyStore()`): the store is their one level, so this one has no Home.
+ */
+export type OwnerWho = { owner: boolean; work: boolean; support?: boolean; domains?: boolean; books?: boolean; single?: boolean };
+
+/** Whether the person has a control center: an owner, but for the owner of one store with nowhere else to go, whose Home is the store's (D938). */
+export const hasControlCenter = (who: OwnerWho) => who.owner && !who.single;
 
 /** The owner's combined support inbox (D216): every store where the person may read support. */
 export const SUPPORT_PATH = "/account/support";
@@ -89,7 +95,7 @@ const within = (path: string, root: string) => path === root || path.startsWith(
  * of Account follows its item there (its own pages, such as a domain's purchase, with it); the rest (Stores, your account) is everyone's.
  */
 export function ownerOpens(who: OwnerWho, path: string): boolean {
-  if (path === "") return who.owner;
+  if (path === "") return hasControlCenter(who);
   if (within(path, SUPPORT_PATH)) return Boolean(who.support);
   if (within(path, BOOKS_PATH)) return Boolean(who.books);
   if (within(`${OWNER_BASE}${path}`, WORK_ROOT)) return who.work;
@@ -97,11 +103,11 @@ export function ownerOpens(who: OwnerWho, path: string): boolean {
   return item ? shownTo(who, item) : true;
 }
 
-/** The tabs: Home (owners), Stores, Support (where the person may read a store's inbox, with the number waiting), Books (an accountant's clients, D512), Work (owners, or where a store has it on) and Account. */
+/** The tabs: Home (owners with a control center, `hasControlCenter()`), Stores, Support (where the person may read a store's inbox, with the number waiting), Books (an accountant's clients, D512), Work (owners, or where a store has it on) and Account. */
 export function ownerTabs(who: OwnerWho, counts: { support?: number } = {}): (Link & { icon: NavIconName; also?: string[]; badge?: number; foot?: boolean; home?: true })[] {
   return [
     // Home is no section: its page's header names none (`home`, D873).
-    ...(who.owner ? [{ href: OWNER_BASE, label: "Home", exact: true, icon: "home" as const, home: true as const }] : []),
+    ...(hasControlCenter(who) ? [{ href: OWNER_BASE, label: "Home", exact: true, icon: "home" as const, home: true as const }] : []),
     { href: `${OWNER_BASE}/stores`, label: "Stores", icon: "shopping-bag" as const },
     ...(who.support ? [{ href: `${OWNER_BASE}${SUPPORT_PATH}`, label: "Support", icon: "chat" as const, ...(counts.support ? { badge: counts.support } : {}) }] : []),
     ...(who.books ? [{ href: `${OWNER_BASE}${BOOKS_PATH}`, label: "Books", icon: "book-open" as const }] : []),

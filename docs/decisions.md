@@ -940,7 +940,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D935 | **Shipping VAT follows the goods: each country's rule from its law, drafts to verify, a split rule next** | 2026-12-04 | [text](decisions/D935.md) |
 | D936 | **Dream Factory drill stores delete themselves after the admin's 14 days** | 2026-12-05 | [text](decisions/D936.md) |
 | D937 | **A new store's first stop is its Home: the way to opening, a setup that can be left, and a store that says it is open** | 2026-12-06 | [text](decisions/D937.md) |
-| D938 | **The admin's frame says less: Basic view explained once, a top bar of three, one level for one store, Guide without its c** | 2026-12-06 | [text](decisions/D938.md) |
+| D938 | **The admin's frame says less: Basic view said once, a top bar of three, one level for one store, a quiet Guide** | 2026-12-06 | [text](decisions/D938.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
