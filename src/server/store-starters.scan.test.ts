@@ -116,6 +116,9 @@ const READERS: Record<string, "real" | "template" | "both"> = {
   "src/server/vat-admin.ts": "real",
   "src/server/wordpress.ts": "real",
   "src/server/plugin-sign-in.ts": "real",
+  // A new product's maker (D942): the default template's product-safety companies are its own, made with it; every store made from it,
+  // a store template among them, got its companies with the store, and those are never a real product's maker.
+  "src/server/products.ts": "template",
 };
 
 function sources(dir: string, out: string[] = []): string[] {

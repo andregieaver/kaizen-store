@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { MANUFACTURER_NEEDED, productProblems } from "@/lib/product-input";
 import { productInput } from "@/lib/product-input-schema";
-import { freeName, ownBusiness, quickProductInput, type QuickProduct } from "@/lib/quick-product";
+import { freeName, quickProductInput, type QuickProduct } from "@/lib/quick-product";
 import { slugify } from "@/lib/slug";
 
 import type { Membership } from "./auth";
@@ -26,8 +26,8 @@ export type QuickProductResult =
  * Adds a product from the quick form's four fields (D941). It is the editor's blank product with those in it, saved by the editor's own
  * save (`saveProduct()`): every rule holds. It goes on sale when it can; when something a published product needs is missing (a picture,
  * a price, the store's business details for the maker's name) it is saved as a draft instead, and the answer says what is left, so nothing
- * typed is lost. The maker listed is the store's own business (`ownBusiness()`), never the demo operator a new store's blank product
- * starts with; the full editor changes it.
+ * typed is lost. The maker listed is the store's own company or business (`newProductMaker()`, D942), never a demo company that came
+ * with the store; the full editor changes it.
  */
 export async function addQuickProduct({ store, account }: Membership, quick: QuickProduct): Promise<QuickProductResult> {
   const context = await getEditorContext(store);
@@ -42,7 +42,8 @@ export async function addQuickProduct({ store, account }: Membership, quick: Qui
   const at = {
     primaryLocale: context.primaryLocale,
     name: freeName(quick.title, taken.map((row) => row.name)),
-    manufacturer: ownBusiness(store.details, context.operators),
+    // The one rule for a new product's maker (D942), as the editor's blank product has it.
+    manufacturer: context.newMaker,
   };
   const blank = emptyProduct(context);
   // Through the editor's own check of the shape (`productInput`), as its action does before it saves: a price typed as a word is refused here.
@@ -97,6 +98,6 @@ export async function addedProduct(store: Store, productId: string): Promise<Add
       safety: await productSafety(),
     },
   );
-  const needsDetails = waiting.includes(MANUFACTURER_NEEDED) && ownBusiness(store.details, context.operators) === null;
+  const needsDetails = waiting.includes(MANUFACTURER_NEEDED) && context.newMaker === null;
   return { ...added, live: false, waiting: needsDetails ? waiting.filter((problem) => problem !== MANUFACTURER_NEEDED) : waiting, needsDetails };
 }

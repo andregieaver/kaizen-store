@@ -8,7 +8,7 @@ import type { ProductInput } from "@/lib/product-input";
 import { productInput } from "@/lib/product-input-schema";
 
 import type { Membership } from "./auth";
-import { addSwedish, depsWith, fakeStorage, importThrough, itemsOf, membersOf, rowsOfCsv } from "./data-test-support";
+import { addSwedish, depsWith, euOperator, fakeStorage, importThrough, itemsOf, membersOf, rowsOfCsv } from "./data-test-support";
 import { makeStore, type Fixture } from "./invoice-test-fixture";
 
 vi.mock("server-only", () => ({}));
@@ -30,6 +30,7 @@ type Row = Record<string, unknown>;
 let fx: Fixture;
 let members: Awaited<ReturnType<typeof membersOf>>;
 let owner: Membership;
+let maker: string;
 
 const text = (name: string, over: Partial<FieldDef> = {}): FieldDef => ({ ...newField("text", []), name, label: name, access: "public", ...over });
 const group = (over: Partial<FieldGroupInput> & { fields?: FieldDef[] } = {}): FieldGroupInput => ({ ...emptyGroup(), name: "Details", slug: "details", ...over });
@@ -43,7 +44,8 @@ async function product(over: Record<string, unknown>, fieldChanges?: unknown, va
   const store = (await getStore(fx.slug))!;
   const ctx = await getEditorContext(store);
   const base = emptyProduct(ctx);
-  const input: ProductInput = productInput.parse({ ...base, ...over });
+  // Its maker is named, in the EU: the store sells in Sweden too, and a new product's own default is the store's business (D942), in Norway.
+  const input: ProductInput = productInput.parse({ ...base, manufacturer: { id: maker }, ...over });
   const saved = await saveProduct(store, ctx, null, input, fieldChanges, variantFields);
   if (!saved.ok) throw new Error(saved.problems.join(" "));
   return saved.productId;
@@ -70,6 +72,7 @@ const variant = (sku: string, o: Record<string, unknown> = {}) => ({
 
 beforeAll(async () => {
   fx = await makeStore("rtrip");
+  maker = await euOperator(fx);
   members = await membersOf(fx);
   owner = members.owner;
   await addSwedish(fx);

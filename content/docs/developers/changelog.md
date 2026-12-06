@@ -8,13 +8,22 @@ areas: [api, webhooks, mcp]
 features: []
 plans: []
 order: 1000
-checked: 2026-11-30
-sources: [D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923]
+checked: 2026-12-06
+sources: [D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
 ---
 
 Every change to a published contract gets a version here, newest first: the Admin API (`/api/admin/v1/openapi.json`), the storefront API
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
+
+## 1.77 — 2026-12-06
+
+A new product's manufacturer (D942). `POST /products` and the owner MCP's `create_product` with no `manufacturer` now take the store's
+own company: the one named as its business, else its first, else its business from complete business details, else none. Before, they
+took the store's first company by name, which in a store made from the template was a demo company that came with it. Physical goods
+with no manufacturer cannot be published: in a store with no company of its own and no business details, publishing such a product
+answers 422 saying a manufacturer is needed, so name one in `manufacturer`, by the name of a company the store has or with its details.
+Sending a company the store already has, word for word, uses that one rather than adding a second.
 
 ## 1.76 — 2026-11-30
 

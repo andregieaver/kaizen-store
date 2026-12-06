@@ -127,7 +127,7 @@ export type StoreSnapshot = {
 export type PlanEnv = {
   ctx: ProductCsvContext;
   options: ImportOptions;
-  /** A blank product as the editor starts one (`emptyProduct()`): its defaults, and the store's first manufacturer. */
+  /** A blank product as the editor starts one (`emptyProduct()`): its defaults, without a manufacturer (an import never names one). */
   blank: ProductInput;
   publish: PublishContext;
   /** Whether an address is one of the store's own pictures (its library, or the site's own path). */

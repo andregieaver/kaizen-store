@@ -16,6 +16,7 @@ const { adminProductCounts, adminProductPage } = await import("./product-list");
 const { inventoryCounts, inventoryPage } = await import("./inventory");
 const { archiveDemoProducts, getSetupProgress } = await import("./setup");
 const { storeOf } = await import("./product-data");
+const { chooseOperator, emptyProduct, getEditorContext } = await import("./products");
 const { MANUFACTURER_NEEDED } = await import("@/lib/product-input");
 
 /**
@@ -142,6 +143,53 @@ describe("a first product from the quick form", () => {
 
   it("answers nothing for another store's product", async () => {
     expect(await addedProduct((await member(bare)).store, first)).toBeNull();
+  });
+});
+
+describe("a new product's maker (D942)", () => {
+  const operator = async (of: TestStore, name: string) =>
+    String((await one(sql`select id from commerce.economic_operators where store_id = ${of.storeId}::uuid and name = ${name}`)).id);
+
+  it("is never a company that came with the store: none while the store has no company of its own and no business details", async () => {
+    const at = await member(bare);
+    const context = await getEditorContext(at.store);
+    // The template's maker and responsible person are there, for the demo products that name them.
+    expect(context.operators.length).toBeGreaterThanOrEqual(2);
+    expect(context.newMaker).toBeNull();
+    expect(emptyProduct(context).manufacturer).toBeNull();
+  });
+
+  it("is the store's own company: the one its first product made from its business details", async () => {
+    const at = await member(store);
+    const context = await getEditorContext(at.store);
+    expect(context.newMaker).toEqual({ id: await operator(store, "Vasemakeriet AS") });
+    expect(emptyProduct(context).manufacturer).toEqual(context.newMaker);
+  });
+
+  it("adds the same company once: the business filled in again, word for word, is the company the store has", async () => {
+    const id = await operator(store, "Vasemakeriet AS");
+    const again = await chooseOperator(store.storeId, {
+      new: { name: " vasemakeriet as", postalAddress: "Storgata 1, 0155 Oslo", electronicAddress: "post@vasemakeriet.example", country: "NO" },
+    });
+    expect(again).toBe(id);
+    const kept = await one(sql`select count(*)::int as n from commerce.economic_operators where store_id = ${store.storeId}::uuid and lower(btrim(name)) = 'vasemakeriet as'`);
+    expect(kept.n).toBe(1);
+  });
+
+  it("is a company the owner added under another name, before any that came with the store", async () => {
+    // "Aa" sorts before the template's companies: the order by name never chose it, that it is the store's own does.
+    await db().execute(sql`
+      insert into commerce.economic_operators (store_id, name, postal_address, electronic_address, country)
+      values (${bare.storeId}::uuid, 'Verksted AS', 'Verkstedveien 2, 0155 Oslo', 'post@verksted.example', 'NO')
+    `);
+    const context = await getEditorContext((await member(bare)).store);
+    expect(context.newMaker).toEqual({ id: await operator(bare, "Verksted AS") });
+  });
+
+  it("is the template's own company in the template itself, where nothing came with the store", async () => {
+    const template = await one(sql`select s.id from commerce.stores s where s.is_template order by s.created_at limit 1`);
+    const context = await getEditorContext((await storeOf(String(template.id)))!);
+    expect(context.newMaker).toMatchObject({ id: expect.any(String) });
   });
 });
 

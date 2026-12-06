@@ -205,7 +205,7 @@ export const createProductInput = z.object({
   tags: z.array(termName).max(20).default([]).describe("Product tags by name or address; one the store does not have is made."),
   pictures: z.array(pictureArgs).max(MAX_MEDIA).default([]).describe(`Up to ${MAX_MEDIA} pictures in order, the first the main one. At most ${MADE_PICTURES_MAX} made by the picture model in one call.`),
   vat_category: z.string().trim().regex(VAT_CATEGORY_CODE).optional().describe("Its VAT category, such as standard or food; standard when left out."),
-  manufacturer: operatorArgs.optional().describe("Who makes it, required on goods for sale in the EU; the store's first company when left out."),
+  manufacturer: operatorArgs.optional().describe("Who makes it, required on goods for sale in the EU; the store's own company when left out."),
   responsible_person: operatorArgs.optional().describe("A person or company in the EU responsible for its safety, required when the manufacturer is outside the EU."),
   bundle: bundleArgs.optional(),
   not_sold_in: notSoldIn.optional(),

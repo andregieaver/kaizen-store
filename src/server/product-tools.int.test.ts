@@ -266,7 +266,8 @@ describe("write_product_texts", () => {
 
   it("only gives the texts for a live product, and says when there is no text model", async () => {
     const picture = await libraryPicture(store, "oak-spoon");
-    const created = await run("create_product", { title: "Oak spoon", prices: { NO: "99" }, pictures: [{ url: picture }], responsible_person: "Kaizena Flow Demo AB" });
+    // Its maker is named: left out, it is the store's own company, never one that came with the store (D942), and this store has none.
+    const created = await run("create_product", { title: "Oak spoon", prices: { NO: "99" }, pictures: [{ url: picture }], manufacturer: "Kaizena Flow Demo AS", responsible_person: "Kaizena Flow Demo AB" });
     await run("set_product_status", { product: created.id, status: "active" });
     const write: NonNullable<Parameters<typeof productTools.writeProductTextsTool>[2]>["write"] = async () => ({ written: { description: "A spoon carved from oak." }, model: "m", avoid: [] });
     const answer = (await productTools.writeProductTextsTool(ctxOf(store), writeProductTextsInput.parse({ product: created.id, texts: ["description"] }), { connection, write })) as Answer;

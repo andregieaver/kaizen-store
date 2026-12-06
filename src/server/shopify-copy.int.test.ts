@@ -267,6 +267,13 @@ describe("copying a Shopify shop", () => {
     ({ owner } = await membersOf(fx));
     const view = (await makers.makersView(owner, deps))!;
     expect(view.groups).toEqual([{ vendor: "Nordic Wool", count: 1, toPublish: 1 }]);
+    // Only the store's own companies are offered (D942): the ones that came with the store are its demo products', never the old shop's.
+    const came = await db().execute<Row>(sql`
+      select o.id from commerce.economic_operators o join commerce.stores s on s.id = o.store_id
+      where o.store_id = ${fx.storeId}::uuid and o.created_at = s.created_at
+    `);
+    expect(came.length).toBeGreaterThan(0);
+    expect(view.operators.filter((o) => came.some((row) => row.id === o.id))).toEqual([]);
     const nordic = { new: { name: "Nordic Wool", postalAddress: "Gata 1, 0150 Oslo", electronicAddress: "hei@nordicwool.example", country: "NO" } };
     // Outside the EU: a responsible person in it is asked for, and nothing is saved without one.
     expect(await makers.saveVendorMaker(owner, { vendor: "Nordic Wool", manufacturer: nordic, responsible: null }, deps)).toEqual({ ok: false, problem: "responsible" });

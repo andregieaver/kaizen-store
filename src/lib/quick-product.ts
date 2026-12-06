@@ -27,19 +27,6 @@ export function freeName(title: string, taken: readonly string[]): string {
   for (let n = 2; ; n += 1) if (!used.has(`${base}-${n}`)) return `${base}-${n}`;
 }
 
-/** The store's own business as a product's manufacturer: the operator it already has by that name, a new one from its details, or none. */
-export function ownBusiness(
-  details: { legalName: string | null; postalAddress: string | null; contactEmail: string | null; country: string | null },
-  operators: readonly { id: string; name: string }[],
-): OperatorChoice {
-  const name = details.legalName?.trim();
-  if (!name) return null;
-  const known = operators.find((operator) => operator.name.trim().toLowerCase() === name.toLowerCase());
-  if (known) return { id: known.id };
-  if (!details.postalAddress || !details.contactEmail || !details.country) return null;
-  return { new: { name, postalAddress: details.postalAddress, electronicAddress: details.contactEmail, country: details.country } };
-}
-
 /**
  * The blank product with the four fields in it. `name` is the web address, and in capitals the SKU, as `freeName()` found it; the product's
  * one variant takes the prices and the stock.

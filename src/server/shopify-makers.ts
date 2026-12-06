@@ -14,7 +14,7 @@ import { continueBulk, startBulk, type BulkProgress } from "./bulk-edit";
 import { log } from "./log";
 import { memberCan } from "./permissions";
 import { pgTextArray } from "./pg-arrays";
-import { chooseOperator, type Operator } from "./products";
+import { cameWithStore, chooseOperator, type Operator } from "./products";
 import { productSafety } from "./product-safety";
 import { copiedVendors, type CopyDeps } from "./shopify-copy";
 import { col, typedRows } from "./typed-rows";
@@ -55,14 +55,21 @@ export type MakersView = {
   destinations: string[];
 };
 
-/** The screen (owner only): each vendor with products still to name a maker for, the store's companies, and the countries to choose from. */
+/** The screen (owner only): each vendor with products still to name a maker for, the store's own companies, and the countries to choose from. */
 export async function makersView(member: Membership, deps: CopyDeps = {}): Promise<MakersView | null> {
   if (!memberCan(member, OWNER)) return null;
   const groups = await groupsOf(member, deps);
   const destinations = member.store.markets.map((m) => m.code);
   if (groups.length === 0) return { groups: [], operators: [], countries: [], safety: { eu: [], eea: [], rules: {} }, destinations };
   const [operators, safety] = await Promise.all([
-    typedRows(OPERATOR, sql`select id, name, postal_address, electronic_address, country from commerce.economic_operators where store_id = ${member.store.id}::uuid order by name`),
+    // The store's own companies (D942): one that came with the store is its demo products' maker, never a product's from the old shop.
+    typedRows(OPERATOR, sql`
+      select o.id, o.name, o.postal_address, o.electronic_address, o.country
+      from commerce.economic_operators o
+      join commerce.stores s on s.id = o.store_id
+      where o.store_id = ${member.store.id}::uuid and not ${cameWithStore(sql`o`, sql`s`)}
+      order by o.name
+    `),
     productSafety(),
   ]);
   return {

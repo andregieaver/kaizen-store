@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ProductInput } from "./product-input";
-import { QUICK_STOCK_MAX, freeName, ownBusiness, quickProductInput } from "./quick-product";
+import { QUICK_STOCK_MAX, freeName, quickProductInput } from "./quick-product";
 
 const blank = {
   handle: "",
@@ -14,8 +14,6 @@ const blank = {
   variants: [{ id: null, sku: "", prices: {}, stock: 0, stockPolicy: "deny" }],
   manufacturer: { id: "demo-operator" },
 } as unknown as ProductInput;
-
-const details = { legalName: "Fjordlys AS", postalAddress: "Storgata 1, 0155 Oslo", contactEmail: "hei@fjordlys.example", country: "NO" };
 
 describe("a first product in four fields (D941)", () => {
   it("names the product from its title, and after another of that name", () => {
@@ -45,15 +43,5 @@ describe("a first product in four fields (D941)", () => {
     expect(quickProductInput(blank, { title: "Kopp", picture: null, prices: {}, stock: -4 }, at).variants[0]?.stock).toBe(0);
     expect(quickProductInput(blank, { title: "Kopp", picture: null, prices: {}, stock: 9e9 }, at).variants[0]?.stock).toBe(QUICK_STOCK_MAX);
     expect(quickProductInput(blank, { title: "Kopp", picture: null, prices: {}, stock: Number.NaN }, at).variants[0]?.stock).toBe(0);
-  });
-
-  it("lists the store's own business as the maker: the operator it has by that name, else a new one from its details", () => {
-    expect(ownBusiness(details, [{ id: "a", name: "Kaizena Flow Demo AB" }, { id: "b", name: "fjordlys as " }])).toEqual({ id: "b" });
-    expect(ownBusiness(details, [{ id: "a", name: "Kaizena Flow Demo AB" }])).toEqual({
-      new: { name: "Fjordlys AS", postalAddress: "Storgata 1, 0155 Oslo", electronicAddress: "hei@fjordlys.example", country: "NO" },
-    });
-    // No details yet: no maker, so the product waits as a draft and says why.
-    expect(ownBusiness({ ...details, legalName: null }, [{ id: "a", name: "Kaizena Flow Demo AB" }])).toBeNull();
-    expect(ownBusiness({ ...details, postalAddress: null }, [])).toBeNull();
   });
 });

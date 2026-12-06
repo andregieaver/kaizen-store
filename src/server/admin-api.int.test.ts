@@ -389,7 +389,15 @@ describe("the catalogue (D440 C1)", () => {
     if (!w.ok || !p.ok) throw new Error("no token");
     writer = w.token;
     publisher = p.token;
-    const made = await call("POST", "products", writer, { title: "Catalogue mug", prices: { NO: "149", FI: "14,90" }, stock: 2, variants: [{ sku: `CAT-${Date.now()}` }] });
+    // Its maker is named: a product made without one takes the store's own company, never one that came with the store (D942), and this
+    // store has none of its own, so it could not be published.
+    const made = await call("POST", "products", writer, {
+      title: "Catalogue mug",
+      prices: { NO: "149", FI: "14,90" },
+      stock: 2,
+      variants: [{ sku: `CAT-${Date.now()}` }],
+      manufacturer: { name: "Koppmakeriet AB", postal_address: "Storgatan 1, 111 51 Stockholm", contact: "post@koppmakeriet.example", country: "SE" },
+    });
     draftId = made.body.data.id;
   });
 
@@ -536,6 +544,20 @@ describe("the catalogue (D440 C1)", () => {
     expect(audit.map((a) => a.action)).toEqual(
       expect.arrayContaining(["integration.api_product_published", "integration.api_product_unpublished", "integration.api_product_archived", "integration.api_product_unarchived"]),
     );
+  });
+
+  it("gives a product made with no maker the store's own company, never one that came with the store (D942)", async () => {
+    const made = await call("POST", "products", writer, { title: "Makerless mug", prices: { NO: "149" }, stock: 1, variants: [{ sku: `NOMAKER-${Date.now()}` }] });
+    expect(made.status).toBe(201);
+    const [kept] = await db().execute<Row>(sql`select manufacturer_id from commerce.products where id = ${String(made.body.data.id)}::uuid`);
+    // The store's own company is the one the catalogue mug named; the template's two are there too, and are not chosen.
+    const [own] = await db().execute<Row>(sql`select id from commerce.economic_operators where store_id = ${store.storeId}::uuid and name = 'Koppmakeriet AB'`);
+    expect(kept.manufacturer_id).toBe(own.id);
+    const [demo] = await db().execute<Row>(sql`
+      select count(*)::int as n from commerce.economic_operators o join commerce.stores s on s.id = o.store_id
+      where o.store_id = ${store.storeId}::uuid and o.created_at = s.created_at
+    `);
+    expect(Number(demo.n)).toBeGreaterThan(0);
   });
 
   it("sets a price list's fixed prices in minor units through its page's writer", async () => {

@@ -36,8 +36,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   editor as it is (*All the settings*), and a store with a product of its own only gets the editor.
 - `addQuickProduct()` fills the editor's blank product (`emptyProduct()`, `quickProductInput()`) and saves it through `productInput`
   and `saveProduct()`: never a second way to write a product. The web address and SKU come from the name (`freeName()`, free in both,
-  `-2` when taken). The maker is the store's own business (`ownBusiness()`: the operator of that name, or a new one from complete
-  business details), never the demo operator.
+  `-2` when taken). The maker is the one every new product starts with (`context.newMaker`, D942, the next section).
 - It goes on sale when it can. When `saveProduct()` refuses it as a published product, the same input is saved as a draft and
   nothing typed is lost; `addedProduct()` reads what the draft still needs from what is stored (`productProblems()`), and
   `AddedProductNote` says it, with *Add business details* when the one thing missing is the store's own details
@@ -46,6 +45,21 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - A link from the admin into the store (*See it in your store*, *Place a test order*) is `staffStoreHref()` (`src/lib/paths.ts`):
   while the store is private, as it is until it opens, it goes through *Preview the store*, which lets the member in.
 - `quick-product.test.ts`, `quick-product.int.test.ts`, `e2e/signed-in/first-product.spec.ts`.
+
+## A new product's maker is the store's own company (D942, `newProductMaker()` in `src/lib/product-input.ts`, `cameWithStore()` in `src/server/products.ts`)
+
+- One rule wherever a product is started (the editor's blank product `emptyProduct()`, the quick form, the AI manager's
+  `create_product`, which is also the Admin API's `POST products`): `EditorContext.newMaker` is one of the store's own companies (the one named as its business, else the first by
+  name), else its business as a new company from complete business details (the picker opens filled in), else none, and a published
+  physical product is asked for its manufacturer (`MANUFACTURER_NEEDED`). A new place that starts a product reads `context.newMaker`,
+  never `operators[0]`. An import names no maker (`product-import.ts`). A new company the store already has, word for word, is that
+  one (`resolveOperator()`), so the business filled in twice is one company.
+- Never a company that came with the store: the template's demo maker and responsible person. `clone_store()` copies them in the
+  transaction that makes the store, so their `created_at` is the store's own, and one the owner adds is later (`cameWithStore()`;
+  the template's own companies are its own; a copy of a store keeps its companies' times, so nothing came with it). A change to how
+  `clone_store()` writes them must keep that, or mark them: `quick-product.int.test.ts` fails otherwise.
+- They stay in the editor's list (`context.operators`), for the demo products that name them. Moving in's *Who makes your products?*
+  (`makersView()`) offers only the store's own.
 
 ## Checkout (`src/server/checkout.ts`, decision D16)
 

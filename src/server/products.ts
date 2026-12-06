@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
@@ -21,6 +21,7 @@ import {
   parseDelivery,
   parsePrice,
   MAX_VARIANTS,
+  newProductMaker,
   PRODUCT_KINDS,
   productProblems,
   variantLabel,
@@ -61,7 +62,7 @@ import { listTerms, scopedTermIds } from "./taxonomy";
 import { categoryMarks } from "./unit-price-gaps";
 import { standardShownOf, taxonomy } from "./product-taxonomy";
 import { deriveForProducts, marketPriceRules } from "./market-prices";
-import { col, typedRows } from "./typed-rows";
+import { col, typedRow, typedRows } from "./typed-rows";
 
 type Row = Record<string, unknown>;
 type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -92,6 +93,8 @@ export type EditorContext = {
   /** The store's main currency (D152): what a variant's cost is entered in. */
   mainCurrency: string;
   operators: Operator[];
+  /** The maker a new product starts with (D942, `newProductMaker()`): one of the store's own companies or its business, never one that came with the store. */
+  newMaker: OperatorChoice;
   /** Where stock is counted (the first location by rank); null until the first product is saved. */
   locationName: string | null;
   /**
@@ -130,12 +133,22 @@ export type EditorContext = {
   priceWords: WordsByLocale;
 };
 
+/**
+ * A product-safety company that came with the store (D942): the template's maker and responsible person, which its demo products name.
+ * `clone_store()` copies them in the transaction that makes the store, so each carries the store's own instant; a company the owner adds
+ * is later. Never offered as a new product's maker. The template's own companies are its own, and a copy of a store
+ * (`duplicate_store()`) keeps its companies' times, so there nothing came with it.
+ */
+export const cameWithStore = (o: SQL, s: SQL): SQL => sql`(${o}.created_at = ${s}.created_at and not ${s}.is_template)`;
+
 export async function getEditorContext(store: Store): Promise<EditorContext> {
   const [operators, [location], activeRows, terms, rates, staff, places, hosts, layouts, vatCategories] = await Promise.all([
     db().execute<Row>(sql`
-      select id, name, postal_address, electronic_address, country
-      from commerce.economic_operators where store_id = ${store.id}::uuid
-      order by name
+      select o.id, o.name, o.postal_address, o.electronic_address, o.country, ${cameWithStore(sql`o`, sql`s`)} as came
+      from commerce.economic_operators o
+      join commerce.stores s on s.id = o.store_id
+      where o.store_id = ${store.id}::uuid
+      order by o.name
     `),
     db().execute<Row>(sql`
       select name from commerce.inventory_locations
@@ -184,6 +197,10 @@ export async function getEditorContext(store: Store): Promise<EditorContext> {
       electronicAddress: String(row.electronic_address),
       country: String(row.country),
     })),
+    newMaker: newProductMaker(
+      store.details,
+      operators.filter((row) => row.came !== true).map((row) => ({ id: String(row.id), name: String(row.name) })),
+    ),
     locationName: location ? String(location.name) : null,
     activeLocations: activeRows.length,
     locations: activeRows.map((row) => ({ id: String(row.id), name: String(row.name) })),
@@ -285,7 +302,7 @@ export function emptyProduct(context: EditorContext): ProductInput {
     withdrawalExclusion: "none",
     // No scheme until the owner ticks one (D342, the owner's decision of 27 October 2026): a tick with no registration stops the sale.
     schemes: [],
-    manufacturer: context.operators[0] ? { id: context.operators[0].id } : null,
+    manufacturer: context.newMaker,
     responsiblePerson: null,
     categories: [],
     tags: [],
@@ -1042,6 +1059,8 @@ class FieldProblems extends Error {
   }
 }
 
+const OPERATOR_ID = z.object({ id: col.uuid });
+
 /** One of the store's economic operators (GPSR Art. 19), chosen or added as the product editor does; its id, or null for none. */
 export async function chooseOperator(storeId: string, choice: OperatorChoice): Promise<string | null> {
   return db().transaction((tx) => resolveOperator(tx, storeId, choice));
@@ -1056,13 +1075,28 @@ async function resolveOperator(tx: Tx, storeId: string, choice: OperatorChoice):
     if (!row) throw new Error("unknown economic operator");
     return String(row.id);
   }
-  const [row] = await tx.execute<Row>(sql`
-    insert into commerce.economic_operators (store_id, name, postal_address, electronic_address, country)
-    values (${storeId}::uuid, ${choice.new.name}, ${choice.new.postalAddress},
-            ${choice.new.electronicAddress}, ${choice.new.country})
-    returning id
-  `);
-  return String(row.id);
+  // A company the store already has, word for word, is that one (D942): the store's business is filled in for every new product until
+  // one is saved, and two of a name could not be told apart by name afterwards.
+  const row = await typedRow(
+    OPERATOR_ID,
+    sql`
+      with same as (
+        select id from commerce.economic_operators
+        where store_id = ${storeId}::uuid and lower(btrim(name)) = lower(btrim(${choice.new.name})) and postal_address = ${choice.new.postalAddress}
+          and electronic_address = ${choice.new.electronicAddress} and country = ${choice.new.country}
+        order by created_at, id limit 1
+      ), made as (
+        insert into commerce.economic_operators (store_id, name, postal_address, electronic_address, country)
+        select ${storeId}::uuid, ${choice.new.name}, ${choice.new.postalAddress}, ${choice.new.electronicAddress}, ${choice.new.country}
+        where not exists (select 1 from same)
+        returning id
+      )
+      select id from same union all select id from made
+    `,
+    tx,
+  );
+  if (!row) throw new Error("the economic operator was not kept");
+  return row.id;
 }
 
 /** A bundle's pricing columns (D322): null for every other kind; a percentage only for a computed price. */

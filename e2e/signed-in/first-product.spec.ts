@@ -89,6 +89,12 @@ test("Add product asks four things while the store has no product of its own, an
   await page.goto(`/admin/${store.slug}/products/new`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your first product" })).toHaveCount(0);
+  // Its manufacturer is not a demo company that came with the store (D942): this store has none of its own and no business details yet,
+  // so none is chosen, and the demo companies are only there to choose. Product safety is under Advanced.
+  await page.locator("summary").filter({ hasText: "Advanced" }).click();
+  const maker = page.getByRole("combobox", { name: "Manufacturer", exact: true });
+  await expect(maker).toHaveValue("");
+  await expect(maker.getByRole("option", { name: /Demo A[BS]/ })).toHaveCount(2);
 });
 
 test("the demo products go in one step once the owner has a product, and theirs stays", async ({ page }) => {

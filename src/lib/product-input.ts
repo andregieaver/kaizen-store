@@ -196,6 +196,34 @@ export const RESPONSIBLE_SENTENCES: Record<EstablishedArea, string> = {
 /** What a published physical product without a manufacturer is told; the quick form's note (D941) says it in the store's own terms. */
 export const MANUFACTURER_NEEDED = "Add the manufacturer: EU product-safety rules require it on the listing.";
 
+/** The store's own business as a product's manufacturer: the operator it already has by that name, a new one from its details, or none. */
+export function ownBusiness(
+  details: { legalName: string | null; postalAddress: string | null; contactEmail: string | null; country: string | null },
+  operators: readonly { id: string; name: string }[],
+): OperatorChoice {
+  const name = details.legalName?.trim();
+  if (!name) return null;
+  const known = operators.find((operator) => operator.name.trim().toLowerCase() === name.toLowerCase());
+  if (known) return { id: known.id };
+  if (!details.postalAddress || !details.contactEmail || !details.country) return null;
+  return { new: { name, postalAddress: details.postalAddress, electronicAddress: details.contactEmail, country: details.country } };
+}
+
+/**
+ * A new product's maker (D942), wherever one is started (the editor's blank product, the quick form, the AI manager's tool): one of the
+ * store's own companies (the one named as its business, else the first by name), else its business as a new company from complete
+ * details, else none, which a published physical product is then asked for. `own` is the store's companies without the ones that came
+ * with it (`cameWithStore()`): the template's demo maker is never a real product's.
+ */
+export function newProductMaker(
+  details: { legalName: string | null; postalAddress: string | null; contactEmail: string | null; country: string | null },
+  own: readonly { id: string; name: string }[],
+): OperatorChoice {
+  const business = ownBusiness(details, own);
+  if (business && "id" in business) return business;
+  return own[0] ? { id: own[0].id } : business;
+}
+
 export function productProblems(input: ProductInput, context: PublishContext): string[] {
   const problems: string[] = [];
   const primary = input.translations.find((t) => t.locale === context.primaryLocale);
