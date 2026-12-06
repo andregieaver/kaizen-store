@@ -1390,24 +1390,6 @@ function VariantsSection({
         {allDigital ? w.variants.price : w.variants.priceAndStock}
       </h2>
 
-      {/* Price on request (D431): goods bought once only; the prices below stay, as staff's guide on a quote. */}
-      {product.kind === "goods" && product.plans.length === 0 && !product.subscriptionOnly && (
-        <PhoneFold title={w.variants.priceOnRequest} sub={product.priceOnRequest ? w.variants.priceOnRequestOn : w.variants.priceOnRequestOff} change={w.variants.phoneChange} done={w.variants.phoneDone}>
-        <label className="mb-4 flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={product.priceOnRequest}
-            onChange={(e) => update((p) => ({ ...p, priceOnRequest: e.target.checked }))}
-            className="mt-0.5 size-4"
-          />
-          <span>
-            <span className="block font-medium">{w.variants.priceOnRequest}</span>
-            <span className="text-muted">{w.variants.priceOnRequestHint}</span>
-          </span>
-        </label>
-        </PhoneFold>
-      )}
-
       {!service && (
       <PhoneFold
         title={w.variants.delivered}
@@ -1564,7 +1546,7 @@ function VariantsSection({
         <table
           ref={listRef}
           aria-rowcount={large ? shown.length + 1 : undefined}
-          className="w-full min-w-[40rem] text-left text-sm max-sm:block max-sm:min-w-0"
+          className={`w-full ${context.markets.length === 1 ? "min-w-[32rem]" : "min-w-[40rem]"} text-left text-sm max-sm:block max-sm:min-w-0`}
         >
           <caption className="sr-only">
             {allDigital ? w.variants.captionDigital : w.variants.caption}
@@ -1575,6 +1557,23 @@ function VariantsSection({
               <th scope="col" className="py-2 pr-3 font-medium">
                 {w.variants.variant}
               </th>
+              {/* The price first (D937): what every product needs, never the column a narrow card cuts off. One country's is just "Price". */}
+              {context.markets.map((market) => (
+                <th key={market.code} scope="col" className="py-2 pr-3 font-medium">
+                  {context.markets.length === 1 ? w.variants.price : market.name}
+                  <span className="block font-normal text-muted">
+                    {fillWords(context.audience === "businesses" ? w.variants.exclVat : w.variants.inclVat, { currency: market.currency })}
+                  </span>
+                </th>
+              ))}
+              {!allDigital && (
+                <th scope="col" className="py-2 pr-3 font-medium">
+                  {w.variants.stock}
+                  {context.locationName && (
+                    <span className="block font-normal text-muted">{context.locationName}</span>
+                  )}
+                </th>
+              )}
               <th scope="col" className="py-2 pr-3 font-medium">
                 {w.variants.sku}
               </th>
@@ -1588,22 +1587,6 @@ function VariantsSection({
                   {w.variants.rentedBy}
                 </th>
               )}
-              {!allDigital && (
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  {w.variants.stock}
-                  {context.locationName && (
-                    <span className="block font-normal text-muted">{context.locationName}</span>
-                  )}
-                </th>
-              )}
-              {context.markets.map((market) => (
-                <th key={market.code} scope="col" className="py-2 pr-3 font-medium">
-                  {market.name}
-                  <span className="block font-normal text-muted">
-                    {fillWords(context.audience === "businesses" ? w.variants.exclVat : w.variants.inclVat, { currency: market.currency })}
-                  </span>
-                </th>
-              ))}
               <th scope="col" className="py-2 font-medium">
                 {w.variants.forSale}
               </th>
@@ -1668,6 +1651,24 @@ function VariantsSection({
           onChange={(off) => update((p) => ({ ...p, availability: { off, variants: p.availability?.variants ?? {} } }))}
         />
       )}
+      {/* Price on request (D431): goods bought once only; the prices above stay, as staff's guide on a quote. Under the prices (D937): few products are sold this way, and the price is what a new product needs first. */}
+      {product.kind === "goods" && product.plans.length === 0 && !product.subscriptionOnly && (
+        <PhoneFold title={w.variants.priceOnRequest} sub={product.priceOnRequest ? w.variants.priceOnRequestOn : w.variants.priceOnRequestOff} change={w.variants.phoneChange} done={w.variants.phoneDone}>
+        <label className="mt-4 flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={product.priceOnRequest}
+            onChange={(e) => update((p) => ({ ...p, priceOnRequest: e.target.checked }))}
+            className="mt-0.5 size-4"
+          />
+          <span>
+            <span className="block font-medium">{w.variants.priceOnRequest}</span>
+            <span className="text-muted">{w.variants.priceOnRequestHint}</span>
+          </span>
+        </label>
+        </PhoneFold>
+      )}
+
       {!allDigital && <BackorderAll product={product} update={update} />}
       {!allDigital && context.shippingProfiles && (
         <ShippingProfileField
@@ -1971,6 +1972,60 @@ function VariantRow({
             </button>
           </span>
         </th>
+        {markets.map((market) => (
+          <td key={market.code} className={`py-2 pr-3 max-sm:order-4 max-sm:col-span-2 max-sm:p-0 ${shut}`}>
+            <span className="mb-1 block text-caption text-muted sm:hidden">{market.name}</span>
+            <input
+              inputMode="decimal"
+              value={variant.prices[market.code] ?? ""}
+              // A price typed over the rule's is the owner's own (D335 A.2), so the hint goes with the first key.
+              onChange={(e) =>
+                onChange({ prices: { ...variant.prices, [market.code]: e.target.value }, derivedIn: (variant.derivedIn ?? []).filter((code) => code !== market.code) })
+              }
+              aria-label={fillWords(r.priceFor, { market: market.name, name, currency: market.currency })}
+              placeholder={ruled.includes(market.code) ? r.byRulePlaceholder : "0,00"}
+              className={`${cell} w-28 max-sm:w-full`}
+            />
+            {variant.derivedIn?.includes(market.code) && <span className="mt-0.5 block text-xs text-muted">{r.byRule}</span>}
+            <VatLine typed={variant.prices[market.code] ?? ""} market={market} category={vatCategory} netPrices={netPrices} words={r} />
+          </td>
+        ))}
+        {showStock && (
+          <td className={`py-2 pr-3 max-sm:order-2 max-sm:p-0 ${shut}`}>
+            <span className="mb-1 block text-caption text-muted sm:hidden">{r.inStockLabel}</span>
+            {digital ? (
+              <span className="inline-flex min-h-9 items-center text-muted">{r.notNeeded}</span>
+            ) : stockHref ? (
+              <span className="flex flex-col">
+                <span className="inline-flex min-h-9 items-center tabular-nums" aria-label={fillWords(r.stockTotalFor, { name })}>
+                  {variant.stock}
+                </span>
+                <Link href={stockHref} className="text-xs underline underline-offset-2">
+                  {r.byLocation}
+                </Link>
+              </span>
+            ) : (
+              // Round 2 (D597): one fewer and one more beside the number, for counting stock on a phone.
+              <span className="inline-flex items-center gap-1">
+                <button type="button" aria-label={fillWords(r.oneFewer, { name })} disabled={variant.stock <= 0} onClick={() => onChange({ stock: Math.max(0, variant.stock - 1) })} className="flex size-9 shrink-0 items-center justify-center rounded-pill border border-edge bg-card text-ink disabled:opacity-40">
+                  −
+                </button>
+                <input
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  value={variant.stock}
+                  onChange={(e) => onChange({ stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+                  aria-label={fillWords(r.stockFor, { name })}
+                  className={`${cell} w-16 text-center`}
+                />
+                <button type="button" aria-label={fillWords(r.oneMore, { name })} onClick={() => onChange({ stock: variant.stock + 1 })} className="flex size-9 shrink-0 items-center justify-center rounded-pill border border-edge bg-card text-ink">
+                  +
+                </button>
+              </span>
+            )}
+          </td>
+        )}
         <td className={`py-2 pr-3 max-sm:order-5 max-sm:col-span-2 max-sm:p-0 ${shut}`}>
           <span className="mb-1 block text-caption text-muted sm:hidden">{w.variants.sku}</span>
           <input
@@ -2008,60 +2063,6 @@ function VariantRow({
             </select>
           </td>
         )}
-        {showStock && (
-          <td className={`py-2 pr-3 max-sm:order-2 max-sm:p-0 ${shut}`}>
-            <span className="mb-1 block text-caption text-muted sm:hidden">{r.inStockLabel}</span>
-            {digital ? (
-              <span className="inline-flex min-h-9 items-center text-muted">{r.notNeeded}</span>
-            ) : stockHref ? (
-              <span className="flex flex-col">
-                <span className="inline-flex min-h-9 items-center tabular-nums" aria-label={fillWords(r.stockTotalFor, { name })}>
-                  {variant.stock}
-                </span>
-                <Link href={stockHref} className="text-xs underline underline-offset-2">
-                  {r.byLocation}
-                </Link>
-              </span>
-            ) : (
-              // Round 2 (D597): one fewer and one more beside the number, for counting stock on a phone.
-              <span className="inline-flex items-center gap-1">
-                <button type="button" aria-label={fillWords(r.oneFewer, { name })} disabled={variant.stock <= 0} onClick={() => onChange({ stock: Math.max(0, variant.stock - 1) })} className="flex size-9 shrink-0 items-center justify-center rounded-pill border border-edge bg-card text-ink disabled:opacity-40">
-                  −
-                </button>
-                <input
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={variant.stock}
-                  onChange={(e) => onChange({ stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
-                  aria-label={fillWords(r.stockFor, { name })}
-                  className={`${cell} w-16 text-center`}
-                />
-                <button type="button" aria-label={fillWords(r.oneMore, { name })} onClick={() => onChange({ stock: variant.stock + 1 })} className="flex size-9 shrink-0 items-center justify-center rounded-pill border border-edge bg-card text-ink">
-                  +
-                </button>
-              </span>
-            )}
-          </td>
-        )}
-        {markets.map((market) => (
-          <td key={market.code} className={`py-2 pr-3 max-sm:order-4 max-sm:col-span-2 max-sm:p-0 ${shut}`}>
-            <span className="mb-1 block text-caption text-muted sm:hidden">{market.name}</span>
-            <input
-              inputMode="decimal"
-              value={variant.prices[market.code] ?? ""}
-              // A price typed over the rule's is the owner's own (D335 A.2), so the hint goes with the first key.
-              onChange={(e) =>
-                onChange({ prices: { ...variant.prices, [market.code]: e.target.value }, derivedIn: (variant.derivedIn ?? []).filter((code) => code !== market.code) })
-              }
-              aria-label={fillWords(r.priceFor, { market: market.name, name, currency: market.currency })}
-              placeholder={ruled.includes(market.code) ? r.byRulePlaceholder : "0,00"}
-              className={`${cell} w-28 max-sm:w-full`}
-            />
-            {variant.derivedIn?.includes(market.code) && <span className="mt-0.5 block text-xs text-muted">{r.byRule}</span>}
-            <VatLine typed={variant.prices[market.code] ?? ""} market={market} category={vatCategory} netPrices={netPrices} words={r} />
-          </td>
-        ))}
         <td className={`py-2 max-sm:order-3 max-sm:self-end max-sm:p-0 ${shut}`}>
           <label className="flex items-center gap-2 max-sm:min-h-10">
             <span className="text-caption text-ink-2 sm:hidden">{r.soldLabel}</span>

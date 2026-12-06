@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { homeEn } from "./admin-messages/home.en";
 import { homeNb } from "./admin-messages/home.nb";
-import { ATTENTION_KINDS, attentionFor, changeText, storeAttentionItems, totalSales, type StoreFigures } from "./control-center";
+import { ATTENTION_KINDS, attentionFor, changeText, storeAttentionItems, storeToOpen, totalSales, type StoreFigures } from "./control-center";
 import { demoWords, NO_DEMO, removalWords } from "./demo-content";
 import { workOverview } from "./work-overview";
 import { workEn } from "./admin-messages/work.en";
@@ -590,5 +590,18 @@ describe("one attention source (ecosystem plan E2.1, D713)", () => {
       action: "See the flow",
       urgent: true,
     });
+  });
+});
+
+describe("the control center of an owner with one store that is not open yet (D937)", () => {
+  it("leads to that store, whose Home is the way to opening it", () => {
+    expect(storeToOpen([{ slug: "kaffe", opened: false }], false)).toBe("kaffe");
+  });
+
+  it("stays the control center once the store is open, with more stores than one, or with a hosting or the platform to run", () => {
+    expect(storeToOpen([{ slug: "kaffe", opened: true }], false)).toBeNull();
+    expect(storeToOpen([{ slug: "kaffe", opened: false }, { slug: "te", opened: false }], false)).toBeNull();
+    expect(storeToOpen([{ slug: "kaffe", opened: false }], true)).toBeNull();
+    expect(storeToOpen([], false)).toBeNull();
   });
 });

@@ -216,8 +216,9 @@ const ADMIN_REACH = {
   medianBytes: 213_137,
   // 1,640,958 until D881 made the pages' Norwegian titles the menu's words (23 November 2026); the sandbox's editor (1,640,835) until
   // D916 loaded self sign-up only when a sandbox is kept (28 November 2026), then gave the builder's text words their own catalogues
-  // (an order's page 1,563,459 before, 1,395,917 after): the largest is now a store's home.
-  largest: { entry: "src/app/admin/(gated)/[store]/page.tsx", areas: 23, bytes: 1_543_892 },
+  // (an order's page 1,563,459 before, 1,395,917 after): the largest was then a store's home (1,543,892 in 23 areas), until it read the Dream
+  // Factory's status without the conductor (D937, 6 December 2026; 1,323,472 in 20): the largest is now the platform's page of one store.
+  largest: { entry: "src/app/admin/(gated)/platform/stores/[store]/page.tsx", areas: 22, bytes: 1_482_183 },
   platformHome: { areas: 18, bytes: 1_126_541 },
 };
 const AREAS_ROOM = 2;
@@ -235,9 +236,12 @@ const MEDIAN_BYTES_MAX = 900_000;
  * 0.83 MB in 15 areas. The builder's words for rich text, text styles and responsive editing then got catalogues of their own
  * (`builder-text.{en,nb}.ts`), so an order's page reads them without the whole builder (1.40 MB); the largest is a store's home, 1.54 MB in 23.
  * On 1 December (D925) the pages' Norwegian keywords that the page finder can never match (every word under four letters, which
- * `findPages()` leaves out) went, which made room for the inRiver page and its row on the Integrations list: 1 543 231 bytes.
+ * `findPages()` leaves out) went, which made room for the inRiver page and its row on the Integrations list: 1 543 231 bytes. On 6 December
+ * (D937) a store's home, which now shows the way to opening with the setup wizard's own step names, stopped loading the Dream Factory's
+ * conductor and the AI manager behind it for one status (`dream-run-status.ts`): 1.32 MB in 20 areas. The largest is the platform's page of
+ * one store, 1 482 183 bytes in 22.
  */
-const LARGEST_MAX = { areas: 23, bytes: 1_543_231 };
+const LARGEST_MAX = { areas: 22, bytes: 1_482_183 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

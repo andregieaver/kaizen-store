@@ -193,7 +193,8 @@ under *What the router fetches ahead*.
   pressed, and fades after `BEACON_FADES_AFTER` visits not pressed. A **hint** is a `GuideSlot name="hint"` in an empty page's `EmptyState` (`after`):
   part of the page, in no budget, gone once the page fills. "Later" twice and that kind stops (`LATER_STOPS_AFTER`). With no level chosen
   it is Balanced for `AUTO_QUIET_DAYS` and Quiet after. Never while the person types, holds unsaved work (`asker()` of the leave guard),
-  has just arrived, has another dialog open, or is where the frame draws no rail or a narrow one (the setup wizard, the workspace tools); a phone
+  has just arrived, has another dialog open, or is where the frame draws no rail or a narrow one (the setup wizard, the workspace tools) or on a
+  page that asks for quiet (`data-guide-quiet`: Home of a store not open yet, whose one job is the way to opening, D937); a phone
   gets hints only.
 - A level's places come from its menu as the frame draws it (`guidePlacesFromNav()`: each section's tab, sidebar prefixes and everyday
   pages), so a new section is a place with no change here; its line is in the `guide` area's `places` by the section's key, else the
@@ -257,9 +258,17 @@ under *What the router fetches ahead*.
   without scripts);
   platform admins approve at `/admin/platform`, which calls
   `commerce.approve_access_request()` (account + `clone_store()` + decision in
-  one transaction) and emails a sign-in link. Owners of a store that is not
-  open yet land in the setup wizard, `/admin/{store}/setup/{step}`; progress is
-  derived from data in `src/server/setup.ts`, never stored separately.
+  one transaction) and emails a sign-in link. The owner of a store that is not
+  open yet lands on its Home (D937), also from the control center's address when
+  it is their only store (`storeToOpen()`): Home shows the way to opening, the
+  setup wizard's own steps by their names with the first one not done marked
+  and one press into the wizard (`/admin/{store}/setup/{step}`), and nothing to
+  oversee; *Leave setup* comes back to it. Home never sends an owner into the
+  wizard (only a store the Dream Factory is building opens on its run). The
+  wizard's last step opens the store and then says so: the address, *View your
+  store*, *Go to Home*, and only what is left to do; Home's title then says the
+  store is open while its first-week steps run. Progress is derived from data
+  in `src/server/setup.ts`, never stored separately.
 
 ## `src/server/*.int.test.ts` are integration tests against a real database (`pnpm test:int`, after `scripts/db-setup.mjs --seed`); CI runs them
 

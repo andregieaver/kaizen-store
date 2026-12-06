@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -11,6 +12,7 @@ import { SetupFrame } from "@/components/admin/setup-frame";
 import { StoreDraftsSection } from "@/components/admin/store-drafts-section";
 import { AdminTextScope } from "@/components/admin/admin-text";
 import { StripeAccountPanel } from "@/components/admin/stripe-account-panel";
+import { ButtonLink } from "@/components/admin/ui";
 import { storeBase, storeHref } from "@/lib/paths";
 import { type Membership } from "@/server/auth";
 import { memberCan, requireMemberAny } from "@/server/permissions";
@@ -160,8 +162,9 @@ export default async function SetupStepPage({ params }: Props) {
       return (
         <SetupFrame
           {...frame}
-          title={w.launch.title}
-          intro={w.launch.intro}
+          // Once the store is open (D937) the step says so: the moment the owner worked towards, not the checklist before it.
+          title={member.store.setupCompletedAt ? (selling ? w.launch.openTitleStore : w.launch.openTitleWebsite) : w.launch.title}
+          intro={member.store.setupCompletedAt ? (selling ? w.launch.openIntroStore : w.launch.openIntroWebsite) : w.launch.intro}
         >
           <LaunchStep member={member} progress={progress} w={w} />
         </SetupFrame>
@@ -394,40 +397,66 @@ async function LaunchStep({ member, progress, w }: { member: Membership; progres
         ]
       : []),
   ];
-  return (
-    <div className="flex flex-col gap-5">
-      <ul className="flex flex-col gap-2 text-sm">
-        {items.map((item) => (
-          <li key={item.href} className="flex items-baseline gap-2">
-            <span aria-hidden="true">{item.done ? "✓" : "○"}</span>
-            <span className="flex-1">
-              <span className="sr-only">{item.done ? w.done : w.notDone}</span>
-              {item.label}
-              {!item.required && !item.done && <span className="text-muted">{w.launch.canWait}</span>}
+  const checklist = (list: typeof items) => (
+    <ul className="flex flex-col gap-2 text-sm">
+      {list.map((item) => (
+        <li key={item.href} className="flex items-baseline gap-2">
+          <span aria-hidden="true">{item.done ? "✓" : "○"}</span>
+          <span className="flex-1">
+            <span className="sr-only">{item.done ? w.done : w.notDone}</span>
+            {item.label}
+            {!item.required && !item.done && <span className="text-muted">{w.launch.canWait}</span>}
+          </span>
+          {!item.done && (
+            <Link href={`/admin/${store.slug}/setup/${item.href}`} className="underline">
+              {w.launch.finish}
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+  const address = storeHref(store.slug, storeBase(store.slug));
+  const left = items.filter((item) => !item.done);
+  // Open (D937): the address to share and the two places to go, then only what is left; the checklist of what is done has had its use.
+  if (store.setupCompletedAt) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div role="status" className="flex flex-col gap-4 rounded-card bg-brand-soft p-5 sm:p-6">
+          <p className="flex items-center gap-3">
+            <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-brand text-brand-ink">
+              <Check className="size-5" />
             </span>
-            {!item.done && (
-              <Link href={`/admin/${store.slug}/setup/${item.href}`} className="underline">
-                {w.launch.finish}
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
-      {store.setupCompletedAt ? (
-        <div role="status" className="flex flex-col gap-3 rounded-md border border-brand p-4 text-sm">
-          <p className="font-medium">
-            {selling ? w.launch.openStore : w.launch.openWebsite}
+            <span className="flex min-w-0 flex-col">
+              <span className="sr-only">{selling ? w.launch.openStore : w.launch.openWebsite}</span>
+              <span className="text-caption text-ink-2">{w.launch.address}</span>
+              <a href={address} target="_blank" rel="noreferrer" className="truncate text-body-strong text-ink underline underline-offset-2">
+                {address.replace(/^https?:\/\//, "")}
+              </a>
+            </span>
           </p>
-          <div className="flex flex-wrap gap-4">
-            <Link href={storeHref(store.slug, storeBase(store.slug))} className="underline">
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink kind="main" size="header" href={address} target="_blank" prefetch={false}>
               {w.launch.viewStore}
-            </Link>
-            <Link href={`/admin/${store.slug}`} className="underline">
+            </ButtonLink>
+            <ButtonLink kind="secondary" size="header" href={`/admin/${store.slug}`}>
               {w.launch.overview}
-            </Link>
+            </ButtonLink>
           </div>
         </div>
-      ) : (
+        {left.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h2 className="text-body-strong text-ink">{w.launch.stillToDo}</h2>
+            {checklist(left)}
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-5">
+      {checklist(items)}
+      {(
         <ActionForm action={openStoreAction.bind(null, store.slug)} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <SubmitButton disabled={!progress.readyToOpen}>{selling ? w.launch.openMyStore : w.launch.openMyWebsite}</SubmitButton>

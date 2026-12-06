@@ -87,6 +87,8 @@ export type StoreSummary = {
   workOn: boolean;
   /** The store's account has the Work extension (D748), whether or not the store uses Work. */
   workExtension: boolean;
+  /** The owner has opened it (`stores.setup_completed_at`): until then its Home is the way to opening, and the control center has nothing of it. */
+  opened: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -284,6 +286,7 @@ const MEMBERSHIP = z.object({
   slug: col.text,
   name: col.text,
   status: col.text,
+  opened: col.bool,
   starter: col.bool,
   sandbox: col.bool,
   workspace: col.bool,
@@ -307,7 +310,7 @@ const membershipRows = cache(
     typedRows(
       MEMBERSHIP,
       sql`
-        select s.id, s.slug, s.name, s.status, s.starter, s.sandbox, s.workspace,
+        select s.id, s.slug, s.name, s.status, s.setup_completed_at is not null as opened, s.starter, s.sandbox, s.workspace,
           exists (select 1 from commerce.store_starters st where st.store_id = s.id) as working_starter,
           s.time_zone, s.modules, commerce.extension_on(s.id, 'work') as work_extension, commerce.extension_on(s.id, 'support_desk') as support_extension,
           m.role::text as role, m.kind, m.role_id, r.permissions
@@ -338,6 +341,7 @@ export async function listStores(account: Account): Promise<StoreSummary[]> {
       role: m.role,
       workOn: m.modules.includes("work") && m.work_extension,
       workExtension: m.work_extension,
+      opened: m.opened,
     }));
 }
 
@@ -347,10 +351,10 @@ export async function listStores(account: Account): Promise<StoreSummary[]> {
  */
 export async function listWorkspaces(account: Pick<Account, "id">): Promise<StoreSummary[]> {
   const rows = await typedRows(
-    z.object({ slug: col.text, name: col.text, role: z.enum(["owner", "admin"]), work_on: col.bool, work_extension: col.bool }),
+    z.object({ slug: col.text, name: col.text, role: z.enum(["owner", "admin"]), work_on: col.bool, work_extension: col.bool, opened: col.bool }),
     sql`
       select s.slug, s.name, m.role, ('work' = any(s.modules) and commerce.extension_on(s.id, 'work')) as work_on,
-        commerce.extension_on(s.id, 'work') as work_extension
+        commerce.extension_on(s.id, 'work') as work_extension, s.setup_completed_at is not null as opened
       from commerce.store_members m
       join commerce.stores s on s.id = m.store_id and s.workspace and s.status <> 'closed'
       where m.account_id = ${account.id}::uuid and m.disabled_at is null
@@ -358,7 +362,7 @@ export async function listWorkspaces(account: Pick<Account, "id">): Promise<Stor
       order by (m.role = 'owner') desc, lower(s.name), s.slug
     `,
   );
-  return rows.map((row) => ({ slug: row.slug, name: row.name, role: row.role, workOn: row.work_on, workExtension: row.work_extension }));
+  return rows.map((row) => ({ slug: row.slug, name: row.name, role: row.role, workOn: row.work_on, workExtension: row.work_extension, opened: row.opened }));
 }
 
 /** Whether the signed-in person proved who they are in the last ten minutes (D171): asked before closing a store. The claim is the verified token's own. */

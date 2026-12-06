@@ -98,10 +98,13 @@ function menuSlot(): Element | null {
   return div;
 }
 
-/** Quiet where the frame draws no rail (a focus task: the setup wizard) or a narrow one (a workspace tool: an editor, the inbox). */
+/**
+ * Quiet where the frame draws no rail (a focus task: the setup wizard) or a narrow one (a workspace tool: an editor, the inbox), and on a
+ * page that asks for it (`data-guide-quiet`: the Home of a store not opened yet, whose one job is the way to opening, D937).
+ */
 function quietHere(): boolean {
   const rail = document.querySelector("[data-admin-rail]");
-  return !rail || rail.hasAttribute("data-collapsed");
+  return !rail || rail.hasAttribute("data-collapsed") || document.querySelector("[data-guide-quiet]") !== null;
 }
 
 /** The slots on the page now, followed as the page changes (a new screen, an empty page filled, the phone's menu drawn). */

@@ -35,7 +35,7 @@ import { storeHomeReads } from "@/server/admin-screens";
 import { KEEP_PARAM } from "@/lib/store-switch";
 import { keptPageFor } from "@/server/store-switch";
 import { demoContent } from "@/server/demo-content";
-import { latestDreamRun } from "@/server/dream-factory";
+import { latestDreamStatus } from "@/server/dream-run-status";
 import { platformModes } from "@/server/stripe";
 
 import { removeDemoContentAction } from "./demo-actions";
@@ -50,6 +50,8 @@ import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { HOME_WORDS } from "@/lib/admin-words/home";
 import { HOME_DRAFTS_WORDS } from "@/lib/admin-words/home-drafts";
 import { NOTIFICATIONS_WORDS } from "@/lib/admin-words/notifications";
+import { SETUP_WORDS } from "@/lib/admin-words/setup";
+import { firstOpenStep, setupStepsFor, type SetupStepId } from "@/lib/setup-steps";
 
 type Props = PageProps<"/admin/[store]">;
 
@@ -72,15 +74,16 @@ export default async function AdminOverview({ params, searchParams }: Props) {
   if (kept !== undefined) redirect(keptPageFor(current, kept) ?? `/admin/${store.slug}`);
   // A standalone account's workspace (D748 E7) has no store to set up: its Home is its extensions, the AI manager and Add to your account.
   if (store.workspace) return <WorkspaceHome store={store} owner={memberCan(current, "owner")} words={HOME_WORDS[adminLangOf(account.adminLocale)].workspace} now={new Date()} />;
-  // A new owner's first stop is the setup wizard.
-  // A store template (D175) is never opened, so its owners are not sent to the setup wizard.
-  if (!store.setupCompletedAt && !store.starter && memberCan(current, "owner")) {
-    // A store the Dream Factory is building (D409) opens on its run; any other on the setup wizard.
-    const dream = await latestDreamRun(store.id);
-    redirect(`/admin/${store.slug}/${dream && dream.status !== "stopped" ? "dream-factory" : "setup"}`);
+  const owner = memberCan(current, "owner");
+  // A store its owner has not opened yet (D937): Home is the way to opening it, and the wizard is one press from here, so *Leave setup*
+  // leads somewhere. A store template (D175) is never opened.
+  const opening = !store.setupCompletedAt && !store.starter && owner;
+  if (opening) {
+    // A store the Dream Factory is building (D409) opens on its run.
+    const dream = await latestDreamStatus(store.id);
+    if (dream && dream !== "stopped") redirect(`/admin/${store.slug}/dream-factory`);
   }
 
-  const owner = memberCan(current, "owner");
   const lang = adminLangOf(account.adminLocale);
   const locale = ADMIN_LANG_FACTS[lang].locale;
   const words = HOME_WORDS[lang];
@@ -414,46 +417,80 @@ export default async function AdminOverview({ params, searchParams }: Props) {
     </Suspense>
   );
 
-  const firstWeekPath = firstWeek && nextStep && (
-    // Guide's welcome points here as the store's to-do list (D909), as it points at the next step's card once the store is set up.
-    <section aria-labelledby="path-step" data-guide="todo" className={`${CARD_CLASS} flex flex-col gap-7 p-6 sm:p-7`}>
-      <ol className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(96px,100%),1fr))]">
-        {steps.map((step) => {
-          const current = step === nextStep;
-          return (
-            <li key={step.label} aria-current={current ? "step" : undefined} className="flex flex-col items-center gap-2.5 text-center">
-              <span
-                className={`flex size-12 items-center justify-center rounded-pill ${step.done ? "bg-brand text-brand-ink" : current ? "bg-inverse text-inverse-ink ring-6 ring-brand-soft" : "bg-sunken text-ink-2"}`}
-              >
-                {step.done ? <Check aria-hidden className="size-5" /> : <span className="text-body-strong">{steps.indexOf(step) + 1}</span>}
-              </span>
-              <span className={`text-caption ${current ? "font-medium text-ink" : "text-ink-2"}`}>
-                <span className="sr-only">{step.done ? h.done : h.toDo}</span>
-                {t.first.steps[step.key].short}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <div role="img" aria-label={fillWords(t.setupDone, { done: steps.length - remaining, total: steps.length })} className="relative -mt-3 h-1.5 rounded-pill bg-sunken">
-        <span style={{ width: `${Math.round(((steps.length - remaining) / steps.length) * 100)}%` }} className="absolute inset-y-0 left-0 rounded-pill bg-brand" />
-      </div>
-      <div className="flex flex-col gap-2.5 rounded-card bg-sunken p-6 sm:p-7">
-        <p className="text-eyebrow text-muted uppercase">{fillWords(t.first.stepOf, { n: steps.indexOf(nextStep) + 1, total: steps.length })}</p>
-        <h2 id="path-step" className="text-metric text-ink">
-          {t.first.steps[nextStep.key].title}
-        </h2>
-        <p className="max-w-xl text-body-lg text-ink-2">{t.first.steps[nextStep.key].text}</p>
-        <div className="mt-1.5 flex flex-wrap gap-2">
-          <AdminLink href={stepHref(nextStep)} className="inline-flex h-11 items-center gap-2 rounded-pill bg-brand px-5 text-body-strong text-brand-ink hover:bg-brand-hover">
-            {t.first.steps[nextStep.key].action} →
-          </AdminLink>
+  // The way to a goal as numbered steps with the one to do now (the first week's, and before it the way to opening, D937).
+  type PathStep = { key: string; short: string; done: boolean };
+  const pathOf = (list: PathStep[], at: number, now: { title: string; text: string; href: string; action: string }) => {
+    const doneCount = list.filter((step) => step.done).length;
+    return (
+      // Guide's welcome points here as the store's to-do list (D909), as it points at the next step's card once the store is set up.
+      <section aria-labelledby="path-step" data-guide="todo" className={`${CARD_CLASS} flex flex-col gap-7 p-6 sm:p-7`}>
+        <ol className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(96px,100%),1fr))]">
+          {list.map((step, i) => {
+            const current = i === at;
+            return (
+              <li key={step.key} aria-current={current ? "step" : undefined} className="flex flex-col items-center gap-2.5 text-center">
+                <span
+                  className={`flex size-12 items-center justify-center rounded-pill ${step.done ? "bg-brand text-brand-ink" : current ? "bg-inverse text-inverse-ink ring-6 ring-brand-soft" : "bg-sunken text-ink-2"}`}
+                >
+                  {step.done ? <Check aria-hidden className="size-5" /> : <span className="text-body-strong">{i + 1}</span>}
+                </span>
+                <span className={`text-caption ${current ? "font-medium text-ink" : "text-ink-2"}`}>
+                  <span className="sr-only">{step.done ? h.done : h.toDo}</span>
+                  {step.short}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <div role="img" aria-label={fillWords(t.setupDone, { done: doneCount, total: list.length })} className="relative -mt-3 h-1.5 rounded-pill bg-sunken">
+          <span style={{ width: `${Math.round((doneCount / list.length) * 100)}%` }} className="absolute inset-y-0 left-0 rounded-pill bg-brand" />
         </div>
-      </div>
-    </section>
-  );
+        <div className="flex flex-col gap-2.5 rounded-card bg-sunken p-6 sm:p-7">
+          <p className="text-eyebrow text-muted uppercase">{fillWords(t.first.stepOf, { n: at + 1, total: list.length })}</p>
+          <h2 id="path-step" className="text-metric text-ink">
+            {now.title}
+          </h2>
+          <p className="max-w-xl text-body-lg text-ink-2">{now.text}</p>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            <AdminLink href={now.href} className="inline-flex h-11 items-center gap-2 rounded-pill bg-brand px-5 text-body-strong text-brand-ink hover:bg-brand-hover">
+              {now.action} →
+            </AdminLink>
+          </div>
+        </div>
+      </section>
+    );
+  };
 
-  const afterCards = firstWeek && (
+  const firstWeekPath =
+    firstWeek &&
+    nextStep &&
+    pathOf(
+      steps.map((step) => ({ key: step.key, short: t.first.steps[step.key].short, done: step.done })),
+      steps.indexOf(nextStep),
+      { title: t.first.steps[nextStep.key].title, text: t.first.steps[nextStep.key].text, href: stepHref(nextStep), action: t.first.steps[nextStep.key].action },
+    );
+
+  // Before the store is open (D937): the wizard's own steps, the first one not done marked, and one press into the wizard where it resumes.
+  const wizard = opening ? setupStepsFor(store) : [];
+  const wizardNames = SETUP_WORDS[lang].steps;
+  const wizardAt = wizard.findIndex((step) => step.id === firstOpenStep(store, progress));
+  const wizardDone = (id: SetupStepId) => id !== "launch" && progress[id];
+  const openingPath =
+    opening &&
+    wizardAt >= 0 &&
+    pathOf(
+      wizard.map((step) => ({ key: step.id, short: step.id === "countries" && !selling ? wizardNames.countriesWebsite : wizardNames[step.id], done: wizardDone(step.id) })),
+      wizardAt,
+      {
+        title: wizard[wizardAt].id === "countries" && !selling ? wizardNames.countriesWebsite : wizardNames[wizard[wizardAt].id],
+        text: t.first.opening.steps[wizard[wizardAt].id],
+        href: `${base}/setup`,
+        // Started once the owner has answered something themselves; the country and the demo products came with the store.
+        action: progress.features || progress.details ? t.first.opening.continue : t.first.opening.start,
+      },
+    );
+
+  const afterCards = (firstWeek || (opening && selling)) && (
     <section aria-label={t.first.after.title} className="grid gap-4 sm:grid-cols-3">
       {(["buy", "hear", "money"] as const).map((key) => (
         <div key={key} className={`${CARD_CLASS} flex flex-col gap-2 p-5`}>
@@ -464,7 +501,7 @@ export default async function AdminOverview({ params, searchParams }: Props) {
     </section>
   );
 
-  const firstWeekAside = firstWeek && (
+  const firstWeekAside = (firstWeek || opening) && (
     <>
       {!store.starter && (
         <section aria-label={t.first.describe} className="flex flex-col gap-2.5 rounded-card bg-insight-soft p-5">
@@ -501,11 +538,15 @@ export default async function AdminOverview({ params, searchParams }: Props) {
   const [adminUse, incidents] = owner ? await Promise.all([adminSignalsFor(account.id), storeIncidents(store.id, now)]) : [null, []];
   const iw = STORE_INCIDENTS_WORDS[lang];
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "long", timeZone: store.timeZone });
+  // How the admin is used (D895 phase 3b), asked once: first on the page, but under the way to the first sale while that is the page's job, and
+  // not before the store is open (D937).
+  const adminUseAsk = adminUse?.eligible && adminUse.choice === null && !opening && (
+    <AdminUseChoice words={ADMIN_USE_WORDS[lang]} lang={lang} from={base} choice={null} />
+  );
   return (
-    <div className="flex flex-col gap-6">
-      {adminUse?.eligible && adminUse.choice === null && (
-        <AdminUseChoice words={ADMIN_USE_WORDS[lang]} lang={lang} from={base} choice={null} />
-      )}
+    // Before the store is open Guide keeps quiet here (D937): its welcome waits for the opened store's Home.
+    <div className="flex flex-col gap-6" data-guide-quiet={opening ? "" : undefined}>
+      {!firstWeek && adminUseAsk}
       {incidents.length > 0 && (
         <section aria-label={iw.title} className={`${CARD_CLASS} flex flex-col gap-2 p-5`}>
           <h2 className="text-body-strong text-ink">{iw.title}</h2>
@@ -530,9 +571,19 @@ export default async function AdminOverview({ params, searchParams }: Props) {
       )}
       <HomeHeader
         eyebrow={fillWords(t.eyebrow, { date: dateText })}
-        title={firstWeek ? (name ? fillWords(t.first.title, { name, store: store.name }) : fillWords(t.first.titlePlain, { store: store.name })) : greeting}
-        lead={firstWeek ? null : summary.lead}
-        rest={firstWeek ? t.first.text : summary.rest}
+        title={
+          opening
+            ? name
+              ? fillWords(t.first.title, { name, store: store.name })
+              : fillWords(t.first.titlePlain, { store: store.name })
+            : firstWeek
+              ? name
+                ? fillWords(t.first.openTitle, { name, store: store.name })
+                : fillWords(t.first.openTitlePlain, { store: store.name })
+              : greeting
+        }
+        lead={firstWeek || opening ? null : summary.lead}
+        rest={opening ? t.first.text : firstWeek ? t.first.openText : summary.rest}
         chips={
           <>
             {store.setupCompletedAt ? <DotChip tone="positive">{t.open}</DotChip> : <DotChip tone="warning">{h.notOpenYet}</DotChip>}
@@ -540,7 +591,7 @@ export default async function AdminOverview({ params, searchParams }: Props) {
           </>
         }
       />
-      {!store.setupCompletedAt && (
+      {!store.setupCompletedAt && !opening && (
         <p role="status" className="text-body text-muted">
           {h.notOpenText}
         </p>
@@ -558,8 +609,8 @@ export default async function AdminOverview({ params, searchParams }: Props) {
       <HomeColumns
         main={
           <>
-            <HomeSlot at={1}>{firstWeek ? firstWeekPath : store.setupCompletedAt ? nextUp : null}</HomeSlot>
-            <HomeSlot at={2}>{firstWeek ? afterCards : weekCard}</HomeSlot>
+            <HomeSlot at={1}>{opening ? openingPath : firstWeek ? firstWeekPath : store.setupCompletedAt ? nextUp : null}</HomeSlot>
+            <HomeSlot at={2}>{firstWeek || opening ? afterCards : weekCard}</HomeSlot>
             {/* Today's calls, meetings and tasks (S3, D468), the viewer's or the team's: read after the page is shown. */}
             <HomeSlot at={7}>
             {todayShown && (
@@ -602,14 +653,15 @@ export default async function AdminOverview({ params, searchParams }: Props) {
         }
         aside={
           <>
-            <HomeSlot at={5}>{firstWeek ? firstWeekAside : setupCard}</HomeSlot>
+            <HomeSlot at={5}>{firstWeek || opening ? firstWeekAside : setupCard}</HomeSlot>
             <HomeSlot at={3}>{!firstWeek && needsCard}</HomeSlot>
-            <HomeSlot at={6}>{!firstWeek && askCard}</HomeSlot>
+            <HomeSlot at={6}>{!firstWeek && !opening && askCard}</HomeSlot>
             <HomeSlot at={8} phone={false}>{!firstWeek && milestoneCard}</HomeSlot>
             <HomeSlot at={7}>{demoCard}</HomeSlot>
           </>
         }
       />
+      {firstWeek && adminUseAsk}
       {/* On a phone (D620) these have their places one press away: the Dream Factory under Website, the briefing under Settings, the view under More. */}
       <div className="flex flex-col gap-4 border-t border-line pt-4 empty:hidden max-sm:hidden">
         {/* An open store is changed with the Dream Factory too (D527): the owner says what to change, and nothing goes live before their press. */}
@@ -621,7 +673,7 @@ export default async function AdminOverview({ params, searchParams }: Props) {
           </p>
         )}
         {/* The briefing by email, offered once to an owner (D348): read after the page is shown. */}
-        {store.setupCompletedAt && selling && owner && (
+        {store.setupCompletedAt && selling && owner && !firstWeek && (
           <Suspense fallback={null}>
             <BriefingOffer storeId={store.id} lang={lang} turnOn={turnOnBriefingAction.bind(null, store.slug)} dismiss={dismissBriefingAction.bind(null, store.slug)} />
           </Suspense>
