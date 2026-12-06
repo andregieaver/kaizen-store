@@ -11,9 +11,9 @@
       "max": 11018343
     },
     "store": {
-      "route": "/s/[store]/[market]/(shop)/search/page",
-      "bytes": 11077742,
-      "max": 11520852
+      "route": "/s/[store]/[market]/(shop)/order/[orderId]/page",
+      "bytes": 7305583,
+      "max": 7597807
     },
     "pay": {
       "route": "/s/[store]/[market]/(shop)/cart/page",

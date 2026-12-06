@@ -326,7 +326,7 @@ if (!budgets) breaches.push("scripts/route-budget.json is missing: write it with
 else {
   for (const kind of KINDS) {
     const held = budgets.chunkBytes?.[kind];
-    if (held && largest[kind] && largest[kind].bytes > held.max) breaches.push(`${kind} chunk bytes: ${largest[kind].route} lists ${largest[kind].bytes} bytes, budget ${held.max}. Load the new module with import() where it is used (node scripts/route-load.mjs says what the entry reaches).`);
+    if (held && largest[kind] && largest[kind].bytes > held.max) breaches.push(`${kind} chunk bytes: ${largest[kind].route} lists ${largest[kind].bytes} bytes, budget ${held.max}. Take the import out of what this entry reaches: an import() does not, its chunks stay on this list (D944; node scripts/route-load.mjs says what the entry reaches by static imports).`);
   }
   // The manifest grows with every server action: room of 4 %, as the chunk bytes have.
   if (manifestNow.bytes > Math.ceil(budgets.manifest.bytes * ROOM)) breaches.push(`manifest bytes: ${manifestNow.bytes}, budget ${budgets.manifest.bytes}. Fewer server functions are exported to the browser; a new one is a deliberate step.`);
