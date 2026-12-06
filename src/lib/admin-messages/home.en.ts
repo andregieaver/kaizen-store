@@ -119,24 +119,6 @@ export const homeEn = {
       title: "Welcome, {name}. Let's open {store}.",
       titlePlain: "Let's open {store}.",
       text: "A few steps. Stop whenever you like: everything is saved, and this page picks up where you left off.",
-      /** The first week, once the store is open (D937): the same page, saying what it now is. */
-      openTitle: "{store} is open, {name}.",
-      openTitlePlain: "{store} is open.",
-      openText: "A few things are left before your first sale. Stop whenever you like: this page picks up where you left off.",
-      /** Before the store is open (D937): the setup wizard's steps as Home shows them, one line each, and the press into the wizard. */
-      opening: {
-        start: "Start setup",
-        continue: "Continue setup",
-        steps: {
-          features: "Say what you will sell. Kaizena Flow switches on what your store needs and keeps the rest out of your way.",
-          details: "Your company's name and address go on receipts and invoices.",
-          countries: "Choose where you sell. You can add countries later.",
-          bookings: "Add who or what can be booked.",
-          payments: "See how shoppers will pay. You can test the whole checkout right away.",
-          products: "Your store starts with demo products. Keep them while you look around, or add your own.",
-          launch: "What a store needs is in place. Open it when you are ready.",
-        },
-      },
       stepOf: "Step {n} of {total}",
       samples: "Your store came with sample products to look around with.",
       removeSamples: "Remove the samples",

@@ -35,7 +35,7 @@ import { storeHomeReads } from "@/server/admin-screens";
 import { KEEP_PARAM } from "@/lib/store-switch";
 import { keptPageFor } from "@/server/store-switch";
 import { demoContent } from "@/server/demo-content";
-import { latestDreamStatus } from "@/server/dream-run-status";
+import { latestDreamRun } from "@/server/dream-factory";
 import { platformModes } from "@/server/stripe";
 
 import { removeDemoContentAction } from "./demo-actions";
@@ -50,7 +50,6 @@ import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { HOME_WORDS } from "@/lib/admin-words/home";
 import { HOME_DRAFTS_WORDS } from "@/lib/admin-words/home-drafts";
 import { NOTIFICATIONS_WORDS } from "@/lib/admin-words/notifications";
-import { SETUP_WORDS } from "@/lib/admin-words/setup";
 import { firstOpenStep, setupStepsFor, type SetupStepId } from "@/lib/setup-steps";
 
 type Props = PageProps<"/admin/[store]">;
@@ -80,8 +79,8 @@ export default async function AdminOverview({ params, searchParams }: Props) {
   const opening = !store.setupCompletedAt && !store.starter && owner;
   if (opening) {
     // A store the Dream Factory is building (D409) opens on its run.
-    const dream = await latestDreamStatus(store.id);
-    if (dream && dream !== "stopped") redirect(`/admin/${store.slug}/dream-factory`);
+    const dream = await latestDreamRun(store.id);
+    if (dream && dream.status !== "stopped") redirect(`/admin/${store.slug}/dream-factory`);
   }
 
   const lang = adminLangOf(account.adminLocale);
@@ -470,12 +469,17 @@ export default async function AdminOverview({ params, searchParams }: Props) {
       { title: t.first.steps[nextStep.key].title, text: t.first.steps[nextStep.key].text, href: stepHref(nextStep), action: t.first.steps[nextStep.key].action },
     );
 
-  // Before the store is open (D937): the wizard's own steps, the first one not done marked, and one press into the wizard where it resumes.
+  // The setup wizard's words (D937): its steps' names, and what Home says on the way to opening and in the first week after. Loaded only
+  // then, so the Home of a store that is up and running reads no setup words (`admin-text-reach.scan.test.ts` counts what is imported at start).
+  const wizardWords = opening || firstWeek ? (await import("@/lib/admin-words/setup")).SETUP_WORDS[lang] : null;
+  // Before the store is open: the wizard's own steps, the first one not done marked, and one press into the wizard where it resumes.
   const wizard = opening ? setupStepsFor(store) : [];
-  const wizardNames = SETUP_WORDS[lang].steps;
+  const wizardNames = wizardWords?.steps;
   const wizardAt = wizard.findIndex((step) => step.id === firstOpenStep(store, progress));
   const wizardDone = (id: SetupStepId) => id !== "launch" && progress[id];
   const openingPath =
+    wizardWords &&
+    wizardNames &&
     opening &&
     wizardAt >= 0 &&
     pathOf(
@@ -483,10 +487,10 @@ export default async function AdminOverview({ params, searchParams }: Props) {
       wizardAt,
       {
         title: wizard[wizardAt].id === "countries" && !selling ? wizardNames.countriesWebsite : wizardNames[wizard[wizardAt].id],
-        text: t.first.opening.steps[wizard[wizardAt].id],
+        text: wizardWords.home.steps[wizard[wizardAt].id],
         href: `${base}/setup`,
         // Started once the owner has answered something themselves; the country and the demo products came with the store.
-        action: progress.features || progress.details ? t.first.opening.continue : t.first.opening.start,
+        action: progress.features || progress.details ? wizardWords.home.continue : wizardWords.home.start,
       },
     );
 
@@ -576,14 +580,14 @@ export default async function AdminOverview({ params, searchParams }: Props) {
             ? name
               ? fillWords(t.first.title, { name, store: store.name })
               : fillWords(t.first.titlePlain, { store: store.name })
-            : firstWeek
+            : firstWeek && wizardWords
               ? name
-                ? fillWords(t.first.openTitle, { name, store: store.name })
-                : fillWords(t.first.openTitlePlain, { store: store.name })
+                ? fillWords(wizardWords.home.openTitle, { name, store: store.name })
+                : fillWords(wizardWords.home.openTitlePlain, { store: store.name })
               : greeting
         }
         lead={firstWeek || opening ? null : summary.lead}
-        rest={opening ? t.first.text : firstWeek ? t.first.openText : summary.rest}
+        rest={opening ? t.first.text : firstWeek && wizardWords ? wizardWords.home.openText : summary.rest}
         chips={
           <>
             {store.setupCompletedAt ? <DotChip tone="positive">{t.open}</DotChip> : <DotChip tone="warning">{h.notOpenYet}</DotChip>}

@@ -152,6 +152,22 @@ export const setupNb: SetupMessages = {
     themeCharge:
       "Når butikken åpnes, belaster Kaizena Flow premiumtemaet {theme}: {price} ekskl. mva., én gang (på kortet til abonnementet ditt, ellers en faktura med forfall om 14 dager). Bytt til et gratis tema under Designinnstillinger først hvis du heller vil det.",
   },
+  home: {
+    start: "Start oppsettet",
+    continue: "Fortsett oppsettet",
+    steps: {
+      features: "Si hva du skal selge. Kaizena Flow slår på det butikken trenger og holder resten unna.",
+      details: "Firmanavnet og adressen står på kvitteringer og fakturaer.",
+      countries: "Velg hvor du selger. Du kan legge til land senere.",
+      bookings: "Legg inn hvem eller hva som kan bestilles.",
+      payments: "Se hvordan kundene betaler. Du kan teste hele kassen med en gang.",
+      products: "Butikken starter med demoprodukter. Behold dem mens du ser deg rundt, eller legg inn dine egne.",
+      launch: "Det en butikk trenger, er på plass. Åpne den når du er klar.",
+    },
+    openTitle: "{store} er åpen, {name}.",
+    openTitlePlain: "{store} er åpen.",
+    openText: "Noen få ting gjenstår før det første salget. Stopp når du vil: denne siden fortsetter der du slapp.",
+  },
   actions: {
     ownerOnly: "Bare en eier kan sette opp butikken.",
     opened: "Butikken din er åpen.",

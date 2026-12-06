@@ -8,7 +8,6 @@ vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTa
 
 const { passMembership } = await import("./auth");
 const { latestDreamRun, startDreamOver } = await import("./dream-factory");
-const { latestDreamStatus } = await import("./dream-run-status");
 
 /**
  * Start over (D421): in the same store, before it opens, the newest run is set aside, what it made is cleared (its pages and the redirects
@@ -51,11 +50,6 @@ describe("starting the Dream Factory over (D421)", () => {
     expect(await startDreamOver(member, "Too short")).toMatchObject({ ok: false });
     expect(await count(sql`select count(*)::int as n from commerce.pages where store_id = ${store.id}::uuid and type = 'page'`)).toBeGreaterThan(0);
     expect((await latestDreamRun(store.id))?.status).toBe("ready");
-  });
-
-  it("the status alone, as Home reads it, is the newest run's (D937); none for a store without a run", async () => {
-    expect(await latestDreamStatus(store.id)).toBe((await latestDreamRun(store.id))!.status);
-    expect(await latestDreamStatus("00000000-0000-4000-8000-000000000000")).toBeNull();
   });
 
   it("clears what the run made and starts a new run from the new description", async () => {

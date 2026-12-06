@@ -260,7 +260,7 @@ under *What the router fetches ahead*.
   `commerce.approve_access_request()` (account + `clone_store()` + decision in
   one transaction) and emails a sign-in link. The owner of a store that is not
   open yet lands on its Home (D937), also from the control center's address when
-  it is their only store (`storeToOpen()`): Home shows the way to opening, the
+  it is their only store: Home shows the way to opening, the
   setup wizard's own steps by their names with the first one not done marked
   and one press into the wizard (`/admin/{store}/setup/{step}`), and nothing to
   oversee; *Leave setup* comes back to it. Home never sends an owner into the

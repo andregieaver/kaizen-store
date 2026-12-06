@@ -153,6 +153,23 @@ export const setupEn = {
     themeCharge:
       "Opening charges your premium theme {theme}: {price} excl. VAT, once, by Kaizena Flow (by your plan's card, otherwise an invoice due in 14 days). Switch to a free theme on Design settings first if you would rather not.",
   },
+  /** What a store's Home says on the way to opening and once it is open (D937): the wizard's steps as Home shows them, one line each. */
+  home: {
+    start: "Start setup",
+    continue: "Continue setup",
+    steps: {
+      features: "Say what you will sell. Kaizena Flow switches on what your store needs and keeps the rest out of your way.",
+      details: "Your company's name and address go on receipts and invoices.",
+      countries: "Choose where you sell. You can add countries later.",
+      bookings: "Add who or what can be booked.",
+      payments: "See how shoppers will pay. You can test the whole checkout right away.",
+      products: "Your store starts with demo products. Keep them while you look around, or add your own.",
+      launch: "What a store needs is in place. Open it when you are ready.",
+    },
+    openTitle: "{store} is open, {name}.",
+    openTitlePlain: "{store} is open.",
+    openText: "A few things are left before your first sale. Stop whenever you like: this page picks up where you left off.",
+  },
   actions: {
     ownerOnly: "Only an owner can set up the store.",
     opened: "Your store is open.",

@@ -17,7 +17,6 @@ const setup = await import("./setup");
 const features = await import("./store-features");
 const starters = await import("./store-starters");
 const { createStoreForOwner } = await import("./platform");
-const { listStores } = await import("./auth");
 const { runOwnerTool, preflightOwnerTool, OwnerToolError } = await import("./owner-tools");
 const { featureApprovalDetails } = await import("./feature-tools");
 const { mcpToolsFor } = await import("./store-mcp");
@@ -168,11 +167,7 @@ describe("a website's setup (D178 step 6)", () => {
     const progress = await setup.getSetupProgress(ready.store);
     // Only its demo products and no live payments: a website opens without products or payments of its own.
     expect(progress).toMatchObject({ features: true, details: true, countries: true, payments: false, products: false, readyToOpen: true });
-    // The owner's list of stores says whether it is open (D937): until then the control center's address leads to the store's Home.
-    const listed = async () => (await listStores(store.account)).find((s) => s.slug === store.slug);
-    expect(await listed()).toMatchObject({ opened: false });
     expect(await setup.completeSetup(ready)).toEqual({ ok: true });
-    expect(await listed()).toMatchObject({ opened: true });
     expect((await one(sql`select setup_completed_at is not null as open, commerce.store_is_active(id) as active from commerce.stores where id = ${store.id}::uuid`))).toEqual({ open: true, active: true });
   });
 

@@ -556,12 +556,3 @@ export function changeText(current: number, prior: number, w: HomeMessages["comm
 
 /** An amount as the admin shows it, in a language's own number format (`ADMIN_LANG_FACTS[lang].locale`), English unless given. */
 export const money = (minor: number, currency: string, locale = "en") => formatMoney(minor, currency, locale);
-
-/**
- * The one store of an owner who has not opened it yet (D937): the control center has nothing to oversee, so its address leads to that
- * store's Home, which is the way to opening it. Null with more stores than one, an open one, or another place to run (`elsewhere`:
- * a hosting, the platform).
- */
-export function storeToOpen(stores: readonly { slug: string; opened: boolean }[], elsewhere: boolean): string | null {
-  return stores.length === 1 && !stores[0].opened && !elsewhere ? stores[0].slug : null;
-}

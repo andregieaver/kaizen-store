@@ -10,7 +10,7 @@ import { ButtonLink, Card, Chip, EmptyState, List, ListRow, PageHeader, RowAmoun
 import { adminDate } from "@/lib/admin-date";
 import { fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
-import { attentionFor, changeText, money, storeToOpen, totalSales } from "@/lib/control-center";
+import { attentionFor, changeText, money, totalSales } from "@/lib/control-center";
 import { isLegalReviewer } from "@/lib/platform-access";
 import { platformPath } from "@/lib/platform-lang";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
@@ -18,6 +18,7 @@ import { HOME_WORDS } from "@/lib/admin-words/home";
 import { requireAccount } from "@/server/auth";
 import { controlCenter } from "@/server/control-center";
 import { listHostings } from "@/server/hosts";
+import { getStore } from "@/server/stores";
 
 export const metadata: Metadata = { title: "Control center" };
 
@@ -67,8 +68,8 @@ export default async function ControlCenterPage() {
   }
 
   // One store, not opened yet (D937): there is nothing to oversee, so the way in is the store, whose Home is the way to opening it.
-  const toOpen = storeToOpen(stores, hostings.length > 0 || account.platformAdmin);
-  if (toOpen) redirect(`/admin/${toOpen}`);
+  const only = stores.length === 1 && hostings.length === 0 && !account.platformAdmin ? stores[0].slug : null;
+  if (only && !(await getStore(only))?.setupCompletedAt) redirect(`/admin/${only}`);
 
   const center = await controlCenter(account);
   const attention = attentionFor(center.stores, undefined, words.attention);
