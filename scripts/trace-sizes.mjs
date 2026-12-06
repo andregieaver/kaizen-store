@@ -58,6 +58,10 @@ const CARRIES = {
  * The taxonomy's files reach a function only through Turbopack's own trace of `src/server/product-taxonomy.ts`, which names each file
  * literally (bloat review step 2.23; next.config.ts has no include for them, since in Next 16.4 an exclude cannot take off what an include
  * adds). These routes read the taxonomy on purpose, so each trace must carry every file the reader opens, or the route fails with ENOENT.
+ * Each reaches the reader by its imports, which `trace-sizes.test.ts` holds: a trace also carries the files of a module behind any
+ * `import()` the route reaches, so carrying them proves nothing. The product feeds were named here and reach no reader: Google's category
+ * comes from the words kept on the product's row (`products.standard_shown`), and their trace carried the files only through a dead
+ * function's `import()` (D944).
  */
 export const TAXONOMY_FILES = ["structure.json", "names-en.json", "names-nb.json", "names-sv.json", "names-da.json"];
 export const TAXONOMY_ROUTES = {
@@ -70,7 +74,6 @@ export const TAXONOMY_ROUTES = {
   "app/admin/(gated)/[store]/products/import/page.js.nft.json": "the product import (Shopify's category paths)",
   "app/admin/(gated)/[store]/assistant/page.js.nft.json": "the AI manager (its product tools)",
   "app/api/admin/v1/[...path]/route.js.nft.json": "the admin API (its product tools)",
-  "app/api/feeds/[token]/[file]/route.js.nft.json": "the product feeds (Google's category)",
   "app/api/cron/cart-reminders/route.js.nft.json": "the dispatcher (imports and product upkeep)",
 };
 

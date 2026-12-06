@@ -54,10 +54,32 @@ async function loggedAbout(subjectId: string): Promise<string[]> {
   return rows.map((r) => String(r.event));
 }
 
+/**
+ * Waits until the log's horizon is past every event of this store. The log is read only below the oldest transaction still running, and
+ * this database is every test file's: while another file's transaction is open, a read holds back the events queued since it began, and
+ * a reader made then starts at that transaction, so it is later handed events queued before it was made (CI, 6 December 2026: "expected
+ * [product.updated] to deeply equal []"). Once past an event the horizon stays past it, so what follows reads as it would alone.
+ */
+async function settled(): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      const [row] = await db().execute<Row>(sql`
+        select not exists (
+          select 1 from commerce.events e
+           where e.store_id = ${store.storeId}::uuid and e.tx >= pg_snapshot_xmin(pg_current_snapshot())::text::bigint
+        ) as past
+      `);
+      expect(row.past).toBe(true);
+    },
+    { timeout: 30_000, interval: 25 },
+  );
+}
+
 describe("reading the log with a cursor (E3.1)", () => {
   it("starts a new reader at now, hands out events in order, a batch at a time, and holds them from a second runner", async () => {
     const reader = `test:order:${run}`;
     await queue("product.updated", randomUUID());
+    await settled();
     const first = await log.readEventsAfter(reader, { storeId: store.storeId });
     // From now: what came before is not this reader's.
     expect(first.events).toEqual([]);
@@ -65,6 +87,7 @@ describe("reading the log with a cursor (E3.1)", () => {
 
     const subjects = [randomUUID(), randomUUID(), randomUUID()];
     for (const subject of subjects) await queue("order.paid", subject);
+    await settled();
     const batch = await log.readEventsAfter(reader, { storeId: store.storeId, limit: 2 });
     expect(batch.events.map((e) => e.subjectId)).toEqual(subjects.slice(0, 2));
     expect(batch.events.every((e) => e.storeId === store.storeId && e.event === "order.paid")).toBe(true);
@@ -83,12 +106,14 @@ describe("reading the log with a cursor (E3.1)", () => {
 
   it("takes only the events asked for, and moves past the rest without reading them again", async () => {
     const reader = `test:filter:${run}`;
+    await settled();
     const start = await log.readEventsAfter(reader, { storeId: store.storeId });
     await log.advanceCursor(reader, start.lastId, start.claim!);
     const wanted = randomUUID();
     await queue("order.paid", randomUUID());
     await queue("deal.won", wanted);
     await queue("order.paid", randomUUID());
+    await settled();
     const batch = await log.readEventsAfter(reader, { storeId: store.storeId, events: ["deal.won"] });
     expect(batch.events.map((e) => [e.event, e.subjectId])).toEqual([["deal.won", wanted]]);
     await log.advanceCursor(reader, batch.lastId, batch.claim!);
@@ -103,6 +128,7 @@ describe("reading the log with a cursor (E3.1)", () => {
 
   it("never skips an event whose transaction commits after a later one's: a transaction still running holds the reader back", async () => {
     const reader = `test:commit-order:${run}`;
+    await settled();
     const start = await log.readEventsAfter(reader, { storeId: store.storeId });
     await log.advanceCursor(reader, start.lastId, start.claim!);
     const early = randomUUID();
@@ -120,6 +146,7 @@ describe("reading the log with a cursor (E3.1)", () => {
     } finally {
       slow.release();
     }
+    await settled();
     const both = await log.readEventsAfter(reader, { storeId: store.storeId });
     expect(both.events.map((e) => e.subjectId)).toEqual([early, late]);
     await log.advanceCursor(reader, both.lastId, both.claim!);
@@ -127,10 +154,12 @@ describe("reading the log with a cursor (E3.1)", () => {
 
   it("hands a batch again when its runner's claim ran out or its handler failed, and the late runner cannot move the cursor", async () => {
     const reader = `test:claims:${run}`;
+    await settled();
     const start = await log.readEventsAfter(reader, { storeId: store.storeId });
     await log.advanceCursor(reader, start.lastId, start.claim!);
     const subject = randomUUID();
     await queue("refund.created", subject);
+    await settled();
     const slow = await log.readEventsAfter(reader, { storeId: store.storeId });
     expect(slow.events.map((e) => e.subjectId)).toEqual([subject]);
     // Its claim runs out (the runner died, or took too long): the next runner takes the same events.

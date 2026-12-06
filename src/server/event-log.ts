@@ -47,8 +47,10 @@ function checkedConsumer(consumer: string): string {
 
 /** The reader's cursor, made where it starts when it has none. */
 async function ensureCursor(consumer: string, from: "now" | "start"): Promise<void> {
-  // From now: just before the oldest transaction still running, so every one that has finished is past and anything still running (and
-  // everything after) is read. Ids start at 1, so `(xmin, 0)` is before all of that transaction's events.
+  // From now: just before the oldest transaction still running, so every one older than it is past and anything still running (and
+  // everything after) is read; that takes in a transaction that began after it and has already finished, so a reader made while another
+  // transaction is open can be handed an event from a moment before it was made. Ids start at 1, so `(xmin, 0)` is before all of that
+  // transaction's events.
   await db().execute(sql`
     insert into commerce.event_cursors (consumer, last_tx, last_id)
     select ${consumer}, case when ${from} = 'start' then 0 else pg_snapshot_xmin(pg_current_snapshot())::text::bigint end, 0

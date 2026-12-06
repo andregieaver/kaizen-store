@@ -1,8 +1,9 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { reach } from "../../scripts/lib/import-walk.mjs";
 import { budgetsFrom, checkBudgets, missingTaxonomy, packageName, raised, summarise, TAXONOMY_FILES, TAXONOMY_ROUTES } from "../../scripts/trace-sizes.mjs";
 
 const MIB = 1048576;
@@ -80,5 +81,19 @@ describe("trace sizes (bloat review 1.8)", () => {
     const short = full.map((t, i) => (i === 0 ? { ...t, files: t.files.filter((f) => !f.file.endsWith("names-sv.json")) } : t));
     expect(missingTaxonomy(short)).toEqual([expect.stringContaining("lacks names-sv.json")]);
     expect(missingTaxonomy(full.slice(1)).join()).toContain("no trace at .next/server/app/s/[store]/[market]/(shop)/p/[handle]/page.js.nft.json");
+  });
+
+  // A trace carries the files of every module behind an import() the route reaches, used or not, so a route can pass the check above
+  // and read nothing: the product feeds did, through a dead function (D944). A route is named only while its imports reach the reader.
+  it("names only routes whose imports reach the taxonomy's reader (D944)", () => {
+    const src = path.join(process.cwd(), "src");
+    const reader = path.join(src, "server/product-taxonomy.ts");
+    const memo = new Map();
+    const without = Object.keys(TAXONOMY_ROUTES).filter((name) => {
+      const base = path.join(src, name.replace(/\.js\.nft\.json$/, ""));
+      const entry = [`${base}.tsx`, `${base}.ts`].find((file) => existsSync(file));
+      return !entry || !reach(src, entry, { memo }).has(reader);
+    });
+    expect(without).toEqual([]);
   });
 });
