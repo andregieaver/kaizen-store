@@ -110,6 +110,11 @@ describe("starting a sandbox (D457)", () => {
   });
 
   it("keeps a visitor to five an hour, and the platform to its cap a day", async () => {
+    // The budget counts by the hour of the database's clock, and the cap by its day: the six asks must fall in one hour. A run that began
+    // them at 16:59:59 (6 December 2026) had the hour turn between them, and the sixth was let in. So with little of the hour left, wait for the next.
+    const [clock] = await db().execute<Row>(sql`select extract(epoch from date_trunc('hour', now()) + interval '1 hour' - now())::float8 as left`);
+    const left = Number(clock?.left ?? 3600);
+    if (left < 15) await new Promise((resolve) => setTimeout(resolve, (left + 0.5) * 1000));
     const visitor = `budget-${RUN}`;
     for (let i = 0; i < 5; i++) expect((await sandbox.startSandbox(visitor)).ok).toBe(true);
     expect(await sandbox.startSandbox(visitor)).toEqual({ ok: false, problem: "busy" });
@@ -117,7 +122,7 @@ describe("starting a sandbox (D457)", () => {
     await setSwitch(true, today);
     expect(await sandbox.startSandbox(`cap-${RUN}`)).toEqual({ ok: false, problem: "full" });
     await setSwitch(true, 10000);
-  });
+  }, 60_000);
 });
 
 describe("the pass", () => {
