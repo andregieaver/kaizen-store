@@ -218,6 +218,36 @@ describe("the orders list", () => {
     expect(none.html).toContain('href="/admin/shop/orders/drafts/new"');
   });
 
+  it("leads a store with no order at all to its next real step, without a full list's tools (D941)", () => {
+    const first = { checkout: true, test: true, storefront: "/s/shop" };
+    // Checkout on with test payments: the step is an order of the owner's own, in the store.
+    const test = draw({ rows: [], count: 0, first });
+    expect(test.text).toContain("No orders yet");
+    expect(test.text).toContain("Place a test order");
+    expect(test.text).toContain("4242 4242 4242 4242");
+    expect(test.html).toMatch(/<a href="\/s\/shop" target="_blank"/);
+    expect(test.html).not.toContain('href="/admin/shop/orders/drafts/new"');
+    // None of a full list's tools: no saved views, no filter form, no count of nothing.
+    expect(test.text).not.toContain("Save this list as a view");
+    expect(test.html).not.toContain("<form");
+    expect(test.text).not.toMatch(/\b0 orders\b/);
+    // Checkout off: switching it on comes first. Real payments: a draft order, as before.
+    const off = draw({ rows: [], count: 0, first: { ...first, checkout: false } });
+    expect(off.text).toContain("checkout is switched off");
+    expect(off.html).toContain('href="/admin/shop/settings/payments"');
+    expect(off.text).not.toContain("Place a test order");
+    const live = draw({ rows: [], count: 0, first: { ...first, test: false } });
+    expect(live.html).toContain('href="/admin/shop/orders/drafts/new"');
+    expect(live.text).not.toContain("Place a test order");
+    // A store with orders whose list is filtered to nothing keeps its tools and says nothing matches.
+    const filtered = draw({ rows: [], count: 0, first }, "pay=refunded");
+    expect(filtered.text).toContain("No order matches these filters");
+    expect(filtered.text).not.toContain("Place a test order");
+    expect(filtered.html).toContain("<form");
+    // And one that has had an order (`first` null) is the list as it was.
+    expect(draw({ rows: [], count: 0, first: null }).html).toContain("<form");
+  });
+
   it("tells when a saved view no longer applies fully and when a search was cut", () => {
     const id = "22222222-2222-4222-8222-222222222222";
     const { text } = draw({ openView: { id, title: "Old" }, ignoredInView: true, truncatedSearch: true, views: [{ id, title: "Old" }] });

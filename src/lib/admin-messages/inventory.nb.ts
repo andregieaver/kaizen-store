@@ -97,6 +97,7 @@ export const inventoryNb: InventoryMessages = {
     negative: "Under null",
   },
   states: {
+    demo: "Demo",
     negative: "Under null",
     backorder: "På restordre",
     out: "Utsolgt",
@@ -104,6 +105,7 @@ export const inventoryNb: InventoryMessages = {
     owed: "Skyldt",
   },
   stateHelp: {
+    demo: "Et av demoproduktene butikken kom med. Det gir ingen lagervarsler.",
     negative: "Det er solgt mer enn det var på lager. Ta imot varer eller tell dem for å få tallet tilbake til null eller over.",
     backorder: "Det er ingenting igjen å selge nå, og varianten selges videre med en oppgitt leveringstid.",
     out: "Det er ingenting igjen å selge nå, og varianten slutter å selge ved null.",

@@ -1,6 +1,6 @@
 ---
 title: Legg inn ditt første produkt
-summary: Skriv tittel og beskrivelse, legg til et bilde og en pris, og publiser produktet.
+summary: Legg inn ditt første produkt med fire felt, og skriv beskrivelse, legg til bilder og publiser flere i den fulle redigeringen.
 track: owners
 section: getting-started
 kind: tutorial
@@ -9,14 +9,32 @@ features: []
 plans: []
 admin: /admin/{store}/products/new
 order: 20
-checked: 2026-11-03
-sources: [D178, D429, D431]
+checked: 2026-12-06
+sources: [D178, D429, D431, D941]
 ---
 
-## Start et produkt
+## Ditt første produkt: fire felt
 
-Åpne **Produkter** i menyen og trykk **Legg til produkt**. Et nytt produkt starter som utkast: kundene ser det ikke før du publiserer det,
-så du kan lagre så ofte du vil underveis.
+Åpne **Produkter** i menyen og trykk **Legg til produkt**. Så lenge butikken ikke har et eget produkt, blir du spurt om fire ting:
+
+1. **Navn.** Produktets nettadresse og varenummer lages av navnet.
+2. **Bilde.** Velg ett; det gjøres mindre i nettleseren og lastes opp med en gang.
+3. **Pris.** Én for hvert land du selger i, med mva. Bare den første må fylles inn.
+4. **Hvor mange du har.**
+
+Trykk **Lagre produktet**. Produktet legges ut for salg med en gang når det har et bilde og en pris og opplysningene om virksomheten
+din er fylt inn (kundene får se hvem som lager det du selger, og det er virksomheten din om du ikke sier noe annet). Mangler noe,
+lagres det som utkast, og du får vite hva, med veien dit. Ingenting du har skrevet, går tapt.
+
+La haken **Fjern demoproduktene når dette er til salgs** stå, så tas demoproduktene butikken kom med, ut når ditt eget er til salgs.
+Til du fjerner eller endrer dem, er de merket *Demo* og gir ingen lagervarsler.
+
+De samme fire feltene er steget **Produkter** i oppsettet av butikken.
+
+## Den fulle redigeringen
+
+**Alle innstillingene** under de fire feltene åpner den fulle redigeringen, og det gjør også **Legg til produkt** når du har et eget
+produkt. Et nytt produkt starter der som utkast: kundene ser det ikke før du publiserer det, så du kan lagre så ofte du vil underveis.
 
 ## Hva du fyller inn
 

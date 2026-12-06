@@ -223,6 +223,15 @@ export function storeHref(storeSlug: string, path: string): string {
   return `${storeOrigin(storeSlug) ?? ""}${path}` || "/";
 }
 
+/**
+ * The store as someone on its staff opens it from the admin (D941): the page asked for (its front door when none is), or, while the
+ * store is private (D339, as a store is until it opens), *Preview the store*, which lets the member in first and lands on the front door.
+ */
+export function staffStoreHref(store: { slug: string; privateMode: boolean }, page?: string): string {
+  if (store.privateMode) return `/api/private/preview?store=${encodeURIComponent(store.slug)}`;
+  return page ?? storeHref(store.slug, storeBase(store.slug));
+}
+
 /** Every origin the store answers on in this deployment: its host on the store domain and its own domains (P7, P8). */
 export function storeOrigins(storeSlug: string): string[] {
   const domain = storeDomain();

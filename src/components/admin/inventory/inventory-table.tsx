@@ -253,7 +253,7 @@ export function InventoryTable({
                   .filter((s) => s !== "owed")
                   .slice(0, 1)
                   .map((s) => (
-                    <span key={s} title={t.stateHelp[s]} className={`inline-flex h-6 items-center rounded-pill px-2.5 text-chip ${s === "out" || s === "negative" ? "bg-danger-soft text-danger-text" : "bg-warning-soft text-warning-text"}`}>
+                    <span key={s} title={t.stateHelp[s]} className={`inline-flex h-6 items-center rounded-pill px-2.5 text-chip ${s === "demo" ? "bg-neutral-soft text-neutral-text" : s === "out" || s === "negative" ? "bg-danger-soft text-danger-text" : "bg-warning-soft text-warning-text"}`}>
                       {t.states[s]}
                     </span>
                   ))}

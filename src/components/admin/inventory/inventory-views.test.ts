@@ -42,6 +42,7 @@ const row = (over: Partial<InventoryRow> = {}): InventoryRow => ({
   handle: "cup",
   title: "Cup",
   productStatus: "active",
+  demo: false,
   options: { Colour: "Red" },
   sku: "CUP-RED",
   onHand: 12,

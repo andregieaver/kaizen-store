@@ -8,7 +8,7 @@ import { featuresForAnswers, targetFeatures, type OnboardingAnswers } from "@/li
 import { featureOn } from "@/lib/store-features";
 
 import { audit, type Membership } from "./auth";
-import { isDemoProduct } from "./demo-content";
+import { isDemoProduct, isUntouchedDemo } from "./demo-content";
 import { openToEveryone } from "./private-mode";
 import { refreshTag } from "./refresh";
 import { setFeatures, type SetFeaturesResult } from "./store-features";
@@ -46,7 +46,8 @@ export type SetupProgress = {
   trialOver: boolean;
   /** Everything the store needs before it can open. */
   readyToOpen: boolean;
-  counts: { demoProducts: number; ownProducts: number; staff: number; units: number };
+  /** `untouchedDemo` (D941): the products the admin labels *Demo*, known to be as the store got them (`isUntouchedDemo()`), on sale or not. */
+  counts: { demoProducts: number; ownProducts: number; untouchedDemo: number; staff: number; units: number };
 };
 
 /**
@@ -58,7 +59,8 @@ export async function getSetupProgress(store: Store): Promise<SetupProgress> {
     db().execute<Row>(sql`
       select
         count(*) filter (where ${isDemoProduct(sql`p`)} and p.status = 'active')::int as demo,
-        count(*) filter (where not ${isDemoProduct(sql`p`)} and p.status <> 'archived')::int as own
+        count(*) filter (where not ${isDemoProduct(sql`p`)} and p.status <> 'archived')::int as own,
+        count(*) filter (where ${isUntouchedDemo(sql`p`)} and p.status <> 'archived')::int as untouched
       from commerce.products p where p.store_id = ${store.id}::uuid
     `),
     getPaymentSettings(store),
@@ -99,7 +101,7 @@ export async function getSetupProgress(store: Store): Promise<SetupProgress> {
     plan: store.house || Boolean(planRow?.on_plan),
     trialOver: Boolean(planRow?.trial_over) && !planRow?.on_plan,
     readyToOpen: details && countries,
-    counts: { demoProducts, ownProducts, staff: Number(facts?.staff ?? 0), units: Number(facts?.units ?? 0) },
+    counts: { demoProducts, ownProducts, untouchedDemo: Number(counts?.untouched ?? 0), staff: Number(facts?.staff ?? 0), units: Number(facts?.units ?? 0) },
   };
 }
 
@@ -184,11 +186,14 @@ export const INTERNATIONAL_HOUSE = "Kaizena Flow's own store bills businesses th
 /** Why the international market cannot be a store's only one (D926). */
 export const INTERNATIONAL_ALONE = "International sells beside a country: choose the country your store is in too.";
 
-/** Takes the demo products out of the store (archived, never deleted). */
-export async function archiveDemoProducts({ account, store }: Membership): Promise<number> {
+/**
+ * Takes the demo products out of the store (archived, never deleted): those the wizard counts, or with `untouched` only those known to be
+ * as the store got them (D941: the ones labelled *Demo*, so the Products page's step takes out what it shows and nothing the owner changed).
+ */
+export async function archiveDemoProducts({ account, store }: Membership, untouched = false): Promise<number> {
   const rows = await db().execute<Row>(sql`
     update commerce.products p set status = 'archived', updated_at = now()
-    where p.store_id = ${store.id}::uuid and ${isDemoProduct(sql`p`)} and p.status <> 'archived'
+    where p.store_id = ${store.id}::uuid and ${untouched ? isUntouchedDemo(sql`p`) : isDemoProduct(sql`p`)} and p.status <> 'archived'
     returning handle
   `);
   await audit(account.id, store.id, "products.demo_archived", { count: rows.length });

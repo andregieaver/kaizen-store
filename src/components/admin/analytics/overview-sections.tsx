@@ -17,7 +17,7 @@ import { KpiCard, type KpiCardProps } from "./kpi-card";
 import { AnalyticsSection, ChartCard, Note } from "./section";
 import { dayText, factorRows, forecastLines, formatTimes, metricWriter, moneyLines, moneySignals, moneyWriter, noSales, ordersForecastLine, periodTargetLines, targetLines, type OverviewDiagnosis, type OverviewForecast, type OverviewTarget } from "./overview-text";
 import { isSumMetric } from "@/lib/analytics-targets";
-import { ButtonLink, CARD_CLASS, EmptyState } from "@/components/admin/ui";
+import { ButtonLink, buttonClass, CARD_CLASS, EmptyState } from "@/components/admin/ui";
 
 /**
  * The Overview's sections (D152): each one is drawn from the plain props it is handed and nothing else (no data access), so it can be
@@ -188,6 +188,8 @@ export function AnswerSection({ frame, data, visitCounting, pick }: { frame: Ove
   }
 
   // ---- the cards ----
+  // Nothing sold in this period or the one before (D941): there is nothing to compare, so a card says its figure alone, not "0.0 %".
+  const nothingYet = !sales && noSales(data.previous);
   const cardWords = (card: KpiCardDef) => words.kpi.cards[card.id] ?? { label: card.label, help: card.help, missing: card.missingText ?? "" };
   const visitsText = (card: KpiCardDef, fallback: string): { text: string; action?: { label: string; href: string } } => {
     if (visitCounting) return { text: w.noVisits };
@@ -221,7 +223,7 @@ export function AnswerSection({ frame, data, visitCounting, pick }: { frame: Ove
       ...base0,
       value: formatKpi(card, value, currency, locale),
       href: drillTo(frame, `/analytics/${card.page}`),
-      ...(compare === "none" ? {} : { deltaPrevious: delta(data.previous, false), deltaLastYear: delta(data.lastYear, true) }),
+      ...(compare === "none" || nothingYet ? {} : { deltaPrevious: delta(data.previous, false), deltaLastYear: delta(data.lastYear, true) }),
       ...(series.length >= 2 ? { series } : {}),
       ...(hint ? { hint } : {}),
     };
@@ -375,11 +377,24 @@ export function SalesPerDaySection({ frame, data }: { frame: OverviewFrame; data
 }
 
 /** Round 3 (D603): what is not set up, said once, each with its one button: product costs (profit, margin) and visit counting (visitors, conversion, channels). */
-export function SeeMoreSection({ frame, data, visitCounting }: { frame: OverviewFrame; data: OverviewHead; visitCounting: boolean }) {
+export function SeeMoreSection({
+  frame,
+  data,
+  visitCounting,
+  testStore = null,
+}: {
+  frame: OverviewFrame;
+  data: OverviewHead;
+  visitCounting: boolean;
+  /** The store's address while its payments are test payments and checkout is on (D941): a test order is then the first step offered. */
+  testStore?: string | null;
+}) {
   const w = analyticsWords().overview.seeMore;
-  const { costsMissing } = moneySignals(data);
+  const { sales, costsMissing } = moneySignals(data);
   const settingsHref = `${frame.base}/analytics/settings`;
-  const steps = [
+  const steps: { key: string; title: string; body: string; button: string; store?: string }[] = [
+    // Nothing sold in this period or the one before, and buying is free: the next real step is an order of the owner's own.
+    ...(testStore && !sales && noSales(data.previous) ? [{ key: "test", title: w.test, body: w.testBody, button: w.testButton, store: testStore }] : []),
     ...(costsMissing ? [{ key: "costs", title: w.costs, body: w.costsBody, button: w.costsButton }] : []),
     ...(!visitCounting ? [{ key: "visits", title: w.visits, body: w.visitsBody, button: w.visitsButton }] : []),
   ];
@@ -389,7 +404,7 @@ export function SeeMoreSection({ frame, data, visitCounting }: { frame: Overview
   return (
     <div className="max-sm:overflow-hidden max-sm:rounded-panel">
     <PhoneRow flat last title={w.title} sub={steps.map((step) => step.title).join(" · ")} change={p.start} done={p.close}>
-    <section aria-labelledby="overview-see-more" className="flex flex-col gap-4 rounded-panel bg-insight-soft p-5 lg:mt-14">
+    <section aria-labelledby="overview-see-more" className={`flex flex-col gap-4 rounded-panel bg-insight-soft p-5 ${sales ? "lg:mt-14" : ""}`}>
       <h2 id="overview-see-more" className="text-title text-ink">
         {w.title}
       </h2>
@@ -398,7 +413,11 @@ export function SeeMoreSection({ frame, data, visitCounting }: { frame: Overview
           <div key={step.key} className="flex flex-col gap-1.5">
             <span className="text-body text-ink">{step.title}</span>
             <span className="text-caption text-ink-2">{step.body}</span>
-            {frame.isOwner ? (
+            {step.store ? (
+              <a href={step.store} target="_blank" rel="noreferrer" className={`${buttonClass("strong")} mt-1 self-start`}>
+                {step.button} ↗
+              </a>
+            ) : frame.isOwner ? (
               <Link href={settingsHref} className="mt-1 inline-flex h-9 items-center self-start rounded-pill bg-card px-3.5 text-caption font-medium text-ink hover:bg-sunken">
                 {step.button}
               </Link>

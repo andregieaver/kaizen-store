@@ -113,6 +113,8 @@ export const setupNb: SetupMessages = {
     title: "Produkter",
     intro:
       "Butikken din starter med demoprodukter, så du kan se hvordan den ser ut og virker. Behold dem mens du prøver deg fram, eller fjern dem nå.",
+    introFirst: "Legg til det første du selger: et navn, et bilde, en pris og hvor mange du har. Alt annet kan vente.",
+    demoTitle: "Demoproduktene",
     none: "Butikken din har ingen produkter.",
     draft: "Utkast",
     published: "Publisert",

@@ -18,6 +18,7 @@ import { limitsReachedCount } from "./usage";
 import { usageRows } from "./ai-usage";
 import { queueCounts, queueFiguresOf } from "./attention";
 import type { Account } from "./auth";
+import { isUntouchedDemo } from "./demo-content";
 import { pgUuidArray } from "./pg-arrays";
 import { col, typedRows } from "./typed-rows";
 import { OWED_LINE, OWED_UNITS } from "./analytics-sql";
@@ -184,7 +185,8 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
     // Stock (D172, docs/analytics.md "On hand", "Warning level"): the sum over ACTIVE locations only (a deactivated one is not for sale), a
     // variant out is one that cannot be sold (`deny` at zero or below), a variant at or below its own warning level is a `low` row of
     // `stock_alerts`, the fixed "3 or fewer" is for variants with no level of their own that still have some (a variant that is gone is out, not low). Draft products count for the warning level, as on the
-    // Inventory page's own count (`inventoryCounts().low`); the other two read active products, as before.
+    // Inventory page's own count (`inventoryCounts().low`); the other two read active products, as before. A demo product (D941) counts in none:
+    // it shows the store and is not to be restocked, here as on the Inventory and Products pages.
     productIds.length === 0 ? none<Row>() : db().execute<Row>(sql`
       select x.store_id,
         count(*) filter (where x.product_status = 'active' and x.threshold is null and x.stock > 0 and x.stock <= ${LOW_STOCK_AT})::int as low,
@@ -196,6 +198,7 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
         from commerce.product_variants v
         -- A bundle keeps no stock of its own (D322): its components are counted.
         join commerce.products p on p.store_id = v.store_id and p.id = v.product_id and p.status in ('active', 'draft') and p.kind <> 'bundle'
+          and not ${isUntouchedDemo(sql`p`)}
         left join commerce.inventory_levels l on l.store_id = v.store_id and l.variant_id = v.id
         left join commerce.inventory_locations loc on loc.store_id = l.store_id and loc.id = l.location_id
         left join commerce.stock_alerts a on a.store_id = v.store_id and a.variant_id = v.id

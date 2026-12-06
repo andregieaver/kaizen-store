@@ -11,6 +11,7 @@ import { FINANCE_STATEMENT_EN } from "@/lib/finance-statement-labels";
 
 import { getAnalyticsSettings } from "./analytics-settings";
 import { periodTotals } from "./analytics-totals";
+import { isUntouchedDemo } from "./demo-content";
 import { PHYSICAL_SQL } from "./order-list-sql";
 import type { Store } from "./stores";
 
@@ -69,7 +70,10 @@ export async function staffSummaryFigures(store: Store, period: { from: string; 
         (select count(*)::int from commerce.orders o
           where o.store_id = ${store.id}::uuid and o.copied_from is null and o.archived_at is null
             and o.status = 'paid' and ${PHYSICAL_SQL} and o.delivery_method = 'ship') as to_send,
-        (select count(*)::int from commerce.stock_alerts a where a.store_id = ${store.id}::uuid and a.state = 'low') as low_stock,
+        (select count(*)::int from commerce.stock_alerts a
+          join commerce.product_variants v on v.store_id = a.store_id and v.id = a.variant_id
+          join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
+          where a.store_id = ${store.id}::uuid and a.state = 'low' and not ${isUntouchedDemo(sql`p`)}) as low_stock,
         (select case when commerce.extension_on(d.store_id, 'support_desk') then d.mode else 'off' end from commerce.support_settings d where d.store_id = ${store.id}::uuid) as desk_mode,
         (select count(*)::int from commerce.support_conversations c
           where c.store_id = ${store.id}::uuid and c.status = 'open' and c.handler = 'queue') as support_waiting

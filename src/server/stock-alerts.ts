@@ -14,6 +14,7 @@ import { siteUrl } from "@/lib/site";
 import { ALERT_KEYS } from "@/lib/staff-alerts";
 import { lowStockKey, lowStockLines, type PendingCrossing } from "@/lib/stock-alerts";
 
+import { isUntouchedDemo } from "./demo-content";
 import { sendEmail, type SendOutcome } from "./email";
 import { log } from "./log";
 import { emailFooter, storeById } from "./shopper-emails";
@@ -60,6 +61,8 @@ async function pendingCrossings(): Promise<Pending[]> {
     left join lateral (select title from commerce.product_translations where product_id = p.id order by locale limit 1) tf on true
     where a.state = 'low' and ${UNTOLD_SQL} and a.crossed_at is not null and v.active and v.low_stock_threshold is not null
       and commerce.store_is_active(a.store_id) and commerce.feature_on(a.store_id, 'shop')
+      -- A demo product (D941) raises no stock warning: not here, and not on Home or the Inventory page.
+      and not ${isUntouchedDemo(sql`p`)}
     order by a.store_id, a.crossed_at, a.variant_id
   `);
   return rows.map((r) => ({

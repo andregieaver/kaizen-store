@@ -152,19 +152,24 @@ export async function variantPictures(storeId: string, variantIds: string[]): Pr
   return Object.fromEntries(rows.map((r) => [r.id, r.picture]));
 }
 
-const SEND_COUNT_ROW = z.object({ n: col.int, oldest: col.timestampOrNull, first: z.string().nullable() });
+const SEND_COUNT_ROW = z.object({ n: col.int, oldest: col.timestampOrNull, first: z.string().nullable(), any_order: col.bool });
 
-/** How many orders wait to be sent, when the oldest was placed and which it is: the orders list's header and its default view (round 2, D597). */
-export async function toSendSummary(storeId: string): Promise<{ count: number; oldest: string | null; firstId: string | null }> {
+/**
+ * How many orders wait to be sent, when the oldest was placed and which it is: the orders list's header and its default view (round 2, D597).
+ * `anyOrder` is whether the store has had an order at all, in any state past an unfinished checkout (D941): the list's empty state offers a
+ * test order until it has. Asked in the same statement, so the page runs no more of them.
+ */
+export async function toSendSummary(storeId: string): Promise<{ count: number; oldest: string | null; firstId: string | null; anyOrder: boolean }> {
   const row = await typedRow(SEND_COUNT_ROW, sql`
     select count(*)::int as n, min(o.placed_at) as oldest,
-           (array_agg(o.id::text order by o.placed_at))[1] as first
+           (array_agg(o.id::text order by o.placed_at))[1] as first,
+           exists (select 1 from commerce.orders x where x.store_id = ${storeId}::uuid and x.status <> 'pending_payment') as any_order
     from commerce.orders o
     where o.store_id = ${storeId}::uuid and (o.status = 'paid' or (o.status = 'authorized' and o.capture_mode = 'when_sent')) and o.copied_from is null and o.delivery_method = 'ship'
       and o.archived_at is null
       and exists (select 1 from commerce.order_lines l where l.store_id = o.store_id and l.order_id = o.id and l.delivery = 'physical')
   `);
-  return { count: row?.n ?? 0, oldest: row?.oldest ?? null, firstId: row?.first ?? null };
+  return { count: row?.n ?? 0, oldest: row?.oldest ?? null, firstId: row?.first ?? null, anyOrder: row?.any_order ?? true };
 }
 
 const TEAM_ROW = z.object({ n: col.int });

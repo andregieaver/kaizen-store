@@ -48,7 +48,8 @@ const BUDGETS: Record<string, number> = {
   // about 4 % of room, rounded up to 10,000. Lowered from the 10 November budgets below, never raised.
   "": 810_000,
   "/products": 780_000,
-  "/products/new": 1_250_000,
+  // The full editor (`?full=1`): a store with no product of its own is shown the four fields first (D941), which this budget is not about.
+  "/products/new?full=1": 1_250_000,
   "/orders": 800_000,
   "/pages": 790_000,
   "/pages/{page}": 2_010_000,

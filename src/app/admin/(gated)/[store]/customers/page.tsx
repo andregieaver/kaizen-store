@@ -102,6 +102,9 @@ export default async function CustomersPage({ params, searchParams }: PageProps<
   const canWrite = memberCan(member, "customers:write");
   const menuItem = "flex min-h-10 items-center rounded-panel px-3 text-body text-ink hover:bg-sunken";
   const filtered = Boolean(q || tag);
+  // Nobody at all yet (D941): the whole list, unfiltered, holds no one (the counts are of buyers only, and someone who signed up and has
+  // not bought is still to be found), so there are no kinds of customer to choose between and nothing to search or sort.
+  const nobody = total === 0 && !filtered && !show;
 
   return (
     <div className="flex flex-col gap-5">
@@ -154,6 +157,7 @@ export default async function CustomersPage({ params, searchParams }: PageProps<
         </section>
       )}
 
+      {!nobody && (
       <div className="flex flex-wrap items-center gap-2.5">
         {/* Round 30 (D703): on a phone the kinds of customer are one choice beside the sort; the chips from the small breakpoint up. */}
         <SelectNav
@@ -227,6 +231,7 @@ export default async function CustomersPage({ params, searchParams }: PageProps<
           </AdminLink>
         )}
       </div>
+      )}
 
       {customers.length === 0 ? (
         <EmptyState

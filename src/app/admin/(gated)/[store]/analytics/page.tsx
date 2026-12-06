@@ -5,7 +5,8 @@ import { requireFeature } from "@/components/admin/feature-off";
 import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
 import { ExportScope } from "@/components/admin/analytics/export-scope";
 import { AnswerSection, ChartsSection, SalesPerDaySection, SectionSkeleton, SeeMoreSection, type OverviewFrame } from "@/components/admin/analytics/overview-sections";
-import { moneyLines, moneyWriter } from "@/components/admin/analytics/overview-text";
+import { moneyLines, moneyWriter, noSales } from "@/components/admin/analytics/overview-text";
+import { staffStoreHref } from "@/lib/paths";
 import { fillWords } from "@/lib/admin-fill";
 import { CARD_CLASS } from "@/components/admin/ui";
 import { AlertsStream, ChannelsStream, DiagnosisStream, ForecastStream, FunnelStream, ProductsStream, TargetStream, type StreamProps } from "@/components/admin/analytics/overview-streams";
@@ -63,14 +64,22 @@ export default async function AnalyticsOverviewPage({ params, searchParams }: Pa
         {/* The chart beside what is not set up yet: the chart is drawn at a size its labels read at. */}
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           <SalesPerDaySection frame={frame} data={data} />
-          <SeeMoreSection frame={frame} data={data} visitCounting={store.visitCounting} />
+          <SeeMoreSection
+            frame={frame}
+            data={data}
+            visitCounting={store.visitCounting}
+            testStore={store.paymentsOn && store.paymentsTest ? staffStoreHref(store) : null}
+          />
         </div>
         <Suspense fallback={null}>
           <TargetStream {...stream} quiet />
         </Suspense>
-        <Suspense fallback={<SectionSkeleton kind="products" label={loading.products} />}>
-          <ProductsStream {...stream} />
-        </Suspense>
+        {/* Nothing sold in the period (D941): no list of best sellers to read, so none is asked for or drawn. */}
+        {!noSales(data.current) && (
+          <Suspense fallback={<SectionSkeleton kind="products" label={loading.products} />}>
+            <ProductsStream {...stream} />
+          </Suspense>
+        )}
         <details className={`group px-5 py-4 ${CARD_CLASS}`}>
           <summary className="cursor-pointer">
             <span className="text-title text-ink">{w.everything}</span>

@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
+import { AddedProductNote } from "@/components/admin/added-product-note";
 import { BusinessDetailsFields } from "@/components/admin/business-details-fields";
 import { CountriesForm } from "@/components/admin/countries-form";
 import { FeatureQuestion, type QuestionWarning } from "@/components/admin/feature-question";
@@ -13,7 +14,7 @@ import { StoreDraftsSection } from "@/components/admin/store-drafts-section";
 import { AdminTextScope } from "@/components/admin/admin-text";
 import { StripeAccountPanel } from "@/components/admin/stripe-account-panel";
 import { ButtonLink } from "@/components/admin/ui";
-import { storeBase, storeHref } from "@/lib/paths";
+import { marketPath, staffStoreHref, storeBase, storeHref } from "@/lib/paths";
 import { type Membership } from "@/server/auth";
 import { memberCan, requireMemberAny } from "@/server/permissions";
 import { getPaymentSettings } from "@/server/settings";
@@ -26,6 +27,7 @@ import {
   type SetupProgress,
 } from "@/server/setup";
 import { setupPathOf } from "@/server/setup-path";
+import { addedProduct } from "@/server/quick-product";
 import { featureFacts } from "@/server/store-features";
 import { listCountries } from "@/server/stores";
 import { storeThemePurchases } from "@/server/theme-prices";
@@ -45,6 +47,7 @@ import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { HOME_WORDS } from "@/lib/admin-words/home";
 import { HOME_DRAFTS_WORDS } from "@/lib/admin-words/home-drafts";
 import { PAYMENTS_WORDS } from "@/lib/admin-words/payments";
+import { PRODUCTS_WORDS } from "@/lib/admin-words/products";
 import { SETTINGS_WORDS } from "@/lib/admin-words/settings";
 import { SETUP_WORDS } from "@/lib/admin-words/setup";
 import {
@@ -54,6 +57,7 @@ import {
   saveCountriesAction,
   saveDetailsAction,
 } from "../actions";
+import { QuickForm } from "../../products/quick-form";
 
 type Props = PageProps<"/admin/[store]/setup/[step]">;
 
@@ -61,7 +65,7 @@ type Props = PageProps<"/admin/[store]/setup/[step]">;
 export const metadata: Metadata = { title: SETUP_WORDS.en.title };
 
 
-export default async function SetupStepPage({ params }: Props) {
+export default async function SetupStepPage({ params, searchParams }: Props) {
   const { store: slug, step } = await params;
   if (!isSetupStep(step)) notFound();
   const member = await requireMemberAny(slug);
@@ -157,9 +161,10 @@ export default async function SetupStepPage({ params }: Props) {
         <SetupFrame
           {...frame}
           title={w.products.title}
-          intro={w.products.intro}
+          // No product of the owner's own yet (D941): the step is the quick form, the demo products under it.
+          intro={progress.counts.ownProducts === 0 ? w.products.introFirst : w.products.intro}
         >
-          <ProductsStep member={member} progress={progress} w={w} />
+          <ProductsStep member={member} progress={progress} w={w} added={(await searchParams).added} />
         </SetupFrame>
       );
     case "launch":
@@ -330,40 +335,60 @@ function BookingsStep({ member, progress, w }: { member: Membership; progress: S
   );
 }
 
-async function ProductsStep({ member, progress, w }: { member: Membership; progress: SetupProgress; w: SetupMessages }) {
+async function ProductsStep({ member, progress, w, added: addedId }: { member: Membership; progress: SetupProgress; w: SetupMessages; added: string | string[] | undefined }) {
   const { store } = member;
-  const products = await listStoreProducts(store);
+  const lang = adminLangOf(member.account.adminLocale);
+  const [products, added] = await Promise.all([listStoreProducts(store), typeof addedId === "string" ? addedProduct(store, addedId) : null]);
+  // A first product in four fields (D941), while the store has none of its own: the step's one main action.
+  const first = progress.counts.ownProducts === 0;
+  const list =
+    products.length === 0 ? (
+      <p className="text-sm">{w.products.none}</p>
+    ) : (
+      <ul className="divide-y divide-line rounded-md border border-line text-sm">
+        {products.map((product) => (
+          <li key={product.handle} className="flex justify-between gap-4 px-3 py-2">
+            <span>{product.title}</span>
+            <span className="text-muted">
+              {product.status !== "active"
+                ? w.products.draft
+                : kindOffered(store, product.kind)
+                  ? w.products.published
+                  : fillWords(w.products.notShown, { feature: COMMON_WORDS[lang].features.labels[kindFeature(product.kind)!] ?? FEATURES_BY_ID[kindFeature(product.kind)!].label })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  const onward = "inline-flex min-h-10 items-center rounded-pill px-4 text-sm font-medium";
   return (
     <div className="flex flex-col gap-4">
-      {products.length === 0 ? (
-        <p className="text-sm">{w.products.none}</p>
-      ) : (
-        <ul className="divide-y divide-line rounded-md border border-line text-sm">
-          {products.map((product) => (
-            <li key={product.handle} className="flex justify-between gap-4 px-3 py-2">
-              <span>{product.title}</span>
-              <span className="text-muted">
-                {product.status !== "active"
-                  ? w.products.draft
-                  : kindOffered(store, product.kind)
-                    ? w.products.published
-                    : fillWords(w.products.notShown, { feature: COMMON_WORDS[adminLangOf(member.account.adminLocale)].features.labels[kindFeature(product.kind)!] ?? FEATURES_BY_ID[kindFeature(product.kind)!].label })}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {added && (
+        <AddedProductNote
+          added={added}
+          slug={store.slug}
+          storefront={store.markets[0] ? staffStoreHref(store, `${storeHref(store.slug, marketPath(store.slug, store.markets[0].slug))}/p/${added.handle}`) : null}
+          w={PRODUCTS_WORDS[lang].quick}
+        />
       )}
-      <p className="text-sm">
-        <Link href={`/admin/${store.slug}/products/new`} className="underline">
-          {w.products.addOwn}
-        </Link>{" "}
-        {w.products.addOwnAfter}
-      </p>
+      {first && <QuickForm member={member} demoProducts={progress.counts.untouchedDemo} from="setup" />}
+      {first && progress.counts.demoProducts > 0 && (
+        <div className="mt-4 flex flex-col gap-1 border-t border-line pt-6">
+          <h2 className="text-body-strong text-ink">{w.products.demoTitle}</h2>
+          <p className="text-sm text-muted">{w.products.intro}</p>
+        </div>
+      )}
+      {list}
+      {!first && (
+        <p className="text-sm">
+          <Link href={`/admin/${store.slug}/products/new`} className="underline">
+            {w.products.addOwn}
+          </Link>{" "}
+          {w.products.addOwnAfter}
+        </p>
+      )}
       <div className="flex flex-wrap gap-3">
-        <Link
-          href={`/admin/${store.slug}/setup/launch`}
-          className="inline-flex min-h-10 items-center rounded-pill bg-brand px-4 text-sm font-medium text-brand-ink"
-        >
+        <Link href={`/admin/${store.slug}/setup/launch`} className={`${onward} ${first ? "border border-line bg-card" : "bg-brand text-brand-ink"}`}>
           {progress.counts.demoProducts > 0 ? w.products.keep : w.continue}
         </Link>
         {progress.counts.demoProducts > 0 && (

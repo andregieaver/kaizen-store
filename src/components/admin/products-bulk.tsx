@@ -25,6 +25,8 @@ export type ProductRowView = {
   /** What it is (`products.kind`), and whether it has stock to count (`AdminProductRow.keepsStock`: goods or a bundle that is shipped). */
   kind: string;
   keepsStock: boolean;
+  /** Still one of the demo products the store came with (D941): marked, and never said to be sold out or low. */
+  demo?: boolean;
   stock: number;
   price: { min: number; max: number; currency: string } | null;
   /** The feature that is off and keeps it from shoppers (D178), or null. */
@@ -297,6 +299,7 @@ export function ProductsTable({
               </td>
               <td className="px-4 py-2">
                 {product.status === "active" ? w.published : product.status === "draft" ? w.draft : w.archived}
+                {product.demo && <span className="ml-2 rounded-pill bg-neutral-soft px-2 py-0.5 text-xs text-neutral-text">{all.catalogue.demo}</span>}
                 {product.status === "active" && product.hiddenBy && <span className="block text-xs text-muted">{fillWords(w.notShown, { feature: product.hiddenBy })}</span>}
               </td>
               <td className="hidden px-4 py-2 sm:table-cell">

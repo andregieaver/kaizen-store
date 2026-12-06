@@ -174,6 +174,10 @@ export const analyticsEn = {
     perDayDescription: "Net revenue, without VAT, for each day of the period.",
     seeMore: {
       title: "Steps to see more",
+      /** While payments are test payments and nothing has sold (D941). */
+      test: "A test order",
+      testBody: "Buy something in your own store with the test card 4242 4242 4242 4242. No money moves, and this page fills with what you bought.",
+      testButton: "Place a test order",
       costs: "What your products cost",
       costsBody: "Then you see your profit and margin, and which products earn the most.",
       costsButton: "Enter costs",

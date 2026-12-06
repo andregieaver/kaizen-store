@@ -55,6 +55,11 @@ export const ordersEn = {
     noArchived: "No archived orders.",
     noFilterMatch: "No order matches these filters.",
     none: "No orders yet. They appear here as soon as they are paid.",
+    /** A store that has had no order at all (D941): the next real step. */
+    placeTest: "Place a test order",
+    testHint: "Buy something in your own store with the test card 4242 4242 4242 4242, any later date and any three digits. No money moves, and the order arrives here like a real one.",
+    switchOnCheckout: "Switch on checkout",
+    checkoutOff: "Shoppers can't pay yet: checkout is switched off.",
     clear: "Clear the search and filters",
     pages: "Pages",
     previous: "Previous 50 orders",

@@ -35,13 +35,20 @@ const changedSince = (table: SQL, mark: SQL): SQL =>
   ))`;
 
 /**
+ * A product known to be as the store got it (D941): marked when the store was made and not changed since. What the admin labels *Demo* and
+ * raises no stock warning from, and what the Products page's one step takes out. Never by its handle alone: a product the owner has made
+ * their own, or one in a store made before the marks, is theirs, and must warn when it runs out.
+ */
+export const isUntouchedDemo = (p: SQL): SQL => sql`exists (
+  select 1 from commerce.store_demo_items d
+  where d.store_id = ${p}.store_id and d.kind = 'product' and d.ref_id = ${p}.id and not ${changedSince(p, sql`d`)}
+)`;
+
+/**
  * A product that is still demo, as the setup wizard counts and removes them: copied from the Standard store with a `demo-` handle (as
  * before step 4b), or marked and not changed since (a content pack's products have their trade's own handles).
  */
-export const isDemoProduct = (p: SQL): SQL => sql`(${p}.handle like 'demo-%' or exists (
-  select 1 from commerce.store_demo_items d
-  where d.store_id = ${p}.store_id and d.kind = 'product' and d.ref_id = ${p}.id and not ${changedSince(p, sql`d`)}
-))`;
+export const isDemoProduct = (p: SQL): SQL => sql`(${p}.handle like 'demo-%' or ${isUntouchedDemo(p)})`;
 
 /**
  * Marks what a store just made holds as its demo content: called once, after the store is copied and its design applied, by

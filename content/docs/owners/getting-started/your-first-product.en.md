@@ -1,6 +1,6 @@
 ---
 title: Add your first product
-summary: Write a product's title and description, add a picture and a price, and publish it.
+summary: Add your first product in four fields, then write its description, add pictures and publish more in the full editor.
 track: owners
 section: getting-started
 kind: tutorial
@@ -9,14 +9,32 @@ features: []
 plans: []
 admin: /admin/{store}/products/new
 order: 20
-checked: 2026-11-03
-sources: [D178, D429, D431]
+checked: 2026-12-06
+sources: [D178, D429, D431, D941]
 ---
 
-## Start a product
+## Your first product: four fields
 
-Open **Products** in the menu and press **Add product**. A new product starts as a draft: shoppers do not see it until you publish it, so
-you can save it as often as you like on the way.
+Open **Products** in the menu and press **Add product**. While the store has no product of your own, you are asked for four things:
+
+1. **Name.** The product's web address and SKU are made from it.
+2. **Photo.** Choose one; it is made smaller in your browser and uploaded at once.
+3. **Price.** One for each country you sell in, with VAT included. Only the first is required.
+4. **How many you have.**
+
+Press **Save product**. The product goes on sale at once when it has a photo and a price and your business details are filled in
+(shoppers are shown who makes what you sell, and that is your business unless you say otherwise). If something is missing, it is saved
+as a draft and you are told what, with the way to add it. Nothing you typed is lost.
+
+Leave the tick **Remove the demo products once this one is on sale** on and the demo products your store came with are taken out when
+yours is on sale. Until you remove or change them they are labelled *Demo* and raise no stock warnings.
+
+The same four fields are the **Products** step of your store's setup.
+
+## The full editor
+
+**All the settings** under the four fields opens the full editor, and so does **Add product** once you have a product of your own. A
+new product there starts as a draft: shoppers do not see it until you publish it, so you can save it as often as you like on the way.
 
 ## What to fill in
 

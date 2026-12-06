@@ -291,6 +291,21 @@ under *What the router fetches ahead*.
   a second list of setup steps for a person or a rule of its own for done: add the step to the path (the AI manager's
   `setupStatus()`, `src/lib/setup-tools.ts`, is the model's list of what its tools can do). `opening.spec.ts`.
 
+## A list with nothing in it leads to the next real step (D941)
+
+- A list that has never held anything shows its one next step and none of the tools for a full list: no filters, search, sort,
+  saved views or count of nothing. *Never held anything* is read from the data, not from the filter: a filtered list that finds
+  nothing keeps its tools and says nothing matches.
+- Orders (`OrderListView`, `first`): with no order at all (`toSendSummary().anyOrder`, in the statement the page already ran) the
+  step is *Place a test order* in the store when checkout is on with test payments, *Switch on checkout* when it is off, and *Make a
+  draft order* only for a store taking real payments. Customers with nobody (the unfiltered list's `total` is 0; never
+  `customerCounts()`, which counts buyers, so someone who signed up and has not bought keeps the tools:
+  `e2e/signed-in/list-pages.spec.ts`) hides its chips, search and sort. The analytics overview with nothing sold now or in the
+  period before (`noSales()`) drops the comparisons and the empty product list, and offers a test order first. Marketing and Support
+  already lead on.
+- A new list page follows it: its empty state names the step that makes its first row, as a button, and the tools appear with the
+  first row. `e2e/signed-in/first-product.spec.ts`.
+
 ## `src/server/*.int.test.ts` are integration tests against a real database (`pnpm test:int`, after `scripts/db-setup.mjs --seed`); CI runs them
 
 - `src/server/*.int.test.ts` are integration tests against a real database

@@ -83,6 +83,11 @@ describe("a row's marks", () => {
     expect(rowStates({ ...row, lowStockThreshold: 5 })).toEqual(["low"]);
     expect(rowStates({ ...row, lowStockThreshold: 4 })).toEqual([]);
   });
+  it("marks a demo product as one, and never as sold out or low (D941)", () => {
+    expect(rowStates({ ...row, demo: true })).toEqual(["demo"]);
+    expect(rowStates({ ...row, demo: true, onHand: 0, available: 0, lowStockThreshold: 3 })).toEqual(["demo"]);
+    expect(rowStates({ ...row, demo: true, onHand: 0, available: 0, stockPolicy: "continue", backorderDays: 7, owed: 1 })).toEqual(["demo", "backorder", "owed"]);
+  });
 });
 
 describe("figures and words", () => {

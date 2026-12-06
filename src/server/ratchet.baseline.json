@@ -2206,6 +2206,7 @@
         "product_translations",
         "product_variants",
         "products",
+        "store_demo_items",
         "terms",
         "vat_rates"
       ]

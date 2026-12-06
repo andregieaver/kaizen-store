@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AdminLink as Link } from "@/components/admin/ui/link";
 import { Suspense } from "react";
 
+import { AddedProductNote } from "@/components/admin/added-product-note";
 import { AdminTextScope } from "@/components/admin/admin-text";
 import { requireFeature } from "@/components/admin/feature-off";
 import type { BulkTools } from "@/components/admin/products-bulk";
@@ -14,6 +15,7 @@ import { countWords, fillWords } from "@/lib/admin-fill";
 import { adminLangOf } from "@/lib/admin-lang";
 import { ACTIVE_IMPORT_STATUSES } from "@/lib/data-job";
 import { LIST_PAGE_SIZE, listPage } from "@/lib/list-page";
+import { marketPath, staffStoreHref, storeHref } from "@/lib/paths";
 import { areaTexts } from "@/lib/admin-area";
 import { KIT_WORDS } from "@/lib/admin-words/kit";
 import { PRODUCTS_WORDS } from "@/lib/admin-words/products";
@@ -21,11 +23,14 @@ import { SCREENS_WORDS } from "@/lib/admin-words/screens";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { productsListReads } from "@/server/admin-screens";
 import { PRODUCT_SHOWS, type ProductShow } from "@/server/product-list";
+import { addedProduct } from "@/server/quick-product";
 import { GuideSlot } from "@/components/admin/guide/guide-slots";
 import { ButtonLink, EmptyState, ListSearch, PageHeader, Pager } from "@/components/admin/ui";
+import { ConfirmButton } from "@/components/admin/ui/confirm-button";
 import { pageAddress } from "@/components/admin/ui/pager";
 
 import { continueBulkAction, matchingAction, previewBulkAction, startBulkAction, undoBatchAction } from "./bulk/actions";
+import { removeDemoAction } from "./quick-actions";
 
 export const metadata: Metadata = { title: "Products" };
 
@@ -97,6 +102,12 @@ async function ProductList({
   const locale = store.markets[0]?.locale ?? "en";
   const { products, total, counts, needingCount, needing, terms, imports } = await productsListReads(member, { show, q, page, needsFilter, canWrite, locale });
   const base = `/admin/${store.slug}/products`;
+  const quick = PRODUCTS_WORDS[lang].quick;
+  // The product the quick form just saved (D941): what became of it, read from what is stored.
+  const added = typeof query.added === "string" ? await addedProduct(store, query.added) : null;
+  // The demo products the store came with (D941), and whether the owner has any of their own yet.
+  const demo = counts?.demo ?? 0;
+  const own = (counts?.all ?? 0) - demo;
   const kept = { show: show === "all" ? undefined : show, q: q || undefined };
   // A page past the last (products archived, a link kept from before) opens the first.
   if (!needsFilter && products.length === 0 && page > 1) redirect(pageAddress(base, kept, 1));
@@ -128,6 +139,14 @@ async function ProductList({
   const market = store.markets[0];
   return (
     <AdminTextScope texts={areaTexts(lang, { products: PRODUCTS_WORDS })}>
+      {added && (
+        <AddedProductNote
+          added={added}
+          slug={store.slug}
+          storefront={store.markets[0] ? staffStoreHref(store, `${storeHref(store.slug, marketPath(store.slug, store.markets[0].slug))}/p/${added.handle}`) : null}
+          w={quick}
+        />
+      )}
       {!needsFilter && <NeedsContentNotice count={needingCount} href={needsHref} words={SCREENS_WORDS[lang].unitGaps} />}
       {openImport && (
         <p className="rounded-panel bg-sunken p-3 text-sm">
@@ -181,6 +200,28 @@ async function ProductList({
       />
       ) : (
         <>
+          {/* The demo products' one step (D941): replace them with a first product of the owner's own, or, once there is one, take them out. */}
+          {demo > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-panel bg-card p-4">
+              <p className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-body-strong text-ink">{countWords(demo, quick.demoTitle)}</span>
+                <span className="text-body text-ink-2">{own > 0 ? quick.demoLeadOwn : quick.demoLead}</span>
+              </p>
+              {own === 0 && canWrite ? (
+                <ButtonLink kind="main" href={`${base}/new`}>
+                  {quick.replace}
+                </ButtonLink>
+              ) : (
+                own > 0 &&
+                canWrite && (
+                  // Asked first, by the kit's own button: the form code would add 5 KB to this list's first scripts for one press.
+                  <ConfirmButton kind="secondary" danger={false} question={countWords(demo, quick.removeQuestion)} confirm={quick.removeConfirm} action={removeDemoAction.bind(null, store.slug)}>
+                    {countWords(demo, quick.remove)}
+                  </ConfirmButton>
+                )
+              )}
+            </div>
+          )}
           {/* On a phone and above the list (round 8, D626): what costs sales, from the figures of every current product. */}
           {counts && counts.soldOut > 0 && (
             <p className="text-body text-ink-2">
@@ -202,7 +243,7 @@ async function ProductList({
               />
             }
             priceHeader={market ? fillWords(store.audience === "businesses" ? w.priceInExclVat : w.priceIn, { market: market.name }) : w.price}
-            rows={products.map((p) => ({ id: p.id, title: p.title, status: p.status, image: p.image, variants: p.variants, digitalVariants: p.digitalVariants, kind: p.kind, keepsStock: p.keepsStock, stock: p.stock, price: p.price }))}
+            rows={products.map((p) => ({ id: p.id, title: p.title, status: p.status, image: p.image, variants: p.variants, digitalVariants: p.digitalVariants, kind: p.kind, keepsStock: p.keepsStock, demo: p.demo, stock: p.stock, price: p.price }))}
             toolbar={
               // The kit's search (D834): a GET form over every page, by name or SKU; the views are its buttons, each a count of every current product.
               <ListSearch

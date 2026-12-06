@@ -20,6 +20,7 @@ import { adjustInput, bulkPolicyInput } from "@/lib/inventory-schema";
 import { setBased } from "./analytics-totals";
 import { audit, type Membership } from "./auth";
 import { catalogTag } from "./catalog";
+import { isUntouchedDemo } from "./demo-content";
 import { log } from "./log";
 import { NO_ACCESS, memberCan } from "./permissions";
 import { refreshTag } from "./refresh";
@@ -76,6 +77,8 @@ export type InventoryRow = {
   stockPolicy: StockPolicy;
   backorderDays: number | null;
   lowStockThreshold: number | null;
+  /** Still one of the demo products the store came with (D941): labelled, and counted neither low nor sold out. */
+  demo: boolean;
   /** Each location's figures, for the row's disclosure (every active location, and an inactive one that holds a level). */
   locations: LocationFigures[];
 };
@@ -137,7 +140,7 @@ function figuresCte(storeId: string, locationId: string | null): SQL {
     ),
     listed as (
       select v.id as variant_id, v.product_id, v.sku, v.options, v.stock_policy, v.backorder_days, v.low_stock_threshold,
-             p.handle, p.status as product_status,
+             p.handle, p.status as product_status, ${isUntouchedDemo(sql`p`)} as demo,
              coalesce(s.on_hand, 0) as on_hand, coalesce(s.held, 0) as held, coalesce(w.owed, 0) as owed
       from commerce.product_variants v
       join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
@@ -147,11 +150,12 @@ function figuresCte(storeId: string, locationId: string | null): SQL {
     )`;
 }
 
+// A demo product (D941) is never low or sold out: it shows the store and is not to be restocked. Home counts the same (`controlCenter()`).
 const STATUS_WHERE: Record<InventoryStatus, SQL> = {
   all: sql`true`,
-  low: sql`low_stock_threshold is not null and on_hand <= low_stock_threshold`,
+  low: sql`not demo and low_stock_threshold is not null and on_hand <= low_stock_threshold`,
   // Nothing to sell now: the free units (never below zero) are none.
-  out: sql`on_hand - held <= 0`,
+  out: sql`not demo and on_hand - held <= 0`,
   backorder: sql`stock_policy = 'continue' and on_hand - held <= 0`,
   negative: sql`on_hand < 0`,
 };
@@ -230,6 +234,7 @@ export async function inventoryPage(store: Pick<Store, "id" | "localization">, f
       stockPolicy: r.stock_policy === "continue" ? "continue" : "deny",
       backorderDays: r.backorder_days === null ? null : Number(r.backorder_days),
       lowStockThreshold: r.low_stock_threshold === null ? null : Number(r.low_stock_threshold),
+      demo: Boolean(r.demo),
       locations: figures,
     };
   });

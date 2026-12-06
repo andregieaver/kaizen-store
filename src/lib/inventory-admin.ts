@@ -121,21 +121,25 @@ export type RowFigures = {
   stockPolicy: StockPolicy;
   backorderDays: number | null;
   lowStockThreshold: number | null;
+  /** Still one of the demo products the store came with (D941). */
+  demo?: boolean;
 };
 
-export type RowState = "negative" | "backorder" | "out" | "low" | "owed";
+export type RowState = "demo" | "negative" | "backorder" | "out" | "low" | "owed";
 
 /**
  * The marks a row carries, most serious first: below zero, selling on backorder, sold out (nothing left to sell), at or below the low-stock level,
- * owed units. A row can carry several. Never says "in stock" for a variant that has none: only what is true of the figures.
+ * owed units. A row can carry several. Never says "in stock" for a variant that has none: only what is true of the figures. A demo product
+ * (D941) is marked as one before anything else and is never sold out or low: it shows the store, and is not to be restocked.
  */
 export function rowStates(row: RowFigures): RowState[] {
   const states: RowState[] = [];
   const out = row.available <= 0;
+  if (row.demo) states.push("demo");
   if (row.onHand < 0) states.push("negative");
   if (out && row.stockPolicy === "continue") states.push("backorder");
-  else if (out) states.push("out");
-  if (row.lowStockThreshold !== null && row.onHand <= row.lowStockThreshold) states.push("low");
+  else if (out && !row.demo) states.push("out");
+  if (!row.demo && row.lowStockThreshold !== null && row.onHand <= row.lowStockThreshold) states.push("low");
   if (row.owed > 0) states.push("owed");
   return states;
 }

@@ -28,6 +28,25 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   keep stock (`keepsStock`, read on the server), as the cart, the stock alerts and `inStockNow()` read it: a plan (D912), a download, a service, a
   booking or a gift card is never sold out or short of stock, and says so ("A plan, no stock kept").
 
+## A first product in four fields (D941, `src/lib/quick-product.ts`, `src/server/quick-product.ts`, `QuickProductForm`)
+
+- While a store has no product of its own (`getSetupProgress().counts.ownProducts === 0`), the setup path's Products step and
+  `/products/new` show the quick form in place of the editor: a name, a photo (shrunk and uploaded as it is chosen,
+  `uploadPicture()`), a price for each country the store sells in (the first required) and how many there are. `?full=1` is the
+  editor as it is (*All the settings*), and a store with a product of its own only gets the editor.
+- `addQuickProduct()` fills the editor's blank product (`emptyProduct()`, `quickProductInput()`) and saves it through `productInput`
+  and `saveProduct()`: never a second way to write a product. The web address and SKU come from the name (`freeName()`, free in both,
+  `-2` when taken). The maker is the store's own business (`ownBusiness()`: the operator of that name, or a new one from complete
+  business details), never the demo operator.
+- It goes on sale when it can. When `saveProduct()` refuses it as a published product, the same input is saved as a draft and
+  nothing typed is lost; `addedProduct()` reads what the draft still needs from what is stored (`productProblems()`), and
+  `AddedProductNote` says it, with *Add business details* when the one thing missing is the store's own details
+  (`MANUFACTURER_NEEDED`). A new requirement for publishing needs no change here: it becomes a sentence in that note.
+- The tick *Remove the demo products once this one is on sale* acts only when the product is on sale: a draft takes none out.
+- A link from the admin into the store (*See it in your store*, *Place a test order*) is `staffStoreHref()` (`src/lib/paths.ts`):
+  while the store is private, as it is until it opens, it goes through *Preview the store*, which lets the member in.
+- `quick-product.test.ts`, `quick-product.int.test.ts`, `e2e/signed-in/first-product.spec.ts`.
+
 ## Checkout (`src/server/checkout.ts`, decision D16)
 
 - Checkout (`src/server/checkout.ts`, decision D16): `placeOrder()` turns an
@@ -1164,6 +1183,16 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   with whatever it needs to be bought, such as staff), called by the
   migration for production's template and by `supabase/seed.sql`, a picture
   in `public/demo/`, and `clone_store()` copying its new tables and columns.
+- Treated as demo in the admin (D941): a product still exactly as the store got it (`isUntouchedDemo()` in
+  `src/server/demo-content.ts`: marked when the store was made, not changed since) is labelled *Demo* on Products and Inventory and
+  raises no stock warning: not sold out or in need of stock on Products (`product-list.ts`), not low or out on Inventory
+  (`STATUS_WHERE`, `rowStates()`), not on Home's stock count (`controlCenter()`), the staff summary or the low-stock email
+  (`pendingCrossings()`). A new read that warns about stock leaves them out with the same predicate, so Home's count keeps matching
+  Inventory's. Never by the `demo-` handle alone (`isDemoProduct()`, the setup wizard's own count and button): a product the owner
+  edited, or one in a store made before the marks, is theirs and warns. Products counts them (`adminProductCounts().demo`) and offers
+  one step: the quick form while the owner has no product, *Remove the demo products* after (`removeDemoAction`, asked first by
+  `ConfirmButton`, which also keeps the form code out of the list's first scripts; `archiveDemoProducts(member, true)`: archived,
+  never deleted, by whoever may change products). `quick-product.int.test.ts`.
 
 ## Purchase options for one variant (D911, `selling_plans.variant_id`, `plansFor()`/`lowestPlanPrice()` in `src/lib/subscriptions.ts`)
 

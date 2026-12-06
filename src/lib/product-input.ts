@@ -193,6 +193,9 @@ export const RESPONSIBLE_SENTENCES: Record<EstablishedArea, string> = {
  * that only matter for selling (pictures, safety contacts, prices) are listed
  * only when the product is to be published.
  */
+/** What a published physical product without a manufacturer is told; the quick form's note (D941) says it in the store's own terms. */
+export const MANUFACTURER_NEEDED = "Add the manufacturer: EU product-safety rules require it on the listing.";
+
 export function productProblems(input: ProductInput, context: PublishContext): string[] {
   const problems: string[] = [];
   const primary = input.translations.find((t) => t.locale === context.primaryLocale);
@@ -389,7 +392,7 @@ export function productProblems(input: ProductInput, context: PublishContext): s
   if (!active.some((v) => v.delivery === "physical")) return problems;
   const makerCountry = country(input.manufacturer);
   if (!makerCountry) {
-    problems.push("Add the manufacturer: EU product-safety rules require it on the listing.");
+    problems.push(MANUFACTURER_NEEDED);
   } else {
     // By the countries the store sells to and each one's configured rule: EEA establishment never stands in for EU establishment.
     const missing = missingResponsible(makerCountry, country(input.responsiblePerson), context.markets.map((m) => m.code), context.safety);

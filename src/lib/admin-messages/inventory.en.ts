@@ -108,6 +108,7 @@ export const inventoryEn = {
     negative: "Below zero",
   },
   states: {
+    demo: "Demo",
     negative: "Below zero",
     backorder: "On backorder",
     out: "Sold out",
@@ -115,6 +116,7 @@ export const inventoryEn = {
     owed: "Owed",
   },
   stateHelp: {
+    demo: "One of the demo products the store came with. It raises no stock warnings.",
     negative: "More has been sold than was on hand. Receive stock or count it to bring it back to zero or above.",
     backorder: "Nothing is left to sell now, and the variant keeps selling with a stated delivery time.",
     out: "Nothing is left to sell now, and the variant stops selling at zero.",

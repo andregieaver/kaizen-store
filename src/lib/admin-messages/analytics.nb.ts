@@ -166,6 +166,9 @@ export const analyticsNb: AnalyticsMessages = {
     perDayDescription: "Nettoomsetning uten mva. for hver dag i perioden.",
     seeMore: {
       title: "Steg for å se mer",
+      test: "En testbestilling",
+      testBody: "Kjøp noe i din egen butikk med testkortet 4242 4242 4242 4242. Ingen penger flyttes, og denne siden fylles med det du kjøpte.",
+      testButton: "Legg inn en testbestilling",
       costs: "Hva produktene dine koster",
       costsBody: "Da ser du fortjenesten og marginen, og hvilke produkter som tjener mest.",
       costsButton: "Legg inn kostnader",

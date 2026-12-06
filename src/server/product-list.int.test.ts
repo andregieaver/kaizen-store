@@ -109,8 +109,8 @@ describe("a page of a store's products (D834)", () => {
   });
 
   it("gives each view's figure over the current products, whatever the search", async () => {
-    expect(await adminProductCounts(store.id)).toEqual({ all: 150, active: 120, draft: 30, stock: 10, soldOut: 5 });
-    expect(await adminProductCounts(rival.id)).toEqual({ all: 1, active: 0, draft: 1, stock: 1, soldOut: 1 });
+    expect(await adminProductCounts(store.id)).toEqual({ all: 150, active: 120, draft: 30, stock: 10, soldOut: 5, demo: 0 });
+    expect(await adminProductCounts(rival.id)).toEqual({ all: 1, active: 0, draft: 1, stock: 1, soldOut: 1, demo: 0 });
   });
 
   it("chooses for a bulk action what the list shows on all its pages, in its order", async () => {
@@ -156,6 +156,6 @@ describe("what keeps stock", () => {
     expect(keeps).toEqual({ pro: false, consultation: false, gift: false, massage: false, shirt: true });
     expect(rows.find((p) => p.handle === "pro")).toMatchObject({ kind: "plan", variants: 2, stock: 0 });
     expect((await adminProductPage(kinds, { show: "stock" })).rows.map((p) => p.handle)).toEqual(["shirt"]);
-    expect(await adminProductCounts(kinds.id)).toEqual({ all: 5, active: 5, draft: 0, stock: 1, soldOut: 1 });
+    expect(await adminProductCounts(kinds.id)).toEqual({ all: 5, active: 5, draft: 0, stock: 1, soldOut: 1, demo: 0 });
   });
 });

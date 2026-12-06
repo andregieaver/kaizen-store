@@ -6,6 +6,7 @@ import { requireShopOrAfterSale } from "@/components/admin/after-sale-gate";
 import { OrderListView } from "@/components/admin/orders/order-list-view";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { tableRowsOf } from "@/lib/order-list-admin";
+import { staffStoreHref } from "@/lib/paths";
 import { ordersListReads } from "@/server/admin-screens";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { AdminLink, PageHeader } from "@/components/admin/ui";
@@ -78,13 +79,13 @@ export default async function OrdersPage({ params, searchParams }: Props) {
         }
       />
       <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-card" />}>
-        <OrderListBody storeSlug={store.slug} query={listQuery} toSend={sending.count} />
+        <OrderListBody storeSlug={store.slug} query={listQuery} toSend={sending.count} anyOrder={sending.anyOrder} />
       </Suspense>
     </div>
   );
 }
 
-async function OrderListBody({ storeSlug, query, toSend }: { storeSlug: string; query: Awaited<Props["searchParams"]>; toSend: number }) {
+async function OrderListBody({ storeSlug, query, toSend, anyOrder }: { storeSlug: string; query: Awaited<Props["searchParams"]>; toSend: number; anyOrder: boolean }) {
   const member = await requirePermission(storeSlug, "orders:read");
   const { store } = member;
   const { resolved, page, views, suggestions, previews } = await ordersListReads(store, query);
@@ -101,6 +102,9 @@ async function OrderListBody({ storeSlug, query, toSend }: { storeSlug: string; 
       params={resolved.params}
       rows={tableRowsOf(page.rows, { locale, timeZone: store.timeZone }).map((row) => ({ ...row, pictures: pictures.get(row.id) }))}
       toSend={toSend}
+      // No order at all yet (D941): the empty list leads to the next real step, a test order in the store's own shop while payments are
+      // test payments, or switching checkout on.
+      first={anyOrder ? null : { checkout: store.paymentsOn, test: store.paymentsTest, storefront: staffStoreHref(store) }}
       count={page.count}
       capped={page.capped}
       hasPrevious={page.hasPrevious}

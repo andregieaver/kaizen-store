@@ -44,7 +44,13 @@ export function OrderListView({
   statusWords,
   locale = "en",
   toSend = 0,
+  first = null,
 }: {
+  /**
+   * The store has had no order at all (D941): whether shoppers can pay, whether with test payments, and the store's address. The list then
+   * shows no search, filters or saved views (there is nothing to find), and its empty state leads to the next real step.
+   */
+  first?: { checkout: boolean; test: boolean; storefront: string } | null;
   /** Orders waiting to be sent, for the To send tab's count (round 2, D597). */
   toSend?: number;
   slug: string;
@@ -73,6 +79,8 @@ export function OrderListView({
   const w = words.list;
   const base = `/admin/${slug}/orders`;
   const filtered = hasFilters(params);
+  // Nothing to search, filter or save a view of: the list as it opens, in a store that has had no order.
+  const none = first !== null && rows.length === 0 && !filtered && params.show === null && params.view === null && params.q === "";
   return (
     <div className="flex flex-col gap-4">
       <ViewBar base={base} params={params} views={views} openViewId={openView?.id ?? null} toSend={toSend} words={words.views} />
@@ -81,14 +89,16 @@ export function OrderListView({
           {fillWords(words.views.ignored, { title: openView.title })}
         </p>
       )}
-      <FilterBar base={base} params={params} markets={markets} tagSuggestions={tagSuggestions} words={words.filters} columnWords={words.table.columns} />
+      {!none && <FilterBar base={base} params={params} markets={markets} tagSuggestions={tagSuggestions} words={words.filters} columnWords={words.table.columns} />}
       {truncatedSearch && <p className={hint}>{w.truncated}</p>}
-      {canWrite && viewActions && <ViewTools views={views} query={stateQuery(params)} actions={viewActions} words={words.saved} />}
+      {!none && canWrite && viewActions && <ViewTools views={views} query={stateQuery(params)} actions={viewActions} words={words.saved} />}
 
-      <p className="text-sm text-muted" aria-live="polite">
-        {matchingWords(count, capped, w, locale)}
-        {params.archived === "all" ? w.includingArchived : ""}
-      </p>
+      {!none && (
+        <p className="text-sm text-muted" aria-live="polite">
+          {matchingWords(count, capped, w, locale)}
+          {params.archived === "all" ? w.includingArchived : ""}
+        </p>
+      )}
 
       {rows.length === 0 ? (
         <EmptyState
@@ -115,6 +125,15 @@ export function OrderListView({
               <AdminLink href={base} className={secondary}>
                 {w.clear}
               </AdminLink>
+            ) : none && first.checkout && first.test ? (
+              // The next real step (D941): buy something in the store's own shop, which test payments make free.
+              <a href={first.storefront} target="_blank" rel="noreferrer" className={primary}>
+                {w.placeTest} ↗
+              </a>
+            ) : none && !first.checkout ? (
+              <AdminLink href={`/admin/${slug}/settings/payments`} className={primary}>
+                {w.switchOnCheckout}
+              </AdminLink>
             ) : (
               <AdminLink href={`/admin/${slug}/orders/drafts/new`} className={primary}>
                 {words.page.makeDraft}
@@ -123,7 +142,9 @@ export function OrderListView({
           }
         // No order at all yet: Guide says what each one will ask (D909).
         after={!filtered && params.show === null && params.view === null && params.q === "" && <GuideSlot name="hint" place="orders" />}
-      />
+      >
+        {none && first.checkout && first.test ? w.testHint : none && !first.checkout ? w.checkoutOff : null}
+      </EmptyState>
       ) : (
         <OrderTable
           slug={slug}

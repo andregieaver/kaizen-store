@@ -105,15 +105,16 @@ export function ProductCatalogue({
         // On a phone (round 8, D626) each product is a row: a small picture, the name, the price and one line of state with its action.
         <ul className="grid gap-4 max-sm:gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr))]">
           {rows.map((p) => {
-            const soldOut = p.keepsStock && p.stock <= 0 && p.status !== "archived";
-            const low = p.keepsStock && p.stock > 0 && p.stock <= LOW_STOCK_AT;
+            // A demo product (D941) is marked as one and is never sold out or low: it shows the store, and is not to be restocked.
+            const soldOut = p.keepsStock && p.stock <= 0 && p.status !== "archived" && !p.demo;
+            const low = p.keepsStock && p.stock > 0 && p.stock <= LOW_STOCK_AT && !p.demo;
             return (
               <li key={p.id}>
                 <AdminLink href={`/admin/${slug}/products/${p.id}`} className="relative flex h-full flex-col overflow-hidden rounded-card bg-card hover:ring-1 hover:ring-edge max-sm:flex-row max-sm:items-center max-sm:gap-3 max-sm:p-3 dark:ring-1 dark:ring-line">
-                  {(soldOut || p.status === "draft") && (
+                  {(soldOut || p.demo || p.status === "draft") && (
                     <span className={`absolute top-2.5 left-2.5 z-10 max-sm:hidden inline-flex h-6.5 items-center gap-1.5 rounded-pill px-2.5 text-caption ${soldOut ? "bg-warning-soft text-warning-text" : "bg-neutral-soft text-neutral-text"}`}>
                       {soldOut && <span aria-hidden className="size-1.5 rounded-pill bg-warning-solid" />}
-                      {soldOut ? w.soldOut : w.draft}
+                      {soldOut ? w.soldOut : p.demo ? w.demo : w.draft}
                     </span>
                   )}
                   {p.image ? (

@@ -8,6 +8,7 @@ import { LOW_STOCK_AT } from "@/lib/control-center";
 import { LIST_PAGE_SIZE } from "@/lib/list-page";
 import { FEATURES_BY_ID, featureOn, kindFeature } from "@/lib/store-features";
 
+import { isUntouchedDemo } from "./demo-content";
 import type { Store } from "./stores";
 import { col, typedRow, typedRows } from "./typed-rows";
 
@@ -40,6 +41,8 @@ export type AdminProductRow = {
    * alerts and `inStockNow()` read it. A download, a service, a plan, a booking or a gift card never runs out.
    */
   keepsStock: boolean;
+  /** Still one of the demo products the store came with (D941, `isUntouchedDemo()`): labelled, and never sold out or in need of stock. */
+  demo: boolean;
   price: { min: number; max: number; currency: string } | null;
   /** The feature that is off and keeps the product from shoppers (D178: an appointment with Appointments off), or null. */
   hiddenBy: string | null;
@@ -49,6 +52,7 @@ export type AdminProductRow = {
  * The products a filter finds, each with its variants, downloads and stock, and whether it keeps stock, is sold out or needs stock: the
  * `marked` rows of a `with`. A bundle's stock (D322) is what its components allow, worked out by the one reader of stock. Only goods and
  * bundles with a shipped variant keep stock (`AdminProductRow.keepsStock`); one with no active variant counts as sold out, as before.
+ * A demo product (D941, `isUntouchedDemo()`) is neither sold out nor in need of stock: it is there to show the store, not to be restocked.
  */
 function marked(storeId: string, { show = "all", q = "" }: ProductListFilter): SQL {
   const search = q.trim().toLowerCase().slice(0, 100);
@@ -56,7 +60,7 @@ function marked(storeId: string, { show = "all", q = "" }: ProductListFilter): S
   const state = show === "archived" ? sql`p.status = 'archived'` : show === "active" || show === "draft" ? sql`p.status = ${show}` : sql`p.status <> 'archived'`;
   return sql`
     listed as (
-      select p.id, p.handle, p.status, p.kind, p.subscription_only, p.vat_category, p.updated_at,
+      select p.id, p.handle, p.status, p.kind, p.subscription_only, p.vat_category, p.updated_at, ${isUntouchedDemo(sql`p`)} as demo,
         (select count(*)::int from commerce.product_variants v where v.product_id = p.id and v.active) as variants,
         (select count(*)::int from commerce.product_variants v where v.product_id = p.id and v.active and v.delivery = 'digital') as digital_variants,
         (select count(*)::int from commerce.product_variants v where v.product_id = p.id and v.active and v.delivery = 'physical') as shipped_variants,
@@ -80,8 +84,8 @@ function marked(storeId: string, { show = "all", q = "" }: ProductListFilter): S
       select l.*, (l.kind in ('goods', 'bundle') and (l.variants = 0 or l.shipped_variants > 0)) as keeps_stock from listed l
     ),
     marked as (
-      select k.*, (k.keeps_stock and k.stock <= 0 and k.status <> 'archived') as sold_out,
-        (k.keeps_stock and k.stock <= ${LOW_STOCK_AT} and k.status <> 'archived') as needs_stock
+      select k.*, (k.keeps_stock and k.stock <= 0 and k.status <> 'archived' and not k.demo) as sold_out,
+        (k.keeps_stock and k.stock <= ${LOW_STOCK_AT} and k.status <> 'archived' and not k.demo) as needs_stock
       from kept k
     )`;
 }
@@ -122,6 +126,7 @@ const PRODUCT_ROW = z.object({
   variants: col.int,
   digital_variants: col.int,
   keeps_stock: col.bool,
+  demo: col.bool,
   stock: col.int,
   min_amount: col.minorOrNull,
   max_amount: col.minorOrNull,
@@ -149,7 +154,7 @@ export async function adminProductPage(
       order by n
       ${limit === null ? sql`` : sql`limit ${limit} offset ${offset}`}
     )
-    select pg.id, pg.handle, pg.status, pg.kind, pg.subscription_only, pg.variants, pg.digital_variants, pg.keeps_stock, pg.stock, pg.total,
+    select pg.id, pg.handle, pg.status, pg.kind, pg.subscription_only, pg.variants, pg.digital_variants, pg.keeps_stock, pg.demo, pg.stock, pg.total,
       coalesce(tl.title, tf.title, pg.handle) as title,
       (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.product_id = pg.id order by m.position limit 1) as image,
       pr.min_amount, pr.max_amount, pr.currency,
@@ -181,6 +186,7 @@ export async function adminProductPage(
       digitalVariants: row.digital_variants,
       kind: row.kind,
       keepsStock: row.keeps_stock,
+      demo: row.demo,
       price:
         row.min_amount === null || row.max_amount === null
           ? null
@@ -196,11 +202,14 @@ export async function listAdminProducts(store: Store, { archived = false }: { ar
   return (await adminProductPage(store, { show: archived ? "archived" : "all", limit: null, soldOutFirst: false })).rows;
 }
 
-const COUNTS_ROW = z.object({ current: col.int, active: col.int, draft: col.int, stock: col.int, sold_out: col.int });
+const COUNTS_ROW = z.object({ current: col.int, active: col.int, draft: col.int, stock: col.int, sold_out: col.int, demo: col.int });
 
-export type ProductCounts = { all: number; active: number; draft: number; stock: number; soldOut: number };
+export type ProductCounts = { all: number; active: number; draft: number; stock: number; soldOut: number; demo: number };
 
-/** The figures of the list's views over the current products, whatever the search: All, On sale, Drafts, Needs stock, and how many are sold out. */
+/**
+ * The figures of the list's views over the current products, whatever the search: All, On sale, Drafts, Needs stock, how many are sold out,
+ * and how many are still the demo products the store came with (D941).
+ */
 export async function adminProductCounts(storeId: string): Promise<ProductCounts> {
   const row = await typedRow(COUNTS_ROW, sql`
     with ${marked(storeId, {})}
@@ -208,10 +217,11 @@ export async function adminProductCounts(storeId: string): Promise<ProductCounts
       (count(*) filter (where status = 'active'))::int as active,
       (count(*) filter (where status = 'draft'))::int as draft,
       (count(*) filter (where needs_stock))::int as stock,
-      (count(*) filter (where sold_out))::int as sold_out
+      (count(*) filter (where sold_out))::int as sold_out,
+      (count(*) filter (where demo))::int as demo
     from marked
   `);
-  return { all: row?.current ?? 0, active: row?.active ?? 0, draft: row?.draft ?? 0, stock: row?.stock ?? 0, soldOut: row?.sold_out ?? 0 };
+  return { all: row?.current ?? 0, active: row?.active ?? 0, draft: row?.draft ?? 0, stock: row?.stock ?? 0, soldOut: row?.sold_out ?? 0, demo: row?.demo ?? 0 };
 }
 
 /** The label of the feature that keeps a product of this kind from shoppers while it is off (D178), or null when it is offered. */
