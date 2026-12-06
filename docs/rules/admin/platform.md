@@ -63,6 +63,15 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   takes the pieces from their files (`@/components/admin/ui/button`, `./ui/card`), the boundaries and the pages before sign-in too; only
   server code imports the index, and no route outside the signed-in admin and the builder's sandbox reaches it (`ui.test.ts` holds both).
 
+## The phone's menu: a section pressed shows its pages (D940, `AreaMenu` in `src/components/admin/store-admin-nav.tsx`)
+
+- The menu's sections are a grid, four to a row, every one in view. Never a row that scrolls sideways: Settings was out of sight.
+- A section with pages of its own shows them when pressed and the menu stays open (the owner, 6 December 2026); it is followed as a link
+  only when its pages are the ones shown, or it has none. Its pages are found by its own address (`placeIndex(tab.href)`), at all three levels.
+- A section's first page that is none of its sidebar's (Marketing, Website, Settings) leads its pages in the menu, by the section's name.
+- Settings' page of cards has no sidebar beside it, a store's and the platform's: the cards are the map. Other sections keep theirs.
+- A row of tabs or filters never scrolls sideways without a sign of it: wrap it (the Support inbox's tabs), or show what is cut.
+
 ## One source for a page's name: the admin map takes it from the menu (code review 1.19, D881, `src/lib/page-names.test.ts`)
 
 - An `ADMIN_PAGES` entry never names its section: its `group` is the section whose tab the frame marks on its address (`sectionOf()`,

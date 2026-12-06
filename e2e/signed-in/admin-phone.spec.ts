@@ -119,3 +119,36 @@ test("the menu shows the sections as a row of icons and only the section's pages
   await expect(pages.getByRole("link", { name: "Inventory" })).toHaveCount(0);
   await expect(menu.getByRole("heading", { name: "Sections" })).toHaveCount(0);
 });
+
+test("a section pressed in the menu shows its pages and the menu stays open; every section is in view (D940)", async ({ page }) => {
+  await page.goto(`/admin/${STORE}/orders`);
+  await page.locator("[data-phone-tabs] [data-open-menu]").click();
+  const menu = page.getByRole("dialog");
+  const row = menu.locator("[data-section-row]");
+  const pages = menu.getByRole("navigation", { name: "All pages" });
+  // Settings, the last section, without scrolling sideways.
+  await expect(row.getByRole("link", { name: "Settings" })).toBeInViewport({ ratio: 1 });
+  // Another section's pages, here: nothing is opened behind the menu.
+  await row.getByRole("link", { name: "Products" }).click();
+  await expect(pages.getByRole("heading", { name: "Products" })).toBeVisible();
+  await expect(pages.getByRole("link", { name: "Products", exact: true })).toBeVisible();
+  await expect(pages.getByRole("link", { name: "Returns" })).toHaveCount(0);
+  await expect(row.locator("[aria-current]")).toHaveText(/Products/);
+  await expect(menu).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/admin/${STORE}/orders$`));
+  // Settings' page of cards leads its pages, by the section's name.
+  await row.getByRole("link", { name: "Settings" }).click();
+  await expect(pages.getByRole("link").first()).toHaveText("Settings");
+  // A page chosen opens, and closes the menu.
+  await pages.getByRole("link", { name: "Shipping" }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/${STORE}/settings/shipping$`));
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("the support inbox shows every one of its tabs on a phone (D940)", async ({ page }) => {
+  await page.goto(`/admin/${STORE}/support`);
+  const tabs = page.getByRole("tablist").getByRole("tab");
+  await expect(tabs).toHaveCount(5);
+  for (const name of ["All open", "Ended"]) await expect(page.getByRole("tab", { name })).toBeInViewport({ ratio: 1 });
+});

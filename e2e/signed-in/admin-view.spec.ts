@@ -162,11 +162,13 @@ test.describe("Kaizena Flow's admin", () => {
       await expect(main.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     }
     await expect(main.getByRole("region", { name: "Money and tax" }).getByRole("link", { name: /Duty rates/ })).toBeVisible();
-    // The switch is in the account menu, as in a store: the sidebar beside the cards follows it, the cards stay.
-    const sidebar = page.getByRole("navigation", { name: "More" });
-    await expect(sidebar.getByRole("link", { name: "Duty rates" })).toHaveCount(0);
+    // No sidebar beside the cards (D940): they are the map. The switch is in the account menu, as in a store, and the cards stay.
+    await expect(page.getByRole("navigation", { name: "More" })).toHaveCount(0);
     await (await viewSwitch(page)).getByRole("button", { name: "Advanced" }).click();
-    await expect(sidebar.getByRole("link", { name: "Duty rates" })).toBeVisible();
     await expect(main.getByRole("region", { name: "Money and tax" }).getByRole("link", { name: /Duty rates/ })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "More" })).toHaveCount(0);
+    // A page inside Settings has its sidebar, which follows the view.
+    await page.goto("/admin/platform/team");
+    await expect(page.getByRole("navigation", { name: "More" }).getByRole("link", { name: "Duty rates" })).toBeVisible();
   });
 });

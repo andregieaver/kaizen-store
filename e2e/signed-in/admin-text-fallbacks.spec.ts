@@ -83,7 +83,8 @@ test.describe("the platform's and the account's screens, as a platform admin", (
 test.describe("a sidebar link that was pressed (code review FS1)", () => {
   test.use({ storageState: OWNER.state });
   test("shows that it is on its way until its page comes", async ({ page }) => {
-    await page.goto(`/admin/${E2E_STORE}/settings`);
+    // From a page inside Settings: its page of cards has no sidebar (D940).
+    await page.goto(`/admin/${E2E_STORE}/settings/countries`);
     const link = page.getByRole("navigation").locator('a[href$="/settings/shipping"]').first();
     await expect(link).toBeVisible();
     // The next page's data is held back, as on a slow line where it was not fetched ahead.

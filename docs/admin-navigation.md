@@ -25,8 +25,10 @@ Every level is drawn by `AdminFrame` (`src/components/admin/admin-frame.tsx`):
   there is one (its microphone inside its outline) and the *account menu*,
   which also holds the Basic | Advanced switch.
 - **Tabs** along the header: the level's daily sections.
-- **A sidebar** for everything else, in groups under headings. On phones it
-  is the slide-out menu, which also holds the tabs.
+- **A sidebar** for everything else, in groups under headings (none beside
+  Settings' page of cards, which is the map itself, D940). On phones it
+  is the slide-out menu, which also holds the tabs: a tab pressed there
+  shows its pages and the menu stays open.
 - **A main area** with a sensible width; editors use the whole width.
 
 Changing how a level looks or navigates means changing its layout's
@@ -103,8 +105,8 @@ header's button, not a tab; its page is Home's. The sections, their items and wh
 `PLATFORM_SECTIONS` in `src/lib/platform-nav.ts` (D877), from which the tabs and their counts, the sidebars, the hub pages and
 every page's permission area are derived; a test fails when a platform page folder is in no section and not Home's, or a
 sidebar item is not in the admin map. A section's tab is marked for every page inside it, the deepest match (D873); the
-sidebar is chosen by the page's address (`NavArea`, `AreaSidebar`), and the phone's menu shows the tabs as a sideways row of icons at its top (FN10) and below it only the sidebar of
-the section being viewed. A platform page's group in the admin map is its tab (`platformSectionOf()`, D881).
+sidebar is chosen by the page's address (`NavArea`, `AreaSidebar`), and the phone's menu shows the tabs as icons at its top, four to a row (FN10, D940), and below them only one section's pages: the
+section being viewed, or the one pressed there, which shows its pages without leaving the menu. A platform page's group in the admin map is its tab (`platformSectionOf()`, D881).
 
 The home page is the operator's first look: requests waiting, stores by state,
 plans, emails that failed, AI use, each with the page to act on.

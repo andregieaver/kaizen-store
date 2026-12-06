@@ -62,6 +62,46 @@ describe("a sidebar for each section (D144)", () => {
     expect(html(createElement(AreaMenu, { tabs, areas, fallback, label: "All" }))).not.toContain("Pages");
   });
 
+  it("leads a section's pages with its page of cards in the phone's menu, and draws no sidebar beside Settings' cards (D940)", () => {
+    const tabs: NavItem[] = [
+      { href: "/admin/p", label: "Home", exact: true, icon: "home" },
+      { href: "/admin/p/settings", label: "Settings", icon: "cog", exact: true, section: "settings" },
+    ];
+    const withHub: NavArea[] = [
+      ...areas,
+      { section: "settings", prefixes: ["/admin/p/settings/company"], exact: ["/admin/p/settings"], groups: [{ heading: "Store", items: [{ href: "/admin/p/settings/company", label: "Company" }] }] },
+    ];
+    const menu = () => {
+      const all = html(createElement(AreaMenu, { tabs, areas: withHub, fallback, label: "All" }));
+      return all.slice(all.indexOf("</nav>"));
+    };
+    const beside = () => html(createElement(AreaSidebar, { areas: withHub, fallback, label: "More" }));
+    // On one of the section's pages: the page of cards first, by the section's name, then the pages; the sidebar is beside the page.
+    path.current = "/admin/p/settings/company";
+    expect(menu().indexOf('href="/admin/p/settings"')).toBeGreaterThan(-1);
+    expect(menu().indexOf('href="/admin/p/settings"')).toBeLessThan(menu().indexOf('href="/admin/p/settings/company"'));
+    expect(menu()).toMatch(/aria-current="page"[^>]*href="\/admin\/p\/settings\/company"|href="\/admin\/p\/settings\/company"[^>]*aria-current="page"/);
+    expect(beside()).toContain("Company");
+    // On the page of cards: its own link is the one marked, and no sidebar repeats the cards.
+    path.current = "/admin/p/settings";
+    expect(menu()).toMatch(/aria-current="page"[^>]*href="\/admin\/p\/settings"|href="\/admin\/p\/settings"[^>]*aria-current="page"/);
+    expect(menu()).toContain("Company");
+    expect(beside()).toBe("");
+    // A section whose first page is one of its sidebar's gets no second link to it.
+    path.current = "/admin/p/pages";
+    const site = html(createElement(AreaMenu, { tabs: [{ href: "/admin/p/pages", label: "Website", icon: "monitor" }], areas, fallback, label: "All" }));
+    expect(site.slice(site.indexOf("</nav>")).match(/href="\/admin\/p\/pages"/g)).toHaveLength(1);
+  });
+
+  it("puts every section of the phone's menu in view: a grid, not a row that scrolls sideways (D940)", () => {
+    const tabs: NavItem[] = [{ href: "/admin/p", label: "Home", exact: true, icon: "home" }];
+    path.current = "/admin/p";
+    const menu = html(createElement(AreaMenu, { tabs, areas, fallback, label: "All" }));
+    const row = menu.slice(0, menu.indexOf("</nav>"));
+    expect(row).toContain("grid-cols-4");
+    expect(row).not.toContain("overflow-x-auto");
+  });
+
   it("draws the sections as a row of icons at the top of the phone's menu, then only the section's pages (FN10)", () => {
     const tabs: NavItem[] = [
       { href: "/admin/p", label: "Home", exact: true, icon: "home" },

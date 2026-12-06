@@ -3,7 +3,7 @@
 import { useLinkStatus } from "next/link";
 import { AdminLink } from "./ui/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
 import { hiddenIn, shownIn } from "@/lib/admin-view";
@@ -63,27 +63,32 @@ export function useIsCurrent(links: readonly NavItem[], areas: readonly NavArea[
  */
 export type NavArea = { prefixes: string[]; exact?: string[]; groups: NavGroup[]; /** The key a tab names it by (`NavItem.section`). */ section?: string };
 
-export function useAreaGroups(areas: NavArea[], fallback: NavGroup[], tabs: readonly NavItem[] = []): NavGroup[] {
-  const area = areas[placeIndex(usePathname(), areas)];
-  if (!area) return fallback;
+/** A section's groups under their names: one sent without a heading is its section's only one, named by the section's tab. */
+function namedGroups(area: NavArea, tabs: readonly NavItem[]): NavGroup[] {
   const named = tabs.find((tab) => tab.section !== undefined && tab.section === area.section)?.label;
   return named ? area.groups.map((group) => (group.heading === undefined ? { ...group, heading: named } : group)) : area.groups;
 }
 
+export function useAreaGroups(areas: NavArea[], fallback: NavGroup[], tabs: readonly NavItem[] = []): NavGroup[] {
+  const area = areas[placeIndex(usePathname(), areas)];
+  return area ? namedGroups(area, tabs) : fallback;
+}
+
 /**
  * The sidebar of the section being viewed; nothing, not even its room, where the section has none. On a section's page of cards the cards
- * say what Basic leaves out (D454), so the sidebar beside them does not say it again.
+ * say what Basic leaves out (D454), so the sidebar beside them does not say it again. Settings' page of cards is the section's map, each
+ * card with its state, so there the sidebar is not drawn at all (D940): it repeated the cards. The phone's menu keeps the pages.
  */
 export function AreaSidebar({ areas, fallback, label, railed = false, tabs }: { areas: NavArea[]; fallback: NavGroup[]; label: string; railed?: boolean; tabs?: NavItem[] }) {
   const groups = useAreaGroups(areas, fallback, tabs);
   const pathname = usePathname();
-  const onHub = areas.some((a) => (a.exact ?? []).includes(pathname));
-  if (groups.length === 0) return null;
+  const hub = areas.find((a) => (a.exact ?? []).includes(pathname));
+  if (groups.length === 0 || hub?.section === "settings") return null;
   // Beside the rail there is no sticky header above it, so it keeps to the top of the screen.
   return (
     <aside className={`hidden w-52 shrink-0 lg:block ${railed ? "pt-2 pb-8" : "py-8"}`}>
       <div className={`sticky ${railed ? "top-6" : "top-32"}`}>
-        <StoreSidebar groups={groups} label={label} hint={!onHub} />
+        <StoreSidebar groups={groups} label={label} hint={!hub} />
       </div>
     </aside>
   );
@@ -124,43 +129,85 @@ export function AreaLinks({ areas, fallback, label, tabs }: { areas: NavArea[]; 
 }
 
 /**
- * The slide-out menu on phones (code review step 2.7, FN10): the level's sections as a row of icons at its top, which scrolls sideways,
- * and below it only the pages of the section being viewed, so a phone no longer scrolls through every section and then its 40 pages.
+ * The slide-out menu on phones (code review step 2.7, FN10): the level's sections as icons at its top, every one in view, and below them
+ * only the pages of one section, so a phone no longer scrolls through every section and then its 40 pages.
+ *
+ * Pressing a section with pages of its own shows them and leaves the menu open (D940, the owner, 6 December 2026): the page is chosen
+ * in the menu, not after a page has loaded behind it. The section pressed is kept with the page it was pressed on, so a page opened since
+ * shows its own section. A section's first page that is none of its sidebar's (a page of cards) leads its pages here, under the
+ * section's name, since the icon no longer goes there on the first press.
  */
 export function AreaMenu({ tabs, areas, fallback, label, footer }: { tabs: NavItem[]; areas: NavArea[]; fallback: NavGroup[]; label: string; footer?: ReactNode }) {
-  const groups = useAreaGroups(areas, fallback, tabs);
+  const pathname = usePathname();
   const sections = useAdminText("shell").frame.sections;
+  const [pressed, setPressed] = useState<{ at: string; href: string } | null>(null);
+  const pick = pressed?.at === pathname ? pressed.href : undefined;
+  const showing = placeIndex(pick ?? pathname, areas);
+  const area = areas[showing];
+  const groups = area ? namedGroups(area, tabs) : fallback;
+  // The section's page of cards (its area's `exact` address): the tab that opens it.
+  const hub = area?.groups.length ? tabs.find((tab) => area.exact?.includes(tab.href)) : undefined;
   return (
     <>
-      {tabs.length > 0 && <SectionRow items={tabs} label={sections} areas={areas} />}
-      <StoreSidebar groups={groups} label={label} />
+      {tabs.length > 0 && (
+        <SectionRow
+          items={tabs}
+          label={sections}
+          areas={areas}
+          pick={pick}
+          onPress={(href, event) => {
+            // Its pages, here, where it has pages that are not the ones shown: the menu stays open (the dialog closes on a link that is followed).
+            const at = placeIndex(href, areas);
+            if (at === showing || !areas[at]?.groups.length) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setPressed({ at: pathname, href });
+          }}
+        />
+      )}
+      <StoreSidebar groups={hub ? [{ items: [{ href: hub.href, label: hub.label, icon: hub.icon, exact: true }] }, ...groups] : groups} label={label} />
       {footer}
     </>
   );
 }
 
 /**
- * The phone menu's row of sections: each an icon over its name, the one the page is inside marked (D873). In the Basic view (D454) the
- * Advanced sections are left out, but for the one being viewed. `data-section-row` is for the tests.
+ * The phone menu's sections: each an icon over its name, four to a row so none is out of view (D940), the one whose pages are shown
+ * below marked (D873). In the Basic view (D454) the Advanced sections are left out, but for the one being viewed. A section with pages
+ * of its own shows them when pressed (`onPress`); pressed again, or with none, it is the link it always was. `data-section-row` is for the tests.
  */
-function SectionRow({ items, label, areas }: { items: NavItem[]; label: string; areas: NavArea[] }) {
+function SectionRow({
+  items,
+  label,
+  areas,
+  pick,
+  onPress,
+}: {
+  items: NavItem[];
+  label: string;
+  areas: NavArea[];
+  /** The address of the section pressed, while its pages are the ones shown. */
+  pick?: string;
+  onPress: (href: string, event: MouseEvent) => void;
+}) {
   const isCurrent = useIsCurrent(items, areas);
   const { view } = useAdminView();
   const shown = items.filter((item) => shownIn(view, item, isCurrent(item)));
   return (
-    <nav aria-label={label} data-section-row className="-mx-4 -mt-2 overflow-x-auto border-b border-line pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav aria-label={label} data-section-row className="-mx-4 -mt-2 border-b border-line pb-3">
       {/* The links' look is written once, on the list: every byte here is in each admin page's document (admin-handed.baseline.json). */}
-      <ul className="flex min-w-max gap-1 px-3 text-[11px] leading-tight text-ink-2 [&_a]:flex [&_a]:min-h-16 [&_a]:w-18 [&_a]:flex-col [&_a]:items-center [&_a]:justify-center [&_a]:gap-1 [&_a]:rounded-card [&_a]:px-1 [&_a]:text-center [&_a:hover]:bg-sunken [&_[aria-current]]:bg-sunken [&_[aria-current]]:font-medium [&_[aria-current]]:text-ink">
+      <ul className="grid grid-cols-4 gap-1 px-3 text-[11px] leading-tight text-ink-2 [&_a]:flex [&_a]:min-h-16 [&_a]:flex-col [&_a]:items-center [&_a]:justify-center [&_a]:gap-1 [&_a]:rounded-card [&_a]:px-1 [&_a]:text-center [&_a:hover]:bg-sunken [&_[aria-current]]:bg-sunken [&_[aria-current]]:font-medium [&_[aria-current]]:text-ink">
         {shown.map((item) => (
           <li key={item.href}>
             <AdminLink
               href={item.href}
-              aria-current={isCurrent(item) ? "page" : undefined}
+              aria-current={pick ? (item.href === pick ? "true" : undefined) : isCurrent(item) ? "page" : undefined}
               className="relative"
+              onClick={(event) => onPress(item.href, event)}
             >
               {item.icon && <NavIcon name={item.icon} className="size-5" />}
               {item.label}
-              <Badge count={item.badge} />
+              <CornerBadge count={item.badge} />
               <LinkPending />
             </AdminLink>
           </li>
@@ -219,7 +266,6 @@ export function LinkPending({ className = "inset-x-3 bottom-1" }: { className?: 
  */
 export function PhoneTabBar({ items, label, more, areas }: { items: NavItem[]; label: string; more: string; areas?: NavArea[] }) {
   const isCurrent = useIsCurrent(items, areas);
-  const waiting = useAdminText("shell").frame.waiting;
   const shown = items.filter((item) => !item.foot).slice(0, 4);
   return (
     <nav
@@ -237,14 +283,7 @@ export function PhoneTabBar({ items, label, more, areas }: { items: NavItem[]; l
             >
               {item.icon && <NavIcon name={item.icon} className="size-[22px]" />}
               <span className="max-w-full truncate px-1">{item.label}</span>
-              {item.badge ? (
-                <>
-                  <span aria-hidden className="absolute top-0 right-[calc(50%-22px)] min-w-[18px] rounded-pill bg-brand px-1 text-center text-[10px] leading-[18px] text-brand-ink tabular-nums">
-                    {item.badge > 99 ? "99+" : item.badge}
-                  </span>
-                  <span className="sr-only">{fillWords(waiting, { count: item.badge })}</span>
-                </>
-              ) : null}
+              <CornerBadge count={item.badge} />
             </AdminLink>
           </li>
         ))}
@@ -263,6 +302,20 @@ export function PhoneTabBar({ items, label, more, areas }: { items: NavItem[]; l
         </li>
       </ul>
     </nav>
+  );
+}
+
+/** A count at the corner of a link's icon (the phone's bottom bar, the menu's sections), read out as the count beside a label is. */
+function CornerBadge({ count }: { count?: number }) {
+  const waiting = useAdminText("shell").frame.waiting;
+  if (!count) return null;
+  return (
+    <>
+      <span aria-hidden className="absolute top-0 right-[calc(50%-22px)] min-w-[18px] rounded-pill bg-brand px-1 text-center text-[10px] leading-[18px] text-brand-ink tabular-nums">
+        {count > 99 ? "99+" : count}
+      </span>
+      <span className="sr-only">{fillWords(waiting, { count })}</span>
+    </>
   );
 }
 

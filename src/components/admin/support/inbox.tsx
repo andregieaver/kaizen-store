@@ -473,7 +473,8 @@ export function Inbox({
             <div
               role="tablist"
               aria-label={w.whichConversations}
-              className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]"
+              // Every tab in view (D940): the row scrolled sideways with no sign of it, so All open was cut off and Ended out of sight.
+              className="flex min-w-0 flex-1 flex-wrap gap-1"
             >
               {(Object.keys(t.lib.tabs) as InboxTab[]).map((key) => (
                 <button
