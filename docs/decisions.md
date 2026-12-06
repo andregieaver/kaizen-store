@@ -942,6 +942,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D937 | **A new store's first stop is its Home: the way to opening, a setup that can be left, and a store that says it is open** | 2026-12-06 | [text](decisions/D937.md) |
 | D938 | **The admin's frame says less: Basic view said once, a top bar of three, one level for one store, a quiet Guide** | 2026-12-06 | [text](decisions/D938.md) |
 | D939 | **One path from sign-up to the first sale: the wizard's steps and Home's are one list, opening in the middle** | 2026-12-06 | [text](decisions/D939.md) |
+| D940 | **Phone menu: pressing a section shows its pages and every section fits; Settings' page of cards drops its sidebar** | 2026-12-06 | [text](decisions/D940.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
