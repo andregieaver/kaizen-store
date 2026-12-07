@@ -170,6 +170,20 @@ const DETAILS: Record<KnownCookieName, Omit<KnownCookie, "name" | "pattern" | "c
       da: "I Kaizena Flows administration: gemmer administrationens egne script-, stil- og skrifttypefiler, så sider gemt til offline-læsning kan åbnes. Den indeholder ingen af dine data.",
     },
   },
+  "kaizen-admin-pictures-…": {
+    // In Cache Storage, not a cookie (D946): the product pictures and team pictures the saved admin pages show, from the public storage
+    // buckets only; forgotten with the saved pages.
+    provider: "Kaizena Flow",
+    days: null,
+    on: "platform",
+    staff: true,
+    purpose: {
+      en: "In Kaizena Flow's admin: keeps the product and team pictures the pages saved on this device show, so they appear offline. Removed when you sign out.",
+      nb: "I Kaizena Flows administrasjon: tar vare på produkt- og teambildene som sidene lagret på denne enheten viser, så de vises uten nett. Fjernes når du logger ut.",
+      sv: "I Kaizena Flows administration: sparar produkt- och teambilderna som sidorna som sparats på den här enheten visar, så att de syns offline. Tas bort när du loggar ut.",
+      da: "I Kaizena Flows administration: gemmer de produkt- og teambilleder, som siderne gemt på denne enhed viser, så de vises offline. Fjernes, når du logger ud.",
+    },
+  },
   kaizen_native_launch: {
     // In the phone app's session storage, not a cookie (D908): the last address handed to the app, so a sign-in link is opened once and
     // never spent twice. Only inside the app; gone when it closes.

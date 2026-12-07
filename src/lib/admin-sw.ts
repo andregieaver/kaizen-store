@@ -1,6 +1,7 @@
 import {
   ADMIN_OFFLINE_PATH,
   ADMIN_PAGES_CACHE,
+  ADMIN_PICTURES_CACHE,
   ADMIN_SHELL_CACHE,
   ADMIN_STATIC_CACHE,
   ADMIN_SW_VERSION,
@@ -9,12 +10,15 @@ import {
   OFFLINE_KEEP_DAYS,
   OFFLINE_KEEP_PAGES,
   OFFLINE_MARK_ATTR,
+  keptPicturePattern,
 } from "./admin-offline";
 
 export { ADMIN_OFFLINE_PATH, ADMIN_SHELL_CACHE, ADMIN_SW_VERSION };
 
 /** The most script, style and font files kept for the copies, the oldest going first. */
 export const OFFLINE_KEEP_ASSETS = 400;
+/** The most pictures kept for the copies, the oldest going first. */
+export const OFFLINE_KEEP_PICTURES = 300;
 
 /**
  * The admin's service worker (wave 9 unit H, D361; reading offline, D946), as the text `/admin/sw.js` serves, scoped to `/admin/`.
@@ -24,17 +28,24 @@ export const OFFLINE_KEEP_ASSETS = 400;
  *   it carries the account's mark (`OFFLINE_MARK_ATTR`); every copy is forgotten when the mark changes, on the way to sign-in, and after
  *   `OFFLINE_KEEP_DAYS`; a page the server now refuses (a redirect, 401, 403, 404, 410) loses its copy. At most `OFFLINE_KEEP_PAGES`.
  * - The files the copies need (`kaizen-admin-static-{version}`): Next's hashed scripts, styles and fonts, which never change.
+ * - The pictures they show (`kaizen-admin-pictures-{version}`): a picture the admin shows from the storage host's public product and
+ *   avatar buckets (`keptPicturePattern()`), fetched with CORS so it is no opaque copy, at most `OFFLINE_KEEP_PICTURES`, forgotten with
+ *   the copies. Their addresses never change (each upload has its own name), so a kept one is shown without asking the host again.
  *
  * A page load that cannot be fetched gets its copy, else the offline page. A page opened inside the admin (no page load) is fetched again
  * for its copy when the page asks (`keep`), at most once in `OFFLINE_FRESH_MINUTES`. It shows a push's notification (title, body, tag) and
  * opens its address on a press, only an address of the admin on the same site. Pure text, so a test runs what it does.
  */
-export function adminServiceWorker(): string {
+export function adminServiceWorker(storageOrigin: string | null = null): string {
+  const picture = storageOrigin ? keptPicturePattern(storageOrigin).source : null;
   return `/* Kaizena Flow admin service worker, version ${ADMIN_SW_VERSION} (D361, D946). */
 const CACHE = ${JSON.stringify(ADMIN_SHELL_CACHE)};
 const PAGES = ${JSON.stringify(ADMIN_PAGES_CACHE)};
 const STATIC = ${JSON.stringify(ADMIN_STATIC_CACHE)};
-const CURRENT = [CACHE, PAGES, STATIC];
+const PICTURES = ${JSON.stringify(ADMIN_PICTURES_CACHE)};
+const CURRENT = [CACHE, PAGES, STATIC, PICTURES];
+const PICTURE = ${picture ? `new RegExp(${JSON.stringify(picture)})` : "null"};
+const MAX_PICTURES = ${OFFLINE_KEEP_PICTURES};
 const OFFLINE = ${JSON.stringify(ADMIN_OFFLINE_PATH)};
 const SIGN_IN = "/admin/sign-in";
 const SHELL = [OFFLINE, "/kaizen/favicon.ico"];
@@ -90,20 +101,35 @@ async function keepAssets(html) {
   }));
 }
 
-async function fromStatic(request) {
+async function fromStatic(request, event) {
   const cache = await caches.open(STATIC);
   const url = new URL(request.url);
   const key = url.origin + url.pathname;
   const hit = await cache.match(key);
   if (hit) return hit;
   const response = await fetch(request);
-  if (response.ok && response.type === "basic") cache.put(key, response.clone()).catch(() => {});
+  if (response.ok && response.type === "basic") event.waitUntil(cache.put(key, response.clone()).catch(() => {}));
+  return response;
+}
+
+async function fromPicture(request, event) {
+  const cache = await caches.open(PICTURES);
+  const hit = await cache.match(request.url);
+  if (hit) return hit;
+  let response;
+  try {
+    response = await fetch(request.url, { mode: "cors", credentials: "omit" });
+  } catch (error) {
+    return fetch(request);
+  }
+  if (response.ok && response.type === "cors") event.waitUntil(cache.put(request.url, response.clone()).catch(() => {}));
   return response;
 }
 
 async function forget() {
   served.clear();
   await caches.delete(PAGES);
+  await caches.delete(PICTURES);
 }
 
 async function keep(url, response) {
@@ -180,6 +206,9 @@ async function trim() {
   const assets = await caches.open(STATIC);
   const files = await assets.keys();
   for (const request of files.slice(0, Math.max(0, files.length - MAX_ASSETS))) await assets.delete(request);
+  const pictures = await caches.open(PICTURES);
+  const shown = await pictures.keys();
+  for (const request of shown.slice(0, Math.max(0, shown.length - MAX_PICTURES))) await pictures.delete(request);
 }
 
 self.addEventListener("install", (event) => {
@@ -196,7 +225,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys
-        .filter((key) => /^kaizen-admin-(?:shell|pages|static)-/.test(key) && !CURRENT.includes(key))
+        .filter((key) => /^kaizen-admin-(?:shell|pages|static|pictures)-/.test(key) && !CURRENT.includes(key))
         .map((key) => caches.delete(key))))
       .then(() => trim())
       .catch(() => {})
@@ -208,9 +237,12 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    if (PICTURE && PICTURE.test(request.url)) event.respondWith(fromPicture(request, event));
+    return;
+  }
   if (request.mode !== "navigate") {
-    if (ASSET.test(url.pathname)) event.respondWith(fromStatic(request));
+    if (ASSET.test(url.pathname)) event.respondWith(fromStatic(request, event));
     return;
   }
   if (!url.pathname.startsWith("/admin")) return;

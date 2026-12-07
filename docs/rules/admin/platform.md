@@ -842,7 +842,8 @@ under *What the router fetches ahead*.
   (`cronHeartbeat()`), counts only.
   only `adminServiceWorker()` at `/admin/sw.js` (scoped to `/admin/`): it caches the offline page and the icon, and (D946, `src/lib/admin-offline.ts`) copies of the pages of `KEPT_ADMIN_PATH` only
   (a store's Home, orders, products, customers, invoices; the platform's Home, customers, stores), kept only when the page carries the
-  account's mark (`offlineMark()`), forgotten when the mark changes, on sign-in and after 7 days, at most 50; a new kept area is added
+  account's mark (`offlineMark()`), forgotten when the mark changes, on sign-in and after 7 days, at most 50, with the public `product-media` and
+  `avatars` pictures they show (`keptPicturePattern()`, never another bucket); a new kept area is added
   there with its test, never an account's own pages or settings. Offline a page shows its copy with the offline line and sends no form.
   It opens only admin addresses on its own site. A device's push subscription is written only by `src/server/push.ts`, for a member with
   `orders:read`, on a push service's host (`isPushEndpoint()`; the server POSTs there); a push carries no customer's data. A new notification

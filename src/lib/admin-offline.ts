@@ -11,6 +11,7 @@ export const ADMIN_SW_VERSION = 2;
 export const ADMIN_SHELL_CACHE = `kaizen-admin-shell-${ADMIN_SW_VERSION}`;
 export const ADMIN_PAGES_CACHE = `kaizen-admin-pages-${ADMIN_SW_VERSION}`;
 export const ADMIN_STATIC_CACHE = `kaizen-admin-static-${ADMIN_SW_VERSION}`;
+export const ADMIN_PICTURES_CACHE = `kaizen-admin-pictures-${ADMIN_SW_VERSION}`;
 export const ADMIN_PAGES_PREFIX = "kaizen-admin-pages-";
 export const ADMIN_OFFLINE_PATH = "/admin/offline";
 
@@ -27,6 +28,15 @@ export const OFFLINE_FRESH_MINUTES = 10;
  * for no one (the session check) is never kept and one person's copies are never shown to the next person signed in on the device.
  */
 export const OFFLINE_MARK_ATTR = "data-kaizen-offline";
+
+/** The public storage buckets whose pictures a copy may show offline: products' and the team's own pictures, never a customer's file. */
+export const KEPT_PICTURE_BUCKETS = ["product-media", "avatars"];
+
+/** The pictures a device may keep for the copies (D946): a public picture of a kept bucket on the storage host, with no query. */
+export function keptPicturePattern(storageOrigin: string): RegExp {
+  const origin = new URL(storageOrigin).origin.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  return new RegExp(`^${origin}/storage/v1/object/public/(?:${KEPT_PICTURE_BUCKETS.join("|")})/[^?#]+\\.(?:webp|jpe?g|png|avif)$`);
+}
 
 /** First segments under /admin that are not a store's address. */
 const NOT_A_STORE = ["account", "stores", "hosting", "legal", "platform", "try", "sign-in", "forgot-password", "frame", "oauth", "offline", "schemes"];

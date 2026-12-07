@@ -47,6 +47,11 @@ export const COOKIE_PATTERNS = [
     category: "necessary",
   },
   {
+    name: "kaizen-admin-pictures-…",
+    pattern: /^kaizen-admin-pictures-\d+$/,
+    category: "necessary",
+  },
+  {
     name: "kaizen_native_launch",
     pattern: /^kaizen_native_launch$/,
     category: "necessary",

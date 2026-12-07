@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ADMIN_PICTURES_CACHE,
   ADMIN_PAGES_CACHE,
   ADMIN_SHELL_CACHE,
   ADMIN_STATIC_CACHE,
@@ -16,6 +17,8 @@ import { adminServiceWorker } from "./admin-sw";
  */
 
 const ORIGIN = "https://kaizenaflow.com";
+const STORAGE = "https://proj.supabase.co";
+const PRODUCT_PICTURE = `${STORAGE}/storage/v1/object/public/product-media/s1/abc-480.webp`;
 const MARK_A = "a".repeat(32);
 const MARK_B = "b".repeat(32);
 
@@ -28,6 +31,18 @@ class SiteResponse extends Response {
     return asSite(super.clone());
   }
 }
+/** A picture from the storage host fetched with CORS, as the browser types it. */
+class CorsResponse extends Response {
+  get type(): ResponseType {
+    return "cors";
+  }
+  clone(): Response {
+    const copy = super.clone();
+    Object.setPrototypeOf(copy, CorsResponse.prototype);
+    return copy;
+  }
+}
+const asked: { url: string; mode?: string }[] = [];
 function asSite(response: Response): Response {
   Object.setPrototypeOf(response, SiteResponse.prototype);
   return response;
@@ -89,10 +104,12 @@ class FakeCaches {
 let online = true;
 let routes: Record<string, () => Response> = {};
 const fetched: string[] = [];
-async function net(input: string | { url: string }): Promise<Response> {
+async function net(input: string | { url: string }, init: { mode?: string } = {}): Promise<Response> {
   const url = typeof input === "string" ? input : input.url;
   fetched.push(url);
+  asked.push({ url, mode: init.mode });
   if (!online) throw new TypeError("Failed to fetch");
+  if (url.startsWith(STORAGE)) return new CorsResponse("picture", { headers: { "content-type": "image/webp" } });
   const route = routes[url.replace(ORIGIN, "")];
   return route ? route() : new SiteResponse("not found", { status: 404 });
 }
@@ -101,7 +118,7 @@ type Listener = (event: Record<string, unknown>) => void;
 let listeners: Record<string, Listener> = {};
 let caches: FakeCaches;
 
-function boot() {
+function boot(storage: string | null = STORAGE) {
   listeners = {};
   caches = new FakeCaches();
   const self = {
@@ -111,7 +128,7 @@ function boot() {
     clients: { claim: async () => {} },
     registration: {},
   };
-  new Function("self", "caches", "fetch", adminServiceWorker())(self, caches, net);
+  new Function("self", "caches", "fetch", adminServiceWorker(storage))(self, caches, net);
 }
 
 /** Dispatches an event and waits for everything it asked to wait for, including what it asked for later. */
@@ -140,6 +157,7 @@ beforeEach(async () => {
   vi.setSystemTime(new Date("2026-12-07T09:14:00Z"));
   online = true;
   fetched.length = 0;
+  asked.length = 0;
   routes = {
     "/admin/offline": () => page("<html><title>Offline</title><link rel=stylesheet href=\"/_next/static/immutable/chunks/off.css\"></html>"),
     "/kaizen/favicon.ico": () => new SiteResponse("icon", { headers: { "content-type": "image/x-icon" } }),
@@ -328,5 +346,33 @@ describe("the admin's service worker reading offline (D946)", () => {
     expect(await caches.keys()).not.toContain("kaizen-admin-shell-1");
     expect(await caches.keys()).not.toContain("kaizen-admin-pages-1");
     expect(await caches.keys()).toContain("someone-elses-cache");
+  });
+
+  it("keeps a product or team picture the admin shows, fetched with CORS, and shows it offline", async () => {
+    const picture = (url: string) => dispatch("fetch", { request: { method: "GET", mode: "no-cors", url } });
+    expect(await (await picture(PRODUCT_PICTURE))!.text()).toBe("picture");
+    expect(asked.at(-1)).toEqual({ url: PRODUCT_PICTURE, mode: "cors" });
+    const avatar = `${STORAGE}/storage/v1/object/public/avatars/u1/me.webp`;
+    await picture(avatar);
+    expect([...(await caches.open(ADMIN_PICTURES_CACHE)).entries.keys()]).toEqual([PRODUCT_PICTURE, avatar]);
+    online = false;
+    expect(await (await picture(PRODUCT_PICTURE))!.text()).toBe("picture");
+  });
+
+  it("leaves every other file alone: another bucket, a query, another host, or no storage host known", async () => {
+    const picture = (url: string) => dispatch("fetch", { request: { method: "GET", mode: "no-cors", url } });
+    expect(await picture(`${STORAGE}/storage/v1/object/public/field-files/s1/contract.pdf`)).toBeUndefined();
+    expect(await picture(`${STORAGE}/storage/v1/object/public/field-files/s1/customer.webp`)).toBeUndefined();
+    expect(await picture(`${PRODUCT_PICTURE}?width=200`)).toBeUndefined();
+    expect(await picture(`${STORAGE}/storage/v1/object/sign/exports/x.webp`)).toBeUndefined();
+    expect(await picture("https://elsewhere.example/storage/v1/object/public/product-media/a.webp")).toBeUndefined();
+    boot(null);
+    expect(await picture(PRODUCT_PICTURE)).toBeUndefined();
+  });
+
+  it("forgets the pictures with the copies", async () => {
+    await dispatch("fetch", { request: { method: "GET", mode: "no-cors", url: PRODUCT_PICTURE } });
+    await dispatch("message", { data: { type: "forget" } });
+    expect(await caches.keys()).not.toContain(ADMIN_PICTURES_CACHE);
   });
 });

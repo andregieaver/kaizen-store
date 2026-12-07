@@ -121,6 +121,21 @@
  {
   "category": "necessary",
   "days": null,
+  "name": "kaizen-admin-pictures-…",
+  "on": "platform",
+  "pattern": "^kaizen-admin-pictures-\\d+$/",
+  "provider": "Kaizena Flow",
+  "purpose": {
+   "en": "In Kaizena Flow's admin: keeps the product and team pictures the pages saved on this device show, so they appear offline. Removed when you sign out.",
+   "nb": "I Kaizena Flows administrasjon: tar vare på produkt- og teambildene som sidene lagret på denne enheten viser, så de vises uten nett. Fjernes når du logger ut.",
+   "sv": "I Kaizena Flows administration: sparar produkt- och teambilderna som sidorna som sparats på den här enheten visar, så att de syns offline. Tas bort när du loggar ut.",
+   "da": "I Kaizena Flows administration: gemmer de produkt- og teambilleder, som siderne gemt på denne enhed viser, så de vises offline. Fjernes, når du logger ud."
+  },
+  "staff": true
+ },
+ {
+  "category": "necessary",
+  "days": null,
   "name": "kaizen_native_launch",
   "on": "platform",
   "pattern": "^kaizen_native_launch$/",
