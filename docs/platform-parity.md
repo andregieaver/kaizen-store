@@ -14,7 +14,7 @@ Read page by page on 6 November 2026: every page in a store's sections (`src/lib
 
 ## Missing or partial on the platform, and it applies
 
-7 rows (read again 9 November 2026, after the site switch, D484; Kaizena Flow's money in the books and its payouts, D508, D509; the team's roles, D510; the home's figures, targets and briefing, D513; its own endpoints and *Add to Slack*, D515; workflows on its events, D516; its own API, D518; its owners by the month they joined and by channel, D522; sign-ups and first paid plans as ad conversions, D523; timed plan prices, D524;
+5 rows (read again 9 November 2026, after the site switch, D484; Kaizena Flow's money in the books and its payouts, D508, D509; the team's roles, D510; the home's figures, targets and briefing, D513; its own endpoints and *Add to Slack*, D515; workflows on its events, D516; its own API, D518; its owners by the month they joined and by channel, D522; sign-ups and first paid plans as ad conversions, D523; timed plan prices, D524;
 Kaizena Flow's own site's alerts on the home and in the briefing, D757).
 
 ### Website
@@ -45,7 +45,6 @@ and a button on its site claims a plan's code through sign-up (D934; see *Built 
 |---|---|---|
 | Search | None: the site has no search; Settings → Search is the stores' search experiment | Store, step 5, if wanted |
 | E-invoices (EHF, D463) | Kaizena Flow's plan invoices are Stripe's and go by email; from 1 January 2027 an owner's business registered in ELMA is owed EHF, which needs Kaizena Flow's own documents sent through B1's sender | Console, C3, with the books |
-| AI | Has more than a store (pause, web search, prices, the eval); lacks how long AI manager conversations are kept | Console |
 | The language a visitor sees first (D479) | Kaizena Flow's site suggests a visitor's language and never sends them to it (D312); no choice of rule. The switcher's look (by name, code or flag, side by side, one under another or a list, by screen size) is built for both | Console: the same rule on `platform_settings`, read by the proxy at `/` (next of D479) |
 
 ### Home
@@ -64,6 +63,7 @@ Nothing left: the platform home shows this month's revenue and sales, what needs
 | *Send to my store* from Figma (D898 F1, F2): a frame as a draft page, its pictures in the library | Account → Connect Figma, then the page builder | Kaizena Flow's site is its house store's: its owner connects the plugin to that store |
 | A look from a Figma file (D898 F3): its colours, typefaces and text styles as a look in the theme library, never live | Figma, *Send colours and type*, then Design settings → Themes | Kaizena Flow's site runs from its house store: the look is in that store's theme library |
 | The AI manager and autopilot | AI manager | Settings → AI manager |
+| AI settings: the provider and models, and how long AI manager conversations are kept (D391; Kaizena Flow's own since D945, and it has more than a store: the pause, web search, prices, the eval) | Settings → AI | AI |
 | Guide (D909): the welcome spotlight, beacons on a section's first visits, hints in empty pages, and the Guide panel | The rail's foot, the phone's menu | The same, with the platform's sections as its places |
 | Support desk and chat assistant | Support | Support (a store's handoff requests do not apply: Kaizena Flow's AI never acts on a store, `docs/support.md` 2.8) |
 | Speed | Analytics → Speed | Usage and limits → speed (`own_speed_samples`) |

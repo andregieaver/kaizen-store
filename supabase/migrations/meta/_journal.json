@@ -1954,6 +1954,13 @@
       "when": 1796595393800,
       "tag": "20261206221633_responsible_person_offered",
       "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "7",
+      "when": 1796608945171,
+      "tag": "20261207020225_platform_assistant_keep",
+      "breakpoints": true
     }
   ]
 }

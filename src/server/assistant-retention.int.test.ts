@@ -11,7 +11,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, s
 vi.mock("./document-html", () => ({ documentHtml: () => "<html></html>" }));
 
 const fx = await import("./invoice-test-fixture");
-const { assistantKeepOf, pruneAssistantConversations, saveAssistantKeep } = await import("./assistant-retention");
+const { assistantKeepOf, platformAssistantKeep, pruneAssistantConversations, saveAssistantKeep, savePlatformAssistantKeep } = await import("./assistant-retention");
 const { runRetention } = await import("./retention");
 
 type Row = Record<string, unknown>;
@@ -138,5 +138,32 @@ describe("the AI manager's conversations kept for a period (D391)", () => {
     // Back to the default.
     expect(await saveAssistantKeep(owner, "")).toEqual({ ok: true, months: null });
     expect(await assistantKeepOf(store.storeId)).toBeNull();
+  }, 180_000);
+
+  it("follows the platform's own period for Kaizena Flow's conversations, saved and audited, and never for a store's (D945)", async () => {
+    const admin = { id: accountId };
+    expect(await savePlatformAssistantKeep(admin, "0")).toEqual({ ok: false });
+    expect(await savePlatformAssistantKeep(admin, "3")).toEqual({ ok: true, months: 3 });
+    try {
+      expect(await platformAssistantKeep()).toBe(3);
+      const [entry] = await db().execute<Row>(sql`
+        select details, store_id from commerce.audit_log where account_id = ${accountId}::uuid and action = 'platform.assistant_keep' order by created_at desc limit 1`);
+      expect(entry).toMatchObject({ store_id: null, details: { before: null, after: 3 } });
+
+      const ownFour = await conversation(null, [monthsAgo(4)]);
+      const ownTwo = await conversation(null, [monthsAgo(2)]);
+      // A store that chose no period keeps the rule's 12 months, whatever the platform chose for its own.
+      const storeFour = await conversation(store.storeId, [monthsAgo(4)]);
+      for (let round = 0; round < 5; round++) await pruneAssistantConversations(NOW, ASSISTANT_KEEP_MONTHS, 500);
+      expect(await exists(ownFour)).toBe(false);
+      expect(await exists(ownTwo)).toBe(true);
+      expect(await exists(storeFour)).toBe(true);
+      expect(await messageCount(storeFour)).toBe(1);
+    } finally {
+      // Back to the default, so no other test's platform conversations go early.
+      expect(await savePlatformAssistantKeep(admin, "")).toEqual({ ok: true, months: null });
+    }
+    expect(await platformAssistantKeep()).toBeNull();
+    await expect(db().execute(sql`update commerce.platform_settings set assistant_keep_months = 61 where id`)).rejects.toThrow();
   }, 180_000);
 });

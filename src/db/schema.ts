@@ -2000,6 +2000,11 @@ export const platformSettings = commerce.table(
     contentScreening: boolean("content_screening").notNull().default(true),
     /** Every AI that acts on its own (autopilot steps, reactions, reviews, follow-ups, Dream Factory runs) paused at once (PSI AST-07). */
     aiAutonomyPaused: boolean("ai_autonomy_paused").notNull().default(false),
+    /**
+     * How many months Kaizena Flow's own AI manager conversations (those of no store) are kept after their last message (D945); null is the
+     * retention rule's period (`assistant_conversations`, 12 months), as for a store that chose none. Written only by `savePlatformAssistantKeep()`.
+     */
+    assistantKeepMonths: integer("assistant_keep_months"),
     /** Search and sharing for Kaizen's own pages (`StoreSeo` in lib/seo, locale `en`). */
     seo: jsonb("seo").notNull().default({}),
     /**
@@ -2129,6 +2134,7 @@ export const platformSettings = commerce.table(
     check("platform_settings_extension_upsell", sql`${t.extensionUpsellPercent} between 0 and 100`),
     check("platform_settings_price_tuning_range", sql`${t.priceTuningRangePercent} between 1 and 50`),
     check("platform_settings_single_row", sql`${t.id}`),
+    check("platform_settings_assistant_keep_months", sql`${t.assistantKeepMonths} is null or ${t.assistantKeepMonths} between 1 and 60`),
     check("platform_settings_sale_fee_range", sql`${t.saleFeeBps} between 0 and 2000`),
     check("platform_settings_checkout_ui", sql`${t.checkoutUi} in ('custom', 'hosted')`),
     check("platform_settings_custom_css", sql`length(${t.customCss}) <= 50000`),

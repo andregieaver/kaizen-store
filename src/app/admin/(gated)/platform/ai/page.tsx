@@ -14,11 +14,13 @@ import { stepsOf } from "@/lib/dream-factory";
 import { recentDreamRuns } from "@/server/dream-factory";
 import { countStoresWithOwnAi, getAiSettings } from "@/server/ai";
 import { aiAutonomyPaused } from "@/server/ai-pause";
+import { platformAssistantKeep } from "@/server/assistant-retention";
+import { ASSISTANT_KEEP, ASSISTANT_KEEP_MONTHS } from "@/lib/assistant-keep";
 import { requirePlatformReader } from "@/server/auth";
 import { speedSettings } from "@/server/site-speed";
 import { searchSettings } from "@/server/web-search-settings";
 import { SEARCH_API_IDS, SEARCH_APIS } from "@/lib/web-search";
-import { ActionForm } from "@/components/admin/action-form";
+import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { PhoneRow, PhoneRows } from "@/components/admin/phone-row";
 import { Button } from "@/components/admin/ui";
 import { PageHeader } from "@/components/admin/ui";
@@ -30,7 +32,7 @@ import { PLATFORM_TOOLS_WORDS } from "@/lib/admin-words/platform-tools";
 import { SETTINGS_WORDS } from "@/lib/admin-words/settings";
 import { SETTINGS_AI_WORDS } from "@/lib/admin-words/settings-ai";
 
-import { checkPlatformVisionAction, evalPlatformAiAction, setAiPauseAction, evalPlatformAgentsAction, removePlatformAiAction, savePlatformAiAction, saveSiteSpeedAction, saveWebSearchAction, testPlatformAiAction, testPlatformImageAction } from "./actions";
+import { checkPlatformVisionAction, evalPlatformAiAction, setAiPauseAction, evalPlatformAgentsAction, removePlatformAiAction, savePlatformAiAction, savePlatformAssistantKeepAction, saveSiteSpeedAction, saveWebSearchAction, testPlatformAiAction, testPlatformImageAction } from "./actions";
 
 /** The evals run in this page's actions and take up to a few minutes (PSI 2026-10-24, AST-09). */
 export const maxDuration = 300;
@@ -51,7 +53,7 @@ export default async function PlatformAiPage() {
   const shared = SETTINGS_WORDS[lang].ai;
   const [agentRuns, dreamRuns, ratings] = await Promise.all([recentAgentEvalRuns(), recentDreamRuns(), managerRatingsByVersion()]);
   const current = promptVersions();
-  const [settings, ownCount, search, paused, speed] = await Promise.all([getAiSettings(null), countStoresWithOwnAi(), searchSettings(), aiAutonomyPaused(), speedSettings()]);
+  const [settings, ownCount, search, paused, speed, keepMonths] = await Promise.all([getAiSettings(null), countStoresWithOwnAi(), searchSettings(), aiAutonomyPaused(), speedSettings(), platformAssistantKeep()]);
   const status = settings
     ? `${settings.enabled ? w.on : w.off} · ${providerInfo(settings.provider).name}` +
       [settings.embeddingModel, settings.textModel].filter(Boolean).map((model) => ` · ${model}`).join("")
@@ -184,6 +186,37 @@ export default async function PlatformAiPage() {
               </Button>
             ) : null}
           </div>
+        </ActionForm>
+      </section>
+      </PhoneRow>
+
+      {/* Kaizena Flow's own conversations with the AI manager (D945), as a store's owner chooses for theirs (D391). */}
+      <PhoneRow
+        flat
+        {...row}
+        title={shared.keep.title}
+        sub={countWords(keepMonths ?? ASSISTANT_KEEP_MONTHS, shared.phone.keptFor, { n: String(keepMonths ?? ASSISTANT_KEEP_MONTHS) })}
+      >
+      <section aria-labelledby="keep" className={card}>
+        <h2 id="keep" className="mb-1 text-title text-ink">{shared.keep.title}</h2>
+        <p className="mb-3 text-sm text-muted">
+          {fillWords(shared.keep.text, { months: keepMonths ?? ASSISTANT_KEEP_MONTHS, default: ASSISTANT_KEEP_MONTHS, ...ASSISTANT_KEEP })}
+        </p>
+        <ActionForm action={savePlatformAssistantKeepAction} className="flex flex-col items-start gap-3">
+          <label className="flex max-w-xs flex-col gap-1 text-sm">
+            {shared.keep.label}
+            <input
+              type="number"
+              name="months"
+              min={ASSISTANT_KEEP.min}
+              max={ASSISTANT_KEEP.max}
+              step={1}
+              defaultValue={keepMonths ?? ""}
+              placeholder={String(ASSISTANT_KEEP_MONTHS)}
+              className="rounded-md border border-edge bg-card px-3 py-2"
+            />
+          </label>
+          <SubmitButton>{shared.keep.save}</SubmitButton>
         </ActionForm>
       </section>
       </PhoneRow>

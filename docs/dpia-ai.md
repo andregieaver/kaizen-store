@@ -191,7 +191,7 @@ Art. 6(1)(b) or (f)); whether reading customer records through a model is compat
 
 **Retention: the main gap.** `assistant_messages` holds what tools returned, so customers' names and emails can sit in staff's
 conversations. Since D391 they are deleted 12 months after each message was written, or after the store owner's own period (Settings →
-AI, 1 to 60 months), with decided approvals, by the daily retention run; until then they are **not reached
+AI, 1 to 60 months; Kaizena Flow's own conversations after the period a platform admin chose under Platform → AI, D945), with decided approvals, by the daily retention run; until then they are **not reached
 by a shopper's erasure** (`src/server/privacy-erasure.ts` does not touch `assistant_messages`; checked by search). Learned memories lose importance after
 60 days unused and the least important go after 180 days unused; memories the person told it to keep stay until they forget them (`fadeMemories()`); approvals keep the gated call's arguments (`assistant_approvals`).
 Owner and staff accounts cannot yet be erased (PSI REG-03).

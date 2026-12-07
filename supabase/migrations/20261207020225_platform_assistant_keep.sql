@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."platform_settings" ADD COLUMN "assistant_keep_months" integer;--> statement-breakpoint
+ALTER TABLE "commerce"."platform_settings" ADD CONSTRAINT "platform_settings_assistant_keep_months" CHECK ("commerce"."platform_settings"."assistant_keep_months" is null or "commerce"."platform_settings"."assistant_keep_months" between 1 and 60);

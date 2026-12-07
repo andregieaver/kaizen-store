@@ -11,9 +11,13 @@ import { runAgentEval } from "@/server/agent-eval";
 import { testPicture } from "@/server/ai-pictures";
 import { checkVisionFor } from "@/server/ai-vision";
 import { setAiAutonomyPaused } from "@/server/ai-pause";
+import { savePlatformAssistantKeep } from "@/server/assistant-retention";
 import { requirePlatformAdmin } from "@/server/auth";
 import { runUnderstandingEval } from "@/server/query-understanding";
+import { fillWords } from "@/lib/admin-fill";
 import { adminLangOf } from "@/lib/admin-lang";
+import { SETTINGS_WORDS } from "@/lib/admin-words/settings";
+import { ASSISTANT_KEEP, ASSISTANT_KEEP_MONTHS } from "@/lib/assistant-keep";
 import { PLATFORM_TOOLS_WORDS } from "@/lib/admin-words/platform-tools";
 import type { Account } from "@/server/auth";
 import { OwnerToolError } from "@/server/owner-tool-error";
@@ -28,6 +32,16 @@ export async function setAiPauseAction(_state: FormState, formData: FormData): P
   await setAiAutonomyPaused(account, paused);
   refresh();
   return { status: "ok", messages: [paused ? w.pausedDone : w.resumedDone] };
+}
+
+/** How long Kaizena Flow's own AI manager conversations are kept (D945): a platform admin's choice, an empty field the default. */
+export async function savePlatformAssistantKeepAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const account = await requirePlatformAdmin();
+  const w = SETTINGS_WORDS[adminLangOf(account.adminLocale)].ai.keep;
+  const result = await savePlatformAssistantKeep(account, formData.get("months"));
+  if (!result.ok) return { status: "error", messages: [fillWords(w.invalid, ASSISTANT_KEEP)] };
+  refresh();
+  return { status: "ok", messages: [fillWords(w.saved, { months: result.months ?? ASSISTANT_KEEP_MONTHS })] };
 }
 
 /** Kaizena Flow's web search service for the AI's research (D329). */

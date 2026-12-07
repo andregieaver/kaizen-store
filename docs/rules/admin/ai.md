@@ -446,6 +446,16 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   dispatcher's `autopilotBudgets`, `budgetLevel()`, emails `autopilot.budget_near` and `autopilot.budget_reached`); the plan's AI limit has its own
   warning (`sendUsageAlerts()`).
 
+## How long AI manager conversations are kept (D391, D945, `src/lib/assistant-keep.ts`, `src/server/assistant-retention.ts`)
+
+- **How long AI manager conversations are kept (D391, D945, `src/lib/assistant-keep.ts`, `src/server/assistant-retention.ts`)**: messages, decided
+  approvals and ended Kaizen Life tasks go a period after each was written, by the daily retention step `assistant_conversations`
+  (`pruneAssistantConversations()`). The period is the store's own (`stores.assistant_keep_months`, an owner's, Settings → AI,
+  `saveAssistantKeep()`, audited `store.assistant_keep`); for Kaizena Flow's own conversations (`store_id is null`) the platform's
+  (`platform_settings.assistant_keep_months`, a platform admin's, Platform → AI, `savePlatformAssistantKeep()`, audited
+  `platform.assistant_keep`); and the retention rule's 12 months where none was chosen. The platform's choice never changes a store's
+  period. Both are 1 to 60 whole months (`readKeepMonths()`); an empty field is the default.
+
 ## The AI wallet (D599, `docs/agent-spending.md` 5, `src/lib/card-wallet.ts`, `src/server/card-wallet.ts`, `src/server/agent-purchases.ts`)
 
 - **The AI wallet (D599, `docs/agent-spending.md` 5, `src/lib/card-wallet.ts`, `src/server/card-wallet.ts`, `src/server/agent-purchases.ts`)**: the AI pays only with a single-use virtual card made in the owner's own Airwallex account (connected by OAuth to Kaizena Flow's
