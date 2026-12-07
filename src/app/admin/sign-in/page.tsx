@@ -17,6 +17,7 @@ import { kaizenLifeSignInOn } from "@/server/kaizen-life";
 import { buttonClass } from "@/components/admin/ui/button";
 import { FocusFrame } from "@/components/admin/ui/focus-frame";
 import { QuietActionForm } from "@/components/admin/quiet-action-form";
+import { ForgetSavedPages } from "@/components/admin/saved-pages";
 
 import { signIn, signInWithKaizenLife } from "./actions";
 
@@ -26,9 +27,13 @@ export const metadata: Metadata = { title: SIGN_IN_WORDS.en.titles.signIn };
 /** Drawn in the request's language (D312 A1, `requestAdminLang()`), so the whole page waits for the request; an empty frame until then. */
 export default function SignInPage({ searchParams }: PageProps<"/admin/sign-in">) {
   return (
-    <Suspense fallback={<FocusFrame />}>
-      <SignIn searchParams={searchParams} />
-    </Suspense>
+    <>
+      {/* Signing out lands here: the pages kept on this device for reading offline are forgotten (D946). */}
+      <ForgetSavedPages />
+      <Suspense fallback={<FocusFrame />}>
+        <SignIn searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }
 

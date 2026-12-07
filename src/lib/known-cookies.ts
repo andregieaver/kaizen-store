@@ -143,6 +143,33 @@ const DETAILS: Record<KnownCookieName, Omit<KnownCookie, "name" | "pattern" | "c
       da: "I Kaizena Flows administration: gemmer den side, der vises, når du er offline, så den installerede administration kan sige det. Den indeholder ingen af dine data.",
     },
   },
+  "kaizen-admin-pages-…": {
+    // In Cache Storage, not a cookie (D946): copies of the admin pages someone signed in opened (orders, products, customers, invoices),
+    // kept on their own device for 7 days to read offline; forgotten at sign-out and when another account signs in there.
+    provider: "Kaizena Flow",
+    days: 7,
+    on: "platform",
+    staff: true,
+    purpose: {
+      en: "In Kaizena Flow's admin: keeps the orders, products, customers and invoices you opened on this device for 7 days, so you can read them offline. Removed when you sign out.",
+      nb: "I Kaizena Flows administrasjon: tar vare på ordrene, produktene, kundene og fakturaene du åpnet, på denne enheten i 7 dager, så du kan lese dem uten nett. Fjernes når du logger ut.",
+      sv: "I Kaizena Flows administration: sparar de beställningar, produkter, kunder och fakturor du öppnade på den här enheten i 7 dagar, så att du kan läsa dem offline. Tas bort när du loggar ut.",
+      da: "I Kaizena Flows administration: gemmer de ordrer, produkter, kunder og fakturaer, du åbnede, på denne enhed i 7 dage, så du kan læse dem offline. Fjernes, når du logger ud.",
+    },
+  },
+  "kaizen-admin-static-…": {
+    // In Cache Storage, not a cookie (D946): the admin's own script, style and font files the offline copies need. No one's data.
+    provider: "Kaizena Flow",
+    days: null,
+    on: "platform",
+    staff: true,
+    purpose: {
+      en: "In Kaizena Flow's admin: keeps the admin's own script, style and font files, so pages saved for offline reading open. It holds none of your data.",
+      nb: "I Kaizena Flows administrasjon: tar vare på administrasjonens egne skript-, stil- og skriftfiler, så sider lagret for lesing uten nett kan åpnes. Den inneholder ingen av dine data.",
+      sv: "I Kaizena Flows administration: sparar administrationens egna skript-, stil- och typsnittsfiler, så att sidor som sparats för läsning offline kan öppnas. Den innehåller inga av dina uppgifter.",
+      da: "I Kaizena Flows administration: gemmer administrationens egne script-, stil- og skrifttypefiler, så sider gemt til offline-læsning kan åbnes. Den indeholder ingen af dine data.",
+    },
+  },
   kaizen_native_launch: {
     // In the phone app's session storage, not a cookie (D908): the last address handed to the app, so a sign-in link is opened once and
     // never spent twice. Only inside the app; gone when it closes.

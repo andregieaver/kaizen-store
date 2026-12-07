@@ -207,6 +207,16 @@ export const shellEn = {
     offlineBody: "Kaizena Flow's admin needs a connection. Your work is kept on the server; reload when you are back online.",
     reload: "Reload",
   },
+  /** Reading the admin offline (D946): the banner on a page and the offline page's list of pages saved on the device. */
+  offline: {
+    offline: "You are offline. Changes are off until you are back online.",
+    copy: "You are offline. This page was saved on this device {time}. Changes are off until you are back online.",
+    backOnline: "You are back online. This page is the copy saved {time}.",
+    latest: "Show the latest",
+    savedTitle: "Saved on this device",
+    savedText: "Orders, products, customers and invoices you opened in the last 7 days. Open one to read it offline.",
+    savedNone: "Nothing is saved on this device yet. Orders, products, customers and invoices you open while online are kept here for 7 days.",
+  },
   /** The admin's own page for an address that leads nowhere (D312). */
   notFound: {
     title: "This page could not be found",

@@ -11,11 +11,13 @@ import { SessionKeeper, SessionRecovery } from "@/components/admin/session";
 import { AdminServiceWorker } from "@/components/admin/admin-service-worker";
 import { AdminUseSignals } from "@/components/admin/admin-use-signals";
 import { getAccount, getAssurance, heldDestination } from "@/server/auth";
+import { offlineMark } from "@/server/offline-mark";
 import { log } from "@/server/log";
 import { renderCount, renderFields } from "@/server/render-count";
 import { areaTexts } from "@/lib/admin-area";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { SHELL_WORDS } from "@/lib/admin-words/shell";
+import { OFFLINE_MARK_ATTR } from "@/lib/admin-offline";
 
 /**
  * Every signed-in admin page (D107). Each level draws its own header
@@ -55,6 +57,8 @@ async function Gate({ children }: { children: React.ReactNode }) {
         <AdminColorSync saved={account.colorMode ?? "system"} />
         <AdminSchemeSync saved={account.adminScheme ?? "meadow"} />
         <AdminLangSync lang={lang} />
+        {/* The account's opaque mark (D946): the service worker keeps a page's copy only when it carries one, and forgets them all when it changes. */}
+        <span hidden {...{ [OFFLINE_MARK_ATTR]: offlineMark(account.id) }} />
         <AdminServiceWorker />
         {/* Heatmaps of an owner's own use of the admin (D895 phase 3b): loads nothing unless their choice cookie allows it. */}
         {!account.platformAdmin && <AdminUseSignals />}

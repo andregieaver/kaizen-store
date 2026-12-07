@@ -40,13 +40,12 @@ describe("the installable admin and its notifications (D361)", () => {
     expect(push).toEqual({ title: "Ny ordre 1042", body: "kr 499,00 · Karis Kaker", url: "https://x/admin/k/orders/1", tag: "order-1042" });
   });
 
-  it("keeps only the offline page, answers page loads it cannot fetch, and opens only the admin on a press", () => {
+  it("keeps the offline page, answers page loads it cannot fetch, and opens only the admin on a press (copies: admin-sw.test.ts)", () => {
     const sw = adminServiceWorker();
     expect(sw).toContain(JSON.stringify(ADMIN_OFFLINE_PATH));
     expect(sw).toContain('request.mode !== "navigate"');
     expect(sw).toContain('url.pathname.startsWith("/admin")');
     expect(sw).toContain("url.origin === self.location.origin");
-    expect(sw).not.toMatch(/cache\.put/);
     expect(adminManifest(null)).toMatchObject({ start_url: "/admin", scope: "/admin", display: "standalone" });
     // The start page inside the scope (D920), or the browser drops the scope and the installed admin claims the whole site.
     const { start_url, scope } = adminManifest(null);

@@ -58,6 +58,8 @@ pnpm cap:open:ios        # Xcode, on a Mac only
 - Download a report or an export (Work → Reports → CSV, an activity export): the share sheet offers to save or send the file.
 - Voice in the AI manager asks for the microphone once; a product photo can be taken or chosen.
 - Turn on flight mode and open the app: the offline page; turn it off: the admin comes back by itself.
+- Android (D946): open a few orders online, then flight mode: each order opens from its copy with the offline line at the top, and the
+  offline page lists them under *Saved on this device*.
 - Android: Back goes back through the admin and leaves the app at its start. Both: the status bar is readable in light and dark.
 - A link to another site (Stripe, a store's own domain) opens in the browser.
 - Your account → Notifications on this device → Turn on for a store: the phone asks once; the device is listed as "App · iOS" or
@@ -71,3 +73,15 @@ pnpm cap:open:ios        # Xcode, on a Mac only
   the web view instead of the share sheet.
 - **Order links in emails** open the browser; adding `/admin/` to the app links (`APP_LINK_PATHS` and both native projects) opens them
   in the app.
+
+## Reading offline on an iPhone (D946, not built yet)
+
+The admin keeps copies of recently opened pages for reading offline through its service worker. The iPhone's web view runs a service
+worker only when the app limits itself to its own domains, so the iPhone app still shows its own offline page. To turn it on:
+
+1. `capacitor.config.ts`: `ios: { limitsNavigationsToAppBoundDomains: true }`.
+2. `ios/App/App/Info.plist`: `WKAppBoundDomains` with `kaizenaflow.com` (and the host of `CAPACITOR_SERVER_URL` for a test build).
+3. `pnpm cap:sync`, build in Xcode, and on a device check, besides the list above: the Stripe payout and onboarding screens (embedded
+   from Stripe), a store's preview frames, sign-in with Kaizen Life, and flight mode reading a saved order.
+
+Until then, Kaizena Flow added to the Home Screen from Safari reads offline on an iPhone.
