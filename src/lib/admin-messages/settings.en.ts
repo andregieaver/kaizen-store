@@ -386,6 +386,13 @@ export const settingsEn = {
     },
     frontDoor:
       "This decides what your front page shows. A link to a page in one language, from search results or an advertisement, always opens in that language, as the EU's rules on geo-blocking require.",
+    languageLinks:
+      "A link to a page in one language, from search results or an advertisement, always opens in that language, as the EU's rules on geo-blocking require.",
+    doorLabel: "Your store's address",
+    doorChooser: "Your store's address opens a page where visitors choose their country. This decides the language once they have chosen one.",
+    doorMain: "Your store's address opens {country} for every visitor, in the language this picks.",
+    doorInternational: "Your store's address opens International for every visitor, so this does not change what it shows.",
+    doorMore: "More choices under Countries",
     followTitle: "Currency with the language",
     follow: "Change the currency when a visitor changes language",
     followHint:

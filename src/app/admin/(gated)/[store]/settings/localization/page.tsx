@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { fillWords } from "@/lib/admin-fill";
@@ -9,16 +10,19 @@ import { currencyName, languageName, languageOptions } from "@/lib/localization"
 import { fullCatalog, isBuiltIn } from "@/lib/ui-catalog-all";
 import { OFFERABLE_CURRENCIES, minorUnitDigits } from "@/lib/money";
 import { featureOn } from "@/lib/store-features";
+import { isInternational } from "@/lib/markets";
+import type { FrontDoor } from "@/lib/store-address";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { enabledLanguages } from "@/server/languages";
 import { uiCounts } from "@/server/ui-text";
 import { PageHeader } from "@/components/admin/ui";
 import type { SettingsMessages } from "@/lib/admin-messages/settings.en";
-import type { Store } from "@/server/stores";
+import { listCountries, type Store } from "@/server/stores";
 
 import { LANGUAGE_RULES, OWN_CURRENCY, regionCurrency } from "@/lib/language-rule";
 import { SETTINGS_WORDS } from "@/lib/admin-words/settings";
 
+import { saveFrontDoorAction } from "../countries/actions";
 import { switchOnFromPageAction } from "../features/actions";
 import { fetchRatesAction, saveCurrenciesAction, saveLanguagesAction, saveStoreLanguageAction, saveVisitorLanguageAction } from "./actions";
 
@@ -59,6 +63,18 @@ export default async function LocalizationPage({ params }: PageProps<"/admin/[st
     const rank = (c: string) => (natives.has(c) ? 0 : offered.has(c) ? 1 : 2);
     return rank(a) - rank(b) || a.localeCompare(b);
   });
+  // What the address of a store in several countries opens (D918, D926), read as the Countries page reads it: the language rule decides
+  // its front page only while it opens the main country, so the visitor's language says which, with the button to open that country.
+  const sellsInternational = markets.some((m) => isInternational(m.code));
+  const home = markets[0];
+  const doorNow: FrontDoor | null =
+    featureOn(store, "countries") && home && markets.length > 1
+      ? store.frontDoor === "international" && !sellsInternational ? "chooser" : store.frontDoor
+      : null;
+  const door =
+    doorNow && home
+      ? { now: doorNow, country: (await listCountries()).find((c) => c.code === home.code)?.name ?? home.code, editor: memberCan(current, "settings:write") }
+      : null;
 
   return (
     <div className="flex flex-col gap-10">
@@ -201,6 +217,8 @@ export default async function LocalizationPage({ params }: PageProps<"/admin/[st
           settings={store.languageSettings}
           currencies={currenciesOn ? localization.currencies.map((c) => c.currency) : null}
           adminLocale={ADMIN_LANG_FACTS[lang].locale}
+          door={door}
+          toMain={SETTINGS_WORDS[lang].countries.door.toMain}
         />
       )}
 
@@ -335,7 +353,8 @@ type LocalizationWords = SettingsMessages["localization"];
 /**
  * The language a visitor is first shown (D479): the store's rule, plainly worded, then whether the currency goes with the language and
  * which currency each language takes. Only while Several languages is on and the store has more than one; the currency part only while
- * Several currencies is on too.
+ * Several currencies is on too. For a store in several countries it first says what its address opens (D918), since the rule decides that
+ * front page only while the address opens the main country, with the button to open it and the way to the other choices under Countries.
  */
 function VisitorLanguage({
   slug,
@@ -345,6 +364,8 @@ function VisitorLanguage({
   settings,
   currencies,
   adminLocale,
+  door,
+  toMain,
 }: {
   slug: string;
   owner: boolean;
@@ -354,11 +375,30 @@ function VisitorLanguage({
   /** The currencies offered; null with Several currencies off. */
   currencies: string[] | null;
   adminLocale: string;
+  /** What the address of a store in several countries opens, its main country's name, and whether this person may change it; else null. */
+  door: { now: FrontDoor; country: string; editor: boolean } | null;
+  /** "Open {country} instead", the Countries page's button. */
+  toMain: string;
 }) {
   return (
     <section className="flex flex-col gap-4" aria-labelledby="visitor-language">
       <h2 id="visitor-language" className="text-title text-ink">{w.visitorTitle}</h2>
       <p className="text-sm text-muted">{w.visitorText}</p>
+      {door && (
+        <div role="note" aria-label={w.doorLabel} className="flex flex-col items-start gap-3 rounded-md border border-line bg-sunken px-4 py-3">
+          <p className="text-sm text-ink">
+            {door.now === "main" ? fillWords(w.doorMain, { country: door.country }) : door.now === "international" ? w.doorInternational : w.doorChooser}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {door.now !== "main" && door.editor && (
+              <ActionForm action={saveFrontDoorAction.bind(null, slug, "main")}>
+                <SubmitButton variant="secondary">{fillWords(toMain, { country: door.country })}</SubmitButton>
+              </ActionForm>
+            )}
+            <Link href={`/admin/${slug}/settings/countries`} className="text-sm underline underline-offset-2">{w.doorMore}</Link>
+          </div>
+        </div>
+      )}
       <ActionForm action={saveVisitorLanguageAction.bind(null, slug)} className="flex flex-col gap-4">
         <fieldset className="flex flex-col gap-2">
           <legend className="sr-only">{w.visitorTitle}</legend>
@@ -372,7 +412,8 @@ function VisitorLanguage({
             </label>
           ))}
         </fieldset>
-        <p className="text-xs text-muted">{w.frontDoor}</p>
+        {/* One country: the rule decides its front page. Several: the note above says what the address opens; links keep their language. */}
+        <p className="text-xs text-muted">{door ? w.languageLinks : w.frontDoor}</p>
 
         <h3 className="text-body-strong text-ink">{w.followTitle}</h3>
         {currencies && currencies.length > 1 ? (

@@ -570,6 +570,13 @@ export const settingsNb: SettingsMessages = {
     },
     frontDoor:
       "Dette avgjør hva forsiden din viser. En lenke til en side på ett språk, fra søkeresultater eller en annonse, åpnes alltid på det språket, slik EUs regler om geoblokkering krever.",
+    languageLinks:
+      "En lenke til en side på ett språk, fra søkeresultater eller en annonse, åpnes alltid på det språket, slik EUs regler om geoblokkering krever.",
+    doorLabel: "Butikkens adresse",
+    doorChooser: "Butikkens adresse åpner en side der besøkende velger land. Dette avgjør språket når de har valgt et.",
+    doorMain: "Butikkens adresse åpner {country} for alle besøkende, på språket dette velger.",
+    doorInternational: "Butikkens adresse åpner Internasjonalt for alle besøkende, så dette endrer ikke det den viser.",
+    doorMore: "Flere valg under Land",
     followTitle: "Valuta med språket",
     follow: "Bytt valuta når en besøkende bytter språk",
     followHint:

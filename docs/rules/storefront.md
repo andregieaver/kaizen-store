@@ -141,6 +141,11 @@ the path, component or table you change, or list the rules with a search for lin
   own view. Every other address names its country and is never moved. The owner switches it on the Countries settings while the store
   sells in several countries (`saveFrontDoor()`, `settings:write`, audited `localization.front_door`); it is kept while the store sells in
   one, whose address is its country's anyway. Kaizena Flow's site served from its store (D484) takes it as any store does.
+- Languages and currencies says it too: while the store sells in several countries, *The language a visitor sees first* opens with what
+  the address opens (the rule decides that front page only with `main`), the button that opens the main country (`saveFrontDoorAction`,
+  `settings:write`) and the way to the other choices under Countries; it never claims the rule decides the front page while the address
+  shows the chooser or International. An owner whose address kept showing the chooser changed the language rule there instead (Kaizena
+  Life, 7 December 2026). `e2e/signed-in/front-door-languages.spec.ts` holds it.
 ## Catalogue reads in `src/server/catalog.ts` are cached (`'use cache'`, tag `catalog` and `catalog:{storeId}`); stock is read per request inside…
 
 - Catalogue reads in `src/server/catalog.ts` are cached (`'use cache'`, tag
