@@ -75,12 +75,12 @@ test("Countries keeps the other choices, and a store in one country has no note"
   await page.goto(`/admin/${store.slug}/settings/countries`);
   await expect(page.getByRole("button", { name: "Show the country page instead" })).toBeVisible();
 
-  const sql = testDb();
-  try {
-    await sql`update commerce.stores set features = array_remove(features, 'countries') where id = ${store.id}`;
-  } finally {
-    await sql.end();
-  }
+  // Several countries off, as an owner switches it (its confirmation first), so the store's cached facts follow.
+  await page.goto(`/admin/${store.slug}/settings/features`);
+  const toggle = page.getByRole("switch", { name: "Several countries", exact: true });
+  await toggle.click();
+  await page.getByRole("region", { name: "Switch off Several countries" }).getByRole("button", { name: "Switch off", exact: true }).click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false", { timeout: 30_000 });
   await page.goto(`/admin/${store.slug}/settings/localization`);
   await expect(page.getByRole("region", { name: "The language a visitor sees first" })).toContainText("This decides what your front page shows.");
   await expect(note(page)).toHaveCount(0);
