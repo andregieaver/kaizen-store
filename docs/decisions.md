@@ -947,6 +947,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D942 | **A new product's maker is the store's own company, never one that came with the store** | 2026-12-06 | [text](decisions/D942.md) |
 | D943 | **The publish check asks for a responsible person only for the countries a store offers, and the checkup names live products that lack…** | 2026-12-06 | [text](decisions/D943.md) |
 | D944 | **A lazy import still lists its chunks: the dead deleteCustomer() goes, and a store page lists 3.9 MB less at start** | 2026-12-06 | [text](decisions/D944.md) |
+| D945 | **Kaizena Flow chooses how long its own AI manager conversations are kept** | 2026-12-07 | [text](decisions/D945.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
