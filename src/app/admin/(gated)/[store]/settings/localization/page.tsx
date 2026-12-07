@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { fillWords } from "@/lib/admin-fill";
@@ -15,7 +14,7 @@ import type { FrontDoor } from "@/lib/store-address";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { enabledLanguages } from "@/server/languages";
 import { uiCounts } from "@/server/ui-text";
-import { PageHeader } from "@/components/admin/ui";
+import { AdminLink, PageHeader } from "@/components/admin/ui";
 import type { SettingsMessages } from "@/lib/admin-messages/settings.en";
 import { listCountries, type Store } from "@/server/stores";
 
@@ -395,7 +394,7 @@ function VisitorLanguage({
                 <SubmitButton variant="secondary">{fillWords(toMain, { country: door.country })}</SubmitButton>
               </ActionForm>
             )}
-            <Link href={`/admin/${slug}/settings/countries`} className="text-sm underline underline-offset-2">{w.doorMore}</Link>
+            <AdminLink href={`/admin/${slug}/settings/countries`} className="text-sm underline underline-offset-2">{w.doorMore}</AdminLink>
           </div>
         </div>
       )}
