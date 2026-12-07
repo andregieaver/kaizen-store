@@ -16,11 +16,12 @@ const CHANGES_OFF_CSS =
   'html[data-admin][data-offline] form :is(button:not([type="button"]):not([type="reset"]),input[type="submit"]){opacity:.45;cursor:not-allowed}';
 
 /**
- * Registers the admin's service worker (D361) once the signed-in shell is drawn, so the admin can be installed, and reads offline (D946):
- * a page of `KEPT_ADMIN_PATH` opened inside the admin is handed to the worker to keep, and while the device is offline, or the page is a
- * copy the worker kept, a line at the top says so and with what time, and no form is sent.
+ * The admin's service worker (D361) and reading offline (D946), loaded by `AdminServiceWorker` (`session.tsx`) once the shell is drawn, so it is in no
+ * screen's first scripts (the worker keeps its file with the others). It registers the worker, so the admin can be installed; a page of
+ * `KEPT_ADMIN_PATH` opened inside the admin is handed to the worker to keep; and while the device is offline, or the page is a copy the
+ * worker kept, a line at the top says so and when it was saved, and no form is sent.
  */
-export function AdminServiceWorker() {
+export function OfflineLine() {
   const pathname = usePathname();
   const words = useAdminText("shell").offline;
   const lang = useAdminLang();
@@ -90,8 +91,8 @@ export function AdminServiceWorker() {
   }, [changesOff]);
 
   if (!changesOff) return null;
-  const time = savedAt > 0 ? savedTime(savedAt, lang) : "";
-  const text = offline ? (savedAt > 0 ? fillWords(words.copy, { time }) : words.offline) : fillWords(words.backOnline, { time });
+  const saved = savedAt > 0 ? fillWords(words.saved, { time: savedTime(savedAt, lang) }) : "";
+  const text = offline ? `${words.off}${saved ? ` ${saved}` : ""}` : saved;
   return (
     <div
       role="status"

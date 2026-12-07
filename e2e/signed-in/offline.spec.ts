@@ -46,7 +46,7 @@ test("a page opened online reads offline from its copy, a page never opened list
   await context.setOffline(true);
   await page.goto(PRODUCTS);
   const line = page.locator("[data-offline-banner]");
-  await expect(line).toContainText("You are offline. This page was saved on this device at");
+  await expect(line).toContainText("You are offline. Changes are off until you are back online. Saved on this device at");
   await expect(page.locator("html")).toHaveAttribute("data-offline", "");
   // No form is sent while the page is a copy: a submit is stopped before React or the browser sees it.
   const sent = await page.evaluate(() => {

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ADMIN_PAGES_CACHE, ADMIN_PAGES_PREFIX, isKeptAdminPath, savedAtOf, savedTime, titleOf } from "@/lib/admin-offline";
 
-type Words = { savedTitle: string; savedText: string; savedNone: string };
+type Words = { list: string; none: string };
 type Saved = { href: string; title: string; whose: string; at: number };
 
 /** The tab title's own name, without the admin's trailing " · Kaizena Flow admin" (or " | Kaizena Flow"). */
@@ -35,7 +35,12 @@ export function SavedPages({ en, nb }: { en: Words; nb: Words }) {
         if (url.origin !== location.origin || !isKeptAdminPath(url.pathname)) continue;
         const copy = await pages.match(request);
         if (!copy) continue;
-        out.push({ href: url.pathname + url.search, title: shortTitle(titleOf(copy) ?? url.pathname), whose: whose(url.pathname), at: savedAtOf(copy) });
+        out.push({
+          href: url.pathname + url.search,
+          title: shortTitle(titleOf(copy) ?? url.pathname),
+          whose: whose(url.pathname),
+          at: savedAtOf(copy),
+        });
       }
       return out.sort((a, b) => b.at - a.at);
     })()
@@ -47,31 +52,26 @@ export function SavedPages({ en, nb }: { en: Words; nb: Words }) {
   return (
     <section className="flex flex-col gap-3 border-t border-line pt-4" aria-labelledby="saved-pages">
       <h2 id="saved-pages" className="text-body-strong text-ink">
-        {en.savedTitle} · <span lang="nb">{nb.savedTitle}</span>
+        {en.list} · <span lang="nb">{nb.list}</span>
       </h2>
       {saved.length === 0 ? (
         <p className="text-body text-ink-2">
-          {en.savedNone} <span lang="nb">{nb.savedNone}</span>
+          {en.none} <span lang="nb">{nb.none}</span>
         </p>
       ) : (
-        <>
-          <p className="text-caption text-ink-2">
-            {en.savedText} <span lang="nb">{nb.savedText}</span>
-          </p>
-          <ul className="flex flex-col divide-y divide-line rounded-panel border border-line bg-card">
-            {saved.map((page) => (
-              <li key={page.href}>
-                <a href={page.href} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-sunken">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-body text-ink">{page.title}</span>
-                    <span className="truncate text-caption text-ink-2">{page.whose}</span>
-                  </span>
-                  {page.at > 0 && <span className="shrink-0 text-caption text-ink-2">{savedTime(page.at, "en")}</span>}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="flex flex-col divide-y divide-line rounded-panel border border-line bg-card">
+          {saved.map((page) => (
+            <li key={page.href}>
+              <a href={page.href} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-sunken">
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-body text-ink">{page.title}</span>
+                  <span className="truncate text-caption text-ink-2">{page.whose}</span>
+                </span>
+                {page.at > 0 && <span className="shrink-0 text-caption text-ink-2">{savedTime(page.at, "en")}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

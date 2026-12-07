@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 
 import { cookiesReadable } from "@/lib/browser-access";
 import { signInFor } from "@/lib/sign-in-for";
@@ -38,6 +38,19 @@ export function SessionKeeper() {
     };
   }, []);
   return null;
+}
+
+/**
+ * The admin's service worker (D361) and reading offline (D946), fetched once the signed-in shell is drawn: `OfflineLine` registers the worker
+ * and draws the offline line, so neither adds to any screen's first scripts. Here beside the session's keeper, not in a file of its own, and
+ * this small, because every admin screen loads it (the script budgets of `e2e/signed-in/admin-scripts.spec.ts`).
+ */
+export function AdminServiceWorker() {
+  const [Line, setLine] = useState<ComponentType | null>(null);
+  useEffect(() => {
+    import("./offline-line").then((part) => setLine(() => part.OfflineLine), () => {});
+  }, []);
+  return Line && <Line />;
 }
 
 const RECOVERY_KEY = "kaizen-admin-recovery";

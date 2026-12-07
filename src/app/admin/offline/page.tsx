@@ -29,8 +29,8 @@ export default function AdminOfflinePage() {
           </ButtonLink>
         </div>
         <SavedPages
-          en={{ savedTitle: enSaved.savedTitle, savedText: enSaved.savedText, savedNone: enSaved.savedNone }}
-          nb={{ savedTitle: nbSaved.savedTitle, savedText: nbSaved.savedText, savedNone: nbSaved.savedNone }}
+          en={{ list: enSaved.list, none: enSaved.none }}
+          nb={{ list: nbSaved.list, none: nbSaved.none }}
         />
       </div>
     </FocusFrame>

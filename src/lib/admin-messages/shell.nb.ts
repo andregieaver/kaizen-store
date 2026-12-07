@@ -191,13 +191,11 @@ export const shellNb: ShellMessages = {
     reload: "Last inn på nytt",
   },
   offline: {
-    offline: "Du er frakoblet. Endringer er slått av til du er tilkoblet igjen.",
-    copy: "Du er frakoblet. Denne siden ble lagret på denne enheten {time}. Endringer er slått av til du er tilkoblet igjen.",
-    backOnline: "Du er tilkoblet igjen. Denne siden er kopien lagret {time}.",
+    off: "Du er frakoblet. Endringer er slått av til du er tilkoblet igjen.",
+    saved: "Lagret på denne enheten {time}.",
     latest: "Vis det nyeste",
-    savedTitle: "Lagret på denne enheten",
-    savedText: "Ordrer, produkter, kunder og fakturaer du har åpnet de siste 7 dagene. Åpne en for å lese den uten nett.",
-    savedNone: "Ingenting er lagret på denne enheten ennå. Ordrer, produkter, kunder og fakturaer du åpner med nett, lagres her i 7 dager.",
+    list: "Lagret på denne enheten",
+    none: "Ingenting er lagret på denne enheten ennå.",
   },
   notFound: {
     title: "Denne siden finnes ikke",
