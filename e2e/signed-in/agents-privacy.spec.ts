@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { testDb } from "../db";
-import { E2E_STORE, OWNER } from "./accounts";
+import { ADMIN, E2E_STORE, OWNER } from "./accounts";
 
 /**
  * The DPIA's findings as the store's owner meets them (wave 11 unit L, D391): how long the AI manager's conversations are kept, chosen on
@@ -64,4 +64,36 @@ test("the support settings say which AI uses of customers' messages are on and t
   // Tone and summaries are Lisa's settings, one step away under Advanced.
   await page.locator("[data-advanced] > summary").click();
   await expect(page.getByText("the chat's notice tells customers that an AI reads the tone of their messages")).toBeVisible();
+});
+
+test.describe("Kaizena Flow's own conversations (D945)", () => {
+  test.use({ storageState: ADMIN.state });
+
+  test.afterAll(async () => {
+    const sql = testDb();
+    try {
+      await sql`update commerce.platform_settings set assistant_keep_months = null where id`;
+    } finally {
+      await sql.end();
+    }
+  });
+
+  test("a platform admin chooses how long Kaizena Flow's own AI manager conversations are kept", async ({ page }) => {
+    await page.goto("/admin/platform/ai");
+    const card = page.locator("section", { has: page.getByRole("heading", { name: "AI manager conversations" }) });
+    await expect(card).toContainText("deleted 12 months after they were written");
+    await page.waitForLoadState("networkidle");
+    await card.getByLabel("Keep for (months)").fill("6");
+    await card.getByRole("button", { name: "Save" }).click();
+    await expect(card.getByText("Saved. The AI manager's conversations are kept 6 months.")).toBeVisible();
+    if (process.env.E2E_SHOTS) await card.screenshot({ path: `${process.env.E2E_SHOTS}/platform-ai-keep.png` });
+
+    const sql = testDb();
+    try {
+      const [row] = await sql`select assistant_keep_months from commerce.platform_settings where id`;
+      expect(row.assistant_keep_months).toBe(6);
+    } finally {
+      await sql.end();
+    }
+  });
 });
