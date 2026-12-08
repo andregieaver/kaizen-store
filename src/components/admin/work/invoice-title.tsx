@@ -96,7 +96,7 @@ export function InvoiceTitle({
       type="button"
       onClick={open}
       aria-label={saved ? `${saved}. ${tw.change}` : `${fallback}. ${tw.add}`}
-      className="group inline-flex items-baseline gap-3 rounded-md text-left hover:text-ink-2"
+      className="group inline-flex items-baseline gap-3 rounded-pill text-left hover:text-ink-2"
     >
       <span>{saved ?? fallback}</span>
       <Pencil aria-hidden className="size-5 shrink-0 self-center text-muted opacity-60 group-hover:opacity-100" />
