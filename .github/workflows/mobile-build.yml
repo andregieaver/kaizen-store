@@ -1,8 +1,8 @@
 name: Mobile build
 
-# The phone app's Android build (D908, docs/mobile-app.md). It never deploys anything: it proves the native project still compiles after a
-# change to the app's config, its pages or its packages, and, once the signing secrets are set, leaves a bundle for Play to download.
-# The iPhone app is built in Xcode on a Mac (docs/mobile-app.md).
+# The phone app's native builds (D908, docs/mobile-app.md). They never deploy anything: they prove the native projects still compile after
+# a change to the app's config, its pages or its packages, and, once the signing secrets are set, Android leaves a bundle for Play to
+# download. The iPhone app is compiled unsigned on a Mac here; its signed build for TestFlight comes once Apple's keys are in the secrets.
 on:
   workflow_dispatch:
   push:
@@ -11,6 +11,7 @@ on:
       - "capacitor.config.ts"
       - "capacitor-www/**"
       - "android/**"
+      - "ios/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/mobile-build.yml"
@@ -120,3 +121,88 @@ jobs:
           name: kaizena-flow-android-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+  # Whether the iPhone app changed: a Mac's minutes are the slowest to get, and most pushes here bump a package the app does not hold. It is
+  # built for a change to ios/, the Capacitor config, this file, or a Capacitor package's version, and always when started by hand.
+  ios-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -eu
+          build() { echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          # Started by hand, a new branch, or a history that cannot be compared: build.
+          [ "$EVENT" = "push" ] || build
+          [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] || build
+          git fetch --no-tags --depth=1 origin "$BEFORE" || build
+          files=$(git diff --name-only "$BEFORE" HEAD) || build
+          grep -qE '^(ios/|capacitor\.config\.ts$|\.github/workflows/mobile-build\.yml$)' <<< "$files" && build
+          # pnpm-lock.yaml names the package on each changed version line.
+          versions=$(git diff "$BEFORE" HEAD -- package.json pnpm-lock.yaml) || build
+          grep -qE '^[+-].*@capacitor/' <<< "$versions" && build
+          echo "run=false" >> "$GITHUB_OUTPUT"
+          echo "::notice::No change to the iPhone app: its build is skipped."
+
+  # The iPhone app compiled for a phone as the App Store's build is, without the signing, on a Mac with Xcode 26: a Swift file, a Capacitor
+  # package or an Xcode project that no longer builds shows here instead of on the next Mac that opens it.
+  ios:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.run == 'true'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # Push (D919) and the email links (D908) reach the app only when the target names the entitlements file; without it the build
+      # succeeds and they silently never work, which no compiler notices.
+      - name: The App target uses App.entitlements
+        run: |
+          set -euo pipefail
+          n=$(grep -c "CODE_SIGN_ENTITLEMENTS = App/App.entitlements;" ios/App/App.xcodeproj/project.pbxproj || true)
+          if [ "$n" -ne 2 ]; then
+            echo "::error::The App target's Debug and Release settings must both name App/App.entitlements (CODE_SIGN_ENTITLEMENTS); found $n."
+            exit 1
+          fi
+          grep -q "<key>aps-environment</key>" ios/App/App/App.entitlements \
+            || { echo "::error::ios/App/App/App.entitlements has no aps-environment: the app would never be offered push."; exit 1; }
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Capacitor sync
+        env:
+          CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
+        run: pnpm exec cap sync ios
+
+      # cap sync writes Package.swift from the installed plugins. A committed copy that differs was synced before a package changed (or on
+      # Windows, whose backslashes Xcode cannot read); this build uses the fresh one, and the warning is for whoever opens Xcode next.
+      - name: Package.swift is up to date
+        run: |
+          if ! git diff --quiet -- ios/App/CapApp-SPM/Package.swift; then
+            echo "::warning file=ios/App/CapApp-SPM/Package.swift::Differs from what 'pnpm cap:sync' writes: run it on macOS or Linux and commit the result."
+            git --no-pager diff -- ios/App/CapApp-SPM/Package.swift
+          fi
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build for iPhone (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet

@@ -866,7 +866,9 @@ under *What the router fetches ahead*.
   file: a download is an `<a download>`, which the app hands to the share sheet. The iPhone app is held to its own domains
   (`limitsNavigationsToAppBoundDomains`, `WKAppBoundDomains`: the site and `localhost`; a test build's host joins them, at most 10) so its
   web view runs the admin's service worker (D946); Android keeps `resolveServiceWorkerRequests` on, so Capacitor's bridge reaches pages
-  the worker answers.
+  the worker answers. Both shells are compiled by `.github/workflows/mobile-build.yml` (the iPhone app unsigned on a Mac, for a change to
+  `ios/`, the config or a Capacitor package), and the iPhone target names `App/App.entitlements` in Debug and Release: without it push
+  and the email links stop with no error, so the workflow fails instead.
 
 ## Sign in with Google (wave 10 unit L, D375, `src/lib/google-sign-in.ts`, `src/server/google-sign-in.ts`)
 

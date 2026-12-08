@@ -21,9 +21,14 @@ pnpm cap:open:ios        # Xcode, on a Mac only
 - **Android** is also built by GitHub Actions (`.github/workflows/mobile-build.yml`) on every push to `main` that touches the shell: a debug
   build to prove it compiles, or, once the signing secrets below are set, a signed bundle for Play, kept as the run's artifact. Its version
   code is the run number, so each upload is higher than the last.
-- **iPhone** is built in Xcode on a Mac: choose the team under Signing & Capabilities, add the **Associated Domains** capability (the
-  project already names `applinks:kaizenaflow.com` in `App.entitlements`), set the version, then Product → Archive. The Swift packages
-  are resolved from `node_modules`, so run `pnpm install` and `pnpm cap:sync ios` first.
+- **iPhone** is compiled by the same workflow on a Mac (`macos-26`, Xcode 26), unsigned, as the App Store's build is without the
+  signing: on a push that changes `ios/`, the Capacitor config, the workflow or a Capacitor package's version, and when run by hand
+  (Actions → Mobile build → Run workflow). It fails when the Swift, the Xcode project or a package no longer builds, or when the target
+  stops naming `App.entitlements` (push and the email links would silently stop); it warns when the committed `Package.swift` is not
+  what `pnpm cap:sync` writes. The build for the stores is still made in Xcode on a Mac until Apple's keys are in the secrets: choose
+  the team under Signing & Capabilities, add the **Associated Domains** capability (the project already names
+  `applinks:kaizenaflow.com` in `App.entitlements`), set the version, then Product → Archive. The Swift packages are resolved from
+  `node_modules`, so run `pnpm install` and `pnpm cap:sync ios` first.
 - **Icons and splash screens** are drawn from the platform's icon. The sources are in `resources/` (`icon-only.png`, the adaptive icon's
   two layers, `splash.png`, `splash-dark.png`). For sharper icons, put a 1024 px master there and run
   `npx @capacitor/assets generate --ios --android --assetPath resources`, then sync.
