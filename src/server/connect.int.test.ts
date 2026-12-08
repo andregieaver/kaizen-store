@@ -283,6 +283,9 @@ describe("a store's own Stripe account (createStripeAccount)", () => {
   it("makes one account at Stripe and one row when two presses arrive together", async () => {
     const membership = await ownerOf(other);
     const mark = stripe.calls.length;
+    // Both presses reach Stripe before either answer is recorded: without this, a first press that finished before the second read the
+    // table left the second nothing to ask (the code is right either way; the test is about the overlap).
+    stripe.gatherNext("accounts.create", 2);
     const results = await Promise.all([
       connect.createStripeAccount(membership, "live", "https://connect-other.example"),
       connect.createStripeAccount(membership, "live", "https://connect-other.example"),

@@ -63,6 +63,18 @@ function standIn() {
   const domains = new Map<string, Set<string>>();
   /** A method's next call throws this, once. */
   const failNext = new Map<string, unknown>();
+  /** A method's next calls wait until this many have arrived, then all go on: presses that arrive together, made to overlap. */
+  const gatherNext = new Map<string, { count: number; waiting: (() => void)[] }>();
+  const gathered = (method: string) => {
+    const gate = gatherNext.get(method);
+    if (!gate) return;
+    const arrived = new Promise<void>((resolve) => gate.waiting.push(resolve));
+    if (gate.waiting.length >= gate.count) {
+      gatherNext.delete(method);
+      for (const go of gate.waiting) go();
+    }
+    return arrived;
+  };
   /** Every secret Stripe handed out, so the log and the activity log can be searched for them. */
   const secrets: string[] = [];
   const refusedCapabilities = new Set<string>();
@@ -170,6 +182,7 @@ function standIn() {
           accounts: {
             create: async (params: CreateParams, options: { idempotencyKey: string }) => {
               answer("accounts.create", [params, options]);
+              await gathered("accounts.create");
               const known = byKey.get(options.idempotencyKey);
               if (known) return view(known);
               const accountId = id("acct");
@@ -447,6 +460,8 @@ function standIn() {
     accounts,
     domains,
     failNext,
+    /** The next `count` calls of a method wait for each other, so a test of two at once does not depend on timing. */
+    gatherNext: (method: string, count: number) => void gatherNext.set(method, { count, waiting: [] }),
     secrets,
     refusedCapabilities,
     refusedMethods,
