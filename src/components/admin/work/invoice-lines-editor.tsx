@@ -21,7 +21,7 @@ import { useEffect, useId, useRef } from "react";
 
 import { formatMoney } from "@/lib/money";
 import { bpToPercent } from "@/lib/work-calc";
-import { VAT_CATEGORY_LABELS, dropRow, type DraftPreview, type LineErrors, type LineRow } from "@/lib/work-invoice-ui";
+import { VAT_CATEGORY_LABELS, dropRow, switchUnit, type DraftPreview, type LineErrors, type LineRow } from "@/lib/work-invoice-ui";
 import { formatDay } from "@/lib/work-dates";
 import { formatDuration } from "@/lib/work-time";
 import { VAT_LINE_CATEGORIES, type VatLineCategory } from "@/lib/work-vat";
@@ -48,6 +48,8 @@ export type LinesEditorProps = {
   /** The row to put the cursor in (one just added). */
   focusKey: string | null;
   onFocused: () => void;
+  /** The client's discount for lines in units (D947), in basis points; a line switched to units starts with it. */
+  unitDiscountBp?: number | null;
 };
 
 /**
@@ -71,7 +73,15 @@ export function InvoiceLinesEditor(props: LinesEditorProps) {
     if (over && active.id !== over.id) onRows(dropRow(rows, String(active.id), String(over.id)));
   };
   const patch = (key: string, change: Partial<LineRow>) =>
-    onRows(rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
+    onRows(
+      rows.map((row) => {
+        if (row.key !== key) return row;
+        // A line becoming units takes the client's discount (D947), as a new line in hours takes their rate.
+        const { unit, ...rest } = change;
+        const moved = unit ? switchUnit(row, unit, props.unitDiscountBp ?? null) : row;
+        return { ...moved, ...rest };
+      }),
+    );
 
   return (
     <div className="flex flex-col gap-3">

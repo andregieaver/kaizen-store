@@ -13456,6 +13456,8 @@ export const workClients = commerce.table(
     locale: text("locale"),
     currency: char("currency", { length: 3 }).notNull(),
     defaultHourlyRateMinor: bigint("default_hourly_rate_minor", { mode: "number" }),
+    /** The discount a new line in units starts with, in basis points (D947), as the hourly rate is a new line's price; null for none. */
+    defaultDiscountBp: integer("default_discount_bp"),
     paymentDays: integer("payment_days"),
     /** A business (may reverse-charge) or a consumer (always domestic VAT). */
     business: boolean("business").notNull().default(true),
@@ -13483,6 +13485,7 @@ export const workClients = commerce.table(
     check("work_clients_name", sql`length(trim(${t.name})) between 1 and 120`),
     check("work_clients_currency", sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check("work_clients_rate", sql`${t.defaultHourlyRateMinor} is null or ${t.defaultHourlyRateMinor} between 0 and 1000000000`),
+    check("work_clients_discount", sql`${t.defaultDiscountBp} is null or ${t.defaultDiscountBp} between 0 and 10000`),
     check("work_clients_payment_days", sql`${t.paymentDays} is null or ${t.paymentDays} between 1 and 90`),
     check("work_clients_vat_treatment", sql`${t.vatTreatment} in ('domestic', 'reverse_charge', 'outside_scope', 'exempt')`),
     check("work_clients_consumer_domestic", sql`${t.business} or ${t.vatTreatment} = 'domestic'`),
@@ -13642,6 +13645,8 @@ export const workInvoices = commerce.table(
     recurringInvoiceId: uuid("recurring_invoice_id"),
     /** The occurrence date of the repeating invoice this came from. */
     recurringPeriod: date("recurring_period", { mode: "string" }),
+    /** What the invoice is for, in the owner's words (D947): printed under its number, frozen at issue like the rest; null for none. */
+    title: text("title"),
     /** `draft`, `sent` (issued), `paid` or `void` (fully credited). */
     status: text("status").notNull().default("draft"),
     series: text("series").notNull().default("work_invoice"),
@@ -13743,6 +13748,7 @@ export const workInvoices = commerce.table(
     check("work_invoices_service", sql`${t.serviceFrom} is null or ${t.serviceTo} is null or ${t.serviceFrom} <= ${t.serviceTo}`),
     check("work_invoices_fx", sql`${t.fxRate} is null or ${t.fxRate} > 0`),
     check("work_invoices_texts", sql`length(coalesce(${t.notes}, '')) <= 5000 and length(coalesce(${t.reference}, '')) <= 200`),
+    check("work_invoices_title", sql`${t.title} is null or length(trim(${t.title})) between 1 and 120`),
     check("work_invoices_vat_notes", sql`jsonb_typeof(${t.vatNotes}) = 'array'`),
   ],
 );

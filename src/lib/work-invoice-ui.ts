@@ -111,6 +111,19 @@ export function blankRow(
   };
 }
 
+/**
+ * A row moved between hours and units (D947). A line in units starts with the client's discount, as a line in hours starts
+ * with the hourly rate: a row with no discount takes it when it becomes units, and gives it back when it becomes hours again.
+ * A discount the person typed is theirs and stays.
+ */
+export function switchUnit(row: LineRow, unit: "hour" | "unit", unitDiscountBp: number | null): LineRow {
+  if (row.unit === unit) return row;
+  const typed = row.discount.trim() === "" ? 0 : parsePercentText(row.discount);
+  if (unitDiscountBp && unit === "unit" && typed === 0) return { ...row, unit, discount: bpToPercent(unitDiscountBp) };
+  if (unitDiscountBp && unit === "hour" && typed === unitDiscountBp) return { ...row, unit, discount: "0" };
+  return { ...row, unit };
+}
+
 export type LineErrors = Partial<Record<"description" | "quantity" | "price" | "discount", string>>;
 
 /** The quantity typed on a line, in hundredths: a number ("1,5") or, for hours, a time ("1h30", "90m"). */

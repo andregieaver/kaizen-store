@@ -193,7 +193,7 @@ function InvoiceRow({ row, base, locale, today }: { row: InvoiceListRow; base: s
   return (
     <ListRow>
       <RowLead
-        title={row.documentNumber ?? "Draft"}
+        title={row.title ? `${row.documentNumber ?? "Draft"} · ${row.title}` : (row.documentNumber ?? "Draft")}
         href={`${base}/${row.id}`}
         sub={
           <>

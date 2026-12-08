@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { Stat, StatGrid } from "@/components/admin/overview-parts";
 import { formatMoney } from "@/lib/money";
+import { bpToPercent } from "@/lib/work-calc";
 import { addressText } from "@/lib/work-input";
 import { documentLanguage } from "@/lib/work-invoice-text";
 import { VAT_TREATMENT_LABELS } from "@/lib/work-vat";
@@ -74,6 +75,9 @@ export function ClientDetails({
           {client.defaultHourlyRateMinor === null
             ? null
             : `${formatMoney(client.defaultHourlyRateMinor, client.currency, locale)} without VAT`}
+        </Row>
+        <Row label={tw.discount}>
+          {client.defaultDiscountBp ? fillWords(tw.discountOnUnits, { percent: bpToPercent(client.defaultDiscountBp) }) : null}
         </Row>
         <Row label={tw.daysToPay}>
           {client.paymentDays === null ? `${paymentDaysDefault} (your default)` : client.paymentDays}

@@ -1961,6 +1961,13 @@
       "when": 1796608945171,
       "tag": "20261207020225_platform_assistant_keep",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1796736221990,
+      "tag": "20261208132341_work_invoice_title_client_discount",
+      "breakpoints": true
     }
   ]
 }

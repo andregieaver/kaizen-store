@@ -589,6 +589,8 @@ export type OwnerInvoiceRow = {
   storeName: string;
   status: InvoiceStatus;
   documentNumber: string | null;
+  /** What the invoice is for (D947); null for none. */
+  title: string | null;
   clientId: string;
   clientName: string;
   assignmentName: string | null;
@@ -654,7 +656,8 @@ export async function listOwnerInvoices(
     where.push(sql`(strpos(lower(coalesce(i.document_number, '')), ${search}) > 0
                     or strpos(lower(c.name), ${search}) > 0
                     or strpos(lower(coalesce(c.legal_name, '')), ${search}) > 0
-                    or strpos(lower(coalesce(i.reference, '')), ${search}) > 0)`);
+                    or strpos(lower(coalesce(i.reference, '')), ${search}) > 0
+                    or strpos(lower(coalesce(i.title, '')), ${search}) > 0)`);
   }
   const clause = sql.join(where, sql` and `);
   const paid = sql`coalesce((select sum(p.amount_minor) from commerce.work_invoice_payments p
@@ -665,7 +668,7 @@ export async function listOwnerInvoices(
 
   const [rows, totalRows, countRows] = await Promise.all([
     readDb().execute<Row>(sql`
-      select i.id, i.store_id, i.status, i.document_number, i.client_id, c.name as client_name, a.name as assignment_name,
+      select i.id, i.store_id, i.status, i.document_number, i.title, i.client_id, c.name as client_name, a.name as assignment_name,
              i.currency::text as currency, i.issued_on::text as issued_on, i.due_on::text as due_on, i.total_minor,
              ${credited} as credited_minor, ${outstanding} as outstanding_minor, ${storeToday}::text as today
       from commerce.work_invoices i
@@ -716,6 +719,7 @@ export async function listOwnerInvoices(
         storeName: store.name,
         status,
         documentNumber: text(r.document_number),
+        title: text(r.title),
         clientId: String(r.client_id),
         clientName: String(r.client_name),
         assignmentName: text(r.assignment_name),

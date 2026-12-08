@@ -1,0 +1,4 @@
+ALTER TABLE "commerce"."work_clients" ADD COLUMN "default_discount_bp" integer;--> statement-breakpoint
+ALTER TABLE "commerce"."work_invoices" ADD COLUMN "title" text;--> statement-breakpoint
+ALTER TABLE "commerce"."work_clients" ADD CONSTRAINT "work_clients_discount" CHECK ("commerce"."work_clients"."default_discount_bp" is null or "commerce"."work_clients"."default_discount_bp" between 0 and 10000);--> statement-breakpoint
+ALTER TABLE "commerce"."work_invoices" ADD CONSTRAINT "work_invoices_title" CHECK ("commerce"."work_invoices"."title" is null or length(trim("commerce"."work_invoices"."title")) between 1 and 120);

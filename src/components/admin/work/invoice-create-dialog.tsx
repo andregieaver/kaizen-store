@@ -15,6 +15,7 @@ import type { NewInvoiceChoices } from "@/server/work-invoice-screens";
 import { Problems, control, hintText, primaryButton, secondaryButton } from "./work-parts";
 import { Field } from "../ui/field";
 import { workBase } from "@/lib/work-paths";
+import { INVOICE_TITLE_MAX } from "@/lib/work-input";
 import { useAdminText } from "@/components/admin/admin-text";
 
 export type NewInvoiceProps = {
@@ -32,7 +33,7 @@ export type NewInvoiceProps = {
 };
 
 /**
- * "New invoice" (docs/work.md 5.2): choose the client, optionally one of its assignments (which has at most one draft:
+ * "New invoice" (docs/work.md 5.2): choose the client, give it a title if you like (D947), optionally one of its assignments (which has at most one draft:
  * when it already has one, offer to open it instead), and the currency, which starts as the client's. Makes an empty
  * draft and opens it; the lines come from typing them or from unbilled time.
  */
@@ -90,6 +91,7 @@ function NewInvoiceForm({
   const [client, setClient] = useState(assignmentStart?.clientId ?? clientId ?? "");
   const [assignment, setAssignment] = useState(assignmentStart?.id ?? "");
   const [currency, setCurrency] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
   const [problems, setProblems] = useState<string[]>([]);
   const [existing, setExisting] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -114,6 +116,7 @@ function NewInvoiceForm({
           clientId: chosenClient.id,
           assignmentId: assignment || null,
           currency: shown,
+          title: title.trim() || null,
         });
         if (result.ok) {
           onClose();
@@ -163,6 +166,18 @@ function NewInvoiceForm({
               </option>
             ))}
           </select>
+        )}
+      </Field>
+      <Field label={tw.title} hint={tw.titleHint}>
+        {(props) => (
+          <input
+            {...props}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            maxLength={INVOICE_TITLE_MAX}
+            autoComplete="off"
+            className={control}
+          />
         )}
       </Field>
       <Field

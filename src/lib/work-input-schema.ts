@@ -12,6 +12,7 @@ import {
   ASSIGNMENT_STATUSES,
   BILLING_TYPES,
   CLIENT_NAME_MAX,
+  INVOICE_TITLE_MAX,
   LINE_DESCRIPTION_MAX,
   LINE_UNITS,
   MANUAL_PAYMENT_METHODS,
@@ -127,6 +128,10 @@ export const clientInput = z
     defaultHourlyRateMinor: rate("Enter an hourly rate of 0 or more.")
       .nullish()
       .transform((value) => value ?? null),
+    /** The discount a new line in units starts with (D947), in basis points; null for none. */
+    defaultDiscountBp: int(0, MAX_DISCOUNT_BP, "A discount is 0 to 100 %.")
+      .nullish()
+      .transform((value) => value || null),
     paymentDays: paymentDays.nullish().transform((value) => value ?? null),
     /** A business, as opposed to a private customer: only businesses may have reverse charge (4.5). */
     business: z.boolean().default(true),
@@ -233,6 +238,17 @@ const invoiceHeaderShape = {
   /** The client's own reference, such as an order number; printed on the invoice. */
   reference: optionalText(REFERENCE_MAX),
 };
+
+/**
+ * An invoice's title (D947): what it is for, in the owner's words, printed under its number. Empty is none. Kept apart from the
+ * header the editor autosaves, so the title typed in the page's heading and the editor's saves never write over each other.
+ */
+export const invoiceTitle = z
+  .string()
+  .trim()
+  .max(INVOICE_TITLE_MAX, `A title is at most ${INVOICE_TITLE_MAX} characters.`)
+  .nullish()
+  .transform((value) => value || null);
 
 /** A draft's header. Its number, dates and totals are the server's (`issue_work_invoice`). */
 export const invoiceDraftInput = z

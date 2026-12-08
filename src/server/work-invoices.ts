@@ -34,6 +34,7 @@ import {
   reverseLossInput,
   reversePaymentInput,
   invoiceDraftInput,
+  invoiceTitle,
 } from "@/lib/work-input-schema";
 import {
   creditNoteWording,
@@ -178,6 +179,8 @@ export type InvoiceHeader = {
   clientId: string;
   assignmentId: string | null;
   recurringInvoiceId: string | null;
+  /** What the invoice is for, in the owner's words (D947); null for none. */
+  title: string | null;
   currency: string;
   /** The document's language tag: frozen at issue, until then the client's, else the store's. */
   locale: string;
@@ -808,6 +811,8 @@ const createInput = z.object({
   clientId: z.string().nullish(),
   assignmentId: z.string().nullish(),
   currency: z.string().nullish(),
+  /** What the invoice is for (D947), given when it is started; it can be changed while it is a draft. */
+  title: invoiceTitle,
 });
 
 /**
@@ -863,9 +868,9 @@ export async function createDraftInvoice(
       if (!parsed.success) return problem(...zodProblems(parsed.error));
       const input = parsed.data;
       const [row] = await tx.execute<Row>(sql`
-        insert into commerce.work_invoices (store_id, client_id, assignment_id, currency, payment_days, service_from,
+        insert into commerce.work_invoices (store_id, client_id, assignment_id, title, currency, payment_days, service_from,
                                             service_to, notes, reference, created_by)
-        values (${storeId}::uuid, ${input.clientId}::uuid, ${input.assignmentId}::uuid, ${input.currency},
+        values (${storeId}::uuid, ${input.clientId}::uuid, ${input.assignmentId}::uuid, ${start.data.title}, ${input.currency},
                 ${input.paymentDays}, ${input.serviceFrom}::date, ${input.serviceTo}::date, ${input.notes},
                 ${input.reference}, ${actor.account?.id ?? null}::uuid)
         returning id
@@ -881,6 +886,31 @@ export async function createDraftInvoice(
         actor.account?.id ?? null,
       );
       return { ok: true, invoiceId };
+    }),
+  );
+}
+
+/**
+ * Gives a draft its title, or takes it away (D947: typed in the invoice page's heading). Only the title is written, so a save
+ * of the editor on its way never undoes it, nor it the editor's. An issued invoice keeps the title it was issued with.
+ */
+export async function setDraftTitle(
+  actor: WorkActor,
+  invoiceId: string,
+  raw: unknown,
+): Promise<InvoiceResult<{ title: string | null }>> {
+  const storeId = actor.store.id;
+  const parsed = invoiceTitle.safeParse(raw);
+  if (!parsed.success) return problem(...zodProblems(parsed.error));
+  const title = parsed.data;
+  return guarded(() =>
+    db().transaction(async (tx): Promise<InvoiceResult<{ title: string | null }>> => {
+      await lockDraft(tx, storeId, invoiceId);
+      await tx.execute(sql`
+        update commerce.work_invoices set title = ${title}, updated_at = now()
+         where store_id = ${storeId}::uuid and id = ${invoiceId}::uuid
+      `);
+      return { ok: true, title };
     }),
   );
 }
@@ -2450,7 +2480,7 @@ function totalsOfStored(lines: readonly InvoiceLine[]): InvoiceTotals {
 }
 
 const INVOICE_SELECT = sql`
-  select i.id, i.status, i.number, i.document_number, i.imported, i.legacy_number, i.client_id, i.assignment_id, i.recurring_invoice_id, i.currency::text as currency,
+  select i.id, i.status, i.number, i.document_number, i.imported, i.legacy_number, i.client_id, i.assignment_id, i.recurring_invoice_id, i.title, i.currency::text as currency,
          i.locale, i.payment_days, i.issued_on::text as issued_on, i.due_on::text as due_on, i.sent_at, i.paid_at,
          i.service_from::text as service_from, i.service_to::text as service_to, i.notes, i.reference, i.subtotal_minor, i.vat_minor,
          i.total_minor, i.vat_home_minor, i.fx_rate::text as fx_rate, i.seller, i.buyer, i.vat_notes, i.public_token, i.sent_to,
@@ -2480,6 +2510,7 @@ function toHeader(
     clientId: String(row.client_id),
     assignmentId: text(row.assignment_id),
     recurringInvoiceId: text(row.recurring_invoice_id),
+    title: text(row.title),
     currency: String(row.currency),
     locale: text(row.locale) ?? args.client.locale ?? args.seller.mainLocale ?? "en",
     paymentDays: own,
@@ -2686,6 +2717,8 @@ export type InvoiceListRow = {
   id: string;
   status: InvoiceStatus;
   documentNumber: string | null;
+  /** What the invoice is for (D947); null for none. */
+  title: string | null;
   clientId: string;
   clientName: string;
   assignmentId: string | null;
@@ -2725,7 +2758,7 @@ const ORDER = {
 
 /**
  * The store's invoices: filtered by status, client, assignment, overdue and issue dates, searched by
- * number, client name or reference, sorted and paged. Amounts are the database's own
+ * number, client name, reference or title, sorted and paged. Amounts are the database's own
  * (`work_invoice_amounts` semantics); overdue is derived in the store's time zone.
  */
 export async function listWorkInvoices(storeId: string, filter: InvoiceListFilter = {}): Promise<InvoiceList> {
@@ -2750,13 +2783,14 @@ export async function listWorkInvoices(storeId: string, filter: InvoiceListFilte
     where.push(sql`(strpos(lower(coalesce(i.document_number, '')), ${search}) > 0
                     or strpos(lower(c.name), ${search}) > 0
                     or strpos(lower(coalesce(c.legal_name, '')), ${search}) > 0
-                    or strpos(lower(coalesce(i.reference, '')), ${search}) > 0)`);
+                    or strpos(lower(coalesce(i.reference, '')), ${search}) > 0
+                    or strpos(lower(coalesce(i.title, '')), ${search}) > 0)`);
   }
   const clause = sql.join(where, sql` and `);
   const order = ORDER[filter.sort ?? "newest"] ?? ORDER.newest;
   const [rows, totalRow, countRows] = await Promise.all([
     run.execute<Row>(sql`
-      select i.id, i.status, i.document_number, i.client_id, c.name as client_name, i.assignment_id, a.name as assignment_name,
+      select i.id, i.status, i.document_number, i.title, i.client_id, c.name as client_name, i.assignment_id, a.name as assignment_name,
              i.currency::text as currency, i.issued_on::text as issued_on, i.due_on::text as due_on, i.created_at, i.total_minor,
              coalesce((select sum(p.amount_minor) from commerce.work_invoice_payments p
                         where p.store_id = i.store_id and p.invoice_id = i.id), 0) as paid_minor,
@@ -2793,6 +2827,7 @@ export async function listWorkInvoices(storeId: string, filter: InvoiceListFilte
         id: String(r.id),
         status,
         documentNumber: text(r.document_number),
+        title: text(r.title),
         clientId: String(r.client_id),
         clientName: String(r.client_name),
         assignmentId: text(r.assignment_id),
@@ -2863,6 +2898,8 @@ export type InvoiceDocument = DocumentBase & {
   status: InvoiceStatus;
   /** As printed: for an imported invoice its Life number, or null when Life gave it none. */
   documentNumber: string | null;
+  /** What the invoice is for (D947), printed under its number; null for none. */
+  title: string | null;
   /** Imported from Kaizen Life: the document carries a note saying so and is never emailed. */
   imported: boolean;
   issuedOn: string | null;
@@ -2954,6 +2991,7 @@ export async function invoiceDocumentData(storeId: string, invoiceId: string): P
     draft,
     status: invoice.status,
     documentNumber: printedNumber,
+    title: invoice.title,
     imported: invoice.imported,
     language,
     locale: invoice.locale,

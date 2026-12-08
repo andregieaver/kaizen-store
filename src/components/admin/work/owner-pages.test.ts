@@ -249,6 +249,7 @@ describe("invoices", () => {
         storeName: "Kaffe AS",
         status: "sent",
         documentNumber: "2026-0007",
+        title: null,
         clientId: "c1",
         clientName: "Acme",
         assignmentName: null,

@@ -88,6 +88,7 @@ const client = (over: Partial<WorkClientItem> = {}): WorkClientItem => ({
   locale: "sv",
   currency: "SEK",
   defaultHourlyRateMinor: 110_000,
+  defaultDiscountBp: null,
   paymentDays: 30,
   business: true,
   vatTreatment: "reverse_charge",

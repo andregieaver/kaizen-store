@@ -14,6 +14,7 @@ import { documentLanguage, DOCUMENT_LANGUAGES } from "@/lib/work-invoice-text";
 import { VAT_TREATMENTS, VAT_TREATMENT_LABELS, suggestTreatment, type VatTreatment } from "@/lib/work-vat";
 import { NO_PROBLEMS, moneyField, type ClientFormValues, type FormProblems } from "@/lib/work-ui";
 import { clientPayload } from "@/lib/work-ui-schema";
+import { bpToPercent } from "@/lib/work-calc";
 import type { WorkClient } from "@/server/work";
 
 import { Problems, control, hintText, primaryButton, secondaryButton } from "./work-parts";
@@ -143,6 +144,7 @@ export function ClientForm({
       locale: text(form, "locale"),
       currency: text(form, "currency"),
       hourlyRate: text(form, "hourlyRate"),
+      discount: text(form, "discount"),
       paymentDays: text(form, "paymentDays"),
       business: form.get("business") === "on",
       vatTreatment: text(form, "vatTreatment") || "domestic",
@@ -378,7 +380,7 @@ export function ClientForm({
 
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-1 font-medium">{tw.ratesAndTerms}</legend>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tw.currency} problem={err("currency")}>
             {(props) => (
               <select {...props} name="currency" defaultValue={currency} className={control}>
@@ -404,6 +406,24 @@ export function ClientForm({
                 className={control}
                 autoComplete="off"
               />
+            )}
+          </Field>
+          <Field label={tw.discount} problem={err("discount")} hint={tw.discountHint}>
+            {(props) => (
+              <div className="flex items-center gap-2">
+                <input
+                  {...props}
+                  name="discount"
+                  inputMode="decimal"
+                  defaultValue={client?.defaultDiscountBp ? bpToPercent(client.defaultDiscountBp) : ""}
+                  placeholder="0"
+                  className={`${control} max-w-28 text-right tabular-nums`}
+                  autoComplete="off"
+                />
+                <span aria-hidden className="text-sm text-muted">
+                  %
+                </span>
+              </div>
             )}
           </Field>
           <Field

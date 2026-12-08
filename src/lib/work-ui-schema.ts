@@ -1,5 +1,6 @@
 import type { z } from "zod";
 
+import { parsePercentText } from "./work-calc";
 import type { AssignmentInput, ClientInput } from "./work-input";
 import { assignmentInput, clientInput, taskInput, timeEntryInput } from "./work-input-schema";
 import {
@@ -30,6 +31,8 @@ export function clientPayload(
   const problems: FormProblems = { fields: {}, general: [] };
   const rate = readMoney(values.hourlyRate, values.currency, "Enter an hourly rate such as 950 or 950,50.");
   if (!rate.ok) problems.fields.hourlyRate = rate.message;
+  const discount = values.discount.trim() === "" ? 0 : parsePercentText(values.discount);
+  if (discount === null) problems.fields.discount = "A discount is 0 to 100 %.";
   const days = readWhole(values.paymentDays);
   if (days !== null && Number.isNaN(days)) problems.fields.paymentDays = "Give the days to pay as a whole number.";
   const anyAddress = [values.line1, values.line2, values.postalCode, values.city].some((part) => part.trim() !== "");
@@ -48,6 +51,7 @@ export function clientPayload(
     locale: values.locale,
     currency: values.currency,
     defaultHourlyRateMinor: rate.ok ? rate.minor : null,
+    defaultDiscountBp: discount || null,
     paymentDays: days === null || Number.isNaN(days) ? null : days,
     business: values.business,
     vatTreatment: values.business ? (values.vatTreatment as ClientInput["vatTreatment"]) : "domestic",

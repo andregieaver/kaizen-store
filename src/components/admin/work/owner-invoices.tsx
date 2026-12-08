@@ -194,7 +194,7 @@ function InvoiceRow({ row, many }: { row: OwnerInvoiceRow; many: boolean }) {
   return (
     <ListRow>
       <RowLead
-        title={row.documentNumber ?? "Draft"}
+        title={row.title ? `${row.documentNumber ?? "Draft"} · ${row.title}` : (row.documentNumber ?? "Draft")}
         href={`${workBase(row.storeSlug)}/invoices/${row.id}`}
         sub={
           <>

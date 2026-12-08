@@ -1,6 +1,6 @@
 {
-  "id": "2b255157-4314-401b-9fba-5816f7582a8c",
-  "prevId": "bd7f58aa-db46-4af4-a0a7-715c8bf22176",
+  "id": "2436ba46-843b-4972-9b32-5624463a3099",
+  "prevId": "2b255157-4314-401b-9fba-5816f7582a8c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -110940,6 +110940,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "default_discount_bp": {
+          "name": "default_discount_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "payment_days": {
           "name": "payment_days",
           "type": "integer",
@@ -111157,6 +111163,10 @@
         "work_clients_rate": {
           "name": "work_clients_rate",
           "value": "\"commerce\".\"work_clients\".\"default_hourly_rate_minor\" is null or \"commerce\".\"work_clients\".\"default_hourly_rate_minor\" between 0 and 1000000000"
+        },
+        "work_clients_discount": {
+          "name": "work_clients_discount",
+          "value": "\"commerce\".\"work_clients\".\"default_discount_bp\" is null or \"commerce\".\"work_clients\".\"default_discount_bp\" between 0 and 10000"
         },
         "work_clients_payment_days": {
           "name": "work_clients_payment_days",
@@ -112476,6 +112486,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -113045,6 +113061,10 @@
         "work_invoices_texts": {
           "name": "work_invoices_texts",
           "value": "length(coalesce(\"commerce\".\"work_invoices\".\"notes\", '')) <= 5000 and length(coalesce(\"commerce\".\"work_invoices\".\"reference\", '')) <= 200"
+        },
+        "work_invoices_title": {
+          "name": "work_invoices_title",
+          "value": "\"commerce\".\"work_invoices\".\"title\" is null or length(trim(\"commerce\".\"work_invoices\".\"title\")) between 1 and 120"
         },
         "work_invoices_vat_notes": {
           "name": "work_invoices_vat_notes",

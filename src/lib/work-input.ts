@@ -18,6 +18,8 @@ export type { AssignmentInput, BillingAddress, ClientInput, InvoiceLineInput, Nu
 // --- Clients -------------------------------------------------------------------
 
 export const CLIENT_NAME_MAX = 120;
+/** An invoice's title (D947), as `work_invoices_title`. */
+export const INVOICE_TITLE_MAX = 120;
 export const NOTES_MAX = 4000;
 
 /** An address as one text for the readiness check and the document: `Street, 0150 Oslo, NO`. */

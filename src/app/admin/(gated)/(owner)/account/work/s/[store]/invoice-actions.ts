@@ -24,6 +24,7 @@ import {
   saveDraft,
   saveDraftHeader,
   saveLines,
+  setDraftTitle,
   type CreditInvoiceRequest,
   type InvoiceReadiness,
   type InvoiceResult,
@@ -71,7 +72,10 @@ async function change<T extends object>(
 // --- Drafts -------------------------------------------------------------------------------------------
 
 /** Starts a draft for a client, for one of its assignments (one draft each) or on its own. */
-export async function createDraftInvoiceAction(storeSlug: string, input: Partial<z.input<typeof invoiceDraftInput>>) {
+export async function createDraftInvoiceAction(
+  storeSlug: string,
+  input: Partial<z.input<typeof invoiceDraftInput>> & { title?: string | null },
+) {
   const lang = await actionAdminLang();
   return inWorkLang(
     await (async () => {
@@ -79,6 +83,12 @@ export async function createDraftInvoiceAction(storeSlug: string, input: Partial
 })(),
     lang,
   );
+}
+
+/** A draft's title (D947), typed in the page's heading; empty takes it away. */
+export async function setDraftTitleAction(storeSlug: string, invoiceId: string, title: string | null) {
+  const lang = await actionAdminLang();
+  return inWorkLang(await change(storeSlug, (member) => setDraftTitle(member, invoiceId, title)), lang);
 }
 
 /** The editor's save: the header and every line, in order. */

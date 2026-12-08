@@ -4925,6 +4925,26 @@ describe("work: clients, time and invoices (D122)", () => {
     });
     expect(missing.map((key) => `${key.tbl}.${key.conname}`)).toEqual([]);
   });
+
+  it("keeps an invoice's title to 1 to 120 characters, changeable while a draft and frozen with the rest at issue (D947)", async () => {
+    const w = await workStore();
+    const invoiceId = await workDraft(w.storeId, w.clientId);
+    await db.query("update commerce.work_invoices set title = 'Website, November' where id = $1", [invoiceId]);
+    await expect(db.query("update commerce.work_invoices set title = '  ' where id = $1", [invoiceId])).rejects.toThrow(/work_invoices_title/);
+    await expect(db.query("update commerce.work_invoices set title = repeat('a', 121) where id = $1", [invoiceId])).rejects.toThrow(/work_invoices_title/);
+    await workLine(w.storeId, invoiceId);
+    await issue(w.storeId, invoiceId, w.account);
+    await expect(db.query("update commerce.work_invoices set title = 'Another' where id = $1", [invoiceId])).rejects.toThrow(/work_invoice.immutable/);
+    const { title } = await one<{ title: string }>("select title from commerce.work_invoices where id = $1", [invoiceId]);
+    expect(title).toBe("Website, November");
+  });
+
+  it("keeps a client's discount for lines in units to 0 to 100 % (D947)", async () => {
+    const w = await workStore();
+    await db.query("update commerce.work_clients set default_discount_bp = 1250 where id = $1", [w.clientId]);
+    await expect(db.query("update commerce.work_clients set default_discount_bp = 10001 where id = $1", [w.clientId])).rejects.toThrow(/work_clients_discount/);
+    await expect(db.query("update commerce.work_clients set default_discount_bp = -1 where id = $1", [w.clientId])).rejects.toThrow(/work_clients_discount/);
+  });
 });
 
 describe("work: invoices imported from Kaizen Life (WP15)", () => {

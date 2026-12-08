@@ -131,6 +131,8 @@ export type ClientFormValues = {
   locale: string;
   currency: string;
   hourlyRate: string;
+  /** The discount for new lines in units, in percent (D947); empty is none. */
+  discount: string;
   paymentDays: string;
   business: boolean;
   vatTreatment: string;
@@ -142,6 +144,7 @@ export type ClientFormValues = {
 
 export const CLIENT_RENAMES: Record<string, string> = {
   defaultHourlyRateMinor: "hourlyRate",
+  defaultDiscountBp: "discount",
   billingAddress: "line1",
 };
 

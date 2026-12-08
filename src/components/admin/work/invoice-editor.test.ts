@@ -38,6 +38,7 @@ const props = (over: Partial<Props> = {}): Props => ({
   fixedFeeAssignmentIds: [],
   timeByLine: {},
   newLineRateMinor: 120_000,
+  unitDiscountBp: null,
   nextNumber: "W-13",
   fxSuggestions: {},
   readinessWords: {

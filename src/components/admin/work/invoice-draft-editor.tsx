@@ -14,7 +14,7 @@ import {
 import { Modal } from "@/components/admin/modal";
 import { useLeaveGuard } from "@/components/admin/leave-guard";
 import { AutosaveQueue, type SaveState } from "@/lib/work-autosave";
-import { ROUND_UP_STEPS_MINUTES, roundUpHours, type RoundUpStep } from "@/lib/work-calc";
+import { ROUND_UP_STEPS_MINUTES, bpToPercent, roundUpHours, type RoundUpStep } from "@/lib/work-calc";
 import { dueOn, formatDay } from "@/lib/work-dates";
 import {
   blankRow,
@@ -62,6 +62,8 @@ export type DraftEditorProps = {
   timeByLine: Record<string, LineTime[]>;
   /** What a new line is priced at: the assignment's rate, else the client's. */
   newLineRateMinor: number | null;
+  /** The client's discount for lines in units (D947): a line switched to units starts with it. */
+  unitDiscountBp: number | null;
   nextNumber: string | null;
   /** Suggested exchange rates by invoice currency. */
   fxSuggestions: Record<string, string>;
@@ -627,6 +629,9 @@ export function DraftEditor(props: DraftEditorProps) {
         </div>
         <p className={`mb-4 ${hintText}`}>
           {tw.pricesWithoutVat}
+          {props.unitDiscountBp
+            ? ` ${fillWords(tw.unitDiscountNote, { percent: bpToPercent(props.unitDiscountBp) })}`
+            : ""}
         </p>
         <InvoiceLinesEditor
           rows={rows}
@@ -641,6 +646,7 @@ export function DraftEditor(props: DraftEditorProps) {
           releasing={busy}
           focusKey={focusKey}
           onFocused={clearFocus}
+          unitDiscountBp={props.unitDiscountBp}
         />
         <div className="mt-6 border-t border-line pt-4">
           {live ? (

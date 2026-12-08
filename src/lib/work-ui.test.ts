@@ -93,6 +93,7 @@ const client = (over: Partial<ClientFormValues> = {}): ClientFormValues => ({
   locale: "sv",
   currency: "SEK",
   hourlyRate: "",
+  discount: "",
   paymentDays: "",
   business: true,
   vatTreatment: "domestic",
@@ -139,6 +140,15 @@ describe("the client form", () => {
       postalCode: "111 22",
       city: "Stockholm",
     });
+  });
+
+  it("reads the discount in percent as basis points, with 0 or nothing as none (D947)", () => {
+    const typed = clientPayload(client({ discount: "12,5" }));
+    expect(typed.ok && typed.parsed.defaultDiscountBp).toBe(1250);
+    const none = clientPayload(client({ discount: "0" }));
+    expect(none.ok && none.parsed.defaultDiscountBp).toBe(null);
+    const wrong = clientPayload(client({ discount: "120" }));
+    expect(!wrong.ok && wrong.problems.fields.discount).toBe("A discount is 0 to 100 %.");
   });
 
   it("says what is wrong, field by field", () => {

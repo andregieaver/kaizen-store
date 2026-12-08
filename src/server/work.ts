@@ -120,6 +120,8 @@ export type WorkClient = {
   locale: string | null;
   currency: string;
   defaultHourlyRateMinor: number | null;
+  /** The discount a new line in units starts with (D947), in basis points; null for none. */
+  defaultDiscountBp: number | null;
   paymentDays: number | null;
   business: boolean;
   vatTreatment: VatTreatment;
@@ -168,6 +170,7 @@ const toClient = (row: Row): WorkClient => ({
   locale: text(row.locale),
   currency: String(row.currency),
   defaultHourlyRateMinor: intOrNull(row.default_hourly_rate_minor),
+  defaultDiscountBp: intOrNull(row.default_discount_bp),
   paymentDays: intOrNull(row.payment_days),
   business: Boolean(row.business),
   vatTreatment: String(row.vat_treatment) as VatTreatment,
@@ -282,13 +285,13 @@ export async function createClient({ account, store }: Membership, raw: unknown)
       const [row] = await tx.execute<Row>(sql`
         insert into commerce.work_clients (
           store_id, name, legal_name, organisation_number, vat_number, country, billing_address, billing_email,
-          contact_name, phone, locale, currency, default_hourly_rate_minor, payment_days, business, vat_treatment,
-          customer_company_id, customer_id, use_prepaid, notes, sort_order)
+          contact_name, phone, locale, currency, default_hourly_rate_minor, default_discount_bp, payment_days, business,
+          vat_treatment, customer_company_id, customer_id, use_prepaid, notes, sort_order)
         values (
           ${store.id}::uuid, ${input.name}, ${input.legalName}, ${input.organisationNumber}, ${input.vatNumber},
           ${input.country}, ${addressJson(input.billingAddress)}::jsonb, ${input.billingEmail},
           ${input.contactName}, ${input.phone}, ${input.locale}, ${input.currency}, ${input.defaultHourlyRateMinor},
-          ${input.paymentDays}, ${input.business}, ${input.vatTreatment},
+          ${input.defaultDiscountBp}, ${input.paymentDays}, ${input.business}, ${input.vatTreatment},
           ${input.customerCompanyId}::uuid, ${input.customerId}::uuid, ${input.usePrepaid}, ${input.notes},
           coalesce((select max(sort_order) + 1 from commerce.work_clients where store_id = ${store.id}::uuid), 0))
         returning id
@@ -323,7 +326,7 @@ export async function updateClient(
           vat_number = ${input.vatNumber}, country = ${input.country}, billing_address = ${addressJson(input.billingAddress)}::jsonb,
           billing_email = ${input.billingEmail}, contact_name = ${input.contactName}, phone = ${input.phone},
           locale = ${input.locale}, currency = ${input.currency}, default_hourly_rate_minor = ${input.defaultHourlyRateMinor},
-          payment_days = ${input.paymentDays}, business = ${input.business}, vat_treatment = ${input.vatTreatment},
+          default_discount_bp = ${input.defaultDiscountBp}, payment_days = ${input.paymentDays}, business = ${input.business}, vat_treatment = ${input.vatTreatment},
           customer_company_id = ${input.customerCompanyId}::uuid, customer_id = ${input.customerId}::uuid,
           use_prepaid = ${input.usePrepaid}, notes = ${input.notes}, updated_at = now()
         where store_id = ${store.id}::uuid and id = ${clientId}::uuid

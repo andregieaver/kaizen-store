@@ -998,6 +998,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`CompanyFields`); a number or a name, only that is sent, nothing is saved from the lookup). Work's screens follow the account's
   language (D312 A10, the `work` catalogue, `workWords()` on the server); the invoice documents' words stay in
   `work-invoice-text.ts`.
+  An invoice's title (D947, `work_invoices.title`) is written only by `createDraftInvoice()` and `setDraftTitle()` (the draft's heading,
+  `InvoiceTitle`), never by the editor's autosave, and is frozen with the issued invoice; a client's `default_discount_bp` is only the
+  starting discount of a line that becomes units in the editor (`switchUnit()`), never applied by the server.
 
 ## Categories and tags (D50, `src/lib/taxonomy.ts`, `src/server/taxonomy.ts`)
 

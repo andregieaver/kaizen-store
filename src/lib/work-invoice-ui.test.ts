@@ -6,6 +6,7 @@ import { computeInvoice } from "./work-calc";
 import {
   INVOICE_SHOWS,
   blankRow,
+  switchUnit,
   creditAmounts,
   creditableOf,
   dropRow,
@@ -645,5 +646,22 @@ describe("how an invoice reads", () => {
     expect(problemHref("settings", { storeSlug: "kaffe", clientId: "c1" }).href).toBe("/admin/account/work/s/kaffe/settings");
     expect(problemHref("client", { storeSlug: "kaffe", clientId: "c1" }).href).toBe("/admin/account/work/s/kaffe/clients/c1");
     expect(problemHref("invoice", { storeSlug: "kaffe", clientId: "c1" }).href).toBe("#invoice-lines");
+  });
+});
+
+describe("a line moved between hours and units (D947)", () => {
+  const row = blankRow("new-1", { rateMinor: 100_000, currency: "NOK", assignmentId: null });
+
+  it("takes the client's discount when it becomes units, and gives it back when it becomes hours again", () => {
+    const units = switchUnit(row, "unit", 1000);
+    expect(units).toMatchObject({ unit: "unit", discount: "10" });
+    expect(switchUnit(units, "hour", 1000)).toMatchObject({ unit: "hour", discount: "0" });
+  });
+
+  it("keeps a discount the person typed, and changes nothing for a client without one", () => {
+    expect(switchUnit({ ...row, discount: "5" }, "unit", 1000)).toMatchObject({ unit: "unit", discount: "5" });
+    expect(switchUnit({ ...row, unit: "unit", discount: "5" }, "hour", 1000)).toMatchObject({ unit: "hour", discount: "5" });
+    expect(switchUnit(row, "unit", null)).toMatchObject({ unit: "unit", discount: "0" });
+    expect(switchUnit(row, "hour", 1000)).toBe(row);
   });
 });

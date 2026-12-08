@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { DraftEditor } from "@/components/admin/work/invoice-draft-editor";
 import { InvoiceStatusChip } from "@/components/admin/work/invoice-status";
 import { IssuedInvoiceView } from "@/components/admin/work/invoice-issued";
+import { InvoiceTitle } from "@/components/admin/work/invoice-title";
 import { WorkOff } from "@/components/admin/work/work-off";
 import { getAssignment, getClient } from "@/server/work";
 import {
@@ -51,7 +52,9 @@ export default async function WorkInvoicePage({ params }: PageProps<"/admin/acco
   const locale = store.markets[0]?.locale ?? "en";
   const list = `${workBase(store.slug)}/invoices`;
   const pw = workScreens().workInvoicePage;
-  const title = invoice.documentNumber ? fillWords(pw.title, { number: invoice.documentNumber }) : tw.draftInvoice;
+  const numbered = invoice.documentNumber ? fillWords(pw.title, { number: invoice.documentNumber }) : tw.draftInvoice;
+  // The owner's title when it has one (D947): a draft's is changed in its heading; an issued invoice's stays as issued.
+  const title = invoice.title ?? numbered;
 
   const header = (
     <header className="flex flex-col gap-2">
@@ -62,10 +65,15 @@ export default async function WorkInvoicePage({ params }: PageProps<"/admin/acco
         / {invoice.documentNumber ?? pw.draft}
       </nav>
       <div className="flex flex-wrap items-center gap-3">
-        <PageHeader title={<>{title}</>} />
+        {invoice.status === "draft" ? (
+          <InvoiceTitle storeSlug={store.slug} invoiceId={invoice.id} title={invoice.title} fallback={numbered} />
+        ) : (
+          <PageHeader title={<>{title}</>} />
+        )}
         {invoice.status === "draft" && <InvoiceStatusChip status="draft" dueOn={null} today={detail.today} />}
       </div>
       <p className="text-sm text-muted">
+        {invoice.status !== "draft" && invoice.title ? `${numbered} · ` : ""}
         {pw.for}{" "}
         <Link href={`${workBase(store.slug)}/clients/${client.id}`} className="underline">
           {client.name}
@@ -147,6 +155,7 @@ export default async function WorkInvoicePage({ params }: PageProps<"/admin/acco
         fixedFeeAssignmentIds={fixedFee}
         timeByLine={timeByLine}
         newLineRateMinor={newLineRateMinor || null}
+        unitDiscountBp={fullClient?.defaultDiscountBp ?? null}
         nextNumber={nextNumber}
         fxSuggestions={fxSuggestions(store, detail.readiness?.homeCurrency ?? null)}
         readinessWords={{

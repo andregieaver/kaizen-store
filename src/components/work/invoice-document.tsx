@@ -295,6 +295,7 @@ function Head({ doc, title, facts }: { doc: Doc; title: string; facts: [string, 
       <div>
         <h1>{title}</h1>
         {doc.documentNumber && <p className="wd-strong">{doc.documentNumber}</p>}
+        {doc.kind === "invoice" && doc.title && <p className="wd-strong">{doc.title}</p>}
         {doc.kind === "invoice" && doc.imported && (
           <p className="wd-muted" style={{ fontSize: "9pt" }}>
             {doc.labels.importedNote}

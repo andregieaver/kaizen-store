@@ -33,6 +33,7 @@ function invoice(specs: LineSpec[] = [{ description: "Consulting", quantityHundr
     draft: false,
     status: "sent",
     documentNumber: "W-1001",
+    title: null,
     imported: false,
     language: "nb",
     locale: "nb-NO",
