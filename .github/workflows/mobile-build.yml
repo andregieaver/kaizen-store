@@ -206,3 +206,15 @@ jobs:
             -derivedDataPath build/ios \
             CODE_SIGNING_ALLOWED=NO \
             -quiet
+
+      # xcodebuild can answer success having built nothing (a scheme with nothing to build for the platform), so the app itself is looked for.
+      - name: The app was built
+        run: |
+          app=build/ios/Build/Products/Release-iphoneos/App.app
+          if [ ! -f "$app/App" ]; then
+            echo "::error::xcodebuild reported success but no App.app was built: check the App scheme and target."
+            find build/ios/Build/Products -maxdepth 2 2>/dev/null | head -40
+            exit 1
+          fi
+          echo "Built $app ($(du -sh "$app" | cut -f1)), $(lipo -archs "$app/App")"
+          ls "$app/Frameworks" 2>/dev/null || true
