@@ -69,6 +69,26 @@ describe("the invoice email, in the four document languages", () => {
   });
 });
 
+describe("an invoice's title in its emails (D947)", () => {
+  it("follows the number in the subject and is the first row, as text", () => {
+    const email = invoiceEmail(frame(), { ...facts("nb-NO"), title: "Nettside <i>og</i> logo" }, null);
+    expect(email.subject).toBe("Faktura W-1001 fra Konsult <b>Butikk</b>: Nettside <i>og</i> logo");
+    expect(email.text).toContain("Gjelder");
+    expect(email.text.indexOf("Nettside")).toBeLessThan(email.text.indexOf("Beløp å betale"));
+    expect(email.html).not.toContain("<i>og</i>");
+    expect(email.html).toContain("Nettside &lt;i&gt;og&lt;/i&gt; logo");
+  });
+
+  it("is in the reminder too, and an email without one is as before", () => {
+    const reminder = reminderEmail(frame(), { ...facts("en"), title: "Website, November" }, null);
+    expect(reminder.subject).toBe("Reminder: invoice W-1001 from Konsult <b>Butikk</b>: Website, November");
+    expect(reminder.text).toContain("Regarding");
+    const plain = invoiceEmail(frame(), { ...facts("en"), title: "  " }, null);
+    expect(plain.subject).toBe("Invoice W-1001 from Konsult <b>Butikk</b>");
+    expect(plain.text).not.toContain("Regarding");
+  });
+});
+
 describe("credit note and reminder emails", () => {
   it("says which invoice a credit note is against, with a positive amount", () => {
     const email = creditNoteEmail(

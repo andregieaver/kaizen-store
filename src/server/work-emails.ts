@@ -191,6 +191,7 @@ export async function sendInvoiceEmail(
     frame,
     {
       documentNumber: doc.documentNumber,
+      title: doc.title,
       dueOn: doc.dueOn,
       locale: doc.locale,
       currency: doc.currency,
@@ -281,6 +282,7 @@ export async function sendPaymentReminderEmail(
     frame,
     {
       documentNumber: doc.documentNumber,
+      title: doc.title,
       dueOn: doc.dueOn,
       locale: doc.locale,
       currency: doc.currency,

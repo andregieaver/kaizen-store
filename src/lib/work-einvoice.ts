@@ -162,6 +162,8 @@ export function workDocumentUbl(doc: Doc): WorkEinvoice {
   // BT-10 or BT-13 is required (PEPPOL-EN16931-R003): the client's reference, else their contact, else the document's own number.
   const reference = (doc.kind === "invoice" ? doc.reference : null) || doc.buyer.contactName || number;
   const period = doc.kind === "invoice" && doc.servicePeriod && (doc.servicePeriod.from || doc.servicePeriod.to) ? doc.servicePeriod : null;
+  // BT-22: one note at document level (PEPPOL-EN16931-R002): the invoice's title (D947), then the statutory VAT notes, a line each.
+  const note = [doc.kind === "invoice" ? doc.title?.trim() : null, ...doc.vatNotes.map((n) => n.text)].filter(Boolean).join("\n");
   const root = credit ? "CreditNote" : "Invoice";
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -172,7 +174,7 @@ export function workDocumentUbl(doc: Doc): WorkEinvoice {
     el("IssueDate", issuedOn),
     !credit ? el("DueDate", doc.dueOn) : "",
     credit ? "<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>" : "<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>",
-    ...doc.vatNotes.map((n) => el("Note", n.text)),
+    note ? el("Note", note) : "",
     `<cbc:DocumentCurrencyCode>${c}</cbc:DocumentCurrencyCode>`,
     doc.vatHome && doc.vatHome.currency !== c ? `<cbc:TaxCurrencyCode>${doc.vatHome.currency}</cbc:TaxCurrencyCode>` : "",
     el("BuyerReference", reference),

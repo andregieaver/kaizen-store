@@ -138,6 +138,24 @@ describe("a Work invoice as an e-invoice", () => {
     expect(xml).not.toContain("<cbc:Note>");
   });
 
+  it("carries the invoice's title and the VAT notes in its one document note (BT-22, PEPPOL-EN16931-R002, D947)", () => {
+    const titled = xmlOf(workDocumentUbl(invoice(undefined, { title: "Nettside & logo" })));
+    expect(titled).toContain("<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:Note>Nettside &amp; logo</cbc:Note><cbc:DocumentCurrencyCode>");
+    const both = xmlOf(
+      workDocumentUbl(
+        invoice(undefined, {
+          title: "Nettside",
+          vatNotes: [
+            { key: "reverse_charge", text: "Omvendt avgiftsplikt" },
+            { key: "exempt", text: "Fritatt" },
+          ],
+        }),
+      ),
+    );
+    expect(both.match(/<cbc:Note>/g)).toHaveLength(1);
+    expect(both).toContain("<cbc:Note>Nettside\nOmvendt avgiftsplikt\nFritatt</cbc:Note>");
+  });
+
   it("pays to a domestic account number as a plain credit transfer, and names the client's contact when it has no reference", () => {
     const xml = xmlOf(workDocumentUbl(invoice(undefined, { reference: null, payment: { ...invoice().payment, bankAccount: "8601.11.17947", bic: null } })));
     expect(xml).toContain("<cbc:PaymentMeansCode>30</cbc:PaymentMeansCode>");

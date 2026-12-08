@@ -63,6 +63,8 @@ export function chooseAddress(...candidates: (string | null | undefined)[]): Ema
 
 type InvoiceFacts = {
   documentNumber: string;
+  /** What the invoice is for, as issued (D947); null for none. In the subject after the number, and as the first row. */
+  title?: string | null;
   dueOn: string | null;
   locale: string;
   currency: string;
@@ -73,6 +75,18 @@ type InvoiceFacts = {
 const dueText = (facts: { dueOn: string | null; locale: string }): string | null =>
   facts.dueOn ? dayText(facts.dueOn, printLocale(facts.locale)) : null;
 
+/** The subject with the invoice's title after it (D947): "Invoice W-1042 from Shop: Website, November". */
+const titled = (subject: string, facts: InvoiceFacts): string => {
+  const title = facts.title?.trim();
+  return title ? `${subject}: ${title}` : subject;
+};
+
+/** The title as the first row of an email's facts, when the invoice has one. */
+const titleRows = (facts: InvoiceFacts, label: string) => {
+  const title = facts.title?.trim();
+  return title ? [{ label, value: title }] : [];
+};
+
 /** The invoice email: a plain statement, what is due and by when, and the link to the hosted page. */
 export function invoiceEmail(frame: WorkEmailFrame, facts: InvoiceFacts, message: string | null): RenderedEmail {
   const lang = documentLanguage(facts.locale);
@@ -80,7 +94,7 @@ export function invoiceEmail(frame: WorkEmailFrame, facts: InvoiceFacts, message
   const money = moneyText(facts.amountDueMinor, facts.currency, printLocale(facts.locale));
   const due = dueText(facts);
   return renderEmail({
-    subject: text.invoiceSubject(frame.storeName, facts.documentNumber),
+    subject: titled(text.invoiceSubject(frame.storeName, facts.documentNumber), facts),
     preview: text.invoiceIntro(frame.sellerName),
     lang,
     footer: frame.footer,
@@ -91,6 +105,7 @@ export function invoiceEmail(frame: WorkEmailFrame, facts: InvoiceFacts, message
       {
         type: "lines",
         rows: [
+          ...titleRows(facts, text.invoiceRegarding),
           { label: text.invoiceAmount, value: money, strong: true },
           ...(due ? [{ label: text.invoiceDue, value: due }] : []),
         ],
@@ -142,7 +157,7 @@ export function reminderEmail(frame: WorkEmailFrame, facts: InvoiceFacts, messag
   const text = emailText(lang).work;
   const due = dueText(facts) ?? "";
   return renderEmail({
-    subject: text.reminderSubject(frame.storeName, facts.documentNumber),
+    subject: titled(text.reminderSubject(frame.storeName, facts.documentNumber), facts),
     preview: text.reminderIntro(facts.documentNumber, due),
     lang,
     footer: frame.footer,
@@ -153,6 +168,7 @@ export function reminderEmail(frame: WorkEmailFrame, facts: InvoiceFacts, messag
       {
         type: "lines",
         rows: [
+          ...titleRows(facts, text.invoiceRegarding),
           {
             label: text.reminderAmount,
             value: moneyText(facts.amountDueMinor, facts.currency, printLocale(facts.locale)),
