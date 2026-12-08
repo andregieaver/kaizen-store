@@ -863,7 +863,10 @@ under *What the router fetches ahead*.
   The browser never loads the app's code: `NativeApp` takes `src/lib/native-app-bridge.ts` with `import()`, and nothing else imports
   `@capacitor/*`. A sign-in through another site comes back to the app at `kaizenaflow://auth/callback` (`signInReturnUrl()`); the app
   opens only the addresses `nativeOpenPath()` allows, and only `/auth/confirm` is an app link (`APP_LINK_PATHS`). A web view saves no
-  file: a download is an `<a download>`, which the app hands to the share sheet.
+  file: a download is an `<a download>`, which the app hands to the share sheet. The iPhone app is held to its own domains
+  (`limitsNavigationsToAppBoundDomains`, `WKAppBoundDomains`: the site and `localhost`; a test build's host joins them, at most 10) so its
+  web view runs the admin's service worker (D946); Android keeps `resolveServiceWorkerRequests` on, so Capacitor's bridge reaches pages
+  the worker answers.
 
 ## Sign in with Google (wave 10 unit L, D375, `src/lib/google-sign-in.ts`, `src/server/google-sign-in.ts`)
 

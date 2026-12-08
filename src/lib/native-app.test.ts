@@ -103,6 +103,18 @@ describe("the name a file downloaded in the app is saved under", () => {
   });
 });
 
+describe("the iPhone app's own domains (D946)", () => {
+  it("hold the app to the site and its offline page, so its web view runs the admin's service worker", () => {
+    expect(read("capacitor.config.ts")).toContain("limitsNavigationsToAppBoundDomains: true");
+    const plist = read("ios/App/App/Info.plist");
+    const list = plist.match(/<key>WKAppBoundDomains<\/key>\s*<array>([\s\S]*?)<\/array>/)?.[1] ?? "";
+    const domains = [...list.matchAll(/<string>([^<]+)<\/string>/g)].map((m) => m[1]);
+    expect(domains).toContain(new URL(SITE).hostname);
+    expect(domains).toContain("localhost");
+    expect(domains.length).toBeLessThanOrEqual(10);
+  });
+});
+
 describe("the app's own offline page", () => {
   it("says what the admin's offline page says, in both languages", () => {
     const page = read("capacitor-www/offline.html").replace(/\s+/g, " ");

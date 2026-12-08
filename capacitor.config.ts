@@ -55,6 +55,11 @@ const config: CapacitorConfig = {
   },
   ios: {
     contentInset: "automatic",
+    // The iPhone's web view runs the admin's service worker, which keeps the pages read offline (D946), only for an app held to its own
+    // domains: `WKAppBoundDomains` in ios/App/App/Info.plist lists them (the site's host and `localhost`, where this offline page lives; a
+    // test build's host joins them). Frames from other sites (Stripe's embedded screens, a store's preview) still load; a page of another
+    // site opens in Safari, as it did.
+    limitsNavigationsToAppBoundDomains: true,
   },
   android: {
     allowMixedContent: false,

@@ -26,7 +26,7 @@ export const OFFLINE_KEEP_PICTURES = 300;
  * - The shell (`kaizen-admin-shell-{version}`): the offline page and Kaizena Flow's default icon, for everyone.
  * - The copies (`kaizen-admin-pages-{version}`, D946): a page of `KEPT_ADMIN_PATH` as the signed-in person last loaded it, kept only when
  *   it carries the account's mark (`OFFLINE_MARK_ATTR`); every copy is forgotten when the mark changes, on the way to sign-in, and after
- *   `OFFLINE_KEEP_DAYS`; a page the server now refuses (a redirect, 401, 403, 404, 410) loses its copy. At most `OFFLINE_KEEP_PAGES`.
+ *   `OFFLINE_KEEP_DAYS`; a page the server now refuses (a redirect, 401, 403, 404, 410) or draws for no one loses its copy. At most `OFFLINE_KEEP_PAGES`.
  * - The files the copies need (`kaizen-admin-static-{version}`): Next's hashed scripts, styles and fonts, which never change.
  * - The pictures they show (`kaizen-admin-pictures-{version}`): a picture the admin shows from the storage host's public product and
  *   avatar buckets (`keptPicturePattern()`), fetched with CORS so it is no opaque copy, at most `OFFLINE_KEEP_PICTURES`, forgotten with
@@ -143,7 +143,11 @@ async function keep(url, response) {
   if (!response.ok || response.type !== "basic" || response.redirected || !type.startsWith("text/html")) return;
   const html = await response.text();
   const at = html.indexOf(MARK);
-  if (at < 0) return;
+  // Drawn for no one: the session lapsed, or a redirect was followed before the worker saw it (the Android app's web view does that).
+  if (at < 0) {
+    await pages.delete(key);
+    return;
+  }
   const account = html.slice(at + MARK.length, html.indexOf('"', at + MARK.length));
   if (!/^[a-f0-9]{16,64}$/.test(account)) return;
   const known = await pages.match(ACCOUNT);

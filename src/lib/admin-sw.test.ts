@@ -265,6 +265,14 @@ describe("the admin's service worker reading offline (D946)", () => {
     expect(await pages()).toEqual([]);
   });
 
+  it("removes a page's copy when the page now comes back drawn for no one (a redirect the Android app followed)", async () => {
+    await load("/admin/demo/orders/1042");
+    await load("/admin/demo/orders");
+    routes["/admin/demo/orders/1042"] = () => page("<html><title>Sign in</title></html>");
+    await load("/admin/demo/orders/1042");
+    expect(await pages()).toEqual(["/admin/offline/account", "/admin/demo/orders"]);
+  });
+
   it("shows no copy older than 7 days, and removes it", async () => {
     await load("/admin/demo/orders/1042");
     online = false;

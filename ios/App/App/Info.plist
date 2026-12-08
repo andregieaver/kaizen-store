@@ -34,6 +34,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>WKAppBoundDomains</key>
+	<array>
+		<!-- The domains the app is held to (D946, ios.limitsNavigationsToAppBoundDomains): the site, and localhost for the offline page. At most 10. -->
+		<string>kaizenaflow.com</string>
+		<string>localhost</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>

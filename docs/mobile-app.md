@@ -57,9 +57,9 @@ pnpm cap:open:ios        # Xcode, on a Mac only
 - Sign in with Kaizen Life: the phone's browser opens, and the app comes back signed in.
 - Download a report or an export (Work → Reports → CSV, an activity export): the share sheet offers to save or send the file.
 - Voice in the AI manager asks for the microphone once; a product photo can be taken or chosen.
-- Turn on flight mode and open the app: the offline page; turn it off: the admin comes back by itself.
-- Android (D946): open a few orders online, then flight mode: each order opens from its copy with the offline line at the top, and the
-  offline page lists them under *Saved on this device*.
+- Turn on flight mode and open a freshly installed app: its own offline page; turn it off: the admin comes back by itself.
+- Both (D946): open a few orders online, then flight mode: each order opens from its copy with the offline line at the top, and the
+  offline page lists them under *Saved on this device* (on an iPhone, from the build that holds the app to its own domains).
 - Android: Back goes back through the admin and leaves the app at its start. Both: the status bar is readable in light and dark.
 - A link to another site (Stripe, a store's own domain) opens in the browser.
 - Your account → Notifications on this device → Turn on for a store: the phone asks once; the device is listed as "App · iOS" or
@@ -74,14 +74,25 @@ pnpm cap:open:ios        # Xcode, on a Mac only
 - **Order links in emails** open the browser; adding `/admin/` to the app links (`APP_LINK_PATHS` and both native projects) opens them
   in the app.
 
-## Reading offline on an iPhone (D946, not built yet)
+## Reading offline in the app (D946)
 
 The admin keeps copies of recently opened pages for reading offline through its service worker. The iPhone's web view runs a service
-worker only when the app limits itself to its own domains, so the iPhone app still shows its own offline page. To turn it on:
+worker only when the app is held to its own domains, so the app sets `ios.limitsNavigationsToAppBoundDomains` and `Info.plist` lists
+them in `WKAppBoundDomains`: `kaizenaflow.com` and `localhost` (the offline page). A test build against another host
+(`CAPACITOR_SERVER_URL`) adds that host to the list, or the app loads nothing; at most 10 hosts.
 
-1. `capacitor.config.ts`: `ios: { limitsNavigationsToAppBoundDomains: true }`.
-2. `ios/App/App/Info.plist`: `WKAppBoundDomains` with `kaizenaflow.com` (and the host of `CAPACITOR_SERVER_URL` for a test build).
-3. `pnpm cap:sync`, build in Xcode, and on a device check, besides the list above: the Stripe payout and onboarding screens (embedded
-   from Stripe), a store's preview frames, sign-in with Kaizen Life, and flight mode reading a saved order.
+The first iPhone build with it (after `pnpm cap:sync`, in Xcode) is checked on a device before it goes to review, besides the list above:
 
-Until then, Kaizena Flow added to the Home Screen from Safari reads offline on an iPhone.
+- The Stripe payout and onboarding screens (Settings → Payments), which are frames from Stripe: they load and can be used.
+- A store's preview frames in the website builder, and the email previews.
+- Sign in with Kaizen Life, and a link to another site (it opens in Safari).
+- Push: turning notifications on for a store, and a test order's notification.
+- Open a few orders online, wait a few seconds on each, then flight mode: each order opens from its copy with the offline line at the
+  top, and closing and opening the app shows *Saved on this device*.
+
+If a frame from another site stops working, add its host to `WKAppBoundDomains` (it counts toward the 10), or take the limit off again
+(both lines) and the iPhone app shows its own offline page as before; Safari's Add to Home Screen reads offline either way.
+
+Android keeps Capacitor's `resolveServiceWorkerRequests` on: turned off, pages the worker answers would come without Capacitor's bridge
+(push, app links, the share sheet). Capacitor follows a redirect itself there, so the worker drops a copy whose page comes back drawn for
+no one.
