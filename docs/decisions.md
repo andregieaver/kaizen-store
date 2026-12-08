@@ -949,6 +949,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D944 | **A lazy import still lists its chunks: the dead deleteCustomer() goes, and a store page lists 3.9 MB less at start** | 2026-12-06 | [text](decisions/D944.md) |
 | D945 | **Kaizena Flow chooses how long its own AI manager conversations are kept** | 2026-12-07 | [text](decisions/D945.md) |
 | D946 | **The admin keeps recently opened pages on the device to read offline** | 2026-12-07 | [text](decisions/D946.md) |
+| D947 | **Work: an invoice's title, and a client's discount for unit lines** | 2026-12-08 | [text](decisions/D947.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
