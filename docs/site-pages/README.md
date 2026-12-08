@@ -175,5 +175,15 @@ draft's md5 was the checked JSON's (`06f6f1fd633ca559e8bb2fd43dd00143`); it then
 copy. The live page is unchanged until the owner publishes it.
 
 **Before publishing:** looked at in a local build with the site's theme, CSS, header, footer and fonts, at 1440 and 390 px, in dark mode
-and in Norwegian; all text meets 4.5:1. To decide: the header's button and the footer still carry the old sand and black; the parts'
-cards can link to `/support-desk`, `/email-automation`, `/work`, `/deals` and `/projects` once those drafts are published.
+and in Norwegian; all text meets 4.5:1. To decide: the parts' cards can link to `/support-desk`, `/email-automation`, `/work`, `/deals` and
+`/projects` once those drafts are published.
+
+**Dark, the same evening.** The owner found the light draft's colours "a bit dull and corporate" and asked for "something a bit more
+engaging and unique, yet trustworthy and professional", dark. The rows and words are the same; the colours are now deep water at night
+(`docs/site-design.md` 3.1): a deep indigo made from lux-purple, aqua for the AI manager's light, amber for the owner's own (the button,
+what waits for a yes), three still glows that each end on the page's colour so the rows meet without a seam. The page's own CSS darkens
+the theme's colours under it (the header, the bottom bar, the menu, the app previews), paints the buttons amber over the site CSS's ink
+and hides the footer's brown and sand, on this page only. The diagram's frame now keeps its element's colour scheme (`normal`), or the
+browser paints it opaque. The ids are now made from a hash of their place, so building the page twice gives the same JSON and the next
+save changes only what changed. Saved the same way, in four guarded steps (the first only over the light draft, `06f6f1fd…`, as last
+read), to `844836f1ea539c93abbe9ed5cde8c8cd`, with a `saved` version and its entry; the light draft stays one version back.

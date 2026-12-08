@@ -9,10 +9,15 @@
 //
 // The new page tells one story, top to bottom: what Flow is (one platform and an AI manager that runs it, shown at work in the hero), the
 // parts it is made of, the octopus (each part works alone and makes the others smarter, D904, docs/extensions.md 3.1), how far the AI
-// manager goes (the three levels, D309), Europe, and the way in. Its colours are the owner's own library (theme `library.colours`):
-// Ink (lux-purple), Sea, blue-green and blue, with a cool mist in place of the sand, so the page reads as deep water around the one bold
-// moment, the octopus band. Every line is built; its source is beside it. Checked by `checkPage()` (parts.ts).
-import { randomUUID } from "node:crypto";
+// manager goes (the three levels, D309), Europe, and the way in. Every line is built; its source is beside it. Checked by `checkPage()`
+// (parts.ts).
+//
+// Its colours, made again the same day at the owner's word ("a bit dull and corporate. Maybe something a bit more engaging and unique, yet
+// trustworthy and professional? Maybe dark-themed as well for a bit of flare?"): deep water at night. The page is the owner's lux-purple
+// taken down to a deep indigo, lit in two colours that mean something: the aqua of the library's blue-green and blue is the AI manager's
+// light (the octopus, its arms, what it has done), and a warm amber is the owner's own (the button, the yes it waits for). The page's own
+// CSS (D100) darkens the shared header and footer on this page only, and the theme's colours under the app previews.
+import { createHash } from "node:crypto";
 
 import { expect, it } from "vitest";
 
@@ -28,37 +33,41 @@ import { checkPage, doc, margin, pad, para } from "./parts";
 // *KI-butikksjefen* (store-manager's Norwegian), since it runs more than the shop.
 let lang: "en" | "nb" = "en";
 const L = (en: string, nb: string) => (lang === "nb" ? nb : en);
-// The ids: made for the English build, read back in the same order for the Norwegian, so both builds share them.
-let made: string[] = [];
-let replay = -1;
+// The ids: the nth id of a build is the same every time (a version-4 form of a hash of its place), so both builds share them and the next
+// save of the page changes only what changed.
+let count = 0;
 const id = () => {
-  if (replay >= 0) return made[replay++];
-  const value = randomUUID();
-  made.push(value);
-  return value;
+  const h = createHash("sha256").update(`kaizena-flow/home/${count++}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 };
 const rich = (content: unknown[], extra: Record<string, unknown> = {}) => ({ id: id(), type: "richText", doc: doc(...content), ...extra });
 
-// The palette (docs/site-design.md 3.1, *The front page's palette*), every colour but the mist from the theme's library.
-/** lux-purple: headings on light rows, the buttons (the site CSS paints every button this), the octopus band. */
-const INK = "#242a60";
-/** Sea: icons, links and small marks on light rows (5.9:1 on white). */
-const SEA = "#006a85";
-/** blue-green: the arms of the octopus, only on the dark band. */
+// The palette (docs/site-design.md 3.1, *The front page's palette*). Contrast on Abyss: Moon 17:1, Haze 11.4:1, Dusk 7.5:1, Lagoon 7.7:1,
+// Amber 11.4:1; on Reef each stays above 6.5:1; Abyss on Amber 11.4:1.
+/** The page: lux-purple (#242a60) taken down to deep indigo, the same hue. Every row ends on it, so the rows meet without a seam. */
+const ABYSS = "#0b1030";
+/** Raised: the cards of Europe and the app previews' windows. */
+const REEF = "#151c4a";
+/** Hairlines between the parts, and the borders of the previews. */
+const LINE = "#29326b";
+/** blue-green: the AI manager's light. Its arms, icons, links and what it has done. */
 const LAGOON = "#00b9be";
-/** blue: words to notice on the dark band (5.4:1 on Sea, 11:1 on Ink). */
+/** blue: the octopus's head, and the titles of what lights up together. */
 const FOAM = "#adfeff";
-/** The quiet band between white rows: Sea at about 6 % on white, opaque so it is the same in dark mode. */
-const MIST = "#eef5f6";
-const TEXT = "#171717";
-const MUTED = "#4a5258";
-const WHITE = "#ffffff";
+/** The owner's own: the main button, the yes the AI manager waits for. Never a second accent in a heading. */
+const AMBER = "#ffbf5a";
+/** Headings. */
+const MOON = "#f3f5ff";
+/** Words. */
+const HAZE = "#c3c9ea";
+/** Small print beside an icon. */
+const DUSK = "#9aa2d2";
 
 const px = (value: number) => ({ unit: "px", value });
-/** A section's words keep their colours in dark mode too: every row here has a background of its own (site-design 8). */
-const ink = (size: number, extra: Record<string, unknown> = {}) => ({ color: INK, size: px(size), weight: 600, ...extra });
+/** A section's words keep their colours in a visitor's dark mode too: every row here has a background of its own (site-design 8). */
+const ink = (size: number, extra: Record<string, unknown> = {}) => ({ color: MOON, size: px(size), weight: 600, ...extra });
 
-/** A heading in one part, sentence case, in Ink unless told. */
+/** A heading in one part, sentence case, in Moon unless told. */
 const heading = (level: 1 | 2 | 3, text: string, size: number, o: { color?: string; align?: "left" | "center"; phone?: number; extra?: Record<string, unknown> } = {}) => ({
   id: id(),
   type: "heading",
@@ -79,7 +88,7 @@ type Run = { text: string; bold?: boolean; href?: string };
 /** A paragraph of words, a bold lead sentence then plain words (site-design 2), in a colour and size of its own. */
 const words = (runs: Run[], o: { color?: string; size?: number; align?: "left" | "center"; phone?: number; extra?: Record<string, unknown> } = {}) =>
   rich([para(...runs)], {
-    typography: { text: { color: o.color ?? TEXT, size: px(o.size ?? 18), lineHeight: { unit: "", value: 1.6 }, ...(o.align ? { align: o.align } : {}) } },
+    typography: { text: { color: o.color ?? HAZE, size: px(o.size ?? 18), lineHeight: { unit: "", value: 1.6 }, ...(o.align ? { align: o.align } : {}) } },
     ...(o.phone ? { at: { sm: { typography: { text: { size: px(o.phone) } } } } } : {}),
     ...o.extra,
   });
@@ -99,10 +108,10 @@ const getStarted = (align: "left" | "center") => ({
   at: { sm: { stack: true, align: "center", style: margin(20, 0, 0, 20) } },
 });
 
-/** The second action: a text link under the button, never a second button (5.3), in Sea. */
+/** The second action: a text link under the button, never a second button (5.3), in Lagoon. */
 const textLink = (text: string, href: string, align: "left" | "center") =>
   rich([para({ text, href })], {
-    typography: { text: { color: SEA, size: px(17), weight: 600, align } },
+    typography: { text: { color: LAGOON, size: px(17), weight: 600, align } },
     style: margin(-14, 0, 0, 0),
     at: { sm: { typography: { text: { align: "center" } } } },
   });
@@ -120,7 +129,8 @@ const hero = () => ({
   gap: 64,
   contentMax: 1200,
   style: pad(150, 24, 110),
-  background: { type: "gradient", style: "radial", flow: "still", colors: [WHITE, "#e3f4f5"], focus: { x: 85, y: 30 } },
+  // The AI manager's light behind its window, back to Abyss a third of the way out, so the row's foot meets the next without a seam.
+  background: { type: "gradient", style: "radial", flow: "still", colors: ["#043a62", ABYSS, ABYSS, ABYSS], focus: { x: 76, y: 42 } },
   at: { sm: { gap: 40, contentMax: 420, style: pad(110, 20, 72) } },
   columns: [
     {
@@ -133,7 +143,7 @@ const hero = () => ({
             { text: L("Sell online, answer customers, send invoices and win deals in one place.", "Selg på nett, svar kundene, send fakturaer og vinn avtaler på ett sted."), bold: true },
             { text: L(" Your AI manager works across all of it, and asks before anything that matters.", " KI-sjefen din jobber på tvers av alt sammen, og spør før alt som betyr noe.") },
           ],
-          { size: 21, phone: 19, color: "#2b3036", extra: { style: margin(8, 0, 0, 0) } },
+          { size: 21, phone: 19, extra: { style: margin(8, 0, 0, 0) } },
         ),
         getStarted("left"),
         textLink(L("See what Flow does", "Se hva Flow gjør"), "#what-flow-does", "left"),
@@ -147,10 +157,10 @@ const hero = () => ({
           ],
           layout: "row",
           iconSize: "md",
-          iconColor: SEA,
+          iconColor: LAGOON,
           gap: 22,
           style: margin(22, 0, 0, 0),
-          typography: { text: { color: MUTED, size: px(15), weight: 500 } },
+          typography: { text: { color: DUSK, size: px(15), weight: 500 } },
           at: { sm: { layout: "column", gap: 12, style: margin(28, 0, 0, 0) } },
         },
       ],
@@ -176,9 +186,9 @@ const hero = () => ({
               title: L("Done while you were away", "Gjort mens du var borte"),
               boxed: true,
               items: [
-                { id: id(), text: L("6 customer questions answered", "6 kundespørsmål besvart"), tone: "success" },
-                { id: id(), text: L("3 monthly invoices sent", "3 månedlige fakturaer sendt"), tone: "success" },
-                { id: id(), text: L("A project started for the deal you won", "Et prosjekt startet for avtalen du vant"), tone: "success" },
+                { id: id(), text: L("6 customer questions answered", "6 kundespørsmål besvart"), tone: "accent" },
+                { id: id(), text: L("3 monthly invoices sent", "3 månedlige fakturaer sendt"), tone: "accent" },
+                { id: id(), text: L("A project started for the deal you won", "Et prosjekt startet for avtalen du vant"), tone: "accent" },
               ],
             },
             {
@@ -198,9 +208,9 @@ const hero = () => ({
             "Hjem i Kaizena Flow med KI-sjefens morgenrapport: kundespørsmål besvart, fakturaer sendt og et prosjekt startet i løpet av natten, og en refusjon og et nyhetsbrev som venter på eierens ja.",
           ),
           shadow: "xl",
-          shadowOpacity: 18,
+          shadowOpacity: 60,
           radius: 12,
-          typography: { text: { color: TEXT } },
+          typography: { text: { color: MOON } },
         },
       ],
     },
@@ -267,20 +277,22 @@ const PARTS = (): Part[] => [
 
 const partColumn = (p: Part) => ({
   id: id(),
-  style: pad(4, 0, 12),
+  // A hairline over each part, not a card: they are one list, eight items long.
+  border: { style: "solid", color: LINE, width: { top: 1, left: 0, right: 0, bottom: 0 } },
+  style: pad(26, 0, 12),
   blocks: [
     {
       id: id(),
       type: "iconList",
       items: [{ id: id(), icon: p.icon, text: p.name, href: "" }],
       iconSize: "lg",
-      iconColor: SEA,
+      iconColor: LAGOON,
       gap: 12,
-      typography: { text: { color: INK, size: px(20), weight: 600 } },
+      typography: { text: { color: MOON, size: px(20), weight: 600 } },
     },
-    words([{ text: p.line }], { size: 16, color: "#33393f", extra: { style: margin(-6, 0, 0, 0) } }),
+    words([{ text: p.line }], { size: 16, extra: { style: margin(-6, 0, 0, 0) } }),
     ...(p.href && p.link
-      ? [rich([para({ text: p.link, href: p.href })], { typography: { text: { color: SEA, size: px(15), weight: 600 } }, style: margin(-8, 0, 0, 0) })]
+      ? [rich([para({ text: p.link, href: p.href })], { typography: { text: { color: LAGOON, size: px(15), weight: 600 } }, style: margin(-8, 0, 0, 0) })]
       : []),
   ],
 });
@@ -294,7 +306,7 @@ const parts = () => ({
   gap: 40,
   contentMax: 1200,
   style: pad(110, 24, 110),
-  background: { type: "color", color: MIST },
+  background: { type: "color", color: ABYSS },
   at: { sm: { gap: 28, contentMax: 420, style: pad(72, 20, 72) } },
   columns: [
     {
@@ -364,17 +376,19 @@ export function octopusHtml(): string {
   const css = [
     `@font-face{font-family:Montserrat;font-weight:400 700;font-display:swap;src:url(${FONT}/6438d7b8ea9c7c3992d5e2fd2afdb1ff.woff2) format("woff2")}`,
     `@font-face{font-family:Inter;font-weight:400 700;font-display:swap;src:url(${FONT}/c940764593d0fe5d596be327ca755885.woff2) format("woff2")}`,
-    ":root{color-scheme:light dark}html,body{background:transparent;margin:0}",
+    // The frame's colour scheme is its element's (`color-scheme: normal`, src/lib/html-frame.ts), or the browser paints the frame opaque.
+    ":root{color-scheme:normal}html,body{background:transparent;margin:0}",
     "svg{display:block;width:100%;height:auto;overflow:visible}",
     `.arm{fill:none;stroke:${LAGOON};stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}`,
-    `.glow{fill:none;stroke:${LAGOON};stroke-opacity:.2;stroke-width:10;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}`,
+    `.glow{fill:none;stroke:${LAGOON};stroke-opacity:.18;stroke-width:12;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}`,
     `.tip{fill:${FOAM}}`,
-    `.node rect{fill:rgba(255,255,255,.08);stroke:rgba(173,254,255,.55);stroke-width:1.5}`,
-    `.node text{fill:${WHITE};font-family:Inter,system-ui,sans-serif;font-weight:500;text-anchor:middle}`,
-    `.halo{fill:rgba(0,185,190,.12);stroke:rgba(173,254,255,.35);stroke-width:1.5}`,
-    `.core{fill:${WHITE}}`,
+    `.node rect{fill:rgba(21,28,74,.88);stroke:rgba(173,254,255,.42);stroke-width:1.5}`,
+    `.node text{fill:${MOON};font-family:Inter,system-ui,sans-serif;font-weight:500;text-anchor:middle}`,
+    `.halo{fill:rgba(0,185,190,.14);stroke:rgba(173,254,255,.32);stroke-width:1.5}`,
+    // The head is the brightest thing on the page: Foam, glowing.
+    `.core{fill:${FOAM};filter:drop-shadow(0 0 22px rgba(0,185,190,.75))}`,
     `.head text{text-anchor:middle}`,
-    `.title{fill:${INK};font-weight:700;font-family:Montserrat,system-ui,sans-serif}.sub{fill:${SEA};font-weight:500;font-family:Inter,system-ui,sans-serif}`,
+    `.title{fill:${ABYSS};font-weight:700;font-family:Montserrat,system-ui,sans-serif}.sub{fill:#0d4d63;font-weight:500;font-family:Inter,system-ui,sans-serif}`,
     ".narrow{display:none}@media (max-width:620px){.wide{display:none}.narrow{display:block;max-width:400px;margin:0 auto}}",
     // The one movement: the arms reach out and the parts appear, once, when the diagram is first seen.
     "@media (prefers-reduced-motion:no-preference){",
@@ -384,8 +398,13 @@ export function octopusHtml(): string {
   ].join("");
 
   const label = `aria-label="The AI manager, with an arm reaching each part of Kaizena Flow: ${ARMS.join(", ")}." data-no-label="KI-sjefen, med en arm til hver del av Kaizena Flow: ${ARMS_NB.join(", ")}."`;
+  // On a wide screen, a lens of light under the arms, fading to nothing well inside the frame's edges.
+  const lens =
+    `<defs><radialGradient id="lens"><stop offset="0" stop-color="${LAGOON}" stop-opacity=".26"/><stop offset=".45" stop-color="${LAGOON}" stop-opacity=".09"/>` +
+    `<stop offset="1" stop-color="${LAGOON}" stop-opacity="0"/></radialGradient></defs><ellipse cx="500" cy="236" rx="490" ry="232" fill="url(#lens)"/>`;
   const wide =
     `<svg class="wide" viewBox="0 0 1000 472" role="img" ${label}>` +
+    lens +
     wideArms.join("") +
     wideNodes.map((n, i) => pill(n, 212, 46, 17, 0.1 + (i % 4) * 0.08)).join("") +
     head(wc, 78, 19, 12.5) +
@@ -435,14 +454,16 @@ const octopus = () => ({
   gap: 36,
   contentMax: 1100,
   style: pad(120, 24, 120),
-  background: { type: "gradient", style: "shift", flow: "still", angle: 35, colors: [INK, "#1b3f6e", SEA] },
+  // The page's one lit place: a pool of the AI manager's light behind the diagram, all but Abyss at the row's top and foot (the diagram
+  // carries the light out along the arms).
+  background: { type: "gradient", style: "radial", flow: "still", colors: ["#0d4a66", "#0c163e", ABYSS, ABYSS], focus: { x: 50, y: 50 } },
   at: { sm: { gap: 28, contentMax: 420, style: pad(80, 20, 80) } },
   columns: [
     {
       id: id(),
       typography: { text: { align: "center" } },
       blocks: [
-        heading(2, L("Each part you add makes the others smarter", "Hver del du legger til, gjør de andre smartere"), 42, { color: WHITE, align: "center", phone: 30 }),
+        heading(2, L("Each part you add makes the others smarter", "Hver del du legger til, gjør de andre smartere"), 42, { align: "center", phone: 30 }),
         words(
           [
             { text: L("Flow is built like an octopus.", "Flow er bygget som en blekksprut."), bold: true },
@@ -453,7 +474,7 @@ const octopus = () => ({
               ),
             },
           ],
-          { color: FOAM, size: 20, phone: 18, align: "center", extra: { style: margin(4, 0, 0, 0) } },
+          { size: 20, phone: 18, align: "center", extra: { style: margin(4, 0, 0, 0) } },
         ),
       ],
       style: pad(0, 40, 0),
@@ -470,13 +491,14 @@ const octopus = () => ({
         },
       ],
     },
+    // Two arms lit together: a line of Lagoon over each, on glass.
     ...PAIRS().map((p) => ({
       id: id(),
-      radius: 6,
-      border: { style: "solid", color: "#4fa3b4", width: { top: 1, left: 1, right: 1, bottom: 1 } },
-      background: { type: "color", color: WHITE, opacity: 6 },
+      radius: 10,
+      border: { style: "solid", color: LAGOON, width: { top: 2, left: 0, right: 0, bottom: 0 } },
+      background: { type: "color", color: ABYSS, opacity: 55 },
       style: pad(24, 24, 26),
-      blocks: [heading(3, p.title, 18, { color: FOAM }), words([{ text: p.line }], { color: WHITE, size: 16, extra: { style: margin(-8, 0, 0, 0) } })],
+      blocks: [heading(3, p.title, 18, { color: FOAM }), words([{ text: p.line }], { size: 16, extra: { style: margin(-8, 0, 0, 0) } })],
     })),
   ],
 });
@@ -506,10 +528,10 @@ const levels = () => ({
     { id: id(), icon: "zap", text: L("Just do it", "Bare gjør det"), description: L("It gets on with it, within the limits you set.", "Den setter i gang, innenfor grensene du har satt."), href: "" },
   ],
   iconSize: "lg",
-  iconColor: SEA,
+  iconColor: LAGOON,
   gap: 20,
   style: margin(12, 0, 0, 0),
-  typography: { text: { color: INK, size: px(19), weight: 600 }, body: { color: "#33393f", size: px(16), weight: 400 } },
+  typography: { text: { color: MOON, size: px(19), weight: 600 }, body: { color: HAZE, size: px(16), weight: 400 } },
 });
 
 const inCharge = () => ({
@@ -520,7 +542,7 @@ const inCharge = () => ({
   gap: 72,
   contentMax: 1160,
   style: pad(120, 24, 120),
-  background: { type: "color", color: WHITE },
+  background: { type: "color", color: ABYSS },
   at: { sm: { gap: 40, contentMax: 420, reverse: true, style: pad(72, 20, 72) } },
   columns: [
     {
@@ -556,9 +578,9 @@ const inCharge = () => ({
             "En samtale med KI-sjefen: eieren ber om et salg på vinterjakker, og KI-sjefen gjør det klart og starter det når eieren sier ja.",
           ),
           shadow: "lg",
-          shadowOpacity: 14,
+          shadowOpacity: 50,
           radius: 12,
-          typography: { text: { color: TEXT } },
+          typography: { text: { color: MOON } },
         },
       ],
     },
@@ -594,14 +616,14 @@ const inCharge = () => ({
               },
             ),
           ),
-          border: { style: "solid", color: "#b9dbe2", width: { top: 0, left: 4, right: 0, bottom: 0 } },
-          background: { type: "color", color: MIST },
+          // What waits for the owner is marked in the owner's colour (a text block takes no background of its own).
+          border: { style: "solid", color: AMBER, width: { top: 0, left: 3, right: 0, bottom: 0 } },
           radius: 6,
           style: { ...pad(16, 20, 16), ...margin(20, 0, 0, 0) },
-          typography: { text: { color: TEXT, size: px(16), lineHeight: { unit: "", value: 1.6 } } },
+          typography: { text: { color: MOON, size: px(16), lineHeight: { unit: "", value: 1.6 } } },
         },
         rich([para({ text: L("Meet the AI manager", "Møt KI-sjefen"), href: "/store-manager" })], {
-          typography: { text: { color: SEA, size: px(17), weight: 600 } },
+          typography: { text: { color: LAGOON, size: px(17), weight: 600 } },
           style: margin(16, 0, 0, 0),
         }),
       ],
@@ -647,7 +669,7 @@ const europe = () => ({
   gap: 40,
   contentMax: 1100,
   style: pad(110, 24, 110),
-  background: { type: "color", color: MIST },
+  background: { type: "color", color: ABYSS },
   at: { sm: { gap: 28, contentMax: 420, style: pad(72, 20, 72) } },
   columns: [
     {
@@ -666,9 +688,9 @@ const europe = () => ({
     },
     ...FACTS().map((f) => ({
       id: id(),
-      radius: 6,
-      shadow: "md",
-      background: { type: "color", color: WHITE },
+      radius: 12,
+      border: { style: "solid", color: LINE, width: { top: 1, left: 1, right: 1, bottom: 1 } },
+      background: { type: "color", color: REEF },
       style: pad(26, 26, 26),
       blocks: [
         {
@@ -676,9 +698,9 @@ const europe = () => ({
           type: "iconList",
           items: [{ id: id(), icon: f.icon, text: f.name, description: f.line, href: "" }],
           iconSize: "lg",
-          iconColor: SEA,
+          iconColor: LAGOON,
           gap: 14,
-          typography: { text: { color: INK, size: px(20), weight: 600 }, body: { color: "#33393f", size: px(16), weight: 400 } },
+          typography: { text: { color: MOON, size: px(20), weight: 600 }, body: { color: HAZE, size: px(16), weight: 400 } },
         },
       ],
     })),
@@ -696,7 +718,8 @@ const end = () => ({
   align: "middle",
   contentMax: 820,
   style: pad(120, 24, 120),
-  background: { type: "gradient", style: "radial", flow: "still", colors: ["#e3f4f5", WHITE], focus: { x: 50, y: 100 } },
+  // A warm horizon under the way in: the owner's colour, low and faint, rising into Abyss.
+  background: { type: "gradient", style: "radial", flow: "still", colors: ["#553020", "#1d1d4a", ABYSS, ABYSS], focus: { x: 50, y: 100 } },
   typography: { text: { align: "center" } },
   at: { sm: { contentMax: 420, style: pad(80, 20, 80) } },
   columns: [
@@ -723,6 +746,28 @@ const end = () => ({
   ],
 });
 
+// The page's own CSS (D100, `content.css`): drawn on this page only, after the site's. The theme's colours are turned to the night (the app
+// previews, the header, the bottom bar and the menu are drawn in them); the buttons, which the site CSS paints Ink with `!important`, are
+// the owner's Amber; the shared footer's sand and brown are hidden under Abyss; the owner's own messages in a preview are Amber too, and the
+// previews glow.
+export const PAGE_CSS = [
+  // As specific as the theme's own rules (`html:root[data-store-theme]`, and its `.kz-on-dark` and `.kz-on-light` rows), and after them.
+  `html:root[data-store-theme],html:root[data-store-theme] :is(.kz-on-dark,.kz-on-light){--background:${ABYSS};--foreground:${MOON};--muted:${DUSK};--surface:${REEF};--border:${LINE};--accent:${LAGOON};--accent-foreground:${ABYSS};`,
+  `--canvas:${ABYSS};--card:${REEF};--sunken:#0e1438;--line:${LINE};--edge:${LINE};--ink:${MOON};--ink-2:${DUSK};`,
+  `--inverse:${MOON};--inverse-ink:${ABYSS};--brand:${MOON};--brand-ink:${ABYSS};color-scheme:dark}`,
+  `body{background-color:${ABYSS}}`,
+  `body .kz-btn{background-color:${AMBER}!important;--kz-btn-fill:${AMBER}!important;border-color:${AMBER}!important;color:${ABYSS}!important}`,
+  `header.site-header .kz-on-light{background:transparent!important;color:${MOON}!important}`,
+  // The header's button on one line (its Norwegian, *Start nettbutikken din*, broke in two).
+  `header.site-header a.bg-foreground{white-space:nowrap}`,
+  `footer.site-footer [data-fx-bgroot]{display:none}`,
+  `footer.site-footer :is(.kz-on-dark,.kz-on-light){background:#080c26!important;color:${HAZE}!important}`,
+  `footer.site-footer .kz-on-dark{border-top:1px solid ${LINE}}`,
+  `.kz-app-preview .ml-auto.bg-accent{background:${AMBER}!important;color:${ABYSS}!important}`,
+  // The previews sit in the AI manager's light: a glow of Lagoon under each window in place of the theme's grey shadow.
+  `.kz-app-preview{box-shadow:0 0 0 1px rgba(173,254,255,.08),0 30px 120px -8px rgba(0,185,190,.55),0 0 80px rgba(0,185,190,.2)!important}`,
+].join("");
+
 function build() {
   return {
     title: L("Home", "Hjem"),
@@ -735,6 +780,7 @@ function build() {
       ),
     },
     rows: [hero(), parts(), octopus(), inCharge(), europe(), end()],
+    css: PAGE_CSS,
     tags: [],
     categories: [],
     thumbnail: {
@@ -751,15 +797,14 @@ function build() {
 /** The page in English with its Norwegian translation, both builds sharing every id. */
 export function homePage() {
   lang = "en";
-  made = [];
-  replay = -1;
+  count = 0;
   const en = build();
+  const made = count;
   lang = "nb";
-  replay = 0;
+  count = 0;
   const nb = build();
-  const same = replay === made.length;
+  const same = count === made;
   lang = "en";
-  replay = -1;
   if (!same) throw new Error("The Norwegian build made a different number of ids from the English one.");
   return { ...en, translations: { "nb-NO": translationOf(en as unknown as PageContent, nb as unknown as PageContent) } };
 }
@@ -772,6 +817,9 @@ it("builds the front page as the editor would save it", () => {
   expect(checked.claims).toEqual([]);
   expect(checked.seo[0]).toBeLessThan(60);
   expect(checked.seo[1]).toBeLessThan(160);
+  // The page's CSS is kept as written, and the next build makes the same page, ids and all.
+  expect((checked.page as PageContent).css).toBe(PAGE_CSS);
+  expect(JSON.stringify(homePage())).toBe(JSON.stringify(homePage()));
 });
 
 it("has every text in Norwegian, save the names that stay the same", () => {
