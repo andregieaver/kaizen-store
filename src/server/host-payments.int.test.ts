@@ -457,3 +457,53 @@ describe("paying hosts (D71)", () => {
     expect(payments.commissionOf(1000, 10000)).toBe(1000);
   });
 });
+
+describe("a host's own Stripe account (createHostStripeAccount)", () => {
+  it("makes one account at Stripe, one row and one activity line when two presses arrive together", async () => {
+    const [owner] = await db().execute<Row>(sql`select id, email from commerce.accounts where email = ${`owner-${slug}@example.com`}`);
+    const member: Membership = {
+      account: { id: String(owner.id), email: String(owner.email), name: "Owner", platformAdmin: false },
+      role: "owner",
+      store: { id: storeId, slug } as Store,
+    };
+    const added = await inviteHost(member, { name: "Olas båter", email: `ola-${slug}@example.com`, commissionPercent: "10", vatRegistered: false });
+    if (!added.ok) throw new Error(added.problems.join(" "));
+    const hosting = {
+      account: member.account,
+      store: { id: storeId, slug, markets: [no] } as unknown as Store,
+      host: { id: added.id, name: "Olas båter", commissionBps: 1000 },
+    };
+    // Stripe answers one key with one account. Both presses wait at Stripe until the other has arrived, so the two saves always overlap
+    // (without this, a first press that finished before the second read the table would leave the second nothing to ask).
+    const keys: string[] = [];
+    const byKey = new Map<string, string>();
+    const waiting: (() => void)[] = [];
+    const original = fake.client.v2.core.accounts.create;
+    fake.client.v2.core.accounts.create = (async (_params: unknown, options: { idempotencyKey: string }) => {
+      keys.push(options.idempotencyKey);
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+        if (waiting.length === 2) for (const go of waiting) go();
+      });
+      if (!byKey.has(options.idempotencyKey)) byKey.set(options.idempotencyKey, `acct_boat${run}`);
+      return { id: byKey.get(options.idempotencyKey)!, configuration: { merchant: { capabilities: {} } }, requirements: { entries: [] } };
+    }) as unknown as typeof original;
+    try {
+      const results = await Promise.all([
+        payments.createHostStripeAccount(hosting, "live"),
+        payments.createHostStripeAccount(hosting, "live"),
+      ]);
+      expect(results).toEqual([{ ok: true }, { ok: true }]);
+    } finally {
+      fake.client.v2.core.accounts.create = original;
+    }
+    expect(keys).toEqual([`kaizen-host-account-${added.id}-live`, `kaizen-host-account-${added.id}-live`]);
+    const rows = await db().execute<Row>(sql`select account_id from commerce.host_stripe_accounts where host_id = ${added.id}::uuid`);
+    expect(rows).toEqual([{ account_id: `acct_boat${run}` }]);
+    const logged = await db().execute<Row>(sql`
+      select details from commerce.audit_log where store_id = ${storeId}::uuid and action = 'host.stripe_account_created'
+        and details->>'hostId' = ${added.id}
+    `);
+    expect(logged).toEqual([{ details: { hostId: added.id, mode: "live", accountId: `acct_boat${run}` } }]);
+  });
+});

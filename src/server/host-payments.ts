@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import type Stripe from "stripe";
+import { z } from "zod";
 
 import { db } from "@/db/client";
 import { accountStatus, requirementNotes, type PaymentModeName } from "@/lib/stripe-account";
@@ -11,6 +12,7 @@ import { BASE_CAPABILITIES, INCLUDE, makeTestAccount, requestIp, stripeProblem, 
 import type { Hosting } from "./hosts";
 import { platformStripe } from "./stripe";
 import { jobReport } from "./cache-events";
+import { col, typedRow } from "./typed-rows";
 
 /**
  * Paying hosts (D71). A host's booking is a direct charge on the host's own
@@ -118,7 +120,20 @@ export async function createHostStripeAccount(
   } catch (error) {
     return { ok: false, problem: stripeProblem(error) };
   }
-  await saveHostAccount(store.id, host.id, mode, created, false);
+  const status = accountStatus(created);
+  const inserted = await typedRow(
+    z.object({ account_id: col.text }),
+    sql`
+      insert into commerce.host_stripe_accounts (host_id, store_id, mode, account_id, card_payments, requirements_due, requirements)
+      values (${host.id}::uuid, ${store.id}::uuid, ${mode}, ${created.id}, ${status.cardPayments}, ${status.requirementsDue},
+              ${JSON.stringify(requirementNotes(created))}::jsonb)
+      on conflict do nothing
+      returning account_id
+    `,
+  );
+  // Two presses at once: Stripe answered both with one account (the idempotency key), and the other press recorded it. No conflict
+  // target: two inserts racing can meet on the account's own key (mode, account_id) before the host's, which would throw.
+  if (!inserted) return { ok: true };
   await audit(account.id, store.id, "host.stripe_account_created", { hostId: host.id, mode, accountId: created.id });
   return { ok: true };
 }
