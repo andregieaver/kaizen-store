@@ -12,11 +12,15 @@
 // manager goes (the three levels, D309), Europe, and the way in. Every line is built; its source is beside it. Checked by `checkPage()`
 // (parts.ts).
 //
-// Its colours, made again the same day at the owner's word ("a bit dull and corporate. Maybe something a bit more engaging and unique, yet
-// trustworthy and professional? Maybe dark-themed as well for a bit of flare?"): deep water at night. The page is the owner's lux-purple
-// taken down to a deep indigo, lit in two colours that mean something: the aqua of the library's blue-green and blue is the AI manager's
-// light (the octopus, its arms, what it has done), and a warm amber is the owner's own (the button, the yes it waits for). The page's own
-// CSS (D100) darkens the shared header and footer on this page only, and the theme's colours under the app previews.
+// Its look, made a third time the same day. The owner first found the light page "a bit dull and corporate" and asked for something dark,
+// "engaging and unique, yet trustworthy and professional"; then found the dark one (navy, cyan glows, a glowing orb) to look like "how we
+// in the nineties pictured how beyond 2000 would be", and asked for research into how modern pages are made in 2026
+// (docs/site-pages/README.md, *Ink*). So: ink. The page is a deep, nearly neutral black with no glow anywhere; its headlines are large and
+// tight in Mona Sans, each a sentence and a quieter continuation; and it has one crafted thing, a panel of floating ink (suminagashi, the
+// Japanese marbling of ink on water: Kaizen, the octopus's ink, Flow) under the product's own window. Two colours carry meaning and do
+// nothing else: indigo, the owner's own lux-purple lifted for the night, is the AI manager's (its marks, its arms, links), and saffron is
+// the owner's yes (what waits for it). The page's own CSS (D100) darkens the shared header and footer on this page only, and the theme's
+// colours under the app previews.
 import { createHash } from "node:crypto";
 
 import { expect, it } from "vitest";
@@ -42,41 +46,49 @@ const id = () => {
 };
 const rich = (content: unknown[], extra: Record<string, unknown> = {}) => ({ id: id(), type: "richText", doc: doc(...content), ...extra });
 
-// The palette (docs/site-design.md 3.1, *The front page's palette*). Contrast on Abyss: Moon 17:1, Haze 11.4:1, Dusk 7.5:1, Lagoon 7.7:1,
-// Amber 11.4:1; on Reef each stays above 6.5:1; Abyss on Amber 11.4:1.
-/** The page: lux-purple (#242a60) taken down to deep indigo, the same hue. Every row ends on it, so the rows meet without a seam. */
-const ABYSS = "#0b1030";
-/** Raised: the cards of Europe and the app previews' windows. */
-const REEF = "#151c4a";
-/** Hairlines between the parts, and the borders of the previews. */
-const LINE = "#29326b";
-/** blue-green: the AI manager's light. Its arms, icons, links and what it has done. */
-const LAGOON = "#00b9be";
-/** blue: the octopus's head, and the titles of what lights up together. */
-const FOAM = "#adfeff";
-/** The owner's own: the main button, the yes the AI manager waits for. Never a second accent in a heading. */
-const AMBER = "#ffbf5a";
-/** Headings. */
-const MOON = "#f3f5ff";
+// The palette (docs/site-design.md 3.1, *The front page's palette*). Contrast on Ink: Paper 17.3:1, Mist 11.5:1, Stone 5.9:1, Indigo 9.4:1,
+// Saffron 12.2:1; on Graphite each stays above 5.4:1; Ink on Paper 17.3:1.
+/** The page: a black with a breath of the owner's indigo in it, never navy. Every row is Ink, so the rows meet without a seam. */
+const INK = "#0c0d12";
+/** Raised: the app previews' windows. */
+const GRAPHITE = "#16171e";
+/** Hairlines: over the parts and the facts, round the previews. */
+const SEAM = "#272933";
+/** Headlines, the bold lead of a paragraph, and the main button. */
+const PAPER = "#f3f2ee";
 /** Words. */
-const HAZE = "#c3c9ea";
-/** Small print beside an icon. */
-const DUSK = "#9aa2d2";
+const MIST = "#c5c7d0";
+/** The quiet half of a headline, and small print. */
+const STONE = "#8b8e9a";
+/** The AI manager's: the owner's lux-purple (#242a60) lifted for the night. Its marks and arms, the icons, and links. */
+const INDIGO = "#a6aeff";
+/** The owner's own: what waits for their yes. Never a link, never a heading. */
+const SAFFRON = "#ffc35c";
+/** The floating ink's paper and its two inks: sumi, and the owner's indigo as an ink. Only in the hero's panel. */
+const WASHI = "#ebe6dc";
+const SUMI = "#22232b";
+const AI_INK = "#3a46a3";
+/** The headlines' family (installed for the platform, D59); words stay in the theme's Inter. */
+const DISPLAY = "Mona Sans";
 
 const px = (value: number) => ({ unit: "px", value });
-/** A section's words keep their colours in a visitor's dark mode too: every row here has a background of its own (site-design 8). */
-const ink = (size: number, extra: Record<string, unknown> = {}) => ({ color: MOON, size: px(size), weight: 600, ...extra });
+/** The quiet half of a headline: `Headline. <quiet>More of it.</quiet>`, drawn in Stone by the page's CSS (`.kf-quiet`). */
+const quiet = (text: string) => `<span class="kf-quiet">${text}</span>`;
 
-/** A heading in one part, sentence case, in Moon unless told. */
-const heading = (level: 1 | 2 | 3, text: string, size: number, o: { color?: string; align?: "left" | "center"; phone?: number; extra?: Record<string, unknown> } = {}) => ({
+/** A heading in one part, sentence case, in Paper, set in Mona Sans: large and tight, and tighter the larger it is. */
+const heading = (level: 1 | 2 | 3, text: string, size: number, o: { align?: "left" | "center"; phone?: number; extra?: Record<string, unknown> } = {}) => ({
   id: id(),
   type: "heading",
   level,
   text,
   typography: {
     text: {
-      ...ink(size, { lineHeight: { unit: "", value: level === 3 ? 1.3 : 1.12 }, letterSpacing: { unit: "em", value: level === 3 ? 0 : -0.02 } }),
-      ...(o.color ? { color: o.color } : {}),
+      family: DISPLAY,
+      color: PAPER,
+      size: px(size),
+      weight: 600,
+      lineHeight: { unit: "", value: level === 1 ? 1.02 : level === 2 ? 1.1 : 1.3 },
+      letterSpacing: { unit: "em", value: level === 1 ? -0.035 : level === 2 ? -0.025 : -0.01 },
       ...(o.align ? { align: o.align } : {}),
     },
   },
@@ -85,15 +97,16 @@ const heading = (level: 1 | 2 | 3, text: string, size: number, o: { color?: stri
 });
 
 type Run = { text: string; bold?: boolean; href?: string };
-/** A paragraph of words, a bold lead sentence then plain words (site-design 2), in a colour and size of its own. */
-const words = (runs: Run[], o: { color?: string; size?: number; align?: "left" | "center"; phone?: number; extra?: Record<string, unknown> } = {}) =>
+/** A paragraph of words: its lead sentence in Paper (bold in the text, drawn at a medium weight by `.kf-two strong`), the rest in Mist. */
+const words = (runs: Run[], o: { size?: number; align?: "left" | "center"; phone?: number; extra?: Record<string, unknown> } = {}) =>
   rich([para(...runs)], {
-    typography: { text: { color: o.color ?? HAZE, size: px(o.size ?? 18), lineHeight: { unit: "", value: 1.6 }, ...(o.align ? { align: o.align } : {}) } },
+    className: "kf-two",
+    typography: { text: { color: MIST, size: px(o.size ?? 18), lineHeight: { unit: "", value: 1.6 }, ...(o.align ? { align: o.align } : {}) } },
     ...(o.phone ? { at: { sm: { typography: { text: { size: px(o.phone) } } } } } : {}),
     ...o.extra,
   });
 
-/** The main action (5.3): Get Started with Flow, to sign-up. */
+/** The main action (5.3): Get Started with Flow, to sign-up. Paper on Ink (the page's CSS), a pill. */
 const getStarted = (align: "left" | "center") => ({
   id: id(),
   type: "dualButton",
@@ -103,50 +116,65 @@ const getStarted = (align: "left" | "center") => ({
   shape: "pill",
   gap: 30,
   align,
-  motion: { enter: { effect: "blur-up" } },
-  style: margin(28, 0, 0, 24),
+  style: margin(28, 0, 0, 12),
   at: { sm: { stack: true, align: "center", style: margin(20, 0, 0, 20) } },
 });
 
-/** The second action: a text link under the button, never a second button (5.3), in Lagoon. */
+/** The second action: a text link under the button, never a second button (5.3), in Indigo. */
 const textLink = (text: string, href: string, align: "left" | "center") =>
   rich([para({ text, href })], {
-    typography: { text: { color: LAGOON, size: px(17), weight: 600, align } },
+    className: "kf-link",
+    typography: { text: { color: INDIGO, size: px(17), weight: 500, align } },
     style: margin(-14, 0, 0, 0),
     at: { sm: { typography: { text: { align: "center" } } } },
   });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 1. The hero: what Flow is, and the AI manager at work across the parts.
+// 1. The hero: what Flow is, in one sentence and its quieter half, left-aligned and as large as the page allows; then the AI manager at
+// work, its window on the panel of floating ink (`.kf-marble`, the page's CSS).
 // The briefing's lines are things Flow does today: the support desk's AI answers (D216), repeating Work invoices (E3, docs/extensions.md 13),
 // a won deal starting a project (docs/projects.md P8.3b), and the two that always wait for the owner's yes: a refund and an email to the whole
 // list (NEVER_AUTOMATIC, src/lib/autopilot-autonomy.ts, D309). The figures are an illustration, as an app preview's always are (D916).
 const hero = () => ({
   id: id(),
   type: "row",
-  layout: "2",
-  align: "middle",
-  gap: 64,
+  layout: "1",
+  moreLines: ["2"],
+  gap: 40,
   contentMax: 1200,
-  style: pad(150, 24, 110),
-  // The AI manager's light behind its window, back to Abyss a third of the way out, so the row's foot meets the next without a seam.
-  background: { type: "gradient", style: "radial", flow: "still", colors: ["#043a62", ABYSS, ABYSS, ABYSS], focus: { x: 76, y: 42 } },
-  at: { sm: { gap: 40, contentMax: 420, style: pad(110, 20, 72) } },
+  style: pad(128, 24, 48),
+  background: { type: "color", color: INK },
+  at: { sm: { gap: 24, contentMax: 440, style: pad(104, 20, 36) } },
   columns: [
+    {
+      id: id(),
+      style: pad(0, 0, 8),
+      blocks: [
+        heading(1, L(`One platform for your whole business. ${quiet("And an AI manager to run it.")}`, `Én plattform for hele virksomheten. ${quiet("Og en KI-sjef som driver den.")}`), 76, {
+          phone: 40,
+          extra: { className: "kf-h1" },
+        }),
+      ],
+    },
     {
       id: id(),
       width: 58,
       blocks: [
-        heading(1, L("One platform for your whole business, and an AI manager to run it", "Én plattform for hele virksomheten, og en KI-sjef som driver den"), 56, { phone: 36 }),
         words(
           [
             { text: L("Sell online, answer customers, send invoices and win deals in one place.", "Selg på nett, svar kundene, send fakturaer og vinn avtaler på ett sted."), bold: true },
             { text: L(" Your AI manager works across all of it, and asks before anything that matters.", " KI-sjefen din jobber på tvers av alt sammen, og spør før alt som betyr noe.") },
           ],
-          { size: 21, phone: 19, extra: { style: margin(8, 0, 0, 0) } },
+          { size: 20, phone: 18 },
         ),
         getStarted("left"),
         textLink(L("See what Flow does", "Se hva Flow gjør"), "#what-flow-does", "left"),
+      ],
+    },
+    {
+      id: id(),
+      width: 42,
+      blocks: [
         {
           id: id(),
           type: "iconList",
@@ -155,19 +183,36 @@ const hero = () => ({
             { id: id(), icon: "shieldCheck", text: L("Your data stays in the EU", "Dataene dine blir i EU"), href: "" },
             { id: id(), icon: "rotateCcw", text: L("We move your store for free", "Vi flytter nettbutikken din gratis"), href: "" },
           ],
-          layout: "row",
+          layout: "column",
           iconSize: "md",
-          iconColor: LAGOON,
-          gap: 22,
-          style: margin(22, 0, 0, 0),
-          typography: { text: { color: DUSK, size: px(15), weight: 500 } },
-          at: { sm: { layout: "column", gap: 12, style: margin(28, 0, 0, 0) } },
+          iconColor: INDIGO,
+          gap: 14,
+          className: "kf-trust",
+          style: margin(6, 0, 0, 0),
+          typography: { text: { color: STONE, size: px(15), weight: 500 } },
+          at: { sm: { style: margin(8, 0, 0, 0) } },
         },
       ],
     },
+  ],
+});
+
+/** The panel of floating ink and the window on it. */
+const stage = () => ({
+  id: id(),
+  type: "row",
+  layout: "1",
+  contentMax: 1248,
+  style: pad(16, 24, 120),
+  background: { type: "color", color: INK },
+  at: { sm: { contentMax: 480, style: pad(8, 12, 72) } },
+  columns: [
     {
       id: id(),
-      width: 42,
+      className: "kf-marble",
+      radius: 20,
+      style: pad(88, 128, 88),
+      at: { md: { style: pad(56, 48, 56) }, sm: { style: pad(28, 14, 28) } },
       blocks: [
         {
           id: id(),
@@ -184,6 +229,7 @@ const hero = () => ({
               kind: "rows",
               icon: "sparkles",
               title: L("Done while you were away", "Gjort mens du var borte"),
+              half: true,
               boxed: true,
               items: [
                 { id: id(), text: L("6 customer questions answered", "6 kundespørsmål besvart"), tone: "accent" },
@@ -196,21 +242,34 @@ const hero = () => ({
               kind: "checklist",
               title: L("Waiting for your yes", "Venter på ditt ja"),
               mark: "box",
+              half: true,
               boxed: true,
+              divided: true,
               items: [
                 { id: id(), text: L("Refund order 1042", "Refunder ordre 1042"), done: false },
                 { id: id(), text: L("Send the winter newsletter to your list", "Send vinternyhetsbrevet til listen din"), done: false },
               ],
             },
+            // The week's orders, today still filling: a drawing, as the preview's figures always are (D916), with no number on it.
+            {
+              id: id(),
+              kind: "bars",
+              icon: "activity",
+              title: L("Orders this week", "Ordrer denne uken"),
+              aside: "",
+              values: [46, 58, 52, 71, 64, 86, 38],
+              soft: 1,
+              captionStart: L("Monday", "Mandag"),
+              captionEnd: L("Sunday", "Søndag"),
+              boxed: true,
+            },
           ],
           alt: L(
-            "Kaizena Flow's Home with the AI manager's morning briefing: customer questions answered, invoices sent and a project started overnight, and a refund and a newsletter waiting for the owner's yes.",
-            "Hjem i Kaizena Flow med KI-sjefens morgenrapport: kundespørsmål besvart, fakturaer sendt og et prosjekt startet i løpet av natten, og en refusjon og et nyhetsbrev som venter på eierens ja.",
+            "Kaizena Flow's Home with the AI manager's morning briefing: customer questions answered, invoices sent and a project started overnight, a refund and a newsletter waiting for the owner's yes, and the week's orders.",
+            "Hjem i Kaizena Flow med KI-sjefens morgenrapport: kundespørsmål besvart, fakturaer sendt og et prosjekt startet i løpet av natten, en refusjon og et nyhetsbrev som venter på eierens ja, og ukens ordrer.",
           ),
-          shadow: "xl",
-          shadowOpacity: 60,
-          radius: 12,
-          typography: { text: { color: MOON } },
+          radius: 14,
+          typography: { text: { color: PAPER } },
         },
       ],
     },
@@ -275,27 +334,35 @@ const PARTS = (): Part[] => [
   { icon: "clock", name: "Work", line: L("Track time for your clients and send their invoices.", "Før timer for kundene dine og send dem fakturaene.") },
 ];
 
+/** A part's name: Paper, in Mona Sans (the page's CSS sets the family on `.kf-name`; an icon list has no family of its own per line). */
+const named = (icon: string, text: string, description?: string) => ({
+  id: id(),
+  type: "iconList",
+  className: "kf-name",
+  items: [{ id: id(), icon, text, ...(description ? { description } : {}), href: "" }],
+  iconSize: "md",
+  iconColor: INDIGO,
+  gap: 12,
+  typography: { text: { color: PAPER, size: px(19), weight: 600 }, body: { color: MIST, size: px(16), weight: 400 } },
+});
+
 const partColumn = (p: Part) => ({
   id: id(),
   // A hairline over each part, not a card: they are one list, eight items long.
-  border: { style: "solid", color: LINE, width: { top: 1, left: 0, right: 0, bottom: 0 } },
-  style: pad(26, 0, 12),
+  border: { style: "solid", color: SEAM, width: { top: 1, left: 0, right: 0, bottom: 0 } },
+  style: pad(24, 0, 12),
   blocks: [
-    {
-      id: id(),
-      type: "iconList",
-      items: [{ id: id(), icon: p.icon, text: p.name, href: "" }],
-      iconSize: "lg",
-      iconColor: LAGOON,
-      gap: 12,
-      typography: { text: { color: MOON, size: px(20), weight: 600 } },
-    },
+    named(p.icon, p.name),
     words([{ text: p.line }], { size: 16, extra: { style: margin(-6, 0, 0, 0) } }),
     ...(p.href && p.link
-      ? [rich([para({ text: p.link, href: p.href })], { typography: { text: { color: LAGOON, size: px(15), weight: 600 } }, style: margin(-8, 0, 0, 0) })]
+      ? [rich([para({ text: p.link, href: p.href })], { className: "kf-link", typography: { text: { color: INDIGO, size: px(15), weight: 500 } }, style: margin(-8, 0, 0, 0) })]
       : []),
   ],
 });
+
+/** A section's headline: the sentence and its quieter half, kept to a readable width. */
+const headline = (text: string, o: { align?: "left" | "center"; size?: number } = {}) =>
+  heading(2, text, o.size ?? 44, { phone: 30, align: o.align, extra: { className: "kf-h2" } });
 
 const parts = () => ({
   id: id(),
@@ -305,127 +372,126 @@ const parts = () => ({
   moreLines: ["4", "4"],
   gap: 40,
   contentMax: 1200,
-  style: pad(110, 24, 110),
-  background: { type: "color", color: ABYSS },
-  at: { sm: { gap: 28, contentMax: 420, style: pad(72, 20, 72) } },
+  style: pad(120, 24, 120),
+  background: { type: "color", color: INK },
+  at: { sm: { gap: 28, contentMax: 440, style: pad(72, 20, 72) } },
   columns: [
     {
       id: id(),
-      style: pad(0, 0, 20),
+      style: pad(0, 0, 32),
       blocks: [
-        heading(2, L("Everything your business runs on, in one place", "Alt virksomheten din går på, samlet på ett sted"), 42, { phone: 30, extra: { style: margin(0, 0, 0, 0) } }),
         // Standalone sign-up (STANDALONE_SIGNUP_OPEN, D748 E7) and Add to your account, one press to start a trial (docs/extensions.md 7).
-        words(
-          [
-            { text: L("Start with the part you need.", "Start med den delen du trenger."), bold: true },
-            { text: L(" Each one works on its own, and you add the next with one press when you're ready.", " Hver del fungerer alene, og du legger til den neste med ett trykk når du er klar.") },
-          ],
-          { size: 19, phone: 18, extra: { style: margin(4, 0, 0, 0) } },
+        headline(
+          L(
+            `Everything your business runs on, in one place. ${quiet("Start with the part you need. Each one works on its own, and you add the next with one press when you're ready.")}`,
+            `Alt virksomheten din går på, samlet på ett sted. ${quiet("Start med den delen du trenger. Hver del fungerer alene, og du legger til den neste med ett trykk når du er klar.")}`,
+          ),
         ),
       ],
-      typography: { text: { align: "left" } },
     },
     ...PARTS().map(partColumn),
   ],
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 3. The octopus (D904, docs/platform.md P9): one AI manager, eight arms, each working alone and smarter together. The diagram is the
-// page's one bold moment and its one movement: the arms draw out once as the band comes into view (never with reduced motion). It is
-// drawn in an HTML component (D91: a sandboxed frame of its own) with the site's own Montserrat and Inter. Their files are named by a
-// relative address, which a frame made from `srcdoc` reads against the page's own (`/api/fonts/files/…` on kaizenaflow.com, served with
+// 3. The octopus (D904, docs/platform.md P9): one AI manager, eight arms, each working alone and smarter together. Drawn as a precise line
+// drawing, never lit: fine arms in the dark, each part's name at its tip. Its one movement: as the band comes into view the arms draw out
+// and a mark of Indigo runs down each to its part; then, while it is in view, now and then down one arm (never with reduced motion). It is
+// drawn in an HTML component (D91: a sandboxed frame of its own) with Mona Sans and the site's Inter. Their files are named by a relative
+// address, which a frame made from `srcdoc` reads against the page's own (`/api/fonts/files/…` on kaizenaflow.com, served with
 // `Access-Control-Allow-Origin: *`), so the diagram loads nothing from another site.
 const ARMS = ["Online store", "Website", "Support desk", "Email automation", "Social media", "Deals and contracts", "Projects", "Work"];
 // The same in Norwegian: the diagram's script shows these on `/no` (a frame made from `srcdoc` has the page's address as its base).
 const ARMS_NB = ["Nettbutikk", "Nettside", "Kundestøtte", "E-postautomatisering", "Sosiale medier", "Avtaler og kontrakter", "Prosjekter", "Work"];
 const FONT = "/api/fonts/files";
+/** Mona Sans's Latin file (every upright weight, `commerce.fonts`) and Inter's, as the site serves them. */
+const MONA_FILE = "44e710b0717b17343dd52dd731b9d9ef";
+const INTER_FILE = "c940764593d0fe5d596be327ca755885";
 
 type Pt = { x: number; y: number };
 const round = (n: number) => Math.round(n * 10) / 10;
-/** One arm: from the head's edge, facing its part, to the part's near side, in a gentle S (a tentacle, not a wire). */
-const arm = (c: Pt, r: number, e: Pt, dir: { x: number; y: number }, wave: number, delay: number) => {
+/** One arm: from the head's edge, facing its part, to the part's dot, in a long easy curve. */
+const arm = (c: Pt, r: number, e: Pt, side: 1 | -1, delay: number, i: number) => {
   const angle = Math.atan2(e.y - c.y, e.x - c.x);
-  const s = { x: c.x + (r + 4) * Math.cos(angle), y: c.y + (r + 4) * Math.sin(angle) };
-  const c1 = { x: s.x + dir.x * 70 + wave * dir.y, y: s.y + dir.y * 70 + wave * dir.x };
-  const c2 = { x: e.x - dir.x * 120, y: e.y - dir.y * 120 };
+  const s = { x: c.x + r * Math.cos(angle), y: c.y + r * Math.sin(angle) };
+  const reach = Math.abs(e.x - s.x);
+  const c1 = { x: s.x + side * reach * 0.45, y: s.y };
+  const c2 = { x: e.x - side * reach * 0.55, y: e.y };
   const d = `M${round(s.x)} ${round(s.y)} C${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(e.x)} ${round(e.y)}`;
   const style = `style="--d:${delay.toFixed(2)}s"`;
-  return `<path class="glow" pathLength="1" d="${d}" ${style}/><path class="arm" pathLength="1" d="${d}" ${style}/><circle class="tip" cx="${round(e.x)}" cy="${round(e.y)}" r="3.5" ${style}/>`;
+  return `<path class="arm" pathLength="1" d="${d}" ${style}/><path class="pulse" data-arm="${i}" pathLength="1" d="${d}" ${style}/>`;
 };
-const pill = (n: Pt & { name: string; no: string }, w: number, h: number, size: number, delay: number) =>
-  `<g class="node" style="--d:${delay.toFixed(2)}s"><rect x="${n.x - w / 2}" y="${n.y - h / 2}" width="${w}" height="${h}" rx="${h / 2}"/>` +
-  `<text x="${n.x}" y="${round(n.y + size * 0.36)}" font-size="${size}" data-no="${n.no}">${n.name}</text></g>`;
+/** A part at an arm's tip: its dot, and its name beside it, outward. */
+const tip = (e: Pt, name: string, no: string, side: 1 | -1, size: number, delay: number) =>
+  `<g class="part" style="--d:${delay.toFixed(2)}s"><circle class="dot" cx="${round(e.x)}" cy="${round(e.y)}" r="4"/>` +
+  `<text x="${round(e.x + side * 16)}" y="${round(e.y + size * 0.35)}" font-size="${size}" text-anchor="${side === 1 ? "start" : "end"}" data-no="${no}">${name}</text></g>`;
 const head = (c: Pt, r: number, big: number, small: number) =>
-  `<g class="head"><circle cx="${c.x}" cy="${c.y}" r="${r + 16}" class="halo"/><circle cx="${c.x}" cy="${c.y}" r="${r}" class="core"/>` +
-  `<text x="${c.x}" y="${round(c.y + big * 0.12)}" font-size="${big}" class="title" data-no="KI-sjef">AI manager</text>` +
-  `<text x="${c.x}" y="${round(c.y + big * 0.12 + small * 1.6)}" font-size="${small}" class="sub" data-no="når hver arm">reaches every arm</text></g>`;
+  `<g class="head"><circle cx="${c.x}" cy="${c.y}" r="${r}" class="core"/>` +
+  `<text x="${c.x}" y="${round(c.y + big * 0.1)}" font-size="${big}" class="title" data-no="KI-sjef">AI manager</text>` +
+  `<text x="${c.x}" y="${round(c.y + big * 0.1 + small * 1.7)}" font-size="${small}" class="sub" data-no="når hver arm">reaches every arm</text></g>`;
 
 export function octopusHtml(): string {
-  // Wide: the head in the middle, four arms to each side.
-  const wc = { x: 500, y: 236 };
-  const wideNodes = ARMS.map((name, i) => ({ name, no: ARMS_NB[i], left: i < 4, x: i < 4 ? 150 : 850, y: 56 + (i % 4) * 120 }));
-  const wideArms = wideNodes.map((n, i) => {
-    const dir = { x: n.left ? -1 : 1, y: 0 };
-    return arm(wc, 78, { x: n.left ? n.x + 106 : n.x - 106, y: n.y }, dir, (i % 2 ? 1 : -1) * 22, 0.1 + (i % 4) * 0.08);
+  // Wide: the head in the middle, four arms to each side, the names outward from their dots.
+  const wc = { x: 500, y: 200 };
+  const wide = ARMS.map((name, i) => {
+    const left = i < 4;
+    const side: 1 | -1 = left ? -1 : 1;
+    const e = { x: left ? 316 : 684, y: 50 + (i % 4) * 100 };
+    const delay = 0.05 + (i % 4) * 0.09;
+    return { a: arm(wc, 66, e, side, delay, i), t: tip(e, name, ARMS_NB[i], side, 19, delay) };
   });
   // A phone: the head at the left, the eight parts in one column to its right.
-  const nc = { x: 66, y: 252 };
-  const narrowNodes = ARMS.map((name, i) => ({ name, no: ARMS_NB[i], x: 262, y: 30 + i * 63 }));
-  const narrowArms = narrowNodes.map((n, i) => arm(nc, 52, { x: n.x - 92, y: n.y }, { x: 1, y: 0 }, 0, 0.1 + i * 0.05));
+  const nc = { x: 52, y: 248 };
+  const narrow = ARMS.map((name, i) => {
+    const e = { x: 150, y: 28 + i * 63 };
+    const delay = 0.05 + i * 0.05;
+    return { a: arm(nc, 44, e, 1, delay, i), t: tip(e, name, ARMS_NB[i], 1, 16, delay) };
+  });
 
   const css = [
-    `@font-face{font-family:Montserrat;font-weight:400 700;font-display:swap;src:url(${FONT}/6438d7b8ea9c7c3992d5e2fd2afdb1ff.woff2) format("woff2")}`,
-    `@font-face{font-family:Inter;font-weight:400 700;font-display:swap;src:url(${FONT}/c940764593d0fe5d596be327ca755885.woff2) format("woff2")}`,
+    `@font-face{font-family:"Mona Sans";font-weight:400 700;font-display:swap;src:url(${FONT}/${MONA_FILE}.woff2) format("woff2")}`,
+    `@font-face{font-family:Inter;font-weight:400 700;font-display:swap;src:url(${FONT}/${INTER_FILE}.woff2) format("woff2")}`,
     // The frame's colour scheme is its element's (`color-scheme: normal`, src/lib/html-frame.ts), or the browser paints the frame opaque.
     ":root{color-scheme:normal}html,body{background:transparent;margin:0}",
     "svg{display:block;width:100%;height:auto;overflow:visible}",
-    `.arm{fill:none;stroke:${LAGOON};stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}`,
-    `.glow{fill:none;stroke:${LAGOON};stroke-opacity:.18;stroke-width:12;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}`,
-    `.tip{fill:${FOAM}}`,
-    `.node rect{fill:rgba(21,28,74,.88);stroke:rgba(173,254,255,.42);stroke-width:1.5}`,
-    `.node text{fill:${MOON};font-family:Inter,system-ui,sans-serif;font-weight:500;text-anchor:middle}`,
-    `.halo{fill:rgba(0,185,190,.14);stroke:rgba(173,254,255,.32);stroke-width:1.5}`,
-    // The head is the brightest thing on the page: Foam, glowing.
-    `.core{fill:${FOAM};filter:drop-shadow(0 0 22px rgba(0,185,190,.75))}`,
+    // The arms are fine lines a little lighter than the hairlines; what runs down them is the AI manager's Indigo.
+    `.arm{fill:none;stroke:#4a4d5c;stroke-width:1.25;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}`,
+    `.pulse{fill:none;stroke:${INDIGO};stroke-width:2.25;stroke-linecap:round;stroke-dasharray:.16 2;stroke-dashoffset:.16;opacity:0}`,
+    `.dot{fill:${INDIGO}}`,
+    `.part text{fill:${PAPER};font-family:"Mona Sans",Inter,system-ui,sans-serif;font-weight:500;letter-spacing:-.01em}`,
+    `.core{fill:${GRAPHITE};stroke:#4a4d5c;stroke-width:1.25}`,
     `.head text{text-anchor:middle}`,
-    `.title{fill:${ABYSS};font-weight:700;font-family:Montserrat,system-ui,sans-serif}.sub{fill:#0d4d63;font-weight:500;font-family:Inter,system-ui,sans-serif}`,
+    `.title{fill:${PAPER};font-weight:600;font-family:"Mona Sans",Inter,system-ui,sans-serif;letter-spacing:-.01em}.sub{fill:${STONE};font-weight:500;font-family:Inter,system-ui,sans-serif}`,
     ".narrow{display:none}@media (max-width:620px){.wide{display:none}.narrow{display:block;max-width:400px;margin:0 auto}}",
-    // The one movement: the arms reach out and the parts appear, once, when the diagram is first seen.
     "@media (prefers-reduced-motion:no-preference){",
-    ".ready :is(.arm,.glow){stroke-dashoffset:1}.ready :is(.node,.tip){opacity:0}",
-    ".go :is(.arm,.glow){transition:stroke-dashoffset 1.1s cubic-bezier(.3,.7,.2,1) var(--d);stroke-dashoffset:0}",
-    ".go .tip{transition:opacity .3s ease calc(var(--d) + .9s);opacity:1}.go .node{transition:opacity .5s ease calc(var(--d) + .7s);opacity:1}}",
+    ".ready .arm{stroke-dashoffset:1}.ready .part{opacity:0}",
+    ".go .arm{transition:stroke-dashoffset 1s cubic-bezier(.3,.7,.2,1) var(--d);stroke-dashoffset:0}",
+    ".go .part{transition:opacity .5s ease calc(var(--d) + 1.1s);opacity:1}",
+    ".go .pulse{animation:run 1.2s cubic-bezier(.45,0,.2,1) calc(var(--d) + .45s) both}.go .pulse.again{animation:run2 1.4s cubic-bezier(.45,0,.2,1) both}",
+    "@keyframes run{0%{opacity:1;stroke-dashoffset:.16}88%{opacity:1}100%{opacity:0;stroke-dashoffset:-1}}",
+    "@keyframes run2{0%{opacity:1;stroke-dashoffset:.16}88%{opacity:1}100%{opacity:0;stroke-dashoffset:-1}}}",
   ].join("");
 
   const label = `aria-label="The AI manager, with an arm reaching each part of Kaizena Flow: ${ARMS.join(", ")}." data-no-label="KI-sjefen, med en arm til hver del av Kaizena Flow: ${ARMS_NB.join(", ")}."`;
-  // On a wide screen, a lens of light under the arms, fading to nothing well inside the frame's edges.
-  const lens =
-    `<defs><radialGradient id="lens"><stop offset="0" stop-color="${LAGOON}" stop-opacity=".26"/><stop offset=".45" stop-color="${LAGOON}" stop-opacity=".09"/>` +
-    `<stop offset="1" stop-color="${LAGOON}" stop-opacity="0"/></radialGradient></defs><ellipse cx="500" cy="236" rx="490" ry="232" fill="url(#lens)"/>`;
-  const wide =
-    `<svg class="wide" viewBox="0 0 1000 472" role="img" ${label}>` +
-    lens +
-    wideArms.join("") +
-    wideNodes.map((n, i) => pill(n, 212, 46, 17, 0.1 + (i % 4) * 0.08)).join("") +
-    head(wc, 78, 19, 12.5) +
-    "</svg>";
-  const narrow =
-    `<svg class="narrow" viewBox="0 0 360 504" role="img" ${label}>` +
-    narrowArms.join("") +
-    narrowNodes.map((n, i) => pill(n, 184, 42, 14.5, 0.1 + i * 0.05)).join("") +
-    head(nc, 52, 14, 9.5) +
-    "</svg>";
-  // Norwegian on the Norwegian front page (`/no`). Then the reveal: hidden only once it is sure to run, with motion allowed and a way to see
-  // the diagram come into view; shown after nine seconds anyway.
+  const wideSvg =
+    `<svg class="wide" viewBox="0 0 1000 400" role="img" ${label}>` + wide.map((w) => w.a).join("") + wide.map((w) => w.t).join("") + head(wc, 66, 19, 12) + "</svg>";
+  const narrowSvg =
+    `<svg class="narrow" viewBox="0 0 360 500" role="img" ${label}>` + narrow.map((w) => w.a).join("") + narrow.map((w) => w.t).join("") + head(nc, 44, 13, 9) + "</svg>";
+  // Norwegian on the Norwegian front page (`/no`). Then the movement: hidden only once it is sure to run, with motion allowed and a way to see
+  // the diagram come into view; shown after nine seconds anyway. After it, while the diagram is in view, a mark runs down one arm every few
+  // seconds: the AI manager at work.
   const script =
     "<script>(()=>{const r=document.documentElement;" +
     "if(/\\/no\\/?$/.test(new URL(document.baseURI).pathname)){r.lang='nb';" +
     "for(const e of document.querySelectorAll('[data-no]'))e.textContent=e.getAttribute('data-no');" +
     "for(const e of document.querySelectorAll('[data-no-label]'))e.setAttribute('aria-label',e.getAttribute('data-no-label'))}" +
     "if(!matchMedia('(prefers-reduced-motion:no-preference)').matches||!('IntersectionObserver' in window))return;" +
-    "r.classList.add('ready');let done=false;const go=()=>{if(done)return;done=true;requestAnimationFrame(()=>r.classList.add('go'))};" +
-    "const o=new IntersectionObserver((e)=>{if(e.some((x)=>x.isIntersecting)){o.disconnect();go()}},{threshold:.35});o.observe(document.body);setTimeout(go,9000)})()</script>";
-  return `<style>${css}</style>${wide}${narrow}${script}`;
+    "r.classList.add('ready');let done=false,seen=false,last=-1;" +
+    "const beat=()=>{if(!seen)return;let i;do{i=Math.floor(Math.random()*8)}while(i===last);last=i;" +
+    "for(const p of document.querySelectorAll('.pulse[data-arm=\"'+i+'\"]')){p.classList.remove('again');void p.getBoundingClientRect();p.classList.add('again')}};" +
+    "const go=()=>{if(done)return;done=true;requestAnimationFrame(()=>r.classList.add('go'));setTimeout(()=>setInterval(beat,3200),2600)};" +
+    "const o=new IntersectionObserver((e)=>{seen=e.some((x)=>x.isIntersecting);if(seen)go()},{threshold:.35});o.observe(document.body);setTimeout(go,9000)})()</script>";
+  return `<style>${css}</style>${wideSvg}${narrowSvg}${script}`;
 }
 
 // The pairs that light up when both arms are there (docs/extensions.md 3.1), each built: a won deal starts a project (docs/projects.md
@@ -451,37 +517,26 @@ const octopus = () => ({
   htmlId: "one-mind-many-arms",
   layout: "1",
   moreLines: ["1", "3"],
-  gap: 36,
-  contentMax: 1100,
+  gap: 40,
+  contentMax: 1200,
   style: pad(120, 24, 120),
-  // The page's one lit place: a pool of the AI manager's light behind the diagram, all but Abyss at the row's top and foot (the diagram
-  // carries the light out along the arms).
-  background: { type: "gradient", style: "radial", flow: "still", colors: ["#0d4a66", "#0c163e", ABYSS, ABYSS], focus: { x: 50, y: 50 } },
-  at: { sm: { gap: 28, contentMax: 420, style: pad(80, 20, 80) } },
+  background: { type: "color", color: INK },
+  at: { sm: { gap: 28, contentMax: 440, style: pad(72, 20, 72) } },
   columns: [
     {
       id: id(),
-      typography: { text: { align: "center" } },
       blocks: [
-        heading(2, L("Each part you add makes the others smarter", "Hver del du legger til, gjør de andre smartere"), 42, { align: "center", phone: 30 }),
-        words(
-          [
-            { text: L("Flow is built like an octopus.", "Flow er bygget som en blekksprut."), bold: true },
-            {
-              text: L(
-                " Every arm works on its own, and they think together. Your AI manager reaches every arm you have, and only those.",
-                " Hver arm fungerer alene, og de tenker sammen. KI-sjefen din når alle armene du har, og bare dem.",
-              ),
-            },
-          ],
-          { size: 20, phone: 18, align: "center", extra: { style: margin(4, 0, 0, 0) } },
+        headline(
+          L(
+            `Each part you add makes the others smarter. ${quiet("Flow is built like an octopus: every arm works on its own, and they think together. Your AI manager reaches every arm you have, and only those.")}`,
+            `Hver del du legger til, gjør de andre smartere. ${quiet("Flow er bygget som en blekksprut: hver arm fungerer alene, og de tenker sammen. KI-sjefen din når alle armene du har, og bare dem.")}`,
+          ),
         ),
       ],
-      style: pad(0, 40, 0),
-      at: { sm: { style: pad(0, 0, 0) } },
     },
     {
       id: id(),
+      style: pad(24, 0, 24),
       blocks: [
         {
           id: id(),
@@ -491,14 +546,12 @@ const octopus = () => ({
         },
       ],
     },
-    // Two arms lit together: a line of Lagoon over each, on glass.
+    // Two arms together: a hairline over each, as over the parts.
     ...PAIRS().map((p) => ({
       id: id(),
-      radius: 10,
-      border: { style: "solid", color: LAGOON, width: { top: 2, left: 0, right: 0, bottom: 0 } },
-      background: { type: "color", color: ABYSS, opacity: 55 },
-      style: pad(24, 24, 26),
-      blocks: [heading(3, p.title, 18, { color: FOAM }), words([{ text: p.line }], { size: 16, extra: { style: margin(-8, 0, 0, 0) } })],
+      border: { style: "solid", color: SEAM, width: { top: 1, left: 0, right: 0, bottom: 0 } },
+      style: pad(24, 0, 8),
+      blocks: [heading(3, p.title, 19), words([{ text: p.line }], { size: 16, extra: { style: margin(-8, 0, 0, 0) } })],
     })),
   ],
 });
@@ -507,31 +560,25 @@ const octopus = () => ({
 // 4. How far the AI manager goes: the three levels (LEVEL_WORDS, src/lib/autopilot-autonomy.ts, D309), area by area (AUTONOMY_AREAS), and
 // what always waits (NEVER_AUTOMATIC), in the words of the Store Manager page (store-manager.test.ts). The chat is an illustration of asking
 // for a sale (D114 to D116, campaigns prepared and started on the owner's yes).
-const levels = () => ({
-  id: id(),
-  type: "iconList",
-  items: [
-    {
-      id: id(),
-      icon: "circleHelp",
-      text: L("Ask me first", "Spør meg først"),
-      description: L("Every change waits for your yes. A card shows exactly what it will do.", "Hver endring venter på ditt ja. Et kort viser nøyaktig hva den vil gjøre."),
-      href: "",
-    },
-    {
-      id: id(),
-      icon: "messageCircle",
-      text: L("Do it and tell me", "Gjør det og si fra"),
-      description: L("It makes the change and tells you what it did.", "Den gjør endringen og forteller deg hva den gjorde."),
-      href: "",
-    },
-    { id: id(), icon: "zap", text: L("Just do it", "Bare gjør det"), description: L("It gets on with it, within the limits you set.", "Den setter i gang, innenfor grensene du har satt."), href: "" },
-  ],
-  iconSize: "lg",
-  iconColor: LAGOON,
-  gap: 20,
-  style: margin(12, 0, 0, 0),
-  typography: { text: { color: MOON, size: px(19), weight: 600 }, body: { color: HAZE, size: px(16), weight: 400 } },
+const LEVELS = () => [
+  {
+    icon: "circleHelp",
+    text: L("Ask me first", "Spør meg først"),
+    description: L("Every change waits for your yes. A card shows exactly what it will do.", "Hver endring venter på ditt ja. Et kort viser nøyaktig hva den vil gjøre."),
+  },
+  {
+    icon: "messageCircle",
+    text: L("Do it and tell me", "Gjør det og si fra"),
+    description: L("It makes the change and tells you what it did.", "Den gjør endringen og forteller deg hva den gjorde."),
+  },
+  { icon: "zap", text: L("Just do it", "Bare gjør det"), description: L("It gets on with it, within the limits you set.", "Den setter i gang, innenfor grensene du har satt.") },
+];
+
+/** A line of a list with a hairline over it: a level, or a fact about Europe. */
+const lined = (icon: string, text: string, description: string, first: boolean) => ({
+  ...named(icon, text, description),
+  border: { style: "solid", color: SEAM, width: { top: first ? 0 : 1, left: 0, right: 0, bottom: 0 } },
+  style: { ...pad(first ? 4 : 20, 0, 20) },
 });
 
 const inCharge = () => ({
@@ -539,15 +586,15 @@ const inCharge = () => ({
   type: "row",
   layout: "2",
   align: "middle",
-  gap: 72,
-  contentMax: 1160,
+  gap: 80,
+  contentMax: 1200,
   style: pad(120, 24, 120),
-  background: { type: "color", color: ABYSS },
-  at: { sm: { gap: 40, contentMax: 420, reverse: true, style: pad(72, 20, 72) } },
+  background: { type: "color", color: INK },
+  at: { sm: { gap: 40, contentMax: 440, reverse: true, style: pad(72, 20, 72) } },
   columns: [
     {
       id: id(),
-      width: 46,
+      width: 44,
       blocks: [
         {
           id: id(),
@@ -577,34 +624,27 @@ const inCharge = () => ({
             "A conversation with the AI manager: the owner asks for a sale on winter coats, the AI manager prepares it and starts it once the owner says yes.",
             "En samtale med KI-sjefen: eieren ber om et salg på vinterjakker, og KI-sjefen gjør det klart og starter det når eieren sier ja.",
           ),
-          shadow: "lg",
-          shadowOpacity: 50,
-          radius: 12,
-          typography: { text: { color: MOON } },
+          radius: 14,
+          typography: { text: { color: PAPER } },
         },
       ],
     },
     {
       id: id(),
-      width: 54,
+      width: 56,
       blocks: [
-        heading(2, L("You decide how much it does", "Du bestemmer hvor mye den gjør"), 42, { phone: 30 }),
-        words(
-          [
-            { text: L("Choose how far it goes, area by area:", "Velg hvor langt den går, område for område:"), bold: true },
-            {
-              text: L(
-                " products, your website, marketing, messages to customers and money each have their own setting.",
-                " produkter, nettsiden, markedsføring, meldinger til kunder og penger har hver sin innstilling.",
-              ),
-            },
-          ],
-          { size: 19, phone: 18, extra: { style: margin(4, 0, 0, 0) } },
+        headline(
+          L(
+            `You decide how much it does. ${quiet("Area by area: products, your website, marketing, messages to customers and money each have their own setting.")}`,
+            `Du bestemmer hvor mye den gjør. ${quiet("Område for område: produkter, nettsiden, markedsføring, meldinger til kunder og penger har hver sin innstilling.")}`,
+          ),
+          { size: 40 },
         ),
-        levels(),
+        ...LEVELS().map((level, i) => ({ ...lined(level.icon, level.text, level.description, i === 0), ...(i === 0 ? { style: { ...pad(4, 0, 20), ...margin(24, 0, 0, 0) } } : {}) })),
         {
           id: id(),
           type: "richText",
+          className: "kf-two",
           doc: doc(
             para(
               { text: L("Some things always wait for your yes:", "Noe venter alltid på ditt ja:"), bold: true },
@@ -617,14 +657,14 @@ const inCharge = () => ({
             ),
           ),
           // What waits for the owner is marked in the owner's colour (a text block takes no background of its own).
-          border: { style: "solid", color: AMBER, width: { top: 0, left: 3, right: 0, bottom: 0 } },
-          radius: 6,
-          style: { ...pad(16, 20, 16), ...margin(20, 0, 0, 0) },
-          typography: { text: { color: MOON, size: px(16), lineHeight: { unit: "", value: 1.6 } } },
+          border: { style: "solid", color: SAFFRON, width: { top: 0, left: 2, right: 0, bottom: 0 } },
+          style: { ...pad(4, 20, 4), ...margin(16, 0, 0, 0) },
+          typography: { text: { color: MIST, size: px(16), lineHeight: { unit: "", value: 1.6 } } },
         },
         rich([para({ text: L("Meet the AI manager", "Møt KI-sjefen"), href: "/store-manager" })], {
-          typography: { text: { color: LAGOON, size: px(17), weight: 600 } },
-          style: margin(16, 0, 0, 0),
+          className: "kf-link",
+          typography: { text: { color: INDIGO, size: px(17), weight: 500 } },
+          style: margin(20, 0, 0, 0),
         }),
       ],
     },
@@ -664,46 +704,31 @@ const FACTS = () => [
 const europe = () => ({
   id: id(),
   type: "row",
-  layout: "1",
-  moreLines: ["2", "2"],
-  gap: 40,
-  contentMax: 1100,
-  style: pad(110, 24, 110),
-  background: { type: "color", color: ABYSS },
-  at: { sm: { gap: 28, contentMax: 420, style: pad(72, 20, 72) } },
+  layout: "2",
+  gap: 80,
+  contentMax: 1200,
+  style: pad(120, 24, 120),
+  background: { type: "color", color: INK },
+  at: { sm: { gap: 32, contentMax: 440, style: pad(72, 20, 72) } },
   columns: [
     {
       id: id(),
-      style: pad(0, 0, 16),
+      width: 46,
       blocks: [
-        heading(2, L("Made in Europe, for selling across it", "Laget i Europa, for salg i hele Europa"), 42, { phone: 30 }),
-        words(
-          [
-            { text: L("Your data stays in the EU, on servers in Dublin.", "Dataene dine blir i EU, på servere i Dublin."), bold: true },
-            { text: L(" Flow knows the rules your business runs on, country by country, so you don't have to.", " Flow kjenner reglene virksomheten din må følge, land for land, så du slipper.") },
-          ],
-          { size: 19, phone: 18, extra: { style: margin(4, 0, 0, 0) } },
+        headline(
+          L(
+            `Made in Europe, for selling across it. ${quiet("Your data stays in the EU, on servers in Dublin. Flow knows the rules your business runs on, country by country, so you don't have to.")}`,
+            `Laget i Europa, for salg i hele Europa. ${quiet("Dataene dine blir i EU, på servere i Dublin. Flow kjenner reglene virksomheten din må følge, land for land, så du slipper.")}`,
+          ),
+          { size: 40 },
         ),
       ],
     },
-    ...FACTS().map((f) => ({
+    {
       id: id(),
-      radius: 12,
-      border: { style: "solid", color: LINE, width: { top: 1, left: 1, right: 1, bottom: 1 } },
-      background: { type: "color", color: REEF },
-      style: pad(26, 26, 26),
-      blocks: [
-        {
-          id: id(),
-          type: "iconList",
-          items: [{ id: id(), icon: f.icon, text: f.name, description: f.line, href: "" }],
-          iconSize: "lg",
-          iconColor: LAGOON,
-          gap: 14,
-          typography: { text: { color: MOON, size: px(20), weight: 600 }, body: { color: HAZE, size: px(16), weight: 400 } },
-        },
-      ],
-    })),
+      width: 54,
+      blocks: FACTS().map((f, i) => lined(f.icon, f.name, f.line, i === 0)),
+    },
   ],
 });
 
@@ -716,28 +741,35 @@ const end = () => ({
   htmlId: "get-started",
   layout: "1",
   align: "middle",
-  contentMax: 820,
-  style: pad(120, 24, 120),
-  // A warm horizon under the way in: the owner's colour, low and faint, rising into Abyss.
-  background: { type: "gradient", style: "radial", flow: "still", colors: ["#553020", "#1d1d4a", ABYSS, ABYSS], focus: { x: 50, y: 100 } },
+  contentMax: 960,
+  style: pad(140, 24, 150),
+  background: { type: "color", color: INK },
+  border: { style: "solid", color: SEAM, width: { top: 1, left: 0, right: 0, bottom: 0 } },
   typography: { text: { align: "center" } },
-  at: { sm: { contentMax: 420, style: pad(80, 20, 80) } },
+  at: { sm: { contentMax: 440, style: pad(88, 20, 88) } },
   columns: [
     {
       id: id(),
       blocks: [
-        heading(2, L("Try Flow with your own business", "Prøv Flow med din egen virksomhet"), 46, { align: "center", phone: 32 }),
+        heading(
+          2,
+          L(
+            `Try Flow with your own business. ${quiet("Describe it, and Flow builds the first version for you.")}`,
+            `Prøv Flow med din egen virksomhet. ${quiet("Beskriv den, så bygger Flow den første versjonen for deg.")}`,
+          ),
+          56,
+          { align: "center", phone: 34, extra: { className: "kf-h2 kf-center" } },
+        ),
         words(
           [
-            { text: L("Describe your business and Flow builds the first version for you,", "Beskriv virksomheten din, så bygger Flow den første versjonen for deg,"), bold: true },
             {
               text: L(
-                " or pick a theme and make it your own. Moving from another platform? We move your store for free.",
-                " eller velg et tema og gjør det til ditt eget. Kommer du fra en annen plattform? Vi flytter nettbutikken din gratis.",
+                "Or pick a theme and make it your own. Moving from another platform? We move your store for free.",
+                "Eller velg et tema og gjør det til ditt eget. Kommer du fra en annen plattform? Vi flytter nettbutikken din gratis.",
               ),
             },
           ],
-          { size: 19, phone: 18, align: "center", extra: { style: margin(4, 0, 0, 0) } },
+          { size: 19, phone: 17, align: "center", extra: { style: margin(8, 0, 0, 0) } },
         ),
         getStarted("center"),
         textLink(L("Compare us to Shopify and others", "Sammenlign oss med Shopify og andre"), "/compare", "center"),
@@ -746,26 +778,96 @@ const end = () => ({
   ],
 });
 
-// The page's own CSS (D100, `content.css`): drawn on this page only, after the site's. The theme's colours are turned to the night (the app
-// previews, the header, the bottom bar and the menu are drawn in them); the buttons, which the site CSS paints Ink with `!important`, are
-// the owner's Amber; the shared footer's sand and brown are hidden under Abyss; the owner's own messages in a preview are Amber too, and the
-// previews glow.
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The floating ink (suminagashi): rings of ink dropped on water, sumi and indigo by turns, then pulled by a slow current (a turbulence that
+// displaces them). Drawn by the browser from a few hundred bytes, never a picture to load: an SVG in a `data:` address, which the page's CSS
+// may use (src/lib/custom-css.ts), written with its `<` and `#` escaped. The same drawing every time (the seed is fixed).
+type Drop = { x: number; y: number; r: number; p: number; stretch: number };
+const DROPS: Drop[] = [
+  { x: 220, y: 260, r: 560, p: 70, stretch: 1.5 },
+  { x: 960, y: 500, r: 460, p: 58, stretch: 1.4 },
+  { x: 700, y: 110, r: 230, p: 46, stretch: 1.3 },
+];
+/** Two lines in each ring's period (where they start and end, and which ink): a firm one and a thin one. */
+const BANDS: [number, number, number][] = [
+  [0.4, 0.47, 0],
+  [0.69, 0.725, 1],
+];
+export function marbleSvg(): string {
+  const inks = [SUMI, AI_INK];
+  const soft = 0.012;
+  const stop = (offset: number, colour: string) => `<stop offset='${offset.toFixed(3)}' stop-color='${colour}'/>`;
+  const gradients = DROPS.map((d, i) => {
+    const stops = [stop(0, WASHI)];
+    for (const [a, b, k] of BANDS) {
+      const ink = inks[(k + i) % inks.length];
+      stops.push(stop(a - soft, WASHI), stop(a, ink), stop(b, ink), stop(b + soft, WASHI));
+    }
+    stops.push(stop(1, WASHI));
+    return (
+      `<radialGradient id='g${i}' gradientUnits='userSpaceOnUse' cx='${d.x}' cy='${d.y}' r='${d.p}' spreadMethod='repeat' ` +
+      `gradientTransform='translate(${d.x} ${d.y}) scale(${d.stretch} 1) translate(${-d.x} ${-d.y})'>${stops.join("")}</radialGradient>`
+    );
+  }).join("");
+  const shapes = DROPS.map((d, i) => `<ellipse cx='${d.x}' cy='${d.y}' rx='${d.r * d.stretch}' ry='${d.r}' fill='url(#g${i})'/>`).join("");
+  const filter =
+    "<filter id='f' x='-10%' y='-10%' width='120%' height='120%' color-interpolation-filters='sRGB'><feGaussianBlur stdDeviation='.4' result='s'/>" +
+    "<feTurbulence type='fractalNoise' baseFrequency='.0011 .0036' numOctaves='2' seed='5'/>" +
+    // The browser moves each point without smoothing, which leaves a ragged edge: a little blur after makes it ink soaking into paper.
+    "<feDisplacementMap in='s' scale='190' xChannelSelector='R' yChannelSelector='G' result='d'/><feGaussianBlur in='d' stdDeviation='1.6'/></filter>";
+  return (
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 720' preserveAspectRatio='xMidYMid slice'><defs>${gradients}${filter}</defs>` +
+    `<g filter='url(#f)'><rect x='-200' y='-200' width='1600' height='1120' fill='${WASHI}'/>${shapes}</g></svg>`
+  );
+}
+/** The drawing as a CSS address: `%` first, then `<`, `>`, `#` and spaces escaped, the single quotes kept (the address is in double quotes). */
+const marbleUrl = () =>
+  `url("data:image/svg+xml,${marbleSvg().replace(/%/g, "%25").replace(/</g, "%3C").replace(/>/g, "%3E").replace(/#/g, "%23").replace(/ /g, "%20")}")`;
+
+// The page's own CSS (D100, `content.css`): drawn on this page only, after the site's. The theme's colours are turned to ink (the app
+// previews, the header, the bottom bar and the menu are drawn in them); the buttons, which the site CSS paints with `!important`, are
+// Paper; the shared footer's sand and brown are hidden under a deeper ink; the quiet halves of the headlines are Stone; the hero's window
+// sits on the floating ink, and its briefing arrives line by line, once (never with reduced motion).
 export const PAGE_CSS = [
   // As specific as the theme's own rules (`html:root[data-store-theme]`, and its `.kz-on-dark` and `.kz-on-light` rows), and after them.
-  `html:root[data-store-theme],html:root[data-store-theme] :is(.kz-on-dark,.kz-on-light){--background:${ABYSS};--foreground:${MOON};--muted:${DUSK};--surface:${REEF};--border:${LINE};--accent:${LAGOON};--accent-foreground:${ABYSS};`,
-  `--canvas:${ABYSS};--card:${REEF};--sunken:#0e1438;--line:${LINE};--edge:${LINE};--ink:${MOON};--ink-2:${DUSK};`,
-  `--inverse:${MOON};--inverse-ink:${ABYSS};--brand:${MOON};--brand-ink:${ABYSS};color-scheme:dark}`,
-  `body{background-color:${ABYSS}}`,
-  `body .kz-btn{background-color:${AMBER}!important;--kz-btn-fill:${AMBER}!important;border-color:${AMBER}!important;color:${ABYSS}!important}`,
-  `header.site-header .kz-on-light{background:transparent!important;color:${MOON}!important}`,
+  `html:root[data-store-theme],html:root[data-store-theme] :is(.kz-on-dark,.kz-on-light){--background:${INK};--foreground:${PAPER};--muted:${STONE};--surface:${GRAPHITE};--border:${SEAM};--accent:${INDIGO};--accent-foreground:${INK};`,
+  `--canvas:${INK};--card:${GRAPHITE};--sunken:#101117;--line:${SEAM};--edge:${SEAM};--ink:${PAPER};--ink-2:${STONE};`,
+  `--inverse:${PAPER};--inverse-ink:${INK};--brand:${PAPER};--brand-ink:${INK};color-scheme:dark}`,
+  `body{background-color:${INK}}`,
+  `body .kz-btn{background-color:${PAPER}!important;--kz-btn-fill:${PAPER}!important;border-color:${PAPER}!important;color:${INK}!important;font-weight:600}`,
+  // The header: Ink, a little see-through over what scrolls under it.
+  `header.site-header .kz-on-light{background:rgba(12,13,18,.78)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:${PAPER}!important}`,
   // The header's button on one line (its Norwegian, *Start nettbutikken din*, broke in two).
   `header.site-header a.bg-foreground{white-space:nowrap}`,
   `footer.site-footer [data-fx-bgroot]{display:none}`,
-  `footer.site-footer :is(.kz-on-dark,.kz-on-light){background:#080c26!important;color:${HAZE}!important}`,
-  `footer.site-footer .kz-on-dark{border-top:1px solid ${LINE}}`,
-  `.kz-app-preview .ml-auto.bg-accent{background:${AMBER}!important;color:${ABYSS}!important}`,
-  // The previews sit in the AI manager's light: a glow of Lagoon under each window in place of the theme's grey shadow.
-  `.kz-app-preview{box-shadow:0 0 0 1px rgba(173,254,255,.08),0 30px 120px -8px rgba(0,185,190,.55),0 0 80px rgba(0,185,190,.2)!important}`,
+  `footer.site-footer :is(.kz-on-dark,.kz-on-light){background:#08090c!important;color:${MIST}!important}`,
+  `footer.site-footer .kz-on-dark{border-top:1px solid ${SEAM}}`,
+  // The headlines: the quiet half, and a measure each keeps to (centred where the headline is).
+  `.kf-quiet{color:${STONE}}.kf-h1{max-width:1040px}.kf-h2{max-width:880px}.kf-center{margin-inline:auto}`,
+  // A paragraph's lead sentence in Paper at a medium weight, the rest in Mist.
+  `.kf-two strong{color:${PAPER};font-weight:500}`,
+  // A part's name, a level and a fact in Mona Sans, as the headlines are.
+  `.kf-name li{font-family:"${DISPLAY}",ui-sans-serif,system-ui,sans-serif;letter-spacing:-.01em}.kf-name [data-kz-text=body]{font-family:Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:0}`,
+  `.kf-link a{text-decoration:none}.kf-link a:hover{text-decoration:underline;text-underline-offset:4px}`,
+  // The floating ink, and the window on it: no glow, a soft shadow it casts on the paper.
+  `.kf-marble{background:${WASHI} ${marbleUrl()} 50% 50%/cover no-repeat}`,
+  `.kz-app-preview{box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 40px 80px -24px rgba(12,13,18,.55),0 16px 32px -16px rgba(12,13,18,.45)!important}`,
+  // The window's three dots in grey, not a traffic light.
+  `.kz-app-preview>div:first-child>span[aria-hidden]{background:#3a3c47!important;opacity:1!important}`,
+  // In a chat, the owner's messages are Paper, the AI manager's a step above the window.
+  `.kz-app-preview .ml-auto.bg-accent{background:${PAPER}!important;color:${INK}!important}.kz-app-preview .mr-auto{background:#20222b}`,
+  // What waits for the owner's yes: its boxes in Saffron.
+  `.kz-app-preview li>span.size-4.border{border-color:${SAFFRON}!important}`,
+  // The briefing arrives: what was done, one line after another, then what waits.
+  `@keyframes kf-in{from{opacity:0;transform:translateY(6px)}}`,
+  `@media (prefers-reduced-motion:no-preference){.kf-marble .kz-app-preview li{animation:kf-in .6s cubic-bezier(.2,.7,.2,1) both}`,
+  `.kf-marble .kz-app-preview .content-start>:nth-child(2) li:nth-child(1){animation-delay:.5s}.kf-marble .kz-app-preview .content-start>:nth-child(2) li:nth-child(2){animation-delay:.8s}`,
+  `.kf-marble .kz-app-preview .content-start>:nth-child(2) li:nth-child(3){animation-delay:1.1s}.kf-marble .kz-app-preview .content-start>:nth-child(3) li:nth-child(1){animation-delay:1.6s}`,
+  `.kf-marble .kz-app-preview .content-start>:nth-child(3) li:nth-child(2){animation-delay:1.9s}`,
+  // Then the week's orders rise, day by day.
+  `.kf-marble .kz-app-preview .rounded-t-sm{transform-origin:50% 100%;animation:kf-grow .7s cubic-bezier(.2,.7,.2,1) 2.1s both}`,
+  [2, 3, 4, 5, 6, 7].map((n) => `.kf-marble .kz-app-preview .rounded-t-sm:nth-child(${n}){animation-delay:${(2.1 + (n - 1) * 0.06).toFixed(2)}s}`).join("") + "}",
+  `@keyframes kf-grow{from{transform:scaleY(0)}}`,
 ].join("");
 
 function build() {
@@ -779,7 +881,7 @@ function build() {
         "Selg på nett, svar kundene, send fakturaer og vinn avtaler på ett sted, med en KI-sjef som gjør jobben og spør før det som betyr noe.",
       ),
     },
-    rows: [hero(), parts(), octopus(), inCharge(), europe(), end()],
+    rows: [hero(), stage(), parts(), octopus(), inCharge(), europe(), end()],
     css: PAGE_CSS,
     tags: [],
     categories: [],
@@ -820,6 +922,12 @@ it("builds the front page as the editor would save it", () => {
   // The page's CSS is kept as written, and the next build makes the same page, ids and all.
   expect((checked.page as PageContent).css).toBe(PAGE_CSS);
   expect(JSON.stringify(homePage())).toBe(JSON.stringify(homePage()));
+});
+
+it("draws the floating ink without a character the page's CSS may not hold", () => {
+  expect(PAGE_CSS).not.toContain("<");
+  expect(PAGE_CSS.length).toBeLessThan(50_000);
+  expect(marbleSvg()).toContain("feDisplacementMap");
 });
 
 it("has every text in Norwegian, save the names that stay the same", () => {

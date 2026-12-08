@@ -187,3 +187,21 @@ and hides the footer's brown and sand, on this page only. The diagram's frame no
 browser paints it opaque. The ids are now made from a hash of their place, so building the page twice gives the same JSON and the next
 save changes only what changed. Saved the same way, in four guarded steps (the first only over the light draft, `06f6f1fd…`, as last
 read), to `844836f1ea539c93abbe9ed5cde8c8cd`, with a `saved` version and its entry; the light draft stays one version back.
+
+**Ink, the same night.** The owner found the dark draft "could be more modern, less how we in the nineties pictured how beyond 2000
+would be" and asked for research into how sleek, exciting pages are made in 2026. What the research found (Figma's
+[web design trends](https://www.figma.com/resource-library/web-design-trends/), Muzli's
+[landing page trends 2026](https://store.muz.li/articles/landing-page-design-trends-2026), SaaSFrame's
+[SaaS landing page trends](https://www.saasframe.io/blog/10-saas-landing-page-trends-for-2026-with-real-examples), Webflow's
+[web design trends 2026](https://webflow.com/blog/web-design-trends-2026), and the product sites they cite): what dates a page is saturated
+navy, neon glow, glowing orbs, pill nodes, everything centred and a geometric display face; what reads as now is a nearly neutral black,
+very large tight headlines that carry the page, the real product shown crisp and unlit, one crafted, textured element instead of effects
+everywhere, hairlines rather than cards, and one orchestrated moment of motion. The rows and words stay; the look is now ink
+(`docs/site-design.md` 3.1): Ink `#0c0d12` with no glow, Mona Sans headlines at 76 and 40 to 56 px, each a sentence and a quieter
+continuation (`kf-quiet`), the hero left-aligned, the parts and facts on hairlines, and one crafted thing: a panel of floating ink
+(suminagashi) under the briefing, an SVG drawn by the generator and kept in the page's CSS as a `data:` address. The briefing gained the
+week's orders as bars; the octopus is now fine lines, its arms drawing out once and then one pulsing at a time while it is in view. Indigo
+is the AI manager's, Saffron the owner's yes. No issues and no claims, in either language; axe finds nothing on the page (the shared
+footer's logo link has no name: the owner's footer). Saved the same way, in four guarded steps (the first only over the dark draft,
+`844836f1…`, as last read; the third built the new draft in the statement and wrote it only if its md5 was the checked one), to
+`8b75976d3ae10727921d664f61ea8623`, with a `saved` version and its entry; the dark and light drafts stay one and two versions back.

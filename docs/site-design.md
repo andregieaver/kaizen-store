@@ -75,37 +75,47 @@ The theme's library holds the site's named colours; use these, never a new colou
 | Dark | `#1c1c1c` | dark bands (the header's announcement row) |
 | (card line) | `#c4bcad` | the line round a highlighted card (6.5) |
 | (light greys) | `#ededed`, `#f9f7f6`, `#f3f1ec`, `#eae8e3`, `#e1dcd5` | gradients' second colour, the mega menu, the menu's hover |
-| blue, blue-green | `#adfeff`, `#00b9be` | the front page's AI light (8 December 2026, below) |
+| blue, blue-green | `#adfeff`, `#00b9be` | the front page's dark draft (8 December 2026), one version back |
 | Sea | `#006a85` | kept in the library; the front page's first, light draft used it |
 | Light-brown | `#c18a4a` | kept in the library, not used on the pages yet |
 | (gradient text) | `#4BD9ED` → `#27B8F4` → `#137DEF` → `#0F4BDF` at 120° | `gradient-text`, `gradient-span`, `gradient-first` |
 
 **The front page's palette** (8 December 2026, the draft of `home`, `docs/site-pages/home.test.ts`). The owner found the old front page's
 colours muddy and pulling five ways (sand gradients, navy, green, purple icons, blue gradient text). A first redraw in light water colours
-was "a bit dull and corporate"; the owner asked for "something a bit more engaging and unique, yet trustworthy and professional", dark.
-The page is now deep water at night: lux-purple taken down to a deep indigo, lit in two colours that mean something. Aqua is the AI
-manager's light (the octopus, its arms, links, what it has done); amber is the owner's own (the main button, what waits for their yes).
+was "a bit dull and corporate"; a second, dark one (navy, cyan glows, a glowing orb) looked like "how we in the nineties pictured how beyond
+2000 would be". After research into how pages are made now (`docs/site-pages/README.md`, *Ink*), the page is ink: a nearly neutral black with
+no glow anywhere, large tight headlines, crisp product windows and one crafted thing. Two colours mean something and do nothing else:
+Indigo, lux-purple lifted for the night, is the AI manager's (its icons, the octopus's pulses, links); Saffron is the owner's yes (the line
+beside *always waits*, the boxes of what waits in a preview).
 
-| Name in the generator | Colour | Used for | On Abyss |
+| Name in the generator | Colour | Used for | On Ink |
 |---|---|---|---|
-| Abyss | `#0b1030` | the page and every row's last colour, so rows meet without a seam | |
-| Reef | `#151c4a` | raised: Europe's cards, the app previews' windows | |
-| Line | `#29326b` | hairlines over the parts, card and preview borders | |
-| Lagoon (blue-green) | `#00b9be` | icons, text links, the octopus's arms, a preview's accent | 7.7:1 |
-| Foam (blue) | `#adfeff` | the octopus's head, the titles of the pairs | 16:1 |
-| Amber | `#ffbf5a` | the main button (Abyss text on it, 11.4:1), the owner's messages in a preview, the line beside *always waits* | 11.4:1 |
-| Moon, Haze, Dusk | `#f3f5ff`, `#c3c9ea`, `#9aa2d2` | headings, words, small print beside an icon | 17, 11.4, 7.5:1 |
+| Ink | `#0c0d12` | the page and every row, so rows meet without a seam; text on the Paper button (17.3:1) | |
+| Graphite, Seam | `#16171e`, `#272933` | the app previews' windows and the octopus's head; hairlines over the parts, the facts and the last row | |
+| Paper | `#f3f2ee` | headlines, the bold lead of a paragraph, the main button | 17.3:1 |
+| Mist, Stone | `#c5c7d0`, `#8b8e9a` | words; a headline's quieter continuation (`kf-quiet`) | 11.5, 5.9:1 |
+| Indigo | `#a6aeff` | icons, text links, the octopus's dots and pulses | 9.4:1 |
+| Saffron | `#ffc35c` | what waits for the owner's yes, nothing else | 12.2:1 |
+| Washi, Sumi, AI ink | `#ebe6dc`, `#22232b`, `#3a46a3` | the marbled panel only: paper, black ink and indigo ink | |
 
-Three lit places, each a still radial gradient ending on Abyss: the hero (`#043a62` behind the briefing), the octopus band (`#0d4a66`, the
-page's one bold moment, with a lens of Lagoon drawn in the diagram itself) and the last row (a low warm horizon, `#553020`). The page
-checker reads a gradient's every colour against the text on it, so a glow stays dark enough for Lagoon links (4.5:1 at its brightest).
+**Type.** Headlines are Mona Sans (from `commerce.fonts`, loaded by the typography's `family`), weight 600, set tight (-0.035em for the
+76 px `h1`, -0.025em for the 40 to 56 px `h2`s); words stay Inter. Each headline is one sentence and a quieter continuation in Stone, written
+as `<span class="kf-quiet">` in the heading's text: the two-tone headline replaces the dual heading (5.1) on this page. Headlines and the
+hero are left-aligned; only the last row is centred.
 
-The page's own CSS (`content.css`, D100) carries what the builder cannot: the theme's colours turned to the night (on `html:root[data-store-theme]`
+**The marbled panel** (`kf-marble`) sits under the hero's window: suminagashi, ink floating on water, drawn as an SVG (rings of Sumi and
+AI ink, bent by `feTurbulence` and `feDisplacementMap`, softened after) and kept in the page's CSS as a `data:image/svg+xml` address
+(`%`, `<`, `>`, `#` and spaces escaped; the CSS may hold no `<`). No picture is uploaded; the generator draws it again on every build.
+
+**Motion.** One sequence when the page opens: the briefing's lines come in one by one and the week's bars grow; the octopus's arms draw
+out once as it comes into view, then one arm pulses every few seconds while it is seen. None of it runs with reduced motion.
+
+The page's own CSS (`content.css`, D100) carries what the builder cannot: the theme's colours turned to Ink (on `html:root[data-store-theme]`
 and its `.kz-on-dark` and `.kz-on-light` rows, as specific as the theme's rules and after them), so the header, the bottom bar, the menu and
-the app previews are dark; the buttons in Amber over the site CSS's Ink (`body .kz-btn`, 3.3); the shared footer's brown and sand hidden
-under `#080c26`; and a glow of Lagoon under the previews. It is drawn on the front page only: the header and footer elsewhere keep their
-look. Rules: no sand, green or gradient text, no second accent in a heading; Amber only where the owner decides. The other pages keep 3.1's
-sand until the owner wants them to follow.
+the app previews are dark; the buttons in Paper over the site CSS's ink (`body .kz-btn`, 3.3); the header frosted (Ink at 78 % with a blur);
+the shared footer's brown and sand hidden under `#08090c` with a Seam line; the previews' shadow, grey window dots and Saffron boxes. It is
+drawn on the front page only: the header and footer elsewhere keep their look. Rules: no glow, gradient text or second accent in a
+headline; Saffron only where the owner decides. The other pages keep 3.1's sand until the owner wants them to follow.
 
 ## 4. Text styles and the site's CSS classes
 
@@ -389,7 +399,7 @@ The feature pages published on 5 November (Selling Products, Campaigns, Discount
 | Selling Subscriptions | `/selling-subscriptions` | 5 November 2026: subscriptions and subscription boxes as two cards, then three feature rows (customers in charge, billing, the numbers), questions, the main action. Claims from D25, D29, D102 and `analytics.subscription-analytics`; payment retries and subscriptions of downloads or services not claimed The owner applied the two rules (6.0) in the builder and published it; nothing left to change. | draft over the live page, for the owner to publish |
 | Integrations | `/integrations` | 25 November 2026: Canva and Figma (D898); then every available integration (the owner: "make sure the list matches"): eBay, Pipedrive, HubSpot (through Zapier), Instagram, Google reviews; Zapier's, Make's and Slack's words as the admin's; in Norwegian too. 22 cards, guarded by the draft's md5 (D901, D902) | published on the owner's word ("publish it for me"), 25 November 2026 |
 | Christmas Calendar | `/christmas-calendar` | 3 December 2026, D928 (`docs/site-pages/README.md`) | draft, for the owner |
-| Front page | `/` (`home`) | 8 December 2026, the owner: "the choice and use of colours, and the way it represents Kaizena Flow". Made again by `docs/site-pages/home.test.ts` in the front page's dark palette (3.1): the hero with the AI manager's briefing, the eight parts, the octopus band (an animated diagram), the three levels, Europe, the main action; in Norwegian too. No issues, no claims (`docs/site-pages/README.md`) | draft over the live page, for the owner to publish |
+| Front page | `/` (`home`) | 8 December 2026, the owner: "the choice and use of colours, and the way it represents Kaizena Flow". Made again by `docs/site-pages/home.test.ts` in the front page's ink palette (3.1): the hero with the AI manager's briefing on a marbled panel, the eight parts, the octopus (an animated diagram), the three levels, Europe, the main action; in Norwegian too. No issues, no claims (`docs/site-pages/README.md`) | draft over the live page, for the owner to publish |
 
 A page for another platform (`move-from-{platform}`) is the same eight-part shape: the hero, the three steps, what is particular to that
 platform (as WordPress's choice), what comes with you, no stress, the free move, its questions, the main action ending on *Compare us to
@@ -410,8 +420,8 @@ For the owner, not to copy:
 - (8 December) The live front page said *Offer any language*, *Support any currency*, *Integrate with any system*, *Scale infinitely* and
   *24/7 customer service*, none of them true as written; one line's HTML was broken (`<span="greyed-text">`). The new draft replaces them.
   The shared header's button (*Start your store*, black) and the footer's brown gradient are still the sand look: the owner's to change.
-  The dark draft recolours both on the front page only, with the page's own CSS (3.1); its Norwegian label, *Start nettbutikken din*,
-  broke onto two lines in the header's pill, kept on one there.
+  The ink draft recolours both on the front page only, with the page's own CSS (3.1): the header frosted Ink, the footer `#08090c`; its
+  Norwegian label, *Start nettbutikken din*, broke onto two lines in the header's pill, kept on one there.
 - (5 November) The shop's interface words are hand-written in Norwegian, Swedish, Danish and English only: `commerce.ui_translations` is
   empty, so a store in any of the other 23 languages shows its buttons, checkout and emails in English until a platform admin presses
   *Translate and review* at Platform → Languages. Pages say *27 languages* only of a store's own words until then (`docs/site-pages/README.md`).
