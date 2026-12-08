@@ -75,8 +75,26 @@ The theme's library holds the site's named colours; use these, never a new colou
 | Dark | `#1c1c1c` | dark bands (the header's announcement row) |
 | (card line) | `#c4bcad` | the line round a highlighted card (6.5) |
 | (light greys) | `#ededed`, `#f9f7f6`, `#f3f1ec`, `#eae8e3`, `#e1dcd5` | gradients' second colour, the mega menu, the menu's hover |
-| blue, blue-green, Light-brown, Sea | `#adfeff`, `#00b9be`, `#c18a4a`, `#006a85` | kept in the library, not used on the pages yet |
+| blue, blue-green, Sea | `#adfeff`, `#00b9be`, `#006a85` | the front page's (8 December 2026, below) |
+| Light-brown | `#c18a4a` | kept in the library, not used on the pages yet |
 | (gradient text) | `#4BD9ED` → `#27B8F4` → `#137DEF` → `#0F4BDF` at 120° | `gradient-text`, `gradient-span`, `gradient-first` |
+
+**The front page's palette** (8 December 2026, the draft of `home`, `docs/site-pages/home.test.ts`). The owner found the old front page's
+colours muddy and pulling five ways (sand gradients, navy, green, purple icons, blue gradient text; the sand stays sand in dark mode). The
+new page takes only the library's water colours, so it reads as deep water around one bold band:
+
+| Name in the generator | Colour | Used for |
+|---|---|---|
+| Ink (lux-purple) | `#242a60` | headings on light rows, the buttons (the site CSS paints them so anyway), the octopus band's start |
+| Sea | `#006a85` | icons, text links and small marks on light rows (5.9:1 on white) |
+| Lagoon (blue-green) | `#00b9be` | the octopus's arms, only on the dark band |
+| Foam (blue) | `#adfeff` | words to notice on the dark band (11:1 on Ink, 5.4:1 on Sea) |
+| Mist | `#eef5f6` | the quiet band between white rows, in place of sand: Sea at about 6 % on white, opaque so dark mode keeps it |
+| (text) | `#171717`, `#33393f`, `#4a5258` | body, card text, small print |
+
+Rules: one dark band per page (Ink → `#1b3f6e` → Sea at 35°), white and Mist rows around it; no sand, green or gradient text; every row
+has its own background and its words their own colour, so dark mode shows the page as designed (section 8). The same colours suit a
+feature page when the owner wants the others to follow; until then the other pages keep 3.1's sand.
 
 ## 4. Text styles and the site's CSS classes
 
@@ -360,6 +378,7 @@ The feature pages published on 5 November (Selling Products, Campaigns, Discount
 | Selling Subscriptions | `/selling-subscriptions` | 5 November 2026: subscriptions and subscription boxes as two cards, then three feature rows (customers in charge, billing, the numbers), questions, the main action. Claims from D25, D29, D102 and `analytics.subscription-analytics`; payment retries and subscriptions of downloads or services not claimed The owner applied the two rules (6.0) in the builder and published it; nothing left to change. | draft over the live page, for the owner to publish |
 | Integrations | `/integrations` | 25 November 2026: Canva and Figma (D898); then every available integration (the owner: "make sure the list matches"): eBay, Pipedrive, HubSpot (through Zapier), Instagram, Google reviews; Zapier's, Make's and Slack's words as the admin's; in Norwegian too. 22 cards, guarded by the draft's md5 (D901, D902) | published on the owner's word ("publish it for me"), 25 November 2026 |
 | Christmas Calendar | `/christmas-calendar` | 3 December 2026, D928 (`docs/site-pages/README.md`) | draft, for the owner |
+| Front page | `/` (`home`) | 8 December 2026, the owner: "the choice and use of colours, and the way it represents Kaizena Flow". Made again by `docs/site-pages/home.test.ts` in the front page's palette (3.1): the hero with the AI manager's briefing, the eight parts, the octopus band (an animated diagram in an HTML component), the three levels, Europe, the main action; in Norwegian too. No issues, no claims (`docs/site-pages/README.md`) | draft over the live page, for the owner to publish |
 
 A page for another platform (`move-from-{platform}`) is the same eight-part shape: the hero, the three steps, what is particular to that
 platform (as WordPress's choice), what comes with you, no stress, the free move, its questions, the main action ending on *Compare us to
@@ -377,6 +396,9 @@ For the owner, not to copy:
 - (5 November) A second, published page at `/kaizena-store-manager` (*Kaizena Store Manager*) holds a copy of *About us* (*Products and
   Services*, *KaizenaLabs*, *Kaizen Life*) with no search texts, beside `/store-manager`; once the new Store Manager page is published it can
   be unpublished, or point to `/store-manager`.
+- (8 December) The live front page said *Offer any language*, *Support any currency*, *Integrate with any system*, *Scale infinitely* and
+  *24/7 customer service*, none of them true as written; one line's HTML was broken (`<span="greyed-text">`). The new draft replaces them.
+  The shared header's button (*Start your store*, black) and the footer's brown gradient are still the sand look: the owner's to change.
 - (5 November) The shop's interface words are hand-written in Norwegian, Swedish, Danish and English only: `commerce.ui_translations` is
   empty, so a store in any of the other 23 languages shows its buttons, checkout and emails in English until a platform admin presses
   *Translate and review* at Platform → Languages. Pages say *27 languages* only of a store's own words until then (`docs/site-pages/README.md`).

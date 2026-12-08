@@ -15,6 +15,7 @@ The comparison pages have their own generator (`docs/comparison-evidence/pages/`
 | Deals and Contracts | `/deals` | `standalone-products.test.ts` | `c1ad81a3-1d53-4a1a-a8d1-b69d7a1f1f1b` (Kaizena Flow's own store) |
 | Projects | `/projects` | `standalone-products.test.ts` | `fa016e02-6bf6-463d-b3f0-47ed756411c1` (Kaizena Flow's own store) |
 | Christmas Calendar | `/christmas-calendar` | `christmas-calendar.test.ts` | `e838d098-67f2-4e1e-a60a-3fd9e3bff92b` (own store) |
+| Front page | `/` (`home`) | `home.test.ts` | `fa20cec5-2711-4f2a-a24e-93d417fd154b` (own store) |
 
 `try-the-page-builder.test.ts` (*Try the page builder*, D457 S4) is here too, with its own parts and its notes in `docs/builder-sandbox.md`.
 
@@ -145,3 +146,34 @@ the calendar is in Norwegian.
 is wider than a phone. Screenshots of the calendar (the doors, an opened door's reveal, a phone) would make the feature rows
 better: none were added, as the owner's feature pages have none. It belongs in the *Explore* menu's *Marketing & Analytics* group
 (the owner's to approve). After Christmas the demo calendar says it is over; the card can then go, or point to next year's.
+
+## Front page, 8 December 2026
+
+The owner asked to look at the front page's copy and layout ("the choice/use of colors, the way it represents Kaizena Flow") and to make
+it again "to better fit the product, ecosystem and vision", as a draft. The live page (1 December) framed Flow as a shop builder
+(*Create - Scale - Succeed*, a shopping bag), never showed the parts beyond the shop or the octopus that joins them (D904), mixed five
+colours with sand that stays sand in dark mode, and claimed what is not built (*any language*, *any currency*, *any system*,
+*Scale infinitely*, *24/7*).
+
+The draft has six rows in the front page's own palette (`docs/site-design.md` 3.1): the hero (*One platform for your whole business, and an
+AI manager to run it*) beside an app preview of the AI manager's morning briefing; the eight parts, each working alone, linked only to
+pages that are live; the octopus band, the page's one bold moment, a diagram in an HTML component whose arms draw out once as it comes into
+view (never with reduced motion; the site's own Montserrat and Inter by relative address) and three pairs that are built (P8.3a, b, d);
+*You decide how much it does*, the three levels and what always waits (D309); Europe in four facts; the way in. Every line's source is
+beside it in the generator. No issues and no claims found, in either language.
+
+**Norwegian:** the page is built twice with the same ids and the Norwegian becomes its `nb-NO` translation (87 texts; only *Kaizena Flow*
+and *Work* stay as they are), kept whole by the save's `cleanTranslations`. The product's own Norwegian words are used (KI,
+Kundestøtte, Avtaler og kontrakter, Spør meg først); the AI manager is *KI-sjefen*, short for the site's *KI-butikksjefen*, since it runs
+more than the shop (the owner's to change). An HTML component is not translated, so the diagram's script shows its Norwegian labels when
+the page's address ends in `/no` (a frame made from `srcdoc` has the page's address as its base).
+
+**Saved** as the draft over the live row, as the editor's save does (`draft`, `updated_at`/`updated_by`, a `saved` version, a
+`store.page_saved` entry). It went in four steps, because one statement of the whole page was too long to send safely: each step applied
+only to the draft the step before left (by its md5), the first only to the row as last read (`updated_at`), and the last only if the whole
+draft's md5 was the checked JSON's (`06f6f1fd633ca559e8bb2fd43dd00143`); it then wrote the version and the entry. Tried first on a local
+copy. The live page is unchanged until the owner publishes it.
+
+**Before publishing:** looked at in a local build with the site's theme, CSS, header, footer and fonts, at 1440 and 390 px, in dark mode
+and in Norwegian; all text meets 4.5:1. To decide: the header's button and the footer still carry the old sand and black; the parts'
+cards can link to `/support-desk`, `/email-automation`, `/work`, `/deals` and `/projects` once those drafts are published.
