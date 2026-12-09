@@ -37,7 +37,7 @@ with the new menu, footer and redirects.
   - Families: the hallway wall display with a kids' PIN, challenge lists, and wish lists shared by link.
   - The shopping list: barcode prices, receipt reading, a budget, insights and the Sunday recap.
   - The contacts CRM; the Podcast Studio, free.
-  - The assistant's approval step (nothing sent, posted, spent or deleted without your yes), its memory you can read and turn off,
+  - The assistant's approval step (when it works on its own, or after reading an email or a web page, it asks before it sends, posts, spends or deletes), its memory you can read and turn off,
     and its morning briefing.
   - Kaizena Flow and Life working together: one sign-in, and the two assistants handing each other tasks.
   - The 14-day trial of everything with no card. The app gives it, five pages promise it, and Pricing never says it.
@@ -68,8 +68,8 @@ with the new menu, footer and redirects.
 | | Money `/money` (new, Plus) | Community `/community` (new) | Organisers `/use-cases/the-organiser` |
 | | | Podcast Studio `/studio` (new) | All use cases `/use-cases` |
 
-- **Beside the columns,** one card: **The assistant** (`/assistant`), *It works across everything you keep here, and nothing is sent,
-  posted, spent or deleted without your yes.*
+- **Beside the columns,** one card: **The assistant** (`/assistant`), *It works across everything you keep here, and you decide what it
+  may do on its own.*
 - **Under them,** one line: *Integrations* (`/integrations`) and *See every feature* (`/features`).
 - **The columns** follow the app's own menu (Today, Calendar, Planning, Life, Health, Cash Flow), put where a person looks: what fills
   your day, what runs your home, what is yours.
