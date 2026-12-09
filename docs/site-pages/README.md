@@ -56,11 +56,20 @@ the platform's rows (`store_id` null, `commerce.platform_page_roles`), edited at
 | Legal | `/privacy` | `legal.test.ts` | `760ae3ce-e63c-48a7-9614-7849a539d748` |
 | Legal | `/data-processing-agreement` | `legal.test.ts` | `722fe3e2-3cb3-405a-8664-739ca145603a` |
 | Legal | `/imprint` | `legal.test.ts` | `99be4d6a-fa8a-4d36-9c55-0961cbb47a27` (unpublished, design only) |
+| Site | the header (`custom-header`) | `chrome.test.ts` | `a0baeeab-c965-4124-acb5-8637ce45c309` (type `header`) |
+| Site | the footer (`custom-footer`) | `chrome.test.ts` | `606825da-0673-46c4-a85b-1e01225b3093` (type `footer`) |
+| Site | the main menu | `chrome.test.ts` | `68c9d569-7903-405e-9ce9-efacaa869ff0` in `commerce.menus` (new, unused until the switch) |
 
 `legal.test.ts` changes the look only: it reads each page as it was from a copy outside the repository (`SOURCE` in the file) and proves
 every word and translation unchanged, and its tests skip without that copy. Three generators were removed when their pages merged
 (`mission-statement.test.ts` into About, `try-the-page-builder.test.ts` into the page builder, `standalone-products.test.ts` split into one
 generator per page); they are in git history, last in commit `35cabd378`.
+
+`chrome.test.ts` builds what every page shares: the menu (the site map's groups, a five-column Product panel), the header (the menu, the
+logo, sign-in and Start your store, over ink), the footer (every page of the site map, six columns on a computer and two to a line on a
+tablet and a phone, the legal line and the newsletter popup), the site's CSS (`site.css`, which replaces the store's custom CSS at the switch)
+and the ink theme (`inkTheme()`, the store's theme with ink in both modes). The header and footer were saved as drafts on 9 December 2026
+and the menu made; the switch publishes them with the pages and points the store at the menu.
 
 ## The kit
 
@@ -97,6 +106,7 @@ python3 docs/site-pages/save-page.py /tmp/kaizena-site-pages/<page>.page.json OU
 python3 docs/site-pages/save-page.py /tmp/kaizena-site-pages/<page>.page.json OUTDIR --new --by "..."        # a page with no row yet
 python3 docs/site-pages/save-page.py ... --platform --row ID ...                                             # a platform row (the theme store's)
 python3 docs/site-pages/save-page.py ... --row ID --updated "..." --prev MD5 --from OLD.json --by "..."       # only what changed
+python3 docs/site-pages/save-page.py ... --type header --row ID --updated "..." --prev MD5 --by "..."           # the header (or footer)
 ```
 
 `--from` takes the draft production has, built by the generator as it was (check out the generator from the commit that saved it, run it,

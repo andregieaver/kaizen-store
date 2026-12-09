@@ -6,6 +6,7 @@
 #     python3 save-page.py PAGE.json OUTDIR --row ID --updated "2026-11-07 11:01:07.797555+00" --prev MD5 --by "Claude: what this is"
 #   Only what changed since the draft production has (one small step; OLD.json is that draft, built by the generator as it was):
 #     python3 save-page.py PAGE.json OUTDIR --row ID --updated "..." --prev MD5 --from OLD.json --by "Claude: what this is"
+#   A header or a footer (type header or footer, its row named): add --type header (or footer) to either of the above.
 #   A new page (unpublished, no row with its address yet):
 #     python3 save-page.py PAGE.json OUTDIR --new --by "Claude: what this is"
 #
@@ -25,9 +26,11 @@ ap.add_argument("--row"); ap.add_argument("--updated"); ap.add_argument("--prev"
 ap.add_argument("--by", required=True)
 ap.add_argument("--platform", action="store_true", help="the row is one of Kaizena Flow's platform pages (store_id null, such as the theme store's role pages); needs --row")
 ap.add_argument("--from", dest="old", help="the page as saved last (its md5 is --prev): send only what changed, in one step; needs --row")
+ap.add_argument("--type", default="page", choices=["page", "header", "footer"], help="the row's type: a header or a footer is saved as a page is, audited as the editor does (store.header_saved); needs --row")
 a = ap.parse_args()
 if a.old and not a.row: sys.exit("--from needs --row")
 if a.platform and not a.row: sys.exit("--platform needs --row")
+if a.type != "page" and not a.row: sys.exit("--type header or footer needs --row")
 if a.new == bool(a.row): sys.exit("give --new, or --row with --updated and --prev")
 if a.row and not (a.updated and a.prev): sys.exit("--row needs --updated and --prev (read them from production just before)")
 
@@ -51,6 +54,7 @@ def md5(obj):
 rows = full["rows"]
 tr = (full.get("translations") or {}).get("nb-NO") or {}
 others = {k: v for k, v in full.items() if k not in ("rows", "translations")}
+if "translations" in full and not tr: others["translations"] = full["translations"]  # a page with no words to translate (a header) keeps its empty list
 assert set((full.get("translations") or {}).keys()) <= {"nb-NO"}, "only nb-NO translations are handled"
 
 # The draft grows step by step: the frame and the first rows, more rows, then the Norwegian in pieces.
@@ -77,7 +81,7 @@ assert md5(state) == FINAL, "the steps do not add up to the page"
 sums = [md5(s) for s in states]
 
 owner = "p.store_id is null" if a.platform else "p.store_id = commerce.house_store()"
-target = f"{owner} and p.type = 'page' and p.slug = '{q(slug)}'" + (f" and p.id = '{a.row}'::uuid" if a.row else "")
+target = f"{owner} and p.type = '{a.type}' and p.slug = '{q(slug)}'" + (f" and p.id = '{a.row}'::uuid" if a.row else "")
 seal = lambda upd: f"""version as (
   insert into commerce.page_versions (store_id, page_id, kind, content, created_by, created_at)
   select u.store_id, u.id, 'saved', u.draft, '{ACCOUNT}'::uuid, clock_timestamp() from {upd} u
@@ -85,7 +89,7 @@ seal = lambda upd: f"""version as (
 ),
 activity as (
   insert into commerce.audit_log (account_id, store_id, action, details, area, acted_by, target_type, target_id)
-  select '{ACCOUNT}'::uuid, u.store_id, '{"platform" if a.platform else "store"}.page_saved',
+  select '{ACCOUNT}'::uuid, u.store_id, '{"platform" if a.platform else "store"}.{a.type}_saved',
     jsonb_build_object('page', u.id, 'slug', '{q(slug)}', 'label', '{q(full.get("title", slug))}', 'by', '{q(a.by)}'),
     'website', 'person', 'page', u.id::text
   from {upd} u
