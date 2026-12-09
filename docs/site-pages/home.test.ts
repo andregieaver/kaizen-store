@@ -102,7 +102,11 @@ const words = (runs: Run[], o: { size?: number; align?: "left" | "center"; phone
     ...o.extra,
   });
 
-/** The main action (5.3): Get Started with Flow, to sign-up. Paper on Ink (the page's CSS), a pill. */
+/**
+ * The main action (5.3): Get Started with Flow, to sign-up. Paper on Ink (the page's CSS), a pill. The white text is the owner's
+ * (8 December, in the builder): the builder's canvas keeps the page's CSS inside `@scope`, where `body .kz-btn` does not match, so
+ * there the button shows the theme's own look and needed it to be read; on the site the page's rule (`!important`) still wins.
+ */
 const getStarted = (align: "left" | "center") => ({
   id: id(),
   type: "dualButton",
@@ -112,6 +116,7 @@ const getStarted = (align: "left" | "center") => ({
   shape: "pill",
   gap: 30,
   align,
+  typography: { text: { color: "#ffffff" } },
   style: margin(28, 0, 0, 12),
   at: { sm: { stack: true, align: "center", style: margin(20, 0, 0, 20) } },
 });

@@ -122,7 +122,9 @@ and its `.kz-on-dark` and `.kz-on-light` rows, as specific as the theme's rules 
 the app previews are dark; the buttons in Paper over the site CSS's ink (`body .kz-btn`, 3.3); the header frosted (Ink at 78 % with a blur);
 the shared footer's brown and sand hidden under `#08090c` with a Seam line; the previews' shadow, grey window dots and Saffron boxes; the
 levels' tab names in Mona Sans; and `--kz-sticky-top` at 7rem, under the header. It is
-drawn on the front page only: the header and footer elsewhere keep their look. Rules: no glow, gradient text or second accent in a
+drawn on the front page only: the header and footer elsewhere keep their look. The builder's canvas keeps the page's CSS inside `@scope`,
+where a rule that starts at `html` or `body` does not match: there the buttons show the site CSS's ink, so the button pairs carry white text
+(the owner's, 8 December), which the page's rule overrides on the site. Rules: no glow, gradient text or second accent in a
 headline; Saffron only where the owner decides. The other pages keep 3.1's sand until the owner wants them to follow.
 
 ## 4. Text styles and the site's CSS classes
