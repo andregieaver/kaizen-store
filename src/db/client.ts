@@ -81,12 +81,24 @@ function create(url: string = serverEnv().DATABASE_URL) {
   // counted too (pool.query calls client.query). Off unless a test or a render asked: the wrapper then passes the call straight through.
   // pool.query waits for a free connection and then calls client.query from whoever released it, which would count the statement in
   // that statement's context, not its caller's: the callback is bound to the caller's context, so the count is the caller's own.
+  // A pooler with every connection taken refuses the connection itself (EMAXCONN), before any statement is sent: waiting and connecting
+  // again is safe for writes as well as reads (incident 47afb06d: about 40 instances started in one second, 5 connections each).
   const pooled: { connect: (...args: unknown[]) => unknown } = pool;
   const connect = pooled.connect;
   pooled.connect = function (this: unknown, ...args: unknown[]) {
     const last = args[args.length - 1];
-    if (typeof last === "function") args[args.length - 1] = AsyncResource.bind(last as (...a: unknown[]) => unknown);
-    return connect.apply(this, args);
+    if (typeof last !== "function") return connectRetrying(() => connect.apply(this, args) as Promise<unknown>);
+    const done = AsyncResource.bind(last as (...a: unknown[]) => unknown);
+    connectRetrying(
+      () =>
+        new Promise<unknown[]>((resolve, reject) => {
+          connect.call(this, (error: unknown, ...rest: unknown[]) => (error ? reject(error) : resolve(rest)));
+        }),
+    ).then(
+      (rest) => done(undefined, ...rest),
+      (error: unknown) => done(error),
+    );
+    return undefined;
   };
   pool.on("connect", (client) => {
     if (counted.has(client)) return;
@@ -183,6 +195,38 @@ export function isTransientDbError(error: unknown): boolean {
     if (typeof message === "string" && /Connection terminated|timeout exceeded when trying to connect|EMAXCONN/i.test(message)) return true;
   }
   return false;
+}
+
+/** Whether the pooler refused a connection because every one of its connections was taken (EMAXCONN, named only in words). */
+export function isPoolerFull(error: unknown): boolean {
+  for (let e = error, depth = 0; e && depth < 5; e = (e as { cause?: unknown }).cause, depth++) {
+    const message = (e as { message?: unknown }).message;
+    if (typeof message === "string" && /EMAXCONN/.test(message)) return true;
+  }
+  return false;
+}
+
+/** Connections asked for in all when the pooler is full: a burst of cold instances clears in a few seconds. */
+const CONNECT_TRIES = 5;
+
+/**
+ * Asks for a connection, and when the pooler is full waits and asks again: 0.25, 0.5, 1 and 2 seconds, each spread by up to half so one
+ * burst's instances do not all come back together (about 4 to 5.6 seconds in all). Any other error is thrown at once.
+ */
+export async function connectRetrying<T>(ask: () => Promise<T>, pause: (ms: number) => Promise<void> = sleep): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (attempt >= CONNECT_TRIES - 1 || !isPoolerFull(error)) throw error;
+      const base = 250 * 2 ** attempt;
+      await pause(base + Math.floor(Math.random() * (base / 2)));
+    }
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** Runs a read, and once more after a short pause if it failed on a passing error. */
