@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import type { TabsAlign, TabsLook } from "@/lib/page-content";
 
@@ -16,35 +16,109 @@ const TABS: Record<TabsLook, string> = {
   boxed: "-mb-px rounded-t-md border border-transparent px-4 aria-selected:border-border aria-selected:border-b-background aria-selected:bg-background aria-selected:font-semibold",
 };
 const ALIGN: Record<TabsAlign, string> = { start: "justify-start", center: "justify-center", stretch: "[&>*]:flex-1" };
+/** Where the line of a tab that moves on by itself runs: over the chosen tab's own line, or along the foot of its pill. */
+const CYCLE_LINE: Record<TabsLook, string> = {
+  underline: "-bottom-0.5 inset-x-0",
+  pills: "bottom-1 inset-x-4 rounded-full",
+  boxed: "-bottom-px inset-x-0",
+};
+
+const MOTION_WELCOME = "(prefers-reduced-motion: no-preference)";
+const watchMotion = (changed: () => void) => {
+  const query = window.matchMedia(MOTION_WELCOME);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
 
 /**
  * Tabs (D91) as the ARIA pattern has them: the tab list's buttons choose
  * the panel shown, arrow keys move between tabs (Home and End to the
  * ends) and choose as they go. Every panel is in the page, the others
  * hidden, so search engines and the browser read them all.
+ *
+ * With `cycle` (seconds) they move on by themselves: the chosen tab has a
+ * line that fills as its time runs (`kz-tab-cycle` in `globals.css`), and
+ * when it is full the next tab is chosen. The line's animation is the
+ * clock, so pausing is pausing it: while the tabs are off screen, pointed
+ * at or holding the focus. A visitor choosing a tab stops it for good, and
+ * it never starts for visitors who prefer less motion (WCAG 2.2.2).
  */
 export function TabsView({
   titles,
   look,
   align,
+  cycle,
   panels,
 }: {
   titles: ReactNode[];
   look: TabsLook;
   align: TabsAlign;
+  /** Seconds on each tab when they move on by themselves. */
+  cycle?: number;
   /** Each tab's panel, drawn by the server. */
   panels: ReactNode[];
 }) {
   const [chosen, setChosen] = useState(0);
   const id = useId();
+  const root = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Off on the server and until the browser says motion is welcome, so the server's drawing and the first render agree; off
+  // again at once if the visitor asks for less motion while the page is open.
+  const welcome = useSyncExternalStore(watchMotion, () => window.matchMedia(MOTION_WELCOME).matches, () => false);
+  const [stopped, setStopped] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const plays = cycle !== undefined && welcome && !stopped && titles.length > 1;
+
+  useEffect(() => {
+    if (cycle === undefined || titles.length < 2) return;
+    const element = root.current;
+    if (!element || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver((entries) => setSeen(entries.some((entry) => entry.isIntersecting)), { threshold: 0.3 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [cycle, titles.length]);
+
+  /** The visitor chose: the tabs stay where they put them. */
+  const pick = (index: number) => {
+    setStopped(true);
+    setChosen(index);
+  };
   const choose = (index: number) => {
     const next = (index + titles.length) % titles.length;
-    setChosen(next);
+    pick(next);
     tabs.current[next]?.focus();
   };
+  const paused = !seen || held || focused;
+  // Tabs that move on by themselves keep every panel in one cell, the others unseen (visibility hides them from the tab order and
+  // from screen readers as `hidden` does): the block is as tall as its tallest panel, so the page under it never jumps as they move.
+  const stacked = cycle !== undefined;
+  const drawn = panels.map((panel, index) => (
+    <div
+      key={index}
+      id={`${id}-panel-${index}`}
+      role="tabpanel"
+      aria-labelledby={`${id}-tab-${index}`}
+      hidden={stacked ? undefined : chosen !== index}
+      tabIndex={0}
+      className={`focus-visible:outline-2 focus-visible:outline-offset-4${stacked ? ` col-start-1 row-start-1${chosen === index ? "" : " invisible"}` : ""}`}
+    >
+      {panel}
+    </div>
+  ));
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      ref={root}
+      className="flex flex-col gap-4"
+      data-tabs-cycle={plays ? "" : undefined}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+      }}
+    >
       <div role="tablist" className={`flex overflow-x-auto ${LISTS[look]} ${ALIGN[align]}`}>
         {titles.map((title, index) => (
           <button
@@ -58,32 +132,31 @@ export function TabsView({
             aria-selected={chosen === index}
             aria-controls={`${id}-panel-${index}`}
             tabIndex={chosen === index ? 0 : -1}
-            onClick={() => setChosen(index)}
+            onClick={() => pick(index)}
             onKeyDown={(event) => {
               const to = { ArrowRight: chosen + 1, ArrowLeft: chosen - 1, Home: 0, End: titles.length - 1 }[event.key];
               if (to === undefined) return;
               event.preventDefault();
               choose(to);
             }}
-            className={`min-h-11 shrink-0 whitespace-nowrap text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 kzb-md-text-base ${TABS[look]}`}
+            className={`relative min-h-11 shrink-0 whitespace-nowrap text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 kzb-md-text-base ${TABS[look]}`}
           >
             {title}
+            {plays && chosen === index && (
+              <span
+                // Keyed by the tab, so each tab's line starts empty.
+                key={`cycle-${index}`}
+                aria-hidden
+                data-tab-cycle=""
+                className={`pointer-events-none absolute h-0.5 origin-left bg-current ${CYCLE_LINE[look]}`}
+                style={{ "--kz-cycle": `${cycle}s`, animationPlayState: paused ? "paused" : "running" } as CSSProperties}
+                onAnimationEnd={() => setChosen((chosen + 1) % titles.length)}
+              />
+            )}
           </button>
         ))}
       </div>
-      {panels.map((panel, index) => (
-        <div
-          key={index}
-          id={`${id}-panel-${index}`}
-          role="tabpanel"
-          aria-labelledby={`${id}-tab-${index}`}
-          hidden={chosen !== index}
-          tabIndex={0}
-          className="focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-          {panel}
-        </div>
-      ))}
+      {stacked ? <div className="grid">{drawn}</div> : drawn}
     </div>
   );
 }

@@ -185,6 +185,14 @@ describe("contrast", () => {
     }
   });
 
+  it("holds text over marbled ink to the water alone: its inks are hairlines, never behind the words", () => {
+    const white = () => heading(2, "White", ink("#ffffff"));
+    const marble = (colors: string[]) => ({ type: "gradient", style: "marble", colors }) as never;
+    expect(pageIssues(page(row([col([white()])], { background: marble(["#111219", "#e8e8ff", "#fde68a"]) })))).toEqual([]);
+    const issues = pageIssues(page(row([col([white()])], { background: marble(["#fde68a", "#111219"]) })));
+    expect(issues[0].message).toMatch(/on its gradient where it is #fde68a/);
+  });
+
   it("holds text over a gradient to each of its colours, under its overlay (PSI ACC-04)", () => {
     const white = () => heading(2, "White", ink("#ffffff"));
     const gradient = (colors: string[], overlay?: { color: string; opacity: number }) => ({ type: "gradient", style: "shift", colors, ...(overlay && { overlay }) }) as never;

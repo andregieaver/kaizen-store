@@ -332,7 +332,7 @@ export const builderEn = {
     addTextTo: "Add rich text to {what}",
     orAddText: "or add rich text",
     textIn: "Text in {name}",
-    inAnswer: "{block} in the answer: edit",
+    inAnswer: "{block} in the panel: edit",
     pressToEdit: "{block}: press to edit",
   },
   /** What the canvas shows for a component with nothing to show yet. */
@@ -652,6 +652,9 @@ export const builderEn = {
     shareHint: "the layout gives {n}; 0 is as wide as what it holds",
     place: "Place",
     placeHint: "lower comes first, where columns are side by side or one under another (within a line)",
+    sticky: "Stays in view while the row scrolls",
+    stickyHint: "It rests under the top of the screen while the other columns scroll past, until the row ends.",
+    stickyStacked: "Only where the columns are side by side: here they are one under another.",
   },
   /** `INLINE_HINT`: what a plain text field takes. */
   inlineHint: 'Inline tags work here: <strong>, <em>, <u>, <mark>, <br> and <span class="name"> (a class your CSS styles).',

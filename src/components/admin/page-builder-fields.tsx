@@ -973,7 +973,10 @@ function RowSizeFields({ row, onChange }: { row: PageRow; onChange: (patch: RowP
   );
 }
 
-/** A column's share of its row and its place among the others, at the size edited (D179); the layout's until set. */
+/**
+ * A column's share of its row and its place among the others, at the size edited (D179); the layout's until set. And whether it
+ * stays in view while its row scrolls past, where the columns are side by side.
+ */
 export function ColumnSizeFields({ column, row, onChange }: { column: PageColumn; row: PageRow; onChange: (patch: ColumnPatch) => void }) {
   const { size } = useSizeEdit();
   // Its share in its own line's layout (D187): a row of one line has the one.
@@ -1010,6 +1013,15 @@ export function ColumnSizeFields({ column, row, onChange }: { column: PageColumn
         muted={inheritedClass(sizeSource(column, size, "order"), size)}
         onChange={(place) => onChange(sizedOrDefault("order", place, 0))}
       />
+      <div className={`flex flex-wrap items-start gap-1 ${inheritedClass(sizeSource(column, size, "sticky"), size)}`}>
+        <Check
+          label={rw.sticky}
+          hint={stackAt(row, size) ? rw.stickyStacked : rw.stickyHint}
+          checked={valueAt(column, "sticky", size) === true}
+          onChange={(on) => onChange(setAt(column, size, { sticky: size === "xl" ? on || undefined : on }))}
+        />
+        <SizeMark part={column} field="sticky" label={rw.sticky} onPatch={back} />
+      </div>
     </div>
   );
 }

@@ -41,6 +41,11 @@ describe("motion.css", () => {
     for (const name of used) expect(declared, `@keyframes ${name}`).toContain(name);
   });
 
+  it("names each keyframes rule once: a second of the same name silently takes the first one's place", () => {
+    const names = [...css.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]);
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+  });
+
   it("puts every effect where 'reduce motion' turns it off, and never animates layout", () => {
     // Everything that moves is inside `prefers-reduced-motion: no-preference`; the ones outside are structure and the no-script rule.
     const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n {2}\}\n/g, "");

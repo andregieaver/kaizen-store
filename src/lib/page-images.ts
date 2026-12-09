@@ -123,7 +123,7 @@ export function withSmallCopies(
       out = { ...out, before: withCopies(out.before), after: withCopies(out.after) };
     }
     if (out.type === "columns") out = mapInnerColumns(out, (inner) => ({ ...inner, background: fill(inner.background), ...layered(inner.backgroundLayers) }));
-    return out.type === "columns" || out.type === "faq" ? mapChildBlocks(out, fillBlock) : out;
+    return out.type === "columns" || out.type === "faq" || out.type === "accordion" || out.type === "tabs" ? mapChildBlocks(out, fillBlock) : out;
   };
   const rows = content.rows.map((row) => ({
     ...row,

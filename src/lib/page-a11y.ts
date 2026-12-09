@@ -267,13 +267,14 @@ type Ink = { color: string; opacity?: number };
  * The colours that can be behind text on a background that is not one colour (PSI ACC-04): each of a solid gradient's colours, and
  * a picture's or video's darkest and lightest (black and white), each under the overlay where there is one. `picture` where the
  * colours are a guess at the extremes rather than the background's own. Null where it cannot be told (a see-through gradient).
+ * Marbled ink is its first colour, the water: the others are hairlines of ink drawn on it, never a field behind text.
  */
-function layered(background: { type: string; colors?: string[]; opacity?: number; overlay?: { color: string; opacity: number } | null }): { colours: string[]; picture: boolean } | null {
+function layered(background: { type: string; style?: string; colors?: string[]; opacity?: number; overlay?: { color: string; opacity: number } | null }): { colours: string[]; picture: boolean } | null {
   const overlay = background.overlay && hex6(background.overlay.color) ? { color: hex6(background.overlay.color) as string, opacity: background.overlay.opacity } : null;
   const under = (colour: string) => (overlay ? blend(overlay.color, overlay.opacity, colour) : colour);
   if (background.type === "gradient") {
     if (background.opacity !== undefined && background.opacity < 100) return null;
-    const stops = (background.colors ?? []).map(hex6);
+    const stops = (background.style === "marble" ? (background.colors ?? []).slice(0, 1) : (background.colors ?? [])).map(hex6);
     if (stops.length === 0 || stops.some((stop) => stop === null)) return null;
     return { colours: [...new Set((stops as string[]).map(under))], picture: false };
   }

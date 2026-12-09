@@ -403,7 +403,7 @@ describe("gradients", () => {
   it("are always what a row's schema accepts, with a background motion", () => {
     let gradient: GradientBackground = defaultGradient();
     gradient = addGradientColor(setGradientGrain(setGradientAngle(gradient, 200), true));
-    for (const style of ["shift", "aurora", "mesh", "conic", "radial"] as const) {
+    for (const style of ["shift", "aurora", "mesh", "conic", "radial", "marble"] as const) {
       const row: PageRow = {
         id: "row-1",
         type: "row",

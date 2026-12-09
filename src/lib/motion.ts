@@ -163,6 +163,7 @@ export const GRADIENT_STYLES = {
   mesh: { label: "Mesh", hint: "Soft spots of colour, still." },
   conic: { label: "Sweep", hint: "Colours turning slowly around the centre." },
   radial: { label: "Radial blur", hint: "Colours spreading softly from a point you place." },
+  marble: { label: "Marbled ink", hint: "Lines of ink stirred into waves on water: the first colour is the water, the others the ink." },
 } as const;
 export type GradientStyle = keyof typeof GRADIENT_STYLES;
 export const GRADIENT_FLOWS = { still: "Still", slow: "Slow", medium: "Medium", fast: "Fast" } as const;

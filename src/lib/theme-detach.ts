@@ -82,8 +82,8 @@ function partsOf(row: PageRow): { where: Where; part: Part; isRow: boolean }[] {
     column.blocks.forEach((block, b) => {
       out.push({ where: { kind: "block", column: c, block: b }, part: block as unknown as Part, isRow: false });
       const children = (block as { items?: { blocks?: PageBlock[] }[] }).items;
-      if (block.type === "faq" && Array.isArray(children)) {
-        // An FAQ's answers' components (D208) are laid under the theme too; numbered across its items.
+      if ((block.type === "faq" || block.type === "accordion" || block.type === "tabs") && Array.isArray(children)) {
+        // A panel's components (an FAQ's answers', a section's, a tab's, D208) are laid under the theme too; numbered across its items.
         let k = 0;
         for (const item of children) for (const child of item.blocks ?? []) out.push({ where: { kind: "child", column: c, block: b, child: k++ }, part: child as unknown as Part, isRow: false });
       }
@@ -103,7 +103,7 @@ function put(row: PageRow, where: Where, part: Part): PageRow {
         if (b !== where.block) return block;
         if (where.kind === "block") {
           const items = (block as { items?: unknown }).items;
-          return { ...(part as unknown as PageBlock), ...(block.type === "faq" && { items }) } as PageBlock;
+          return { ...(part as unknown as PageBlock), ...((block.type === "faq" || block.type === "accordion" || block.type === "tabs") && { items }) } as PageBlock;
         }
         let k = 0;
         const items = ((block as { items?: { blocks?: PageBlock[] }[] }).items ?? []).map((item) => ({

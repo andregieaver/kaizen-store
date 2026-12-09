@@ -352,7 +352,7 @@ export const builderNb: BuilderMessages = {
     addTextTo: "Legg til rik tekst i {what}",
     orAddText: "eller legg til rik tekst",
     textIn: "Tekst i {name}",
-    inAnswer: "{block} i svaret: rediger",
+    inAnswer: "{block} i panelet: rediger",
     pressToEdit: "{block}: trykk for å redigere",
   },
   emptyBlock: {
@@ -659,6 +659,9 @@ export const builderNb: BuilderMessages = {
     shareHint: "oppsettet gir {n}; 0 er like bred som det den inneholder",
     place: "Plass",
     placeHint: "lavere kommer først, der kolonnene står side om side eller under hverandre (innenfor en linje)",
+    sticky: "Blir stående mens raden rulles",
+    stickyHint: "Den blir liggende øverst på skjermen mens de andre kolonnene ruller forbi, til raden slutter.",
+    stickyStacked: "Bare der kolonnene står side om side: her står de under hverandre.",
   },
   inlineHint: 'Innebygde tagger virker her: <strong>, <em>, <u>, <mark>, <br> og <span class="navn"> (en klasse CSS-en din gir stil).',
   link: {

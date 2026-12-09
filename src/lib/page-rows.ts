@@ -1,14 +1,15 @@
 import {
   EMPTY_DOC,
-  FAQ_CHILDREN_MAX,
   LINE_COLUMNS_MAX,
   PRODUCT_PARTS,
   ROW_LAYOUTS,
   ROW_LINES_MAX,
   SITE_PARTS,
   columnLines,
-  isFaqChildType,
+  holdsPanels,
+  isPanelChildType,
   mapChildBlocks,
+  PANEL_CHILDREN_MAX,
   pageParts,
   rowLayouts,
   type BlockType,
@@ -429,9 +430,9 @@ function findBlockOn(rows: PageRow[], blockId: string): (BlockPlace & { block: P
     for (const column of row.columns) {
       const index = column.blocks.findIndex((b) => b.id === blockId);
       if (index >= 0) return { rowId: row.id, columnId: column.id, index, block: column.blocks[index] };
-      // A component in an FAQ's answer (D208): found in its answer, with where it is.
+      // A component in a panel (an FAQ's answer, a section, a tab, D208): found in its panel, with where it is.
       for (const holder of column.blocks) {
-        if (holder.type !== "faq") continue;
+        if (!holdsPanels(holder)) continue;
         for (const item of holder.items) {
           const at = (item.blocks ?? []).findIndex((b) => b.id === blockId);
           if (at >= 0) return { rowId: row.id, columnId: column.id, index: at, block: item.blocks![at], parent: { blockId: holder.id, itemId: item.id } };
@@ -442,14 +443,14 @@ function findBlockOn(rows: PageRow[], blockId: string): (BlockPlace & { block: P
   return null;
 }
 
-/** Where a component in an answer is (D208): the FAQ and its question. */
+/** Where a component in a panel is (D208): the FAQ, accordion or tabs, and its item. */
 export type ChildPlace = { blockId: string; itemId: string };
 
-/** An answer's components changed by `change` (D208); the rows as they are when the FAQ or its question is not found. */
+/** A panel's components changed by `change` (D208); the rows as they are when the holder or its item is not found. */
 function mapChildrenOn(rows: PageRow[], place: ChildPlace, change: (blocks: PageBlock[]) => PageBlock[]): PageRow[] {
   return mapColumnBlocksOn(rows, (block) =>
-    block.id === place.blockId && block.type === "faq"
-      ? {
+    block.id === place.blockId && holdsPanels(block)
+      ? ({
           ...block,
           items: block.items.map((item) => {
             if (item.id !== place.itemId) return item;
@@ -459,7 +460,7 @@ function mapChildrenOn(rows: PageRow[], place: ChildPlace, change: (blocks: Page
             delete rest.blocks;
             return rest;
           }),
-        }
+        } as PageBlock)
       : block,
   );
 }
@@ -468,18 +469,18 @@ function mapColumnBlocksOn(rows: PageRow[], change: (block: PageBlock) => PageBl
   return rows.map((row) => ({ ...row, columns: row.columns.map((column) => ({ ...column, blocks: column.blocks.map(change) })) }));
 }
 
-/** Puts a component in an FAQ's answer at `index` (D208), at most `FAQ_CHILDREN_MAX` and only of the kinds an answer holds. */
+/** Puts a component in a panel at `index` (D208), at most `PANEL_CHILDREN_MAX` and only of the kinds a panel holds. */
 function insertChildOn(rows: PageRow[], place: ChildPlace, block: PageBlock, index: number): PageRow[] {
-  if (!isFaqChildType(block.type)) return rows;
+  if (!isPanelChildType(block.type)) return rows;
   return mapChildrenOn(rows, place, (blocks) => {
-    if (blocks.length >= FAQ_CHILDREN_MAX) return blocks;
+    if (blocks.length >= PANEL_CHILDREN_MAX) return blocks;
     const next = [...blocks];
     next.splice(clamp(index, blocks.length), 0, block);
     return next;
   });
 }
 
-/** Moves a component in its answer to `index` (D208), counted after it has been taken out. */
+/** Moves a component in its panel to `index` (D208), counted after it has been taken out. */
 function moveChildOn(rows: PageRow[], blockId: string, index: number): PageRow[] {
   const place = findBlockOn(rows, blockId);
   if (!place?.parent) return rows;

@@ -72,6 +72,8 @@ export type PartSizeSettings = {
   width?: number;
   /** A column's place in its row. */
   order?: number;
+  /** A column stays in view while its row scrolls past, where the row's columns are side by side. */
+  sticky?: boolean;
   align?: TextAlign;
   maxWidth?: number | null;
   /** A row's content width in pixels, over the theme's (null: the theme's, though a larger size sets one). */
@@ -211,6 +213,7 @@ const sizeSettings = z.object({
   gap: partGap,
   width: columnShare,
   order: columnOrder,
+  sticky: z.boolean().optional(),
   align: textAlign,
   maxWidth: pictureWidth.or(z.null()),
   contentMax: contentMaxWidth.or(z.null()).optional(),

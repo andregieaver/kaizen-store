@@ -160,12 +160,16 @@ import {
   type LoopLayout,
   type LoopSlot,
   type FaqBlock,
-  type FaqChildType,
+  type PanelChildType,
   type FaqItem,
-  FAQ_CHILD_TYPES,
-  FAQ_CHILDREN_MAX,
+  PANEL_CHILD_TYPES,
+  PANEL_CHILDREN_MAX,
+  TABS_CYCLE_DEFAULT,
+  TABS_CYCLE_MAX,
+  TABS_CYCLE_MIN,
+  tabsCycle,
   blockText,
-  isFaqChildType,
+  isPanelChildType,
   type PanelItem,
   type TabsBlock,
   type VideoBlock,
@@ -1203,6 +1207,7 @@ function PanelItemsFields({
   items,
   noun,
   names: asked,
+  editPart,
   onChange,
 }: {
   items: PanelItem[];
@@ -1210,6 +1215,8 @@ function PanelItemsFields({
   noun: "section" | "tab";
   /** What its title and text are called. */
   names?: { title: string; body: string };
+  /** Opens a component's own settings (D208), where the builder can. */
+  editPart?: (blockId: string) => void;
   onChange: (items: PanelItem[]) => void;
 }) {
   const w = useAdminText("blocks").panels;
@@ -1221,13 +1228,20 @@ function PanelItemsFields({
       max={ITEMS_MAX}
       addLabel={noun === "section" ? w.addSection : w.addTab}
       nameOf={(item, index) => item.title.trim() || fillWords(noun === "section" ? w.section : w.tab, { n: index + 1 })}
-      newItem={() => ({ id: newItemId(), title: "", body: EMPTY_DOC })}
+      newItem={(): PanelItem => ({ id: newItemId(), title: "", body: EMPTY_DOC })}
       onChange={onChange}
     >
       {(item, change) => (
         <>
           <TextField label={names.title} markup value={item.title} max={ITEM_TITLE_MAX} onChange={(title) => change({ title })} />
           <RichTextEditor key={item.id} value={item.body} onChange={(body) => change({ body })} label={names.body} />
+          {/* Components under its text, as an answer has them (D208): a tab can show the product, a section a picture. */}
+          <PanelPartsFields
+            blocks={item.blocks ?? []}
+            editPart={editPart}
+            words={{ under: noun === "section" ? w.underSection : w.underTab, noneYet: w.noneYet, full: w.full }}
+            onChange={(blocks) => change({ blocks: blocks.length > 0 ? blocks : undefined })}
+          />
         </>
       )}
     </ItemsEditor>
@@ -1235,11 +1249,11 @@ function PanelItemsFields({
 }
 
 /** An accordion's sections (D91). */
-function AccordionFields({ block, onChange }: BlockEditorProps<AccordionBlock>) {
+function AccordionFields({ block, onChange, context }: BlockEditorProps<AccordionBlock>) {
   const w = useAdminText("blocks").panels;
   return (
     <>
-      <PanelItemsFields items={block.items} noun="section" onChange={(items) => onChange({ items })} />
+      <PanelItemsFields items={block.items} noun="section" editPart={context.editPart} onChange={(items) => onChange({ items })} />
       <p className="text-xs text-muted">{w.sectionLeftOut}</p>
     </>
   );
@@ -1265,12 +1279,22 @@ function AccordionStyleFields({
 }
 
 /** Tabs' titles and texts (D91). */
-function TabsFields({ block, onChange }: BlockEditorProps<TabsBlock>) {
+function TabsFields({ block, onChange, context }: BlockEditorProps<TabsBlock>) {
   const w = useAdminText("blocks").panels;
   return (
     <>
-      <PanelItemsFields items={block.items} noun="tab" onChange={(items) => onChange({ items })} />
+      <PanelItemsFields items={block.items} noun="tab" editPart={context.editPart} onChange={(items) => onChange({ items })} />
       <p className="text-xs text-muted">{w.tabLeftOut}</p>
+      {/* Moving on by itself (`tabsCycle()`): off unless set; a visitor's choice stops it. */}
+      <Check
+        label={w.cycle}
+        hint={w.cycleHint}
+        checked={block.cycle !== undefined}
+        onChange={(on) => onChange({ cycle: on ? TABS_CYCLE_DEFAULT : undefined })}
+      />
+      {block.cycle !== undefined && (
+        <NumberField label={w.cycleEvery} value={block.cycle} min={TABS_CYCLE_MIN} max={TABS_CYCLE_MAX} onChange={(cycle) => onChange({ cycle: tabsCycle(cycle) })} />
+      )}
     </>
   );
 }
@@ -1309,7 +1333,7 @@ function FaqFields({ block, onChange, context }: BlockEditorProps<FaqBlock>) {
           <>
             <TextField label={w.question} markup value={item.title} max={ITEM_TITLE_MAX} onChange={(title) => change({ title })} />
             <RichTextEditor key={item.id} value={item.body} onChange={(body) => change({ body })} label={w.answer} />
-            <AnswerPartsFields blocks={item.blocks ?? []} editPart={context.editPart} onChange={(blocks) => change({ blocks: blocks.length > 0 ? blocks : undefined })} />
+            <PanelPartsFields blocks={item.blocks ?? []} editPart={context.editPart} onChange={(blocks) => change({ blocks: blocks.length > 0 ? blocks : undefined })} />
           </>
         )}
       </ItemsEditor>
@@ -1318,8 +1342,8 @@ function FaqFields({ block, onChange, context }: BlockEditorProps<FaqBlock>) {
   );
 }
 
-/** What each kind of component an answer can hold is called (D208). */
-const ANSWER_PART_NAMES: Record<FaqChildType, string> = {
+/** What each kind of component a panel can hold is called (D208). */
+const PANEL_PART_NAMES: Record<PanelChildType, string> = {
   richText: "Text",
   heading: "Heading",
   image: "Image",
@@ -1330,26 +1354,39 @@ const ANSWER_PART_NAMES: Record<FaqChildType, string> = {
   table: "Table",
   video: "Video",
   socialLinks: "Social links",
+  appPreview: "App preview",
 };
 
 /** A component's few words in the list: its text, else what it is. */
-function answerPartName(block: PageBlock, names: Record<FaqChildType, string> = ANSWER_PART_NAMES): string {
+function panelPartName(block: PageBlock, names: Record<PanelChildType, string> = PANEL_PART_NAMES): string {
   const words =
     block.type === "button" ? inlinePlain(block.label) : block.type === "dualButton" ? [block.first.label, block.second.label].map(inlinePlain).filter(Boolean).join(" · ") : blockText(block);
-  const kind = isFaqChildType(block.type) ? names[block.type] : block.type;
+  const kind = isPanelChildType(block.type) ? names[block.type] : block.type;
   return words.trim() ? `${kind}: ${words.trim().slice(0, 60)}${words.trim().length > 60 ? "…" : ""}` : kind;
 }
 
 /**
- * The components under an answer's text (D208): added from a short list, ordered, taken out, and each opened in its own
- * settings (General, Style, Advanced) as any component on the page is.
+ * The components under a panel's text (an answer's, a section's or a tab's, D208): added from a short list, ordered, taken out,
+ * and each opened in its own settings (General, Style, Advanced) as any component on the page is. `words` names the panel where
+ * it is not an answer.
  */
-function AnswerPartsFields({ blocks, editPart, onChange }: { blocks: PageBlock[]; editPart?: (blockId: string) => void; onChange: (blocks: PageBlock[]) => void }) {
+function PanelPartsFields({
+  blocks,
+  editPart,
+  words,
+  onChange,
+}: {
+  blocks: PageBlock[];
+  editPart?: (blockId: string) => void;
+  words?: { under: string; noneYet: string; full: string };
+  onChange: (blocks: PageBlock[]) => void;
+}) {
   const id = useId();
-  const [kind, setKind] = useState<FaqChildType>("button");
-  const w = useAdminText("blocks").faq;
-  const nameOf = (block: PageBlock) => answerPartName(block, w.parts);
-  const full = blocks.length >= FAQ_CHILDREN_MAX;
+  const [kind, setKind] = useState<PanelChildType>("button");
+  const answer = useAdminText("blocks").faq;
+  const w = { ...answer, ...words };
+  const nameOf = (block: PageBlock) => panelPartName(block, w.parts);
+  const full = blocks.length >= PANEL_CHILDREN_MAX;
   const move = (from: number, to: number) => {
     if (to < 0 || to >= blocks.length) return;
     const next = [...blocks];
@@ -1388,8 +1425,8 @@ function AnswerPartsFields({ blocks, editPart, onChange }: { blocks: PageBlock[]
       <div className="flex flex-wrap items-end gap-2">
         <label htmlFor={`${id}-kind`} className="flex flex-col gap-1 text-xs font-medium">
           {w.component}
-          <select id={`${id}-kind`} value={kind} onChange={(event) => setKind(event.target.value as FaqChildType)} className="min-h-9 rounded-md border border-line bg-card px-2 text-sm font-normal">
-            {FAQ_CHILD_TYPES.map((type) => (
+          <select id={`${id}-kind`} value={kind} onChange={(event) => setKind(event.target.value as PanelChildType)} className="min-h-9 rounded-md border border-line bg-card px-2 text-sm font-normal">
+            {PANEL_CHILD_TYPES.map((type) => (
               <option key={type} value={type}>
                 {w.parts[type]}
               </option>
@@ -1409,7 +1446,7 @@ function AnswerPartsFields({ blocks, editPart, onChange }: { blocks: PageBlock[]
         >
           {w.addPart}
         </button>
-        {full && <span className="text-xs text-muted">{fillWords(w.full, { max: FAQ_CHILDREN_MAX })}</span>}
+        {full && <span className="text-xs text-muted">{fillWords(w.full, { max: PANEL_CHILDREN_MAX })}</span>}
       </div>
       {!editPart && blocks.length > 0 && <p className="text-xs text-muted">{w.elsewhere}</p>}
     </fieldset>

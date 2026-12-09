@@ -21,6 +21,8 @@ export const UploadedVideo = lazyView(dynamic(() => import("../video-view").then
 export const AnimationPlayer = lazyView(dynamic(() => import("../animation-view").then((m) => m.AnimationPlayer)));
 export const EmbeddedVideo = lazyView(dynamic(() => import("../video-view").then((m) => m.EmbeddedVideo)));
 export const BackgroundVideo = lazyView(dynamic(() => import("../background-video").then((m) => m.BackgroundVideo)));
+/** A marbled background's lines (`marble-ink.tsx`): their mathematics loads only on a page that has one. */
+export const MarbleInk = lazyView(dynamic(() => import("../marble-ink").then((m) => m.MarbleInk)));
 export const HtmlFrame = lazyView(dynamic(() => import("../html-frame").then((m) => m.HtmlFrame)));
 export const PageModal = lazyView(dynamic(() => import("../page-modal").then((m) => m.PageModal)));
 export const RecommendedGrid = lazyView(dynamic(() => import("../recommended-grid").then((m) => m.RecommendedGrid)), showChildren);

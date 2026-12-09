@@ -96,24 +96,32 @@ beside *always waits*, the boxes of what waits in a preview).
 | Mist, Stone | `#c5c7d0`, `#8b8e9a` | words; a headline's quieter continuation (`kf-quiet`) | 11.5, 5.9:1 |
 | Indigo | `#a6aeff` | icons, text links, the octopus's dots and pulses | 9.4:1 |
 | Saffron | `#ffc35c` | what waits for the owner's yes, nothing else | 12.2:1 |
-| Washi, Sumi, AI ink | `#ebe6dc`, `#22232b`, `#3a46a3` | the marbled panel only: paper, black ink and indigo ink | |
+| Backdrop | `#252950`, `#15162a`, `#0e0f15` | the window's panel only: a still *Radial blur*, from behind the window's top to its corners | |
 
 **Type.** Headlines are Mona Sans (from `commerce.fonts`, loaded by the typography's `family`), weight 600, set tight (-0.035em for the
-76 px `h1`, -0.025em for the 40 to 56 px `h2`s); words stay Inter. Each headline is one sentence and a quieter continuation in Stone, written
-as `<span class="kf-quiet">` in the heading's text: the two-tone headline replaces the dual heading (5.1) on this page. Headlines and the
-hero are left-aligned; only the last row is centred.
+64 px `h1`, -0.025em for the 48 px `h2`s); words stay Inter. Each headline is short: a sentence and a quieter phrase in Stone, written as
+`<span class="kf-quiet">` in the heading's text (the two-tone headline replaces the dual heading, 5.1, on this page), with what more there
+is to say in the paragraph under it (`kf-under`). Headlines and the hero are left-aligned; only the last row is centred.
 
-**The marbled panel** (`kf-marble`) sits under the hero's window: suminagashi, ink floating on water, drawn as an SVG (rings of Sumi and
-AI ink, bent by `feTurbulence` and `feDisplacementMap`, softened after) and kept in the page's CSS as a `data:image/svg+xml` address
-(`%`, `<`, `>`, `#` and spaces escaped; the CSS may hold no `<`). No picture is uploaded; the generator draws it again on every build.
+**Layout.** The hero is two columns, the headline beside the lead and the main button, so the product's window shows on the first screen.
+The parts are a two-column row whose headline column stays in view (*Stays in view while the row scrolls*) while the eight parts pass beside
+it. The three levels are tabs that move on by themselves, each holding a chat of that level at work. Europe is a raised band of Graphite
+with its four facts side by side, unlike the parts' list.
 
-**Motion.** One sequence when the page opens: the briefing's lines come in one by one and the week's bars grow; the octopus's arms draw
-out once as it comes into view, then one arm pulses every few seconds while it is seen. None of it runs with reduced motion.
+**The window's panel** (`kf-stage`) under the hero: the builder's *Radial blur* gradient, still, its focus behind the window's top (50 %,
+18 %), a faint lift of indigo falling away to ink. No picture and no page CSS: it is the column's background. (The marbled lines were
+tried there on 9 December; the owner found them too much behind the window and asked for a simple radial backdrop.)
+
+**Motion.** All from the builder's own library but the briefing: the headline comes into focus as the page opens (*Blur and rise*), the
+lead follows (*Fade up*, 0.3 s), the briefing's lines come in one by one and the week's bars grow (the page's CSS), and the window settles
+as it comes into view (*Settle with scroll*). The octopus's arms draw out once as it comes into view, then one arm pulses every few seconds
+while it is seen; the levels move on every 7 seconds until a visitor picks one. None of it runs with reduced motion.
 
 The page's own CSS (`content.css`, D100) carries what the builder cannot: the theme's colours turned to Ink (on `html:root[data-store-theme]`
 and its `.kz-on-dark` and `.kz-on-light` rows, as specific as the theme's rules and after them), so the header, the bottom bar, the menu and
 the app previews are dark; the buttons in Paper over the site CSS's ink (`body .kz-btn`, 3.3); the header frosted (Ink at 78 % with a blur);
-the shared footer's brown and sand hidden under `#08090c` with a Seam line; the previews' shadow, grey window dots and Saffron boxes. It is
+the shared footer's brown and sand hidden under `#08090c` with a Seam line; the previews' shadow, grey window dots and Saffron boxes; the
+levels' tab names in Mona Sans; and `--kz-sticky-top` at 7rem, under the header. It is
 drawn on the front page only: the header and footer elsewhere keep their look. Rules: no glow, gradient text or second accent in a
 headline; Saffron only where the owner decides. The other pages keep 3.1's sand until the owner wants them to follow.
 
@@ -399,7 +407,7 @@ The feature pages published on 5 November (Selling Products, Campaigns, Discount
 | Selling Subscriptions | `/selling-subscriptions` | 5 November 2026: subscriptions and subscription boxes as two cards, then three feature rows (customers in charge, billing, the numbers), questions, the main action. Claims from D25, D29, D102 and `analytics.subscription-analytics`; payment retries and subscriptions of downloads or services not claimed The owner applied the two rules (6.0) in the builder and published it; nothing left to change. | draft over the live page, for the owner to publish |
 | Integrations | `/integrations` | 25 November 2026: Canva and Figma (D898); then every available integration (the owner: "make sure the list matches"): eBay, Pipedrive, HubSpot (through Zapier), Instagram, Google reviews; Zapier's, Make's and Slack's words as the admin's; in Norwegian too. 22 cards, guarded by the draft's md5 (D901, D902) | published on the owner's word ("publish it for me"), 25 November 2026 |
 | Christmas Calendar | `/christmas-calendar` | 3 December 2026, D928 (`docs/site-pages/README.md`) | draft, for the owner |
-| Front page | `/` (`home`) | 8 December 2026, the owner: "the choice and use of colours, and the way it represents Kaizena Flow". Made again by `docs/site-pages/home.test.ts` in the front page's ink palette (3.1): the hero with the AI manager's briefing on a marbled panel, the eight parts, the octopus (an animated diagram), the three levels, Europe, the main action; in Norwegian too. No issues, no claims (`docs/site-pages/README.md`) | draft over the live page, for the owner to publish |
+| Front page | `/` (`home`) | 8 December 2026, the owner: "the choice and use of colours, and the way it represents Kaizena Flow". Made again by `docs/site-pages/home.test.ts` in the front page's ink palette and layout (3.1); in Norwegian too. No issues, no claims (`docs/site-pages/README.md`) | draft over the live page, for the owner to publish |
 
 A page for another platform (`move-from-{platform}`) is the same eight-part shape: the hero, the three steps, what is particular to that
 platform (as WordPress's choice), what comes with you, no stress, the free move, its questions, the main action ending on *Compare us to

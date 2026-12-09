@@ -26,6 +26,7 @@ vi.mock("@/components/lazy/blocks", async () => ({
   AnimationPlayer: await pick(() => import("@/components/animation-view"), "AnimationPlayer"),
   EmbeddedVideo: await pick(() => import("@/components/video-view"), "EmbeddedVideo"),
   BackgroundVideo: await pick(() => import("@/components/background-video"), "BackgroundVideo"),
+  MarbleInk: await pick(() => import("@/components/marble-ink"), "MarbleInk"),
   HtmlFrame: await pick(() => import("@/components/html-frame"), "HtmlFrame"),
   PageModal: await pick(() => import("@/components/page-modal"), "PageModal"),
   RecommendedGrid: await pick(() => import("@/components/recommended-grid"), "RecommendedGrid"),

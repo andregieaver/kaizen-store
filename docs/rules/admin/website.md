@@ -659,7 +659,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `ruleBasedPlan()` is the no-AI fallback, and a plan is applied to the editor unsaved (`applyMotionPlan()` keeps the owner's own
   motion). An entrance's `delay` (0–10 s) and `duration` (0.1–5 s, over its speed; D179 phase 3) are milliseconds on it, edited in
   the Motion tab's Timing fold (`AnimationFields`, D631) and drawn as `--fx-delay`/`--fx-duration` (registered as not inherited);
-  a plan never sets a duration.
+  a plan never sets a duration. The `marble` gradient (*Marbled ink*) is lines of ink on water, worked out once in code
+  (`src/lib/marble.ts`, the mathematics of marbling: drops, then a wavy stylus) and drawn as an inline SVG whose colours are
+  the gradient's (`MarbleInk`, `src/components/marble-ink.tsx`, a lazy part of `lazy/blocks`: the server draws it, and only a page
+  with one loads its script; the first colour is the water, the others the inks, and the contrast check holds text to the water
+  alone); its flow is a slow drift, its path data held under `MARBLE_BYTES` (`src/lib/marble.test.ts`).
 
 ## Kaizen's plans on its own pages (D142, `src/lib/plan-offer.ts` pure, `src/server/public-plans.ts`, `PlansView`/`PlansSection`, block `plans`)
 
@@ -1140,20 +1144,39 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `data-mh-ready`, until which a gliding menu grows on each link. Every move reads the hover timing (D206).
   `e2e/menu-hover.spec.ts` holds both.
 
-## Components in an FAQ's answers (D208)
+## Components in panels: an FAQ's answers, accordion sections and tabs (D208)
 
-- **Components in an FAQ's answers (D208)**: an FAQ item is `FaqItem` (`PanelItem` with `blocks`), each answer holding up to
-  `FAQ_CHILDREN_MAX` blocks of `FAQ_CHILD_TYPES`, refused by the schema when global, moving, shown to some visitors only
-  (`visibility.show`) or bound to a field. They are blocks of the page: every reader that walks a page's blocks sees them through
+- **Components in panels (D208)**: an FAQ's, an accordion's and a tabs block's items are `PanelItem` (`FaqItem` is the same type),
+  each holding up to `PANEL_CHILDREN_MAX` blocks of `PANEL_CHILD_TYPES` under its text (`isPanelChildType()`; `holdsPanels()` names
+  the three holders), refused by the schema when global, moving, shown to some visitors only (`visibility.show`) or bound to a
+  field. They are blocks of the page: every reader that walks a page's blocks sees them through
   `withChildren()`/`childBlocks()` (`pageParts()`, `pageBlocks()`, the part stylesheet, ids, the a11y checker, pictures,
   templates' `editPart()` and `partBlocks()`, saved parts, global parts' `kids()`, `themedRows()`) and every writer through
   `mapChildBlocks()`; a new reader of a column's blocks that cares about each component does the same. The builder's `findBlock()`
   finds them (with `parent`), so `patchBlock()`, `removeBlock()`, `duplicateBlock()` and the settings panels work on them as on
-  any block (no Motion, Display, Save as or global there); `insertChild()`/`moveChild()` add and order them, and `copyBlock()`
-  gives them new ids. They are drawn by `PageBlockView`'s `renderChildren` (the site's `answerParts()` in `page-article.tsx` with
-  their boxes and fonts, the canvas's `AnswerParts`, which opens each one's settings), translated as `block.{id}.…` with "Answer
-  n:" labels, and their words (text and headings) go into the FAQPage data, which leaves out an answer with none.
-  `src/lib/faq-children.test.ts` and `e2e/faq-children.spec.ts` hold it.
+  any block (no Motion, Display, Save as or global there); `insertChild()`/`moveChild()` add and order them (`PanelPartsFields`
+  under each item's text), and `copyBlock()` gives them new ids. They are drawn by `PageBlockView`'s `renderChildren` (the site's
+  `answerParts()` in `page-article.tsx` with their boxes and fonts, the canvas's `AnswerParts`, which opens each one's settings)
+  inside `PanelParts` (`kz-panel-parts`), translated as `block.{id}.…` with "Answer n:", "Section n:" or "Tab n:" labels
+  (`withPanelParts()`), and an FAQ's words (text and headings) go into the FAQPage data, which leaves out an answer with none.
+  `src/lib/faq-children.test.ts`, `src/lib/panel-children.test.ts` and `e2e/faq-children.spec.ts` hold it.
+
+## Tabs that move on by themselves (`TabsBlock.cycle`, `src/components/tabs-view.tsx`)
+
+- A tabs block may move on to the next tab by itself every `cycle` seconds (`tabsCycle()` holds it to `TABS_CYCLE_MIN` to
+  `TABS_CYCLE_MAX`, 3 to 20; the editor offers `TABS_CYCLE_DEFAULT`, 6). A thin line under the chosen tab fills over that time
+  (`data-tab-cycle`, CSS alone) and moves on when it ends. It never runs with reduced motion, waits while the tabs are out of view
+  and while the pointer or focus is on them (WCAG 2.2.2), and stops for good once a visitor picks a tab. The server draws no cycle
+  (the first tab, as without it). Its panels share one grid cell, the others unseen (`invisible`, out of the tab order and the
+  accessibility tree as `hidden` is), so the block keeps its tallest panel's height and the page never jumps as it moves on. `src/lib/panel-children.test.ts` holds the limits and the server's markup.
+
+## A column that stays in view (`PartSizeSettings.sticky`, `rowGridStyle()`)
+
+- A column may stay in view while the rest of its row scrolls past (`sticky`, per screen size like any size setting; the Size
+  tab's *Stays in view while the row scrolls*). `rowGridStyle()` draws it as `position: sticky` under the header
+  (`var(--kz-sticky-top, 6rem)`) with `align-self: start`, and only where the row's columns sit side by side: a stacked row
+  draws no sticky column, whatever is set. Rows clip with `overflow: clip`, which keeps sticky working.
+  `src/lib/sticky-column.test.ts` holds it.
 
 ## Gallery (D209, `src/lib/gallery.ts`, `src/components/gallery-view.tsx`, `src/components/gallery-lightbox.tsx`)
 

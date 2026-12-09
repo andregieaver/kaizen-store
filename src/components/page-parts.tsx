@@ -24,7 +24,7 @@ import { summarize } from "@/lib/seo";
 import { boxFamilies } from "@/lib/typography";
 
 import { BlockLink } from "./block-link";
-import { BackgroundVideo } from "./lazy/blocks";
+import { BackgroundVideo, MarbleInk } from "./lazy/blocks";
 
 /**
  * How a page's rows, columns and blocks are drawn with their settings (D47,
@@ -262,6 +262,7 @@ export function GradientLayer({
                 <span data-fx-blob="3" />
               </>
             )}
+            {gradient.style === "marble" && <MarbleInk inks={gradient.colors.filter((c) => HEX.test(c)).length - 1} />}
           </div>
         </div>
         {gradient.grain && <div data-fx-grain="" />}

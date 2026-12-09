@@ -23,6 +23,7 @@ import {
   type PageBlock,
   type SeparatorBlock,
   type TabsBlock,
+  tabsCycle,
   type VideoBlock,
   type TestimonialsBlock,
   testimonialShows,
@@ -142,9 +143,9 @@ export function PageBlockView({
     case "dualButton":
       return <DualButton block={block} plain={preview} />;
     case "accordion":
-      return <Accordion block={block} />;
+      return <Accordion block={block} renderChildren={renderChildren ?? siteChildren} />;
     case "tabs":
-      return <Tabs block={block} />;
+      return <Tabs block={block} renderChildren={renderChildren ?? siteChildren} />;
     case "faq":
       return <Faq block={block} renderChildren={renderChildren ?? siteChildren} />;
     case "video":
@@ -404,8 +405,8 @@ function SideButton({ which, side, block, plain = false }: { which: "first" | "s
  * opens without script and the browser's find opens the one holding what
  * was searched for; sections sharing a `name` close each other.
  */
-function Accordion({ block }: { block: AccordionBlock }) {
-  return <DetailsList block={block} items={block.items.filter((item) => item.title.trim() !== "")} />;
+function Accordion({ block, renderChildren }: { block: AccordionBlock; renderChildren: ChildRenderer }) {
+  return <DetailsList block={block} items={block.items.filter((item) => item.title.trim() !== "")} renderChildren={renderChildren} />;
 }
 
 /**
@@ -427,10 +428,10 @@ function Faq({ block, renderChildren }: { block: FaqBlock; renderChildren: Child
   );
 }
 
-/** How the components in an answer are drawn (D208): the site's own drawing, or the canvas's, which can choose them. */
+/** How the components in a panel are drawn (an answer's, a section's, a tab's, D208): the site's own drawing, or the canvas's, which can choose them. */
 export type ChildRenderer = (blocks: PageBlock[]) => ReactNode;
 
-/** An answer's components as the site draws a column's, each in its box (its id, classes and part styles), one under another. */
+/** A panel's components as the site draws a column's, each in its box (its id, classes and part styles), one under another. */
 const siteChildren: ChildRenderer = (blocks) =>
   blocks.filter(blockHasContent).map((child) => {
     const b = blockBox(child, "site");
@@ -471,10 +472,8 @@ function DetailsList({ block, items, renderChildren }: { block: AccordionBlock |
           </summary>
           <div className="pb-4">
             {!richTextIsEmpty(item.body) && <RichText doc={item.body} />}
-            {/* An answer's components (D208), under its text. */}
-            {renderChildren && "blocks" in item && item.blocks && item.blocks.length > 0 && (
-              <div className="kz-answer-parts mt-3 flex flex-col gap-3">{renderChildren(item.blocks)}</div>
-            )}
+            {/* A panel's components (D208), under its text. */}
+            {renderChildren && item.blocks && item.blocks.length > 0 && <PanelParts kind={block.type} blocks={item.blocks} renderChildren={renderChildren} />}
           </div>
         </details>
       ))}
@@ -482,16 +481,28 @@ function DetailsList({ block, items, renderChildren }: { block: AccordionBlock |
   );
 }
 
-/** Tabs (D91): the tab list chooses the panel (`TabsView`); the panels are drawn here, all in the page. */
-function Tabs({ block }: { block: TabsBlock }) {
+/** A panel's components under its text (D208); an answer's keep their own class too. */
+function PanelParts({ kind, blocks, renderChildren }: { kind: "faq" | "accordion" | "tabs"; blocks: PageBlock[]; renderChildren: ChildRenderer }) {
+  return <div className={`kz-panel-parts${kind === "faq" ? " kz-answer-parts" : ""} ${kind === "tabs" ? "" : "mt-3 "}flex flex-col gap-3`}>{renderChildren(blocks)}</div>;
+}
+
+/**
+ * Tabs (D91): the tab list chooses the panel (`TabsView`), and moves on by itself when `cycle` is set; the panels are drawn here,
+ * all in the page, each its text and the components under it (D208).
+ */
+function Tabs({ block, renderChildren }: { block: TabsBlock; renderChildren: ChildRenderer }) {
   const items = block.items.filter((item) => item.title.trim() !== "");
   return (
     <TabsView
       titles={items.map((item) => <Inline key={item.id} text={item.title} />)}
       look={block.look ?? "underline"}
       align={block.tabsAlign ?? "start"}
+      cycle={block.cycle === undefined ? undefined : tabsCycle(block.cycle)}
       panels={items.map((item) => (
-        <RichText key={item.id} doc={item.body} />
+        <div key={item.id} className="flex flex-col gap-4">
+          {!richTextIsEmpty(item.body) && <RichText doc={item.body} />}
+          {item.blocks && item.blocks.length > 0 && <PanelParts kind="tabs" blocks={item.blocks} renderChildren={renderChildren} />}
+        </div>
       ))}
     />
   );

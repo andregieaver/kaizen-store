@@ -3418,8 +3418,9 @@ function BlockItem({
 }
 
 /**
- * An FAQ's answers' components on the canvas (D208): drawn as the site draws them, each opening its own settings when pressed
- * (the FAQ's open with a double press outside them). They are added, ordered and taken out in the FAQ's General tab.
+ * A panel's components on the canvas (an FAQ's answers', a section's, a tab's, D208): drawn as the site draws them, each opening
+ * its own settings when pressed (the holder's open with a double press outside them). They are added, ordered and taken out in
+ * the holder's General tab.
  */
 function AnswerParts({ blocks, actions }: { blocks: PageBlock[]; actions: Actions }) {
   const w = useAdminText("builder");

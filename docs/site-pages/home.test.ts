@@ -64,10 +64,6 @@ const STONE = "#8b8e9a";
 const INDIGO = "#a6aeff";
 /** The owner's own: what waits for their yes. Never a link, never a heading. */
 const SAFFRON = "#ffc35c";
-/** The floating ink's paper and its two inks: sumi, and the owner's indigo as an ink. Only in the hero's panel. */
-const WASHI = "#ebe6dc";
-const SUMI = "#22232b";
-const AI_INK = "#3a46a3";
 /** The headlines' family (installed for the platform, D59); words stay in the theme's Inter. */
 const DISPLAY = "Mona Sans";
 
@@ -130,74 +126,58 @@ const textLink = (text: string, href: string, align: "left" | "center") =>
   });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 1. The hero: what Flow is, in one sentence and its quieter half, left-aligned and as large as the page allows; then the AI manager at
-// work, its window on the panel of floating ink (`.kf-marble`, the page's CSS).
-// The briefing's lines are things Flow does today: the support desk's AI answers (D216), repeating Work invoices (E3, docs/extensions.md 13),
-// a won deal starting a project (docs/projects.md P8.3b), and the two that always wait for the owner's yes: a refund and an email to the whole
-// list (NEVER_AUTOMATIC, src/lib/autopilot-autonomy.ts, D309). The figures are an illustration, as an app preview's always are (D916).
+// 1. The hero: what Flow is, a sentence and its quieter half, beside the lead and the way in, so the product's window shows on the first
+// screen. Its one moment: the headline comes into focus as the page opens (the builder's *Blur and rise*, CSS alone on the first row),
+// the lead follows, and then the window's briefing arrives line by line (the page's CSS).
 const hero = () => ({
   id: id(),
   type: "row",
-  layout: "1",
-  moreLines: ["2"],
-  gap: 40,
+  layout: "2",
+  align: "bottom",
+  gap: 64,
   contentMax: 1200,
-  style: pad(128, 24, 48),
+  style: pad(104, 24, 48),
   background: { type: "color", color: INK },
-  at: { sm: { gap: 24, contentMax: 440, style: pad(104, 20, 36) } },
+  at: { md: { gap: 32 }, sm: { gap: 24, contentMax: 440, style: pad(96, 20, 32) } },
   columns: [
     {
       id: id(),
-      style: pad(0, 0, 8),
+      width: 60,
       blocks: [
-        heading(1, L(`One platform for your whole business. ${quiet("And an AI manager to run it.")}`, `Én plattform for hele virksomheten. ${quiet("Og en KI-sjef som driver den.")}`), 76, {
+        heading(1, L(`One platform for your whole business. ${quiet("And an AI manager to run it.")}`, `Én plattform for hele virksomheten. ${quiet("Og en KI-sjef som driver den.")}`), 64, {
           phone: 40,
-          extra: { className: "kf-h1" },
+          extra: { className: "kf-h1", motion: { enter: { effect: "blur-up", speed: "slow", trigger: "load" } } },
         }),
       ],
     },
     {
       id: id(),
-      width: 58,
+      width: 40,
+      motion: { enter: { effect: "fade-up", trigger: "load", delay: 300 } },
       blocks: [
         words(
           [
             { text: L("Sell online, answer customers, send invoices and win deals in one place.", "Selg på nett, svar kundene, send fakturaer og vinn avtaler på ett sted."), bold: true },
             { text: L(" Your AI manager works across all of it, and asks before anything that matters.", " KI-sjefen din jobber på tvers av alt sammen, og spør før alt som betyr noe.") },
           ],
-          { size: 20, phone: 18 },
+          { size: 18, phone: 17 },
         ),
         getStarted("left"),
-        textLink(L("See what Flow does", "Se hva Flow gjør"), "#what-flow-does", "left"),
-      ],
-    },
-    {
-      id: id(),
-      width: 42,
-      blocks: [
-        {
-          id: id(),
-          type: "iconList",
-          // Data in eu-west-1, Dublin (CLAUDE.md, Supabase and Vercel's dub1); the free move (*Move your store*).
-          items: [
-            { id: id(), icon: "shieldCheck", text: L("Your data stays in the EU", "Dataene dine blir i EU"), href: "" },
-            { id: id(), icon: "rotateCcw", text: L("We move your store for free", "Vi flytter nettbutikken din gratis"), href: "" },
-          ],
-          layout: "column",
-          iconSize: "md",
-          iconColor: INDIGO,
-          gap: 14,
-          className: "kf-trust",
-          style: margin(6, 0, 0, 0),
-          typography: { text: { color: STONE, size: px(15), weight: 500 } },
-          at: { sm: { style: margin(8, 0, 0, 0) } },
-        },
       ],
     },
   ],
 });
 
-/** The panel of floating ink and the window on it. */
+// The briefing's lines are things Flow does today: the support desk's AI answers (D216), repeating Work invoices (E3, docs/extensions.md 13),
+// a won deal starting a project (docs/projects.md P8.3b), and the two that always wait for the owner's yes: a refund and an email to the whole
+// list (NEVER_AUTOMATIC, src/lib/autopilot-autonomy.ts, D309). The figures are an illustration, as an app preview's always are (D916).
+/**
+ * The window's backdrop (the builder's *Radial blur*, still): a faint lift of the AI manager's indigo behind the window's top, falling away
+ * to the page's ink at the panel's corners. Simple, and never a glow. (The owner, 9 December: the marbled lines were too much behind it.)
+ */
+const BACKDROP = { type: "gradient", style: "radial", colors: ["#252950", "#15162a", "#0e0f15"], focus: { x: 50, y: 18 }, flow: "still" };
+
+/** The product's window on its backdrop; it settles into place as it comes into view (the builder's *Settle with scroll*). */
 const stage = () => ({
   id: id(),
   type: "row",
@@ -209,10 +189,12 @@ const stage = () => ({
   columns: [
     {
       id: id(),
-      className: "kf-marble",
+      className: "kf-stage",
       radius: 20,
-      style: pad(88, 128, 88),
-      at: { md: { style: pad(56, 48, 56) }, sm: { style: pad(28, 14, 28) } },
+      border: { style: "solid", color: SEAM, width: { top: 1, left: 1, right: 1, bottom: 1 } },
+      background: BACKDROP,
+      style: pad(72, 120, 80),
+      at: { md: { style: pad(48, 40, 56) }, sm: { style: pad(24, 12, 24) } },
       blocks: [
         {
           id: id(),
@@ -270,6 +252,7 @@ const stage = () => ({
           ),
           radius: 14,
           typography: { text: { color: PAPER } },
+          motion: { scroll: { effect: "scale-down", intensity: "subtle" } },
         },
       ],
     },
@@ -346,50 +329,54 @@ const named = (icon: string, text: string, description?: string) => ({
   typography: { text: { color: PAPER, size: px(19), weight: 600 }, body: { color: MIST, size: px(16), weight: 400 } },
 });
 
-const partColumn = (p: Part) => ({
-  id: id(),
-  // A hairline over each part, not a card: they are one list, eight items long.
-  border: { style: "solid", color: SEAM, width: { top: 1, left: 0, right: 0, bottom: 0 } },
-  style: pad(24, 0, 12),
-  blocks: [
-    named(p.icon, p.name),
-    words([{ text: p.line }], { size: 16, extra: { style: margin(-6, 0, 0, 0) } }),
-    ...(p.href && p.link
-      ? [rich([para({ text: p.link, href: p.href })], { className: "kf-link", typography: { text: { color: INDIGO, size: px(15), weight: 500 } }, style: margin(-8, 0, 0, 0) })]
-      : []),
-  ],
-});
+/** A part in the list: its name with a hairline over it (none over the first), its line, and a link where its page is live. */
+const partBlocks = (p: Part, first: boolean) => [
+  {
+    ...named(p.icon, p.name),
+    border: { style: "solid", color: SEAM, width: { top: first ? 0 : 1, left: 0, right: 0, bottom: 0 } },
+    style: pad(first ? 0 : 28, 0, 0),
+  },
+  words([{ text: p.line }], { size: 16, extra: { style: margin(-6, 0, 0, 0) } }),
+  ...(p.href && p.link
+    ? [rich([para({ text: p.link, href: p.href })], { className: "kf-link", typography: { text: { color: INDIGO, size: px(15), weight: 500 } }, style: margin(-8, 0, 0, 0) })]
+    : []),
+];
 
-/** A section's headline: the sentence and its quieter half, kept to a readable width. */
+/** A section's headline: the sentence and its quieter half, short. */
 const headline = (text: string, o: { align?: "left" | "center"; size?: number } = {}) =>
-  heading(2, text, o.size ?? 44, { phone: 30, align: o.align, extra: { className: "kf-h2" } });
+  heading(2, text, o.size ?? 48, { phone: 32, align: o.align, extra: { className: "kf-h2" } });
 
+/** The paragraph under a headline. */
+const under = (runs: Run[]) => words(runs, { size: 18, phone: 17, extra: { className: "kf-two kf-under", style: margin(4, 0, 0, 0) } });
+
+// The headline stays in view (the builder's *Stays in view while the row scrolls*) while the eight parts pass beside it.
 const parts = () => ({
   id: id(),
   type: "row",
   htmlId: "what-flow-does",
-  layout: "1",
-  moreLines: ["4", "4"],
-  gap: 40,
+  layout: "2",
+  gap: 96,
   contentMax: 1200,
-  style: pad(120, 24, 120),
+  style: pad(112, 24, 120),
   background: { type: "color", color: INK },
-  at: { sm: { gap: 28, contentMax: 440, style: pad(72, 20, 72) } },
+  at: { md: { gap: 48 }, sm: { gap: 36, contentMax: 440, style: pad(72, 20, 72) } },
   columns: [
     {
       id: id(),
-      style: pad(0, 0, 32),
+      width: 42,
+      sticky: true,
       blocks: [
+        headline(L(`Everything your business runs on. ${quiet("One part at a time.")}`, `Alt virksomheten din går på. ${quiet("Én del om gangen.")}`)),
         // Standalone sign-up (STANDALONE_SIGNUP_OPEN, D748 E7) and Add to your account, one press to start a trial (docs/extensions.md 7).
-        headline(
-          L(
-            `Everything your business runs on, in one place. ${quiet("Start with the part you need. Each one works on its own, and you add the next with one press when you're ready.")}`,
-            `Alt virksomheten din går på, samlet på ett sted. ${quiet("Start med den delen du trenger. Hver del fungerer alene, og du legger til den neste med ett trykk når du er klar.")}`,
-          ),
-        ),
+        under([
+          { text: L("Start with the part you need.", "Start med den delen du trenger."), bold: true },
+          {
+            text: L(" Each one works on its own, and you add the next with one press when you're ready.", " Hver del fungerer alene, og du legger til den neste med ett trykk når du er klar."),
+          },
+        ]),
       ],
     },
-    ...PARTS().map(partColumn),
+    { id: id(), width: 58, style: pad(8, 0, 0), blocks: PARTS().flatMap((p, i) => partBlocks(p, i === 0)) },
   ],
 });
 
@@ -526,12 +513,11 @@ const octopus = () => ({
     {
       id: id(),
       blocks: [
-        headline(
-          L(
-            `Each part you add makes the others smarter. ${quiet("Flow is built like an octopus: every arm works on its own, and they think together. Your AI manager reaches every arm you have, and only those.")}`,
-            `Hver del du legger til, gjør de andre smartere. ${quiet("Flow er bygget som en blekksprut: hver arm fungerer alene, og de tenker sammen. KI-sjefen din når alle armene du har, og bare dem.")}`,
-          ),
-        ),
+        headline(L(`Each part makes the others smarter. ${quiet("Like an octopus.")}`, `Hver del gjør de andre smartere. ${quiet("Som en blekksprut.")}`)),
+        under([
+          { text: L("Every arm works on its own, and they think together.", "Hver arm fungerer alene, og de tenker sammen."), bold: true },
+          { text: L(" Your AI manager reaches every arm you have, and only those.", " KI-sjefen din når alle armene du har, og bare dem.") },
+        ]),
       ],
     },
     {
@@ -558,89 +544,104 @@ const octopus = () => ({
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // 4. How far the AI manager goes: the three levels (LEVEL_WORDS, src/lib/autopilot-autonomy.ts, D309), area by area (AUTONOMY_AREAS), and
-// what always waits (NEVER_AUTOMATIC), in the words of the Store Manager page (store-manager.test.ts). The chat is an illustration of asking
-// for a sale (D114 to D116, campaigns prepared and started on the owner's yes).
-const LEVELS = () => [
+// what always waits (NEVER_AUTOMATIC), in the words of the Store Manager page (store-manager.test.ts). Each level is a tab holding a chat
+// that shows it at work (the tabs hold components, D208), and the tabs move on by themselves until a visitor picks one. The chats are
+// illustrations, each of something the AI manager does at that level: a sale prepared and started on the owner's yes (D114 to D116),
+// product texts written from each product's facts and saved as drafts (write_product_texts, D308), and a sale started within the deepest
+// discount the owner allows (create_campaign within the limits, D309).
+type Message = { text: string; mine: boolean };
+const LEVELS = (): { title: string; line: string; messages: Message[]; alt: string }[] => [
   {
-    icon: "circleHelp",
-    text: L("Ask me first", "Spør meg først"),
-    description: L("Every change waits for your yes. A card shows exactly what it will do.", "Hver endring venter på ditt ja. Et kort viser nøyaktig hva den vil gjøre."),
+    title: L("Ask me first", "Spør meg først"),
+    line: L("Every change waits for your yes. A card shows exactly what it will do.", "Hver endring venter på ditt ja. Et kort viser nøyaktig hva den vil gjøre."),
+    messages: [
+      { text: L("Put the winter coats on sale from Friday.", "Sett vinterjakkene på salg fra fredag."), mine: true },
+      { text: L("I've prepared a sale on the 14 winter coats, Friday to Sunday. Shall I start it?", "Jeg har gjort klar et salg på de 14 vinterjakkene, fredag til søndag. Skal jeg starte det?"), mine: false },
+      { text: L("Yes, go ahead.", "Ja, sett i gang."), mine: true },
+    ],
+    alt: L(
+      "The owner asks for a sale on winter coats; the AI manager prepares it and asks before starting it.",
+      "Eieren ber om et salg på vinterjakker, og KI-sjefen gjør det klart og spør før den starter det.",
+    ),
   },
   {
-    icon: "messageCircle",
-    text: L("Do it and tell me", "Gjør det og si fra"),
-    description: L("It makes the change and tells you what it did.", "Den gjør endringen og forteller deg hva den gjorde."),
+    title: L("Do it and tell me", "Gjør det og si fra"),
+    line: L("It makes the change and tells you what it did, so you can look whenever it suits you.", "Den gjør endringen og forteller deg hva den gjorde, så du kan se når det passer deg."),
+    messages: [
+      { text: L("Write texts for the new scarves.", "Skriv tekster til de nye skjerfene."), mine: true },
+      {
+        text: L(
+          "Done. I wrote texts for the 6 new scarves from each one's own facts, and saved them as drafts for you to look at.",
+          "Gjort. Jeg skrev tekster til de 6 nye skjerfene ut fra hvert skjerfs egne fakta, og lagret dem som utkast du kan se på.",
+        ),
+        mine: false,
+      },
+    ],
+    alt: L(
+      "The owner asks for product texts; the AI manager writes them and says they are saved as drafts.",
+      "Eieren ber om produkttekster, og KI-sjefen skriver dem og sier fra at de er lagret som utkast.",
+    ),
   },
-  { icon: "zap", text: L("Just do it", "Bare gjør det"), description: L("It gets on with it, within the limits you set.", "Den setter i gang, innenfor grensene du har satt.") },
+  {
+    title: L("Just do it", "Bare gjør det"),
+    line: L(
+      "It gets on with it, within the limits you set: the deepest discount, the largest price change and how many emails a week.",
+      "Den setter i gang, innenfor grensene du setter: den største rabatten, den største prisendringen og hvor mange e-poster i uken.",
+    ),
+    messages: [
+      { text: L("Keep things moving while I'm away this week.", "Hold det gående mens jeg er borte denne uken."), mine: true },
+      {
+        text: L(
+          "The scarves are selling slowly, so I've started a 15% weekend sale on them, within your 20% limit. I'll tell you how it went.",
+          "Skjerfene selger sakte, så jeg har startet et helgesalg med 15 % på dem, innenfor grensen din på 20 %. Jeg sier fra hvordan det gikk.",
+        ),
+        mine: false,
+      },
+    ],
+    alt: L(
+      "While the owner is away, the AI manager starts a weekend sale within the owner's discount limit and says it will report back.",
+      "Mens eieren er borte, starter KI-sjefen et helgesalg innenfor eierens rabattgrense og sier at den skal si fra.",
+    ),
+  },
 ];
 
-/** A line of a list with a hairline over it: a level, or a fact about Europe. */
-const lined = (icon: string, text: string, description: string, first: boolean) => ({
-  ...named(icon, text, description),
-  border: { style: "solid", color: SEAM, width: { top: first ? 0 : 1, left: 0, right: 0, bottom: 0 } },
-  style: { ...pad(first ? 4 : 20, 0, 20) },
+/** A level's chat, in a card the tab holds. */
+const chat = (level: ReturnType<typeof LEVELS>[number]) => ({
+  id: id(),
+  type: "appPreview",
+  frame: "card",
+  bar: "",
+  sideTitle: "",
+  side: [],
+  parts: [{ id: id(), kind: "chat", title: L("AI manager", "KI-sjef"), messages: level.messages.map((m) => ({ id: id(), ...m })) }],
+  alt: level.alt,
+  radius: 14,
+  typography: { text: { color: PAPER } },
 });
 
 const inCharge = () => ({
   id: id(),
   type: "row",
   layout: "2",
-  align: "middle",
   gap: 80,
   contentMax: 1200,
   style: pad(120, 24, 120),
   background: { type: "color", color: INK },
-  at: { sm: { gap: 40, contentMax: 440, reverse: true, style: pad(72, 20, 72) } },
+  at: { md: { gap: 48 }, sm: { gap: 32, contentMax: 440, style: pad(72, 20, 72) } },
   columns: [
     {
       id: id(),
-      width: 44,
+      width: 42,
       blocks: [
-        {
-          id: id(),
-          type: "appPreview",
-          frame: "card",
-          bar: "",
-          sideTitle: "",
-          side: [],
-          parts: [
-            {
-              id: id(),
-              kind: "chat",
-              title: L("AI manager", "KI-sjef"),
-              messages: [
-                { id: id(), text: L("Put the winter coats on sale from Friday.", "Sett vinterjakkene på salg fra fredag."), mine: true },
-                {
-                  id: id(),
-                  text: L("I've prepared a sale on the 14 winter coats, Friday to Sunday. Shall I start it?", "Jeg har gjort klar et salg på de 14 vinterjakkene, fredag til søndag. Skal jeg starte det?"),
-                  mine: false,
-                },
-                { id: id(), text: L("Yes, go ahead.", "Ja, sett i gang."), mine: true },
-                { id: id(), text: L("Done. It starts on Friday morning, and I'll tell you how it went.", "Gjort. Det starter fredag morgen, og jeg sier fra hvordan det gikk."), mine: false },
-              ],
-            },
-          ],
-          alt: L(
-            "A conversation with the AI manager: the owner asks for a sale on winter coats, the AI manager prepares it and starts it once the owner says yes.",
-            "En samtale med KI-sjefen: eieren ber om et salg på vinterjakker, og KI-sjefen gjør det klart og starter det når eieren sier ja.",
-          ),
-          radius: 14,
-          typography: { text: { color: PAPER } },
-        },
-      ],
-    },
-    {
-      id: id(),
-      width: 56,
-      blocks: [
-        headline(
-          L(
-            `You decide how much it does. ${quiet("Area by area: products, your website, marketing, messages to customers and money each have their own setting.")}`,
-            `Du bestemmer hvor mye den gjør. ${quiet("Område for område: produkter, nettsiden, markedsføring, meldinger til kunder og penger har hver sin innstilling.")}`,
-          ),
-          { size: 40 },
-        ),
-        ...LEVELS().map((level, i) => ({ ...lined(level.icon, level.text, level.description, i === 0), ...(i === 0 ? { style: { ...pad(4, 0, 20), ...margin(24, 0, 0, 0) } } : {}) })),
+        headline(L(`You decide how much it does. ${quiet("Area by area.")}`, `Du bestemmer hvor mye den gjør. ${quiet("Område for område.")}`)),
+        under([
+          {
+            text: L(
+              "Products, your website, marketing, messages to customers and money each have their own setting.",
+              "Produkter, nettsiden, markedsføring, meldinger til kunder og penger har hver sin innstilling.",
+            ),
+          },
+        ]),
         {
           id: id(),
           type: "richText",
@@ -658,14 +659,30 @@ const inCharge = () => ({
           ),
           // What waits for the owner is marked in the owner's colour (a text block takes no background of its own).
           border: { style: "solid", color: SAFFRON, width: { top: 0, left: 2, right: 0, bottom: 0 } },
-          style: { ...pad(4, 20, 4), ...margin(16, 0, 0, 0) },
+          style: { ...pad(4, 20, 4), ...margin(28, 0, 0, 0) },
           typography: { text: { color: MIST, size: px(16), lineHeight: { unit: "", value: 1.6 } } },
         },
         rich([para({ text: L("Meet the AI manager", "Møt KI-sjefen"), href: "/store-manager" })], {
           className: "kf-link",
           typography: { text: { color: INDIGO, size: px(17), weight: 500 } },
-          style: margin(20, 0, 0, 0),
+          style: margin(24, 0, 0, 0),
         }),
+      ],
+    },
+    {
+      id: id(),
+      width: 58,
+      blocks: [
+        {
+          id: id(),
+          type: "tabs",
+          className: "kf-levels",
+          look: "underline",
+          tabsAlign: "stretch",
+          cycle: 7,
+          items: LEVELS().map((level) => ({ id: id(), title: level.title, body: doc(para({ text: level.line })), blocks: [chat(level)] })),
+          typography: { text: { color: MIST, size: px(17), lineHeight: { unit: "", value: 1.6 } } },
+        },
       ],
     },
   ],
@@ -675,6 +692,7 @@ const inCharge = () => ({
 // 5. Europe: data in Dublin (Supabase eu-west-1 and Vercel dub1, CLAUDE.md), the EU's 27 and Norway in `commerce.countries`, 27 languages of
 // the owner's own words (languages-and-currencies.test.ts: products, pages, menus and articles), VAT with OSS and IOSS figures (D153 to D161),
 // cookie consent (docs/rules/storefront.md, Consent) and the 30-day lowest price before a reduction (`prior_30d_minor`, the Omnibus rule).
+// Drawn unlike the parts: a raised band of Graphite with the four facts side by side.
 const FACTS = () => [
   {
     icon: "globe",
@@ -704,31 +722,36 @@ const FACTS = () => [
 const europe = () => ({
   id: id(),
   type: "row",
-  layout: "2",
-  gap: 80,
+  layout: "1",
+  moreLines: ["4"],
+  gap: 48,
   contentMax: 1200,
-  style: pad(120, 24, 120),
-  background: { type: "color", color: INK },
-  at: { sm: { gap: 32, contentMax: 440, style: pad(72, 20, 72) } },
+  style: pad(104, 24, 112),
+  background: { type: "color", color: GRAPHITE },
+  border: { style: "solid", color: SEAM, width: { top: 1, left: 0, right: 0, bottom: 1 } },
+  at: { md: { gap: 32 }, sm: { gap: 28, contentMax: 440, style: pad(72, 20, 72) } },
   columns: [
     {
       id: id(),
-      width: 46,
       blocks: [
-        headline(
-          L(
-            `Made in Europe, for selling across it. ${quiet("Your data stays in the EU, on servers in Dublin. Flow knows the rules your business runs on, country by country, so you don't have to.")}`,
-            `Laget i Europa, for salg i hele Europa. ${quiet("Dataene dine blir i EU, på servere i Dublin. Flow kjenner reglene virksomheten din må følge, land for land, så du slipper.")}`,
-          ),
-          { size: 40 },
-        ),
+        headline(L(`Made in Europe, ${quiet("for selling across it.")}`, `Laget i Europa, ${quiet("for salg i hele Europa.")}`)),
+        under([
+          { text: L("Your data stays in the EU, on servers in Dublin.", "Dataene dine blir i EU, på servere i Dublin."), bold: true },
+          { text: L(" Flow knows the rules, country by country, so you don't have to.", " Flow kjenner reglene, land for land, så du slipper.") },
+        ]),
       ],
     },
-    {
+    // Side by side, a hairline at each one's left; stacked on a phone, a hairline over each.
+    ...FACTS().map((f) => ({
       id: id(),
-      width: 54,
-      blocks: FACTS().map((f, i) => lined(f.icon, f.name, f.line, i === 0)),
-    },
+      border: { style: "solid", color: SEAM, width: { top: 0, left: 1, right: 0, bottom: 0 } },
+      style: { padding: { top: 4, right: 0, bottom: 4, left: 24 } },
+      at: { sm: { border: { style: "solid", color: SEAM, width: { top: 1, left: 0, right: 0, bottom: 0 } }, style: pad(24, 0, 0) } },
+      blocks: [
+        { ...named(f.icon, f.name), iconSize: "lg", gap: 16, typography: { text: { color: PAPER, size: px(22), weight: 600 } } },
+        words([{ text: f.line }], { size: 16, extra: { style: margin(-6, 0, 0, 0) } }),
+      ],
+    })),
   ],
 });
 
@@ -744,32 +767,24 @@ const end = () => ({
   contentMax: 960,
   style: pad(140, 24, 150),
   background: { type: "color", color: INK },
-  border: { style: "solid", color: SEAM, width: { top: 1, left: 0, right: 0, bottom: 0 } },
   typography: { text: { align: "center" } },
   at: { sm: { contentMax: 440, style: pad(88, 20, 88) } },
   columns: [
     {
       id: id(),
       blocks: [
-        heading(
-          2,
-          L(
-            `Try Flow with your own business. ${quiet("Describe it, and Flow builds the first version for you.")}`,
-            `Prøv Flow med din egen virksomhet. ${quiet("Beskriv den, så bygger Flow den første versjonen for deg.")}`,
-          ),
-          56,
-          { align: "center", phone: 34, extra: { className: "kf-h2 kf-center" } },
-        ),
+        heading(2, L("Try Flow with your own business.", "Prøv Flow med din egen virksomhet."), 64, { align: "center", phone: 38, extra: { className: "kf-h2 kf-center" } }),
         words(
           [
+            { text: L("Describe it, and Flow builds the first version for you.", "Beskriv den, så bygger Flow den første versjonen for deg."), bold: true },
             {
               text: L(
-                "Or pick a theme and make it your own. Moving from another platform? We move your store for free.",
-                "Eller velg et tema og gjør det til ditt eget. Kommer du fra en annen plattform? Vi flytter nettbutikken din gratis.",
+                " Or pick a theme and make it your own. Moving from another platform? We move your store for free.",
+                " Eller velg et tema og gjør det til ditt eget. Kommer du fra en annen plattform? Vi flytter nettbutikken din gratis.",
               ),
             },
           ],
-          { size: 19, phone: 17, align: "center", extra: { style: margin(8, 0, 0, 0) } },
+          { size: 19, phone: 17, align: "center", extra: { className: "kf-two kf-center kf-measure", style: margin(8, 0, 0, 0) } },
         ),
         getStarted("center"),
         textLink(L("Compare us to Shopify and others", "Sammenlign oss med Shopify og andre"), "/compare", "center"),
@@ -777,52 +792,6 @@ const end = () => ({
     },
   ],
 });
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-// The floating ink (suminagashi): rings of ink dropped on water, sumi and indigo by turns, then pulled by a slow current (a turbulence that
-// displaces them). Drawn by the browser from a few hundred bytes, never a picture to load: an SVG in a `data:` address, which the page's CSS
-// may use (src/lib/custom-css.ts), written with its `<` and `#` escaped. The same drawing every time (the seed is fixed).
-type Drop = { x: number; y: number; r: number; p: number; stretch: number };
-const DROPS: Drop[] = [
-  { x: 220, y: 260, r: 560, p: 70, stretch: 1.5 },
-  { x: 960, y: 500, r: 460, p: 58, stretch: 1.4 },
-  { x: 700, y: 110, r: 230, p: 46, stretch: 1.3 },
-];
-/** Two lines in each ring's period (where they start and end, and which ink): a firm one and a thin one. */
-const BANDS: [number, number, number][] = [
-  [0.4, 0.47, 0],
-  [0.69, 0.725, 1],
-];
-export function marbleSvg(): string {
-  const inks = [SUMI, AI_INK];
-  const soft = 0.012;
-  const stop = (offset: number, colour: string) => `<stop offset='${offset.toFixed(3)}' stop-color='${colour}'/>`;
-  const gradients = DROPS.map((d, i) => {
-    const stops = [stop(0, WASHI)];
-    for (const [a, b, k] of BANDS) {
-      const ink = inks[(k + i) % inks.length];
-      stops.push(stop(a - soft, WASHI), stop(a, ink), stop(b, ink), stop(b + soft, WASHI));
-    }
-    stops.push(stop(1, WASHI));
-    return (
-      `<radialGradient id='g${i}' gradientUnits='userSpaceOnUse' cx='${d.x}' cy='${d.y}' r='${d.p}' spreadMethod='repeat' ` +
-      `gradientTransform='translate(${d.x} ${d.y}) scale(${d.stretch} 1) translate(${-d.x} ${-d.y})'>${stops.join("")}</radialGradient>`
-    );
-  }).join("");
-  const shapes = DROPS.map((d, i) => `<ellipse cx='${d.x}' cy='${d.y}' rx='${d.r * d.stretch}' ry='${d.r}' fill='url(#g${i})'/>`).join("");
-  const filter =
-    "<filter id='f' x='-10%' y='-10%' width='120%' height='120%' color-interpolation-filters='sRGB'><feGaussianBlur stdDeviation='.4' result='s'/>" +
-    "<feTurbulence type='fractalNoise' baseFrequency='.0011 .0036' numOctaves='2' seed='5'/>" +
-    // The browser moves each point without smoothing, which leaves a ragged edge: a little blur after makes it ink soaking into paper.
-    "<feDisplacementMap in='s' scale='190' xChannelSelector='R' yChannelSelector='G' result='d'/><feGaussianBlur in='d' stdDeviation='1.6'/></filter>";
-  return (
-    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 720' preserveAspectRatio='xMidYMid slice'><defs>${gradients}${filter}</defs>` +
-    `<g filter='url(#f)'><rect x='-200' y='-200' width='1600' height='1120' fill='${WASHI}'/>${shapes}</g></svg>`
-  );
-}
-/** The drawing as a CSS address: `%` first, then `<`, `>`, `#` and spaces escaped, the single quotes kept (the address is in double quotes). */
-const marbleUrl = () =>
-  `url("data:image/svg+xml,${marbleSvg().replace(/%/g, "%25").replace(/</g, "%3C").replace(/>/g, "%3E").replace(/#/g, "%23").replace(/ /g, "%20")}")`;
 
 // The page's own CSS (D100, `content.css`): drawn on this page only, after the site's. The theme's colours are turned to ink (the app
 // previews, the header, the bottom bar and the menu are drawn in them); the buttons, which the site CSS paints with `!important`, are
@@ -835,23 +804,28 @@ export const PAGE_CSS = [
   `--inverse:${PAPER};--inverse-ink:${INK};--brand:${PAPER};--brand-ink:${INK};color-scheme:dark}`,
   `body{background-color:${INK}}`,
   `body .kz-btn{background-color:${PAPER}!important;--kz-btn-fill:${PAPER}!important;border-color:${PAPER}!important;color:${INK}!important;font-weight:600}`,
-  // The header: Ink, a little see-through over what scrolls under it.
+  // The header: Ink, a little see-through over what scrolls under it; a column that stays in view sits under it.
   `header.site-header .kz-on-light{background:rgba(12,13,18,.78)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:${PAPER}!important}`,
+  `html:root{--kz-sticky-top:7rem}`,
   // The header's button on one line (its Norwegian, *Start nettbutikken din*, broke in two).
   `header.site-header a.bg-foreground{white-space:nowrap}`,
   `footer.site-footer [data-fx-bgroot]{display:none}`,
   `footer.site-footer :is(.kz-on-dark,.kz-on-light){background:#08090c!important;color:${MIST}!important}`,
   `footer.site-footer .kz-on-dark{border-top:1px solid ${SEAM}}`,
-  // The headlines: the quiet half, and a measure each keeps to (centred where the headline is).
-  `.kf-quiet{color:${STONE}}.kf-h1{max-width:1040px}.kf-h2{max-width:880px}.kf-center{margin-inline:auto}`,
+  // The headlines: the quiet half, and a measure each keeps to (centred where the headline is); the paragraph under one, as narrow.
+  `.kf-quiet{color:${STONE}}.kf-h1{max-width:760px}.kf-h2{max-width:720px}.kf-center{margin-inline:auto}.kf-under{max-width:560px}.kf-measure{max-width:640px}`,
   // A paragraph's lead sentence in Paper at a medium weight, the rest in Mist.
   `.kf-two strong{color:${PAPER};font-weight:500}`,
   // A part's name, a level and a fact in Mona Sans, as the headlines are.
   `.kf-name li{font-family:"${DISPLAY}",ui-sans-serif,system-ui,sans-serif;letter-spacing:-.01em}.kf-name [data-kz-text=body]{font-family:Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:0}`,
   `.kf-link a{text-decoration:none}.kf-link a:hover{text-decoration:underline;text-underline-offset:4px}`,
-  // The floating ink, and the window on it: no glow, a soft shadow it casts on the paper.
-  `.kf-marble{background:${WASHI} ${marbleUrl()} 50% 50%/cover no-repeat}`,
-  `.kz-app-preview{box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 40px 80px -24px rgba(12,13,18,.55),0 16px 32px -16px rgba(12,13,18,.45)!important}`,
+  // The levels' tabs: their names in Mona Sans, Stone until chosen; the chosen one's text under its name in Mist, its chat a step below.
+  `.kf-levels [role=tab]{font-family:"${DISPLAY}",ui-sans-serif,system-ui,sans-serif;font-size:17px;color:${STONE};padding-block:14px;letter-spacing:-.01em}`,
+  `.kf-levels [role=tab][aria-selected=true]{color:${PAPER};font-weight:600}.kf-levels [role=tablist]{border-color:${SEAM}}.kf-levels [role=tabpanel]{padding-top:24px}`,
+  // On a phone the three names share the width, a long one on two lines (the Norwegian are longer), rather than running off the edge.
+  `@media (max-width:639px){.kf-levels [role=tab]{font-size:14px;padding-inline:6px;white-space:normal;line-height:1.25}}`,
+  // The window on its backdrop: no glow, a soft shadow under it.
+  `.kz-app-preview{box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 40px 80px -24px rgba(5,6,9,.7),0 16px 32px -16px rgba(5,6,9,.6)!important}`,
   // The window's three dots in grey, not a traffic light.
   `.kz-app-preview>div:first-child>span[aria-hidden]{background:#3a3c47!important;opacity:1!important}`,
   // In a chat, the owner's messages are Paper, the AI manager's a step above the window.
@@ -860,13 +834,13 @@ export const PAGE_CSS = [
   `.kz-app-preview li>span.size-4.border{border-color:${SAFFRON}!important}`,
   // The briefing arrives: what was done, one line after another, then what waits.
   `@keyframes kf-in{from{opacity:0;transform:translateY(6px)}}`,
-  `@media (prefers-reduced-motion:no-preference){.kf-marble .kz-app-preview li{animation:kf-in .6s cubic-bezier(.2,.7,.2,1) both}`,
-  `.kf-marble .kz-app-preview .content-start>:nth-child(2) li:nth-child(1){animation-delay:.5s}.kf-marble .kz-app-preview .content-start>:nth-child(2) li:nth-child(2){animation-delay:.8s}`,
-  `.kf-marble .kz-app-preview .content-start>:nth-child(2) li:nth-child(3){animation-delay:1.1s}.kf-marble .kz-app-preview .content-start>:nth-child(3) li:nth-child(1){animation-delay:1.6s}`,
-  `.kf-marble .kz-app-preview .content-start>:nth-child(3) li:nth-child(2){animation-delay:1.9s}`,
+  `@media (prefers-reduced-motion:no-preference){.kf-stage .kz-app-preview li{animation:kf-in .6s cubic-bezier(.2,.7,.2,1) both}`,
+  `.kf-stage .kz-app-preview .content-start>:nth-child(2) li:nth-child(1){animation-delay:.9s}.kf-stage .kz-app-preview .content-start>:nth-child(2) li:nth-child(2){animation-delay:1.2s}`,
+  `.kf-stage .kz-app-preview .content-start>:nth-child(2) li:nth-child(3){animation-delay:1.5s}.kf-stage .kz-app-preview .content-start>:nth-child(3) li:nth-child(1){animation-delay:2s}`,
+  `.kf-stage .kz-app-preview .content-start>:nth-child(3) li:nth-child(2){animation-delay:2.3s}`,
   // Then the week's orders rise, day by day.
-  `.kf-marble .kz-app-preview .rounded-t-sm{transform-origin:50% 100%;animation:kf-grow .7s cubic-bezier(.2,.7,.2,1) 2.1s both}`,
-  [2, 3, 4, 5, 6, 7].map((n) => `.kf-marble .kz-app-preview .rounded-t-sm:nth-child(${n}){animation-delay:${(2.1 + (n - 1) * 0.06).toFixed(2)}s}`).join("") + "}",
+  `.kf-stage .kz-app-preview .rounded-t-sm{transform-origin:50% 100%;animation:kf-grow .7s cubic-bezier(.2,.7,.2,1) 2.5s both}`,
+  [2, 3, 4, 5, 6, 7].map((n) => `.kf-stage .kz-app-preview .rounded-t-sm:nth-child(${n}){animation-delay:${(2.5 + (n - 1) * 0.06).toFixed(2)}s}`).join("") + "}",
   `@keyframes kf-grow{from{transform:scaleY(0)}}`,
 ].join("");
 
@@ -924,10 +898,16 @@ it("builds the front page as the editor would save it", () => {
   expect(JSON.stringify(homePage())).toBe(JSON.stringify(homePage()));
 });
 
-it("draws the floating ink without a character the page's CSS may not hold", () => {
+it("draws the window's backdrop with the builder's own gradient, and keeps the page's CSS small", () => {
   expect(PAGE_CSS).not.toContain("<");
-  expect(PAGE_CSS.length).toBeLessThan(50_000);
-  expect(marbleSvg()).toContain("feDisplacementMap");
+  expect(PAGE_CSS).not.toContain("data:image");
+  expect(PAGE_CSS.length).toBeLessThan(8_000);
+  const page = homePage();
+  expect(JSON.stringify(page)).toContain('"style":"radial"');
+  // The headline that stays in view, and the levels that move on by themselves, each holding its chat.
+  expect(JSON.stringify(page)).toContain('"sticky":true');
+  const tabs = JSON.stringify(page).match(/"type":"tabs"[^]*?"cycle":7/);
+  expect(tabs).not.toBeNull();
 });
 
 it("has every text in Norwegian, save the names that stay the same", () => {

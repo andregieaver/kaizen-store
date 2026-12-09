@@ -220,18 +220,25 @@ export function rowGridStyle(row: PageRow): ElementStyle {
           }),
         }))
       : [];
-  // A column's place among the others of its line, where set (D179).
+  // A column's place among the others of its line, where set (D179), and a column that stays in view while the row scrolls past,
+  // where the columns are side by side: it fits its content (a stretched column has nowhere to move) and rests under the header.
   const order: PartRule[] = lines.flatMap((line, l) =>
     line.map((column, i) => ({
       selector: lines.length > 1 ? `& > :nth-child(${l + 1}) > :nth-child(${i + 1})` : `& > :nth-child(${i + 1})`,
       important: false,
       where: true,
       sizes: perSize((size) => {
+        const out: Decl = {};
         const value = valueAt(column, "order", size);
-        if (value !== undefined) return { order: String(value) };
+        if (value !== undefined) out.order = String(value);
         // Side by side and reversed: the last column first in its line.
-        if (!stackAt(row, size) && valueAt(row, "reverse", size)) return { order: String(line.length - 1 - i) };
-        return {} as Decl;
+        else if (!stackAt(row, size) && valueAt(row, "reverse", size)) out.order = String(line.length - 1 - i);
+        if (valueAt(column, "sticky", size) && !stackAt(row, size)) {
+          out.position = "sticky";
+          out.top = "var(--kz-sticky-top, 6rem)";
+          out["align-self"] = "start";
+        }
+        return out;
       }),
     })),
   );

@@ -32,7 +32,8 @@ export { BACKDROP_BLUR_MAX, BORDER_MAX, BORDER_STYLES, COLUMN_SHARE_MAX, GRID_CO
 // What a content grid's tiles read, in a module with no schema (bloat review step 2.10).
 export { contentSides, gridImageShape, shadowCss, shadowOpacityOf } from "./grid-view";
 import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
-export { mapChildBlocks, mapInnerColumns } from "./block-walk";
+import { holdsPanels } from "./block-walk";
+export { holdsPanels, mapChildBlocks, mapInnerColumns } from "./block-walk";
 import { customPictureProblem } from "./custom-picture";
 import { isSafeAddress } from "./field-parts";
 import { inlinePlain } from "./inline-text";
@@ -1143,8 +1144,13 @@ export const buttonShows = (button: { label: string; href: string }) => button.l
 export const ITEMS_MAX = 30;
 export const ITEM_TITLE_MAX = 200;
 
-/** A titled piece of rich text: an accordion's section or a tab (D91). Its id keeps its texts' translations. */
-export type PanelItem = { id: string; title: string; body: RichTextDoc };
+/**
+ * A titled piece of rich text: an accordion's section, a tab (D91) or an FAQ's question. Its id keeps its texts' translations.
+ * Under its text it may hold components of its own (`blocks`, D208 for answers, and for sections and tabs since 9 December 2026):
+ * at most `PANEL_CHILDREN_MAX` of the kinds in `PANEL_CHILD_TYPES`, blocks like a column's with ids of the page's own, styled and
+ * translated like any other, but never moving, global, bound to a field or shown only to some visitors.
+ */
+export type PanelItem = { id: string; title: string; body: RichTextDoc; blocks?: PageBlock[] };
 
 export const ACCORDION_LOOKS = { lines: "Lines between", boxed: "Boxes" } as const;
 export type AccordionLook = keyof typeof ACCORDION_LOOKS;
@@ -1171,10 +1177,19 @@ export type TabsLook = keyof typeof TABS_LOOKS;
 export const TABS_ALIGNS = { start: "Start", center: "Centre", stretch: "Spread across" } as const;
 export type TabsAlign = keyof typeof TABS_ALIGNS;
 
+/** How long tabs that move on by themselves show each tab, in seconds (`tabsCycle()`). */
+export const TABS_CYCLE_MIN = 3;
+export const TABS_CYCLE_MAX = 20;
+export const TABS_CYCLE_DEFAULT = 6;
+/** Seconds on each tab, whole and held between the limits. */
+export const tabsCycle = (seconds: number): number => Math.min(TABS_CYCLE_MAX, Math.max(TABS_CYCLE_MIN, Math.round(Number.isFinite(seconds) ? seconds : TABS_CYCLE_DEFAULT)));
+
 /**
  * Tabs (D91): titled pieces of rich text, one shown at a time under a row
  * of tabs, as the ARIA tabs pattern has them. Each panel is in the page,
  * so search engines read them all; tabs without a title are left out.
+ * A tab's panel may hold components under its text (D208), such as an
+ * app preview of what the tab describes.
  */
 export type TabsBlock = PartBase & {
   id: string;
@@ -1182,6 +1197,12 @@ export type TabsBlock = PartBase & {
   items: PanelItem[];
   look?: TabsLook;
   tabsAlign?: TabsAlign;
+  /**
+   * Moves on by itself (9 December 2026): the next tab every `cycle` seconds while the tabs are on screen, a line on the chosen
+   * tab filling as its time runs; pointing at or focusing the tabs pauses it, and choosing a tab stops it for good (WCAG 2.2.2).
+   * Never for visitors who prefer less motion. Off unless set.
+   */
+  cycle?: number;
 };
 
 /**
@@ -1203,16 +1224,17 @@ export type FaqBlock = PartBase & {
 };
 
 /**
- * A question and its answer (D208): the answer's text and, under it, components of their own (a button, a picture, a table…),
- * at most `FAQ_CHILDREN_MAX` of the kinds in `FAQ_CHILD_TYPES`. They are blocks like a column's, with ids of the page's own,
- * styled and translated like any other, but never moving, global, bound to a field or shown only to some visitors: an answer
- * is the same for everyone (its words are in the page's FAQPage data).
+ * A question and its answer (D208): the answer's text and, under it, components of their own (a button, a picture, a table…), as
+ * any panel holds them (`PanelItem`). An answer is the same for everyone: its words are in the page's FAQPage data.
  */
-export type FaqItem = PanelItem & { blocks?: PageBlock[] };
-export const FAQ_CHILD_TYPES = ["richText", "heading", "image", "button", "dualButton", "separator", "iconList", "table", "video", "socialLinks"] as const;
-export type FaqChildType = (typeof FAQ_CHILD_TYPES)[number];
-export const FAQ_CHILDREN_MAX = 12;
-export const isFaqChildType = (type: BlockType): type is FaqChildType => (FAQ_CHILD_TYPES as readonly string[]).includes(type);
+export type FaqItem = PanelItem;
+/** What a panel (a section, a tab, an answer) may hold under its text: a picture of the product among them, so a tab can show it. */
+export const PANEL_CHILD_TYPES = ["richText", "heading", "image", "button", "dualButton", "separator", "iconList", "table", "video", "socialLinks", "appPreview"] as const;
+export type PanelChildType = (typeof PANEL_CHILD_TYPES)[number];
+export const PANEL_CHILDREN_MAX = 12;
+export const isPanelChildType = (type: BlockType): type is PanelChildType => (PANEL_CHILD_TYPES as readonly string[]).includes(type);
+/** The blocks whose items hold components (D208): an FAQ, an accordion and tabs (`holdsPanels()`). */
+export type PanelHolder = Extract<PageBlock, { type: "faq" | "accordion" | "tabs" }>;
 
 /**
  * Columns inside a column (D294, Beaver Builder's nested columns): a component holding lines of columns of its own, laid out as a
@@ -1254,10 +1276,10 @@ export const columnsAsRow = (block: ColumnsBlock): PageRow => ({
 /** The columns a block holds (a Columns component's, D294); none for every other block. */
 export const innerColumns = (block: PageBlock): PageColumn[] => (block.type === "columns" ? block.columns : []);
 
-/** The components a block holds inside it (an FAQ's answers', D208; a Columns component's columns', D294), in order; none for every other block. */
+/** The components a block holds inside it (the panels' of an FAQ, accordion or tabs, D208; a Columns component's columns', D294), in order; none for every other block. */
 export function childBlocks(block: PageBlock): PageBlock[] {
   if (block.type === "columns") return block.columns.flatMap((column) => column.blocks);
-  return block.type === "faq" ? block.items.flatMap((item) => item.blocks ?? []) : [];
+  return holdsPanels(block) ? block.items.flatMap((item) => item.blocks ?? []) : [];
 }
 
 /**
@@ -2172,6 +2194,12 @@ export type PageColumn = PartBase & {
   width?: number;
   /** Its place among the row's columns at Extra large (D179). */
   order?: number;
+  /**
+   * Stays in view while the rest of its row scrolls past (9 December 2026, per size in `at`): it rests below the top of the
+   * screen (`--kz-sticky-top`, 6rem unless the page's CSS says otherwise) until the row's end carries it away. Only where the
+   * row's columns are side by side: stacked, a column that stayed would cover the others.
+   */
+  sticky?: boolean;
 };
 
 export type VerticalAlign = "top" | "middle" | "bottom";
@@ -2415,7 +2443,7 @@ export function blockText(block: PageBlock): string {
       return [inlinePlain(block.text), isDualHeading(block) ? inlinePlain(block.second!) : ""].filter(Boolean).join(" ");
     case "accordion":
     case "tabs":
-      return panelText(block.items);
+      return [panelText(block.items), ...childBlocks(block).map(blockText)].filter(Boolean).join(" ");
     case "faq":
       return [panelText(block.items.filter(faqShows)), ...childBlocks(block).map(blockText)].filter(Boolean).join(" ");
     case "columns":
@@ -3420,6 +3448,8 @@ const panelItems = z
       id: itemId,
       title: z.string().trim().max(ITEM_TITLE_MAX, `Keep a title under ${ITEM_TITLE_MAX} characters.`),
       body: richTextBlock.shape.doc,
+      // Defined below with the kinds it may hold; nothing here refers back to a panel.
+      blocks: z.lazy(() => panelChildren).optional(),
     }),
   )
   .max(ITEMS_MAX, `A component holds at most ${ITEMS_MAX} items.`)
@@ -3441,24 +3471,14 @@ const tabsBlock = z.object({
   items: panelItems,
   look: z.enum(Object.keys(TABS_LOOKS) as [TabsLook, ...TabsLook[]]).optional(),
   tabsAlign: z.enum(Object.keys(TABS_ALIGNS) as [TabsAlign, ...TabsAlign[]]).optional(),
+  cycle: z.number().int().min(TABS_CYCLE_MIN).max(TABS_CYCLE_MAX).optional(),
   ...partBase,
 });
 
 const faqBlock = z.object({
   id: itemId,
   type: z.literal("faq"),
-  items: z
-    .array(
-      z.object({
-        id: itemId,
-        title: z.string().trim().max(ITEM_TITLE_MAX, `Keep a title under ${ITEM_TITLE_MAX} characters.`),
-        body: richTextBlock.shape.doc,
-        // Defined below with the kinds it may hold; nothing here refers back to an FAQ.
-        blocks: z.lazy(() => faqChildren).optional(),
-      }),
-    )
-    .max(ITEMS_MAX, `A component holds at most ${ITEMS_MAX} items.`)
-    .refine((items) => new Set(items.map((item) => item.id)).size === items.length, "Two items have the same id. Reload the page and try again."),
+  items: panelItems,
   openFirst: z.boolean().optional(),
   single: z.boolean().optional(),
   look: accordionBlock.shape.look,
@@ -4091,24 +4111,24 @@ const BLOCK_KINDS = [
 ] as const;
 
 /**
- * What an FAQ's answer may hold (D208): a few kinds of component, never moving, global, bound to a field or shown only to some
- * visitors (what the FAQPage data says must be what everyone sees), none when empty.
+ * What a panel may hold (D208): a few kinds of component, never moving, global, bound to a field or shown only to some visitors
+ * (what an FAQ's data says must be what everyone sees, and a tab is the same page for everyone), none when empty.
  */
-const faqChildren = z
+const panelChildren = z
   .array(
     z.preprocess(
       (value) => foldTypography(upgradeBlock(value)),
       z
-        .discriminatedUnion("type", [richTextBlock, headingBlock, imageBlock, buttonBlock, dualButtonBlock, separatorBlock, iconListBlock, tableBlock, videoBlock, socialLinksBlock])
+        .discriminatedUnion("type", [richTextBlock, headingBlock, imageBlock, buttonBlock, dualButtonBlock, separatorBlock, iconListBlock, tableBlock, videoBlock, socialLinksBlock, appPreviewBlock])
         .superRefine((child, ctx) => {
-          if (child.global) ctx.addIssue({ code: "custom", message: "A component in an answer cannot be a global one." });
-          if (child.motion) ctx.addIssue({ code: "custom", message: "A component in an answer does not move: take its motion away." });
-          if (child.visibility?.show) ctx.addIssue({ code: "custom", message: "A component in an answer shows to everyone: take away who sees it." });
-          if ("bind" in child && child.bind) ctx.addIssue({ code: "custom", message: "A component in an answer cannot take its words from a field." });
+          if (child.global) ctx.addIssue({ code: "custom", message: "A component in a panel cannot be a global one." });
+          if (child.motion) ctx.addIssue({ code: "custom", message: "A component in a panel does not move: take its motion away." });
+          if (child.visibility?.show) ctx.addIssue({ code: "custom", message: "A component in a panel shows to everyone: take away who sees it." });
+          if ("bind" in child && child.bind) ctx.addIssue({ code: "custom", message: "A component in a panel cannot take its words from a field." });
         }),
     ),
   )
-  .max(FAQ_CHILDREN_MAX, `An answer holds at most ${FAQ_CHILDREN_MAX} components.`)
+  .max(PANEL_CHILDREN_MAX, `A panel holds at most ${PANEL_CHILDREN_MAX} components.`)
   .optional()
   .transform((blocks) => (blocks && blocks.length > 0 ? blocks : undefined));
 
@@ -4152,6 +4172,7 @@ function columnSchemaOf<B extends z.ZodType>(blocks: B) {
   justify: z.enum(Object.keys(COLUMN_JUSTIFY) as [ColumnJustify, ...ColumnJustify[]]).optional(),
   width: columnShare,
   order: columnOrder,
+  sticky: z.boolean().optional(),
   ...partBase,
 }));
 }

@@ -215,6 +215,20 @@ describe("motion backgrounds on the server", () => {
     }
   });
 
+  it("draws marbled ink as lines on the first colour, the inks taken round the colours after it", () => {
+    const two = withBackground({ type: "gradient", style: "marble", colors: ["#0f1016", "#7c84ee"], flow: "slow" });
+    expect(two).toContain('data-fx-grad="marble"');
+    expect(two).toContain('<svg viewBox="0 0 2400 1440" preserveAspectRatio="xMidYMid slice" focusable="false">');
+    // One ink: every line in the first group, none drawn in the water's colour.
+    expect(two.match(/data-fx-ink="\d"/g)).toEqual(['data-fx-ink="0"']);
+    expect(two).toContain('data-fx-flow="slow"');
+    const four = withBackground({ type: "gradient", style: "marble", colors: ["#0f1016", "#3d404d", "#7c84ee", "#a9894f"] });
+    expect(four.match(/data-fx-ink="\d"/g)).toEqual(['data-fx-ink="0"', 'data-fx-ink="1"', 'data-fx-ink="2"']);
+    // Behind the content, out of the reading order, like every gradient.
+    expect(four).toMatch(/<div aria-hidden="true"[^>]*data-fx-gradient=""/);
+    expect(withBackground(gradient)).not.toContain("<svg");
+  });
+
   it("leaves out a colour that is not #rrggbb, and a gradient left with fewer than two", () => {
     expect(withBackground({ ...gradient, colors: ["#112233", "red; background: url(x)"] })).not.toContain(
       "data-fx-grad",

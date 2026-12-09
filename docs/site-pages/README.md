@@ -205,3 +205,17 @@ is the AI manager's, Saffron the owner's yes. No issues and no claims, in either
 footer's logo link has no name: the owner's footer). Saved the same way, in four guarded steps (the first only over the dark draft,
 `844836f1…`, as last read; the third built the new draft in the statement and wrote it only if its md5 was the checked one), to
 `8b75976d3ae10727921d664f61ea8623`, with a `saved` version and its entry; the dark and light drafts stay one and two versions back.
+
+**Its own worst critic, 9 December.** Asked to be my own worst critic, and to build what the page lacked along the way, I found the ink
+draft let down by its build, not its colours: the headlines ran to two sentences each, the product sat below the first screen, three rows
+in a row were the same hairline list, the levels were described rather than shown, Europe looked like the parts, the marbled panel was a
+cream block that outshouted the page and was drawn in page CSS, and none of the builder's own motion was used. Four components were built
+for it, each for every store and the platform alike (`docs/rules/admin/website.md`): tabs and accordion sections that hold components as an
+FAQ's answers do (D208, now *panels*); tabs that move on by themselves, pausing on hover and focus and stopping on a choice; a column that
+stays in view while its row scrolls; and the *Marbled ink* gradient, lines of ink dropped on water and stirred, worked out in code with the
+mathematics of marbling (`src/lib/marble.ts`). The page now has short two-tone headlines with the rest under them, the hero beside its
+lead so the window shows on the first screen, the window on a still radial backdrop (the marbled lines were tried there first; the owner
+found them too much behind it), the parts beside a headline that stays in view,
+the three levels as self-playing tabs each holding a chat of that level at work, Europe as a raised band with its facts side by side, and
+motion from the builder's library (*Blur and rise*, *Fade up*, *Settle with scroll*). No issues and no claims in either language. The draft
+in production stays the ink page until this code is live: a page saved with the new components before then would not pass the live schema.

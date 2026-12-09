@@ -93,6 +93,7 @@ export const SIZE_KEYS = [
   "gap",
   "width",
   "order",
+  "sticky",
   "align",
   "maxWidth",
   "contentMax",

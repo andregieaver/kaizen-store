@@ -128,9 +128,9 @@ export function mapBlockTexts(b: PageBlock, visit: Visit): PageBlock {
     case "socialLinks":
       return b;
     case "accordion":
-      return { ...b, items: mapPanelItems(b.items, visit, key, "Section") };
+      return { ...b, items: withPanelParts(b.items, mapPanelItems(b.items, visit, key, "Section"), visit, "Section") };
     case "tabs":
-      return { ...b, items: mapPanelItems(b.items, visit, key, "Tab") };
+      return { ...b, items: withPanelParts(b.items, mapPanelItems(b.items, visit, key, "Tab"), visit, "Tab") };
     case "video":
       return { ...b, title: str("title", b.title, 200, "Video title") };
     case "testimonials":
@@ -301,21 +301,8 @@ export function mapBlockTexts(b: PageBlock, visit: Visit): PageBlock {
         successMessage: str("successMessage", b.successMessage, 500, "Thank-you message"),
         consent: str("consent", b.consent, 500, "Consent"),
       };
-    case "faq": {
-      const items = mapPanelItems(b.items, visit, key, "Question", { title: "Question", body: "Answer" });
-      // An answer's components (D208) keep their own places (`block.{id}.…`); their labels say which answer they are in.
-      return {
-        ...b,
-        items: b.items.map((item, index) =>
-          item.blocks?.length
-            ? {
-                ...items[index],
-                blocks: item.blocks.map((child) => mapBlockTexts(child, (k, value, max, label) => visit(k, value, max, label && `Answer ${index + 1}: ${label}`))),
-              }
-            : items[index],
-        ),
-      };
-    }
+    case "faq":
+      return { ...b, items: withPanelParts(b.items, mapPanelItems(b.items, visit, key, "Question", { title: "Question", body: "Answer" }), visit, "Answer") };
     case "dualButton":
       return {
         ...b,
@@ -357,6 +344,18 @@ function mapPanelItems(
     const body = visit(key(`${item.id}.body`), item.body, 0, names ? `${names.body} ${n}` : `${noun} ${n}: text`);
     return { ...item, title: typeof title === "string" ? title : item.title, body: typeof body === "string" ? item.body : body };
   });
+}
+
+/**
+ * A panel's components (D208) after its texts: they keep their own places (`block.{id}.…`), and their labels say which panel
+ * they are in ("Answer 2: …", "Tab 2: …").
+ */
+function withPanelParts(source: PanelItem[], mapped: PanelItem[], visit: Visit, noun: string): PanelItem[] {
+  return source.map((item, index) =>
+    item.blocks?.length
+      ? { ...mapped[index], blocks: item.blocks.map((child) => mapBlockTexts(child, (k, value, max, label) => visit(k, value, max, label && `${noun} ${index + 1}: ${label}`))) }
+      : mapped[index],
+  );
 }
 
 /**

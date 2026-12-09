@@ -7,7 +7,7 @@ import { PageBlockView } from "@/components/page-block";
 import { copyWithUses } from "./global-parts";
 import {
   EMPTY_DOC,
-  FAQ_CHILDREN_MAX,
+  PANEL_CHILDREN_MAX,
   blockText,
   faqShows,
   pageBlocks,
@@ -77,8 +77,8 @@ describe("an FAQ's answers hold components (D208)", () => {
     const moved = moveChild(added, "b1", 0);
     expect((moved[0].columns[0].blocks[0] as FaqBlock).items[0].blocks!.map((b) => b.id)[0]).toBe("b1");
     let full = rows(faq([]));
-    for (let i = 0; i < FAQ_CHILDREN_MAX + 2; i++) full = insertChild(full, at, button(`x${i}`), i);
-    expect((full[0].columns[0].blocks[0] as FaqBlock).items[0].blocks).toHaveLength(FAQ_CHILDREN_MAX);
+    for (let i = 0; i < PANEL_CHILDREN_MAX + 2; i++) full = insertChild(full, at, button(`x${i}`), i);
+    expect((full[0].columns[0].blocks[0] as FaqBlock).items[0].blocks).toHaveLength(PANEL_CHILDREN_MAX);
   });
 
   it("a copied FAQ's components take ids of their own, also in a global's use", () => {
@@ -93,7 +93,7 @@ describe("an FAQ's answers hold components (D208)", () => {
     expect(refused({ ...button("b1"), global: crypto.randomUUID() })).toBe(false);
     expect(refused({ ...button("b1"), visibility: { show: { kind: "signedIn" } } })).toBe(false);
     expect(refused({ id: "g1", type: "contentGrid", source: { type: "pages" }, categories: [], tags: [] })).toBe(false);
-    expect(pageInput.safeParse(page(faq(Array.from({ length: FAQ_CHILDREN_MAX + 1 }, (_, i) => button(`m${i}`))))).success).toBe(false);
+    expect(pageInput.safeParse(page(faq(Array.from({ length: PANEL_CHILDREN_MAX + 1 }, (_, i) => button(`m${i}`))))).success).toBe(false);
     // An id used twice on the page, once in an answer, is refused like any other.
     expect(pageInput.safeParse(page(faq([button("faq")]))).success).toBe(false);
   });

@@ -129,6 +129,36 @@
       background: radial-gradient(circle farthest-corner at var(--fx-fx, 50%) var(--fx-fy, 50%) in oklab, var(--fx-rstops));
     }
   }
+  /*
+   * Marbled ink: lines worked out once (lib/marble.ts) on the first colour, the water. Each group of lines takes an ink,
+   * and keeps its width at any size. The picture is a little larger than the frame, so its drift never shows an edge.
+   */
+  [data-fx-grad="marble"] {
+    background-color: var(--fx-c1);
+  }
+  [data-fx-grad="marble"] svg {
+    position: absolute;
+    inset: -6%;
+    width: 112%;
+    height: 112%;
+    fill: none;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    stroke-width: 1px;
+  }
+  [data-fx-grad="marble"] path {
+    vector-effect: non-scaling-stroke;
+  }
+  [data-fx-ink="0"] {
+    stroke: var(--fx-c2);
+    stroke-width: 1.4px;
+  }
+  [data-fx-ink="1"] {
+    stroke: var(--fx-c3);
+  }
+  [data-fx-ink="2"] {
+    stroke: var(--fx-c4);
+  }
   /* A fine noise over it, drawn once as a small tile. */
   [data-fx-grain] {
     position: absolute;
@@ -300,6 +330,9 @@
     [data-fx-flow]:not([data-fx-flow="still"]) [data-fx-grad="radial"] {
       animation: fx-breathe calc(18s * var(--fx-gf)) ease-in-out infinite alternate;
     }
+    [data-fx-flow]:not([data-fx-flow="still"]) [data-fx-grad="marble"] svg {
+      animation: fx-marble calc(48s * var(--fx-gf)) ease-in-out infinite alternate;
+    }
     [data-fx-flow]:not([data-fx-flow="still"]) [data-fx-blob="1"] {
       animation: fx-blob-a calc(26s * var(--fx-gf)) ease-in-out infinite alternate;
     }
@@ -318,6 +351,13 @@
   @keyframes fx-turn {
     to {
       rotate: 360deg;
+    }
+  }
+  /* The water carrying its ink: a slow glide and the smallest turn, never past the picture's spare edge. */
+  @keyframes fx-marble {
+    to {
+      translate: -3.5% 2.5%;
+      rotate: 1.2deg;
     }
   }
   @keyframes fx-breathe {
