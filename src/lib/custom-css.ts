@@ -144,7 +144,188 @@ export function siteCss(css: string | null | undefined): string {
 export function scopedCss(css: string, root: string, container?: string): string {
   const text = siteCss(css);
   if (!text) return "";
-  return `@scope (${root}) {\n${container ? containerCss(text, container) : text}\n}`;
+  const own = pageRootsAsScope(text);
+  // It only rewrites selectors, so it is as safe as what it was given; checked again all the same.
+  const kept = cssProblem(own) === null ? own : text;
+  return `@scope (${root}) {\n${container ? containerCss(kept, container) : kept}\n}`;
+}
+
+/** At-rules whose block holds rules, whose selectors are read as the page's; any other keeps its block as written (`@keyframes`, `@scope`). */
+const RULE_GROUPS = new Set(["media", "supports", "layer", "container", "document", "-moz-document", "starting-style"]);
+
+/** Where a comment, quoted text or `url(…)` that starts at `i` ends, or `i` when none starts there. */
+function skipOpaque(css: string, i: number): number {
+  const char = css[i];
+  if (char === "/" && css[i + 1] === "*") {
+    const end = css.indexOf("*/", i + 2);
+    return end < 0 ? css.length : end + 2;
+  }
+  if (char === '"' || char === "'") {
+    let j = i + 1;
+    while (j < css.length && css[j] !== char && css[j] !== "\n") j += css[j] === "\\" ? 2 : 1;
+    return j + 1;
+  }
+  if (char === "(" && /(?:^|[^\w-])url$/i.test(css.slice(Math.max(0, i - 4), i)) && !/^\(\s*["']/.test(css.slice(i, i + 40))) {
+    const end = css.indexOf(")", i);
+    return end < 0 ? css.length : end + 1;
+  }
+  return i;
+}
+
+/** The first `{`, `;` or `}` from `i` outside comments, quoted text and brackets, or the end. */
+function preludeEnd(css: string, i: number): number {
+  let depth = 0;
+  while (i < css.length) {
+    const skip = skipOpaque(css, i);
+    if (skip > i) {
+      i = skip;
+      continue;
+    }
+    const char = css[i];
+    if (char === "(" || char === "[") depth += 1;
+    else if (char === ")" || char === "]") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && (char === "{" || char === ";" || char === "}")) return i;
+    i += 1;
+  }
+  return i;
+}
+
+/** Just after the `}` that closes the block opened just before `i`. */
+function blockEnd(css: string, i: number): number {
+  let depth = 1;
+  while (i < css.length) {
+    const skip = skipOpaque(css, i);
+    if (skip > i) {
+      i = skip;
+      continue;
+    }
+    if (css[i] === "{") depth += 1;
+    if (css[i] === "}" && --depth === 0) return i + 1;
+    i += 1;
+  }
+  return i;
+}
+
+/** `text` split at its commas outside quoted text and brackets. */
+function splitList(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let from = 0;
+  let i = 0;
+  while (i < text.length) {
+    const skip = skipOpaque(text, i);
+    if (skip > i) {
+      i = skip;
+      continue;
+    }
+    const char = text[i];
+    if (char === "(" || char === "[") depth += 1;
+    else if (char === ")" || char === "]") depth = Math.max(0, depth - 1);
+    else if (char === "," && depth === 0) {
+      parts.push(text.slice(from, i));
+      from = i + 1;
+    }
+    i += 1;
+  }
+  parts.push(text.slice(from));
+  return parts;
+}
+
+/** The compound selector at the start of `text`: its element name (or ""), its other parts as written, and where it ends. */
+function readCompound(text: string): { type: string; parts: string[]; end: number } {
+  const type = /^(?:\*|[a-zA-Z][\w-]*)/.exec(text)?.[0] ?? "";
+  const parts: string[] = [];
+  let i = type.length;
+  while (i < text.length) {
+    let j = i;
+    if (text[i] === "[") {
+      j += 1;
+      while (j < text.length && text[j] !== "]") j = Math.max(skipOpaque(text, j), j + 1);
+      j += 1;
+    } else if (text[i] === "." || text[i] === "#") {
+      j += 1 + (/^-?[\w-]+/.exec(text.slice(i + 1))?.[0].length ?? 0);
+    } else if (text[i] === ":") {
+      j += /^::?-?[\w-]+/.exec(text.slice(i))?.[0].length ?? 1;
+      if (text[j] === "(") {
+        let depth = 0;
+        do {
+          const skip = skipOpaque(text, j);
+          if (skip > j) {
+            j = skip;
+            continue;
+          }
+          if (text[j] === "(") depth += 1;
+          if (text[j] === ")") depth -= 1;
+          j += 1;
+        } while (j < text.length && depth > 0);
+      }
+    } else break;
+    parts.push(text.slice(i, j));
+    i = j;
+  }
+  return { type, parts, end: i };
+}
+
+/**
+ * One selector that starts at the page's root (`html`, `:root`, `body`, `html body`, with what it asks of them) started at the box
+ * instead: `body .kz-btn` is `:where(:scope):is(*,body) .kz-btn`, `html:root[data-store-theme]` is
+ * `:where(:scope):is(*,html:root)[data-store-theme]`. `:is(*,…)` matches anything and weighs what it replaces, so the rule wins and
+ * loses against the page's others as it does on the site. Any other selector is left as it is.
+ */
+function selectorFromScope(selector: string): string {
+  const lead = /^(?:\s|\/\*[\s\S]*?\*\/)*/.exec(selector)?.[0] ?? "";
+  const rest = selector.slice(lead.length);
+  const first = readCompound(rest);
+  const type = first.type.toLowerCase();
+  const isRoot = (part: string) => part.toLowerCase() === ":root";
+  const html = type === "html" || ((type === "" || type === "*") && first.parts.some(isRoot));
+  if (!html && type !== "body") return selector;
+  const replaced = [type === "*" ? "" : type, ...(html ? first.parts.filter(isRoot) : [])];
+  const kept = html ? first.parts.filter((part) => !isRoot(part)) : first.parts;
+  let end = first.end;
+  // `html body` and `html > body`: both the page's root, so both the box.
+  const combinator = html ? (/^\s*>?\s*/.exec(rest.slice(end))?.[0] ?? "") : "";
+  if (combinator) {
+    const body = readCompound(rest.slice(end + combinator.length));
+    if (body.type.toLowerCase() === "body") {
+      replaced.push(combinator.includes(">") ? ">body" : " body");
+      kept.push(...body.parts);
+      end += combinator.length + body.end;
+    }
+  }
+  return `${lead}:where(:scope):is(*,${replaced.join("")})${kept.join("")}${rest.slice(end)}`;
+}
+
+/**
+ * Owner CSS for a box that stands in for the page (the builder's canvas, the admin's previews): inside `@scope` every selector is read
+ * under the box, where there is no `html` or `body`, so a rule that starts at the page's root (the theme's colours on
+ * `html:root[data-store-theme]`, the buttons under `body`) would draw nothing there that it draws on the site. Such a rule starts at the
+ * box instead (`selectorFromScope()`, the box carries the theme's attributes); rules inside `@media`, `@supports`, `@layer` and
+ * `@container` too, and nothing inside a rule, `@keyframes` or an `@scope` of the owner's own. Quoted text and comments are left alone.
+ */
+export function pageRootsAsScope(css: string): string {
+  let out = "";
+  let i = 0;
+  while (i < css.length) {
+    const start = i;
+    i = preludeEnd(css, i);
+    const prelude = css.slice(start, i);
+    if (css[i] !== "{") {
+      // An at-rule that ends with `;`, the end of a group's block, or the end.
+      out += prelude + (css[i] ?? "");
+      i += 1;
+      continue;
+    }
+    const at = /^(?:\s|\/\*[\s\S]*?\*\/)*@(-?[\w-]+)/.exec(prelude)?.[1]?.toLowerCase();
+    out += (at === undefined ? splitList(prelude).map(selectorFromScope).join(",") : prelude) + "{";
+    i += 1;
+    // A group's rules are read in turn; a rule's declarations, and any other at-rule's block, are kept as written.
+    if (at !== undefined && RULE_GROUPS.has(at)) continue;
+    const end = blockEnd(css, i);
+    out += css.slice(i, end);
+    i = end;
+  }
+  return out;
 }
 
 /** One condition on the width: `(min-width: 600px)`, `(max-width: 40em)`, `(width < 768px)`, `(400px <= width < 800px)`. */

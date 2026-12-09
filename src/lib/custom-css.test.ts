@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { allowedCssUrl, cssProblem, scopedCss, siteCss } from "./custom-css";
+import { allowedCssUrl, cssProblem, pageRootsAsScope, scopedCss, siteCss } from "./custom-css";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -55,5 +55,48 @@ describe("owners' CSS (D100)", () => {
     expect(scopedCss("h1 { color: red; }", "[data-custom-css]")).toBe("@scope ([data-custom-css]) {\nh1 { color: red; }\n}");
     expect(scopedCss("} h1 {", "[data-custom-css]")).toBe("");
     expect(cssProblem("x".repeat(50_001))).toMatch(/under 50,000/);
+  });
+
+  it("starts a rule that starts at the page's root at the canvas instead, as heavy as on the site", () => {
+    const box = ":where(:scope)";
+    expect(pageRootsAsScope("body .kz-btn{color:#0c0d12!important}")).toBe(`${box}:is(*,body) .kz-btn{color:#0c0d12!important}`);
+    expect(pageRootsAsScope("body{background:#000}")).toBe(`${box}:is(*,body){background:#000}`);
+    expect(pageRootsAsScope(":root{--x:1}html{--y:2}")).toBe(`${box}:is(*,:root){--x:1}${box}:is(*,html){--y:2}`);
+    // The theme's own selector, and the colour sets under it: the canvas carries `data-store-theme`.
+    expect(pageRootsAsScope("html:root[data-store-theme],html:root[data-store-theme] :is(.kz-on-dark,.kz-on-light){--background:#000}")).toBe(
+      `${box}:is(*,html:root)[data-store-theme],${box}:is(*,html:root)[data-store-theme] :is(.kz-on-dark,.kz-on-light){--background:#000}`,
+    );
+    expect(pageRootsAsScope('html[data-color-mode="dark"] body.home > main{x:y}')).toBe(`${box}:is(*,html body)[data-color-mode="dark"].home > main{x:y}`);
+    expect(pageRootsAsScope("html>body p{x:y}")).toBe(`${box}:is(*,html>body) p{x:y}`);
+    expect(pageRootsAsScope("body:has(.open) .menu, h1{x:y}")).toBe(`${box}:is(*,body):has(.open) .menu, h1{x:y}`);
+  });
+
+  it("leaves every other rule, the declarations, keyframes and quoted text as they are", () => {
+    const untouched = [
+      "h1 body{x:y}",
+      ".body{x:y}",
+      "bodywork-x{x:y}",
+      "html-frame p{x:y}",
+      ":is(body) p{x:y}",
+      "a::after{content:\"body{\"}",
+      "@keyframes body{from{opacity:0}to{opacity:1}}",
+      "@font-face{font-family:Own;src:url(/fonts/body.woff2)}",
+      "@scope (.card){body{x:y}}",
+      ".hero{background:url(/body{x}.png)}",
+      "/* body { } */ h1{x:y}",
+      "@layer base, page;",
+    ];
+    for (const css of untouched) expect(pageRootsAsScope(css)).toBe(css);
+    // Inside groups the rules are read in turn; a rule's own nested rules are left alone.
+    expect(pageRootsAsScope("@media (min-width:48rem){@supports (display:grid){body .grid{gap:2rem}}}")).toBe(
+      "@media (min-width:48rem){@supports (display:grid){:where(:scope):is(*,body) .grid{gap:2rem}}}",
+    );
+    expect(pageRootsAsScope(".card{color:red;& body{x:y}}body{x:y}")).toBe(".card{color:red;& body{x:y}}:where(:scope):is(*,body){x:y}");
+  });
+
+  it("draws the page's root rules on the canvas, inside its scope and with its width queries", () => {
+    expect(scopedCss("@media (min-width: 600px) { body .a { x: y } }", "[data-custom-css]", "kz-page")).toBe(
+      "@scope ([data-custom-css]) {\n@container kz-page (min-width: 600px) { :where(:scope):is(*,body) .a { x: y } }\n}",
+    );
   });
 });

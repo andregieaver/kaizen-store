@@ -104,8 +104,8 @@ const words = (runs: Run[], o: { size?: number; align?: "left" | "center"; phone
 
 /**
  * The main action (5.3): Get Started with Flow, to sign-up. Paper on Ink (the page's CSS), a pill. The white text is the owner's
- * (8 December, in the builder): the builder's canvas keeps the page's CSS inside `@scope`, where `body .kz-btn` does not match, so
- * there the button shows the theme's own look and needed it to be read; on the site the page's rule (`!important`) still wins.
+ * (8 December, in the builder, before its canvas drew the page's `body .kz-btn`, `pageRootsAsScope()`): the page's rule
+ * (`!important`) wins over it on the canvas and on the site, so it changes nothing; it stays as long as the draft has it.
  */
 const getStarted = (align: "left" | "center") => ({
   id: id(),

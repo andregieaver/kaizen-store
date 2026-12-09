@@ -1722,7 +1722,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `platform_settings.custom_css`, `saveSiteCss()`), edited in the builder's
   Custom CSS panel. Draw it only through `<CustomCss>` on the site and
   `<ScopedCss>` in the admin (kept inside its box), which check it with
-  `cssProblem()` again; never put owner CSS in a page any other way.
+  `cssProblem()` again; never put owner CSS in a page any other way. In the box a rule that starts at the page's root
+  (`html`, `:root`, `body`) starts at the box (`pageRootsAsScope()`, as heavy as on the site), so the canvas draws what the site does.
   The panel's editor is `CssCodeEditor` (D394, CodeMirror, loaded only when the panel
   opens): its own suggestions are `src/lib/css-completions.ts` (`THEME_VARIABLES`, a
   new theme variable goes there; `knownClassNames()`), and the plain field stays its fallback; the live site's
