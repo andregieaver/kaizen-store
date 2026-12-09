@@ -19,6 +19,8 @@ import "../globals.css";
 import "./schemes/meadow.css";
 import "./schemes/indigo.css";
 import "./admin.css";
+// The pages before signing in, in the ink look of Kaizena Flow's own site (`FocusFrame`, 9 December 2026).
+import "./focus.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {

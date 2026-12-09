@@ -492,6 +492,12 @@ Each layout sets these on `html[data-admin-layout="…"]` (or the shell element)
 | `workspace` | rail (collapsed to 64 px), topbar, main at full width with its own columns | Tools with their own columns: the page builder, the support inbox, the media library |
 | `classic` | No rail; topbar with the level switcher and tabs; sidebar | Today's admin (D107), kept until every level has moved |
 
+The pages a person sees before they are let in (`FocusFrame`: sign-in, the two-step pages, a forgotten password, the OAuth consent,
+the sandbox's door) are drawn in the ink look of Kaizena Flow's own site since 9 December 2026 (D948, `src/app/admin/focus.css`, the owner:
+whoever comes from kaizenaflow.com to sign in stays on one site): the frame sets every colour role itself, in light and dark alike and
+whatever scheme the account chose, and names Kaizena Flow in Mona Sans, the site's headline face, at 600. That weight is the site's,
+not the admin's (5.1), and stays inside the frame. `focus.test.ts` holds its roles to `CONTRAST_RULES`.
+
 A level (platform, owner, store) chooses its layout, and a page may ask for another one within its level (`focus` for a
 wizard, `workspace` for the builder), as `fullWidth` does today. A phone (under `md`) draws every layout the same way: no rail
 and no sidebar, the topbar with a menu button that opens the rail's areas and the sidebar's pages in the slide-out menu

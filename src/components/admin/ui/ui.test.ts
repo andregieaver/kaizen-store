@@ -187,7 +187,10 @@ describe("the focus layout", () => {
     expect(out).toContain('<h1 class="text-display text-ink">Sign in to Kaizena Flow</h1>');
     expect(out).toContain('href="/admin/sign-in"');
     expect(out).toContain("Ask for a store");
-    expect(out).toContain("rounded-card bg-card");
+    // In the site's ink look (`focus.css`): Kaizena Flow's name in Mona Sans, loaded from its own copy, and the card the sign-up page draws.
+    expect(out).toContain('class="focus-mark');
+    expect(out).toContain('href="/api/fonts/css/mona-sans');
+    expect(out).toContain("rounded-2xl border border-line bg-card");
     expect(out.match(/<main/g)).toHaveLength(1);
     expect(out).not.toContain("<nav");
     expect(out).toContain("max-w-[440px]");

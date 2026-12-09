@@ -14,7 +14,9 @@ import { PlatformBottomBar, PlatformFooter, PlatformHeader, PlatformMenu } from 
 import { OffPayRoutes } from "@/components/off-pay-routes";
 import { HouseChat, KaizenChat } from "@/components/site-chat";
 import { LanguageHint } from "@/components/language-switch";
-import { KaizenSiteFooter, KaizenSiteHeader } from "@/components/site-parts";
+import { KaizenSiteFooter, KaizenSiteHeader, StoreSiteFooter, StoreSiteHeader } from "@/components/site-parts";
+import { StoreBottomBar, StoreMenu, storeNotice } from "@/components/store-layout";
+import { houseMarketIn } from "@/lib/house-alternates";
 import { t } from "@/lib/i18n";
 import { PLATFORM_LANG_FACTS, platformPath, type PlatformLang } from "@/lib/platform-lang";
 import { platformText } from "@/lib/platform-text";
@@ -58,24 +60,52 @@ export async function platformRootMetadata(lang: PlatformLang): Promise<Metadata
 export async function PlatformRoot({ lang, children }: { lang: PlatformLang; children: React.ReactNode }) {
   const facts = PLATFORM_LANG_FACTS[lang];
   // Kaizen's own header and footer built in the page builder (D80), else the standard ones.
-  const [chrome, headerLayout, footerLayout, site] = await Promise.all([getPlatformChrome(), siteLayoutFor(null, "header"), siteLayoutFor(null, "footer"), siteStoreCached()]);
+  const [chrome, site] = await Promise.all([getPlatformChrome(), siteStoreCached()]);
   // While Kaizena Flow's site is served from its own store (D484), the platform's own routes on its host (sign-up, the theme store, status)
-  // ask with the store's consent: one host, one answer, whichever page a visitor gives it on.
+  // ask with the store's consent: one host, one answer, whichever page a visitor gives it on. They are drawn as the store's pages are, too
+  // (9 December 2026, the owner: the sign-up pages kept the old look after the site switch): its theme, fonts, text styles and CSS, and its
+  // header, footer and phone menu in the store's view for this language, so a visitor moving from a page to sign-up stays on one site.
   const house = site ? await getOpenStore(site.slug) : null;
+  const market = house ? houseMarketIn(house, lang) : null;
+  const own = house && market ? { store: house, market } : null;
+  const [headerLayout, footerLayout, textStyles] = await Promise.all([
+    siteLayoutFor(own?.store.id ?? null, "header"),
+    siteLayoutFor(own?.store.id ?? null, "footer"),
+    textStylesCssFor(own?.store.id ?? null),
+  ]);
+  const theme = own ? own.store.theme : chrome.theme;
+  const header = !headerLayout ? (
+    <PlatformHeader chrome={chrome} lang={lang} />
+  ) : own ? (
+    <StoreSiteHeader store={own.store} market={own.market} notice={storeNotice(own.store, own.market)} layout={headerLayout} />
+  ) : (
+    <KaizenSiteHeader chrome={chrome} layout={headerLayout} lang={lang} />
+  );
+  const footer = !footerLayout ? (
+    <PlatformFooter chrome={chrome} lang={lang} />
+  ) : own ? (
+    <StoreSiteFooter store={own.store} market={own.market} layout={footerLayout} />
+  ) : (
+    <KaizenSiteFooter chrome={chrome} layout={footerLayout} lang={lang} />
+  );
   return (
-    // Kaizen's own theme (D235): its choices as attributes, its colours and sizes as variables, as a store's (D60).
-    <html lang={facts.tag} className="h-full antialiased" {...themeAttributes(chrome.theme.settings)} suppressHydrationWarning={chrome.theme.settings.visitorSwitch}>
+    // Kaizen's own theme (D235), or its store's: its choices as attributes, its colours and sizes as variables, as a store's (D60).
+    <html lang={facts.tag} className="h-full antialiased" {...themeAttributes(theme.settings)} suppressHydrationWarning={theme.settings.visitorSwitch}>
       {/* On phones the bottom bar covers the last 4rem, so the page ends above it. */}
       <body
         className="flex min-h-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] font-sans md:pb-0"
-        style={siteFontStyle(chrome.fonts)}
+        style={siteFontStyle(own ? own.store.fonts : chrome.fonts)}
       >
-        {/* Kaizen's own fonts, from its copies (D59), its theme (D235) and its screen sizes' breakpoint classes (D179). */}
-        <StoreThemeStyles store={{ id: "kaizen", theme: chrome.theme, fonts: chrome.fonts }} rowSizes={DEFAULT_BREAKPOINTS} />
-        {/* Kaizena Flow's text styles (D393), before its own CSS. */}
-        <CustomCss css={await textStylesCssFor(null)} name="text-styles-kaizen" />
-        {/* Kaizen's own CSS for every page, and its header's and footer's (D100). */}
-        <CustomCss css={chrome.customCss} name="kaizen" />
+        {/* The site's fonts, from its copies (D59), its theme (D235) and its screen sizes' breakpoint classes (D179). */}
+        {own ? (
+          <StoreThemeStyles store={own.store} />
+        ) : (
+          <StoreThemeStyles store={{ id: "kaizen", theme: chrome.theme, fonts: chrome.fonts }} rowSizes={DEFAULT_BREAKPOINTS} />
+        )}
+        {/* The site's text styles (D393), before its own CSS. */}
+        <CustomCss css={textStyles} name={own ? `text-styles-${own.store.id}` : "text-styles-kaizen"} />
+        {/* The site's own CSS for every page, and its header's and footer's (D100). */}
+        <CustomCss css={own ? own.store.customCss : chrome.customCss} name={own ? `store-${own.store.id}` : "kaizen"} />
         <CustomCss css={headerLayout?.content.css} name={`header-${headerLayout?.id}`} />
         <CustomCss css={footerLayout?.content.css} name={`footer-${footerLayout?.id}`} />
         <a
@@ -90,7 +120,7 @@ export async function PlatformRoot({ lang, children }: { lang: PlatformLang; chi
             <LanguageHint lang={lang} offered={chrome.langs} />
           </Suspense>
         )}
-        {headerLayout ? <KaizenSiteHeader chrome={chrome} layout={headerLayout} lang={lang} /> : <PlatformHeader chrome={chrome} lang={lang} />}
+        {header}
         {/* A footer revealed on scroll (D184) lies under the page, which covers it. */}
         {footerLayout?.content.footerReveal ? <div className="over-footer relative z-10 bg-background">{children}</div> : children}
         {footerLayout?.content.footerReveal && <FooterRevealGuard />}
@@ -101,13 +131,15 @@ export async function PlatformRoot({ lang, children }: { lang: PlatformLang; chi
         {/* How fast Kaizena Flow's own pages are for their visitors (D390), as a store's (D336), never on a pay route (it has none). */}
         <SpeedBeacon own="platform" />
         {/* The languages are a part of the header or footer the owner places (D312), never added under the footer. */}
-        {footerLayout ? <KaizenSiteFooter chrome={chrome} layout={footerLayout} lang={lang} /> : <PlatformFooter chrome={chrome} lang={lang} />}
+        {footer}
         {/* Phone enhancements, each in its own boundary, as in the storefront (D30). */}
+        <Suspense fallback={null}>{own ? <StoreBottomBar store={own.store} market={own.market} /> : <PlatformBottomBar lang={lang} />}</Suspense>
         <Suspense fallback={null}>
-          <PlatformBottomBar lang={lang} />
-        </Suspense>
-        <Suspense fallback={null}>
-          <PlatformMenu chrome={chrome} lang={lang} header={headerLayout?.content} />
+          {own ? (
+            <StoreMenu store={own.store} market={own.market} header={headerLayout?.content} />
+          ) : (
+            <PlatformMenu chrome={chrome} lang={lang} header={headerLayout?.content} />
+          )}
         </Suspense>
         {/* Kaizen's chat (D81, D216) and the consent banner (D58), never on a support conversation's email link, whose address holds its token. */}
         <Suspense fallback={null}>

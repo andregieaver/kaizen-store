@@ -1,0 +1,92 @@
+/*
+ * The pages a person sees before they are let in (`FocusFrame`, docs/admin-style.md 6.3: sign-in, the two-step pages, a forgotten
+ * password, the OAuth consent, the sandbox's door) in the ink look of Kaizena Flow's own site (docs/site-design.md, section 0), as the
+ * owner asked on 9 December 2026: whoever comes from kaizenaflow.com to sign in or recover their account stays on one site. Ink in light
+ * and dark alike, whatever scheme the account chose, since nobody is signed in yet.
+ *
+ * The frame sets the colour roles (`ADMIN_ROLES`, but the charts: a focus page draws none) itself, and gives the admin's older names their
+ * roles again on it (`admin.css` sets them on <html>, where they are already worked out). Plain hex, so `focus.test.ts` can hold every
+ * pair of `CONTRAST_RULES`. The palette is `docs/site-pages/ink.ts`'s: Ink, Graphite, Seam, Paper, Mist, Stone, Indigo, Saffron.
+ */
+
+html[data-admin] [data-admin-layout="focus"] {
+  --canvas: #0c0d12;
+  --card: #16171e;
+  --sunken: #1c1d25;
+  --rail: #08090c;
+  --rail-icon: #8b8e9a;
+  --ink: #f3f2ee;
+  --ink-2: #c5c7d0;
+  --muted: #8b8e9a;
+  --faint: #5d606b;
+  --line: #272933;
+  --edge: #363844;
+  --inverse: #f3f2ee;
+  --inverse-ink: #0c0d12;
+
+  --brand: #f3f2ee;
+  --brand-ink: #0c0d12;
+  --brand-hover: #ffffff;
+  --brand-text: #a6aeff;
+  --brand-soft: #1f2140;
+  --focus: #a6aeff;
+
+  --positive-solid: #4ade80;
+  --positive-text: #6ee7a0;
+  --positive-soft: #14281d;
+  --positive-line: #24503a;
+  --warning-solid: #ffc35c;
+  --warning-text: #ffc35c;
+  --warning-soft: #2e2716;
+  --warning-line: #5a4a22;
+  --danger-solid: #e4554f;
+  --danger-text: #ff8a80;
+  --danger-soft: #2e1d1f;
+  --danger-line: #5c3330;
+  --neutral-solid: #8b8e9a;
+  --neutral-text: #c5c7d0;
+  --neutral-soft: #1f2028;
+  --neutral-line: #363844;
+  --insight-solid: #a6aeff;
+  --insight-text: #a6aeff;
+  --insight-soft: #1f2140;
+  --insight-line: #3a3f73;
+
+  --shadow-float: 0 12px 32px -8px rgb(5 6 9 / 0.6), 0 2px 6px rgb(5 6 9 / 0.35);
+  --shadow-modal: 0 40px 80px -24px rgb(5 6 9 / 0.7);
+
+  /* The admin's older names, given their roles again here (`admin.css`, `html[data-admin]:root`). */
+  --background: var(--card);
+  --foreground: var(--ink);
+  --surface: var(--sunken);
+  --border: var(--line);
+  --brand-solid: var(--brand);
+  --brand-ring: color-mix(in srgb, var(--focus) 32%, transparent);
+  --brand-wash: color-mix(in srgb, var(--brand) 8%, transparent);
+  --danger: var(--danger-text);
+  --accent: var(--brand);
+  --accent-foreground: var(--brand-ink);
+  --admin-canvas: var(--canvas);
+  --shadow-md: var(--shadow-float);
+  accent-color: var(--brand);
+  color-scheme: dark;
+}
+
+/* The page under the frame, where a phone's overscroll shows it. */
+html[data-admin]:has([data-admin-layout="focus"]) {
+  --admin-canvas: #0c0d12;
+  color-scheme: dark;
+}
+
+/* Headlines as the site sets them: Mona Sans, semibold and tight (`FontLinks` in the frame loads it). */
+html[data-admin] [data-admin-layout="focus"] :is(h1, .focus-mark) {
+  font-family: "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+/* Kaizena Flow's name in the top bar, at the size of the site header's logo. */
+html[data-admin] [data-admin-layout="focus"] .focus-mark {
+  font-size: 1.3125rem;
+  line-height: 1;
+}

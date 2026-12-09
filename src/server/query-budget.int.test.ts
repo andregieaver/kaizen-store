@@ -295,9 +295,10 @@ async function storeFrame(slug: string, market: string): Promise<void> {
 
 /** Kaizena Flow's frame: what `PlatformRoot` (`src/app/(platform)/layout.tsx`) awaits, then the consent banner's cookies. */
 async function platformFrame(): Promise<void> {
-  const [chrome, , , site] = await Promise.all([getPlatformChrome(), siteLayoutFor(null, "header"), siteLayoutFor(null, "footer"), siteStoreCached()]);
+  const [chrome, site] = await Promise.all([getPlatformChrome(), siteStoreCached()]);
   const house = site ? await getOpenStore(site.slug) : null;
-  await textStylesCssFor(null);
+  // The house store's header, footer and text styles while the site is served from it (9 December 2026), else Kaizena Flow's own.
+  await Promise.all([siteLayoutFor(house?.id ?? null, "header"), siteLayoutFor(house?.id ?? null, "footer"), textStylesCssFor(house?.id ?? null)]);
   await (house ? siteCookies(house.id, house.tracking, liveCustomCode(house.customCode)) : siteCookies(null, chrome.tracking));
 }
 

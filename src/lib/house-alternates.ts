@@ -21,3 +21,15 @@ export function houseLanguageAlternates(
   const versions = langs.map((locale) => [locale.split("-")[0].toLowerCase(), path(inView(own, { locale, currency: own.nativeCurrency }).slug)]);
   return { ...Object.fromEntries(versions), "x-default": path(ownView(own).slug) };
 }
+
+/**
+ * Kaizena Flow's own store (D484) in one of the site's languages (`en`, `nb`): its own country in that language, as its pages at that
+ * language's addresses are drawn, else the country's own view. The platform's own routes on its host (sign-up, the status page, the notice
+ * form) draw the store's header and footer in it, so a visitor sees one site. Null for a store with no market.
+ */
+export function houseMarketIn(store: { markets: readonly Market[]; localization: Pick<Localization, "locales" | "languageChoice"> }, lang: string): Market | null {
+  const own = store.markets[0];
+  if (!own) return null;
+  const locale = languageChoices(store.localization, own).find((l) => l.split("-")[0].toLowerCase() === lang);
+  return locale ? inView(own, { locale, currency: own.nativeCurrency }) : ownView(own);
+}

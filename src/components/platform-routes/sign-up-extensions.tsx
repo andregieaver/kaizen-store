@@ -52,7 +52,7 @@ export async function ExtensionsSignUpRoute({ lang, ticked }: { lang: PlatformLa
   };
   const home = lang === "nb" ? "NO" : "";
   return (
-    <main id="main" className="flex flex-1 flex-col bg-[radial-gradient(120%_45%_at_50%_0%,rgb(144_128_100/0.18),transparent)]">
+    <main id="main" className="flex flex-1 flex-col bg-[radial-gradient(120%_45%_at_50%_0%,color-mix(in_srgb,var(--foreground)_7%,transparent),transparent)]">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-16">
         <div className="flex flex-col gap-3 text-center">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{w.title}</h1>

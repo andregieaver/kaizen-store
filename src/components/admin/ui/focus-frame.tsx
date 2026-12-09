@@ -3,15 +3,15 @@ import Link from "next/link";
 import { AdminLink } from "./link";
 import type { ReactNode } from "react";
 
+import { FontLinks } from "@/components/font-links";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
-
-import { CARD_CLASS } from "./card";
 
 /**
  * The `focus` layout (docs/admin-style.md 6.3) for the pages a person sees before they are let in: sign-in, the two-step pages, a
- * forgotten password and the OAuth consent. Nothing of a level is drawn (no rail, no tabs, no account): a plain top bar with Kaizen's
- * mark, and one card on the canvas holding the page's title, a sentence and the form. `narrow` (a sign-in form) or `wide` (a set-up
- * with a QR code and recovery codes).
+ * forgotten password and the OAuth consent. Nothing of a level is drawn (no rail, no tabs, no account): a plain top bar with Kaizena
+ * Flow's name, and one card on the canvas holding the page's title, a sentence and the form. `narrow` (a sign-in form) or `wide` (a set-up
+ * with a QR code and recovery codes). In the ink look of Kaizena Flow's own site (`src/app/admin/focus.css`, 9 December 2026): someone who
+ * comes from kaizenaflow.com to sign in, or to get back into their account, stays on one site.
  */
 
 const WIDTH = { narrow: "max-w-[440px]", wide: "max-w-[560px]" } as const;
@@ -32,12 +32,11 @@ export type FocusFrameProps = {
 
 export function FocusFrame({ title, description, back, aside, width = "narrow", lang, children }: FocusFrameProps) {
   return (
-    <div data-admin-layout="focus" lang={lang ? ADMIN_LANG_FACTS[lang].tag : undefined} className="flex min-h-dvh flex-col bg-canvas">
-      <header className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href="/" prefetch={false} className="flex items-center gap-3 text-body-strong text-ink">
-          <span aria-hidden className="flex size-9 items-center justify-center rounded-tile bg-brand text-title text-brand-ink">
-            K
-          </span>
+    <div data-admin-layout="focus" lang={lang ? ADMIN_LANG_FACTS[lang].tag : undefined} className="flex min-h-dvh flex-col bg-canvas text-ink">
+      {/* The site's headline face (D59, self-hosted), for the name and the title. */}
+      <FontLinks families={["Mona Sans"]} />
+      <header className="flex h-16 items-center justify-between gap-4 border-b border-line px-4 sm:px-6">
+        <Link href="/" prefetch={false} className="focus-mark text-title text-ink">
           Kaizena Flow
         </Link>
         {aside && <div className="text-body text-ink-2">{aside}</div>}
@@ -50,7 +49,7 @@ export function FocusFrame({ title, description, back, aside, width = "narrow", 
               {back.label}
             </AdminLink>
           )}
-          <div className={`flex flex-col gap-6 p-6 sm:p-8 ${CARD_CLASS}`}>
+          <div className="flex flex-col gap-6 rounded-2xl border border-line bg-card p-6 shadow-md forced-colors:border sm:p-8">
             {title && <FocusHeading title={title} description={description} />}
             {children}
           </div>

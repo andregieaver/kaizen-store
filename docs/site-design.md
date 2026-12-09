@@ -33,6 +33,11 @@ the logo and the one-line promise, the newsletter, then the whole site map in si
 details, the legal pages and the languages. The pages and their order are in `docs/site-pages/site-map.md`; the 19 old addresses that
 redirect, and where to, in `switch-plan.ts`.
 
+The pages that are not the store's are ink too: the platform's own routes on the host (sign-up and its confirmation and extensions,
+status, the notice form, support, get-domain, unsubscribe, the theme store) are drawn with the store's theme, CSS, header and footer
+(`PlatformRoot`, D948), and the pages before signing in (sign-in, the two-step pages, a forgotten password, the OAuth consent) with the
+ink colour roles of `src/app/admin/focus.css`. A change of palette is made in all three: `ink.ts`, the store's theme and `focus.css`.
+
 ### 0.2 The palette
 
 Two colours carry meaning and do nothing else: Indigo is the AI manager's, Saffron the owner's yes. Use these, never a new colour without the owner.
