@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { ButtonLink, Chip, FocusFrame } from "@/components/admin/ui";
+import { ButtonLink, Chip } from "@/components/admin/ui";
+import { FocusFrame } from "@/components/admin/ui/focus-frame";
 import { countWords } from "@/lib/admin-fill";
 import { SANDBOX_PATH, daysLeft, sandboxHome } from "@/lib/sandbox";
 import { SANDBOX_WORDS } from "@/lib/admin-words/sandbox";

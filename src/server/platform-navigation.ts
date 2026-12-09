@@ -8,6 +8,7 @@ import { db, readDb } from "@/db/client";
 import {
   type BusinessDetails,
   type Favicon,
+  type Logo,
   type MenuPage,
   type PlatformMenu,
   type PlatformNavigation,
@@ -122,6 +123,11 @@ export async function getPlatformTheme(): Promise<StoreTheme> {
 /** Kaizena Flow's own site CSS (D100), for the page checker (D390). */
 export async function getPlatformSiteCss(): Promise<string> {
   return (await loadSettings()).customCss;
+}
+
+/** Kaizena Flow's logo for dark backgrounds (D60), or none: the sign-in frame's top bar, which is always ink (D948). */
+export async function getPlatformLogoDark(): Promise<Logo | null> {
+  return (await loadSettings()).navigation.logoDark;
 }
 
 /** Kaizen's own icon (D62), or none for the default. */

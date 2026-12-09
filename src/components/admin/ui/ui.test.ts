@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { refusalOf } from "@/lib/form-problems";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
@@ -13,9 +13,12 @@ import { ConfirmButton, splitQuestion } from "./confirm-button";
 import { fieldClass, TextArea, type FieldControl } from "./field";
 import { pageAddress } from "./pager";
 import ConfirmDialog from "./confirm-dialog";
-import { FocusHeading } from "./focus-frame";
+import { FocusFrame, FocusHeading } from "./focus-frame";
 import { importsOf, reach, resolve, sourceFiles } from "../../../../scripts/lib/import-walk.mjs";
-import { BUTTON_KINDS, BUTTON_SIZES, Button, ButtonLink, buttonClass, Card, Chip, CountBadge, EmptyState, Field, fillWidth, FocusFrame, InsightPanel, KpiTile, List, ListRow, ListSearch, PageHeader, Pager, RowActions, RowAmount, RowFact, RowId, RowLead, ScoreBar, Select, ShareBar, TextInput, TrendChip } from "./index";
+import { BUTTON_KINDS, BUTTON_SIZES, Button, ButtonLink, buttonClass, Card, Chip, CountBadge, EmptyState, Field, fillWidth, InsightPanel, KpiTile, List, ListRow, ListSearch, PageHeader, Pager, RowActions, RowAmount, RowFact, RowId, RowLead, ScoreBar, Select, ShareBar, TextInput, TrendChip } from "./index";
+
+// The frame's logo is a server part that reads Platform → Navigation (`focus-brand.test.ts`); here it stands in as its name.
+vi.mock("./focus-brand", () => ({ FocusBrand: () => h("span", { "data-focus-brand": "" }, "Kaizena Flow") }));
 
 const html = (element: Parameters<typeof renderToString>[0]) => renderToString(element).replace(/<!-- -->/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
@@ -187,10 +190,10 @@ describe("the focus layout", () => {
     expect(out).toMatch(/<h1 style="font-family:"Mona Sans"[^>]*" class="text-display tracking-tight text-ink">Sign in to Kaizena Flow<\/h1>/);
     expect(out).toContain('href="/admin/sign-in"');
     expect(out).toContain("Ask for a store");
-    // In the site's ink look (`focus-ink.ts`, on the frame itself): Kaizena Flow's name in Mona Sans, loaded from its own copy, and the
-    // card the sign-up page draws.
+    // In the site's ink look (`focus-ink.ts`, on the frame itself): Kaizena Flow's logo linking home, Mona Sans loaded from its own copy,
+    // and the card the sign-up page draws.
     expect(out).toContain("--canvas:#0c0d12");
-    expect(out).toMatch(/style="font-family:"Mona Sans"[^>]*" class="text-title tracking-tight text-ink" href="\/">Kaizena Flow</);
+    expect(out).toContain('<a class="flex min-w-0 items-center text-ink" href="/"><span data-focus-brand="">Kaizena Flow</span></a>');
     expect(out).toContain('href="/api/fonts/css/mona-sans');
     expect(out).toContain("rounded-2xl border border-line bg-card");
     expect(out.match(/<main/g)).toHaveLength(1);

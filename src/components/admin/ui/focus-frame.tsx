@@ -6,12 +6,13 @@ import type { ReactNode } from "react";
 import { FontLinks } from "@/components/font-links";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 
+import { FocusBrand } from "./focus-brand";
 import { FOCUS_HEADLINE, FOCUS_STYLE } from "./focus-ink";
 
 /**
  * The `focus` layout (docs/admin-style.md 6.3) for the pages a person sees before they are let in: sign-in, the two-step pages, a
  * forgotten password and the OAuth consent. Nothing of a level is drawn (no rail, no tabs, no account): a plain top bar with Kaizena
- * Flow's name, and one card on the canvas holding the page's title, a sentence and the form. `narrow` (a sign-in form) or `wide` (a set-up
+ * Flow's logo (`FocusBrand`), and one card on the canvas holding the page's title, a sentence and the form. `narrow` (a sign-in form) or `wide` (a set-up
  * with a QR code and recovery codes). In the ink look of Kaizena Flow's own site (`focus-ink.ts`, D948): someone who comes from
  * kaizenaflow.com to sign in, or to get back into their account, stays on one site.
  */
@@ -43,8 +44,8 @@ export function FocusFrame({ title, description, back, aside, width = "narrow", 
       {/* The site's headline face (D59, self-hosted), for the name and the title. */}
       <FontLinks families={["Mona Sans"]} />
       <header className="flex h-16 items-center justify-between gap-4 border-b border-line px-4 sm:px-6">
-        <Link href="/" prefetch={false} style={FOCUS_HEADLINE} className="text-title tracking-tight text-ink">
-          Kaizena Flow
+        <Link href="/" prefetch={false} className="flex min-w-0 items-center text-ink">
+          <FocusBrand />
         </Link>
         {aside && <div className="text-body text-ink-2">{aside}</div>}
       </header>

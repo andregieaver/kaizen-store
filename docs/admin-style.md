@@ -495,7 +495,8 @@ Each layout sets these on `html[data-admin-layout="…"]` (or the shell element)
 The pages a person sees before they are let in (`FocusFrame`: sign-in, the two-step pages, a forgotten password, the OAuth consent,
 the sandbox's door) are drawn in the ink look of Kaizena Flow's own site since 9 December 2026 (D948, `src/components/admin/ui/focus-ink.ts`, the owner:
 whoever comes from kaizenaflow.com to sign in stays on one site): the frame sets every colour role itself, in light and dark alike and
-whatever scheme the account chose, and names Kaizena Flow in Mona Sans, the site's headline face, at 600. That weight is the site's,
+whatever scheme the account chose, draws Kaizena Flow's logo for dark backgrounds (Platform → Navigation) in its top bar, and sets its
+title in Mona Sans, the site's headline face, at 600. That weight is the site's,
 not the admin's (5.1), and stays inside the frame. `focus-ink.test.ts` holds its roles to `CONTRAST_RULES`.
 
 A level (platform, owner, store) chooses its layout, and a page may ask for another one within its level (`focus` for a
