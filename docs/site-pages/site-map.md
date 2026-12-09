@@ -38,7 +38,7 @@ today is said, checked against the code, and competitor claims that cannot be ve
 | Product: Sell | Product: Build | Product: Grow | Product: Run |
 |---|---|---|---|
 | Online store `/selling-products` | Page builder `/page-builder` | Email marketing `/email-automation` | Support desk `/support-desk` |
-| Subscriptions `/selling-subscriptions` | Themes `/theme-store` | Social media `/social-media` (new) | Customers and CRM `/crm` |
+| Subscriptions `/selling-subscriptions` | Themes `/themes` | Social media `/social-media` (new) | Customers and CRM `/crm` |
 | Stays and rentals `/selling-bookings` | Integrations `/integrations` | Campaigns and ads `/campaigns` | Deals and contracts `/deals` |
 | Appointments `/selling-appointments` | Custom extensions `/custom-extensions` | Discounts and offers `/discounts` | Projects `/projects` |
 | Drop shipping `/selling-drop-shipping` | | Loyalty and referrals `/bonus-program` | Work and Books `/work` |
@@ -70,8 +70,8 @@ Draft: an unpublished page in the house store, made again in ink. Design only: t
 | B2B and wholesale | `/b2b-b2c` | Rewrite; renamed | Price lists, VAT-free business prices, pay by invoice. Touch: a Private and Business switch that flips the page's prices and *Pay now* to *Pay in 30 days*. |
 | Selling across Europe | `/languages-and-currencies` | Rewrite, halved; renamed | Markets, languages, currencies, VAT with OSS and IOSS, EU rules, data in Dublin. Touch: one product card that changes language, price, VAT line and payment marks by country. |
 | Page builder | `/page-builder` | Rewrite; *Try the page builder* joins | Building by dragging, every screen size, blog and forms, AI that builds, and the free try as its main action. Touch: a drawn editor that drops a block and flips phone and computer, then *Open the real one*. |
-| Themes | `/theme-store` | Rewrite around the Themes component | Themes in one click, your content kept. Touch: one storefront re-dressed theme by theme, its words unchanged. |
-| A theme's page | `/themes/{theme}` (`theme-page`) | Design | The template drawn for every theme; its components stay, the words and frame become ink. |
+| Themes | `/themes` (`themes`, a platform row) | Rewrite around the Themes component | Themes in one click, your content kept. Touch: one storefront re-dressed theme by theme, its words unchanged. |
+| A theme's page | `/themes/{theme}` (`theme`, a platform row) | Design | The template drawn for every theme; its components stay, the words and frame become ink. |
 | Integrations | `/integrations` | Rewrite as a grouped directory | Payments, shipping, accounting, marketing, AI assistants, Zapier, webhooks and the API, each labelled native or through Zapier. Touch: one event, *Order paid*, travelling to a Slack message, an invoice and a label. |
 | Custom extensions | `/custom-extensions` | Rewrite, trimmed | What a custom build is, how it is made and tested, what it costs. Touch: a request card moving from *Described* to *Live in your admin*. |
 | Email marketing | `/email-automation` | Draft, made again; email from Campaigns joins | Newsletters and flows written from your own products, SMS. Touch: a flow whose steps light as one customer passes through. |
@@ -105,9 +105,9 @@ Draft: an unpublished page in the house store, made again in ink. Design only: t
 `/support-desk`; `/customer-accounts` to `/crm`; `/deals-contracts` to `/deals`; `/ecommerce-platform` to `/pricing`; `/point-of-sale` to
 `/`; `/domains` to `/get-started-fast#domains`; `/dream-factory` to `/get-started-fast`; `/try-the-page-builder` to `/page-builder`;
 `/components` to `/`; `/kaizen-vs-{shopify,woocommerce,wix,squarespace}` to `/compare/{name}`; `/kaizen-vs-bigcommerce` and
-`/kaizen-vs-shopware` to `/compare`. Not published: the draft `privacy-statement` (the live Privacy notice stays).
+`/kaizen-vs-shopware` to `/compare`; `/theme-store` and `/theme-page` to `/themes`. Not published: the draft `privacy-statement` (the live Privacy notice stays).
 
-From 57 pages (47 published, 10 drafts) to 44, 3 of them new, and 15 redirects.
+From 56 rows (47 published, 9 drafts) to 45 pages, 3 of them new (and 4 comparisons at new addresses), and 15 redirects, 17 with the two stray theme copies.
 
 ## Links between pages
 
@@ -120,13 +120,23 @@ From 57 pages (47 published, 10 drafts) to 44, 3 of them new, and 15 redirects.
   builder's try.
 - No link to a page that is not live; no `#` links; a link's words say where it goes.
 
-## The footer
+## The footer, which is the site map
 
-Five columns and a legal row. **Product:** The AI manager, Online store, Page builder, Themes, Support desk, Email marketing, Customers and
-CRM, Analytics, Pricing. **Switch:** Get started, Move your store, Compare platforms, Flow or Shopify, WooCommerce, Wix, Squarespace.
-**Company:** About Kaizena Flow, Investors, The 100 Days Challenge, newsletter, X. **Help:** Documentation, one support address, Report
-illegal content. **Legal row:** Terms, Privacy, Data processing agreement, Imprint, Cookies; KaizenaLabs, org. 915429777, the full address;
-one language switch.
+No page of its own for a site map (the owner asked, 9 December): search engines read the XML sitemap the platform writes from the
+published pages (`/sitemap.xml`, both languages), and people find a page through the menu, the links between pages and the footer.
+So the footer lists **every page**, grouped as the menu is, which also gives every page the second way in that WCAG 2.4.5 (*Multiple
+ways*) asks for. **Sell:** Online store, Subscriptions, Stays and rentals, Appointments, Drop shipping, B2B and wholesale, Selling across
+Europe. **Build:** Page builder, Themes, Integrations, Custom extensions, The AI manager. **Grow:** Email marketing, Social media, Campaigns
+and ads, Discounts and offers, Loyalty and referrals, Affiliates, Analytics. **Run:** Support desk, Customers and CRM, Deals and contracts,
+Projects, Work and Books, Orders, payments and shipping. **Switch:** Get started, Move your store, Move from Shopify, Move from
+WooCommerce, Compare platforms, Flow or Shopify, WooCommerce, Wix, Squarespace. **Company:** About Kaizena Flow, Investors, The 100 Days
+Challenge, Pricing, Documentation, one support address, Report illegal content. **Legal row:** Terms, Privacy, Data processing agreement,
+Imprint, Cookies; KaizenaLabs, org. 915429777, the full address; one language switch. The Christmas calendar is seasonal: linked from
+Campaigns only.
+
+**The XML sitemap at publish:** it lists `/theme-page`, `/theme-store` and `/components` today. `/themes` and `/themes/{theme}` are drawn
+from the platform's own rows (`commerce.platform_page_roles`, edited from Admin, Themes); the house store's `theme-store` and `theme-page`
+are stray copies at their own addresses, unpublished and redirected to `/themes` with the merged pages, so the sitemap keeps only the pages above.
 
 ## The words
 
