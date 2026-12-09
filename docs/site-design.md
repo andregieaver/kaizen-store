@@ -1,17 +1,105 @@
 # Kaizena Flow's own site: the design
 
-**Read this before making or changing any page of kaizenaflow.com.** It records the look the owner has chosen for the platform's own
-site, read from production on 4 November 2026: the front page (`home`), *Move your store* (`move-your-store`), the feature pages (such as
-`get-started-fast`), the header, the main menu, the theme, the site CSS and the text styles. A new page is built from the recipes in
-section 6, so it looks as if the owner made it. When the owner changes the look in the builder, this file is corrected to match: the
-site is the truth, this file describes it.
+**Read this before making or changing any page of kaizenaflow.com.** It records the look of the platform's own site, so a new page is
+built to match it. When the owner changes the look in the builder, this file is corrected to match: the site is the truth, this file
+describes it.
 
-**A new look is waiting to be published (December 2026).** Every page has been made again as a draft in the *ink* look (dark ink,
-Mona Sans, product screens drawn in the page): the kit is `docs/site-pages/ink.ts` and `ink-rows.ts`, the pages and their order are in
-`docs/site-pages/site-map.md`. Until the owner publishes them the live site is still the look below; a page made meanwhile is made in
-ink from that kit, so it matches the site it will join, and this file is rewritten for ink when the drafts go live.
+**The site is ink since 9 December 2026** (the site switch the owner approved, `docs/site-pages/README.md`, *The switch*). Section 0
+describes it and wins over everything after it. Sections 1 to 10 record the sand look the owner made before (read from production on
+4 November 2026): kept for its history and for what still holds where section 0 says so (the words' rules in 2, the checks in 8, the steps in 9).
+
+## 0. The ink look (live since 9 December 2026)
+
+A deep, nearly neutral black with no glow; large, tight headlines in Mona Sans, each a sentence and a quieter continuation; the product
+shown in its own windows, drawn in the page; hairlines rather than cards; one crafted thing per page. Every page is made by a generator in
+`docs/site-pages` (its README says how to run one), never by hand in the builder, so the next change is a change to the generator.
+
+### 0.1 Where it lives
+
+The site is served from Kaizena Flow's own store (D484): the house store `kaizenaflow` (`316da88c-73eb-40c6-990e-792997cf21fe`).
+
+| What | Where | Made by |
+|---|---|---|
+| The pages (42) | `commerce.pages` of the house store, `type` `page` | one generator each, `docs/site-pages/*.test.ts` (the table in its README) |
+| The header and the footer | the house store's rows `a0baeeab-c965-4124-acb5-8637ce45c309` (`custom-header`) and `606825da-0673-46c4-a85b-1e01225b3093` (`custom-footer`) | `chrome.test.ts` |
+| The main menu | `commerce.menus` `68c9d569-7903-405e-9ce9-efacaa869ff0`, the store's `header_menu_id` (the old menu `2d9c698a-…` is kept, unused) | `chrome.test.ts` |
+| The theme | `commerce.stores.theme`: base *minimal*, mode **dark**, both modes in the ink colours (0.2), headings Mona Sans, words Inter | `chrome.test.ts` (`inkTheme`) |
+| The site CSS | `commerce.stores.custom_css` (the old one kept in `commerce.css_versions`): the frosted header, the menus' panels, the footer's links | `chrome.test.ts` (`SITE_CSS`) |
+| The theme store's two pages | `commerce.pages` with `store_id` null: `theme-store`, `theme-page` | their generators |
+
+The menu: *Product* (a mega menu: *Sell*, *Build*, *Grow*, *Run*, and *The AI manager* as a raised card with *How to get started* and
+*Try the builder*), *Pricing*, *Switch* (moving a store and the comparisons), *Company*, *Docs*; *Start your store* at the right. The footer:
+the logo and the one-line promise, the newsletter, then the whole site map in six columns (three rows of two on a phone), then the company's
+details, the legal pages and the languages. The pages and their order are in `docs/site-pages/site-map.md`; the 19 old addresses that
+redirect, and where to, in `switch-plan.ts`.
+
+### 0.2 The palette
+
+Two colours carry meaning and do nothing else: Indigo is the AI manager's, Saffron the owner's yes. Use these, never a new colour without the owner.
+
+| Name | Colour | Used for | On Ink |
+|---|---|---|---|
+| Ink | `#0c0d12` | the page and every row, so rows meet without a seam; text on the Paper button | |
+| Graphite | `#16171e` | raised: the app windows, a band that stands apart, the menus' panels, the mega menu's AI card | |
+| Seam | `#272933` | hairlines: between parts, round windows and panels | |
+| Deep | `#08090c` | the footer | |
+| Paper | `#f3f2ee` | headlines, the bold lead of a paragraph, the main button | 17.3:1 |
+| Mist | `#c5c7d0` | words | 11.5:1 |
+| Stone | `#8b8e9a` | a headline's quieter half (`kf-quiet`), small print, the menu's group names | 5.9:1 |
+| Indigo | `#a6aeff` | the AI manager: its icons and marks, text links | 9.4:1 |
+| Saffron | `#ffc35c` | what waits for the owner's yes, nothing else | 12.2:1 |
+| Backdrop | `#252950` → `#15162a` → `#0e0f15` | a window's panel only: a still radial blur behind the window's top (`BACKDROP`) | |
+
+The values are in `docs/site-pages/ink.ts`; a change there is a change to every page the next time they are built.
+
+### 0.3 Type and buttons
+
+- **Headlines**: Mona Sans 600, set tight (-0.035em for the 64 px `h1`, -0.025em for the 48 px `h2`), 40 px on a phone. A headline is a short
+  sentence and a quieter phrase in Stone: `quiet()` writes `<span class="kf-quiet">`. What more there is to say goes in the paragraph under it.
+  No eyebrow over a headline (the dual heading of 5.1 is gone), no single word in another colour, no gradient text.
+- **Words**: Inter, Mist, 17 to 19 px; a paragraph may start with a bold lead in Paper.
+- **Left-aligned**, the hero too; only a page's last row is centred.
+- **The main action**: one Paper pill (*Get Started with Flow* → `/sign-up`, or the page's own), with a text link in Indigo beside or under it
+  for the closest way to try or see it. Never a second button.
+- **Motion**: the hero's headline comes into focus as the page opens, the lead follows, a window settles as it comes into view. Nothing else
+  moves by itself, and nothing moves with reduced motion.
+
+### 0.4 The recipes
+
+A page's generator calls `inkSite(key)` (`docs/site-pages/ink-rows.ts`), which gives the language switch (`L(en, nb)`: every line in English and
+Norwegian), ids that stay the same every build, and the rows:
+
+| Recipe | The row |
+|---|---|
+| `hero` | the headline at the left; the lead, the main action and a text link at the right |
+| `win` and `stage` | the product as an `appPreview` window (a side list, parts of lists, chats or cards) on the Backdrop panel: the page's picture |
+| `list` | a headline column that stays in view while a list of named parts (Indigo icon, Paper name, Mist line) passes beside it |
+| `band` | a raised Graphite band of three or four facts side by side |
+| `questions` | the questions, as hairline accordions |
+| `worksWith` | the tools it works with, in pairs, and what the AI manager does with them |
+| `end` | the last row, centred: a headline, a line and the main action |
+
+`inkPageDoc()` puts a page together (title, slug, search texts, the rows, the page's CSS from `inkCss()`), and `bilingual()` builds it twice
+and keeps the Norwegian as its `nb-NO` translation, as the builder's translation view saves it. Pictures are drawn windows of the real
+screens, never stock photos, and each has its alt text.
+
+### 0.5 The words
+
+Section 2's rules hold, with these changes: features are named by what a person gets, as the menu names them (*Online store*, *Support
+desk*, *The AI manager*), not *Kaizena …* product names; headlines are in sentence case; the voice is plain and calm rather than playful.
+Every claim is what the product does today (the feature's file in `docs/` and its *What is built*); what is planned is left out rather than
+marked *Coming soon*. Every line has its Norwegian beside it.
+
+### 0.6 Checks and a new page
+
+- The checks of section 8, without the sand rows' text-colour rule (every row is Ink).
+- `switch.test.ts` fails when a published page links to an address that is not live or that redirects: link to the page itself.
+- A new page: a generator from `inkSite`, run, then saved as a **draft** with `save-page.py` (the README); the owner publishes it. Add it to
+  `site-map.md`, and to the menu and the footer in `chrome.test.ts` if the owner wants it there.
 
 ---
+
+*The sand look, before 9 December 2026: sections 1 to 10 are history where section 0 says otherwise.*
 
 ## 1. Where the site lives
 

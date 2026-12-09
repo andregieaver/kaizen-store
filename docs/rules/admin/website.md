@@ -236,7 +236,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   or 404 before the first flush, a bounded lookup that follows up to 10 hops and treats a loop or a failure as a 404); the five
   store routes' `notFound()` and the catch-all `[market]/[...rest]` call it, and `src/proxy.ts` calls it for a path with **no
   market** of a store that sells in several countries (`storeRequestAnswer()`, `parseLegacyRequest()`; D181's `STORE_MATCHER` kept
-  in step by a test): never add a redirect lookup to a path that can be a live page. Imports and exports of redirects are D165
+  in step by a test): never add a redirect lookup to a path that can be a live page. The address answered (`locationIn()`, `locationBy()`)
+  always starts at the root: on a store's own host its main market has no path, and a target of `/`, `/#part` or `/?q` was once an empty
+  or relative `Location`, a loop (9 December 2026). Imports and exports of redirects are D165
   jobs (`redirect_import`, `redirect_export`, Shopify's `Redirect from` and `Redirect to`), never a second pipeline. A hit is
   counted by `countHit()` in `src/server/redirect-live.ts`, and a miss recorded by `recordNotFound()` in
   `src/server/not-found-record.ts`, the one caller of `record_not_found()` (leaf files the proxy imports, bloat review step 2.20). The 404

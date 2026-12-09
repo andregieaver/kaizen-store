@@ -134,7 +134,7 @@ Challenge, Pricing, Documentation, one support address, Report illegal content. 
 Imprint, Cookies; KaizenaLabs, org. 915429777, the full address; one language switch. The Christmas calendar is seasonal: linked from
 Campaigns only.
 
-**The XML sitemap at publish:** it lists `/theme-page`, `/theme-store` and `/components` today. `/themes` and `/themes/{theme}` are drawn
+**The XML sitemap at publish:** it listed `/theme-page`, `/theme-store` and `/components` before the switch; since it (9 December 2026, checked live) it lists the 42 pages and sign-up in both languages, and none of the merged addresses. `/themes` and `/themes/{theme}` are drawn
 from the platform's own rows (`commerce.platform_page_roles`, edited from Admin, Themes); the house store's `theme-store` and `theme-page`
 are stray copies at their own addresses, unpublished and redirected to `/themes` with the merged pages, so the sitemap keeps only the pages above.
 
@@ -151,9 +151,10 @@ free*; Norwegian beside every English line, as the front page does.
 - Six batches, each made by its own agent at the same time, each fact checked against the code: **A** Sell (7 pages), **B** Build and Get
   started (6), **C** Grow (8), **D** Run (6), **E** Switch and Compare (8), **F** Company, Pricing and legal (8). Each batch is drawn in a
   local build with the site's theme and screenshotted at 1440 and 390 px before it is saved as drafts, and the screenshots go to the owner.
-- Until Part 3 every draft carries the look's CSS (`INK_CSS`), so each draft previews as it will look. At Part 3 the look moves into the
-  site's theme and CSS (the header and footer become ink for every page at once), the menu and footer switch, the redirects go in and every
-  draft is published together.
+- Every page carries the look's CSS (`INK_CSS`), so each draft previewed as it would look. At Part 3 the theme and the site CSS turned ink
+  (the header and footer are ink on every page), the menu and footer switched, the redirects went in and every draft was published together.
+
+**Part 3 was done on 9 December 2026** at the owner's *Yes, publish it* (`README.md`, *The switch*).
 
 ## Open for the owner
 

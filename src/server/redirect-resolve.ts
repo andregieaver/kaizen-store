@@ -165,8 +165,15 @@ export function locationIn(storeSlug: string, marketSlug: string, target: string
   const tail = target === "/" ? "" : target.startsWith("/?") || target.startsWith("/#") ? target.slice(1) : target;
   // With languages on domains of their own (D313) the request may be on another origin than the market's: a full address then.
   const address = hasMarketHosts(storeSlug) ? marketUrl(storeSlug, marketSlug, tail) : marketPath(storeSlug, marketSlug, tail);
-  return encodeAddress(address);
+  return encodeAddress(rooted(address));
 }
+
+/**
+ * A market's path is empty on a store's own host in its main market (kaizenaflow.com is `/`), so a target of `/`, `/#part` or `/?q` came out as ``,
+ * `#part` or `?q`: an empty `Location`, or one the browser reads against the old address and requests again, a loop (9 December 2026, the site switch's
+ * `/point-of-sale`, `/components` and `/ecosystem`). A path always starts at the root.
+ */
+const rooted = (address: string): string => (address.startsWith("/") || /^https?:\/\//.test(address) ? address : `/${address}`);
 
 /**
  * The one function a store route calls where it would call `notFound()`: `path` is the address after the market (`/p/old-cup`, `/old-slug`, `/blog/x`), and
@@ -195,7 +202,7 @@ export async function missOrRedirect(shop: { store: Pick<Store, "id" | "slug">; 
 const locationBy = (facts: NonNullable<StoreFacts>, target: string): string => {
   const tail = target === "/" ? "" : target.startsWith("/?") || target.startsWith("/#") ? target.slice(1) : target;
   const address = hasMarketHosts(facts.slug) ? marketUrl(facts.slug, facts.mainMarket, tail, facts.address) : marketPath(facts.slug, facts.mainMarket, tail, facts.address);
-  return encodeAddress(address);
+  return encodeAddress(rooted(address));
 };
 
 export type LegacyAnswer = { location: string } | { miss: { storeId: string; path: string } } | null;

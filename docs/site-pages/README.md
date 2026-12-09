@@ -58,7 +58,7 @@ the platform's rows (`store_id` null, `commerce.platform_page_roles`), edited at
 | Legal | `/imprint` | `legal.test.ts` | `99be4d6a-fa8a-4d36-9c55-0961cbb47a27` (unpublished, design only) |
 | Site | the header (`custom-header`) | `chrome.test.ts` | `a0baeeab-c965-4124-acb5-8637ce45c309` (type `header`) |
 | Site | the footer (`custom-footer`) | `chrome.test.ts` | `606825da-0673-46c4-a85b-1e01225b3093` (type `footer`) |
-| Site | the main menu | `chrome.test.ts` | `68c9d569-7903-405e-9ce9-efacaa869ff0` in `commerce.menus` (new, unused until the switch) |
+| Site | the main menu | `chrome.test.ts` | `68c9d569-7903-405e-9ce9-efacaa869ff0` in `commerce.menus` (the store's header menu since the switch) |
 
 `legal.test.ts` changes the look only: it reads each page as it was from a copy outside the repository (`SOURCE` in the file) and proves
 every word and translation unchanged, and its tests skip without that copy. Three generators were removed when their pages merged
@@ -69,11 +69,16 @@ generator per page); they are in git history, last in commit `35cabd378`.
 logo, sign-in and Start your store, over ink), the footer (every page of the site map, six columns on a computer and two to a line on a
 tablet and a phone, the legal line and the newsletter popup), the site's CSS (`site.css`, which replaces the store's custom CSS at the switch)
 and the ink theme (`inkTheme()`, the store's theme with ink in both modes). The header and footer were saved as drafts on 9 December 2026
-and the menu made; the switch publishes them with the pages and points the store at the menu.
+and the menu made; the switch published them with the pages and pointed the store at the menu.
 
 ## The switch
 
-Everything goes live together when the owner says yes (Part 3 of the brief): `switch-plan.ts` names the 44 rows published (every page of
+**Done on 9 December 2026, at the owner's yes** (Part 3 of the brief): 46 published, 18 taken off, 19 redirects, the ink theme, the site CSS
+and the menu, in one statement; the 86 admin entries say *Claude: the site switch the owner approved*. The cache tags were refreshed and every
+page, old address and the sitemap checked live. Two redirects to the front page answered with an empty address on the store's own host,
+and `/#what-flow-does` with one the browser read against the old address: `locationIn()` now writes every address from the root.
+
+Everything went live together: `switch-plan.ts` names the 44 rows published (every page of
 the site map, the header and the footer) with the theme store's two platform pages, the 18 merged pages taken off the site (their drafts
 stay) and the 19 redirects from their addresses. `switch.test.ts` checks it (each redirect as the redirect editor would, no page going
 live that links to a page that will not be, the site CSS as the CSS editor would save it) and writes the plan; `switch.py` writes from it:
