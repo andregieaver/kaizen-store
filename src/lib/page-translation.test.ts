@@ -192,6 +192,50 @@ describe("a picture's own size and its translations (D151)", () => {
   });
 });
 
+describe("the place of a text in a builder's board or item (D55)", () => {
+  // The builder names every block, part, column, card and line with a UUID; ids may be up to 64 characters.
+  const long = (c: string) => c.repeat(64);
+  const board = (): PageContent => ({
+    ...page(),
+    rows: [
+      {
+        id: "r1",
+        type: "row",
+        layout: "1",
+        columns: [
+          {
+            id: "c1",
+            blocks: [
+              {
+                id: long("b"),
+                type: "appPreview",
+                frame: "window",
+                bar: "",
+                sideTitle: "",
+                side: [],
+                alt: "",
+                parts: [{ id: long("p"), kind: "kanban", columns: [{ id: long("k"), cards: [{ id: long("x"), text: "Pakk ordren" }] }] }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const card = `block.${long("b")}.${long("p")}.${long("k")}.${long("x")}`;
+
+  it("keeps a card's translation when every id is as long as an id can be", () => {
+    expect(card.length).toBeGreaterThan(120);
+    expect(pageTexts(board()).has(card)).toBe(true);
+    const content = { ...board(), translations: { "sv-SE": { [card]: "Packa ordern" } } } as PageContent;
+    const parsed = pageInput.safeParse(content);
+    expect(parsed.success).toBe(true);
+    const cleaned = cleanTranslations(parsed.data!, [{ locale: "sv-SE", name: "Swedish" }]);
+    expect(cleaned).toMatchObject({ ok: true, content: { translations: { "sv-SE": { [card]: "Packa ordern" } } } });
+    expect(JSON.stringify(localizePage(cleaned.ok ? cleaned.content : board(), "sv-SE"))).toContain("Packa ordern");
+  });
+});
+
 describe("indexTitle", () => {
   it("gives the title localizePage() gives, for a translated and an untranslated page", () => {
     const content: PageContent = { ...page(), title: "About", translations: { "nb-NO": { title: "Om oss" }, "sv-SE": {} } };

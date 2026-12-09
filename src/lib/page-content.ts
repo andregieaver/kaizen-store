@@ -2762,6 +2762,11 @@ export function pageSlugFromTitle(title: string, reserved: readonly string[] = R
 const itemId = z
   .string()
   .regex(/^[A-Za-z0-9_-]{1,64}$/, "Part of the page could not be read. Reload the page and try again.");
+/**
+ * The longest place a translated text can have (D55): a board's card is `block.{block}.{part}.{column}.{card}`, four ids of up
+ * to 64 characters, so 265. The builder names each part with a UUID (36), which already took a card past the old 120.
+ */
+export const TRANSLATION_KEY_MAX = 300;
 
 /** Ids the site's own layout uses, which a part of a page cannot take. */
 export const RESERVED_HTML_IDS: readonly string[] = ["main"];
@@ -4331,7 +4336,7 @@ export const pageInput = z.preprocess(
         .record(
           z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/, "A translation has an unknown language."),
           z.record(
-            z.string().max(120),
+            z.string().max(TRANSLATION_KEY_MAX),
             z.custom<PageText>((v) => typeof v === "string" || (typeof v === "object" && v !== null && !Array.isArray(v))),
           ),
         )
