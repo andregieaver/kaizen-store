@@ -126,8 +126,10 @@ describe("tabs that move on by themselves", () => {
     );
     expect(html).toContain("One");
     expect(html).toContain("Two");
-    expect(html).not.toContain("data-tab-cycle");
-    expect(html).not.toContain("data-tabs-cycle");
+    expect(html).not.toMatch(/<[^>]*\sdata-tab-cycle=/);
+    expect(html).not.toMatch(/<[^>]*\sdata-tabs-cycle=/);
+    // The line's CSS rides with tabs that can move on, not in the stylesheet every page loads.
+    expect(html).toMatch(/^<style[^>]*data-href="kz-tab-cycle"[^>]*>@keyframes kz-tab-cycle/);
     // Every panel in one cell, the second unseen rather than taken out, so the block keeps its tallest panel's height.
     expect(html).toContain('<div class="grid">');
     expect(html.match(/role="tabpanel"[^>]*class="[^"]*col-start-1 row-start-1[^"]*"/g)).toHaveLength(2);

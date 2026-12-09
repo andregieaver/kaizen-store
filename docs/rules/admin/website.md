@@ -662,8 +662,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   a plan never sets a duration. The `marble` gradient (*Marbled ink*) is lines of ink on water, worked out once in code
   (`src/lib/marble.ts`, the mathematics of marbling: drops, then a wavy stylus) and drawn as an inline SVG whose colours are
   the gradient's (`MarbleInk`, `src/components/marble-ink.tsx`, a lazy part of `lazy/blocks`: the server draws it, and only a page
-  with one loads its script; the first colour is the water, the others the inks, and the contrast check holds text to the water
-  alone); its flow is a slow drift, its path data held under `MARBLE_BYTES` (`src/lib/marble.test.ts`).
+  with one loads its script and its CSS, `MARBLE_CSS` in `src/lib/marble-css.ts`, a `<style>` React keeps once a page; the first colour
+  is the water, the others the inks, and the contrast check holds text to the water alone); its flow is a slow drift, its path data
+  held under `MARBLE_BYTES` (`src/lib/marble.test.ts`). The Motion tab's library words (`motion.terms` by their English, each hint in
+  `motion.hints` by its list and name, `enter.blur-up`) are handed in no English, the library's own showing; `src/lib/motion-terms.test.ts`
+  holds Norwegian to a word for each.
 
 ## Kaizen's plans on its own pages (D142, `src/lib/plan-offer.ts` pure, `src/server/public-plans.ts`, `PlansView`/`PlansSection`, block `plans`)
 
@@ -1165,7 +1168,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 - A tabs block may move on to the next tab by itself every `cycle` seconds (`tabsCycle()` holds it to `TABS_CYCLE_MIN` to
   `TABS_CYCLE_MAX`, 3 to 20; the editor offers `TABS_CYCLE_DEFAULT`, 6). A thin line under the chosen tab fills over that time
-  (`data-tab-cycle`, CSS alone) and moves on when it ends. It never runs with reduced motion, waits while the tabs are out of view
+  (`data-tab-cycle`, CSS alone: `CYCLE_CSS`, a `<style>` drawn only beside tabs with a cycle) and moves on when it ends. It never runs with reduced motion, waits while the tabs are out of view
   and while the pointer or focus is on them (WCAG 2.2.2), and stops for good once a visitor picks a tab. The server draws no cycle
   (the first tab, as without it). Its panels share one grid cell, the others unseen (`invisible`, out of the tab order and the
   accessibility tree as `hidden` is), so the block keeps its tallest panel's height and the page never jumps as it moves on. `src/lib/panel-children.test.ts` holds the limits and the server's markup.

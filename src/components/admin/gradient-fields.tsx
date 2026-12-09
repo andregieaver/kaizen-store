@@ -39,7 +39,7 @@ import { fillWords } from "@/lib/admin-fill";
 import { useAdminText } from "./admin-text";
 import { Check, ColorField, Choices, smallButton } from "./block-fields";
 import { SavedGradients } from "./colour-library";
-import { EffectPicker, Setting } from "./motion-fields";
+import { EffectPicker, Setting, useHint } from "./motion-fields";
 
 /**
  * The controls of a gradient background (D128): its style, two to four colours, an angle for the shifting kind, how it
@@ -63,6 +63,7 @@ export function GradientFields({
   const w = all.gradient;
   const t = all.typo;
   const term = (english: string) => (all.motion.terms as Record<string, string>)[english] ?? english;
+  const hint = useHint();
   const opacity = value.opacity ?? 100;
   const setOpacity = (next: number) => {
     const { opacity: _old, ...rest } = value;
@@ -92,7 +93,7 @@ export function GradientFields({
       />
       <Choices
         legend={w.style}
-        hint={term(GRADIENT_STYLES[value.style].hint)}
+        hint={hint(`gradient.${value.style}`, GRADIENT_STYLES[value.style].hint)}
         options={styles.map((style) => ({ value: style, label: term(GRADIENT_STYLES[style].label) }))}
         value={value.style}
         onChange={(style) => onChange(setGradientStyle(value, style))}

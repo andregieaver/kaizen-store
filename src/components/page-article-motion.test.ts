@@ -220,10 +220,12 @@ describe("motion backgrounds on the server", () => {
     expect(two).toContain('data-fx-grad="marble"');
     expect(two).toContain('<svg viewBox="0 0 2400 1440" preserveAspectRatio="xMidYMid slice" focusable="false">');
     // One ink: every line in the first group, none drawn in the water's colour.
-    expect(two.match(/data-fx-ink="\d"/g)).toEqual(['data-fx-ink="0"']);
+    expect(two.match(/<g data-fx-ink="\d"/g)).toEqual(['<g data-fx-ink="0"']);
     expect(two).toContain('data-fx-flow="slow"');
     const four = withBackground({ type: "gradient", style: "marble", colors: ["#0f1016", "#3d404d", "#7c84ee", "#a9894f"] });
-    expect(four.match(/data-fx-ink="\d"/g)).toEqual(['data-fx-ink="0"', 'data-fx-ink="1"', 'data-fx-ink="2"']);
+    expect(four.match(/<g data-fx-ink="\d"/g)).toEqual(['<g data-fx-ink="0"', '<g data-fx-ink="1"', '<g data-fx-ink="2"']);
+    // Its CSS rides with its lines, not in the stylesheet every page loads.
+    expect(four).toContain('data-href="kz-marble"');
     // Behind the content, out of the reading order, like every gradient.
     expect(four).toMatch(/<div aria-hidden="true"[^>]*data-fx-gradient=""/);
     expect(withBackground(gradient)).not.toContain("<svg");

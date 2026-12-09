@@ -906,27 +906,6 @@ dialog .kz-table-box[data-fixed="popup"] .kz-th-section {
 .kz-brands-carousel[data-still] .kz-brands-marquee {
   animation-play-state: paused;
 }
-/* Tabs that move on by themselves (`TabsView`): the chosen tab's line fills as its time runs, over a faint track where the
-   look has a line of its own; the animation is the clock, paused by the view. */
-@keyframes kz-tab-cycle {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-[data-tab-cycle] {
-  animation: kz-tab-cycle var(--kz-cycle, 6s) linear forwards;
-}
-[data-tabs-cycle] [role="tab"][aria-selected="true"] {
-  border-bottom-color: color-mix(in srgb, currentColor 25%, transparent);
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-tab-cycle] {
-    display: none;
-  }
-}
 
 @keyframes kz-brands-move {
   to {

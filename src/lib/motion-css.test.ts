@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { MARBLE_CSS } from "./marble-css";
 import { BACKGROUND_IDS, ENTER_IDS, GRADIENT_FLOWS, GRADIENT_STYLES, HOVER_IDS, SCROLL_IDS } from "./motion";
 
 /**
@@ -26,7 +27,8 @@ describe("motion.css", () => {
     const scrolls = ["parallax", "zoom-scroll", "blur-scroll", "fade-scroll"].includes(id);
     expect(css).toMatch(selectorFor(scrolls ? "scroll" : "bgm", scrolls ? `bg-${id}` : id));
   });
-  it.each(Object.keys(GRADIENT_STYLES))("draws the gradient %s", (id) => expect(css).toMatch(selectorFor("grad", id)));
+  // The marbled one's CSS rides with its lines (`MARBLE_CSS`), not in the stylesheet every page loads.
+  it.each(Object.keys(GRADIENT_STYLES))("draws the gradient %s", (id) => expect(id === "marble" ? MARBLE_CSS : css).toMatch(selectorFor("grad", id)));
   it.each(Object.keys(GRADIENT_FLOWS).filter((f) => f !== "still"))("times the flow %s", (id) =>
     expect(css).toMatch(selectorFor("flow", id)),
   );

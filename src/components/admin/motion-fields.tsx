@@ -74,10 +74,16 @@ export function useReducedMotion(): boolean {
 
 export const REDUCED_NOTE = "Motion is reduced on this device, so effects are not played here.";
 
-/** A library word (an effect's name and hint, a speed, a group) in the admin's language: `motion.terms` by the English. */
+/** A library word (an effect's name, a speed, a group) in the admin's language: `motion.terms` by the English, else the English. */
 function useTerm(): (english: string) => string {
   const terms = useAdminText("blocks").motion.terms as Record<string, string>;
   return (english) => terms[english] ?? english;
+}
+
+/** An effect's hint in the admin's language: `motion.hints` by its list and name (`enter.blur-up`), else the library's English. */
+export function useHint(): (key: string, english: string) => string {
+  const hints = useAdminText("blocks").motion.hints as Record<string, string>;
+  return (key, english) => hints[key] ?? english;
 }
 
 // ---------------------------------------------------------------------------
@@ -471,6 +477,7 @@ export function EffectPicker<Id extends string>({
   const reduced = useReducedMotion();
   const w = useAdminText("blocks").motion;
   const term = useTerm();
+  const hint = useHint();
   const present = groups.some((g) => g.effects.some((e) => e.id === value));
   const listRef = useRef<HTMLDivElement>(null);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -521,7 +528,7 @@ export function EffectPicker<Id extends string>({
                   key={effect.id}
                   id={effect.id}
                   label={term(effect.label)}
-                  hint={term(effect.hint)}
+                  hint={hint(`${kind}.${effect.id}`, effect.hint)}
                   group={group.group}
                   kind={kind}
                   target={target}

@@ -16,12 +16,20 @@ const TABS: Record<TabsLook, string> = {
   boxed: "-mb-px rounded-t-md border border-transparent px-4 aria-selected:border-border aria-selected:border-b-background aria-selected:bg-background aria-selected:font-semibold",
 };
 const ALIGN: Record<TabsAlign, string> = { start: "justify-start", center: "justify-center", stretch: "[&>*]:flex-1" };
-/** Where the line of a tab that moves on by itself runs: over the chosen tab's own line, or along the foot of its pill. */
-const CYCLE_LINE: Record<TabsLook, string> = {
-  underline: "-bottom-0.5 inset-x-0",
-  pills: "bottom-1 inset-x-4 rounded-full",
-  boxed: "-bottom-px inset-x-0",
-};
+/**
+ * The line of tabs that move on by themselves, drawn beside the tabs that have one: a `<style>` React hoists into the head and keeps
+ * once a page (as `FormLookStyle`), so the stylesheet every page loads does not carry it (its budget, `e2e/performance.spec.ts`). The
+ * line fills as its time runs, over the chosen tab's own line or along the foot of its pill, over a faint track where the look has a
+ * line of its own; the animation is the clock, paused by the view.
+ */
+const CYCLE_CSS =
+  "@keyframes kz-tab-cycle{from{transform:scaleX(0)}}" +
+  "[data-tab-cycle]{position:absolute;height:.125rem;transform-origin:left;background-color:currentColor;pointer-events:none;animation:kz-tab-cycle var(--kz-cycle,6s) linear forwards}" +
+  "[data-tab-cycle=underline]{bottom:-.125rem;left:0;right:0}" +
+  "[data-tab-cycle=pills]{bottom:.25rem;left:1rem;right:1rem;border-radius:9999px}" +
+  "[data-tab-cycle=boxed]{bottom:-1px;left:0;right:0}" +
+  "[data-tabs-cycle] [role=tab][aria-selected=true]{border-bottom-color:currentColor;border-bottom-color:color-mix(in srgb,currentColor 25%,transparent)}" +
+  "@media (prefers-reduced-motion:reduce){[data-tab-cycle]{display:none}}";
 
 const MOTION_WELCOME = "(prefers-reduced-motion: no-preference)";
 const watchMotion = (changed: () => void) => {
@@ -37,7 +45,7 @@ const watchMotion = (changed: () => void) => {
  * hidden, so search engines and the browser read them all.
  *
  * With `cycle` (seconds) they move on by themselves: the chosen tab has a
- * line that fills as its time runs (`kz-tab-cycle` in `globals.css`), and
+ * line that fills as its time runs (`CYCLE_CSS`), and
  * when it is full the next tab is chosen. The line's animation is the
  * clock, so pausing is pausing it: while the tabs are off screen, pointed
  * at or holding the focus. A visitor choosing a tab stops it for good, and
@@ -119,6 +127,11 @@ export function TabsView({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
       }}
     >
+      {stacked && (
+        <style href="kz-tab-cycle" precedence="medium">
+          {CYCLE_CSS}
+        </style>
+      )}
       <div role="tablist" className={`flex overflow-x-auto ${LISTS[look]} ${ALIGN[align]}`}>
         {titles.map((title, index) => (
           <button
@@ -147,8 +160,7 @@ export function TabsView({
                 // Keyed by the tab, so each tab's line starts empty.
                 key={`cycle-${index}`}
                 aria-hidden
-                data-tab-cycle=""
-                className={`pointer-events-none absolute h-0.5 origin-left bg-current ${CYCLE_LINE[look]}`}
+                data-tab-cycle={look}
                 style={{ "--kz-cycle": `${cycle}s`, animationPlayState: paused ? "paused" : "running" } as CSSProperties}
                 onAnimationEnd={() => setChosen((chosen + 1) % titles.length)}
               />
