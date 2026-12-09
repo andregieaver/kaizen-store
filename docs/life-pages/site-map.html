@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaizena Life: the new site map</title>
+<style>
+:root{--ink:#0c0d12;--graphite:#16171e;--seam:#272933;--paper:#f3f2ee;--mist:#c5c7d0;--stone:#8b8e9a;--indigo:#a6aeff;--saffron:#ffc35c}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--mist);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:56px 28px 80px}
+h1,h2,h3{color:var(--paper);font-family:"Mona Sans",Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(34px,5vw,60px);line-height:1.03;letter-spacing:-.035em;max-width:860px}h1 span,h2 span{color:var(--stone)}
+h2{font-size:clamp(26px,3vw,36px);line-height:1.12;margin:72px 0 10px}h3{font-size:19px}
+.lead{max-width:680px;font-size:18px;margin:18px 0 0}.lead b{color:var(--paper);font-weight:500}
+.nums{display:flex;gap:40px;flex-wrap:wrap;margin:36px 0 0;padding-top:24px;border-top:1px solid var(--seam)}.nums p{margin:0}.nums b{display:block;color:var(--paper);font:600 34px/1 "Mona Sans",Inter,system-ui;letter-spacing:-.02em}
+.bar{margin-top:22px;border:1px solid var(--seam);border-radius:16px;overflow:hidden;background:#101117}
+.top{display:flex;align-items:center;gap:26px;padding:16px 22px;border-bottom:1px solid var(--seam);flex-wrap:wrap}
+.logo{color:var(--paper);font-weight:600;margin-right:10px}.top span{color:var(--mist);font-size:15px}.top .on{color:var(--paper);border-bottom:2px solid var(--indigo);padding-bottom:2px}
+.top .sign{margin-left:auto}.cta{background:var(--paper);color:var(--ink)!important;border-radius:999px;padding:7px 16px;font-weight:600}
+.mega{display:grid;grid-template-columns:repeat(4,1fr) 1.15fr;gap:0}.mcol{padding:20px 22px;border-right:1px solid var(--seam)}
+.mh{margin:0 0 8px;color:var(--stone);font-size:13px}.mi{margin:0;padding:4px 0;color:var(--paper);font-size:15px}.mi b{color:var(--indigo);font-weight:500;font-size:12px;margin-left:4px}.mi i{color:var(--stone);font-style:normal;font-size:12px;margin-left:4px}
+.card{padding:22px;background:linear-gradient(180deg,#1a1c33,#121320)}.card h3{margin-bottom:6px}.card p{margin:0;font-size:15px}.card .go{color:var(--indigo);margin-top:12px;font-weight:500}.card .yes{color:var(--saffron)}
+.under{padding:12px 22px;border-top:1px solid var(--seam);font-size:14px;color:var(--stone)}.under b{color:var(--indigo);font-weight:500}
+.phone{padding:14px 22px;border-top:1px solid var(--seam);font-size:14px}.phone b{color:var(--paper);font-weight:500}.phone s{color:var(--stone)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 22px}.lg{font-size:13px;padding:3px 10px;border-radius:999px;border:1px solid var(--seam)}
+.home{border:1px solid var(--seam);border-radius:14px;padding:16px 20px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:baseline;background:var(--graphite);margin-bottom:8px}
+.home b{color:var(--paper);font:600 20px "Mona Sans",Inter,system-ui}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+.col{border-top:1px solid var(--seam);padding-top:14px}.sub{margin:2px 0 10px;color:var(--stone);font-size:14px}
+.col ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.page{border:1px solid var(--seam);border-left-width:3px;border-radius:10px;padding:9px 12px;background:#111218}
+.pn{display:block;color:var(--paper);font-size:15px;font-weight:500}.pa{display:block;color:var(--stone);font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.merged{display:block;font-size:12.5px;color:var(--mist);margin-top:3px}.plus{display:inline-block;font-size:11.5px;color:var(--indigo);margin-left:6px}
+.k-r{border-left-color:var(--paper)}.k-n{border-left-color:var(--saffron)}.k-g{border-left-color:var(--stone)}
+.lg.k-r{border-color:var(--paper);color:var(--paper)}.lg.k-n{border-color:var(--saffron);color:var(--saffron)}.lg.k-g{color:var(--stone)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}td{padding:9px 0;border-top:1px solid var(--seam);vertical-align:top}td:first-child{color:var(--paper);width:46%;padding-right:16px}
+.found{display:grid;grid-template-columns:repeat(2,1fr);gap:18px 40px;margin-top:14px}.found p{margin:0;padding-top:12px;border-top:1px solid var(--seam)}.found b{color:var(--paper);font-weight:500}
+ol.q{margin:14px 0 0;padding-left:22px}ol.q li{padding:8px 0;border-top:1px solid var(--seam)}ol.q b{color:var(--saffron);font-weight:500}
+@media (max-width:860px){.mega,.cols,.found{grid-template-columns:1fr}.mcol{border-right:0;border-bottom:1px solid var(--seam)}}
+</style></head><body><div class="wrap">
+<h1>Kaizena Life's new site map. <span>From 33 pages to 24, each saying only what the app does today.</span></h1>
+<p class="lead"><b>One story, told from the app:</b> your day, your home, what is yours, and an assistant that works across all of it and waits for your yes. Start free is the one main action, and every page shows the app's own screens in Kaizena Flow's ink look.</p>
+<div class="nums"><p><b>24</b>pages after the work</p><p><b>11</b>new pages for what the site never told</p><p><b>8</b>old addresses redirected</p><p><b>5</b>languages, English first</p></div>
+
+<h2>The header. <span>Five words, Sign in and one button.</span></h2>
+<p class="lead">Features opens one menu in four columns, the way the app's own menu runs: what fills your day, what runs your home, what is yours, and who it is made for. The assistant has the card beside them.</p>
+<div class="bar"><div class="top"><span class="logo">Kaizena Life</span><span class="on">Features</span><span>For families</span><span>Pricing</span><span>Blog</span><span>About</span><span class="sign">Sign in</span><span class="cta">Start free</span></div>
+<div class="mega"><div class="mcol"><p class="mh">Your day</p><p class="mi">Today and calendar <b>new</b></p><p class="mi">Tasks and projects <b>new</b></p></div><div class="mcol"><p class="mh">Home</p><p class="mi">For families</p><p class="mi">Shopping list <b>new</b></p><p class="mi">Money <b>new</b><i>Plus</i></p></div><div class="mcol"><p class="mh">You</p><p class="mi">Training <b>new</b><i>Plus</i></p><p class="mi">Contacts <b>new</b></p><p class="mi">Community <b>new</b></p><p class="mi">Podcast Studio <b>new</b></p></div><div class="mcol"><p class="mh">Made for</p><p class="mi">Families</p><p class="mi">Founders and freelancers</p><p class="mi">Organisers</p><p class="mi">All use cases</p></div><div class="card"><h3>The assistant</h3><p>It works across everything you keep here, and nothing is sent, posted, spent or deleted <span class="yes">without your yes</span>.</p><p class="go">How it works</p></div></div>
+<div class="under"><b>Integrations</b> · <b>See every feature</b></div>
+<div class="phone"><b>On a phone:</b> logo, menu and Start free; the bottom bar is Home, Features, Pricing, Sign in. <s>My account</s> and <s>Cart</s> go.</div></div>
+
+<h2>Every page. <span>What happens to each.</span></h2>
+<div class="legend"><span class="lg k-r">Rewritten</span><span class="lg k-n">New</span><span class="lg k-g">Design only</span><span class="lg">+ merged in, old address redirects</span></div>
+<div class="home"><b>Home</b><span>What Kaizena Life is in one look, and Start free. A quick-add line files itself into Today as you watch.</span></div>
+<div class="home"><b>The assistant</b><span>New. What it does across the app, and how you stay in charge: a request runs to an Approve card.</span></div>
+<div class="cols"><section class="col"><h3>Your day</h3><p class="sub">What fills it</p><ul><li class="page k-n"><span class="pn">Today and calendar</span><span class="pa">/today</span></li><li class="page k-n"><span class="pn">Tasks and projects</span><span class="pa">/tasks-and-projects</span><span class="merged">Checklists, reminders, notes</span></li><li class="page k-r"><span class="pn">Features</span><span class="pa">/features</span><span class="merged">The hub; its table moves to Pricing</span></li><li class="page k-r"><span class="pn">Integrations</span><span class="pa">/integrations</span><span class="merged">Only what brings data today</span></li></ul></section><section class="col"><h3>Home</h3><p class="sub">What runs it</p><ul><li class="page k-r"><span class="pn">For families</span><span class="pa">/families</span><span class="merged">+ The Family</span></li><li class="page k-n"><span class="pn">Shopping list</span><span class="pa">/shopping-list</span></li><li class="page k-n"><span class="pn">Money<span class="plus">Plus</span></span><span class="pa">/money</span></li></ul></section><section class="col"><h3>You</h3><p class="sub">What is yours</p><ul><li class="page k-n"><span class="pn">Training<span class="plus">Plus</span></span><span class="pa">/training</span><span class="merged">+ The Biohacker</span><span class="merged">+ Running Analyzer, until it is sold</span></li><li class="page k-n"><span class="pn">Contacts</span><span class="pa">/contacts</span></li><li class="page k-n"><span class="pn">Community</span><span class="pa">/community</span><span class="merged">+ The Community</span></li><li class="page k-n"><span class="pn">Podcast Studio</span><span class="pa">/studio</span></li></ul></section><section class="col"><h3>Made for</h3><p class="sub">Who it is for</p><ul><li class="page k-r"><span class="pn">Use cases</span><span class="pa">/use-cases</span></li><li class="page k-r"><span class="pn">Founders and freelancers</span><span class="pa">/use-cases/the-entrepreneur</span><span class="merged">With Kaizena Flow</span></li><li class="page k-r"><span class="pn">Organisers</span><span class="pa">/use-cases/the-organiser</span></li></ul></section></div>
+<div class="cols"><section class="col"><h3>Company</h3><p class="sub">Who makes it</p><ul><li class="page k-r"><span class="pn">Pricing</span><span class="pa">/plans</span><span class="merged">+ /pricing</span></li><li class="page k-r"><span class="pn">About</span><span class="pa">/about</span></li><li class="page k-r"><span class="pn">Support</span><span class="pa">/support</span></li><li class="page k-g"><span class="pn">Blog and 23 articles</span><span class="pa">/blog</span></li></ul></section><section class="col"><h3>Legal</h3><p class="sub">Wording unchanged</p><ul><li class="page k-g"><span class="pn">Privacy</span><span class="pa">/privacy</span><span class="merged">+ /privacy-policy</span></li><li class="page k-g"><span class="pn">Terms</span><span class="pa">/terms</span><span class="merged">+ /terms-and-conditions</span></li><li class="page k-g"><span class="pn">Accessibility</span><span class="pa">/accessibility</span></li><li class="page k-g"><span class="pn">Deleting your account</span><span class="pa">/account-deletion</span><span class="merged">Now linked from the footer</span></li></ul></section></div>
+
+<h2>Gone. <span>Each address sends visitors on.</span></h2>
+<table><tr><td>Pricing (a bare copy of Plans)</td><td>/plans</td></tr><tr><td>The empty privacy policy and terms</td><td>/privacy and /terms</td></tr><tr><td>The Family, The Biohacker, The Community</td><td>/families, /training, /community</td></tr><tr><td>Running Analyzer (admin-only today)</td><td>/training, its page kept as a draft</td></tr><tr><td>All products (empty, headed in Norwegian)</td><td>/plans</td></tr><tr><td>The template's header, footer, A/B page, subscription box and the wishlist</td><td>taken off</td></tr></table>
+
+<h2>What else we found. <span>Fixed by the new pages, or in Flow's code.</span></h2>
+<div class="found">
+<p><b>The site sells what nobody can get.</b> The video avatar, the Running Analyzer, Nutrition and Longevity are admin-only; invoices moved to Kaizena Flow; the phone apps aren't published. The new pages say only what works.</p>
+<p><b>Pricing says nothing.</b> A name and a price per plan; Pro described nowhere. The new page ticks what each plan includes, says 14 days of everything with no card, and Free signs you up instead of running a 0 € checkout.</p>
+<p><b>The best parts are untold.</b> The family wall, challenges, wish lists, the shopping list's prices and receipts, Contacts, the Podcast Studio and the assistant's approval step each get a page or a section.</p>
+<p><b>Trust.</b> AI-made portraits shown as staff, unattributed testimonials, "Most popular", made-up percentages and three names for the seller. Gone or labelled.</p>
+<p><b>Broken on every page.</b> Norsk bokmål and NOK in the language switch answer 404 from the English and Swedish sites, as do 90 sitemap addresses; the 404 page's home button goes to /no. Platform bugs, fixed in Flow's code for every store.</p>
+<p><b>A webshop's leftovers.</b> My account and Cart in the phone bar, a wishlist, "online store delivering in International". The header and footer drafts remove them.</p>
+</div>
+
+<h2>Things only you can answer. <span>The rest is decided.</span></h2>
+<ol class="q">
+<li><b>Pro</b> unlocks exactly what Plus does. Show Free and Plus only until it adds something, or Pro as "Everything in Plus"?</li>
+<li><b>About's team:</b> label each AI agent as AI, with what it does, or show only the founder?</li>
+<li><b>The seller:</b> Human Web André Giæver, HumanWeb AS or KaizenaLabs? And support@kaizenalife.com in the footer instead of a personal address?</li>
+<li><b>Danish and German:</b> the app has no Danish and no German sign-in. Add both as languages of the International market (euro), or switch on Denmark with DKK prices?</li>
+<li><b>Legal wording:</b> the privacy policy names HeyGen, RevenueCat and the old site's trackers; the terms lack withdrawal and renewal. Draft corrections for you to check?</li>
+<li><b>Barcode prices</b> come from Kassalapp's hobby plan (no commercial use), and <b>Gmail and Drive</b> need Google's verification: mention them before both are settled?</li>
+</ol>
+</div></body></html>
