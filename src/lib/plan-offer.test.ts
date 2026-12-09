@@ -120,4 +120,10 @@ describe("comparisonTable", () => {
     expect(table[0].rows.map((r) => [r.name, r.included])).toEqual([["Products", [true, true]], ["Bookings", [false, true]]]);
     expect(table[1].rows[0]).toMatchObject({ name: "AI manager", included: [false, true] });
   });
+
+  it("leaves the table out while no shown plan includes anything", () => {
+    const empty = { ...data, plans: data.plans.map((plan) => ({ ...plan, featureIds: [] })) };
+    const { cards } = planCards(empty, {});
+    expect(comparisonTable(empty, cards)).toEqual([]);
+  });
 });

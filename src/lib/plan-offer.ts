@@ -164,6 +164,9 @@ export function comparisonTable(
   cards: PlanCard[],
 ): { category: string; rows: { id: string; name: string; description: string; included: boolean[] }[] }[] {
   const granted = new Map(data.plans.map((plan) => [plan.id, new Set(plan.featureIds)]));
+  // A table where no shown plan includes anything is a matrix not filled in yet (Platform, Plans, Features), not a plan without
+  // checkout: it is left out, rather than saying "Not included" in every cell.
+  if (!cards.some((card) => (granted.get(card.id)?.size ?? 0) > 0)) return [];
   return featureGroups(data.features.map((f) => ({ ...f, planIds: [] }))).map((group) => ({
     category: group.category,
     rows: group.features.map((f) => ({

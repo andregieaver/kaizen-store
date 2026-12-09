@@ -715,7 +715,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 ## The plan comparison (D132, `src/lib/plan-features.ts`, `src/server/plan-features.ts`, `PlanFeatureTable`, `/admin/platform/plans/features`)
 
-- The plan comparison (D132, `src/lib/plan-features.ts`, `src/server/plan-features.ts`, `PlanFeatureTable`, `/admin/platform/plans/features`): `commerce.plan_features` (rows grouped by `category`) and `plan_feature_grants` (a row: the plan includes the feature). It only describes what plans include; it enables nothing. A new feature of the product that belongs in a plan is added there (the editor, or a migration like the seed's), and one the platform takes away is removed there.
+- The plan comparison (D132, `src/lib/plan-features.ts`, `src/server/plan-features.ts`, `PlanFeatureTable`,
+  `/admin/platform/plans/features`): `commerce.plan_features` (rows grouped by `category`) and `plan_feature_grants` (a row: the
+  plan includes the feature). It only describes what plans include; it enables nothing; while no shown plan includes anything, the
+  pages leave the table out (`comparisonTable()`). A new feature of the product that belongs in a plan is added there (the editor,
+  or a migration like the seed's), and one the platform takes away is removed there.
 
 ## Responsive editing (D179, `docs/responsive-editing.md`, phases 1 to 4 built)
 
