@@ -1,29 +1,31 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * The admin's look (D149, in the `meadow` scheme of D217), seen on its sign-in page, which needs no session: the document is marked as the admin, the page is
- * tinted rather than white, a focused field gets the brand ring, the main action lifts when pointed at, a form that is working
- * says so, and the storefront is untouched. Reduced motion stills it.
+ * The admin's look (D149, in the `meadow` scheme of D217), seen on its sign-in page, which needs no session: the document is marked as the
+ * admin and carries the account's scheme, while the sign-in frame wears the ink of Kaizena Flow's own site whatever the scheme (D948,
+ * `focus-ink.ts`): a focused field gets the focus ring, the main action lifts when pointed at, a form that is working says so, and the
+ * storefront is untouched. Reduced motion stills it.
  */
 
 const computed = (page: import("@playwright/test").Page, selector: string, property: string) =>
   page.locator(selector).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property);
 
-test("the admin is marked, tinted and has a brand colour, in light and in dark", async ({ page }) => {
+// Ink and Paper (docs/site-design.md 0.2): the page under the frame, and the main action with its words.
+const INK = "rgb(12, 13, 18)";
+const PAPER = "rgb(243, 242, 238)";
+
+test("the admin is marked and has its brand colour, in light and in dark, and the sign-in page is ink in both", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/admin/sign-in");
   await expect(page.locator("html")).toHaveAttribute("data-admin", "");
-  const brand = (await computed(page, "html", "--brand")).trim();
-  expect(brand).toBe("#3bd968");
-  // The page behind the cards is tinted, not white; the cards stay white.
-  const canvas = await computed(page, "body", "background-color");
-  expect(canvas).not.toBe("rgb(255, 255, 255)");
+  expect((await computed(page, "html", "--brand")).trim()).toBe("#3bd968");
   expect((await computed(page, "html", "--background")).trim()).toBe("#fff");
+  expect(await computed(page, "body", "background-color")).toBe(INK);
 
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
   expect((await computed(page, "html", "--brand")).trim()).toBe("#3bd968");
-  expect(await computed(page, "body", "background-color")).toBe("rgb(12, 16, 15)");
+  expect(await computed(page, "body", "background-color")).toBe(INK);
   await page.screenshot({ path: "test-results/admin-look-dark.png" });
 });
 
@@ -34,9 +36,9 @@ test("a colour scheme kept in the browser is on the page before it is drawn, and
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-admin-scheme", "indigo");
   expect((await computed(page, "html", "--brand")).trim()).toBe("#4f46e5");
-  // White words read on indigo's darker brand.
+  // The sign-in frame stays ink whatever the scheme (D948).
   const action = page.getByRole("button", { name: "Sign in", exact: true });
-  expect(await action.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
+  expect(await action.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(PAPER);
   await page.emulateMedia({ colorScheme: "dark" });
   expect((await computed(page, "html", "--canvas")).trim()).toBe("#0b0e18");
 
@@ -46,21 +48,21 @@ test("a colour scheme kept in the browser is on the page before it is drawn, and
   expect((await computed(page, "html", "--brand")).trim()).toBe("#3bd968");
 });
 
-test("a focused field gets the brand ring, and the main action lifts when pointed at", async ({ page }) => {
+test("a focused field gets the focus ring, and the main action lifts when pointed at", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
   await page.goto("/admin/sign-in");
   const email = page.getByLabel("Email");
   const before = await email.evaluate((el) => getComputedStyle(el).boxShadow);
   await email.focus();
-  // The focus colour (`--focus`, #0d944b) on the field's edge, and a soft ring around it.
-  await expect.poll(() => email.evaluate((el) => getComputedStyle(el).borderColor)).toBe("rgb(13, 148, 75)");
+  // The focus colour (ink's Indigo, #a6aeff) on the field's edge, and a soft ring around it.
+  await expect.poll(() => email.evaluate((el) => getComputedStyle(el).borderColor)).toBe("rgb(166, 174, 255)");
   await expect.poll(() => email.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
   expect(before).toBe("none");
 
-  // The main action (the page's `bg-foreground` button) is the brand colour with the brand's ink, and moves up a pixel when pointed at.
+  // The main action (the page's `bg-foreground` button) is Paper with Ink's words, as the site's, and moves up a pixel when pointed at.
   const action = page.getByRole("button", { name: "Sign in", exact: true });
-  expect(await action.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(59, 217, 104)");
-  expect(await action.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(16, 22, 20)");
+  expect(await action.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(PAPER);
+  expect(await action.evaluate((el) => getComputedStyle(el).color)).toBe(INK);
   await action.hover();
   await expect.poll(() => action.evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
   await page.screenshot({ path: "test-results/admin-look-light.png" });
@@ -71,7 +73,7 @@ test("a field the browser judges wrong, once touched, turns red", async ({ page 
   const email = page.getByLabel("Email");
   await email.fill("not an email");
   await page.getByLabel("Password", { exact: true }).focus();
-  await expect.poll(() => email.evaluate((el) => getComputedStyle(el).borderColor)).toBe("rgb(159, 39, 25)");
+  await expect.poll(() => email.evaluate((el) => getComputedStyle(el).borderColor)).toBe("rgb(255, 138, 128)");
 });
 
 test("the bar along the top is there, and reduced motion stills the admin's animations", async ({ page }) => {

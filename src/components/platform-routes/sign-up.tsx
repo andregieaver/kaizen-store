@@ -29,8 +29,14 @@ export async function signUpMetadata(lang: PlatformLang): Promise<Metadata> {
   };
 }
 
+/** The faint wash at the top of sign-up, in the theme's own words colour: on the page itself, so no other page's stylesheet carries it. */
+export const SIGN_UP_WASH = {
+  backgroundImage: "radial-gradient(120% 45% at 50% 0%, color-mix(in srgb, var(--foreground) 7%, transparent), transparent)",
+} as const;
+
 /** A sign-up field's label and its control, shared by the store's and the extensions' sign-ups. */
 export const field = "flex flex-col gap-1.5 text-sm font-medium";
+
 export const control =
   "min-h-12 rounded-lg border border-border bg-background px-3.5 text-base font-normal transition-colors hover:border-muted focus:border-foreground focus:ring-2 focus:ring-foreground/15 focus:outline-none aria-invalid:border-red-600";
 
@@ -114,7 +120,7 @@ export async function SignUpRoute({ lang }: { lang: PlatformLang }) {
     },
   ];
   return (
-    <main id="main" className="flex flex-1 flex-col bg-[radial-gradient(120%_45%_at_50%_0%,color-mix(in_srgb,var(--foreground)_7%,transparent),transparent)]">
+    <main id="main" style={SIGN_UP_WASH} className="flex flex-1 flex-col">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-16">
         <div className="flex flex-col gap-3 text-center">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{w.title}</h1>

@@ -6,12 +6,14 @@ import type { ReactNode } from "react";
 import { FontLinks } from "@/components/font-links";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 
+import { FOCUS_HEADLINE, FOCUS_STYLE } from "./focus-ink";
+
 /**
  * The `focus` layout (docs/admin-style.md 6.3) for the pages a person sees before they are let in: sign-in, the two-step pages, a
  * forgotten password and the OAuth consent. Nothing of a level is drawn (no rail, no tabs, no account): a plain top bar with Kaizena
  * Flow's name, and one card on the canvas holding the page's title, a sentence and the form. `narrow` (a sign-in form) or `wide` (a set-up
- * with a QR code and recovery codes). In the ink look of Kaizena Flow's own site (`src/app/admin/focus.css`, 9 December 2026): someone who
- * comes from kaizenaflow.com to sign in, or to get back into their account, stays on one site.
+ * with a QR code and recovery codes). In the ink look of Kaizena Flow's own site (`focus-ink.ts`, D948): someone who comes from
+ * kaizenaflow.com to sign in, or to get back into their account, stays on one site.
  */
 
 const WIDTH = { narrow: "max-w-[440px]", wide: "max-w-[560px]" } as const;
@@ -32,11 +34,16 @@ export type FocusFrameProps = {
 
 export function FocusFrame({ title, description, back, aside, width = "narrow", lang, children }: FocusFrameProps) {
   return (
-    <div data-admin-layout="focus" lang={lang ? ADMIN_LANG_FACTS[lang].tag : undefined} className="flex min-h-dvh flex-col bg-canvas text-ink">
+    <div
+      data-admin-layout="focus"
+      lang={lang ? ADMIN_LANG_FACTS[lang].tag : undefined}
+      style={FOCUS_STYLE}
+      className="flex min-h-dvh flex-col bg-canvas text-ink"
+    >
       {/* The site's headline face (D59, self-hosted), for the name and the title. */}
       <FontLinks families={["Mona Sans"]} />
       <header className="flex h-16 items-center justify-between gap-4 border-b border-line px-4 sm:px-6">
-        <Link href="/" prefetch={false} className="focus-mark text-title text-ink">
+        <Link href="/" prefetch={false} style={FOCUS_HEADLINE} className="text-title tracking-tight text-ink">
           Kaizena Flow
         </Link>
         {aside && <div className="text-body text-ink-2">{aside}</div>}
@@ -63,7 +70,9 @@ export function FocusFrame({ title, description, back, aside, width = "narrow", 
 export function FocusHeading({ title, description }: { title: ReactNode; description?: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-display text-ink">{title}</h1>
+      <h1 style={FOCUS_HEADLINE} className="text-display tracking-tight text-ink">
+        {title}
+      </h1>
       {description && <div className="text-body text-ink-2">{description}</div>}
     </div>
   );

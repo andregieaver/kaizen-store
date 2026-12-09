@@ -36,7 +36,7 @@ redirect, and where to, in `switch-plan.ts`.
 The pages that are not the store's are ink too: the platform's own routes on the host (sign-up and its confirmation and extensions,
 status, the notice form, support, get-domain, unsubscribe, the theme store) are drawn with the store's theme, CSS, header and footer
 (`PlatformRoot`, D948), and the pages before signing in (sign-in, the two-step pages, a forgotten password, the OAuth consent) with the
-ink colour roles of `src/app/admin/focus.css`. A change of palette is made in all three: `ink.ts`, the store's theme and `focus.css`.
+ink colour roles of `src/components/admin/ui/focus-ink.ts`. A change of palette is made in all three: `ink.ts`, the store's theme and `focus-ink.ts`.
 
 ### 0.2 The palette
 

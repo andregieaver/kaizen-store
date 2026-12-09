@@ -26,7 +26,8 @@ function files(dir: string): string[] {
 
 /** Their colours are someone else's on purpose. */
 // `widget-preview.tsx` draws a chat widget in the store's look and the widget's own colours (D582), as the chat draws itself on a website.
-const OWN_COLOURS = ["row-resize.tsx", "integration-mark.tsx", "seo-fields.tsx", "scheme-preview.tsx", "widget-preview.tsx"];
+// `focus-ink.ts` is the sign-in frame's palette, Kaizena Flow's site's ink (D948): it writes the roles, and gives the older names theirs.
+const OWN_COLOURS = ["row-resize.tsx", "integration-mark.tsx", "seo-fields.tsx", "scheme-preview.tsx", "widget-preview.tsx", "focus-ink.ts"];
 
 const admin = DIRS.flatMap((d) => files(join(ROOT, d)))
   .map((path) => relative(ROOT, path))

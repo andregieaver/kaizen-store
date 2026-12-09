@@ -184,11 +184,13 @@ describe("the focus layout", () => {
     );
     expect(out).toContain('data-admin-layout="focus"');
     expect(out).toContain("bg-canvas");
-    expect(out).toContain('<h1 class="text-display text-ink">Sign in to Kaizena Flow</h1>');
+    expect(out).toMatch(/<h1 style="font-family:"Mona Sans"[^>]*" class="text-display tracking-tight text-ink">Sign in to Kaizena Flow<\/h1>/);
     expect(out).toContain('href="/admin/sign-in"');
     expect(out).toContain("Ask for a store");
-    // In the site's ink look (`focus.css`): Kaizena Flow's name in Mona Sans, loaded from its own copy, and the card the sign-up page draws.
-    expect(out).toContain('class="focus-mark');
+    // In the site's ink look (`focus-ink.ts`, on the frame itself): Kaizena Flow's name in Mona Sans, loaded from its own copy, and the
+    // card the sign-up page draws.
+    expect(out).toContain("--canvas:#0c0d12");
+    expect(out).toMatch(/style="font-family:"Mona Sans"[^>]*" class="text-title tracking-tight text-ink" href="\/">Kaizena Flow</);
     expect(out).toContain('href="/api/fonts/css/mona-sans');
     expect(out).toContain("rounded-2xl border border-line bg-card");
     expect(out.match(/<main/g)).toHaveLength(1);
