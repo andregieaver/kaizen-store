@@ -169,3 +169,6 @@ free*; Norwegian beside every English line, as the front page does.
 - The comparisons' evidence was read on 4 and 5 November 2026: read again before the comparisons are published?
 - Wording kept as it was, with slips the owner may want to fix: the imprint's Norwegian VAT line ends in two full stops and its *Register*
   heading has no Norwegian; the challenge's questions still say *AI store manager* and *krone*.
+- Social posting (Social media): the platform has Facebook's app keys but none for Instagram's own login, Pinterest, TikTok, LinkedIn or
+  Canva, and other stores' Meta accounts need Meta's App Review. Until those are in, the page marks posting to the channels *on the way*.
+- An owners' guide on social media in the docs portal, for the page to link to (it links to the AI manager's page meanwhile).

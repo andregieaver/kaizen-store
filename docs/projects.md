@@ -423,8 +423,8 @@ Life's tools for P5.1: `list_projects`, `create_project`, `update_project`, `set
 - **Its workspace** came with P8.1: a workspace starts with the store feature `projects` on, and its Home has a Projects card.
 - **The sign-up and Add to your account** read the catalogue's `standalone`, so both offer Projects with nothing changed: the sign-up for
   extensions (`/sign-up/extensions?with=projects`) ticks it, at €25 a month, and the Everything bundle names it.
-- **Its page**: `/projects` on kaizenaflow.com, made by `docs/site-pages/standalone-products.test.ts` (`PROJECTS`) from `docs/site-design.md`
-  in the other product pages' shape, saved as a draft of Kaizena Flow's own store for the owner to publish (row
+- **Its page**: `/projects` on kaizenaflow.com, made by `docs/site-pages/projects.test.ts` (since 9 December 2026 in the site's ink look, with
+  the other product pages), saved as a draft of Kaizena Flow's own store for the owner to publish (row
   `fa016e02-6bf6-463d-b3f0-47ed756411c1`, `docs/site-pages/README.md`). Only what is built is claimed.
 
 ## As built: step P8.3a, tasks from the shop and the support desk (26 November 2026)

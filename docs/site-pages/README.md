@@ -1,50 +1,111 @@
 # Generators of Kaizena Flow's own pages
 
-Pages of kaizenaflow.com made from `docs/site-design.md`'s recipes by code kept here, so a page can be made again when the product moves on.
-The comparison pages have their own generator (`docs/comparison-evidence/pages/`, `docs/comparison-pages.md`).
+Every page of kaizenaflow.com is made by code kept here, so a page can be made again when the product moves on. Since 9 December 2026 they
+are all made in the *ink* look from one kit, and saved as drafts for the owner to publish together (`site-map.md`: the pages, the menu,
+the footer, the redirects and what is open for the owner; `site-map.html` draws it).
 
-| Page | Address | Generator | Row id |
+## The pages
+
+House store rows (`commerce.house_store()`, Kaizena Flow's own store) unless named *platform*: the theme store's two role pages stay on
+the platform's rows (`store_id` null, `commerce.platform_page_roles`), edited at Admin → Themes. *New* rows have never been published.
+
+| Group | Address | Generator | Row |
 |---|---|---|---|
-| Store Manager | `/store-manager` | `store-manager.test.ts` | `6adcc040-3916-4a40-81b2-7e6cff781b40` |
-| Languages and Currencies | `/languages-and-currencies` | `languages-and-currencies.test.ts` | `664ec8d9-171e-4c8f-bfe7-b66151da30f3` |
-| Investors | `/investors` | `investors.test.ts` | `a4ec2279-6f0f-443c-a2fc-bb315ee76044` (Kaizena Flow's own store) |
-| Mission Statement | `/mission-statement` | `mission-statement.test.ts` | `f3a4b3cd-35bf-4ed0-bcd7-84e96178eb91` (Kaizena Flow's own store) |
-| Support Desk | `/support-desk` | `standalone-products.test.ts` | `194e74a0-39f9-428a-b57d-ac90f5ed464d` (Kaizena Flow's own store) |
-| Email Automation | `/email-automation` | `standalone-products.test.ts` | `abd30949-ef48-4b8d-9d39-78067241e3f3` (Kaizena Flow's own store) |
-| Work | `/work` | `standalone-products.test.ts` | `7232b055-590c-4997-93a0-e219f47088cb` (Kaizena Flow's own store) |
-| Deals and Contracts | `/deals` | `standalone-products.test.ts` | `c1ad81a3-1d53-4a1a-a8d1-b69d7a1f1f1b` (Kaizena Flow's own store) |
-| Projects | `/projects` | `standalone-products.test.ts` | `fa016e02-6bf6-463d-b3f0-47ed756411c1` (Kaizena Flow's own store) |
-| Christmas Calendar | `/christmas-calendar` | `christmas-calendar.test.ts` | `e838d098-67f2-4e1e-a60a-3fd9e3bff92b` (own store) |
-| Front page | `/` (`home`) | `home.test.ts` | `fa20cec5-2711-4f2a-a24e-93d417fd154b` (own store) |
+| Sell | `/selling-products` | `selling-products.test.ts` | `4accd6d8-a3fc-41f6-9019-95f834328267` |
+| Sell | `/selling-subscriptions` | `selling-subscriptions.test.ts` | `ea9e6279-b3fd-4c58-ab60-d3216dc28279` |
+| Sell | `/selling-bookings` | `selling-bookings.test.ts` | `1be8ba8f-2cc3-484f-94f4-3ba433ae4da4` |
+| Sell | `/selling-appointments` | `selling-appointments.test.ts` | `48814ad0-1a1f-4849-abde-f0c41efed9ac` |
+| Sell | `/selling-drop-shipping` | `selling-drop-shipping.test.ts` | `0d5d488f-bc63-4dc4-8704-b022ece35c4d` |
+| Sell | `/b2b-b2c` | `b2b-b2c.test.ts` | `3e6af650-057e-4542-9eeb-7766f467fd70` |
+| Sell | `/languages-and-currencies` | `languages-and-currencies.test.ts` | `77b0e9f4-f8f8-42bb-b787-634ce8a18c3d` |
+| Build | `/page-builder` | `page-builder.test.ts` | `2208192a-4bf9-41e4-b3f1-9064031b29d7` |
+| Build | `/themes` (`theme-store`) | `themes.test.ts` | `4756504e-5297-4858-a38c-d9267b66e0db` (platform) |
+| Build | a theme's page (`theme-page`) | `theme-page.test.ts` | `ff052ec7-c8e7-41e0-be47-06e8cf3024f4` (platform) |
+| Build | `/integrations` | `integrations.test.ts` | `af3c795e-8e68-4c12-a166-5eca5037b194` |
+| Build | `/custom-extensions` | `custom-extensions.test.ts` | `efe8105b-5f3d-4b81-8d84-1fe4aef9814e` |
+| Build | `/get-started-fast` | `get-started-fast.test.ts` | `e07d2f59-f290-4d19-898c-37728960d55e` |
+| AI | `/store-manager` | `store-manager.test.ts` | `c66d312c-72d4-4681-8810-fe9c988f61f5` |
+| Grow | `/email-automation` | `email-automation.test.ts` | `abd30949-ef48-4b8d-9d39-78067241e3f3` (new) |
+| Grow | `/social-media` | `social-media.test.ts` | `6c2b2498-691e-4bb6-b4c0-287bd362be5d` (new) |
+| Grow | `/campaigns` | `campaigns.test.ts` | `99f33cad-adc6-4b10-8fc1-73fbaff4feb7` |
+| Grow | `/christmas-calendar` | `christmas-calendar.test.ts` | `e838d098-67f2-4e1e-a60a-3fd9e3bff92b` (new) |
+| Grow | `/discounts` | `discounts.test.ts` | `d832121a-c69b-4308-8a1c-9cfbe4109573` |
+| Grow | `/bonus-program` | `bonus-program.test.ts` | `e0dcf98f-3e24-41d4-8605-e0ec615577aa` |
+| Grow | `/affiliate-program` | `affiliate-program.test.ts` | `0d0d0e63-83c7-4659-ac6f-0d8b2157d755` |
+| Grow | `/analytics` | `analytics.test.ts` | `bf75cf32-3fab-49a7-bfba-20bbf61155ce` (new) |
+| Run | `/orders-and-shipping` | `orders-and-shipping.test.ts` | `8b8613d8-a32d-429a-b766-b574ff0420b3` (new) |
+| Run | `/support-desk` | `support-desk.test.ts` | `194e74a0-39f9-428a-b57d-ac90f5ed464d` (new) |
+| Run | `/crm` | `crm.test.ts` | `77ccb5f7-1d2f-4a34-b984-7ffa6c9cbcb4` |
+| Run | `/deals` | `deals.test.ts` | `c1ad81a3-1d53-4a1a-a8d1-b69d7a1f1f1b` (new) |
+| Run | `/projects` | `projects.test.ts` | `fa016e02-6bf6-463d-b3f0-47ed756411c1` (new) |
+| Run | `/work` | `work.test.ts` | `7232b055-590c-4997-93a0-e219f47088cb` (new) |
+| Switch | `/move-your-store` | `move-your-store.test.ts` | `c08b0523-ca00-4c5c-867c-6d53938c0743` |
+| Switch | `/move-your-store/move-from-shopify` | `move-from-shopify.test.ts` | `f796bb10-3885-4b61-95fc-459c7de7167a` |
+| Switch | `/move-your-store/move-from-woocommerce` | `move-from-woocommerce.test.ts` | `c7301b6b-8396-4ff4-bb3c-bd7903e991aa` |
+| Compare | `/compare` | `compare.test.ts` | `1f248e15-018b-48b3-9073-ad55634ff39d` |
+| Compare | `/compare/shopify` | `compare-platform.test.ts` | `16b89a6e-8471-4e2c-8ad8-9bd46d6ddeed` (new) |
+| Compare | `/compare/woocommerce` | `compare-platform.test.ts` | `a0f6160e-4ad7-4c82-8003-6e329341e2dc` (new) |
+| Compare | `/compare/wix` | `compare-platform.test.ts` | `00b02ab1-f886-4938-a118-a56406d283f1` (new) |
+| Compare | `/compare/squarespace` | `compare-platform.test.ts` | `3ab090e3-bbdc-47c3-b246-7bf623bda12e` (new) |
+| Company | `/` (`home`) | `home.test.ts` | `fa20cec5-2711-4f2a-a24e-93d417fd154b` |
+| Company | `/pricing` | `pricing.test.ts` | `c316a377-2d64-4712-9b48-76ea24b3820d` |
+| Company | `/about-us` | `about-us.test.ts` | `34a6024b-5bfd-49d2-873f-8d0ef78a012f` |
+| Company | `/investors` | `investors.test.ts` | `a4ec2279-6f0f-443c-a2fc-bb315ee76044` |
+| Company | `/the-100-days-challenge` | `the-100-days-challenge.test.ts` | `f0786d8f-a6de-46b6-b529-dfb6ee477d4c` |
+| Legal | `/terms` | `legal.test.ts` | `c8fc28f5-2df3-4c34-b5c4-daad6c9796b8` |
+| Legal | `/privacy` | `legal.test.ts` | `760ae3ce-e63c-48a7-9614-7849a539d748` |
+| Legal | `/data-processing-agreement` | `legal.test.ts` | `722fe3e2-3cb3-405a-8664-739ca145603a` |
+| Legal | `/imprint` | `legal.test.ts` | `99be4d6a-fa8a-4d36-9c55-0961cbb47a27` (unpublished, design only) |
 
-`try-the-page-builder.test.ts` (*Try the page builder*, D457 S4) is here too, with its own parts and its notes in `docs/builder-sandbox.md`.
+`legal.test.ts` changes the look only: it reads each page as it was from a copy outside the repository (`SOURCE` in the file) and proves
+every word and translation unchanged, and its tests skip without that copy. Three generators were removed when their pages merged
+(`mission-statement.test.ts` into About, `try-the-page-builder.test.ts` into the page builder, `standalone-products.test.ts` split into one
+generator per page); they are in git history, last in commit `35cabd378`.
 
-The parts the pages above are built from (the hero, three cards, feature rows, highlighted cards, questions, the end) and the check are
-`parts.ts`, in the shape of the feature pages the owner published on 5 November 2026 (`docs/site-design.md` 6.11).
+## The kit
+
+- `ink.ts`: the palette (Ink, Paper, Mist, Stone, Seam, Indigo, Saffron), headings, words, actions, windows, `inkPage(key)` (ids from a
+  hash of the page's key and their place, so a build is the same every time) and `bilingual()`, which builds the page twice and makes the
+  Norwegian its `nb-NO` translation.
+- `ink-rows.ts`: the row recipes every page uses (`inkSite(key)`: hero, a window of the product, the stage, a list beside a headline that
+  stays in view, the band of facts, questions, works with, the end) and `inkCss(...)`, the look's CSS each draft carries until Part 3 moves
+  it into the site's theme.
+- `ink-check.ts`: `inkChecks()`, the two tests every page runs (the editor's save, the page checker, the claims filter in both languages,
+  the SEO lengths, the same build twice, the CSS under 8,000 characters).
+- `sell-parts.ts`, `batch-b-kit.ts`, `switch-parts.ts`, `compare-data.ts`: parts a group of pages shares. `parts.ts` keeps the sand recipes and
+  `checkPage()`, which the ink checks call.
 
 ## Running one
 
 ```bash
-pnpm exec vitest run --config docs/site-pages/vitest.config.mts
+pnpm exec vitest run --config docs/site-pages/vitest.config.mts docs/site-pages/<page>.test.ts
 ```
 
 Each generator builds its page, checks it as the editor's save does (`pageInput`, then the page checker `pageIssues()` with the platform's
-theme and text styles) and runs the claims filter (`findClaims()`) over its words; the test fails on a blocking issue or a claim. It writes
-`{page}.page.json` and `{page}.check.json` to the system's temporary folder (`kaizena-site-pages`), never into the repository. Each run makes
-new part ids.
+theme and text styles) and runs the claims filter (`findClaims()`) over its words in both languages; the test fails on a blocking issue or a
+claim. It writes `{page}.page.json` and `{page}.check.json` to the system's temporary folder (`kaizena-site-pages`), never into the repository.
 
 ## Saving one
 
-**Where:** while kaizenaflow.com is served from Kaizena Flow's own store (D484, since 7 November 2026), its pages are that store's rows
-(`store_id` the house store, `commerce.house_store()`): a new page is inserted there, with its `saved` version and a `store.page_saved` entry, as
-`savePage()` does for a store. The platform's own rows (`store_id` null) no longer draw the site and refuse to save while the switch is on.
+As `docs/site-design.md` section 9 says, a page is saved as a **draft** over its row, as the editor's save does (`draft`,
+`updated_at`/`updated_by`, a `saved` version in `commerce.page_versions`, a `store.page_saved` entry, `platform.page_saved` for a platform
+row). **The live page is unchanged until the owner publishes it.** `save-page.py` writes the SQL in steps small enough to send through the
+Supabase tool, each applied only to what the step before left:
 
-As `docs/site-design.md` section 9 says: the page is saved as a **draft** over its row, as the editor's save does for a live page (`draft`,
-`updated_at`/`updated_by`, a `saved` version in `commerce.page_versions`, a `platform.page_saved` entry in the activity log), in one
-statement guarded by the row's `updated_at`, so an edit made meanwhile is never overwritten, and by the md5 of `jsonb::text` the checked
-JSON gives, so the stored draft is exactly the checked page. **The live page is unchanged until the owner publishes it** at Website → Pages.
+```bash
+python3 docs/site-pages/save-page.py /tmp/kaizena-site-pages/<page>.page.json OUTDIR --row ID --updated "<updated_at>" --prev <md5 of draft::text> --by "Claude: what this is"
+python3 docs/site-pages/save-page.py /tmp/kaizena-site-pages/<page>.page.json OUTDIR --new --by "..."        # a page with no row yet
+python3 docs/site-pages/save-page.py ... --platform --row ID ...                                             # a platform row (the theme store's)
+```
 
-## Store Manager, 5 November 2026
+Read `updated_at` and the draft's md5 from production just before. The first step changes the row only as last read; every later step only
+the draft the step before left, by its md5; the last writes the version and the entry only if the whole draft's md5 is the checked JSON's.
+A step that returns no row or false means the row changed meanwhile: read it again and start over. The md5 is worked out by a local
+Postgres (`psql` on localhost), as production works it out.
+
+## History
+
+### Store Manager, 5 November 2026
 
 The owner asked to recreate `/store-manager` "as you've done with the other pages", focused on what the AI Store Manager does for a store
 owner. The live page (22 October) was a copy of *About us*. The draft has twelve rows in the shape of the feature pages the owner published
@@ -58,7 +119,7 @@ Before publishing: look at it on a phone and in dark mode in the builder; screen
 Autopilot page would make the feature rows better (none were added: the owner's feature pages of 5 November have no pictures either).
 **Published by the owner on 5 November 2026 at 17:33.**
 
-## Languages and Currencies, 5 November 2026
+### Languages and Currencies, 5 November 2026
 
 The owner asked for an updated `/languages-and-currencies` "to promote what Kaizena Flow is capable of internationally". The live page
 (22 October) was a placeholder: a copy of *About us* under a *Localize* heading. The draft has eleven rows: the hero (*Sell Across Europe
@@ -75,7 +136,7 @@ the owner's own words (products, pages, menus, articles) and names the four the 
 hero, the first card and the question *Which languages can my shop speak?* can say the whole shop speaks all 27. Vipps (through Mollie, live
 payments not yet open) is not named.
 
-## Investors and Mission Statement, 7 November 2026
+### Investors and Mission Statement, 7 November 2026
 
 The owner asked for an Investors page, "an elevator pitch to investors in the Kaizena Flow project or other projects that come out of
 KaizenaLabs", and a Mission Statement "with mockup content based of what's written on the about us page". The footer already linked
@@ -96,7 +157,7 @@ KaizenaLabs", and a Mission Statement "with mockup content based of what's writt
 - **The footer:** both footers (the store's and the platform's own, which platform routes such as sign-up draw) were saved as drafts with the
   one link corrected to `/mission-statement`; the live footers keep the old link until the owner publishes them.
 
-## The four product pages, 20 November 2026
+### The four product pages, 20 November 2026
 
 D748 E7 part four (`docs/extensions.md` 7): a page for each extension sold on its own, made by one generator in the feature pages' shape
 (6.11): the hero, three cards, two or three feature rows, questions and the end, each main action *Start Your Free Trial* to
@@ -111,7 +172,7 @@ now makes it. **Before publishing:** the sign-up the other three lead to is open
 dark mode; screenshots of the inbox, a flow, a Work invoice and the deals board would make the feature rows better. They belong in the
 *Explore* menu's *Run your business* group (the owner's to approve).
 
-## Projects, 26 November 2026
+### Projects, 26 November 2026
 
 D904, `docs/projects.md` P8.2: Projects became an extension sold on its own, so it has its product page like the four above, made by the same
 generator (`PROJECTS` in `standalone-products.test.ts`): the hero (*Your Team's Work, Done*), three cards (checklists, projects, routines), two
@@ -126,7 +187,7 @@ leads to ticks Projects (the catalogue's `standalone`, so the picker and Add to 
 *Explore* menu's *Run your business* group beside the other four (the owner's to approve). When the pairs of P8.3 are built, the generator
 gains a row for them and the draft is saved again.
 
-## Christmas Calendar, 3 December 2026
+### Christmas Calendar, 3 December 2026
 
 The owner asked to see the Christmas calendar (D928) live and for a page about it on kaizenaflow.com "following the same design
 scheme as other pages". The draft has eight rows in the feature pages' shape (6.11): the hero (*A Little Magic Behind Every
@@ -147,7 +208,7 @@ is wider than a phone. Screenshots of the calendar (the doors, an opened door's 
 better: none were added, as the owner's feature pages have none. It belongs in the *Explore* menu's *Marketing & Analytics* group
 (the owner's to approve). After Christmas the demo calendar says it is over; the card can then go, or point to next year's.
 
-## Front page, 8 December 2026
+### Front page, 8 December 2026
 
 The owner asked to look at the front page's copy and layout ("the choice/use of colors, the way it represents Kaizena Flow") and to make
 it again "to better fit the product, ecosystem and vision", as a draft. The live page (1 December) framed Flow as a shop builder

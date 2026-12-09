@@ -3,7 +3,7 @@
 // people and AI. Touch: an *Always improving* strip counting this week's changes").
 //
 // Its words are the live About us page's (`sitemap/raw/about-us.md`, read 9 December: KaizenaLabs, who we are, what we do, why we exist,
-// the two products) and the Mission Statement's (mission-statement.test.ts: the mission, the three beliefs, *Always improving*), which this
+// the two products) and the Mission Statement's (mission-statement.test.ts, removed with this page, in git history: the mission, the three beliefs, *Always improving*), which this
 // page replaces: `/mission-statement` is sent here (site-map.md, *Redirects*). Every line has its source beside it.
 //
 // The signature touch, *Always improving*: the new versions of Kaizena Flow that went live each day for a week, one mark a version, the

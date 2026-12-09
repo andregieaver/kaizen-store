@@ -487,7 +487,7 @@ first (20 November 2026):** email automation is no longer sold on its own (`exte
 store owners), Add to your account offers an account without a store only what is sold on its own, and `STANDALONE_SIGNUP_OPEN` is on.
 
 **E7 as built, part four (20 November 2026).** The four product pages, `/support-desk`, `/email-automation`, `/work` and `/deals`, made by
-`docs/site-pages/standalone-products.test.ts` from `docs/site-design.md` (the feature pages' shape), each claim built and its source in the
+one generator each (`docs/site-pages/support-desk.test.ts`, `email-automation.test.ts`, `work.test.ts`, `deals.test.ts`; in ink since 9 December 2026), each claim built and its source in the
 generator, are saved as drafts of Kaizena Flow's own store for the owner to publish together with the sign-up (`docs/site-pages/README.md`).
 
 **E7 as built, part five (20 November 2026, D859).** The sign-up for extensions lists the bundles above the extensions, priced a month in
