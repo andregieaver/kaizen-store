@@ -135,7 +135,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 4.2 | All environment reads through `env.ts` | FD12 | S | Open || `src/server/encryption-key.ts` now holds `encryptionKey()`, a reader of `SETTINGS_ENCRYPTION_KEY` (bloat review step 0.6) |
 | 4.3 | Generate the navigation doc | FN11 | S | Done | 23 Nov 2026, c8a378012, 13aacd242, D885: `pnpm nav:write` writes each level's tabs and every page (group, address, Basic, needs); `admin-navigation.test.ts` fails CI while they differ; see Notes below |
 | 4.4 | The small ones | severity 1 findings | S to M | Open | |
-| 4.5 | Check that each guard exists | - | S | Open | Guards of bloat review step 1.8: `src/server/route-load.graph.test.ts`, `src/lib/dependencies.scan.test.ts`, `scripts/trace-sizes.mjs`, `scripts/route-budget.mjs` |
+| 4.5 | Check that each guard exists | - | S | Done 9 Dec, 55571f43, incident c06880b9: `src/lib/ci-guards.scan.test.ts` | Guards of bloat review step 1.8: `src/server/route-load.graph.test.ts`, `src/lib/dependencies.scan.test.ts`, `scripts/trace-sizes.mjs`, `scripts/route-budget.mjs` |
 | 4.6 | Measure, then tune | (admin audit, phase 4) | M | Open | |
 
 **Change log**
