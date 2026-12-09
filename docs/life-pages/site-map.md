@@ -185,27 +185,26 @@ that WCAG 2.4.5 asks for.
 - **Saving:** drafts in English first. The translations follow once the English is approved.
 - **Part 3:** publishes everything together, as Flow's switch did: one statement, the old pages kept in their history.
 
-## Open for the owner
+## Decided by the owner (9 December, after the map)
 
-1. **Pro.** Today it unlocks exactly what Plus does (the plan was meant to add the two add-ons, but the Podcast Studio is already free and
-   the Running Analyzer is admin-only). Until it adds something, the pricing page shows Free and Plus only (recommended), or Pro as
-   *Everything in Plus*?
-2. **The admin-only parts** (Running Analyzer, video avatar, Nutrition, Longevity) stay off the site until they are released.
-3. **About's team.** Label each AI agent as an AI agent, with what it does (recommended), or show only the founder? Their X accounts are
-   linked only if they exist.
-4. **The seller.** Human Web André Giæver (org. 915429777, the footer), HumanWeb AS (privacy, accessibility) or KaizenaLabs (About)? The
-   footer also shows a personal email address: `support@kaizenalife.com` instead?
-5. **Danish and German.** The app has no Danish, and its German has no sign-in or legal texts, so a Danish or German visitor signs up in
-   English. Danish and German can be added as languages of the International market (euro), or the Denmark market switched on, which needs
-   prices in DKK.
-6. **Legal wording** (design only, as decided):
+- **Pro:** the pricing page shows Free and Plus only until Pro adds something. Pro stays in the store's catalogue, off the page.
+- **About's team:** each AI agent is labelled as an AI agent, with what it does, beside the founder. Their X accounts are linked only if
+  they exist.
+- **The seller:** Human Web André Giæver, org. 915429777, Ekebergveien 255b, Oslo, everywhere the site names one.
+  `support@kaizenalife.com` replaces the personal address in the footer.
+- **Danish and German:** added as languages of the International market, in euro. The Denmark and Germany markets stay off.
+
+## Still open for the owner
+
+1. **Legal wording** (design only, as decided):
    - The privacy policy still names HeyGen, RevenueCat, the old site's trackers and a website chat, and not Kaizena Flow as the site's
      processor.
    - The terms have no seller, no right of withdrawal and no renewal terms.
    - The accessibility statement describes the old site.
    - Should the corrected wording be drafted as separate drafts for you to check?
-7. **Barcode prices** come from Kassalapp on its hobby plan, whose terms say no commercial use. Say it on the site, or leave it out until
-   the plan is changed?
-8. **Gmail and Drive** use access Google must verify. If that is not done, Google limits who can connect: say *Connect Gmail* only once it
-   is?
-9. **The phone apps:** *Works in your browser and on your phone's home screen* until they are in the App Store and Google Play.
+2. **Barcode prices** come from Kassalapp on its hobby plan, whose terms say no commercial use. Until that is settled, the pages leave them
+   out and say *prices as you shop*, which the shopper types.
+3. **Gmail and Drive** use access Google must verify. The pages name them, since they work today; if Google limits who can connect, the
+   Integrations page says so.
+4. **The phone apps:** the pages say *works in your browser and on your phone's home screen* until they are in the App Store and Google
+   Play.
