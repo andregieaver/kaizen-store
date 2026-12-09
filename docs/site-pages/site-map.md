@@ -66,7 +66,7 @@ Draft: an unpublished page in the house store, made again in ink. Design only: t
 | Subscriptions | `/selling-subscriptions` | Rewrite | Boxes, selling plans, skip and pause, access to your own app. Touch: a box timeline: the list fills, the cutoff runs down, it becomes an order. |
 | Stays and rentals | `/selling-bookings` | Rewrite; renamed | Nights, seasons, cleaning fees, the calendar shared with Airbnb. Touch: a month calendar for one cabin, seasons tinting the nights. |
 | Appointments | `/selling-appointments` | Rewrite; shares one payments block with stays | Staff, services, deposits, classes. Touch: a salon's day in two columns, a slot held while the customer pays, then booked. |
-| Drop shipping | `/selling-drop-shipping` | Rewrite as built, short | What works today (suppliers, packing slips, tracking); the AI manager's part named as coming. Touch: one order's journey from shop to supplier to a *Shipped* email. |
+| Drop shipping | `/selling-drop-shipping` | Rewrite as built, short | What works today (suppliers, packing slips, tracking) and the AI manager's part, which is built (`list_supplier_orders`, `answer_supplier_order`). Touch: one order's journey from shop to supplier to a *Shipped* email. |
 | B2B and wholesale | `/b2b-b2c` | Rewrite; renamed | Price lists, VAT-free business prices, pay by invoice. Touch: a Private and Business switch that flips the page's prices and *Pay now* to *Pay in 30 days*. |
 | Selling across Europe | `/languages-and-currencies` | Rewrite, halved; renamed | Markets, languages, currencies, VAT with OSS and IOSS, EU rules, data in Dublin. Touch: one product card that changes language, price, VAT line and payment marks by country. |
 | Page builder | `/page-builder` | Rewrite; *Try the page builder* joins | Building by dragging, every screen size, blog and forms, AI that builds, and the free try as its main action. Touch: a drawn editor that drops a block and flips phone and computer, then *Open the real one*. |
@@ -161,3 +161,11 @@ free*; Norwegian beside every English line, as the front page does.
 - The imprint's phone number, and the address's postcode and city for the footer.
 - One support address: `support@kaizenaflow.com` (footer) or `support@kaizenalabs.com` (legal pages, Investors).
 - Pricing's introductory offer ends 31 December: renewed, or gone from the new page.
+- *Free move* (Move your store) is the live page's promise and stays: still offered, and who does the work?
+- A custom build (Custom extensions): what it costs and how long it takes, so the page can say so.
+- Integrations marked *Coming* stay on the Integrations page with that label: keep them, or show only what works today?
+- The 100 Days Challenge has no public Day 1 (the plan says Monday 4 January 2027 if the gate passes): the page gives no date until then.
+- About's "63 new versions in seven days" is the week of 2 to 8 December 2026, dated on the page: refresh it at publishing, or keep it dated.
+- The comparisons' evidence was read on 4 and 5 November 2026: read again before the comparisons are published?
+- Wording kept as it was, with slips the owner may want to fix: the imprint's Norwegian VAT line ends in two full stops and its *Register*
+  heading has no Norwegian; the challenge's questions still say *AI store manager* and *krone*.

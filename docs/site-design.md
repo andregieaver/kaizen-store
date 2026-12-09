@@ -6,6 +6,11 @@ site, read from production on 4 November 2026: the front page (`home`), *Move yo
 section 6, so it looks as if the owner made it. When the owner changes the look in the builder, this file is corrected to match: the
 site is the truth, this file describes it.
 
+**A new look is waiting to be published (December 2026).** Every page has been made again as a draft in the *ink* look (dark ink,
+Mona Sans, product screens drawn in the page): the kit is `docs/site-pages/ink.ts` and `ink-rows.ts`, the pages and their order are in
+`docs/site-pages/site-map.md`. Until the owner publishes them the live site is still the look below; a page made meanwhile is made in
+ink from that kit, so it matches the site it will join, and this file is rewritten for ink when the drafts go live.
+
 ---
 
 ## 1. Where the site lives

@@ -135,10 +135,10 @@ refunds). A supplier's emails and notes reach the AI only as data under `UNTRUST
 | Step | Builds | Done when |
 |---|---|---|
 | 1 | Suppliers, supplier locations (`supplier_id`), drop-shipped variants, the admin's supplier pages. **Built (D550)** | An owner adds a supplier, marks products, and a test order is allocated to the supplier's location (`suppliers.int.test.ts`, `e2e/signed-in/suppliers.spec.ts`) |
-| 2 | Supplier orders, the wait, the email, the supplier's page, tracking back to the customer, partial parcels. **Built (D551)**; the wait has no settings screen yet (30 minutes holds) | A paid test order reaches a supplier by email and its tracking reaches the customer's inbox |
+| 2 | Supplier orders, the wait, the email, the supplier's page, tracking back to the customer, partial parcels. **Built (D551)**; the wait is set on the Suppliers page, 0 to 1,440 minutes, 30 until changed (`saveDropShipWait()`) | A paid test order reaches a supplier by email and its tracking reaches the customer's inbox |
 | 3 | Connected suppliers (a supplier key and `/api/supply/v1`, polled rather than a pushed event), stock by file and API, *Always available*, delivery estimates. **Built (D553)** | A connected test supplier reads only its lines, posts tracking and stock |
 | 4 | Late and problem handling, what the shop owes. **Built (D553)**; returns to the supplier's address **built (D556)**, the carrier's return label to it **built (D562)** | A late supplier is reminded once and the owner told |
-| 5 | On-time record per supplier and the checkup's `supplier_late` in the briefing. **Built (D553)**; the AI manager's own tools and a workflow trigger wait for an eval run | The briefing names a late supplier |
+| 5 | On-time record per supplier and the checkup's `supplier_late` in the briefing. **Built (D553)**; the AI manager's own tools are built (`list_supplier_orders`, `answer_supplier_order`), a workflow trigger is not | The briefing names a late supplier |
 
 Each step gets its parity row (a new row `orders.drop-shipping`, an app-tier feature on Shopify), its tests (PGlite rules, integration
 tests with a fake supplier, the signed-in supplier page), and its decision.
