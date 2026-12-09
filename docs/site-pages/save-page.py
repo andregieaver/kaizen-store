@@ -4,6 +4,8 @@
 #
 #   Over an existing row (its live page is untouched until the owner publishes):
 #     python3 save-page.py PAGE.json OUTDIR --row ID --updated "2026-11-07 11:01:07.797555+00" --prev MD5 --by "Claude: what this is"
+#   Only what changed since the draft production has (one small step; OLD.json is that draft, built by the generator as it was):
+#     python3 save-page.py PAGE.json OUTDIR --row ID --updated "..." --prev MD5 --from OLD.json --by "Claude: what this is"
 #   A new page (unpublished, no row with its address yet):
 #     python3 save-page.py PAGE.json OUTDIR --new --by "Claude: what this is"
 #
@@ -22,7 +24,9 @@ ap.add_argument("page"); ap.add_argument("outdir")
 ap.add_argument("--row"); ap.add_argument("--updated"); ap.add_argument("--prev"); ap.add_argument("--new", action="store_true")
 ap.add_argument("--by", required=True)
 ap.add_argument("--platform", action="store_true", help="the row is one of Kaizena Flow's platform pages (store_id null, such as the theme store's role pages); needs --row")
+ap.add_argument("--from", dest="old", help="the page as saved last (its md5 is --prev): send only what changed, in one step; needs --row")
 a = ap.parse_args()
+if a.old and not a.row: sys.exit("--from needs --row")
 if a.platform and not a.row: sys.exit("--platform needs --row")
 if a.new == bool(a.row): sys.exit("give --new, or --row with --updated and --prev")
 if a.row and not (a.updated and a.prev): sys.exit("--row needs --updated and --prev (read them from production just before)")
@@ -89,8 +93,46 @@ activity as (
 )
 select (select count(*) from version) as versions, (select count(*) from activity) as activity, (select md5(draft::text) from {upd}) = '{FINAL}' as saved;"""
 
-steps = []
-for n, (kind, part) in enumerate(parts):
+def changes(old, new, path=()):
+    """The edits that make `old` into `new`: a key set or dropped, a list of another length set whole."""
+    if old == new: return []
+    if isinstance(old, dict) and isinstance(new, dict):
+        out = [("drop", path + (k,), None) for k in old if k not in new]
+        for k, v in new.items():
+            out += changes(old[k], v, path + (k,)) if k in old else [("set", path + (k,), v)]
+        return out
+    if isinstance(old, list) and isinstance(new, list) and len(old) == len(new):
+        return [c for n, (o, v) in enumerate(zip(old, new)) for c in changes(o, v, path + (str(n),))]
+    return [("set", path, new)]
+
+if a.old:
+    old = json.load(open(a.old))
+    assert md5(old) == a.prev, "--from is not the draft production has (its md5 is not --prev)"
+    # The edits as one flat list, [kind, path, value], folded over the draft in order by a recursive query.
+    edits = [[k, list(path), v] for k, path, v in changes(old, full)]
+    fold = lambda base: f"""edits as (select e.ord, e.x from jsonb_array_elements({lit(edits)}) with ordinality as e(x, ord)),
+fold(i, d) as (
+  select 0::bigint, {base}
+  union all
+  select fold.i + 1, case when edits.x->>0 = 'drop' then fold.d #- array(select jsonb_array_elements_text(edits.x->1))
+    else jsonb_set(fold.d, array(select jsonb_array_elements_text(edits.x->1)), edits.x->2, true) end
+  from fold join edits on edits.ord = fold.i + 1
+)"""
+    local = subprocess.run(["psql", "-h", "localhost", "-U", "postgres", "-At", "-c",
+                            f"with recursive {fold(lit(old))} select md5(d::text) from fold order by i desc limit 1"],
+                           capture_output=True, text=True, env={"PGPASSWORD": "postgres", "PATH": "/usr/bin:/bin"})
+    assert local.stdout.strip() == FINAL, "the edits do not make the page: " + local.stderr
+    step = f"""with recursive {fold(f"(select p.draft from commerce.pages p where {target} and p.updated_at = '{a.updated}'::timestamptz and md5(p.draft::text) = '{a.prev}')")},
+n as (select d from fold where d is not null order by i desc limit 1),
+updated as (
+  update commerce.pages p set draft = n.d, updated_at = now(), updated_by = '{ACCOUNT}'::uuid from n
+  where {target} and md5(p.draft::text) = '{a.prev}' and md5(n.d::text) = '{FINAL}'
+  returning p.id, p.store_id, p.draft
+),
+{seal('updated')}"""
+
+steps = [] if not a.old else [step]
+for n, (kind, part) in enumerate([] if a.old else parts):
     new, prev = sums[n], (sums[n - 1] if n else None)
     last = n == len(parts) - 1
     if kind == "set" and a.row:

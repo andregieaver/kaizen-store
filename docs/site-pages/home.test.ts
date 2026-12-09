@@ -28,6 +28,7 @@ import { findClaims } from "../../src/lib/claims";
 import { cleanTranslations, translationProgress } from "../../src/lib/page-translation";
 import { BACKDROP, DISPLAY, GRAPHITE, INDIGO, INK, INK_CSS, MIST, PAPER, SAFFRON, SEAM, STONE, WINDOW_CSS, inkPage, px, quiet } from "./ink";
 import { checkPage, doc, margin, pad, para } from "./parts";
+import { badLinks } from "./switch-parts";
 
 // Norwegian (the live page has it, `/no`): the page is built twice, in English and in Norwegian, with the same ids, and the Norwegian becomes
 // its `nb-NO` translation as the builder's translation view would save it (`translationOf`, src/lib/page-translation.ts). Every line's
@@ -173,9 +174,8 @@ const stage = () => ({
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 2. The parts: each works on its own (D904). Links go only to pages that are live on 8 December 2026; the product pages of the standalone
-// extensions (`/support-desk`, `/email-automation`, `/work`, `/deals`, `/projects`) are drafts, so their cards link to the live feature pages
-// or to nothing until they are published.
+// 2. The parts: each works on its own (D904). Each card links to its own page; the pages are published together with this one (site-map.md,
+// Part 3), so the standalone extensions' pages (`/support-desk`, `/email-automation`, `/social-media`, `/deals`, `/projects`, `/work`) are live with it.
 type Part = { icon: string; name: string; line: string; href?: string; link?: string };
 const PARTS = (): Part[] => [
   // Products, digital, subscriptions, bookings and appointments; checkout, shipping and VAT (the selling pages, D25, D65 to D71, D153 to D161).
@@ -199,35 +199,49 @@ const PARTS = (): Part[] => [
     icon: "headphones",
     name: L("Support desk", "Kundestøtte"),
     line: L("Email and chat in one inbox. AI answers from what your business knows, and hands over to you.", "E-post og chat i én innboks. KI svarer ut fra det virksomheten din vet, og gir saken videre til deg."),
-    href: "/customer-care",
-    link: L("See customer care", "Se kundeservice"),
+    href: "/support-desk",
+    link: L("See the support desk", "Se kundestøtten"),
   },
   // Email automation (D295 to D299, D352): broadcasts and flows, written from the store's own products and customers.
   {
     icon: "mail",
     name: L("Email automation", "E-postautomatisering"),
     line: L("Newsletters and flows that send themselves, written from your own products and customers.", "Nyhetsbrev og flyter som sender seg selv, skrevet ut fra dine egne produkter og kunder."),
-    href: "/campaigns",
-    link: L("See campaigns", "Se kampanjer"),
+    href: "/email-automation",
+    link: L("See email marketing", "Se e-postmarkedsføring"),
   },
   // The social media manager (docs/social-manager.md C1, C2, S3.1 to S3.6): posts and pictures from the products, published on approval.
   {
     icon: "camera",
     name: L("Social media", "Sosiale medier"),
     line: L("Posts and pictures made from your products, published to Instagram, Facebook and more on your yes.", "Innlegg og bilder laget av produktene dine, publisert på Instagram, Facebook og mer når du sier ja."),
+    href: "/social-media",
+    link: L("See social media", "Se sosiale medier"),
   },
   // Deals and contracts (D464, D695): pipelines, contracts signed online.
   {
     icon: "briefcase",
     name: L("Deals and contracts", "Avtaler og kontrakter"),
     line: L("A pipeline for every sale, and contracts your customers sign online.", "En salgstrakt for hvert salg, og kontrakter kundene dine signerer på nett."),
-    href: "/deals-contracts",
+    href: "/deals",
     link: L("See deals and contracts", "Se avtaler og kontrakter"),
   },
   // Projects (D903, D904, docs/projects.md P8): checklists, projects and routines for a team.
-  { icon: "listChecks", name: L("Projects", "Prosjekter"), line: L("Checklists, projects and routines that keep your team on track.", "Sjekklister, prosjekter og rutiner som holder teamet ditt på sporet.") },
+  {
+    icon: "listChecks",
+    name: L("Projects", "Prosjekter"),
+    line: L("Checklists, projects and routines that keep your team on track.", "Sjekklister, prosjekter og rutiner som holder teamet ditt på sporet."),
+    href: "/projects",
+    link: L("See projects", "Se prosjekter"),
+  },
   // Work (D748, docs/extensions.md 3): clients, time and timers, invoices.
-  { icon: "clock", name: "Work", line: L("Track time for your clients and send their invoices.", "Før timer for kundene dine og send dem fakturaene.") },
+  {
+    icon: "clock",
+    name: "Work",
+    line: L("Track time for your clients and send their invoices.", "Før timer for kundene dine og send dem fakturaene."),
+    href: "/work",
+    link: L("See Work and Books", "Se Work og regnskap"),
+  },
 ];
 
 /** A part's name: Paper, in Mona Sans (the page's CSS sets the family on `.kf-name`; an icon list has no family of its own per line). */
@@ -763,6 +777,12 @@ it("builds the front page as the editor would save it", () => {
   // The page's CSS is kept as written, and the next build makes the same page, ids and all.
   expect((checked.page as PageContent).css).toBe(PAGE_CSS);
   expect(JSON.stringify(homePage())).toBe(JSON.stringify(homePage()));
+});
+
+it("links every part to its own page, and to no address that redirects at the switch", () => {
+  const page = JSON.stringify(homePage());
+  for (const href of ["/support-desk", "/email-automation", "/social-media", "/deals", "/projects", "/work"]) expect(page).toContain(`"${href}"`);
+  expect(badLinks(homePage())).toEqual([]);
 });
 
 it("draws the window's backdrop with the builder's own gradient, and keeps the page's CSS small", () => {

@@ -96,7 +96,13 @@ Supabase tool, each applied only to what the step before left:
 python3 docs/site-pages/save-page.py /tmp/kaizena-site-pages/<page>.page.json OUTDIR --row ID --updated "<updated_at>" --prev <md5 of draft::text> --by "Claude: what this is"
 python3 docs/site-pages/save-page.py /tmp/kaizena-site-pages/<page>.page.json OUTDIR --new --by "..."        # a page with no row yet
 python3 docs/site-pages/save-page.py ... --platform --row ID ...                                             # a platform row (the theme store's)
+python3 docs/site-pages/save-page.py ... --row ID --updated "..." --prev MD5 --from OLD.json --by "..."       # only what changed
 ```
+
+`--from` takes the draft production has, built by the generator as it was (check out the generator from the commit that saved it, run it,
+keep its `.page.json`): the tool checks its md5 is `--prev`, lists what changed as `[kind, path, value]` edits and folds them over the draft
+in one statement, so a small change is sent small. A block added early renumbers the ids after it (ids are a hash of the page and the place),
+which makes the list longer but still shorter than the page.
 
 Read `updated_at` and the draft's md5 from production just before. The first step changes the row only as last read; every later step only
 the draft the step before left, by its md5; the last writes the version and the entry only if the whole draft's md5 is the checked JSON's.
