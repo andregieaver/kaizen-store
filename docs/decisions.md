@@ -950,6 +950,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D945 | **Kaizena Flow chooses how long its own AI manager conversations are kept** | 2026-12-07 | [text](decisions/D945.md) |
 | D946 | **The admin keeps recently opened pages on the device to read offline** | 2026-12-07 | [text](decisions/D946.md) |
 | D947 | **Work: an invoice's title, and a client's discount for unit lines** | 2026-12-08 | [text](decisions/D947.md) |
+| D948 | **Sign-up, sign-in and recovery in the site's ink** | 2026-12-09 | [text](decisions/D948.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
