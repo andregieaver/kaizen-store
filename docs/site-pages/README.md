@@ -71,6 +71,30 @@ tablet and a phone, the legal line and the newsletter popup), the site's CSS (`s
 and the ink theme (`inkTheme()`, the store's theme with ink in both modes). The header and footer were saved as drafts on 9 December 2026
 and the menu made; the switch publishes them with the pages and points the store at the menu.
 
+## The switch
+
+Everything goes live together when the owner says yes (Part 3 of the brief): `switch-plan.ts` names the 44 rows published (every page of
+the site map, the header and the footer) with the theme store's two platform pages, the 18 merged pages taken off the site (their drafts
+stay) and the 19 redirects from their addresses. `switch.test.ts` checks it (each redirect as the redirect editor would, no page going
+live that links to a page that will not be, the site CSS as the CSS editor would save it) and writes the plan; `switch.py` writes from it:
+
+```bash
+pnpm exec vitest run --config docs/site-pages/vitest.config.mts docs/site-pages
+python3 docs/site-pages/switch.py OUTDIR --theme MD5 --css MD5 --menu-now ID            # check.sql: reads, changes nothing
+python3 docs/site-pages/switch.py OUTDIR --theme MD5 --css MD5 --menu-now ID --new-theme MD5   # switch.sql and tags.txt
+```
+
+`check.sql` proves every draft in production is what the generators build (each page file's md5), the store is as read, the menu is there
+and no old address redirects yet; it returns the theme's md5 after the switch. `switch.sql` is one DO block, all of it or none: it keeps
+what is live now as a published version of any page with no version holding it, publishes as the editor's Publish does (a published
+version and an entry each), takes the merged pages off as Unpublish does, adds the redirects, and gives the store the ink theme (its
+colours, mode and heading font; the rest kept), the site CSS (the old kept in `css_versions`) and the new menu, each with the admin's entry.
+Then the cache tags in `tags.txt` are refreshed (Vercel, invalidate by tags). Rehearsed on 9 December on a local copy, rolled back.
+
+To go back: any page from its history (the version kept at the switch); the merged pages republished from their drafts and their
+redirects deleted at Website, Redirects; the theme's four values as `THEME_NOW` in `chrome.test.ts` has them; the CSS from its history;
+the header menu back to *Main menu*.
+
 ## The kit
 
 - `ink.ts`: the palette (Ink, Paper, Mist, Stone, Seam, Indigo, Saffron), headings, words, actions, windows, `inkPage(key)` (ids from a

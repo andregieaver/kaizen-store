@@ -158,7 +158,8 @@ free*; Norwegian beside every English line, as the front page does.
 ## Open for the owner
 
 - Which plan includes which feature (Platform, Plans, Features): the pricing comparison returns once it is ticked.
-- The imprint's phone number, and the address's postcode and city for the footer.
+- The imprint's phone number, and the address's postcode and city for the footer. Until the imprint is published, the footer leaves its
+  link out (a link to a page that is not live); `chrome.test.ts` adds it back with one line.
 - One support address: `support@kaizenaflow.com` (footer) or `support@kaizenalabs.com` (legal pages, Investors).
 - Pricing's introductory offer ends 31 December: renewed, or gone from the new page.
 - *Free move* (Move your store) is the live page's promise and stays: still offered, and who does the work?

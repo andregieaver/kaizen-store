@@ -242,7 +242,7 @@ const LEGAL: Link[] = [
   page("terms", "Terms of service", "Vilkår for bruk"),
   page("privacy", "Privacy notice", "Personvernerklæring"),
   page("data-processing-agreement", "Data processing agreement", "Databehandleravtale"),
-  page("imprint", "Imprint", "Om virksomheten"),
+  // The imprint joins when it is published, once its phone number is filled in (site-map.md, *Open for the owner*): no link to a page that is not live.
   // Report illegal content is the cookies part's, beside the cookie link (DSA art. 16, D411), so it is not here twice.
 ];
 
