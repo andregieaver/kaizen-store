@@ -379,20 +379,21 @@ export const SITE_CSS = [
   // The header: Ink seen through, a little, as the pages have drawn it since 8 December; the sign-up button on one line.
   `header.site-header .kz-on-dark{background:rgba(12,13,18,.78)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}`,
   `header.site-header a.bg-foreground{white-space:nowrap}`,
-  // A menu's list (Switch, Company): Graphite with a hairline.
+  // A menu's list (Switch, Company): Graphite with a hairline. Its links' colours carry !important: a menu block with a text colour makes
+  // every link in it inherit with !important (`color:inherit!important`, as src/lib/colour.test.ts shows), which beat these until 10 December.
   `.kz-menu [data-menu-panel]:not([data-mega-panel])>div{background:${GRAPHITE};border-color:${SEAM}}`,
-  `.kz-menu [data-menu-panel]:not([data-mega-panel]) a{color:${MIST}}.kz-menu [data-menu-panel]:not([data-mega-panel]) a:hover{color:${PAPER}}`,
+  `.kz-menu [data-menu-panel]:not([data-mega-panel]) a{color:${MIST}!important}.kz-menu [data-menu-panel]:not([data-mega-panel]) a:hover{color:${PAPER}!important}`,
   // The Product menu: Ink across the header's width; a column's name quiet in Stone and Mona Sans, its pages in Mist, Paper on hover.
   // Solid: under the header's blur a panel that lets anything through shows the page's headline behind it (seen 9 December).
   `.kz-menu [data-mega-panel]>div{background:${INK};border-color:${SEAM};box-shadow:0 40px 80px -24px rgba(5,6,9,.7)}`,
   // Left aligned, whatever the header's menu is (it is centred, and its panel would take that).
   `.kz-menu [data-mega-panel]>div>ul{padding-top:28px;padding-bottom:32px;text-align:left}`,
-  `.kz-menu [data-mega-panel]>div>ul>li>a{font-family:"${DISPLAY}",ui-sans-serif,system-ui,sans-serif;font-size:14px;font-weight:600;color:${STONE};letter-spacing:-.005em}`,
-  `.kz-menu [data-mega-panel] li a:hover{color:${PAPER};text-decoration:none}`,
-  `.kz-menu [data-mega-panel] li li a{font-size:15px;color:${MIST}}`,
+  `.kz-menu [data-mega-panel]>div>ul>li>a{font-family:"${DISPLAY}",ui-sans-serif,system-ui,sans-serif;font-size:14px;font-weight:600;color:${STONE}!important;letter-spacing:-.005em}`,
+  `.kz-menu [data-mega-panel] li a:hover{color:${PAPER}!important;text-decoration:none}`,
+  `.kz-menu [data-mega-panel] li li a{font-size:15px;color:${MIST}!important}`,
   // The AI manager's card: Graphite, its name in Indigo (the AI manager's colour).
   `.kz-menu [data-mega-panel]>div>ul>li:last-child{background:${GRAPHITE};border:1px solid ${SEAM};border-radius:14px;padding:20px 22px}`,
-  `.kz-menu [data-mega-panel]>div>ul>li:last-child>a{color:${INDIGO};font-size:17px}`,
+  `.kz-menu [data-mega-panel]>div>ul>li:last-child>a{color:${INDIGO}!important;font-size:17px}`,
   // The footer: the groups' links in Mist, Paper and underlined on hover; the legal links in a line.
   `.kf-foot a{color:inherit;text-decoration:none}.kf-foot a:hover{color:${PAPER};text-decoration:underline;text-underline-offset:4px}`,
   `.kf-foot-row p{display:flex;flex-wrap:wrap;column-gap:20px;row-gap:4px}`,
