@@ -13,6 +13,9 @@
 // loop*, which opens the newsletter's window. The footer: the logo and the lab in a line, the projects, the newsletter, then the seller (the
 // store's business details), cookies, withdrawal (the law asks for it in every footer, site-layout.ts `footerRequired`) and the markets,
 // moved down from the header; the newsletter's window is the footer's row as it was, its id and form kept.
+//
+// Phase 2 (the owner's answers, 10 December 2026): the menu adds Investors and News (the store's blog, `/blog`), the header's action is
+// *Contact us*, and the footer gains a column for the lab's own pages (About, Investors, News, Contact).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -46,16 +49,32 @@ export const NEWSLETTER_ROW = {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The menus.
 
-type Entry = { label: Record<string, string>; link: { kind: "page"; slug: string }; depth: number };
+type Entry = { label: Record<string, string>; link: { kind: "page"; slug: string } | { kind: "blog" }; depth: number };
 const page = (slug: string, en: string, depth: number): Entry => ({ label: { "en-GB": en }, link: { kind: "page", slug }, depth });
+/** The news: the store's first blog, at `/blog`, drawn by the News page (its `blog` role). */
+const news = (depth: number): Entry => ({ label: { "en-GB": "News" }, link: { kind: "blog" }, depth });
 
 export const mainMenu = () => ({
   name: "Main menu",
-  items: [page("projects", "Projects", 0), page("projects/flow", "Kaizena Flow", 1), page("projects/life", "Kaizena Life", 1), page("the-lab", "The lab", 0)],
+  items: [
+    page("projects", "Projects", 0),
+    page("projects/flow", "Kaizena Flow", 1),
+    page("projects/life", "Kaizena Life", 1),
+    page("the-lab", "The lab", 0),
+    page("investors", "Investors", 0),
+    news(0),
+  ],
 });
 export const footerMenu = () => ({
   name: "Footer menu",
-  items: [page("projects/flow", "Kaizena Flow", 0), page("projects/life", "Kaizena Life", 0), page("the-lab", "About the lab", 0)],
+  items: [
+    page("projects/flow", "Kaizena Flow", 0),
+    page("projects/life", "Kaizena Life", 0),
+    page("the-lab", "About the lab", 0),
+    page("investors", "Investors", 0),
+    news(0),
+    page("contact", "Contact", 0),
+  ],
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -119,7 +138,7 @@ function header(k: LabsKit) {
             at: { md: { width: 30 }, sm: { width: 47 } },
             blocks: [
               { id: id(), type: "site", part: "account", typography: small(MIST), ...hidden("sm") },
-              { id: id(), type: "button", label: "Stay in the loop", href: NEWSLETTER, className: "open-newsletter", variant: "filled", size: "sm", shape: "pill" },
+              { id: id(), type: "button", label: "Contact us", href: "/contact", variant: "filled", size: "sm", shape: "pill" },
             ],
           },
         ],
@@ -149,7 +168,7 @@ function footer(k: LabsKit) {
       {
         id: id(),
         type: "row",
-        layout: "3",
+        layout: "4",
         contentMax: 1200,
         gap: 48,
         background: ground,
@@ -171,8 +190,23 @@ function footer(k: LabsKit) {
             id: id(),
             blocks: [
               footHead(k, "Our projects"),
+              rich([para({ text: "Kaizena Flow", href: "/projects/flow" }), para({ text: "Kaizena Life", href: "/projects/life" })], {
+                className: "kl-foot",
+                typography: { text: { color: MIST, size: px(15), lineHeight: { unit: "", value: 2 } } },
+              }),
+            ],
+          },
+          {
+            id: id(),
+            blocks: [
+              footHead(k, "The lab"),
               rich(
-                [para({ text: "Kaizena Flow", href: "/projects/flow" }), para({ text: "Kaizena Life", href: "/projects/life" }), para({ text: "About the lab", href: "/the-lab" })],
+                [
+                  para({ text: "About the lab", href: "/the-lab" }),
+                  para({ text: "Investors", href: "/investors" }),
+                  para({ text: "News", href: "/blog" }),
+                  para({ text: "Contact", href: "/contact" }),
+                ],
                 { className: "kl-foot", typography: { text: { color: MIST, size: px(15), lineHeight: { unit: "", value: 2 } } } },
               ),
             ],
@@ -277,7 +311,7 @@ export function labsTheme(current: Theme): Theme {
 
 const hrefs = (value: unknown): string[] => JSON.stringify(value).match(/"href":"[^"]*"/g)?.map((h) => h.slice(8, -1)) ?? [];
 const partsOf = (p: unknown) => (JSON.stringify(p).match(/"part":"\w+"/g) ?? []).map((x) => x.slice(8, -1));
-const PAGES = ["/projects", "/projects/flow", "/projects/life", "/the-lab"];
+const PAGES = ["/projects", "/projects/flow", "/projects/life", "/the-lab", "/investors", "/blog", "/contact"];
 
 it("keeps every colour pair of the daylight palette readable", () => {
   for (const [fore, back] of [
@@ -301,15 +335,15 @@ it("makes both menus the menu editor would save, every link a page of the site",
   for (const menu of [mainMenu(), footerMenu()]) {
     const parsed = menuInput.safeParse(menu);
     expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
-    for (const e of menu.items) expect(PAGES).toContain(`/${e.link.slug}`);
+    for (const e of menu.items) expect(PAGES).toContain(e.link.kind === "blog" ? "/blog" : `/${e.link.slug}`);
   }
-  expect(mainMenu().items.filter((e) => e.depth === 0).map((e) => e.label["en-GB"])).toEqual(["Projects", "The lab"]);
+  expect(mainMenu().items.filter((e) => e.depth === 0).map((e) => e.label["en-GB"])).toEqual(["Projects", "The lab", "Investors", "News"]);
   mkdirSync(OUT, { recursive: true });
   writeFileSync(path.join(OUT, "labs-main-menu.json"), JSON.stringify(mainMenu()));
   writeFileSync(path.join(OUT, "labs-footer-menu.json"), JSON.stringify(footerMenu()));
 });
 
-it("builds the header: the logo, the menu, the account and Stay in the loop", () => {
+it("builds the header: the logo, the menu, the account and Contact us", () => {
   const p = headerPage();
   const checked = checkPage("labs-chrome-header", p);
   expect(checked.errors).toEqual([]);
@@ -318,7 +352,7 @@ it("builds the header: the logo, the menu, the account and Stay in the loop", ()
   expect(JSON.stringify(headerPage())).toBe(JSON.stringify(p));
   expect(JSON.stringify(p)).toContain(`"menuId":"${MAIN_MENU_ID}"`);
   expect(partsOf(p)).toEqual(["menuButton", "logo", "account"]);
-  expect(hrefs(p)).toEqual([NEWSLETTER]);
+  expect(hrefs(p)).toEqual(["/contact"]);
   expect(JSON.stringify(p)).not.toMatch(/white-text|#435aa2|#405aaa/);
 });
 

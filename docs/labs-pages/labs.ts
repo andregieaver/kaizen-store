@@ -165,6 +165,31 @@ export const LIFE_TODAY = (o: { side: boolean }): { bar: string; side?: string[]
   alt: "Today in Kaizena Life: someone types call the dentist Tuesday, the assistant answers that it is added, and the call appears first in the coming week.",
 });
 
+/**
+ * The lab's week in releases: Kaizena Flow's production deployments from Wednesday 2 to Tuesday 8 December 2026, read from its deploys on
+ * 9 December (3, 11, 13, 10, 9, 12 and 5: 63 in all, the dated figure the pages give), and how each one goes out (CLAUDE.md, *Workflow*).
+ */
+export const RELEASE_WEEK = [3, 11, 13, 10, 9, 12, 5];
+export const RELEASES = (): { bar: string; parts: WinPart[]; alt: string } => ({
+  bar: "Releases",
+  parts: [
+    { kind: "title", title: "Releases to production", aside: "63 in one week", asideTone: "accent", asidePill: true },
+    { kind: "bars", icon: "activity", title: "Kaizena Flow, 2 to 8 December 2026", aside: "", values: RELEASE_WEEK.map((n) => Math.round((n * 100) / Math.max(...RELEASE_WEEK))), soft: 0, tall: true, captionStart: "Wednesday", captionEnd: "Tuesday", boxed: true },
+    {
+      kind: "rows",
+      icon: "sparkles",
+      title: "How each one goes out",
+      boxed: true,
+      items: [
+        { text: "Written and tested by AI agents", tone: "accent" },
+        { text: "Checked by lint, types and tests", tone: "neutral" },
+        { text: "Released once every check passes", tone: "neutral" },
+      ],
+    },
+  ],
+  alt: "Kaizena Flow's releases to production from 2 to 8 December 2026: 3, 11, 13, 10, 9, 12 and 5 a day, 63 in all, each written and tested by AI agents and released once every check passes.",
+});
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The kit: the siblings' rows with KaizenaLabs' defaults and its own rows, all in ink terms (`daylight()` prints the page).
 
@@ -189,7 +214,8 @@ export function labsSite(key: string) {
   /** The hero, with an action or, where the page has none to offer, without one. */
   const hero = (o: { title: string; lead: Run[]; action: Action | null; link?: { text: string; href: string } }) => {
     const row = k.hero({ title: o.title, lead: o.lead, action: o.action ?? { label: "-", href: "/" }, link: o.link });
-    if (!o.action) row.columns[1].blocks = row.columns[1].blocks.filter((b) => (b as { type: string }).type !== "dualButton");
+    const columns = row.columns as { blocks: unknown[] }[];
+    if (!o.action) columns[1].blocks = columns[1].blocks.filter((b) => (b as { type: string }).type !== "dualButton");
     return row;
   };
 
@@ -254,8 +280,125 @@ export function labsSite(key: string) {
     typography: { text: { color: PAPER, size: px(19), weight: 600 } },
   });
 
-  return { ...k, hero, bench, lines };
+  /**
+   * The news (the store's blog page, at `/blog`): the blog's articles newest first, each a tile on Raised with a hairline, its title, date,
+   * excerpt and a link to read it; no pictures, so a tile without one never stands out. `empty` shows until the first article is published.
+   */
+  const news = (o: { blog: string; empty: string }) => ({
+    id: id(),
+    type: "row",
+    layout: "1",
+    contentMax: 1200,
+    style: pad(8, 24, 120),
+    background: { type: "color", color: INK },
+    at: { sm: { contentMax: 440, style: pad(8, 20, 72) } },
+    columns: [
+      {
+        id: id(),
+        blocks: [
+          {
+            id: id(),
+            type: "contentGrid",
+            source: { type: "articles", blog: o.blog },
+            categories: [],
+            tags: [],
+            sort: "newest",
+            limit: 24,
+            columns: 3,
+            at: { md: { columns: 2 }, sm: { columns: 1 } },
+            show: { image: false, heading: true, excerpt: true, price: false, button: true },
+            buttonLabel: "Read the story",
+            emptyText: o.empty,
+            headingLevel: 2,
+            excerptLines: 4,
+            gap: 24,
+            button: { variant: "text" },
+            tile: { background: GRAPHITE, color: PAPER, padding: 32, radius: 20, border: { style: "solid", color: SEAM, width: { top: 1, left: 1, right: 1, bottom: 1 } } },
+            typography: {
+              title: { family: DISPLAY, color: PAPER, size: px(24), weight: 600, lineHeight: { unit: "", value: 1.2 }, letterSpacing: { unit: "em", value: -0.015 } },
+              excerpt: { color: MIST, size: px(16), lineHeight: { unit: "", value: 1.6 } },
+              meta: { color: STONE, size: px(14) },
+              button: { color: INDIGO, size: px(15), weight: 500 },
+              text: { color: MIST, size: px(18) },
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+  /** An article's words (a story on the news): a measure of 720, its paragraphs and headings in the siblings' type, under the article's own title. */
+  const prose = (parts: ({ h: string } | { p: Run[] })[]) => ({
+    id: id(),
+    type: "row",
+    layout: "1",
+    contentMax: 720,
+    style: pad(8, 24, 112),
+    background: { type: "color", color: INK },
+    at: { sm: { contentMax: 440, style: pad(8, 20, 72) } },
+    columns: [
+      {
+        id: id(),
+        blocks: parts.map((part) =>
+          "h" in part
+            ? ink.heading(2, part.h, 30, { phone: 26, extra: { style: margin(24, 0, 0, 0) } })
+            : words(part.p, { size: 18, phone: 17, extra: { className: "kf-two kl-prose" } }),
+        ),
+      },
+    ],
+  });
+
+  /**
+   * The stack (Investors): the products side by side, the next one a dashed panel, and under all three the engine they are built on, a slab
+   * as dark as the products' own windows. Its colours are daylight's own (`SLAB`), so `daylight()` leaves them dark.
+   */
+  const stack = (o: { title: string; products: { icon: string; name: string; line: string; href?: string; link?: string; next?: boolean }[]; engine: { name: string; line: string } }) => ({
+    id: id(),
+    type: "row",
+    layout: "1",
+    moreLines: [String(o.products.length), "1"],
+    equalHeight: true,
+    gap: 16,
+    contentMax: 1248,
+    style: pad(72, 24, 16),
+    background: { type: "color", color: INK },
+    at: { md: { gap: 16 }, sm: { gap: 12, contentMax: 480, style: pad(48, 12, 8) } },
+    columns: [
+      { id: id(), style: pad(0, 24, 24), at: { sm: { style: pad(0, 8, 12) } }, blocks: [headline(o.title)] },
+      ...o.products.map((p) => ({
+        id: id(),
+        className: p.next ? "kl-next" : "kl-layer",
+        radius: 20,
+        border: { style: p.next ? "dashed" : "solid", color: p.next ? STONE : SEAM, width: { top: 1, left: 1, right: 1, bottom: 1 } },
+        ...(p.next ? {} : { background: { type: "color", color: GRAPHITE } }),
+        style: pad(28, 28, 28),
+        at: { sm: { style: pad(20, 20, 20) } },
+        blocks: [
+          named(p.icon, p.name, 22),
+          words([{ text: p.line }], { size: 16, extra: { style: margin(-8, 0, 0, 0) } }),
+          ...(p.href && p.link ? [smallLink(p.link, p.href)] : []),
+        ],
+      })),
+      {
+        id: id(),
+        className: "kl-engine",
+        radius: 20,
+        background: { type: "color", color: SLAB.ground },
+        style: pad(32, 36, 32),
+        at: { sm: { style: pad(24, 20, 24) } },
+        blocks: [
+          { ...named("bot", o.engine.name, 24), iconColor: SLAB.mark, typography: { text: { color: SLAB.words, size: px(24), weight: 600 } } },
+          words([{ text: o.engine.line }], { size: 17, extra: { className: "kf-measure", style: margin(-6, 0, 0, 0), typography: { text: { color: SLAB.quiet, size: px(17), lineHeight: { unit: "", value: 1.6 } } } } }),
+        ],
+      },
+    ],
+  });
+
+  return { ...k, hero, bench, lines, news, prose, stack };
 }
+
+/** The engine's slab by daylight: as dark as the products' windows (Paper on it 17:1, the quiet words 9.6:1, the mark 8.8:1). */
+export const SLAB = { ground: "#14151c", words: "#f6f5f1", quiet: "#b9bcc6", mark: "#aab1ff" } as const;
 
 export type LabsKit = ReturnType<typeof labsSite>;
 
@@ -307,6 +450,12 @@ export const SITE_CSS = [
   `.kl-foot a{color:inherit;text-decoration:none}.kl-foot a:hover{color:${INK};text-decoration:underline;text-underline-offset:4px}`,
   `.kl-seller address{flex-direction:row;flex-wrap:wrap;column-gap:20px;row-gap:2px}.kl-foot-parts{column-gap:20px;row-gap:8px;flex-wrap:wrap}`,
   `@media (max-width:767px){.kl-foot-parts{justify-content:flex-start!important}}`,
+  // Phase 2. The stack's panels the same height; a story's title, date and comments on the story's own measure, the title in Mona Sans.
+  `.kl-layer,.kl-next{height:100%}.kl-prose a{color:${IRIS};text-underline-offset:4px}`,
+  `.store-page article>header,[data-blog-comments],[data-blog-author]{max-width:752px}.store-page article>header{padding-top:40px}`,
+  `.store-page article>header h1{font-family:"${DISPLAY}",ui-sans-serif,system-ui,sans-serif;font-size:clamp(34px,5vw,52px);font-weight:600;line-height:1.08;letter-spacing:-.03em}`,
+  // The contact form's list as its fields are (the platform gives a list the buttons' pill).
+  `.kl-form .kf-drop{border-radius:6px;min-height:44px}`,
 ].join("\n");
 
 // ---------------------------------------------------------------------------------------------------------------------------------
