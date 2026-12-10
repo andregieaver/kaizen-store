@@ -63,11 +63,14 @@ export function menuHoverStyle(hover: MenuHover | undefined): { attrs: Record<st
   };
 }
 
-/** Whether an address in a menu is the page shown: the same path, a trailing slash aside (the front page only for itself). */
+/**
+ * Whether an address in a menu is the page shown: the same path, a trailing slash aside (the front page only for itself). A link to a
+ * place on a page (`/#features`) is never the page: on the front page the hover marker would rest on it and glide back to it.
+ */
 export function isCurrentPath(href: string, pathname: string, origin = "http://x"): boolean {
   try {
     const url = new URL(href, origin);
-    if (url.origin !== new URL(origin).origin) return false;
+    if (url.origin !== new URL(origin).origin || url.hash) return false;
     const strip = (path: string) => (path.length > 1 ? path.replace(/\/+$/, "") : path);
     return strip(url.pathname) === strip(pathname);
   } catch {
