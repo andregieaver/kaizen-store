@@ -31,8 +31,12 @@ export function frameHeight(value: unknown): number | null {
   return Math.min(Math.ceil(value), FRAME_HEIGHT_MAX);
 }
 
-/** The frame's document for the owner's HTML. */
-export function frameDocument(html: string): string {
+/**
+ * The frame's document for the owner's HTML. A frame that grows to its content (`fits`, no height set) never scrolls its document: with
+ * a scrollbar that takes room (Windows), content that narrows as the bar appears (a drawing at full width) would fit the frame only
+ * with the bar showing, and keep it.
+ */
+export function frameDocument(html: string, fits = false): string {
   // Reports its height as it changes (pictures loading, text wrapping) and takes the page's look when sent.
   const script = `(() => {
   const root = document.documentElement;
@@ -57,7 +61,7 @@ export function frameDocument(html: string): string {
   return [
     "<!doctype html>",
     '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
-    "<style>html{font-family:var(--kaizen-font,system-ui,sans-serif);font-size:var(--kaizen-size,16px);line-height:var(--kaizen-leading,1.5);color:var(--kaizen-color,inherit)}body{margin:0}img,video,iframe,svg{max-width:100%}</style>",
+    `<style>html{font-family:var(--kaizen-font,system-ui,sans-serif);font-size:var(--kaizen-size,16px);line-height:var(--kaizen-leading,1.5);color:var(--kaizen-color,inherit)${fits ? ";overflow:hidden" : ""}}body{margin:0}img,video,iframe,svg{max-width:100%}</style>`,
     "</head><body>",
     html,
     `<script>${script}</script>`,

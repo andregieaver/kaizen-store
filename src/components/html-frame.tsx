@@ -63,7 +63,7 @@ function Frame({ html, title, height }: { html: string; title: string; height: n
   return (
     <iframe
       ref={ref}
-      srcDoc={frameDocument(html)}
+      srcDoc={frameDocument(html, height === undefined)}
       sandbox={FRAME_SANDBOX}
       title={title}
       loading="lazy"

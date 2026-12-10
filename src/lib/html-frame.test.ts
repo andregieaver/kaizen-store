@@ -19,6 +19,11 @@ describe("the HTML component's frame", () => {
     expect(document.indexOf(html)).toBeLessThan(document.lastIndexOf("<script>"));
   });
 
+  it("never scrolls a frame that grows to its content, so no scrollbar shows; one with a height set scrolls as before", () => {
+    expect(frameDocument("<svg></svg>", true)).toMatch(/<style>html\{[^}]*overflow:hidden\}/);
+    expect(frameDocument("<svg></svg>")).not.toContain("overflow:hidden");
+  });
+
   it("takes only a reasonable height", () => {
     expect(frameHeight(240.2)).toBe(241);
     expect(frameHeight(1e9)).toBe(FRAME_HEIGHT_MAX);

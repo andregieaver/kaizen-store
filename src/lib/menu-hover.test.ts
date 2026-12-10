@@ -48,5 +48,8 @@ describe("menu hover (D207)", () => {
     expect(isCurrentPath("https://other.com/om", "/om", "https://example.com")).toBe(false);
     expect(isCurrentPath("/", "/")).toBe(true);
     expect(isCurrentPath("/", "/om")).toBe(false);
+    // A link to a section of the front page is not the front page.
+    expect(isCurrentPath("/#what-flow-does", "/")).toBe(false);
+    expect(isCurrentPath("/om#team", "/om")).toBe(false);
   });
 });

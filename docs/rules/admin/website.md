@@ -1149,7 +1149,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   columns, never the phone's drawer), whose top links' items are `.kz-mi`; the rules are in `globals.css` (growing as background
   layers on the link, so the mega menu's `::after` stays free; gliding as the one `.kz-mi-ind` marker). `MenuGlide` (drawn inside
   a `<Suspense>`, D268: it reads the address) marks the page shown in the browser (`isCurrentPath()`, `aria-current="page"`,
-  `data-active`; never on the server, so pages stay cached) and moves the marker (`data-mi-on` on its link), setting
+  `data-active`; never on the server, so pages stay cached; a link to a place on a page, `/#…`, never is, or the marker would rest
+  on it on the front page) and moves the marker (`data-mi-on` on its link), setting
   `data-mh-ready`, until which a gliding menu grows on each link. Every move reads the hover timing (D206).
   `e2e/menu-hover.spec.ts` holds both.
 
@@ -1178,6 +1179,15 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   and while the pointer or focus is on them (WCAG 2.2.2), and stops for good once a visitor picks a tab. The server draws no cycle
   (the first tab, as without it). Its panels share one grid cell, the others unseen (`invisible`, out of the tab order and the
   accessibility tree as `hidden` is), so the block keeps its tallest panel's height and the page never jumps as it moves on. `src/lib/panel-children.test.ts` holds the limits and the server's markup.
+- Its tab row scrolls sideways when wider than the page, with no scrollbar drawn, and draws the line under the tabs inside its own
+  box (an inset shadow the tabs cover), so nothing reaches below it and a scrollbar that takes room (Windows) never shows.
+
+## The HTML block's frame (D91, `HtmlFrame`, `src/lib/html-frame.ts`)
+
+- The owner's HTML runs in a sandboxed `srcdoc` frame without `allow-same-origin`, whose document (`frameDocument()`) reports its
+  height. With no height set the frame grows to its content and its document never scrolls (`overflow: hidden` on its `html`): with
+  a scrollbar that takes room (Windows), content that narrows as one appears (a drawing at full width) would fit only with it
+  showing, and keep it. A height the owner sets keeps the frame that tall and lets it scroll. `src/lib/html-frame.test.ts` holds it.
 
 ## A column that stays in view (`PartSizeSettings.sticky`, `rowGridStyle()`)
 
@@ -1658,7 +1668,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   with `getPlatformChrome()`. Draw any menu with `MenuLinks` (store or
   platform), which renders `MenuTreeView` (`src/components/menu-view.tsx`:
   side by side with lists opening below on hover or focus, a column, or the
-  phone's drawer). A top link can be a mega menu (D87, `MenuEntry.mega`:
+  phone's drawer). A list or mega menu (`data-menu-panel`) opens 0.1 s after the pointer or focus reaches its link and stays 0.3 s
+  after it leaves (`globals.css`), so a slanting way to it holds and the one opening lies over one closing; a pressed link shuts it
+  at once (`MenuCloser`). Its words start at the left whatever the menu block's alignment, and a list is as wide as its longest
+  link, up to 20rem. A top link can be a mega menu (D87, `MenuEntry.mega`:
   columns and centring; the links right under it take a picture,
   `MenuEntry.image`), drawn side by side across the header's width. `clone_store()` copies menus and `clone_page_content()`
   swaps their ids in copied pages.

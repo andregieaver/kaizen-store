@@ -6,14 +6,22 @@ import type { TabsAlign, TabsLook } from "@/lib/page-content";
 
 // Written out whole so Tailwind finds every class.
 const LISTS: Record<TabsLook, string> = {
-  underline: "border-b border-border",
+  underline: "",
   pills: "gap-2",
-  boxed: "gap-1 border-b border-border",
+  boxed: "gap-1",
+};
+/**
+ * The line under the tabs, drawn inside the list's own box (an inset shadow the tabs' lower edges cover), not as a border the tabs reach
+ * over: a list that scrolls sideways when the tabs are wider than the page then has nothing below its box, and shows no scrollbar.
+ */
+const LINE: Partial<Record<TabsLook, CSSProperties>> = {
+  underline: { boxShadow: "inset 0 -1px 0 var(--color-border)" },
+  boxed: { boxShadow: "inset 0 -1px 0 var(--color-border)" },
 };
 const TABS: Record<TabsLook, string> = {
-  underline: "-mb-px border-b-2 border-transparent px-4 aria-selected:border-current aria-selected:font-semibold",
+  underline: "border-b-2 border-transparent px-4 aria-selected:border-current aria-selected:font-semibold",
   pills: "rounded-button px-4 aria-selected:bg-foreground aria-selected:text-background",
-  boxed: "-mb-px rounded-t-md border border-transparent px-4 aria-selected:border-border aria-selected:border-b-background aria-selected:bg-background aria-selected:font-semibold",
+  boxed: "rounded-t-md border border-transparent px-4 aria-selected:border-border aria-selected:border-b-background aria-selected:bg-background aria-selected:font-semibold",
 };
 const ALIGN: Record<TabsAlign, string> = { start: "justify-start", center: "justify-center", stretch: "[&>*]:flex-1" };
 /**
@@ -132,7 +140,8 @@ export function TabsView({
           {CYCLE_CSS}
         </style>
       )}
-      <div role="tablist" className={`flex overflow-x-auto ${LISTS[look]} ${ALIGN[align]}`}>
+      {/* Tabs wider than the page scroll sideways, by touch or keys, with no scrollbar drawn. */}
+      <div role="tablist" className={`flex overflow-x-auto [scrollbar-width:none] ${LISTS[look]} ${ALIGN[align]}`} style={LINE[look]}>
         {titles.map((title, index) => (
           <button
             key={index}

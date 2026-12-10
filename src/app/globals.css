@@ -619,10 +619,30 @@ html[data-overlay-on] [data-header-wrap][data-at-top] .site-header {
   top: 100%;
 }
 
-/* A menu's list or mega menu closes once one of its links is pressed (`MenuCloser`), until the pointer leaves it. */
+/*
+ * A menu's list or mega menu (`data-menu-panel`) opens a moment after the pointer or the focus reaches its link and stays a moment after
+ * it leaves, so a slanting way down to it, over a neighbour's link, neither closes it nor opens the neighbour's; the one opening lies on
+ * top of one still closing. Without motion it fades in no time, with the same pauses.
+ */
+[data-menu-panel] {
+  transition-property: opacity, visibility;
+  transition-delay: 0.3s;
+}
+[data-menu-item]:is(:hover, :focus-within) > [data-menu-panel] {
+  z-index: 41;
+  transition-delay: 0.1s;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-menu-panel] {
+    transition-duration: 0s;
+  }
+}
+
+/* A menu's list or mega menu closes at once when one of its links is pressed (`MenuCloser`), until the pointer leaves it. */
 [data-menu-shut] [data-menu-panel] {
   visibility: hidden !important;
   opacity: 0 !important;
+  transition: none !important;
 }
 
 /*
