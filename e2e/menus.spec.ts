@@ -80,6 +80,23 @@ test("a menu's links under a link open below it in the header, and show nested i
   await expect(row).toHaveCSS("background-color", /rgba\(255, 255, 255, 0\.6\)|color\(srgb 1 1 1 \/ 0\.6\)/);
 });
 
+test.describe("on a computer whose browser counts touch as its main input", () => {
+  // A laptop with a touch screen, or a tablet with a trackpad, may say its pointer cannot hover (`(hover: hover)` false), yet a mouse
+  // or trackpad still moves over the links: the list opens all the same.
+  test.use({ viewport: { width: 1280, height: 720 }, hasTouch: true, isMobile: true });
+
+  test("the links under a link open when the pointer reaches it", async ({ page }) => {
+    const slug = await storeWithMenus();
+    await page.goto(`/s/${slug}`);
+    expect(await page.evaluate(() => matchMedia("(hover: hover)").matches), "the browser counts touch as its main input").toBe(false);
+    const main = page.getByRole("navigation", { name: "Hovedmeny" });
+    const under = main.getByRole("link", { name: "Skrivesaker" });
+    await expect(under).toBeHidden();
+    await main.getByRole("link", { name: "Utvalg" }).hover();
+    await expect(under).toBeVisible();
+  });
+});
+
 // A router prefetch is a request carrying one of these headers (the test `e2e/prefetch.spec.ts`'s `watch()` makes, bloat review step 2.6).
 const PREFETCH_HEADERS = ["next-router-prefetch", "next-router-segment-prefetch"];
 

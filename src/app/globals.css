@@ -622,13 +622,17 @@ html[data-overlay-on] [data-header-wrap][data-at-top] .site-header {
 /*
  * A menu's list or mega menu (`data-menu-panel`) opens a moment after the pointer or the focus reaches its link and stays a moment after
  * it leaves, so a slanting way down to it, over a neighbour's link, neither closes it nor opens the neighbour's; the one opening lies on
- * top of one still closing. Without motion it fades in no time, with the same pauses.
+ * top of one still closing. Without motion it fades in no time, with the same pauses. It opens here on plain `:hover`, not Tailwind's
+ * `hover:`, which holds only where the browser counts a pointer that hovers as its main input (`(hover: hover)`): a laptop with a touch
+ * screen, or a tablet with a trackpad, may count touch, and its pointer then never opened a menu.
  */
 [data-menu-panel] {
   transition-property: opacity, visibility;
   transition-delay: 0.3s;
 }
 [data-menu-item]:is(:hover, :focus-within) > [data-menu-panel] {
+  visibility: visible;
+  opacity: 1;
   z-index: 41;
   transition-delay: 0.1s;
 }

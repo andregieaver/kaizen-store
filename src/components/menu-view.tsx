@@ -124,11 +124,11 @@ export function MenuTreeView({
     const mega = (node: MenuLinkNode, mega: MegaMenu) => {
       const columns = Math.max(1, mega.columns);
       return (
-        <li key={node.key} className={`group/menu ${item}`} data-mega-menu data-menu-item>
+        <li key={node.key} className={item || undefined} data-mega-menu data-menu-item>
           {/* The link reaches down to the panel's edge, so the panel stays open on the way to it. */}
           {anchor(node, `${linkClassName} relative gap-1 after:absolute after:inset-x-0 after:top-full after:h-6`, true, false, "sight")}
-          {/* In a header, globals.css lays it along the whole header's bottom edge (`data-mega-panel`). */}
-          <div data-mega-panel data-menu-panel className="invisible absolute inset-x-0 top-full z-40 opacity-0 transition-opacity group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 motion-reduce:transition-none">
+          {/* Opened by globals.css on hover or focus (`data-menu-panel`); in a header laid along the header's whole bottom edge (`data-mega-panel`). */}
+          <div data-mega-panel data-menu-panel className="invisible absolute inset-x-0 top-full z-40 opacity-0 transition-opacity motion-reduce:transition-none">
             {/* Its own alignment, not the menu block's (a centred header menu): `text-left`, unless asked to centre. */}
             <div className="border-y border-border bg-background text-left text-foreground shadow-lg">
               <ul
@@ -161,12 +161,13 @@ export function MenuTreeView({
         {/* A pressed link closes its open list or mega menu (the header stays as the next page is shown). */}
         <MenuCloser />
         {nodes.map((node) => node.mega && node.children.length > 0 ? mega(node, node.mega) : (
-          <li key={node.key} className={`group/menu relative ${item}`} data-menu-item>
+          <li key={node.key} className={`relative ${item}`} data-menu-item>
             {anchor(node, `${linkClassName} gap-1`, node.children.length > 0, false, "sight")}
             {node.children.length > 0 && (
-              // `pt-1` bridges the gap, so the list stays open on the way down to it. As wide as its longest link (to 20rem), its words
-              // starting at the left edge whatever the menu block's own alignment (a centred header menu).
-              <div data-menu-panel className="invisible absolute top-full left-0 z-40 w-max min-w-52 max-w-xs pt-1 text-left opacity-0 transition-opacity group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100 motion-reduce:transition-none">
+              // Opened by globals.css on hover or focus (`data-menu-panel`); `pt-1` bridges the gap, so the list stays open on the way
+              // down to it. As wide as its longest link (to 20rem), its words starting at the left edge whatever the menu block's own
+              // alignment (a centred header menu).
+              <div data-menu-panel className="invisible absolute top-full left-0 z-40 w-max min-w-52 max-w-xs pt-1 text-left opacity-0 transition-opacity motion-reduce:transition-none">
                 <div className="rounded-lg border border-border bg-background p-1 text-foreground shadow-lg">{dropdown(node.children)}</div>
               </div>
             )}
