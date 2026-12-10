@@ -202,7 +202,27 @@ that WCAG 2.4.5 asks for.
   `support@kaizenalife.com` replaces the personal address in the footer.
 - **Danish and German:** added as languages of the International market, in euro. The Denmark and Germany markets stay off.
 
-## Still open for the owner
+## Answered by the owner (10 December)
+
+- **Legal wording:** yes, the corrected wording is drafted as separate drafts of the three pages for the owner to check; the switch
+  leaves them as they are.
+- **Barcode prices:** kept as drafted for now: the pages leave Kassalapp's prices out and say *prices as you shop*.
+- **Gmail and Drive:** kept on the pages.
+- **The phone apps:** yes, *works in your browser and on your phone's home screen* until they are in the App Store and Google Play.
+
+## The switch (Part 3, `switch.py`)
+
+- The drafts are saved over their rows with `docs/site-pages/save-page.py --store 066b3dce-44cb-42cd-a828-319341212c27` (the nine new
+  pages unpublished), so nothing changes on the site until the switch.
+- `switch.py PLAN.json OUTDIR` writes `check.sql` (read only: every column true) and `switch.sql` (one statement, all or none):
+  the 20 pages, the header and the footer published; *pricing*, *privacy-policy*, *terms-and-conditions*, the three old use cases,
+  *running-analyzer*, *custom-header* and *custom-footer* taken off (drafts kept); seven redirects; the two menus written over with
+  their ids kept and chosen as the header's and footer's; the phone bar's menu made and chosen; the ink theme, the site CSS and the
+  store's search description (Home's); the wishlist heart off in the store's own product layout (*Custom Product Template*).
+- `/products` to `/plans` is left out: a redirect is looked up only where a request would be a 404, and `/products` is a working page.
+- Rehearsed on the local copy in one transaction, rolled back (10 December): every guard true, 22 published, 9 off, 7 redirects.
+
+## Was open for the owner
 
 1. **Legal wording** (design only, as decided):
    - The privacy policy still names HeyGen, RevenueCat, the old site's trackers and a website chat, and not Kaizena Flow as the site's
