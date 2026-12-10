@@ -1199,8 +1199,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `DragData.ready` value with its own maker, never nested as columns.
 - The canvas's page is a container, which would hold a fixed layer in it (D214): the canvas draws a fixed background `windowed`, a
   `data-canvas-window` layer that `useCanvasMotion()` places over what of the page is in view while the motion preview is on
-  (`canvasWindowBox()`, pure; placed on scroll, resize and parts coming and going, once a frame at most), and as an ordinary background
-  with the preview off. Never `windowed` on the site.
+  (`followWindows()` and `canvasWindowBox()`; placed on scroll, resize and parts coming and going, once a frame at most), and as an
+  ordinary background with the preview off. Never `windowed` on the site. `canvas-window.ts` is fetched with `import()` when the
+  preview is turned on: the builder's first scripts are at their budget (`e2e/signed-in/admin-scripts.spec.ts`).
 - *Steady on phones* (`backgroundSteady`, `FixedBackgroundFields`, off unless set, only while a picture or video is fixed) sizes the
   fixed media to the screen at its tallest (`100lvh`, `100vh` without it); it is cleared when the background stops being fixed.
 

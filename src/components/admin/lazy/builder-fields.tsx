@@ -12,7 +12,7 @@ import { lazyView } from "@/components/lazy/lazy-view";
  * preloads its script; the settings panel's fields are drawn after a press, and `warmBuilderFields()` fetches them when the builder is idle
  * after its first paint, so the panel finds them there. What the canvas and the Theme tab read of the fields' module without the fields
  * (its contexts and helpers) is in `page-builder-fields-base.ts`. The `import()` stays inside `dynamic()`, as Next finds the script to
- * preload by it.
+ * preload by it. The row's Modal settings and the button's modal picker (`modal-fields.tsx`, 14 KB) joined them on 10 December 2026 (D951).
  */
 export const SpacingFields = lazyView(dynamic(() => import("../page-builder-fields").then((m) => m.SpacingFields)));
 export const ImageFields = lazyView(dynamic(() => import("../page-builder-fields").then((m) => m.ImageFields)));
@@ -47,11 +47,13 @@ export const ColumnsFields = lazyView(
 export const TermPicker = lazyView(dynamic(() => import("../terms").then((m) => m.TermPicker)));
 export const EntityFields = lazyView(dynamic(() => import("../entity-fields").then((m) => m.EntityFields)));
 export const ThemeSectionsList = lazyView(dynamic(() => import("../theme-sections-list").then((m) => m.ThemeSectionsList)));
+export const ModalFields = lazyView(dynamic(() => import("../modal-fields").then((m) => m.ModalFields)));
+export const ModalPicker = lazyView(dynamic(() => import("../modal-fields").then((m) => m.ModalPicker)));
 
 let warmed: Promise<unknown> | null = null;
 /** Fetches the settings fields' chunk ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
 export function warmBuilderFields(): void {
-  warmed ??= import("../page-builder-fields").catch(() => {
+  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields")]).catch(() => {
     warmed = null;
   });
 }

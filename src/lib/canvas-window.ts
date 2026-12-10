@@ -1,7 +1,9 @@
 /**
  * The builder canvas's window onto a fixed background (D951, `window-row.ts`): where its picture lies so the canvas shows the window as
- * the site does. Pure, and imports nothing, so the canvas's motion module reaches no schema through it.
+ * the site does, and what places it there as the canvas scrolls. It imports only a class name, so it reaches no schema, and the canvas's
+ * motion module fetches it with `import()` when the motion preview is turned on, so the builder's first scripts do not carry it.
  */
+import { PAGE_CONTAINER } from "./breakpoints";
 
 /** Where an edge and a length lie, as the browser measures them. */
 type Span = { start: number; size: number };
@@ -29,4 +31,63 @@ export function inView(scroller: { top: number; bottom: number } | null, windowH
   const top = Math.max(0, scroller?.top ?? 0);
   const bottom = Math.min(windowHeight, scroller?.bottom ?? windowHeight);
   return { start: top, size: Math.max(0, bottom - top) };
+}
+
+/**
+ * Places the canvas's windows (`data-canvas-window`, drawn by `PartBackground` with `windowed`) at once, and again, once a frame at most,
+ * whenever anything scrolls, the window or the canvas changes size, or parts come and go on the canvas. Returns what stops it.
+ */
+export function followWindows(canvas: HTMLElement): () => void {
+  let frame = 0;
+  const place = () => {
+    frame = 0;
+    placeWindows(canvas);
+  };
+  const ask = () => {
+    if (!frame) frame = requestAnimationFrame(place);
+  };
+  // A scroll does not bubble: caught on its way down, the canvas's own scroller's and the page's alike.
+  document.addEventListener("scroll", ask, { capture: true, passive: true });
+  window.addEventListener("resize", ask);
+  const resized = new ResizeObserver(ask);
+  resized.observe(canvas);
+  // Only parts that come and go: the places written here are attributes, so they never ask again.
+  const changed = new MutationObserver(ask);
+  changed.observe(canvas, { childList: true, subtree: true });
+  place();
+  return () => {
+    cancelAnimationFrame(frame);
+    document.removeEventListener("scroll", ask, { capture: true });
+    window.removeEventListener("resize", ask);
+    resized.disconnect();
+    changed.disconnect();
+  };
+}
+
+/** Each window's picture over what of the page is in view, across the page's width, as a fixed picture lies over the browser's window. */
+function placeWindows(canvas: HTMLElement) {
+  const layers = canvas.querySelectorAll<HTMLElement>("[data-canvas-window]");
+  if (layers.length === 0) return;
+  const page = canvas.querySelector<HTMLElement>(`.${PAGE_CONTAINER}`)?.getBoundingClientRect();
+  for (const layer of layers) {
+    const frame = layer.parentElement;
+    if (!frame) continue;
+    const box = frame.getBoundingClientRect();
+    const scroller = scrollerOf(frame);
+    const shown = scroller && scroller.getBoundingClientRect();
+    const screen = inView(shown && { top: shown.top + scroller.clientTop, bottom: shown.top + scroller.clientTop + scroller.clientHeight }, window.innerHeight);
+    const across = page ? { start: page.left, size: page.width } : { start: box.left, size: box.width };
+    // A screen size drawn zoomed (D179): the browser measures the frame larger or smaller than its own pixels.
+    const at = canvasWindowBox(box, screen, across, frame.offsetWidth ? box.width / frame.offsetWidth : 1);
+    Object.assign(layer.style, { inset: "auto", top: `${at.top}px`, left: `${at.left}px`, width: `${at.width}px`, height: `${at.height}px` });
+  }
+}
+
+/** The nearest box around an element that scrolls up and down (the canvas's column, a screen size's device), or none: the window does. */
+function scrollerOf(element: HTMLElement): HTMLElement | null {
+  for (let at = element.parentElement; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) return at;
+  }
+  return null;
 }
