@@ -34,7 +34,7 @@ the corrections listed below; phase 2 rewrote the copy, added four pages and ope
   kaizenalife.com) and write the JSON to `/tmp/kaizena-site-pages`.
 - Run: `pnpm exec vitest run --config docs/labs-pages/vitest.config.mts`.
 
-## Publishing (as done twice on 10 December)
+## Publishing (as done three times on 10 December)
 
 1. Read the seven rows, the two menus and the store from production; build; check that the build is deterministic.
 2. Save each draft with `save-page.py` (`docs/site-pages`), guarded by the row's `updated_at` and draft md5; a new page with `--new`, a
@@ -52,6 +52,10 @@ Phase 2 went live the same day: eleven rows (the header, the footer, seven pages
 company details, the contact form (`c5383ee4`), the blog named News with the News page as its place, and search engines let in; the
 sitemap lists every page. Each has its entry in the change log; the company details and search settings are undone on their admin pages.
 
+Phase 2b, the site in Norwegian, went live the same day: the same eleven rows saved with `--from` (only the translations added), both menus
+with their `nb-NO` labels and the contact form's words (`formChanges`, guarded by the md5 of its questions and words), published by one
+`publish.py` run that left the theme and the CSS alone. Norway's market keeps English as its default, so the Norwegian is at `/nb/…`.
+
 ## Copy corrections made in phase 1
 
 - Spelling and grammar fixed throughout.
@@ -66,6 +70,11 @@ sitemap lists every page. Each has its entry in the change log; the company deta
 The owner's answers: keep the logo; no customers yet, so the copy is about the opportunity, not traction; the site shows KaizenaLabs' own
 company details; add Investors, Team, News and Contact; the header's button goes to Contact; replace "by the end of this year" with
 something lasting; Norwegian once the English is settled; keep the chat and the markets; open the site to search engines once it is live.
+
+- **Norwegian (`nb-NO`).** Every text of the pages, the chrome, the menus and the contact form has its line in `nb-NO.json` (English to
+  Norwegian, in two parts: `chrome` and `pages`). `translated()` in `labs.ts` builds each page's `translations` from it, as the editor's
+  translation view saves them (D55); a line the table lacks fails the build, and so does a table line no page uses. Names stay as they are
+  (Kaizena Flow, Kaizena Life, the founder's name). Words as Life's site says them: AI, AI-agenter, AI-manager; the lab is *Laben*.
 
 - **Pages.** Home, Projects, Kaizena Flow, Kaizena Life and About the lab rewritten. New: Investors (`/investors`), News (the page `news`,
   given the store's `blog` place, so it is drawn at `/blog`; the blog is named News), Contact (`/contact`, a message form that goes to the

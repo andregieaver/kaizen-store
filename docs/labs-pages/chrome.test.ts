@@ -27,7 +27,28 @@ import { menuInput } from "../../src/lib/navigation-schema";
 import { storeThemeInput } from "../../src/lib/theme-schema";
 import { DISPLAY, INK, MIST, PAPER, SEAM, STONE, px } from "../site-pages/ink";
 import { checkPage, para } from "../site-pages/parts";
-import { CANVAS, IRIS, LINE, NEWSLETTER, QUIET, RAISED, SHADE, SITE_CSS, WORDS, contrast, daylight, labsSite, wide, type LabsKit } from "./labs";
+import {
+  CANVAS,
+  IRIS,
+  LINE,
+  LOCALES,
+  NEWSLETTER,
+  QUIET,
+  RAISED,
+  SHADE,
+  SITE_CSS,
+  WORDS,
+  contrast,
+  daylight,
+  inLanguage,
+  labsSite,
+  linesLooked,
+  tableOf,
+  translated,
+  translationChecks,
+  wide,
+  type LabsKit,
+} from "./labs";
 
 const OUT = path.join(tmpdir(), "kaizena-site-pages");
 
@@ -50,9 +71,11 @@ export const NEWSLETTER_ROW = {
 // The menus.
 
 type Entry = { label: Record<string, string>; link: { kind: "page"; slug: string } | { kind: "blog" }; depth: number };
-const page = (slug: string, en: string, depth: number): Entry => ({ label: { "en-GB": en }, link: { kind: "page", slug }, depth });
+/** A label in English and each of the store's other languages (labs.ts, *The site in Norwegian*). */
+const label = (en: string) => ({ "en-GB": en, ...Object.fromEntries(LOCALES.map((l) => [l, inLanguage(l, "chrome", en)])) });
+const page = (slug: string, en: string, depth: number): Entry => ({ label: label(en), link: { kind: "page", slug }, depth });
 /** The news: the store's first blog, at `/blog`, drawn by the News page (its `blog` role). */
-const news = (depth: number): Entry => ({ label: { "en-GB": "News" }, link: { kind: "blog" }, depth });
+const news = (depth: number): Entry => ({ label: label("News"), link: { kind: "blog" }, depth });
 
 export const mainMenu = () => ({
   name: "Main menu",
@@ -250,8 +273,9 @@ function footer(k: LabsKit) {
   });
 }
 
-export const headerPage = () => header(labsSite("chrome-header"));
-export const footerPage = () => footer(labsSite("chrome-footer"));
+// Each in English with its Norwegian.
+export const headerPage = () => translated(header(labsSite("chrome-header")), "chrome");
+export const footerPage = () => translated(footer(labsSite("chrome-footer")), "chrome");
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The theme.
@@ -391,4 +415,13 @@ it("writes the site's CSS and a daylight theme the theme editor accepts", () => 
   writeFileSync(path.join(OUT, "labs-theme.json"), JSON.stringify(theme));
   // The theme as read, for publish.py's check of it against production's md5.
   writeFileSync(path.join(OUT, "labs-theme-now.json"), JSON.stringify(THEME_NOW));
+});
+
+it("has the header, the footer and the menus in Norwegian, and its table only what they say", () => {
+  translationChecks(checkPage("labs-chrome-header", headerPage()).page as never, ["Custom Header"]);
+  translationChecks(checkPage("labs-chrome-footer", footerPage()).page as never, ["Custom Footer"]);
+  for (const menu of [mainMenu(), footerMenu()]) for (const e of menu.items) expect(e.label["nb-NO"], e.label["en-GB"]).toBeTruthy();
+  expect(mainMenu().items.filter((e) => e.depth === 0).map((e) => e.label["nb-NO"])).toEqual(["Prosjekter", "Laben", "Investorer", "Nyheter"]);
+  const said = linesLooked();
+  expect(Object.keys(tableOf("nb-NO", "chrome")).filter((line) => !said.has(line))).toEqual([]);
 });

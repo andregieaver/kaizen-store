@@ -7,9 +7,14 @@
 // its counterpart on Paper in one pass (Ink and Paper trade places, Graphite becomes a raised white, the hairlines and the words darken,
 // Indigo deepens to Iris so it reads on Paper). The product windows are the one thing not swapped: they stay as dark as Flow and Life
 // really are, set into the light page (the site's one memorable touch: the lab's bench, with what it has made on it).
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { expect, it } from "vitest";
 
-import { RESERVED_STORE_PAGE_SLUGS, pageSlugProblem, type PageContent } from "../../src/lib/page-content";
+import { findClaims } from "../../src/lib/claims";
+import { RESERVED_STORE_PAGE_SLUGS, pageSlugProblem, type PageContent, type PageText } from "../../src/lib/page-content";
+import { cleanTranslations, mapTexts, translationOf } from "../../src/lib/page-translation";
 import { BACKDROP, DISPLAY, GRAPHITE, INDIGO, INK, MIST, PAPER, SAFFRON, SEAM, STONE, px, quiet, type Run } from "../site-pages/ink";
 import { inkPageDoc, inkSite, type Item, type WinPart } from "../site-pages/ink-rows";
 import { checkPage, margin, pad } from "../site-pages/parts";
@@ -461,10 +466,105 @@ export const SITE_CSS = [
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The checks every page runs (as Life's `lifeChecks`).
 
-type Built = { slug: string; seo: { title: string; description: string }; css?: string };
+type Built = { slug: string; seo: { title: string; description: string }; css?: string; translations?: Record<string, Record<string, unknown>> };
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The site in Norwegian (phase 2b, the owner, 10 December 2026: Norwegian once the English is settled). The pages are written in English
+// and translated after, line by line, from one table beside this file (`nb-NO.json`): from each English line to its Norwegian, in two parts,
+// the chrome's (the header, the footer and the menus, checked by chrome.test.ts) and the pages' (with the contact form, pages.test.ts), each
+// part checked whole by its own file: every line the site says has its Norwegian, and the part holds no line the site no longer says.
+
+/** The store's languages after its English (commerce.stores.locales: en-GB, nb-NO). */
+export const LOCALES = ["nb-NO"] as const;
+export type Locale = (typeof LOCALES)[number];
+type Table = Record<string, string>;
+const TABLES = new Map<Locale, Record<"chrome" | "pages", Table>>();
+
+/** A language's table for the chrome or the pages. */
+export function tableOf(locale: Locale, part: "chrome" | "pages"): Table {
+  if (!TABLES.has(locale)) TABLES.set(locale, JSON.parse(readFileSync(path.join(__dirname, `${locale}.json`), "utf8")) as Record<"chrome" | "pages", Table>);
+  return TABLES.get(locale)![part];
+}
+
+const looked = new Set<string>();
+/** Every English line looked up since this file was loaded: what the site says, for the check that a table holds nothing else. */
+export const linesLooked = () => new Set(looked);
+
+/** One line in a language from its table, the spaces around it kept as written; a line the table lacks is added to `missing`. */
+function say(text: string, table: Table, missing: Set<string>): string {
+  const line = text.trim();
+  if (!line) return text;
+  looked.add(line);
+  const said = table[line];
+  if (said === undefined) {
+    missing.add(line);
+    return text;
+  }
+  const at = text.indexOf(line);
+  return text.slice(0, at) + said + text.slice(at + line.length);
+}
+
+/** One line in a language, for words the page does not hold (a menu's label, a form's question); one the table lacks fails the build. */
+export function inLanguage(locale: Locale, part: "chrome" | "pages", text: string): string {
+  const missing = new Set<string>();
+  const said = say(text, tableOf(locale, part), missing);
+  if (missing.size > 0) throw new Error(`${locale} has no translation for: ${text}`);
+  return said;
+}
+
+/** A node of a rich text doc as stored (TipTap's JSON): a text node or one holding others. */
+type DocNode = { type?: string; text?: string; content?: DocNode[] };
+
+/**
+ * The page with its translation in each language, as the editor's translation view saves one (D55: each text that differs, by its place):
+ * every text looked up in the language's table, and a rich text run by run, its bold and its links kept. A line the table lacks fails.
+ */
+export function translated<P extends object>(page: P, part: "chrome" | "pages"): P & { translations: Record<string, Record<string, unknown>> } {
+  const translations: Record<string, Record<string, unknown>> = {};
+  for (const locale of LOCALES) {
+    const table = tableOf(locale, part);
+    const missing = new Set<string>();
+    const run = (n: DocNode): DocNode => (n.type === "text" && typeof n.text === "string" ? { ...n, text: say(n.text, table, missing) } : n.content ? { ...n, content: n.content.map(run) } : n);
+    const other = mapTexts(page as unknown as PageContent, (_place, value) => (typeof value === "string" ? say(value, table, missing) : (run(value as DocNode) as PageText)));
+    if (missing.size > 0) throw new Error(`${locale} has no translation for ${missing.size} lines, the first: ${[...missing][0]}`);
+    translations[locale] = translationOf(page as unknown as PageContent, other);
+  }
+  return { ...page, translations };
+}
+
+/**
+ * The checks a translated page adds: every text in each language save the names it keeps (`same`, the texts written alike in both), its
+ * search words within their lengths, the translation kept whole by the editor's save, and no claim in it.
+ */
+export function translationChecks(page: PageContent, same: readonly string[]) {
+  const table = tableOf("nb-NO", "pages");
+  const keptAlike = new Set(Object.entries({ ...table, ...tableOf("nb-NO", "chrome") }).filter(([en, nb]) => en === nb).map(([en]) => en));
+  for (const locale of LOCALES) {
+    const done = page.translations?.[locale] ?? {};
+    // A text left as written is one the table keeps alike on purpose (a name, an address), and the page lists it.
+    const left = [...mapTextsLeft(page, done)];
+    for (const text of left) expect(keptAlike.has(text.trim()) || text === "", `${locale}: left in English: ${text}`).toBe(true);
+    expect(left.filter(Boolean).sort()).toEqual([...same].sort());
+    if (page.seo.title) expect(String(done["seo.title"]).length, `${locale}: search title`).toBeLessThan(60);
+    if (page.seo.description) expect(String(done["seo.description"]).length, `${locale}: search description`).toBeLessThan(160);
+    const cleaned = cleanTranslations(page, [{ locale, name: "Norwegian" }]);
+    expect(cleaned.ok && cleaned.content.translations?.[locale]).toEqual(done);
+    expect(findClaims(JSON.stringify(done))).toEqual([]);
+  }
+}
+
+/** The page's texts that have no translation (the plain ones, by their words). */
+function mapTextsLeft(page: PageContent, done: Record<string, unknown>): Set<string> {
+  const left = new Set<string>();
+  mapTexts(page, (place, value) => {
+    if (!(place in done) && typeof value === "string" && value.trim()) left.add(value);
+    return value;
+  });
+  return left;
+}
 
 /** The editor's save, the page checker and the claims filter; the same page from the next build; no ink left outside a window. */
-export function labsChecks(name: string, make: () => Built) {
+export function labsChecks(name: string, make: () => Built, o: { same?: readonly string[] } = {}) {
   it(`builds ${name} as the editor would save it, by daylight`, () => {
     const page = make();
     const checked = checkPage(`labs-${name}`, page);
@@ -479,5 +579,11 @@ export function labsChecks(name: string, make: () => Built) {
     // Nothing is left in the siblings' night colours (Ink is the daylight's headlines; a window's own colours are its CSS's, SITE_CSS).
     for (const night of [GRAPHITE, SEAM, MIST, STONE, INDIGO]) expect(JSON.stringify(page).toLowerCase(), `${night} left in the page`).not.toContain(`"${night}"`);
     expect(JSON.stringify(page)).not.toMatch(/gradient-text|super-heading|white-text/);
+  });
+
+  it(`has ${name} in Norwegian, every text but the names it keeps`, () => {
+    const page = checkPage(`labs-${name}`, make()).page as PageContent;
+    expect(Object.keys(page.translations ?? {})).toEqual([...LOCALES]);
+    translationChecks(page, o.same ?? []);
   });
 }
