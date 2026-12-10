@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { PolicyLink } from "./policy-link";
 
 import { ReportContentLink } from "@/components/report-content-link";
@@ -11,7 +12,7 @@ import type { AnimationFile } from "@/lib/animation";
 import type { Market } from "@/lib/markets";
 import type { PageContent } from "@/lib/page-content";
 import { phoneMenuIds } from "@/lib/site-layout";
-import { linkExists, menuHref, menuLabel, menuTree, shopLink, termNames, type MenuEntry, type MenuNode } from "@/lib/navigation";
+import { barIcon, barLinks, linkExists, menuHref, menuLabel, menuTree, shopLink, termNames, type MenuEntry, type MenuNode } from "@/lib/navigation";
 import { marketHome, marketLink, marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
 import { darkBehindLogo, type HeaderBackground, type LogoPlace } from "@/lib/theme";
@@ -24,7 +25,7 @@ import { termsIn } from "@/lib/term-texts";
 import { BuyerSwitch } from "./buyer";
 import { CartLink } from "./cart-link-live";
 import { WishlistCount } from "./wishlist-heart";
-import { Icon } from "./icons";
+import { BarIconView, Icon } from "./icons";
 import { AnimatedLogo } from "./animated-logo";
 import { LogoPicture } from "./logo-picture";
 import { StoreColorSwitch } from "./store-color-switch";
@@ -47,6 +48,36 @@ export function storeMenu(store: Store, id: string | null | undefined): MenuEntr
   return (id && store.menus.find((menu) => menu.id === id)?.items) || [];
 }
 
+/** What a store's menu links say in the shopper's language, and which of them the site can show (the header's menu and the phone's bar). */
+async function menuWords(store: Store, market: Market) {
+  const m = t(market.lang);
+  // A website (D178 step 5: the online shop off) has no products, categories, tags, cart or My account to link to: those links are left out.
+  const selling = featureOn(store, "shop");
+  const builtIn = { home: store.frontPageId || !selling ? m.home : m.allProducts, products: m.allProducts, account: m.account.title, cart: m.cart, blog: m.blog };
+  const [terms, pages, articles, blogTerms] = await Promise.all([
+    selling ? siteTerms(store.id, "product") : Promise.resolve([]),
+    publishedPageNames(store.id, market.locale),
+    publishedPageNames(store.id, market.locale, "article"),
+    siteTerms(store.id, "article"),
+  ]);
+  const names = {
+    // A link with no text of its own is named as the market's language names the category or tag (D319).
+    ...termNames(termsIn(terms, market.locale)),
+    page: new Map(pages),
+    article: new Map(articles),
+    blogCategory: termNames(blogTerms).category,
+  };
+  const text = (item: MenuEntry) => menuLabel(item, market.locale, builtIn, names, market.code);
+  // A link with nothing to say (no text of its own and no name to take) is left out too.
+  const shown = (item: MenuEntry) =>
+    (selling || !shopLink(item.link)) &&
+    // A menu's My account link is left out while the store has customer accounts off (D365).
+    (item.link.kind !== "account" || accountsShown(store)) &&
+    linkExists(item.link, names) &&
+    text(item) !== "";
+  return { names, text, shown };
+}
+
 /**
  * A store's menu (D85) in the shopper's language: page, article, category
  * and tag links (D50, D54, D57) named after them, and left out once they are
@@ -64,22 +95,7 @@ export async function MenuLinks({
   if (items.length === 0) return null;
   const m = t(market.lang);
   const base = marketPath(store.slug, market.slug);
-  // A website (D178 step 5: the online shop off) has no products, categories, tags, cart or My account to link to: those links are left out.
-  const selling = featureOn(store, "shop");
-  const builtIn = { home: store.frontPageId || !selling ? m.home : m.allProducts, products: m.allProducts, account: m.account.title, cart: m.cart, blog: m.blog };
-  const [terms, pages, articles, blogTerms] = await Promise.all([
-    selling ? siteTerms(store.id, "product") : Promise.resolve([]),
-    publishedPageNames(store.id, market.locale),
-    publishedPageNames(store.id, market.locale, "article"),
-    siteTerms(store.id, "article"),
-  ]);
-  const names = {
-    // A link with no text of its own is named as the market's language names the category or tag (D319).
-    ...termNames(termsIn(terms, market.locale)),
-    page: new Map(pages),
-    article: new Map(articles),
-    blogCategory: termNames(blogTerms).category,
-  };
+  const { names, text, shown } = await menuWords(store, market);
   const toNode = ({ item, children }: MenuNode<MenuEntry>, index: number): MenuLinkNode => {
     const { href, external } = menuHref(item.link, base, names);
     return {
@@ -87,22 +103,13 @@ export async function MenuLinks({
       href,
       external,
       newTab: Boolean(item.newTab),
-      text: menuLabel(item, market.locale, builtIn, names, market.code),
+      text: text(item),
       ...(item.depth === 0 && item.mega && { mega: item.mega }),
       ...(item.image && { image: item.image }),
       children: children.map(toNode),
     };
   };
-  // A link with nothing to say (no text of its own and no name to take) is left out too.
-  const nodes = menuTree(
-    items,
-    (item) =>
-      (selling || !shopLink(item.link)) &&
-      // A menu's My account link is left out while the store has customer accounts off (D365).
-      (item.link.kind !== "account" || accountsShown(store)) &&
-      linkExists(item.link, names) &&
-      menuLabel(item, market.locale, builtIn, names, market.code) !== "",
-  ).map(toNode);
+  const nodes = menuTree(items, shown).map(toNode);
   return <MenuTreeView nodes={nodes} layout={layout} linkClassName={linkClassName} newTabLabel={m.opensInNewTab} subLinksLabel={m.subLinksUnder} justify={justify} hover={hover} />;
 }
 
@@ -575,11 +582,57 @@ export async function StoreFooter({
   );
 }
 
-/** Phones: the way round the store, at the thumb; product pages put their own bar here. */
-export function StoreBottomBar({ store, market }: Props) {
+/**
+ * Phones: the way round the store, at the thumb; product pages put their own bar here. A store that chose a menu for it (D949,
+ * `navigation.bottomMenuId`) has that menu's first top links (`barLinks()`), each with its icon (`barIcon()`), and the Menu button.
+ */
+export async function StoreBottomBar({ store, market }: Props) {
   const m = t(market.lang);
   const base = marketPath(store.slug, market.slug);
   const item = "flex flex-1 flex-col items-center gap-0.5 py-2 text-xs";
+  const cart = (
+    <CartLink storeId={store.id} storeSlug={store.slug} market={market.slug} lang={market.lang} href={marketPath(store.slug, market.slug, "/cart")} variant="bar" hinted={store.markets.length > 1} />
+  );
+  // The slide-out menu opens on any `data-open-menu` button.
+  const menuButton = (
+    <button type="button" data-open-menu aria-haspopup="dialog" aria-label={m.openMenu} className={item}>
+      <Icon name="menu" />
+      {m.menu}
+    </button>
+  );
+  const chosen = storeMenu(store, store.navigation.bottomMenuId);
+  if (chosen.length > 0) {
+    const { names, text, shown } = await menuWords(store, market);
+    const links = barLinks(chosen, shown);
+    if (links.length > 0) {
+      return (
+        <HidingBottomBar>
+          <nav aria-label={m.shortcuts} className="flex">
+            {links.map((link, index) => {
+              if (link.link.kind === "cart") return <Fragment key={`${index}-cart`}>{cart}</Fragment>;
+              const { href, external } = menuHref(link.link, base, names);
+              const body = (
+                <>
+                  <BarIconView name={barIcon(link)} />
+                  <span className="max-w-full truncate px-1">{text(link)}</span>
+                </>
+              );
+              return external || link.newTab ? (
+                <a key={`${index}-${href}`} href={href} className={item} {...(link.newTab && { target: "_blank", rel: "noopener noreferrer" })}>
+                  {body}
+                </a>
+              ) : (
+                <PolicyLink key={`${index}-${href}`} policy="intent" href={href} className={item}>
+                  {body}
+                </PolicyLink>
+              );
+            })}
+            {menuButton}
+          </nav>
+        </HidingBottomBar>
+      );
+    }
+  }
   return (
     <HidingBottomBar>
       <nav aria-label={m.shortcuts} className="flex">
@@ -587,11 +640,7 @@ export function StoreBottomBar({ store, market }: Props) {
           <Icon name="home" />
           {m.home}
         </PolicyLink>
-        {/* The slide-out menu opens on any `data-open-menu` button. */}
-        <button type="button" data-open-menu aria-haspopup="dialog" aria-label={m.openMenu} className={item}>
-          <Icon name="menu" />
-          {m.menu}
-        </button>
+        {menuButton}
         {/* A website (D178 step 5: the online shop off) has no My account or cart to link to. */}
         {featureOn(store, "shop") && (
           <>
@@ -601,7 +650,7 @@ export function StoreBottomBar({ store, market }: Props) {
                 {m.account.title}
               </PolicyLink>
             )}
-            <CartLink storeId={store.id} storeSlug={store.slug} market={market.slug} lang={market.lang} href={marketPath(store.slug, market.slug, "/cart")} variant="bar" hinted={store.markets.length > 1} />
+            {cart}
           </>
         )}
       </nav>

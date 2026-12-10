@@ -30,9 +30,10 @@ import {
 } from "react";
 
 import { dropDepth, menuMoves, moveItem, subtreeEnd, type MenuMoves } from "@/lib/menu-structure";
-import { countryLabelKey, LABEL_MAX, MEGA_MAX_COLUMNS, MENU_MAX_ITEMS, MENU_NAME_MAX, type AnyLinkKind, type AnyMenuEntry, type AnyMenuLink } from "@/lib/navigation";
+import { BAR_ICONS, barIcon, countryLabelKey, isBarIcon, LABEL_MAX, MEGA_MAX_COLUMNS, MENU_MAX_ITEMS, MENU_NAME_MAX, type AnyLinkKind, type AnyMenuEntry, type AnyMenuLink } from "@/lib/navigation";
 
 import { countWords, fillWords } from "@/lib/admin-fill";
+import { BarIconView } from "@/components/icons";
 
 import { useAdminText } from "./admin-text";
 import { ImageUploadButton, type Upload } from "./image-upload";
@@ -47,6 +48,7 @@ import {
   type Targets,
 } from "./menu-links";
 import { CARD_CLASS } from "@/components/admin/ui/card";
+import { Select } from "@/components/admin/ui/field";
 
 /** An item while edited: a key, so React keeps each item's fields as items move. */
 type Item = AnyMenuEntry & { key: string };
@@ -171,6 +173,8 @@ export function MenuEditor({
           // Only a top link is a mega menu (D87); one moved under another is no longer.
           ...(item.depth === 0 && item.mega && { mega: item.mega }),
           ...(item.image && { image: item.image }),
+          // A top link's icon in the phone's bottom bar (D949); the links under it are not in the bar.
+          ...(item.depth === 0 && item.icon && { icon: item.icon }),
         })),
       });
       if (!outcome.ok) {
@@ -849,6 +853,28 @@ function MenuItemRow({
             />
             {w.newTab}
           </label>
+          {item.depth === 0 && (
+            <label className={field}>
+              {w.barIcon}
+              <span className="flex items-center gap-2">
+                <BarIconView name={barIcon(item)} className="size-6 shrink-0" />
+                <Select
+                  full
+                  value={item.icon ?? ""}
+                  onChange={(event) => onChange({ ...item, icon: isBarIcon(event.target.value) ? event.target.value : undefined })}
+                  className="max-w-72"
+                >
+                  <option value="">{w.barIconByKind}</option>
+                  {BAR_ICONS.map((name) => (
+                    <option key={name} value={name}>
+                      {w.barIcons[name]}
+                    </option>
+                  ))}
+                </Select>
+              </span>
+              <span className="text-xs font-normal text-muted">{w.barIconHint}</span>
+            </label>
+          )}
           {item.depth === 0 && (
             <div className="flex flex-col gap-3 rounded-md border border-line p-3">
               <label className="flex items-start gap-2 text-sm">

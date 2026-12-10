@@ -1458,7 +1458,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   the site's header while it is shown, as the overlay's mark does; one not published shows the site's. The phone menu's links stay
   the site header's. The phone's bottom bar (`HidingBottomBar`) dresses as the slide-out menu (21 November 2026): it copies the
   header menu button's drawer background, colour set and blur (`DrawerLook`), and its Menu button takes that button's `data-menu-*`,
-  so a new look setting of the menu reaches the bar through `DrawerLook` too. A new part goes in
+  so a new look setting of the menu reaches the bar through `DrawerLook` too. Its links are the store's choice (D949): a menu named in
+  `navigation.bottomMenuId` (Header and footer's *Phone's bottom bar*) puts its first four top links in the bar (`barLinks()`,
+  `src/lib/navigation.ts`), each with its own icon or its kind's (`barIcon()`, drawn by `BarIconView`), then Menu; none, or nothing to
+  show, is the standard bar. `StoreBottomBar` and `PlatformBottomBar` draw both. A new part goes in
   `SITE_PARTS`, `SiteBlock`, `SitePartView`/`sitePartShows()` and the
   builder's `SiteFields`/`SiteStandIn`.
 
@@ -1647,7 +1650,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   pure functions in `src/lib/menu-structure.ts`. Menus know nothing of
   places: the standard header (and the phone's menu) and footer show the
   ones chosen under Header and footer (`header_menu_id`/`footer_menu_id` on
-  `stores` and `platform_settings`), and a `menu` block (`MenuBlock`,
+  `stores` and `platform_settings`), the phone's bottom bar the one in `navigation.bottomMenuId` (D949, a top link's
+  `MenuEntry.icon` its icon there; `menuUses()` lists it as `bottom`), and a `menu` block (`MenuBlock`,
   `MenuSection`) shows one by id in any page, header or footer. Store menus
   come with the store (`store.menus`, saves `updateTag(storeTag)`); Kaizen's
   with `getPlatformChrome()`. Draw any menu with `MenuLinks` (store or

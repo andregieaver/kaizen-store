@@ -159,6 +159,15 @@ describe("a store's menus (D85)", () => {
     expect((await stored()).favicon).toEqual(favicon);
   });
 
+  it("shows one of the store's menus in the phone's bottom bar, kept as other settings are saved (D949)", async () => {
+    const { headerMenuId, footerMenuId, logo } = await stored();
+    const bar = String(headerMenuId);
+    expect(await saveNavigation(member, { logo, headerMenuId, footerMenuId, bottomMenuId: bar })).toEqual({ ok: true });
+    expect((await stored()).bottomMenuId).toBe(bar);
+    expect(await saveNavigation(member, { logo, headerMenuId, footerMenuId, bottomMenuId: null })).toEqual({ ok: true });
+    expect((await stored()).bottomMenuId).toBeNull();
+  });
+
   it("refuses links to missing products, custom links without text, unsafe addresses and another store's menu", async () => {
     expect(
       await saveStoreMenu(member, null, {
@@ -182,6 +191,11 @@ describe("a store's menus (D85)", () => {
       select m.id from commerce.menus m join commerce.stores s on s.id = m.store_id where s.is_template limit 1
     `);
     expect(await saveNavigation(member, { logo: null, headerMenuId: String(theirs.id) })).toEqual({
+      ok: false,
+      problems: ["That menu no longer exists. Choose another."],
+    });
+    // Nor in the phone's bottom bar (D949).
+    expect(await saveNavigation(member, { logo: null, bottomMenuId: String(theirs.id) })).toEqual({
       ok: false,
       problems: ["That menu no longer exists. Choose another."],
     });

@@ -42,11 +42,11 @@ beforeAll(async () => {
   ids.footer = await page("footer", "custom-footer", { title: "Footer" });
   ids.gone = await page("page", "old-page", { title: "Old" });
   await db.query("insert into commerce.page_redirects (type, slug, page_id) values ('page', 'about', $1)", [ids.about]);
-  await db.query("update commerce.platform_settings set header_id = $1, footer_id = $2, header_menu_id = $3, custom_css = '.x{}', theme = '{\"base\":\"x\"}'::jsonb", [
-    ids.header,
-    ids.footer,
-    ids.menu,
-  ]);
+  // The phone's bottom bar shows the menu too (D949): kept in the navigation value, whose ids the copy swaps.
+  await db.query(
+    "update commerce.platform_settings set header_id = $1, footer_id = $2, header_menu_id = $3, navigation = $4::jsonb, custom_css = '.x{}', theme = '{\"base\":\"x\"}'::jsonb",
+    [ids.header, ids.footer, ids.menu, JSON.stringify({ logo: null, logoDark: null, favicon: null, bottomMenuId: ids.menu })],
+  );
   await db.query("insert into commerce.platform_page_roles (role, page_id) values ('front', $1) on conflict (role) do update set page_id = excluded.page_id", [ids.home]);
 });
 
@@ -83,11 +83,12 @@ describe("Kaizena Flow's site copied into its own store (D469)", () => {
     expect(await one("select store_id from commerce.pages where id = $1", [await copyOf(ids.about)])).toEqual({ store_id: house });
     expect((await one<{ sharing: string }>("select sharing from commerce.saved_parts where id = $1", [await copyOf(ids.part)])).sharing).toBe("private");
 
-    const store = await one<Record<string, unknown>>("select header_id, footer_id, header_menu_id, front_page_id, custom_css, theme from commerce.stores where id = $1", [house]);
+    const store = await one<Record<string, unknown>>("select header_id, footer_id, header_menu_id, navigation, front_page_id, custom_css, theme from commerce.stores where id = $1", [house]);
     expect(store).toMatchObject({
       header_id: await copyOf(ids.header),
       footer_id: await copyOf(ids.footer),
       header_menu_id: await copyOf(ids.menu),
+      navigation: { bottomMenuId: await copyOf(ids.menu) },
       front_page_id: await copyOf(ids.home),
       custom_css: ".x{}",
       theme: { base: "x" },

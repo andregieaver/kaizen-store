@@ -760,11 +760,11 @@ async function findMenu(ctx: Pick<SiteToolContext, "store">, ref: string): Promi
   return menu ?? fail(`No menu "${ref}" on this site. get_menus lists them.`);
 }
 
-/** Whether a menu is on the site: in the standard header or footer, or in a published page, header or footer. */
+/** Whether a menu is on the site: in the standard header or footer, the phone's bottom bar (D949), or a published page, header or footer. */
 async function menuShown(ctx: Pick<SiteToolContext, "store">, menuId: string): Promise<boolean> {
   const standard = ctx.store
-    ? sql`exists (select 1 from commerce.stores s where s.id = ${ctx.store.id}::uuid and ${menuId}::uuid in (s.header_menu_id, s.footer_menu_id))`
-    : sql`exists (select 1 from commerce.platform_settings s where ${menuId}::uuid in (s.header_menu_id, s.footer_menu_id))`;
+    ? sql`exists (select 1 from commerce.stores s where s.id = ${ctx.store.id}::uuid and (${menuId}::uuid in (s.header_menu_id, s.footer_menu_id) or s.navigation ->> 'bottomMenuId' = ${menuId}))`
+    : sql`exists (select 1 from commerce.platform_settings s where ${menuId}::uuid in (s.header_menu_id, s.footer_menu_id) or s.navigation ->> 'bottomMenuId' = ${menuId})`;
   const [row] = await db().execute<Row>(sql`
     select ${standard}
       or exists (select 1 from commerce.pages p where ${owned(ownerOf(ctx), sql`p.store_id`)} and p.published::text like ${`%"${menuId}"%`}) as shown
@@ -783,7 +783,10 @@ export async function getMenusTool(ctx: SiteToolContext) {
       return {
         id: menu.id,
         name: menu.name,
-        shown_in: [...(use?.standard ?? []).map((place) => `the standard ${place}`), ...(use?.pages ?? []).map((page) => `${page.type} "${page.title}"`)],
+        shown_in: [
+          ...(use?.standard ?? []).map((place) => (place === "bottom" ? "the phone's bottom bar" : `the standard ${place}`)),
+          ...(use?.pages ?? []).map((page) => `${page.type} "${page.title}"`),
+        ],
         items: menu.items.map((item) => ({
           text: item.label[main] ?? Object.values(item.label)[0] ?? "",
           link: item.link,

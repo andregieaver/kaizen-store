@@ -185,11 +185,12 @@ export async function savePlatformNavigation(account: Account, input: unknown): 
     return { ok: false, problems: [...new Set(issues.map((i) => i.message))] };
   }
   const { headerMenuId, footerMenuId } = menus.data;
-  const own = await ownMenus(null, [headerMenuId, footerMenuId]);
-  if ((headerMenuId && !own.has(headerMenuId)) || (footerMenuId && !own.has(footerMenuId))) {
+  const { bottomMenuId } = parsed.data;
+  const own = await ownMenus(null, [headerMenuId, footerMenuId, bottomMenuId]);
+  if ([headerMenuId, footerMenuId, bottomMenuId].some((id) => id && !own.has(id))) {
     return { ok: false, problems: ["That menu no longer exists. Choose another."] };
   }
-  const navigation: PlatformNavigation = { logo: parsed.data.logo, logoDark: parsed.data.logoDark, favicon: parsed.data.favicon };
+  const navigation: PlatformNavigation = { logo: parsed.data.logo, logoDark: parsed.data.logoDark, favicon: parsed.data.favicon, bottomMenuId };
 
   await db().execute(sql`
     update commerce.platform_settings set
@@ -205,6 +206,7 @@ export async function savePlatformNavigation(account: Account, input: unknown): 
     favicon: navigation.favicon !== null,
     headerMenuId,
     footerMenuId,
+    bottomMenuId,
   });
   return { ok: true };
 }

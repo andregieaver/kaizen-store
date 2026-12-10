@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { findClaims } from "./claims";
 import { LEGAL_ROLES, LEGAL_ROLE_COPY, isLegalRole } from "./legal-roles";
-import { LABEL_MAX, MENU_MAX_DEPTH, MENU_MAX_ITEMS, MENU_NAME_MAX, type AnyMenuLink, type MegaMenu, type MenuPicture } from "./navigation";
+import { LABEL_MAX, MENU_MAX_DEPTH, MENU_MAX_ITEMS, MENU_NAME_MAX, type AnyMenuLink, type BarIcon, type MegaMenu, type MenuPicture } from "./navigation";
 import { menuLinkSchema, platformMenuLinkSchema } from "./navigation-schema";
 import { PLATFORM_ROLE_COPY, SPECIAL_ROLES, type SpecialRole } from "./platform-roles";
 import { PATTERNS, pageBrief, type PageBrief, type PatternKey } from "./page-ai";
@@ -493,13 +493,13 @@ export function otherStoreAddress(url: string, own: string, storeDomain: string 
 
 /**
  * A menu's items as the menu editor saves them, from the tool's: the words in the main language and the others, and each existing item's
- * mega menu and picture kept where the same link is still there (the tool does not set them).
+ * mega menu, picture and icon in the phone's bar (D949) kept where the same link is still there (the tool does not set them).
  */
 export function toMenuEntries<L extends AnyMenuLink>(
   items: readonly MenuItemArgs<L>[],
   mainLocale: string,
-  before: readonly { link: L; mega?: MegaMenu; image?: MenuPicture }[],
-): { label: Record<string, string>; link: L; depth: number; newTab?: true; mega?: MegaMenu; image?: MenuPicture }[] {
+  before: readonly { link: L; mega?: MegaMenu; image?: MenuPicture; icon?: BarIcon }[],
+): { label: Record<string, string>; link: L; depth: number; newTab?: true; mega?: MegaMenu; image?: MenuPicture; icon?: BarIcon }[] {
   const kept = new Map(before.map((entry) => [JSON.stringify(entry.link), entry]));
   return items.map((item) => {
     const previous = kept.get(JSON.stringify(item.link));
@@ -513,6 +513,7 @@ export function toMenuEntries<L extends AnyMenuLink>(
       ...(item.new_tab && { newTab: true }),
       ...(item.depth === 0 && previous?.mega && { mega: previous.mega }),
       ...(previous?.image && { image: previous.image }),
+      ...(item.depth === 0 && previous?.icon && { icon: previous.icon }),
     };
   });
 }

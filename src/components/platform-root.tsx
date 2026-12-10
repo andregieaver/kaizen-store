@@ -133,7 +133,7 @@ export async function PlatformRoot({ lang, children }: { lang: PlatformLang; chi
         {/* The languages are a part of the header or footer the owner places (D312), never added under the footer. */}
         {footer}
         {/* Phone enhancements, each in its own boundary, as in the storefront (D30). */}
-        <Suspense fallback={null}>{own ? <StoreBottomBar store={own.store} market={own.market} /> : <PlatformBottomBar lang={lang} />}</Suspense>
+        <Suspense fallback={null}>{own ? <StoreBottomBar store={own.store} market={own.market} /> : <PlatformBottomBar chrome={chrome} lang={lang} />}</Suspense>
         <Suspense fallback={null}>
           {own ? (
             <StoreMenu store={own.store} market={own.market} header={headerLayout?.content} />

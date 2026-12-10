@@ -65,7 +65,7 @@ async function Menus({ searchParams }: { searchParams: PageProps<"/admin/platfor
   const use = chosen ? uses.get(chosen.id) : undefined;
   const usedIn: MenuUse[] = [
     ...(use?.standard ?? []).map((place) => ({
-      label: place === "header" ? w.header : w.footer,
+      label: place === "header" ? w.header : place === "footer" ? w.footer : w.bottomBar,
       href: "/admin/platform/navigation",
     })),
     ...(use?.pages ?? []).map((page) => ({

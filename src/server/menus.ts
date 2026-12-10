@@ -34,8 +34,8 @@ type Row = Record<string, unknown>;
 /** What saving a menu gives: its id, or what to fix. */
 export type MenuSaveResult = { ok: true; id: string } | { ok: false; problems: string[] };
 
-/** Where a menu is shown (D85): the standard header or footer, and the pages, headers and footers with it in a menu component. */
-export type MenuUses = { standard: ("header" | "footer")[]; pages: { id: string; type: string; title: string }[] };
+/** Where a menu is shown (D85): the standard header or footer, the phone's bottom bar (D949), and the pages, headers and footers with it in a menu component. */
+export type MenuUses = { standard: ("header" | "footer" | "bottom")[]; pages: { id: string; type: string; title: string }[] };
 
 /** A store's menus, by name, read fresh for the admin. */
 export async function listStoreMenus(storeId: string): Promise<Menu[]> {
@@ -53,12 +53,13 @@ export async function listPlatformMenus(): Promise<PlatformMenu[]> {
   return rows.map((row) => ({ id: String(row.id), name: String(row.name), items: parsePlatformMenuItems(row.items) }));
 }
 
-/** An item's place and how it shows, as kept: only a top link is a mega menu (D87). */
-const placed = (item: AnyMenuEntry): Pick<AnyMenuEntry, "depth" | "newTab" | "mega" | "image"> => ({
+/** An item's place and how it shows, as kept: only a top link is a mega menu (D87) or has an icon in the phone's bar (D949). */
+const placed = (item: AnyMenuEntry): Pick<AnyMenuEntry, "depth" | "newTab" | "mega" | "image" | "icon"> => ({
   depth: item.depth,
   ...(item.newTab && { newTab: true }),
   ...(item.depth === 0 && item.mega && { mega: item.mega.center ? item.mega : { columns: item.mega.columns } }),
   ...(item.image && { image: item.image }),
+  ...(item.depth === 0 && item.icon && { icon: item.icon }),
 });
 
 const problemsOf = (issues: { message: string }[]) => [...new Set(issues.map((i) => i.message))];
@@ -218,11 +219,12 @@ export async function menuUses(storeId: string | null): Promise<Map<string, Menu
   const of = (id: string) => uses.get(id) ?? (uses.set(id, { standard: [], pages: [] }).get(id) as MenuUses);
   const [standard] = await db().execute<Row>(
     storeId
-      ? sql`select header_menu_id, footer_menu_id from commerce.stores where id = ${storeId}::uuid`
-      : sql`select header_menu_id, footer_menu_id from commerce.platform_settings`,
+      ? sql`select header_menu_id, footer_menu_id, navigation ->> 'bottomMenuId' as bottom_menu_id from commerce.stores where id = ${storeId}::uuid`
+      : sql`select header_menu_id, footer_menu_id, navigation ->> 'bottomMenuId' as bottom_menu_id from commerce.platform_settings`,
   );
   if (standard?.header_menu_id) of(String(standard.header_menu_id)).standard.push("header");
   if (standard?.footer_menu_id) of(String(standard.footer_menu_id)).standard.push("footer");
+  if (standard?.bottom_menu_id) of(String(standard.bottom_menu_id)).standard.push("bottom");
   // Menu components name their menu by id, in a page's draft or its published copy.
   const rows = await db().execute<Row>(sql`
     select m.id as menu_id, p.id, p.type, coalesce(p.draft ->> 'title', '') as title

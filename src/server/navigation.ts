@@ -59,11 +59,12 @@ export async function saveNavigation({ account, store }: Membership, input: unkn
     return { ok: false, problems: [...new Set(issues.map((i) => i.message))] };
   }
   const { headerMenuId, footerMenuId } = menus.data;
-  const own = await ownMenus(store.id, [headerMenuId, footerMenuId]);
-  if ((headerMenuId && !own.has(headerMenuId)) || (footerMenuId && !own.has(footerMenuId))) {
+  const { bottomMenuId } = parsed.data;
+  const own = await ownMenus(store.id, [headerMenuId, footerMenuId, bottomMenuId]);
+  if ([headerMenuId, footerMenuId, bottomMenuId].some((id) => id && !own.has(id))) {
     return { ok: false, problems: ["That menu no longer exists. Choose another."] };
   }
-  const navigation: StoreNavigation = { logo: parsed.data.logo, logoDark: parsed.data.logoDark, favicon: parsed.data.favicon };
+  const navigation: StoreNavigation = { logo: parsed.data.logo, logoDark: parsed.data.logoDark, favicon: parsed.data.favicon, bottomMenuId };
 
   await db().execute(sql`
     update commerce.stores
@@ -76,6 +77,7 @@ export async function saveNavigation({ account, store }: Membership, input: unkn
     favicon: navigation.favicon !== null,
     headerMenuId,
     footerMenuId,
+    bottomMenuId,
   });
   refreshTag(storeTag(store.slug));
   return { ok: true };

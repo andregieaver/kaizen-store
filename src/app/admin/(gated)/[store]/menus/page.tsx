@@ -91,7 +91,7 @@ async function Menus({ storeSlug, searchParams }: { storeSlug: string; searchPar
   const use = chosen ? uses.get(chosen.id) : undefined;
   const usedIn: MenuUse[] = [
     ...(use?.standard ?? []).map((place) => ({
-      label: place === "header" ? w.header : w.footer,
+      label: place === "header" ? w.header : place === "footer" ? w.footer : w.bottomBar,
       href: `/admin/${store.slug}/settings/navigation`,
     })),
     ...(use?.pages ?? []).map((page) => ({

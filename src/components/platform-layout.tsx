@@ -6,13 +6,13 @@ import { Suspense } from "react";
 import { ReportContentLink } from "@/components/report-content-link";
 import { t } from "@/lib/i18n";
 import type { AnimationFile } from "@/lib/animation";
-import { menuTree, platformMenuLink, type MenuNode, type PlatformMenuEntry } from "@/lib/navigation";
+import { barIcon, barLinks, menuTree, platformMenuLink, type MenuNode, type PlatformMenuEntry } from "@/lib/navigation";
 import { PLATFORM_LANG_FACTS, pageLocaleOf, platformPath, type PlatformLang } from "@/lib/platform-lang";
 import { PLATFORM_LEGAL_KINDS, PLATFORM_LEGAL_SLUGS } from "@/lib/platform-legal-slugs";
 import { platformText } from "@/lib/platform-text";
 import type { PlatformChrome } from "@/server/platform-navigation";
 
-import { Icon } from "./icons";
+import { BarIconView, Icon } from "./icons";
 import { LanguageSwitch } from "./lazy/blocks";
 import { AnimatedLogo } from "./animated-logo";
 import { LogoPicture } from "./logo-picture";
@@ -254,26 +254,53 @@ export function PlatformFooter({ chrome, lang = "en" }: Props) {
   );
 }
 
-/** Phones: the way round the site, at the thumb. */
-export function PlatformBottomBar({ lang = "en" }: { lang?: PlatformLang }) {
+/** Phones: the way round the site, at the thumb; the menu chosen for the bar, or Home, Menu and Sign in. */
+export function PlatformBottomBar({ chrome, lang = "en" }: Props) {
   const { m, nav } = words(lang);
   const item = "flex flex-1 flex-col items-center gap-0.5 py-2 text-xs";
+  // Kaizena Flow's choice of menu for the bar (D949), as a store's (`StoreBottomBar`): its first top links, then the Menu button.
+  const chosen = platformMenu(chrome, chrome.navigation.bottomMenuId);
+  const resolved = chosen.map((entry) => ({ entry, link: platformMenuLink(entry, chrome.pages, builtIn(lang), chrome.terms, chrome.blog, pageLocaleOf(lang)) }));
+  const links = barLinks(resolved.map(({ entry, link }) => ({ ...entry, resolved: link })), (entry) => entry.resolved !== null);
   return (
     <HidingBottomBar>
       <nav aria-label={m.shortcuts} className="flex">
-        <PolicyLink policy="intent" href={platformPath(lang, "/")} className={item}>
-          <Icon name="home" />
-          {nav.home}
-        </PolicyLink>
+        {links.length > 0 ? (
+          links.map((entry, index) => {
+            const link = entry.resolved!;
+            const body = (
+              <>
+                <BarIconView name={barIcon(entry)} />
+                <span className="max-w-full truncate px-1">{link.text}</span>
+              </>
+            );
+            return link.external || entry.newTab ? (
+              <a key={`${index}-${link.href}`} href={platformPath(lang, link.href)} className={item} {...(entry.newTab && { target: "_blank", rel: "noopener noreferrer" })}>
+                {body}
+              </a>
+            ) : (
+              <PolicyLink key={`${index}-${link.href}`} policy="intent" href={platformPath(lang, link.href)} className={item}>
+                {body}
+              </PolicyLink>
+            );
+          })
+        ) : (
+          <PolicyLink policy="intent" href={platformPath(lang, "/")} className={item}>
+            <Icon name="home" />
+            {nav.home}
+          </PolicyLink>
+        )}
         {/* The slide-out menu opens on any `data-open-menu` button. */}
         <button type="button" data-open-menu aria-haspopup="dialog" aria-label={m.openMenu} className={item}>
           <Icon name="menu" />
           {m.menu}
         </button>
-        <PolicyLink policy="intent" href="/admin" className={item}>
-          <Icon name="user" />
-          {nav.signIn}
-        </PolicyLink>
+        {links.length === 0 && (
+          <PolicyLink policy="intent" href="/admin" className={item}>
+            <Icon name="user" />
+            {nav.signIn}
+          </PolicyLink>
+        )}
       </nav>
     </HidingBottomBar>
   );
