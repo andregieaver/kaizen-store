@@ -459,7 +459,7 @@ function RowMarkup({
         <FontLinks families={partFonts(row)} />
         {/* Its picture, video or gradient in a box of no layout of its own, so a header's stage can set it aside (D533, globals.css). */}
         <div data-row-bg="" className="contents">
-          <PartBackground background={row.background} motion={row.backgroundMotion} layers={row.backgroundLayers} hue={row.backgroundHue} firstRow={first} eager={eager} fixed={row.backgroundFixed} align={row.backgroundAlign} />
+          <PartBackground background={row.background} motion={row.backgroundMotion} layers={row.backgroundLayers} hue={row.backgroundHue} firstRow={first} eager={eager} fixed={row.backgroundFixed} steady={row.backgroundSteady} align={row.backgroundAlign} />
         </div>
         <div className={rowInnerClass(row, "site")}>
           <div className={grid.className} style={grid.style}>

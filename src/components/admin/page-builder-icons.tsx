@@ -518,6 +518,22 @@ export function LayoutPreview({ layout }: { layout: RowLayout }) {
   );
 }
 
+/** The Rows tab's *Window* (D951): lines of a page, and between them a window onto a picture (a sun over hills). */
+export function WindowPreview() {
+  return (
+    <span aria-hidden className="flex h-9 flex-col gap-0.5">
+      <span className="h-0.5 w-2/3 shrink-0 rounded-full bg-foreground/40" />
+      <span className="relative flex-1 overflow-hidden rounded-sm bg-foreground/75 text-background">
+        <svg viewBox="0 0 40 16" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" fill="currentColor">
+          <circle cx="29" cy="5" r="2.5" opacity="0.9" />
+          <path d="M0 16 11 7l8 6 7-4 14 7z" opacity="0.55" />
+        </svg>
+      </span>
+      <span className="h-0.5 w-1/2 shrink-0 rounded-full bg-foreground/40" />
+    </span>
+  );
+}
+
 /** A camera's outline (the Instagram feed, D560), drawn as the other tiles' pictures are; not Instagram's own logo. */
 function InstagramIcon() {
   return (

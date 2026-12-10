@@ -14,6 +14,7 @@ export function BackgroundVideo({
   style,
   layer,
   clipped = false,
+  canvasWindow,
 }: {
   src: string;
   poster: string | undefined;
@@ -23,6 +24,8 @@ export function BackgroundVideo({
   layer?: { attrs: Record<string, string>; style: CSSProperties };
   /** A fixed background (D184): the frame clips the video, which stays on the screen, to the row's window. */
   clipped?: boolean;
+  /** The builder canvas's window onto a fixed video (D951): the box it is drawn in, which the canvas places over what is in view. */
+  canvasWindow?: { "data-canvas-window": string; className: string };
 }) {
   const ref = useRef<HTMLVideoElement>(null);
 
@@ -62,6 +65,8 @@ export function BackgroundVideo({
         <div data-fx-layer="" {...layer.attrs} style={layer.style}>
           {video}
         </div>
+      ) : canvasWindow ? (
+        <div {...canvasWindow}>{video}</div>
       ) : (
         video
       )}

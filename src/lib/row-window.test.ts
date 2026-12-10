@@ -68,6 +68,31 @@ describe("a fixed background", () => {
     expect(middle).not.toContain("object-bottom");
   });
 
+  it("is as tall as the screen at its tallest, from its top, when steady on phones (D951), and only when fixed", () => {
+    const steady = renderToString(createElement(PartBackground, { background: picture as never, fixed: true, steady: true }));
+    expect(steady).toContain("supports-[height:100lvh]:h-lvh");
+    expect(steady).toContain("top-0");
+    expect(steady).not.toContain("size-full");
+    expect(html(picture, true)).toContain("size-full");
+    expect(html(picture, true)).not.toContain("lvh");
+    expect(renderToString(createElement(PartBackground, { background: picture as never, steady: true }))).not.toContain("lvh");
+    // A blurred one reaches past the screen at its tallest by twice its blur.
+    const blurred = renderToString(createElement(PartBackground, { background: { ...picture, blur: 4 } as never, fixed: true, steady: true }));
+    expect(blurred).toContain("height:calc(100lvh + 16px)");
+  });
+
+  it("is a window the builder's canvas places, never fixed there, and moves with no effect (D951)", () => {
+    const windowed = renderToString(createElement(PartBackground, { background: picture as never, windowed: true, motion: { effect: "parallax" } as never, preview: true }));
+    expect(windowed).toContain("data-canvas-window");
+    expect(windowed).not.toContain("fixed");
+    expect(windowed).not.toContain("data-fx-layer");
+    const gradientWindow = renderToString(createElement(PartBackground, { background: gradient as never, windowed: true }));
+    expect(gradientWindow).toContain("data-canvas-window");
+    expect(gradientWindow).toContain("absolute inset-0 overflow-hidden");
+    expect(gradientWindow).not.toContain("fixed inset-0");
+    expect(html(picture, true)).not.toContain("data-canvas-window");
+  });
+
   it("keeps its gradient's layer fixed in a frame that is no container", () => {
     const fixed = html(gradient, true);
     expect(fixed).toContain("fixed inset-0");

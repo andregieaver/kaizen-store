@@ -1189,6 +1189,21 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   a scrollbar that takes room (Windows), content that narrows as one appears (a drawing at full width) would fit only with it
   showing, and keep it. A height the owner sets keeps the frame that tall and lets it scroll. `src/lib/html-frame.test.ts` holds it.
 
+## Window rows: a fixed background (D184, D951, `docs/theme-elements.md`, `src/lib/window-row.ts`, `src/lib/canvas-window.ts`)
+
+- A row's picture, video or gradient can stay still on the screen while the page scrolls over it (`backgroundFixed`): on the site a
+  `position: fixed` layer in a frame clipped by `clip-path: inset(0)` (`PartBackground` with `fixed`), never `background-attachment:
+  fixed`, which phones ignore; it takes no motion effect. Homer's way in is the Rows tab's *Window* (`windowRow()`: full width, *Fills
+  the screen*, fixed, opening on Design with Background on *Picture*); ticking *Fixed background* goes through `fixedPatch()`, which
+  gives a picture or video on a row without a height of its own `fullHeight`, and never a gradient's row. A new ready-made row is a
+  `DragData.ready` value with its own maker, never nested as columns.
+- The canvas's page is a container, which would hold a fixed layer in it (D214): the canvas draws a fixed background `windowed`, a
+  `data-canvas-window` layer that `useCanvasMotion()` places over what of the page is in view while the motion preview is on
+  (`canvasWindowBox()`, pure; placed on scroll, resize and parts coming and going, once a frame at most), and as an ordinary background
+  with the preview off. Never `windowed` on the site.
+- *Steady on phones* (`backgroundSteady`, `FixedBackgroundFields`, off unless set, only while a picture or video is fixed) sizes the
+  fixed media to the screen at its tallest (`100lvh`, `100vh` without it); it is cleared when the background stops being fixed.
+
 ## A column that stays in view (`PartSizeSettings.sticky`, `rowGridStyle()`)
 
 - A column may stay in view while the rest of its row scrolls past (`sticky`, per screen size like any size setting; the Size

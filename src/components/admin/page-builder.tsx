@@ -62,6 +62,7 @@ import { PIECE_GROUPS, STORE_NOTE_KEYS, STORE_PART_KEYS, STORE_PARTS, notesForRo
 import { partDrawsWhenOff, partFeature, partFeatureOn } from "@/lib/part-features";
 import { requirementLabel } from "@/lib/feature-labels";
 import { type ColumnSpot, type DroppedColumns, columnsLostTo, copyBlock, copyColumn, copyRow, duplicateBlock, addColumn, duplicateColumn, duplicateRow, canDuplicateColumn, findBlock, findHolder, nestColumn, newColumnsBlock, htmlIds, insertBlock, insertColumn, insertColumnAt, insertRow, moveBlock, linesOf, locateColumn, moveColumnAt, moveRow, newBlock, newRow, removeBlock, removeColumn, removeRow, setLineLayout, setLineShares, clearLineShares, partOf, patchBlock, patchColumn, patchPart, patchRow, setSpacing, updateBlock, type BlockPatch, type Styled } from "@/lib/page-rows";
+import { fixedPatch, windowRow } from "@/lib/window-row";
 import { blockTextFields, setBlockText } from "@/lib/page-translation";
 import type { ExtensionChoice } from "@/lib/extension-offer";
 import { planCurrencies, type PlanChoice } from "@/lib/plan-offer";
@@ -105,7 +106,7 @@ import { ThemeRowWidths, ThemeSections, useStyleName, linkKindOf } from "./page-
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
 import { BookmarkPlus, ClipboardPaste, Copy, Paintbrush, Trash2 } from "lucide-react";
-import { BlockIcon, Icon, LayoutPreview } from "./page-builder-icons";
+import { BlockIcon, Icon, LayoutPreview, WindowPreview } from "./page-builder-icons";
 
 /**
  * The page builder (D43, D44): a left sidebar with tabs (components, rows,
@@ -132,7 +133,8 @@ export const newId = () =>
 
 /** What is dragged, and what it is dropped on. */
 type DragData =
-  | { kind: "palette-row"; layout: RowLayout }
+  /** A row's layout from the Rows tab, or a ready-made row (`ready`: the Window, D951), which is a row and never nested columns. */
+  | { kind: "palette-row"; layout: RowLayout; ready?: "window" }
   | { kind: "palette-block"; type: BlockType; part?: ProductPart | SitePart | ShopPart | ThemeStorePart }
   | { kind: "row"; rowId: string }
   | { kind: "block"; blockId: string; columnId: string }
@@ -153,7 +155,7 @@ const movesBlock = (data: DragData | null) =>
   data?.kind === "palette-block" || data?.kind === "block" || (data?.kind === "saved" && data.part === "block");
 /** What can be nested in a column (D294): a column, a new one, a saved one, or a row's layout from the sidebar (its columns). */
 const nestsColumns = (data: DragData | null) =>
-  data?.kind === "palette-row" || (data?.kind === "column" && !data.holdsColumns) || data?.kind === "palette-column" || (data?.kind === "saved" && data.part === "column");
+  (data?.kind === "palette-row" && !data.ready) || (data?.kind === "column" && !data.holdsColumns) || data?.kind === "palette-column" || (data?.kind === "saved" && data.part === "column");
 /** A column on the page, or a saved one on its way to the page. */
 const movesColumn = (data: DragData | null) =>
   data?.kind === "column" || data?.kind === "palette-column" || (data?.kind === "saved" && data.part === "column");
@@ -169,7 +171,7 @@ const collision: CollisionDetection = (args) => {
     const data = container.data.current as DragData | undefined;
     if (container.id === args.active.id || !data) return false;
     // A row's layout from the sidebar can also be nested in a column, as a Columns component (D294).
-    if (movesRows(active)) return data.kind === "row" || data.kind === "canvas-end" || (active?.kind === "palette-row" && data.kind === "nest");
+    if (movesRows(active)) return data.kind === "row" || data.kind === "canvas-end" || (active?.kind === "palette-row" && !active.ready && data.kind === "nest");
     // A column lands beside another, last in a row, on a line of its own (D187), or nested in a column (D294).
     if (active?.kind === "column") return data.kind === "column" || data.kind === "row" || data.kind === "line" || data.kind === "nest";
     // A new column (the sidebar's, or a saved one) can also start a row of its own, last.
@@ -286,7 +288,8 @@ type PlainPart = Exclude<SavedPart, { kind: "page" }>;
 type Dialog =
   /** `fresh`: just added, so it opens on Content to be filled whatever tab the last panel was on (D631). */
   | { kind: "edit-block"; blockId: string; fresh?: true }
-  | { kind: "edit-row"; rowId: string; columnId: string | null }
+  /** `fresh`: a ready-made row just added (the Window, D951), so it opens on Design, where its picture is chosen. */
+  | { kind: "edit-row"; rowId: string; columnId: string | null; fresh?: true }
   | { kind: "delete"; what: string; run: () => void }
   | { kind: "save-as"; part: SavedPartDraft; back: Dialog | null }
   | { kind: "edit-saved"; partId: string };
@@ -965,8 +968,12 @@ export function PageBuilder({
   const blocksFull = blockCount >= BLOCKS_MAX;
   const rowsFull = rows.length >= ROWS_MAX;
 
-  const addRow = (layout: RowLayout, index = rows.length) => {
-    if (!rowsFull) onRows((current) => insertRow(current, newRow(layout, newId), index));
+  const addRow = (layout: RowLayout, index = rows.length, ready?: "window") => {
+    if (rowsFull) return;
+    const row = ready === "window" ? windowRow(newId) : newRow(layout, newId);
+    onRows((current) => insertRow(current, row, index));
+    // A window opens on its Design, waiting for its picture (D951).
+    if (ready === "window") setDialog({ kind: "edit-row", rowId: row.id, columnId: null, fresh: true });
   };
   const addBlock = (type: BlockType, columnId: string | null, index = Number.MAX_SAFE_INTEGER, part?: ProductPart | SitePart | ShopPart | ThemeStorePart, rowIndex?: number) => {
     if (blocksFull) return;
@@ -1243,7 +1250,7 @@ export function PageBuilder({
       const index =
         to.kind === "canvas-end" ? rows.length : to.kind === "row" ? rows.findIndex((r) => r.id === to.rowId) : -1;
       if (index < 0) return;
-      if (from.kind === "palette-row") addRow(from.layout, to.kind === "row" && after ? index + 1 : index);
+      if (from.kind === "palette-row") addRow(from.layout, to.kind === "row" && after ? index + 1 : index, from.ready);
       // A row already on the page takes the place of the row it is over.
       else onRows((current) => moveRow(current, from.rowId, to.kind === "canvas-end" ? current.length : index));
       return;
@@ -1399,7 +1406,7 @@ export function PageBuilder({
             onFold={() => setLeftFolded(true)}
             tab={tab}
             onTab={setTab}
-            onAddRow={(layout) => addRow(layout)}
+            onAddRow={(layout, ready) => addRow(layout, undefined, ready)}
             themeSections={themeSections && { actions: themeSections, onPlace: (part) => placeSaved(part, {}, true) }}
             onAddColumn={() => onRows((current) => addColumn(current, lastColumn, newId))}
             onAddBlock={(type, part) => addBlock(type, lastColumn, Number.MAX_SAFE_INTEGER, part)}
@@ -1651,7 +1658,11 @@ export function PageBuilder({
         {(!dualOn || mirrorOn || hub?.dragging?.side === dualOn.side) && (
         <DragOverlay dropAnimation={null}>
           {dragging?.kind === "palette-row" ? (
-            <Tile label={w.layouts[dragging.layout]} preview={<LayoutPreview layout={dragging.layout} />} lifted />
+            dragging.ready ? (
+              <Tile label={w.sidebar.window} preview={<WindowPreview />} lifted />
+            ) : (
+              <Tile label={w.layouts[dragging.layout]} preview={<LayoutPreview layout={dragging.layout} />} lifted />
+            )
           ) : dragging?.kind === "palette-column" ? (
             <Tile label={w.sidebar.column} preview={<LayoutPreview layout="1" />} lifted />
           ) : dragging?.kind === "palette-block" ? (
@@ -1859,7 +1870,7 @@ function Sidebar({
   onFold: () => void;
   tab: Tab;
   onTab: (tab: Tab) => void;
-  onAddRow: (layout: RowLayout) => void;
+  onAddRow: (layout: RowLayout, ready?: "window") => void;
   /** The live theme's sections for the Rows tab (D272) and how a section made ready is placed; null where the page takes none. */
   themeSections: { actions: ThemeSectionActions; onPlace: (part: SavedPart) => void } | null;
   /** Adds an empty column beside the one last pointed at, or last in the page (D187). */
@@ -2156,6 +2167,19 @@ function Sidebar({
               <p className="text-xs text-muted">{sw.columnHint}</p>
               <div className="grid grid-cols-2 gap-3">
                 <PaletteTile id="palette:column" data={{ kind: "palette-column" }} label={sw.column} preview={<LayoutPreview layout="1" />} onAdd={onAddColumn} disabled={false} />
+              </div>
+              {/* A ready-made row (D951): the window advertising pages show, a picture the page scrolls over. */}
+              <h3 className="text-xs font-medium tracking-wide text-muted uppercase">{sw.readyRows}</h3>
+              <p className="text-xs text-muted">{sw.windowHint}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <PaletteTile
+                  id="palette:row:window"
+                  data={{ kind: "palette-row", layout: "1", ready: "window" }}
+                  label={sw.window}
+                  preview={<WindowPreview />}
+                  onAdd={() => onAddRow("1", "window")}
+                  disabled={rowsFull}
+                />
               </div>
               {themeSections && (
                 <ThemeSectionsList actions={themeSections.actions} shown={tab === "rows" && !hidden} onPlace={themeSections.onPlace} disabled={rowsFull} />
@@ -2913,9 +2937,18 @@ function RowItem({
         {/*
           A background that stays in place while the page scrolls (D184) is pinned to the browser's window on the site. The canvas's page
           is a container (its screen sizes are container queries), which a pinned layer takes as its window, so it would lie at the top of
-          the whole canvas and the row's frame would cut it away: here it fills its row as any background does.
+          the whole canvas and the row's frame would cut it away: here it fills its row as any background does, and with the motion preview
+          on it is a window the canvas places over what of the page is in view (D951, `useCanvasMotion()`).
         */}
-        <PartBackground background={row.background} align={row.backgroundAlign} layers={row.backgroundLayers} hue={row.backgroundHue} stillLayers={!actions.motionPreview} {...canvasBackground(actions.motionPreview, row.backgroundMotion, first)} />
+        <PartBackground
+          background={row.background}
+          align={row.backgroundAlign}
+          layers={row.backgroundLayers}
+          hue={row.backgroundHue}
+          stillLayers={!actions.motionPreview}
+          windowed={Boolean(row.backgroundFixed) && actions.motionPreview}
+          {...canvasBackground(actions.motionPreview, row.backgroundMotion, first)}
+        />
         <div className={rowInnerClass(row, "canvas")} style={rowInnerStyle(row, "canvas")}>
           {resizable && widthLimited && row.width === "full" && (
             <RowWidthHandles inset={24} value={contentMax} label={name} onWidth={setWidth} onReset={resetWidth} />
@@ -3807,7 +3840,13 @@ function Dialogs({
       key={`${target.kind}-${target.id}`}
       kind={kindOf(target)}
       layout={target.kind !== "block"}
-      start={dialog?.kind === "edit-block" && dialog.fresh && dialog.blockId === target.id ? "content" : undefined}
+      start={
+        dialog?.kind === "edit-block" && dialog.fresh && dialog.blockId === target.id
+          ? "content"
+          : dialog?.kind === "edit-row" && dialog.fresh && !dialog.columnId && dialog.rowId === target.id
+            ? "design"
+            : undefined
+      }
       dots={dotsOf(target)}
       content={
         <>
@@ -4488,9 +4527,12 @@ function Dialogs({
                     backdropBlur={row.backdropBlur}
                     onBackdropBlur={(backdropBlur) => onRows((current) => patchRow(current, row.id, { backdropBlur }))}
                     fixed={row.backgroundFixed}
-                    onFixed={(backgroundFixed) => onRows((current) => patchRow(current, row.id, { backgroundFixed: backgroundFixed || undefined }))}
+                    // Ticked with a picture or video, a row with no height becomes a window as tall as the screen (D951).
+                    onFixed={(on) => onRows((current) => patchRow(current, row.id, fixedPatch(current.find((r) => r.id === row.id) ?? row, on)))}
                     align={row.backgroundAlign}
                     onAlign={(backgroundAlign) => onRows((current) => patchRow(current, row.id, { backgroundAlign }))}
+                    steady={row.backgroundSteady}
+                    onSteady={(on) => onRows((current) => patchRow(current, row.id, { backgroundSteady: on || undefined }))}
                     target="row"
                     motion={row.backgroundMotion}
                     onMotion={(backgroundMotion) => onRows((current) => patchRow(current, row.id, { backgroundMotion }))}

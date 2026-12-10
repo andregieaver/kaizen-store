@@ -35,6 +35,7 @@ import { SizeMark, inheritedClass, useSizeEdit } from "./responsive-edit";
 import { byName, categoryTree, type Term } from "@/lib/taxonomy";
 import type { GridStore } from "@/server/content-grid";
 import { ButtonLookFields, CarouselFields, Check, Choices, ColorField, TileFieldsPicker, OptionalColor, TextAlignFields } from "./block-fields";
+import { FixedBackgroundFields } from "./fixed-background-fields";
 import { ImageUploadButton, type Upload } from "./image-upload";
 import { VideoUploadButton, type StartVideo } from "./video-upload";
 import type { GridContext } from "./page-builder";
@@ -376,6 +377,8 @@ export function BackgroundFields({
   onFixed,
   align,
   onAlign,
+  steady,
+  onSteady,
   still = false,
 }: {
   /** The layers over the background and the hue of the whole (D534), and what changing them does; left out, neither is offered. */
@@ -393,6 +396,9 @@ export function BackgroundFields({
   /** Rows alone can fix a picture, video or gradient to the screen (D184); given, the choice is offered. */
   fixed?: boolean;
   onFixed?: (fixed: boolean) => void;
+  /** A fixed picture or video kept steady on phones (D951). */
+  steady?: boolean;
+  onSteady?: (steady: boolean) => void;
   value: RowBackground | undefined;
   upload: Upload | null;
   /** Given for rows, which alone take a video; null where uploads are not set up. */
@@ -410,8 +416,8 @@ export function BackgroundFields({
   /** A background that does not move (the phone menu's): no effects are offered. */
   still?: boolean;
 }) {
-  // A picture or video chosen as the kind waits for its upload before it is kept.
-  const [kind, setKind] = useState<"none" | RowBackground["type"]>(value?.type ?? "none");
+  // A picture or video chosen as the kind waits for its upload before it is kept; a fixed row with none (a Window, D951) waits for a picture.
+  const [kind, setKind] = useState<"none" | RowBackground["type"]>(value?.type ?? (fixed ? "image" : "none"));
   const choose = (next: typeof kind) => {
     setKind(next);
     // The new kind is made from its own settings only, so nothing of the old one stays on it (D128).
@@ -560,27 +566,7 @@ export function BackgroundFields({
           <GradientFields value={value} onChange={onChange} />
         </div>
       )}
-      {onFixed && backgroundMoves(value) && (
-        <Check
-          label={bw.fixed}
-          hint={bw.fixedHint}
-          checked={Boolean(fixed)}
-          onChange={onFixed}
-        />
-      )}
-      {onAlign && fixed && (value?.type === "image" || value?.type === "video") && (
-        <Choices
-          legend={bw.position}
-          hint={bw.positionHint}
-          options={[
-            { value: "top", label: bw.top },
-            { value: "middle", label: bw.middle },
-            { value: "bottom", label: bw.bottom },
-          ]}
-          value={align ?? "middle"}
-          onChange={(next) => onAlign(next === "middle" ? undefined : next)}
-        />
-      )}
+      {onFixed && <FixedBackgroundFields value={value} fixed={fixed} onFixed={onFixed} align={align} onAlign={onAlign} steady={steady} onSteady={onSteady} />}
       {/* A picture, video or gradient can move; a colour cannot. */}
       {backgroundMoves(value) && !fixed && !still && <BackgroundMotionFields target={target} value={motion} onChange={onMotion} />}
       {backdrop && <LayerFields layers={backdrop.layers} hue={backdrop.hue} upload={upload} onLayers={backdrop.onLayers} />}

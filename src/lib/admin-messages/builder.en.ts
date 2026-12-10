@@ -270,6 +270,9 @@ export const builderEn = {
     column: "Column",
     columnHint:
       "Drag a column into a row, in among its columns, or under them on a line of its own. The columns of the line then share its width evenly again. Pressed, it is added beside the column you last pointed at.",
+    readyRows: "Ready-made rows",
+    window: "Window",
+    windowHint: "A picture that stays still while the page scrolls over it, filling the screen. Add it, then choose its picture.",
   },
   /** `SAVED_KIND_LABELS`. */
   savedKinds: {
@@ -595,7 +598,10 @@ export const builderEn = {
     blurHint: "Softens a busy background behind text.",
     fixed: "Fixed background",
     fixedHint:
-      "The background stays where it is on the screen while the page scrolls, and the row's content moves over it. The row is a window onto it: give it a height as a share of the screen's. A fixed background does not move with effects.",
+      "The background stays where it is on the screen while the page scrolls, and the row's content moves over it: the row is a window onto it. A picture or video makes a row without a height of its own fill the screen (Layout changes it). A fixed background does not move with effects.",
+    steady: "Steady on phones",
+    steadyHint:
+      "The picture is sized to the screen at its tallest, so it does not jump when a phone's address bar slides away. Its bottom edge may sit under the bar while the bar shows.",
     position: "Background position",
     positionHint: "which part of the picture shows where it is cut to fit the screen",
     top: "Top",

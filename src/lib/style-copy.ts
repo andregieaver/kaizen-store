@@ -26,7 +26,7 @@ const BACKGROUND_KEYS = ["background", "backgroundMotion", "backgroundLayers", "
 
 /** Each kind's own design settings, beside every part's. A component not named here has every part's only. */
 const KIND_KEYS: Record<string, readonly string[]> = {
-  row: ["sectionStyle", ...BACKGROUND_KEYS, "backgroundFixed", "backgroundAlign"],
+  row: ["sectionStyle", ...BACKGROUND_KEYS, "backgroundFixed", "backgroundAlign", "backgroundSteady"],
   column: [...BACKGROUND_KEYS],
   "block:button": ["variant", "size", "shape", "fullWidth", "align", "fill", "hover"],
   "block:dualButton": ["size", "shape", "gap", "align", "hover"],

@@ -2236,6 +2236,11 @@ export type PageRow = PartBase & {
   backgroundFixed?: boolean;
   /** Which part of a picture or video background shows where it is cut to fit (D184): its top, middle (the default) or bottom. */
   backgroundAlign?: BackgroundAlign;
+  /**
+   * A fixed picture or video is as tall as the screen at its tallest (`100lvh`), not as the screen is now, so it stays put when a
+   * phone's address bar slides away instead of growing and cutting again (D951). Off unless set; read only while the background is fixed.
+   */
+  backgroundSteady?: boolean;
   /** At least as tall as the screen. */
   fullHeight?: boolean;
   /**
@@ -4234,6 +4239,7 @@ export const pageRowSchema = z.preprocess(upgradeRow, z
     height: rowHeightVh.optional(),
     backgroundFixed: z.boolean().optional(),
     backgroundAlign: z.enum(BACKGROUND_ALIGNS).optional(),
+    backgroundSteady: z.boolean().optional(),
     fullHeight: z.boolean().optional(),
     stack: z.boolean().optional(),
     reverse: z.boolean().optional(),

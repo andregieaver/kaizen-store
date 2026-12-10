@@ -294,6 +294,9 @@ export const builderNb: BuilderMessages = {
     column: "Kolonne",
     columnHint:
       "Dra en kolonne inn i en rad, blant kolonnene, eller under dem på en egen linje. Kolonnene på linjen deler da bredden likt igjen. Trykker du på den, legges den til ved siden av kolonnen du sist pekte på.",
+    readyRows: "Ferdige rader",
+    window: "Vindu",
+    windowHint: "Et bilde som står stille mens siden rulles over det, og fyller skjermen. Legg det til, og velg så bildet.",
   },
   savedKinds: {
     row: { one: "Rad", many: "Rader" },
@@ -604,7 +607,10 @@ export const builderNb: BuilderMessages = {
     blurHint: "Demper en urolig bakgrunn bak tekst.",
     fixed: "Fast bakgrunn",
     fixedHint:
-      "Bakgrunnen står stille på skjermen mens siden rulles, og innholdet i raden beveger seg over den. Raden er et vindu mot den: gi den en høyde som en andel av skjermens. En fast bakgrunn beveger seg ikke med effekter.",
+      "Bakgrunnen står stille på skjermen mens siden rulles, og innholdet i raden beveger seg over den: raden er et vindu mot den. Et bilde eller en video får en rad uten egen høyde til å fylle skjermen (endres under Oppsett). En fast bakgrunn beveger seg ikke med effekter.",
+    steady: "Stødig på telefoner",
+    steadyHint:
+      "Bildet får skjermens største høyde, så det ikke hopper når adressefeltet på en telefon glir bort. Den nederste kanten kan ligge under feltet mens det vises.",
     position: "Bakgrunnens plassering",
     positionHint: "hvilken del av bildet som vises der det beskjæres for å passe skjermen",
     top: "Topp",

@@ -183,16 +183,29 @@ export function blockBox(block: PageBlock, mode: PartsMode): Box {
   };
 }
 
-/** A blurred picture or video reaches past the edges by twice its blur, cut off there, so its soft rim does not show. */
-const blurredMedia = (blur: number): CSSProperties | undefined =>
+/**
+ * A blurred picture or video reaches past the edges by twice its blur, cut off there, so its soft rim does not show. A steady fixed one
+ * (D951) reaches past the screen at its tallest.
+ */
+const blurredMedia = (blur: number, steady = false): CSSProperties | undefined =>
   blur
-    ? { inset: -2 * blur, width: `calc(100% + ${4 * blur}px)`, height: `calc(100% + ${4 * blur}px)`, filter: `blur(${blur}px)` }
+    ? { inset: -2 * blur, width: `calc(100% + ${4 * blur}px)`, height: `calc(${steady ? "100lvh" : "100%"} + ${4 * blur}px)`, filter: `blur(${blur}px)` }
     : undefined;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 /** A fixed background (D184): its frame clips the layer that stays on the screen, so only the row's window of it shows. */
 const FIXED_FRAME = "[clip-path:inset(0)]";
 const BACKGROUND_FRAME = "absolute inset-0 -z-10 overflow-hidden [border-radius:inherit]";
+/**
+ * A steady fixed picture or video (D951): as tall as the screen at its tallest (`100lvh`, `100vh` where the browser has no `lvh`, which
+ * phones also measure with the address bar away), from the screen's top, so a phone's address bar sliding away neither grows nor cuts it.
+ */
+const STEADY_SIZE = "inset-x-0 top-0 w-full h-screen supports-[height:100lvh]:h-lvh";
+/**
+ * The builder's canvas draws a fixed background's window (D951, `useCanvasMotion()` places it): a layer over what of the page is in view,
+ * filling its row until it is placed. Never on the site.
+ */
+const CANVAS_WINDOW = { "data-canvas-window": "", className: "absolute inset-0" } as const;
 
 /** A focal point's place, in whole percent held inside the part; the centre when it is not a number. */
 const focusAt = (n: number | undefined) => (Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n as number))) : 50);
@@ -226,17 +239,21 @@ export function GradientLayer({
   firstRow,
   preview,
   fixed = false,
+  windowed = false,
 }: {
   gradient: GradientBackground;
   motion?: BackgroundMotion;
   firstRow?: boolean;
   preview?: boolean;
   fixed?: boolean;
+  /** The builder canvas's window onto a fixed one (D951): a layer the canvas places over what of the page is in view. */
+  windowed?: boolean;
 }) {
   const vars = gradientVars(gradient);
   if (!vars) return null;
   // A fixed background (D184) stays still on the screen, so it does not move with the scroll; its colours still flow.
-  const fx = backgroundFx(fixed ? undefined : motion, { firstRow, preview });
+  const pinned = fixed || windowed;
+  const fx = backgroundFx(pinned ? undefined : motion, { firstRow, preview });
   return (
     <>
       <div
@@ -249,11 +266,17 @@ export function GradientLayer({
         style={{
           ...vars,
           ...(gradient.opacity !== undefined && gradient.opacity < 100 && { opacity: gradient.opacity / 100 }),
-          ...(fixed && { containerType: "normal" }),
+          ...(pinned && { containerType: "normal" }),
         }}
       >
         {/* A fixed layer's box is the screen, so the frame's clip does not hold its wider gradient in the page's width: it clips itself (PSI 2026-10-30, the page panned sideways on phones). */}
-        <div data-fx-layer="" {...fx.attrs} className={fixed ? "fixed inset-0 overflow-hidden" : undefined} style={{ ...fx.style, ...(fixed && { containerType: "size" }) }}>
+        <div
+          data-fx-layer=""
+          {...fx.attrs}
+          {...(windowed && { "data-canvas-window": "" })}
+          className={fixed ? "fixed inset-0 overflow-hidden" : windowed ? "absolute inset-0 overflow-hidden" : undefined}
+          style={{ ...fx.style, ...(pinned && { containerType: "size" }) }}
+        >
           <div data-fx-grad={gradient.style}>
             {gradient.style === "aurora" && (
               <>
@@ -347,6 +370,10 @@ type BackgroundProps = {
   align?: "top" | "middle" | "bottom";
   /** The picture, video or gradient stays where it is on the screen while the page scrolls, and what is over it moves (D184). */
   fixed?: boolean;
+  /** A fixed picture or video is as tall as the screen at its tallest, so a phone's address bar does not move it (D951). */
+  steady?: boolean;
+  /** The builder's canvas: a fixed background drawn as a window it places over what of the page is in view (D951), never fixed. */
+  windowed?: boolean;
 };
 
 /**
@@ -385,16 +412,17 @@ export function PartBackground({
  * the builder's canvas. `eager`: it may be on the first screen (a page's or a header's first row, never a footer's), so its
  * picture is loaded at once and before the others; any other is loaded only as it comes near.
  */
-function BaseBackground({ background, motion, firstRow, preview, fixed = false, align = "middle", eager = false }: BackgroundProps) {
-  if (background?.type === "gradient") return <GradientLayer gradient={background} motion={motion} firstRow={firstRow} preview={preview} fixed={fixed} />;
+function BaseBackground({ background, motion, firstRow, preview, fixed = false, steady = false, windowed = false, align = "middle", eager = false }: BackgroundProps) {
+  if (background?.type === "gradient") return <GradientLayer gradient={background} motion={motion} firstRow={firstRow} preview={preview} fixed={fixed} windowed={windowed} />;
   if (background?.type !== "image" && background?.type !== "video") return null;
-  // A fixed one is not moved by the scroll or by effects: a layer that moves would hold it in the row.
-  const fx = backgroundFx(fixed ? undefined : motion, { firstRow, preview });
+  // A fixed one is not moved by the scroll or by effects: a layer that moves would hold it in the row. Nor is the canvas's window onto one.
+  const fx = backgroundFx(fixed || windowed ? undefined : motion, { firstRow, preview });
   const layered = Object.keys(fx.attrs).length > 0;
   const blur = background.blur ?? 0;
+  const steadily = fixed && steady;
   // Written out whole so Tailwind finds each class.
   const anchor = align === "top" ? "object-top" : align === "bottom" ? "object-bottom" : "";
-  const media = cx(fixed ? "fixed object-cover" : "absolute object-cover", anchor, blur ? "max-w-none" : "inset-0 size-full");
+  const media = cx(fixed ? "fixed object-cover" : "absolute object-cover", anchor, blur ? "max-w-none" : steadily ? STEADY_SIZE : "inset-0 size-full");
   const still = background.type === "image" ? background.image : background.poster;
   // A phone gets the library's small copy where there is one, a blurred picture only that (`backgroundSources()`).
   const sources = background.type === "image" ? backgroundSources(background.image, blur) : still ? { src: still.url } : null;
@@ -411,7 +439,7 @@ function BaseBackground({ background, motion, firstRow, preview, fixed = false, 
       fetchPriority={eager ? "high" : undefined}
       decoding="async"
       className={media}
-      style={blurredMedia(blur)}
+      style={blurredMedia(blur, steadily)}
     />
   );
   return (
@@ -421,6 +449,8 @@ function BaseBackground({ background, motion, firstRow, preview, fixed = false, 
           <div data-fx-layer="" {...fx.attrs} style={fx.style}>
             {picture}
           </div>
+        ) : windowed ? (
+          picture && <div {...CANVAS_WINDOW}>{picture}</div>
         ) : (
           picture
         )}
@@ -430,9 +460,10 @@ function BaseBackground({ background, motion, firstRow, preview, fixed = false, 
           src={background.video.url}
           poster={background.poster?.url}
           className={media}
-          style={blurredMedia(blur)}
+          style={blurredMedia(blur, steadily)}
           layer={layered ? fx : undefined}
           clipped={fixed}
+          canvasWindow={windowed ? CANVAS_WINDOW : undefined}
         />
       )}
       {background.overlay && (
