@@ -9,7 +9,7 @@ import { PAGE_JOB_DAYS, PAGE_JOB_TRIES, type PageJobKind } from "@/lib/page-jobs
 import type { PageContent, PageRow, PageType } from "@/lib/page-content";
 import { isLegalRole } from "@/lib/legal-roles";
 import type { AnyMenuEntry, AnyMenuLink, BusinessDetails, StoreNavigation } from "@/lib/navigation";
-import { menuInput, parseBusinessDetails, parseNavigation, platformMenuInput } from "@/lib/navigation-schema";
+import { menuInput, parseBusinessDetails, platformMenuInput } from "@/lib/navigation-schema";
 import { isSpecialRole, type SpecialRole } from "@/lib/platform-roles";
 import { storeDomain } from "@/lib/paths";
 import { can, type PermissionHolder } from "@/lib/permissions";
@@ -69,7 +69,7 @@ import { tagsAfterPublish } from "./page-refresh";
 import { memberCan } from "./permissions";
 import { PLATFORM_NAVIGATION_TAG, getPlatformSiteCss, getPlatformTheme, savePlatformNavigation } from "./platform-navigation";
 import { setPlatformPageRole } from "./platform-roles";
-import { storeSlugOf, storeTag, type Store } from "./stores";
+import { readNavigation, storeSlugOf, storeTag, type Store } from "./stores";
 import { chooseSiteLayout } from "./site-layouts";
 import { themeLayersFor } from "./theme-elements";
 import { aiFor } from "./ai";
@@ -912,7 +912,8 @@ async function headerFooterChange(ctx: SiteToolContext, args: SetHeaderFooterArg
         select navigation, header_menu_id, footer_menu_id, header_id is not null or footer_id is not null as custom, business
         from commerce.platform_settings
       `);
-  const navigation = parseNavigation(row?.navigation);
+  // With the phone bar's menu (D949), so saving the header and footer keeps it.
+  const navigation = readNavigation(row?.navigation);
   const words: HeaderFooterChange["words"] = {};
   const menuId = async (ref: string | null | undefined, now: unknown, place: "header" | "footer") => {
     if (ref === undefined) return now ? String(now) : null;

@@ -5,7 +5,7 @@ import { closeDb, db } from "@/db/client";
 import { localizationOf } from "@/lib/localization";
 import { toMarket } from "@/lib/markets";
 import { EMPTY_NAVIGATION } from "@/lib/navigation";
-import { parseMenuItems, parseNavigation } from "@/lib/navigation-schema";
+import { parseMenuItems } from "@/lib/navigation-schema";
 import { parseStoreSeo } from "@/lib/seo-schema";
 
 import type { Membership } from "./auth";
@@ -14,6 +14,7 @@ vi.mock("server-only", () => ({}));
 
 const { listMenuProducts, saveNavigation } = await import("./navigation");
 const { deleteMenu, menuUses, saveStoreMenu } = await import("./menus");
+const { readNavigation, withBarIcons } = await import("./stores");
 
 type Row = Record<string, unknown>;
 
@@ -68,12 +69,12 @@ const stored = async () => {
   const [row] = await db().execute<Row>(sql`
     select navigation, header_menu_id, footer_menu_id from commerce.stores where id = ${member.store.id}::uuid
   `);
-  return { ...parseNavigation(row.navigation), headerMenuId: row.header_menu_id, footerMenuId: row.footer_menu_id };
+  return { ...readNavigation(row.navigation), headerMenuId: row.header_menu_id, footerMenuId: row.footer_menu_id };
 };
 
 const storedMenu = async (id: string) => {
   const [row] = await db().execute<Row>(sql`select name, items from commerce.menus where id = ${id}::uuid`);
-  return row && { name: String(row.name), items: parseMenuItems(row.items) };
+  return row && { name: String(row.name), items: withBarIcons(row.items, parseMenuItems) };
 };
 
 describe("a store's menus (D85)", () => {
@@ -167,6 +168,20 @@ describe("a store's menus (D85)", () => {
     expect((await stored()).bottomMenuId).toBe(bar);
     expect(await saveNavigation(member, { logo, headerMenuId, footerMenuId, bottomMenuId: null })).toEqual({ ok: true });
     expect((await stored()).bottomMenuId).toBeNull();
+    // A top link's icon in the bar is kept as the menu is saved and read; one the bar does not have is refused.
+    const items = [
+      { label: { nb: "Hjem" }, link: { kind: "home" }, depth: 0, icon: "star" },
+      { label: { nb: "Blogg" }, link: { kind: "blog" }, depth: 1, icon: "book" },
+    ];
+    const saved = await saveStoreMenu(member, null, { name: `Bar ${run}`, items });
+    expect(saved.ok).toBe(true);
+    const id = saved.ok ? saved.id : "";
+    expect((await storedMenu(id)).items.map((item) => item.icon)).toEqual(["star", undefined]);
+    expect(await saveStoreMenu(member, id, { name: `Bar ${run}`, items: [{ ...items[0], icon: "rocket" }] })).toEqual({
+      ok: false,
+      problems: ["Choose one of the bar's icons."],
+    });
+    await deleteMenu(member.account.id, member.store.id, id);
   });
 
   it("refuses links to missing products, custom links without text, unsafe addresses and another store's menu", async () => {

@@ -17,8 +17,8 @@ type Navigation = {
   /** The menus the standard header (and the phone's menu) and footer show (D85). */
   headerMenuId: string | null;
   footerMenuId: string | null;
-  /** The menu the phone's bottom bar shows (D949), or the standard bar. */
-  bottomMenuId: string | null;
+  /** The menu the phone's bottom bar shows (D949); null or absent for the standard bar. */
+  bottomMenuId?: string | null;
 };
 type Save = (
   input: Navigation & { business?: BusinessDetails },
@@ -72,7 +72,7 @@ export function NavigationEditor({
   const [logoDark, setLogoDark] = useState<Logo | null>(initial.logoDark);
   const [favicon, setFavicon] = useState<Favicon | null>(initial.favicon);
   const [details, setDetails] = useState<BusinessDetails | undefined>(business);
-  const [standard, setStandard] = useState({ headerMenuId: initial.headerMenuId, footerMenuId: initial.footerMenuId, bottomMenuId: initial.bottomMenuId });
+  const [standard, setStandard] = useState({ headerMenuId: initial.headerMenuId, footerMenuId: initial.footerMenuId, bottomMenuId: initial.bottomMenuId ?? null });
   const [dirty, setDirty] = useState(false);
   const [result, setResult] = useState<{ ok: true } | { ok: false; problems: string[] } | null>(null);
   const [saving, startSaving] = useTransition();

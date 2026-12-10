@@ -12,6 +12,7 @@ import { compareLooks, compareVersions, type LookArea, type PageDifference } fro
 import { audit, type Membership } from "./auth";
 import { log } from "./log";
 import { listStoreMenus, saveStoreMenu } from "./menus";
+import { BAR_ICON_PROBLEM, withSentBarIcons } from "./stores";
 import { savePage } from "./pages";
 import { pageRulesProblem } from "./page-rules";
 import { memberCan } from "./permissions";
@@ -216,8 +217,11 @@ export async function stageMenu(member: Membership, menuId: string, input: unkno
   }
   const parsed = menuInput.safeParse(input);
   if (!parsed.success) return { ok: false, problems: [...new Set(parsed.error.issues.map((i) => i.message))] };
+  // With the top links' icons in the phone's bar (D949), which the shared schema does not read.
+  const items = withSentBarIcons(parsed.data.items, input);
+  if (!items) return { ok: false, problems: [BAR_ICON_PROBLEM] };
   await db().execute(sql`
-    update commerce.site_stagings set menus = menus || jsonb_build_object(${menuId}::text, ${JSON.stringify(parsed.data)}::jsonb)
+    update commerce.site_stagings set menus = menus || jsonb_build_object(${menuId}::text, ${JSON.stringify({ ...parsed.data, items })}::jsonb)
     where id = ${staging.id}::uuid
   `);
   return { ok: true };

@@ -1,5 +1,3 @@
-import type { BarIcon } from "@/lib/navigation";
-
 /** The storefront's few icons, drawn inline so they cost no request. */
 const PATHS = {
   bag: "M6 8h12l-1 12H7L6 8zm3 0V6a3 3 0 016 0v2",
@@ -31,7 +29,6 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-
 export function Icon({ name, className = "size-6" }: { name: IconName; className?: string }) {
   return (
     <svg
@@ -45,33 +42,6 @@ export function Icon({ name, className = "size-6" }: { name: IconName; className
       strokeLinejoin="round"
     >
       <path d={PATHS[name]} />
-    </svg>
-  );
-}
-
-/**
- * The icons a link in the phone's bottom bar can show (D949, `BAR_ICONS`), drawn as `Icon` draws them: those `Icon` has, and these. The bar
- * draws them on the server and the menu editor in the admin; no shopper's client part uses `BarIconView`.
- */
-const BAR_MORE = {
-  page: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
-  tag: "M3 12V4h8l10 10-8 8L3 12zM7.5 7.5h.01",
-  star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
-  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
-  book: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zm0 0v16M8 7h7",
-  calendar: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4",
-  mail: "M3 6h18v12H3zm0 0l9 7 9-7",
-  info: "M12 21a9 9 0 100-18 9 9 0 000 18zm0-10v6m0-9h.01",
-  play: "M12 21a9 9 0 100-18 9 9 0 000 18zM10 8.5v7l6-3.5z",
-  signIn: "M14 4h5v16h-5M10 8l4 4-4 4m4-4H3",
-} as const;
-
-const BAR_PATHS: Record<BarIcon, string> = { ...BAR_MORE, home: PATHS.home, grid: PATHS.grid, bag: PATHS.bag, chat: PATHS.chat, user: PATHS.user, heart: PATHS.heart, search: PATHS.search, globe: PATHS.globe };
-
-export function BarIconView({ name, className = "size-6" }: { name: BarIcon; className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d={BAR_PATHS[name]} />
     </svg>
   );
 }
