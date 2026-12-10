@@ -16,6 +16,7 @@ import {
   addressDecision,
   addressSegment,
   afterMarket,
+  appAddressOf,
   forgetStoreAddresses,
   languageAtDoor,
   marketAtDoor,
@@ -218,6 +219,28 @@ describe("the parts after the market, on any shape of address", () => {
   });
 });
 
+describe("the store's own app's paths (D922)", () => {
+  const apps = [{ origin: "https://app.example.com", paths: ["/sign-up", "/sign-in"] }];
+
+  it("sends an app's path to the app, with its query", () => {
+    expect(appAddressOf(apps, "/sign-up", "?plan=plus", multi)).toBe("https://app.example.com/sign-up?plan=plus");
+    expect(appAddressOf(apps, "/sign-in/reset", "", multi)).toBe("https://app.example.com/sign-in/reset");
+  });
+
+  it("takes the market off an app's path, as a market's page links to it", () => {
+    expect(appAddressOf(apps, "/se/sign-up", "", multi)).toBe("https://app.example.com/sign-up");
+    expect(appAddressOf(apps, "/se-en/Sign-Up", "?a=1", multi)).toBe("https://app.example.com/Sign-Up?a=1");
+    expect(appAddressOf(apps, "/en/sign-up", "", single)).toBe("https://app.example.com/sign-up");
+  });
+
+  it("leaves the store's own pages, and a market alone, to the store", () => {
+    expect(appAddressOf(apps, "/se/plans", "", multi)).toBeNull();
+    expect(appAddressOf(apps, "/se", "", multi)).toBeNull();
+    expect(appAddressOf(apps, "/sign-upx", "", multi)).toBeNull();
+    expect(appAddressOf(apps, "/plans/sign-up", "", multi)).toBeNull();
+  });
+});
+
 describe("the proxy's store matcher", () => {
   const matched = (pathname: string): boolean => Boolean(match(STORE_MATCHER.source)(pathname));
 
@@ -376,6 +399,16 @@ describe("a store whose address opens its international market (D926 step 4)", (
     expect(addressDecision(own(["xi", "plans"]), life)).toEqual({ redirect: "/plans" });
     expect(addressDecision(own(["xi"]), life)).toEqual({ redirect: "/" });
     expect(addressDecision(own(["en", "plans"]), life)).toEqual({ redirect: "/no-en/plans" });
+  });
+
+  it("serves its other countries in its own country's language and currency, which are choices there (/xi-nb was a 404)", () => {
+    expect(addressDecision(own(["xi-nb"]), life)).toBeNull();
+    expect(addressDecision(own(["xi-nb", "plans"]), life)).toBeNull();
+    expect(addressDecision(own(["se-nb", "plans"]), life)).toBeNull();
+    expect(addressDecision(own(["xi-nok"]), life)).toBeNull();
+    expect(addressDecision(own(["xi-nb-nok", "plans"]), life)).toBeNull();
+    expect(addressDecision(own(["xi-fi", "plans"]), life)).toEqual({ rewrite: "/xi/xi-fi/plans" });
+    expect(afterMarket(["se-nb", "cart"], life)).toEqual({ market: "se-nb", rest: ["cart"] });
   });
 
   it("writes the international market's links without its code, and its countries' with theirs", () => {

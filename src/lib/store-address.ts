@@ -25,6 +25,8 @@ export type StoreAddress = {
   languages: string[];
   /** Currencies (lower case, three letters) a shopper may choose for it besides its own: `eur`. */
   currencies: string[];
+  /** The store's own country's currency, lower case (`nok`): a choice in its other countries (`/se-nok`), though not in its own. */
+  ownCurrency?: string;
   /** Languages and currencies the store keeps but does not offer now (D178): an old address with one is moved by the route, not read as a page. */
   keptLanguages: string[];
   keptCurrencies: string[];
@@ -107,6 +109,7 @@ export function storeAddressOf(store: {
     marketless: store.markets.length === 1,
     languages,
     currencies,
+    ownCurrency: ownCurrency.toLowerCase(),
     keptLanguages,
     keptCurrencies: unique(keptCurrencies),
     countries: unique([home, ...(store.keptMarkets ?? []).map((m) => m.code.toLowerCase()), ...store.allMarkets.map((m) => m.code.toLowerCase())]),
@@ -309,9 +312,23 @@ export type AddressDecision =
 function viewOf(address: StoreAddress, segment: string, country: string): "own" | "other" | null {
   if (!address.countries.includes(country)) return null;
   const tail = segment.slice(country.length + 1);
-  if (tail !== "" && shortChoiceOf(address, tail) === null) return null;
-  return country === address.home ? "own" : "other";
+  const home = country === address.home;
+  if (tail !== "" && shortChoiceOf(home ? address : elsewhere(address), tail) === null) return null;
+  return home ? "own" : "other";
 }
+
+/**
+ * The choices of the store's other countries, read from its own country's: those, and its own country's language and currency, which are
+ * no choice at home but are one elsewhere (`/se-nb`, `/xi-nok` for a store whose own country is Norway).
+ */
+const elsewhere = (address: StoreAddress): StoreAddress => {
+  const lang = address.owns?.[address.home];
+  return {
+    ...address,
+    languages: lang ? unique([...address.languages, lang]) : address.languages,
+    currencies: address.ownCurrency ? unique([...address.currencies, address.ownCurrency]) : address.currencies,
+  };
+};
 
 /**
  * Where a request for a store's page goes (D181), from the store's address shape, pure. For a store that sells in one country:
@@ -548,12 +565,23 @@ export const STORE_MATCHER = {
 
 /**
  * Where a request on the store's own domain goes when its path is one of the store's own app's (D922, `store_apps.app_paths`): the app's
- * address with the same path and query; else null.
+ * address with the same path and query. A path of the app's after a market (`/no/sign-up`: a page's root-relative link to `/sign-up`, as
+ * its market's page writes it, D181) goes there too, with the market taken off. Else null.
  */
-export function appAddressOf(apps: readonly { origin: string; paths: readonly string[] }[], pathname: string, search = ""): string | null {
-  const path = pathname.toLowerCase();
-  for (const app of apps) {
-    if (app.paths.some((p) => path === p || path.startsWith(`${p}/`))) return `${app.origin}${pathname}${search}`;
-  }
-  return null;
+export function appAddressOf(
+  apps: readonly { origin: string; paths: readonly string[] }[],
+  pathname: string,
+  search = "",
+  address?: StoreAddress | null,
+): string | null {
+  const to = (path: string) => {
+    const lower = path.toLowerCase();
+    const app = apps.find((a) => a.paths.some((p) => lower === p || lower.startsWith(`${p}/`)));
+    return app ? `${app.origin}${path}${search}` : null;
+  };
+  const whole = to(pathname);
+  if (whole) return whole;
+  const parts = pathname.split("/").filter(Boolean);
+  const { market, rest } = afterMarket(parts, address);
+  return market && rest.length > 0 && rest.length < parts.length ? to(`/${rest.join("/")}`) : null;
 }

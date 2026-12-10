@@ -30,7 +30,10 @@ the path, component or table you change, or list the rules with a search for lin
   rewrites them to the unchanged `[market]` routes and moves the long ones
   (308) both ways, and `marketPath()` makes them short from `store.address`,
   so never build a store link by hand, and use `marketHome()` where an
-  address cannot be empty.
+  address cannot be empty. A store in several countries reads another
+  country's view with its own country's choices and its own country's
+  language and currency, which are choices there (`/se-nb`, `/xi-nok` with
+  Norway its own country; `viewOf()`).
 
 ## Stores and their markets come from the database (`getStore()`, cached per store; `resolveShop()` for URL params)
 
