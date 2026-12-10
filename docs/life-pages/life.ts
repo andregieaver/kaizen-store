@@ -14,7 +14,7 @@ import path from "node:path";
 
 import { expect, it } from "vitest";
 
-import type { PageContent } from "../../src/lib/page-content";
+import { RESERVED_STORE_PAGE_SLUGS, pageSlugProblem, type PageContent } from "../../src/lib/page-content";
 import { findClaims } from "../../src/lib/claims";
 import { cleanTranslations, translationOf, translationProgress } from "../../src/lib/page-translation";
 import { SEAM } from "../site-pages/ink";
@@ -189,7 +189,8 @@ export function lifeChecks(name: string, make: () => Built, o: { same?: Partial<
     const page = make();
     const checked = checkPage(`life-${name}`, page);
     expect(checked.errors).toEqual([]);
-    expect(checked.slugProblem).toBeNull();
+    // A store's page: its address is checked against the store's reserved list (`/support` is free in a store, not on Kaizena Flow's site).
+    expect(pageSlugProblem(page.slug, RESERVED_STORE_PAGE_SLUGS)).toBeNull();
     expect(checked.blocking).toBe(0);
     expect(checked.claims).toEqual([]);
     expect(checked.seo[0]).toBeLessThan(60);

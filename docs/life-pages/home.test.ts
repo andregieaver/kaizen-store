@@ -222,7 +222,7 @@ const questions = (k: LifeKit) =>
         q: t("What does Plus add?"),
         a: [
           { text: t("Money, Training, Household and Analytics,"), bold: true },
-          { text: t(" your activity log, and Work, which shows your Kaizena Flow store. The plans page has the prices.") },
+          { text: t(" and your activity log. The plans page has the prices.") },
         ],
       },
       {
