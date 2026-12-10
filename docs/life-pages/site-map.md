@@ -107,6 +107,7 @@ cart appears only after choosing a paid plan, and "account" on this site means t
 | About | `/about` | Rewrite | Who makes it (the founder, the company, Oslo), why Kaizen, how it is built by people and AI, each AI agent named as AI, how to reach us. Touch: *a little better every day*, this week's improvements counted from the app's history. |
 | Support | `/support` | Rewrite | Getting started, changing or cancelling a plan bought here, deleting your account, how to reach us and when we answer. |
 | Blog | `/blog` | Design | The list drawn by the platform in the ink theme; the 23 articles get the design only. |
+| Page not found | `/page-not-found` (the store's 404 page) | Rewrite | Its button sent everyone to `/no`, the Norwegian store; now to `/`, which each market writes as its own front page, with four pages one step away (`page-not-found.test.ts`). |
 | Privacy, Terms, Accessibility, Deleting your account | `/privacy`, `/terms`, `/accessibility`, `/account-deletion` | Design only | Wording unchanged; a contents rail with numbered sections. *Deleting your account* gets a way in, from the footer and Support. |
 
 **Redirects** (Part 3, the store's redirects):
@@ -114,6 +115,11 @@ cart appears only after choosing a paid plan, and "account" on this site means t
 - `/use-cases/the-family` to `/families`; `/use-cases/the-biohacker` to `/training`; `/use-cases/the-community` to `/community`.
 - `/running-analyzer` to `/training`, until the Running Analyzer is sold. Its page is the site's most honest and stays as a draft for
   that day.
+
+**Also set in Part 3:**
+- The store's own search description in each language (`stores.seo`): without one, every page without its own says *online store
+  delivering in International*, the platform's words for a shop.
+- The 404 page's draft over its row (`9548c052-0385-4cbb-8365-47973065ad14`), which stays the store's *not found* page.
 
 **Taken off:**
 - The template's leftovers: `custom-header`, `custom-footer`, the A/B variant `ab-684cef43-b`, the subscription-box page.

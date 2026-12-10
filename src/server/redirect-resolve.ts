@@ -239,9 +239,9 @@ export async function storeRequestAnswer(
   if (!request) return null;
   const facts = await storeFactsOf(request.store);
   if (!facts) return null;
-  // A path of the store's own app (D922), asked on the store's own address: to the app, with its path and query.
+  // A path of the store's own app (D922), asked on the store's own address, with or without a market before it: to the app, with its path and query.
   if (page && hostStore && facts.apps.length > 0) {
-    const away = appAddressOf(facts.apps, pathname, search);
+    const away = appAddressOf(facts.apps, pathname, search, facts.address);
     if (away) return { away };
   }
   // A store with countries (D338) or languages (D313) on domains of their own: the domain asked decides the country or the language.

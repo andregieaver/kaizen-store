@@ -258,7 +258,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `to`, a path of the store only. *Choose plan* and adding to the cart mark the cart (`markCartForApp()`); `placeOrder()` copies the
   reference to every order and to the subscription, only while the app exists.
 - **The app's paths** on the store's own hosts go to the app's address with the same path and query, 307 (`appAddressOf()`, read from
-  `storeFactsOf()`); never `/`, `/api/…` or `/_next`.
+  `storeFactsOf()`); never `/`, `/api/…` or `/_next`. After a market (`/no/sign-up`, as a market's page writes a link to `/sign-up`) they
+  go there too, the market taken off.
 - **Tests:** `src/lib/access.test.ts`, `src/server/store-apps.int.test.ts` (access and purchases), the access operations in
   `admin-api.int.test.ts`, and every topic's payload in `webhook-topics.int.test.ts`.
 
