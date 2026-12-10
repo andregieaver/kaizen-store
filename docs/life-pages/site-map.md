@@ -226,10 +226,22 @@ that WCAG 2.4.5 asks for.
 - Applied in production on 10 December after the owner's yes: 22 published, 9 taken off, 7 redirects, the store switched. The
   store's cache tags (`tags.txt`) were then refreshed; every page answers 200 with its new heading, each old address lands on its
   new page, and the phone bar shows on phones.
+- The switch took *privacy-policy* and *terms-and-conditions* off while the store's privacy and terms roles still pointed at them,
+  so the checkout had no terms link for about 50 minutes (no orders then). The roles were moved to *privacy* and *terms* the same
+  morning, with an audit row each; `unpublishPage()` should refuse a page that holds a legal role (a suggested task).
+
+## The legal wording (`legal/`, `legal.test.ts`)
+
+- `legal/privacy.md`, `legal/terms.md` and `legal/accessibility.md` are the corrected wording, read against the app's and the
+  platform's code; `legal/evidence.md` holds the evidence and, under "For the owner to decide", every open question.
+- `legal.test.ts` turns each file into a page (the notice, the heading and a contents rail beside the sections) and tests it: no
+  checker errors, no prices, only known links, one notice and every `[[Check: …]]` counted.
+- Saved on 10 December as drafts over the live *privacy*, *terms* and *accessibility* rows, which stay published as they were. The
+  builder will not publish them while the notice or a Check is left: each Check shows in Saffron for the owner to settle.
 
 ## Was open for the owner
 
-1. **Legal wording** (design only, as decided):
+1. **Legal wording** (design only, as decided; drafted on 10 December, see above):
    - The privacy policy still names HeyGen, RevenueCat, the old site's trackers and a website chat, and not Kaizena Flow as the site's
      processor.
    - The terms have no seller, no right of withdrawal and no renewal terms.
