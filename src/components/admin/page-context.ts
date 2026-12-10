@@ -60,8 +60,11 @@ export type TextStylesContext = {
 
 export type PageSaveState =
   | { status: "saved"; page: EditablePage }
-  /** `code: "needs_confirmation"` (wave 1, 1e): publishing was held for blocking problems the owner has not acknowledged; `issues` lists them. */
-  | { status: "error"; problems: string[]; code?: "needs_confirmation" | "pay_page_block"; issues?: PageIssue[] };
+  /**
+   * `code: "needs_confirmation"` (wave 1, 1e): publishing was held for blocking problems the owner has not acknowledged; `issues` lists them.
+   * `code: "legal_page"` (D950): Unpublish was refused because the page is a legal page; `fix` is the admin screen where its place is changed.
+   */
+  | { status: "error"; problems: string[]; code?: "needs_confirmation" | "pay_page_block" | "legal_page"; issues?: PageIssue[]; fix?: string };
 
 /**
  * A page's schedule as the editor shows it (D341, D340): the waiting one with its time in words and its way back, a way back that waits

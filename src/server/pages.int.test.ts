@@ -188,7 +188,7 @@ describe("saving and publishing", () => {
   it("takes a page off the site and deletes it", async () => {
     const slug = `gone-${run}`;
     const id = await saved(await pages.savePage(admin, null, null, content(slug), { publish: true }));
-    expect(await pages.unpublishPage(admin, null, id)).toBe(true);
+    expect(await pages.unpublishPage(admin, null, id)).toEqual({ ok: true });
     expect(await pages.findPublishedPage(null, slug)).toBeNull();
     expect((await pages.getPageForEdit(null, id))?.state).toBe("draft");
 
@@ -287,7 +287,7 @@ describe("a store's pages (D53)", () => {
     expect(await pages.getPageForEdit(null, own)).toBeNull();
     expect(await pages.findPublishedPage(storeId, slug)).toMatchObject({ page: { id: own } });
     expect(await pages.findPublishedPage(null, slug)).toMatchObject({ page: { id: kaizen } });
-    expect(await pages.unpublishPage(admin, null, own)).toBe(false);
+    expect(await pages.unpublishPage(admin, null, own)).toMatchObject({ ok: false });
     expect(await pages.deletePage(admin, null, own)).toBe(false);
   });
 
@@ -579,7 +579,7 @@ describe("articles (D57)", () => {
     expect(await pages.findPublishedPage(null, slug)).toMatchObject({ page: { id: page } });
     expect((await pages.listPublishedPages(null)).map((p) => p.id)).not.toContain(id);
     expect((await pages.listPublishedPages(null, "article")).map((p) => p.id)).toContain(id);
-    expect(await pages.unpublishPage(admin, null, id)).toBe(false);
+    expect(await pages.unpublishPage(admin, null, id)).toMatchObject({ ok: false });
 
     // Published again under a new address: the first date stays, the old address redirects.
     const first = (await pages.findPublishedPage(null, slug, "article")) as { page: { firstPublishedAt: string } };

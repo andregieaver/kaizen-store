@@ -11,7 +11,7 @@ vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTa
 vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} }), headers: async () => new Headers() }));
 
-const { savePage, getPageForEdit } = await import("./pages");
+const { savePage, getPageForEdit, setPageRole } = await import("./pages");
 const { runSchedules, scheduleOf, schedulePage, scheduleStates } = await import("./page-schedules");
 const { scheduleTheme, themeScheduleOf, cancelThemeSchedule } = await import("./theme-schedules");
 const { switchToInstall } = await import("./theme-installs");
@@ -99,6 +99,20 @@ describe("a page published at a time and put back at another", () => {
     expect((await published(fx, id)).live).toBe("Pop-up");
     await runSchedules(new Date(at.getTime() + HOUR + 60_000));
     expect(await published(fx, id)).toMatchObject({ live: null, state: "draft" });
+  });
+
+  it("leaves a page that became a legal page on the site: the way back fails and says why (D950)", async () => {
+    const { account } = await ownerOf(fx);
+    const id = await saved(fx, content("terms-later", "Terms"), false);
+    const at = new Date(Date.now() + 6 * HOUR);
+    await schedulePage(account, fx.storeId, id, "page", at, [], new Date(at.getTime() + HOUR));
+    await runSchedules(new Date(at.getTime() + 60_000));
+    // Chosen as the store's terms of sale while it is live.
+    expect(await setPageRole(account, fx.storeId, "terms", id)).toEqual({ ok: true });
+    await runSchedules(new Date(at.getTime() + HOUR + 60_000));
+    expect((await published(fx, id)).live).toBe("Terms");
+    expect((await scheduleOf(fx.storeId, id)).lastFailure).toMatchObject({ leg: "revert", problem: expect.stringMatching(/legal pages\. This page is your terms of sale\./) });
+    await setPageRole(account, fx.storeId, "terms", null);
   });
 
   it("never undoes a person's later publish: the way back fails and says why", async () => {

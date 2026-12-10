@@ -1670,7 +1670,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   side by side with lists opening below on hover or focus, a column, or the
   phone's drawer). A list or mega menu (`data-menu-panel`) opens 0.1 s after the pointer or focus reaches its link and stays 0.3 s
   after it leaves (`globals.css`), so a slanting way to it holds and the one opening lies over one closing; a pressed link shuts it
-  at once (`MenuCloser`). Its words start at the left whatever the menu block's alignment, and a list is as wide as its longest
+  at once (`MenuCloser`). It opens on plain `:hover` in `globals.css`, never Tailwind's `hover:`, which holds only under `(hover: hover)`:
+  a touch-screen laptop or a tablet with a trackpad may count touch as its main input, and its pointer then opened nothing
+  (`e2e/menus.spec.ts`). Its words start at the left whatever the menu block's alignment, and a list is as wide as its longest
   link, up to 20rem. A top link can be a mega menu (D87, `MenuEntry.mega`:
   columns and centring; the links right under it take a picture,
   `MenuEntry.image`), drawn side by side across the header's width. `clone_store()` copies menus and `clone_page_content()`

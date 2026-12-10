@@ -178,6 +178,12 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `checkout_terms` piece (and `CheckoutPayment` when the page has none); the pay press calls `recordTermsAcceptance()` before
   Stripe's `confirm`, writing `order_terms` and the immutable `legal_snapshots` (never columns on `orders`; copied orders refuse).
   A new legal kind is a role, a starter in each language with its `REQUIRED_TOPICS`, and an entry in `LEGAL_REVIEW_MANIFEST`.
+  A page that holds a legal role stays on the site (D950): `unpublishPage()` refuses it (`code: "legal_page"`, `unpublishRefusal()`)
+  with the role's `LEGAL_ROLE_COPY` name and the way out (another page, or None, in Legal pages), in every path: the page editor's
+  bar (`HeldNotice`, a button to Legal pages), the sandbox's and the platform's actions, the AI manager's `unpublish_page` (refused in
+  preflight, before the owner's yes) and a scheduled way back (`legal_page`). The other roles (D112) let their page go and keep it,
+  their standard page showing meanwhile. Kaizena Flow's own terms, privacy notice and data processing agreement
+  (`PLATFORM_LEGAL_SLUGS`), and the house store's copies while kaizenaflow.com is served from it, are refused the same way.
   Where no payment page follows (an order on terms, gift cards that pay it all, a booking paid wholly at the venue, D379) the cart
   shows the sentence and records it through `startCheckout()`'s `recordTerms` before the order is confirmed; a subscription's
   renewal reads its first order's record (`termsForOrder()`), and the order confirmation links each accepted text

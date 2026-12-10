@@ -23,13 +23,14 @@ import { PLATFORM_PAGE_LOCALES } from "@/lib/platform-lang";
 import { cleanTranslations, pageLanguages, type PageLanguage } from "@/lib/page-translation";
 import { ROLE_COPY, type PageRole } from "@/lib/page-roles";
 import { isLegalRole, LEGAL_ROLE_COPY, type LegalRole } from "@/lib/legal-roles";
+import type { PlatformLegalKind } from "@/lib/platform-legal-slugs";
 import { issueCounts, pageIssues, blockingIssues, refusedIssues, themeSetsOf, unacknowledged, type PageIssue } from "@/lib/page-a11y";
 import { reservedChoiceSlugs } from "@/lib/store-address";
 import { parseStoreTheme } from "@/lib/theme-schema";
 import { textStylesCss } from "@/lib/text-styles";
 
 import { audit, type Account } from "./auth";
-import { col, typedRow, typedRows } from "./typed-rows";
+import { col, typedRow, typedRows, type Executor } from "./typed-rows";
 import { auditChange } from "./audit";
 import { findFont, installFonts } from "./fonts";
 import { GlobalsRefused, globalsIn, lockSavedParts, spreadGlobals } from "./global-parts";
@@ -663,15 +664,109 @@ function globalEditsOf(input: unknown): string[] {
   return [...new Set(edits.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))].slice(0, 200);
 }
 
-/** Takes a page off the site; its draft stays, and so do its redirects. */
-export async function unpublishPage(account: Account, owner: PageOwner, id: string, type: PageType = "page"): Promise<boolean> {
-  const rows = await db().execute<Row>(sql`
-    update commerce.pages set published = null, published_at = null, updated_at = now(), updated_by = ${account.id}::uuid
-    where id = ${id}::uuid and ${ownedBy(owner, type)} and published_at is not null
-    returning slug
-  `);
-  if (rows.length > 0) await audit(account.id, owner, `${auditPrefix(owner)}.${type}_unpublished`, { page: id, slug: rows[0].slug }, { target: { type: type === "article" ? "article" : "page", id } });
-  return rows.length > 0;
+/**
+ * Where a refused page's place is changed (D950): the store's Legal pages, or Kaizena Flow's Pages list, whose Legal pages card writes
+ * Kaizena Flow's own (the house store's copies while kaizenaflow.com is served from it, D484).
+ */
+export type LegalFixAt = "store_legal_pages" | "platform_pages";
+
+/** Kaizena Flow's legal pages as `unpublishRefusal()` names them (the Legal pages card's own words are the admin's catalogue's). */
+const PLATFORM_LEGAL_NAMES: Record<PlatformLegalKind, string> = { terms: "terms of service", privacy: "privacy notice", dpa: "data processing agreement" };
+
+/**
+ * What `unpublishPage()` did: taken off the site, or not, with why in the owner's words. `legal_page` (D950): the page is a legal page,
+ * so it stays on the site (`unpublishRefusal()`), and `fixAt` says where its place is changed.
+ */
+export type UnpublishResult = { ok: true } | { ok: false; problems: string[]; code?: "legal_page"; fixAt?: LegalFixAt };
+
+/**
+ * What `unpublishRefusal()` reads of a page: the store's role it holds, and which of Kaizena Flow's legal pages it is (a page at one of
+ * their addresses, Kaizena Flow's own or the house store's while kaizenaflow.com is served from it), if any.
+ */
+export type UnpublishFacts = { role: string | null; platformLegal: PlatformLegalKind | null };
+
+/**
+ * Why a published page has to stay on the site (D950), in the owner's words, with where to change it, or null when it may go.
+ *
+ * A store's page that holds a legal role (`LEGAL_ROLES`): a legal role has no standard page to fall back to, so checkout would show no
+ * terms link (`checkout_terms`), `recordTermsAcceptance()` would record no `order_terms` or `legal_snapshots`, and the footer would lose
+ * the link. Kaizena Flow's own terms of service, privacy notice and data processing agreement (`PLATFORM_LEGAL_SLUGS`, D312 P5), both
+ * its own pages and the house store's copies while kaizenaflow.com is served from it (D484), which hold no role: sign-up links them and
+ * records the terms' version, and the footer lists them.
+ *
+ * Every other role lets its page go (D112, the platform's `platform_page_roles`): its standard page shows while the page is unpublished,
+ * the Special pages screen says so, and the page is back in its place once published again.
+ */
+export function unpublishRefusal(owner: PageOwner, page: UnpublishFacts): { problem: string; fixAt: LegalFixAt } | null {
+  if (owner !== null && isLegalRole(page.role)) {
+    return { problem: `This page is your ${LEGAL_ROLE_COPY[page.role].name.toLowerCase()}. Choose another page for it in Legal pages first, or publish a replacement.`, fixAt: "store_legal_pages" };
+  }
+  const kind = page.platformLegal;
+  if (!kind) return null;
+  return {
+    problem: `This page is Kaizena Flow's ${PLATFORM_LEGAL_NAMES[kind]}, so it stays on the site. Change its text and publish the changes instead, or write it again with Legal pages on the platform's Pages list.`,
+    fixAt: "platform_pages",
+  };
+}
+
+const unpublishFacts = z.object({ slug: col.text, live: col.bool, role: col.textOrNull, house_site: col.bool });
+
+/**
+ * The page's facts `unpublishRefusal()` reads, its address, and whether it is live. Only a page has a role or is a legal page: an article,
+ * header or footer reads neither. Inside `unpublishPage()`'s transaction (`tx`) the page's row is held until it commits. The legal
+ * pages' addresses are loaded here, where they are used, so the storefront's routes that reach this file do not carry them.
+ */
+async function pageForUnpublish(owner: PageOwner, id: string, type: PageType, tx?: Executor) {
+  const store = owner !== null && type === "page";
+  const row = await typedRow(
+    unpublishFacts,
+    sql`
+      select p.slug, p.published_at is not null as live,
+        ${store ? sql`(select r.role from commerce.page_roles r where r.store_id = ${owner}::uuid and r.page_id = p.id)` : sql`null::text`} as role,
+        ${store ? sql`(${owner}::uuid = commerce.house_store() and coalesce((select s.site_from_store from commerce.platform_settings s limit 1), false))` : sql`false`} as house_site
+      from commerce.pages p where p.id = ${id}::uuid and ${ownedBy(owner, type)}
+      ${tx ? sql`for update of p` : sql``}
+    `,
+    tx,
+  );
+  if (!row) return null;
+  let platformLegal: PlatformLegalKind | null = null;
+  if (type === "page" && (owner === null || row.house_site)) {
+    const { PLATFORM_LEGAL_KINDS, PLATFORM_LEGAL_SLUGS } = await import("@/lib/platform-legal-slugs");
+    platformLegal = PLATFORM_LEGAL_KINDS.find((kind) => PLATFORM_LEGAL_SLUGS[kind] === row.slug) ?? null;
+  }
+  return { slug: row.slug, live: row.live, role: row.role, platformLegal };
+}
+
+/**
+ * Why a page could not be taken off the site now (D950), or null: the assistant asks this before it keeps `unpublish_page` for the
+ * owner's yes, as `unpublishPage()` refuses the same.
+ */
+export async function unpublishProblem(owner: PageOwner, id: string, type: PageType = "page"): Promise<string | null> {
+  const page = await pageForUnpublish(owner, id, type);
+  if (!page || !page.live) return null;
+  return unpublishRefusal(owner, page)?.problem ?? null;
+}
+
+/**
+ * Takes a page off the site; its draft stays, and so do its redirects. A legal page stays (D950, `unpublishRefusal()`): the refusal is
+ * read and the page taken off in one transaction, with the page's row held, so the answer is about the page as it was taken off.
+ */
+export async function unpublishPage(account: Account, owner: PageOwner, id: string, type: PageType = "page"): Promise<UnpublishResult> {
+  const out = await db().transaction(async (tx) => {
+    const page = await pageForUnpublish(owner, id, type, tx);
+    if (!page || !page.live) return { ok: false as const, problems: [`That ${type} is not published.`] };
+    const refusal = unpublishRefusal(owner, page);
+    if (refusal) return { ok: false as const, problems: [refusal.problem], code: "legal_page" as const, fixAt: refusal.fixAt };
+    await tx.execute(sql`
+      update commerce.pages set published = null, published_at = null, updated_at = now(), updated_by = ${account.id}::uuid
+      where id = ${id}::uuid and ${ownedBy(owner, type)}
+    `);
+    return { ok: true as const, slug: page.slug };
+  });
+  if (!out.ok) return out;
+  await audit(account.id, owner, `${auditPrefix(owner)}.${type}_unpublished`, { page: id, slug: out.slug }, { target: { type: type === "article" ? "article" : "page", id } });
+  return { ok: true };
 }
 
 /** Deletes a page for good, with its redirects. Menu links to it disappear from the site. */

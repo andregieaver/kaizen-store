@@ -157,7 +157,8 @@ async function undoPage(c: Change, store: Store): Promise<string[]> {
   const [made, before] = versions;
   if (!made?.same_as_live || !made.live_is_draft) return [];
   const account = accountOf(c.account_id);
-  if (!before) return (await unpublishPage(account, store.id, pageId, type)) ? [`the ${type} it published taken off the site again`] : [];
+  // A page that became a legal page since stays on the site (D950): nothing is undone, so nothing is said.
+  if (!before) return (await unpublishPage(account, store.id, pageId, type)).ok ? [`the ${type} it published taken off the site again`] : [];
   // The fonts of a version that was live before are installed already.
   const saved = await savePage(account, store.id, pageId, before.content, { publish: true, type, fonts: async () => ({ ok: true }) });
   return saved.ok ? [`the ${type} back to the version that was live before`] : [];

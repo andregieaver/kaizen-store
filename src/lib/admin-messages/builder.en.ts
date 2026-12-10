@@ -1194,6 +1194,8 @@ export const builderEn = {
       article: "Taken off the site. The article is a draft again.",
       page: "Taken off the site. The page is a draft again.",
     },
+    /** Unpublish refused because the page is a legal page (D950); the server's sentence follows the title. */
+    held: { title: "The page is still on the site.", open: "Open Legal pages", close: "OK" },
     publishFirst: "Publish your changes first: an A/B test starts from the page as it is published.",
     checksUnavailable: "Checks are not available for this page right now.",
     name: "Name",
