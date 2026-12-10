@@ -952,6 +952,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D947 | **Work: an invoice's title, and a client's discount for unit lines** | 2026-12-08 | [text](decisions/D947.md) |
 | D948 | **Sign-up, sign-in and recovery in the site's ink** | 2026-12-09 | [text](decisions/D948.md) |
 | D949 | **A phone bottom bar the store chooses** | 2026-12-10 | [text](decisions/D949.md) |
+| D950 | **A legal page stays on the site while it holds its role** | 2026-12-10 | [text](decisions/D950.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
