@@ -120,7 +120,11 @@ export async function unpublishStorePageAction(storeSlug: string, type: PageType
   if (!isType(type) || !isId(id)) return { status: "error", problems: [(await said()).unknownPage] };
   const test = await runningTestOf(member.store.id, id);
   if (test) return { status: "error", problems: [`This page is in the running A/B test "${test.name}". Stop the test before unpublishing it.`] };
-  await unpublishPage(member.account, member.store.id, id, type);
+  // A legal page stays on the site (D950): the editor says why, with the way to Legal pages.
+  const off = await unpublishPage(member.account, member.store.id, id, type);
+  if (!off.ok && off.code === "legal_page") {
+    return { status: "error", problems: off.problems, code: off.code, fix: off.fixAt === "platform_pages" ? "/admin/platform/pages" : `/admin/${member.store.slug}/settings/legal` };
+  }
   pagesChanged(member);
   const page = await getPageForEdit(member.store.id, id, type);
   if (!page) return { status: "error", problems: [(await said()).gone] };

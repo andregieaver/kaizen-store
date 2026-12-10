@@ -81,7 +81,9 @@ export async function savePageAction(
 export async function unpublishPageAction(type: PageType, id: string): Promise<PageSaveState> {
   const admin = await requirePlatform("website");
   if (!isType(type) || !isId(id)) return { status: "error", problems: [(await platformActionWords()).unknownPage] };
-  await unpublishPage(admin, null, id, type);
+  // Kaizena Flow's own legal pages stay on the site (D950): the editor says why, with the way to the Legal pages card on Pages.
+  const off = await unpublishPage(admin, null, id, type);
+  if (!off.ok && off.code === "legal_page") return { status: "error", problems: off.problems, code: off.code, fix: "/admin/platform/pages" };
   updateTag(PAGES_TAG);
   const page = await getPageForEdit(null, id, type);
   if (!page) return { status: "error", problems: [(await platformActionWords()).pageGone] };

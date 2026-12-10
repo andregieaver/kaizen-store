@@ -253,7 +253,7 @@ import { onHandActive } from "./stock-sql";
 import { taxProfileView } from "./tax-profile";
 import { addOrderNote, cancelOrder, CARRIERS, getOrderAdmin, liveShipments, markSent, refundOrder, sendRefusalText } from "./order-admin";
 import { archiveOrdersTool, createDraftOrderTool, listDraftOrdersTool, listOrdersTool, preflightSendDraft, sendDraftOrderTool, tagOrdersTool } from "./order-ops-tools";
-import { listPages, unpublishPage } from "./pages";
+import { listPages, unpublishPage, unpublishProblem } from "./pages";
 import { pagesTag } from "@/lib/cache-tags";
 import { runningTestOf } from "./experiment-admin";
 import { listAdminProducts } from "./product-list";
@@ -1063,7 +1063,9 @@ async function unpublishPageTool(ctx: OwnerToolContext, input: OwnerToolInput<"u
   // As the Pages screen refuses it (D148): a page in a running A/B test stays on the site until the test stops.
   const test = input.type === "page" ? await runningTestOf(ctx.store.id, input.page) : null;
   if (test) return fail(`This page is in the running A/B test "${test.name}". Stop the test before unpublishing it.`);
-  if (!(await unpublishPage(ctx.account, ctx.store.id, input.page, input.type))) return fail("That page is not one of this store's published pages.");
+  // A legal page stays on the site (D950): the owner is told why and where to change it.
+  const off = await unpublishPage(ctx.account, ctx.store.id, input.page, input.type);
+  if (!off.ok) return fail(off.code === "legal_page" ? off.problems.join(" ") : "That page is not one of this store's published pages.");
   ctx.invalidate(pagesTag(ctx.store.id));
   return { done: "The page is taken off the site; its draft is kept." };
 }
@@ -2176,6 +2178,15 @@ export async function preflightOwnerTool(ctx: OwnerToolContext, name: string, ra
     const input = readToolInput(tool, raw);
     if (!input.ok) return fail(`The arguments could not be read: ${input.problem}`);
     return preflightProducerTool(ctx, input.input as Record<string, unknown>);
+  }
+  // A legal page, which stays on the site while it holds its place, is refused now, never kept for a yes (D950).
+  if (name === "unpublish_page") {
+    const input = readToolInput(OWNER_TOOLS_BY_NAME[name], raw);
+    if (!input.ok) return fail(`The arguments could not be read: ${input.problem}`);
+    const { page, type } = input.input as OwnerToolInput<"unpublish_page">;
+    const problem = await unpublishProblem(ctx.store.id, page, type);
+    if (problem) return fail(problem);
+    return;
   }
   // An entry that could not be published or taken off, or a content type that could not be saved, is refused now, never kept for a yes (D326).
   if (name === "publish_entry" || name === "unpublish_entry" || name === "save_content_type") {

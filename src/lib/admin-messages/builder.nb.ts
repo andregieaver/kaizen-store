@@ -1177,6 +1177,7 @@ export const builderNb: BuilderMessages = {
       article: "Tatt av nettstedet. Artikkelen er et utkast igjen.",
       page: "Tatt av nettstedet. Siden er et utkast igjen.",
     },
+    held: { title: "Siden er fortsatt på nettstedet.", open: "Åpne Juridiske sider", close: "OK" },
     publishFirst: "Publiser endringene først: en A/B-test starter fra siden slik den er publisert.",
     checksUnavailable: "Kontrollene er ikke tilgjengelige for denne siden akkurat nå.",
     name: "Navn",

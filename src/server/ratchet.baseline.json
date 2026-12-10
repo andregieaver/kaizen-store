@@ -241,7 +241,7 @@
     "src/server/page-reads.ts": 3,
     "src/server/page-text-edit.ts": 3,
     "src/server/page-versions.ts": 3,
-    "src/server/pages.ts": 20,
+    "src/server/pages.ts": 19,
     "src/server/payment-capture.ts": 12,
     "src/server/payment-disputes.ts": 6,
     "src/server/payment-facts.ts": 2,

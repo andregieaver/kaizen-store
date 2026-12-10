@@ -82,6 +82,7 @@ import { PictureEditorProvider, PictureMakerProvider } from "./picture-maker";
 import { CanvaFieldProvider, EditInCanvaButton } from "./canva-field";
 import { FormsContext, SignupCodesContext } from "./block-fields";
 import { ClaimCodesContext } from "./page-builder-fields-base";
+import { Button, ButtonLink } from "./ui/button";
 import { HeaderStageFields } from "./header-stage-fields";
 import { newId, PageBuilder, type DualBuilder } from "./page-builder";
 import { PageIssuesPanel } from "./page-issues-panel";
@@ -291,6 +292,8 @@ export function PageEditor({
   const [fieldData, setFieldData] = useState(initialFieldData);
   const [problems, setProblems] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(notice);
+  // Unpublish refused because the page is a legal page (D950): why, and the screen where its place is changed, shown in the bar.
+  const [held, setHeld] = useState<{ text: string; fix: string | null } | null>(null);
   // The changes kept in this browser (code review 1.16, D787), per owner and page, offered back after a crash, a closed tab or a session
   // that timed out; a saved template of a dual page keeps none. A draft is of the version saved when it was made (`updatedAt`).
   const [opened] = useState(() => ({ content, fields: initialFieldData, slugFollows }));
@@ -556,6 +559,7 @@ export function PageEditor({
   };
   const submit = (publish: boolean, acknowledged?: string[]) =>
     startBusy(async () => {
+      setHeld(null);
       await save(publish, acknowledged);
     });
 
@@ -599,8 +603,10 @@ export function PageEditor({
   const unpublish = () =>
     startBusy(async () => {
       if (!saved) return;
+      setHeld(null);
       const outcome = await actions.unpublish(saved.id);
-      if (outcome.status === "error") setProblems(outcome.problems);
+      if (outcome.status === "error" && outcome.code === "legal_page") setHeld({ text: outcome.problems.join(" "), fix: outcome.fix ?? null });
+      else if (outcome.status === "error") setProblems(outcome.problems);
       else {
         setSaved(outcome.page);
         setMessage(ew.unpublished[noun]);
@@ -1237,6 +1243,11 @@ export function PageEditor({
             <DraftOffer at={browserDraft.offer.at} onRestore={restoreDraft} onDiscard={browserDraft.discard} />
           </div>
         )}
+        {held && (
+          <div className="px-4 pt-3">
+            <HeldNotice text={held.text} fix={held.fix} onClose={() => setHeld(null)} />
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2 px-4 py-3">
           {dual ? (
             <>
@@ -1503,6 +1514,31 @@ export function PageEditor({
     </MediaPickerProvider>
     </ColourSwatches>
     </TextStylesProvider>
+  );
+}
+
+/**
+ * Unpublish refused because the page is a legal page (D950), where Unpublish was pressed: what the page is and what to do, the screen
+ * where its place is changed as the one button, and OK to put it away. The page stays published, so nothing else changes.
+ */
+function HeldNotice({ text, fix, onClose }: { text: string; fix: string | null; onClose: () => void }) {
+  const ew = useAdminText("builder").editor;
+  return (
+    <div role="alert" data-unpublish-held="" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-panel border border-warning-line bg-warning-soft p-3 text-sm">
+      <p className="min-w-0 flex-1 basis-72">
+        <span className="font-medium">{ew.held.title}</span> {text}
+      </p>
+      <span className="flex items-center gap-3">
+        {fix && (
+          <ButtonLink href={fix} kind="strong" size="dense">
+            {ew.held.open}
+          </ButtonLink>
+        )}
+        <Button kind="quiet" size="dense" onClick={onClose}>
+          {ew.held.close}
+        </Button>
+      </span>
+    </div>
   );
 }
 

@@ -131,7 +131,9 @@ export async function sandboxUnpublishAction(sandboxId: string, kind: SandboxKin
   const sandbox = await open(sandboxId);
   if (!sandbox) return { status: "error", problems: [await gone()] };
   if (!isKind(kind) || !isId(id)) return { status: "error", problems: [(await said()).unknownPage] };
-  await unpublishPage(sandbox.account, sandbox.store.id, id, kind);
+  // A legal page stays on the site (D950); a sandbox has no Legal pages screen to send the person to.
+  const off = await unpublishPage(sandbox.account, sandbox.store.id, id, kind);
+  if (!off.ok && off.code === "legal_page") return { status: "error", problems: off.problems, code: off.code };
   pagesChanged(sandbox);
   const page = await getPageForEdit(sandbox.store.id, id, kind);
   if (!page) return { status: "error", problems: [(await said()).gone] };

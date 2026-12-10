@@ -175,7 +175,11 @@ export async function cancelSchedule(account: Account, storeId: string, pageId: 
 /** How many schedules of each kind one run handles at most; the rest wait for the next. */
 export const SCHEDULES_PER_RUN = 25;
 
-const FAILURE_WORDS: Record<ScheduleFailure, string> = {
+/** A page's way back can also meet a legal page (D950), which stays on the site; a theme's never does. */
+type PageScheduleFailure = ScheduleFailure | "legal_page";
+
+const FAILURE_WORDS: Record<PageScheduleFailure, string> = {
+  legal_page: "The page stayed on the site: it is one of the store's legal pages.",
   gone: "The page is gone.",
   not_allowed: "The person who scheduled it may no longer publish it.",
   store_closed: "The store is not open.",
@@ -346,7 +350,7 @@ async function revertOne(now: Date): Promise<Outcome> {
     if (!due) return null;
     const settle = (status: "done" | "failed", problem: string | null) =>
       tx.execute(sql`update commerce.page_schedules set revert_status = ${status}, revert_problem = ${problem}, reverted_at = now() where id = ${due.id}::uuid`);
-    const fail = async (failure: ScheduleFailure, detail = "") => {
+    const fail = async (failure: PageScheduleFailure, detail = "") => {
       await settle("failed", `${FAILURE_WORDS[failure]}${detail ? ` ${detail}` : ""}`.slice(0, 500));
       await audit(due.scheduled_by, due.store_id, `store.${isScheduledType(due.type) ? due.type : "page"}_revert_failed`, { page: due.page_id, reason: failure }, {
         target: { type: due.type, id: due.page_id },
@@ -366,7 +370,9 @@ async function revertOne(now: Date): Promise<Outcome> {
     if (!page) return fail("gone");
     try {
       if (due.before_content === null || due.before_content === undefined) {
-        await unpublishPage(member.account, due.store_id, due.page_id, type);
+        // A page that became a legal page since it was published stays on the site (D950); the list's chip says why.
+        const off = await unpublishPage(member.account, due.store_id, due.page_id, type);
+        if (!off.ok && off.code === "legal_page") return fail("legal_page", off.problems.join(" "));
       } else {
         const before = parsePageContent(due.before_content);
         if (!before) return fail("refused");

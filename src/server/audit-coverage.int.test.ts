@@ -143,7 +143,7 @@ describe("pages", () => {
     const published = await pages.savePage(member.account, store.id, saved.id, content("Om oss", `om-oss-${run}`), { publish: true });
     expect(published).toMatchObject({ ok: true });
     expect((await auditRows(store.id, "store.page_published")).at(-1)!.changes).toEqual({ state: { from: "draft", to: "published" } });
-    expect(await pages.unpublishPage(member.account, store.id, saved.id)).toBe(true);
+    expect(await pages.unpublishPage(member.account, store.id, saved.id)).toEqual({ ok: true });
     expect((await auditRows(store.id, "store.page_unpublished")).at(-1)).toMatchObject({ target_id: saved.id });
     expect(await pages.deletePage(member.account, store.id, saved.id)).toBe(true);
     expect((await auditRows(store.id, "store.page_deleted")).at(-1)).toMatchObject({ target_id: saved.id, details: { label: "Om oss" } });
