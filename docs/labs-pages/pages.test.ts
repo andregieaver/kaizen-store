@@ -24,10 +24,14 @@ import {
   NEWSLETTER,
   RELEASES,
   RELEASE_WEEK,
+  inLanguage,
   labsChecks,
   labsPage,
   labsSite,
+  linesLooked,
   quiet,
+  tableOf,
+  translated,
   type Exhibit,
   type Item,
   type LabsKit,
@@ -641,7 +645,7 @@ function news(k: LabsKit) {
 
 /** The contact form (commerce.forms, kind message), as the admin's form editor would save it (`formDraftSchema`). */
 export const contactForm = () => {
-  const w = (text: string) => ({ text, byLocale: {} });
+  const w = (text: string) => ({ text, byLocale: { "nb-NO": inLanguage("nb-NO", "pages", text) } });
   return {
     kind: "message" as const,
     name: "Contact",
@@ -797,22 +801,23 @@ function firstStory(k: LabsKit) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export const homePage = () => home(labsSite("home"));
-export const projectsPage = () => projects(labsSite("projects"));
-export const flowPage = () => project(labsSite("projects/flow"), FLOW);
-export const lifePage = () => project(labsSite("projects/life"), LIFE);
-export const theLabPage = () => theLab(labsSite("the-lab"));
-export const investorsPage = () => investors(labsSite("investors"));
-export const newsPage = () => news(labsSite("news"));
-export const contactPage = () => contact(labsSite("contact"));
-export const firstStoryPage = () => firstStory(labsSite("article-two-products-one-engine"));
+// Each page in English with its Norwegian (labs.ts, *The site in Norwegian*).
+export const homePage = () => translated(home(labsSite("home")), "pages");
+export const projectsPage = () => translated(projects(labsSite("projects")), "pages");
+export const flowPage = () => translated(project(labsSite("projects/flow"), FLOW), "pages");
+export const lifePage = () => translated(project(labsSite("projects/life"), LIFE), "pages");
+export const theLabPage = () => translated(theLab(labsSite("the-lab")), "pages");
+export const investorsPage = () => translated(investors(labsSite("investors")), "pages");
+export const newsPage = () => translated(news(labsSite("news")), "pages");
+export const contactPage = () => translated(contact(labsSite("contact")), "pages");
+export const firstStoryPage = () => translated(firstStory(labsSite("article-two-products-one-engine")), "pages");
 
-labsChecks("home", homePage);
-labsChecks("projects", projectsPage);
-labsChecks("projects-flow", flowPage);
-labsChecks("projects-life", lifePage);
-labsChecks("the-lab", theLabPage);
-labsChecks("investors", investorsPage);
+labsChecks("home", homePage, { same: ["Kaizena Flow", "Kaizena Life"] });
+labsChecks("projects", projectsPage, { same: ["Kaizena Flow", "Kaizena Life"] });
+labsChecks("projects-flow", flowPage, { same: ["Kaizena Flow"] });
+labsChecks("projects-life", lifePage, { same: ["Kaizena Life"] });
+labsChecks("the-lab", theLabPage, { same: ["André Giaever"] });
+labsChecks("investors", investorsPage, { same: ["Kaizena Flow", "Kaizena Life"] });
 labsChecks("news", newsPage);
 labsChecks("contact", contactPage);
 labsChecks("article-two-products-one-engine", firstStoryPage);
@@ -872,4 +877,11 @@ it("makes the contact form the form editor would save, sent to the lab's address
 it("lists the blog's stories on the news, and files the first story under it", () => {
   expect(JSON.stringify(newsPage())).toContain(`"source":{"type":"articles","blog":"${BLOG}"}`);
   expect(firstStoryPage()).toMatchObject({ blogId: BLOG, slug: "two-products-one-engine" });
+});
+
+it("holds in its Norwegian table only what the pages and the contact form say", () => {
+  for (const page of ALL()) expect(page.translations["nb-NO"]).toBeTruthy();
+  contactForm();
+  const said = linesLooked();
+  expect(Object.keys(tableOf("nb-NO", "pages")).filter((line) => !said.has(line))).toEqual([]);
 });

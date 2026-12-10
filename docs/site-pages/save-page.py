@@ -9,7 +9,7 @@
 #   A header or a footer (type header or footer, its row named): add --type header (or footer) to either of the above.
 #   A new page (unpublished, no row with its address yet):
 #     python3 save-page.py PAGE.json OUTDIR --new --by "Claude: what this is"
-#   A new article (its blog named in the page's blogId, KaizenaLabs' news, docs/labs-pages): add --type article to the above.
+#   An article (its blog named in the page's blogId, KaizenaLabs' news, docs/labs-pages): add --type article to any of the above.
 #   Another store's page (Kaizena Life's, docs/life-pages): add --store ID to any of the above.
 #
 # Read --updated and --prev just before, from production:
@@ -30,7 +30,7 @@ ap.add_argument("--platform", action="store_true", help="the row is one of Kaize
 ap.add_argument("--from", dest="old", help="the page as saved last (its md5 is --prev): send only what changed, in one step; needs --row")
 ap.add_argument("--chunk", type=int, default=22_000, help="characters of JSON per step (smaller steps for a tool that cuts long text)")
 ap.add_argument("--store", help="the store whose page it is, when not Kaizena Flow's own (Kaizena Life's: docs/life-pages)")
-ap.add_argument("--type", default="page", choices=["page", "header", "footer", "article"], help="the row's type: a header or a footer is saved as a page is, audited as the editor does (store.header_saved), and needs --row; an article (store.article_saved) needs --new")
+ap.add_argument("--type", default="page", choices=["page", "header", "footer", "article"], help="the row's type: a header or a footer is saved as a page is, audited as the editor does (store.header_saved), and needs --row; an article (store.article_saved) is new or named by --row")
 a = ap.parse_args()
 CHUNK = a.chunk
 if a.old and not a.row: sys.exit("--from needs --row")
@@ -38,7 +38,6 @@ if a.store and (a.platform or not __import__("re").fullmatch(r"[0-9a-f]{8}(-[0-9
 STORE = f"'{a.store}'::uuid" if a.store else "commerce.house_store()"
 if a.platform and not a.row: sys.exit("--platform needs --row")
 if a.type in ("header", "footer") and not a.row: sys.exit("--type header or footer needs --row")
-if a.type == "article" and not a.new: sys.exit("--type article needs --new")
 if a.new == bool(a.row): sys.exit("give --new, or --row with --updated and --prev")
 if a.row and not (a.updated and a.prev): sys.exit("--row needs --updated and --prev (read them from production just before)")
 

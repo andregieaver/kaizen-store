@@ -10,7 +10,8 @@
 # Publish does, writes the two menus over (their ids kept), and gives the store the theme (when it changes) and the site CSS (the old CSS kept
 # as a version), each with the entry the admin writes. Phase 2's parts, each only when the plan names it: the company details (`details`),
 # search engines let in (`seo`), new forms (`forms`), the blog's name (`blog`) and pages given a place (`roles`), each guarded by what was
-# read and entered in the change log as the admin's own save would. One DO block: all of it or none of it. OUTDIR/tags.txt lists the cache
+# read and entered in the change log as the admin's own save would. Phase 2b's (the site in Norwegian): forms already made, changed in place
+# (`formChanges`, as the form editor saves one); the site CSS is left alone when it is as built. One DO block: all of it or none of it. OUTDIR/tags.txt lists the cache
 # tags to refresh, at most 16 a line (one call each).
 import argparse, hashlib, json, os, re, subprocess
 
@@ -54,6 +55,10 @@ css = open(os.path.join(OUT, plan["css"]["file"])).read().strip()
 assert "$css$" not in css and "<" not in css
 details, seo, blog = plan.get("details"), plan.get("seo"), plan.get("blog")
 forms = [json.load(open(os.path.join(OUT, f["file"]))) for f in plan.get("forms", [])]
+# Forms already made, changed in place (their questions and words, as the form editor's save of one): each with the md5 of
+# `jsonb_build_object('questions', questions, 'words', words)` as read.
+changed_forms = [dict(f, form=json.load(open(os.path.join(OUT, f["file"])))) for f in plan.get("formChanges", [])]
+css_changes = hashlib.md5(css.encode()).hexdigest() != plan["css"]["now"]
 roles = plan.get("roles", [])
 
 want = ",\n    ".join(f"({uid(p['id'])}, '{p['type']}', '{q(p['slug'])}', '{p['md5']}')" for p in pages)
@@ -66,7 +71,9 @@ store_guard = (f"exists (select 1 from commerce.stores s where s.id = {S} and md
                + ")")
 extra_guard = "".join(
     [f" and exists (select 1 from commerce.blogs b where b.id = {uid(blog['id'])} and b.store_id = {S} and md5(b.titles::text) = '{blog['now']}')"] if blog else []
-) + "".join(f" and not exists (select 1 from commerce.forms f where f.id = {uid(f['id'])})" for f in forms)
+) + "".join(f" and not exists (select 1 from commerce.forms f where f.id = {uid(f['id'])})" for f in forms) + "".join(
+    f" and exists (select 1 from commerce.forms f where f.id = {uid(c['form']['id'])} and f.store_id = {S} and md5(jsonb_build_object('questions', f.questions, 'words', f.words)::text) = '{c['now']}')"
+    for c in changed_forms)
 
 check = f"""with want(id, type, slug, md5) as (values
     {want}
@@ -83,11 +90,12 @@ open(os.path.join(a.outdir, "check.sql"), "w").write(check + "\n")
 literals = [(f"menu_{n}", "jsonb", lit(m["menu"]["items"]), md5_of(m["menu"]["items"])) for n, m in enumerate(menus)]
 literals += [("new_theme", "jsonb", lit(theme), md5_of(theme)), ("new_css", "text", f"$css${css}$css$", hashlib.md5(css.encode()).hexdigest())]
 literals += [(f"form_{n}", "jsonb", lit(f), md5_of(f)) for n, f in enumerate(forms)]
+literals += [(f"changed_form_{n}", "jsonb", lit(c["form"]), md5_of(c["form"])) for n, c in enumerate(changed_forms)]
 if details: literals.append(("new_details", "jsonb", lit(details["new"]), md5_of(details["new"])))
 declared = "".join(f"  {name} {kind} := {value};\n" for name, kind, value, _ in literals)
 checked = "".join(f"  if md5({name}::text) <> '{digest}' then raise exception 'publish: {name} is not as built'; end if;\n" for name, _, _, digest in literals)
 
-# 5. Phase 2's parts.
+# 5. Phase 2's parts (and phase 2b's: forms changed in place).
 rest = ""
 if details:
     # The company details as the admin's Company page saves them (`saveStoreDetails`), the keys that changed named in its entry.
@@ -111,6 +119,16 @@ for n, f in enumerate(forms):
 """ + entry("store.form_made", f"jsonb_build_object('kind', form_{n}->>'kind', 'questions', jsonb_array_length(form_{n}->'questions'), 'recipients', "
                                f"jsonb_array_length(form_{n}->'delivery'->'recipients'), 'keepMonths', (form_{n}->>'keepMonths')::int, 'payment', false, 'by', '{q(BY)}')",
                                ("form", f["id"]))
+for n, c in enumerate(changed_forms):
+    # A form changed as the form editor saves one (`saveForm` with its id): its questions and words, its kind, address and the rest kept.
+    rest += f"""  update commerce.forms f set questions = changed_form_{n}->'questions', words = changed_form_{n}->'words', updated_at = now(), updated_by = '{ACCOUNT}'::uuid
+  where f.id = {uid(c['form']['id'])} and f.store_id = {S} and f.kind = changed_form_{n}->>'kind' and md5(jsonb_build_object('questions', f.questions, 'words', f.words)::text) = '{c['now']}';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'publish: the form {c['form']['id']} was not changed'; end if;
+""" + entry("store.form_changed", f"jsonb_build_object('kind', changed_form_{n}->>'kind', 'questions', jsonb_array_length(changed_form_{n}->'questions'), 'recipients', "
+                                  f"(select jsonb_array_length(delivery->'recipients') from commerce.forms where id = {uid(c['form']['id'])}), 'keepMonths', "
+                                  f"(select keep_months from commerce.forms where id = {uid(c['form']['id'])}), 'payment', false, 'by', '{q(BY)}')",
+                                  ("form", c["form"]["id"]))
 if blog:
     # The blog's name per language (`saveBlog`), its address and comments kept.
     rest += f"""  update commerce.blogs b set titles = {lit(blog['titles'])}, updated_at = now() where b.id = {uid(blog['id'])} and b.store_id = {S} and md5(b.titles::text) = '{blog['now']}';
@@ -131,6 +149,19 @@ theme_sql = (f"""  update commerce.stores s set theme = new_theme where s.id = {
   insert into commerce.audit_log (account_id, store_id, action, details, area, acted_by) values
     ('{ACCOUNT}'::uuid, {S}, 'store.theme_updated', jsonb_build_object('base', {lit(theme.get('base'))}, 'savedId', null, 'by', '{q(BY)}'), 'website', 'person');
 """ if theme_changes else "  -- The theme is as built already: left as it is.\n")
+
+css_sql = (f"""  insert into commerce.css_versions (store_id, css, created_by, created_at)
+  select s.id, s.custom_css, '{ACCOUNT}'::uuid, clock_timestamp() from commerce.stores s
+  where s.id = {S} and coalesce(s.custom_css, '') <> ''
+    and s.custom_css is distinct from (select v.css from commerce.css_versions v where v.store_id = s.id order by v.created_at desc, v.id desc limit 1);
+  update commerce.stores s set custom_css = new_css where s.id = {S} and md5(coalesce(s.custom_css, '')) = '{plan['css']['now']}';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'publish: the site CSS was not changed'; end if;
+  insert into commerce.css_versions (store_id, css, created_by, created_at)
+  values ({S}, new_css, '{ACCOUNT}'::uuid, clock_timestamp());
+  insert into commerce.audit_log (account_id, store_id, action, details, area, acted_by) values
+    ('{ACCOUNT}'::uuid, {S}, 'store.css_saved', jsonb_build_object('length', {len(css)}, 'by', '{q(BY)}'), 'website', 'person');
+""" if css_changes else "  -- The site CSS is as built already: left as it is.\n")
 
 publish = f"""do $publish$
 declare
@@ -183,19 +214,8 @@ declare
   select '{ACCOUNT}'::uuid, {S}, 'store.menu_updated', jsonb_build_object('menu', x.id, 'name', x.name, 'by', '{q(BY)}'), 'website', 'person', 'menu', x.id::text
   from (values {", ".join(f"({uid(m['id'])}, '{q(m['menu']['name'])}')" for m in menus)}) as x(id, name);
 
-  -- 4. The store: the theme (when it changes) and the site CSS, the old CSS kept as a version first.
-{theme_sql}  insert into commerce.css_versions (store_id, css, created_by, created_at)
-  select s.id, s.custom_css, '{ACCOUNT}'::uuid, clock_timestamp() from commerce.stores s
-  where s.id = {S} and coalesce(s.custom_css, '') <> ''
-    and s.custom_css is distinct from (select v.css from commerce.css_versions v where v.store_id = s.id order by v.created_at desc, v.id desc limit 1);
-  update commerce.stores s set custom_css = new_css where s.id = {S} and md5(coalesce(s.custom_css, '')) = '{plan['css']['now']}';
-  get diagnostics n = row_count;
-  if n <> 1 then raise exception 'publish: the site CSS was not changed'; end if;
-  insert into commerce.css_versions (store_id, css, created_by, created_at)
-  values ({S}, new_css, '{ACCOUNT}'::uuid, clock_timestamp());
-  insert into commerce.audit_log (account_id, store_id, action, details, area, acted_by) values
-    ('{ACCOUNT}'::uuid, {S}, 'store.css_saved', jsonb_build_object('length', {len(css)}, 'by', '{q(BY)}'), 'website', 'person');
-{("" if not rest else chr(10) + "  -- 5. Phase 2: the company details, search engines, forms, the blog's name and the pages' places." + chr(10) + rest)}end
+  -- 4. The store: the theme and the site CSS, each when it changes, the old CSS kept as a version first.
+{theme_sql}{css_sql}{("" if not rest else chr(10) + "  -- 5. What else the plan names: the company details, search engines, forms (new or changed), the blog's name, the pages' places." + chr(10) + rest)}end
 $publish$;
 select (select count(*) from commerce.pages p where p.store_id = {S} and p.id in ({", ".join(f"'{p['id']}'" for p in pages)}) and md5(p.published::text) = md5(p.draft::text)) as published,
   (select md5(theme::text) = '{md5_of(theme)}' and md5(custom_css) = '{hashlib.md5(css.encode()).hexdigest()}' from commerce.stores where id = {S}) as store_as_built,
@@ -206,8 +226,8 @@ select (select count(*) from commerce.pages p where p.store_id = {S} and p.id in
 open(os.path.join(a.outdir, "publish.sql"), "w").write(publish + "\n")
 
 tags = [f"store:{plan['slug']}", f"store-id:{plan['store']}", f"pages:{plan['store']}", f"menus:{plan['store']}", "site-from-store", "stores"]
-tags += [f"forms:{plan['store']}"] if forms else []
+tags += [f"forms:{plan['store']}"] if forms or changed_forms else []
 tags += [f"page:{p['id']}" for p in pages]
 lines = [tags[i:i + 16] for i in range(0, len(tags), 16)]
 open(os.path.join(a.outdir, "tags.txt"), "w").write("\n".join(" ".join(line) for line in lines) + "\n")
-print(json.dumps({"pages": len(pages), "menus": len(menus), "theme": theme_changes, "css": len(css), "forms": len(forms), "check": len(check), "publish": len(publish), "tags": len(tags)}))
+print(json.dumps({"pages": len(pages), "menus": len(menus), "theme": theme_changes, "css": len(css), "forms": len(forms), "changed_forms": len(changed_forms), "css_changes": css_changes, "check": len(check), "publish": len(publish), "tags": len(tags)}))
