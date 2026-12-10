@@ -85,13 +85,22 @@ select
   (select count(*) from commerce.pages p where p.store_id = {S} and p.published_at is not null and (p.id, p.type, p.slug) in (values {", ".join(f"({uid(o['id'])}, '{o['type']}', '{q(o['slug'])}')" for o in off)})) = {len(off)} as old_pages_live;"""
 open(os.path.join(a.outdir, "check.sql"), "w").write(check + "\n")
 
-new_seo = f"s.seo || jsonb_build_object('description', coalesce(s.seo->'description', '{{}}'::jsonb) || {lit(seo['description'])})"
+new_seo = "s.seo || jsonb_build_object('description', coalesce(s.seo->'description', '{}'::jsonb) || new_description)"
+# Everything the switch writes from text (the menus, the theme, the CSS, the description) is held in a variable whose md5 is checked first,
+# so a statement copied into the Supabase tool with a slip in it stops before it changes anything.
+import hashlib
+literals = [(f"menu_{n}", "jsonb", lit(m["menu"]["items"]), md5_of(m["menu"]["items"])) for n, m in enumerate(menus)]
+literals += [("bar_items", "jsonb", lit(bar["items"]), md5_of(bar["items"])), ("new_theme", "jsonb", lit(theme), md5_of(theme)),
+             ("new_css", "text", f"$css${css}$css$", hashlib.md5(css.encode()).hexdigest()),
+             ("new_description", "jsonb", lit(seo["description"]), md5_of(seo["description"]))]
+declared = "".join(f"  {name} {kind} := {value};\n" for name, kind, value, _ in literals)
+checked = "".join(f"  if md5({name}::text) <> '{digest}' then raise exception 'switch: {name} is not as built'; end if;\n" for name, _, _, digest in literals)
 switch = f"""do $switch$
 declare
   n bigint;
   bar_id uuid;
-begin
-  -- The store, its menus and its product layout as read, no phone bar's menu and no redirect yet, and every draft as the generators build it.
+{declared}begin
+{checked}  -- The store, its menus and its product layout as read, no phone bar's menu and no redirect yet, and every draft as the generators build it.
   perform 1 where {store_guard} and {menu_guard} and {no_bar} and {layout_guard};
   if not found then raise exception 'switch: the store is not as it was read'; end if;
   if exists (select 1 from commerce.redirects r where r.store_id = {S} and r.source in ({sources})) then
@@ -169,12 +178,12 @@ begin
   if n <> {len(redirects)} then raise exception 'switch: % of {len(redirects)} redirects', n; end if;
 
   -- 5. The two menus written over, keeping their ids (the header names the main one), and the phone bar's menu made.
-{"".join(f'''  update commerce.menus m set name = '{q(m['menu']['name'])}', items = {lit(m['menu']['items'])}, updated_at = now(), updated_by = '{ACCOUNT}'::uuid
+{"".join(f'''  update commerce.menus m set name = '{q(m['menu']['name'])}', items = menu_{n}, updated_at = now(), updated_by = '{ACCOUNT}'::uuid
   where m.id = {uid(m['id'])} and m.store_id = {S} and md5(m.items::text) = '{m['md5']}';
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'switch: the menu {q(m['menu']['name'])} was not written'; end if;
-''' for m in menus)}  insert into commerce.menus (store_id, name, items, created_by, updated_by)
-  values ({S}, '{q(bar['name'])}', {lit(bar['items'])}, '{ACCOUNT}'::uuid, '{ACCOUNT}'::uuid)
+''' for n, m in enumerate(menus))}  insert into commerce.menus (store_id, name, items, created_by, updated_by)
+  values ({S}, '{q(bar['name'])}', bar_items, '{ACCOUNT}'::uuid, '{ACCOUNT}'::uuid)
   returning id into bar_id;
   insert into commerce.audit_log (account_id, store_id, action, details, area, acted_by, target_type, target_id)
   select '{ACCOUNT}'::uuid, {S}, x.action, jsonb_build_object('menu', x.id, 'name', x.name, 'by', '{q(BY)}'), 'website', 'person', 'menu', x.id::text
@@ -185,14 +194,14 @@ begin
   select s.id, s.custom_css, '{ACCOUNT}'::uuid, clock_timestamp() from commerce.stores s
   where s.id = {S} and coalesce(s.custom_css, '') <> ''
     and s.custom_css is distinct from (select v.css from commerce.css_versions v where v.store_id = s.id order by v.created_at desc, v.id desc limit 1);
-  update commerce.stores s set theme = {lit(theme)}, custom_css = $css${css}$css$, seo = {new_seo},
+  update commerce.stores s set theme = new_theme, custom_css = new_css, seo = {new_seo},
     header_menu_id = {uid(main_menu)}, footer_menu_id = {uid(footer_menu)},
     navigation = s.navigation || jsonb_build_object('bottomMenuId', bar_id)
   where s.id = {S} and md5(s.theme::text) = '{plan['theme']['now']}' and md5(s.navigation::text) = '{plan['navigation']['now']}';
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'switch: the store was not changed'; end if;
   insert into commerce.css_versions (store_id, css, created_by, created_at)
-  values ({S}, $css${css}$css$, '{ACCOUNT}'::uuid, clock_timestamp());
+  values ({S}, new_css, '{ACCOUNT}'::uuid, clock_timestamp());
   insert into commerce.audit_log (account_id, store_id, action, details, area, acted_by) values
     ('{ACCOUNT}'::uuid, {S}, 'store.theme_updated', jsonb_build_object('base', {lit(theme.get('base'))}, 'savedId', null, 'by', '{q(BY)}'), 'website', 'person'),
     ('{ACCOUNT}'::uuid, {S}, 'store.css_saved', jsonb_build_object('length', {len(css)}, 'by', '{q(BY)}'), 'website', 'person'),

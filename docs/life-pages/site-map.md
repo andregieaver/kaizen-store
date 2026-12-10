@@ -221,6 +221,11 @@ that WCAG 2.4.5 asks for.
   store's search description (Home's); the wishlist heart off in the store's own product layout (*Custom Product Template*).
 - `/products` to `/plans` is left out: a redirect is looked up only where a request would be a 404, and `/products` is a working page.
 - Rehearsed on the local copy in one transaction, rolled back (10 December): every guard true, 22 published, 9 off, 7 redirects.
+- Every literal in `switch.sql` (the menus, the bar, the theme, the CSS, the description) is held in a variable whose md5 is checked
+  before any write, so a slip in copying the statement aborts it whole. A test slip ("calender") aborted locally with nothing written.
+- Applied in production on 10 December after the owner's yes: 22 published, 9 taken off, 7 redirects, the store switched. The
+  store's cache tags (`tags.txt`) were then refreshed; every page answers 200 with its new heading, each old address lands on its
+  new page, and the phone bar shows on phones.
 
 ## Was open for the owner
 
