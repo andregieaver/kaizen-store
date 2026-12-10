@@ -161,7 +161,8 @@ describe("a store's menus (D85)", () => {
 
   it("shows one of the store's menus in the phone's bottom bar, kept as other settings are saved (D949)", async () => {
     const { headerMenuId, footerMenuId, logo } = await stored();
-    const bar = String(headerMenuId);
+    const [mine] = await db().execute<Row>(sql`select id from commerce.menus where store_id = ${member.store.id}::uuid order by name limit 1`);
+    const bar = String(mine.id);
     expect(await saveNavigation(member, { logo, headerMenuId, footerMenuId, bottomMenuId: bar })).toEqual({ ok: true });
     expect((await stored()).bottomMenuId).toBe(bar);
     expect(await saveNavigation(member, { logo, headerMenuId, footerMenuId, bottomMenuId: null })).toEqual({ ok: true });
