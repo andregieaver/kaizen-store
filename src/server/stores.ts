@@ -21,7 +21,7 @@ import { parseTracking } from "@/lib/cookie-consent-schema";
 import { type CustomCode } from "@/lib/custom-code";
 import { parseCustomCode } from "@/lib/custom-code-schema";
 import type { SiteFonts } from "@/lib/fonts-schema";
-import type { Menu, StoreNavigation } from "@/lib/navigation";
+import { MENU_MAX_ITEMS, type AnyLinkKind, type AnyMenuLink, type BarIcon, type Menu, type StoreNavigation } from "@/lib/navigation";
 import { parseMenuItems, parseNavigation } from "@/lib/navigation-schema";
 import type { StoreSeo } from "@/lib/seo";
 import { parseStoreSeo } from "@/lib/seo-schema";
@@ -376,8 +376,8 @@ async function readStore(slug: string): Promise<Store | null> {
     bookingReminderHours: Number(row.booking_reminder_hours ?? 24),
     ...localized(row),
     seo: parseStoreSeo(row.seo),
-    navigation: parseNavigation(row.navigation),
-    menus: (row.menus as { id: string; name: string; items: unknown }[]).map((m) => ({ id: m.id, name: m.name, items: parseMenuItems(m.items) })),
+    navigation: readNavigation(row.navigation),
+    menus: (row.menus as { id: string; name: string; items: unknown }[]).map((m) => ({ id: m.id, name: m.name, items: withBarIcons(m.items, parseMenuItems) })),
     headerMenuId: text(row.header_menu_id),
     footerMenuId: text(row.footer_menu_id),
     frontPageId: text(row.front_page_id),
@@ -460,4 +460,107 @@ export async function listCountries(): Promise<Country[]> {
  */
 export async function listMarketChoices(locale: string): Promise<Country[]> {
   return [...(await listCountries()), { code: INTERNATIONAL, name: internationalName(locale), currency: "EUR", inEu: false }];
+}
+
+// ---------------------------------------------------------------------------
+// The phone's bottom bar (D949)
+// ---------------------------------------------------------------------------
+//
+// A site's phone bar is a menu it names in `navigation.bottomMenuId`: the menu's first top links, each with an icon, then the Menu button;
+// with none the bar is the standard one. The shared schema (`navigation-schema.ts`) does not read the bar, because shoppers' scripts carry it:
+// the list of icons, and reading and keeping them, are here, on the server, and `store-layout.tsx` draws them.
+
+/** The icons a link in the bar can show, offered in the menu editor (`MenuEntry.icon`, the type `BarIcon`). */
+export const BAR_ICONS = [
+  "home",
+  "page",
+  "grid",
+  "bag",
+  "tag",
+  "star",
+  "spark",
+  "book",
+  "calendar",
+  "chat",
+  "mail",
+  "info",
+  "play",
+  "user",
+  "signIn",
+  "heart",
+  "search",
+  "globe",
+] as const satisfies readonly BarIcon[];
+
+/** The top links the bar takes from its menu: four, and the Menu button makes five. */
+export const BAR_MAX_LINKS = 4;
+
+export const isBarIcon = (value: unknown): value is BarIcon => (BAR_ICONS as readonly unknown[]).includes(value);
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A stored navigation value (a store's or the platform's): the logo and icons, and the bar's menu, or null for the standard bar. */
+export function readNavigation(value: unknown): StoreNavigation {
+  const id = (value as { bottomMenuId?: unknown } | null)?.bottomMenuId;
+  return { ...parseNavigation(value), bottomMenuId: typeof id === "string" && UUID.test(id) ? id : null };
+}
+
+/**
+ * Stored menu items with each top link's icon in the bar: the items `parse` keeps, each with the icon stored on it where it is one of the
+ * bar's. An item `parse` leaves out is left out before the icons are matched, so each icon stays with its own link.
+ */
+export function withBarIcons<E extends { depth: number }>(value: unknown, parse: (value: unknown) => E[]): (E & { icon?: BarIcon })[] {
+  const iconOf = (raw: unknown) => (raw as { icon?: unknown } | null)?.icon;
+  if (!Array.isArray(value) || !value.some((raw) => iconOf(raw) !== undefined)) return parse(value);
+  const kept = value.slice(0, MENU_MAX_ITEMS).filter((raw) => parse([raw]).length === 1);
+  return parse(kept).map((item, i) => {
+    const icon = iconOf(kept[i]);
+    return item.depth === 0 && isBarIcon(icon) ? { ...item, icon } : item;
+  });
+}
+
+/**
+ * A menu's items as the editor or a tool sent them, once the menu's schema has read them, with the icons sent for top links; null when a
+ * sent icon is not one of the bar's. The schema reads the items one for one, so the sent item at each place is the read one's.
+ */
+export function withSentBarIcons<E extends { depth: number }>(items: E[], input: unknown): (E & { icon?: BarIcon })[] | null {
+  const sent = (input as { items?: unknown } | null)?.items;
+  if (!Array.isArray(sent)) return items;
+  const icons = items.map((_, i) => (sent[i] as { icon?: unknown } | null)?.icon ?? undefined);
+  if (icons.some((icon) => icon !== undefined && !isBarIcon(icon))) return null;
+  return items.map((item, i) => {
+    const icon = icons[i];
+    return item.depth === 0 && isBarIcon(icon) ? { ...item, icon } : item;
+  });
+}
+
+/** What a sent icon that is not one of the bar's is told. */
+export const BAR_ICON_PROBLEM = "Choose one of the bar's icons.";
+
+/** A link's icon when it has none of its own, by what it links to. */
+const BY_KIND: Record<AnyLinkKind, BarIcon> = {
+  home: "home",
+  products: "bag",
+  page: "page",
+  product: "tag",
+  category: "grid",
+  tag: "tag",
+  blog: "book",
+  article: "page",
+  blogCategory: "book",
+  account: "user",
+  cart: "bag",
+  url: "globe",
+  signUp: "spark",
+  signIn: "signIn",
+};
+
+/** The icon a link shows in the bar: its own, or its kind's. */
+export function barIcon(item: { link: AnyMenuLink; icon?: BarIcon }): BarIcon {
+  return item.icon ?? BY_KIND[item.link.kind];
+}
+
+/** The links the bar shows: the menu's top links the site can show (`shown`), the first `BAR_MAX_LINKS`; the links under them stay in the menu. */
+export function barLinks<E extends { depth: number }>(items: readonly E[], shown: (item: E) => boolean = () => true): E[] {
+  return items.filter((item) => item.depth === 0 && shown(item)).slice(0, BAR_MAX_LINKS);
 }

@@ -4,7 +4,6 @@
  * one is chosen. Shared by the admin editors and the storefront.
  */
 
-
 export const LABEL_MAX = 60;
 /** A menu's items at most, and how deep one can sit under another (three levels). */
 export const MENU_MAX_ITEMS = 100;
@@ -50,17 +49,18 @@ export type Logo = { url: string; width: number; height: number };
 export type Favicon = { url: string; smallUrl: string };
 
 /**
- * `logoDark` is shown where the background is dark (a dark theme or header), if given (D60). `bottomMenuId`: the menu the phone's
- * bottom bar shows (D949, `barLinks()` below), or null for the standard bar; kept here, not in a column, so a copy's `copy_remap()` swaps it.
+ * `logoDark` is shown where the background is dark (a dark theme or header), if given (D60). `bottomMenuId`: the menu the phone's bottom
+ * bar shows (D949), null or absent for the standard bar; kept in this value so a copy's `copy_remap()` swaps it, and read on the server
+ * (`readNavigation()` in `src/server/stores.ts`), so no shopper's script carries the bar.
  */
 export type StoreNavigation = {
   logo: Logo | null;
   logoDark: Logo | null;
   favicon: Favicon | null;
-  bottomMenuId: string | null;
+  bottomMenuId?: string | null;
 };
 
-export const EMPTY_NAVIGATION: StoreNavigation = { logo: null, logoDark: null, favicon: null, bottomMenuId: null };
+export const EMPTY_NAVIGATION: StoreNavigation = { logo: null, logoDark: null, favicon: null };
 
 /**
  * A menu's web address: http(s), a path in the store (`/p/notatbok`, relative
@@ -248,11 +248,32 @@ export type AnyMenuItem = { label: Record<string, string>; link: AnyMenuLink };
 // Menus (D85)
 // ---------------------------------------------------------------------------
 
-/**
- * An item in a menu: its link and texts, how deep it sits under the items before it, and whether it opens a new tab. `icon`: a top
- * link's icon in the phone's bottom bar (D949), else its kind's.
- */
+/** An item in a menu: its link and texts, how deep it sits under the items before it, whether it opens a new tab, a top link's bar icon. */
 type Placing = { depth: number; newTab?: boolean; mega?: MegaMenu; image?: MenuPicture; icon?: BarIcon };
+
+/**
+ * A top link's icon in the phone's bottom bar (D949). Only the type is here, which costs a script nothing: the list, its checks and its
+ * drawings are on the server (`BAR_ICONS` in `src/server/stores.ts`, `BarIconView` in `store-layout.tsx`).
+ */
+export type BarIcon =
+  | "home"
+  | "page"
+  | "grid"
+  | "bag"
+  | "tag"
+  | "star"
+  | "spark"
+  | "book"
+  | "calendar"
+  | "chat"
+  | "mail"
+  | "info"
+  | "play"
+  | "user"
+  | "signIn"
+  | "heart"
+  | "search"
+  | "globe";
 export type MenuEntry = MenuItem & Placing;
 export type PlatformMenuEntry = PlatformMenuItem & Placing;
 export type AnyMenuEntry = AnyMenuItem & Placing;
@@ -363,67 +384,3 @@ export type BusinessDetails = {
 
 export const EMPTY_BUSINESS: BusinessDetails = { legalName: "", organisationNumber: "", postalAddress: "", contactEmail: "" };
 
-// ---------------------------------------------------------------------------
-// The phone's bottom bar (D949)
-// ---------------------------------------------------------------------------
-
-/**
- * The phone's bottom bar a site chooses (D949): a menu named in `navigation.bottomMenuId` puts its first top links in the bar,
- * each with an icon, before the Menu button; with none the bar is the standard one (Home, Menu, My account, the cart).
- */
-
-/** The top links the bar takes from its menu: four, and the Menu button makes five. */
-export const BAR_MAX_LINKS = 4;
-
-/** The icons a link in the bar can show, picked in the menu editor (`MenuEntry.icon`); `BarIconView` draws them. */
-export const BAR_ICONS = [
-  "home",
-  "page",
-  "grid",
-  "bag",
-  "tag",
-  "star",
-  "spark",
-  "book",
-  "calendar",
-  "chat",
-  "mail",
-  "info",
-  "play",
-  "user",
-  "signIn",
-  "heart",
-  "search",
-  "globe",
-] as const;
-export type BarIcon = (typeof BAR_ICONS)[number];
-
-/** A link's icon when it has none of its own, by what it links to. */
-const BY_KIND: Record<AnyLinkKind, BarIcon> = {
-  home: "home",
-  products: "bag",
-  page: "page",
-  product: "tag",
-  category: "grid",
-  tag: "tag",
-  blog: "book",
-  article: "page",
-  blogCategory: "book",
-  account: "user",
-  cart: "bag",
-  url: "globe",
-  signUp: "spark",
-  signIn: "signIn",
-};
-
-export const isBarIcon = (value: unknown): value is BarIcon => (BAR_ICONS as readonly unknown[]).includes(value);
-
-/** The icon a link shows in the bar: its own, or its kind's. */
-export function barIcon(item: Pick<AnyMenuEntry, "link" | "icon">): BarIcon {
-  return item.icon ?? BY_KIND[item.link.kind];
-}
-
-/** The links the bar shows: the menu's top links the site can show (`shown`), the first `BAR_MAX_LINKS`; the links under them stay in the menu. */
-export function barLinks<E extends Pick<AnyMenuEntry, "depth">>(items: readonly E[], shown: (item: E) => boolean = () => true): E[] {
-  return items.filter((item) => item.depth === 0 && shown(item)).slice(0, BAR_MAX_LINKS);
-}

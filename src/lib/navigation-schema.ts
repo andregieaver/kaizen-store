@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import {
-  BAR_ICONS,
   type BusinessDetails,
   EMPTY_BUSINESS,
   EMPTY_NAVIGATION,
@@ -80,16 +79,12 @@ const pictureSchema = z.object({
   height: z.number().int().min(1).max(10_000),
 });
 
-/** A top link's icon in the phone's bottom bar (D949). */
-const barIconSchema = z.enum(BAR_ICONS, "Choose one of the bar's icons.");
-
-/** Where an item sits, and how it shows: a new tab, a mega menu for a top link, a picture, an icon in the phone's bar. */
+/** Where an item sits, and how it shows: a new tab, a mega menu for a top link, a picture. */
 const placing = {
   depth: z.number().int().min(0).max(MENU_MAX_DEPTH),
   newTab: z.boolean().optional(),
   mega: megaSchema.optional(),
   image: pictureSchema.optional(),
-  icon: barIconSchema.optional(),
 };
 
 /** A menu's items: at most `MENU_MAX_ITEMS`, the first at the top and each at most one deeper than the one before. */
@@ -130,8 +125,6 @@ export const navigationSchema = z.object({
     })
     .nullable()
     .default(null),
-  /** The menu the phone's bottom bar shows (D949); saved before there was one, or damaged: the standard bar. */
-  bottomMenuId: z.uuid().nullable().default(null).catch(null),
 });
 
 /** The stored value, or no logo or icon if it is missing or damaged. */
@@ -163,7 +156,6 @@ const platformItem = z.object({ label, link: platformMenuLinkSchema });
 export const platformMenuInput = z.object({ name: menuName, items: itemsSchema(platformItem.extend(placing)) });
 
 export const platformNavigationSchema = navigationSchema;
-export const parsePlatformNavigation = parseNavigation;
 
 /** Stored items, each checked on its own: one that is damaged is left out, and depths made sound. */
 function parseItems<E extends { depth: number }>(value: unknown, entry: z.ZodType<E>): E[] {
@@ -179,7 +171,6 @@ const stored = {
   newTab: z.boolean().optional().catch(undefined),
   mega: megaSchema.optional().catch(undefined),
   image: pictureSchema.optional().catch(undefined),
-  icon: barIconSchema.optional().catch(undefined),
 };
 const storeEntry = item.extend(stored);
 const platformEntry = platformItem.extend(stored);

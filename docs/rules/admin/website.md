@@ -1460,8 +1460,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   header menu button's drawer background, colour set and blur (`DrawerLook`), and its Menu button takes that button's `data-menu-*`,
   so a new look setting of the menu reaches the bar through `DrawerLook` too. Its links are the store's choice (D949): a menu named in
   `navigation.bottomMenuId` (Header and footer's *Phone's bottom bar*) puts its first four top links in the bar (`barLinks()`,
-  `src/lib/navigation.ts`), each with its own icon or its kind's (`barIcon()`, drawn by `BarIconView`), then Menu; none, or nothing to
-  show, is the standard bar. `StoreBottomBar` and `PlatformBottomBar` draw both. A new part goes in
+  `src/server/stores.ts`), each with its own icon or its kind's (`barIcon()`, drawn by `BarIconView` in `store-layout.tsx`), then Menu;
+  none, or nothing to show, is the standard bar. The bar's code stays on the server (`readNavigation()`, `withBarIcons()`,
+  `withSentBarIcons()`, `BAR_ICONS`): the shared `navigation.ts` and `navigation-schema.ts` that shoppers' scripts carry hold only its types. `StoreBottomBar` and `PlatformBottomBar` draw both. A new part goes in
   `SITE_PARTS`, `SiteBlock`, `SitePartView`/`sitePartShows()` and the
   builder's `SiteFields`/`SiteStandIn`.
 

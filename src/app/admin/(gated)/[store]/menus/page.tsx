@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { MenuEditor, type MenuUse } from "@/components/admin/menu-editor";
+import { BAR_ICONS } from "@/server/stores";
 import { STORE_KINDS } from "@/components/admin/menu-links";
 import { PAGE_TYPE_COPY } from "@/components/admin/page-type-copy";
 import { t } from "@/lib/i18n";
@@ -143,6 +144,7 @@ async function Menus({ storeSlug, searchParams }: { storeSlug: string; searchPar
       }}
       save={staging && chosen ? stageMenuAction.bind(null, store.slug) : saveMenuAction.bind(null, store.slug)}
       upload={uploadsEnabled() ? uploadImageAction.bind(null, store.slug) : null}
+      barIcons={BAR_ICONS}
       remove={deleteMenuAction.bind(null, store.slug)}
     />
     </>

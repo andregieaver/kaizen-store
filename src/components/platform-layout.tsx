@@ -6,13 +6,15 @@ import { Suspense } from "react";
 import { ReportContentLink } from "@/components/report-content-link";
 import { t } from "@/lib/i18n";
 import type { AnimationFile } from "@/lib/animation";
-import { barIcon, barLinks, menuTree, platformMenuLink, type MenuNode, type PlatformMenuEntry } from "@/lib/navigation";
+import { menuTree, platformMenuLink, type MenuNode, type PlatformMenuEntry } from "@/lib/navigation";
 import { PLATFORM_LANG_FACTS, pageLocaleOf, platformPath, type PlatformLang } from "@/lib/platform-lang";
 import { PLATFORM_LEGAL_KINDS, PLATFORM_LEGAL_SLUGS } from "@/lib/platform-legal-slugs";
 import { platformText } from "@/lib/platform-text";
 import type { PlatformChrome } from "@/server/platform-navigation";
+import { barIcon, barLinks } from "@/server/stores";
 
-import { BarIconView, Icon } from "./icons";
+import { Icon } from "./icons";
+import { BarIconView } from "./store-layout";
 import { LanguageSwitch } from "./lazy/blocks";
 import { AnimatedLogo } from "./animated-logo";
 import { LogoPicture } from "./logo-picture";

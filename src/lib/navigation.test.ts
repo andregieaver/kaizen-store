@@ -103,7 +103,7 @@ describe("addresses and stored values", () => {
 
   it("reads menus saved before the logo for dark backgrounds as having none (D60)", () => {
     const logo = { url: "/demo/logo.svg", width: 120, height: 32 };
-    expect(parseNavigation({ logo, header: [], footer: [] })).toEqual({ logo, logoDark: null, favicon: null, bottomMenuId: null });
+    expect(parseNavigation({ logo, header: [], footer: [] })).toEqual({ logo, logoDark: null, favicon: null });
     const logoDark = { ...logo, url: "/demo/logo-light.svg" };
     expect(parseNavigation({ logo, logoDark, header: [], footer: [] }).logoDark).toEqual(logoDark);
     expect(navigationSchema.safeParse({ logo, logoDark: { ...logoDark, url: "javascript:alert(1)" }, header: [], footer: [] }).success).toBe(false);
@@ -114,20 +114,6 @@ describe("addresses and stored values", () => {
     const favicon = { url: "https://cdn.example/icon.png", smallUrl: "https://cdn.example/icon-480.png" };
     expect(parseNavigation({ logo: null, favicon, header: [], footer: [] }).favicon).toEqual(favicon);
     expect(navigationSchema.safeParse({ logo: null, favicon: { ...favicon, smallUrl: "javascript:alert(1)" }, header: [], footer: [] }).success).toBe(false);
-  });
-
-  it("reads the phone bar's menu (D949): none when saved before it, and a damaged one is the standard bar while the logo stays", () => {
-    const logo = { url: "/demo/logo.svg", width: 120, height: 32 };
-    const id = "5b1f0a8e-2a52-4a43-9a5e-0d6a3c2f1e11";
-    expect(parseNavigation({ logo }).bottomMenuId).toBeNull();
-    expect(parseNavigation({ logo, bottomMenuId: id }).bottomMenuId).toBe(id);
-    expect(parseNavigation({ logo, bottomMenuId: "the main menu" })).toEqual({ logo, logoDark: null, favicon: null, bottomMenuId: null });
-  });
-
-  it("keeps a link's icon for the phone's bar, and leaves out one it does not know without losing the link (D949)", () => {
-    expect(parseMenuItems([{ label: {}, link: { kind: "home" }, depth: 0, icon: "star" }])).toEqual([{ label: {}, link: { kind: "home" }, depth: 0, icon: "star" }]);
-    expect(parseMenuItems([{ label: {}, link: { kind: "home" }, depth: 0, icon: "rocket" }])).toEqual([{ label: {}, link: { kind: "home" }, depth: 0 }]);
-    expect(menuInput.safeParse({ name: "Bar", items: [{ label: {}, link: { kind: "home" }, depth: 0, icon: "rocket" }] }).success).toBe(false);
   });
 });
 

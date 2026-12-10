@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { MenuEditor, type MenuUse } from "@/components/admin/menu-editor";
+import { BAR_ICONS } from "@/server/stores";
 import { PLATFORM_KINDS } from "@/components/admin/menu-links";
 import { PAGE_TYPE_COPY } from "@/components/admin/page-type-copy";
 import type { PageType } from "@/lib/page-content";
@@ -94,6 +95,7 @@ async function Menus({ searchParams }: { searchParams: PageProps<"/admin/platfor
       copy={{ siteLinks: m.siteLinks, sections: m.sections, urlHint: m.urlHint, urlPlaceholder: m.urlPlaceholder }}
       save={savePlatformMenuAction}
       upload={uploadsEnabled() ? uploadPlatformImageAction : null}
+      barIcons={BAR_ICONS}
       remove={deletePlatformMenuAction}
     />
   );

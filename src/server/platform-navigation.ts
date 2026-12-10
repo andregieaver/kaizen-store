@@ -19,7 +19,6 @@ import {
   businessDetailsSchema,
   parseBusinessDetails,
   parsePlatformMenuItems,
-  parsePlatformNavigation,
   platformNavigationSchema,
 } from "@/lib/navigation-schema";
 import { type TrackingSettings } from "@/lib/cookie-consent";
@@ -31,6 +30,7 @@ import { PLATFORM_NAVIGATION_TAG } from "@/lib/cache-tags";
 
 import { audit, type Account } from "./auth";
 import { ownMenus, standardMenusInput } from "./navigation";
+import { readNavigation, withBarIcons } from "./stores";
 import { publishedPageIndex, type PublishedPageEntry } from "./page-reads";
 import { siteTerms } from "./taxonomy";
 import type { SaveResult } from "./settings";
@@ -85,8 +85,8 @@ async function loadSettings(): Promise<{
     readDb().execute<Row>(sql`select id, name, items from commerce.menus where store_id is null order by name`),
   ]);
   return {
-    navigation: parsePlatformNavigation(row?.navigation),
-    menus: menus.map((m) => ({ id: String(m.id), name: String(m.name), items: parsePlatformMenuItems(m.items) })),
+    navigation: readNavigation(row?.navigation),
+    menus: menus.map((m) => ({ id: String(m.id), name: String(m.name), items: withBarIcons(m.items, parsePlatformMenuItems) })),
     headerMenuId: row?.header_menu_id ? String(row.header_menu_id) : null,
     footerMenuId: row?.footer_menu_id ? String(row.footer_menu_id) : null,
     business: parseBusinessDetails(row?.business),
@@ -168,7 +168,7 @@ export async function getPlatformNavigationForEdit(): Promise<{
 }> {
   const [row] = await db().execute<Row>(sql`select navigation, business, header_menu_id, footer_menu_id from commerce.platform_settings`);
   return {
-    navigation: parsePlatformNavigation(row?.navigation),
+    navigation: readNavigation(row?.navigation),
     business: parseBusinessDetails(row?.business),
     headerMenuId: row?.header_menu_id ? String(row.header_menu_id) : null,
     footerMenuId: row?.footer_menu_id ? String(row.footer_menu_id) : null,
@@ -184,8 +184,7 @@ export async function savePlatformNavigation(account: Account, input: unknown): 
     const issues = [...(parsed.error?.issues ?? []), ...(business.error?.issues ?? []), ...(menus.error?.issues ?? [])];
     return { ok: false, problems: [...new Set(issues.map((i) => i.message))] };
   }
-  const { headerMenuId, footerMenuId } = menus.data;
-  const { bottomMenuId } = parsed.data;
+  const { headerMenuId, footerMenuId, bottomMenuId } = menus.data;
   const own = await ownMenus(null, [headerMenuId, footerMenuId, bottomMenuId]);
   if ([headerMenuId, footerMenuId, bottomMenuId].some((id) => id && !own.has(id))) {
     return { ok: false, problems: ["That menu no longer exists. Choose another."] };

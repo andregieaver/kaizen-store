@@ -30,10 +30,9 @@ import {
 } from "react";
 
 import { dropDepth, menuMoves, moveItem, subtreeEnd, type MenuMoves } from "@/lib/menu-structure";
-import { BAR_ICONS, barIcon, countryLabelKey, isBarIcon, LABEL_MAX, MEGA_MAX_COLUMNS, MENU_MAX_ITEMS, MENU_NAME_MAX, type AnyLinkKind, type AnyMenuEntry, type AnyMenuLink } from "@/lib/navigation";
+import { countryLabelKey, LABEL_MAX, MEGA_MAX_COLUMNS, MENU_MAX_ITEMS, MENU_NAME_MAX, type AnyLinkKind, type AnyMenuEntry, type AnyMenuLink, type BarIcon } from "@/lib/navigation";
 
 import { countWords, fillWords } from "@/lib/admin-fill";
-import { BarIconView } from "@/components/icons";
 
 import { useAdminText } from "./admin-text";
 import { ImageUploadButton, type Upload } from "./image-upload";
@@ -106,6 +105,7 @@ export function MenuEditor({
   save,
   remove,
   upload,
+  barIcons,
 }: {
   menus: { id: string; name: string }[];
   /** The menu edited; a new one has no id. */
@@ -123,6 +123,8 @@ export function MenuEditor({
   remove: (id: string) => Promise<{ ok: boolean }>;
   /** Uploads a link's picture (D87); null where uploads are not set up. */
   upload: Upload | null;
+  /** The icons a top link can show in the phone's bottom bar (D949, `BAR_ICONS`), handed down by the server so no other script carries them. */
+  barIcons: readonly BarIcon[];
 }) {
   const w = useAdminText("websiteMenus").menus;
   const router = useRouter();
@@ -278,6 +280,7 @@ export function MenuEditor({
               targets={targets}
               copy={copy}
               upload={upload}
+              barIcons={barIcons}
             />
             </MenuCountries>
             <p role="status" aria-live="polite" className="sr-only">
@@ -591,6 +594,7 @@ function Structure({
   targets,
   copy,
   upload,
+  barIcons,
 }: {
   items: Item[];
   expanded: ReadonlySet<string>;
@@ -603,6 +607,7 @@ function Structure({
   targets: Targets;
   copy: MenuEditorCopy;
   upload: Upload | null;
+  barIcons: readonly BarIcon[];
 }) {
   const w = useAdminText("websiteMenus").menus;
   const sensors = useSensors(
@@ -691,6 +696,7 @@ function Structure({
                 targets={targets}
                 copy={copy}
                 upload={upload}
+                barIcons={barIcons}
                 // A link right under a mega menu's top link is one of its columns, with a picture (D87).
                 inMega={(() => {
                   if (item.depth !== 1) return false;
@@ -732,6 +738,7 @@ function MenuItemRow({
   copy,
   upload,
   inMega,
+  barIcons,
 }: {
   item: Item;
   depth: number;
@@ -751,6 +758,7 @@ function MenuItemRow({
   copy: MenuEditorCopy;
   upload: Upload | null;
   inMega: boolean;
+  barIcons: readonly BarIcon[];
 }) {
   const w = useAdminText("websiteMenus").menus;
   const id = useId();
@@ -856,22 +864,19 @@ function MenuItemRow({
           {item.depth === 0 && (
             <label className={field}>
               {w.barIcon}
-              <span className="flex items-center gap-2">
-                <BarIconView name={barIcon(item)} className="size-6 shrink-0" />
-                <Select
-                  full
-                  value={item.icon ?? ""}
-                  onChange={(event) => onChange({ ...item, icon: isBarIcon(event.target.value) ? event.target.value : undefined })}
-                  className="max-w-72"
-                >
-                  <option value="">{w.barIconByKind}</option>
-                  {BAR_ICONS.map((name) => (
-                    <option key={name} value={name}>
-                      {w.barIcons[name]}
-                    </option>
-                  ))}
-                </Select>
-              </span>
+              <Select
+                full
+                value={item.icon ?? ""}
+                onChange={(event) => onChange({ ...item, icon: barIcons.find((name) => name === event.target.value) })}
+                className="max-w-72"
+              >
+                <option value="">{w.barIconByKind}</option>
+                {barIcons.map((name) => (
+                  <option key={name} value={name}>
+                    {w.barIcons[name]}
+                  </option>
+                ))}
+              </Select>
               <span className="text-xs font-normal text-muted">{w.barIconHint}</span>
             </label>
           )}

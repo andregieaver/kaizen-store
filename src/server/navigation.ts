@@ -33,10 +33,14 @@ export async function listMenuProducts(storeId: string, locale: string): Promise
   return rows.map((row) => ({ handle: String(row.handle), title: String(row.title), status: String(row.status) }));
 }
 
-/** The menus shown in the standard header (and the phone's menu) and footer (D85): ids, or null for none. */
+/**
+ * The menus shown in the standard header (and the phone's menu) and footer (D85), and the phone's bottom bar (D949): ids, or null for none
+ * (for the bar, the standard bar). The bar's is kept in `navigation`, read by `readNavigation()`.
+ */
 export const standardMenusInput = z.object({
   headerMenuId: z.uuid().nullable().default(null),
   footerMenuId: z.uuid().nullable().default(null),
+  bottomMenuId: z.uuid().nullable().default(null),
 });
 
 /** The owner's menus among `ids` (Kaizen's with a null store). */
@@ -58,8 +62,7 @@ export async function saveNavigation({ account, store }: Membership, input: unkn
     const issues = [...(parsed.error?.issues ?? []), ...(menus.error?.issues ?? [])];
     return { ok: false, problems: [...new Set(issues.map((i) => i.message))] };
   }
-  const { headerMenuId, footerMenuId } = menus.data;
-  const { bottomMenuId } = parsed.data;
+  const { headerMenuId, footerMenuId, bottomMenuId } = menus.data;
   const own = await ownMenus(store.id, [headerMenuId, footerMenuId, bottomMenuId]);
   if ([headerMenuId, footerMenuId, bottomMenuId].some((id) => id && !own.has(id))) {
     return { ok: false, problems: ["That menu no longer exists. Choose another."] };

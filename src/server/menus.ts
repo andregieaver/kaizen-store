@@ -21,7 +21,7 @@ import { menuInput, parseMenuItems, parsePlatformMenuItems, platformMenuInput } 
 import { audit, type Account, type Membership } from "./auth";
 import { publishedPageNames } from "./page-reads";
 import { getPlatformChrome } from "./platform-navigation";
-import type { Store } from "./stores";
+import { BAR_ICON_PROBLEM, withBarIcons, withSentBarIcons, type Store } from "./stores";
 import { siteTerms } from "./taxonomy";
 import { owned } from "./owned";
 import { termsIn } from "@/lib/term-texts";
@@ -42,7 +42,7 @@ export async function listStoreMenus(storeId: string): Promise<Menu[]> {
   const rows = await db().execute<Row>(sql`
     select id, name, items from commerce.menus where store_id = ${storeId}::uuid order by name
   `);
-  return rows.map((row) => ({ id: String(row.id), name: String(row.name), items: parseMenuItems(row.items) }));
+  return rows.map((row) => ({ id: String(row.id), name: String(row.name), items: withBarIcons(row.items, parseMenuItems) }));
 }
 
 /** Kaizen's menus, by name, read fresh for the admin. */
@@ -50,7 +50,7 @@ export async function listPlatformMenus(): Promise<PlatformMenu[]> {
   const rows = await db().execute<Row>(sql`
     select id, name, items from commerce.menus where store_id is null order by name
   `);
-  return rows.map((row) => ({ id: String(row.id), name: String(row.name), items: parsePlatformMenuItems(row.items) }));
+  return rows.map((row) => ({ id: String(row.id), name: String(row.name), items: withBarIcons(row.items, parsePlatformMenuItems) }));
 }
 
 /** An item's place and how it shows, as kept: only a top link is a mega menu (D87) or has an icon in the phone's bar (D949). */
@@ -100,7 +100,10 @@ async function writeMenu(storeId: string | null, id: string | null, name: string
 export async function saveStoreMenu({ account, store }: Membership, id: string | null, input: unknown): Promise<MenuSaveResult> {
   const parsed = menuInput.safeParse(input);
   if (!parsed.success) return { ok: false, problems: problemsOf(parsed.error.issues) };
-  const { name, items } = parsed.data;
+  const { name } = parsed.data;
+  // The top links' icons in the phone's bar (D949), which the shared schema does not read.
+  const items = withSentBarIcons(parsed.data.items, input);
+  if (!items) return { ok: false, problems: [BAR_ICON_PROBLEM] };
   // Every language the store keeps texts in (D178: a label in a language not shown now is kept, not dropped).
   const locales = store.localization.keptLocales;
   // A label for one country over its language (D338), in the country's own language, for every country the store keeps.
@@ -165,7 +168,9 @@ export async function saveStoreMenu({ account, store }: Membership, id: string |
 export async function savePlatformMenu(account: Account, id: string | null, input: unknown): Promise<MenuSaveResult> {
   const parsed = platformMenuInput.safeParse(input);
   if (!parsed.success) return { ok: false, problems: problemsOf(parsed.error.issues) };
-  const { name, items } = parsed.data;
+  const { name } = parsed.data;
+  const items = withSentBarIcons(parsed.data.items, input);
+  if (!items) return { ok: false, problems: [BAR_ICON_PROBLEM] };
   const ids = [...new Set(items.flatMap((i) => (i.link.kind === "page" || i.link.kind === "article" ? [i.link.pageId] : [])))];
   const existing = new Set<string>();
   if (ids.length > 0) {

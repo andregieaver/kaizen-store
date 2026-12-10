@@ -12,20 +12,20 @@ import type { AnimationFile } from "@/lib/animation";
 import type { Market } from "@/lib/markets";
 import type { PageContent } from "@/lib/page-content";
 import { phoneMenuIds } from "@/lib/site-layout";
-import { barIcon, barLinks, linkExists, menuHref, menuLabel, menuTree, shopLink, termNames, type MenuEntry, type MenuNode } from "@/lib/navigation";
+import { linkExists, menuHref, menuLabel, menuTree, shopLink, termNames, type BarIcon, type MenuEntry, type MenuNode } from "@/lib/navigation";
 import { marketHome, marketLink, marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
 import { darkBehindLogo, type HeaderBackground, type LogoPlace } from "@/lib/theme";
 import { legalLinksFor } from "@/server/legal-links";
 import { publishedPageNames } from "@/server/page-reads";
-import type { Store } from "@/server/stores";
+import { barIcon, barLinks, type Store } from "@/server/stores";
 import { siteTerms } from "@/server/taxonomy";
 import { termsIn } from "@/lib/term-texts";
 
 import { BuyerSwitch } from "./buyer";
 import { CartLink } from "./cart-link-live";
 import { WishlistCount } from "./wishlist-heart";
-import { BarIconView, Icon } from "./icons";
+import { Icon } from "./icons";
 import { AnimatedLogo } from "./animated-logo";
 import { LogoPicture } from "./logo-picture";
 import { StoreColorSwitch } from "./store-color-switch";
@@ -579,6 +579,32 @@ export async function StoreFooter({
         )}
       </div>
     </footer>
+  );
+}
+
+/** The bar's icons (D949) that `Icon` does not draw, drawn as it draws its own; on the server only, so no shopper's script carries them. */
+const BAR_ONLY = {
+  page: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
+  tag: "M3 12V4h8l10 10-8 8L3 12zM7.5 7.5h.01",
+  star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
+  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
+  book: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zm0 0v16M8 7h7",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4",
+  mail: "M3 6h18v12H3zm0 0l9 7 9-7",
+  info: "M12 21a9 9 0 100-18 9 9 0 000 18zm0-10v6m0-9h.01",
+  play: "M12 21a9 9 0 100-18 9 9 0 000 18zM10 8.5v7l6-3.5z",
+  signIn: "M14 4h5v16h-5M10 8l4 4-4 4m4-4H3",
+} as const satisfies Partial<Record<BarIcon, string>>;
+
+/** A link's icon in the phone's bar (`BAR_ICONS` in `src/server/stores.ts`): `Icon`'s own where it has it (home, grid, bag, chat, user, heart, search, globe). */
+export function BarIconView({ name, className = "size-6" }: { name: BarIcon; className?: string }) {
+  const own = (BAR_ONLY as Partial<Record<BarIcon, string>>)[name];
+  // The rest are `Icon`'s: the type check fails here for an icon in neither.
+  if (!own) return <Icon name={name as Exclude<BarIcon, keyof typeof BAR_ONLY>} className={className} />;
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d={own} />
+    </svg>
   );
 }
 
