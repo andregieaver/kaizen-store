@@ -120,6 +120,8 @@ cart appears only after choosing a paid plan, and "account" on this site means t
 - The store's own search description in each language (`stores.seo`): without one, every page without its own says *online store
   delivering in International*, the platform's words for a shop.
 - The 404 page's draft over its row (`9548c052-0385-4cbb-8365-47973065ad14`), which stays the store's *not found* page.
+- The phone's bottom bar (D949): a menu *Kaizena Life phone bar* with Home, Features (sparkle), Pricing (price tag) and Sign in,
+  chosen under Header and footer, in place of the standard bar's My account and cart (the store sells no goods).
 
 **Taken off:**
 - The template's leftovers: `custom-header`, `custom-footer`, the A/B variant `ab-684cef43-b`, the subscription-box page.
