@@ -48,6 +48,10 @@ the corrections listed below; phase 2 rewrote the copy, added four pages and ope
 To undo: the old pages are published versions in `page_versions`, the old CSS is in `css_versions`, and the old theme is `THEME_NOW` in
 `chrome.test.ts` (md5 `d9765b1bd64a71a55fe744d239b7097d`, as read from production).
 
+Phase 2 went live the same day: eleven rows (the header, the footer, seven pages, News and the first story), both menus, the CSS, the
+company details, the contact form (`c5383ee4`), the blog named News with the News page as its place, and search engines let in; the
+sitemap lists every page. Each has its entry in the change log; the company details and search settings are undone on their admin pages.
+
 ## Copy corrections made in phase 1
 
 - Spelling and grammar fixed throughout.
