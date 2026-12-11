@@ -263,6 +263,9 @@ const rowHasText = (row: PageRow) => row.columns.some(columnHasText);
 const columnHasText = (column: PageColumn) => column.blocks.some(blockHasText);
 /** Worth asking before it is deleted: text written, or a picture chosen. */
 const blockHasText = (block: PageBlock) => blockHasContent(block);
+/** What else goes when a column is deleted: its row's (or Columns component's) only column takes that with it (`removeColumn()`). */
+const lastColumnNote = (holder: PageRow | undefined, nested: boolean, dw: BuilderMessages["dialogs"]): string | undefined =>
+  holder && holder.columns.length <= 1 ? (nested ? dw.componentGoesToo : dw.rowGoesToo) : undefined;
 
 /** A saved part that is a row, column or component: the page builder edits those; a page layout (D127) is only used whole. */
 type PlainPart = Exclude<SavedPart, { kind: "page" }>;
@@ -273,7 +276,8 @@ type Dialog =
   | { kind: "edit-block"; blockId: string; fresh?: true }
   /** `fresh`: a ready-made row just added (the Window, D951), so it opens on Design, where its picture is chosen. */
   | { kind: "edit-row"; rowId: string; columnId: string | null; fresh?: true }
-  | { kind: "delete"; what: string; run: () => void }
+  /** `note`: what else goes with it, said under the question (a row's only column takes the row). */
+  | { kind: "delete"; what: string; run: () => void; note?: string }
   | { kind: "save-as"; part: SavedPartDraft; back: Dialog | null }
   | { kind: "edit-saved"; partId: string };
 
@@ -2985,7 +2989,6 @@ function ColumnItem({
   actions: Actions;
 }) {
   const rowId = row.id;
-  const count = row.columns.length;
   const box = columnBox(column, row, "canvas");
   const fx = canvasFx(actions.motionPreview, column.motion, "column", { index, parentStagger: row.motion?.enter?.stagger, parentEnter: row.motion?.enter });
   const p = useContext(DndPrefix);
@@ -3059,9 +3062,10 @@ function ColumnItem({
         duplicateDisabled={lineCount >= LINE_COLUMNS_MAX}
         onTest={actions.onTest ? () => actions.onTest!({ kind: "column", id: column.id }) : undefined}
         onDelete={() =>
-          columnHasText(column) ? actions.open({ kind: "delete", what: fillWords(tw.columnAndText, { what: name.toLowerCase() }), run: remove }) : remove()
+          columnHasText(column)
+            ? actions.open({ kind: "delete", what: fillWords(tw.columnAndAll, { what: name.toLowerCase() }), run: remove, note: lastColumnNote(row, nested, w.dialogs) })
+            : remove()
         }
-        deleteDisabled={count <= 1}
       />
       )}
       <Line at={columnLine} vertical />
@@ -3798,15 +3802,14 @@ function Dialogs({
     const icon = <Trash2 aria-hidden className="size-4" />;
     if (target.kind === "column") {
       const column = part as PageColumn;
-      const only = (holder?.columns.length ?? 0) <= 1;
       const remove = () => onRows((current) => removeColumn(current, column.id));
+      // A holder that is not one of the page's rows is a Columns component (D294).
+      const note = lastColumnNote(holder ?? undefined, Boolean(holder) && !rows.some((r) => r.id === holder?.id), dw);
       return {
         label: pw.deleteColumn,
         icon,
         danger: true,
-        disabled: only,
-        title: only ? dw.onlyColumn : undefined,
-        onSelect: () => (column.blocks.some(blockHasContent) ? open({ kind: "delete", what: dw.thisColumnAndText, run: remove }) : (remove(), onClose())),
+        onSelect: () => (columnHasText(column) ? open({ kind: "delete", what: dw.thisColumnAndText, run: remove, note }) : (remove(), onClose())),
       };
     }
     if (target.kind === "row") {
@@ -4470,6 +4473,7 @@ function Dialogs({
         }
       >
         <p className="text-sm">{fillWords(dw.deleteText, { what: dialog?.kind === "delete" ? dialog.what : "" })}</p>
+        {dialog?.kind === "delete" && dialog.note && <p className="mt-2 text-sm font-medium">{dialog.note}</p>}
       </Modal>
 
       {dialog?.kind === "save-as" && (

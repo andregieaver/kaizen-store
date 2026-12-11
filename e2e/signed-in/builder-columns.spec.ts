@@ -5,7 +5,7 @@ import { E2E_STORE, OWNER } from "./accounts";
 /**
  * Columns that hold something can go without being emptied first: a layout with fewer columns asks whether what they hold is
  * deleted with them or moved (in the row's settings, which a column's open with Change in row, D631), and a column's menu can
- * delete it. A column's tools never cover its component's, and a
+ * delete it, a row's last column with the row. A column's tools never cover its component's, and a
  * brands component's names can be turned off.
  */
 test.use({ storageState: OWNER.state, viewport: { width: 2400, height: 1000 } });
@@ -72,14 +72,31 @@ test("a layout with fewer columns asks first, then deletes what the columns that
   await expect(row.locator('[data-builder-item="block"]')).toHaveCount(2);
 });
 
-test("a column's menu deletes it with what it holds; a row keeps its last column", async ({ page }) => {
+test("a column's menu deletes it with what it holds; a row's last column takes the row with it", async ({ page }) => {
   const row = await rowOfTexts(page, "2 columns");
+  const rows = page.locator('[data-builder-item="row"]');
+  const before = await rows.count();
   await columnMenu(page, row, 2);
   await page.getByRole("menuitem", { name: "Delete column", exact: true }).click();
   await expect(row.locator('[data-builder-item="column"]')).toHaveCount(1);
   await expect(row.locator('[data-builder-item="block"]')).toHaveCount(1);
   await columnMenu(page, row, 1);
-  await expect(page.getByRole("menuitem", { name: "Delete column", exact: true })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Delete column", exact: true }).click();
+  await expect(rows).toHaveCount(before - 1);
+});
+
+test("an empty column's tools delete it, the last one with its row", async ({ page }) => {
+  await page.goto(`/admin/${E2E_STORE}/pages/new`);
+  await page.getByRole("tab", { name: "Rows" }).click();
+  await page.getByRole("button", { name: "Add 1 column" }).press("Enter");
+  const rows = page.locator('[data-builder-item="row"]');
+  const before = await rows.count();
+  const column = rows.last().locator('[data-builder-item="column"]').first();
+  await column.hover();
+  const remove = column.locator(":scope > [data-builder-tools]").getByRole("button", { name: /^Delete column/ });
+  await expect(remove).toBeEnabled();
+  await remove.click();
+  await expect(rows).toHaveCount(before - 1);
 });
 
 test("a column's tools never cover its component's", async ({ page }) => {

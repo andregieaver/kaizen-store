@@ -825,8 +825,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `column-slot.test.ts` holds the rule. A line taking a layout with fewer columns, where the columns that go hold anything
   (`columnsLostTo()`), asks under the layout first (D426, `LostColumnsQuestion`): *Delete them* (the main choice,
   `setLineLayout(..., "delete")`) or *Move them to column n* (the last that stays, as before); nothing changes until it is
-  answered. A column's settings have *Delete column* (asked first when it holds text, as its tools' delete), disabled for a row's
-  last column. A column's tools sit a step above its top (`globals.css`, an empty strip under them keeping the pointer in the
+  answered. A column's settings have *Delete column* (asked first when it holds text, as its tools' delete). Any column can be
+  deleted, the last one too (the owner, 11 December 2026): a row's only column takes the row with it, a Columns component's only
+  column the component (`removeColumn()`, as a column moved out of them does), and the question, where there is one, says so
+  (`lastColumnNote()`, the delete dialog's `note`). A column's tools sit a step above its top (`globals.css`, an empty strip under them keeping the pointer in the
   column), so they never cover its first component's in a narrow column and never move as the pointer goes to them.
 
 ## Nested columns (D294, `ColumnsBlock` in `src/lib/page-content.ts`)

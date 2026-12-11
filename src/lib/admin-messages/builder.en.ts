@@ -327,7 +327,7 @@ export const builderEn = {
     delete: "Delete",
     deleteThis: "Delete {what}",
     rowAndAll: "{what} and everything in it",
-    columnAndText: "{what} and its text",
+    columnAndAll: "{what} and everything in it",
     globalMark: "Global: {name}",
     onlyThisPage: "Only this page",
     linksTo: "Links to {href}",
@@ -409,7 +409,8 @@ export const builderEn = {
     /** `COLUMN_JUSTIFY`. */
     justify: { start: "Start", center: "Centre", end: "End", between: "Spread out" },
     thisColumnAndText: "this column and everything in it",
-    onlyColumn: "A row keeps at least one column: delete the row instead.",
+    rowGoesToo: "It is its row's only column, so the row goes with it.",
+    componentGoesToo: "It is its Columns component's only column, so the component goes with it.",
     background: "Background",
     deleteTitle: "Delete?",
     keepIt: "Keep it",
