@@ -959,6 +959,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D954 | **Expenses step 3: money left, heads-ups, bills in the forecast, the AI manager's tools and the platform's costs against plan sales** | 2026-12-11 | [text](decisions/D954.md) |
 | D955 | **The builder hands the canvas's block words; the settings panels load the rest in the account's language** | 2026-12-11 | [text](decisions/D955.md) |
 | D956 | **Expenses: edit an expense, budget items in a category, edit and delete regular expenses, and bank statements uploaded in** | 2026-12-11 | [text](decisions/D956.md) |
+| D957 | **Expenses: receipts by email and from Vercel on each payment, and Vercel's and Claude's spend so far this month** | 2026-12-11 | [text](decisions/D957.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
