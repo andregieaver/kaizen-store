@@ -127,12 +127,31 @@ export function ProductPartView({ block, ctx }: { block: ProductBlock; ctx: Prod
   const forBusiness = product.audience === "businesses" ? "for-business" : "";
 
   switch (block.part) {
-    case "back":
+    case "back": {
+      // The trail (code review FF7): Home, the All products page (D83) where the store has one, the product's first category, the product.
+      const steps = [
+        { href: base, name: m.home },
+        ...(ctx.back ? [{ href: ctx.back.href, name: ctx.back.title }] : []),
+        ...(product.category ? [{ href: marketPath(store.slug, market.slug, `/category/${product.category.slug}`), name: product.category.name }] : []),
+      ];
       return (
-        <Link href={ctx.back?.href ?? base} className="text-sm underline">
-          {ctx.back ? m.backTo(ctx.back.title) : m.backToProducts}
-        </Link>
+        <nav aria-label={m.youAreHere} className="text-sm">
+          <ol className="flex flex-wrap items-center gap-x-1.5">
+            {steps.map((step) => (
+              <li key={step.href} className="flex items-center gap-x-1.5">
+                <Link href={step.href} className="underline">
+                  {step.name}
+                </Link>
+                <span aria-hidden="true">/</span>
+              </li>
+            ))}
+            <li aria-current="page" className="opacity-70">
+              {product.title}
+            </li>
+          </ol>
+        </nav>
       );
+    }
     case "gallery": {
       const images = galleryImages(product);
       return (
@@ -1347,6 +1366,7 @@ export async function ProductJsonLd({
         store: storeFacts(store),
         market,
         marketHome: marketUrl(store.slug, market.slug),
+        category: product.category ? { name: product.category.name, url: marketUrl(store.slug, market.slug, `/category/${product.category.slug}`) } : null,
         // A variant that keeps selling at zero is `BackOrder`, never `InStock` (D172); a download or a booking is always in stock.
         availability: (variantId) => {
           const stock = availability.get(variantId);

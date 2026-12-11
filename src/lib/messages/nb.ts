@@ -735,8 +735,7 @@ export const nb: Messages = {
   sealedWithdrawal: "Angreretten faller bort hvis forseglingen brytes etter levering.",
   serviceWithdrawal:
     "Du kan angre innen 14 dager etter bestillingen. For en tid innenfor de 14 dagene ber du oss begynne, og angreretten faller bort når tjenesten er fullt levert.",
-  backToProducts: "Tilbake til produkter",
-  backTo: (name: string): string => `Tilbake til ${name}`,
+  youAreHere: "Du er her",
   bundleIncludes: (items: string): string => `Inneholder ${items}`,
   bundleInside: "Dette er i pakken",
   /** A variant's quantity rules (D323): "At least 12", "At most 48", "In multiples of 6", joined by `ruleWords()`. */

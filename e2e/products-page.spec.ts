@@ -62,20 +62,24 @@ test("the All products page's grid follows each filter while the dialog is open"
   await expect(tiles.first().locator("a").first()).toHaveAttribute("href", /demo-sykkelutleie/);
 });
 
-test("the All products page has one address, and product pages lead back to it by name", async ({ page }) => {
+test("the All products page has one address, and product pages lead back to it by name in their trail", async ({ page }) => {
   const slug = await newStore();
   await page.goto(`/s/${slug}/no/alle-produkter`);
   await expect(page).toHaveURL(`/s/${slug}/no/products`);
 
+  // The trail (code review FF7): Home, All products by its title, the product's category where it has one, the product itself.
   await page.goto(`/s/${slug}/no/p/demo-handlenett`);
-  const back = page.getByRole("link", { name: "Tilbake til Alle produkter" });
+  const trail = page.getByRole("navigation", { name: "Du er her" });
+  await expect(trail.getByRole("link").first()).toHaveAttribute("href", `/s/${slug}/no`);
+  await expect(trail.locator('[aria-current="page"]')).toBeVisible();
+  const back = trail.getByRole("link", { name: "Alle produkter" });
   await expect(back).toHaveAttribute("href", `/s/${slug}/no/products`);
   await back.click();
   await expect(page).toHaveURL(`/s/${slug}/no/products`);
 
   // In Swedish, by its Swedish title.
   await page.goto(`/s/${slug}/se/p/demo-handlenett`);
-  await expect(page.getByRole("link", { name: "Tillbaka till Alla produkter" })).toHaveAttribute("href", `/s/${slug}/se/products`);
+  await expect(page.getByRole("navigation", { name: "Du är här" }).getByRole("link", { name: "Alla produkter" })).toHaveAttribute("href", `/s/${slug}/se/products`);
 });
 
 test("the filter opens on a first press", async ({ page }) => {

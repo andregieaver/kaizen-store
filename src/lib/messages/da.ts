@@ -732,8 +732,7 @@ export const da: Messages = {
   sealedWithdrawal: "Fortrydelsesretten bortfalder, hvis forseglingen brydes efter leveringen.",
   serviceWithdrawal:
     "Du kan fortryde inden for 14 dage efter bestillingen. For en tid inden for de 14 dage anmoder du os om at begynde, og fortrydelsesretten bortfalder, når tjenesten er fuldt leveret.",
-  backToProducts: "Tilbage til produkter",
-  backTo: (name: string): string => `Tilbage til ${name}`,
+  youAreHere: "Du er her",
   bundleIncludes: (items: string): string => `Indeholder ${items}`,
   bundleInside: "Det er i pakken",
   /** A variant's quantity rules (D323): "At least 12", "At most 48", "In multiples of 6", joined by `ruleWords()`. */

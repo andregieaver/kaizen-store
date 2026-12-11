@@ -21,6 +21,7 @@ import { shownMeasureFromColumns } from "@/lib/unit-price-rules";
 import { stockOf, UNLIMITED, type VariantStock } from "@/lib/stock-availability";
 import type { MediaItemKind, VideoSource } from "@/lib/product-media";
 import { CATALOG_TAG, catalogTag } from "@/lib/cache-tags";
+import { parseTermTexts, termTextFor } from "@/lib/term-texts";
 
 import { shownRegistrationNumbers, type ShownRegistration } from "./producer-registrations";
 import { bundleItemsOf } from "./bundles";
@@ -162,6 +163,11 @@ export type ProductDetail = {
   priceOnRequest: boolean;
   /** The market codes (upper case) it has a price in, for its page's other languages (code review FF5: read with it, not from the store's whole index). */
   markets: string[];
+  /**
+   * Its first category in the owner's order, named in the page's language (code review FF7): the trail on its page and the breadcrumbs of its
+   * structured data (Home, category, product); null for none, absent where the page is drawn without it (the admin's layout preview).
+   */
+  category?: { slug: string; name: string } | null;
 };
 
 type Row = Record<string, unknown>;
@@ -208,7 +214,11 @@ async function groupsFor(storeId: string, locale: string, groupIds: readonly str
 }
 
 /** A product page's product (`getProduct()`): wide, read as `Row`; it carries no money. */
-const PRODUCT_ROW = z.looseObject({ id: col.uuid });
+const PRODUCT_ROW = z.looseObject({
+  id: col.uuid,
+  // Its first category in the owner's order (code review FF7), for the page's trail and its structured data's breadcrumbs.
+  category: z.object({ slug: z.string(), name: z.string(), texts: z.unknown() }).nullable(),
+});
 
 const MEDIA_ROW = z.object({
   url: col.text,
@@ -430,7 +440,12 @@ export async function getProduct(storeId: string, market: Market, handle: string
       -- The markets it has a price in (code review FF5), as the sitemap's index has them, for its page's other languages.
       (select coalesce(json_agg(distinct cp.market_code), '[]')
         from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-        where v.product_id = p.id and v.active) as markets
+        where v.product_id = p.id and v.active) as markets,
+      -- Its first category (code review FF7), for the trail: the owner's order of categories, then the name.
+      (select json_build_object('slug', t.slug, 'name', t.name, 'texts', t.texts)
+        from commerce.product_terms pt join commerce.terms t on t.store_id = pt.store_id and t.id = pt.term_id
+        where pt.store_id = p.store_id and pt.product_id = p.id and t.kind = 'category'
+        order by t.position, t.name limit 1) as category
     from commerce.products p
     join commerce.stores s on s.id = p.store_id
     left join commerce.product_translations tl
@@ -575,6 +590,9 @@ export async function getProduct(storeId: string, market: Market, handle: string
     kind:
       product.kind === "appointment" || product.kind === "stay" || product.kind === "rental" || product.kind === "gift_card" ? product.kind : "goods",
     bundleItems,
+    category: product.category
+      ? { slug: product.category.slug, name: termTextFor({ name: product.category.name, texts: parseTermTexts(product.category.texts) }, locale).name }
+      : null,
     standard: standardShown(product.standard_category, product.standard_attributes, product.standard_shown, locale),
     producerNumbers,
     priceOnRequest: Boolean(product.price_on_request),

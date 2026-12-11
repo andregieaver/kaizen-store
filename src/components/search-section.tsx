@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { Suspense } from "react";
 
+import { CategoryChips } from "@/components/category-chips";
 import { ProductListing } from "@/components/product-listing";
 import { RecommendTracker } from "@/components/recommend-tracker";
 import { SearchBox } from "@/components/lazy/blocks";
@@ -126,18 +127,7 @@ async function Search({ place, results }: { place: GridPlace; results: boolean }
           {categories.length > 0 && (
             <>
               <p className="text-muted">{m.search.browse}</p>
-              <ul className="flex flex-wrap gap-2">
-                {categories.map((category) => (
-                  <li key={category.id}>
-                    <Link
-                      href={`${base}/category/${category.slug}`}
-                      className="inline-flex min-h-10 items-center rounded-button border border-border px-4 text-sm hover:bg-surface"
-                    >
-                      {category.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <CategoryChips base={base} categories={categories} />
             </>
           )}
         </div>

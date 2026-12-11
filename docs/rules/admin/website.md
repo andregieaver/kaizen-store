@@ -75,7 +75,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`stores.front_page_id`, chosen on its Pages list), and one its All
   products page at `/products` (D83, `stores.products_page_id`,
   `productsPageOf()`; its own address redirects there, and product pages'
-  back link names it).
+  trail names it: the layout's `back` part draws Home, All products, the product's first category and the product (code review FF7,
+  `ProductDetail.category`), and the structured data's breadcrumbs take the same category). A store without its own 404 page shows
+  the front page, a search form without script and its top categories (`CategoryChips`).
   A store's blog, search page and 404 page are chosen the same way (D112,
   `commerce.page_roles`, `pageForRole()`, `PAGE_ROLES` in `src/lib/page-roles.ts`:
   a new place is a role there, a route that draws `pageForRole()` with the

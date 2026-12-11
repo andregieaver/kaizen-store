@@ -1,17 +1,26 @@
 import Link from "next/link";
 import { market as marketParam, store as storeParam } from "next/root-params";
 
+import { CategoryChips } from "@/components/category-chips";
 import { StorePageArticle } from "@/components/store-page-article";
 import { t } from "@/lib/i18n";
 import { localizePage } from "@/lib/page-translation";
 import { marketPath } from "@/lib/paths";
+import { featureOn } from "@/lib/store-features";
+import { termsIn } from "@/lib/term-texts";
 import { pageForRole } from "@/server/page-reads";
 import { resolveShop } from "@/server/shop";
+import { siteTerms } from "@/server/taxonomy";
+
+/** How many of the store's top categories its 404 offers (code review FF7). */
+const TOP_CATEGORIES = 8;
 
 /**
  * An address that does not exist in a store: the store's own 404 page (D112),
- * built in the page builder, where one is chosen; else a short message. It is
- * shown with a 404 status either way.
+ * built in the page builder, where one is chosen; else a short message with a
+ * way on (code review FF7): the front page and, while the store sells online, a
+ * search box (a plain form, no script) and its top categories. It is shown with
+ * a 404 status either way.
  */
 export default async function MarketNotFound() {
   const [storeSlug, marketSlug] = await Promise.all([storeParam(), marketParam()]);
@@ -21,15 +30,36 @@ export default async function MarketNotFound() {
     return <StorePageArticle shop={shop} content={localizePage(page.content, shop.market.locale)} place={{ pageId: page.id, owner: shop.store.id, market: shop.market.slug }} />;
   }
   const m = t(shop?.market.lang ?? "en");
+  const base = shop ? marketPath(shop.store.slug, shop.market.slug) : "/";
+  const shopOn = shop ? featureOn(shop.store, "shop") : false;
+  const categories =
+    shop && shopOn
+      ? termsIn((await siteTerms(shop.store.id, "product")).filter((term) => term.kind === "category" && !term.parentId), shop.market.locale).slice(0, TOP_CATEGORIES)
+      : [];
   return (
     <div className="flex flex-col gap-4 py-16">
       <h1 className="text-2xl font-heading">{m.notFound}</h1>
-      <Link
-        href={shop ? marketPath(shop.store.slug, shop.market.slug) : "/"}
-        className="underline"
-      >
+      <Link href={base} className="underline">
         {m.toHome}
       </Link>
+      {shopOn && (
+        <form action={`${base === "/" ? "" : base}/search`} method="get" role="search" className="flex max-w-md gap-2">
+          <label htmlFor="not-found-search" className="sr-only">
+            {m.search.label}
+          </label>
+          <input
+            id="not-found-search"
+            type="search"
+            name="q"
+            placeholder={m.search.placeholder}
+            className="min-h-10 flex-1 rounded-button border border-border bg-background px-3"
+          />
+          <button type="submit" className="min-h-10 rounded-button border border-border px-4 hover:bg-surface">
+            {m.search.submit}
+          </button>
+        </form>
+      )}
+      {categories.length > 0 && <CategoryChips base={base} categories={categories} />}
     </div>
   );
 }

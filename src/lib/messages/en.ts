@@ -760,8 +760,7 @@ export const en = {
   sealedWithdrawal: "The right of withdrawal ends if the seal is broken after delivery.",
   serviceWithdrawal:
     "You can withdraw within 14 days of your order. For a time within those 14 days you ask us to begin, and the right ends once the service is fully provided.",
-  backToProducts: "Back to products",
-  backTo: (name: string): string => `Back to ${name}`,
+  youAreHere: "You are here",
   /** A bundle's components on an order or its page (D322): "Includes 2 × Mug, 1 × Tote". */
   bundleIncludes: (items: string): string => `Includes ${items}`,
   /** The heading of a bundle's components on its product page (D322). */

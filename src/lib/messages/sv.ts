@@ -732,8 +732,7 @@ export const sv: Messages = {
   sealedWithdrawal: "Ångerrätten upphör om förseglingen bryts efter leveransen.",
   serviceWithdrawal:
     "Du kan ångra dig inom 14 dagar från beställningen. För en tid inom de 14 dagarna begär du att vi börjar, och ångerrätten upphör när tjänsten har fullgjorts.",
-  backToProducts: "Tillbaka till produkter",
-  backTo: (name: string): string => `Tillbaka till ${name}`,
+  youAreHere: "Du är här",
   bundleIncludes: (items: string): string => `Innehåller ${items}`,
   bundleInside: "Det här ingår",
   /** A variant's quantity rules (D323): "At least 12", "At most 48", "In multiples of 6", joined by `ruleWords()`. */

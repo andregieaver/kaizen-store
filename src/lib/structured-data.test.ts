@@ -122,6 +122,31 @@ describe("productJsonLd", () => {
     expect(trail).toMatchObject({ "@type": "BreadcrumbList" });
   });
 
+  it("puts the product's category between the store and the product in its breadcrumbs, as its page's trail does (code review FF7)", () => {
+    const names = (trail: Record<string, unknown>) => (trail.itemListElement as { name: string; item: string; position: number }[]).map((step) => [step.position, step.name, step.item]);
+    const [, plain] = build(product([variant("a", {})]));
+    expect(names(plain)).toEqual([
+      [1, store.name, "https://x.test/s/kopp/no"],
+      [2, "Kopp", "https://x.test/s/kopp/no/p/kopp"],
+    ]);
+    const [, filed] = productJsonLd({
+      product: product([variant("a", {})]),
+      url: "https://x.test/s/kopp/no/p/kopp",
+      origin: "https://x.test",
+      store,
+      market,
+      marketHome: "https://x.test/s/kopp/no",
+      availability: () => "in_stock",
+      shipping: { amountMinor: 9900, freeOverMinor: null, currency: "NOK" },
+      category: { name: "Kjøkken", url: "https://x.test/s/kopp/no/category/kjokken" },
+    })["@graph"] as Record<string, unknown>[];
+    expect(names(filed)).toEqual([
+      [1, store.name, "https://x.test/s/kopp/no"],
+      [2, "Kjøkken", "https://x.test/s/kopp/no/category/kjokken"],
+      [3, "Kopp", "https://x.test/s/kopp/no/p/kopp"],
+    ]);
+  });
+
   it("offers a product priced on request without a price or a shipping price (D431)", () => {
     const [node] = build({ ...product([variant("a", {}), variant("c", {}, 99900)]), priceOnRequest: true });
     const offers = node.offers as Record<string, unknown>[];

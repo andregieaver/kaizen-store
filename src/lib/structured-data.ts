@@ -222,6 +222,7 @@ export function productJsonLd({
   availability,
   shipping,
   reviews = null,
+  category = null,
 }: {
   product: ProductFacts;
   url: string;
@@ -234,6 +235,8 @@ export function productJsonLd({
   shipping: ShippingFacts;
   /** The product's published reviews (D301): the average and count of all of them and the newest few; null without one. */
   reviews?: { average: number; count: number; latest: ShownReview[] } | null;
+  /** The product's first category, named and addressed as its page's trail has it (code review FF7); null for none. */
+  category?: { name: string; url: string } | null;
 }): JsonLd {
   const seller = { "@id": storeNodeId(store.url) };
   const policy = store.returns ?? DEFAULT_RETURN_POLICY;
@@ -362,8 +365,10 @@ export function productJsonLd({
     "@context": SCHEMA,
     "@graph": [
       node,
+      // The same trail as the page's (code review FF7): the store, the product's first category where it has one, the product.
       breadcrumbs([
         { name: store.name, url: marketHome },
+        ...(category ? [category] : []),
         { name: product.title, url },
       ]),
     ],
