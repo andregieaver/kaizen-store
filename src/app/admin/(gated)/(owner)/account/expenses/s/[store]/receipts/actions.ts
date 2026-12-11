@@ -13,12 +13,35 @@ import { connectVendor, disconnectVendor, syncNow, type ConnectProblem } from "@
 import { asOwner, done, fields, refused, type ExpensesWords } from "../answers";
 
 /**
- * Receipts' actions in Expenses (D957): connecting a vendor with a key, fetching it now, disconnecting it, adding an expense from a receipt
- * no payment has, and setting a receipt aside. Each runs for the store's owner only, through `storeAction()`, and answers in the owner's
- * language; a key never comes back in an answer.
+ * Receipts' one action in Expenses (D957): connecting a vendor with a key, fetching it now, disconnecting it, adding an expense from a
+ * receipt no payment has, and setting a receipt aside, the step bound by the form. One action and not five, as every action is an entry
+ * of the server-reference manifest (`scripts/route-budget.mjs`). Each step runs for the store's owner only, through `storeAction()`, and
+ * answers in the owner's language; a key never comes back in an answer.
  */
 
+/** What a Receipts form does: a step with a vendor, or with a receipt. */
+export type ReceiptsStep = { do: "connect" | "fetch" | "disconnect"; vendor: Vendor } | { do: "add" | "aside"; receipt: string };
+
 type Words = ExpensesWords;
+
+const AUDIT = {
+  connect: "expenses.vendor_connect",
+  fetch: "expenses.vendor_fetch",
+  disconnect: "expenses.vendor_disconnect",
+  add: "expenses.receipt_add",
+  aside: "expenses.receipt_set_aside",
+} as const;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The bound step read again as it came: anything else is no step. */
+function stepOf(value: unknown): ReceiptsStep | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { do: step, vendor, receipt } = value as Record<string, unknown>;
+  if ((step === "connect" || step === "fetch" || step === "disconnect") && typeof vendor === "string" && isVendor(vendor)) return { do: step, vendor };
+  if ((step === "add" || step === "aside") && typeof receipt === "string" && UUID.test(receipt)) return { do: step, receipt };
+  return null;
+}
 
 const text = (formData: FormData, name: string): string => {
   const value = formData.get(name);
@@ -27,49 +50,38 @@ const text = (formData: FormData, name: string): string => {
 
 const problemText = (problem: ConnectProblem, vendor: Vendor, w: Words): string => fillWords(w.receipts.problem[problem], { vendor: VENDOR_NAMES[vendor] });
 
-/** Connects a vendor with the key pasted, or replaces its key; Vercel's first invoices are fetched at once. */
-export async function connectVendorAction(slug: string, vendor: string, _state: FormState, formData: FormData): Promise<FormState> {
-  return asOwner(slug, "expenses.vendor_connect", async (member, w) => {
-    if (!isVendor(vendor)) return refused([w.problems.not_found]);
-    const result = await connectVendor(member, vendor, text(formData, "key"), text(formData, "team"));
-    if (!result.ok) return refused([problemText(result.problem, vendor, w)]);
-    return done(vendor === "vercel" ? countWords(result.kept, w.receipts.connectedNow) : w.receipts.connectedSpend);
-  });
-}
-
-/** *Fetch now*: the vendor read at once, as the scheduled run would. */
-export async function fetchNowAction(slug: string, vendor: string): Promise<FormState> {
-  return asOwner(slug, "expenses.vendor_fetch", async (member, w) => {
-    if (!isVendor(vendor)) return refused([w.problems.not_found]);
-    const read = await syncNow(member, vendor);
-    if (!read) return refused([w.problems.not_found]);
-    if (read.problem) return refused([problemText(read.problem, vendor, w)]);
-    return done(read.kept > 0 ? countWords(read.kept, w.receipts.fetched) : w.receipts.nothingNew);
-  });
-}
-
-/** Disconnects a vendor: its key goes, the invoices it fetched stay. */
-export async function disconnectVendorAction(slug: string, vendor: string): Promise<FormState> {
-  return asOwner(slug, "expenses.vendor_disconnect", async (member, w) => {
-    if (!isVendor(vendor) || !(await disconnectVendor(member, vendor))) return refused([w.problems.not_found]);
-    return done(w.receipts.disconnected);
-  });
-}
-
-/** Adds an expense from a receipt no payment has, as the form says, with the receipt on it. */
-export async function addFromReceiptAction(slug: string, receiptId: string, _state: FormState, formData: FormData): Promise<FormState> {
-  return asOwner(slug, "expenses.receipt_add", async (member, w) => {
-    const currency = await expenseCurrency(member.store);
-    const parsed = expenseInputOf(fields(formData), currency, parseMoneyText);
-    if (!parsed.ok) return refused(parsed.problems.map((p) => w.problems[p]));
-    const added = await addExpenseFromReceipt(member, receiptId, parsed.input, currency);
-    return added.ok ? done(w.receipts.added) : refused([w.problems.not_found]);
-  });
-}
-
-/** Sets a receipt aside: not one of the business's, its file gone (the books' inbox's *Not for the books*). */
-export async function setAsideAction(slug: string, receiptId: string): Promise<FormState> {
-  return asOwner(slug, "expenses.receipt_set_aside", async (member, w) => {
-    return (await dismissInboxDocument(member, receiptId)) ? done(w.receipts.setAsideDone) : refused([w.problems.not_found]);
+export async function receiptsAction(slug: string, bound: ReceiptsStep, _state: FormState, formData: FormData): Promise<FormState> {
+  const step = stepOf(bound);
+  return asOwner(slug, step ? AUDIT[step.do] : "expenses.receipts", async (member, w) => {
+    if (!step) return refused([w.problems.not_found]);
+    switch (step.do) {
+      // Connects a vendor with the key pasted, or replaces its key; Vercel's first invoices are fetched at once.
+      case "connect": {
+        const result = await connectVendor(member, step.vendor, text(formData, "key"), text(formData, "team"));
+        if (!result.ok) return refused([problemText(result.problem, step.vendor, w)]);
+        return done(step.vendor === "vercel" ? countWords(result.kept, w.receipts.connectedNow) : w.receipts.connectedSpend);
+      }
+      // *Fetch now*: the vendor read at once, as the scheduled run would.
+      case "fetch": {
+        const read = await syncNow(member, step.vendor);
+        if (!read) return refused([w.problems.not_found]);
+        if (read.problem) return refused([problemText(read.problem, step.vendor, w)]);
+        return done(read.kept > 0 ? countWords(read.kept, w.receipts.fetched) : w.receipts.nothingNew);
+      }
+      // Its key goes, the invoices it fetched stay.
+      case "disconnect":
+        return (await disconnectVendor(member, step.vendor)) ? done(w.receipts.disconnected) : refused([w.problems.not_found]);
+      // An expense from a receipt no payment has, as the form says, with the receipt on it.
+      case "add": {
+        const currency = await expenseCurrency(member.store);
+        const parsed = expenseInputOf(fields(formData), currency, parseMoneyText);
+        if (!parsed.ok) return refused(parsed.problems.map((p) => w.problems[p]));
+        const added = await addExpenseFromReceipt(member, step.receipt, parsed.input, currency);
+        return added.ok ? done(w.receipts.added) : refused([w.problems.not_found]);
+      }
+      // Not one of the business's: its file gone (the books' inbox's *Not for the books*).
+      case "aside":
+        return (await dismissInboxDocument(member, step.receipt)) ? done(w.receipts.setAsideDone) : refused([w.problems.not_found]);
+    }
   });
 }

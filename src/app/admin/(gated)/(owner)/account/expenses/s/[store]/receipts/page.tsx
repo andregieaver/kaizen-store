@@ -14,7 +14,7 @@ import { receiptsOf } from "@/server/expense-receipts";
 import { vendorConnections } from "@/server/vendor-bills";
 
 import { storeExpenses } from "../../../store-view";
-import { addFromReceiptAction, setAsideAction } from "./actions";
+import { receiptsAction } from "./actions";
 import { VendorRow } from "./vendor-row";
 
 export const metadata: Metadata = { title: "Receipts" };
@@ -71,13 +71,13 @@ export default async function ReceiptsPage({ params }: PageProps<"/admin/account
                     </a>
                     <span className="text-caption text-muted [overflow-wrap:anywhere]">{sub(receipt)}</span>
                   </div>
-                  <ActionForm action={setAsideAction.bind(null, slug, receipt.id)}>
+                  <ActionForm action={receiptsAction.bind(null, slug, { do: "aside", receipt: receipt.id })}>
                     <SubmitButton variant="secondary">{r.setAside}</SubmitButton>
                   </ActionForm>
                 </div>
                 <details>
                   <summary className="cursor-pointer text-sm font-medium text-ink">{r.addAsExpense}</summary>
-                  <ActionForm action={addFromReceiptAction.bind(null, slug, receipt.id)} className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <ActionForm action={receiptsAction.bind(null, slug, { do: "add", receipt: receipt.id })} className="mt-3 grid gap-3 sm:grid-cols-2">
                     <label className="flex flex-col gap-1">
                       <span className={label}>{w.list.amount}</span>
                       <input name="amount" required inputMode="decimal" autoComplete="off" className={field} />

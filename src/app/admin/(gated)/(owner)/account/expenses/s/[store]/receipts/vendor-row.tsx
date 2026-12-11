@@ -9,7 +9,7 @@ import { formatMoney } from "@/lib/money";
 import { FETCHES_INVOICES, lastDayOf, projectedMinor, VENDOR_NAMES, type Spend, type Vendor } from "@/lib/vendor-bills";
 import type { ConnectionView } from "@/server/vendor-bills";
 
-import { connectVendorAction, disconnectVendorAction, fetchNowAction } from "./actions";
+import { receiptsAction } from "./actions";
 
 type Words = (typeof EXPENSES_WORDS)["en"]["receipts"];
 
@@ -25,7 +25,7 @@ export function spendWords(spend: Spend, locale: string, lang: AdminLang, words:
 /** The key's form: the key, and for Vercel the team under *Advanced* (only when the key reaches several). */
 function KeyForm({ slug, vendor, words, again }: { slug: string; vendor: Vendor; words: Words; again: boolean }) {
   return (
-    <ActionForm action={connectVendorAction.bind(null, slug, vendor)} className="flex flex-col gap-3">
+    <ActionForm action={receiptsAction.bind(null, slug, { do: "connect", vendor })} className="flex flex-col gap-3">
       <p className="text-sm text-muted">{words.connectHow[vendor]}</p>
       <label className="flex flex-col gap-1">
         <span className={label}>{words.key}</span>
@@ -109,10 +109,10 @@ export function VendorRow({
       {connection.spend && <span className="text-body text-ink tabular-nums">{spendWords(connection.spend, locale, lang, overview)}</span>}
       <span className="text-caption text-muted">{facts.join(" · ")}</span>
       <div className="flex flex-wrap items-center gap-2">
-        <ActionForm action={fetchNowAction.bind(null, slug, vendor)}>
+        <ActionForm action={receiptsAction.bind(null, slug, { do: "fetch", vendor })}>
           <SubmitButton variant="secondary">{words.fetchNow}</SubmitButton>
         </ActionForm>
-        <ActionForm action={disconnectVendorAction.bind(null, slug, vendor)}>
+        <ActionForm action={receiptsAction.bind(null, slug, { do: "disconnect", vendor })}>
           <SubmitButton variant="secondary">{words.disconnect}</SubmitButton>
         </ActionForm>
       </div>
