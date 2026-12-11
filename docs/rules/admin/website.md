@@ -814,7 +814,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   per line inside the row's grid (`RowMarkup`, `PreviewRow`; `rowGridStyle()` in `src/lib/part-css.ts` makes the row a flex column
   and each line its own grid or stack, per screen size, the order rules per line). In the canvas a column dragged by its handle
   can be dropped between columns or on a *New line* strip above or below a line (`NewLineZone`, drawn only while a column is
-  dragged; `columnSpotFor()`), and the sidebar's Rows tab has a *Column* tile, dragged into a row (`palette-column`) or pressed
+  dragged; `columnSpot()` in `src/lib/builder-drop.ts`), and the sidebar's Rows tab has a *Column* tile, dragged into a row (`palette-column`) or pressed
   (`onAddColumn`), that adds an empty column and shares the line's width evenly again. The row's layout choice and the Size tab's
   shares act on the line of the column they are opened from (`ColumnDividers` per line). A new reader of a row's columns that
   cares about their lines asks `columnLines()`, never `ROW_LAYOUTS[row.layout]` alone; A column dropped on a row outside any of

@@ -69,7 +69,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 1.8 | Give the build room, and deploy what was checked | FH10 | M | Open | CI's browser builds no longer type-check (bloat step 0.38, 16 Nov 2026, commit 1 of that step); the type check stays in static and the gate. Bloat 1.20: serverSourceMaps off, -0.8 GB at the 8 GB cap. |
 | 1.9 | Test what gets owners paid | FH9 | M | Done | 19 Nov 2026, da190c63, 372c047e, 7f0eb225, D794: `connect.int.test.ts` (47 tests) and `cron-auth.test.ts`; the untested money modules listed in D794 |
 | 1.10 | Make the written rules cheap to read | FH4, FH5 | M | Done | 19 Nov: CLAUDE.md by bloat step 2.1 (7742afff, 10,102 bytes); decisions split by bloat step 2.40 (779 files, none over 500 characters a line). |
-| 1.11 | Pull the drop rules out of the builder | FB7 | M | Open | |
+| 1.11 | Pull the drop rules out of the builder | FB7 | M | Done | 11 Dec 2026, incident 7a0aff87: `dropOutcome()`, `columnSpot()`, `dragTarget()` in `src/lib/builder-drop.ts`, 23 unit tests |
 | 1.12 | Build the admin kit | FS4 | L | Done | 19 Nov 2026, 98e69ecf, a9c04344, 2e294c71, ba7c3331, dd56e77b, d6283f4f, 5820b511, b6db7cd6, D818: seven pieces in `A/ui`; 17 list pages; field boxes and pill links per file and `confirmFiles` (42 to 32) in the ratchet; see Notes below |
 | 1.13 | One way to search and page a list | FS2 | M | Done | 20 Nov 2026, 78a66106, 2b6bf757, 85ad6668, 360c6568, e39c1675, ecd9d41f, 1431df7f, 677c55c3, daadf7e8, D834: four lists and the platform's Customers on Pager and ListSearch; see Notes below |
 | 1.14 | One date formatter | FS5 | M | Done | 19 Nov 2026, 9cec7211, b1b85b24, D786: `adminDate()`/`adminDay()` in `src/lib/admin-date.ts`; `admin-dates.scan.test.ts`; see Notes below |

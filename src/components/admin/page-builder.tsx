@@ -18,6 +18,7 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, 
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { createPortal } from "react-dom";
+import { dragTarget, dropOutcome, movesColumn, type DragData } from "@/lib/builder-drop";
 import { copyAcross, dropProblem, findDualPart, otherSide, type DualPart, type DualSide } from "@/lib/dual-page";
 import { Fragment, createContext, useCallback, useContext, useEffect, useEffectEvent, useId, useMemo, useRef, useState, useTransition, useLayoutEffect, type CSSProperties, type RefObject, type PointerEventHandler, type ReactNode } from "react";
 import { inlinePlain } from "@/lib/inline-text";
@@ -70,7 +71,7 @@ import { Select } from "@/components/admin/ui/field";
 import type { FieldEntity, FieldGroup } from "@/lib/custom-fields";
 import { siteFontFamilies } from "@/lib/fonts";
 import { type SiteFonts } from "@/lib/fonts-schema";
-import { SAVED_NAME_MAX, globalOf, type SavedPart, type SavedPartKind } from "@/lib/saved-parts";
+import { SAVED_NAME_MAX, globalOf, type SavedPart } from "@/lib/saved-parts";
 import { productLoopConfig, productLoopPatch } from "@/lib/field-loop";
 import { type GridContentType } from "@/lib/content-types";
 import { sourceTraits } from "@/lib/grid-source";
@@ -131,22 +132,6 @@ export const newId = () =>
     ? crypto.randomUUID()
     : "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
-/** What is dragged, and what it is dropped on. */
-type DragData =
-  /** A row's layout from the Rows tab, or a ready-made row (`ready`: the Window, D951), which is a row and never nested columns. */
-  | { kind: "palette-row"; layout: RowLayout; ready?: "window" }
-  | { kind: "palette-block"; type: BlockType; part?: ProductPart | SitePart | ShopPart | ThemeStorePart }
-  | { kind: "row"; rowId: string }
-  | { kind: "block"; blockId: string; columnId: string }
-  | { kind: "palette-column" }
-  | { kind: "column"; columnId: string; rowId: string; line: number; holdsColumns?: boolean }
-  | { kind: "saved"; partId: string; part: SavedPartKind }
-  /** The place for a column on a line of its own in a row (D187): above the first line, between two, or under the last (`at` counts the lines as they are). */
-  | { kind: "line"; rowId: string; at: number }
-  /** The place to nest columns in a column (D294): a new Columns component above its components or below them. */
-  | { kind: "nest"; columnId: string; at: "start" | "end" }
-  | { kind: "canvas-end" };
-
 const dataOf = (item: Active | Over | null): DragData | null => (item?.data.current as DragData | undefined) ?? null;
 const movesRows = (data: DragData | null) =>
   data?.kind === "palette-row" || data?.kind === "row" || (data?.kind === "saved" && data.part === "row");
@@ -157,8 +142,6 @@ const movesBlock = (data: DragData | null) =>
 const nestsColumns = (data: DragData | null) =>
   (data?.kind === "palette-row" && !data.ready) || (data?.kind === "column" && !data.holdsColumns) || data?.kind === "palette-column" || (data?.kind === "saved" && data.part === "column");
 /** A column on the page, or a saved one on its way to the page. */
-const movesColumn = (data: DragData | null) =>
-  data?.kind === "column" || data?.kind === "palette-column" || (data?.kind === "saved" && data.part === "column");
 
 /**
  * Rows land between rows; components and blocks land in columns, before or
@@ -1087,18 +1070,13 @@ export function PageBuilder({
     const { active, over } = move;
     const data = dataOf(over);
     const from = held ?? dataOf(active);
-    // A column shows where it lands beside another line's columns; in its own line they make room.
-    const next = !over
-      ? null
-      : movesColumn(from)
-        ? data?.kind === "column" && (from?.kind !== "column" || data.rowId !== from.rowId || data.line !== from.line)
-          ? { id: String(over.id), after: below(move, over, "x") }
-          : data?.kind === "row"
-            ? columnSlotTarget(data.rowId, move, from?.kind === "column" ? from : null)
-            : null
-        : data?.kind === "row" || data?.kind === "block"
-          ? { id: String(over.id), after: below(move, over) }
-          : null;
+    // Where the indicator goes is decided in `dragTarget` (FB7); here the pointer is measured.
+    const next = dragTarget(
+      from,
+      over ? { id: String(over.id), data } : null,
+      { after: over ? below(move, over) : false, afterX: over ? below(move, over, "x") : false },
+      (rowId) => columnSlotTarget(rowId, move, from?.kind === "column" ? from : null),
+    );
     setTarget((current) => (current?.id === next?.id && current?.after === next?.after ? current : next));
   };
 
@@ -1117,45 +1095,6 @@ export function PageBuilder({
     }
     // Named as the canvas the pointer is over names it: one builder may draw two (D424).
     return { id: `${move.over ? prefixOf(move.over.id) : prefix}column:${found.anchor.id}`, after: found.anchor.after };
-  };
-
-  /** Where a new row goes for a drop on a row (before it, or after when the pointer is in its lower half) or below the last. */
-  const dropRow = (to: DragData, after: boolean): number => {
-    if (to.kind !== "row") return rows.length;
-    const index = rows.findIndex((r) => r.id === to.rowId);
-    return index < 0 ? rows.length : index + (after ? 1 : 0);
-  };
-
-  /**
-   * Where a column dropped on `to` goes (D187): on a line of its own where the drop was on a line's strip; beside the column it was
-   * dropped on (before it, or after it where the pointer is in its right half), in that column's line; last in the row's last line
-   * where the drop was on the row itself. `own` is the column being moved, which takes the place of the one it is over in its own line.
-   */
-  const columnSpotFor = (to: DragData, end: DragEndEvent, over: NonNullable<DragEndEvent["over"]>, own: { columnId: string; rowId: string; line: number } | null): ColumnSpot | null => {
-    if (to.kind === "line") return { rowId: to.rowId, newLine: to.at };
-    if (to.kind === "row") {
-      const row = findHolder(rows, to.rowId);
-      if (!row) return null;
-      // Where the pointer is among the columns (D189): between two, before the first, after the last, in the line it is in.
-      const found = slotOnRow(row, end);
-      if (found) {
-        let index = found.slot.index;
-        // In its own line a column takes the place it is dropped at, the others closing up where it was: it is counted without it.
-        if (own && own.rowId === row.id && own.line === found.slot.line) {
-          const at = locateColumn(row, own.columnId)?.index ?? -1;
-          if (at >= 0 && index > at) index -= 1;
-        }
-        return { rowId: row.id, line: found.slot.line, index };
-      }
-      const lines = linesOf(row);
-      return { rowId: row.id, line: lines.length - 1, index: Number.MAX_SAFE_INTEGER };
-    }
-    if (to.kind !== "column") return null;
-    const row = findHolder(rows, to.rowId);
-    const place = row ? locateColumn(row, to.columnId) : null;
-    if (!row || !place) return null;
-    const sameLine = own !== null && own.rowId === row.id && own.line === place.line;
-    return { rowId: row.id, line: place.line, index: sameLine ? place.index : place.index + (below(end, over, "x") ? 1 : 0) };
   };
 
   const onDragEnd = (end: DragEndEvent, held?: DragData, fromSide?: DualSide, foreign: Foreign | null = null) => {
@@ -1207,102 +1146,58 @@ export function PageBuilder({
       if (readyCopy && part === readyCopy.part) setDualNote(w.dual.copied);
     };
 
-    // Nested in a column (D294): a new Columns component there, holding the column moved, a new one or the layout's columns.
-    if (to.kind === "nest") {
-      const index = to.at === "start" ? 0 : Number.MAX_SAFE_INTEGER;
-      if (from.kind === "column") onRows((current) => nestColumn(current, from.columnId, to.columnId, index, newId));
-      else if (blocksFull) return;
-      else if (from.kind === "palette-row") onRows((current) => insertBlock(current, to.columnId, newColumnsBlock(from.layout, newId), index));
-      else if (from.kind === "palette-column") onRows((current) => insertBlock(current, to.columnId, newColumnsBlock("1", newId), index));
-      else if (from.kind === "saved") {
-        const part = partFor(from.partId);
-        if (part?.kind === "column") placePart(part, { nestIn: { columnId: to.columnId, index } });
+    // What lands where is decided in `dropOutcome` (FB7); here the pointer is measured and the outcome carried out.
+    const holder = to.kind === "row" ? findHolder(rows, to.rowId) : undefined;
+    const outcome = dropOutcome(rows, from, to, {
+      pointer: { after, afterX: below(end, over, "x"), slot: holder ? (slotOnRow(holder, end)?.slot ?? null) : null },
+      rowsFull,
+      blocksFull,
+      kindOfPart: (id) => partFor(id)?.kind,
+    });
+    switch (outcome.do) {
+      case "nest-column":
+        onRows((current) => nestColumn(current, outcome.columnId, outcome.into, outcome.index, newId));
+        break;
+      case "nest-new":
+        onRows((current) => insertBlock(current, outcome.into, newColumnsBlock(outcome.layout, newId), outcome.index));
+        break;
+      case "place-saved": {
+        const part = partFor(outcome.partId);
+        if (part) placePart(part, outcome.at);
+        break;
       }
-      setLastColumn(to.columnId);
-      return;
-    }
-
-    if (from.kind === "saved") {
-      const part = partFor(from.partId);
-      if (!part || part.kind === "page") return;
-      if (part.kind === "row") {
-        const index =
-          to.kind === "canvas-end" ? rows.length : to.kind === "row" ? rows.findIndex((r) => r.id === to.rowId) : -1;
-        if (index >= 0) placePart(part, { index: to.kind === "row" && after ? index + 1 : index });
-      } else if (part.kind === "column") {
-        if (to.kind === "canvas-end") placePart(part);
-        else {
-          const spot = columnSpotFor(to, end, over, null);
-          if (spot) placePart(part, { spot });
-        }
-      } else if (to.kind === "column" || to.kind === "block") {
-        const at = to.kind === "block" ? findBlock(rows, to.blockId) : null;
-        placePart(part, { columnId: to.columnId, blockIndex: at ? at.index + (after ? 1 : 0) : undefined });
-        setLastColumn(to.columnId);
-      } else if (to.kind === "row" || to.kind === "canvas-end") {
-        // Outside any column: a row of its own for it.
-        placePart(part, { columnId: null, blockRow: dropRow(to, after) });
-      }
-      return;
-    }
-
-    if (from.kind === "palette-row" || from.kind === "row") {
-      const index =
-        to.kind === "canvas-end" ? rows.length : to.kind === "row" ? rows.findIndex((r) => r.id === to.rowId) : -1;
-      if (index < 0) return;
-      if (from.kind === "palette-row") addRow(from.layout, to.kind === "row" && after ? index + 1 : index, from.ready);
-      // A row already on the page takes the place of the row it is over.
-      else onRows((current) => moveRow(current, from.rowId, to.kind === "canvas-end" ? current.length : index));
-      return;
-    }
-
-    // A new column from the sidebar goes where a moved one would (D187): beside the columns of a line, last in a row, or on a line of its own.
-    if (from.kind === "palette-column") {
-      if (to.kind === "canvas-end") {
-        // At the end of the page: a row of its own, with the one column.
-        if (!rowsFull) onRows((current) => insertRow(current, newRow("1", newId), current.length));
-        return;
-      }
-      const spot = columnSpotFor(to, end, over, null);
-      if (spot) onRows((current) => insertColumnAt(current, spot, { id: newId(), blocks: [] }));
-      return;
-    }
-
-    if (from.kind === "column") {
-      const spot = columnSpotFor(to, end, over, { columnId: from.columnId, rowId: from.rowId, line: from.line });
-      if (spot) onRows((current) => moveColumnAt(current, from.columnId, spot));
-      return;
-    }
-
-    // A component dropped outside every column, on a row's edge, between rows or below the last, gets a row of its own.
-    if (to.kind === "row" || to.kind === "canvas-end") {
-      const rowIndex = dropRow(to, after);
-      if (from.kind === "palette-block") addBlock(from.type, null, Number.MAX_SAFE_INTEGER, from.part, rowIndex);
-      else if (from.kind === "block" && !rowsFull) {
+      case "add-row":
+        addRow(outcome.layout, outcome.index, outcome.ready);
+        break;
+      case "move-row":
+        onRows((current) => moveRow(current, outcome.rowId, outcome.index === "end" ? current.length : outcome.index));
+        break;
+      case "column-row":
+        onRows((current) => insertRow(current, newRow("1", newId), current.length));
+        break;
+      case "insert-column":
+        onRows((current) => insertColumnAt(current, outcome.spot, { id: newId(), blocks: [] }));
+        break;
+      case "move-column":
+        onRows((current) => moveColumnAt(current, outcome.columnId, outcome.spot));
+        break;
+      case "add-block":
+        addBlock(outcome.type, outcome.columnId, outcome.index, outcome.part, outcome.rowIndex);
+        break;
+      case "block-row":
         onRows((current) => {
-          const place = findBlock(current, from.blockId);
+          const place = findBlock(current, outcome.blockId);
           if (!place) return current;
           const row = newRow("1", newId);
           row.columns[0].blocks.push(place.block);
-          return insertRow(removeBlock(current, from.blockId), row, rowIndex);
+          return insertRow(removeBlock(current, outcome.blockId), row, outcome.rowIndex);
         });
-      }
-      return;
+        break;
+      case "move-block":
+        onRows((current) => moveBlock(current, outcome.blockId, outcome.columnId, outcome.index));
+        break;
     }
-    if (to.kind !== "column" && to.kind !== "block") return;
-    const columnId = to.columnId;
-    const place = to.kind === "block" ? findBlock(rows, to.blockId) : null;
-    if (from.kind === "palette-block") {
-      addBlock(from.type, columnId, place ? place.index + (after ? 1 : 0) : Number.MAX_SAFE_INTEGER, from.part);
-      setLastColumn(columnId);
-    } else if (from.kind === "block") {
-      onRows((current) => {
-        if (!place) return moveBlock(current, from.blockId, columnId, Number.MAX_SAFE_INTEGER);
-        // In its own column a block takes the place of the one it is over; elsewhere it goes before or after it.
-        const index = from.columnId === columnId ? place.index : place.index + (after ? 1 : 0);
-        return moveBlock(current, from.blockId, columnId, index);
-      });
-    }
+    if (outcome.lastColumn) setLastColumn(outcome.lastColumn);
   };
 
   const announce = (id: string | number) => {
