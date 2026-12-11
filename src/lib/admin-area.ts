@@ -18,3 +18,9 @@ export function cut<T extends object, K extends keyof T>(source: Record<AdminLan
     Object.entries(source).map(([lang, words]) => [lang, Object.fromEntries(keys.map((key) => [key, (words as T)[key]])) as Pick<T, K>]),
   ) as Record<AdminLang, Pick<T, K>>;
 }
+
+/** An area without some of its groups (what a `cut()` of them leaves): the same objects in each language. */
+export function without<T extends object, K extends keyof T>(source: Record<AdminLang, T>, keys: readonly K[]): Record<AdminLang, Omit<T, K>> {
+  const left = (words: T) => Object.fromEntries(Object.entries(words).filter(([key]) => !(keys as readonly PropertyKey[]).includes(key))) as Omit<T, K>;
+  return Object.fromEntries(Object.entries(source).map(([lang, words]) => [lang, left(words as T)])) as Record<AdminLang, Omit<T, K>>;
+}

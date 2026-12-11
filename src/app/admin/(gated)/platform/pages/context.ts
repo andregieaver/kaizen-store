@@ -58,6 +58,7 @@ import { getPublicExtensions } from "@/server/public-extensions";
 import { getPublicPlans } from "@/server/public-plans";
 
 import { platformClaimChoicesAction } from "./claim-action";
+import { platformPanelWordsAction } from "./panel-words-action";
 import { planMotionAction } from "./motion-action";
 import { deletePlatformTextStyleAction, savePlatformTextStyleAction } from "./text-style-actions";
 import { listTextStyles } from "@/server/text-styles";
@@ -105,6 +106,7 @@ export async function platformPageContext(type: PageType = "page", author = ""):
     plans: planChoices(plans),
     // A button's *Discount* (D934): one of Kaizena Flow's plan codes, claimed at sign-up.
     claimChoices: platformClaimChoicesAction,
+    panelWords: platformPanelWordsAction,
     extensionChoices: extensionChoices(await getPublicExtensions()),
     // Kaizena Flow's own content types (D326 H4), whose published entries a grid can list.
     contentTypes: (await listContentTypes(null)).map(({ key, name, fields }) => ({ key, name, fields })),

@@ -112,7 +112,7 @@ describe("duplicating and columns", () => {
     expect(blocks[1].id).not.toBe("l");
   });
 
-  it("adds and takes out columns, making them equal, and keeps one", () => {
+  it("adds and takes out columns, making them equal; the last column takes its row with it", () => {
     const { rows, left, right } = filled();
     const three = duplicateColumn(rows, left, id);
     expect(three[0].layout).toBe("3");
@@ -120,7 +120,7 @@ describe("duplicating and columns", () => {
     const one = removeColumn(rows, left);
     expect(one[0].layout).toBe("1");
     expect(text(one[0])).toEqual([["r"]]);
-    expect(removeColumn(one, right)).toBe(one);
+    expect(removeColumn(one, right)).toEqual([]);
     let six = [newRow("6", id)];
     expect(canDuplicateColumn(six, six[0].columns[0].id)).toBe(false);
     six = duplicateColumn(six, six[0].columns[0].id, id);

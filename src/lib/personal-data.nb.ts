@@ -270,6 +270,7 @@ export const PERSONAL_DATA_REASONS_NB: Readonly<Record<string, string>> = {
   supplier_invoices: "Butikkens egne regninger (D492): hva hver var, slik eieren skrev det eller leverandørens navn og nummer, ført i regnskapet under bokføringsplikten. " + OWN,
   expenses: "Butikkens egne utgifter (D953): hva den betalte, til hvem og eierens notat, lagt til for hånd eller sortert fra banken. " + OWN,
   expense_rules: "Eierens regler for å sortere betalingene i banken (D953): ordene en betaling har, som kan nevne hvem som ble betalt. " + OWN,
+  expense_budget_items: "Det eieren planlegger å bruke i en budsjettkategori (D956): navnet på hver post, som kan nevne en leverandør. " + OWN,
   recurring_costs: "Butikkens egne faste kostnader (D503): det den betaler for igjen og igjen og ordene trekket har i banken, eierens egen liste. " + OWN,
   books_inbox: "Kvitteringer og fakturaer sendt til butikkens regnskapsadresse (D504): hvem som sendte hver og emnet, beholdt som regnskapets dokumenter mens de venter på banklinjen og etterpå, under bokføringsplikten. " + OWN,
   work_recurring_invoices: WORK + OWN,

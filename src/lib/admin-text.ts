@@ -91,6 +91,7 @@ import type { ExtensionPitchMessages } from "./admin-messages/extension-pitch.en
 import type { ProjectSourcesMessages } from "./admin-messages/project-sources.en";
 import type { GuideMessages } from "./admin-messages/guide.en";
 import type { KitMessages } from "./admin-messages/kit.en";
+import type { BlocksPanelGroup, BuilderPanelGroup } from "./builder-panel-groups";
 
 /**
  * The admin's words by area and language (D312, `docs/platform-admin-i18n.md` 3.3): one pair of catalogues per area in
@@ -156,8 +157,16 @@ export type AdminAreaMessages = {
   staff: StaffMessages;
   billing: BillingMessages;
   capacity: CapacityMessages;
-  builder: BuilderMessages;
-  blocks: BlocksMessages;
+  /** The builder's words but its settings panel's (`builderPanel`), which an editor hands with its page. */
+  builder: Omit<BuilderMessages, BuilderPanelGroup>;
+  /** The components' words but those only their settings read (`blocksPanel`). */
+  blocks: Omit<BlocksMessages, BlocksPanelGroup>;
+  /**
+   * The builder's settings panel (`src/lib/builder-panel-groups.ts`): handed when the panel first opens, with `animation` and `backdrops`
+   * (`LaterWords`, `later-words.tsx`), or with the page when its address opens a part.
+   */
+  builderPanel: Pick<BuilderMessages, BuilderPanelGroup>;
+  blocksPanel: Pick<BlocksMessages, BlocksPanelGroup>;
   website: WebsiteMessages;
   design: DesignMessages;
   redirects: RedirectsMessages;
@@ -247,16 +256,16 @@ export type AdminArea = keyof AdminAreaMessages;
  * (`useAdminText()` in `admin-text.tsx`) leaves them out, so they are not in every admin screen's first scripts (PSI PERF-01,
  * `admin-catalogues.scan.test.ts`), and a client part cannot ask for one.
  */
-export const SERVER_AREAS = ["carriers", "sandbox", "fiken", "inriver", "deals", "screens", "storeParts", "backdrops", "animation", "consentLook", "console", "business", "books", "expenses", "heatmaps", "recordings", "companies", "marketCheck", "registerFacts", "privacyOfficer", "flows", "automatic", "houseAutopilot", "leadScore", "flowSplits", "sendAllowance", "kit", "guide", "social", "projects", "extensionPitch", "projectSources", "phoneApp"] as const;
+export const SERVER_AREAS = ["carriers", "sandbox", "fiken", "inriver", "deals", "screens", "storeParts", "backdrops", "consentLook", "console", "business", "books", "expenses", "heatmaps", "recordings", "companies", "marketCheck", "registerFacts", "privacyOfficer", "flows", "automatic", "houseAutopilot", "leadScore", "flowSplits", "sendAllowance", "kit", "guide", "social", "projects", "extensionPitch", "projectSources", "phoneApp"] as const;
 
 /** An area a client part may read with `useAdminText()`. */
 export type ClientArea = Exclude<AdminArea, (typeof SERVER_AREAS)[number]>;
 
 /**
  * Server-only areas a page may hand down to a client part whose English is in its own module already (`useHandedText()`): the builder's
- * shop parts, named in `store-parts.ts`, its backdrops and layers (D534), named in `backdrops.ts`, and its Animation component (D538), named
- * in `animation-words.ts`, and the theme editor's *Cookie popup* card (D883), named in `consent-look-words.ts`. Handed down only where a page draws
- * that part, in another language than English.
+ * shop parts, named in `store-parts.ts`, its backdrops and layers (D534), named in `backdrops.ts`, and the theme editor's *Cookie popup* card
+ * (D883), named in `consent-look-words.ts`. Handed down only where a page draws that part, in another language than English. The Animation
+ * component's fields (D538) read `animation` as a client area since its words come with the settings panel's (bloat review step 2.27).
  */
-export type HandedArea = "storeParts" | "backdrops" | "animation" | "consentLook";
+export type HandedArea = "storeParts" | "backdrops" | "consentLook";
 

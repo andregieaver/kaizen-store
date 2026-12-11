@@ -27,7 +27,7 @@ const entries = <T extends string>(labels: Record<T, string>, own?: Partial<Reco
 export function MenuHoverFields({ value, onChange }: { value: MenuHover | undefined; onChange: (hover: MenuHover | undefined) => void }) {
   const set = (patch: Partial<MenuHover>) => value && onChange({ ...value, ...patch });
   const kind: MenuHoverKind | "none" = value?.kind ?? "none";
-  const w = useAdminText("blocks").menuHover;
+  const w = useAdminText("blocksPanel").menuHover;
   return (
     <fieldset className="flex flex-col gap-4 rounded-panel border border-line p-4">
       <legend className="px-1 text-sm font-medium">{w.legend}</legend>

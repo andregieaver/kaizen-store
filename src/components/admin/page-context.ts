@@ -1,3 +1,4 @@
+import type { AdminAreaMessages } from "@/lib/admin-text";
 import type { DualChoice, DualKind } from "@/lib/dual-page";
 import type { CssVersionActions } from "@/lib/css-versions";
 import type { PageVersionItem } from "@/lib/page-versions";
@@ -168,6 +169,11 @@ export type PageOwnerContext = {
    * null where nothing can be claimed (Kaizena Flow's own pages, a store with its shop off).
    */
   claimChoices?: (() => Promise<ClaimChoices>) | null;
+  /**
+   * The words only the settings panel reads (`builderPanelTexts()`, `src/server/builder-panel-words.ts`), asked when the builder is idle after its
+   * first paint or when the panel first opens (`LaterWords`); null where nothing answers, as in a unit test (the panel then reads English).
+   */
+  panelWords?: (() => Promise<Partial<AdminAreaMessages> | null>) | null;
   /** The owner's forms (D705), for a `form` component, and where they are made; absent where an editor has none (a theme's workspace). */
   forms?: BuilderForms | null;
   /** Starts a row's background video upload from the browser; null where uploads are not set up. */

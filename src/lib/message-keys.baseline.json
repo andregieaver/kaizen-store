@@ -1,7 +1,5 @@
 {
   "unread": [
-    "admin-messages/builder.en.ts#builderEn.fields.marginHint",
-    "admin-messages/builder.en.ts#builderEn.fields.paddingHint",
     "admin-messages/custom-reports.en.ts#customReportsEn.page.readyDescription",
     "admin-messages/custom-reports.en.ts#customReportsEn.page.savedEmpty",
     "admin-messages/customers.en.ts#customersEn.companies.newCompany",

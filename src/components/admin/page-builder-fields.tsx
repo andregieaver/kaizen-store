@@ -15,6 +15,7 @@ import { ContentGridTiles } from "@/components/content-grid-tiles";
 import { useSiteWords } from "@/components/admin/site-words";
 import { PartBackground } from "@/components/page-parts";
 import { useAdminText } from "./admin-text";
+import { useBuilderPanelText } from "./builder-panel-text";
 import { fillWords } from "@/lib/admin-fill";
 import { PixelRange } from "./pixel-range";
 import { BackgroundMotionFields, GradientFields } from "./gradient-fields";
@@ -1094,7 +1095,7 @@ export function BackgroundAtSize({
 /** Whether the whole column is a link, where to, and its name for screen readers (D48). */
 export function ColumnLinkFields({ link, onChange }: { link: ColumnLink | undefined; onChange: (link: ColumnLink | undefined) => void }) {
   const id = useId();
-  const lw = useAdminText("builder").link;
+  const lw = useAdminText("builderPanel").link;
   const href = link?.href.trim() ?? "";
   const problem = link && href === "" ? lw.giveAddress : link && !isLinkAddress(href) ? lw.badAddress : null;
   return (
@@ -1182,7 +1183,7 @@ export function ShapeChoice({ value, onChange }: { value: ImageShape | undefined
  */
 export function AnchorField({ part, taken, onChange }: { part: PartBase; taken: Set<string>; onChange: (patch: Partial<PartBase>) => void }) {
   const id = useId();
-  const aw = useAdminText("builder").advanced;
+  const aw = useAdminText("builderPanel").advanced;
   const htmlId = part.htmlId?.trim() ?? "";
   const problem = htmlId ? (htmlIdProblem(htmlId) ?? (taken.has(htmlId) ? aw.idTaken : null)) : null;
   return (
@@ -1216,7 +1217,7 @@ export function AnchorField({ part, taken, onChange }: { part: PartBase; taken: 
 /** A part's own classes, for the site's styles (D48); in Design's Advanced fold (D631). */
 export function ClassesField({ part, onChange }: { part: PartBase; onChange: (patch: Partial<PartBase>) => void }) {
   const id = useId();
-  const aw = useAdminText("builder").advanced;
+  const aw = useAdminText("builderPanel").advanced;
   const problem = classNameProblem(part.className ?? "");
   return (
     <div className="flex flex-col gap-1">
@@ -1538,7 +1539,7 @@ function HeadingStackField({ block, onChange }: { block: HeadingBlock; onChange:
  */
 export function ButtonFields({ block, popup, onChange }: { block: ButtonBlock; /** Absent where there is no page (a saved part): Popup is not offered. */ popup?: ReactNode; onChange: (block: ButtonBlock) => void }) {
   const id = useId();
-  const w = useAdminText("builder");
+  const w = useBuilderPanelText();
   const bw = w.button;
   const pw = w.panel;
   const href = block.href.trim();
@@ -1676,7 +1677,7 @@ export function ButtonStyleFields({
   /** Off where the settings panel folds the hover effect on its own (D631). */
   hover?: boolean;
 }) {
-  const w = useAdminText("builder");
+  const w = useBuilderPanelText();
   return (
     <div className="flex flex-col gap-4">
       <ButtonLookFields look={block} onChange={onChange} />
@@ -1719,8 +1720,9 @@ export function GridPreview({ block, grid, lang }: { block: ContentGridBlock; gr
   const gw = useAdminText("builder").grid;
   const note = (text: string) => <p className="rounded-md bg-surface p-3 text-sm text-muted">{text}</p>;
   const shown = own ?? result;
-  // The grid's language, fetched on demand (never imported: the admin's scripts hold no storefront language). Hooks stay above the returns.
-  const m = useSiteWords(shown && !("problem" in shown.data) ? shown.data.lang : "en");
+  // The grid's language, fetched on demand once its items say which (never imported: the admin's scripts hold no storefront language).
+  // Hooks stay above the returns.
+  const m = useSiteWords(shown && !("problem" in shown.data) ? shown.data.lang : null);
   if (!shown) return note(gw.finding);
   const data = shown.data;
   if ("problem" in data) return note(fillWords(gw.problem, { problem: data.problem }));

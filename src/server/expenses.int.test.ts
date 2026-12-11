@@ -6,7 +6,7 @@ import { closeDb, db } from "@/db/client";
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }));
 
-const { importBankStatement } = await import("./bank-statements");
+const { importBankStatement, importExpenseStatement } = await import("./bank-statements");
 const expenses = await import("./expenses");
 const { suggestExpenseCategories } = await import("./expense-suggestions");
 const { addBill } = await import("./supplier-invoices");
@@ -43,6 +43,21 @@ async function storeWithBooks(tag: string): Promise<{ storeId: string; member: M
     insert into commerce.ledger_accounts (store_id, book_id, number, name, standard, kind)
     values (${storeId}::uuid, ${String(book.id)}::uuid, 1920, 'Bank', '1920', 'asset')`);
   const member = { account: { id: String(owner.id) }, store: { id: storeId, slug: name, timeZone: "Europe/Oslo", markets: [] } } as unknown as Membership;
+  return { storeId, member };
+}
+
+/** A store that keeps no books, its money in kroner. */
+async function storeWithoutBooks(tag: string): Promise<{ storeId: string; member: Membership }> {
+  const name = `${tag}-${run}`;
+  const [request] = await db().execute<Row>(sql`insert into commerce.access_requests (email, name, store_name) values (${`${name}@example.com`}, 'W', 'Exp') returning id`);
+  await db().execute(sql`select commerce.approve_access_request(${String(request.id)}::uuid, ${name}, 'Exp', null)`);
+  const [owner] = await db().execute<Row>(sql`select id from commerce.accounts where email = ${`${name}@example.com`}`);
+  const [store] = await db().execute<Row>(sql`select id from commerce.stores where slug = ${name}`);
+  const storeId = String(store.id);
+  const member = {
+    account: { id: String(owner.id) },
+    store: { id: storeId, slug: name, timeZone: "Europe/Oslo", markets: [{ nativeCurrency: "NOK" }] },
+  } as unknown as Membership;
   return { storeId, member };
 }
 
@@ -325,5 +340,114 @@ describe("The AI manager's Expenses tools (D954)", () => {
 
     const actions = (await db().execute<Row>(sql`select action from commerce.audit_log where store_id = ${member.store.id}::uuid and action = 'expenses.expense_added'`)).length;
     expect(actions).toBe(1);
+  });
+});
+
+describe("Changing Expenses (D956)", () => {
+  it("changes an expense added by hand whole and one from the bank its category and note, and deletes a regular expense typed wrong", async () => {
+    const { storeId, member } = await storeWithBooks("chg");
+    await importBankStatement(member, {
+      name: "konto.xml",
+      bytes: statement([entry("cf1", "2026-11-03", "1339.00", "Giro 6221 Viken Fiber AS Efaktura"), entry("cf2", "2026-10-03", "1339.00", "Giro 6220 Viken Fiber AS Efaktura")]),
+    });
+    const added = await expenses.addExpense(member, { day: "2026-11-05", amountMinor: 34_900, category: "meals", payee: "Lunch", note: null }, "NOK");
+    expect(await expenses.changeExpense(member, added.id, { day: "2026-11-06", amountMinor: 39_900, category: "office", payee: "Clas Ohlson", note: "Cables" }, "NOK")).toEqual({ ok: true });
+    const [typed] = await db().execute<Row>(sql`select spent_on::text as day, amount_minor, category, payee, note from commerce.expenses where id = ${added.id}::uuid`);
+    expect(typed).toMatchObject({ day: "2026-11-06", category: "office", payee: "Clas Ohlson", note: "Cables" });
+    expect(Number(typed.amount_minor)).toBe(39_900);
+
+    // The fibre sorted by a rule, then one payment of it given a note: it is the owner's own now, its amount the bank's.
+    const view = await expenses.expensesView(member.store, thisMonth, today);
+    const fibre = view.groups.find((g) => g.payee === "Viken Fiber AS")!;
+    await expenses.sortGroup(member, fibre.words, "phone", []);
+    const line = fibre.lines.find((l) => l.day === "2026-11-03")!;
+    expect(await expenses.sortLine(member, line.id, "phone", "Office line")).toEqual({ ok: true, count: 1 });
+    const after = await expenses.expensesView(member.store, thisMonth, today);
+    const own = after.expenses.find((e) => e.bankLineId === line.id)!;
+    expect(own).toMatchObject({ by: "own", category: "phone", note: "Office line", amountMinor: 133_900 });
+    // A rule's sort again keeps the note; the bank's amount, day and payee are not the form's to change.
+    await expenses.sortLine(member, line.id, "software");
+    expect((await expenses.expensesView(member.store, thisMonth, today)).expenses.find((e) => e.bankLineId === line.id)).toMatchObject({ category: "software", note: "Office line" });
+    expect(await expenses.changeExpense(member, own.id, { day: "2026-11-01", amountMinor: 1, category: "phone", payee: "X", note: null }, "NOK")).toEqual({ ok: false, problem: "not_found" });
+    expect(await expenses.changeExpenseCategory(member, own.id, "phone", null)).toEqual({ ok: true });
+    expect((await expenses.expensesView(member.store, thisMonth, today)).expenses.find((e) => e.id === own.id)).toMatchObject({ category: "phone", note: null });
+
+    // A regular expense typed wrong is deleted, the store's own only.
+    const regular = await expenses.saveRegular(member, { name: "Fibre", matchText: "viken fiber", category: "phone", every: "month", amountMinor: 133_900, startedOn: "2026-09-01", vat: "usual" }, "NOK");
+    if (!regular.ok) throw new Error("no regular expense");
+    const { member: stranger } = await storeWithBooks("chg-other");
+    expect(await expenses.removeRegular(stranger, regular.id)).toEqual({ ok: false, problem: "not_found" });
+    expect(await expenses.removeRegular(member, regular.id)).toEqual({ ok: true });
+    expect(await expenses.removeRegular(member, regular.id)).toEqual({ ok: false, problem: "not_found" });
+    const [audited] = await db().execute<Row>(sql`
+      select count(*)::int as n from commerce.audit_log where store_id = ${storeId}::uuid and action in ('expenses.expense_changed', 'expenses.regular_removed')`);
+    expect(audited.n).toBe(3);
+  });
+
+  it("makes a category's budget of its items, keeps it over a typed amount and last year's, and the items go with the budget", async () => {
+    const { storeId, member } = await storeWithBooks("items");
+    const budget = async (category: string) => (await expenses.expenseBudgets(storeId, 2027)).find((b) => b.category === category)?.months ?? null;
+    const shopify = { category: "software" as const, name: "Shopify", amountMinor: 42_900, every: "month" as const, paidMonth: null };
+    expect(await expenses.saveBudgetItem(member, 2027, shopify, "NOK")).toEqual({ ok: true });
+    expect(await expenses.saveBudgetItem(member, 2027, { category: "software", name: "Figma", amountMinor: 180_000, every: "year", paidMonth: 3 }, "NOK")).toEqual({ ok: true });
+    expect((await budget("software"))!.slice(0, 4)).toEqual([42_900, 42_900, 222_900, 42_900]);
+    expect(await expenses.saveExpenseBudget(member, 2027, "software", Array(12).fill(1000), "NOK")).toEqual({ ok: false, problem: "items" });
+
+    // Figma moves to Office: each category is the sum of its own.
+    const items = await expenses.expenseBudgetItems(storeId, 2027);
+    expect(items.map((i) => [i.category, i.name])).toEqual([
+      ["software", "Figma"],
+      ["software", "Shopify"],
+    ]);
+    const figma = items.find((i) => i.name === "Figma")!;
+    expect(await expenses.saveBudgetItem(member, 2027, { ...figma, category: "office" }, "NOK", figma.id)).toEqual({ ok: true });
+    expect(await budget("software")).toEqual(Array(12).fill(42_900));
+    expect((await budget("office"))![2]).toBe(180_000);
+
+    // The last item gone, the category has no budget.
+    const shop = (await expenses.expenseBudgetItems(storeId, 2027)).find((i) => i.name === "Shopify")!;
+    expect(await expenses.removeBudgetItem(member, shop.id, "NOK")).toEqual({ ok: true });
+    expect(await budget("software")).toBeNull();
+    expect(await expenses.removeBudgetItem(member, shop.id, "NOK")).toEqual({ ok: false, problem: "not_found" });
+
+    // Last year's spending makes the rest, never a category made of items.
+    await expenses.addExpense(member, { day: "2026-10-05", amountMinor: 60_000, category: "office", payee: "Clas Ohlson", note: null }, "NOK");
+    await expenses.addExpense(member, { day: "2026-10-06", amountMinor: 30_000, category: "meals", payee: "Lunch", note: null }, "NOK");
+    expect(await expenses.makeExpenseBudget(member, 2027, today)).toMatchObject({ ok: true });
+    expect((await budget("office"))![2]).toBe(180_000);
+    expect(await budget("meals")).not.toBeNull();
+
+    // Removing the category's budget takes its items with it.
+    expect(await expenses.saveExpenseBudget(member, 2027, "office", Array(12).fill(0), "NOK")).toEqual({ ok: true });
+    expect(await expenses.expenseBudgetItems(storeId, 2027)).toEqual([]);
+  });
+
+  it("keeps a statement uploaded in Expenses without books once, and the books take its lines over when they open", async () => {
+    const { storeId, member } = await storeWithoutBooks("upload");
+    const file = { name: "konto.xml", bytes: statement([entry("u1", "2026-11-03", "1339.00", "Giro 1 Viken Fiber AS Efaktura"), entry("u2", "2026-11-14", "89.00", "Varekjøp *4321 Rema 1000 Tønsberg"), entry("u3", "2026-11-15", "5000.00", "Innbetaling Kunde AS", "CRDT")]) };
+    expect(await importExpenseStatement(member, file, "NOK")).toEqual({ ok: true, lines: 3, newLines: 3, books: false });
+    expect(await importExpenseStatement(member, file, "NOK")).toEqual({ ok: true, lines: 3, newLines: 0, books: false });
+    expect(await importExpenseStatement(member, file, "EUR")).toEqual({ ok: false, problem: "expense_currency", currency: "NOK" });
+
+    const view = await expenses.expensesView(member.store, thisMonth, today);
+    expect(view.currency).toBe("NOK");
+    expect(view.groups.map((g) => g.payee).sort()).toEqual(["Rema Tønsberg", "Viken Fiber AS"]);
+    expect(view.moneyLeft).not.toBeNull();
+    const rema = view.groups.find((g) => g.payee === "Rema Tønsberg")!.lines[0];
+    await expenses.sortLine(member, rema.id, "meals", "Team lunch");
+
+    // The books open and the same statement is uploaded: the lines are theirs now, the same rows, Rema still sorted.
+    const [book] = await db().execute<Row>(sql`
+      insert into commerce.ledger_books (store_id, legal_name, country, currency, opened_on, opened_by)
+      values (${storeId}::uuid, 'Up AS', 'NO', 'NOK', '2025-08-01', ${member.account.id}::uuid) returning id`);
+    await db().execute(sql`
+      insert into commerce.ledger_accounts (store_id, book_id, number, name, standard, kind)
+      values (${storeId}::uuid, ${String(book.id)}::uuid, 1920, 'Bank', '1920', 'asset')`);
+    expect(await importExpenseStatement(member, file, "NOK")).toEqual({ ok: true, lines: 3, newLines: 3, books: true });
+    const [lines] = await db().execute<Row>(sql`
+      select count(*)::int as n, count(*) filter (where book_id = ${String(book.id)}::uuid and ledger_account = 1920)::int as booked
+        from commerce.bank_lines where store_id = ${storeId}::uuid`);
+    expect(lines).toEqual({ n: 3, booked: 3 });
+    expect((await expenses.expensesView(member.store, thisMonth, today)).expenses.find((e) => e.bankLineId === rema.id)).toMatchObject({ category: "meals", note: "Team lunch" });
   });
 });

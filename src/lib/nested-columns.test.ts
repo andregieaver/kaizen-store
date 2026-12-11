@@ -171,6 +171,22 @@ describe("editing nested columns", () => {
     expect(out[0].columns.map((c) => c.id)).toEqual(["c1", "c2", "n1"]);
   });
 
+  it("takes the component away when its last column is deleted, and the column holding it keeps its other components", () => {
+    const one = removeColumn(removeColumn(page(), "n2"), "n1");
+    expect(nestOf(one)).toBeUndefined();
+    expect(one[0].columns.map((c) => c.id)).toEqual(["c1", "c2"]);
+    expect(one[0].columns[0].blocks.map((b) => b.id)).toEqual(["top"]);
+    expect(pageInput.safeParse({ ...newPageContent(), title: "T", slug: "t", rows: one }).success).toBe(true);
+  });
+
+  it("deletes a column holding a Columns component with all it holds, and a row's only column with its row", () => {
+    const rows: PageRow[] = [...page(), { id: "r2", type: "row", layout: "1", columns: [{ id: "lone", blocks: [heading("hl", "Lone")] }] }];
+    const gone = removeColumn(rows, "c1");
+    expect(nestOf(gone)).toBeUndefined();
+    expect(gone[0].columns).toHaveLength(1);
+    expect(removeColumn(rows, "lone").map((r) => r.id)).toEqual(["row"]);
+  });
+
   it("adds, shares and sets a nested column as a row's", () => {
     const added = insertColumnAt(page(), { rowId: "nest", line: 0, index: 1 }, { id: "new", blocks: [] });
     expect(nestOf(added)!.columns.map((c) => c.id)).toEqual(["n1", "new", "n2"]);

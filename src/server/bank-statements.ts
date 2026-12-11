@@ -64,6 +64,16 @@ export async function importBankStatement(member: Membership, file: { name: stri
         ${statement.lines.length}, 0, ${member.account.id}::uuid)
       returning id`);
     const statementId = String(row.id);
+    // Lines uploaded in Expenses before the store kept books (D956) are the same lines: the books take them over, keeping what Expenses
+    // knows of them (their sorting, a mark of no income).
+    const adopted = await typedRows(
+      z.object({ id: col.uuid }),
+      sql`update commerce.bank_lines set book_id = ${book.id}::uuid, ledger_account = ${BANK_ACCOUNT}, statement_id = ${statementId}::uuid
+           where store_id = ${storeId}::uuid and book_id is null
+             and line_key in (select jsonb_array_elements_text(${JSON.stringify(statement.lines.map((l) => l.key))}::jsonb))
+          returning id`,
+      tx,
+    );
     const lines = statement.lines.map((l) => ({
       key: l.key,
       day: l.bookedOn,
@@ -80,14 +90,68 @@ export async function importBankStatement(member: Membership, file: { name: stri
              as l(key text, day text, amount bigint, currency text, text text, reference text, counterparty text)
       on conflict (book_id, ledger_account, line_key) do nothing
       returning id`);
-    await tx.execute(sql`update commerce.bank_statements set new_lines = ${added.length} where id = ${statementId}::uuid`);
-    return { statementId, newLines: added.length };
+    await tx.execute(sql`update commerce.bank_statements set new_lines = ${added.length + adopted.length} where id = ${statementId}::uuid and store_id = ${storeId}::uuid`);
+    return { statementId, newLines: added.length + adopted.length };
   });
   const matched = await matchBankStatement(storeId, book.id);
   await audit(member.account.id, storeId, "work.bank_statement_imported", { lines: statement.lines.length, new: kept.newLines, matched, format: statement.format }, {
     target: { type: "bank_statement", id: kept.statementId },
   });
   return { ok: true, statementId: kept.statementId, lines: statement.lines.length, newLines: kept.newLines, matched };
+}
+
+export type ExpenseImportResult =
+  | { ok: true; lines: number; newLines: number; books: boolean }
+  | { ok: false; problem: ImportProblem | "expense_currency"; currency?: string };
+
+/**
+ * A statement uploaded in Expenses (D956): into the books where the store keeps them (`importBankStatement()`, matched there), else its lines
+ * are kept for Expenses alone, without a book, once per store (a line some book of the store already holds is not kept again). The lines
+ * must be in the currency Expenses counts in. Written in the activity log.
+ */
+export async function importExpenseStatement(member: Membership, file: { name: string; bytes: Uint8Array }, currency: string): Promise<ExpenseImportResult> {
+  const storeId = member.store.id;
+  if (file.bytes.length > STATEMENT_BYTES) return { ok: false, problem: "too_big" };
+  if (await openBook(storeId)) {
+    const into = await importBankStatement(member, file);
+    return into.ok ? { ok: true, lines: into.lines, newLines: into.newLines, books: true } : into;
+  }
+  const read = readStatement(file.bytes, currency);
+  if (!read.ok) return { ok: false, problem: read.problem };
+  const statement = read.statement;
+  if (statement.currency !== currency) return { ok: false, problem: "expense_currency", currency: statement.currency };
+  const name = file.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 200) || "statement";
+  const kept = await db().transaction(async (tx) => {
+    const row = await typedRow(
+      z.object({ id: col.uuid }),
+      sql`insert into commerce.bank_statements (store_id, book_id, ledger_account, file_name, format, account_ref, currency, from_day, to_day,
+            opening_minor, closing_minor, lines, new_lines, imported_by)
+          values (${storeId}::uuid, null, null, ${name}, ${statement.format}, ${statement.account?.slice(0, 64) ?? null}, ${statement.currency},
+            ${statement.fromDay}::date, ${statement.toDay}::date, ${statement.openingMinor}, ${statement.closingMinor}, ${statement.lines.length}, 0,
+            ${member.account.id}::uuid)
+          returning id`,
+      tx,
+    );
+    const statementId = row!.id;
+    const lines = statement.lines.map((l) => ({ key: l.key, day: l.bookedOn, amount: l.amountMinor, currency: l.currency, text: l.text, reference: l.reference, counterparty: l.counterparty }));
+    const added = await typedRows(
+      z.object({ id: col.uuid }),
+      sql`insert into commerce.bank_lines (store_id, book_id, statement_id, ledger_account, line_key, booked_on, amount_minor, currency, text, reference, counterparty)
+          select ${storeId}::uuid, null, ${statementId}::uuid, null, l.key, l.day::date, l.amount, l.currency, l.text, l.reference, l.counterparty
+            from jsonb_to_recordset(${JSON.stringify(lines)}::jsonb)
+                 as l(key text, day text, amount bigint, currency text, text text, reference text, counterparty text)
+           where not exists (select 1 from commerce.bank_lines b where b.store_id = ${storeId}::uuid and b.line_key = l.key)
+          on conflict (store_id, line_key) where book_id is null do nothing
+          returning id`,
+      tx,
+    );
+    await tx.execute(sql`update commerce.bank_statements set new_lines = ${added.length} where id = ${statementId}::uuid and store_id = ${storeId}::uuid`);
+    return { statementId, newLines: added.length };
+  });
+  await audit(member.account.id, storeId, "expenses.bank_statement_imported", { lines: statement.lines.length, new: kept.newLines, format: statement.format }, {
+    target: { type: "bank_statement", id: kept.statementId },
+  });
+  return { ok: true, lines: statement.lines.length, newLines: kept.newLines, books: false };
 }
 
 const UNMATCHED_BANK = z.object({ id: col.uuid, day: col.text, amount_minor: col.minor });

@@ -1053,6 +1053,19 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - Plans → Analytics sets the live sales of `platformSalesView()` against the Expenses of the store `platformBooks()` names
   (`platformCostsView()`), in that store's currency only.
 
+## Changing Expenses and bank files without Books (D956, `src/server/expenses.ts`, `importExpenseStatement()` in `src/server/bank-statements.ts`)
+
+- An expense added by hand changes whole only through `changeExpense()` (a row with no `bank_line_id`); a bank payment's category
+  and note through `sortLine()` or `changeExpenseCategory()`; the bank's amount, day and payee are never the form's.
+- A category's budget may be made of `commerce.expense_budget_items`; the items write that category's `expense_budgets.months` in
+  the same transaction (`saveBudgetItem()`, `removeBudgetItem()`, maths only in `itemMonths()`), so readers read `expense_budgets`
+  alone. `saveExpenseBudget()` and `makeExpenseBudget()` never overwrite a category that has items; the last item gone, the row is.
+- `removeRegular()` deletes a regular expense (nothing references `recurring_costs`); *End it* is for one that stopped.
+- A bank file uploaded in Expenses without open books is kept with `book_id` and `ledger_account` null (checks
+  `bank_statements_book_account`, `bank_lines_book_account`), each line once per store (`bank_lines_bookless_key`), never matched or
+  posted (`bank_lines_bookless`). Every Books read selects by book. Books' import of the same file takes those rows over (same
+  `line_key`), so sorts stay. With open books the upload is Books' import.
+
 ## Categories and tags (D50, `src/lib/taxonomy.ts`, `src/server/taxonomy.ts`)
 
 - Categories and tags (D50, `src/lib/taxonomy.ts`, `src/server/taxonomy.ts`):

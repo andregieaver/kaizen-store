@@ -34,6 +34,7 @@ import {
   workspaceGridPreviewAction,
   workspaceGridTermsAction,
   workspaceLinkTargetsAction,
+  workspacePanelWordsAction,
 } from "./workspace-actions";
 
 /**
@@ -73,6 +74,7 @@ export async function workspacePageContext(store: Store, workspace: DesignWorksp
     experimentsHref: null,
     fields: null,
     siteCss: store.customCss,
+    panelWords: bind(workspacePanelWordsAction),
     draftOnly: {
       preview: designPreviewPath(workspace.presetId, null, true, true),
       note: "Saved here, it is the theme's draft: stores get it when the theme is published.",

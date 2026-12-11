@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
+import { field, hint, label } from "@/components/admin/data/ui";
 import { CategorySelect, sortName } from "@/components/admin/expenses/parts";
 import { Card, Chip, EmptyState, PageHeader } from "@/components/admin/ui";
 import { countWords, fillWords } from "@/lib/admin-fill";
@@ -9,9 +10,10 @@ import { formatMoney } from "@/lib/money";
 import { plainWords } from "@/lib/recurring-costs";
 import { formatStoreDay } from "@/lib/return-time";
 import { canSuggest } from "@/server/expense-suggestions";
+import { openBookOf } from "@/server/ledger";
 
 import { storeExpenses } from "../../../store-view";
-import { acceptSuggestionsAction, sortGroupAction, suggestAction, tieAction } from "../actions";
+import { acceptSuggestionsAction, sortGroupAction, suggestAction, tieAction, uploadStatementAction } from "../actions";
 
 export const metadata: Metadata = { title: "To sort" };
 
@@ -21,7 +23,8 @@ const SHOWN = 40;
 /**
  * The bank's payments not sorted yet (D953), in groups of the same words, the largest first: one choice and one press sorts a group, and a
  * rule for its words sorts the same payments later. The AI may suggest a category for each group; the owner accepts them all in one press
- * or chooses. A single payment that is an expense added by hand is tied to it, so it is counted once.
+ * or chooses. A single payment that is an expense added by hand is tied to it, so it is counted once. The bank's statement is uploaded here
+ * (D956): into the books where the store keeps them, else for Expenses alone.
  */
 export default async function ExpensesSortPage({ params }: PageProps<"/admin/account/expenses/s/[store]/sort">) {
   const { store } = await params;
@@ -32,13 +35,26 @@ export default async function ExpensesSortPage({ params }: PageProps<"/admin/acc
   const groups = view.groups;
   const suggested = groups.filter((g) => g.guess !== null).length;
   const pendingSuggestions = view.rules.filter((r) => r.by === "ai").length;
-  const ai = groups.length > 0 ? await canSuggest(member) : false;
+  const [ai, books] = await Promise.all([groups.length > 0 ? canSuggest(member) : false, openBookOf(member.store.id).then((b) => b !== null)]);
+  const u = w.upload;
+  const upload = (
+    <ActionForm action={uploadStatementAction.bind(null, slug)} className="flex flex-col items-start gap-3 text-left">
+      <label className="flex w-full max-w-md flex-col gap-1">
+        <span className={label}>{u.file}</span>
+        <input name="file" type="file" required accept=".xml,.csv,.txt,text/xml,application/xml,text/csv" className={`${field} py-2`} />
+        <span className={hint}>{books ? `${u.help} ${u.helpBooks}` : u.help}</span>
+      </label>
+      <SubmitButton>{u.button}</SubmitButton>
+    </ActionForm>
+  );
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={s.title} description={s.description} />
       {groups.length === 0 ? (
-        <EmptyState title={s.none}>{s.noneText}</EmptyState>
+        <EmptyState title={s.none} action={<div id="upload">{upload}</div>}>
+          {s.noneText}
+        </EmptyState>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
@@ -102,6 +118,10 @@ export default async function ExpensesSortPage({ params }: PageProps<"/admin/acc
             })}
           </ul>
           {groups.length > SHOWN && <p className="text-sm text-muted">{countWords(groups.length - SHOWN, s.more)}</p>}
+          <details id="upload" className="rounded-card bg-card p-5 dark:border dark:border-line">
+            <summary className="cursor-pointer text-body-strong text-ink">{u.another}</summary>
+            <div className="mt-4">{upload}</div>
+          </details>
         </>
       )}
     </div>

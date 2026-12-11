@@ -14,12 +14,14 @@ import { CONSENT_LOOK_WORDS } from "@/lib/admin-words/consent-look";
 import { BILLING_WORDS } from "@/lib/admin-words/billing";
 import { BLOCKS_WORDS } from "@/lib/admin-words/blocks";
 import { BLOCKS_FORM_WORDS } from "@/lib/admin-words/blocks-form";
+import { BLOCKS_PANEL_WORDS } from "@/lib/admin-words/blocks-panel";
 import { BLOG_WORDS } from "@/lib/admin-words/blog";
 import { BLOG_EDITOR_WORDS } from "@/lib/admin-words/blog-editor";
 import { BOOKINGS_WORDS } from "@/lib/admin-words/bookings";
 import { BOOKS_WORDS } from "@/lib/admin-words/books";
 import { EXPENSES_WORDS } from "@/lib/admin-words/expenses";
 import { BUILDER_WORDS } from "@/lib/admin-words/builder";
+import { BUILDER_PANEL_WORDS } from "@/lib/admin-words/builder-panel";
 import { BUILDER_TEXT_WORDS } from "@/lib/admin-words/builder-text";
 import { BUILDER_VERSIONS_WORDS } from "@/lib/admin-words/builder-versions";
 import { BUSINESS_WORDS } from "@/lib/admin-words/business";
@@ -191,6 +193,8 @@ export const ALL_AREA_WORDS: { [A in AdminArea]: Record<AdminLang, AdminAreaMess
   capacity: CAPACITY_WORDS,
   builder: BUILDER_WORDS,
   blocks: BLOCKS_WORDS,
+  builderPanel: BUILDER_PANEL_WORDS,
+  blocksPanel: BLOCKS_PANEL_WORDS,
   website: WEBSITE_WORDS,
   design: DESIGN_WORDS,
   redirects: REDIRECTS_WORDS,

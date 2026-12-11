@@ -175,12 +175,13 @@ describe("moving a column between lines", () => {
 });
 
 describe("taking columns out and changing layouts", () => {
-  it("a column leaves its line, which shares evenly again, or goes if it was alone; a row keeps one column", () => {
+  it("a column leaves its line, which shares evenly again, or goes if it was alone; a row's only column takes the row", () => {
     const row = rowOf([["left-sidebar", ["a", "b"]], ["1", ["c"]]]);
     expect(shape(removeColumn([row], "a")[0])).toEqual([["1", ["b"]], ["1", ["c"]]]);
     expect(shape(removeColumn([row], "c")[0])).toEqual([["left-sidebar", ["a", "b"]]]);
-    const one = [rowOf([["1", ["a"]]])];
-    expect(removeColumn(one, "a")).toBe(one);
+    const two = [rowOf([["1", ["a"]]]), { ...rowOf([["1", ["b"]]]), id: "r2" }];
+    expect(removeColumn(two, "a").map((r) => r.id)).toEqual(["r2"]);
+    expect(removeColumn(two, "missing")).toBe(two);
   });
 
   it("one line takes another layout, keeping its blocks; the other lines are as they were", () => {

@@ -1,4 +1,4 @@
-import { isExpenseCategory, isExpenseSort, spreadYear, type ExpenseCategory, type ExpenseSort, type Months } from "./expenses";
+import { isExpenseCategory, isExpenseSort, spreadYear, type BudgetItem, type ExpenseCategory, type ExpenseSort, type Months } from "./expenses";
 import { isPurchaseVatRate } from "./purchases";
 import { plainWords, RECURRING_EVERY, type RecurringEvery } from "./recurring-costs";
 
@@ -34,6 +34,44 @@ export function expenseInputOf(
   if (note.length > 500) problems.push("note");
   if (problems.length > 0) return { ok: false, problems };
   return { ok: true, input: { day, amountMinor: amountMinor!, category: category as ExpenseSort, payee, note: note || null } };
+}
+
+/** A payment from the bank changed (D956): its category and a note; the amount, day and who was paid stay the bank's. */
+export function sortInputOf(raw: Raw): { ok: true; category: ExpenseSort; note: string | null } | { ok: false; problems: ("category" | "note")[] } {
+  const problems: ("category" | "note")[] = [];
+  const category = raw.category;
+  if (!isExpenseSort(category)) problems.push("category");
+  const note = text(raw.note);
+  if (note.length > 500) problems.push("note");
+  if (problems.length > 0) return { ok: false, problems };
+  return { ok: true, category: category as ExpenseSort, note: note || null };
+}
+
+export type BudgetItemProblem = "category" | "name" | "amount" | "every" | "month";
+
+/**
+ * An item of a category's budget as the form sent it (D956): a category, a name, an amount above nought, every month or year, and for a
+ * year's the month it is paid (`paidMonth`, 1 to 12; empty spreads it over the year).
+ */
+export function budgetItemInputOf(
+  raw: Raw,
+  currency: string,
+  parse: Parse,
+): { ok: true; input: Omit<BudgetItem, "id"> } | { ok: false; problems: BudgetItemProblem[] } {
+  const problems: BudgetItemProblem[] = [];
+  const category = raw.category;
+  if (!isExpenseCategory(category)) problems.push("category");
+  const name = text(raw.name);
+  if (name.length < 1 || name.length > 80) problems.push("name");
+  const amountMinor = parse(text(raw.amount), currency);
+  if (amountMinor === null || amountMinor <= 0) problems.push("amount");
+  const every = raw.every === "year" ? "year" : raw.every === "month" || raw.every === undefined ? "month" : null;
+  if (every === null) problems.push("every");
+  const month = text(raw.paidMonth);
+  const paidMonth = every === "year" && month !== "" ? Number(month) : null;
+  if (paidMonth !== null && !(Number.isInteger(paidMonth) && paidMonth >= 1 && paidMonth <= 12)) problems.push("month");
+  if (problems.length > 0) return { ok: false, problems };
+  return { ok: true, input: { category: category as ExpenseCategory, name, amountMinor: amountMinor!, every: every!, paidMonth } };
 }
 
 /**

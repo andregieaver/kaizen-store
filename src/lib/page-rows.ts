@@ -642,18 +642,21 @@ function duplicateColumnOn(rows: PageRow[], columnId: string, id: NewId): PageRo
   return next ? rows.map((r) => (r.id === found.row.id ? next : r)) : rows;
 }
 
-/** Takes a column and its blocks out; the rest of its line become equal, or the line goes if it was alone. A row keeps at least one column. */
+/**
+ * Takes a column and its blocks out; the rest of its line become equal, or the line goes if it was alone. A row's only column
+ * takes the row with it (a Columns component's, the component: `fromHolders()`), as a column moved out of it does.
+ */
 function removeColumnOn(rows: PageRow[], columnId: string): PageRow[] {
   const found = findColumnOn(rows, columnId);
   const place = found ? locateColumn(found.row, columnId) : null;
-  if (!found || !place || found.row.columns.length <= 1) return rows;
+  if (!found || !place) return rows;
   const lines = linesOf(found.row).flatMap((line, i): RowLine[] => {
     if (i !== place.line) return [line];
     const rest = line.columns.filter((c) => c.id !== columnId);
     return rest.length === 0 ? [] : [evenLine(rest)];
   });
   const next = rowOf(found.row, lines);
-  return next ? rows.map((r) => (r.id === found.row.id ? next : r)) : rows;
+  return next ? rows.map((r) => (r.id === found.row.id ? next : r)) : rows.filter((r) => r.id !== found.row.id);
 }
 
 /** Moves a column within its line; widths stay with the places, so it takes the width of its new place. */
@@ -800,6 +803,8 @@ export const ON_UNLESS_OFF: ReadonlySet<string> = new Set([
   // A Christmas calendar's snow and the bell a shopper may turn on (D928).
   "snow",
   "sound",
+  // The Plans component's What's included on each card (the owner, 11 December 2026).
+  "included",
 ]);
 
 /** Merges settings in; one set to undefined or false is taken out, so the page stays as small as it can (`false` stays for the settings that are on unless off). */

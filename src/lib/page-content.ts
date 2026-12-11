@@ -956,6 +956,11 @@ export type PlansBlock = PartBase & {
   categoryId?: string;
   /** Show the comparison table of features under the cards. */
   comparison?: boolean;
+  /**
+   * Each card's *What's included*, its list of features (on unless false): off where the comparison table says it, so the cards keep only
+   * their prices and limits (the owner, 11 December 2026).
+   */
+  included?: boolean;
   /** The words on each card's button, and where it leads (sign-up unless chosen). */
   buttonLabel: string;
   buttonHref: string;
@@ -3324,6 +3329,7 @@ const plansBlock = z.object({
   highlightId: z.uuid().optional(),
   categoryId: z.uuid().optional(),
   comparison: z.boolean().optional(),
+  included: z.boolean().optional(),
   buttonLabel: buttonText,
   buttonHref: z
     .string()

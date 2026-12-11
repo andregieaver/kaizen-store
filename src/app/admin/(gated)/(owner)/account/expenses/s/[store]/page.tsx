@@ -7,7 +7,6 @@ import { countWords, fillWords } from "@/lib/admin-fill";
 import { expensesBase, periodQuery } from "@/lib/expense-paths";
 import { periodEnd, periodStart, standingOf, sumOf, type Standing } from "@/lib/expenses";
 import { formatMoney } from "@/lib/money";
-import { storeHref } from "@/lib/paths";
 
 import { periodArgs, storeExpenses } from "../../store-view";
 import { makeBudgetAction } from "./actions";
@@ -56,10 +55,10 @@ export default async function ExpensesOverviewPage({ params, searchParams }: Pag
           title={o.emptyTitle}
           action={
             <div className="flex flex-wrap gap-2">
-              <ButtonLink kind="main" href={`${base}/list#add`}>
-                {o.addExpense}
+              <ButtonLink kind="main" href={`${base}/sort#upload`}>
+                {o.upload}
               </ButtonLink>
-              <ButtonLink href={storeHref(member.store.slug, "/settings/books")}>{o.openBooks}</ButtonLink>
+              <ButtonLink href={`${base}/list#add`}>{o.addExpense}</ButtonLink>
             </div>
           }
         >

@@ -66,8 +66,8 @@
         "signIn"
       ],
       "handed": {
-        "en": 16912,
-        "nb": 17754
+        "en": 16590,
+        "nb": 17449
       },
       "named": {
         "en": 352,
@@ -752,7 +752,7 @@
       ],
       "handed": {
         "en": 30663,
-        "nb": 31370
+        "nb": 31352
       },
       "named": {
         "en": 7184,
@@ -1513,31 +1513,28 @@
         "blogEditor",
         "schedulesEditor",
         "storeParts",
-        "backdrops",
-        "animation",
         "builderText",
         "websitePick",
-        "builderVersions"
+        "builderVersions",
+        "canvaField"
       ],
       "handed": {
-        "en": 173562,
-        "nb": 181470
+        "en": 135372,
+        "nb": 146378
       },
       "named": {
-        "en": 168473,
-        "nb": 176102
+        "en": 133192,
+        "nb": 143984
       },
       "whole": [
         "builder",
         "blocks",
         "fieldsEditor",
         "storeParts",
-        "animation",
-        "builderVersions"
+        "builderVersions",
+        "canvaField"
       ],
-      "unnamed": [
-        "backdrops"
-      ]
+      "unnamed": []
     },
     "src/app/admin/(gated)/[store]/pages/editor-views.tsx#EDITOR_AREA_WORDS#2": {
       "areas": [
@@ -1549,31 +1546,28 @@
         "blogEditor",
         "schedulesEditor",
         "storeParts",
-        "backdrops",
-        "animation",
         "builderText",
         "websitePick",
-        "builderVersions"
+        "builderVersions",
+        "canvaField"
       ],
       "handed": {
-        "en": 173562,
-        "nb": 181470
+        "en": 135372,
+        "nb": 146378
       },
       "named": {
-        "en": 168473,
-        "nb": 176102
+        "en": 133192,
+        "nb": 143984
       },
       "whole": [
         "builder",
         "blocks",
         "fieldsEditor",
         "storeParts",
-        "animation",
-        "builderVersions"
+        "builderVersions",
+        "canvaField"
       ],
-      "unnamed": [
-        "backdrops"
-      ]
+      "unnamed": []
     },
     "src/app/admin/(gated)/[store]/pages/editor-views.tsx#EDITOR_AREA_WORDS#3": {
       "areas": [
@@ -1585,31 +1579,28 @@
         "blogEditor",
         "schedulesEditor",
         "storeParts",
-        "backdrops",
-        "animation",
         "builderText",
         "websitePick",
-        "builderVersions"
+        "builderVersions",
+        "canvaField"
       ],
       "handed": {
-        "en": 173562,
-        "nb": 181470
+        "en": 135372,
+        "nb": 146378
       },
       "named": {
-        "en": 168473,
-        "nb": 176102
+        "en": 133192,
+        "nb": 143984
       },
       "whole": [
         "builder",
         "blocks",
         "fieldsEditor",
         "storeParts",
-        "animation",
-        "builderVersions"
+        "builderVersions",
+        "canvaField"
       ],
-      "unnamed": [
-        "backdrops"
-      ]
+      "unnamed": []
     },
     "src/app/admin/(gated)/[store]/pages/terms-views.tsx#productsEditor": {
       "areas": [
@@ -2646,12 +2637,12 @@
         "shell"
       ],
       "handed": {
-        "en": 16470,
-        "nb": 17026
+        "en": 16077,
+        "nb": 16644
       },
       "named": {
-        "en": 11000,
-        "nb": 11290
+        "en": 10385,
+        "nb": 10664
       },
       "whole": [],
       "unnamed": []
@@ -3016,31 +3007,26 @@
         "fieldsEditor",
         "productsEditor",
         "storeParts",
-        "backdrops",
-        "animation",
         "builderText",
         "websitePick",
         "builderVersions"
       ],
       "handed": {
-        "en": 170540,
-        "nb": 178242
+        "en": 131021,
+        "nb": 141795
       },
       "named": {
-        "en": 165491,
-        "nb": 172914
+        "en": 128881,
+        "nb": 139441
       },
       "whole": [
         "builder",
         "blocks",
         "fieldsEditor",
         "storeParts",
-        "animation",
         "builderVersions"
       ],
-      "unnamed": [
-        "backdrops"
-      ]
+      "unnamed": []
     },
     "src/app/admin/(gated)/platform/pages/editor-views.tsx#PLATFORM_SITE_AREA_WORDS#2": {
       "areas": [
@@ -3050,31 +3036,26 @@
         "fieldsEditor",
         "productsEditor",
         "storeParts",
-        "backdrops",
-        "animation",
         "builderText",
         "websitePick",
         "builderVersions"
       ],
       "handed": {
-        "en": 170540,
-        "nb": 178242
+        "en": 131021,
+        "nb": 141795
       },
       "named": {
-        "en": 165491,
-        "nb": 172914
+        "en": 128881,
+        "nb": 139441
       },
       "whole": [
         "builder",
         "blocks",
         "fieldsEditor",
         "storeParts",
-        "animation",
         "builderVersions"
       ],
-      "unnamed": [
-        "backdrops"
-      ]
+      "unnamed": []
     },
     "src/app/admin/(gated)/platform/pages/editor-views.tsx#PLATFORM_SITE_AREA_WORDS#3": {
       "areas": [
@@ -3084,31 +3065,26 @@
         "fieldsEditor",
         "productsEditor",
         "storeParts",
-        "backdrops",
-        "animation",
         "builderText",
         "websitePick",
         "builderVersions"
       ],
       "handed": {
-        "en": 170540,
-        "nb": 178242
+        "en": 131021,
+        "nb": 141795
       },
       "named": {
-        "en": 165491,
-        "nb": 172914
+        "en": 128881,
+        "nb": 139441
       },
       "whole": [
         "builder",
         "blocks",
         "fieldsEditor",
         "storeParts",
-        "animation",
         "builderVersions"
       ],
-      "unnamed": [
-        "backdrops"
-      ]
+      "unnamed": []
     },
     "src/app/admin/(gated)/platform/pages/terms-views.tsx#productsEditor": {
       "areas": [
@@ -3284,7 +3260,7 @@
       "whole": [],
       "unnamed": []
     },
-    "src/app/admin/(gated)/platform/themes/[presetId]/shell.tsx#designEditor+builder+blocks+fieldsEditor+productsEditor+storeParts+backdrops+animation+builderText+websitePick+builderVersions+platformSite+design": {
+    "src/app/admin/(gated)/platform/themes/[presetId]/shell.tsx#designEditor+builder+blocks+fieldsEditor+productsEditor+storeParts+builderText+websitePick+builderVersions+platformSite+design": {
       "areas": [
         "designEditor",
         "builder",
@@ -3292,8 +3268,6 @@
         "fieldsEditor",
         "productsEditor",
         "storeParts",
-        "backdrops",
-        "animation",
         "builderText",
         "websitePick",
         "builderVersions",
@@ -3301,8 +3275,8 @@
         "design"
       ],
       "handed": {
-        "en": 242849,
-        "nb": 254248
+        "en": 203355,
+        "nb": 217840
       },
       "named": {
         "en": 0,
@@ -3316,8 +3290,6 @@
         "fieldsEditor",
         "productsEditor",
         "storeParts",
-        "backdrops",
-        "animation",
         "builderText",
         "websitePick",
         "builderVersions",
@@ -3361,8 +3333,8 @@
         "signIn"
       ],
       "handed": {
-        "en": 16912,
-        "nb": 17754
+        "en": 16590,
+        "nb": 17449
       },
       "named": {
         "en": 0,
@@ -3380,8 +3352,8 @@
         "signIn"
       ],
       "handed": {
-        "en": 16912,
-        "nb": 17754
+        "en": 16590,
+        "nb": 17449
       },
       "named": {
         "en": 0,
@@ -3399,8 +3371,8 @@
         "signIn"
       ],
       "handed": {
-        "en": 16912,
-        "nb": 17754
+        "en": 16590,
+        "nb": 17449
       },
       "named": {
         "en": 0,
@@ -3418,8 +3390,8 @@
         "signIn"
       ],
       "handed": {
-        "en": 16912,
-        "nb": 17754
+        "en": 16590,
+        "nb": 17449
       },
       "named": {
         "en": 0,
@@ -3437,8 +3409,8 @@
         "signIn"
       ],
       "handed": {
-        "en": 16912,
-        "nb": 17754
+        "en": 16590,
+        "nb": 17449
       },
       "named": {
         "en": 0,
@@ -3460,31 +3432,26 @@
         "blogEditor",
         "schedulesEditor",
         "storeParts",
-        "backdrops",
-        "animation",
         "builderText",
         "websitePick",
         "builderVersions"
       ],
       "handed": {
-        "en": 173562,
-        "nb": 181470
+        "en": 134043,
+        "nb": 145023
       },
       "named": {
-        "en": 168473,
-        "nb": 176102
+        "en": 131863,
+        "nb": 142629
       },
       "whole": [
         "builder",
         "blocks",
         "fieldsEditor",
         "storeParts",
-        "animation",
         "builderVersions"
       ],
-      "unnamed": [
-        "backdrops"
-      ]
+      "unnamed": []
     },
     "src/app/admin/try/layout.tsx#common+shell": {
       "areas": [
@@ -3492,8 +3459,8 @@
         "shell"
       ],
       "handed": {
-        "en": 16470,
-        "nb": 17026
+        "en": 16077,
+        "nb": 16644
       },
       "named": {
         "en": 3163,

@@ -17,6 +17,8 @@ import { db } from "@/db/client";
 import { type Membership } from "@/server/auth";
 import { BUILDER_READ, BUILDER_WRITE } from "@/lib/permissions";
 import { NO_ACCESS, checkAnyPermission, checkPageTypeAccess, checkPermission, memberCan, requireAnyPermission } from "@/server/permissions";
+import { adminLangOf } from "@/lib/admin-lang";
+import { builderPanelTexts, type BuilderPanelTexts } from "@/server/builder-panel-words";
 import type { VisibilityChoices } from "@/lib/visibility";
 import { ruleChoices } from "@/server/visibility";
 import { fieldsTag, pageFacts, saveFieldData } from "@/server/custom-fields";
@@ -374,6 +376,16 @@ export async function storeGridTermsAction(storeSlug: string, _storeId: string):
 export async function storeLinkTargetsAction(storeSlug: string): Promise<ItemLinkTargets> {
   const member = await requireAnyPermission(storeSlug, BUILDER_READ);
   return itemLinkTargets(member.store.id, member.store.localization.locales[0] ?? "en-GB");
+}
+
+/**
+ * The builder's settings panel's words (`builderPanelTexts()`, bloat review step 2.27), bound to the store by its pages' context: asked when
+ * the builder is idle after its first paint, or when the panel first opens. Null for someone who may open none of the builder's pages (the
+ * panel then reads English).
+ */
+export async function storePanelWordsAction(storeSlug: string): Promise<BuilderPanelTexts | null> {
+  const member = await checkAnyPermission(storeSlug, BUILDER_READ);
+  return member ? builderPanelTexts(adminLangOf(member.account.adminLocale)) : null;
 }
 
 /**

@@ -45,11 +45,15 @@ export function siteWordsLater(lang: string): Promise<Messages> {
   return found;
 }
 
-/** The words of a language, null until they arrive (at once when an earlier preview fetched them). */
-export function useSiteWords(lang: string): Messages | null {
-  const key = languageOf(lang);
+/**
+ * The words of a language, null until they arrive (at once when an earlier preview fetched them). Null for a language not known yet (a grid
+ * whose items have not come), which fetches nothing: a Norwegian page's grid fetched English first until 11 December 2026 (about 79 KB).
+ */
+export function useSiteWords(lang: string | null): Messages | null {
+  const key = lang === null ? null : languageOf(lang);
   const [late, setLate] = useState<{ key: SiteLanguage; words: Messages } | null>(null);
   useEffect(() => {
+    if (key === null) return;
     let current = true;
     siteWordsLater(key).then(
       (words) => {
@@ -61,6 +65,7 @@ export function useSiteWords(lang: string): Messages | null {
       current = false;
     };
   }, [key]);
+  if (key === null) return null;
   return arrived.get(key) ?? (late?.key === key ? late.words : null);
 }
 

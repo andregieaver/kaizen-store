@@ -471,24 +471,24 @@ const PAGES: readonly MapEntry[] = [
     tasks: ["See how this month's spending goes against the budget", "See the forecast for the year (?year=2026)"],
     keywords: ["expenses", "spending", "forecast", "budget", "costs", "overview"],
   }),
-  account("expenses.sort", "/account/expenses/s/[store]/sort", "To sort", "The bank's payments not sorted yet, in groups of the same words: one category and one press sorts a group now and later, and AI suggestions to accept.", {
+  account("expenses.sort", "/account/expenses/s/[store]/sort", "To sort", "The bank's payments not sorted yet, in groups of the same words: one category and one press sorts a group now and later, AI suggestions to accept, and a bank file to upload.", {
     needs: "owner",
-    tasks: ["Sort the bank's payments into categories", "Accept the AI's suggestions"],
-    keywords: ["categorise", "categorize", "bank payments", "uncategorised", "rules"],
+    tasks: ["Sort the bank's payments into categories", "Accept the AI's suggestions", "Upload a bank file"],
+    keywords: ["categorise", "categorize", "bank payments", "uncategorised", "rules", "bank statement", "import"],
   }),
-  account("expenses.list", "/account/expenses/s/[store]/list", "Expense list", "Every expense of a month or a year with its category to change, and adding one paid in cash or from another account.", {
+  account("expenses.list", "/account/expenses/s/[store]/list", "Expense list", "Every expense of a month or a year, each to edit, and adding one paid in cash or from another account.", {
     needs: "owner",
-    tasks: ["Add an expense by hand", "Change an expense's category"],
+    tasks: ["Add an expense by hand", "Edit an expense"],
     keywords: ["add expense", "cash", "receipt", "expense category"],
   }),
   account("expenses.budget", "/account/expenses/s/[store]/budget", "Expense budget", "A year's budget per category, per month or each month on its own, made from last year's spending in one press.", {
     needs: "owner",
-    tasks: ["Make a budget from last year", "Set a category's monthly budget"],
+    tasks: ["Make a budget from last year", "Set a category's monthly budget", "Add items to a budget category"],
     keywords: ["budget", "monthly budget", "yearly budget", "plan", "budsjett"],
   }),
   account("expenses.regular", "/account/expenses/s/[store]/regular", "Regular expenses", "What the business pays again and again (rent, phone, subscriptions), each with its next payment or how late it is, and those found in the bank to add.", {
     needs: "owner",
-    tasks: ["Add a regular expense", "See which regular payment is late"],
+    tasks: ["Add a regular expense", "Edit or delete a regular expense", "See which regular payment is late"],
     keywords: ["subscriptions", "recurring", "rent", "fixed costs", "faste utgifter"],
   }),
   account("expenses.in", "/account/expenses/s/[store]/in", "Money in", "The bank's payments in and what the period left after expenses.", {

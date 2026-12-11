@@ -135,6 +135,7 @@ export function PlansView({ block, data, lang = "en", sale }: { block: PlansBloc
           freeWord={sale?.plans.find((p) => p.id === card.id)?.zeroFree === false ? null : all.freeGift}
           trial={trialOf(card)}
           seller={sale ? "store" : "platform"}
+          included={block.included !== false}
           money={money}
           every={every}
           ai={ai}
@@ -250,6 +251,7 @@ function PlanCardView({
   freeWord,
   trial,
   seller,
+  included,
   money,
   every,
   ai,
@@ -267,6 +269,8 @@ function PlanCardView({
   trial: string | null;
   /** Kaizena Flow's plans say their fee per sale and the other price in a line; a store's other price is its own button. */
   seller: "platform" | "store";
+  /** Whether the card lists its features under *What's included* (the component's `included`, on unless off). */
+  included: boolean;
   money: (price: PlanCardPrice) => string;
   every: (price: PlanCardPrice) => string;
   ai: AiMoney;
@@ -331,7 +335,7 @@ function PlanCardView({
           ))}
         </ul>
       )}
-      {card.features.length > 0 && (
+      {included && card.features.length > 0 && (
         <div>
           <p className="mb-2 text-sm font-medium">{m.includes}</p>
           <ul className="flex flex-col gap-1.5 text-sm" data-kz-text="meta">

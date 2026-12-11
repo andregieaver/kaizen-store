@@ -30,9 +30,11 @@ import { FormLookStyle } from "./lazy/form-look";
 import { publicForm } from "@/lib/forms";
 import { PartBackground, blockBox, columnBox, rowBox, rowFrame, rowGrid, rowInnerClass, rowInnerStyle } from "@/components/page-parts";
 import { ColumnDividers, RowWidthHandles } from "./row-resize";
-import { useAdminText, useHandedText } from "./admin-text";
+import { useAdminLang, useAdminText, useHandedText } from "./admin-text";
+import { useBlocksPanelText, useBuilderPanelText } from "./builder-panel-text";
 import { QuestionPartFields, QuotePlacementField } from "./product-question-fields";
 import type { BuilderMessages } from "@/lib/admin-messages/builder.en";
+import type { AdminAreaMessages } from "@/lib/admin-text";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { MenuGlide } from "@/components/menu-glide";
 import { MenuHoverFields } from "./menu-hover-fields";
@@ -95,6 +97,7 @@ import { ImageSizeFields } from "./image-size-fields";
 import { type Upload } from "./image-upload";
 import { AnimatedLogoFields } from "./animation-fields";
 import { type StartVideo } from "./video-upload";
+import { LaterWords, warmLaterWords } from "./later-words";
 import type { PageOwnerContext } from "./page-context";
 import { FloatingPanel as SettingsPanel } from "./floating-panel";
 import { Modal } from "./modal";
@@ -246,6 +249,9 @@ function slotOnRow(row: PageRow, move: Move): { slot: ColumnSlot; anchor: { id: 
 }
 
 /** The palette's components, in order. */
+/** The builder's words as the canvas reads them: every group but the settings panel's (`builderPanel`). */
+type BuilderWords = AdminAreaMessages["builder"];
+
 const BLOCK_TYPES = ["richText", "heading", "image", "beforeAfter", "animation", "video", "button", "dualButton", "columns", "tabs", "accordion", "faq", "testimonials", "iconList", "timeline", "cards", "appPreview", "table", "brands", "gallery", "socialLinks", "form", "instagram", "countdown", "stats", "contentGrid", "menu", "separator", "html"] as const satisfies readonly BlockType[];
 
 /**
@@ -263,6 +269,9 @@ const rowHasText = (row: PageRow) => row.columns.some(columnHasText);
 const columnHasText = (column: PageColumn) => column.blocks.some(blockHasText);
 /** Worth asking before it is deleted: text written, or a picture chosen. */
 const blockHasText = (block: PageBlock) => blockHasContent(block);
+/** What else goes when a column is deleted: its row's (or Columns component's) only column takes that with it (`removeColumn()`). */
+const lastColumnNote = (holder: PageRow | undefined, nested: boolean, dw: BuilderMessages["dialogs"]): string | undefined =>
+  holder && holder.columns.length <= 1 ? (nested ? dw.componentGoesToo : dw.rowGoesToo) : undefined;
 
 /** A saved part that is a row, column or component: the page builder edits those; a page layout (D127) is only used whole. */
 type PlainPart = Exclude<SavedPart, { kind: "page" }>;
@@ -273,7 +282,8 @@ type Dialog =
   | { kind: "edit-block"; blockId: string; fresh?: true }
   /** `fresh`: a ready-made row just added (the Window, D951), so it opens on Design, where its picture is chosen. */
   | { kind: "edit-row"; rowId: string; columnId: string | null; fresh?: true }
-  | { kind: "delete"; what: string; run: () => void }
+  /** `note`: what else goes with it, said under the question (a row's only column takes the row). */
+  | { kind: "delete"; what: string; run: () => void; note?: string }
   | { kind: "save-as"; part: SavedPartDraft; back: Dialog | null }
   | { kind: "edit-saved"; partId: string };
 
@@ -658,7 +668,13 @@ export function PageBuilder({
   onThemeState,
   dual = null,
   openPart = null,
+  panelWords = null,
 }: {
+  /**
+   * Asks for the settings panel's words (`builderPanel`, `blocksPanel` and the backdrop and animation fields'), which the page does not
+   * hand: asked when the browser is idle and drawn with the panel when it first opens (`LaterWords`). Null in a unit test's editor.
+   */
+  panelWords?: PageOwnerContext["panelWords"];
   /**
    * A row, column or component whose settings open with the builder, as a press on it would (the heatmap's "Edit this part", ecosystem
    * plan E2.3, D713: `?part={id}`); a part the page does not have opens nothing.
@@ -722,6 +738,7 @@ export function PageBuilder({
   aside: ReactNode;
 }) {
   const w = useAdminText("builder");
+  const adminLang = useAdminLang();
   const partCopy = usePartCopy();
   const fw = w.frame;
   // One of two (D412): the frame's drag and drop, sidebars and screen size are shared; a page alone has its own.
@@ -770,6 +787,16 @@ export function PageBuilder({
     const id = setTimeout(run, 1000);
     return () => clearTimeout(id);
   }, []);
+  // The settings panel's words (bloat review step 2.27) are asked then too, so a press on a part finds them here.
+  useEffect(() => {
+    const run = () => warmLaterWords(adminLang, panelWords);
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(run, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(run, 1000);
+    return () => clearTimeout(id);
+  }, [adminLang, panelWords]);
   /** A copy made from the other page, or why not (D412), said on this canvas for a while. */
   const [dualNote, setDualNote] = useState<string | null>(null);
   useEffect(() => {
@@ -1584,6 +1611,8 @@ export function PageBuilder({
         </DragOverlay>
         )}
 
+        {/* The panel's own words come when it first opens (bloat review step 2.27): the page hands only the canvas's. */}
+        <LaterWords load={panelWords} open={dialog !== null} has="builderPanel">
         <Dialogs
           dialog={dialog}
           rows={rows}
@@ -1605,6 +1634,7 @@ export function PageBuilder({
           sharing={templates !== null && templates.previewStore !== null}
           pageType={pageType}
         />
+        </LaterWords>
         {templates && (
           <>
             <TemplatesModal
@@ -2707,7 +2737,7 @@ function Tools({
 /** How the canvas marks a part among globals' uses (D98). */
 type PartMark = { kind: "global" | "local"; text: string };
 
-function markOf(part: PageRow | PageColumn | PageBlock, actions: Actions, w: BuilderMessages): PartMark | null {
+function markOf(part: PageRow | PageColumn | PageBlock, actions: Actions, w: BuilderWords): PartMark | null {
   if (part.global) return { kind: "global", text: fillWords(w.tools.globalMark, { name: actions.globalName(part.global) }) };
   if (part.local) return { kind: "local", text: w.tools.onlyThisPage };
   return null;
@@ -2720,11 +2750,11 @@ const markAttributes = (part: PageRow | PageColumn | PageBlock) => ({
 });
 
 /** What a row's layout is called where it is named for a screen reader: its one layout, or how many lines of columns it has (D187). */
-const rowLayoutLabel = (row: PageRow, w: BuilderMessages): string =>
+const rowLayoutLabel = (row: PageRow, w: BuilderWords): string =>
   row.moreLines ? fillWords(w.tools.lines, { n: row.moreLines.length + 1 }) : w.layouts[row.layout].toLowerCase();
 
 /** A column's name in its own tools: without the row it is in ("Row 1, column 2" is "Column 2"). */
-function withoutRow(name: string, w: BuilderMessages): string {
+function withoutRow(name: string, w: BuilderWords): string {
   const pattern = new RegExp(`^${w.tools.row.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{n\\}", "\\d+")}, `);
   const rest = name.replace(pattern, "");
   return rest === name ? name : rest.charAt(0).toUpperCase() + rest.slice(1);
@@ -2985,7 +3015,6 @@ function ColumnItem({
   actions: Actions;
 }) {
   const rowId = row.id;
-  const count = row.columns.length;
   const box = columnBox(column, row, "canvas");
   const fx = canvasFx(actions.motionPreview, column.motion, "column", { index, parentStagger: row.motion?.enter?.stagger, parentEnter: row.motion?.enter });
   const p = useContext(DndPrefix);
@@ -3059,9 +3088,10 @@ function ColumnItem({
         duplicateDisabled={lineCount >= LINE_COLUMNS_MAX}
         onTest={actions.onTest ? () => actions.onTest!({ kind: "column", id: column.id }) : undefined}
         onDelete={() =>
-          columnHasText(column) ? actions.open({ kind: "delete", what: fillWords(tw.columnAndText, { what: name.toLowerCase() }), run: remove }) : remove()
+          columnHasText(column)
+            ? actions.open({ kind: "delete", what: fillWords(tw.columnAndAll, { what: name.toLowerCase() }), run: remove, note: lastColumnNote(row, nested, w.dialogs) })
+            : remove()
         }
-        deleteDisabled={count <= 1}
       />
       )}
       <Line at={columnLine} vertical />
@@ -3397,7 +3427,7 @@ export { ColorField };
 // ---------------------------------------------------------------------------
 
 /** The parts with a display other than Always, named as the canvas names them (D179 phase 4). */
-function displayedParts(rows: PageRow[], w: BuilderMessages): { id: string; name: string; show: Show }[] {
+function displayedParts(rows: PageRow[], w: BuilderWords): { id: string; name: string; show: Show }[] {
   const found: { id: string; name: string; show: Show }[] = [];
   rows.forEach((row, r) => {
     const rowName = fillWords(w.tools.row, { n: r + 1 });
@@ -3481,7 +3511,7 @@ function Dialogs({
   const w = useAdminText("builder");
   const partCopy = usePartCopy();
   const dw = w.dialogs;
-  const blockWords = useAdminText("blocks");
+  const blockWords = useBlocksPanelText();
   // Who sees a part (D179 phase 4): the facts the page offers and the store's choices.
   const displaySetup = useDisplaySetup(grid, pageType);
   const pw = w.panel;
@@ -3798,15 +3828,14 @@ function Dialogs({
     const icon = <Trash2 aria-hidden className="size-4" />;
     if (target.kind === "column") {
       const column = part as PageColumn;
-      const only = (holder?.columns.length ?? 0) <= 1;
       const remove = () => onRows((current) => removeColumn(current, column.id));
+      // A holder that is not one of the page's rows is a Columns component (D294).
+      const note = lastColumnNote(holder ?? undefined, Boolean(holder) && !rows.some((r) => r.id === holder?.id), dw);
       return {
         label: pw.deleteColumn,
         icon,
         danger: true,
-        disabled: only,
-        title: only ? dw.onlyColumn : undefined,
-        onSelect: () => (column.blocks.some(blockHasContent) ? open({ kind: "delete", what: dw.thisColumnAndText, run: remove }) : (remove(), onClose())),
+        onSelect: () => (columnHasText(column) ? open({ kind: "delete", what: dw.thisColumnAndText, run: remove, note }) : (remove(), onClose())),
       };
     }
     if (target.kind === "row") {
@@ -4470,6 +4499,7 @@ function Dialogs({
         }
       >
         <p className="text-sm">{fillWords(dw.deleteText, { what: dialog?.kind === "delete" ? dialog.what : "" })}</p>
+        {dialog?.kind === "delete" && dialog.note && <p className="mt-2 text-sm font-medium">{dialog.note}</p>}
       </Modal>
 
       {dialog?.kind === "save-as" && (
@@ -4602,7 +4632,7 @@ function TranslateText({
 
 /** A saved component of a newer kind (D91), with its General fields from `BLOCK_EDITORS`. */
 function SavedBlockFields({ block, upload, onChange }: { block: PageBlock; upload: Upload | null; onChange: (patch: Partial<PageBlock>) => void }) {
-  const editor = editorFor(block, useAdminText("blocks"));
+  const editor = editorFor(block, useBlocksPanelText());
   const w = useAdminText("builder");
   if (!editor) return <p className="text-sm text-muted">{fillWords(w.savedPart.whereUsed, { block: w.blockNames[block.type] })}</p>;
   return <editor.General block={block} context={{ upload, startVideo: null }} onChange={onChange} />;
@@ -4782,7 +4812,7 @@ function TranslateDialogs({
  */
 function RowLayoutChoice({ row, onLayout }: { row: PageRow; onLayout: (line: number, layout: RowLayout, dropped: DroppedColumns) => void }) {
   const layouts = rowLayouts(row);
-  const lw = useAdminText("builder").layoutChoice;
+  const lw = useAdminText("builderPanel").layoutChoice;
   const [asked, setAsked] = useState<{ line: number; layout: RowLayout } | null>(null);
   const choose = (line: number, layout: RowLayout) => {
     if (columnsLostTo(row, line, layout).length === 0) {
@@ -4839,7 +4869,7 @@ function LostColumnsQuestion({
   layout: RowLayout;
   onAnswer: (dropped: DroppedColumns | null) => void;
 }) {
-  const w = useAdminText("builder");
+  const w = useBuilderPanelText();
   const lw = w.layoutChoice;
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
@@ -4883,7 +4913,7 @@ function LostColumnsQuestion({
 
 /** The nine layouts to choose from, as pictures. */
 function LayoutChoice({ value, onChange, label }: { value: RowLayout; onChange: (layout: RowLayout) => void; label?: string }) {
-  const w = useAdminText("builder");
+  const w = useBuilderPanelText();
   return (
     <div role="radiogroup" aria-label={label ?? w.layoutChoice.layout} className="grid grid-cols-3 gap-3">
       {ROW_LAYOUT_KEYS.map((layout) => (
@@ -4920,7 +4950,7 @@ function GlobalControls({
   nameOf: (globalId: string) => string;
 }) {
   const place = usePlace(rows, id);
-  const gw = useAdminText("builder").global;
+  const gw = useAdminText("builderPanel").global;
   if (!place || (!place.global && !place.within)) return null;
   const within = place.within;
   return (
@@ -5162,7 +5192,7 @@ function SavedPartDialog({
       onClose();
     });
   const row = rows[0];
-  const w = useAdminText("builder");
+  const w = useBuilderPanelText();
   const sw = w.savedPart;
 
   return (
@@ -5469,6 +5499,12 @@ function PlansFields({
         checked={block.comparison === true}
         onChange={(comparison) => onChange({ comparison: comparison ? true : undefined })}
       />
+      <Check
+        label={pw.included}
+        hint={pw.includedHint}
+        checked={block.included !== false}
+        onChange={(included) => onChange({ included: included ? undefined : false })}
+      />
       <label htmlFor={`${id}-label`} className="flex flex-col gap-1 text-sm font-medium">
         {pw.buttonText}
         <input
@@ -5667,6 +5703,7 @@ function PlansStandIn({ block }: { block: PlansBlock }) {
     block.switcher ? pw.switchPrices : block.interval === "month" ? pw.monthlyPrices : block.interval === "year" ? pw.yearlyPrices : pw.bothPrices,
     ...(block.decimals === "hide_whole" ? [pw.wholePrices] : []),
     block.comparison ? pw.withComparison : pw.withoutComparison,
+    ...(block.included === false ? [pw.withoutIncluded] : []),
   ];
   return (
     <div className="rounded-md border border-dashed border-border bg-surface p-4 text-sm">
@@ -6145,7 +6182,7 @@ function ProductPartName({ part }: { part: ProductPart }) {
 /** A product component's own settings (D79): only those its part has. */
 function ProductFields({ block, onChange }: { block: ProductBlock; onChange: (patch: BlockPatch<ProductBlock>) => void }) {
   const headed = block.part in PART_HEADINGS;
-  const w = useAdminText("builder");
+  const w = useBuilderPanelText();
   const pw = w.productPart;
   return (
     <div className="flex flex-col gap-5">

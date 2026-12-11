@@ -27,6 +27,7 @@ import { countWords, fillWords } from "@/lib/admin-fill";
 import type { BlocksMessages } from "@/lib/admin-messages/blocks.en";
 
 import { useAdminText } from "./admin-text";
+import { useBlocksPanelText } from "./builder-panel-text";
 import { ItemsEditor, TextField, fieldClass, smallButton } from "./block-fields";
 import { ImageUploadButton, type Upload } from "./image-upload";
 import { targetLink, targetOf, type TargetKind } from "./menu-links";
@@ -58,7 +59,7 @@ export function CustomItemsEditor({
   linkTargets: () => Promise<ItemLinkTargets>;
 }) {
   const [targets, setTargets] = useState<ItemLinkTargets | null>(null);
-  const w = useAdminText("blocks").custom;
+  const w = useAdminText("blocksPanel").custom;
   useEffect(() => {
     let alive = true;
     void linkTargets().then((found) => {
@@ -101,7 +102,7 @@ function ItemFields({
   targets: ItemLinkTargets | null;
 }) {
   const dateId = useId();
-  const w = useAdminText("blocks").custom;
+  const w = useAdminText("blocksPanel").custom;
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -183,7 +184,7 @@ function ItemFields({
 function DetailLines({ details, onChange }: { details: CustomGridItem["details"]; onChange: (details: CustomGridItem["details"]) => void }) {
   const set = (index: number, patch: Partial<CustomGridItem["details"][number]>) =>
     onChange(details.map((line, i) => (i === index ? { ...line, ...patch } : line)));
-  const w = useAdminText("blocks").custom;
+  const w = useAdminText("blocksPanel").custom;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-medium">{w.details}</legend>
@@ -220,7 +221,7 @@ const SITE_LINKS: readonly MenuLink["kind"][] = ["home", "products", "blog", "ac
  */
 function LinkPicker({ link, targets, onChange }: { link: MenuLink | null; targets: ItemLinkTargets | null; onChange: (link: MenuLink | null) => void }) {
   const id = useId();
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.custom;
   const withTargets: readonly string[] = ["product", "page", "category", "tag", "article", "blogCategory"];
   // A kind that points at something the owner has none of (no products yet) is not offered.
@@ -323,7 +324,7 @@ export function CopyCurrentItems({
   onCopied: (items: CustomGridItem[]) => void;
 }) {
   const [state, setState] = useState<{ busy: boolean; note: string | null }>({ busy: false, note: null });
-  const w = useAdminText("blocks").custom;
+  const w = useAdminText("blocksPanel").custom;
   const copy = async () => {
     setState({ busy: true, note: null });
     try {

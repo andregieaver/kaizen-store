@@ -160,6 +160,15 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   link, motion, visibility or anchor; Paste style lays it only on a part of the same kind, through `patchPart()` so Undo takes it
   back. The copy is kept in the browser (`kaizen:copied-style`, read back through `readCopiedStyle()`), so it pastes on another
   page. A new kind-specific look setting is added to `KIND_KEYS` in `style-copy.ts`.
+- The panel's words come when it first opens, not with the page (bloat review step 2.27, `src/lib/builder-panel-groups.ts`): the groups of
+  `builder` and `blocks` that only the panel and what it draws read are the areas `builderPanel` and `blocksPanel`, and with `animation`
+  and `backdrops` they are answered by the editor's `panelWords` action (`builderPanelTexts()`, `src/server/builder-panel-words.ts`; the
+  store's, the platform's, the sandbox's and a theme's workspace's), asked when the builder is idle and drawn by `LaterWords` around
+  `Dialogs`. A store page opened on a part (`?part=`) hands them with the page. A part inside the panel reads them with
+  `useBuilderPanelText()`/`useBlocksPanelText()` or `useAdminText("builderPanel" | "blocksPanel")`; a part outside it (the canvas, the
+  sidebars, the Theme tab) reads only `builder` and `blocks`, and a group it needs stays out of the panel's lists, which the types
+  enforce (`AdminAreaMessages["builder"]` lacks the panel's groups). A new panel-only group goes in those lists, so it adds nothing to the
+  builder's first words (`e2e/signed-in/admin-handed.baseline.json`).
 
 ## Copying another website's page (D150, `docs/page-replicator.md`, `src/lib/replicate*.ts` pure, `src/server/replicate*.ts`, `ReplicatePanel` on…
 
@@ -689,7 +698,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   never rounding a price with cents) and let visitors switch between monthly and yearly (`switcher`): both sets of cards are drawn
   and the radio chosen shows one by CSS (`data-plan-switch` in `globals.css`), never a script; each set names its headings apart.
   The AI a plan includes is in euros and shown in the block's currency at the ECB's latest rate (`euroRates`), carried through
-  `plansIn()`.
+  `plansIn()`. Each card's *What's included* (its features) can be turned off (`included: false`, the owner, 11 December 2026), for a
+  pricing table whose comparison table lists them: the cards keep their prices, fee, button and limits.
 
 ## Kaizena Flow's extensions on its own pages (D748 E8, `src/lib/extension-offer.ts` pure, `src/server/public-extensions.ts`, `ExtensionsView`/`ExtensionsSection`, block `extensions`)
 
@@ -825,8 +835,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `column-slot.test.ts` holds the rule. A line taking a layout with fewer columns, where the columns that go hold anything
   (`columnsLostTo()`), asks under the layout first (D426, `LostColumnsQuestion`): *Delete them* (the main choice,
   `setLineLayout(..., "delete")`) or *Move them to column n* (the last that stays, as before); nothing changes until it is
-  answered. A column's settings have *Delete column* (asked first when it holds text, as its tools' delete), disabled for a row's
-  last column. A column's tools sit a step above its top (`globals.css`, an empty strip under them keeping the pointer in the
+  answered. A column's settings have *Delete column* (asked first when it holds text, as its tools' delete). Any column can be
+  deleted, the last one too (the owner, 11 December 2026): a row's only column takes the row with it, a Columns component's only
+  column the component (`removeColumn()`, as a column moved out of them does), and the question, where there is one, says so
+  (`lastColumnNote()`, the delete dialog's `note`). A column's tools sit a step above its top (`globals.css`, an empty strip under them keeping the pointer in the
   column), so they never cover its first component's in a narrow column and never move as the pointer goes to them.
 
 ## Nested columns (D294, `ColumnsBlock` in `src/lib/page-content.ts`)
@@ -1309,9 +1321,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `platform-layout.tsx`) draws `AnimatedLogo` in the logo's place, as tall as the logo and as wide as its shape, played once a
   visit: `once` names it (`logo:{store}`), the tab's storage remembers it (`animationSeenKey()`), and `animationSeenScript()`
   right after it marks it as seen before the page is drawn, so later pages never wait for scripts to show the logo; the name goes
-  into that script as data. The site's logo in Settings stays what every other place shows. The fields' words are the server-only
-  `animation` area (English in `src/lib/animation-words.ts`, handed down in other languages), so no admin screen's first scripts
-  grow (`e2e/signed-in/admin-scripts.spec.ts`); a new word for it goes there, never into `builder` or `blocks`. A new way for an
+  into that script as data. The site's logo in Settings stays what every other place shows. The fields' words are the
+  `animation` area (English in `src/lib/animation-words.ts`), which comes with the settings panel's words (`builderPanelTexts()`, bloat
+  review step 2.27) and is read with `useAdminText("animation")`, so no admin screen's first scripts or first words grow
+  (`e2e/signed-in/admin-scripts.spec.ts`); a new word for it goes there, never into `builder` or `blocks`. A new way for an
   animation to play goes into `animation.ts` and its test first.
 
 ## Icon list gradient (D199)
@@ -1355,7 +1368,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   turned (`huedBackground()`: the part stylesheet, `surfaceOf()`, the page check). A ready-made backdrop (`BACKDROPS`) is plain page
   content (`backdropPatch()`); a new one must keep its tone at every hue and pass the page check with theme text (`backdrops.test.ts`).
   The builder's panel (`BackdropPicker` for Homer, `LayerFields` for Lisa) is loaded lazily and reads its words with
-  `useHandedText("backdrops")`, English from `backdrops.ts`: keep it out of `builder.en.ts`, which every admin screen loads first.
+  `useHandedText("backdrops")`, which come with the settings panel's (`builderPanelTexts()`), English from `backdrops.ts` otherwise: keep
+  it out of `builder.en.ts`, which every admin screen loads first.
 
 ## Text on a part's own background (D390, `src/lib/background-surface.ts`)
 

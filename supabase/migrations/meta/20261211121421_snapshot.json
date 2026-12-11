@@ -1,6 +1,6 @@
 {
-  "id": "30ded328-a799-4ab3-8043-9cefec777bd3",
-  "prevId": "21101677-c2c8-4a26-897b-2a4e00dfdd16",
+  "id": "bc96f232-f8b3-4c4c-a545-fccf5a9fe877",
+  "prevId": "30ded328-a799-4ab3-8043-9cefec777bd3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9848,7 +9848,7 @@
           "name": "book_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "statement_id": {
           "name": "statement_id",
@@ -9860,7 +9860,7 @@
           "name": "ledger_account",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "line_key": {
           "name": "line_key",
@@ -9932,6 +9932,28 @@
         }
       },
       "indexes": {
+        "bank_lines_bookless_key": {
+          "name": "bank_lines_bookless_key",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "line_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"commerce\".\"bank_lines\".\"book_id\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "bank_lines_entry_once": {
           "name": "bank_lines_entry_once",
           "columns": [
@@ -10132,6 +10154,14 @@
           "name": "bank_lines_matched",
           "value": "(\"commerce\".\"bank_lines\".\"entry_id\" is null) = (\"commerce\".\"bank_lines\".\"matched_at\" is null)"
         },
+        "bank_lines_book_account": {
+          "name": "bank_lines_book_account",
+          "value": "(\"commerce\".\"bank_lines\".\"book_id\" is null) = (\"commerce\".\"bank_lines\".\"ledger_account\" is null)"
+        },
+        "bank_lines_bookless": {
+          "name": "bank_lines_bookless",
+          "value": "\"commerce\".\"bank_lines\".\"book_id\" is not null or (\"commerce\".\"bank_lines\".\"entry_id\" is null and \"commerce\".\"bank_lines\".\"payment_ref\" is null)"
+        },
         "bank_lines_account": {
           "name": "bank_lines_account",
           "value": "\"commerce\".\"bank_lines\".\"ledger_account\" between 1000 and 99999"
@@ -10160,13 +10190,13 @@
           "name": "book_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "ledger_account": {
           "name": "ledger_account",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "default": 1920
         },
         "file_name": {
@@ -10363,6 +10393,10 @@
         "bank_statements_account": {
           "name": "bank_statements_account",
           "value": "\"commerce\".\"bank_statements\".\"ledger_account\" between 1000 and 99999"
+        },
+        "bank_statements_book_account": {
+          "name": "bank_statements_book_account",
+          "value": "(\"commerce\".\"bank_statements\".\"book_id\" is null) = (\"commerce\".\"bank_statements\".\"ledger_account\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -37355,6 +37389,210 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "commerce.expense_budget_items": {
+      "name": "expense_budget_items",
+      "schema": "commerce",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "year": {
+          "name": "year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "every": {
+          "name": "every",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paid_month": {
+          "name": "paid_month",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "expense_budget_items_budget_idx": {
+          "name": "expense_budget_items_budget_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "category",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expense_budget_items_created_by_idx": {
+          "name": "expense_budget_items_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "expense_budget_items_store_id_stores_id_fk": {
+          "name": "expense_budget_items_store_id_stores_id_fk",
+          "tableFrom": "expense_budget_items",
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expense_budget_items_created_by_accounts_id_fk": {
+          "name": "expense_budget_items_created_by_accounts_id_fk",
+          "tableFrom": "expense_budget_items",
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "expense_budget_items_budget_fk": {
+          "name": "expense_budget_items_budget_fk",
+          "tableFrom": "expense_budget_items",
+          "tableTo": "expense_budgets",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id",
+            "year",
+            "category"
+          ],
+          "columnsTo": [
+            "store_id",
+            "year",
+            "category"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "expense_budget_items_store_id_key": {
+          "name": "expense_budget_items_store_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "store_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "expense_budget_items_name": {
+          "name": "expense_budget_items_name",
+          "value": "char_length(trim(\"commerce\".\"expense_budget_items\".\"name\")) between 1 and 80"
+        },
+        "expense_budget_items_amount": {
+          "name": "expense_budget_items_amount",
+          "value": "\"commerce\".\"expense_budget_items\".\"amount_minor\" > 0"
+        },
+        "expense_budget_items_every": {
+          "name": "expense_budget_items_every",
+          "value": "\"commerce\".\"expense_budget_items\".\"every\" in ('month', 'year')"
+        },
+        "expense_budget_items_paid_month": {
+          "name": "expense_budget_items_paid_month",
+          "value": "\"commerce\".\"expense_budget_items\".\"paid_month\" is null or (\"commerce\".\"expense_budget_items\".\"every\" = 'year' and \"commerce\".\"expense_budget_items\".\"paid_month\" between 1 and 12)"
+        }
+      },
+      "isRLSEnabled": true
     },
     "commerce.expense_budgets": {
       "name": "expense_budgets",

@@ -32,7 +32,7 @@ type SizePatch = Partial<Pick<ImageBlock, "maxWidth" | "align" | "at">>;
 export function ImageSizeFields({ block, onChange }: { block: ImageBlock | BeforeAfterBlock | AnimationBlock; onChange: (patch: SizePatch) => void }) {
   const id = useId();
   const hintId = `${id}-hint`;
-  const w = useAdminText("blocks").imageSize;
+  const w = useAdminText("blocksPanel").imageSize;
   // A block bound to a field shows the field's picture, whose size is not known here: its limit is the stand-in's, whatever
   // picture the block keeps of its own for when the field is empty.
   const bound = block.type === "image" && Boolean(block.bind);

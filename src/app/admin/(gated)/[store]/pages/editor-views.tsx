@@ -17,8 +17,6 @@ import { adminLangOf } from "@/lib/admin-lang";
 import { fillWords } from "@/lib/admin-fill";
 import { LAYOUT_TYPES, termContentOf, type PageType } from "@/lib/page-content";
 import { areaTexts } from "@/lib/admin-area";
-import { ANIMATION_WORDS } from "@/lib/admin-words/animation";
-import { BACKDROPS_WORDS } from "@/lib/admin-words/backdrops";
 import { BLOCKS_WORDS } from "@/lib/admin-words/blocks";
 import { BLOG_EDITOR_WORDS } from "@/lib/admin-words/blog-editor";
 import { BUILDER_WORDS } from "@/lib/admin-words/builder";
@@ -40,13 +38,17 @@ import { listSavedParts } from "@/server/saved-parts";
 import { stagedCopy } from "@/server/site-staging";
 import { bothTerms, listTerms } from "@/server/taxonomy";
 import { getFieldData } from "@/server/custom-fields";
+import { builderPanelTexts } from "@/server/builder-panel-words";
 
 import { storePageContext, storePagesBase } from "./context";
 import { saveStagedPageAction } from "./staging-actions";
 import { requireExtension } from "@/components/admin/extension-off";
 
-/** The catalogue areas the page editor's parts read (D312 A7): the builder, its components' fields, the font and picture pickers. */
-const EDITOR_AREA_WORDS = { builder: BUILDER_WORDS, blocks: BLOCKS_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, designEditor: DESIGN_EDITOR_WORDS, blogEditor: BLOG_EDITOR_WORDS, schedulesEditor: SCHEDULES_EDITOR_WORDS, storeParts: STORE_PARTS_WORDS, backdrops: BACKDROPS_WORDS, animation: ANIMATION_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, builderVersions: BUILDER_VERSIONS_WORDS, canvaField: CANVA_FIELD_WORDS };
+/**
+ * The catalogue areas the page editor's parts read (D312 A7): the builder, its components' fields, the font and picture pickers. The settings
+ * panel's own words come when it first opens (`panelWords`, `src/server/builder-panel-words.ts`), unless the address opens a part.
+ */
+const EDITOR_AREA_WORDS = { builder: BUILDER_WORDS, blocks: BLOCKS_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, designEditor: DESIGN_EDITOR_WORDS, blogEditor: BLOG_EDITOR_WORDS, schedulesEditor: SCHEDULES_EDITOR_WORDS, storeParts: STORE_PARTS_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, builderVersions: BUILDER_VERSIONS_WORDS, canvaField: CANVA_FIELD_WORDS };
 
 /**
  * A store's page editor and preview (D53, D57), apart from its lists (`views.tsx`): a list's route loads every client component its
@@ -267,6 +269,8 @@ export async function StoreEditPageView({ type, params, searchParams }: { type: 
     ) : null;
   // A second document beside this one (D412): never for the staging set's copy or an A/B test's version, which have screens of their own.
   const dual = staged || type === "variant" || !context.dualPages ? null : await storeDual(store.slug, { kind: type as DualKind, id: page.id }, query, lang);
+  // A part the address opens (`?part=`, the heatmap's "Edit this part") draws its settings panel with the page, so its words come with it.
+  const openPart = typeof query.part === "string" ? query.part : null;
   if (dual && dual !== "refused" && context.dualPages) {
     return (
       <AdminTextScope texts={areaTexts(lang, EDITOR_AREA_WORDS)}>
@@ -287,7 +291,7 @@ export async function StoreEditPageView({ type, params, searchParams }: { type: 
     );
   }
   return (
-    <AdminTextScope texts={areaTexts(lang, EDITOR_AREA_WORDS)}>
+    <AdminTextScope texts={{ ...areaTexts(lang, EDITOR_AREA_WORDS), ...(openPart ? builderPanelTexts(lang) : {}) }}>
       <h1 className="sr-only">Edit {page.draft.title || `Untitled ${PAGE_TYPE_COPY[type].one}`}</h1>
       {staged && (
         <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-insight-soft px-4 py-3 text-sm text-insight-text" data-staging-mode>
@@ -325,7 +329,7 @@ export async function StoreEditPageView({ type, params, searchParams }: { type: 
         fieldRoles={fieldRoles}
         context={context}
         insight={insight}
-        openPart={typeof query.part === "string" ? query.part : null}
+        openPart={openPart}
       />
     </AdminTextScope>
   );

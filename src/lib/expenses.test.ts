@@ -6,6 +6,8 @@ import {
   forecastOf,
   isExpenseCategory,
   isExpenseSort,
+  itemMonths,
+  itemsMonths,
   lineWords,
   NOT_EXPENSE,
   overviewOf,
@@ -181,6 +183,23 @@ describe("the lines to sort", () => {
 });
 
 describe("months and budgets", () => {
+  it("make a category's budget of its items (D956): monthly every month, a year's in its month or spread", () => {
+    expect(itemMonths({ amountMinor: 42_900, every: "month", paidMonth: null })).toEqual(Array(12).fill(42_900));
+    expect(itemMonths({ amountMinor: 1_200_000, every: "year", paidMonth: 3 })).toEqual([0, 0, 1_200_000, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(itemMonths({ amountMinor: 1_200_000, every: "year", paidMonth: null })).toEqual(spreadYear(1_200_000));
+    // A month that is none of the twelve spreads the amount rather than losing it.
+    expect(sumOf(itemMonths({ amountMinor: 1_200_000, every: "year", paidMonth: 13 }))).toBe(1_200_000);
+    const sum = itemsMonths([
+      { amountMinor: 42_900, every: "month", paidMonth: null },
+      { amountMinor: 15_000, every: "month", paidMonth: null },
+      { amountMinor: 600_000, every: "year", paidMonth: 12 },
+    ]);
+    expect(sum[0]).toBe(57_900);
+    expect(sum[11]).toBe(657_900);
+    expect(sumOf(sum)).toBe(57_900 * 12 + 600_000);
+    expect(itemsMonths([])).toEqual(Array(12).fill(0));
+  });
+
   it("spread a year over its months with the rest in December, and round a made budget up to ten units", () => {
     expect(spreadYear(1_000_001)).toEqual([...Array(11).fill(83_333), 83_338]);
     expect(sumOf(spreadYear(1_000_001))).toBe(1_000_001);

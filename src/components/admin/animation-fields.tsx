@@ -5,10 +5,10 @@ import { useId, useState } from "react";
 import { fillWords } from "@/lib/admin-fill";
 import { ANIMATION_SOURCE_TYPES, type AnimationFile } from "@/lib/animation";
 import { makeAnimation } from "@/lib/animation-make";
-import { ANIMATION_WORDS, type AnimationWords } from "@/lib/animation-words";
+import type { AnimationWords } from "@/lib/animation-words";
 import { ALT_MAX, animationPicture, isLinkAddress, type AnimationBlock } from "@/lib/page-content";
 
-import { useAdminText, useHandedText } from "./admin-text";
+import { useAdminText } from "./admin-text";
 import { Check, smallButton, type BlockEditorProps } from "./block-fields";
 import { ImageSizeFields } from "./image-size-fields";
 import { uploadPicture } from "./image-upload";
@@ -21,8 +21,8 @@ import { sendVideo } from "./video-upload";
  * where it leads. For Lisa, on the Style tab: its width and position by screen size, and whether it goes round.
  */
 
-/** The words in the account's language: the page hands them down (`animation`, D312), else `animation-words.ts`'s English. */
-const useWords = (): AnimationWords => useHandedText("animation") ?? ANIMATION_WORDS;
+/** The words in the account's language: they come with the settings panel's (`animation`, `builderPanelTexts()`, bloat review step 2.27). */
+const useWords = (): AnimationWords => useAdminText("animation");
 
 /**
  * Choosing an animation: its last frame as a preview, one button that prepares and uploads the chosen WebM, and what went

@@ -801,6 +801,7 @@ export function PageEditor({
         fieldGroups={context.fields?.groups ?? null}
         onTestPart={context.experimentsHref && saved?.published ? testPart : undefined}
         openPart={translating ? null : openPart}
+        panelWords={context.panelWords ?? null}
         checks={
           issues
             ? { count: issues.length, panel: <PageIssuesPanel issues={issues} /> }
@@ -1787,6 +1788,9 @@ function ThumbnailField({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const tw = useAdminText("builder").editor.thumb;
+  // Words other parts of the admin have too: the common upload words, and the image component's description.
+  const ui = useAdminText("common").ui;
+  const altPlaceholder = useAdminText("builder").image.descriptionPlaceholder;
 
   const choose = async (file: File | undefined) => {
     if (!file || !upload) return;
@@ -1808,7 +1812,7 @@ function ThumbnailField({
       else setProblem(outcome.problem);
       size.close();
     } catch {
-      setProblem(fillWords(tw.unreadable, { name: file.name }));
+      setProblem(fillWords(ui.unreadable, { name: file.name }));
     } finally {
       setBusy(false);
     }
@@ -1833,7 +1837,7 @@ function ThumbnailField({
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {upload ? (
           <label className="cursor-pointer rounded-md border border-line px-3 py-2 focus-within:outline-2">
-            {busy ? tw.uploading : value ? tw.replace : tw.upload}
+            {busy ? ui.uploading : value ? tw.replace : tw.upload}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,image/avif"
@@ -1846,7 +1850,7 @@ function ThumbnailField({
             />
           </label>
         ) : (
-          <p className="text-muted">{tw.noUploads}</p>
+          <p className="text-muted">{ui.uploadsOff}</p>
         )}
         <LibraryButton onPicked={(picture) => onChange({ url: picture.url, width: picture.width, height: picture.height, alt: value?.alt || picture.alt })} />
         {/* The page's picture edited in the person's own Canva (D898 C2), its description kept. */}
@@ -1865,7 +1869,7 @@ function ThumbnailField({
             maxLength={ALT_MAX}
             rows={2}
             onChange={(event) => onChange({ ...value, alt: event.target.value })}
-            placeholder={tw.altPlaceholder}
+            placeholder={altPlaceholder}
             className={`${input} py-2`}
           />
           <span className={hint}>{tw.altHint}</span>
