@@ -96,7 +96,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 2.10 | Give the platform's Stores list the store admin's list | FS9 | M | Done | 20 Nov 2026, this change, D847: search by store, owner or domain; state chips, plan and subscription filters the pager keeps; the funnel on Requests; see Notes below |
 | 2.11 | A Basic view in the builder | FB3 | M | Open | |
 | 2.12 | Select parts in the builder | FB4 | M | Open | |
-| 2.13 | A trail on the storefront | FF7 | S | Done | 11 Dec 2026, incident 4e7bbdef: the product layout's `back` part draws Home, All products, the first category and the product; the breadcrumbs take the same category; a store's built-in 404 adds a search form and its top categories. Kaizena Flow's own 404 already links home. |
+| 2.13 | A trail on the storefront | FF7 | S | Done | 11 Dec 2026, cb13f07 (incident 4e7bbdef): trail and breadcrumbs with the category; search and categories on the 404 |
 | 2.14 | Search in the header | FF8 | M | Open | |
 | 2.15 | Filters that work without script | FF6 | M | Open | |
 | 2.16 | Show what the AI changed | FA7 | M | Done | 6 Dec 2026, this change (incident 8970f912): translated tool names after the answer, *Changed* with a link, *Undo* for `edit_page`; rule *What an answer changed* in `ai.md` |
