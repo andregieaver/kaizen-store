@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { pageBlockSchema, blockHasContent, type PlansBlock } from "@/lib/page-content";
+import { pageBlockSchema, blockHasContent, type PageRow, type PlansBlock } from "@/lib/page-content";
+import { patchBlock } from "@/lib/page-rows";
 import { mapBlockTexts } from "@/lib/page-translation";
 import type { PublicPlans } from "@/lib/plan-offer";
 import { storePlansData, type StorePlan } from "@/lib/store-plans";
@@ -89,6 +90,23 @@ describe("the plans component (D142)", () => {
     expect(out).toContain("Ask for what you want done");
     // Start lacks the AI manager: its cell says so to a screen reader.
     expect(out).toContain("Not included");
+  });
+
+  it("lists what each plan includes unless told not to, keeping its limits, and the comparison table then says it", () => {
+    expect(html(block())).toContain("What&#x27;s included");
+    const out = html(block({ included: false, comparison: true }));
+    expect(out).not.toContain("What&#x27;s included");
+    // The features are in the table alone: one row each.
+    expect(out.match(/AI manager/g)).toHaveLength(1);
+    expect(out).toContain("<table");
+    expect(out).toContain("2 % fee per sale");
+    expect(pageBlockSchema.safeParse(block({ included: false })).success).toBe(true);
+    expect(pageBlockSchema.safeParse({ ...block(), included: "no" }).success).toBe(false);
+    // Unticked in the builder, the false is kept (`ON_UNLESS_OFF`); ticked again, it is taken out.
+    const rows: PageRow[] = [{ id: "r", type: "row", layout: "1", columns: [{ id: "c", blocks: [block()] }] }];
+    const off = patchBlock<PlansBlock>(rows, "pl", { included: false });
+    expect((off[0].columns[0].blocks[0] as PlansBlock).included).toBe(false);
+    expect("included" in patchBlock<PlansBlock>(off, "pl", { included: undefined })[0].columns[0].blocks[0]).toBe(false);
   });
 
   it("speaks the page's language, and draws nothing when no plan can be bought", () => {

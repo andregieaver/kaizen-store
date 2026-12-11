@@ -803,6 +803,8 @@ export const ON_UNLESS_OFF: ReadonlySet<string> = new Set([
   // A Christmas calendar's snow and the bell a shopper may turn on (D928).
   "snow",
   "sound",
+  // The Plans component's What's included on each card (the owner, 11 December 2026).
+  "included",
 ]);
 
 /** Merges settings in; one set to undefined or false is taken out, so the page stays as small as it can (`false` stays for the settings that are on unless off). */

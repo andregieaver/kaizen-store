@@ -689,7 +689,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   never rounding a price with cents) and let visitors switch between monthly and yearly (`switcher`): both sets of cards are drawn
   and the radio chosen shows one by CSS (`data-plan-switch` in `globals.css`), never a script; each set names its headings apart.
   The AI a plan includes is in euros and shown in the block's currency at the ECB's latest rate (`euroRates`), carried through
-  `plansIn()`.
+  `plansIn()`. Each card's *What's included* (its features) can be turned off (`included: false`, the owner, 11 December 2026), for a
+  pricing table whose comparison table lists them: the cards keep their prices, fee, button and limits.
 
 ## Kaizena Flow's extensions on its own pages (D748 E8, `src/lib/extension-offer.ts` pure, `src/server/public-extensions.ts`, `ExtensionsView`/`ExtensionsSection`, block `extensions`)
 

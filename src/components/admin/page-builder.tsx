@@ -5473,6 +5473,12 @@ function PlansFields({
         checked={block.comparison === true}
         onChange={(comparison) => onChange({ comparison: comparison ? true : undefined })}
       />
+      <Check
+        label={pw.included}
+        hint={pw.includedHint}
+        checked={block.included !== false}
+        onChange={(included) => onChange({ included: included ? undefined : false })}
+      />
       <label htmlFor={`${id}-label`} className="flex flex-col gap-1 text-sm font-medium">
         {pw.buttonText}
         <input
@@ -5671,6 +5677,7 @@ function PlansStandIn({ block }: { block: PlansBlock }) {
     block.switcher ? pw.switchPrices : block.interval === "month" ? pw.monthlyPrices : block.interval === "year" ? pw.yearlyPrices : pw.bothPrices,
     ...(block.decimals === "hide_whole" ? [pw.wholePrices] : []),
     block.comparison ? pw.withComparison : pw.withoutComparison,
+    ...(block.included === false ? [pw.withoutIncluded] : []),
   ];
   return (
     <div className="rounded-md border border-dashed border-border bg-surface p-4 text-sm">
