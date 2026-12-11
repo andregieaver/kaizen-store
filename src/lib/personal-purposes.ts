@@ -322,6 +322,7 @@ export const PURPOSE_OF: Readonly<Record<string, PurposeKey>> = {
   recurring_costs: "bookkeeping",
   expenses: "bookkeeping",
   expense_rules: "bookkeeping",
+  expense_budget_items: "bookkeeping",
   books_inbox: "bookkeeping",
   bank_lines: "bookkeeping",
   work_recurring_invoices: "business_customers",

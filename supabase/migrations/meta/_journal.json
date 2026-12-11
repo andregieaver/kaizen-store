@@ -1989,6 +1989,13 @@
       "when": 1796972631923,
       "tag": "20261211070351_not_income",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1796991262043,
+      "tag": "20261211121421_expense_items_bookless_bank",
+      "breakpoints": true
     }
   ]
 }

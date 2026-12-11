@@ -23430,16 +23430,17 @@ export const ledgerComparisons = commerce.table(
 /**
  * A bank statement the owner uploaded to the store's books (B4 route 1, D486): the file's name and kind (camt.053 or a netbank's CSV), the
  * account it names, the days it covers, the bank's opening and closing balances where it gives them, and how many lines it held and how
- * many were new. Its lines are `bank_lines`.
+ * many were new. Its lines are `bank_lines`. One uploaded in Expenses by a store without books (D956) has no book and no account.
  */
 export const bankStatements = commerce.table(
   "bank_statements",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     storeId: storeId().references(() => stores.id),
-    bookId: uuid("book_id").notNull(),
-    /** The books' account the money is on: the bank (1920) unless said. */
-    ledgerAccount: integer("ledger_account").notNull().default(1920),
+    /** The books it was uploaded to; none where it was uploaded in Expenses by a store without books (D956). */
+    bookId: uuid("book_id"),
+    /** The books' account the money is on: the bank (1920) unless said; none without a book. */
+    ledgerAccount: integer("ledger_account").default(1920),
     fileName: text("file_name").notNull(),
     format: text("format").notNull(),
     accountRef: text("account_ref"),
@@ -23464,6 +23465,7 @@ export const bankStatements = commerce.table(
     check("bank_statements_days", sql`${t.fromDay} <= ${t.toDay}`),
     check("bank_statements_counts", sql`${t.lines} >= 0 and ${t.newLines} between 0 and ${t.lines}`),
     check("bank_statements_account", sql`${t.ledgerAccount} between 1000 and 99999`),
+    check("bank_statements_book_account", sql`(${t.bookId} is null) = (${t.ledgerAccount} is null)`),
   ],
 );
 
@@ -23478,9 +23480,10 @@ export const bankLines = commerce.table(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     storeId: storeId().references(() => stores.id),
-    bookId: uuid("book_id").notNull(),
+    /** The books the line is in; none for a line of a statement uploaded in Expenses without books (D956), which the books never read. */
+    bookId: uuid("book_id"),
     statementId: uuid("statement_id").notNull(),
-    ledgerAccount: integer("ledger_account").notNull(),
+    ledgerAccount: integer("ledger_account"),
     lineKey: text("line_key").notNull(),
     bookedOn: date("booked_on").notNull(),
     amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
@@ -23499,6 +23502,8 @@ export const bankLines = commerce.table(
   },
   (t) => [
     unique("bank_lines_key").on(t.bookId, t.ledgerAccount, t.lineKey),
+    // A line without books is kept once per store (D956); importing it into books later takes it over (`importBankStatement()`).
+    uniqueIndex("bank_lines_bookless_key").on(t.storeId, t.lineKey).where(sql`${t.bookId} is null`),
     unique("bank_lines_store_id_key").on(t.storeId, t.id),
     uniqueIndex("bank_lines_entry_once").on(t.bookId, t.entryId).where(sql`${t.entryId} is not null`),
     foreignKey({ name: "bank_lines_book_fk", columns: [t.storeId, t.bookId], foreignColumns: [ledgerBooks.storeId, ledgerBooks.id] }),
@@ -23514,6 +23519,8 @@ export const bankLines = commerce.table(
     check("bank_lines_counterparty", sql`${t.counterparty} is null or char_length(${t.counterparty}) between 1 and 140`),
     check("bank_lines_payment_ref", sql`${t.paymentRef} is null or ${t.paymentRef} ~ '^(work|shop)_payment:[0-9a-f-]{36}$'`),
     check("bank_lines_matched", sql`(${t.entryId} is null) = (${t.matchedAt} is null)`),
+    check("bank_lines_book_account", sql`(${t.bookId} is null) = (${t.ledgerAccount} is null)`),
+    check("bank_lines_bookless", sql`${t.bookId} is not null or (${t.entryId} is null and ${t.paymentRef} is null)`),
     check("bank_lines_account", sql`${t.ledgerAccount} between 1000 and 99999`),
   ],
 );
@@ -23819,6 +23826,44 @@ export const expenseBudgets = commerce.table(
     check("expense_budgets_year", sql`${t.year} between 2000 and 2100`),
     check("expense_budgets_category", sql`${t.category} ~ '^[a-z_]{2,30}$' and ${t.category} <> 'not_expense'`),
     check("expense_budgets_months", sql`cardinality(${t.months}) = 12 and array_position(${t.months}, null) is null and 0 <= all(${t.months})`),
+  ],
+).enableRLS();
+
+/**
+ * What a category's budget for a year is made of (D956): named items, such as *Shopify* and *Figma* under software, each an amount a month
+ * or a year (a year's paid in one month, or spread over the twelve). A category with items has the sum of them as its budget, written to
+ * its `expense_budgets` row on every change; it goes with that row.
+ */
+export const expenseBudgetItems = commerce.table(
+  "expense_budget_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: storeId().references(() => stores.id),
+    year: integer("year").notNull(),
+    category: text("category").notNull(),
+    name: text("name").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    every: text("every").notNull(),
+    /** The month a yearly item is paid (1 to 12); none spreads it over the year. A monthly item has none. */
+    paidMonth: smallint("paid_month"),
+    currency: char("currency", { length: 3 }).notNull(),
+    createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("expense_budget_items_store_id_key").on(t.storeId, t.id),
+    index("expense_budget_items_budget_idx").on(t.storeId, t.year, t.category),
+    index("expense_budget_items_created_by_idx").on(t.createdBy),
+    foreignKey({
+      name: "expense_budget_items_budget_fk",
+      columns: [t.storeId, t.year, t.category],
+      foreignColumns: [expenseBudgets.storeId, expenseBudgets.year, expenseBudgets.category],
+    }).onDelete("cascade"),
+    check("expense_budget_items_name", sql`char_length(trim(${t.name})) between 1 and 80`),
+    check("expense_budget_items_amount", sql`${t.amountMinor} > 0`),
+    check("expense_budget_items_every", sql`${t.every} in ('month', 'year')`),
+    check("expense_budget_items_paid_month", sql`${t.paidMonth} is null or (${t.every} = 'year' and ${t.paidMonth} between 1 and 12)`),
   ],
 ).enableRLS();
 

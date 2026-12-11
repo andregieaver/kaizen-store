@@ -278,6 +278,23 @@ export function spreadYear(totalMinor: number): Months {
   return months;
 }
 
+/**
+ * A named part of a category's budget (D956): an amount every month, or a year's, paid in one month (`paidMonth`, 1 to 12) or spread over
+ * the twelve. A category with items has their sum as its budget (`itemsMonths()`).
+ */
+export type BudgetItem = { id: string; category: ExpenseCategory; name: string; amountMinor: number; every: "month" | "year"; paidMonth: number | null };
+
+/** What one item puts in each month: its amount every month, a year's in the month it is paid, else spread. */
+export function itemMonths(item: Pick<BudgetItem, "amountMinor" | "every" | "paidMonth">): Months {
+  if (item.every === "month") return Array.from({ length: 12 }, () => item.amountMinor);
+  if (item.paidMonth !== null && item.paidMonth >= 1 && item.paidMonth <= 12) return zeroMonths().map((_, i) => (i === item.paidMonth! - 1 ? item.amountMinor : 0));
+  return spreadYear(item.amountMinor);
+}
+
+/** A category's budget made of its items: their months added up. */
+export const itemsMonths = (items: readonly Pick<BudgetItem, "amountMinor" | "every" | "paidMonth">[]): Months =>
+  items.reduce((sum, item) => itemMonths(item).map((m, i) => sum[i] + m), zeroMonths());
+
 /** Up to the next ten whole units of the currency, so a budget made for the owner reads plainly (1 234,50 is 1 240). */
 export const roundUp = (minor: number): number => (minor <= 0 ? 0 : Math.ceil(minor / 1000) * 1000);
 

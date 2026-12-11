@@ -11,6 +11,7 @@ import {
   EXPENSE_CATEGORIES,
   isExpenseCategory,
   isExpenseSort,
+  itemsMonths,
   overviewOf,
   payeeOf,
   periodEnd,
@@ -20,6 +21,7 @@ import {
   sortPayments,
   usualVatOf,
   type BankOut,
+  type BudgetItem,
   type CategoryLine,
   type Expense,
   type ExpenseBudget,
@@ -41,7 +43,7 @@ import { likelySubscriptions, plainWords, recurringState, RECURRING_EVERY, type 
 import { audit, type Membership } from "./auth";
 import { openBookOf } from "./ledger";
 import { owned } from "./owned";
-import { col, typedRow, typedRows } from "./typed-rows";
+import { col, typedRow, typedRows, type Executor } from "./typed-rows";
 
 /**
  * A store's expenses (D953, `src/lib/expenses.ts`): the bank's lines paid out (from the statements uploaded under Books), the owner's own
@@ -286,7 +288,7 @@ export async function expensesView(store: Membership["store"], period: Period, t
 }
 
 /** What a change of Expenses answers: done, or why not. */
-export type ExpenseResult = { ok: true; count?: number } | { ok: false; problem: "not_found" | "category" | "words" | "months" | "nothing" };
+export type ExpenseResult = { ok: true; count?: number } | { ok: false; problem: "not_found" | "category" | "words" | "months" | "nothing" | "items" };
 
 const LINE_ROW = z.object({ id: col.uuid, day: col.text, amount_minor: col.minor, currency: col.currency, text: col.text, counterparty: col.textOrNull });
 
@@ -311,8 +313,11 @@ export async function sortGroup(member: Membership, words: string, category: Exp
   return count > 0 ? { ok: true, count } : { ok: false, problem: "not_found" };
 }
 
-/** Sorts one bank line on its own, over any rule: an own expense tied to the line, its amount, day and payee the line's. Audited. */
-export async function sortLine(member: Membership, lineId: string, category: ExpenseSort): Promise<ExpenseResult> {
+/**
+ * Sorts one bank line on its own, over any rule: an own expense tied to the line, its amount, day and payee the line's. `note` (D956), where
+ * given, is the line's note; left out, a note it has stays. Audited.
+ */
+export async function sortLine(member: Membership, lineId: string, category: ExpenseSort, note?: string | null): Promise<ExpenseResult> {
   if (!isExpenseSort(category)) return { ok: false, problem: "category" };
   const storeId = member.store.id;
   const line = await typedRow(
@@ -322,9 +327,11 @@ export async function sortLine(member: Membership, lineId: string, category: Exp
   );
   if (!line) return { ok: false, problem: "not_found" };
   await db().execute(sql`
-    insert into commerce.expenses (store_id, spent_on, amount_minor, currency, category, payee, bank_line_id, created_by)
-    values (${storeId}::uuid, ${line.day}::date, ${-line.amount_minor}, ${line.currency}, ${category}, ${payeeOf(line)}, ${line.id}::uuid, ${member.account.id}::uuid)
-    on conflict (store_id, bank_line_id) do update set category = excluded.category, updated_at = now()`);
+    insert into commerce.expenses (store_id, spent_on, amount_minor, currency, category, payee, note, bank_line_id, created_by)
+    values (${storeId}::uuid, ${line.day}::date, ${-line.amount_minor}, ${line.currency}, ${category}, ${payeeOf(line)}, ${note ?? null}, ${line.id}::uuid,
+            ${member.account.id}::uuid)
+    on conflict (store_id, bank_line_id) do update
+      set category = excluded.category, note = ${note === undefined ? sql`commerce.expenses.note` : sql`excluded.note`}, updated_at = now()`);
   await audit(member.account.id, storeId, "expenses.line_sorted", { bankLineId: line.id, category });
   return { ok: true, count: 1 };
 }
@@ -392,15 +399,35 @@ export async function addExpense(member: Membership, input: ExpenseInput, curren
   return { ok: true, id };
 }
 
-/** Changes an own expense's category. Audited. */
-export async function changeExpenseCategory(member: Membership, id: string, category: ExpenseSort): Promise<ExpenseResult> {
+/** Changes an own expense's category, and its note where given (D956): a bank line's amount, day and payee stay the bank's. Audited. */
+export async function changeExpenseCategory(member: Membership, id: string, category: ExpenseSort, note?: string | null): Promise<ExpenseResult> {
   if (!isExpenseSort(category)) return { ok: false, problem: "category" };
   const changed = await typedRow(
     z.object({ id: col.uuid }),
-    sql`update commerce.expenses set category = ${category}, updated_at = now() where ${owned(member.store.id)} and id = ${id}::uuid returning id`,
+    sql`update commerce.expenses set category = ${category}, note = ${note === undefined ? sql`note` : sql`${note}`}, updated_at = now()
+         where ${owned(member.store.id)} and id = ${id}::uuid returning id`,
   );
   if (!changed) return { ok: false, problem: "not_found" };
   await audit(member.account.id, member.store.id, "expenses.expense_changed", { expenseId: id, category });
+  return { ok: true };
+}
+
+/**
+ * Changes an expense added by hand (D956): its day, amount, category, payee and note, as the form to add one checks them. One tied to a bank
+ * line is the bank's and is not changed here (`changeExpenseCategory()`). Audited.
+ */
+export async function changeExpense(member: Membership, id: string, input: ExpenseInput, currency: string): Promise<ExpenseResult> {
+  if (!isExpenseSort(input.category)) return { ok: false, problem: "category" };
+  const changed = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`update commerce.expenses
+           set spent_on = ${input.day}::date, amount_minor = ${input.amountMinor}, currency = ${currency}, category = ${input.category},
+               payee = ${input.payee}, note = ${input.note}, updated_at = now()
+         where ${owned(member.store.id)} and id = ${id}::uuid and bank_line_id is null
+     returning id`,
+  );
+  if (!changed) return { ok: false, problem: "not_found" };
+  await audit(member.account.id, member.store.id, "expenses.expense_changed", { expenseId: id, category: input.category, amountMinor: input.amountMinor });
   return { ok: true };
 }
 
@@ -438,12 +465,20 @@ export async function saveExpenseBudget(member: Membership, year: number, catego
   if (months.length !== 12 || months.some((m) => !Number.isSafeInteger(m) || m < 0)) return { ok: false, problem: "months" };
   const storeId = member.store.id;
   if (months.every((m) => m === 0)) {
+    // Its items go with it (`expense_budget_items_budget_fk`, D956).
     await db().execute(sql`delete from commerce.expense_budgets where ${owned(storeId)} and year = ${year} and category = ${category}`);
   } else {
-    await db().execute(sql`
-      insert into commerce.expense_budgets (store_id, year, category, months, currency, created_by)
-      values (${storeId}::uuid, ${year}, ${category}, ${monthsArray(months)}, ${currency}, ${member.account.id}::uuid)
-      on conflict (store_id, year, category) do update set months = excluded.months, currency = excluded.currency, updated_at = now()`);
+    // A category made of items has their sum as its budget (D956): its amount is changed through them.
+    const saved = await typedRow(
+      z.object({ id: col.uuid }),
+      sql`insert into commerce.expense_budgets (store_id, year, category, months, currency, created_by)
+          values (${storeId}::uuid, ${year}, ${category}, ${monthsArray(months)}, ${currency}, ${member.account.id}::uuid)
+          on conflict (store_id, year, category) do update set months = excluded.months, currency = excluded.currency, updated_at = now()
+           where not exists (select 1 from commerce.expense_budget_items i
+                              where i.store_id = excluded.store_id and i.year = excluded.year and i.category = excluded.category)
+          returning id`,
+    );
+    if (!saved) return { ok: false, problem: "items" };
   }
   await audit(member.account.id, storeId, "expenses.budget_saved", { year, category, yearMinor: months.reduce((s, m) => s + m, 0) });
   return { ok: true };
@@ -465,16 +500,24 @@ export async function makeExpenseBudget(member: Membership, year: number, today:
     today,
   );
   if (made.length === 0) return { ok: false, problem: "nothing" };
-  await db().transaction(async (tx) => {
+  // A category made of items keeps them (D956): its budget is theirs.
+  const count = await db().transaction(async (tx) => {
+    let written = 0;
     for (const b of made) {
-      await tx.execute(sql`
+      const rows = await tx.execute(sql`
         insert into commerce.expense_budgets (store_id, year, category, months, currency, created_by)
         values (${store.id}::uuid, ${year}, ${b.category}, ${monthsArray(b.months)}, ${view.currency}, ${member.account.id}::uuid)
-        on conflict (store_id, year, category) do update set months = excluded.months, currency = excluded.currency, updated_at = now()`);
+        on conflict (store_id, year, category) do update set months = excluded.months, currency = excluded.currency, updated_at = now()
+         where not exists (select 1 from commerce.expense_budget_items i
+                            where i.store_id = excluded.store_id and i.year = excluded.year and i.category = excluded.category)
+        returning id`);
+      written += rows.length;
     }
+    return written;
   });
-  await audit(member.account.id, store.id, "expenses.budget_made", { year, categories: made.length });
-  return { ok: true, count: made.length };
+  if (count === 0) return { ok: false, problem: "nothing" };
+  await audit(member.account.id, store.id, "expenses.budget_made", { year, categories: count });
+  return { ok: true, count };
 }
 
 /** A regular expense as the form sent it, checked. VAT is only the books' (`vat`: the category's usual, a rate, or bought abroad). */
@@ -511,3 +554,116 @@ export async function saveRegular(member: Membership, input: RegularInput, curre
   return { ok: true, id: newId };
 }
 
+
+/** Deletes a regular expense typed wrong (D956): it is gone, and its payments are sorted by the rules again or wait to be sorted. Audited. */
+export async function removeRegular(member: Membership, id: string): Promise<ExpenseResult> {
+  const removed = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`delete from commerce.recurring_costs where ${owned(member.store.id)} and id = ${id}::uuid returning id`,
+  );
+  if (!removed) return { ok: false, problem: "not_found" };
+  await audit(member.account.id, member.store.id, "expenses.regular_removed", { recurringCostId: id });
+  return { ok: true };
+}
+
+const ITEM = z.object({ id: col.uuid, category: col.text, name: col.text, amount_minor: col.minor, every: col.text, paid_month: z.number().int().nullable() });
+
+/** The items of the store's budget for a year (D956), by category in the categories' order, then by name. */
+export async function expenseBudgetItems(storeId: string, year: number): Promise<BudgetItem[]> {
+  const rows = await typedRows(
+    ITEM,
+    sql`select id, category, name, amount_minor, every, paid_month from commerce.expense_budget_items where ${owned(storeId)} and year = ${year} order by lower(name), id`,
+  );
+  const order = (c: ExpenseCategory) => EXPENSE_CATEGORIES.indexOf(c);
+  return rows
+    .flatMap((r) =>
+      isExpenseCategory(r.category) && (r.every === "month" || r.every === "year")
+        ? [{ id: r.id, category: r.category, name: r.name, amountMinor: r.amount_minor, every: r.every === "year" ? ("year" as const) : ("month" as const), paidMonth: r.paid_month }]
+        : [],
+    )
+    .sort((a, b) => order(a.category) - order(b.category));
+}
+
+/** Writes a category's budget as the sum of its items (`itemsMonths()`); with none left, the category has no budget. */
+async function budgetFromItems(tx: Executor, storeId: string, year: number, category: ExpenseCategory, currency: string): Promise<void> {
+  const rows = await typedRows(
+    z.object({ amount_minor: col.minor, every: col.text, paid_month: z.number().int().nullable() }),
+    sql`select amount_minor, every, paid_month from commerce.expense_budget_items where store_id = ${storeId}::uuid and year = ${year} and category = ${category}`,
+    tx,
+  );
+  if (rows.length === 0) {
+    await tx.execute(sql`delete from commerce.expense_budgets where store_id = ${storeId}::uuid and year = ${year} and category = ${category}`);
+    return;
+  }
+  const months = itemsMonths(rows.map((r) => ({ amountMinor: r.amount_minor, every: r.every === "year" ? ("year" as const) : ("month" as const), paidMonth: r.paid_month })));
+  await tx.execute(sql`
+    update commerce.expense_budgets set months = ${monthsArray(months)}, currency = ${currency}, updated_at = now()
+     where store_id = ${storeId}::uuid and year = ${year} and category = ${category}`);
+}
+
+/**
+ * Adds an item to a category's budget for a year, or changes one (`id`) (D956): the category's budget is then the sum of its items, and a
+ * category an item leaves is the sum of the rest (none left, no budget). Audited.
+ */
+export async function saveBudgetItem(member: Membership, year: number, input: Omit<BudgetItem, "id">, currency: string, id?: string): Promise<ExpenseResult> {
+  if (!isExpenseCategory(input.category)) return { ok: false, problem: "category" };
+  const storeId = member.store.id;
+  const paidMonth = input.every === "year" ? input.paidMonth : null;
+  const saved = await db().transaction(async (tx) => {
+    // The budget row the item belongs to (`expense_budget_items_budget_fk`); its amounts are written from the items below.
+    await tx.execute(sql`
+      insert into commerce.expense_budgets (store_id, year, category, months, currency, created_by)
+      values (${storeId}::uuid, ${year}, ${input.category}, ${monthsArray(Array.from({ length: 12 }, () => 0))}, ${currency}, ${member.account.id}::uuid)
+      on conflict (store_id, year, category) do nothing`);
+    if (id) {
+      const was = await typedRow(
+        z.object({ category: col.text }),
+        sql`select category from commerce.expense_budget_items where store_id = ${storeId}::uuid and id = ${id}::uuid and year = ${year} for update`,
+        tx,
+      );
+      if (!was) return null;
+      await tx.execute(sql`
+        update commerce.expense_budget_items
+           set category = ${input.category}, name = ${input.name}, amount_minor = ${input.amountMinor}, every = ${input.every}, paid_month = ${paidMonth},
+               currency = ${currency}, updated_at = now()
+         where store_id = ${storeId}::uuid and id = ${id}::uuid`);
+      if (was.category !== input.category && isExpenseCategory(was.category)) await budgetFromItems(tx, storeId, year, was.category, currency);
+      await budgetFromItems(tx, storeId, year, input.category, currency);
+      return id;
+    }
+    const newId = randomUUID();
+    await tx.execute(sql`
+      insert into commerce.expense_budget_items (id, store_id, year, category, name, amount_minor, every, paid_month, currency, created_by)
+      values (${newId}::uuid, ${storeId}::uuid, ${year}, ${input.category}, ${input.name}, ${input.amountMinor}, ${input.every}, ${paidMonth}, ${currency},
+              ${member.account.id}::uuid)`);
+    await budgetFromItems(tx, storeId, year, input.category, currency);
+    return newId;
+  });
+  if (!saved) return { ok: false, problem: "not_found" };
+  await audit(member.account.id, storeId, id ? "expenses.budget_item_changed" : "expenses.budget_item_added", {
+    itemId: saved,
+    year,
+    category: input.category,
+    every: input.every,
+    amountMinor: input.amountMinor,
+  });
+  return { ok: true };
+}
+
+/** Removes an item of a category's budget (D956): the budget is the sum of the rest, or none when it was the last. Audited. */
+export async function removeBudgetItem(member: Membership, id: string, currency: string): Promise<ExpenseResult> {
+  const storeId = member.store.id;
+  const removed = await db().transaction(async (tx) => {
+    const row = await typedRow(
+      z.object({ year: z.number().int(), category: col.text }),
+      sql`delete from commerce.expense_budget_items where store_id = ${storeId}::uuid and id = ${id}::uuid returning year, category`,
+      tx,
+    );
+    if (!row || !isExpenseCategory(row.category)) return null;
+    await budgetFromItems(tx, storeId, row.year, row.category, currency);
+    return { year: row.year, category: row.category };
+  });
+  if (!removed) return { ok: false, problem: "not_found" };
+  await audit(member.account.id, storeId, "expenses.budget_item_removed", { itemId: id, year: removed.year, category: removed.category });
+  return { ok: true };
+}

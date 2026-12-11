@@ -1,22 +1,24 @@
 import type { Metadata } from "next";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
-import { field, label } from "@/components/admin/data/ui";
+import { field, hint, label } from "@/components/admin/data/ui";
 import { PeriodSwitch } from "@/components/admin/expenses/parts";
 import { Card, EmptyState, PageHeader, Select } from "@/components/admin/ui";
 import { fillWords } from "@/lib/admin-fill";
 import { expensesBase } from "@/lib/expense-paths";
-import { EXPENSE_CATEGORIES, sumOf, type ExpenseBudget } from "@/lib/expenses";
+import { EXPENSE_CATEGORIES, sumOf, type BudgetItem, type ExpenseBudget, type ExpenseCategory } from "@/lib/expenses";
 import { formatMoney, minorUnitDigits } from "@/lib/money";
+import { expenseBudgetItems } from "@/server/expenses";
 
 import { storeExpenses } from "../../../store-view";
-import { makeBudgetAction, removeBudgetAction, saveBudgetAction } from "../actions";
+import { addToBudgetAction, makeBudgetAction, removeBudgetAction, removeBudgetItemAction, saveBudgetAction, saveBudgetItemAction } from "../actions";
 
 export const metadata: Metadata = { title: "Budget" };
 
 /**
  * A year's budget per category (D953): one amount a month for each (Homer), each month on its own one step away (Lisa), the year's sum
- * beside it and the total; made from last year's spending in one press. No books needed.
+ * beside it and the total; made from last year's spending in one press. No books needed. A category can be made of named items (D956), such
+ * as Shopify and Figma under software: its budget is then their sum, and each item opens to be changed or removed.
  */
 export default async function ExpensesBudgetPage({ params, searchParams }: PageProps<"/admin/account/expenses/s/[store]/budget">) {
   const { store } = await params;
@@ -32,6 +34,47 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
   const missing = EXPENSE_CATEGORIES.filter((c) => !budgets.some((x) => x.category === c));
   const yearMinor = sumOf(budgets.map((x) => sumOf(x.months)));
   const even = (x: ExpenseBudget) => x.months.every((m) => m === x.months[0]);
+  const items = await expenseBudgetItems(member.store.id, period.year);
+  const monthName = (m: number) => new Date(Date.UTC(2026, m - 1, 1)).toLocaleDateString(locale, { month: "long", timeZone: "UTC" });
+  const itemLine = (i: BudgetItem) =>
+    i.every === "month"
+      ? fillWords(b.itemMonth, { amount: money(i.amountMinor) })
+      : i.paidMonth
+        ? fillWords(b.itemYearIn, { amount: money(i.amountMinor), month: monthName(i.paidMonth) })
+        : fillWords(b.itemYear, { amount: money(i.amountMinor) });
+  /** An item's fields, empty to add one to `category` or filled to change it. */
+  const itemFields = (category: ExpenseCategory, item?: BudgetItem) => (
+    <>
+      <input type="hidden" name="category" value={category} />
+      <label className="flex flex-col gap-1 sm:col-span-2">
+        <span className={label}>{b.itemName}</span>
+        <input name="name" required maxLength={80} defaultValue={item?.name} className={field} />
+        {!item && <span className={hint}>{b.itemNameHelp}</span>}
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className={label}>{w.list.amount}</span>
+        <input name="amount" required inputMode="decimal" defaultValue={item ? plain(item.amountMinor) : undefined} className={`${field} text-right tabular-nums`} />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className={label}>{b.everyLabel}</span>
+        <Select name="every" defaultValue={item?.every ?? "month"}>
+          <option value="month">{b.every.month}</option>
+          <option value="year">{b.every.year}</option>
+        </Select>
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className={label}>{b.paidIn}</span>
+        <Select name="paidMonth" defaultValue={item?.paidMonth ? String(item.paidMonth) : ""}>
+          <option value="">{b.spread}</option>
+          {b.months.map((_, m) => (
+            <option key={m} value={String(m + 1)}>
+              {monthName(m + 1)}
+            </option>
+          ))}
+        </Select>
+      </label>
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -52,40 +95,94 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
       ) : (
         <Card>
           <ul className="flex flex-col">
-            {budgets.map((x) => (
-              <li key={x.category} className="border-b border-line py-3 last:border-b-0">
-                <ActionForm action={saveBudgetAction.bind(null, slug, period.year)} className="flex flex-wrap items-end gap-3">
-                  <input type="hidden" name="category" value={x.category} />
-                  <input type="hidden" name="per" value="month" />
-                  <span className="min-w-48 flex-1 text-body-strong text-ink">{w.categories[x.category]}</span>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-caption text-muted">{b.perMonth}</span>
-                    <input name="amount" inputMode="decimal" defaultValue={plain(even(x) ? x.months[0] : Math.round(sumOf(x.months) / 12))} className={`${field} w-32 text-right tabular-nums`} />
-                  </label>
-                  <span className="w-44 whitespace-nowrap text-right text-sm text-muted tabular-nums">{fillWords(b.yearTotal, { amount: money(sumOf(x.months)) })}</span>
-                  <SubmitButton variant="secondary">{b.save}</SubmitButton>
-                  <details className="basis-full text-sm" open={!even(x)}>
-                    <summary className="cursor-pointer text-muted">{b.eachMonth}</summary>
-                    <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
-                      {x.months.map((m, i) => (
-                        <label key={i} className="flex flex-col gap-1">
-                          <span className="text-caption text-muted">{b.months[i]}</span>
-                          <input name={`month-${i + 1}`} inputMode="decimal" defaultValue={plain(m)} className={`${field} text-right tabular-nums`} />
+            {budgets.map((x) => {
+              const its = items.filter((i) => i.category === x.category);
+              return (
+                <li key={x.category} className="border-b border-line py-3 last:border-b-0">
+                  {its.length === 0 ? (
+                    <ActionForm action={saveBudgetAction.bind(null, slug, period.year)} className="flex flex-wrap items-end gap-3">
+                      <input type="hidden" name="category" value={x.category} />
+                      <input type="hidden" name="per" value="month" />
+                      <span className="min-w-48 flex-1 text-body-strong text-ink">{w.categories[x.category]}</span>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-caption text-muted">{b.perMonth}</span>
+                        <input name="amount" inputMode="decimal" defaultValue={plain(even(x) ? x.months[0] : Math.round(sumOf(x.months) / 12))} className={`${field} w-32 text-right tabular-nums`} />
+                      </label>
+                      <span className="w-44 whitespace-nowrap text-right text-sm text-muted tabular-nums">{fillWords(b.yearTotal, { amount: money(sumOf(x.months)) })}</span>
+                      <SubmitButton variant="secondary">{b.save}</SubmitButton>
+                      <details className="basis-full text-sm" open={!even(x)}>
+                        <summary className="cursor-pointer text-muted">{b.eachMonth}</summary>
+                        <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                          {x.months.map((m, i) => (
+                            <label key={i} className="flex flex-col gap-1">
+                              <span className="text-caption text-muted">{b.months[i]}</span>
+                              <input name={`month-${i + 1}`} inputMode="decimal" defaultValue={plain(m)} className={`${field} text-right tabular-nums`} />
+                            </label>
+                          ))}
+                        </div>
+                        <label className="mt-2 flex items-center gap-2 text-caption text-muted">
+                          <input type="checkbox" name="each" defaultChecked={!even(x)} /> {b.eachMonth}
                         </label>
-                      ))}
+                      </details>
+                    </ActionForm>
+                  ) : (
+                    <div className="flex flex-wrap items-end gap-3">
+                      <span className="min-w-48 flex-1 text-body-strong text-ink">{w.categories[x.category]}</span>
+                      <span className="flex flex-col gap-1 text-right">
+                        <span className="text-caption text-muted">{b.fromItems}</span>
+                        <span className="text-body-strong text-ink tabular-nums">{fillWords(b.itemMonth, { amount: money(Math.round(sumOf(x.months) / 12)) })}</span>
+                      </span>
+                      <span className="w-44 whitespace-nowrap text-right text-sm text-muted tabular-nums">{fillWords(b.yearTotal, { amount: money(sumOf(x.months)) })}</span>
                     </div>
-                    <label className="mt-2 flex items-center gap-2 text-caption text-muted">
-                      <input type="checkbox" name="each" defaultChecked={!even(x)} /> {b.eachMonth}
-                    </label>
-                  </details>
-                </ActionForm>
-                <ActionForm action={removeBudgetAction.bind(null, slug, period.year, x.category)} className="mt-1">
-                  <SubmitButton variant="secondary" className="text-caption text-muted underline">
-                    {b.remove}
-                  </SubmitButton>
-                </ActionForm>
-              </li>
-            ))}
+                  )}
+                  {its.length > 0 && (
+                    <ul className="mt-2 flex flex-col rounded-card bg-sunken px-3">
+                      {its.map((i) => (
+                        <li key={i.id} className="border-b border-line last:border-b-0">
+                          <details className="group">
+                            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 py-2 [&::-webkit-details-marker]:hidden">
+                              <span className="min-w-0 text-sm text-ink [overflow-wrap:anywhere]">{i.name}</span>
+                              <span className="flex items-center gap-3">
+                                <span className="text-sm text-ink-2 tabular-nums">{itemLine(i)}</span>
+                                <span className="inline-flex min-h-8 items-center rounded-pill border border-edge bg-card px-3 text-caption text-ink">{b.edit}</span>
+                              </span>
+                            </summary>
+                            <div className="flex flex-col gap-3 pb-3">
+                              <ActionForm action={saveBudgetItemAction.bind(null, slug, period.year, i.id)} className="grid gap-3 sm:grid-cols-3">
+                                {itemFields(x.category, i)}
+                                <div className="sm:col-span-3">
+                                  <SubmitButton>{b.save}</SubmitButton>
+                                </div>
+                              </ActionForm>
+                              <ActionForm action={removeBudgetItemAction.bind(null, slug, i.id)}>
+                                <SubmitButton variant="secondary">{b.removeItem}</SubmitButton>
+                              </ActionForm>
+                            </div>
+                          </details>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-2 flex flex-wrap items-start gap-x-4 gap-y-1 text-sm">
+                    <details className="basis-full">
+                      <summary className="cursor-pointer text-muted">{b.addItem}</summary>
+                      <ActionForm action={saveBudgetItemAction.bind(null, slug, period.year, null)} className="mt-2 grid gap-3 sm:grid-cols-3">
+                        {itemFields(x.category)}
+                        <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+                          <SubmitButton variant="secondary">{b.addItem}</SubmitButton>
+                          {its.length === 0 && <span className={hint}>{b.itemsHelp}</span>}
+                        </div>
+                      </ActionForm>
+                    </details>
+                    <ActionForm action={removeBudgetAction.bind(null, slug, period.year, x.category)}>
+                      <SubmitButton variant="secondary" className="text-caption text-muted underline">
+                        {b.remove}
+                      </SubmitButton>
+                    </ActionForm>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
           <p className="mt-4 flex justify-between border-t border-line pt-3 text-body-strong">
             <span>{b.total}</span>
@@ -98,7 +195,7 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
 
       {missing.length > 0 && (
         <Card title={b.add} compact>
-          <ActionForm action={saveBudgetAction.bind(null, slug, period.year)} className="flex flex-wrap items-end gap-3">
+          <ActionForm action={addToBudgetAction.bind(null, slug, period.year)} className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1">
               <span className={label}>{w.list.category}</span>
               <Select name="category" required defaultValue="">
@@ -111,6 +208,10 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
                   </option>
                 ))}
               </Select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={label}>{b.whatFor}</span>
+              <input name="name" maxLength={80} className={`${field} w-48`} />
             </label>
             <label className="flex flex-col gap-1">
               <span className={label}>{b.perMonth}</span>

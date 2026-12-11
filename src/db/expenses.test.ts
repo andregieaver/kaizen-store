@@ -5,7 +5,8 @@ import { createTestDatabase } from "./testing";
 
 /**
  * Expenses (D953): the owner's own expenses, their rules and their budget per category, against every migration applied to a real Postgres
- * (PGlite). A bank line sorted one by one is an expense once, and goes with its line.
+ * (PGlite). A bank line sorted one by one is an expense once, and goes with its line. A budget's items go with it, and a statement uploaded
+ * in Expenses without books keeps its lines without a book, once a store (D956).
  */
 
 let db: PGlite;
@@ -106,6 +107,67 @@ describe("a budget", () => {
     await rejects("insert into commerce.expense_budgets (store_id, year, category, months, currency) values ($1, 2027, 'rent', $2, 'NOK')", [store, [...Array(11).fill(1), null]], /expense_budgets_months/);
     await rejects("insert into commerce.expense_budgets (store_id, year, category, months, currency) values ($1, 2027, 'not_expense', $2, 'NOK')", [store, Array(12).fill(1)], /expense_budgets_category/);
     await rejects("insert into commerce.expense_budgets (store_id, year, category, months, currency) values ($1, 1999, 'rent', $2, 'NOK')", [store, Array(12).fill(1)], /expense_budgets_year/);
+  });
+});
+
+describe("a budget's items (D956)", () => {
+  const item = (values: Partial<Record<"store" | "year" | "category" | "name" | "amount" | "every" | "month", unknown>> = {}) =>
+    db.query(
+      `insert into commerce.expense_budget_items (store_id, year, category, name, amount_minor, every, paid_month, currency)
+       values ($1, $2, $3, $4, $5, $6, $7, 'NOK')`,
+      [values.store ?? store, values.year ?? 2028, values.category ?? "software", values.name ?? "Shopify", values.amount ?? 42_900, values.every ?? "month", values.month ?? null],
+    );
+
+  it("belong to a category's budget of the year, are named, above nought, monthly or yearly with a month, and go with the budget", async () => {
+    await expect(item()).rejects.toThrow(/expense_budget_items_budget_fk/);
+    await db.query("insert into commerce.expense_budgets (store_id, year, category, months, currency) values ($1, 2028, 'software', $2, 'NOK')", [store, Array(12).fill(0)]);
+    await item();
+    await item({ name: "Figma", amount: 180_000, every: "year", month: 3 });
+    await item({ name: "Notion", amount: 96_000, every: "year" });
+    await expect(item({ name: " " })).rejects.toThrow(/expense_budget_items_name/);
+    await expect(item({ amount: 0 })).rejects.toThrow(/expense_budget_items_amount/);
+    await expect(item({ every: "week" })).rejects.toThrow(/expense_budget_items_every/);
+    await expect(item({ month: 3 })).rejects.toThrow(/expense_budget_items_paid_month/);
+    await expect(item({ every: "year", month: 13 })).rejects.toThrow(/expense_budget_items_paid_month/);
+    // Another store's budget is not this store's: the key holds the store.
+    await expect(item({ store: other })).rejects.toThrow(/expense_budget_items_budget_fk/);
+    await db.query("delete from commerce.expense_budgets where store_id = $1 and year = 2028 and category = 'software'", [store]);
+    expect(await scalar("select count(*)::int from commerce.expense_budget_items where store_id = $1", [store])).toBe(0);
+  });
+});
+
+describe("a statement uploaded without books (D956)", () => {
+  const bookless = async (storeId: string) =>
+    scalar<string>(
+      `insert into commerce.bank_statements (store_id, book_id, ledger_account, file_name, format, currency, from_day, to_day, lines, new_lines)
+       values ($1, null, null, 'dec.csv', 'csv', 'NOK', '2026-12-01', '2026-12-31', 1, 1) returning id`,
+      [storeId],
+    );
+  const line = (storeId: string, statementId: string, key: string, bookId: string | null = null, account: number | null = null) =>
+    db.query<{ id: string }>(
+      `insert into commerce.bank_lines (store_id, book_id, statement_id, ledger_account, line_key, booked_on, amount_minor, currency, text)
+       values ($1, $2, $3, $4, $5, '2026-12-03', -34_900, 'NOK', 'Varekjøp Rema 1000') returning id`,
+      [storeId, bookId, statementId, account, key],
+    );
+
+  it("has neither a book nor an account, and its lines are kept once a store, never matched to entries", async () => {
+    const mine = await bookless(store);
+    await line(store, mine, "dec-1");
+    await expect(line(store, mine, "dec-1")).rejects.toThrow(/bank_lines_bookless_key/);
+    // Another store's line with the same key is its own.
+    await line(other, await bookless(other), "dec-1");
+    // A book's line may carry the key too: the books take a bookless line over (`importBankStatement()`).
+    await line(store, statement, "dec-1", book, 1920);
+    await expect(line(store, mine, "dec-2", null, 1920)).rejects.toThrow(/bank_lines_book_account/);
+    await expect(line(store, mine, "dec-3", book, null)).rejects.toThrow(/bank_lines_book_account/);
+    await rejects(
+      `insert into commerce.bank_statements (store_id, book_id, file_name, format, currency, from_day, to_day, lines, new_lines)
+       values ($1, null, 'dec.csv', 'csv', 'NOK', '2026-12-01', '2026-12-31', 1, 1)`,
+      [store],
+      /bank_statements_book_account/,
+    );
+    const { rows } = await line(store, mine, "dec-4");
+    await rejects("update commerce.bank_lines set payment_ref = $2 where id = $1", [rows[0].id, `shop_payment:${rows[0].id}`], /bank_lines_bookless/);
   });
 });
 

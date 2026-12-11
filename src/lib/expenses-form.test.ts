@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { budgetInputOf, expenseInputOf, regularInputOf } from "./expenses-form";
+import { budgetInputOf, budgetItemInputOf, expenseInputOf, regularInputOf, sortInputOf } from "./expenses-form";
 import { parseMoneyText } from "./work-calc";
 
 describe("an expense added by hand (D953)", () => {
@@ -61,5 +61,34 @@ describe("a regular expense", () => {
       ok: false,
       problems: ["name", "words", "category", "every", "amount", "day"],
     });
+  });
+});
+
+describe("a payment from the bank changed (D956)", () => {
+  it("takes a category, or no expense, and a note of up to 500 characters", () => {
+    expect(sortInputOf({ category: "software", note: "  Annual plan " })).toEqual({ ok: true, category: "software", note: "Annual plan" });
+    expect(sortInputOf({ category: "not_expense", note: "" })).toEqual({ ok: true, category: "not_expense", note: null });
+    expect(sortInputOf({ category: "cars", note: "x".repeat(501) })).toEqual({ ok: false, problems: ["category", "note"] });
+  });
+});
+
+describe("an item of a category's budget (D956)", () => {
+  it("takes a category, a name, an amount above nought, how often and a yearly item's month", () => {
+    expect(budgetItemInputOf({ category: "software", name: " Shopify ", amount: "429", every: "month", paidMonth: "5" }, "NOK", parseMoneyText)).toEqual({
+      ok: true,
+      input: { category: "software", name: "Shopify", amountMinor: 42_900, every: "month", paidMonth: null },
+    });
+    expect(budgetItemInputOf({ category: "insurance", name: "Business insurance", amount: "12 000", every: "year", paidMonth: "3" }, "NOK", parseMoneyText)).toEqual({
+      ok: true,
+      input: { category: "insurance", name: "Business insurance", amountMinor: 1_200_000, every: "year", paidMonth: 3 },
+    });
+    // No *How often* is a month's, and an empty month spreads a year's.
+    expect(budgetItemInputOf({ category: "rent", name: "Office", amount: "8000" }, "NOK", parseMoneyText)).toMatchObject({ ok: true, input: { every: "month", paidMonth: null } });
+    expect(budgetItemInputOf({ category: "rent", name: "Office", amount: "8000", every: "year", paidMonth: "" }, "NOK", parseMoneyText)).toMatchObject({ ok: true, input: { paidMonth: null } });
+    expect(budgetItemInputOf({ category: "not_expense", name: "", amount: "0", every: "week", paidMonth: "13" }, "NOK", parseMoneyText)).toEqual({
+      ok: false,
+      problems: ["category", "name", "amount", "every"],
+    });
+    expect(budgetItemInputOf({ category: "rent", name: "Office", amount: "8000", every: "year", paidMonth: "13" }, "NOK", parseMoneyText)).toEqual({ ok: false, problems: ["month"] });
   });
 });
