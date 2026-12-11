@@ -1,13 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
 import { E2E_STORE, OWNER, READER } from "./accounts";
 
 /**
- * Expenses (D953) as an owner uses them: the owner's level lists each store, an expense added by hand is counted in its category on the
- * overview, its category gets a budget by the month, a regular expense joins the forecast, and the expense is removed again so a run
- * leaves the month as it found it. A Read-only member of the store finds no Expenses.
+ * Expenses (D953) as an owner uses them: the owner's level lists each store, an expense added by hand is changed and counted in its
+ * category on the overview, its category gets a budget by the month, a regular expense joins the forecast, is ended and deleted (D956),
+ * and the expense is removed again so a run leaves the month as it found it. A Read-only member of the store finds no Expenses.
  */
 const base = `/admin/account/expenses/s/${E2E_STORE}`;
+
+/** A row of the list opens on its form (a disclosure, D956): opened unless it is open already. */
+async function openRow(row: Locator) {
+  if ((await row.locator("details").first().getAttribute("open")) === null) await row.locator("summary").first().click();
+}
 
 test.describe("an owner", () => {
   test.use({ storageState: OWNER.state });
@@ -25,14 +30,21 @@ test.describe("an owner", () => {
     await expect(page.getByRole("heading", { name: "Expenses", level: 1 })).toBeVisible();
     await page.getByText("Add an expense", { exact: true }).click();
     const payee = `Papirhuset e2e ${run}`;
-    await page.getByLabel("Amount").fill("249");
-    await page.getByLabel("Paid to").fill(payee);
-    await page.locator("#add").getByLabel("Category").selectOption("office");
+    const add = page.locator("#add");
+    await add.getByLabel("Amount").fill("249");
+    await add.getByLabel("Paid to").fill(payee);
+    await add.getByLabel("Category").selectOption("office");
     await page.getByRole("button", { name: "Add the expense" }).click();
     await expect(page.getByText("Expense added.")).toBeVisible({ timeout: 30_000 });
     const row = page.getByRole("listitem").filter({ hasText: payee });
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row.getByText(/Added by you/)).toBeVisible();
+    // Typed wrong: the row opens on its form and the amount is changed.
+    await openRow(row);
+    await row.getByLabel("Amount").fill("259");
+    await row.getByRole("button", { name: "Save changes" }).click();
+    await expect(row.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
+    await expect(row.locator("summary").getByText(/259\.00/)).toBeVisible({ timeout: 30_000 });
 
     // The overview counts it in its category, linked to the list of that category.
     await page.goto(base);
@@ -44,10 +56,10 @@ test.describe("an owner", () => {
     await expect(page.getByRole("heading", { name: "Budget", level: 1 })).toBeVisible();
     const budgeted = page.getByRole("listitem").filter({ hasText: "Office supplies" });
     if ((await budgeted.count()) === 0) {
-      const add = page.locator("form").filter({ has: page.getByRole("button", { name: "Add", exact: true }) });
-      await add.getByLabel("Category").selectOption("office");
-      await add.getByLabel("Per month").fill("500");
-      await add.getByRole("button", { name: "Add", exact: true }).click();
+      const category = page.locator("form").filter({ has: page.getByRole("button", { name: "Add", exact: true }) });
+      await category.getByLabel("Category").selectOption("office");
+      await category.getByLabel("Per month").fill("500");
+      await category.getByRole("button", { name: "Add", exact: true }).click();
     } else {
       await budgeted.getByLabel("Per month").fill("500");
       await budgeted.getByRole("button", { name: "Save", exact: true }).click();
@@ -55,26 +67,33 @@ test.describe("an owner", () => {
     await expect(page.getByText("Budget saved.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("listitem").filter({ hasText: "Office supplies" })).toBeVisible({ timeout: 30_000 });
 
-    // A regular expense: listed with its next day, and ended again.
+    // A regular expense: listed with its next day, ended, and deleted as one typed wrong (D956).
     await page.goto(`${base}/regular`);
     await expect(page.getByRole("heading", { name: "Regular expenses", level: 1 })).toBeVisible();
     await page.getByText("Add a regular expense", { exact: true }).click();
     const name = `Nettskyen e2e ${run}`;
-    await page.getByLabel("Name", { exact: true }).fill(name);
-    await page.getByLabel("Words in the bank statement").fill(`nettskyen ${run}`);
-    await page.getByLabel("Category", { exact: true }).selectOption("software");
-    await page.getByLabel("About how much").fill("199");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
+    const adding = page.locator("details").filter({ has: page.locator("summary", { hasText: "Add a regular expense" }) });
+    await adding.getByLabel("Name", { exact: true }).fill(name);
+    await adding.getByLabel("Words in the bank statement").fill(`nettskyen ${run}`);
+    await adding.getByLabel("Category", { exact: true }).selectOption("software");
+    await adding.getByLabel("About how much").fill("199");
+    await adding.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(adding.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
     const regular = page.getByRole("listitem").filter({ hasText: name });
     await expect(regular).toBeVisible({ timeout: 30_000 });
-    await expect(regular.getByText(/Software and subscriptions/)).toBeVisible();
+    await expect(regular.locator("summary").getByText(/Software and subscriptions/)).toBeVisible();
+    await openRow(regular);
     await regular.getByRole("button", { name: "End it" }).click();
-    await expect(page.getByRole("listitem").filter({ hasText: name }).getByText(/^Ended /)).toBeVisible({ timeout: 30_000 });
+    await expect(regular.locator("summary").getByText(/^Ended /)).toBeVisible({ timeout: 30_000 });
+    await openRow(regular);
+    await regular.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0, { timeout: 30_000 });
 
     // The expense is removed again.
     await page.goto(`${base}/list`);
-    await page.getByRole("listitem").filter({ hasText: payee }).getByRole("button", { name: "Remove" }).click();
+    const added = page.getByRole("listitem").filter({ hasText: payee });
+    await openRow(added);
+    await added.getByRole("button", { name: "Remove" }).click();
     // The row goes with its form, so the row gone is the answer.
     await expect(page.getByRole("listitem").filter({ hasText: payee })).toHaveCount(0, { timeout: 30_000 });
   });
