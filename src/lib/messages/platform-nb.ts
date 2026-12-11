@@ -85,7 +85,7 @@ export const platformNb: PlatformMessages = {
     /** Registrering for utvidelser (D748 E7): det bedriften trenger, uten nettbutikk eller med. */
     extensions: {
       title: "Start med utvidelser",
-      description: "AI-kundestøtte, e-postautomatisering, Inntekter eller avtaler og kontrakter for bedriften din, gratis i 14 dager, med eller uten nettbutikk.",
+      description: "AI-kundestøtte, e-postautomatisering, Inntekter eller avtaler og kontrakter, gratis i 14 dager, med eller uten nettbutikk.",
       intro: "Velg det bedriften din trenger. Hver er gratis i 14 dager, og du kan legge til en nettbutikk eller mer når som helst.",
       pick: "Hva trenger bedriften din?",
       store: "Åpne også en nettbutikk",
