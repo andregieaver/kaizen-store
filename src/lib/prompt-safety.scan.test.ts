@@ -26,6 +26,7 @@ const DELEGATES: Record<string, string> = {
   "src/server/content-moderation.ts": "src/lib/content-moderation.ts",
   "src/server/docs-guide.ts": "src/lib/docs-guide.ts",
   "src/server/dream-factory.ts": "src/lib/dream-factory.ts",
+  "src/server/expense-suggestions.ts": "src/lib/expense-suggestions.ts",
   "src/server/recommend.ts": "src/lib/recommendations.ts",
   "src/server/receipt-reading.ts": "src/lib/receipt-reading.ts",
   "src/server/social-vision.ts": "src/lib/social-vision.ts",

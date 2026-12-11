@@ -10,7 +10,7 @@ import {
   restoreRecurringPeriodAction,
   setRecurringActiveAction,
   skipRecurringPeriodAction,
-} from "@/app/admin/(gated)/(owner)/account/work/s/[store]/recurring-actions";
+} from "@/app/admin/(gated)/(owner)/account/income/s/[store]/recurring-actions";
 import { formatDay } from "@/lib/work-dates";
 
 import { FormDialogButton } from "./client-actions";

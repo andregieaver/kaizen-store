@@ -18,7 +18,7 @@ const REASONS: Record<string, string> = {
   invalid_email: "That is not an email address.",
   already_sent: "It has just been sent. Use Send again to send it once more.",
   failed: "The email could not be sent. Try again in a moment.",
-  work_off: "Work is switched off for this store.",
+  work_off: "Income is switched off for this store.",
 };
 
 export const sendReason = (code: string | undefined): string =>

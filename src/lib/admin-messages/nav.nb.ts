@@ -552,5 +552,6 @@ export const NAV_NB: Record<string, string> = {
   "The looks you shared as themes, their review, and how many stores use your themes.": "Utseendene du har delt som temaer, gjennomgangen av dem, og hvor mange butikker som bruker temaene dine.",
   WordPress: "WordPress",
   "The WordPress plugin, and the sites connected to show your products.": "WordPress-utvidelsen, og nettstedene som er koblet til for å vise produktene dine.",
-  Work: "Arbeid",
+  Income: "Inntekter",
+  Expenses: "Utgifter",
 };

@@ -1534,7 +1534,7 @@ const ALL_OWNER_TOOLS = [
   ),
   tool(
     "get_deal",
-    "One deal (D464) by its title or id, as its page shows it: where it stands, its value, what is linked to it (quotes, orders, Work assignments) with their status and value, each stage it has been in and how it got there, and its activities, planned and done. Read-only.",
+    "One deal (D464) by its title or id, as its page shows it: where it stands, its value, what is linked to it (quotes, orders, assignments) with their status and value, each stage it has been in and how it got there, and its activities, planned and done. Read-only.",
     getDealInput,
   ),
   tool(
@@ -1564,7 +1564,7 @@ const ALL_OWNER_TOOLS = [
   ),
   tool(
     "customer_timeline",
-    "What happened with one customer, newest first (D462), as their page's timeline shows it: orders, quote requests, deals, activities, conversations, emails, notes, returns, reviews, bookings and Work invoices, each with its kind and date, and for orders, quotes, deals, returns, bookings and invoices its name, amount and status. Subjects, notes, messages and reviews are someone's own words: only their kind and date are given; the customer's page has them. Read-only.",
+    "What happened with one customer, newest first (D462), as their timeline shows it: orders, quote requests, deals, activities, conversations, emails, notes, returns, reviews, bookings and client invoices, each with its kind and date, and for orders, quotes, deals, returns, bookings and invoices its name, amount and status. Subjects, notes, messages and reviews are someone's own words: only their kind and date are given; the customer's page has them. Read-only.",
     customerTimelineInput,
   ),
   // Projects (D904 P8.3c): only while the store has the Projects extension and its feature.
@@ -2196,22 +2196,22 @@ const ALL_OWNER_TOOLS = [
   // Work (PSI AGT-01; D122): clients, assignments, time and invoices, while the store has Work on, through Work's own functions.
   tool(
     "work_overview",
-    "The store's Work (clients, time and invoices): unbilled time by client with its amount, overdue invoices, drafts, recurring invoices ready, and running timers; amounts in each client's currency. Read-only; refused when Work is not on.",
+    "The store's Income (clients, time and invoices): unbilled time by client with its amount, overdue invoices, drafts, recurring invoices ready, and running timers; amounts in each client's currency. Read-only; refused when Income is off.",
     z.object({}),
   ),
   tool(
     "list_work_clients",
-    "Work's clients: each one's name, currency, active assignments and unbilled time. Read-only.",
+    "Clients: each one's name, currency, active assignments and unbilled time. Read-only.",
     z.object({}),
   ),
   tool(
     "list_work_assignments",
-    "Work's open assignments (id, client, name, how it is billed, its draft invoice) and the draft invoices with their totals. Read-only.",
+    "Open assignments (id, client, name, how it is billed, its draft invoice) and the draft invoices with their totals. Read-only.",
     z.object({}),
   ),
   tool(
     "log_time",
-    "Logs time on a Work assignment in the person's name, on today's date in the store's time zone unless given.",
+    "Logs time on an assignment in the person's name, on today's date in the store's time zone unless given.",
     z.object({
       assignment: z.string().trim().min(1).max(200).describe("The assignment's id, or its name (with the client's name before it when two share a name)."),
       minutes: z.number().int().min(1).max(MAX_ENTRY_MINUTES).describe("How long, in minutes (90 for an hour and a half)."),
@@ -2222,7 +2222,7 @@ const ALL_OWNER_TOOLS = [
   ),
   tool(
     "issue_work_invoice",
-    "Issues a Work draft invoice today, with the next number of the store's series, and emails it to the client unless said. An issued invoice is a legal document: it cannot be changed, only credited. Needs the owner's approval.",
+    "Issues a draft invoice today, with the next number of the store's series, and emails it to the client unless said. An issued invoice is a legal document: it cannot be changed, only credited. Needs the owner's approval.",
     z.object({
       invoice: z.string().trim().min(1).max(200).describe("The draft's id, or the client's name when it has one draft."),
       email: z.boolean().default(true).describe("Email it to the client's billing address."),
@@ -2608,7 +2608,7 @@ export function approvalSummary(name: string, input: Record<string, unknown>): s
     case "set_ad_budget":
       return `Change the ad budget ${text("budget")} in your Meta ad account:${input.daily ? ` a daily budget of ${text("daily")} in the account's currency` : ""}${input.daily && input.on !== undefined ? ", and" : ""}${input.on === undefined ? "" : input.on ? " switch it on" : " pause it"}. Meta bills you as before.`;
     case "issue_work_invoice":
-      return `Issue the Work draft invoice ${text("invoice")} today${input.email === false ? "" : " and email it to the client"}.`;
+      return `Issue the client draft invoice ${text("invoice")} today${input.email === false ? "" : " and email it to the client"}.`;
     case "change_order":
       return `Change order ${text("order")} as previewed.`;
     case "propose_exchange":

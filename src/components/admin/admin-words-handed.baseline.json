@@ -110,7 +110,7 @@
       ],
       "unnamed": []
     },
-    "src/app/admin/(gated)/(owner)/account/work/layout.tsx#work+bookings": {
+    "src/app/admin/(gated)/(owner)/account/income/layout.tsx#work+bookings": {
       "areas": [
         "work",
         "bookings"

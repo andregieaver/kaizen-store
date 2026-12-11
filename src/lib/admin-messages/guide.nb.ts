@@ -31,7 +31,7 @@ export const guideNb: GuideMessages = {
   welcomeOwner: {
     railTitle: "Dette er menystripen: alle butikkene dine og kontoen din",
     railBody: "Hjem viser hva som trenger deg på tvers av alle butikkene. Åpne en butikk for å jobbe i den; kontoen din venter nederst.",
-    railCan: ["Butikker viser alle butikkene du eier eller jobber i, og starter en ny", "Kundestøtte, Regnskap og Arbeid når du bruker dem", "Konto: abonnement og fakturering, profilen din, apper og temaer"],
+    railCan: ["Butikker viser alle butikkene du eier eller jobber i, og starter en ny", "Kundestøtte, Regnskap og Inntekter når du bruker dem", "Konto: abonnement og fakturering, profilen din, apper og temaer"],
   },
   welcomePlatform: {
     railTitle: "Dette er menystripen: alle deler av plattformen",

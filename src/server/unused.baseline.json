@@ -1,6 +1,6 @@
 {
   "unusedExports": [
-    "src/app/admin/(gated)/(owner)/account/work/s/[store]/actions.ts#updateTimeEntryAction",
+    "src/app/admin/(gated)/(owner)/account/income/s/[store]/actions.ts#updateTimeEntryAction",
     "src/app/admin/(gated)/[store]/experiments/actions.ts#applyVariantAction",
     "src/app/admin/(gated)/[store]/experiments/actions.ts#discardExperimentAction",
     "src/components/admin/contact-fields-card.tsx#ContactFieldsCard",
@@ -23,8 +23,8 @@
     "src/server/support-requests.ts#cancelRequestRefusal"
   ],
   "testOnlyExports": [
-    "src/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions.ts#saveInvoiceHeaderAction",
-    "src/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions.ts#saveInvoiceLinesAction",
+    "src/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions.ts#saveInvoiceHeaderAction",
+    "src/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions.ts#saveInvoiceLinesAction",
     "src/app/s/[store]/[market]/(shop)/cart/bonus.ts#readCartBonus",
     "src/components/admin/admin-text-later.ts#LATER_AREAS",
     "src/components/admin/admin-text-later.ts#settledEnglish",
@@ -195,6 +195,9 @@
     "src/db/schema.ts#emailTemplates",
     "src/db/schema.ts#eventCursors",
     "src/db/schema.ts#eventLog",
+    "src/db/schema.ts#expenseBudgets",
+    "src/db/schema.ts#expenseRules",
+    "src/db/schema.ts#expenses",
     "src/db/schema.ts#experimentCarts",
     "src/db/schema.ts#experimentEvents",
     "src/db/schema.ts#extensionBundleMembers",

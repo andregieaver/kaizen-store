@@ -39,8 +39,11 @@ export const plainWords = (text: string): string =>
 
 const lineWords = (line: RecurringLine): string => plainWords([line.counterparty, line.text, line.reference].filter(Boolean).join(" "));
 
+/** What the matcher reads of a subscription, or of a regular expense (D953). */
+export type Chargeable = Pick<RecurringCost, "matchText" | "startedOn" | "endedOn" | "amountMinor">;
+
 /** Whether a bank line is the subscription's charge: money out, on a day it ran, carrying its words as whole words. */
-export function isChargeOf(line: RecurringLine, cost: RecurringCost): boolean {
+export function isChargeOf(line: RecurringLine, cost: Chargeable): boolean {
   if (line.amountMinor >= 0) return false;
   if (line.day < cost.startedOn || (cost.endedOn !== null && line.day > cost.endedOn)) return false;
   const words = plainWords(cost.matchText);
@@ -48,7 +51,7 @@ export function isChargeOf(line: RecurringLine, cost: RecurringCost): boolean {
 }
 
 /** The subscription a line most likely is: of those whose words it carries, the one whose usual amount is nearest what was paid. */
-export function chargeOf(line: RecurringLine, costs: readonly RecurringCost[]): RecurringCost | null {
+export function chargeOf<C extends Chargeable>(line: RecurringLine, costs: readonly C[]): C | null {
   const paid = -line.amountMinor;
   const found = costs.filter((c) => isChargeOf(line, c));
   if (found.length === 0) return null;
@@ -70,24 +73,30 @@ export function addPeriod(day: string, every: RecurringEvery, count = 1): string
 
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-export type RecurringRow = { cost: RecurringCost; running: boolean; lastDay: string | null; lastMinor: number | null; nextDay: string | null; late: boolean };
+export type RecurringRow<C = RecurringCost> = { cost: C; running: boolean; lastDay: string | null; lastMinor: number | null; nextDay: string | null; late: boolean };
 
 /**
  * The register as it stands on a day: each subscription with its last charge in the statements, when the next is due and whether one is
  * late (running, and no charge within a period and a week of grace, counted from its last charge or its start); and what those running cost
  * a month together. Lines are every line of the statements, matched in the books or not.
  */
-export function recurringState(costs: readonly RecurringCost[], lines: readonly RecurringLine[], today: string): { rows: RecurringRow[]; monthlyMinor: number } {
+export function recurringState<C extends Chargeable & Pick<RecurringCost, "name" | "every">>(
+  costs: readonly C[],
+  lines: readonly RecurringLine[],
+  today: string,
+): { rows: RecurringRow<C>[]; monthlyMinor: number } {
   const rows = costs.map((cost) => {
     const running = cost.startedOn <= today && (cost.endedOn === null || cost.endedOn >= today);
     const charges = lines.filter((l) => chargeOf(l, costs) === cost).sort((a, b) => a.day.localeCompare(b.day));
     const last = charges.at(-1) ?? null;
     const from = last?.day ?? cost.startedOn;
-    const nextDay = running ? addPeriod(from, cost.every) : null;
+    // No next charge past its last day: one ended today, or ending before the next is due, waits for nothing.
+    const due = running ? addPeriod(from, cost.every) : null;
+    const nextDay = due !== null && (cost.endedOn === null || due <= cost.endedOn) ? due : null;
     const late = running && nextDay !== null && addDays(nextDay, LATE_AFTER_DAYS) < today;
     return { cost, running, lastDay: last?.day ?? null, lastMinor: last ? -last.amountMinor : null, nextDay, late };
   });
-  const order = (r: RecurringRow) => (r.running ? 0 : 1);
+  const order = (r: RecurringRow<C>) => (r.running ? 0 : 1);
   rows.sort((a, b) => order(a) - order(b) || a.cost.name.localeCompare(b.cost.name));
   return { rows, monthlyMinor: rows.filter((r) => r.running).reduce((sum, r) => sum + monthlyMinor(r.cost), 0) };
 }
@@ -153,7 +162,7 @@ const median = (values: readonly number[]) => {
  * (`chargeWords()`) in three months or more, once a month or about (never more than one charge a month on average and a spare), each within
  * a quarter of their usual amount, and the last within six weeks of the day. A transfer made many times a month is not one.
  */
-export function likelySubscriptions(lines: readonly RecurringLine[], costs: readonly RecurringCost[], today: string): LikelySubscription[] {
+export function likelySubscriptions(lines: readonly RecurringLine[], costs: readonly Chargeable[], today: string): LikelySubscription[] {
   const groups = new Map<string, RecurringLine[]>();
   for (const l of lines) {
     if (l.amountMinor >= 0 || chargeOf(l, costs)) continue;

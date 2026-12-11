@@ -1584,7 +1584,7 @@ export const platformEn = {
         "Invoices and their numbering",
         "Billing and the plan: the new store chooses its own",
         "Team members: you are the new store's owner",
-        "Work data: clients, assignments, time and invoices",
+        "Income data: clients, assignments, time and invoices",
         "Logs and cookie consents",
         "Customers' subscriptions and subscription box lists, so nobody is billed or delivered to twice",
       ] as string[],

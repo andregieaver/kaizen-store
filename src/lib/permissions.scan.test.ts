@@ -33,8 +33,8 @@ const root = process.cwd();
 const STORE = "src/app/admin/(gated)/[store]/";
 /** The store's printable views (an invoice or a credit note without the admin around it, wave 1b): the same guards, no store layout. */
 const STORE_PRINT = "src/app/admin/(gated)/(print)/[store]/";
-const WORK = "src/app/admin/(gated)/(owner)/account/work/s/[store]/";
-const WORK_PRINT = "src/app/admin/(gated)/(print)/account/work/s/[store]/";
+const WORK = "src/app/admin/(gated)/(owner)/account/income/s/[store]/";
+const WORK_PRINT = "src/app/admin/(gated)/(print)/account/income/s/[store]/";
 /** Entry points of other trees that take a store from the address; each has its own expectation. */
 const OTHERS: Record<string, "any" | "owner" | string> = {
   // Duplicating a store: the owner's (a platform admin who is a member too); the page checks the owner key itself.

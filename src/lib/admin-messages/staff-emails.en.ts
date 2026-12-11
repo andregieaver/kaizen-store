@@ -58,7 +58,7 @@ export const staffEmailsEn = {
     linkedSignIn:
       "Your Kaizena Flow account was linked to your Kaizen Life account on {when}, because you signed in to one with the other.",
     shows:
-      "Kaizen Life now shows what needs you in Work, such as overdue invoices, a running timer and hours to invoice, and opens Kaizena Flow when you tap. It can only read that summary: it cannot change anything in your stores.",
+      "Kaizen Life now shows what needs you in Income, such as overdue invoices, a running timer and hours to invoice, and opens Kaizena Flow when you tap. It can only read that summary: it cannot change anything in your stores.",
     notWanted:
       "Not you, or not wanted? Unlink it under Your account → Connected apps and assistants, or in Kaizen Life's settings. Once unlinked, the two are never linked again by themselves.",
     button: "Connected apps and assistants",

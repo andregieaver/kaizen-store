@@ -290,7 +290,7 @@ export const privacyNb: PrivacyMessages = {
     warnings: {
       staff_account: "Denne e-postadressen er også en ansatt- eller eierkonto i butikken. Kontoen røres ikke.",
       host: "Denne e-postadressen er også en vert i butikken. Verten er en annen registrert og røres ikke.",
-      work_client: "Denne personen er en klient i eierens Arbeid-område (eierens eget regnskap). Ingenting der røres.",
+      work_client: "Denne personen er en klient i eierens Inntekter-område (eierens eget regnskap). Ingenting der røres.",
       company_main:
         "Denne personen er hovedkontoen til en bedrift. Bedriften blir værende med de andre medlemmene og har ingen eier før de ansatte gjør en annen til eier.",
       copies_in_other_stores: "Det finnes kopier av denne kunden i andre butikker med samme eier. De er separate og slettes ikke her.",

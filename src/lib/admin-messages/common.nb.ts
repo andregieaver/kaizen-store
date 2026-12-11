@@ -44,7 +44,7 @@ export const commonNb: CommonMessages = {
       ab_testing: "A/B-testing",
       support_desk: "AI-kundestøtte",
       email_automation: "E-postautomatisering",
-      work: "Work",
+      work: "Inntekter",
       deals: "Avtaler og kontrakter",
       social: "Sosiale medier-assistent",
       projects: "Prosjekter",

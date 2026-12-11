@@ -762,7 +762,7 @@ export const homeNb: HomeMessages = {
     extensions: {
       support_desk: { title: "Kundestøtte", text: "Samtalene med kundene, svarene fra AI-en og det som venter på deg." },
       email_automation: { title: "E-postautomatisering", text: "Utsendelser, flyter og menneskene som får dem." },
-      work: { title: "Work", text: "Kundene dine, tiden du bruker og fakturaene dine." },
+      work: { title: "Inntekter", text: "Kundene dine, tiden du bruker og fakturaene dine." },
       deals: { title: "Avtaler og kontrakter", text: "Avtalene dine fra første samtale til signert, og leadene du bør følge opp." },
       projects: { title: "Prosjekter", text: "Prosjektene og sjekklistene dine: hvem gjør hva, og innen når." },
     },

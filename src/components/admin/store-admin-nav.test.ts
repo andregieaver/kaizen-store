@@ -274,7 +274,7 @@ describe("one link marked in each list (D873)", () => {
   it("marks one section of the owner's level: Work, Support and Books are not also Account's", () => {
     const tabs = ownerTabs(who);
     const areas = ownerAreas(who);
-    expect(tabsAt(`${WORK_ROOT}/s/demo/clients`, tabs, areas)).toEqual(["Work"]);
+    expect(tabsAt(`${WORK_ROOT}/s/demo/clients`, tabs, areas)).toEqual(["Income"]);
     expect(tabsAt(`${OWNER_BASE}/account/support`, tabs, areas)).toEqual(["Support"]);
     expect(tabsAt(`${OWNER_BASE}/account/books`, tabs, areas)).toEqual(["Books"]);
     expect(tabsAt(`${OWNER_BASE}/account/appearance`, tabs, areas)).toEqual(["Account"]);

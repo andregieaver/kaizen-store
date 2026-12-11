@@ -20,12 +20,12 @@ import { WorkOff } from "./work-off";
 const html = (element: Parameters<typeof renderToString>[0]) => renderToString(element).replace(/<!-- -->/g, "");
 
 const TODAY = "2026-09-29";
-const BASE = "/admin/account/work/s/kaffe";
+const BASE = "/admin/account/income/s/kaffe";
 
 const base = (over: Partial<OverviewProps> = {}): OverviewProps => ({
   base: BASE,
   attention: homeEn.attention,
-  settingsHref: "/admin/account/work/s/kaffe/settings",
+  settingsHref: "/admin/account/income/s/kaffe/settings",
   locale: "en",
   today: TODAY,
   overview: workOverview({ words: workEn.attention,
@@ -96,7 +96,7 @@ describe("the Work overview", () => {
     const out = html(createElement(OverviewBody, base({ missing })));
     expect(out).toContain("Before your first invoice");
     expect(out).toContain("Add your business&#x27;s legal name on the Company page.");
-    expect(out).toContain('href="/admin/account/work/s/kaffe/settings"');
+    expect(out).toContain('href="/admin/account/income/s/kaffe/settings"');
   });
 
   it("shows figures per currency, attention items, unbilled time, overdue invoices and running timers", () => {
@@ -203,7 +203,7 @@ describe("the settings form", () => {
   it("is read-only for someone who is not an owner", () => {
     const out = html(createElement(WorkSettingsForm, { ...props, canEdit: false }));
     expect(out).toContain("<fieldset disabled");
-    expect(out).toContain("Only an owner can change Work&#x27;s settings.");
+    expect(out).toContain("Only an owner can change the Income settings.");
     expect(out).not.toContain("Save settings");
   });
 });
@@ -249,7 +249,7 @@ describe("the numbering form", () => {
 describe("the stand-ins", () => {
   it("point to the switch when Work is off", () => {
     const off = html(createElement(WorkOff, { storeSlug: "kaffe", title: "Clients", words: workEn.off }));
-    expect(off).toContain('href="/admin/account/work/settings"');
-    expect(off).toContain("Work is off");
+    expect(off).toContain('href="/admin/account/income/settings"');
+    expect(off).toContain("Income is off");
   });
 });

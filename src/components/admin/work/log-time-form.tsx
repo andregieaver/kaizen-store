@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 
-import { logTimeAction } from "@/app/admin/(gated)/(owner)/account/work/s/[store]/actions";
+import { logTimeAction } from "@/app/admin/(gated)/(owner)/account/income/s/[store]/actions";
 import { NO_PROBLEMS, type FormProblems } from "@/lib/work-ui";
 import { timePayload } from "@/lib/work-ui-schema";
 import type { AssignmentChoice } from "@/server/work-choices";

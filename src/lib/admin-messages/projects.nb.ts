@@ -68,7 +68,7 @@ export const projectsNb: ProjectsMessages = {
   },
   work: {
     heading: "Kundearbeid",
-    text: "Tid som føres på oppgavene i denne listen, går til et oppdrag i Work, klar for fakturaen.",
+    text: "Tid som føres på oppgavene i denne listen, går til et oppdrag i Inntekter, klar for fakturaen.",
     choose: "Tiden går til",
     none: "Ikke kundearbeid",
     total: "{time} ført",

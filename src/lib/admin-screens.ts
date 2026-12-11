@@ -103,7 +103,7 @@ export const NEVER_MEASURED = [
   "analytics/export",
   "account/support",
   "account/kaizen-support",
-  "account/work",
+  "account/income",
   "account/books",
 ] as const;
 

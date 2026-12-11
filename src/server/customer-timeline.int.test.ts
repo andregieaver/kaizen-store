@@ -212,7 +212,7 @@ describe("a company's timeline", () => {
     const read = await readTimeline(reader(), { kind: "company", companyId, people: [{ id: adaId, email: mail("ada") }] });
     const work = read.events[0];
     expect(work).toMatchObject({ what: "work_invoice_issued", label: `W-${run}`, email: null, amount: { minor: 125000, currency: "NOK" } });
-    expect(work.href).toMatch(/^\/admin\/account\/work\/s\//);
+    expect(work.href).toMatch(/^\/admin\/account\/income\/s\//);
     expect(read.events.find((e) => e.what === "order_placed")?.email).toBe(mail("ada"));
   });
 

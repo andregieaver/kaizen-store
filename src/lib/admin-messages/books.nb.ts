@@ -327,7 +327,7 @@ export const booksNb: BooksMessages = {
     autoPaid: { one: "Faktura {numbers} ble merket som betalt fra kontoutskriften.", many: "Fakturaene {numbers} ble merket som betalt fra kontoutskriften." },
     payProblems: {
       line: "Denne linjen er allerede avstemt mot regnskapet.",
-      invoice: "Fakturaen kunne ikke merkes som betalt: den kan allerede være betalt, eller linjen er mer enn det utestående. Åpne den i Arbeid.",
+      invoice: "Fakturaen kunne ikke merkes som betalt: den kan allerede være betalt, eller linjen er mer enn det utestående. Åpne den i Inntekter.",
     } as Record<string, string>,
     problems: {
       empty: "Filen har ingen linjer.",
@@ -379,6 +379,8 @@ export const booksNb: BooksMessages = {
   },
   recurring: {
     title: "Faste kostnader",
+    inExpenses: "Den samme listen er de faste utgiftene dine under Utgifter, der betalingene i banken sorteres og budsjettet er per kategori.",
+    openExpenses: "Åpne Utgifter",
     lead: "Det du betaler igjen og igjen, som Claude, Vercel eller Supabase. Trekkene deres i banken kjennes igjen og fylles ut for deg, og du ser hva de koster.",
     none: "Ingen faste kostnader ennå. Legg til dem du betaler for, eller en banken viser kommer igjen hver måned.",
     monthly: "Omtrent {amount} i måneden, {year} i året.",
@@ -480,7 +482,7 @@ export const booksNb: BooksMessages = {
         todo: "Last opp kontoutskriften som dekker 31. desember, så saldoen kan sjekkes.",
         off: "Bankens saldo {day} avviker fra regnskapet med {amount}.",
       },
-      receivables: { ok: "Ingen kunder skylder noe ved årets slutt.", info: "Kundene skylder {amount} ved årets slutt. Avskriv det du ikke får betalt (i Arbeid, Marker som tapt)." },
+      receivables: { ok: "Ingen kunder skylder noe ved årets slutt.", info: "Kundene skylder {amount} ved årets slutt. Avskriv det du ikke får betalt (i Inntekter, Marker som tapt)." },
       payables: { ok: "Ingenting skyldes leverandører ved årets slutt.", info: "Det skyldes {amount} til leverandører ved årets slutt." },
     } as Record<string, Record<string, string>>,
     profit: "Overskudd for {year}",

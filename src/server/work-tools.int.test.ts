@@ -82,7 +82,7 @@ describe("the Work tools", () => {
 
   it("is refused while Work is off", async () => {
     await db().execute(sql`update commerce.stores set modules = array_remove(modules, 'work') where id = ${w.owner.store.id}::uuid`);
-    await expect(run("work_overview", {})).rejects.toThrow(/Work is not switched on/);
+    await expect(run("work_overview", {})).rejects.toThrow(/Income is not switched on/);
     await db().execute(sql`update commerce.stores set modules = array_append(modules, 'work') where id = ${w.owner.store.id}::uuid`);
   });
 });

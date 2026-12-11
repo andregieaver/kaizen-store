@@ -325,7 +325,7 @@ describe("the CSV", () => {
       ),
     );
     const lines = csv.trimEnd().split("\r\n");
-    expect(lines.slice(0, 5)).toEqual(["Report,Work report", "From,2026-09-01", "To,2026-09-30", "Grouped by,assignment", ""]);
+    expect(lines.slice(0, 5)).toEqual(["Report,Income report", "From,2026-09-01", "To,2026-09-30", "Grouped by,assignment", ""]);
     expect(lines[5]).toContain("Net invoiced excl. VAT");
     expect(lines[6]).toBe("Acme,Website,hourly,NOK,1.50,1.50,1.50,1500.00,0.00,1000.00,0.00,1000.00,1250.00,250.00,1000.00");
     expect(lines[8]).toBe("Total,,,NOK,1.50,1.50,1.50,1500.00,0.00,1000.00,0.00,1000.00,1250.00,250.00,1000.00");

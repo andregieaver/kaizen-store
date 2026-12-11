@@ -9,6 +9,7 @@ import { storeHostRoutes } from "./src/lib/store-hosts";
 import { themeHostRoutes, themesHost, themesOrigin } from "./src/lib/theme-host";
 import { docsHost, docsHostRoutes } from "./src/lib/docs-host";
 import { readStoreHosts } from "./src/lib/store-hosts-build";
+import { WORK_REDIRECTS } from "./src/lib/work-paths";
 
 const CHROMIUM_FILES = [
   "./node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**",
@@ -138,7 +139,8 @@ export default async function config(phase: string): Promise<NextConfig> {
       // Files in public/ with a fixed address are kept a day (`PUBLIC_FILE_HEADERS`).
       ...PUBLIC_FILE_HEADERS,
     ],
-    redirects: async () => [...themes.redirects, ...docs.redirects, ...routes.redirects],
+    // Work is Income (D952): its old addresses forward to the same pages.
+    redirects: async () => [...WORK_REDIRECTS, ...themes.redirects, ...docs.redirects, ...routes.redirects],
     rewrites: async () => ({ beforeFiles: [...themes.rewrites, ...docs.rewrites, ...routes.rewrites], afterFiles: [], fallback: [] }),
   };
 }

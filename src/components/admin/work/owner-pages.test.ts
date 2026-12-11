@@ -82,7 +82,7 @@ const part = (s: WorkStore, invoices: OverviewInvoice[], entries: OverviewEntry[
     invoices,
     entries,
     timers: [],
-    base: `/admin/account/work/s/${s.slug}`,
+    base: `/admin/account/income/s/${s.slug}`,
     label: s.name,
   }),
 });
@@ -100,7 +100,7 @@ describe("the overview", () => {
   it("asks for a first client when there is none", () => {
     const out = html(createElement(OwnerOverviewBody, { view: view([part(NO, [], [], 0)]), stores: [NO], attention: homeEn.attention }));
     expect(out).toContain("Add your first client");
-    expect(out).toContain("/admin/account/work/s/kaffe/clients");
+    expect(out).toContain("/admin/account/income/s/kaffe/clients");
   });
 
   it("keeps two currencies apart and links each row to its store", () => {
@@ -113,8 +113,8 @@ describe("the overview", () => {
     expect(out).toMatch(/NOK/);
     expect(out).toMatch(/SEK/);
     expect(out).toContain("never added together");
-    expect(out).toContain("/admin/account/work/s/kaffe/invoices/i1");
-    expect(out).toContain("/admin/account/work/s/bok/invoices/i2");
+    expect(out).toContain("/admin/account/income/s/kaffe/invoices/i1");
+    expect(out).toContain("/admin/account/income/s/bok/invoices/i2");
     expect(out).toContain("2026-0007");
     expect(out).toContain("By store");
     expect(out).toContain("Kaffe AS");
@@ -131,14 +131,14 @@ describe("the overview", () => {
     ];
     const out = html(createElement(OwnerOverviewBody, { view: v, stores: [NO], attention: homeEn.attention }));
     expect(out).toContain("Add a bank account.");
-    expect(out).toContain("/admin/account/work/s/kaffe/settings");
+    expect(out).toContain("/admin/account/income/s/kaffe/settings");
   });
 });
 
 describe("New client and New invoice", () => {
   it("is a plain link with one store and a store choice with several", () => {
     const one = html(createElement(NewInStoreButton, { kind: "invoice", stores: [{ slug: "kaffe", name: "Kaffe AS" }], defaultSlug: "" }));
-    expect(one).toContain('href="/admin/account/work/s/kaffe/invoices?new=1"');
+    expect(one).toContain('href="/admin/account/income/s/kaffe/invoices?new=1"');
     const many = html(
       createElement(NewInStoreButton, {
         kind: "client",
@@ -174,7 +174,7 @@ describe("clients", () => {
 
   it("shows the store of every client and links to it there", () => {
     const out = html(createElement(OwnerClientsList, { ...props, clients: [client] }));
-    expect(out).toContain('href="/admin/account/work/s/kaffe/clients/c1"');
+    expect(out).toContain('href="/admin/account/income/s/kaffe/clients/c1"');
     expect(out).toContain("Kaffe AS");
     expect(out).toContain('name="store"');
   });
@@ -234,7 +234,7 @@ describe("time", () => {
       }),
     );
     expect(out).toContain("1h 30m");
-    expect(out).toContain('href="/admin/account/work/s/kaffe/assignments/a1"');
+    expect(out).toContain('href="/admin/account/income/s/kaffe/assignments/a1"');
     expect(out).toContain("Fixed the menu");
   });
 });
@@ -285,7 +285,7 @@ describe("invoices", () => {
         defaultStore: "kaffe",
       }),
     );
-    expect(out).toContain('href="/admin/account/work/s/kaffe/invoices/i1"');
+    expect(out).toContain('href="/admin/account/income/s/kaffe/invoices/i1"');
     expect(out).toContain("NOK, 1 invoice");
     expect(out).toContain("SEK, 2 invoices");
     expect(out).toContain("never added together");
@@ -327,7 +327,7 @@ describe("reports", () => {
       }),
     );
     expect(out).toContain("Nothing to report");
-    expect(out).toContain("/admin/account/work/reports/csv?period=this_month&amp;store=kaffe");
+    expect(out).toContain("/admin/account/income/reports/csv?period=this_month&amp;store=kaffe");
   });
 });
 
@@ -348,18 +348,18 @@ describe("settings and the empty state", () => {
         actions: { kaffe: action, bok: action },
       }),
     );
-    expect(out).toContain("Use Work in this store");
-    expect(out).toContain('href="/admin/account/work/s/kaffe/settings"');
+    expect(out).toContain("Use Income in this store");
+    expect(out).toContain('href="/admin/account/income/s/kaffe/settings"');
     expect(out).toContain("3 issued invoices");
-    expect(out).toContain("Only an owner of the store can switch Work on or off.");
+    expect(out).toContain("Only an owner of the store can switch Income on or off.");
     expect(out).toContain("disabled");
   });
 
   it("explains Work and offers the switches when no store uses it", () => {
     const off = row(store("kaffe", { workOn: false }));
     const out = html(createElement(OwnerWorkStart, { title: "Clients", rows: [off], actions: { kaffe: action } }));
-    expect(out).toContain("Work is for the time you sell");
-    expect(out).toContain("Use Work in this store");
+    expect(out).toContain("Income is for the time you sell");
+    expect(out).toContain("Use Income in this store");
     expect(out).not.toContain("<table");
   });
 

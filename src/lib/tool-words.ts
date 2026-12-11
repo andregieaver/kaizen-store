@@ -2,9 +2,9 @@
 export const TOOL_WORDS: Record<string, string> = {
   support_overview: "Looking at support",
   list_support_conversations: "Looking at support conversations",
-  work_overview: "Looking at Work",
-  list_work_clients: "Looking at Work's clients",
-  list_work_assignments: "Looking at Work's assignments",
+  work_overview: "Looking at Income",
+  list_work_clients: "Looking at Income's clients",
+  list_work_assignments: "Looking at Income's assignments",
   log_time: "Logging the time",
   issue_work_invoice: "Preparing the invoice",
   preview_order_change: "Working out the order change",

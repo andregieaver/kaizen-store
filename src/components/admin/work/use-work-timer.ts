@@ -27,7 +27,7 @@ import {
   runningTimerAction,
   startTimerAction,
   stopTimerAction,
-} from "@/app/admin/(gated)/(owner)/account/work/s/[store]/actions";
+} from "@/app/admin/(gated)/(owner)/account/income/s/[store]/actions";
 
 /**
  * The running timer as the page shows it, ahead of the server (docs/work.md

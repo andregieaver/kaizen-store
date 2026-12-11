@@ -396,69 +396,100 @@ const PAGES: readonly MapEntry[] = [
   store("emails", "/emails", "Emails", "Every email the store sent to shoppers, and whether it went out.", { keywords: ["sent emails", "email log"], feature: "shop" }),
   store("email", "/emails/[emailId]", "Email", "One email as the shopper got it.", { feature: "shop" }),
 
-  // Work (D122, D123): at the owner's level, `/admin/account/work`. Every store's Work together, and one store's own
+  // Work (D122, D123), named Income (D952): at the owner's level, `/admin/account/income`. Every store's together, and one store's own
   // screens under `/s/[store]` (each store is the seller: its own numbering, VAT and bank details).
-  work("work", "/account/work", "Work", "The Work overview across every store: unbilled time, invoice drafts, what clients owe and what is overdue, what needs attention and which timer is running.", {
+  work("work", "/account/income", "Income", "The Income overview across every store: unbilled time, invoice drafts, what clients owe and what is overdue, what needs attention and which timer is running.", {
     needs: undefined,
     tasks: ["See what is unbilled per client and store", "See overdue invoices in every store", "See which timer is running", "See what is missing before a store's first invoice"],
-    keywords: ["consulting", "hours", "clients", "receivables", "unbilled", "freelance", "overview", "income streams"],
+    keywords: ["work", "consulting", "hours", "clients", "receivables", "unbilled", "freelance", "overview", "income streams", "income"],
   }),
-  work("work.clients", "/account/work/clients", "Work clients", "Every client of every store with Work on, and adding one to a store.", {
+  work("work.clients", "/account/income/clients", "Clients", "Every client of every store with Income on, and adding one to a store.", {
     tasks: ["Find a client in any store", "Add a client to a store"],
     keywords: ["customers", "assignments", "consulting", "billing address"],
   }),
-  work("work.time", "/account/work/time", "Time", "Time logged on assignments in every store, and the one timer a person has across all their stores.", {
+  work("work.time", "/account/income/time", "Time", "Time logged on assignments in every store, and the one timer a person has across all their stores.", {
     tasks: ["Log time", "Start a timer", "See this week's hours"],
     keywords: ["hours", "timer", "timesheet", "time entries", "track time"],
   }),
-  work("work.invoices", "/account/work/invoices", "Work invoices", "Invoices of every store: drafts, issued, overdue, paid and credited, and making a new one in a store.", {
+  work("work.invoices", "/account/income/invoices", "Invoices", "Invoices of every store: drafts, issued, overdue, paid and credited, and making a new one in a store.", {
     tasks: ["See what is overdue (?show=overdue)", "See drafts (?show=drafts)", "Start an invoice in a store"],
     keywords: ["invoice", "credit note", "bill", "payment", "overdue", "hours", "consulting"],
   }),
-  work("work.reports", "/account/work/reports", "Work reports", "Hours and amounts for a period across stores, to print or download as CSV.", {
+  work("work.reports", "/account/income/reports", "Income reports", "Hours and amounts for a period across stores, to print or download as CSV.", {
     tasks: ["Report a period", "Download a CSV"],
     keywords: ["report", "export", "csv", "hours", "period"],
   }),
-  work("work.settings", "/account/work/settings", "Work settings", "Which stores have Work switched on, and each store's invoice details with what is missing before its first invoice.", {
+  work("work.settings", "/account/income/settings", "Settings", "Which stores have Income switched on, and each store's invoice details with what is missing before its first invoice.", {
     needs: undefined,
-    tasks: ["Switch Work on or off for a store", "Open a store's invoice settings"],
-    keywords: ["modules", "features", "switch on work", "invoice settings"],
+    tasks: ["Switch Income on or off for a store", "Open a store's invoice settings"],
+    keywords: ["work settings", "modules", "features", "switch on income", "switch on work", "invoice settings"],
   }),
-  work("work.store", "/account/work/s/[store]", "Store's Work", "One store's Work overview: unbilled time, drafts, what its clients owe, what needs attention and its running timers.", {
+  work("work.store", "/account/income/s/[store]", "Store's Income", "One store's Income overview: unbilled time, drafts, what its clients owe, what needs attention and its running timers.", {
     tasks: ["See what is unbilled", "See overdue invoices", "See what is missing before the first invoice"],
-    keywords: ["consulting", "hours", "receivables", "unbilled", "overview"],
+    keywords: ["work", "consulting", "hours", "receivables", "unbilled", "overview"],
   }),
-  work("work.store.clients", "/account/work/s/[store]/clients", "Store's clients", "The people and companies one store bills for its work, with their assignments.", {
+  work("work.store.clients", "/account/income/s/[store]/clients", "Store's clients", "The people and companies one store bills for its work, with their assignments.", {
     tasks: ["Add a client", "Find a client", "Archive a client"],
     keywords: ["customers", "assignments", "consulting", "billing address"],
   }),
-  work("work.client", "/account/work/s/[store]/clients/[clientId]", "Work client", "One client: how they are billed (address, VAT treatment, currency, hourly rate, days to pay), their assignments with time logged and time not yet invoiced, and archiving or deleting the client.", {
+  work("work.client", "/account/income/s/[store]/clients/[clientId]", "Income client", "One client: how they are billed (address, VAT treatment, currency, hourly rate, days to pay), their assignments with time logged and time not yet invoiced, and archiving or deleting the client.", {
     tasks: ["Change the client's details or hourly rate", "Add an assignment", "Archive or bring back the client", "Delete a client with no history (owners)"],
     keywords: ["client", "billing address", "vat treatment", "hourly rate", "assignments", "archive"],
   }),
-  work("work.assignment", "/account/work/s/[store]/assignments/[assignmentId]", "Assignment", "One assignment for a client: progress against its estimate, its tasks (added, ordered, estimated, ticked off), the time logged on it and a timer to start on it or any task.", {
+  work("work.assignment", "/account/income/s/[store]/assignments/[assignmentId]", "Assignment", "One assignment for a client: progress against its estimate, its tasks (added, ordered, estimated, ticked off), the time logged on it and a timer to start on it or any task.", {
     tasks: ["Add tasks and estimates", "Start or stop a timer", "Log time by hand", "Mark the assignment paused or done", "Edit the rate, fixed fee or estimate warnings"],
     keywords: ["assignment", "task", "estimate", "timer", "log time", "hours", "fixed fee"],
   }),
-  work("work.store.invoices", "/account/work/s/[store]/invoices", "Store's invoices", "One store's invoices for hours and services: drafts, issued, overdue, paid and credited, and making a new one.", {
+  work("work.store.invoices", "/account/income/s/[store]/invoices", "Store's invoices", "One store's invoices for hours and services: drafts, issued, overdue, paid and credited, and making a new one.", {
     tasks: ["Start an invoice from unbilled time", "See what is overdue (?show=overdue)", "See drafts (?show=drafts)", "Issue, record a payment or credit an invoice"],
     keywords: ["invoice", "credit note", "bill", "payment", "overdue", "hours", "consulting"],
   }),
-  work("work.invoice", "/account/work/s/[store]/invoices/[invoiceId]", "Work invoice", "One invoice: a draft to edit (lines, unbilled time, live totals, the checklist and issuing it), or an issued invoice with its payments, credit notes and history.", {
+  work("work.invoice", "/account/income/s/[store]/invoices/[invoiceId]", "Client invoice", "One invoice: a draft to edit (lines, unbilled time, live totals, the checklist and issuing it), or an issued invoice with its payments, credit notes and history.", {
     tasks: ["Edit the lines of a draft", "Add unbilled time", "Issue the invoice", "Record or reverse a payment", "Credit the invoice (owners)", "Delete a draft"],
     keywords: ["invoice", "draft", "issue", "credit note", "payment", "lines", "overdue"],
   }),
-  work("work.store.time", "/account/work/s/[store]/time", "Store's time", "Time logged on one store's assignments, and starting or stopping a timer.", {
+  work("work.store.time", "/account/income/s/[store]/time", "Store's time", "Time logged on one store's assignments, and starting or stopping a timer.", {
     tasks: ["Log time", "Start a timer", "See this week's hours"],
     keywords: ["hours", "timer", "timesheet", "time entries", "track time"],
   }),
-  work("work.store.reports", "/account/work/s/[store]/reports", "Store's Work reports", "A client's hours and amounts in one store for a period, to print or download as CSV.", {
+  work("work.store.reports", "/account/income/s/[store]/reports", "Store's Income reports", "A client's hours and amounts in one store for a period, to print or download as CSV.", {
     tasks: ["Report a client's period", "Download a CSV"],
     keywords: ["report", "export", "csv", "hours", "period"],
   }),
-  work("work.store.settings", "/account/work/s/[store]/settings", "Store's Work settings", "One store's VAT registration, bank details, payment terms and note, invoice footer, estimate warnings and the invoice and credit note numbering, with what is still missing before the first invoice.", {
+  work("work.store.settings", "/account/income/s/[store]/settings", "Store's Income settings", "One store's VAT registration, bank details, payment terms and note, invoice footer, estimate warnings and the invoice and credit note numbering, with what is still missing before the first invoice.", {
     tasks: ["Say whether the business is VAT registered and give the VAT number", "Set the bank account", "Set the days to pay", "Choose the invoice number prefix and start number (before the first invoice)"],
-    keywords: ["invoice settings", "vat", "bank account", "iban", "numbering", "invoice number", "payment terms"],
+    keywords: ["work settings", "invoice settings", "vat", "bank account", "iban", "numbering", "invoice number", "invoice number prefix", "payment terms"],
+  }),
+
+  // Expenses (D953): beside Income at the owner's level, `/admin/account/expenses`; one store's own screens under `/s/[store]`.
+  account("expenses", "/account/expenses", "Expenses", "What each store you own spends this month against its budget, and the bank payments waiting to be sorted.", {
+    needs: "owner",
+    keywords: ["expenses", "costs", "spending", "outgoings", "utgifter"],
+  }),
+  account("expenses.store", "/account/expenses/s/[store]", "Store's expenses", "One store's spending for the month or the year: spent, the forecast and the budget, each category against its budget, the payments to sort and the regular expenses.", {
+    needs: "owner",
+    tasks: ["See how this month's spending goes against the budget", "See the forecast for the year (?year=2026)"],
+    keywords: ["expenses", "spending", "forecast", "budget", "costs", "overview"],
+  }),
+  account("expenses.sort", "/account/expenses/s/[store]/sort", "To sort", "The bank's payments not sorted yet, in groups of the same words: one category and one press sorts a group now and later, and AI suggestions to accept.", {
+    needs: "owner",
+    tasks: ["Sort the bank's payments into categories", "Accept the AI's suggestions"],
+    keywords: ["categorise", "categorize", "bank payments", "uncategorised", "rules"],
+  }),
+  account("expenses.list", "/account/expenses/s/[store]/list", "Expense list", "Every expense of a month or a year with its category to change, and adding one paid in cash or from another account.", {
+    needs: "owner",
+    tasks: ["Add an expense by hand", "Change an expense's category"],
+    keywords: ["add expense", "cash", "receipt", "expense category"],
+  }),
+  account("expenses.budget", "/account/expenses/s/[store]/budget", "Expense budget", "A year's budget per category, per month or each month on its own, made from last year's spending in one press.", {
+    needs: "owner",
+    tasks: ["Make a budget from last year", "Set a category's monthly budget"],
+    keywords: ["budget", "monthly budget", "yearly budget", "plan", "budsjett"],
+  }),
+  account("expenses.regular", "/account/expenses/s/[store]/regular", "Regular expenses", "What the business pays again and again (rent, phone, subscriptions), each with its next payment or how late it is, and those found in the bank to add.", {
+    needs: "owner",
+    tasks: ["Add a regular expense", "See which regular payment is late"],
+    keywords: ["subscriptions", "recurring", "rent", "fixed costs", "faste utgifter"],
   }),
 
   // Store: bookings ----------------------------------------------------------------------
@@ -584,7 +615,7 @@ const PAGES: readonly MapEntry[] = [
     tasks: ["Find companies that fit", "Add an address to the do-not-contact list"],
   }),
   store("deal.new", "/deals/new", "New deal", "Adds a deal: a title, the person or company, the stage, an estimate and when it may close.", { extension: "deals", feature: "sales" }),
-  store("deal", "/deals/[dealId]", "Deal", "One deal: its details, the orders, quotes and Work assignments linked to it, and each stage it has been in.", { extension: "deals",
+  store("deal", "/deals/[dealId]", "Deal", "One deal: its details, the orders, quotes and client assignments linked to it, and each stage it has been in.", { extension: "deals",
     tasks: ["Link an order, quote or assignment to a deal", "Reopen a deal"],
     feature: "sales",
   }),
@@ -1067,7 +1098,7 @@ const PAGES: readonly MapEntry[] = [
   store("integrations.tripletex", "/integrations/tripletex", "Tripletex", "Connects the store's Tripletex company with one pasted token and books its invoices and credit notes there; where they are booked, what needs the owner, Try again.", {
     keywords: ["tripletex", "accounting", "bookkeeping", "regnskap", "bokføring", "vouchers", "bilag", "accountant"],
   }),
-  store("books", "/settings/books", "Books", "The store's own books (D478): opened from a day by the owner; every invoice, credit note and Work payment posted to them as it happens, on the same accounts as Tripletex; what waits and why; the trial balance, profit and loss, balance sheet and VAT by code of any days; locking the books through a day.", { extension: "work",
+  store("books", "/settings/books", "Books", "The store's own books (D478): opened from a day by the owner; every invoice, credit note and Income payment posted to them as it happens, on the same accounts as Tripletex; what waits and why; the trial balance, profit and loss, balance sheet and VAT by code of any days; locking the books through a day.", { extension: "work",
     keywords: ["books", "ledger", "accounting", "bookkeeping", "regnskap", "hovedbok", "saldobalanse", "trial balance", "bilag", "lock period", "profit and loss", "resultatregnskap", "balance sheet", "balanse", "VAT report", "mva"],
     tasks: ["See the profit and loss", "See the balance sheet", "See VAT by code for a term"],
   }),
@@ -1110,7 +1141,7 @@ const PAGES: readonly MapEntry[] = [
     keywords: ["api", "tokens", "developers", "warehouse", "3pl", "accounting", "integration"],
   }),
   store("ai", "/settings/ai", "AI", "The store's own AI provider and models, or Kaizena Flow's.", { keywords: ["model", "provider", "openai"] }),
-  store("features", "/settings/features", "Features", "Switches the online shop and the store's features on or off (D178): subscriptions, subscription boxes, appointments, stays and rentals, several countries, languages and currencies, selling to businesses, the bonus and referral programs; what is in use, what blocks switching it off, and the store's time zone and appointment reminder. Every member sees it; only owners switch. (Work is switched on under Work, at the owner's level.)", {
+  store("features", "/settings/features", "Features", "Switches the online shop and the store's features on or off (D178): subscriptions, subscription boxes, appointments, stays and rentals, several countries, languages and currencies, selling to businesses, the bonus and referral programs; what is in use, what blocks switching it off, and the store's time zone and appointment reminder. Every member sees it; only owners switch. (Income is switched on under Income, at the owner's level.)", {
     tasks: ["Switch the online shop off to run a website only", "Switch a feature on or off", "Set the store's time zone"],
     keywords: ["modules", "features", "switch on", "switch off", "online shop", "website only", "bookings", "subscription boxes", "time zone", "loyalty", "bonus program", "referral program", "sell to businesses", "b2b", "several languages", "several currencies", "several countries"],
   }),
@@ -1175,7 +1206,7 @@ const PAGES: readonly MapEntry[] = [
   account("account.billing", "/account/billing", "Billing", "The plan of each store you own, what it costs, when it renews and Kaizena Flow's fee.", {
     keywords: ["plan", "subscription", "invoice", "renews", "fee", "cost"],
   }),
-  account("account.extensions", "/account/extensions", "Extensions", "The paid extensions of the account (D748): A/B testing, AI support desk, email automation, Work and deals and contracts, each with whether the account has it (in its plan, added, a free trial and until when, read-only), its price from, and a free trial, adding or ending it.", {
+  account("account.extensions", "/account/extensions", "Extensions", "The paid extensions of the account (D748): A/B testing, AI support desk, email automation, Income and deals and contracts, each with whether the account has it (in its plan, added, a free trial and until when, read-only), its price from, and a free trial, adding or ending it.", {
     keywords: ["extensions", "add-ons", "trial", "subscribe", "a/b testing", "support desk", "email automation", "work", "deals"],
   }),
   account("account.add", "/account/add", "Add to your account", "An online store and each extension the account does not have, one press each (D748 E7): an account with no store opens its first one with the plan's free trial; an extension never tried starts its free trial, one whose trial ended is added.", {
@@ -1574,7 +1605,7 @@ export function areaBase(area: AdminArea, storeSlug?: string): string {
 export function pageHref(page: AdminPage, params: Record<string, string>, storeSlug?: string): string | null {
   let path = page.path;
   for (const name of pageParams(page)) {
-    // A store's own Work screens are at `/account/work/s/[store]`: the store in hand names it.
+    // A store's own Work screens are at `/account/income/s/[store]`: the store in hand names it.
     const value = params[name] ?? (name === "store" ? storeSlug : undefined);
     if (!value || !/^[A-Za-z0-9_-]{1,80}$/.test(value)) return null;
     path = path.replace(`[${name}]`, value);
@@ -1733,7 +1764,7 @@ export function adminMapText(area: "store" | "platform", flags: SiteFlags = {}):
   const pages = pagesFor(area, flags).filter(
     (page) =>
       pageParams(page).length === 0 &&
-      (page.area === area || (page.area === "account" && page.group === "Work")) &&
+      (page.area === area || (page.area === "account" && page.group === "Income")) &&
       !NOT_YET_IN_PROMPT.has(`${page.area}:${page.id}`),
   );
   const groups = new Map<string, AdminPage[]>();

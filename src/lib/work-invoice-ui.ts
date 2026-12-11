@@ -748,7 +748,7 @@ export function problemHref(
     case "company":
       return { href: `${base}/settings/company`, label: "Open the Company page" };
     case "settings":
-      return { href: `${workBase(args.storeSlug)}/settings`, label: "Open Work settings" };
+      return { href: `${workBase(args.storeSlug)}/settings`, label: "Open Income settings" };
     case "client":
       return { href: `${workBase(args.storeSlug)}/clients/${args.clientId}`, label: "Open the client" };
     case "invoice":

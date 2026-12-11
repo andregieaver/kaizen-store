@@ -3,25 +3,31 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_PAGES } from "./admin-map";
+import { EXPENSES_ROOT } from "./expense-paths";
 import { ACCOUNT_EXTRA, ACCOUNT_GROUPS, ACCOUNT_ITEMS, BOOKS_PATH, SUPPORT_PATH, hasControlCenter, ownerAreas, ownerOpens, ownerTabs } from "./owner-nav";
 
 const ROOT = "src/app/admin/(gated)/(owner)";
 
 describe("the store owner's sections (D147)", () => {
-  it("gives owners Home, Stores, Work and Account, and staff Stores and Account, with Work where a store has it on", () => {
+  it("gives owners Home, Stores, Income, Expenses and Account, and staff Stores and Account, with Income where a store has it on", () => {
     expect(ownerTabs({ owner: true, work: true }).map((t) => [t.label, t.icon])).toEqual([
       ["Home", "home"],
       ["Stores", "shopping-bag"],
-      ["Work", "briefcase"],
+      ["Income", "briefcase"],
+      ["Expenses", "receipt-text"],
       ["Account", "user"],
     ]);
     expect(ownerTabs({ owner: false, work: false }).map((t) => t.label)).toEqual(["Stores", "Account"]);
-    expect(ownerTabs({ owner: false, work: true }).map((t) => t.label)).toEqual(["Stores", "Work", "Account"]);
+    expect(ownerTabs({ owner: false, work: true }).map((t) => t.label)).toEqual(["Stores", "Income", "Account"]);
   });
 
   it("has no Home for the owner of one store with nowhere else to go, whose Home is the store's (D938)", () => {
     const single = { owner: true, work: false, single: true };
-    expect(ownerTabs(single).map((t) => t.label)).toEqual(["Stores", "Account"]);
+    // Expenses is an owner's, beside Income (D953), whatever stores they have.
+    expect(ownerTabs(single).find((t) => t.label === "Expenses")?.href).toBe(EXPENSES_ROOT);
+    expect(ownerTabs(single).map((t) => t.label)).toEqual(["Stores", "Expenses", "Account"]);
+    expect(ownerOpens(single, "/account/expenses/s/acme/budget")).toBe(true);
+    expect(ownerOpens({ owner: false, work: true }, "/account/expenses")).toBe(false);
     expect(hasControlCenter(single)).toBe(false);
     expect(hasControlCenter({ owner: true, work: false })).toBe(true);
     expect(hasControlCenter({ owner: false, work: false })).toBe(false);
@@ -35,7 +41,7 @@ describe("the store owner's sections (D147)", () => {
     const account = ownerTabs({ owner: true, work: true }).find((t) => t.label === "Account")!;
     expect(account).toMatchObject({ href: "/admin/account", exact: true });
     expect(account.also).toEqual(expect.arrayContaining(["/admin/account/billing", "/admin/account/usage", "/admin/account/referrals", "/admin/account/wordpress", "/admin/account/kaizen-life"]));
-    expect(account.also!.some((p) => p.startsWith("/admin/account/work"))).toBe(false);
+    expect(account.also!.some((p) => p.startsWith("/admin/account/income"))).toBe(false);
   });
 
   it("has a sidebar for Account (owners' pages only for owners) and for no other section", () => {
@@ -80,8 +86,8 @@ describe("the store owner's sections (D147)", () => {
     expect(ownerOpens(staff, "/stores")).toBe(true);
     expect(ownerOpens(staff, "/account")).toBe(true);
     expect(ownerOpens(staff, "/account/billing")).toBe(false);
-    expect(ownerOpens(staff, "/account/work")).toBe(false);
-    expect(ownerOpens({ ...staff, work: true }, "/account/work/invoices")).toBe(true);
+    expect(ownerOpens(staff, "/account/income")).toBe(false);
+    expect(ownerOpens({ ...staff, work: true }, "/account/income/invoices")).toBe(true);
     expect(ownerOpens(staff, SUPPORT_PATH)).toBe(false);
     expect(ownerOpens({ ...staff, support: true }, SUPPORT_PATH)).toBe(true);
     expect(ownerOpens({ ...staff, books: true }, BOOKS_PATH)).toBe(true);
@@ -100,8 +106,8 @@ describe("the store owner's sections (D147)", () => {
   it("puts every page folder of the owner's level in a section", () => {
     const inAccount = new Set([...ACCOUNT_ITEMS.map((i) => i.path.split("/")[2]), ...ACCOUNT_EXTRA.map((p) => p.split("/")[2])].filter(Boolean));
     const dirs = (dir: string) => readdirSync(join(ROOT, dir)).filter((name) => statSync(join(ROOT, dir, name)).isDirectory());
-    // Work, Support (D216) and Books (an accountant's clients, D512) are tabs of their own, not Account's pages.
-    for (const sub of dirs("account")) expect(inAccount.has(sub) || sub === "work" || `/account/${sub}` === SUPPORT_PATH || `/account/${sub}` === BOOKS_PATH, `account/${sub}`).toBe(true);
+    // Income (Work, D952), Expenses (D953), Support (D216) and Books (an accountant's clients, D512) are tabs of their own, not Account's pages.
+    for (const sub of dirs("account")) expect(inAccount.has(sub) || sub === "income" || sub === "expenses" || `/account/${sub}` === SUPPORT_PATH || `/account/${sub}` === BOOKS_PATH, `account/${sub}`).toBe(true);
     expect(dirs("")).toEqual(expect.arrayContaining(["account", "stores"]));
   });
 });

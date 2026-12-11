@@ -70,7 +70,7 @@ const entry = (o: Partial<OverviewEntry>): OverviewEntry => ({
 });
 
 function part(s: WorkStore, invoices: OverviewInvoice[], entries: OverviewEntry[], clientCount = 1): StoreOverview {
-  const base = `/admin/account/work/s/${s.slug}`;
+  const base = `/admin/account/income/s/${s.slug}`;
   return {
     store: s,
     today: TODAY,
@@ -113,8 +113,8 @@ describe("choosing stores", () => {
       { ...SE, lastUsedAt: "2026-09-20T10:00:00.000Z" },
     ];
     expect(defaultNewStore(recent, "")?.slug).toBe("bok");
-    expect(newClientHref("bok")).toBe("/admin/account/work/s/bok/clients");
-    expect(newInvoiceHref("bok")).toBe("/admin/account/work/s/bok/invoices?new=1");
+    expect(newClientHref("bok")).toBe("/admin/account/income/s/bok/clients");
+    expect(newInvoiceHref("bok")).toBe("/admin/account/income/s/bok/invoices?new=1");
   });
 
   it("gives an owner everyone's time and others their own", () => {

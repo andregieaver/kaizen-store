@@ -54,7 +54,7 @@ export const staffEmailsNb: StaffEmailsMessages = {
     linkedSignIn:
       "Kaizena Flow-kontoen din ble koblet til Kaizen Life-kontoen din {when}, fordi du logget inn på den ene med den andre.",
     shows:
-      "Kaizen Life viser nå det i Work som venter på deg, som forfalte fakturaer, en tidtaker som går og timer som kan faktureres, og åpner Kaizena Flow når du trykker. Den kan bare lese denne oversikten: den kan ikke endre noe i butikkene dine.",
+      "Kaizen Life viser nå det i Inntekter som venter på deg, som forfalte fakturaer, en tidtaker som går og timer som kan faktureres, og åpner Kaizena Flow når du trykker. Den kan bare lese denne oversikten: den kan ikke endre noe i butikkene dine.",
     notWanted:
       "Ikke deg, eller ikke ønsket? Fjern koblingen under Din konto → Tilkoblede apper og assistenter, eller i innstillingene i Kaizen Life. Når koblingen er fjernet, kobles de aldri sammen igjen av seg selv.",
     button: "Tilkoblede apper og assistenter",

@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import { budgetInputOf, expenseInputOf, regularInputOf } from "./expenses-form";
+import { parseMoneyText } from "./work-calc";
+
+describe("an expense added by hand (D953)", () => {
+  it("is a day, an amount above nought, a category or no expense, who was paid and a note", () => {
+    expect(expenseInputOf({ day: "2026-12-02", amount: "249,50", category: "office", payee: " Clas Ohlson ", note: "" }, "NOK", parseMoneyText)).toEqual({
+      ok: true,
+      input: { day: "2026-12-02", amountMinor: 24_950, category: "office", payee: "Clas Ohlson", note: null },
+    });
+    expect(expenseInputOf({ day: "2026-12-02", amount: "10", category: "not_expense", payee: "Me", note: "Savings" }, "NOK", parseMoneyText)).toMatchObject({
+      ok: true,
+      input: { category: "not_expense", note: "Savings" },
+    });
+  });
+
+  it("names every field that is wrong", () => {
+    expect(expenseInputOf({ day: "2026-02-30x", amount: "0", category: "Office", payee: "", note: "x".repeat(501) }, "NOK", parseMoneyText)).toEqual({
+      ok: false,
+      problems: ["day", "amount", "category", "payee", "note"],
+    });
+    expect(expenseInputOf({}, "NOK", parseMoneyText)).toMatchObject({ ok: false });
+  });
+});
+
+describe("a category's budget", () => {
+  it("is one amount every month, a year's spread over its months, or each month on its own", () => {
+    expect(budgetInputOf({ category: "rent", per: "month", amount: "12 000" }, "NOK", parseMoneyText)).toEqual({ ok: true, category: "rent", months: Array(12).fill(1_200_000) });
+    const year = budgetInputOf({ category: "rent", per: "year", amount: "1000" }, "NOK", parseMoneyText);
+    expect(year.ok && year.months.reduce((s, m) => s + m, 0)).toBe(100_000);
+    const each = budgetInputOf({ category: "travel", each: "on", "month-1": "100", "month-7": "5000" }, "NOK", parseMoneyText);
+    expect(each).toEqual({ ok: true, category: "travel", months: [10_000, 0, 0, 0, 0, 0, 500_000, 0, 0, 0, 0, 0] });
+    expect(budgetInputOf({ category: "rent", per: "month", amount: "" }, "NOK", parseMoneyText)).toEqual({ ok: true, category: "rent", months: Array(12).fill(0) });
+  });
+
+  it("is refused for no expense, an unknown category, or an amount that is no amount", () => {
+    expect(budgetInputOf({ category: "not_expense", amount: "1" }, "NOK", parseMoneyText)).toEqual({ ok: false, problems: ["category"] });
+    expect(budgetInputOf({ category: "rent", amount: "lots" }, "NOK", parseMoneyText)).toEqual({ ok: false, problems: ["months"] });
+    expect(budgetInputOf({ category: "rent", each: "on", "month-3": "-5" }, "NOK", parseMoneyText)).toEqual({ ok: false, problems: ["months"] });
+  });
+});
+
+describe("a regular expense", () => {
+  const form = { name: "Fibre", matchText: "Viken Fiber", category: "phone", every: "month", amount: "1 339", startedOn: "2026-01-01" };
+
+  it("is a name, its words, a category, how often, about how much and from when, its VAT the category's usual unless chosen", () => {
+    expect(regularInputOf(form, "NOK", parseMoneyText)).toEqual({
+      ok: true,
+      input: { name: "Fibre", matchText: "Viken Fiber", category: "phone", every: "month", amountMinor: 133_900, startedOn: "2026-01-01", vat: "usual" },
+    });
+    expect(regularInputOf({ ...form, vat: "abroad" }, "NOK", parseMoneyText)).toMatchObject({ ok: true, input: { vat: "abroad" } });
+    expect(regularInputOf({ ...form, vat: "15" }, "NOK", parseMoneyText)).toMatchObject({ ok: true, input: { vat: 15 } });
+    expect(regularInputOf({ ...form, vat: "7" }, "NOK", parseMoneyText)).toMatchObject({ ok: true, input: { vat: "usual" } });
+    // A category a purchase never is, such as salaries, is a regular expense too.
+    expect(regularInputOf({ ...form, category: "salaries" }, "NOK", parseMoneyText)).toMatchObject({ ok: true, input: { category: "salaries" } });
+  });
+
+  it("names every field that is wrong", () => {
+    expect(regularInputOf({ name: "", matchText: "ab", category: "not_expense", every: "week", amount: "0", startedOn: "" }, "NOK", parseMoneyText)).toEqual({
+      ok: false,
+      problems: ["name", "words", "category", "every", "amount", "day"],
+    });
+  });
+});

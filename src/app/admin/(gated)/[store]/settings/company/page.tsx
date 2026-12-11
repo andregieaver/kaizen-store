@@ -40,6 +40,7 @@ import { SETTINGS_COMPANY_WORDS } from "@/lib/admin-words/settings-company";
 import { SETTINGS_HOURS_WORDS } from "@/lib/admin-words/settings-hours";
 import { SETUP_WORDS } from "@/lib/admin-words/setup";
 import { businessChangesOf, businessChecklistFacts, businessSeriesNow } from "@/server/business-change";
+import { workBase } from "@/lib/work-paths";
 
 export const metadata: Metadata = { title: "Company" };
 
@@ -203,7 +204,7 @@ export default async function CompanyPage({ params }: PageProps<"/admin/[store]/
             series={series}
             current={{ legalName: store.details.legalName || store.name, postalAddress: store.details.postalAddress || "" }}
             links={{
-              bank: `/admin/account/work/s/${store.slug}/settings`,
+              bank: `${workBase(store.slug)}/settings`,
               payments: `/admin/${store.slug}/settings/payments`,
               accounting: `/admin/${store.slug}/integrations`,
               legal: `/admin/${store.slug}/settings/legal`,

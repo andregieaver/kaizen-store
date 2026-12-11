@@ -29,6 +29,7 @@ import { todayIn } from "@/lib/work-dates";
 import { formatDuration } from "@/lib/work-time";
 
 import { findTaskCustomersAction, listStatusAction, projectsAction } from "../../projects/actions";
+import { workBase } from "@/lib/work-paths";
 
 export const metadata: Metadata = { title: "Checklist" };
 
@@ -98,7 +99,7 @@ export default async function ChecklistPage({ params }: PageProps<"/admin/[store
           ...(list.asTemplate ? [<span key="template">{w.listSettings.template}</span>] : []),
           ...(work
             ? [
-                <AdminLink key="work" href={`/admin/account/work/s/${store.slug}/assignments/${work.assignmentId}`} className="underline-offset-2 hover:underline" data-list-assignment>
+                <AdminLink key="work" href={`${workBase(store.slug)}/assignments/${work.assignmentId}`} className="underline-offset-2 hover:underline" data-list-assignment>
                   {`${work.client} · ${work.assignment}`}
                   {work.minutes > 0 ? ` · ${fillWords(w.work.total, { time: formatDuration(work.minutes) })}` : ""}
                 </AdminLink>,

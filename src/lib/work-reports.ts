@@ -525,7 +525,7 @@ export function periodReportToCsv(report: PeriodReport): string {
     ];
   };
   const rows: (string | number | null)[][] = [
-    ["Report", "Work report"],
+    ["Report", "Income report"],
     ["From", report.from],
     ["To", report.to],
     ["Grouped by", report.by],

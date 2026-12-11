@@ -228,6 +228,8 @@ const PREFIXES: Record<string, AuditArea> = {
   "work.supplier_invoice_": "books",
   "work.recurring_cost_": "books",
   "work.books_inbox_": "books",
+  // Expenses (D953): the owner's sorting, budget and regular expenses, read beside the books by whoever reads them.
+  "expenses.": "books",
   // Customer notifications, staff alerts and automation rules (wave 3, D238): the store's settings. A hold (`order.held`) is `order.`'s.
   "notification.": "settings",
   "automation.": "settings",

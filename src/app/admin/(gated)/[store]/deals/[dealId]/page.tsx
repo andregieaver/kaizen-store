@@ -38,6 +38,7 @@ import { PROJECT_SOURCES_WORDS } from "@/lib/admin-words/project-sources";
 import { projectsOn } from "@/lib/extensions";
 import { listTemplates as listProjectTemplates, projectsOfDeal } from "@/server/projects-deals";
 import { sourceTasks } from "@/server/projects-sources";
+import { workBase } from "@/lib/work-paths";
 
 export const metadata: Metadata = { title: "Deal" };
 
@@ -97,7 +98,7 @@ export default async function DealPage({ params }: PageProps<"/admin/[store]/dea
       ? `${base}/orders/${link.thingId}`
       : link.kind === "draft"
         ? `${base}/orders/drafts/${link.thingId}`
-        : `/admin/account/work/s/${store.slug}/assignments/${link.thingId}`;
+        : `${workBase(store.slug)}/assignments/${link.thingId}`;
   const moveText = (move: DealMove, index: number) => {
     const stageName = move.stageName ?? "—";
     const what =

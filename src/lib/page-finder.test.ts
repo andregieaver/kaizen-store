@@ -66,7 +66,7 @@ describe("the page finder at the owner's level, and its answer (ecosystem plan E
   it("offers staff only what their tabs show: no billing, no control center, no Work", () => {
     expect(finderResults("account", "billing", { flags: staff }).some((item) => item.href === "/admin/account/billing")).toBe(false);
     expect(finderResults("account", "control center", { flags: staff }).some((item) => item.href === "/admin")).toBe(false);
-    expect(finderResults("account", "invoices hours time", { flags: staff, limit: 20 }).some((item) => item.href.startsWith("/admin/account/work"))).toBe(false);
+    expect(finderResults("account", "invoices hours time", { flags: staff, limit: 20 }).some((item) => item.href.startsWith("/admin/account/income"))).toBe(false);
     expect(finderResults("account", "appearance", { flags: staff }).some((item) => item.href === "/admin/account/appearance")).toBe(true);
   });
 

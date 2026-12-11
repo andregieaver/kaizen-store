@@ -97,20 +97,20 @@ describe("Work in the control center", () => {
     expect(work[2].href).toBe(`${workBase(slug)}/invoices?show=drafts`);
     // and they are among the store's other items in the list
     const items = attentionFor(view.stores, undefined, homeEn.attention);
-    expect(items.filter((i) => i.href.includes("/work"))).toHaveLength(3);
+    expect(items.filter((i) => i.href.includes("/income"))).toHaveLength(3);
     expect(items[0].href).toBe(`${workBase(slug)}/invoices?show=overdue`);
   });
 
   it("says nothing for a store that has Work switched off, whatever data it holds", async () => {
     const view = await center.controlCenter(await accountOf(off.f));
     expect(view.stores[0].work).toBeUndefined();
-    expect(attentionFor(view.stores, undefined, homeEn.attention).some((i) => i.href.includes("/work"))).toBe(false);
+    expect(attentionFor(view.stores, undefined, homeEn.attention).some((i) => i.href.includes("/income"))).toBe(false);
   });
 
   it("says nothing when there is nothing to do", async () => {
     const view = await center.controlCenter(await accountOf(empty));
     expect(view.stores[0].work).toEqual([]);
-    expect(attentionFor(view.stores, undefined, homeEn.attention).some((i) => i.href.includes("/work"))).toBe(false);
+    expect(attentionFor(view.stores, undefined, homeEn.attention).some((i) => i.href.includes("/income"))).toBe(false);
   });
 
   it("counts several stores together and keeps each store's items to its own", async () => {

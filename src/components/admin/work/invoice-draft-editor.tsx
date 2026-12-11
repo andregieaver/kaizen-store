@@ -10,7 +10,7 @@ import {
   invoiceReadinessAction,
   releaseTimeFromInvoiceAction,
   saveDraftInvoiceAction,
-} from "@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions";
+} from "@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions";
 import { Modal } from "@/components/admin/modal";
 import { useLeaveGuard } from "@/components/admin/leave-guard";
 import { AutosaveQueue, type SaveState } from "@/lib/work-autosave";

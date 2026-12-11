@@ -32,6 +32,7 @@ import {
   saveTripletexSettingsAction,
   startTripletexAction,
 } from "./actions";
+import { workBase } from "@/lib/work-paths";
 
 export const metadata: Metadata = { title: "Tripletex" };
 
@@ -65,7 +66,7 @@ async function InvoicesPreview({ member, from, lang }: { member: Membership; fro
     );
   }
   const s = read.summary;
-  const work = `/admin/account/work/s/${member.store.slug}/invoices`;
+  const work = `${workBase(member.store.slug)}/invoices`;
   const changesHere = s.numbered + s.paymentsHere + s.filled + s.merged;
   const facts = [
     s.invoices > 0 && countWords(s.lines, w.lines),

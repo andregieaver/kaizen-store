@@ -414,7 +414,7 @@ export function ownerReportToCsv(report: OwnerReport): string {
     ];
   };
   const rows: (string | number | null)[][] = [
-    ["Report", "Work report, all stores"],
+    ["Report", "Income report, all stores"],
     ["From", report.from],
     ["To", report.to],
     ["Grouped by", report.by],
@@ -445,7 +445,7 @@ export const ownerReportFileName = (report: Pick<OwnerReport, "from" | "to" | "b
 /** What the settings page says about turning Work off: it hides, and nothing is lost. */
 export type SwitchOffWords = { note: string; keeps: string; invoices: { one: string; many: string }; timers: { one: string; many: string }; and: string };
 const SWITCH_OFF: SwitchOffWords = {
-  note: "Turning Work off hides it here and in the store. Everything you saved is kept, and turning it on again brings it back.{keeps}",
+  note: "Turning Income off hides it here and in the store. Everything you saved is kept, and turning it on again brings it back.{keeps}",
   keeps: " It has {parts}.",
   invoices: { one: "{n} issued invoice", many: "{n} issued invoices" },
   timers: { one: "{n} running timer", many: "{n} running timers" },

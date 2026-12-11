@@ -970,10 +970,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 ## Work (D122, D123, `docs/work.md`, module `work` switched on per store in the owner's Work settings, at the store OWNER's level
 
 - Work (D122, D123, `docs/work.md`, module `work` switched on per store in the owner's Work settings, at the store OWNER's level:
-  `/admin/account/work` is the combined view over all the account's stores (`src/server/work-owner.ts`, money per currency, never
-  added across currencies) and one store's screens are `/admin/account/work/s/{store}/…`; build every Work link with `workBase()`
-  from `src/lib/work-paths.ts`, never by hand; old `/admin/{store}/work…` addresses redirect; one running timer per person across
-  stores): clients, assignments and tasks, time entries and timers, invoices and credit notes, ported from Kaizen Life's Work
+  `/admin/account/income` (named Income, D952; `WORK_REDIRECTS` forwards `/admin/account/work…`) is the combined view over the
+  account's stores (`src/server/work-owner.ts`, money per currency, never added across) and one store's are
+  `/admin/account/income/s/{store}/…`; build every link with `workBase()` (`src/lib/work-paths.ts`), never by hand; one running
+  timer per person across stores): clients, assignments and tasks, time entries and timers, invoices and credit notes, ported from Kaizen Life's Work
   area. Tables are `commerce.work_*` (`db/schema.ts`), all with `store_id` and composite keys; money is integer minor units, hours
   integer minutes, invoice quantities hundredths of an hour: the maths is only in `src/lib/work-calc.ts` (BigInt, no floats), VAT
   in `work-vat.ts`, dates in the store's time zone in `work-dates.ts`, input schemas shared with the browser in `work-input.ts`.
@@ -1011,6 +1011,31 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `InvoiceTitle`), never by the editor's autosave, and is frozen with the issued invoice by the whole-row trigger. A client's
   `default_discount_bp` is only the starting discount of a line that becomes units in the editor (`switchUnit()`); the server never
   applies it, so time's lines and a fixed fee's line take none.
+
+## Expenses (D953, `src/lib/expenses.ts`, `src/server/expenses.ts`, `/admin/account/expenses`)
+
+- Expenses sit beside Income at the store OWNER's level (`EXPENSES_ROOT`; one store's are `/admin/account/expenses/s/{store}/…`,
+  built only by `expensesBase()` in `src/lib/expense-paths.ts`; pages call `requirePermission(slug, "owner")`, actions
+  run through `storeAction()` with the key `owner`). An amount is what left the bank, VAT included, in the store's book currency (else its main currency).
+- A bank line going out (`bank_lines.amount_minor < 0`) is sorted in this order, only by `sortPayments()`: the owner's own row in
+  `commerce.expenses` (`bank_line_id`, one per line), then an owner rule in `expense_rules` (the longest whole-word match), then a
+  regular cost it is a charge of (`chargeOf()`); anything else is To sort. A rule sorts every line it matches, past and future,
+  without writing rows. An AI guess (`suggestExpenseCategories()`, feature `expense_sorting`, at most `SUGGEST_AT_MOST` groups, the
+  prompt in `src/lib/expense-suggestions.ts` with `UNTRUSTED_TEXT`) is kept as a rule with `by = 'ai'` that never replaces the
+  owner's and sorts nothing until the owner accepts it (`acceptSuggestions()` turns it into an owner rule). `not_expense` keeps a
+  line out of the totals (a transfer, a loan paid out).
+- An expense added by hand has no bank line; tying it to one (`tieToExpense()`) moves it onto that line so it is never counted
+  twice. Removing a bank line removes its own row (cascade).
+- Regular costs are `commerce.recurring_costs` (the register Books reads: `kind` is the expense category, and Books reads only
+  the purchase kinds); `recurringState()` and `likelySubscriptions()` take any row with the charge fields (`Chargeable`).
+- A budget is `expense_budgets`: one row per store, year and category with twelve months of minor units; a row of zeros is
+  deleted. `makeExpenseBudget()` writes it from `budgetFromHistory()` (regular costs at their months plus the usual spending of the
+  12 whole months before this one, rounded up to whole tens) in one transaction and replaces the categories it makes (Make it
+  again says so); a category it does not make keeps the owner's amounts.
+- The forecast is only `forecastOf()`: spent so far, plus regular charges still due in the period (one already late counts from
+  today), plus the usual spending per day of the last 90 days (at least 30) for the days left. All maths is in `src/lib/expenses.ts`
+  in integer minor units; the model never states an amount.
+- Expenses never post to the books; every write is audited (`expenses.*`). The words are the `expenses` catalogue.
 
 ## Categories and tags (D50, `src/lib/taxonomy.ts`, `src/server/taxonomy.ts`)
 

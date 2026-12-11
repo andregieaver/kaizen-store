@@ -7,8 +7,8 @@ import { workBase } from "@/lib/work-paths";
 
 // The actions and the reads are server code (they import the database); the screens call them only when a button is pressed.
 vi.mock("server-only", () => ({}));
-vi.mock("@/app/admin/(gated)/(owner)/account/work/s/[store]/recurring-actions", () => ({}));
-vi.mock("@/app/admin/(gated)/(owner)/account/work/s/[store]/actions", () => ({}));
+vi.mock("@/app/admin/(gated)/(owner)/account/income/s/[store]/recurring-actions", () => ({}));
+vi.mock("@/app/admin/(gated)/(owner)/account/income/s/[store]/actions", () => ({}));
 vi.mock("@/server/auth", () => ({ requireMember: async () => ({}) }));
 vi.mock("@/server/work-recurring", () => ({ listRecurring: async () => ({ today: "", templates: [] }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));

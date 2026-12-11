@@ -85,7 +85,7 @@ export const platformNb: PlatformMessages = {
     /** Registrering for utvidelser (D748 E7): det bedriften trenger, uten nettbutikk eller med. */
     extensions: {
       title: "Start med utvidelser",
-      description: "AI-kundestøtte, e-postautomatisering, Work eller avtaler og kontrakter for bedriften din, gratis i 14 dager, med eller uten nettbutikk.",
+      description: "AI-kundestøtte, e-postautomatisering, Inntekter eller avtaler og kontrakter for bedriften din, gratis i 14 dager, med eller uten nettbutikk.",
       intro: "Velg det bedriften din trenger. Hver er gratis i 14 dager, og du kan legge til en nettbutikk eller mer når som helst.",
       pick: "Hva trenger bedriften din?",
       store: "Åpne også en nettbutikk",
@@ -100,7 +100,7 @@ export const platformNb: PlatformMessages = {
       countryMissing: "Velg landet bedriften din holder til i.",
       received: "Takk! Vi har fått forespørselen din. Når kontoen er klar, får du en e-post med en lenke for å logge inn.",
       receivedSelfServe: "Sjekk e-posten din: vi har sendt deg en lenke for å bekrefte adressen. Kontoen lages når du trykker på knappen i den.",
-      instead: "Vil du bare ha kundestøtte, e-postautomatisering, Work eller avtaler?",
+      instead: "Vil du bare ha kundestøtte, e-postautomatisering, Inntekter eller avtaler?",
       insteadLink: "Start med utvidelser",
       storeInstead: "Vil du ha en nettbutikk?",
       storeInsteadLink: "Start butikken din",

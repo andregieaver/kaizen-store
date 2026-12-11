@@ -32,14 +32,14 @@ const money = (store: Store, minor: number, currency: string) => formatMoney(min
 const hours = (minutes: number) => `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 
 function workOn(ctx: Ctx): void {
-  if (!ctx.store.workOn) fail("Work is not switched on for this store: the owner switches it on in Work's settings.");
+  if (!ctx.store.workOn) fail("Income is not switched on for this store: the owner switches it on in the Income settings.");
 }
 
 /** The person's membership now, for a change: Work's screens ask `settings:write`. */
 async function writer(ctx: Ctx): Promise<Membership> {
   workOn(ctx);
   const member = await passMembership(ctx.store.slug, ctx.account.id);
-  if (!member || !memberCan(member, "settings:write")) return fail("You may not change this store's Work.");
+  if (!member || !memberCan(member, "settings:write")) return fail("You may not change this store's Income.");
   return member;
 }
 
@@ -118,7 +118,7 @@ export async function preflightIssueWorkInvoice(ctx: Ctx, { invoice }: { invoice
   await writer(ctx);
   const draft = await draftOf(ctx, invoice);
   const readiness = await invoiceReadiness(ctx.store.id, draft.id);
-  if (!readiness?.ready) fail(readiness?.problems.filter((p) => p.severity === "error").map((p) => p.message).join(" ") || "The draft is not ready to issue: open it in Work.");
+  if (!readiness?.ready) fail(readiness?.problems.filter((p) => p.severity === "error").map((p) => p.message).join(" ") || "The draft is not ready to issue: open it in Income.");
 }
 
 export async function issueWorkInvoiceSummary(ctx: Ctx, { invoice, email }: { invoice: string; email: boolean }): Promise<string | null> {

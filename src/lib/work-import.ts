@@ -1083,7 +1083,7 @@ export function planImport(life: LifeExport, options: ImportOptions): ImportPlan
     note(
       "assumption",
       "invoices",
-      "sent and paid invoices are frozen as imported issued invoices with Life's own line and total amounts (not re-priced); Life's `sent` invoices without a payment stay open (sent) exactly as Life had them, including those past their due date: record their payments in Work. They are not emailed and get no hosted-page link.",
+      "sent and paid invoices are frozen as imported issued invoices with Life's own line and total amounts (not re-priced); Life's `sent` invoices without a payment stay open (sent) exactly as Life had them, including those past their due date: record their payments in Income. They are not emailed and get no hosted-page link.",
     );
   }
 

@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 
-import { createDraftInvoiceAction } from "@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions";
+import { createDraftInvoiceAction } from "@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions";
 import {
   findAssignmentDraftAction,
   newInvoiceChoicesAction,
-} from "@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-view-actions";
+} from "@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-view-actions";
 import { Modal } from "@/components/admin/modal";
 import type { NewInvoiceChoices } from "@/server/work-invoice-screens";
 

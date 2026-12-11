@@ -86,7 +86,7 @@ describe("the section above a page's title", () => {
     const menu = menus("nb").owner;
     expect(eyebrow(header(`${OWNER_BASE}/account/appearance`, menu))).toBe("Konto");
     expect(eyebrow(header(`${OWNER_BASE}/stores`, menu))).toBe("Butikker");
-    expect(eyebrow(header(`${WORK_ROOT}/clients`, menu))).toBe("Arbeid");
+    expect(eyebrow(header(`${WORK_ROOT}/clients`, menu))).toBe("Inntekter");
     expect(eyebrow(header(OWNER_BASE, menu))).toBeUndefined();
   });
 

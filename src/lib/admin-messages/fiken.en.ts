@@ -121,7 +121,7 @@ export const fikenEn = {
   syncFrom: "First day to send",
   syncFromHint: "Invoices and credit notes issued from this day go to Fiken. An earlier day sends older ones too.",
   sources: "What is sent",
-  sourceWork: "Work's invoices and credit notes",
+  sourceWork: "Client invoices and credit notes in Income",
   sourceShop: "The shop's invoices and credit notes",
   language: "Language of the texts in Fiken",
   languages: { nb: "Norwegian", en: "English" },

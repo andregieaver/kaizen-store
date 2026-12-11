@@ -159,7 +159,7 @@ export const PERSONAL_DATA_REASONS_NB: Readonly<Record<string, string>> = {
   activities:
     "De ansattes samtaler, møter og oppgaver om en person (D468): hva og når, og det som ble skrevet om dem; eksporteres med personens notater og slettes når personen slettes (en aktivitet om en bedrift eller en avtale beholder den og mister personen).",
   checklist_items:
-    "Teamets oppgaver i sjekklister om en person (D903 P4.7): hva som skal gjøres og det som ble skrevet om det; eksporteres med CRM-oppgavene og slettes når personen slettes (med trinn, kommentarer og påminnelser; tid ført på en oppgave blir stående på Work-oppdraget). En oppgave uten person har ingen persons opplysninger: butikkens eget arbeid, og id-en til ordren, returen, anmeldelsen eller samtalen den kom fra (D904 P8.3a).",
+    "Teamets oppgaver i sjekklister om en person (D903 P4.7): hva som skal gjøres og det som ble skrevet om det; eksporteres med CRM-oppgavene og slettes når personen slettes (med trinn, kommentarer og påminnelser; tid ført på en oppgave blir stående på kundeoppdraget). En oppgave uten person har ingen persons opplysninger: butikkens eget arbeid, og id-en til ordren, returen, anmeldelsen eller samtalen den kom fra (D904 P8.3a).",
   customer_tags: "De ansattes stikkord på en person (D296), knyttet til adressen: eksporteres med markedsføringsopplysningene og slettes når personens opplysninger slettes.",
   broadcast_recipients:
     "Adressene en utsendelse gikk til (D297), låst da sendingen startet: listes i eksporten av markedsføringsopplysninger, og slettes når personens opplysninger slettes og 90 dager etter at sendingen var ferdig (tallene beholdes).",
@@ -256,18 +256,20 @@ export const PERSONAL_DATA_REASONS_NB: Readonly<Record<string, string>> = {
 
   // Eierens eget regnskap
   work_clients:
-    "Arbeid er eierens eget regnskap (D122), som oppbevares etter bokføringsplikten og gjelder en annen registrert; forhåndsvisningen varsler når personen er en klient i Arbeid.",
+    "Inntekter er eierens eget regnskap (D122), som oppbevares etter bokføringsplikten og gjelder en annen registrert; forhåndsvisningen varsler når personen er en klient i Inntekter.",
   work_assignments: WORK + OWN,
   work_credit_notes: WORK + OWN,
   work_events: WORK + OWN,
   work_invoices: WORK + OWN,
-  ledger_entries: "Butikkens eget regnskap (D478): et bilags tekst kan nevne en klient i Arbeid, og oppbevares etter bokføringsplikten. " + OWN,
+  ledger_entries: "Butikkens eget regnskap (D478): et bilags tekst kan nevne en klient i Inntekter, og oppbevares etter bokføringsplikten. " + OWN,
   ledger_lines: "Butikkens eget regnskap (D478): en posterings tekst, som oppbevares etter bokføringsplikten. " + OWN,
   bank_lines: "Butikkens egen kontoutskrift i regnskapet (D486): en linje navngir hvem som betalte eller fikk betalt, slik banken skrev det, og oppbevares etter bokføringsplikten. " + OWN,
   bank_statements: "Butikkens egne kontoutskrifter (D486): filens navn slik den ble lastet opp, oppbevart med linjene. " + OWN,
   ledger_vouchers: "Bilagene i butikkens eget regnskap (D490), som kvitteringen for et kjøp: filens navn slik den ble lastet opp, og filen i det private dokumentlageret, oppbevart for bokføringsplikten med posteringen den dokumenterer. " + OWN,
   suppliers: "Butikkens egne leverandører (D492): hvem som sender den regninger, med navn og organisasjonsnummer (et enkeltpersonforetaks navn er en persons), oppbevart med regningene under bokføringsplikten. " + OWN,
   supplier_invoices: "Butikkens egne regninger (D492): hva hver var, slik eieren skrev det eller leverandørens navn og nummer, ført i regnskapet under bokføringsplikten. " + OWN,
+  expenses: "Butikkens egne utgifter (D953): hva den betalte, til hvem og eierens notat, lagt til for hånd eller sortert fra banken. " + OWN,
+  expense_rules: "Eierens regler for å sortere betalingene i banken (D953): ordene en betaling har, som kan nevne hvem som ble betalt. " + OWN,
   recurring_costs: "Butikkens egne faste kostnader (D503): det den betaler for igjen og igjen og ordene trekket har i banken, eierens egen liste. " + OWN,
   books_inbox: "Kvitteringer og fakturaer sendt til butikkens regnskapsadresse (D504): hvem som sendte hver og emnet, beholdt som regnskapets dokumenter mens de venter på banklinjen og etterpå, under bokføringsplikten. " + OWN,
   work_recurring_invoices: WORK + OWN,

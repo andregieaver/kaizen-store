@@ -8,13 +8,20 @@ areas: [api, webhooks, mcp]
 features: []
 plans: []
 order: 1000
-checked: 2026-12-06
-sources: [D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
+checked: 2026-12-10
+sources: [D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
 ---
 
 Every change to a published contract gets a version here, newest first: the Admin API (`/api/admin/v1/openapi.json`), the storefront API
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
+
+## 1.78 — 2026-12-10
+
+Work is named Income (D952). Only words change: the descriptions of the deal fields, the `deal.won` topic, the owner MCP's Work tools and
+the Income summary say Income, client invoice and client assignment where they said Work. Every name a caller sends or reads stays as it
+was: the `work_*` tools, topics, fields and values (such as `closed_via: "work_invoice"`), and the `work_summary` tool. The admin's pages
+moved from `/admin/account/work` to `/admin/account/income`, and every old address forwards there.
 
 ## 1.77 — 2026-12-06
 

@@ -41,7 +41,7 @@ vi.mock("@/server/auth", () => ({
 }));
 
 const reports = await import("./work-reports");
-const route = await import("@/app/admin/(gated)/(owner)/account/work/s/[store]/reports/csv/route");
+const route = await import("@/app/admin/(gated)/(owner)/account/income/s/[store]/reports/csv/route");
 const { getStore } = await import("./stores");
 
 type Row = Record<string, unknown>;
@@ -284,7 +284,7 @@ describe("the period report", () => {
     // The file starts with the byte order mark (reading it as text drops it).
     expect([...new Uint8Array(await response.clone().arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = await response.text();
-    expect(text.startsWith("Report,Work report")).toBe(true);
+    expect(text.startsWith("Report,Income report")).toBe(true);
     expect(text).toContain(`From,${from()}`);
     expect(text).toContain("Retainer");
     expect(text).toContain("\"'=HYPERLINK(");

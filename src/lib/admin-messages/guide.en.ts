@@ -36,7 +36,7 @@ export const guideEn = {
   welcomeOwner: {
     railTitle: "This is the rail: all your stores and your account",
     railBody: "Home shows what needs you across every store. Open a store to work in it; your account waits at the foot.",
-    railCan: ["Stores lists every store you own or work in, and starts another", "Support, Books and Work when you use them", "Account: your plan and billing, your profile, apps and themes"],
+    railCan: ["Stores lists every store you own or work in, and starts another", "Support, Books and Income when you use them", "Account: your plan and billing, your profile, apps and themes"],
   },
   /** The platform's welcome says the same of Kaizena Flow's own admin. */
   welcomePlatform: {

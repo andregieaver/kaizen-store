@@ -829,7 +829,7 @@ export async function switchWorkModule(
     where s.slug = ${storeSlug} and m.account_id = ${account.id}::uuid and m.disabled_at is null and (m.expires_at is null or m.expires_at > now())
   `);
   if (!membership) return problem("That store was not found.");
-  if (!can({ role: membership.role as "owner" | "admin" }, "owner")) return problem("Only an owner can switch Work on or off.");
+  if (!can({ role: membership.role as "owner" | "admin" }, "owner")) return problem("Only an owner can switch Income on or off.");
   const store = await getStore(storeSlug);
   if (!store) return problem("That store was not found.");
   await setWorkModule({ account, store, role: "owner" }, enabled);

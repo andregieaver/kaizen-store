@@ -38,14 +38,14 @@ export const apiDeal = z.object({
   value: z
     .number()
     .nullable()
-    .describe("What the deal is worth in `currency`, in its units (199.5, not minor units): its linked orders', quotes' and Work assignments' amounts before VAT, or the estimate while nothing is linked; null when there is neither."),
+    .describe("What the deal is worth in `currency`, in its units (199.5, not minor units): its linked orders', quotes' and client assignments' amounts before VAT, or the estimate while nothing is linked; null when there is neither."),
   currency: z.string().describe("The store's main currency, which `value` is in."),
   customer: named.nullable().describe("The person it is about (`GET /customers/{id}` for their email)."),
   company: named.nullable().describe("The company it is about."),
   owner: named.nullable().describe("The staff member who owns it."),
   expected_close_on: z.string().nullable().describe("A date, YYYY-MM-DD."),
   closed_at: when.nullable(),
-  closed_via: z.enum(CLOSED_VIA).nullable().describe("What closed it: a person, a paid order, an issued Work invoice, Kaizena Flow's own records or a signed contract."),
+  closed_via: z.enum(CLOSED_VIA).nullable().describe("What closed it: a person, a paid order, an issued client invoice, Kaizena Flow's own records or a signed contract."),
   stage_entered_at: when,
   created_at: when,
   updated_at: when.describe("When the deal itself last changed. A linked order's or quote's amount changing moves `value` without moving this."),

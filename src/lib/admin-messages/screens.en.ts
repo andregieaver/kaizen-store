@@ -233,7 +233,7 @@ export const screensEn = {
   },
   /** What Work's settings say about turning it off: it hides, and nothing is lost. */
   workSwitchOff: {
-    note: "Turning Work off hides it here and in the store. Everything you saved is kept, and turning it on again brings it back.{keeps}",
+    note: "Turning Income off hides it here and in the store. Everything you saved is kept, and turning it on again brings it back.{keeps}",
     keeps: " It has {parts}.",
     invoices: { one: "{n} issued invoice", many: "{n} issued invoices" },
     timers: { one: "{n} running timer", many: "{n} running timers" },
@@ -260,10 +260,10 @@ export const screensEn = {
       seller_organisation_number: "Add your organisation number on the Company page.",
       seller_address: "Add your business address on the Company page.",
       seller_country: "Choose your business's country on the Company page.",
-      seller_vat_number: "Add your VAT number in Work settings, or say that you are not VAT registered.",
+      seller_vat_number: "Add your VAT number in Income settings, or say that you are not VAT registered.",
       seller_vat_number_format: "Your VAT number does not look right for your country. Check it.",
-      seller_bank_account: "Add the bank account clients should pay to in Work settings.",
-      seller_bank_account_invalid: "The IBAN in Work settings is not right. Check it against your bank's.",
+      seller_bank_account: "Add the bank account clients should pay to in Income settings.",
+      seller_bank_account_invalid: "The IBAN in Income settings is not right. Check it against your bank's.",
       buyer_name: "The client needs a name.",
       buyer_address: "Add the client's billing address.",
       buyer_country: "Choose the client's country.",
@@ -285,7 +285,7 @@ export const screensEn = {
     fix: "Fix",
     needed: "Needed",
     check: "Check",
-    open: { company: "Open the Company page", settings: "Open Work settings", client: "Open the client", invoice: "Go to the lines" },
+    open: { company: "Open the Company page", settings: "Open Income settings", client: "Open the client", invoice: "Go to the lines" },
   },
   /** A sales document's way to its buyer as an e-invoice (D463, `einvoice_sends`), one line under the document; `{problems}` are the reasons. */
   einvoiceState: {

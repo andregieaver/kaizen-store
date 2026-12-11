@@ -66,7 +66,7 @@ const part = (s: WorkStore, invoices: OverviewInvoice[], entries: OverviewEntry[
     invoices,
     entries,
     timers: [],
-    base: `/admin/account/work/s/${s.slug}`,
+    base: `/admin/account/income/s/${s.slug}`,
     label: s.name,
   }),
 });
@@ -107,10 +107,10 @@ describe("the Work summary for Kaizen Life", () => {
       since: "2026-09-09",
       client: "Nordlys Media",
     });
-    expect(nextOf(nok.href)).toBe("/admin/account/work/s/kaffe/invoices?show=overdue");
+    expect(nextOf(nok.href)).toBe("/admin/account/income/s/kaffe/invoices?show=overdue");
     expect(sek).toMatchObject({ store: { slug: "bok" }, money: { minor: 500_000, currency: "SEK" }, client: "Fjord AS" });
     expect(unbilled).toMatchObject({ minutes: 90, money: { minor: 150_000, currency: "NOK" }, since: "2026-09-20" });
-    expect(nextOf(unbilled.href)).toBe("/admin/account/work/s/kaffe");
+    expect(nextOf(unbilled.href)).toBe("/admin/account/income/s/kaffe");
     // Never added across currencies.
     expect(summary.currencies.map((c) => [c.currency, c.onItsWay, c.overdue])).toEqual([
       ["NOK", 1_000_000, 1_000_000],
@@ -120,7 +120,7 @@ describe("the Work summary for Kaizen Life", () => {
       ["kaffe", true, 90],
       ["bok", true, 0],
     ]);
-    expect(nextOf(summary.open)).toBe("/admin/account/work");
+    expect(nextOf(summary.open)).toBe("/admin/account/income");
     expect(summary.turnOn).toBeNull();
   });
 
@@ -133,7 +133,7 @@ describe("the Work summary for Kaizen Life", () => {
     expect(overdue).toHaveLength(1);
     expect(overdue[0]).toMatchObject({ store: null, count: 2, money: { minor: 1_300_000, currency: "NOK" }, since: "2026-09-09" });
     expect(overdue[0].client).toBeUndefined();
-    expect(nextOf(overdue[0].href)).toBe("/admin/account/work/invoices?show=overdue");
+    expect(nextOf(overdue[0].href)).toBe("/admin/account/income/invoices?show=overdue");
   });
 
   it("shows the person's own timer, urgent after twelve hours", () => {
@@ -155,7 +155,7 @@ describe("the Work summary for Kaizen Life", () => {
         since: "2026-09-28T23:00:00Z",
         client: "Nordlys Media",
         task: "Website care",
-        href: door("/admin/account/work/s/kaffe"),
+        href: door("/admin/account/income/s/kaffe"),
       },
     ]);
     const short = workSummaryOf(input({ combined: combineOverviews([]), timer: { ...timer, elapsedSeconds: 600 } }));
@@ -169,17 +169,17 @@ describe("the Work summary for Kaizen Life", () => {
     expect(summary.workOn).toBe(false);
     expect(summary.needs).toEqual([]);
     expect(summary.currencies).toEqual([]);
-    expect(nextOf(summary.turnOn ?? "")).toBe("/admin/account/work/settings");
+    expect(nextOf(summary.turnOn ?? "")).toBe("/admin/account/income/settings");
     expect(summary.stores).toEqual([
-      { slug: "kaffe", name: "KAFFE", workOn: false, href: door("/admin/account/work/settings"), currencies: [], unbilledMinutes: 0 },
+      { slug: "kaffe", name: "KAFFE", workOn: false, href: door("/admin/account/income/settings"), currencies: [], unbilledMinutes: 0 },
     ]);
     // Neither using Work nor able to switch it on: nothing to offer.
     expect(workSummaryOf(input({ stores: { using: [], off: [] }, combined: combineOverviews([]) })).turnOn).toBeNull();
   });
 
   it("builds the handoff door's address with the path encoded", () => {
-    expect(kaizenLifeDoor("https://kaizenaflow.com/", "/admin/account/work/invoices?show=overdue")).toBe(
-      "https://kaizenaflow.com/admin/sign-in/kaizen-life?next=%2Fadmin%2Faccount%2Fwork%2Finvoices%3Fshow%3Doverdue",
+    expect(kaizenLifeDoor("https://kaizenaflow.com/", "/admin/account/income/invoices?show=overdue")).toBe(
+      "https://kaizenaflow.com/admin/sign-in/kaizen-life?next=%2Fadmin%2Faccount%2Fincome%2Finvoices%3Fshow%3Doverdue",
     );
   });
 });

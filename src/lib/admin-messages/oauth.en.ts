@@ -99,7 +99,7 @@ export const oauthEn = {
   },
   kaizenLife: {
     title: "Kaizen Life",
-    linked: "Linked since {when}. Kaizen Life shows what needs you in Work across your stores, such as overdue invoices and a running timer, and opens Kaizena Flow when you tap. It can only read that summary.",
+    linked: "Linked since {when}. Kaizen Life shows what needs you in Income across your stores, such as overdue invoices and a running timer, and opens Kaizena Flow when you tap. It can only read that summary.",
     how: {
       email: "Linked because both accounts use the same email address.",
       identity: "Linked when you signed in with the other.",
@@ -107,7 +107,7 @@ export const oauthEn = {
     },
     open: "Open Kaizen Life",
     unlink: "Unlink",
-    unlinked: "Unlinked. Kaizen Life no longer shows your Work. They are linked again only if you sign in to one with the other.",
+    unlinked: "Unlinked. Kaizen Life no longer shows your Income. They are linked again only if you sign in to one with the other.",
     assistants: {
       title: "Your assistants together",
       off: "Let your AI manager here and your assistant in Kaizen Life ask each other things for you. Kaizen Life's assistant can then read your stores and ask your AI manager, and anything it would change waits for your yes here. Your AI manager can ask about your day, tasks and calendar, and add a task or reminder there.",

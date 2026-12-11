@@ -1578,7 +1578,7 @@ export const platformNb: PlatformMessages = {
         "Fakturaer og nummereringen av dem",
         "Fakturering og planen: den nye butikken velger sin egen",
         "Teammedlemmer: du er eier av den nye butikken",
-        "Data i Arbeid: kunder, oppdrag, timer og fakturaer",
+        "Data i Inntekter: kunder, oppdrag, timer og fakturaer",
         "Logger og samtykker til informasjonskapsler",
         "Kundenes abonnementer og lister for abonnementsbokser, så ingen faktureres eller får levert to ganger",
       ],

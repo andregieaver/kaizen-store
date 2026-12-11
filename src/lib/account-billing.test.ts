@@ -18,8 +18,8 @@ describe("itemProblems", () => {
     expect(itemProblems(null, [], [])).toEqual(["Choose a plan or an extension."]);
     expect(itemProblems(plan, [{ ...work, currency: "NOK" }], [])).toEqual(["Everything on the account's plan is billed in one currency."]);
     expect(itemProblems(plan, [{ ...work, interval: "year" }], [])).toEqual(["Everything on the account's plan is billed monthly or yearly, not both."]);
-    expect(itemProblems(null, [work, work], [])).toEqual(["Work is chosen twice."]);
-    expect(itemProblems(plan, [work], ["work"])).toEqual(["Work is in the plan already."]);
+    expect(itemProblems(null, [work, work], [])).toEqual(["Income is chosen twice."]);
+    expect(itemProblems(plan, [work], ["work"])).toEqual(["Income is in the plan already."]);
     // Without the plan, the plan's grants do not count.
     expect(itemProblems(null, [work], ["work"])).toEqual([]);
   });

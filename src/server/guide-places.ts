@@ -8,6 +8,7 @@ import { OWNER_BASE, hasControlCenter, ownerAreas, ownerTabs } from "@/lib/owner
 import { canOpenPath, permissionOfPath } from "@/lib/permissions";
 import { PLATFORM_BASE, PLATFORM_SECTIONS, platformNav } from "@/lib/platform-nav";
 import { keyAllowedWhenNotOpen } from "@/lib/store-closure";
+import { WORK_ROOT } from "@/lib/work-paths";
 import { STORE_SECTIONS, storeNav } from "@/lib/store-nav";
 
 import { holderOf, listStores, type Account, type Membership } from "./auth";
@@ -69,7 +70,7 @@ export async function ownerGuidePlaces(account: Account, lang: AdminLang): Promi
   const areas = navAreasIn(lang, ownerAreas(who));
   const sections = ownerTabs(who).flatMap((tab, i) => {
     if (tab.home) return [];
-    const key = OWNER_KEYS[tab.href] ?? (tab.href.endsWith("/work") ? "work" : null);
+    const key = OWNER_KEYS[tab.href] ?? (tab.href === WORK_ROOT ? "work" : null);
     if (!key) return [];
     // A tab's sidebar is the area holding its address, or (Account's) the pages its tab marks.
     const area = areas.find((a) => a.prefixes.includes(tab.href) || (tab.also ?? []).some((path) => a.prefixes.includes(path)));

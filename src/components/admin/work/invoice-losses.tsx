@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 
-import { markLostAction, reverseLossAction } from "@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions";
+import { markLostAction, reverseLossAction } from "@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions";
 import { Modal } from "@/components/admin/modal";
 import { useAdminText } from "@/components/admin/admin-text";
 import { fillWords } from "@/lib/admin-fill";

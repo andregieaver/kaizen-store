@@ -34,7 +34,7 @@ const rel = (file) => path.relative(root, file).split(path.sep).join("/");
 const isTest = (file) => /\.(test|int\.test)\.tsx?$/.test(file) || file.endsWith(".d.ts");
 
 const STORE_ROOT = "src/app/admin/(gated)/[store]/";
-const WORK_ROOT = "src/app/admin/(gated)/(owner)/account/work/s/[store]/";
+const WORK_ROOT = "src/app/admin/(gated)/(owner)/account/income/s/[store]/";
 const OWNER_STORE_ROOT = "src/app/admin/(gated)/(owner)/stores/copy/[store]/";
 
 /** What kind of entry point or helper a file is, and (for a page) its address after the store's. */

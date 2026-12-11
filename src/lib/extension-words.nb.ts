@@ -13,7 +13,7 @@ export const EXTENSION_WORDS_NB: Record<string, string> = {
     "All e-post og chat fra kundene i én innboks, besvart av AI der den kan og av deg der du bør.",
   "Email automation": "E-postautomatisering",
   "Newsletters, segments and flows that send themselves, from your own domain.": "Nyhetsbrev, segmenter og flyter som sender seg selv, fra ditt eget domene.",
-  Work: "Work",
+  Income: "Inntekter",
   "Clients, time, invoices and your books: the ledger, the VAT return, SAF-T and the year-end.":
     "Kunder, timer, fakturaer og regnskapet: hovedboken, mva-meldingen, SAF-T og årsoppgjøret.",
   "Deals and contracts": "Avtaler og kontrakter",

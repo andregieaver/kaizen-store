@@ -137,9 +137,9 @@ export const mcpTools = (): McpToolInfo[] => (tools ??= [
   },
   {
     name: "work_summary",
-    title: "Work summary",
+    title: "Income summary",
     description:
-      "What needs the person in Work across the stores this connection reaches, in one answer: overdue invoices, their own running timer, time ready to invoice, repeating invoices ready and drafts left waiting, urgent first; money per currency in minor units (never added across currencies), each store's figures, and a link to each screen in Kaizena Flow. Read only; takes no store.",
+      "What needs the person in Income across the stores this connection reaches, in one answer: overdue invoices, their own running timer, time ready to invoice, repeating invoices ready and drafts left waiting, urgent first; money per currency in minor units (never added across currencies), each store's figures, and a link to each screen in Kaizena Flow. Read only; takes no store.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },

@@ -137,7 +137,7 @@ describe("use beyond the allowances (D880)", () => {
     expect(await billing.billInvoiceExtras("test", invoice)).toEqual({ added: 2 });
     expect(fake.items.map((i) => [i.params.amount, i.params.description, i.key])).toEqual([
       [1200, "AI support desk: 3 AI-handled conversations beyond the 100 included", `kaizen-extra-in_${run}-support_desk`],
-      [10000, "Work: 2 people beyond the 3 included", `kaizen-extra-in_${run}-work`],
+      [10000, "Income: 2 people beyond the 3 included", `kaizen-extra-in_${run}-work`],
     ]);
     expect(fake.items[0].params).toMatchObject({ customer_account: "acct_extras", invoice: `in_${run}`, currency: "nok" });
     // A retried event adds nothing.

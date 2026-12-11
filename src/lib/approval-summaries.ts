@@ -217,7 +217,7 @@ export function ownWordsSummary(name: string, input: Record<string, unknown>): s
     case "log_time": {
       const minutes = numberOf(input, "minutes");
       return ended(
-        `Log ${minutes === null ? "time" : durationWords(minutes)}${input.billable === false ? ", not billable," : ""} on the Work assignment ${quoted(t("assignment"), 200)} ${
+        `Log ${minutes === null ? "time" : durationWords(minutes)}${input.billable === false ? ", not billable," : ""} on the client assignment ${quoted(t("assignment"), 200)} ${
           t("date") ? `for ${t("date")}` : "for today"
         }${t("note") ? `: ${quoted(t("note"), 500)}` : ""}`,
       );

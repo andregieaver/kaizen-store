@@ -638,7 +638,7 @@ export const notificationsEn = {
       syncFrom: "First day to send",
       syncFromHint: "Invoices and credit notes issued from this day go to Tripletex. An earlier day sends older ones too.",
       sources: "What is sent",
-      sourceWork: "Work's invoices and credit notes",
+      sourceWork: "Client invoices and credit notes in Income",
       sourceShop: "The shop's invoices and credit notes",
       language: "Language of the texts in Tripletex",
       languages: { nb: "Norwegian", en: "English" },
@@ -676,7 +676,7 @@ export const notificationsEn = {
       /** Invoices brought in from Tripletex into Work (D494). */
       invoices: {
         title: "Your invoices in Tripletex",
-        lead: "Bring the invoices you made in Tripletex into Work, with their lines, clients and payments, so each client's history is in one place. They come in as history: never sent again and never booked twice.",
+        lead: "Bring the invoices you made in Tripletex into Income, with their lines, clients and payments, so each client's history is in one place. They come in as history: never sent again and never booked twice.",
         from: "From",
         look: "See what comes in",
         looking: "Reading Tripletex …",
@@ -714,11 +714,11 @@ export const notificationsEn = {
         donePayments: { one: "{n} payment", many: "{n} payments" },
         doneNumbered: { one: "{n} invoice got its Tripletex number.", many: "{n} invoices got their Tripletex numbers." },
         doneMerged: { one: "{n} invoice that was here twice is now here once.", many: "{n} invoices that were here twice are now here once." },
-        openWork: "Open Work's invoices",
+        openWork: "Open the invoices in Income",
         badDay: "Choose a first day from 2000 to today.",
         problems: {
           connection: "Connect Tripletex first.",
-          work: "Switch on Work for this store first: the invoices come into Work.",
+          work: "Switch on Income for this store first: the invoices come into Income.",
           session: "Tripletex did not let us in. Check the token on this page.",
           read: "Tripletex's invoices could not be read just now. Try again in a minute.",
           too_many: "More than 5 000 invoices: choose a later first day.",

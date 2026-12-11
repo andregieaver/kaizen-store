@@ -156,7 +156,8 @@ without the owners' pages. Account's pages are under *Every page*.
 | Stores | `shopping-bag` | `/admin/stores` | none |  |
 | Support | `chat` | `/admin/account/support` | none | people who may read a store's support |
 | Books | `book-open` | `/admin/account/books` | none | people who keep a store's books |
-| Work | `briefcase` | `/admin/account/work` | none | people with Work in a store |
+| Income | `briefcase` | `/admin/account/income` | none | people with Income in a store |
+| Expenses | `receipt-text` | `/admin/account/expenses` | none | owners |
 | Account | `user` | `/admin/account` | 15 pages in 3 groups, 5 in Basic |  |
 
 <!-- nav:generated:end owner-tabs -->
@@ -540,7 +541,7 @@ Opens `/admin/{store}/settings`, its own page. 36 pages in 5 groups, 12 in Basic
 | Group | Page | Address | View | Needs |
 | --- | --- | --- | --- | --- |
 | Store | Company | `/admin/{store}/settings/company` | Basic |  |
-|  | Books | `/admin/{store}/settings/books` | Advanced | the Work extension |
+|  | Books | `/admin/{store}/settings/books` | Advanced | the Income extension |
 |  | Domains | `/admin/{store}/settings/domains` | Basic |  |
 |  | Moving in | `/admin/{store}/settings/moving` | Advanced |  |
 |  | Countries | `/admin/{store}/settings/countries` | Basic |  |

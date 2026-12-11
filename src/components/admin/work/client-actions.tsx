@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 
-import { archiveClientAction, deleteClientAction } from "@/app/admin/(gated)/(owner)/account/work/s/[store]/actions";
+import { archiveClientAction, deleteClientAction } from "@/app/admin/(gated)/(owner)/account/income/s/[store]/actions";
 import type { WorkClient } from "@/server/work";
 
 import { Modal } from "../modal";

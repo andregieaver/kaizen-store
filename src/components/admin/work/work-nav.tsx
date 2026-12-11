@@ -10,7 +10,7 @@ import { useAdminText } from "../admin-text";
 
 /**
  * Work's sub-navigation (D123): the combined view's sections across the
- * owner's stores, or, on one store's own screens (`/admin/account/work/s/{store}/…`),
+ * owner's stores, or, on one store's own screens (`/admin/account/income/s/{store}/…`),
  * that store's sections with a way back to the combined view, the store's name
  * and a switch to another store's Work. Links are built with `WORK_ROOT` and
  * `workBase()`, never by hand.
@@ -28,9 +28,12 @@ export const WORK_SECTIONS = [
   { path: "/settings", label: "Settings" },
 ] as const;
 
+/** A store's own Income addresses: `WORK_ROOT`, `/s/`, the store, and what follows it. */
+const STORE_PATH = new RegExp(`^${WORK_ROOT}/s/([^/]+)(/.*)?$`);
+
 /** The store a Work address is in and what follows it, or null for the combined view. */
 export function storeOfWorkPath(pathname: string): { slug: string; rest: string } | null {
-  const match = /^\/admin\/account\/work\/s\/([^/]+)(\/.*)?$/.exec(pathname);
+  const match = STORE_PATH.exec(pathname);
   return match ? { slug: decodeURIComponent(match[1]), rest: match[2] ?? "" } : null;
 }
 

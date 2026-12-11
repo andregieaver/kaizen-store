@@ -122,7 +122,7 @@ describe("Work settings", () => {
   it("are refused to an admin who is not an owner, at the function", async () => {
     expect(await saveWorkSettings(admin, complete)).toEqual({
       ok: false,
-      problems: ["Only an owner can change Work's settings."],
+      problems: ["Only an owner can change the Income settings."],
     });
     expect((await getWorkSettings(storeId)).updatedAt).toBeNull();
   });
@@ -291,7 +291,7 @@ describe("numbering", () => {
     });
     expect(await setWorkSeries(admin, { series: "work_invoice", prefix: "X-", nextNumber: 9 })).toEqual({
       ok: false,
-      problems: ["Only an owner can change Work's settings."],
+      problems: ["Only an owner can change the Income settings."],
     });
     expect((await getWorkSeries(storeId)).work_invoice.nextDocumentNumber).toBe("W-1");
   });

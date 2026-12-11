@@ -32,7 +32,7 @@ type Row = Record<string, unknown>;
 
 export type Saved = WorkResult;
 
-const OWNER_ONLY = "Only an owner can change Work's settings.";
+const OWNER_ONLY = "Only an owner can change the Income settings.";
 
 // --- The module switch ---------------------------------------------------------
 

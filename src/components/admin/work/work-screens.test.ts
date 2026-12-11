@@ -9,7 +9,7 @@ import { EMPTY_TIME_FILTERS } from "@/lib/work-ui";
 import { timerFromServer } from "@/lib/work-timer-ui";
 
 // The actions are server code (they import the database); the screens only call them when a button is pressed.
-vi.mock("@/app/admin/(gated)/(owner)/account/work/s/[store]/actions", () => {
+vi.mock("@/app/admin/(gated)/(owner)/account/income/s/[store]/actions", () => {
   const action = () => vi.fn(async () => ({ ok: true }));
   return {
     createClientAction: action(),
@@ -39,8 +39,8 @@ vi.mock("@/app/admin/(gated)/(owner)/account/work/s/[store]/actions", () => {
 });
 // The invoice screens' places (`invoice-slots`) read invoices with server code and call its actions.
 vi.mock("server-only", () => ({}));
-vi.mock("@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions", () => ({}));
-vi.mock("@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-view-actions", () => ({}));
+vi.mock("@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions", () => ({}));
+vi.mock("@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-view-actions", () => ({}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 
 import { AssignmentStatusControl } from "./assignment-actions";
@@ -70,7 +70,7 @@ import type { WorkTimer } from "./use-work-timer";
 
 const html = (element: ReactElement) => renderToString(element).replace(/<!-- -->/g, "");
 
-const BASE = "/admin/account/work/s/kaffe";
+const BASE = "/admin/account/income/s/kaffe";
 
 // --- Fixtures ------------------------------------------------------------------------
 
@@ -268,7 +268,7 @@ describe("the running timer bar", () => {
     expect(out).toContain("0:12:34");
     expect(out).toContain("Design, Website rebuild");
     expect(out).toContain("for Acme AB");
-    expect(out).toContain(`/admin/account/work/s/kaffe/assignments/a1`);
+    expect(out).toContain(`/admin/account/income/s/kaffe/assignments/a1`);
     expect(out).toContain("Stop");
     expect(out).toContain("Discard");
   });
@@ -501,7 +501,7 @@ describe("the client list", () => {
         show: "all",
       }),
     );
-    expect(out).toContain('href="/admin/account/work/s/kaffe/clients/c1"');
+    expect(out).toContain('href="/admin/account/income/s/kaffe/clients/c1"');
     expect(out).toContain("Acme AB");
     expect(out).toContain("Anna Berg · ap@acme.example");
     expect(out).toContain("15h");
@@ -582,7 +582,7 @@ describe("the client page's parts", () => {
         ],
       }),
     );
-    expect(out).toContain('href="/admin/account/work/s/kaffe/assignments/a1"');
+    expect(out).toContain('href="/admin/account/income/s/kaffe/assignments/a1"');
     expect(out).toContain("Website rebuild");
     expect(out).toContain("Active");
     expect(out).toContain("(client&#x27;s rate)");
@@ -688,7 +688,7 @@ describe("the assignment page's parts", () => {
     expect(out).toContain("Hourly, ");
     expect(out).toContain("4h 30m, ");
     expect(out).toContain("10 minutes before, with a message");
-    expect(out).toContain('href="/admin/account/work/s/kaffe/clients/c1"');
+    expect(out).toContain('href="/admin/account/income/s/kaffe/clients/c1"');
   });
 
   it("colours the bar amber when nearly used up and red when over, and says so in words", () => {
@@ -847,8 +847,8 @@ describe("time entries", () => {
     expect(out).toContain("1h 30m");
     expect(out).toContain("Design");
     expect(out).toContain("Kari");
-    expect(out).toContain('href="/admin/account/work/s/kaffe/assignments/a1"');
-    expect(out).toContain('href="/admin/account/work/s/kaffe/clients/c1"');
+    expect(out).toContain('href="/admin/account/income/s/kaffe/assignments/a1"');
+    expect(out).toContain('href="/admin/account/income/s/kaffe/clients/c1"');
     expect(out).toContain('value="Kick-off call"');
     expect(out).toContain('aria-label="Note for 1h 30m on 28/09/2026"');
     expect(out).toContain("Delete");

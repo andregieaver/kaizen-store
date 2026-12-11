@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { deleteImportedAction, mergeImportedAction } from "@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions";
+import { deleteImportedAction, mergeImportedAction } from "@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions";
 import { useAdminText } from "@/components/admin/admin-text";
 import { fillWords } from "@/lib/admin-fill";
 

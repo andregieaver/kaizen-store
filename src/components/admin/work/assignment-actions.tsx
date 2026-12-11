@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { deleteAssignmentAction, setAssignmentStatusAction } from "@/app/admin/(gated)/(owner)/account/work/s/[store]/actions";
+import { deleteAssignmentAction, setAssignmentStatusAction } from "@/app/admin/(gated)/(owner)/account/income/s/[store]/actions";
 import { ASSIGNMENT_STATUS_LABELS } from "@/lib/work-ui";
 
 import { Problems, dangerLink, smallControl } from "./work-parts";

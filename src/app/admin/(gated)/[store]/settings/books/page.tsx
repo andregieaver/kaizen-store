@@ -28,6 +28,7 @@ import { inboxMatches } from "@/lib/books-inbox";
 import { PURCHASE_KINDS } from "@/lib/purchases";
 import { bankOwnKind, BANK_OWN_ACCOUNTS } from "@/lib/bank-own-lines";
 import { BOOKS_WORDS } from "@/lib/admin-words/books";
+import { expensesBase } from "@/lib/expense-paths";
 import { invoiceOffers } from "@/server/bank-payments";
 import { vouchersOf } from "@/server/purchases";
 import { billOffers, unpaidBills } from "@/server/supplier-invoices";
@@ -614,6 +615,15 @@ export default async function BooksPage({ params, searchParams }: PageProps<"/ad
         save={saveRecurringCostAction.bind(null, store.slug)}
         press={recurringPressAction.bind(null, store.slug)}
       />
+      {/* The same register is the regular expenses of Expenses (D953), at the owner's level. */}
+      {owner && (
+        <p className="mt-3 text-sm text-muted">
+          {w.recurring.inExpenses}{" "}
+          <Link href={`${expensesBase(store.slug)}/regular`} className="text-ink underline">
+            {w.recurring.openExpenses}
+          </Link>
+        </p>
+      )}
       </PhoneRow>
 
       {/* Budget and forecast (D505): this year's budget against what the books hold, and where the year is heading. */}

@@ -18,6 +18,7 @@ import { BLOG_WORDS } from "@/lib/admin-words/blog";
 import { BLOG_EDITOR_WORDS } from "@/lib/admin-words/blog-editor";
 import { BOOKINGS_WORDS } from "@/lib/admin-words/bookings";
 import { BOOKS_WORDS } from "@/lib/admin-words/books";
+import { EXPENSES_WORDS } from "@/lib/admin-words/expenses";
 import { BUILDER_WORDS } from "@/lib/admin-words/builder";
 import { BUILDER_TEXT_WORDS } from "@/lib/admin-words/builder-text";
 import { BUILDER_VERSIONS_WORDS } from "@/lib/admin-words/builder-versions";
@@ -165,6 +166,7 @@ export const ALL_AREA_WORDS: { [A in AdminArea]: Record<AdminLang, AdminAreaMess
   console: CONSOLE_WORDS,
   business: BUSINESS_WORDS,
   books: BOOKS_WORDS,
+  expenses: EXPENSES_WORDS,
   screens: SCREENS_WORDS,
   storeParts: STORE_PARTS_WORDS,
   backdrops: BACKDROPS_WORDS,

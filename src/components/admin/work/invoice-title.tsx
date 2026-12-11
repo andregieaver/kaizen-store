@@ -3,7 +3,7 @@
 import { Pencil } from "lucide-react";
 import { useRef, useState, useTransition, type KeyboardEvent } from "react";
 
-import { setDraftTitleAction } from "@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions";
+import { setDraftTitleAction } from "@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions";
 import { useAdminText } from "@/components/admin/admin-text";
 import { PageHeader } from "@/components/admin/ui/page-header";
 import { INVOICE_TITLE_MAX } from "@/lib/work-input";

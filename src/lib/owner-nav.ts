@@ -10,6 +10,10 @@ import type { NavIconName } from "@/components/admin/nav-icons";
 import { advancedIn } from "./admin-view";
 import { WORK_ROOT } from "./work-paths";
 
+/** Expenses' address (D953), written here so the many routes that read this menu load nothing more; `owner-nav.test.ts` holds it to
+ * `EXPENSES_ROOT` in `expense-paths.ts`. */
+const EXPENSES_ROOT = "/admin/account/expenses";
+
 export const OWNER_BASE = "/admin";
 
 /**
@@ -99,11 +103,12 @@ export function ownerOpens(who: OwnerWho, path: string): boolean {
   if (within(path, SUPPORT_PATH)) return Boolean(who.support);
   if (within(path, BOOKS_PATH)) return Boolean(who.books);
   if (within(`${OWNER_BASE}${path}`, WORK_ROOT)) return who.work;
+  if (within(`${OWNER_BASE}${path}`, EXPENSES_ROOT)) return who.owner;
   const item = ACCOUNT_ITEMS.filter((i) => !i.exact && within(path, i.path)).sort((a, b) => b.path.length - a.path.length)[0];
   return item ? shownTo(who, item) : true;
 }
 
-/** The tabs: Home (owners with a control center, `hasControlCenter()`), Stores, Support (where the person may read a store's inbox, with the number waiting), Books (an accountant's clients, D512), Work (owners, or where a store has it on) and Account. */
+/** The tabs: Home (owners with a control center, `hasControlCenter()`), Stores, Support (where the person may read a store's inbox, with the number waiting), Books (an accountant's clients, D512), Income (owners, or where a store has it on), Expenses (owners, D953) and Account. */
 export function ownerTabs(who: OwnerWho, counts: { support?: number } = {}): (Link & { icon: NavIconName; also?: string[]; badge?: number; foot?: boolean; home?: true })[] {
   return [
     // Home is no section: its page's header names none (`home`, D873).
@@ -111,7 +116,9 @@ export function ownerTabs(who: OwnerWho, counts: { support?: number } = {}): (Li
     { href: `${OWNER_BASE}/stores`, label: "Stores", icon: "shopping-bag" as const },
     ...(who.support ? [{ href: `${OWNER_BASE}${SUPPORT_PATH}`, label: "Support", icon: "chat" as const, ...(counts.support ? { badge: counts.support } : {}) }] : []),
     ...(who.books ? [{ href: `${OWNER_BASE}${BOOKS_PATH}`, label: "Books", icon: "book-open" as const }] : []),
-    ...(who.work ? [{ href: WORK_ROOT, label: "Work", icon: "briefcase" as const }] : []),
+    ...(who.work ? [{ href: WORK_ROOT, label: "Income", icon: "briefcase" as const }] : []),
+    // Expenses beside Income (D953): the owner's, of every store they own.
+    ...(who.owner ? [{ href: EXPENSES_ROOT, label: "Expenses", icon: "receipt-text" as const }] : []),
     // Account sits at the rail's foot (D219), as Settings does in a store.
     { href: `${OWNER_BASE}/account`, label: "Account", exact: true, icon: "user" as const, also: accountPaths(who).map((p) => `${OWNER_BASE}${p}`), foot: true },
   ];
@@ -147,6 +154,7 @@ export function ownerAreas(who: OwnerWho): { prefixes: string[]; exact?: string[
     { prefixes: [`${OWNER_BASE}${SUPPORT_PATH}`], groups: [] },
     { prefixes: [`${OWNER_BASE}${BOOKS_PATH}`], groups: [] },
     { prefixes: [WORK_ROOT], groups: [] },
+    { prefixes: [EXPENSES_ROOT], groups: [] },
     {
       prefixes: accountPaths(who).map((p) => `${OWNER_BASE}${p}`),
       // Its groups (D884) with the pages shown to this person; a page the Basic view leaves out is `advanced`, as a store's.

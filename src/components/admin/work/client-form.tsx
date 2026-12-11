@@ -7,7 +7,7 @@ import {
   lookupCompanyAction,
   searchCompaniesAction,
   updateClientAction,
-} from "@/app/admin/(gated)/(owner)/account/work/s/[store]/actions";
+} from "@/app/admin/(gated)/(owner)/account/income/s/[store]/actions";
 import { BrregLookup, RegisterNote } from "@/components/admin/brreg-lookup";
 import { clientPrefill, formatOrganisationNumber, type BrregCompany } from "@/lib/brreg";
 import { documentLanguage, DOCUMENT_LANGUAGES } from "@/lib/work-invoice-text";

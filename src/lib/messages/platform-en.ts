@@ -92,7 +92,7 @@ export const platformEn = {
     /** The sign-up for extensions (D748 E7): what the business needs, without an online store or with one. */
     extensions: {
       title: "Start with extensions",
-      description: "The AI support desk, email automation, Work or deals and contracts for your business, free for 14 days, with or without an online store.",
+      description: "The AI support desk, email automation, Income or deals and contracts for your business, free for 14 days, with or without an online store.",
       intro: "Pick what your business needs. Each is free for 14 days, and you can add an online store or more at any time.",
       pick: "What does your business need?",
       store: "Also open an online store",
@@ -107,7 +107,7 @@ export const platformEn = {
       countryMissing: "Choose the country your business is in.",
       received: "Thanks! We have your request. When your account is ready you will get an email with a link to sign in.",
       receivedSelfServe: "Check your email: we have sent you a link to confirm your address. Your account is made when you press the button in it.",
-      instead: "Only want the support desk, email automation, Work or deals?",
+      instead: "Only want the support desk, email automation, Income or deals?",
       insteadLink: "Start with extensions",
       storeInstead: "Want an online store?",
       storeInsteadLink: "Start your store",

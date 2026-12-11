@@ -333,7 +333,7 @@ export const booksEn = {
     autoPaid: { one: "Invoice {numbers} was marked paid from the statement.", many: "Invoices {numbers} were marked paid from the statement." },
     payProblems: {
       line: "This line is already matched to the books.",
-      invoice: "The invoice could not be marked paid: it may be paid already, or the line is more than is outstanding. Open it in Work.",
+      invoice: "The invoice could not be marked paid: it may be paid already, or the line is more than is outstanding. Open it in Income.",
     } as Record<string, string>,
     problems: {
       empty: "The file holds no lines.",
@@ -386,6 +386,8 @@ export const booksEn = {
   /** Recurring costs (D503): what the business pays again and again, named apart from customers' subscriptions (ecosystem plan E3.7, D718). */
   recurring: {
     title: "Recurring costs",
+    inExpenses: "The same list is your regular expenses under Expenses, where the bank's payments are sorted and the budget is per category.",
+    openExpenses: "Open Expenses",
     lead: "What you pay again and again, such as Claude, Vercel or Supabase. Their charges in the bank are known and filled in for you, and you see what they cost.",
     none: "No recurring costs yet. Add the ones you pay for, or one the bank shows coming back each month.",
     monthly: "About {amount} a month, {year} a year.",
@@ -487,7 +489,7 @@ export const booksEn = {
         todo: "Upload the bank statement that covers 31 December, so its balance can be checked.",
         off: "The bank's balance on {day} differs from the books by {amount}.",
       },
-      receivables: { ok: "No customer owes anything at the year's end.", info: "Customers owe {amount} at the year's end. Write off any you will not be paid (in Work, Mark as lost)." },
+      receivables: { ok: "No customer owes anything at the year's end.", info: "Customers owe {amount} at the year's end. Write off any you will not be paid (in Income, Mark as lost)." },
       payables: { ok: "Nothing is owed to suppliers at the year's end.", info: "{amount} is owed to suppliers at the year's end." },
     } as Record<string, Record<string, string>>,
     profit: "Profit for {year}",

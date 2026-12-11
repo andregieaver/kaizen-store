@@ -70,7 +70,7 @@ export const EXTENSION_NAMES: Record<ExtensionId, string> = {
   ab_testing: "A/B testing",
   support_desk: "AI support desk",
   email_automation: "Email automation",
-  work: "Work",
+  work: "Income",
   deals: "Deals and contracts",
   social: "Social media manager",
   projects: "Projects",

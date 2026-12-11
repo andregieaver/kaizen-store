@@ -55,7 +55,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/layout.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/layout.tsx",
       "surface": "admin",
       "kind": "layout",
       "legacy": "member",
@@ -67,7 +67,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/actions.ts",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/actions.ts",
       "surface": "work",
       "kind": "action",
       "legacy": "member",
@@ -80,7 +80,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/assignments/[assignmentId]/page.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/assignments/[assignmentId]/page.tsx",
       "surface": "work",
       "kind": "page",
       "path": "/assignments/[assignmentId]",
@@ -99,7 +99,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/clients/[clientId]/page.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/clients/[clientId]/page.tsx",
       "surface": "work",
       "kind": "page",
       "path": "/clients/[clientId]",
@@ -118,7 +118,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/clients/page.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/clients/page.tsx",
       "surface": "work",
       "kind": "page",
       "path": "/clients",
@@ -131,7 +131,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions.ts",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions.ts",
       "surface": "work",
       "kind": "action",
       "legacy": "owner",
@@ -150,7 +150,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-view-actions.ts",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-view-actions.ts",
       "surface": "work",
       "kind": "action",
       "legacy": "member",
@@ -162,7 +162,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/invoices/[invoiceId]/page.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/invoices/[invoiceId]/page.tsx",
       "surface": "work",
       "kind": "page",
       "path": "/invoices/[invoiceId]",
@@ -181,7 +181,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/invoices/export/route.ts",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/invoices/export/route.ts",
       "surface": "work",
       "kind": "route",
       "path": "/invoices/export",
@@ -194,7 +194,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/invoices/page.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/invoices/page.tsx",
       "surface": "work",
       "kind": "page",
       "path": "/invoices",
@@ -207,7 +207,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/layout.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/layout.tsx",
       "surface": "work",
       "kind": "layout",
       "path": "",
@@ -220,7 +220,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/page.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/page.tsx",
       "surface": "work",
       "kind": "page",
       "path": "",
@@ -233,7 +233,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/payments/export/route.ts",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/payments/export/route.ts",
       "surface": "work",
       "kind": "route",
       "path": "/payments/export",
@@ -246,7 +246,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/recurring-actions.ts",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/recurring-actions.ts",
       "surface": "work",
       "kind": "action",
       "legacy": "member",
@@ -259,7 +259,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/reports/csv/route.ts",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/reports/csv/route.ts",
       "surface": "work",
       "kind": "route",
       "path": "/reports/csv",
@@ -272,7 +272,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/reports/page.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/reports/page.tsx",
       "surface": "work",
       "kind": "page",
       "path": "/reports",
@@ -285,7 +285,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/send-actions.ts",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/send-actions.ts",
       "surface": "work",
       "kind": "action",
       "legacy": "member",
@@ -298,7 +298,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/settings-actions.ts",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/settings-actions.ts",
       "surface": "work",
       "kind": "action",
       "legacy": "owner",
@@ -321,7 +321,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/settings/page.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/settings/page.tsx",
       "surface": "work",
       "kind": "page",
       "path": "/settings",
@@ -340,7 +340,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(owner)/account/work/s/[store]/time/page.tsx",
+      "file": "src/app/admin/(gated)/(owner)/account/income/s/[store]/time/page.tsx",
       "surface": "work",
       "kind": "page",
       "path": "/time",
@@ -432,7 +432,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(print)/account/work/s/[store]/credit-notes/[creditNoteId]/print/page.tsx",
+      "file": "src/app/admin/(gated)/(print)/account/income/s/[store]/credit-notes/[creditNoteId]/print/page.tsx",
       "surface": "admin",
       "kind": "page",
       "legacy": "member",
@@ -444,7 +444,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(print)/account/work/s/[store]/invoices/[invoiceId]/print/page.tsx",
+      "file": "src/app/admin/(gated)/(print)/account/income/s/[store]/invoices/[invoiceId]/print/page.tsx",
       "surface": "admin",
       "kind": "page",
       "legacy": "member",
@@ -456,7 +456,7 @@
       ]
     },
     {
-      "file": "src/app/admin/(gated)/(print)/account/work/s/[store]/reports/print/page.tsx",
+      "file": "src/app/admin/(gated)/(print)/account/income/s/[store]/reports/print/page.tsx",
       "surface": "admin",
       "kind": "page",
       "legacy": "member",

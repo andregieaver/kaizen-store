@@ -1968,6 +1968,20 @@
       "when": 1796736221990,
       "tag": "20261208132341_work_invoice_title_client_discount",
       "breakpoints": true
+    },
+    {
+      "idx": 281,
+      "version": "7",
+      "when": 1796942341666,
+      "tag": "20261210223901_income_plan_feature",
+      "breakpoints": true
+    },
+    {
+      "idx": 282,
+      "version": "7",
+      "when": 1796944980269,
+      "tag": "20261210232300_expenses",
+      "breakpoints": true
     }
   ]
 }

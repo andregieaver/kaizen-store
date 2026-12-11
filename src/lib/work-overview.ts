@@ -121,7 +121,7 @@ const pick = (n: number, words: { one: string; many: string }, values: Record<st
 /**
  * The overview's figures and the things that need attention, from plain
  * rows and the store's today. `base` is the Work area's address
- * (`/admin/account/work/s/{store}`, D123), where the attention items point; `label` names the
+ * (`/admin/account/income/s/{store}`, D123), where the attention items point; `label` names the
  * store in the control center's list across stores.
  */
 export function workOverview(args: {

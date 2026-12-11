@@ -1,0 +1,131 @@
+import type { Metadata } from "next";
+
+import { ActionForm, SubmitButton } from "@/components/admin/action-form";
+import { periodLabel, PeriodSwitch } from "@/components/admin/expenses/parts";
+import { ButtonLink, Card, Chip, EmptyState, KpiTile, List, ListRow, MiniBar, PageHeader, RowFact, RowLead } from "@/components/admin/ui";
+import { countWords, fillWords } from "@/lib/admin-fill";
+import { expensesBase, periodQuery } from "@/lib/expense-paths";
+import { periodEnd, periodStart, standingOf, sumOf, type Standing } from "@/lib/expenses";
+import { formatMoney } from "@/lib/money";
+import { storeHref } from "@/lib/paths";
+
+import { periodArgs, storeExpenses } from "../../store-view";
+import { makeBudgetAction } from "./actions";
+
+export const metadata: Metadata = { title: "Expenses" };
+
+const SIGNAL: Record<Standing, "danger" | "warning" | "positive"> = { over: "danger", heading_over: "warning", on_track: "positive" };
+
+/**
+ * A store's Expenses at a glance (D953): for the month (or the year) what was spent, the forecast and the budget, one sentence saying how
+ * it goes, each category against its budget, the payments still to sort and the regular expenses. The one main action is whatever is
+ * missing: sorting the payments, else making a budget from last year.
+ */
+export default async function ExpensesOverviewPage({ params, searchParams }: PageProps<"/admin/account/expenses/s/[store]">) {
+  const { store } = await params;
+  const { member, today, period, locale, w, view } = await storeExpenses(store, ...periodArgs(await searchParams));
+  const base = expensesBase(member.store.slug);
+  const money = (minor: number) => formatMoney(minor, view.currency, locale);
+  const o = w.overview;
+  const { lines, total } = view.overview;
+  const unsortedMinor = sumOf(view.unsorted.filter((l) => l.day >= periodStart(period) && l.day <= periodEnd(period)).map((l) => -l.amountMinor));
+  const late = view.regulars.filter((r) => r.late).length;
+  const nothing = view.expenses.length === 0 && view.unsorted.length === 0;
+  const sentence =
+    total.budgetMinor === null
+      ? o.noBudgetYet
+      : total.spentMinor > total.budgetMinor
+        ? fillWords(o.over, { amount: money(total.spentMinor - total.budgetMinor) })
+        : total.totalMinor > total.budgetMinor
+          ? fillWords(o.headingOver, { amount: money(total.totalMinor - total.budgetMinor) })
+          : fillWords(o.onTrack, { amount: money(total.budgetMinor - total.totalMinor) });
+  const standing: Standing | null = total.budgetMinor === null ? null : standingOf({ budgetMinor: total.budgetMinor, spentMinor: total.spentMinor, forecastMinor: total.totalMinor });
+
+  if (nothing) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title={w.title} description={w.description} />
+        <EmptyState
+          title={o.emptyTitle}
+          action={
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink kind="main" href={`${base}/list#add`}>
+                {o.addExpense}
+              </ButtonLink>
+              <ButtonLink href={storeHref(member.store.slug, "/settings/books")}>{o.openBooks}</ButtonLink>
+            </div>
+          }
+        >
+          {o.emptyText}
+        </EmptyState>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={w.title} description={w.description} />
+      <PeriodSwitch href={base} period={period} today={today} locale={locale} words={w.period} />
+
+      <div className="flex flex-wrap items-center gap-3">
+        {standing && <Chip signal={SIGNAL[standing]} dot>{o.standing[standing]}</Chip>}
+        <p className="text-body-strong text-ink">{sentence}</p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <KpiTile label={o.spent} value={money(total.spentMinor)} context={periodLabel(period, locale)} />
+        <KpiTile label={o.forecast} value={money(total.totalMinor)} context={total.regularDueMinor > 0 ? `${money(total.regularDueMinor)} · ${w.nav.regular.toLowerCase()}` : undefined} />
+        <KpiTile label={o.budget} value={total.budgetMinor === null ? null : money(total.budgetMinor)} context={total.budgetMinor === null ? o.noBudget : undefined} href={`${base}/budget?year=${period.year}`} />
+      </div>
+
+      {view.unsorted.length > 0 && (
+        <Card
+          title={countWords(view.unsorted.length, o.toSort)}
+          description={unsortedMinor > 0 ? fillWords(o.toSortAmount, { amount: money(unsortedMinor) }) : undefined}
+          aside={
+            <ButtonLink kind="main" href={`${base}/sort`}>
+              {o.toSortButton}
+            </ButtonLink>
+          }
+        />
+      )}
+
+      {view.budgets.length === 0 && view.expenses.length > 0 && (
+        <Card title={o.makeBudget} description={o.makeBudgetHelp}>
+          <ActionForm action={makeBudgetAction.bind(null, member.store.slug, period.year)}>
+            <SubmitButton variant={view.unsorted.length > 0 ? "secondary" : "primary"}>{o.makeBudget}</SubmitButton>
+          </ActionForm>
+        </Card>
+      )}
+
+      {lines.length > 0 && (
+        <Card title={o.category}>
+          <List label={o.category}>
+            {lines.map((line) => (
+              <ListRow key={line.category}>
+                <RowLead title={w.categories[line.category]} href={`${base}/list?${periodQuery(period)}&category=${line.category}`} sub={`${o.forecast}: ${money(line.forecastMinor)}`} />
+                {line.budgetMinor !== null && line.budgetMinor > 0 && (
+                  <span className="hidden w-40 md:block">
+                    <MiniBar share={line.forecastMinor / line.budgetMinor} signal={SIGNAL[standingOf(line)]} />
+                  </span>
+                )}
+                <RowFact className="ml-auto text-right" sub={line.budgetMinor === null ? o.noBudget : `${o.budget}: ${money(line.budgetMinor)}`}>
+                  {money(line.spentMinor)}
+                </RowFact>
+              </ListRow>
+            ))}
+          </List>
+          <p className="mt-4 text-caption text-muted">{o.forecastHow}</p>
+        </Card>
+      )}
+
+      {view.regulars.some((r) => r.running) && (
+        <Card
+          title={fillWords(o.regularMonthly, { amount: money(view.regularMonthlyMinor) })}
+          description={late > 0 ? countWords(late, o.regularLate) : undefined}
+          aside={<ButtonLink href={`${base}/regular`}>{o.seeRegular}</ButtonLink>}
+        />
+      )}
+    </div>
+  );
+}

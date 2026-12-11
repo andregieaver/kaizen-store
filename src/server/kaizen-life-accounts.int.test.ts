@@ -128,12 +128,12 @@ describe("Kaizen Life's doors into Kaizena Flow", () => {
     const off = (await ask("work-summary", { lifeUserId: lifeUser })).body as unknown as WorkSummary;
     expect(off.workOn).toBe(false);
     expect(off.needs).toEqual([]);
-    expect(off.turnOn).toMatch(/\/admin\/sign-in\/kaizen-life\?next=%2Fadmin%2Faccount%2Fwork%2Fsettings$/);
+    expect(off.turnOn).toMatch(/\/admin\/sign-in\/kaizen-life\?next=%2Fadmin%2Faccount%2Fincome%2Fsettings$/);
     await db().execute(sql`update commerce.stores set modules = array_append(modules, 'work') where slug = ${owner.slug}`);
     const on = (await ask("work-summary", { lifeUserId: lifeUser })).body as unknown as WorkSummary;
     expect(on.workOn).toBe(true);
     expect(on.stores.find((s) => s.slug === owner.slug)).toMatchObject({ workOn: true, unbilledMinutes: 0 });
-    expect(new URL(on.open).searchParams.get("next")).toBe("/admin/account/work");
+    expect(new URL(on.open).searchParams.get("next")).toBe("/admin/account/income");
     expect((await ask("work-summary", { lifeUserId: randomUUID() })).status).toBe(404);
   });
 

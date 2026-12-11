@@ -7,7 +7,7 @@ import { getRunningTimer } from "@/server/work-time";
 import { WorkTimerProvider } from "./timer-provider";
 
 /**
- * What every Work page sits in (`(owner)/account/work/layout.tsx`, D123): the
+ * What every Work page sits in (`(owner)/account/income/layout.tsx`, D123): the
  * person's running timer, one across all their stores, read from the database
  * once, held by the browser from then on, and shown as a bar at the top of the
  * page with the estimate warnings. A layout stays while the person moves

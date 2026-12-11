@@ -253,7 +253,7 @@ describe("the words of the tools that had none", () => {
       'Make a draft transfer of stock from "Lager Oslo" to "Butikken": 5 × MUG-1. Nothing moves until it is sent on its page.',
     );
     expect(approvalSummary("log_time", { assignment: "Website", minutes: 90, billable: true, note: "Fixed the menu" })).toBe(
-      'Log 1 h 30 min on the Work assignment "Website" for today: "Fixed the menu"',
+      'Log 1 h 30 min on the client assignment "Website" for today: "Fixed the menu"',
     );
     expect(approvalSummary("set_target", { metric: "net_sales", period: "month", start: "2026-11-01", value: "50000" })).toBe(
       'Set the target for net sales for the month of 2026-11-01: "50000". Shoppers see nothing of it.',

@@ -33,6 +33,7 @@ import { safeFetch } from "./replicate-fetch";
 import { encryptionKey } from "./encryption-key";
 import { col, typedRow } from "./typed-rows";
 import { FAILING_DAYS, openEndpoint } from "./webhook-endpoints";
+import { workBase } from "@/lib/work-paths";
 
 type Row = Record<string, unknown>;
 
@@ -978,7 +979,7 @@ async function workClientData(storeId: string, storeSlug: string, clientId: stri
     company_id: row.customer_company_id,
     archived: row.archived,
     created_at: row.created_at,
-    admin_url: `${siteUrl()}/admin/account/work/s/${storeSlug}/clients/${row.id}`,
+    admin_url: `${siteUrl()}${workBase(storeSlug)}/clients/${row.id}`,
   };
 }
 
@@ -1027,7 +1028,7 @@ async function workInvoiceData(storeId: string, storeSlug: string, invoiceId: st
     due_on: row.due_on,
     sent_at: row.sent_at,
     paid_at: row.paid_at,
-    admin_url: `${siteUrl()}/admin/account/work/s/${storeSlug}/invoices/${row.id}`,
+    admin_url: `${siteUrl()}${workBase(storeSlug)}/invoices/${row.id}`,
   };
 }
 

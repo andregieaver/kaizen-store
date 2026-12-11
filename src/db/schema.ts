@@ -23738,6 +23738,91 @@ export const ledgerBudgets = commerce.table(
 );
 
 /**
+ * An expense of the owner's own (D953, `src/lib/expenses.ts`): one added by hand (paid in cash, or from an account Books does not have), or a
+ * bank line sorted one by one (`bank_line_id`, its amount, day and payee the line's), which stands over any rule. What left the bank, VAT
+ * included, in minor units; `not_expense` marks a payment that is no expense. Nothing in it is posted; gone with its bank line.
+ */
+export const expenses = commerce.table(
+  "expenses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: storeId().references(() => stores.id),
+    spentOn: date("spent_on").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    category: text("category").notNull(),
+    payee: text("payee").notNull(),
+    note: text("note"),
+    bankLineId: uuid("bank_line_id"),
+    createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("expenses_store_id_key").on(t.storeId, t.id),
+    unique("expenses_bank_line_once").on(t.storeId, t.bankLineId),
+    foreignKey({ name: "expenses_bank_line_fk", columns: [t.storeId, t.bankLineId], foreignColumns: [bankLines.storeId, bankLines.id] }).onDelete("cascade"),
+    index("expenses_store_day_idx").on(t.storeId, t.spentOn),
+    index("expenses_created_by_idx").on(t.createdBy),
+    check("expenses_amount", sql`${t.amountMinor} > 0`),
+    check("expenses_category", sql`${t.category} ~ '^[a-z_]{2,30}$'`),
+    check("expenses_payee", sql`char_length(trim(${t.payee})) between 1 and 80`),
+    check("expenses_note", sql`${t.note} is null or char_length(${t.note}) between 1 and 500`),
+  ],
+).enableRLS();
+
+/**
+ * A rule of the owner's for Expenses (D953): a bank line paid out that carries these words (plain, whole words) is this category, or no
+ * expense, now and later. One the AI suggested (`by = 'ai'`) sorts nothing until the owner accepts it, and never replaces the owner's.
+ */
+export const expenseRules = commerce.table(
+  "expense_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: storeId().references(() => stores.id),
+    matchText: text("match_text").notNull(),
+    category: text("category").notNull(),
+    by: text("by").notNull().default("owner"),
+    createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("expense_rules_words").on(t.storeId, t.matchText),
+    index("expense_rules_created_by_idx").on(t.createdBy),
+    check("expense_rules_match_text", sql`char_length(trim(${t.matchText})) between 3 and 60 and ${t.matchText} = lower(${t.matchText})`),
+    check("expense_rules_category", sql`${t.category} ~ '^[a-z_]{2,30}$'`),
+    check("expense_rules_by", sql`${t.by} in ('owner', 'ai')`),
+  ],
+).enableRLS();
+
+/**
+ * A store's budget for Expenses (D953): per category and year, twelve amounts, January first, in minor units of the store's currency, VAT
+ * included as the bank pays. The owner's own plan, needing no books (the books' own budget per account is `ledger_budgets`, D505).
+ */
+export const expenseBudgets = commerce.table(
+  "expense_budgets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: storeId().references(() => stores.id),
+    year: integer("year").notNull(),
+    category: text("category").notNull(),
+    months: bigint("months", { mode: "number" }).array().notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("expense_budgets_key").on(t.storeId, t.year, t.category),
+    index("expense_budgets_created_by_idx").on(t.createdBy),
+    check("expense_budgets_year", sql`${t.year} between 2000 and 2100`),
+    check("expense_budgets_category", sql`${t.category} ~ '^[a-z_]{2,30}$' and ${t.category} <> 'not_expense'`),
+    check("expense_budgets_months", sql`cardinality(${t.months}) = 12 and array_position(${t.months}, null) is null and 0 <= all(${t.months})`),
+  ],
+).enableRLS();
+
+/**
  * What Kaizena Flow itself sold (C3 of `docs/platform-parity-plan.md`, D507): each paid invoice of its own Stripe account (a store's plan,
  * a premium theme, D286, a domain, D315), kept from the billing webhook and read again from Stripe on demand, with what it was before VAT,
  * its VAT (25 % MVA for a buyer in Norway, none abroad) and what credit notes gave back. Live and test apart (`mode`). The buyer's store is

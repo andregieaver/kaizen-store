@@ -42,7 +42,7 @@ type WhoFlag = Exclude<keyof OwnerWho, "single">;
 /** Who the owner's level shows a tab or a page to, beyond everyone, by `OwnerWho`'s flags. */
 const ONLY_FOR: Record<WhoFlag, string> = {
   owner: "owners",
-  work: "people with Work in a store",
+  work: "people with Income in a store",
   support: "people who may read a store's support",
   books: "people who keep a store's books",
   domains: "domain holders",

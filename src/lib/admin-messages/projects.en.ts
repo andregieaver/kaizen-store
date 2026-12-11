@@ -76,7 +76,7 @@ export const projectsEn = {
   /** A list's time on a Work assignment, and time logged on its tasks (D904 P8.3d), while the store has Work too. */
   work: {
     heading: "Client work",
-    text: "Time logged on this list's tasks goes to an assignment in Work, ready for its invoice.",
+    text: "Time logged on this list's tasks goes to an assignment in Income, ready for its invoice.",
     choose: "Time goes to",
     none: "Not client work",
     total: "{time} logged",

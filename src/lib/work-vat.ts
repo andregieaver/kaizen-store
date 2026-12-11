@@ -313,7 +313,7 @@ export function workInvoiceReadiness(input: ReadinessInput): { ready: boolean; p
         "seller_vat_number",
         "error",
         "settings",
-        "Add your VAT number in Work settings, or say that you are not VAT registered.",
+        "Add your VAT number in Income settings, or say that you are not VAT registered.",
       );
     } else if (!looksLikeVatNumber(seller.country, seller.vatNumber ?? "")) {
       add(
@@ -326,13 +326,13 @@ export function workInvoiceReadiness(input: ReadinessInput): { ready: boolean; p
   }
   const account = normaliseVatNumber(seller.bankAccount ?? "");
   if (account === "") {
-    add("seller_bank_account", "error", "settings", "Add the bank account clients should pay to in Work settings.");
+    add("seller_bank_account", "error", "settings", "Add the bank account clients should pay to in Income settings.");
   } else if (/^[A-Z]{2}\d{2}/.test(account) && !ibanValid(account)) {
     add(
       "seller_bank_account_invalid",
       "error",
       "settings",
-      "The IBAN in Work settings is not right. Check it against your bank's.",
+      "The IBAN in Income settings is not right. Check it against your bank's.",
     );
   }
 

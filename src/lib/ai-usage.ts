@@ -61,6 +61,7 @@ export const AI_FEATURES = {
   content_moderation: "Notices of illegal content",
   support_partner: "Support partner",
   receipt_reading: "Reading receipts and bills",
+  expense_sorting: "Sorting expenses",
   prospect_search: "Finding companies",
   admin_reading: "Reading how owners use the admin",
   ai_test: "Settings tests",

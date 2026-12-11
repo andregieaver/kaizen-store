@@ -231,8 +231,8 @@ describe("the control center (D107)", () => {
     );
     // The overdue invoice is 28 days late, so it is urgent and comes before the stock; staff see it too.
     expect(items.map((i) => i.href)).toEqual([
-      "/admin/account/work/s/b/invoices?show=overdue",
-      "/admin/account/work/s/d/invoices?show=overdue",
+      "/admin/account/income/s/b/invoices?show=overdue",
+      "/admin/account/income/s/d/invoices?show=overdue",
       "/admin/a/products",
     ]);
     expect(items[0]).toMatchObject({ urgent: true, action: "Open invoices" });
@@ -542,13 +542,13 @@ describe("one attention source (ecosystem plan E2.1, D713)", () => {
           books: { differ: 1, waiting: 1, billsOverdue: 1, billsDue: 1 },
           disputes: { waiting: 1, dueBy: null, only: null },
           leads: 1,
-          work: [{ text: "Kaffe: 1 invoice is overdue.", href: "/admin/account/work/s/kaffe/invoices", action: "Open invoices" }],
+          work: [{ text: "Kaffe: 1 invoice is overdue.", href: "/admin/account/income/s/kaffe/invoices", action: "Open invoices" }],
         }),
       ],
       now, homeEn.attention
     );
     expect(items.every((i) => (ATTENTION_KINDS as readonly string[]).includes(i.kind))).toBe(true);
-    expect(items.find((i) => i.href.includes("/work/"))?.kind).toBe("work");
+    expect(items.find((i) => i.href.includes("/income/"))?.kind).toBe("work");
     expect(items.find((i) => i.href.endsWith("/orders?show=to-send"))?.kind).toBe("to_send");
   });
 

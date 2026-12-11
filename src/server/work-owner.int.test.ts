@@ -401,7 +401,7 @@ describe("the settings", () => {
   it("refuses an admin", async () => {
     const before = await modulesOf(staff);
     const result = await owner.switchWorkModule(A, staff.slug, false);
-    expect(result).toEqual({ ok: false, problems: ["Only an owner can switch Work on or off."] });
+    expect(result).toEqual({ ok: false, problems: ["Only an owner can switch Income on or off."] });
     expect(await modulesOf(staff)).toEqual(before);
   });
 

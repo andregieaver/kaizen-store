@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
-import { deleteTimeEntryAction, setEntryNoteAction } from "@/app/admin/(gated)/(owner)/account/work/s/[store]/actions";
+import { deleteTimeEntryAction, setEntryNoteAction } from "@/app/admin/(gated)/(owner)/account/income/s/[store]/actions";
 import { formatDay } from "@/lib/work-dates";
 import { formatDuration } from "@/lib/work-time";
 import { entryAccess } from "@/lib/work-ui";

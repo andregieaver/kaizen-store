@@ -25,7 +25,7 @@ import {
   reorderTasksAction,
   setTaskEstimateAction,
   setTaskStatusAction,
-} from "@/app/admin/(gated)/(owner)/account/work/s/[store]/actions";
+} from "@/app/admin/(gated)/(owner)/account/income/s/[store]/actions";
 import { formatDuration } from "@/lib/work-time";
 import { liveMinutes } from "@/lib/work-timer-ui";
 import { NO_PROBLEMS, STAGE_STYLES, estimateField, moveId, readEstimate, remainingLabel, stageOf, type FormProblems } from "@/lib/work-ui";

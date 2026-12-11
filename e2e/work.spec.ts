@@ -13,18 +13,18 @@ import { expectSentToSignIn } from "./sign-in";
  */
 
 const WORK_PAGES = [
-  "/admin/account/work",
-  "/admin/account/work/clients",
-  "/admin/account/work/time",
-  "/admin/account/work/invoices",
-  "/admin/account/work/reports",
-  "/admin/account/work/settings",
-  "/admin/account/work/s/demo",
-  "/admin/account/work/s/demo/clients",
-  "/admin/account/work/s/demo/invoices",
-  "/admin/account/work/s/demo/time",
-  "/admin/account/work/s/demo/reports",
-  "/admin/account/work/s/demo/settings",
+  "/admin/account/income",
+  "/admin/account/income/clients",
+  "/admin/account/income/time",
+  "/admin/account/income/invoices",
+  "/admin/account/income/reports",
+  "/admin/account/income/settings",
+  "/admin/account/income/s/demo",
+  "/admin/account/income/s/demo/clients",
+  "/admin/account/income/s/demo/invoices",
+  "/admin/account/income/s/demo/time",
+  "/admin/account/income/s/demo/reports",
+  "/admin/account/income/s/demo/settings",
   "/admin/demo/settings/features",
 ];
 
@@ -40,6 +40,18 @@ test("the Work pages are closed to visitors without a session", async ({ page, r
     expect(html, path).not.toContain("text-2xl font-semibold");
     expect(html, path).not.toContain("Unbilled time");
     expect(html, path).not.toContain("Coming in the next step");
+  }
+});
+
+test("Work's old addresses forward for good to the same page under Income (D952)", async ({ request }) => {
+  for (const [from, to] of [
+    ["/admin/account/work", "/admin/account/income"],
+    ["/admin/account/work/s/demo/invoices?show=overdue", "/admin/account/income/s/demo/invoices?show=overdue"],
+  ]) {
+    const response = await request.get(from, { maxRedirects: 0 });
+    expect(response.status(), from).toBe(308);
+    const location = new URL(response.headers().location ?? "", "http://x");
+    expect(`${location.pathname}${location.search}`, from).toBe(to);
   }
 });
 

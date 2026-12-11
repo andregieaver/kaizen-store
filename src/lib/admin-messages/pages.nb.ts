@@ -1,39 +1,39 @@
 /** Each admin page's Norwegian title and the Norwegian words people use for it (D312 A2), by `${area}:${id}` as ADMIN_PAGES_BY_ID keys them. Hand-written; legal, tax, payment and privacy words from the glossary (src/lib/i18n-glossary.ts). */
 export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   // The store
-  "store:overview": { title: "Hjem", keywords: ["hjem", "oversikt", "dashbord", "start", "sjekkliste", "forside"] },
+  "store:overview": { title: "Hjem", keywords: ["hjem", "oversikt", "dashbord", "sjekkliste", "forside"] },
   "store:setup": { title: "Oppsett", keywords: ["oppsett", "veiviser", "kom i gang", "lansering", "åpne butikken"] },
   "store:setup.step": { title: "Steg i oppsettet", keywords: ["oppsett", "steg", "veiviser", "kom i gang"] },
-  "store:dream-factory": { title: "Dream Factory", keywords: ["dream factory", "bygg butikken", "ki-butikk", "fra en beskrivelse", "automatisk oppsett", "lansering"] },
-  "store:assistant": { title: "KI-assistent", keywords: ["ki-assistent", "assistent", "chat", "minne", "kunstig intelligens"] },
-  "store:assistant.autopilot": { title: "Autopilot", keywords: ["autopilot", "planer", "beslutninger", "godkjenninger", "selvstendighet"] },
+  "store:dream-factory": { title: "Dream Factory", keywords: ["bygg butikken", "ki-butikk", "fra en beskrivelse", "automatisk oppsett", "lansering"] },
+  "store:assistant": { title: "KI-assistent", keywords: ["ki-assistent", "assistent", "minne", "kunstig intelligens"] },
+  "store:assistant.autopilot": { title: "Autopilot", keywords: ["planer", "beslutninger", "godkjenninger", "selvstendighet"] },
 
   // Orders
   "store:orders": {
     title: "Bestillinger",
-    keywords: ["bestillinger", "ordre", "ordrer", "salg", "søk i bestillinger", "til sending", "arkiv", "lagrede visninger"],
+    keywords: ["bestillinger", "ordre", "salg", "søk i bestillinger", "til sending", "arkiv", "lagrede visninger"],
   },
   "store:order": {
     title: "Bestilling",
     keywords: ["bestilling", "ordre", "tilbakebetaling", "sporing", "sende", "kansellere", "pakke", "henting"],
   },
-  "store:order.edit": { title: "Endre bestilling", keywords: ["endre bestilling", "endre ordre", "legg til vare", "fjern vare", "bytt vare"] },
+  "store:order.edit": { title: "Endre bestilling", keywords: ["endre bestilling", "legg til vare", "fjern vare", "bytt vare"] },
   "store:orders.export": {
     title: "Eksporter bestillinger",
-    keywords: ["eksporter bestillinger", "eksporter ordre", "regnskap", "regnskapsfører", "excel", "last ned"],
+    keywords: ["eksporter bestillinger", "regnskap", "regnskapsfører", "last ned"],
   },
   "store:orders.history-import": {
     title: "Importer bestillingshistorikk",
-    keywords: ["importer bestillinger", "bestillingshistorikk", "ordrehistorikk", "shopify", "flytt bestillinger"],
+    keywords: ["importer bestillinger", "bestillingshistorikk", "flytt bestillinger"],
   },
   "store:orders.history-import.job": { title: "Import av bestillingshistorikk", keywords: ["bestillingshistorikk", "importjobb"] },
   "store:order.packing-slip": { title: "Pakkseddel", keywords: ["pakkseddel", "skriv ut", "pakke", "gavekvittering"] },
   "store:orders.packing-slips": { title: "Pakksedler", keywords: ["pakksedler", "pakkseddel", "skriv ut flere", "plukk"] },
-  "store:orders.pick-list": { title: "Plukkliste", keywords: ["plukkliste", "plukking", "plukk", "lager"] },
-  "store:orders.labels": { title: "Etiketter", keywords: ["etiketter", "fraktetiketter", "skriv ut etiketter", "book etiketter", "bring", "helthjem", "porterbuddy", "instabox", "dhl paket", "postnord", "nshift"] },
+  "store:orders.pick-list": { title: "Plukkliste", keywords: ["plukking", "plukk", "lager"] },
+  "store:orders.labels": { title: "Etiketter", keywords: ["fraktetiketter", "skriv ut etiketter"] },
   "store:orders.drafts": {
     title: "Utkast til bestillinger",
-    keywords: ["utkast", "utkast til bestilling", "tilbud", "manuell ordre", "telefonordre", "betalingslenke", "opprett bestilling"],
+    keywords: ["utkast til bestilling", "tilbud", "manuell ordre", "telefonordre", "betalingslenke", "opprett bestilling"],
   },
   "store:orders.draft.new": { title: "Nytt utkast til bestilling", keywords: ["nytt utkast", "opprett bestilling", "manuell ordre", "utkast"] },
   "store:orders.draft": {
@@ -46,38 +46,38 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:order.dispute": {
     title: "Svar på tilbakeføringen",
-    keywords: ["tilbakeføring", "chargeback", "bevis", "bank", "svindelkrav", "dispute"],
+    keywords: ["bevis", "svindelkrav"],
   },
   "store:returns": {
     title: "Returer",
-    keywords: ["returer", "retur", "angrerett", "angrefrist", "sende tilbake", "returforespørsel", "tilbakebetaling"],
+    keywords: ["returer", "retur", "angrefrist", "sende tilbake", "returforespørsel", "tilbakebetaling"],
   },
   "store:return": { title: "Retur", keywords: ["retur", "angrerett", "tilbakebetaling", "kontroll", "tilbake på lager", "verdiforringelse"] },
   "store:invoices": {
     title: "Fakturaer",
-    keywords: ["fakturaer", "faktura", "kreditnota", "salgsdokument", "kvittering", "regnskapsfører", "fakturanummer"],
+    keywords: ["fakturaer", "salgsdokument", "kvittering", "regnskapsfører", "fakturanummer"],
   },
   "store:subscriptions": { title: "Abonnementer", keywords: ["abonnementer", "abonnement", "gjentakende betaling", "fornyelser"] },
   "store:subscription": { title: "Abonnement", keywords: ["abonnement", "fornyelse", "pause", "hopp over", "avslutt abonnement"] },
 
   // Products
-  "store:products": { title: "Produkter", keywords: ["produkter", "produkt", "varer", "vare", "katalog", "lager", "enhetspris"] },
+  "store:products": { title: "Produkter", keywords: ["produkter", "produkt", "varer", "vare", "katalog", "lager"] },
   "store:product.new": { title: "Nytt produkt", keywords: ["nytt produkt", "ny vare", "legg til produkt", "opprett produkt"] },
-  "store:product": { title: "Produkt", keywords: ["produkt", "vare", "pris", "lager", "variant", "rediger produkt", "enhetspris"] },
+  "store:product": { title: "Produkt", keywords: ["produkt", "vare", "pris", "lager", "rediger produkt"] },
   "store:product.categories": {
     title: "Produktkategorier og stikkord",
     keywords: ["produktkategorier", "kategorier", "stikkord", "kolleksjoner", "enhetspris"],
   },
   "store:products.export": {
     title: "Eksporter produkter",
-    keywords: ["eksporter produkter", "last ned produkter", "regneark", "excel", "sikkerhetskopi", "produktfil"],
+    keywords: ["last ned produkter", "regneark", "sikkerhetskopi", "produktfil"],
   },
-  "store:products.claims": { title: "Miljøpåstander", keywords: ["miljøpåstander", "grønnvasking", "miljøvennlig", "bærekraftig", "klimanøytral"] },
-  "store:products.listing": { title: "Vist sammen", keywords: ["samlet visning", "produktgruppe", "farger", "fargeprikker", "vis sammen"] },
-  "store:products.passport": { title: "Produktpass", keywords: ["produktpass", "digitalt produktpass", "qr-kode", "materialer", "reparasjon"] },
+  "store:products.claims": { title: "Miljøpåstander", keywords: ["klimanøytral"] },
+  "store:products.listing": { title: "Vist sammen", keywords: ["produktgruppe", "farger", "fargeprikker", "vis sammen"] },
+  "store:products.passport": { title: "Produktpass", keywords: ["digitalt produktpass", "qr-kode", "materialer", "reparasjon"] },
   "store:products.import": {
     title: "Importer produkter",
-    keywords: ["importer produkter", "last opp produkter", "shopify", "flytte butikken", "produktfil"],
+    keywords: ["last opp produkter", "flytte butikken", "produktfil"],
   },
   "store:products.import.job": {
     title: "Produktimport",
@@ -85,46 +85,46 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:products.bulk": {
     title: "Rediger produkter i rutenett",
-    keywords: ["rediger flere produkter", "masseredigering", "prisendring", "prosent", "salg", "angre", "regneark", "rutenett"],
+    keywords: ["masseredigering", "prisendring", "prosent", "salg", "angre", "regneark", "rutenett"],
   },
   "store:inventory": {
     title: "Lager",
-    keywords: ["lager", "lagerbeholdning", "lagernivå", "tilgjengelig", "restordre", "lite på lager", "telling", "juster lager"],
+    keywords: ["lagernivå", "tilgjengelig", "lite på lager", "telling", "juster lager"],
   },
-  "store:gift-cards": { title: "Gavekort", keywords: ["gavekort", "tilgodelapp", "saldo", "utstede gavekort", "utløpsdato", "verdikort"] },
+  "store:gift-cards": { title: "Gavekort", keywords: ["tilgodelapp", "saldo", "utstede gavekort", "utløpsdato", "verdikort"] },
   "store:gift-cards.new": { title: "Utsted et gavekort", keywords: ["utstede gavekort", "nytt gavekort", "gavekort", "beløp"] },
   "store:gift-card": { title: "Gavekort", keywords: ["gavekort", "saldo", "utløpsdato", "historikk"] },
   "store:reviews": {
     title: "Omtaler",
-    keywords: ["omtaler", "anmeldelser", "produktomtaler", "vurderinger", "stjerner", "moderering", "verifisert kjøp", "svar på omtale"],
+    keywords: ["produktomtaler", "vurderinger", "stjerner", "moderering", "verifisert kjøp", "svar på omtale"],
   },
   "store:reviews.import": {
     title: "Importer omtaler",
-    keywords: ["importer omtaler", "eksporter omtaler", "omtaler csv", "judge.me", "shopify-omtaler", "trustpilot"],
+    keywords: ["eksporter omtaler"],
   },
   "store:inventory.history": {
     title: "Lagerhistorikk",
-    keywords: ["lagerhistorikk", "lagerbevegelser", "justeringer", "hvem endret lageret", "historikk"],
+    keywords: ["lagerbevegelser", "justeringer", "hvem endret lageret", "historikk"],
   },
   "store:inventory.locations": {
     title: "Lagersteder",
-    keywords: ["lagersteder", "lager", "lokasjon", "varelager", "ruting", "deaktiver lagersted"],
+    keywords: ["lagersteder", "varelager", "ruting", "deaktiver lagersted"],
   },
   "store:inventory.transfers": {
     title: "Lageroverføringer",
-    keywords: ["overføring", "lageroverføring", "flytt lager", "mellom lagersteder", "send overføring"],
+    keywords: ["lageroverføring", "mellom lagersteder", "send overføring"],
   },
   "store:inventory.transfer": { title: "Lageroverføring", keywords: ["overføring", "tell inn", "motta overføring"] },
   "store:inventory.purchase_orders": {
     title: "Innkjøpsordrer",
-    keywords: ["innkjøpsordre", "leverandør", "varemottak", "bestilling", "kostpris", "påfyll"],
+    keywords: ["bestilling", "kostpris", "påfyll"],
   },
   "store:inventory.purchase_order": { title: "Innkjøpsordre", keywords: ["innkjøpsordre", "tell inn", "varemottak", "levering fra leverandør"] },
-  "store:inventory.suppliers": { title: "Leverandører", keywords: ["direktelevering", "dropshipping", "leverandør", "sender for meg", "utenfor eu"] },
+  "store:inventory.suppliers": { title: "Leverandører", keywords: ["sender for meg", "utenfor eu"] },
   "store:inventory.supplier": { title: "Leverandør", keywords: ["direktelevering", "leverandørens produkter", "merk som direktelevert", "sendetid"] },
-  "store:inventory.import": { title: "Importer lager", keywords: ["importer lager", "lagertelling", "varetelling", "telling"] },
+  "store:inventory.import": { title: "Importer lager", keywords: ["lagertelling", "varetelling", "telling"] },
   "store:inventory.import.job": { title: "Lagerimport", keywords: ["lagerimport", "prøvekjøring", "konflikt", "importresultat", "avbryt import"] },
-  "store:inventory.export": { title: "Eksporter lager", keywords: ["eksporter lager", "lagerfil", "last ned lager", "telleliste"] },
+  "store:inventory.export": { title: "Eksporter lager", keywords: ["lagerfil", "last ned lager", "telleliste"] },
   "store:product-layouts": { title: "Produktoppsett", keywords: ["produktoppsett", "produktside", "design av produktside"] },
   "store:product-layout.new": { title: "Nytt produktoppsett", keywords: ["nytt produktoppsett", "produktside", "oppsett"] },
   "store:product-layout": { title: "Produktoppsett", keywords: ["produktoppsett", "sidebygger", "produktside"] },
@@ -149,15 +149,15 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:page.new": { title: "Ny side", keywords: ["ny side", "opprett side", "sidebygger"] },
   "store:page": { title: "Side", keywords: ["side", "sidebygger", "rediger side", "publiser"] },
   "store:page.preview": { title: "Forhåndsvisning av side", keywords: ["forhåndsvisning", "side", "utkast"] },
-  "store:page.ai": { title: "Lag en side med KI", keywords: ["lag side med ki", "generer side", "ki-side", "studio"] },
+  "store:page.ai": { title: "Lag en side med KI", keywords: ["lag side med ki", "generer side", "ki-side"] },
   "store:page.categories": { title: "Sidekategorier og stikkord", keywords: ["sidekategorier", "kategorier", "stikkord"] },
   "store:articles": { title: "Blogg", keywords: ["blogg", "innlegg", "artikler", "nyheter"] },
   "store:article.new": { title: "Ny artikkel", keywords: ["ny artikkel", "nytt innlegg", "blogg"] },
   "store:article": { title: "Artikkel", keywords: ["artikkel", "innlegg", "blogg", "skriv"] },
   "store:article.preview": { title: "Forhåndsvisning av artikkel", keywords: ["forhåndsvisning", "artikkel", "innlegg", "utkast"] },
   "store:article.categories": { title: "Bloggkategorier og stikkord", keywords: ["bloggkategorier", "kategorier", "stikkord", "blogg"] },
-  "store:blogs": { title: "Blogger", keywords: ["blogger", "flere blogger", "nyheter", "feed", "atom", "kommentarer"] },
-  "store:blog.authors": { title: "Forfattere", keywords: ["forfattere", "skribenter", "byline", "om forfatteren"] },
+  "store:blogs": { title: "Blogger", keywords: ["blogger", "flere blogger", "nyheter", "kommentarer"] },
+  "store:blog.authors": { title: "Forfattere", keywords: ["forfattere", "skribenter", "om forfatteren"] },
   "store:blog.comments": { title: "Bloggkommentarer", keywords: ["kommentarer", "moderering", "søppelpost", "godkjenn kommentarer"] },
   "store:content": { title: "Innhold", keywords: ["innholdstyper", "oppføringer", "eget innhold", "ansatte", "spørsmål og svar", "steder"] },
   "store:content.new": { title: "Ny innholdstype", keywords: ["ny innholdstype", "innholdstype", "felter"] },
@@ -184,50 +184,56 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
 
   // Work, at the owner's level
   "account:work": {
-    title: "Arbeid",
-    keywords: ["arbeid", "timer", "kunder", "konsulent", "utestående", "ikke fakturert", "frilans", "oversikt"],
+    title: "Inntekter",
+    keywords: ["inntekter", "arbeid", "timer", "kunder", "konsulent", "utestående", "ikke fakturert", "frilans", "oversikt"],
   },
   "account:work.clients": {
-    title: "Kunder i Arbeid",
+    title: "Kunder",
     keywords: ["kunder", "klienter", "oppdragsgivere", "oppdrag", "fakturaadresse", "konsulent"],
   },
-  "account:work.time": { title: "Timer", keywords: ["timer", "timeføring", "tidtaker", "timeliste", "føre timer"] },
+  "account:work.time": { title: "Timer", keywords: ["timeføring", "tidtaker", "timeliste", "føre timer"] },
   "account:work.invoices": {
-    title: "Fakturaer i Arbeid",
+    title: "Fakturaer",
     keywords: ["fakturaer", "faktura", "kreditnota", "betaling", "forfalt", "timer", "konsulent"],
   },
-  "account:work.reports": { title: "Rapporter i Arbeid", keywords: ["rapporter", "rapport", "eksport", "timer", "periode"] },
+  "account:work.reports": { title: "Inntektsrapporter", keywords: ["rapporter", "rapport", "eksport", "timer", "periode"] },
   "account:work.settings": {
-    title: "Innstillinger for Arbeid",
-    keywords: ["innstillinger", "arbeid", "slå på arbeid", "fakturainnstillinger", "moduler"],
+    title: "Innstillinger",
+    keywords: ["innstillinger", "inntekter", "arbeid", "slå på inntekter", "fakturainnstillinger", "moduler"],
   },
-  "account:work.store": { title: "Butikkens arbeid", keywords: ["arbeid", "timer", "utestående", "ikke fakturert", "oversikt"] },
+  "account:work.store": { title: "Butikkens inntekter", keywords: ["inntekter", "arbeid", "timer", "utestående", "ikke fakturert", "oversikt"] },
   "account:work.store.clients": {
-    title: "Butikkens kunder i Arbeid",
+    title: "Butikkens kunder i Inntekter",
     keywords: ["kunder", "klienter", "oppdragsgivere", "oppdrag", "fakturaadresse"],
   },
   "account:work.client": {
-    title: "Kunde i Arbeid",
+    title: "Kunde i Inntekter",
     keywords: ["kunde", "klient", "fakturaadresse", "mva-behandling", "timepris", "oppdrag", "arkiver"],
   },
   "account:work.assignment": {
     title: "Oppdrag",
-    keywords: ["oppdrag", "oppgave", "estimat", "tidtaker", "føre timer", "timer", "fastpris"],
+    keywords: ["oppdrag", "oppgave", "estimat", "tidtaker", "føre timer", "fastpris"],
   },
   "account:work.store.invoices": {
     title: "Butikkens fakturaer",
     keywords: ["fakturaer", "faktura", "kreditnota", "betaling", "forfalt", "timer"],
   },
   "account:work.invoice": {
-    title: "Faktura i Arbeid",
+    title: "Kundefaktura",
     keywords: ["faktura", "utkast", "utstede", "kreditnota", "betaling", "fakturalinjer", "forfalt"],
   },
-  "account:work.store.time": { title: "Butikkens timer", keywords: ["timer", "timeføring", "tidtaker", "timeliste", "føre timer"] },
-  "account:work.store.reports": { title: "Butikkens rapporter i Arbeid", keywords: ["rapporter", "rapport", "eksport", "timer", "periode"] },
+  "account:work.store.time": { title: "Butikkens timer", keywords: ["timeføring", "tidtaker", "timeliste", "føre timer"] },
+  "account:work.store.reports": { title: "Butikkens inntektsrapporter", keywords: ["rapporter", "rapport", "eksport", "timer", "periode"] },
   "account:work.store.settings": {
-    title: "Butikkens innstillinger for Arbeid",
-    keywords: ["fakturainnstillinger", "bankkonto", "iban", "fakturanummer", "nummerering", "betalingsfrist"],
+    title: "Butikkens innstillinger for Inntekter",
+    keywords: ["fakturainnstillinger", "bankkonto", "fakturanummer", "nummerering", "betalingsfrist"],
   },
+  "account:expenses": { title: "Utgifter", keywords: ["kostnader", "forbruk"] },
+  "account:expenses.store": { title: "Butikkens utgifter", keywords: ["utgifter", "forbruk", "prognose", "budsjett", "kostnader", "oversikt"] },
+  "account:expenses.sort": { title: "Å sortere", keywords: ["sortere", "kategorisere", "betalinger i banken", "usortert", "regler"] },
+  "account:expenses.list": { title: "Utgiftsliste", keywords: ["legg til utgift", "kontant", "kvittering", "utgiftskategori"] },
+  "account:expenses.budget": { title: "Utgiftsbudsjett", keywords: ["månedsbudsjett", "årsbudsjett"] },
+  "account:expenses.regular": { title: "Faste utgifter", keywords: ["abonnementer", "faste kostnader", "husleie", "gjentakende"] },
 
   // Bookings and hosts
   "store:bookings": { title: "Kalender", keywords: ["kalender", "timebestillinger", "avtaler", "timeplan", "booking", "uteblitt"] },
@@ -243,12 +249,12 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:hosts": { title: "Verter", keywords: ["verter", "utleiere", "provisjon", "annonser", "utleie"] },
   "store:host": { title: "Vert", keywords: ["vert", "utleier", "utbetalinger", "provisjon", "annonser"] },
-  "store:hosts.dac7": { title: "DAC7-rapport", keywords: ["dac7", "skatt", "rapport", "verter", "inntekt"] },
+  "store:hosts.dac7": { title: "DAC7-rapport", keywords: ["skatt", "rapport", "verter", "inntekt"] },
 
   // Campaigns, tests and loyalty
   "store:campaigns": {
     title: "Automatiske rabatter",
-    keywords: ["automatiske rabatter", "kampanjer", "kampanje", "tilbud", "salg", "gratis gave", "rabatt", "black friday"],
+    keywords: ["automatiske rabatter", "kampanjer", "kampanje", "tilbud", "salg", "gratis gave", "rabatt"],
   },
   "store:recommendations": {
     title: "Anbefalinger",
@@ -256,7 +262,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:experiments": {
     title: "A/B-tester",
-    keywords: ["a/b-test", "ab-test", "splittest", "eksperiment", "test en side", "konvertering", "vinner", "versjon"],
+    keywords: ["splittest", "eksperiment", "test en side", "konvertering", "vinner", "versjon"],
   },
   "store:experiment.new": { title: "Ny A/B-test", keywords: ["ny a/b-test", "opprett test", "a/b-test", "eksperiment"] },
   "store:experiment": { title: "A/B-test", keywords: ["a/b-test", "test", "versjoner", "start test", "resultater"] },
@@ -267,7 +273,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:campaign": { title: "Automatisk rabatt", keywords: ["automatisk rabatt", "kampanje", "tilbud", "rabatt"] },
   "store:bonus": {
     title: "Bonuspoeng",
-    keywords: ["bonus", "bonusprogram", "lojalitet", "poeng", "belønning", "faste kunder", "kundeklubb", "opptjening"],
+    keywords: ["bonusprogram", "lojalitet", "poeng", "belønning", "faste kunder", "kundeklubb", "opptjening"],
   },
   "store:creators": {
     title: "Skapere",
@@ -280,15 +286,15 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
 
   // Customers
   "store:customers": { title: "Kunder", keywords: ["kunder", "kunde", "kjøpere", "kundeliste", "personer"] },
-  "store:customers.export": { title: "Eksporter kunder", keywords: ["eksporter kunder", "kundeliste", "last ned kunder", "excel"] },
-  "store:customers.new": { title: "Legg til en kunde", keywords: ["ny kunde", "legg til kunde", "opprett kunde", "kundekonto"] },
-  "store:customers.import": { title: "Importer kunder", keywords: ["importer kunder", "shopify", "last opp kunder", "flytt kunder"] },
+  "store:customers.export": { title: "Eksporter kunder", keywords: ["kundeliste", "last ned kunder"] },
+  "store:customers.new": { title: "Legg til en kunde", keywords: ["opprett kunde", "kundekonto"] },
+  "store:customers.import": { title: "Importer kunder", keywords: ["last opp kunder", "flytt kunder"] },
   "store:customers.import.job": { title: "Kundeimport", keywords: ["kundeimport", "importjobb"] },
-  "store:customer.merge": { title: "Slå sammen kunder", keywords: ["slå sammen kunder", "duplikat", "samme kunde to ganger"] },
+  "store:customer.merge": { title: "Slå sammen kunder", keywords: ["samme kunde to ganger"] },
   "store:customer": { title: "Kunde", keywords: ["kunde", "kundens bestillinger", "kundegruppe", "bonus"] },
   "store:privacy": {
     title: "Personvernforespørsler",
-    keywords: ["personvern", "personvernforespørsler", "rett til innsyn", "rett til sletting", "slett kunde", "anonymisere", "personopplysninger", "gdpr"],
+    keywords: ["personvernforespørsler", "rett til innsyn", "rett til sletting", "slett kunde", "anonymisere", "personopplysninger"],
   },
   "store:privacy.new": {
     title: "Registrer en personvernforespørsel",
@@ -300,7 +306,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:customer.erase": {
     title: "Slett personopplysninger",
-    keywords: ["slett personopplysninger", "slett kunde", "anonymisere", "rett til sletting", "bli glemt", "personvern", "gdpr"],
+    keywords: ["slett personopplysninger", "anonymisere", "rett til sletting", "bli glemt"],
   },
   "store:customer-groups": {
     title: "Kundegrupper",
@@ -319,13 +325,13 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:b2b-company": { title: "Bedrift", keywords: ["bedrift", "bedriftskonto", "ansatte", "invitasjoner"] },
   "store:deals": {
     title: "Avtaler",
-    keywords: ["avtaler", "salgsløp", "pipeline", "salgsmuligheter", "leads", "tavle", "prognose"],
+    keywords: ["avtaler", "salgsløp", "salgsmuligheter", "tavle", "prognose"],
   },
   "store:prospects": {
     title: "Finn bedrifter",
-    keywords: ["finn bedrifter", "prospektering", "potensielle kunder", "enhetsregisteret", "brreg", "ideell kunde", "ikke kontakt", "oppsøkende salg"],
+    keywords: ["finn bedrifter", "prospektering", "potensielle kunder", "ideell kunde", "ikke kontakt", "oppsøkende salg"],
   },
-  "store:leads": { title: "Leads", keywords: ["leads", "potensielle kunder", "henvendelser", "forespørsler", "følge opp", "interessenter"] },
+  "store:leads": { title: "Leads", keywords: ["potensielle kunder", "henvendelser", "forespørsler", "følge opp", "interessenter"] },
   "store:deal.new": { title: "Ny avtale", keywords: ["ny avtale", "legg til avtale", "salgsmulighet"] },
   "store:deal": { title: "Avtale", keywords: ["avtale", "koble bestilling", "tilbud", "oppdrag", "historikk"] },
   "store:deals.contracts": { title: "Kontrakter", keywords: ["kontrakter", "signerte kontrakter", "avslått kontrakt", "versjoner"] },
@@ -333,7 +339,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:deals.contract_template": { title: "Kontraktmal", keywords: ["kontraktmal", "påminnelser"] },
   "store:deal.contract": { title: "Kontrakt", keywords: ["kontrakt", "signering", "signere", "avtaletekst"] },
   "store:deals.pipelines": { title: "Salgsløp", keywords: ["salgsløp", "trinn", "sannsynlighet", "salgsprosess"] },
-  "store:projects": { title: "Prosjekter", keywords: ["prosjektstyring", "lansering", "kampanje", "tavle", "kanban"] },
+  "store:projects": { title: "Prosjekter", keywords: ["prosjektstyring", "lansering", "kampanje", "tavle"] },
   "store:project": { title: "Prosjekt", keywords: ["sjekkliste", "tavle", "fase", "oppgave"] },
   "store:project.settings": { title: "Tilpass prosjekt", keywords: ["prosjekt", "faser", "status", "fremdrift", "frist"] },
   "store:projects.statuses": { title: "Statuser", keywords: ["statuser", "faser", "arbeidsflyt", "kolonner", "tavlekolonner"] },
@@ -344,29 +350,29 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     title: "Abonnementskasser",
     keywords: ["abonnementskasse", "fast bestilling", "ukentlig levering", "matkasse", "leveringsdager"],
   },
-  "store:segments": { title: "Segmenter", keywords: ["segmenter", "segment", "målgruppe", "kundeliste", "gjenvinning"] },
+  "store:segments": { title: "Segmenter", keywords: ["segmenter", "kundeliste", "gjenvinning"] },
   "store:broadcasts": {
     title: "Nyhetsbrev",
-    keywords: ["utsendelser", "nyhetsbrev", "e-postkampanje", "e-postmarkedsføring", "send e-post til kunder"],
+    keywords: ["utsendelser", "e-postkampanje", "e-postmarkedsføring", "send e-post til kunder"],
   },
-  "store:text-messages": { title: "SMS", keywords: ["tekstmelding", "sms-markedsføring", "sms-kampanje", "46elks", "mobilmarkedsføring"] },
+  "store:text-messages": { title: "SMS", keywords: ["sms-markedsføring", "sms-kampanje", "mobilmarkedsføring"] },
   "store:email-automations": {
     title: "Automatiske e-poster",
-    keywords: ["automatisering", "velkomst-e-post", "velkomstmail", "gjenvinning", "tilbake på lager", "gi meg beskjed", "flyt"],
+    keywords: ["automatisering", "velkomst-e-post", "gjenvinning", "tilbake på lager", "gi meg beskjed", "flyt"],
   },
   "store:ads": {
     title: "Annonser og konverteringer",
-    keywords: ["konverteringer", "conversions api", "meta-piksel", "facebook-piksel", "tiktok", "pinterest", "sporing på serveren", "annonsesporing"],
+    keywords: ["konverteringer", "meta-piksel", "facebook-piksel", "sporing på serveren", "annonsesporing"],
   },
   "store:social": {
     title: "Innlegg i sosiale medier",
-    keywords: ["sosiale medier", "instagram-innlegg", "facebook-innlegg", "pinterest-pin", "tiktok-tekst", "linkedin-innlegg", "bildetekst", "emneknagger", "innhold"],
+    keywords: ["instagram-innlegg", "facebook-innlegg", "tiktok-tekst", "linkedin-innlegg", "bildetekst", "emneknagger", "innhold"],
   },
   "store:feeds": {
     title: "Produktfeeder",
-    keywords: ["produktfeed", "google shopping", "merchant center", "meta-katalog", "facebook-butikk", "instagram shopping", "tiktok-katalog", "pinterest-katalog", "xml-feed", "csv-feed"],
+    keywords: ["produktfeed", "meta-katalog", "facebook-butikk", "tiktok-katalog", "pinterest-katalog"],
   },
-  "store:flows": { title: "Forløp", keywords: ["forløp", "sekvens", "serie", "velkomstserie", "e-postserie"] },
+  "store:flows": { title: "Forløp", keywords: ["sekvens", "serie", "velkomstserie", "e-postserie"] },
   "store:flow": { title: "Forløp", keywords: ["forløp", "fortelling", "test"] },
   "store:email-automation": { title: "E-postautomatisering", keywords: ["e-postautomatisering", "automatisering", "test-e-post"] },
   "store:email-follow-up": { title: "Andre eller tredje e-post", keywords: ["andre e-post", "tredje e-post", "neste e-post", "oppfølging"] },
@@ -379,7 +385,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:segment.rfm": { title: "Kunder av en type", keywords: ["kundetype", "lojale", "i faresonen", "tapte", "kundeliste"] },
   "store:subscribers": {
     title: "Abonnenter",
-    keywords: ["abonnenter", "nyhetsbrev", "e-postliste", "samtykke", "dobbel bekreftelse", "avmelding", "meld av"],
+    keywords: ["e-postliste", "samtykke", "dobbel bekreftelse", "avmelding", "meld av"],
   },
   "store:subscriber": { title: "Abonnent", keywords: ["abonnent", "samtykke", "historikk", "meld av"] },
   "store:cart-reminders": {
@@ -392,32 +398,32 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   // Shipping, returns and orders' settings
   "store:shipping": {
     title: "Frakt",
-    keywords: ["frakt", "fraktpris", "levering", "fast fraktpris", "gratis frakt", "standardvekt", "leveringskostnader"],
+    keywords: ["levering", "fast fraktpris", "gratis frakt", "standardvekt", "leveringskostnader"],
   },
   "store:shipping.methods": {
     title: "Fraktmetoder",
-    keywords: ["fraktmetoder", "fraktmetode", "fraktpriser", "ekspress", "standardfrakt"],
+    keywords: ["fraktmetoder", "fraktpriser", "ekspress", "standardfrakt"],
   },
   "store:shipping.method": {
     title: "Fraktmetode",
-    keywords: ["fraktmetode", "vektbasert frakt", "prisbasert frakt", "pristabell", "trinn"],
+    keywords: ["fraktmetode", "prisbasert frakt", "pristabell", "trinn"],
   },
   "store:shipping.zones": {
     title: "Fraktsoner",
-    keywords: ["fraktsoner", "sone", "soner", "postnummer", "postnumre", "avsidesliggende områder"],
+    keywords: ["fraktsoner", "sone", "postnumre", "avsidesliggende områder"],
   },
-  "store:shipping.profiles": { title: "Fraktprofiler", keywords: ["fraktprofiler", "fraktklasse", "store varer", "skjøre varer"] },
+  "store:shipping.profiles": { title: "Fraktprofiler", keywords: ["fraktprofiler", "store varer", "skjøre varer"] },
   "store:shipping.pickup": {
     title: "Henting",
-    keywords: ["henting", "hent i butikk", "hente i butikk", "klikk og hent", "hentested", "utleveringssted"],
+    keywords: ["henting", "hentested", "utleveringssted"],
   },
   "store:shipping.local": {
     title: "Lokal levering",
-    keywords: ["lokal levering", "hjemlevering", "egen levering", "leveringsradius", "levering i nærområdet"],
+    keywords: ["egen levering", "leveringsradius", "levering i nærområdet"],
   },
   "store:returns.settings": {
     title: "Innstillinger for retur",
-    keywords: ["returinnstillinger", "angrerett", "angrefrist", "returadresse", "returfrakt", "retningslinjer for retur"],
+    keywords: ["returinnstillinger", "angrefrist", "returadresse", "returfrakt", "retningslinjer for retur"],
   },
   "store:products.settings": {
     title: "Innstillinger for produkter",
@@ -429,7 +435,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:notifications": {
     title: "Varsler",
-    keywords: ["varsler", "varsel", "e-post til kunder", "ordrebekreftelse", "sendebekreftelse", "e-postmal", "slå av e-post"],
+    keywords: ["varsel", "e-post til kunder", "ordrebekreftelse", "sendebekreftelse", "e-postmal"],
   },
   "store:notifications.edit": {
     title: "Rediger en kunde-e-post",
@@ -450,27 +456,27 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   // Tax, invoicing and payments
   "store:tax": {
     title: "Avgift",
-    keywords: ["merverdiavgift", "avgift", "organisasjonsnummer", "omvendt avgiftsplikt", "ioss", "vies"],
+    keywords: ["merverdiavgift", "avgift", "organisasjonsnummer", "omvendt avgiftsplikt"],
   },
   "store:invoices.settings": {
     title: "Fakturering",
-    keywords: ["fakturering", "faktura", "fakturanummer", "nummerering", "serie", "prefiks", "kreditnota", "bankopplysninger"],
+    keywords: ["fakturering", "fakturanummer", "nummerering", "serie", "prefiks", "kreditnota", "bankopplysninger"],
   },
   "store:producer-responsibility": {
     title: "Produsentansvar",
-    keywords: ["produsentansvar", "emballasje", "ee-avfall", "batterier", "returordning", "returselskap", "registreringsnummer", "gjenvinning", "selges ikke"],
+    keywords: ["ee-avfall", "batterier", "returselskap", "registreringsnummer", "gjenvinning", "selges ikke"],
   },
   "store:private-mode": {
     title: "Privat modus",
-    keywords: ["privat modus", "passord", "passordside", "åpner snart", "før lansering", "skjul butikken", "landingsside"],
+    keywords: ["passordside", "før lansering", "landingsside"],
   },
   "store:customs": {
     title: "Toll og importmva.",
-    keywords: ["toll", "tollavgift", "importmva", "hs-kode", "tolltariff", "voec", "eksport"],
+    keywords: ["importmva", "hs-kode", "tolltariff", "eksport"],
   },
   "store:payments": {
     title: "Betalinger",
-    keywords: ["betalinger", "betaling", "stripe", "kort", "gå live", "utbetalinger", "betalingsleverandør", "betalingsmetoder"],
+    keywords: ["betalinger", "betaling", "kort", "utbetalinger", "betalingsleverandør", "betalingsmetoder"],
   },
 
   // Analytics
@@ -480,29 +486,29 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:analytics.finance": {
     title: "Økonomi",
-    keywords: ["økonomi", "fortjeneste", "margin", "varekost", "gebyrer", "nettosalg", "dekningsbidrag"],
+    keywords: ["økonomi", "fortjeneste", "varekost", "gebyrer", "nettosalg", "dekningsbidrag"],
   },
   "store:analytics.payouts": {
     title: "Utbetalinger",
-    keywords: ["utbetalinger", "utbetaling", "oppgjør", "bank", "overføring", "avstemming", "gebyrer", "saldo"],
+    keywords: ["utbetalinger", "utbetaling", "oppgjør", "overføring", "avstemming", "gebyrer", "saldo"],
   },
   "store:analytics.payout": { title: "En utbetaling", keywords: ["utbetaling", "oppgjør", "posteringer", "gebyr", "tilbakeføring"] },
   "store:analytics.tax": {
     title: "Merverdiavgift",
-    keywords: ["mva-rapport", "merverdiavgift", "ioss", "mva-melding", "sats", "regnskapsfører", "avstemming"],
+    keywords: ["mva-rapport", "merverdiavgift", "mva-melding", "sats", "regnskapsfører", "avstemming"],
   },
   "store:analytics.customers": {
     title: "Kundeanalyse",
     keywords: ["kundeanalyse", "livstidsverdi", "lojalitet", "kohort", "gjenkjøp", "frafall"],
   },
-  "store:analytics.products": { title: "Produktanalyse", keywords: ["produktanalyse", "bestselgere", "toppprodukter", "margin", "pareto"] },
+  "store:analytics.products": { title: "Produktanalyse", keywords: ["produktanalyse", "bestselgere", "toppprodukter"] },
   "store:analytics.inventory": {
     title: "Lageranalyse",
     keywords: ["lageranalyse", "lager", "utsolgt", "omløpshastighet", "ukurans", "bestille på nytt"],
   },
   "store:analytics.marketing": {
     title: "Markedsføringsanalyse",
-    keywords: ["markedsføringsanalyse", "kanaler", "annonser", "kampanje", "annonsekostnad", "roas", "rabatter", "rabattkoder"],
+    keywords: ["markedsføringsanalyse", "kanaler", "annonser", "kampanje", "annonsekostnad", "rabatter", "rabattkoder"],
   },
   "store:analytics.sales": { title: "Salg", keywords: ["salgsanalyse", "salgsprognose", "salgsløp", "vinnerrate", "konvertering", "avtaler"] },
   "store:analytics.subscriptions": {
@@ -524,7 +530,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:analytics.speed": {
     title: "Hastighet",
-    keywords: ["hastighet", "fart", "ytelse", "sidehastighet", "core web vitals", "treg", "lastetid"],
+    keywords: ["hastighet", "fart", "ytelse", "sidehastighet", "treg", "lastetid"],
   },
   "store:analytics.heatmaps": {
     title: "Varmekart",
@@ -532,11 +538,11 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:analytics.markets": {
     title: "Markeder",
-    keywords: ["markeder", "land", "markedssjekk", "konkurrentanalyse", "swot", "gapanalyse", "posisjonering", "hvor selge", "konvertering per land", "søkt uten treff"],
+    keywords: ["markeder", "land", "markedssjekk", "konkurrentanalyse", "gapanalyse", "posisjonering", "hvor selge", "konvertering per land", "søkt uten treff"],
   },
   "store:analytics.companies": {
     title: "Besøkende bedrifter",
-    keywords: ["bedrifter", "bedriftsbesøk", "hvilke bedrifter besøkte", "b2b-besøkende", "besøksidentifisering", "leadfeeder", "leads"],
+    keywords: ["bedrifter", "bedriftsbesøk", "hvilke bedrifter besøkte", "b2b-besøkende", "besøksidentifisering"],
   },
   "store:analytics.recordings": {
     title: "Opptak",
@@ -564,15 +570,15 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:localization": {
     title: "Språk og valutaer",
-    keywords: ["språk", "valuta", "valutaer", "valutakurs", "flerspråklig", "euro"],
+    keywords: ["språk", "valuta", "valutaer", "valutakurs", "flerspråklig"],
   },
   "store:translate": { title: "Oversett butikken", keywords: ["oversett", "oversettelse", "språk", "flerspråklig", "produkter"] },
   "store:search": { title: "Søk", keywords: ["søk på nettstedet", "søkeord", "søk uten treff"] },
-  "store:chat": { title: "Chatassistent", keywords: ["chatassistent", "kundechat", "chatbot", "kunnskapsbase", "chat"] },
+  "store:chat": { title: "Chatassistent", keywords: ["chatassistent", "kundechat", "kunnskapsbase"] },
   "store:chat.questions": { title: "Spørsmål assistenten ikke kunne svare på", keywords: ["ubesvarte spørsmål", "spørsmål", "kunnskapsbase", "chatassistent", "svar"] },
   "store:support": {
     title: "Innboks",
-    keywords: ["kundestøtte", "innboks", "livechat", "kundeservice", "samtaler", "henvendelser", "support"],
+    keywords: ["kundestøtte", "innboks", "livechat", "kundeservice", "samtaler", "henvendelser"],
   },
   "store:support.requests": {
     title: "Forespørsler",
@@ -583,25 +589,25 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     keywords: ["kundestøtterapport", "svartid", "første svar", "kundetilfredshet", "overleveringsrate", "tapte chatter"],
   },
   "store:support.replies": { title: "Lagrede svar", keywords: ["lagrede svar", "ferdige svar", "maler", "snarveier", "kundestøtte"] },
-  "store:support.widgets": { title: "Chat på nettsider", keywords: ["chat-widget", "chat på nettsiden", "bygg inn chat", "chat på wordpress", "chat-tagg"] },
-  "store:support.widget": { title: "Chat-widget", keywords: ["chat-widget", "utseende", "chat-farge", "chat-tagg"] },
+  "store:support.widgets": { title: "Chat på nettsider", keywords: ["chat på nettsiden", "bygg inn chat", "chat-tagg"] },
+  "store:support.widget": { title: "Chat-widget", keywords: ["utseende", "chat-farge", "chat-tagg"] },
   "store:support.settings": {
     title: "Innstillinger for kundestøtte",
     keywords: ["kundestøtte", "støttemodus", "livechat", "åpningstider", "oppfølging på e-post", "samtalelogger", "overlevering"],
   },
-  "store:seo": { title: "SEO og synlighet", keywords: ["google", "metabeskrivelse", "søkemotorer", "synlighet", "deling"] },
-  "store:forms": { title: "Skjemaer", keywords: ["skjema", "skjemaer", "kontaktskjema", "nyhetsbrev", "påmelding", "svar", "innsendinger", "tilbudsforespørsel"] },
+  "store:seo": { title: "SEO og synlighet", keywords: ["metabeskrivelse", "søkemotorer", "synlighet", "deling"] },
+  "store:forms": { title: "Skjemaer", keywords: ["skjemaer", "nyhetsbrev", "påmelding", "svar", "innsendinger", "tilbudsforespørsel"] },
   "store:forms.form": { title: "Et skjema", keywords: ["skjema", "spørsmål", "svar", "mottakere"] },
   "store:forms.responses": { title: "Skjemasvar", keywords: ["skjemasvar", "svar", "innsendinger", "eksport"] },
   "store:forms.new": { title: "Nytt skjema", keywords: ["nytt skjema", "kontaktskjema", "nyhetsbrev"] },
   "store:menus": { title: "Menyer", keywords: ["menyer", "meny", "navigasjon", "lenker"] },
   "store:redirects": {
     title: "Omdirigeringer",
-    keywords: ["omdirigeringer", "omdiriger", "brutt lenke", "flyttet side", "gammel adresse"],
+    keywords: ["omdirigeringer", "brutt lenke", "flyttet side", "gammel adresse"],
   },
   "store:redirects.import": {
     title: "Importer omdirigeringer",
-    keywords: ["importer omdirigeringer", "last opp omdirigeringer", "shopify", "flytte butikken"],
+    keywords: ["last opp omdirigeringer", "flytte butikken"],
   },
   "store:redirects.import.job": {
     title: "Import av omdirigeringer",
@@ -609,23 +615,23 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:redirects.export": {
     title: "Eksporter omdirigeringer",
-    keywords: ["eksporter omdirigeringer", "last ned omdirigeringer", "sikkerhetskopi"],
+    keywords: ["last ned omdirigeringer", "sikkerhetskopi"],
   },
   "store:redirects.404s": {
     title: "Sider som ikke ble funnet",
-    keywords: ["side ikke funnet", "brutte lenker", "manglende sider", "døde lenker", "404-rapport"],
+    keywords: ["brutte lenker", "manglende sider", "døde lenker", "404-rapport"],
   },
   "store:settings.moving": {
     title: "Flytt inn",
-    keywords: ["shopify", "flytte", "flytt inn", "koble til shopify", "bytte plattform", "importere butikk"],
+    keywords: ["bytte plattform", "importere butikk"],
   },
   "store:redirects.old-shop": {
     title: "Lenkene til den gamle nettbutikken",
-    keywords: ["gammel butikk", "flytte", "flytte fra shopify", "shopify", "gamle lenker", "nettstedskart"],
+    keywords: ["gamle lenker", "nettstedskart"],
   },
   "store:navigation": {
     title: "Topptekst og bunntekst",
-    keywords: ["topptekst", "bunntekst", "logo", "favikon", "nettstedsikon", "header", "footer"],
+    keywords: ["topptekst", "bunntekst", "favikon", "nettstedsikon", "header", "footer"],
   },
   "store:headers": { title: "Topptekster", keywords: ["topptekster", "topptekst", "header", "sidebygger"] },
   "store:header.new": { title: "Ny topptekst", keywords: ["ny topptekst", "topptekst", "header"] },
@@ -635,7 +641,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:footer.new": { title: "Ny bunntekst", keywords: ["ny bunntekst", "bunntekst", "footer"] },
   "store:footer": { title: "Bunntekst", keywords: ["bunntekst", "footer", "sidebygger"] },
   "store:footer.preview": { title: "Forhåndsvisning av bunntekst", keywords: ["forhåndsvisning", "bunntekst", "footer"] },
-  "store:design": { title: "Design", keywords: ["design", "tema", "farger", "skrifttyper", "utseende", "fonter"] },
+  "store:design": { title: "Design", keywords: ["tema", "farger", "skrifttyper", "utseende", "fonter"] },
   "store:design.theme": {
     title: "Tilpass tema",
     keywords: ["tilpass tema", "forhåndsvis tema", "prøv et tema", "hva endres", "installert tema"],
@@ -657,32 +663,32 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "store:company.place.new": { title: "Nytt sted", keywords: ["nytt sted", "butikk", "hentested", "legg til sted"] },
   "store:company.place": { title: "Sted", keywords: ["sted", "butikk", "hentested"] },
-  "store:integrations": { title: "Integrasjoner", keywords: ["integrasjoner", "zapier", "make", "slack", "webhooks", "fraktselskaper"] },
-  "store:integrations.endpoints": { title: "Dine egne endepunkter", keywords: ["webhooks", "endepunkter", "signerte hendelser", "hmac", "utviklere"] },
+  "store:integrations": { title: "Integrasjoner", keywords: ["integrasjoner", "fraktselskaper"] },
+  "store:integrations.endpoints": { title: "Dine egne endepunkter", keywords: ["endepunkter", "signerte hendelser", "utviklere"] },
   "store:integration": { title: "Integrasjon", keywords: ["integrasjon", "koble til", "hendelser", "test"] },
   "store:integrations.shipping": {
     title: "Fraktselskap",
-    keywords: ["fraktselskap", "posten", "bring", "postnord", "porterbuddy", "helthjem", "instabox", "dhl paket", "nshift", "unifaun", "etiketter", "sporing"],
+    keywords: ["fraktselskap", "etiketter", "sporing"],
   },
-  "store:integrations.instagram": { title: "Instagram", keywords: ["instagram", "instagram-feed", "emneknagg", "sosiale medier", "bilder fra instagram"] },
+  "store:integrations.instagram": { title: "Instagram", keywords: ["emneknagg", "sosiale medier", "bilder fra instagram"] },
   "store:integrations.google-reviews": { title: "Google-omtaler", keywords: ["google-omtaler", "google", "omtaler", "anmeldelser", "vurdering"] },
-  "store:integrations.canva": { title: "Canva", keywords: ["canva", "design", "rediger i canva", "hent fra canva", "bannere", "grafikk"] },
-  "store:integrations.tripletex": { title: "Tripletex", keywords: ["tripletex", "regnskap", "bokføring", "bilag", "regnskapsfører", "faktura", "kreditnota"] },
-  "store:books": { title: "Regnskap", keywords: ["regnskap", "hovedbok", "saldobalanse", "bilag", "bokføring", "resultat", "lås periode", "regnskapsfører"] },
-  "store:books.vat": { title: "Mva-melding", keywords: ["mva-melding", "merverdiavgift", "termin", "skatteetaten", "altinn", "mva å betale", "regnskapsfører"] },
-  "store:integrations.ebay": { title: "eBay", keywords: ["ebay", "markedsplass", "salgskanal", "selg på ebay"] },
-  "store:integrations.fiken": { title: "Fiken", keywords: ["fiken", "regnskap", "bokføring", "annet salg", "bilag", "regnskapsfører", "faktura", "kreditnota"] },
+  "store:integrations.canva": { title: "Canva", keywords: ["rediger i canva", "hent fra canva", "bannere", "grafikk"] },
+  "store:integrations.tripletex": { title: "Tripletex", keywords: ["regnskapsfører", "faktura", "kreditnota"] },
+  "store:books": { title: "Regnskap", keywords: ["bokføring", "resultat", "lås periode", "regnskapsfører"] },
+  "store:books.vat": { title: "Mva-melding", keywords: ["mva å betale", "regnskapsfører"] },
+  "store:integrations.ebay": { title: "eBay", keywords: ["selg på ebay"] },
+  "store:integrations.fiken": { title: "Fiken", keywords: ["regnskapsfører", "faktura", "kreditnota"] },
   "store:integrations.inriver": { title: "inRiver", keywords: ["produktinformasjon"] },
   "store:staging": { title: "Klargjøring", keywords: ["klargjøring", "lansering", "publiser samlet", "sammenlign", "versjoner", "forhåndsvisning"] },
   "store:checkout-rules": { title: "Regler i kassen", keywords: ["kasse", "regler", "skjul frakt", "betalingsmåter", "spørsmål", "egne felt", "bestillingsnotat"] },
   "store:prices": {
     title: "Priser og antall",
-    keywords: ["priser", "desimaler", "prisformat", "ord før prisen", "ord etter prisen", "antall", "pluss minus", "antallvelger"],
+    keywords: ["priser", "desimaler", "prisformat", "ord før prisen", "ord etter prisen", "pluss minus", "antallvelger"],
   },
   "store:automatic": { title: "Automatisk", keywords: ["automatisk", "automatisering", "av seg selv", "betalt bestilling", "oversikt", "arbeidsflyter", "varsler"] },
   "store:workflows": { title: "Arbeidsflyter", keywords: ["arbeidsflyt", "automatisering", "flyt", "utløser", "tidsplan", "regler"] },
   "store:api": { title: "Apper og API", keywords: ["nøkler", "utviklere", "lager", "regnskap", "integrasjon"] },
-  "store:ai": { title: "KI", keywords: ["kunstig intelligens", "modell", "leverandør", "openai"] },
+  "store:ai": { title: "KI", keywords: ["kunstig intelligens", "modell", "leverandør"] },
   "store:features": {
     title: "Funksjoner",
     keywords: ["funksjoner", "moduler", "nettbutikk", "timebestilling", "abonnementskasser", "selge til bedrifter"],
@@ -691,7 +697,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     title: "Informasjonskapsler og sporing",
     keywords: ["informasjonskapsler", "cookies", "sporing", "samtykke", "piksel", "samtykkebanner"],
   },
-  "store:billing": { title: "Abonnement og faktura", keywords: ["plan", "fakturering", "abonnement", "faktura", "gebyr", "pris"] },
+  "store:billing": { title: "Abonnement og faktura", keywords: ["fakturering", "abonnement", "faktura", "gebyr", "pris"] },
   "store:staff": {
     title: "Team",
     keywords: ["medarbeidere", "team", "brukere", "ansatte", "roller", "inviter", "totrinnsbekreftelse", "tilganger"],
@@ -700,11 +706,11 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:activity": { title: "Endringslogg", keywords: ["endringslogg", "aktivitetslogg", "revisjonslogg", "historikk", "hvem gjorde", "endringer", "logg"] },
   "store:legal": {
     title: "Juridiske sider",
-    keywords: ["juridiske sider", "salgsbetingelser", "vilkår", "personvernerklæring", "personvern", "opplysninger om virksomheten", "angrerett"],
+    keywords: ["juridiske sider", "salgsbetingelser", "personvernerklæring", "opplysninger om virksomheten", "angrerett"],
   },
   "store:accessibility": {
     title: "Universell utforming",
-    keywords: ["tilgjengelighet", "universell utforming", "tilgjengelighetserklæring", "wcag", "kontrast", "skjermleser"],
+    keywords: ["universell utforming", "tilgjengelighetserklæring", "kontrast", "skjermleser"],
   },
 
   // The owner's level
@@ -717,18 +723,18 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "account:stores.copy.progress": { title: "Kopiering av butikk", keywords: ["kopiering", "fremdrift", "dupliser", "kopi"] },
   "account:account.billing": {
     title: "Abonnement og faktura",
-    keywords: ["plan", "abonnement", "faktura", "fakturering", "fornyes", "gebyr", "kostnad"],
+    keywords: ["abonnement", "faktura", "fakturering", "fornyes", "gebyr", "kostnad"],
   },
   "account:account.extensions": {
     title: "Utvidelser",
-    keywords: ["utvidelser", "tillegg", "prøveperiode", "abonner", "a/b-testing", "kundestøtte", "e-postautomatisering", "work", "avtaler"],
+    keywords: ["utvidelser", "tillegg", "prøveperiode", "abonner", "kundestøtte", "e-postautomatisering", "avtaler"],
   },
   "account:account.add": {
     title: "Legg til på kontoen",
     keywords: ["legg til", "åpne en butikk", "nettbutikk", "ny butikk", "prøv", "prøveperiode", "utvidelse", "tillegg"],
   },
-  "account:account.delete": { title: "Slett kontoen din", keywords: ["slett konto", "slette konto", "personvern", "fjern opplysningene mine"] },
-  "account:account.email": { title: "Endre e-postadressen din", keywords: ["e-post", "endre e-post", "ny e-postadresse", "e-postadresse"] },
+  "account:account.delete": { title: "Slett kontoen din", keywords: ["slette konto", "personvern", "fjern opplysningene mine"] },
+  "account:account.email": { title: "Endre e-postadressen din", keywords: ["ny e-postadresse", "e-postadresse"] },
   "account:account.appearance": { title: "Utseende", keywords: ["utseende", "farger", "tema", "fargeskjema", "mørk"] },
   "account:account.domains": {
     title: "Domenene dine",
@@ -748,7 +754,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "account:account.usage": {
     title: "KI-bruk",
-    keywords: ["ki-bruk", "tokens", "kostnad", "forbruk", "forespørsler", "modell", "leverandør"],
+    keywords: ["ki-bruk", "kostnad", "forbruk", "forespørsler", "modell", "leverandør"],
   },
   "account:account.limits": {
     title: "Bruk og grenser",
@@ -760,21 +766,21 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "account:account.wordpress": {
     title: "WordPress",
-    keywords: ["wordpress", "utvidelse", "programtillegg", "plugin", "kortkode", "bygg inn", "koble til", "woocommerce"],
+    keywords: ["utvidelse", "programtillegg", "kortkode", "bygg inn", "koble til"],
   },
   "account:account.connected": {
     title: "Tilkoblede apper og assistenter",
-    keywords: ["tilkoblede apper", "ai-assistent", "claude", "chatgpt", "oauth", "koble fra", "tilbakekall", "tilgang", "integrasjoner"],
+    keywords: ["tilkoblede apper", "ai-assistent", "koble fra", "tilbakekall", "tilgang", "integrasjoner"],
   },
   "account:account.developer": {
     title: "Utvikler",
-    keywords: ["utvikler", "apper", "oauth", "klient-id", "klienthemmelighet", "admin-api", "integrasjon", "partner"],
+    keywords: ["utvikler", "apper", "klient-id", "klienthemmelighet", "integrasjon"],
   },
   "account:account.developer.new": { title: "Ny app", keywords: ["registrer app", "klienthemmelighet"] },
   "account:account.developer.app": { title: "En app", keywords: ["appinnstillinger", "forny hemmelighet", "omdirigerings-uri", "tilganger", "hendelsesadresse"] },
   "account:account.wordpress.connect": {
     title: "Koble til et WordPress-nettsted",
-    keywords: ["koble til wordpress", "godkjenn", "autoriser", "wordpress"],
+    keywords: ["koble til wordpress", "godkjenn", "autoriser"],
   },
   "account:account.themes": {
     title: "Dine temaer",
@@ -788,7 +794,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "account:account.support": { title: "Kundestøtte", keywords: ["kundestøtte", "innboks", "livechat", "kundeservice", "samtaler"] },
   "account:account.kaizen_support": {
     title: "Kundestøtte fra Kaizena Flow",
-    keywords: ["hjelp", "kontakt kaizena flow", "kundestøtte", "feil", "problem", "spør kaizena flow"],
+    keywords: ["hjelp", "kontakt kaizena flow", "kundestøtte", "feil", "spør kaizena flow"],
   },
   "account:account": {
     title: "Din konto",
@@ -798,7 +804,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   // The platform
   "platform:website": { title: "Nettsted", keywords: ["nettsted", "nettside", "sider", "innhold"] },
   "platform:settings": { title: "Innstillinger", keywords: ["innstillinger", "konfigurasjon", "oppsett"] },
-  "platform:overview": { title: "Hjem", keywords: ["hjem", "oversikt", "dashbord", "trenger oppmerksomhet", "status"] },
+  "platform:overview": { title: "Hjem", keywords: ["hjem", "oversikt", "dashbord", "trenger oppmerksomhet"] },
   "platform:support": {
     title: "Innboks",
     keywords: ["kundestøtte", "innboks", "livechat", "kundeservice", "samtaler", "henvendelser"],
@@ -812,8 +818,8 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     keywords: ["butikkenes kundestøtte", "kundestøtte per butikk", "totaler", "kundestøtte"],
   },
   "platform:support.replies": { title: "Lagrede svar", keywords: ["lagrede svar", "ferdige svar", "maler", "snarveier"] },
-  "platform:support.widgets": { title: "Chat på nettsider", keywords: ["chat-widget", "chat på nettsiden", "bygg inn chat"] },
-  "platform:support.widget": { title: "Chat-widget", keywords: ["chat-widget", "utseende"] },
+  "platform:support.widgets": { title: "Chat på nettsider", keywords: ["chat på nettsiden", "bygg inn chat"] },
+  "platform:support.widget": { title: "Chat-widget", keywords: ["utseende"] },
   "platform:support.settings": {
     title: "Innstillinger for kundestøtte",
     keywords: ["kundestøtte", "støttemodus", "livechat", "åpningstider", "oppfølging på e-post"],
@@ -856,7 +862,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "platform:theme.css": { title: "Temaets CSS", keywords: ["egen css", "stilark", "tema"] },
   "platform:theme.demo-store": {
     title: "Demobutikk",
-    keywords: ["demobutikk", "butikkmal", "innholdspakke", "demoinnhold", "se den live", "publiser utseendet"],
+    keywords: ["demobutikk", "butikkmal", "innholdspakke", "demoinnhold", "publiser utseendet"],
   },
   "platform:theme.demo-store.new": { title: "Ny demobutikk", keywords: ["ny demobutikk", "demobutikk", "live butikk", "utstilling"] },
   "platform:store": { title: "Butikk", keywords: ["butikk", "plan", "gebyr", "rabatt", "bruk tema"] },
@@ -868,7 +874,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   },
   "platform:plan-extensions": {
     title: "Utvidelser",
-    keywords: ["utvidelser", "tillegg", "pakker", "a/b-testing", "kundestøtte", "e-postautomatisering", "work", "avtaler", "priser"],
+    keywords: ["utvidelser", "tillegg", "pakker", "kundestøtte", "e-postautomatisering", "avtaler", "priser"],
   },
   "platform:plan-accounts": {
     title: "Kontoer",
@@ -879,10 +885,10 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     keywords: ["månedlige inntekter", "frafall", "inntekter", "trakt", "konvertering", "prøveperioder", "salg", "utbetalinger", "regnskap"],
   },
   "platform:plan-payout": { title: "Utbetaling", keywords: ["utbetaling", "stripe", "gebyrer", "salg", "avstemming"] },
-  "platform:team": { title: "Team", keywords: ["plattformteam", "plattformadministratorer", "ansatte", "operatører", "legg til administrator", "fjern administrator", "team"] },
+  "platform:team": { title: "Team", keywords: ["plattformteam", "plattformadministratorer", "ansatte", "operatører", "legg til administrator", "fjern administrator"] },
   "platform:discounts": { title: "Rabatter", keywords: ["rabatter", "rabattkoder", "rabattkode", "kupong"] },
   "platform:discount": { title: "Rabatt", keywords: ["rabatt", "rabattkode", "kupong"] },
-  "platform:plan-reminders": { title: "Påminnelser", keywords: ["påminnelser", "forlatt kasse", "plan", "e-post"] },
+  "platform:plan-reminders": { title: "Påminnelser", keywords: ["påminnelser", "forlatt kasse", "e-post"] },
   "platform:plan-reminder.new": { title: "Ny påminnelse om plan", keywords: ["ny påminnelse", "påminnelse", "plan"] },
   "platform:plan-reminder": { title: "Påminnelse om plan", keywords: ["påminnelse", "plan", "e-post"] },
   "platform:referrals": {
@@ -924,7 +930,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "platform:forms.new": { title: "Nytt skjema", keywords: ["nytt skjema", "kontaktskjema", "nyhetsbrev"] },
   "platform:navigation": { title: "Topptekst og bunntekst", keywords: ["topptekst", "bunntekst", "logo", "ikon", "menyer"] },
   "platform:fonts": { title: "Skrifttyper", keywords: ["skrifttyper", "fonter", "skrift", "typografi"] },
-  "platform:site_themes": { title: "Design", keywords: ["design", "tema", "utseende", "bytt tema", "nettstedets utseende"] },
+  "platform:site_themes": { title: "Design", keywords: ["tema", "utseende", "bytt tema", "nettstedets utseende"] },
   "platform:site_themes.theme": {
     title: "Tilpass tema",
     keywords: ["tilpass tema", "forhåndsvis tema", "prøv et tema", "hva endres", "nettstedets tema"],
@@ -936,56 +942,56 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "platform:ai": { title: "KI", keywords: ["kunstig intelligens", "modell", "leverandør"] },
   "platform:plan-limits": { title: "Grenser", keywords: ["grenser", "kvote", "lagring", "båndbredde", "trafikk", "standardgrenser"] },
   "platform:docs.feedback": { title: "Tilbakemeldinger på dokumentasjonen", keywords: ["dokumentasjon", "veiledning", "hjelp", "tilbakemelding", "artikler"] },
-  "platform:docs.guide": { title: "Dokumentasjonsveileder", keywords: ["dokumentasjon", "veileder", "chat", "assistent", "utviklere"] },
+  "platform:docs.guide": { title: "Dokumentasjonsveileder", keywords: ["dokumentasjon", "veileder", "assistent", "utviklere"] },
   "platform:apps": { title: "Appoppføringer", keywords: ["apper", "appkatalog", "oppføring", "gjennomgang", "godkjenn app", "avslå app", "utviklere"] },
-  "platform:oauth": { title: "AI-assistenter og apper", keywords: ["oauth", "klienter", "ai-assistenter", "apper", "bekreft", "blokker", "autorisasjonsserver"] },
+  "platform:oauth": { title: "AI-assistenter og apper", keywords: ["klienter", "ai-assistenter", "apper", "bekreft", "blokker", "autorisasjonsserver"] },
   "platform:reports": { title: "Meldinger om innhold", keywords: ["meldinger om ulovlig innhold", "ulovlig", "melding", "fjerning", "anmeldelse", "misbruk", "forfalskning", "moderering"] },
-  "platform:incidents": { title: "Hendelser", keywords: ["feil", "autopilot"] },
+  "platform:incidents": { title: "Hendelser", keywords: ["feil"] },
   "platform:incident": { title: "Hendelse", keywords: ["feil"] },
   "platform:admin_use": { title: "Bruk av adminen", keywords: ["varmekart"] },
   "platform:projects": { title: "Prosjekter", keywords: ["sjekklister"] },
-  "platform:status": { title: "Statusside", keywords: ["status", "hendelse", "nedetid", "oppetid", "driftsavbrudd", "vedlikehold"] },
+  "platform:status": { title: "Statusside", keywords: ["hendelse", "nedetid", "oppetid", "driftsavbrudd", "vedlikehold"] },
   "platform:challenges": {
     title: "100-dagersutfordringen",
-    keywords: ["utfordring", "100 dager", "autopilot", "resultattavle", "inngrep", "stopp", "forholdstall"],
+    keywords: ["utfordring", "100 dager", "resultattavle", "inngrep", "stopp", "forholdstall"],
   },
   "platform:challenge": { title: "Resultattavle", keywords: ["resultattavle", "dommer", "originalen", "resultatregnskap", "vinner", "forholdstall"] },
   "platform:capacity": {
     title: "Bruk og grenser",
-    keywords: ["bruk", "grenser", "kvote", "lagring", "båndbredde", "trafikk", "kapasitet", "last", "database"],
+    keywords: ["bruk", "grenser", "kvote", "lagring", "båndbredde", "trafikk", "kapasitet", "last"],
   },
   "platform:ai.usage": {
     title: "KI-bruk",
-    keywords: ["ki-bruk", "tokens", "kostnad", "forbruk", "forespørsler", "modell", "leverandør"],
+    keywords: ["ki-bruk", "kostnad", "forbruk", "forespørsler", "modell", "leverandør"],
   },
   "platform:languages": { title: "Språk", keywords: ["språk", "oversett", "flerspråklig", "legg til språk", "verdens språk"] },
   "platform:language": { title: "Oversett et språk", keywords: ["oversett", "oversettelse", "grensesnittekst", "gjennomgang", "språk"] },
-  "platform:domains": { title: "Domener", keywords: ["domene", "domener", "registrar", "kjøp domene", "domenepriser", "fornyelse"] },
-  "platform:ai.dream": { title: "Dream Factory-kjøring", keywords: ["dream factory", "øvelse", "testkjøring", "bygging"] },
+  "platform:domains": { title: "Domener", keywords: ["domene", "domener", "kjøp domene", "domenepriser", "fornyelse"] },
+  "platform:ai.dream": { title: "Dream Factory-kjøring", keywords: ["øvelse", "testkjøring", "bygging"] },
   "platform:ai.prices": { title: "KI-priser", keywords: ["ki-priser", "pris", "kostnad", "dollar", "modell"] },
   "platform:chat": { title: "Chatassistent", keywords: ["chatassistent", "chatbot", "kunnskapsbase", "chat"] },
   "platform:chat.questions": { title: "Spørsmål assistenten ikke kunne svare på", keywords: ["ubesvarte spørsmål", "spørsmål", "kunnskapsbase", "chatassistent", "svar"] },
-  "platform:integrations": { title: "Integrasjoner", keywords: ["integrasjoner", "zapier", "make", "slack", "webhooks", "varsler"] },
+  "platform:integrations": { title: "Integrasjoner", keywords: ["integrasjoner", "varsler"] },
   "platform:workflows": { title: "Arbeidsflyter", keywords: ["arbeidsflyter", "automatisering", "regler", "utløsere"] },
   "platform:integrations.api": { title: "API", keywords: ["nøkler", "utviklere", "integrasjon"] },
-  "platform:integrations.endpoints": { title: "Dine egne endepunkter", keywords: ["webhooks", "endepunkter", "signerte hendelser", "hmac", "utviklere"] },
+  "platform:integrations.endpoints": { title: "Dine egne endepunkter", keywords: ["endepunkter", "signerte hendelser", "utviklere"] },
   "platform:integration": { title: "Integrasjon", keywords: ["integrasjon", "koble til", "hendelser", "test"] },
   "platform:instagram": { title: "Instagram", keywords: ["instagram", "instagram-feed", "emneknagg"] },
   "platform:google-reviews": { title: "Google-omtaler", keywords: ["google-omtaler", "google", "omtaler", "anmeldelser", "attester"] },
-  "platform:experiments": { title: "A/B-tester", keywords: ["a/b-tester", "a/b-test", "eksperiment", "splittest", "test", "sikkerhetsgrense"] },
+  "platform:experiments": { title: "A/B-tester", keywords: ["a/b-tester", "eksperiment", "splittest", "sikkerhetsgrense"] },
   "platform:retention": {
     title: "Lagringstid",
-    keywords: ["oppbevaring", "oppbevaringsplikt", "hvor lenge", "regnskap", "lagringsbegrensning", "anonymisere", "personopplysninger", "gdpr"],
+    keywords: ["oppbevaring", "oppbevaringsplikt", "hvor lenge", "lagringsbegrensning", "anonymisere", "personopplysninger"],
   },
   "platform:processing": {
     title: "Behandlingsprotokoll",
-    keywords: ["behandlingsprotokoll", "artikkel 30", "behandlingsgrunnlag", "formål", "behandlingsansvarlig", "databehandler", "personopplysninger", "gdpr"],
+    keywords: ["artikkel 30", "behandlingsgrunnlag", "formål", "behandlingsansvarlig", "databehandler", "personopplysninger"],
   },
   "platform:vat": {
     title: "Mva-satser",
-    keywords: ["mva-satser", "merverdiavgift", "satser", "redusert sats", "kategori", "mva på frakt", "ioss"],
+    keywords: ["mva-satser", "merverdiavgift", "satser", "redusert sats", "kategori", "mva på frakt"],
   },
-  "platform:duty-rates": { title: "Tollsatser", keywords: ["tollsatser", "toll", "tolltariff", "hs-kode", "grense", "importmva", "bekreft"] },
+  "platform:duty-rates": { title: "Tollsatser", keywords: ["tolltariff", "hs-kode", "grense", "importmva", "bekreft"] },
   "platform:vat.country": { title: "Merverdiavgift per land", keywords: ["merverdiavgift per land", "satser", "land", "historikk"] },
   "platform:search-test": { title: "Søketest", keywords: ["søketest", "eksperiment", "a/b-test"] },
   "platform:activity": {
@@ -993,5 +999,5 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     keywords: ["endringslogg", "aktivitetslogg", "revisjonslogg", "historikk", "hvem gjorde", "totrinnsbekreftelse", "sikkerhetshendelser"],
   },
   "platform:assistant": { title: "KI-assistent", keywords: ["ki-assistent", "assistent", "minne"] },
-  "platform:assistant.autopilot": { title: "Autopilot", keywords: ["autopilot", "planer", "beslutninger"] },
+  "platform:assistant.autopilot": { title: "Autopilot", keywords: ["planer", "beslutninger"] },
 };

@@ -48,7 +48,7 @@ vi.mock("@/server/auth", async () => {
 });
 
 const invoices = await import("./work-invoices");
-const actions = await import("@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-actions");
+const actions = await import("@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-actions");
 const { getStore } = await import("./stores");
 
 /**

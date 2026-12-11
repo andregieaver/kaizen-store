@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { billUnbilledAction } from "@/app/admin/(gated)/(owner)/account/work/s/[store]/invoice-view-actions";
+import { billUnbilledAction } from "@/app/admin/(gated)/(owner)/account/income/s/[store]/invoice-view-actions";
 
 import { Problems, secondaryButton } from "./work-parts";
 import { workBase } from "@/lib/work-paths";

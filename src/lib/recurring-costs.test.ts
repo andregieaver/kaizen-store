@@ -83,6 +83,9 @@ describe("subscriptions known by their charges (D503)", () => {
       ["Old", false, null, null, null, false],
     ]);
     expect(state.monthlyMinor).toBe(220_000 + 21_500 + 1_500);
+    // Ended today (Expenses' End it, D953): still its day, but no next charge is waited for, so it is never late.
+    const endedToday = recurringState([{ ...domain, endedOn: "2026-11-08" }], lines, "2026-11-08").rows[0];
+    expect([endedToday.running, endedToday.nextDay, endedToday.late]).toEqual([true, null, false]);
   });
 
   it("offers charges that come back each month as subscriptions, never a transfer made many times a month", () => {

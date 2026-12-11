@@ -93,7 +93,7 @@ export const oauthNb: OauthMessages = {
   },
   kaizenLife: {
     title: "Kaizen Life",
-    linked: "Koblet sammen siden {when}. Kaizen Life viser det i Work som venter på deg i butikkene dine, som forfalte fakturaer og en tidtaker som går, og åpner Kaizena Flow når du trykker. Den kan bare lese denne oversikten.",
+    linked: "Koblet sammen siden {when}. Kaizen Life viser det i Inntekter som venter på deg i butikkene dine, som forfalte fakturaer og en tidtaker som går, og åpner Kaizena Flow når du trykker. Den kan bare lese denne oversikten.",
     how: {
       email: "Koblet sammen fordi begge kontoene bruker samme e-postadresse.",
       identity: "Koblet sammen da du logget inn på den ene med den andre.",
@@ -101,7 +101,7 @@ export const oauthNb: OauthMessages = {
     },
     open: "Åpne Kaizen Life",
     unlink: "Fjern koblingen",
-    unlinked: "Koblingen er fjernet. Kaizen Life viser ikke lenger Work. De kobles sammen igjen bare hvis du logger inn på den ene med den andre.",
+    unlinked: "Koblingen er fjernet. Kaizen Life viser ikke lenger Inntekter. De kobles sammen igjen bare hvis du logger inn på den ene med den andre.",
     assistants: {
       title: "Assistentene dine sammen",
       off: "La AI-manageren din her og assistenten din i Kaizen Life spørre hverandre for deg. Assistenten i Kaizen Life kan da lese butikkene dine og spørre AI-manageren, og alt den ville endret venter på ditt ja her. AI-manageren kan spørre om dagen, oppgavene og kalenderen din, og legge til en oppgave eller påminnelse der.",

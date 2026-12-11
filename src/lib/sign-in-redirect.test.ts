@@ -37,8 +37,8 @@ describe("where a first step of signing in ends", () => {
 
 describe("the sign-in page for a session that is gone", () => {
   it("keeps the admin page asked for, so the person comes back to it", () => {
-    expect(signInFor("/admin/account/work/s/kaffe/invoices?show=overdue")).toBe(
-      "/admin/sign-in?next=%2Fadmin%2Faccount%2Fwork%2Fs%2Fkaffe%2Finvoices%3Fshow%3Doverdue",
+    expect(signInFor("/admin/account/income/s/kaffe/invoices?show=overdue")).toBe(
+      "/admin/sign-in?next=%2Fadmin%2Faccount%2Fincome%2Fs%2Fkaffe%2Finvoices%3Fshow%3Doverdue",
     );
   });
   it("carries nothing for the front page, the sign-in pages or anything outside the admin", () => {
