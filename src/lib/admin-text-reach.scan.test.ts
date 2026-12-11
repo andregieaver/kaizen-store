@@ -238,9 +238,10 @@ const MEDIAN_BYTES_MAX = 900_000;
  * `findPages()` leaves out) went, which made room for the inRiver page and its row on the Integrations list: 1 543 231 bytes. On 11 December
  * (D953) the Norwegian keywords whose every word a page's English keywords already hold went too (they never change a score), which made
  * room for Expenses' pages: 1 540 471 bytes. On 11 December (D954) a Norwegian keyword whose every word the page's other keywords already
- * hold went as well (100 of them, the same score), which made room for Money in: 1 539 179 bytes.
+ * hold went as well (100 of them, the same score), which made room for Money in: 1 539 179 bytes. Then Income's header, still naming Work,
+ * was written shorter, which made room for the AI manager's Expenses tools: 1 539 164 bytes.
  */
-const LARGEST_MAX = { areas: 23, bytes: 1_539_179 };
+const LARGEST_MAX = { areas: 23, bytes: 1_539_164 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

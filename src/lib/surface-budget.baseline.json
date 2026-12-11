@@ -18,8 +18,8 @@
   },
   "basicLinks": 48,
   "platformLinks": 60,
-  "storeTools": 308,
-  "shopOnlyTools": 275,
+  "storeTools": 311,
+  "shopOnlyTools": 278,
   "managerTools": 28,
   "featureIds": 15,
   "tables": 608,
@@ -1035,6 +1035,18 @@
       "count": "tables",
       "from": 607,
       "to": 608,
+      "decision": "D954"
+    },
+    {
+      "count": "storeTools",
+      "from": 308,
+      "to": 311,
+      "decision": "D954"
+    },
+    {
+      "count": "shopOnlyTools",
+      "from": 275,
+      "to": 278,
       "decision": "D954"
     }
   ]
