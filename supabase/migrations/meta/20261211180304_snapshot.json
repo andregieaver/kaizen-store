@@ -1,6 +1,6 @@
 {
-  "id": "b1d0bb2a-f18a-49f4-b107-e3511b064dd2",
-  "prevId": "b3b7d874-b36f-45c7-b358-0b84756b0450",
+  "id": "3595d2d4-a1d9-4149-b5de-0427cf8d49ba",
+  "prevId": "b1d0bb2a-f18a-49f4-b107-e3511b064dd2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3883,6 +3883,13 @@
           "notNull": true,
           "default": "'{}'"
         },
+        "routes": {
+          "name": "routes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
         "enabled": {
           "name": "enabled",
           "type": "boolean",
@@ -4008,7 +4015,7 @@
         },
         "ai_providers_image_key": {
           "name": "ai_providers_image_key",
-          "value": "(\"commerce\".\"ai_providers\".\"image_provider\" is null) = (\"commerce\".\"ai_providers\".\"image_api_key_encrypted\" is null) and (\"commerce\".\"ai_providers\".\"image_api_key_encrypted\" is null) = (\"commerce\".\"ai_providers\".\"image_api_key_hint\" is null)"
+          "value": "(\"commerce\".\"ai_providers\".\"image_provider\" is not null or \"commerce\".\"ai_providers\".\"image_api_key_encrypted\" is null) and (\"commerce\".\"ai_providers\".\"image_api_key_encrypted\" is null) = (\"commerce\".\"ai_providers\".\"image_api_key_hint\" is null)"
         },
         "ai_providers_image_quality": {
           "name": "ai_providers_image_quality",
@@ -4026,9 +4033,13 @@
           "name": "ai_providers_live_base_url",
           "value": "(\"commerce\".\"ai_providers\".\"live_provider\" is not distinct from 'custom') = (\"commerce\".\"ai_providers\".\"live_base_url\" is not null)"
         },
+        "ai_providers_routes": {
+          "name": "ai_providers_routes",
+          "value": "jsonb_typeof(\"commerce\".\"ai_providers\".\"routes\") = 'object'"
+        },
         "ai_providers_live_key": {
           "name": "ai_providers_live_key",
-          "value": "(\"commerce\".\"ai_providers\".\"live_provider\" is null) = (\"commerce\".\"ai_providers\".\"live_api_key_encrypted\" is null) and (\"commerce\".\"ai_providers\".\"live_api_key_encrypted\" is null) = (\"commerce\".\"ai_providers\".\"live_api_key_hint\" is null)"
+          "value": "(\"commerce\".\"ai_providers\".\"live_provider\" is not null or \"commerce\".\"ai_providers\".\"live_api_key_encrypted\" is null) and (\"commerce\".\"ai_providers\".\"live_api_key_encrypted\" is null) = (\"commerce\".\"ai_providers\".\"live_api_key_hint\" is null)"
         }
       },
       "isRLSEnabled": false

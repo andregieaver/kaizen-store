@@ -239,6 +239,71 @@ export function embeddingSpace(provider: AiProviderId, customUrl: string | null,
   return `${base.replace(/^https:\/\//, "")}|${model}`;
 }
 
+/**
+ * The types of text work that may each have a model, and a provider, of their own (D959): someone waiting in a conversation, work
+ * done with no one watching, and quick reads where speed matters. Which feature does which is `AI_WORK_OF` (`ai-usage.ts`); a type
+ * without its own model uses the text model.
+ */
+export const AI_WORKS = ["conversation", "background", "quick"] as const;
+export type AiWork = (typeof AI_WORKS)[number];
+
+/**
+ * Every part of the settings that may come from a provider other than the main one, each with a key of its own or one shared (D959),
+ * in the form's order: a key pasted in one is used by those after it that need the same provider's.
+ */
+export const AI_KEY_SLOTS = ["search", "voice", "image", "live", ...AI_WORKS] as const;
+export type AiKeySlot = (typeof AI_KEY_SLOTS)[number];
+
+/** A provider and, for `custom`, its address: what a key belongs to. */
+export type AiEndpoint = { provider: AiProviderId; baseUrl: string | null };
+const sameEndpoint = (a: AiEndpoint, b: AiEndpoint) => a.provider === b.provider && (a.baseUrl ?? null) === (b.baseUrl ?? null);
+
+/**
+ * Where a part's key comes from, as the form says it: none (the part uses the main provider, or is off); its own saved key (a new one
+ * may replace it); the main key (the same provider as the main one); the key another part keeps for its provider; the key pasted in a
+ * part above; or one to paste here.
+ */
+export type KeySource =
+  | { kind: "none" }
+  | { kind: "kept"; hint: string }
+  | { kind: "main" }
+  | { kind: "shared"; hint: string }
+  | { kind: "above" }
+  | { kind: "paste" };
+
+/**
+ * Which part asks for a key and which use one already there (D959), so a provider's key is pasted once and changed in one place. A part
+ * keeps its own saved key, or uses the main key on the main provider. Any other part uses the key a part keeps for its provider (the
+ * first, in the form's order), else one saved by a part that has moved to another provider. With neither, the first part on that
+ * provider asks for it and those after it use it. `saveAiSettings()` keeps keys in the same order, and `aiFor()` finds a shared key as
+ * this does, so a new key pasted where the provider's key is kept reaches every part that shares it.
+ */
+export function keySources(
+  main: AiEndpoint,
+  parts: { slot: AiKeySlot; at: AiEndpoint | null; saved: (AiEndpoint & { hint: string }) | null }[],
+): Partial<Record<AiKeySlot, KeySource>> {
+  const out: Partial<Record<AiKeySlot, KeySource>> = {};
+  for (const { slot, at, saved } of parts) {
+    if (!at) out[slot] = { kind: "none" };
+    else if (saved && sameEndpoint(saved, at)) out[slot] = { kind: "kept", hint: saved.hint };
+    else if (sameEndpoint(main, at)) out[slot] = { kind: "main" };
+  }
+  const asked: AiEndpoint[] = [];
+  for (const { slot, at } of parts) {
+    if (!at || out[slot]) continue;
+    const kept = parts.find((p) => p.saved && p.at && sameEndpoint(p.saved, p.at) && sameEndpoint(p.at, at));
+    const left = parts.find((p) => p.saved && sameEndpoint(p.saved, at));
+    const held = kept?.saved ?? left?.saved;
+    if (held) out[slot] = { kind: "shared", hint: held.hint };
+    else if (asked.some((a) => sameEndpoint(a, at))) out[slot] = { kind: "above" };
+    else {
+      asked.push(at);
+      out[slot] = { kind: "paste" };
+    }
+  }
+  return out;
+}
+
 /** A masked key safe to show again: `…a1b2`. */
 export function keyHint(key: string): string {
   return `…${key.trim().slice(-4)}`;
@@ -271,6 +336,20 @@ export function aiFormValues(formData: FormData) {
     liveProvider: String(formData.get("liveProvider") ?? ""),
     liveBaseUrl: String(formData.get("liveBaseUrl") ?? ""),
     liveApiKey: String(formData.get("liveApiKey") ?? ""),
+    // Search by meaning, the voice and each type of text work from a provider of their own (D959).
+    searchProvider: String(formData.get("searchProvider") ?? ""),
+    searchApiKey: String(formData.get("searchApiKey") ?? ""),
+    voiceProvider: String(formData.get("voiceProvider") ?? ""),
+    voiceApiKey: String(formData.get("voiceApiKey") ?? ""),
+    conversationProvider: String(formData.get("conversationProvider") ?? ""),
+    conversationModel: String(formData.get("conversationModel") ?? ""),
+    conversationApiKey: String(formData.get("conversationApiKey") ?? ""),
+    backgroundProvider: String(formData.get("backgroundProvider") ?? ""),
+    backgroundModel: String(formData.get("backgroundModel") ?? ""),
+    backgroundApiKey: String(formData.get("backgroundApiKey") ?? ""),
+    quickProvider: String(formData.get("quickProvider") ?? ""),
+    quickModel: String(formData.get("quickModel") ?? ""),
+    quickApiKey: String(formData.get("quickApiKey") ?? ""),
     minSimilarity: String(formData.get("minSimilarity") ?? DEFAULT_MIN_SIMILARITY),
     embeddingEuOnly: formData.get("embeddingEuOnly") === "on",
     textEuOnly: formData.get("textEuOnly") === "on",

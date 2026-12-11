@@ -4,7 +4,21 @@ import { useId, useState, useTransition } from "react";
 
 import { ActionForm, SubmitButton, type FormState } from "@/components/admin/action-form";
 import { PhoneRow, PhoneRows } from "@/components/admin/phone-row";
-import { AI_PROVIDERS, DEFAULT_MIN_SIMILARITY, IMAGE_QUALITIES, providerInfo, type AiProviderId, type ImageQuality } from "@/lib/ai-provider";
+import { Select } from "@/components/admin/ui/field";
+import {
+  AI_PROVIDERS,
+  AI_WORKS,
+  DEFAULT_MIN_SIMILARITY,
+  IMAGE_QUALITIES,
+  keySources,
+  providerInfo,
+  type AiEndpoint,
+  type AiProviderId,
+  type AiProviderInfo,
+  type AiWork,
+  type ImageQuality,
+  type KeySource,
+} from "@/lib/ai-provider";
 import type { VisionCheck } from "@/lib/ai-vision";
 import { fillWords } from "@/lib/admin-fill";
 
@@ -38,6 +52,13 @@ export type AiFormSettings = {
   textEuOnly: boolean;
   zeroDataRetention: boolean;
   fallbackModels?: string[];
+  /** Search by meaning and the voice from another provider (D959), with their keys' hints; null: the main provider. */
+  searchProvider?: AiProviderId | null;
+  searchApiKeyHint?: string | null;
+  voiceProvider?: AiProviderId | null;
+  voiceApiKeyHint?: string | null;
+  /** Each type of text work's own model, from another provider where one is named (D959). */
+  works?: Partial<Record<AiWork, { provider: AiProviderId | null; model: string; apiKeyHint: string | null }>>;
   enabled: boolean;
 };
 
@@ -45,6 +66,15 @@ const field = "min-h-10 rounded-md border border-line bg-card px-3 font-normal";
 
 /** Where pictures and the live voice may come from: every provider but one that offers only text (Anthropic, D958). */
 const ELSEWHERE = AI_PROVIDERS.filter((p) => !p.onlyText);
+/** Where search and the voice may come from (D959): those, each at its own address (an API of your own is the main provider). */
+const ROUTED = ELSEWHERE.filter((p) => p.id !== "custom");
+/** Where a type of text work may come from (D959): every provider with text models at its own address, Anthropic among them. */
+const TEXT_FROM = AI_PROVIDERS.filter((p) => p.id !== "custom");
+
+/** A saved part's key as `keySources()` reads it: where it goes and its hint. */
+const savedAt = (provider: AiProviderId | null | undefined, baseUrl: string | null | undefined, hint: string | null | undefined) =>
+  provider && hint ? { provider, baseUrl: baseUrl ?? null, hint } : null;
+const endpoint = (provider: AiProviderId | "", baseUrl: string | null = null): AiEndpoint | null => (provider ? { provider, baseUrl } : null);
 
 /**
  * Chooses an AI provider and its models (D73), for Kaizen or for one store:
@@ -75,12 +105,46 @@ export function AiProviderForm({
   // Pictures (D92) may come from another provider, with its own key.
   const [imageProvider, setImageProvider] = useState<AiProviderId | "">(settings?.imageProvider ?? "");
   const imageInfo = providerInfo(imageProvider || provider);
-  const keptImageKey = settings?.imageProvider && settings.imageProvider === imageProvider ? settings.imageApiKeyHint : null;
   // The live voice (D105) likewise.
   const [liveProvider, setLiveProvider] = useState<AiProviderId | "">(settings?.liveProvider ?? "");
   const liveInfo = providerInfo(liveProvider || provider);
-  const keptLiveKey = settings?.liveProvider && settings.liveProvider === liveProvider ? settings.liveApiKeyHint : null;
   const liveSaved = settings && (settings.liveProvider ?? "") === liveProvider;
+  // Search by meaning and the voice (D959) may come from another provider too; each type of text work may have its own model.
+  const [searchProvider, setSearchProvider] = useState<AiProviderId | "">(settings?.searchProvider ?? "");
+  const searchInfo = providerInfo(searchProvider || provider);
+  const searchSaved = settings && (settings.searchProvider ?? "") === searchProvider && (searchProvider || settings.provider === provider) ? settings : null;
+  const [voiceProvider, setVoiceProvider] = useState<AiProviderId | "">(settings?.voiceProvider ?? "");
+  const voiceInfo = providerInfo(voiceProvider || provider);
+  const voiceSaved = settings && (settings.voiceProvider ?? "") === voiceProvider && (voiceProvider || settings.provider === provider) ? settings : null;
+  // A provider chosen for the voice starts from its first models, so taking it from OpenAI is one press.
+  const voiceStart = (saved: string | null | undefined, first: string | undefined) => (voiceSaved ? (saved ?? "") : voiceProvider ? (first ?? "") : "");
+  const [workProviders, setWorkProviders] = useState<Record<AiWork, AiProviderId | "">>(() => ({
+    conversation: settings?.works?.conversation?.provider ?? "",
+    background: settings?.works?.background?.provider ?? "",
+    quick: settings?.works?.quick?.provider ?? "",
+  }));
+  // Which part asks for a key and which use one already there, so a provider's key is pasted once (D959).
+  const sources = keySources({ provider, baseUrl: settings?.baseUrl ?? null }, [
+    { slot: "search", at: endpoint(searchProvider), saved: savedAt(settings?.searchProvider, null, settings?.searchApiKeyHint) },
+    { slot: "voice", at: endpoint(voiceProvider), saved: savedAt(settings?.voiceProvider, null, settings?.voiceApiKeyHint) },
+    {
+      slot: "image",
+      at: endpoint(imageProvider, imageProvider === "custom" ? (settings?.imageBaseUrl ?? "") : null),
+      saved: savedAt(settings?.imageProvider, settings?.imageBaseUrl, settings?.imageApiKeyHint),
+    },
+    {
+      slot: "live",
+      at: endpoint(liveProvider, liveProvider === "custom" ? (settings?.liveBaseUrl ?? "") : null),
+      saved: savedAt(settings?.liveProvider, settings?.liveBaseUrl, settings?.liveApiKeyHint),
+    },
+    ...AI_WORKS.map((work) => ({
+      slot: work,
+      at: endpoint(workProviders[work]),
+      saved: savedAt(settings?.works?.[work]?.provider, null, settings?.works?.[work]?.apiKeyHint),
+    })),
+  ]);
+  const workNames = w.workNames as Record<AiWork, string>;
+  const works = AI_WORKS.flatMap((work) => (settings?.works?.[work] ? [`${workNames[work]}: ${settings.works[work].model}`] : [])).join(" · ");
   // Round 29 (D702): on a phone each part after the provider and key is a row saying what is set; hidden fields still send.
   const p = useAdminText("settingsAi").ai.phone;
   const row = { change: p.change, done: p.done } as const;
@@ -152,27 +216,56 @@ export function AiProviderForm({
         </p>
       </div>
 
+      {/* Claude writes and looks at pictures only (D958): one press takes search and the voice from OpenAI, with one key (D959). */}
+      {info.onlyText && !searchProvider && !voiceProvider && (
+        <div className="flex flex-col gap-2 rounded-panel border border-line p-4 text-sm">
+          <p>{fillWords(w.mix, { provider: info.name })}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchProvider("openai");
+              setVoiceProvider("openai");
+            }}
+            className="min-h-10 w-fit rounded-pill border border-edge px-4 font-medium hover:bg-sunken"
+          >
+            {w.mixButton}
+          </button>
+        </div>
+      )}
+
       <PhoneRows className="max-sm:border max-sm:border-line">
       <PhoneRow title={p.models} sub={models || p.defaults} {...row}>
       <div className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2">
-        {/* Anthropic makes no embedding model (D958): a line says what that means in place of a field that could only be left empty. */}
-        {info.onlyText ? (
-          <div className="flex flex-col gap-1 text-sm font-medium">
-            <span>{w.embedding}</span>
-            <p className="font-normal text-muted">{fillWords(w.noSearchModel, { provider: info.name })}</p>
-          </div>
-        ) : (
-          <ModelField
-            key={`embedding-${provider}`}
-            id={`${id}-embedding`}
-            name="embeddingModel"
-            label={w.embedding}
-            hint={w.embeddingHint}
-            suggestions={info.embeddingModels}
-            defaultValue={saved ? (saved.embeddingModel ?? "") : (info.embeddingModels[0] ?? "")}
+        <div className="flex flex-col gap-3">
+          <FromField
+            id={`${id}-search-provider`}
+            name="searchProvider"
+            label={w.searchFrom}
+            above={fillWords(info.onlyText ? w.noneAbove : w.providerAbove, { provider: info.name })}
+            options={ROUTED}
+            value={searchProvider}
+            onChange={setSearchProvider}
           />
-        )}
+          {/* Anthropic makes no embedding model (D958): a line says what that means in place of a field that could only be left empty. */}
+          {searchInfo.onlyText ? (
+            <div className="flex flex-col gap-1 text-sm font-medium">
+              <span>{w.embedding}</span>
+              <p className="font-normal text-muted">{fillWords(w.noSearchModel, { provider: info.name })}</p>
+            </div>
+          ) : (
+            <ModelField
+              key={`embedding-${searchProvider || provider}`}
+              id={`${id}-embedding`}
+              name="embeddingModel"
+              label={w.embedding}
+              hint={w.embeddingHint}
+              suggestions={searchInfo.embeddingModels}
+              defaultValue={searchSaved ? (searchSaved.embeddingModel ?? "") : (searchInfo.embeddingModels[0] ?? "")}
+            />
+          )}
+          <PartKey id={`${id}-search-key`} name="searchApiKey" source={sources.search} info={searchInfo} />
+        </div>
         <ModelField
           key={`text-${provider}`}
           id={`${id}-text`}
@@ -198,36 +291,46 @@ export function AiProviderForm({
       <PhoneRow title={p.voice} sub={voice || p.voiceOff} {...row}>
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-medium">{w.voice}</legend>
-        <p className="text-sm text-muted">{info.onlyText ? fillWords(w.noVoice, { provider: info.name }) : w.voiceText}</p>
-        <div hidden={info.onlyText} className="grid gap-5 sm:grid-cols-3">
+        <p className="text-sm text-muted">{voiceInfo.onlyText ? fillWords(w.noVoice, { provider: info.name }) : w.voiceText}</p>
+        <FromField
+          id={`${id}-voice-provider`}
+          name="voiceProvider"
+          label={w.voiceFrom}
+          above={fillWords(info.onlyText ? w.noneAbove : w.providerAbove, { provider: info.name })}
+          options={ROUTED}
+          value={voiceProvider}
+          onChange={setVoiceProvider}
+        />
+        <div hidden={voiceInfo.onlyText} className="grid gap-5 sm:grid-cols-3">
           <ModelField
-            key={`transcription-${provider}`}
+            key={`transcription-${voiceProvider || provider}`}
             id={`${id}-transcription`}
             name="transcriptionModel"
             label={w.transcription}
             hint={w.transcriptionHint}
-            suggestions={info.transcriptionModels}
-            defaultValue={saved ? (saved.transcriptionModel ?? "") : ""}
+            suggestions={voiceInfo.transcriptionModels}
+            defaultValue={voiceStart(voiceSaved?.transcriptionModel, voiceInfo.transcriptionModels[0])}
           />
           <ModelField
-            key={`speech-${provider}`}
+            key={`speech-${voiceProvider || provider}`}
             id={`${id}-speech`}
             name="speechModel"
             label={w.speech}
             hint={w.speechHint}
-            suggestions={info.speechModels}
-            defaultValue={saved ? (saved.speechModel ?? "") : ""}
+            suggestions={voiceInfo.speechModels}
+            defaultValue={voiceStart(voiceSaved?.speechModel, voiceInfo.speechModels[0])}
           />
           <ModelField
-            key={`voice-${provider}`}
+            key={`voice-${voiceProvider || provider}`}
             id={`${id}-voice`}
             name="speechVoice"
             label={w.speechVoice}
             hint={w.speechVoiceHint}
-            suggestions={info.voices}
-            defaultValue={saved ? (saved.speechVoice ?? "") : ""}
+            suggestions={voiceInfo.voices}
+            defaultValue={voiceStart(voiceSaved?.speechVoice, voiceInfo.voices[0])}
           />
         </div>
+        <PartKey id={`${id}-voice-key`} name="voiceApiKey" source={sources.voice} info={voiceInfo} />
       </fieldset>
 
       </PhoneRow>
@@ -290,24 +393,7 @@ export function AiProviderForm({
             <p className="font-normal text-muted">{w.picturesAddressHint}</p>
           </div>
         )}
-        {imageProvider && (
-          <div className="flex flex-col gap-1 text-sm font-medium">
-            <label htmlFor={`${id}-image-key`}>{fillWords(keptImageKey ? w.newKeyFor : w.keyFor, { provider: imageInfo.name })}</label>
-            <input
-              id={`${id}-image-key`}
-              name="imageApiKey"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              required={!keptImageKey}
-              className={`${field} font-mono text-sm`}
-            />
-            <p className="font-normal text-muted">
-              {keptImageKey ? fillWords(w.keepKey, { hint: keptImageKey }) : ""}
-              {fillWords(w.keptFor, { provider: imageInfo.name })}
-            </p>
-          </div>
-        )}
+        <PartKey id={`${id}-image-key`} name="imageApiKey" source={sources.image} info={imageInfo} />
         <div className="flex flex-col gap-1 text-sm font-medium">
           <label htmlFor={`${id}-image-quality`}>{w.quality}</label>
           <select id={`${id}-image-quality`} name="imageQuality" defaultValue={settings?.imageQuality ?? ""} className={`${field} w-fit`}>
@@ -382,26 +468,54 @@ export function AiProviderForm({
             <p className="font-normal text-muted">{w.liveAddressHint}</p>
           </div>
         )}
-        {liveProvider && (
-          <div className="flex flex-col gap-1 text-sm font-medium">
-            <label htmlFor={`${id}-live-key`}>{fillWords(keptLiveKey ? w.newKeyFor : w.keyFor, { provider: liveInfo.name })}</label>
-            <input
-              id={`${id}-live-key`}
-              name="liveApiKey"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              required={!keptLiveKey}
-              className={`${field} font-mono text-sm`}
-            />
-            <p className="font-normal text-muted">
-              {keptLiveKey ? fillWords(w.keepKey, { hint: keptLiveKey }) : ""}
-              {fillWords(w.keptFor, { provider: liveInfo.name })}
-            </p>
-          </div>
-        )}
+        <PartKey id={`${id}-live-key`} name="liveApiKey" source={sources.live} info={liveInfo} />
       </fieldset>
 
+      </PhoneRow>
+
+      <PhoneRow title={p.works} sub={works || p.worksSame} {...row}>
+      {/* Lisa's depth (D959): folded until a type of work has a model of its own, so Homer's form stays one text model. */}
+      <details open={Boolean(works)} className="flex flex-col gap-3">
+        <summary className="w-fit cursor-pointer text-sm font-medium">{w.works}</summary>
+        <div className="mt-3 flex flex-col gap-5">
+          <p className="text-sm text-muted">{w.worksText}</p>
+          {AI_WORKS.map((work) => {
+            const from = workProviders[work];
+            const workInfo = providerInfo(from || provider);
+            const savedWork = settings?.works?.[work];
+            const sameSaved = savedWork && (savedWork.provider ?? "") === from ? savedWork : null;
+            return (
+              <fieldset key={work} className="flex flex-col gap-3 rounded-panel border border-line p-4">
+                <legend className="px-1 text-sm font-medium">{workNames[work]}</legend>
+                <p className="text-sm text-muted">{(w.workHints as Record<AiWork, string>)[work]}</p>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <FromField
+                    id={`${id}-${work}-provider`}
+                    name={`${work}Provider`}
+                    label={w.workFrom}
+                    above={fillWords(w.providerAbove, { provider: info.name })}
+                    options={TEXT_FROM}
+                    plain
+                    value={from}
+                    onChange={(next) => setWorkProviders((now) => ({ ...now, [work]: next }))}
+                  />
+                  <ModelField
+                    key={`${work}-${from || provider}`}
+                    id={`${id}-${work}-model`}
+                    name={`${work}Model`}
+                    label={w.workModel}
+                    hint={w.workModelHint}
+                    placeholder={from ? undefined : w.textAbove}
+                    suggestions={workInfo.textModels}
+                    defaultValue={sameSaved ? sameSaved.model : from ? (workInfo.textModels[0] ?? "") : ""}
+                  />
+                </div>
+                <PartKey id={`${id}-${work}-key`} name={`${work}ApiKey`} source={sources[work]} info={workInfo} />
+              </fieldset>
+            );
+          })}
+        </div>
+      </details>
       </PhoneRow>
 
       <PhoneRow title={p.where} sub={where || p.anywhere} {...row}>
@@ -472,6 +586,88 @@ export function AiProviderForm({
   );
 }
 
+/** Where a part comes from (D959): the main provider (`above`) or another, each named with its own key unless `plain`. */
+function FromField({
+  id,
+  name,
+  label,
+  above,
+  options,
+  plain,
+  value,
+  onChange,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  above: string;
+  options: AiProviderInfo[];
+  plain?: boolean;
+  value: AiProviderId | "";
+  onChange: (next: AiProviderId | "") => void;
+}) {
+  const w = useAdminText("settingsAi").ai.form;
+  return (
+    <div className="flex flex-col gap-1 text-sm font-medium">
+      <label htmlFor={id}>{label}</label>
+      <Select id={id} name={name} value={value} onChange={(e) => onChange(e.target.value as AiProviderId | "")}>
+        <option value="">{above}</option>
+        {options.map((p) => (
+          <option key={p.id} value={p.id}>
+            {plain ? p.name : fillWords(w.ownKey, { provider: p.name })}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
+/**
+ * A part's key (D959), as `keySources()` says where it comes from: nothing where the part uses the main provider; a line where it uses
+ * the key above or one saved or pasted for its provider elsewhere, with another key one press away; else a field, its saved key kept
+ * while left empty.
+ */
+function PartKey({ id, name, source, info }: { id: string; name: string; source: KeySource | undefined; info: AiProviderInfo }) {
+  const w = useAdminText("settingsAi").ai.form;
+  if (!source || source.kind === "none") return null;
+  if (source.kind === "main") return <p className="text-sm text-muted">{w.keyMain}</p>;
+  const input = (required: boolean) => (
+    <input id={id} name={name} type="password" autoComplete="off" spellCheck={false} required={required} className={`${field} font-mono text-sm`} />
+  );
+  if (source.kind === "shared" || source.kind === "above") {
+    return (
+      <div className="flex flex-col gap-1 text-sm">
+        <p className="text-muted">
+          {source.kind === "shared" ? fillWords(w.keyShared, { provider: info.name, hint: source.hint }) : fillWords(w.keyAbove, { provider: info.name })}
+        </p>
+        <details>
+          <summary className="w-fit cursor-pointer font-medium underline">{w.anotherKey}</summary>
+          <div className="mt-2 flex flex-col gap-1 font-medium">
+            <label htmlFor={id}>{fillWords(w.keyFor, { provider: info.name })}</label>
+            {input(false)}
+          </div>
+        </details>
+      </div>
+    );
+  }
+  const kept = source.kind === "kept" ? source.hint : null;
+  return (
+    <div className="flex flex-col gap-1 text-sm font-medium">
+      <label htmlFor={id}>{fillWords(kept ? w.newKeyFor : w.keyFor, { provider: info.name })}</label>
+      {input(!kept)}
+      <p className="font-normal text-muted">
+        {kept ? fillWords(w.keepKey, { hint: kept }) : ""}
+        {fillWords(w.keptFor, { provider: info.name })}{" "}
+        {!kept && info.keysUrl && (
+          <a href={info.keysUrl} target="_blank" rel="noreferrer" className="underline">
+            {w.whereKey}
+          </a>
+        )}
+      </p>
+    </div>
+  );
+}
+
 function ModelField({
   id,
   name,
@@ -479,6 +675,7 @@ function ModelField({
   hint,
   suggestions,
   defaultValue,
+  placeholder,
 }: {
   id: string;
   name: string;
@@ -486,6 +683,7 @@ function ModelField({
   hint: string;
   suggestions: string[];
   defaultValue: string;
+  placeholder?: string;
 }) {
   return (
     <div className="flex flex-col gap-1 text-sm font-medium">
@@ -497,6 +695,7 @@ function ModelField({
         autoComplete="off"
         spellCheck={false}
         defaultValue={defaultValue}
+        placeholder={placeholder}
         aria-describedby={`${id}-hint`}
         className={`${field} font-mono text-sm`}
       />
@@ -597,7 +796,9 @@ function VisionField({
   );
 }
 
-export type AiTestResult = { embedding: { ok: boolean; message: string } | null; text: { ok: boolean; message: string } | null } | { error: string };
+export type AiTestResult =
+  | { embedding: { ok: boolean; message: string } | null; text: { ok: boolean; message: string } | null; works?: { ok: boolean; message: string }[] }
+  | { error: string };
 
 /** Tries the saved models now and says how each went. */
 export function AiTestButton({ action }: { action: () => Promise<AiTestResult> }) {
@@ -608,7 +809,7 @@ export function AiTestButton({ action }: { action: () => Promise<AiTestResult> }
     result && "error" in result
       ? [{ ok: false, message: result.error }]
       : result
-        ? [result.embedding, result.text].filter((part): part is { ok: boolean; message: string } => part !== null)
+        ? [result.embedding, result.text, ...(result.works ?? [])].filter((part): part is { ok: boolean; message: string } => part !== null)
         : [];
   return (
     <div className="flex flex-col gap-2">

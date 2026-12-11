@@ -198,7 +198,7 @@ describe("AI providers (D73)", () => {
     // OpenAI's EU address refuses keys from projects without EU data residency: say what to do.
     const geography = { error: { message: "This endpoint is only accessible by projects with geography restrictions enabled." } };
     fakeProvider(geography, 401);
-    await expect(ai.embedTexts({ ...connection, provider: "openai_eu" }, ["a"])).rejects.toThrow(/without European data residency/);
+    await expect(ai.embedTexts({ ...connection, provider: "openai_eu", search: { ...connection.search!, provider: "openai_eu" } }, ["a"])).rejects.toThrow(/without European data residency/);
     fakeProvider(geography, 401);
     await expect(ai.embedTexts(connection, ["a"])).rejects.toThrow(/geography restrictions/);
     await ai.removeAiSettings(accountId, storeId);

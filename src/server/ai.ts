@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
+import { z } from "zod";
 
 import { db, readDb } from "@/db/client";
 import {
@@ -13,11 +14,15 @@ import {
   keyHint,
   pictureEditModel,
   providerInfo,
+  AI_KEY_SLOTS,
+  AI_WORKS,
+  type AiKeySlot,
   type AiProviderId,
+  type AiWork,
   type ImageQuality,
 } from "@/lib/ai-provider";
-import { aiProviderInput } from "@/lib/ai-provider-schema";
-import { estimateTokens, readTokens, type AiKind, type AiFeature, type UsageAmounts } from "@/lib/ai-usage";
+import { aiProviderInput, readRoutes, type StoredRoute } from "@/lib/ai-provider-schema";
+import { AI_WORK_OF, estimateTokens, readTokens, type AiKind, type AiFeature, type UsageAmounts } from "@/lib/ai-usage";
 import { cosineSimilarity } from "@/lib/vectors";
 import { toolData } from "@/lib/prompt-safety";
 import { decryptSecret, encryptSecret } from "@/lib/secret-box";
@@ -29,6 +34,7 @@ import { audit } from "./auth";
 import { encryptionKey } from "./encryption-key";
 import { refreshTag } from "./refresh";
 import { owned } from "./owned";
+import { col, typedRow } from "./typed-rows";
 
 type Row = Record<string, unknown>;
 
@@ -75,9 +81,20 @@ export type AiSettings = {
   zeroDataRetention: boolean;
   /** Gateway only: text models tried in order when the text model fails (`docs/100-day-challenge.md` F1). */
   fallbackModels: string[];
+  /** Search by meaning from another provider (D959), with its key's hint (null: the main key); null: the main provider. */
+  searchProvider: AiProviderId | null;
+  searchApiKeyHint: string | null;
+  /** The voice (speech to text, text to speech) from another provider (D959), likewise. */
+  voiceProvider: AiProviderId | null;
+  voiceApiKeyHint: string | null;
+  /** Each type of text work's own model, from another provider where one is named (D959); a type not here uses the text model. */
+  works: Partial<Record<AiWork, { provider: AiProviderId | null; model: string; apiKeyHint: string | null }>>;
   enabled: boolean;
   updatedAt: string;
 };
+
+/** Where a part's calls go (D959): a provider, its address and the key to send. */
+export type AiRoute = { provider: AiProviderId; apiUrl: string; apiKey: string };
 
 /** Settings with the address and key to call: server only, never sent to a browser. */
 export type AiConnection = AiSettings & {
@@ -91,6 +108,17 @@ export type AiConnection = AiSettings & {
   image: ImageConnection | null;
   /** Where live voice calls go (D105); null without a live model. */
   live: LiveConnection | null;
+  /**
+   * The parts that may come from a provider of their own (D959). Absent in a connection made by hand (a test's): every part then goes to
+   * the provider above. `main` is the main provider, which the vision model keeps whatever type of work the text model above is for;
+   * `search` and `voice` are null where their provider has no key; `workRoutes` holds each type of text work's model and where it goes,
+   * and `work` the type `aiFor()` put above (null: the main text model).
+   */
+  main?: AiRoute & { baseUrl: string | null; textModel: string | null; fallbackModels: string[] };
+  search?: AiRoute | null;
+  voice?: AiRoute | null;
+  workRoutes?: Partial<Record<AiWork, AiRoute & { model: string }>>;
+  work?: AiWork | null;
   /** Who its calls are for, so each is recorded as usage (D106); set by `aiFor()`, none for tests' own connections. */
   usage?: UsageContext;
 };
@@ -137,10 +165,52 @@ function toSettings(row: Row): AiSettings {
     textEuOnly: Boolean(row.text_eu_only),
     zeroDataRetention: Boolean(row.zero_data_retention),
     fallbackModels: Array.isArray(row.fallback_models) ? (row.fallback_models as unknown[]).map(String) : [],
+    ...routeSettings(readRoutes(row.routes)),
     enabled: Boolean(row.enabled),
     updatedAt: new Date(String(row.updated_at)).toISOString(),
   };
 }
+
+/** The routes column as the admin shows it (D959): providers, models and keys' hints, never a key. */
+function routeSettings(routes: ReturnType<typeof readRoutes>): Pick<AiSettings, "searchProvider" | "searchApiKeyHint" | "voiceProvider" | "voiceApiKeyHint" | "works"> {
+  const works: AiSettings["works"] = {};
+  for (const work of AI_WORKS) {
+    const route = routes[work];
+    if (route?.model) works[work] = { provider: route.provider, model: route.model, apiKeyHint: route.hint };
+  }
+  return {
+    searchProvider: routes.search?.provider ?? null,
+    searchApiKeyHint: routes.search?.provider ? routes.search.hint : null,
+    voiceProvider: routes.voice?.provider ?? null,
+    voiceApiKeyHint: routes.voice?.provider ? routes.voice.hint : null,
+    works,
+  };
+}
+
+/**
+ * Where each part goes (D959), as `keySources()` shows it: the main provider and key where the part names no provider; its own saved
+ * key for the provider it names; the main key where that is the main provider; else the key another part keeps for that provider, the
+ * first in `AI_KEY_SLOTS`. Null where no key is kept for it or one cannot be read: the part is then off.
+ */
+function partRoutes(row: Row, main: AiRoute & Endpoint, key: Buffer) {
+  const kept = savedKeys(row);
+  return (slot: AiKeySlot, at: Endpoint | null): AiRoute | null => {
+    if (!at) return main;
+    const mine = kept.find((saved) => saved.slot === slot && sameAt(saved, at));
+    if (!mine && sameAt(at, main)) return main;
+    const held = mine ?? kept.find((saved) => sameAt(saved, at));
+    const apiUrl = held ? apiBaseUrl(at.provider, at.baseUrl) : null;
+    if (!held || !apiUrl) return null;
+    try {
+      return { provider: at.provider, apiUrl, apiKey: decryptSecret(held.encrypted, key) };
+    } catch {
+      return null;
+    }
+  };
+}
+
+/** Where a route goes: the provider it names (never an address of its own), or none for the main one. */
+const routeAt = (route: StoredRoute | undefined): Endpoint | null => (route?.provider ? { provider: route.provider, baseUrl: null } : null);
 
 /** Kaizen's settings (null) or a store's own, as saved; null when none. */
 export async function getAiSettings(storeId: string | null): Promise<AiSettings | null> {
@@ -159,48 +229,65 @@ function toConnection(row: Row, source: AiConnection["source"]): AiConnection | 
   } catch {
     return null;
   }
-  const space = settings.embeddingModel ? embeddingSpace(settings.provider, settings.baseUrl, settings.embeddingModel) : null;
+  const routes = readRoutes(row.routes);
+  const main: AiRoute = { provider: settings.provider, apiUrl, apiKey };
+  const reach = partRoutes(row, { ...main, baseUrl: settings.baseUrl }, key);
+  // Search by meaning (D959): its vectors are named by the provider that makes them, so a new provider re-embeds as a new model does.
+  const search = settings.embeddingModel ? reach("search", routeAt(routes.search)) : null;
+  const space = search && settings.embeddingModel ? embeddingSpace(search.provider, settings.baseUrl, settings.embeddingModel) : null;
+  const workRoutes: NonNullable<AiConnection["workRoutes"]> = {};
+  for (const work of AI_WORKS) {
+    const route = routes[work];
+    const reached = route?.model ? reach(work, routeAt(route)) : null;
+    if (reached && route?.model) workRoutes[work] = { ...reached, model: route.model };
+  }
+  const image = settings.imageModel ? reach("image", settings.imageProvider ? { provider: settings.imageProvider, baseUrl: settings.imageBaseUrl } : null) : null;
+  const live = settings.liveModel ? reach("live", settings.liveProvider ? { provider: settings.liveProvider, baseUrl: settings.liveBaseUrl } : null) : null;
   return {
     ...settings,
     source,
     apiUrl,
     apiKey,
     space,
-    image: imageConnection(row, settings, { apiUrl, apiKey }, key),
-    live: liveConnection(row, settings, { apiUrl, apiKey }, key),
+    image: image && settings.imageModel
+      ? {
+          ...image,
+          model: settings.imageModel,
+          quality: settings.imageQuality,
+          // The edit model chosen, else the picture model where it edits too (`pictureEditModel()`).
+          editModel: pictureEditModel(image.provider, settings.imageModel, settings.imageEditModel),
+        }
+      : null,
+    live: live && settings.liveModel ? { ...live, model: settings.liveModel, voice: settings.liveVoice } : null,
+    main: { ...main, baseUrl: settings.baseUrl, textModel: settings.textModel, fallbackModels: settings.fallbackModels },
+    search,
+    voice: reach("voice", routeAt(routes.voice)),
+    workRoutes,
+    work: null,
   };
 }
 
-/** Where the row's live voice calls go: its own provider, or the other it names with that one's key; null without a model. */
-function liveConnection(row: Row, settings: AiSettings, own: { apiUrl: string; apiKey: string }, key: Buffer): LiveConnection | null {
-  if (!settings.liveModel) return null;
-  const voice = settings.liveVoice;
-  if (!settings.liveProvider) return { provider: settings.provider, ...own, model: settings.liveModel, voice };
-  const apiUrl = apiBaseUrl(settings.liveProvider, settings.liveBaseUrl);
-  if (!apiUrl || !row.live_api_key_encrypted) return null;
-  try {
-    const apiKey = decryptSecret(String(row.live_api_key_encrypted), key);
-    return { provider: settings.liveProvider, apiUrl, apiKey, model: settings.liveModel, voice };
-  } catch {
-    return null;
-  }
-}
-
-/** Where the row's pictures are made: its own provider, or the other one it names with that one's key; null without a model. */
-function imageConnection(row: Row, settings: AiSettings, own: { apiUrl: string; apiKey: string }, key: Buffer): ImageConnection | null {
-  if (!settings.imageModel) return null;
-  const quality = settings.imageQuality;
-  // The edit model chosen, else the picture model where it edits too (`pictureEditModel()`).
-  const editModel = pictureEditModel(settings.imageProvider ?? settings.provider, settings.imageModel, settings.imageEditModel);
-  if (!settings.imageProvider) return { provider: settings.provider, ...own, model: settings.imageModel, quality, editModel };
-  const apiUrl = apiBaseUrl(settings.imageProvider, settings.imageBaseUrl);
-  if (!apiUrl || !row.image_api_key_encrypted) return null;
-  try {
-    const apiKey = decryptSecret(String(row.image_api_key_encrypted), key);
-    return { provider: settings.imageProvider, apiUrl, apiKey, model: settings.imageModel, quality, editModel };
-  } catch {
-    return null;
-  }
+/**
+ * The connection with its text model for a type of work (D959): that type's own model, and its provider and key where it names
+ * another; the main text model where it has none. `aiFor()` applies the type of the feature that asked; the settings' tests apply
+ * each in turn. Search, the voice, pictures and the live voice keep their own routes whatever the type.
+ */
+export function forWork(connection: AiConnection, work: AiWork | null): AiConnection {
+  const route = work ? connection.workRoutes?.[work] : undefined;
+  if (!route) return { ...connection, work: null };
+  const main = connection.main;
+  const sameProvider = !main || route.provider === main.provider;
+  return {
+    ...connection,
+    provider: route.provider,
+    baseUrl: sameProvider ? connection.baseUrl : null,
+    apiUrl: route.apiUrl,
+    apiKey: route.apiKey,
+    textModel: route.model,
+    // The gateway's fallbacks stand behind the main text model; another provider's model has none of them.
+    fallbackModels: sameProvider ? connection.fallbackModels : [],
+    work,
+  };
 }
 
 /**
@@ -220,8 +307,9 @@ export async function aiFor(storeId: string | null, tag: { feature: AiFeature; a
     // A store's AI on Kaizena Flow's key stops for the month at its plan's limit (D314): no AI, as features already handle. Its own key
     // is never limited (the store pays its provider), nor is Kaizena Flow's own site.
     if (storeId && connection.source === "platform" && !(await aiRoomLeft(storeId))) return null;
-    // Every call made with it is recorded for the store it was asked for (D106), whichever key pays.
-    return { ...connection, usage: { storeId, feature: tag.feature, accountId: tag.accountId ?? null } };
+    // Every call made with it is recorded for the store it was asked for (D106), whichever key pays; its text model is the one for the
+    // type of work the feature does (D959).
+    return { ...forWork(connection, AI_WORK_OF[tag.feature] ?? null), usage: { storeId, feature: tag.feature, accountId: tag.accountId ?? null } };
   }
   return null;
 }
@@ -232,8 +320,22 @@ export async function aiFor(storeId: string | null, tag: { feature: AiFeature; a
  * so a quick text model for searches and a model that sees pictures for pages can be different.
  */
 export function seeing(connection: AiConnection | null): AiConnection | null {
-  const model = connection ? (connection.visionModel ?? connection.textModel) : null;
-  return connection && model ? { ...connection, textModel: model } : null;
+  if (!connection) return null;
+  const main = connection.main;
+  // The vision model is the main provider's (D959), whichever type of work's text model the connection carries.
+  if (connection.visionModel && main) {
+    return {
+      ...connection,
+      provider: main.provider,
+      baseUrl: main.baseUrl,
+      apiUrl: main.apiUrl,
+      apiKey: main.apiKey,
+      fallbackModels: main.fallbackModels,
+      textModel: connection.visionModel,
+    };
+  }
+  const model = connection.visionModel ?? connection.textModel;
+  return model ? { ...connection, textModel: model } : null;
 }
 
 /** Whether a store has AI left this month on Kaizena Flow's key; only read when its plan sets a limit. */
@@ -303,9 +405,9 @@ export function abilitiesOf(c: AiConnection | null): AiAbilities {
     sees: Boolean(seeing(c)),
     pictures: Boolean(c?.image),
     pictureEdit: Boolean(c?.image?.editModel),
-    hear: Boolean(c?.transcriptionModel),
+    hear: Boolean(c?.transcriptionModel && c.voice !== null),
     speak: canSpeak(c),
-    speech: Boolean(c?.speechModel && c?.speechVoice),
+    speech: Boolean(c?.speechModel && c?.speechVoice && c.voice !== null),
     live: Boolean(c?.textModel && c?.live),
     embeds: Boolean(c?.space),
     source: c?.source ?? null,
@@ -331,6 +433,93 @@ export const AI_TAG = aiTag(null);
 
 export type SaveResult = { ok: true } | { ok: false; problems: string[] };
 
+/** A key sealed for keeping, with the hint shown again. */
+type Sealed = { encrypted: string; hint: string };
+type Endpoint = { provider: AiProviderId; baseUrl: string | null };
+/** A part of the settings that may come from another provider (D959): where it goes, and a key pasted for it in this save. */
+type KeyPart = { slot: AiKeySlot; at: Endpoint | null; pasted: string };
+const sameAt = (a: Endpoint, b: Endpoint) => a.provider === b.provider && (a.baseUrl ?? null) === (b.baseUrl ?? null);
+
+/** Each part's words in a problem. */
+const PART_WORDS: Record<AiKeySlot, string> = {
+  search: "search by meaning",
+  voice: "the voice",
+  image: "pictures",
+  live: "the live voice",
+  conversation: "conversations",
+  background: "background work",
+  quick: "quick reads",
+};
+
+/** The keys a save may keep (D959): the main one, the pictures' and the live voice's in their columns, and each route's. */
+const keptKeys = z.object({
+  provider: col.text,
+  base_url: col.text.nullable(),
+  api_key_encrypted: col.text,
+  api_key_hint: col.text,
+  image_provider: col.text.nullable(),
+  image_base_url: col.text.nullable(),
+  image_api_key_encrypted: col.text.nullable(),
+  image_api_key_hint: col.text.nullable(),
+  live_provider: col.text.nullable(),
+  live_base_url: col.text.nullable(),
+  live_api_key_encrypted: col.text.nullable(),
+  live_api_key_hint: col.text.nullable(),
+  routes: z.unknown(),
+});
+/**
+ * The keys a row keeps for its parts now (D959), in the form's order (`AI_KEY_SLOTS`), each with where it goes: pictures' and the live
+ * voice's in their columns, the others' in their routes. A part that shares a key keeps none.
+ */
+function savedKeys(row: Record<string, unknown> | null | undefined): (Endpoint & Sealed & { slot: AiKeySlot })[] {
+  if (!row) return [];
+  const routes = readRoutes(row.routes);
+  return AI_KEY_SLOTS.flatMap((slot): (Endpoint & Sealed & { slot: AiKeySlot })[] => {
+    if (slot === "image" || slot === "live") {
+      const provider = row[`${slot}_provider`];
+      const encrypted = row[`${slot}_api_key_encrypted`];
+      const base = row[`${slot}_base_url`];
+      return provider && encrypted
+        ? [{ slot, provider: String(provider) as AiProviderId, baseUrl: base ? String(base) : null, encrypted: String(encrypted), hint: String(row[`${slot}_api_key_hint`] ?? "") }]
+        : [];
+    }
+    const route = routes[slot];
+    return route?.provider && route.key ? [{ slot, provider: route.provider, baseUrl: null, encrypted: route.key, hint: route.hint ?? "" }] : [];
+  });
+}
+
+/**
+ * The key each part takes (D959), as `keySources()` shows it: the key pasted for the part, or its own saved one for the same provider,
+ * kept as its own; the main key (`"main"`) on the main provider; else `"shared"`, the key another part keeps for its provider, which
+ * the part keeps no copy of, so a new key pasted there reaches it. A key saved by a part that moved to another provider is taken over by
+ * the first part still on that one. Missing (undefined) where there is none: the save then asks for it.
+ */
+export function partKeys(
+  main: Endpoint,
+  parts: KeyPart[],
+  saved: (Endpoint & Sealed & { slot: AiKeySlot })[],
+  seal: (plain: string) => Sealed,
+): Partial<Record<AiKeySlot, Sealed | "main" | "shared">> {
+  const out: Partial<Record<AiKeySlot, Sealed | "main" | "shared">> = {};
+  for (const part of parts) {
+    const where = part.at;
+    if (!where) continue;
+    const ownSaved = saved.find((key) => key.slot === part.slot && sameAt(key, where));
+    if (part.pasted) out[part.slot] = seal(part.pasted);
+    else if (ownSaved) out[part.slot] = { encrypted: ownSaved.encrypted, hint: ownSaved.hint };
+    else if (sameAt(main, where)) out[part.slot] = "main";
+  }
+  for (const part of parts) {
+    const where = part.at;
+    if (!where || out[part.slot]) continue;
+    const held = parts.some((other) => other.at && sameAt(other.at, where) && typeof out[other.slot] === "object");
+    const left = saved.find((key) => sameAt(key, where));
+    if (held) out[part.slot] = "shared";
+    else if (left) out[part.slot] = { encrypted: left.encrypted, hint: left.hint };
+  }
+  return out;
+}
+
 /**
  * Saves Kaizen's provider (`storeId` null, platform admins) or a store's own
  * (owners). A new key replaces the saved one; left empty, the saved one
@@ -341,41 +530,62 @@ export async function saveAiSettings(accountId: string, storeId: string | null, 
   if (!parsed.success) return { ok: false, problems: [...new Set(parsed.error.issues.map((issue) => issue.message))] };
   const input = parsed.data;
   const baseUrl = input.provider === "custom" ? (checkBaseUrl(input.baseUrl) as { ok: true; url: string }).url : null;
-  const existing = await getAiSettings(storeId);
-  const sameEndpoint = existing && existing.provider === input.provider && existing.baseUrl === baseUrl;
-  let encrypted: string | null = null;
-  let hint: string | null = null;
-  if (input.apiKey) {
-    const key = encryptionKey();
-    if (!key) return { ok: false, problems: ["Kaizena Flow cannot keep the key safe right now, so it was not saved. Try again later."] };
-    encrypted = encryptSecret(input.apiKey, key);
-    hint = keyHint(input.apiKey);
-  } else if (!sameEndpoint) {
-    return { ok: false, problems: [`Paste an API key for ${providerInfo(input.provider).name}.`] };
-  }
-  // Pictures from another provider (D92) take its own key, kept as the other: a new one replaces it; left empty, it stays while the provider does.
+  const current = await typedRow(
+    keptKeys,
+    sql`select provider, base_url, api_key_encrypted, api_key_hint, image_provider, image_base_url, image_api_key_encrypted, image_api_key_hint,
+      live_provider, live_base_url, live_api_key_encrypted, live_api_key_hint, routes
+    from commerce.ai_providers where ${owned(storeId)}`,
+  );
+  const sameEndpoint = current && current.provider === input.provider && current.base_url === baseUrl;
+  const box = encryptionKey();
+  const pastedAny = [input.apiKey, input.imageApiKey, input.liveApiKey, input.searchApiKey, input.voiceApiKey, ...AI_WORKS.map((w) => input[`${w}ApiKey`])].some(Boolean);
+  if (pastedAny && !box) return { ok: false, problems: ["Kaizena Flow cannot keep the key safe right now, so it was not saved. Try again later."] };
+  const sealed = new Map<string, Sealed>();
+  const seal = (plain: string): Sealed => {
+    const kept = sealed.get(plain);
+    if (kept) return kept;
+    const made = { encrypted: encryptSecret(plain, box as Buffer), hint: keyHint(plain) };
+    sealed.set(plain, made);
+    return made;
+  };
+  let main: Sealed | null = null;
+  if (input.apiKey) main = seal(input.apiKey);
+  else if (sameEndpoint && current) main = { encrypted: current.api_key_encrypted, hint: current.api_key_hint };
+  else return { ok: false, problems: [`Paste an API key for ${providerInfo(input.provider).name}.`] };
+
+  // Every part that may come from another provider (D959), in the form's order, and the keys saved for each now.
   const imageBaseUrl = input.imageProvider === "custom" ? (checkBaseUrl(input.imageBaseUrl) as { ok: true; url: string }).url : null;
-  let imageEncrypted: string | null = null;
-  let imageHint: string | null = null;
-  if (input.imageProvider && input.imageApiKey) {
-    const key = encryptionKey();
-    if (!key) return { ok: false, problems: ["Kaizena Flow cannot keep the key safe right now, so it was not saved. Try again later."] };
-    imageEncrypted = encryptSecret(input.imageApiKey, key);
-    imageHint = keyHint(input.imageApiKey);
-  } else if (input.imageProvider && !(existing?.imageProvider === input.imageProvider && existing.imageBaseUrl === imageBaseUrl)) {
-    return { ok: false, problems: [`Paste an API key for pictures from ${providerInfo(input.imageProvider).name}.`] };
-  }
-  // Live voice from another provider (D105), kept the same way.
   const liveBaseUrl = input.liveProvider === "custom" ? (checkBaseUrl(input.liveBaseUrl) as { ok: true; url: string }).url : null;
-  let liveEncrypted: string | null = null;
-  let liveHint: string | null = null;
-  if (input.liveProvider && input.liveApiKey) {
-    const key = encryptionKey();
-    if (!key) return { ok: false, problems: ["Kaizena Flow cannot keep the key safe right now, so it was not saved. Try again later."] };
-    liveEncrypted = encryptSecret(input.liveApiKey, key);
-    liveHint = keyHint(input.liveApiKey);
-  } else if (input.liveProvider && !(existing?.liveProvider === input.liveProvider && existing.liveBaseUrl === liveBaseUrl)) {
-    return { ok: false, problems: [`Paste an API key for the live voice from ${providerInfo(input.liveProvider).name}.`] };
+  const at = (provider: AiProviderId | null, base: string | null = null) => (provider ? { provider, baseUrl: base } : null);
+  const parts: KeyPart[] = [
+    { slot: "search", at: at(input.searchProvider), pasted: input.searchApiKey },
+    { slot: "voice", at: at(input.voiceProvider), pasted: input.voiceApiKey },
+    { slot: "image", at: at(input.imageProvider, imageBaseUrl), pasted: input.imageApiKey },
+    { slot: "live", at: at(input.liveProvider, liveBaseUrl), pasted: input.liveApiKey },
+    ...AI_WORKS.map((work): KeyPart => ({ slot: work, at: at(input[`${work}Provider`]), pasted: input[`${work}ApiKey`] })),
+  ];
+  const keys = partKeys({ provider: input.provider, baseUrl }, parts, savedKeys(current), seal);
+  const problems = parts.filter((part) => part.at && !keys[part.slot]).map((part) => `Paste an API key for ${PART_WORDS[part.slot]} from ${providerInfo((part.at as { provider: AiProviderId }).provider).name}.`);
+  if (problems.length > 0) return { ok: false, problems };
+  // A part keeps a key only where it has one of its own; one that uses the main key or shares another part's keeps none.
+  const own = (slot: AiKeySlot): Sealed | null => {
+    const key = keys[slot];
+    return typeof key === "object" ? key : null;
+  };
+  const image = own("image");
+  const live = own("live");
+  const routes: Partial<Record<"search" | "voice" | AiWork, StoredRoute>> = {};
+  const route = (slot: "search" | "voice" | AiWork, provider: AiProviderId | null, model: string | null): StoredRoute => ({
+    provider,
+    key: own(slot)?.encrypted ?? null,
+    hint: own(slot)?.hint ?? null,
+    model,
+  });
+  if (input.searchProvider) routes.search = route("search", input.searchProvider, null);
+  if (input.voiceProvider) routes.voice = route("voice", input.voiceProvider, null);
+  for (const work of AI_WORKS) {
+    const model = input[`${work}Model`];
+    if (model) routes[work] = route(work, input[`${work}Provider`], model);
   }
 
   await db().execute(sql`
@@ -384,24 +594,21 @@ export async function saveAiSettings(accountId: string, storeId: string | null, 
       transcription_model, speech_model, speech_voice,
       image_model, image_provider, image_base_url, image_api_key_encrypted, image_api_key_hint, image_quality, image_edit_model,
       live_model, live_voice, live_provider, live_base_url, live_api_key_encrypted, live_api_key_hint,
-      min_similarity, embedding_eu_only, text_eu_only, zero_data_retention, fallback_models, enabled, updated_by
+      min_similarity, embedding_eu_only, text_eu_only, zero_data_retention, fallback_models, routes, enabled, updated_by
     ) values (
-      ${storeId}::uuid, ${input.provider}, ${baseUrl}, ${encrypted ?? ""}, ${hint ?? ""}, ${input.embeddingModel}, ${input.textModel}, ${input.visionModel},
+      ${storeId}::uuid, ${input.provider}, ${baseUrl}, ${main.encrypted}, ${main.hint}, ${input.embeddingModel}, ${input.textModel}, ${input.visionModel},
       ${input.transcriptionModel}, ${input.speechModel}, ${input.speechVoice},
       ${input.imageModel}, ${input.imageProvider}, ${imageBaseUrl},
-      -- A kept key is carried into the row itself: the row's checks see it before the update does.
-      case when ${input.imageProvider}::text is not null then coalesce(${imageEncrypted}::text, (select p.image_api_key_encrypted from commerce.ai_providers p where ${owned(storeId, sql`p.store_id`)})) end,
-      case when ${input.imageProvider}::text is not null then coalesce(${imageHint}::text, (select p.image_api_key_hint from commerce.ai_providers p where ${owned(storeId, sql`p.store_id`)})) end,
+      ${image?.encrypted ?? null}, ${image?.hint ?? null},
       ${input.imageQuality}, ${input.imageEditModel},
       ${input.liveModel}, ${input.liveVoice}, ${input.liveProvider}, ${liveBaseUrl},
-      case when ${input.liveProvider}::text is not null then coalesce(${liveEncrypted}::text, (select p.live_api_key_encrypted from commerce.ai_providers p where ${owned(storeId, sql`p.store_id`)})) end,
-      case when ${input.liveProvider}::text is not null then coalesce(${liveHint}::text, (select p.live_api_key_hint from commerce.ai_providers p where ${owned(storeId, sql`p.store_id`)})) end,
-      ${input.minSimilarity}, ${input.embeddingEuOnly}, ${input.textEuOnly}, ${input.zeroDataRetention}, ${pgTextArray(input.fallbackModels)}::text[], ${input.enabled}, ${accountId}::uuid
+      ${live?.encrypted ?? null}, ${live?.hint ?? null},
+      ${input.minSimilarity}, ${input.embeddingEuOnly}, ${input.textEuOnly}, ${input.zeroDataRetention}, ${pgTextArray(input.fallbackModels)}::text[],
+      ${JSON.stringify(routes)}::jsonb, ${input.enabled}, ${accountId}::uuid
     )
     on conflict (store_id) do update set
       provider = excluded.provider, base_url = excluded.base_url,
-      api_key_encrypted = coalesce(nullif(excluded.api_key_encrypted, ''), ai_providers.api_key_encrypted),
-      api_key_hint = coalesce(nullif(excluded.api_key_hint, ''), ai_providers.api_key_hint),
+      api_key_encrypted = excluded.api_key_encrypted, api_key_hint = excluded.api_key_hint,
       embedding_model = excluded.embedding_model, text_model = excluded.text_model, vision_model = excluded.vision_model,
       transcription_model = excluded.transcription_model, speech_model = excluded.speech_model, speech_voice = excluded.speech_voice,
       image_model = excluded.image_model, image_provider = excluded.image_provider, image_base_url = excluded.image_base_url,
@@ -412,7 +619,7 @@ export async function saveAiSettings(accountId: string, storeId: string | null, 
       live_api_key_hint = excluded.live_api_key_hint,
       min_similarity = excluded.min_similarity, embedding_eu_only = excluded.embedding_eu_only,
       text_eu_only = excluded.text_eu_only, zero_data_retention = excluded.zero_data_retention, fallback_models = excluded.fallback_models,
-      enabled = excluded.enabled, updated_at = now(), updated_by = excluded.updated_by
+      routes = excluded.routes, enabled = excluded.enabled, updated_at = now(), updated_by = excluded.updated_by
   `);
   await audit(accountId, storeId, storeId ? "ai.saved" : "ai.platform_saved", {
     provider: input.provider,
@@ -430,13 +637,18 @@ export async function saveAiSettings(accountId: string, storeId: string | null, 
     imageEditModel: input.imageEditModel,
     minSimilarity: input.minSimilarity,
     enabled: input.enabled,
-    newKey: Boolean(encrypted),
-    newImageKey: Boolean(imageEncrypted),
+    newKey: Boolean(input.apiKey),
+    newImageKey: Boolean(input.imageProvider && input.imageApiKey),
     liveModel: input.liveModel,
     liveVoice: input.liveVoice,
     liveProvider: input.liveProvider,
     liveBaseUrl,
-    newLiveKey: Boolean(liveEncrypted),
+    newLiveKey: Boolean(input.liveProvider && input.liveApiKey),
+    // Which part comes from where (D959), never a key.
+    searchProvider: input.searchProvider,
+    voiceProvider: input.voiceProvider,
+    works: Object.fromEntries(AI_WORKS.flatMap((work) => (routes[work] ? [[work, { provider: routes[work].provider, model: routes[work].model }]] : []))),
+    newPartKeys: parts.filter((part) => part.at && part.pasted).map((part) => part.slot),
   });
   forgetAiAbilities();
   refreshTag(aiTag(storeId));
@@ -523,8 +735,8 @@ function wordsIn(messages: (ChatMessage | ToolChatMessage)[]): number {
 const EU = { scope: "zone", geoRegion: "eu" } as const;
 
 /** Vercel AI Gateway's options for a request: EU data centres and zero retention, as set. */
-function gatewayOptions(connection: AiConnection, euOnly: boolean, withFallback = false): Record<string, unknown> {
-  if (!providerInfo(connection.provider).gateway) return {};
+function gatewayOptions(connection: AiConnection, euOnly: boolean, withFallback = false, provider: AiProviderId = connection.provider): Record<string, unknown> {
+  if (!providerInfo(provider).gateway) return {};
   const gateway: Record<string, unknown> = {};
   if (euOnly) gateway.inferenceRegion = EU;
   if (connection.zeroDataRetention) gateway.zeroDataRetention = true;
@@ -595,9 +807,12 @@ export async function embedTexts(connection: AiConnection, texts: string[], time
   const model = connection.embeddingModel;
   if (!model) throw new AiError("No embedding model is set.");
   if (texts.length === 0) return { vectors: [], region: null };
-  if (connection.provider === "anthropic") throw new AiError("Anthropic makes no embedding model: search by meaning needs another provider.");
-  return metered(connection, { kind: "embedding", provider: connection.provider, model }, async () => {
-    const json = await post(connection, "/embeddings", { model, input: texts, ...gatewayOptions(connection, connection.embeddingEuOnly) }, timeoutMs);
+  // Search by meaning may come from a provider of its own (D959); a connection made by hand has none, and uses its own.
+  const search = connection.search === undefined ? connection : connection.search;
+  if (!search) throw new AiError("Search by meaning has no key for its provider: save one in the AI settings.");
+  if (search.provider === "anthropic") throw new AiError("Anthropic makes no embedding model: search by meaning needs another provider.");
+  return metered(connection, { kind: "embedding", provider: search.provider, model }, async () => {
+    const json = await post(search, "/embeddings", { model, input: texts, ...gatewayOptions(connection, connection.embeddingEuOnly, false, search.provider) }, timeoutMs);
     const data = ((json.data ?? []) as Row[]).slice().sort((a, b) => Number(a.index) - Number(b.index));
     const vectors = data.map((item) => item.embedding as number[]);
     if (vectors.length !== texts.length || vectors.some((v) => !Array.isArray(v) || v.length === 0 || v.length !== vectors[0].length)) {
@@ -934,19 +1149,27 @@ async function streamWithToolsOnce(
 
 /** Whether the connection can hear and speak: both voice models and a voice are set. */
 export const canSpeak = (connection: AiConnection | null): connection is AiConnection =>
-  Boolean(connection?.transcriptionModel && connection.speechModel && connection.speechVoice);
+  Boolean(connection?.transcriptionModel && connection.speechModel && connection.speechVoice && connection.voice !== null);
+
+/** Where the voice's calls go (D959): its own provider's, else the connection's own (one made by hand). */
+function voiceOf(connection: AiConnection): AiRoute {
+  const voice = connection.voice === undefined ? connection : connection.voice;
+  if (!voice) throw new AiError("The voice has no key for its provider: save one in the AI settings.");
+  return voice;
+}
 
 /** What a visitor said, written down by the connection's speech-to-text model. */
 export async function transcribeAudio(connection: AiConnection, audio: Blob, fileName: string, language: string | null): Promise<string> {
   const model = connection.transcriptionModel;
   if (!model) throw new AiError("No speech-to-text model is set.");
-  return metered(connection, { kind: "transcription", provider: connection.provider, model }, async () => {
+  const voice = voiceOf(connection);
+  return metered(connection, { kind: "transcription", provider: voice.provider, model }, async () => {
     const form = new FormData();
     form.set("model", model);
     form.set("file", audio, fileName);
     form.set("response_format", "json");
     if (language) form.set("language", language);
-    const response = await send(connection, "/audio/transcriptions", form, 30_000);
+    const response = await send(voice, "/audio/transcriptions", form, 30_000);
     const json = (await response.json().catch(() => ({}))) as Row;
     // Some models report tokens, others the length of the recording.
     const usage = (json.usage ?? {}) as Row;
@@ -963,8 +1186,9 @@ export async function speakText(connection: AiConnection, text: string): Promise
   const model = connection.speechModel;
   const voice = connection.speechVoice;
   if (!model || !voice) throw new AiError("No text-to-speech model or voice is set.");
-  return metered(connection, { kind: "speech", provider: connection.provider, model }, async () => {
-    const response = await send(connection, "/audio/speech", JSON.stringify({ model, voice, input: text, response_format: "mp3" }), 30_000);
+  const to = voiceOf(connection);
+  return metered(connection, { kind: "speech", provider: to.provider, model }, async () => {
+    const response = await send(to, "/audio/speech", JSON.stringify({ model, voice, input: text, response_format: "mp3" }), 30_000);
     return { value: await response.arrayBuffer(), amounts: { characters: text.length } };
   });
 }
@@ -1086,7 +1310,7 @@ export async function editImage(
 }
 
 /** A request whose answer is not JSON (audio) or whose body is a form (a recording). */
-async function send(connection: AiConnection, path: string, body: FormData | string, timeoutMs: number): Promise<Response> {
+async function send(connection: Pick<AiConnection, "apiUrl" | "apiKey">, path: string, body: FormData | string, timeoutMs: number): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`${connection.apiUrl}${path}`, {
@@ -1119,7 +1343,7 @@ async function send(connection: AiConnection, path: string, body: FormData | str
 
 /** `status` is the provider's HTTP status when it refused (a 401, 429…), null when it was not reached or answered nothing usable. */
 export type AiTestPart = { ok: boolean; message: string; status?: number | null };
-export type AiTest = { embedding: AiTestPart | null; text: AiTestPart | null };
+export type AiTest = { embedding: AiTestPart | null; text: AiTestPart | null; works?: AiTestPart[] };
 
 /** Texts to compare: a query, a product it should find, and one it should not. */
 const PROBE = ["kopp til kaffe", "Keramikkopp i steingods, tåler oppvaskmaskin", "Sykkelhjelm med lys, str. M"];
@@ -1156,24 +1380,28 @@ export async function testAi(connection: AiConnection): Promise<AiTest> {
           }
         })()
       : null,
-    connection.textModel
-      ? (async (): Promise<AiTestPart> => {
-          const started = Date.now();
-          try {
-            const reply = await completeText(connection, [{ role: "user", content: "Reply with the single word OK." }], {
-              maxTokens: 20,
-            });
-            return {
-              ok: true,
-              message: `${connection.textModel} answered in ${Date.now() - started} ms: “${reply.text.trim().slice(0, 40)}”.${where(reply.region)}`,
-            };
-          } catch (error) {
-            return { ok: false, message: `${connection.textModel}: ${failed(error)}`, status: error instanceof AiError ? error.status : null };
-          }
-        })()
-      : null,
+    connection.textModel ? textPart(connection, "") : null,
   ]);
-  return { embedding, text };
+  // Each type of text work with a model of its own (D959), tried as its features call it.
+  const works = await Promise.all(AI_WORKS.filter((work) => connection.workRoutes?.[work]).map((work) => textPart(forWork(connection, work), `${WORK_NAMES[work]}: `)));
+  return { embedding, text, works };
+}
+
+/** The words for each type of text work in a test's line. */
+const WORK_NAMES: Record<AiWork, string> = { conversation: "Conversations", background: "Background work", quick: "Quick reads" };
+
+/** One text model tried: how long it took and what it said, or how it failed. */
+async function textPart(connection: AiConnection, label: string): Promise<AiTestPart> {
+  const started = Date.now();
+  try {
+    const reply = await completeText(connection, [{ role: "user", content: "Reply with the single word OK." }], { maxTokens: 20 });
+    return {
+      ok: true,
+      message: `${label}${connection.textModel} answered in ${Date.now() - started} ms: “${reply.text.trim().slice(0, 40)}”.${where(reply.region)}`,
+    };
+  } catch (error) {
+    return { ok: false, message: `${label}${connection.textModel}: ${failed(error)}`, status: error instanceof AiError ? error.status : null };
+  }
 }
 
 /** The saved settings of Kaizen (null) or a store, ready to test; null when none can be used. */

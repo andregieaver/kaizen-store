@@ -3244,16 +3244,23 @@ describe("AI providers (D73)", () => {
     await expect(
       db.query("update commerce.ai_providers set min_similarity = 1.5 where store_id = $1", [store]),
     ).rejects.toThrow(/ai_providers_min_similarity/);
-    // Pictures (D92) from another provider carry that provider's key; from this one, none.
+    // Pictures (D92) from another provider carry that provider's key, or share the key another part keeps for it (D959); a key needs
+    // a provider and its hint.
     const images = (set: string) => db.query(`update commerce.ai_providers set ${set} where store_id = $1`, [store]);
     await images("image_model = 'pictures-2', image_provider = 'openai', image_api_key_encrypted = 'v1.y', image_api_key_hint = '…9999'");
-    await expect(images("image_api_key_encrypted = null, image_api_key_hint = null")).rejects.toThrow(/ai_providers_image_key/);
+    await expect(images("image_api_key_hint = null")).rejects.toThrow(/ai_providers_image_key/);
+    await images("image_api_key_encrypted = null, image_api_key_hint = null");
+    await expect(images("image_provider = null, image_api_key_encrypted = 'v1.y', image_api_key_hint = '…9999'")).rejects.toThrow(/ai_providers_image_key/);
     await expect(images("image_provider = 'custom'")).rejects.toThrow(/ai_providers_image_base_url/);
     await expect(images("image_quality = 'ultra'")).rejects.toThrow(/ai_providers_image_quality/);
     await images("image_provider = null, image_api_key_encrypted = null, image_api_key_hint = null");
     // A live voice (D105) from another provider carries its key too.
     await images("live_model = 'live-1', live_voice = 'warm', live_provider = 'openai', live_api_key_encrypted = 'v1.z', live_api_key_hint = '…7777'");
     await expect(images("live_api_key_hint = null")).rejects.toThrow(/ai_providers_live_key/);
+    await images("live_api_key_encrypted = null, live_api_key_hint = null");
+    await expect(images("live_provider = null, live_api_key_encrypted = 'v1.z', live_api_key_hint = '…7777'")).rejects.toThrow(/ai_providers_live_key/);
+    // Each kind of work's route (D959) lives in one object.
+    await expect(images(`routes = '[]'::jsonb`)).rejects.toThrow(/ai_providers_routes/);
     await expect(images("live_provider = 'custom'")).rejects.toThrow(/ai_providers_live_base_url/);
     await expect(images("live_provider = 'acme'")).rejects.toThrow(/ai_providers_live_provider/);
     await expect(images("live_voice = ''")).rejects.toThrow(/ai_providers_live_model/);

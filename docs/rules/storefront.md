@@ -481,6 +481,11 @@ the path, component or table you change, or list the rules with a search for lin
   call to it): the same functions, answers and errors, its thinking given room
   above the caller's limit (`THINKING_ROOM`); it makes no embeddings, voice,
   pictures or live voice, and the form's check refuses those with it.
+  Search by meaning, the voice and each type of text work may come from their
+  own provider and model (D959, `ai_providers.routes`): get them through
+  `aiFor(storeId, { feature })`, which picks the route from `AI_WORK_OF`, and
+  give a new feature its type of work there; never read a key or provider
+  from the row in a feature.
 
 ## AI product texts (D76, `src/lib/product-writing.ts`, `src/server/product-writer.ts`, `AiWriter`)
 

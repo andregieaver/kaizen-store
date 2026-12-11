@@ -2017,6 +2017,13 @@
       "when": 1797001619637,
       "tag": "20261211150659_ai_provider_anthropic",
       "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1797012184499,
+      "tag": "20261211180304_ai_provider_routes",
+      "breakpoints": true
     }
   ]
 }

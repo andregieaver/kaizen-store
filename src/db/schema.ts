@@ -11953,6 +11953,12 @@ export const aiProviders = commerce.table(
      * (`docs/100-day-challenge.md` F1). Never for embeddings: another model would put vectors in another space.
      */
     fallbackModels: text("fallback_models").array().notNull().default([]),
+    /**
+     * Search by meaning, the voice and each type of text work from a provider of their own (D959), keyed `search`, `voice`,
+     * `conversation`, `background` and `quick`: each `{ provider, key, hint, model }`, the key encrypted as the others and null where
+     * the main key is used, read by `readRoutes()`. A part not named uses the main provider, its key and its models.
+     */
+    routes: jsonb("routes").notNull().default({}),
     enabled: boolean("enabled").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -11982,15 +11988,17 @@ export const aiProviders = commerce.table(
     check("ai_providers_image_base_url", sql`(${t.imageProvider} is not distinct from 'custom') = (${t.imageBaseUrl} is not null)`),
     check(
       "ai_providers_image_key",
-      sql`(${t.imageProvider} is null) = (${t.imageApiKeyEncrypted} is null) and (${t.imageApiKeyEncrypted} is null) = (${t.imageApiKeyHint} is null)`,
+      // A key only with a provider, always with its hint; a provider without one takes the key another part holds for it (D959).
+      sql`(${t.imageProvider} is not null or ${t.imageApiKeyEncrypted} is null) and (${t.imageApiKeyEncrypted} is null) = (${t.imageApiKeyHint} is null)`,
     ),
     check("ai_providers_image_quality", sql`coalesce(${t.imageQuality} in ('low', 'medium', 'high', 'auto'), true)`),
     check("ai_providers_live_model", sql`coalesce(length(${t.liveModel}) between 1 and 200, true) and coalesce(length(${t.liveVoice}) between 1 and 100, true)`),
     check("ai_providers_live_provider", sql`coalesce(${t.liveProvider} in ('gateway', 'mistral', 'openai', 'openai_eu', 'google', 'custom'), true)`),
     check("ai_providers_live_base_url", sql`(${t.liveProvider} is not distinct from 'custom') = (${t.liveBaseUrl} is not null)`),
+    check("ai_providers_routes", sql`jsonb_typeof(${t.routes}) = 'object'`),
     check(
       "ai_providers_live_key",
-      sql`(${t.liveProvider} is null) = (${t.liveApiKeyEncrypted} is null) and (${t.liveApiKeyEncrypted} is null) = (${t.liveApiKeyHint} is null)`,
+      sql`(${t.liveProvider} is not null or ${t.liveApiKeyEncrypted} is null) and (${t.liveApiKeyEncrypted} is null) = (${t.liveApiKeyHint} is null)`,
     ),
   ],
 );

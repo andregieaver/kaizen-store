@@ -75,3 +75,42 @@ describe("the model that sees pictures, in the AI settings form (D163)", () => {
     expect(html).not.toContain("Models that usually see pictures");
   });
 });
+
+describe("each kind of work from its own provider, in the AI settings form (D959)", () => {
+  it("offers Claude's owner one press to take search and the voice from OpenAI, and folds the types of work away", () => {
+    const html = render(saved({ provider: "anthropic", textModel: "claude-haiku-5-5" }));
+    expect(html).toContain("Take search and voice from OpenAI");
+    expect(html).toContain('name="searchProvider"');
+    expect(html).toContain('name="voiceProvider"');
+    // Claude is never offered for search or the voice, but is for a type of text work.
+    const options = (name: string) => new RegExp(`<select[^>]*name="${name}"[^>]*>([^]*?)</select>`).exec(html)?.[1] ?? "";
+    expect(options("searchProvider")).toContain('value="openai"');
+    expect(options("searchProvider")).not.toContain('value="anthropic"');
+    expect(options("voiceProvider")).not.toContain('value="anthropic"');
+    expect(options("conversationProvider")).toContain('value="anthropic"');
+    expect(html).toMatch(/<details[^>]*>\s*<summary[^>]*>Text by type of work/);
+    expect(html).not.toMatch(/<details[^>]*open[^>]*>\s*<summary[^>]*>Text by type of work/);
+  });
+
+  it("shows a part's own saved key, and says where a part shares one instead of asking again", () => {
+    const html = render(
+      saved({
+        provider: "anthropic",
+        textModel: "claude-haiku-5-5",
+        searchProvider: "openai",
+        searchApiKeyHint: "…ai-1",
+        embeddingModel: "text-embedding-3-small",
+        imageProvider: "openai",
+        imageModel: "gpt-image-1",
+        works: { conversation: { provider: "anthropic", model: "claude-sonnet-5-5", apiKeyHint: null } },
+      }),
+    );
+    expect(html).not.toContain("Take search and voice from OpenAI");
+    // Search keeps its own; pictures from OpenAI use it; conversations from Claude use the main key.
+    expect(html).toContain("Leave empty to keep the saved key (…ai-1)");
+    expect(html).toContain("Uses your saved OpenAI key (…ai-1).");
+    expect(html).toContain("Uses the key above.");
+    expect(html).toMatch(/<details[^>]*open[^>]*>\s*<summary[^>]*>Text by type of work/);
+    expect(html).toContain('value="claude-sonnet-5-5"');
+  });
+});

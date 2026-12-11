@@ -6,6 +6,7 @@
  */
 
 import { formatUsd } from "./ai-cost";
+import type { AiWork } from "./ai-provider";
 
 export const AI_KINDS = ["text", "embedding", "transcription", "speech", "image", "live", "search"] as const;
 export type AiKind = (typeof AI_KINDS)[number];
@@ -68,6 +69,58 @@ export const AI_FEATURES = {
   other: "Other",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;
+
+/**
+ * The type of text work each feature does (D959), so each may run on a model of its own: `conversation` where a person waits in a chat,
+ * `quick` for short reads where speed matters, `background` for work no one watches; null for a feature that asks no text model of its
+ * own (vectors, the settings' own tests) and uses the text model. Every feature names one, so a new feature is placed when added.
+ */
+export const AI_WORK_OF: Record<AiFeature, AiWork | null> = {
+  ai_manager: "conversation",
+  analytics_question: "conversation",
+  analytics_briefing: "background",
+  web_research: "background",
+  autopilot: "background",
+  dream_factory: "background",
+  chat_agent: "conversation",
+  search: "quick",
+  recommendations: "quick",
+  embeddings: null,
+  knowledge: "quick",
+  docs_search: "quick",
+  docs_guide: "conversation",
+  media: "background",
+  page_studio: "conversation",
+  page_pictures: "background",
+  library_pictures: "background",
+  page_change: "background",
+  store_draft: "background",
+  picture_edit: "background",
+  page_look: "background",
+  legal_pages: "background",
+  content_pack: "background",
+  theme_highlights: "quick",
+  page_motion: "background",
+  page_replica: "background",
+  page_translation: "background",
+  ui_translation: "background",
+  product_writer: "background",
+  product_taxonomy: "quick",
+  pim_mapping: "background",
+  marketing_email: "background",
+  social_posts: "background",
+  social_adviser: "conversation",
+  support_tone: "quick",
+  support_summary: "background",
+  content_moderation: "background",
+  support_partner: "conversation",
+  receipt_reading: "background",
+  expense_sorting: "quick",
+  prospect_search: "background",
+  admin_reading: "background",
+  ai_test: null,
+  other: null,
+};
 
 export function featureWords(feature: string): string {
   return (AI_FEATURES as Record<string, string>)[feature] ?? feature;
