@@ -1,6 +1,6 @@
 {
-  "id": "b3b7d874-b36f-45c7-b358-0b84756b0450",
-  "prevId": "186f78f7-94d2-479f-82ff-24ee19d5b879",
+  "id": "b1d0bb2a-f18a-49f4-b107-e3511b064dd2",
+  "prevId": "b3b7d874-b36f-45c7-b358-0b84756b0450",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3972,7 +3972,7 @@
       "checkConstraints": {
         "ai_providers_provider": {
           "name": "ai_providers_provider",
-          "value": "\"commerce\".\"ai_providers\".\"provider\" in ('gateway', 'mistral', 'openai', 'openai_eu', 'google', 'custom')"
+          "value": "\"commerce\".\"ai_providers\".\"provider\" in ('gateway', 'anthropic', 'mistral', 'openai', 'openai_eu', 'google', 'custom')"
         },
         "ai_providers_base_url": {
           "name": "ai_providers_base_url",
@@ -12776,6 +12776,50 @@
           "method": "btree",
           "with": {}
         },
+        "books_inbox_external_key": {
+          "name": "books_inbox_external_key",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"commerce\".\"books_inbox\".\"external_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "books_inbox_expense_key": {
+          "name": "books_inbox_expense_key",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expense_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"commerce\".\"books_inbox\".\"expense_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "books_inbox_waiting_idx": {
           "name": "books_inbox_waiting_idx",
           "columns": [
@@ -12833,50 +12877,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "books_inbox_external_key": {
-          "name": "books_inbox_external_key",
-          "columns": [
-            {
-              "expression": "store_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"commerce\".\"books_inbox\".\"external_id\" is not null",
-          "concurrently": false
-        },
-        "books_inbox_expense_key": {
-          "name": "books_inbox_expense_key",
-          "columns": [
-            {
-              "expression": "store_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "expense_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"commerce\".\"books_inbox\".\"expense_id\" is not null",
-          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -12946,10 +12946,6 @@
           "name": "books_inbox_used",
           "value": "(\"commerce\".\"books_inbox\".\"status\" = 'used') = (\"commerce\".\"books_inbox\".\"entry_id\" is not null)"
         },
-        "books_inbox_lengths": {
-          "name": "books_inbox_lengths",
-          "value": "length(\"commerce\".\"books_inbox\".\"provider_id\") between 1 and 200 and length(\"commerce\".\"books_inbox\".\"from_address\") between 1 and 320 and coalesce(length(\"commerce\".\"books_inbox\".\"subject\") <= 200, true) and length(\"commerce\".\"books_inbox\".\"file_name\") between 1 and 200 and \"commerce\".\"books_inbox\".\"size_bytes\" > 0 and \"commerce\".\"books_inbox\".\"sha256\" ~ '^[0-9a-f]{64}$'"
-        },
         "books_inbox_source": {
           "name": "books_inbox_source",
           "value": "\"commerce\".\"books_inbox\".\"source\" in ('email', 'vercel') and (\"commerce\".\"books_inbox\".\"source\" = 'email') = (\"commerce\".\"books_inbox\".\"external_id\" is null)"
@@ -12957,6 +12953,10 @@
         "books_inbox_fetched": {
           "name": "books_inbox_fetched",
           "value": "(\"commerce\".\"books_inbox\".\"external_id\" is null or (\"commerce\".\"books_inbox\".\"external_id\" like \"commerce\".\"books_inbox\".\"source\" || ':%' and length(\"commerce\".\"books_inbox\".\"external_id\") <= 200))\n          and (\"commerce\".\"books_inbox\".\"amount_minor\" is null) = (\"commerce\".\"books_inbox\".\"currency\" is null) and coalesce(\"commerce\".\"books_inbox\".\"amount_minor\" >= 0, true)\n          and coalesce(length(\"commerce\".\"books_inbox\".\"document_number\") between 1 and 80, true)"
+        },
+        "books_inbox_lengths": {
+          "name": "books_inbox_lengths",
+          "value": "length(\"commerce\".\"books_inbox\".\"provider_id\") between 1 and 200 and length(\"commerce\".\"books_inbox\".\"from_address\") between 1 and 320 and coalesce(length(\"commerce\".\"books_inbox\".\"subject\") <= 200, true) and length(\"commerce\".\"books_inbox\".\"file_name\") between 1 and 200 and \"commerce\".\"books_inbox\".\"size_bytes\" > 0 and \"commerce\".\"books_inbox\".\"sha256\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false
@@ -37817,6 +37817,234 @@
         "expense_budgets_months": {
           "name": "expense_budgets_months",
           "value": "cardinality(\"commerce\".\"expense_budgets\".\"months\") = 12 and array_position(\"commerce\".\"expense_budgets\".\"months\", null) is null and 0 <= all(\"commerce\".\"expense_budgets\".\"months\")"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "commerce.expense_connections": {
+      "name": "expense_connections",
+      "schema": "commerce",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vendor": {
+          "name": "vendor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secret_encrypted": {
+          "name": "secret_encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secret_hint": {
+          "name": "secret_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invoices_kept": {
+          "name": "invoices_kept",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "spend_minor": {
+          "name": "spend_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "spend_usage_minor": {
+          "name": "spend_usage_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "spend_currency": {
+          "name": "spend_currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "spend_from": {
+          "name": "spend_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "spend_until": {
+          "name": "spend_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "spend_through": {
+          "name": "spend_through",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "problem": {
+          "name": "problem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "problem_at": {
+          "name": "problem_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "expense_connections_due_idx": {
+          "name": "expense_connections_due_idx",
+          "columns": [
+            {
+              "expression": "due_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expense_connections_created_by_idx": {
+          "name": "expense_connections_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "expense_connections_store_id_stores_id_fk": {
+          "name": "expense_connections_store_id_stores_id_fk",
+          "tableFrom": "expense_connections",
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expense_connections_created_by_accounts_id_fk": {
+          "name": "expense_connections_created_by_accounts_id_fk",
+          "tableFrom": "expense_connections",
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "expense_connections_vendor_key": {
+          "name": "expense_connections_vendor_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "store_id",
+            "vendor"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "expense_connections_vendor": {
+          "name": "expense_connections_vendor",
+          "value": "\"commerce\".\"expense_connections\".\"vendor\" in ('vercel', 'anthropic')"
+        },
+        "expense_connections_secret": {
+          "name": "expense_connections_secret",
+          "value": "\"commerce\".\"expense_connections\".\"secret_encrypted\" like 'v_.%' and length(\"commerce\".\"expense_connections\".\"secret_hint\") between 1 and 40"
+        },
+        "expense_connections_team": {
+          "name": "expense_connections_team",
+          "value": "\"commerce\".\"expense_connections\".\"team_id\" is null or (\"commerce\".\"expense_connections\".\"vendor\" = 'vercel' and \"commerce\".\"expense_connections\".\"team_id\" ~ '^team_[A-Za-z0-9]{1,64}$')"
+        },
+        "expense_connections_spend": {
+          "name": "expense_connections_spend",
+          "value": "(\"commerce\".\"expense_connections\".\"spend_minor\" is null) = (\"commerce\".\"expense_connections\".\"spend_currency\" is null) and (\"commerce\".\"expense_connections\".\"spend_minor\" is null) = (\"commerce\".\"expense_connections\".\"spend_from\" is null)\n          and coalesce(\"commerce\".\"expense_connections\".\"spend_minor\" >= 0 and \"commerce\".\"expense_connections\".\"spend_usage_minor\" between 0 and \"commerce\".\"expense_connections\".\"spend_minor\", true)\n          and coalesce(\"commerce\".\"expense_connections\".\"spend_until\" > \"commerce\".\"expense_connections\".\"spend_from\", true)"
+        },
+        "expense_connections_problem": {
+          "name": "expense_connections_problem",
+          "value": "\"commerce\".\"expense_connections\".\"problem\" is null or \"commerce\".\"expense_connections\".\"problem\" in ('key', 'access', 'unavailable')"
         }
       },
       "isRLSEnabled": true
@@ -115472,234 +115700,6 @@
         }
       },
       "isRLSEnabled": false
-    },
-    "commerce.expense_connections": {
-      "name": "expense_connections",
-      "schema": "commerce",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "store_id": {
-          "name": "store_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vendor": {
-          "name": "vendor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "secret_encrypted": {
-          "name": "secret_encrypted",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "secret_hint": {
-          "name": "secret_hint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "team_id": {
-          "name": "team_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "due_at": {
-          "name": "due_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoices_kept": {
-          "name": "invoices_kept",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "spend_minor": {
-          "name": "spend_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "spend_usage_minor": {
-          "name": "spend_usage_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "spend_currency": {
-          "name": "spend_currency",
-          "type": "char(3)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "spend_from": {
-          "name": "spend_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "spend_until": {
-          "name": "spend_until",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "spend_through": {
-          "name": "spend_through",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "problem": {
-          "name": "problem",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "problem_at": {
-          "name": "problem_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "expense_connections_due_idx": {
-          "name": "expense_connections_due_idx",
-          "columns": [
-            {
-              "expression": "due_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "expense_connections_created_by_idx": {
-          "name": "expense_connections_created_by_idx",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "expense_connections_store_id_stores_id_fk": {
-          "name": "expense_connections_store_id_stores_id_fk",
-          "tableFrom": "expense_connections",
-          "columnsFrom": [
-            "store_id"
-          ],
-          "tableTo": "stores",
-          "schemaTo": "commerce",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "expense_connections_created_by_accounts_id_fk": {
-          "name": "expense_connections_created_by_accounts_id_fk",
-          "tableFrom": "expense_connections",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "tableTo": "accounts",
-          "schemaTo": "commerce",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "expense_connections_vendor_key": {
-          "name": "expense_connections_vendor_key",
-          "columns": [
-            "store_id",
-            "vendor"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "expense_connections_vendor": {
-          "name": "expense_connections_vendor",
-          "value": "\"commerce\".\"expense_connections\".\"vendor\" in ('vercel', 'anthropic')"
-        },
-        "expense_connections_secret": {
-          "name": "expense_connections_secret",
-          "value": "\"commerce\".\"expense_connections\".\"secret_encrypted\" like 'v_.%' and length(\"commerce\".\"expense_connections\".\"secret_hint\") between 1 and 40"
-        },
-        "expense_connections_team": {
-          "name": "expense_connections_team",
-          "value": "\"commerce\".\"expense_connections\".\"team_id\" is null or (\"commerce\".\"expense_connections\".\"vendor\" = 'vercel' and \"commerce\".\"expense_connections\".\"team_id\" ~ '^team_[A-Za-z0-9]{1,64}$')"
-        },
-        "expense_connections_spend": {
-          "name": "expense_connections_spend",
-          "value": "(\"commerce\".\"expense_connections\".\"spend_minor\" is null) = (\"commerce\".\"expense_connections\".\"spend_currency\" is null) and (\"commerce\".\"expense_connections\".\"spend_minor\" is null) = (\"commerce\".\"expense_connections\".\"spend_from\" is null)\n          and coalesce(\"commerce\".\"expense_connections\".\"spend_minor\" >= 0 and \"commerce\".\"expense_connections\".\"spend_usage_minor\" between 0 and \"commerce\".\"expense_connections\".\"spend_minor\", true)\n          and coalesce(\"commerce\".\"expense_connections\".\"spend_until\" > \"commerce\".\"expense_connections\".\"spend_from\", true)"
-        },
-        "expense_connections_problem": {
-          "name": "expense_connections_problem",
-          "value": "\"commerce\".\"expense_connections\".\"problem\" is null or \"commerce\".\"expense_connections\".\"problem\" in ('key', 'access', 'unavailable')"
-        }
-      },
-      "isRLSEnabled": true
     }
   },
   "enums": {

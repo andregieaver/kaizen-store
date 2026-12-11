@@ -476,6 +476,11 @@ the path, component or table you change, or list the rules with a search for lin
   `aiFor(storeId)` (null: no AI) and call `embedTexts()` / `completeText()`,
   an OpenAI-compatible API; catch `AiError` and carry on without AI. Keep
   vectors with their `space`, so a new model never compares with an old one.
+  Anthropic's Claude (D958) goes through its own Messages API instead
+  (`src/server/ai-anthropic.ts`, loaded with `import()` by `ai.ts` only for a
+  call to it): the same functions, answers and errors, its thinking given room
+  above the caller's limit (`THINKING_ROOM`); it makes no embeddings, voice,
+  pictures or live voice, and the form's check refuses those with it.
 
 ## AI product texts (D76, `src/lib/product-writing.ts`, `src/server/product-writer.ts`, `AiWriter`)
 

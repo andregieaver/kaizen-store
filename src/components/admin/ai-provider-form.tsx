@@ -43,6 +43,9 @@ export type AiFormSettings = {
 
 const field = "min-h-10 rounded-md border border-line bg-card px-3 font-normal";
 
+/** Where pictures and the live voice may come from: every provider but one that offers only text (Anthropic, D958). */
+const ELSEWHERE = AI_PROVIDERS.filter((p) => !p.onlyText);
+
 /**
  * Chooses an AI provider and its models (D73), for Kaizen or for one store:
  * the same form, given its own save action. Known providers fill in their
@@ -66,6 +69,8 @@ export function AiProviderForm({
   const [provider, setProvider] = useState<AiProviderId>(settings?.provider ?? "gateway");
   const info = providerInfo(provider);
   const saved = settings && settings.provider === provider ? settings : null;
+  // Where pictures and the live voice come from when no other provider is chosen: this one, or none from one that offers only text.
+  const above = fillWords(info.onlyText ? w.noneAbove : w.providerAbove, { provider: info.name });
   const keptKey = saved?.apiKeyHint ?? null;
   // Pictures (D92) may come from another provider, with its own key.
   const [imageProvider, setImageProvider] = useState<AiProviderId | "">(settings?.imageProvider ?? "");
@@ -151,15 +156,23 @@ export function AiProviderForm({
       <PhoneRow title={p.models} sub={models || p.defaults} {...row}>
       <div className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2">
-        <ModelField
-          key={`embedding-${provider}`}
-          id={`${id}-embedding`}
-          name="embeddingModel"
-          label={w.embedding}
-          hint={w.embeddingHint}
-          suggestions={info.embeddingModels}
-          defaultValue={saved ? (saved.embeddingModel ?? "") : (info.embeddingModels[0] ?? "")}
-        />
+        {/* Anthropic makes no embedding model (D958): a line says what that means in place of a field that could only be left empty. */}
+        {info.onlyText ? (
+          <div className="flex flex-col gap-1 text-sm font-medium">
+            <span>{w.embedding}</span>
+            <p className="font-normal text-muted">{fillWords(w.noSearchModel, { provider: info.name })}</p>
+          </div>
+        ) : (
+          <ModelField
+            key={`embedding-${provider}`}
+            id={`${id}-embedding`}
+            name="embeddingModel"
+            label={w.embedding}
+            hint={w.embeddingHint}
+            suggestions={info.embeddingModels}
+            defaultValue={saved ? (saved.embeddingModel ?? "") : (info.embeddingModels[0] ?? "")}
+          />
+        )}
         <ModelField
           key={`text-${provider}`}
           id={`${id}-text`}
@@ -185,8 +198,8 @@ export function AiProviderForm({
       <PhoneRow title={p.voice} sub={voice || p.voiceOff} {...row}>
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-medium">{w.voice}</legend>
-        <p className="text-sm text-muted">{w.voiceText}</p>
-        <div className="grid gap-5 sm:grid-cols-3">
+        <p className="text-sm text-muted">{info.onlyText ? fillWords(w.noVoice, { provider: info.name }) : w.voiceText}</p>
+        <div hidden={info.onlyText} className="grid gap-5 sm:grid-cols-3">
           <ModelField
             key={`transcription-${provider}`}
             id={`${id}-transcription`}
@@ -233,8 +246,8 @@ export function AiProviderForm({
               onChange={(e) => setImageProvider(e.target.value as AiProviderId | "")}
               className={field}
             >
-              <option value="">{fillWords(w.providerAbove, { provider: info.name })}</option>
-              {AI_PROVIDERS.map((p) => (
+              <option value="">{above}</option>
+              {ELSEWHERE.map((p) => (
                 <option key={p.id} value={p.id}>
                   {fillWords(w.ownKey, { provider: p.name })}
                 </option>
@@ -325,8 +338,8 @@ export function AiProviderForm({
               onChange={(e) => setLiveProvider(e.target.value as AiProviderId | "")}
               className={field}
             >
-              <option value="">{fillWords(w.providerAbove, { provider: info.name })}</option>
-              {AI_PROVIDERS.map((p) => (
+              <option value="">{above}</option>
+              {ELSEWHERE.map((p) => (
                 <option key={p.id} value={p.id}>
                   {fillWords(w.ownKey, { provider: p.name })}
                 </option>

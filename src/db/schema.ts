@@ -11895,7 +11895,7 @@ export const aiProviders = commerce.table(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     storeId: uuid("store_id").references(() => stores.id, { onDelete: "cascade" }),
-    /** `gateway`, `mistral`, `openai`, `openai_eu`, `google` or `custom` (`src/lib/ai-provider.ts`). */
+    /** `gateway`, `anthropic`, `mistral`, `openai`, `openai_eu`, `google` or `custom` (`src/lib/ai-provider.ts`). */
     provider: text("provider").notNull(),
     /** Only for `custom`: the API's address, ending before `/embeddings`. */
     baseUrl: text("base_url"),
@@ -11961,7 +11961,8 @@ export const aiProviders = commerce.table(
   (t) => [
     unique("ai_providers_store_key").on(t.storeId).nullsNotDistinct(),
     index("ai_providers_updated_by_idx").on(t.updatedBy),
-    check("ai_providers_provider", sql`${t.provider} in ('gateway', 'mistral', 'openai', 'openai_eu', 'google', 'custom')`),
+    // Anthropic's Claude only here (D958): it makes no pictures and has no live voice, so the two below leave it out.
+    check("ai_providers_provider", sql`${t.provider} in ('gateway', 'anthropic', 'mistral', 'openai', 'openai_eu', 'google', 'custom')`),
     check("ai_providers_base_url", sql`(${t.provider} = 'custom') = (${t.baseUrl} is not null)`),
     check("ai_providers_min_similarity", sql`${t.minSimilarity} between 0 and 1`),
     check(

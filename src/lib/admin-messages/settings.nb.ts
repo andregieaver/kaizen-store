@@ -856,6 +856,8 @@ export const settingsNb: SettingsMessages = {
       whereKey: "Hvor du får en nøkkel",
       embedding: "Modell for søk etter betydning",
       embeddingHint: "Gjør produkter og søk om til vektorer. Velg en, eller skriv inn en hvilken som helst modell leverandøren tilbyr. Tom: bare søk etter ord.",
+      noSearchModel:
+        "{provider} lager ingen modell for søk etter betydning, så søk treffer ord. Vercel AI Gateway tilbyr Claude og en slik modell med én nøkkel.",
       text: "Modell for tekst",
       textHint:
         "Forstår søk og skriver produkttekster som de ansatte godkjenner. Velg en, eller skriv inn en hvilken som helst modell leverandøren tilbyr; en rask modell holder søkene raske. Tom: av.",
@@ -868,11 +870,13 @@ export const settingsNb: SettingsMessages = {
       speechHint: "Leser opp agentens svar.",
       speechVoice: "Stemme",
       speechVoiceHint: "Hvilken av modellens stemmer.",
+      noVoice: "{provider} har ingen stemmemodeller, så chatagenten skriver og snakker ikke.",
       pictures: "Bilder",
       picturesText:
         "Lager bilder til sider KI-en bygger. En hvilken som helst bildemodell leverandøren tilbyr gjennom bilde-API-et sitt, kan oppgis: når en bedre kommer, skriver du navnet her. Den kan komme fra en annen leverandør enn resten, med egen nøkkel. Tom: ingen bilder.",
       picturesFrom: "Bilder fra",
       providerAbove: "Leverandøren ovenfor ({provider})",
+      noneAbove: "Ingen: {provider} tilbyr ingen",
       ownKey: "{provider}, med egen nøkkel",
       pictureModel: "Bildemodell",
       pictureEditModel: "Modell som redigerer bilder",

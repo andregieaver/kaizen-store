@@ -1,12 +1,13 @@
 /**
  * AI providers (D73). Kaizen talks to every provider through the same
  * OpenAI-compatible API (`/embeddings`, `/chat/completions`), so a provider
- * is only an address, a key and model names. Kaizen chooses one for all
- * stores; a store's owner may choose their own instead. Shared with the
- * browser: no secrets here.
+ * is only an address, a key and model names; Anthropic alone through its own
+ * Messages API (`src/server/ai-anthropic.ts`), for its text and the pictures
+ * it looks at. Kaizen chooses one for all stores; a store's owner may choose
+ * their own instead. Shared with the browser: no secrets here.
  */
 
-export const AI_PROVIDER_IDS = ["gateway", "mistral", "openai", "openai_eu", "google", "custom"] as const;
+export const AI_PROVIDER_IDS = ["gateway", "anthropic", "mistral", "openai", "openai_eu", "google", "custom"] as const;
 export type AiProviderId = (typeof AI_PROVIDER_IDS)[number];
 
 export type AiProviderInfo = {
@@ -43,6 +44,11 @@ export type AiProviderInfo = {
   liveVoices: string[];
   /** Vercel AI Gateway takes EU-only and zero-retention options per request. */
   gateway: boolean;
+  /**
+   * Offers text and the pictures it looks at, and nothing else (Anthropic, D958): never where search by meaning, the voice, pictures
+   * or the live voice come from.
+   */
+  onlyText?: true;
 };
 
 export const AI_PROVIDERS: AiProviderInfo[] = [
@@ -61,6 +67,29 @@ export const AI_PROVIDERS: AiProviderInfo[] = [
     liveModels: [],
     liveVoices: [],
     gateway: true,
+  },
+  {
+    id: "anthropic",
+    name: "Anthropic (Claude)",
+    // Its own Messages API, not the OpenAI-compatible one: `src/server/ai-anthropic.ts` adds /v1/messages.
+    baseUrl: "https://api.anthropic.com",
+    keysUrl: "https://platform.claude.com/settings/keys",
+    // Anthropic makes no embedding model: search by meaning needs another provider (the gateway's, for one).
+    embeddingModels: [],
+    textModels: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"],
+    visionModels: [
+      { model: "claude-haiku-5-5", note: "Quick and cheap" },
+      { model: "claude-sonnet-5-5", note: "Balanced" },
+      { model: "claude-opus-5-5", note: "Most careful, for copying pages" },
+    ],
+    transcriptionModels: [],
+    speechModels: [],
+    voices: [],
+    imageModels: [],
+    liveModels: [],
+    liveVoices: [],
+    gateway: false,
+    onlyText: true,
   },
   {
     id: "mistral",

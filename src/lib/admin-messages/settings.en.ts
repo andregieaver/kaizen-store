@@ -653,6 +653,8 @@ export const settingsEn = {
       whereKey: "Where to get a key",
       embedding: "Model for search by meaning",
       embeddingHint: "Turns products and searches into vectors. Choose one or type any model the provider offers. Empty: keyword search only.",
+      noSearchModel:
+        "{provider} makes no model for search by meaning, so searches match words. Vercel AI Gateway offers Claude and such a model on one key.",
       text: "Model for text",
       textHint:
         "Understands searches and writes product texts for staff to approve. Choose one or type any model the provider offers; a quick one keeps searches fast. Empty: off.",
@@ -665,11 +667,13 @@ export const settingsEn = {
       speechHint: "Reads the agent's answers out.",
       speechVoice: "Voice",
       speechVoiceHint: "Which of the model's voices.",
+      noVoice: "{provider} has no voice models, so the chat agent writes and does not speak.",
       pictures: "Pictures",
       picturesText:
         "Makes pictures for pages the AI builds. Any picture model the provider offers through its images API can be named: when a better one comes along, type its name here. It can come from another provider than the rest, with its own key. Empty: no pictures.",
       picturesFrom: "Pictures from",
       providerAbove: "The provider above ({provider})",
+      noneAbove: "None: {provider} offers none",
       ownKey: "{provider}, with its own key",
       pictureModel: "Picture model",
       pictureEditModel: "Model that edits pictures",

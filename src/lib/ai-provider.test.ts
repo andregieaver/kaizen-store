@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aiFormValues, apiBaseUrl, checkBaseUrl, embeddingSpace, keyHint, isGptImage, pictureEditModel } from "./ai-provider";
+import { AI_PROVIDERS, aiFormValues, apiBaseUrl, checkBaseUrl, embeddingSpace, keyHint, isGptImage, pictureEditModel, providerInfo } from "./ai-provider";
 import { aiProviderInput } from "./ai-provider-schema";
 import { cosineSimilarity } from "./vectors";
 
@@ -113,3 +113,40 @@ describe("fallback text models (docs/100-day-challenge.md F1)", () => {
   });
 });
 
+
+describe("Anthropic's Claude as a provider (D958)", () => {
+  const claude = { ...valid, provider: "anthropic", apiKey: "sk-ant-secret", embeddingModel: "", textModel: "claude-haiku-5-5" };
+  const problems = (input: Record<string, unknown>) => {
+    const result = aiProviderInput.safeParse({ ...claude, ...input });
+    return result.success ? [] : result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+  };
+
+  it("is offered with its own address and Claude's models to choose from, for text and for pictures it looks at", () => {
+    const info = providerInfo("anthropic");
+    expect(AI_PROVIDERS.map((p) => p.id)).toContain("anthropic");
+    expect(apiBaseUrl("anthropic", null)).toBe("https://api.anthropic.com");
+    expect(info.textModels).toEqual(expect.arrayContaining(["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]));
+    expect(info.visionModels.map((v) => v.model)).toContain("claude-opus-5-5");
+    expect(info.embeddingModels).toEqual([]);
+    expect(info.onlyText).toBe(true);
+    expect(AI_PROVIDERS.filter((p) => p.onlyText).map((p) => p.id)).toEqual(["anthropic"]);
+    expect(aiProviderInput.parse(claude)).toMatchObject({ provider: "anthropic", textModel: "claude-haiku-5-5", embeddingModel: null });
+  });
+
+  it("names no model Anthropic has not, and takes pictures and the live voice from another provider only", () => {
+    expect(problems({ embeddingModel: "voyage-3" })).toEqual([expect.stringMatching(/^embeddingModel: Anthropic \(Claude\) has no search model/)]);
+    expect(problems({ transcriptionModel: "whisper-1" })).toEqual([expect.stringMatching(/^transcriptionModel: /)]);
+    expect(problems({ imageModel: "gpt-image-1.5" })).toEqual([expect.stringMatching(/^imageModel: Anthropic \(Claude\) has no picture model/)]);
+    expect(problems({ liveModel: "gpt-live-1" })).toEqual([expect.stringMatching(/^liveModel: /)]);
+    // From OpenAI, with its own key, pictures and the live voice go with Claude for text.
+    expect(problems({ imageProvider: "openai", imageApiKey: "sk-openai", imageModel: "gpt-image-1.5" })).toEqual([]);
+    expect(problems({ liveProvider: "openai", liveApiKey: "sk-openai", liveModel: "gpt-live-1" })).toEqual([]);
+    // Claude is never where pictures or the live voice come from, whatever the provider above.
+    expect(problems({ provider: "openai", imageProvider: "anthropic", imageApiKey: "sk-ant", imageModel: "claude-opus-5-5" })).toEqual([
+      expect.stringMatching(/^imageProvider: Anthropic \(Claude\) makes no pictures/),
+    ]);
+    expect(problems({ provider: "openai", liveProvider: "anthropic", liveApiKey: "sk-ant", liveModel: "x" })).toEqual([
+      expect.stringMatching(/^liveProvider: /),
+    ]);
+  });
+});

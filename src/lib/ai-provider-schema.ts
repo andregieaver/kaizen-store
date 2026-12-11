@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AI_PROVIDER_IDS, IMAGE_QUALITIES, type ImageQuality, checkBaseUrl } from "./ai-provider";
+import { AI_PROVIDER_IDS, IMAGE_QUALITIES, type ImageQuality, checkBaseUrl, providerInfo } from "./ai-provider";
 
 /**
  * The schemas of ai-provider.ts (bloat review step 2.46), apart from its constants and helpers, so a screen that only reads a constant
@@ -103,6 +103,13 @@ export const aiProviderInput = z
       const checked = checkBaseUrl(value.imageBaseUrl);
       if (!checked.ok) ctx.addIssue({ code: "custom", message: `Pictures: ${checked.problem}`, path: ["imageBaseUrl"] });
     }
+    // Claude makes neither pictures nor a live voice (`onlyText`): those come from another provider, or from none.
+    if (value.imageProvider && providerInfo(value.imageProvider).onlyText) {
+      ctx.addIssue({ code: "custom", message: `${providerInfo(value.imageProvider).name} makes no pictures: choose another provider for them.`, path: ["imageProvider"] });
+    }
+    if (value.liveProvider && providerInfo(value.liveProvider).onlyText) {
+      ctx.addIssue({ code: "custom", message: `${providerInfo(value.liveProvider).name} has no live voice: choose another provider for it.`, path: ["liveProvider"] });
+    }
     if (value.imageProvider && !value.imageModel) {
       ctx.addIssue({ code: "custom", message: "Name the picture model to use with the other provider.", path: ["imageModel"] });
     }
@@ -112,6 +119,19 @@ export const aiProviderInput = z
     }
     if (value.liveProvider && !value.liveModel) {
       ctx.addIssue({ code: "custom", message: "Name the live voice model to use with the other provider.", path: ["liveModel"] });
+    }
+    if (providerInfo(value.provider).onlyText) {
+      // Claude writes and looks at pictures (D958); Anthropic offers nothing else the form names, so those come from another provider or none.
+      const elsewhere: [path: string, model: string | null, what: string][] = [
+        ["embeddingModel", value.embeddingModel, "search model"],
+        ["transcriptionModel", value.transcriptionModel, "speech to text"],
+        ["speechModel", value.speechModel, "text to speech"],
+        ...(value.imageProvider ? [] : [["imageModel", value.imageModel, "picture model"] as [string, string | null, string]]),
+        ...(value.liveProvider ? [] : [["liveModel", value.liveModel, "live voice"] as [string, string | null, string]]),
+      ];
+      for (const [path, model, what] of elsewhere) {
+        if (model) ctx.addIssue({ code: "custom", message: `${providerInfo(value.provider).name} has no ${what}: leave ${model} out, or take it from another provider.`, path: [path] });
+      }
     }
     if (!value.embeddingModel && !value.textModel) {
       ctx.addIssue({ code: "custom", message: "Name at least one model.", path: ["embeddingModel"] });

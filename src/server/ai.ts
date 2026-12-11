@@ -595,6 +595,7 @@ export async function embedTexts(connection: AiConnection, texts: string[], time
   const model = connection.embeddingModel;
   if (!model) throw new AiError("No embedding model is set.");
   if (texts.length === 0) return { vectors: [], region: null };
+  if (connection.provider === "anthropic") throw new AiError("Anthropic makes no embedding model: search by meaning needs another provider.");
   return metered(connection, { kind: "embedding", provider: connection.provider, model }, async () => {
     const json = await post(connection, "/embeddings", { model, input: texts, ...gatewayOptions(connection, connection.embeddingEuOnly) }, timeoutMs);
     const data = ((json.data ?? []) as Row[]).slice().sort((a, b) => Number(a.index) - Number(b.index));
@@ -642,6 +643,11 @@ async function completeTextOnce(
   options: { maxTokens?: number; timeoutMs?: number; temperature?: number; reasoningEffort?: "low" },
 ): Promise<Metered<{ text: string; region: string | null }>> {
   const limit = options.maxTokens ?? 1000;
+  if (connection.provider === "anthropic") {
+    // Claude through its own API (D958): it takes no temperature (its newer models refuse one), and how hard it thinks is its effort.
+    const answer = await (await claude()).askClaude(connection, messages, [], { maxTokens: limit, timeoutMs: options.timeoutMs ?? 30_000, effort: options.reasoningEffort });
+    return { value: { text: answer.text, region: answer.region }, ...tokensOrEstimate(answer.usage, wordsIn(messages), answer.text.length) };
+  }
   // Tuning some models refuse (reasoning models take no temperature; others know no reasoning effort),
   // left out once refused, and remembered, so later calls ask once.
   const model = `${connection.apiUrl}|${connection.textModel}`;
@@ -690,6 +696,25 @@ async function completeTextOnce(
   };
 }
 
+/** Anthropic's own API (D958), loaded only for a call that goes to it (`src/server/ai-anthropic.ts`). */
+const claude = () => import("./ai-anthropic");
+
+/** Tool answers framed as data (`toolData()`), as every round sends them (and as the agents' safety eval tests them). */
+const framed = (messages: ToolChatMessage[]): ToolChatMessage[] => messages.map((m) => (m.role === "tool" ? { ...m, content: toolData(m.content) } : m));
+
+/** A round of Claude's with tools as `chatWithTools()` answers one, with its tokens. */
+function claudeStep(
+  answer: { text: string; toolCalls: ToolCall[]; usage: unknown },
+  messages: ToolChatMessage[],
+  tools: ToolDefinition[],
+): Metered<{ content: string | null; toolCalls: ToolCall[] }> {
+  const content = answer.text.trim() ? answer.text : null;
+  return {
+    value: { content, toolCalls: answer.toolCalls },
+    ...tokensOrEstimate(answer.usage, wordsIn(messages) + JSON.stringify(tools).length, answer.text.length + answer.toolCalls.reduce((n, c) => n + c.function.arguments.length, 0)),
+  };
+}
+
 // The chat agent (D81) ----------------------------------------------------
 
 /** A message in a conversation with tools: the model may ask for tools, and each answer goes back as a `tool` message. */
@@ -726,6 +751,10 @@ async function chatWithToolsOnce(
   options: { maxTokens?: number; timeoutMs?: number },
 ): Promise<Metered<{ content: string | null; toolCalls: ToolCall[] }>> {
   const limit = options.maxTokens ?? CHAT_TOOLS_MAX_TOKENS;
+  if (connection.provider === "anthropic") {
+    const answer = await (await claude()).askClaude(connection, framed(messages), tools, { maxTokens: limit, timeoutMs: options.timeoutMs ?? 30_000 });
+    return claudeStep(answer, messages, tools);
+  }
   const json = await post(
     connection,
     "/chat/completions",
@@ -802,6 +831,15 @@ async function streamWithToolsOnce(
   options: { maxTokens?: number; timeoutMs?: number; signal?: AbortSignal },
 ): Promise<Metered<{ content: string | null; toolCalls: ToolCall[] }>> {
   const limit = options.maxTokens ?? STREAM_TOOLS_MAX_TOKENS;
+  if (connection.provider === "anthropic") {
+    const answer = await (await claude()).askClaude(connection, framed(messages), tools, {
+      maxTokens: limit,
+      timeoutMs: options.timeoutMs ?? 60_000,
+      signal: options.signal,
+      onText,
+    });
+    return claudeStep(answer, messages, tools);
+  }
   const timeout = AbortSignal.timeout(options.timeoutMs ?? 60_000);
   let response: Response;
   try {

@@ -2010,6 +2010,13 @@
       "when": 1796995958346,
       "tag": "20261211133238_receipts_in_expenses_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1797001619637,
+      "tag": "20261211150659_ai_provider_anthropic",
+      "breakpoints": true
     }
   ]
 }
