@@ -356,6 +356,7 @@ export const COPY_RULES: Record<string, CopyRule> = {
   expenses: never("The original's expenses (D953): what it spent, sorted from its own bank."),
   expense_rules: never("The original's rules for sorting its own bank's payments (D953)."),
   expense_budgets: never("The original's budget per category (D953): a plan for its own spending."),
+  not_income: never("The original's marks on its own bank lines (D954): money in that was not income."),
   turnover_thresholds: never("The original's own thresholds (D514): watched against its own books' turnover."),
   bank_lines: never("The lines of the original's bank statements (D486), matched to its own books."),
   crm_moves: never("The original's connection to the Pipedrive account it moved in from (D477): a token, never copied."),

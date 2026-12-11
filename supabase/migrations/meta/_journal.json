@@ -1982,6 +1982,13 @@
       "when": 1796944980269,
       "tag": "20261210232300_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1796972631923,
+      "tag": "20261211070351_not_income",
+      "breakpoints": true
     }
   ]
 }

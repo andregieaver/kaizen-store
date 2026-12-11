@@ -1,6 +1,6 @@
 {
-  "id": "21101677-c2c8-4a26-897b-2a4e00dfdd16",
-  "prevId": "4e6863a6-1129-4b4b-b29e-55e7744e4fdd",
+  "id": "30ded328-a799-4ab3-8043-9cefec777bd3",
+  "prevId": "21101677-c2c8-4a26-897b-2a4e00dfdd16",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -54467,6 +54467,113 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "commerce.not_income": {
+      "name": "not_income",
+      "schema": "commerce",
+      "columns": {
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bank_line_id": {
+          "name": "bank_line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "not_income_created_by_idx": {
+          "name": "not_income_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "not_income_store_id_stores_id_fk": {
+          "name": "not_income_store_id_stores_id_fk",
+          "tableFrom": "not_income",
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "not_income_created_by_accounts_id_fk": {
+          "name": "not_income_created_by_accounts_id_fk",
+          "tableFrom": "not_income",
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "not_income_bank_line_fk": {
+          "name": "not_income_bank_line_fk",
+          "tableFrom": "not_income",
+          "tableTo": "bank_lines",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id",
+            "bank_line_id"
+          ],
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "not_income_pkey": {
+          "name": "not_income_pkey",
+          "columns": [
+            "store_id",
+            "bank_line_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
     },
     "commerce.notification_settings": {
       "name": "notification_settings",

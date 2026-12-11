@@ -31,7 +31,9 @@ import {
   type Period,
   type Regular,
   type SortGroup,
+  type BillDue,
 } from "@/lib/expenses";
+import { moneyIn, moneyLeftOf, type BankIn, type MoneyInLine, type MoneyLeft } from "@/lib/money-left";
 import { mainCurrency } from "@/lib/markets";
 import { isPurchaseVatRate } from "@/lib/purchases";
 import { likelySubscriptions, plainWords, recurringState, RECURRING_EVERY, type LikelySubscription, type RecurringEvery, type RecurringRow } from "@/lib/recurring-costs";
@@ -52,17 +54,76 @@ export async function expenseCurrency(store: Membership["store"]): Promise<strin
   return (await openBookOf(store.id))?.currency ?? mainCurrency(store);
 }
 
-const LINE = z.object({ id: col.uuid, day: col.text, amount_minor: col.minor, currency: col.currency, text: col.text, counterparty: col.textOrNull, reference: col.textOrNull });
+const LINE = z.object({
+  id: col.uuid,
+  day: col.text,
+  amount_minor: col.minor,
+  currency: col.currency,
+  text: col.text,
+  counterparty: col.textOrNull,
+  reference: col.textOrNull,
+  paid_bill: z.boolean(),
+});
 
-/** The store's bank lines paid out between two days, of every account its statements cover. */
+/**
+ * The store's bank lines paid out between two days, of every account its statements cover; each says whether the books matched it to a
+ * supplier's bill it paid (D954), which the forecast then leaves out of the usual spending.
+ */
 async function bankOut(storeId: string, from: string, to: string): Promise<BankOut[]> {
   const rows = await typedRows(
     LINE,
-    sql`select id, booked_on::text as day, amount_minor, currency, text, counterparty, reference from commerce.bank_lines
-         where ${owned(storeId)} and amount_minor < 0 and booked_on between ${from}::date and ${to}::date
+    sql`select b.id, b.booked_on::text as day, b.amount_minor, b.currency, b.text, b.counterparty, b.reference,
+               (b.entry_id is not null and exists (select 1 from commerce.supplier_invoices s where s.store_id = b.store_id and s.paid_entry_id = b.entry_id)) as paid_bill
+          from commerce.bank_lines b
+         where ${owned(storeId, sql`b.store_id`)} and b.amount_minor < 0 and b.booked_on between ${from}::date and ${to}::date
+         order by b.booked_on desc, b.id`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    day: r.day,
+    amountMinor: r.amount_minor,
+    currency: r.currency,
+    text: r.text,
+    counterparty: r.counterparty,
+    reference: r.reference,
+    paidBill: r.paid_bill,
+  }));
+}
+
+const IN = z.object({ id: col.uuid, day: col.text, amount_minor: col.minor, currency: col.currency, text: col.text, counterparty: col.textOrNull });
+
+/** The store's bank lines paid in between two days (D954), of every account its statements cover. */
+async function bankIn(storeId: string, from: string, to: string): Promise<BankIn[]> {
+  const rows = await typedRows(
+    IN,
+    sql`select id, booked_on::text as day, amount_minor, currency, text, counterparty from commerce.bank_lines
+         where ${owned(storeId)} and amount_minor > 0 and booked_on between ${from}::date and ${to}::date
          order by booked_on desc, id`,
   );
-  return rows.map((r) => ({ id: r.id, day: r.day, amountMinor: r.amount_minor, currency: r.currency, text: r.text, counterparty: r.counterparty, reference: r.reference }));
+  return rows.map((r) => ({ id: r.id, day: r.day, amountMinor: r.amount_minor, currency: r.currency, text: r.text, counterparty: r.counterparty }));
+}
+
+/** The payments in the owner said are no income (`commerce.not_income`, D954). */
+async function notIncomeIds(storeId: string): Promise<Set<string>> {
+  const rows = await typedRows(z.object({ bank_line_id: col.uuid }), sql`select bank_line_id from commerce.not_income where ${owned(storeId)}`);
+  return new Set(rows.map((r) => r.bank_line_id));
+}
+
+const BILL = z.object({ id: col.uuid, issued_on: col.text, due_on: col.text, total_minor: col.minor, kind: col.text });
+
+/**
+ * The suppliers' bills the store's open books hold unpaid, in the currency expenses are counted in, with a day they fall due (D954); a
+ * bill's kind is its category where it is one, else *Other*. None for a store without books.
+ */
+async function billsDue(storeId: string, currency: string): Promise<BillDue[]> {
+  const rows = await typedRows(
+    BILL,
+    sql`select s.id, s.issued_on::text, s.due_on::text, s.total_minor, s.kind from commerce.supplier_invoices s
+          join commerce.ledger_books k on k.id = s.book_id and k.store_id = s.store_id and k.closed_on is null
+         where ${owned(storeId, sql`s.store_id`)} and s.paid_entry_id is null and s.due_on is not null and s.currency = ${currency}
+         order by s.due_on, s.id`,
+  );
+  return rows.map((r) => ({ id: r.id, issuedOn: r.issued_on, dueOn: r.due_on, amountMinor: r.total_minor, category: isExpenseCategory(r.kind) ? r.kind : "other" }));
 }
 
 const OWN = z.object({
@@ -174,6 +235,12 @@ export type ExpensesView = {
   budgets: ExpenseBudget[];
   overview: { lines: CategoryLine[]; total: Forecast & { budgetMinor: number | null } };
   own: OwnExpense[];
+  /** The period's payments in, each saying whether it counts (D954). */
+  moneyIn: MoneyInLine[];
+  /** What the period leaves: payments in that count less what was spent; null while the store's statements hold no payment in at all. */
+  moneyLeft: MoneyLeft | null;
+  /** The unpaid bills the forecast reads (D954). */
+  bills: BillDue[];
 };
 
 /**
@@ -184,17 +251,22 @@ export async function expensesView(store: Membership["store"], period: Period, t
   const thirteenBack = addMonths(today, -13);
   const from = periodStart(period) < thirteenBack ? periodStart(period) : thirteenBack;
   const to = periodEnd(period) > today ? periodEnd(period) : today;
-  const [currency, lines, own, rules, regulars, budgets] = await Promise.all([
-    expenseCurrency(store),
+  const currency = await expenseCurrency(store);
+  const [lines, own, rules, regulars, budgets, ins, notIncome, bills] = await Promise.all([
     bankOut(store.id, from, to),
     ownExpenses(store.id, from, to),
     expenseRules(store.id),
     expenseRegulars(store.id),
     expenseBudgets(store.id, period.year),
+    bankIn(store.id, from, to),
+    notIncomeIds(store.id),
+    billsDue(store.id, currency),
   ]);
   const { expenses, unsorted } = sortPayments({ lines, own, rules, regulars }, currency);
   const state = recurringState(regulars, lines, today);
   const nextCharges = new Map(state.rows.map((r) => [r.cost.id, r.nextDay]));
+  const overview = overviewOf(expenses, regulars, budgets, nextCharges, period, today, bills);
+  const money = moneyIn({ lines: ins, expenses, notIncome }, currency, period);
   return {
     currency,
     expenses,
@@ -205,8 +277,11 @@ export async function expensesView(store: Membership["store"], period: Period, t
     regularMonthlyMinor: state.monthlyMinor,
     likely: likelySubscriptions(lines, regulars, today),
     budgets,
-    overview: overviewOf(expenses, regulars, budgets, nextCharges, period, today),
+    overview,
     own,
+    moneyIn: money.lines,
+    moneyLeft: ins.some((l) => l.currency === currency) ? moneyLeftOf(money.inMinor, overview.total.spentMinor) : null,
+    bills,
   };
 }
 
@@ -282,6 +357,25 @@ export async function keepSuggestions(storeId: string, guesses: readonly { words
     if (row) kept++;
   }
   return kept;
+}
+
+/**
+ * Says whether a payment into the bank is income (D954): *Not income* keeps it out of money left (a loan, money the owner put in, a
+ * refund); *Count it* takes the mark away. Audited.
+ */
+export async function markNotIncome(member: Membership, lineId: string, notIncome: boolean): Promise<ExpenseResult> {
+  const storeId = member.store.id;
+  const line = await typedRow(z.object({ id: col.uuid }), sql`select id from commerce.bank_lines where ${owned(storeId)} and id = ${lineId}::uuid and amount_minor > 0`);
+  if (!line) return { ok: false, problem: "not_found" };
+  if (notIncome) {
+    await db().execute(sql`
+      insert into commerce.not_income (store_id, bank_line_id, created_by) values (${storeId}::uuid, ${line.id}::uuid, ${member.account.id}::uuid)
+      on conflict (store_id, bank_line_id) do nothing`);
+  } else {
+    await db().execute(sql`delete from commerce.not_income where ${owned(storeId)} and bank_line_id = ${line.id}::uuid`);
+  }
+  await audit(member.account.id, storeId, notIncome ? "expenses.not_income" : "expenses.income_counted", { bankLineId: line.id });
+  return { ok: true, count: 1 };
 }
 
 /** An expense as the form sent it, checked. */

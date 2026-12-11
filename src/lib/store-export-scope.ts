@@ -156,6 +156,7 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   expenses: "record",
   expense_rules: "record",
   expense_budgets: "record",
+  not_income: "record",
   turnover_thresholds: "record",
   bank_lines: "record",
   crm_move_links: "record",

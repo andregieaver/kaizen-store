@@ -58,6 +58,11 @@ export type StoreFigures = {
    */
   work?: AttentionItem[];
   /**
+   * Expenses' heads-ups (D954, `expenseHeadsUps()`), only for the store's owner and only when something is: categories over or heading
+   * over this month's budget, late regular expenses, those charged more than their amount.
+   */
+  expenses?: AttentionItem[];
+  /**
    * What waits in Returns (D153), only when something does: withdrawals past the legal deadline for the refund, confirmed
    * withdrawals whose acknowledgement was not sent, and return requests waiting for an answer.
    */
@@ -229,6 +234,7 @@ export const ATTENTION_KINDS = [
   "below_level",
   "owed",
   "work",
+  "expenses",
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 
@@ -440,6 +446,8 @@ export function attentionFor(stores: StoreFigures[], now = Date.now(), w: Attent
     }
     // Every member can open Work's pages, so staff are shown these too.
     items.push(...(s.work ?? []).map((item) => ({ ...item, kind: "work" as const })));
+    // Expenses' heads-ups are the owner's alone: the server reads them only for the stores the account owns (D954).
+    items.push(...(s.expenses ?? []).map((item) => ({ ...item, kind: "expenses" as const })));
   }
   return items.sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)));
 }

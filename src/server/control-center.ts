@@ -10,7 +10,7 @@ import { BOOKS_WORDS } from "@/lib/admin-words/books";
 import { todayIn } from "@/lib/analytics-period";
 import { featureOn } from "@/lib/store-features";
 import { watchText } from "@/lib/turnover-watch";
-import { DRAFT_EXPIRING_DAYS, EDIT_EXPIRING_DAYS, LOW_STOCK_AT, type SalesFigure, type StoreFigures } from "@/lib/control-center";
+import { type AttentionItem, DRAFT_EXPIRING_DAYS, EDIT_EXPIRING_DAYS, LOW_STOCK_AT, type SalesFigure, type StoreFigures } from "@/lib/control-center";
 import { totalOf } from "@/lib/ai-usage";
 import { can, type PermissionKey } from "@/lib/permissions";
 
@@ -99,7 +99,11 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
            commerce.extension_on(s.id, 'support_desk') as support_ext, commerce.extension_on(s.id, 'email_automation') as email_ext,
            commerce.extension_on(s.id, 'projects') as projects_ext,
            -- An open book (at most one per store, ledger_books_open_key): only such a store is asked for its threshold watch (D514).
-           exists (select 1 from commerce.ledger_books lb where lb.store_id = s.id and lb.closed_on is null) as has_books
+           exists (select 1 from commerce.ledger_books lb where lb.store_id = s.id and lb.closed_on is null) as has_books,
+           -- Expenses kept (D954): a budget this year or a regular expense running; only such a store's owner is asked for its heads-ups.
+           (exists (select 1 from commerce.expense_budgets eb where eb.store_id = s.id and eb.year = extract(year from (now() at time zone s.time_zone))::int)
+            or exists (select 1 from commerce.recurring_costs rc where rc.store_id = s.id and rc.started_on <= (now() at time zone s.time_zone)::date
+                         and (rc.ended_on is null or rc.ended_on >= (now() at time zone s.time_zone)::date))) as keeps_expenses
     from commerce.store_members m
     -- Store templates (D175) are the platform's work, not the account's stores.
     join commerce.stores s on s.id = m.store_id and s.status <> 'closed' and not s.starter and not s.sandbox and not s.workspace
@@ -130,6 +134,8 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
   const ownerIds = idsWith(storeRows, "owner");
   // The books (D478) are part of Work (D748): their items are asked only where the account has it.
   const bookOwnerIds = idsWith(storeRows.filter((r) => r.work_ext === true), "owner");
+  // Expenses (D954) is the owner's: its heads-ups are asked only of the stores the account owns that keep a budget or a regular expense.
+  const expenseStores = storeRows.filter((r) => r.keeps_expenses === true && ownerIds.includes(String(r.id))).map((r) => ({ id: String(r.id), slug: String(r.slug) }));
   // Privacy requests (D162) are shown to those who may open the log: `customers:read`, like the page.
   const customerIds = idsWith(storeRows, "customers:read");
   // Support (D216, step 14): conversations waiting for a person, for the stores where the member may read the desk. Counts only.
@@ -163,7 +169,7 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
   // Limits of the plan used up (D314), where the member may read the plan; nothing is read for a store whose plan sets none, and the count
   // is kept a minute (`limitsReachedCount()`).
   const limitsReached = Promise.all([...billingIds].map(async (id) => [id, await limitsReachedCount(id).catch(() => 0)] as const));
-  const [salesRows, sendRows, stockRows, owedRows, latestRows, usage, workItems, returnItems, taxItems, invoiceItems, taxReturnItems, privacyItems, orderCounts, supportRows, reviewRows, booksRows, requestRows, queues, turnoverRows, limitsRows] = await Promise.all([
+  const [salesRows, sendRows, stockRows, owedRows, latestRows, usage, workItems, expenseItems, returnItems, taxItems, invoiceItems, taxReturnItems, privacyItems, orderCounts, supportRows, reviewRows, booksRows, requestRows, queues, turnoverRows, limitsRows] = await Promise.all([
     orderIds.length === 0 ? none<Row>() : db().execute<Row>(sql`
       select o.store_id, o.currency,
         coalesce(sum(o.total_minor) filter (where o.placed_at >= now() - interval '7 days'), 0)::bigint as week,
@@ -229,6 +235,11 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
     // One store's Home reads only its figures and latest orders: the AI figures are the owner's control center's (bloat review step 2.32).
     onlyStore ? Promise.resolve<Awaited<ReturnType<typeof usageRows>>>([]) : usageRows({ days: 7, ownedBy: account.id, storeId: onlyId }),
     workAttention(workStores, WORK_WORDS.en.attention),
+    // Expenses' heads-ups (D954): the owner's alone, as Expenses is, in the account's language, asked only of a store that keeps Expenses.
+    // Loaded with import(), so the admin's layouts carry none of Expenses (bloat review 1.8).
+    expenseStores.length === 0
+      ? Promise.resolve(new Map<string, AttentionItem[]>())
+      : import("./expense-attention").then(({ expenseAttention }) => expenseAttention(expenseStores, adminLangOf(account.adminLocale))),
     // Withdrawals waiting for a refund, an acknowledgement or an answer (D153).
     returnAttention(orderIds),
     // A VAT number not checked, or an IOSS or OSS registration left half done (D157).
@@ -442,6 +453,7 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
         ? {}
         : { hides: [...(orderSet.has(id) && !website ? [] : (["sales"] as const)), ...(productSet.has(id) && !website ? [] : (["stock"] as const)), ...(billingIds.has(id) ? [] : (["plan"] as const))] }),
       ...(workItems.has(id) ? { work: workItems.get(id) } : {}),
+      ...(expenseItems.has(id) ? { expenses: expenseItems.get(id) } : {}),
       ...(returnItems.has(id) ? { returns: returnItems.get(id) } : {}),
       ...(taxItems.has(id) ? { tax: taxItems.get(id) } : {}),
       ...(invoiceItems.has(id) ? { invoices: invoiceItems.get(id) } : {}),

@@ -22,6 +22,7 @@ import {
   sumOf,
   usualVatOf,
   type BankOut,
+  type BillDue,
   type Expense,
   type ExpenseRule,
   type OwnExpense,
@@ -94,6 +95,8 @@ describe("a bank line's words and payee", () => {
     // One short word left says less than the line's own words.
     expect(payeeOf({ text: "Kontoregulering 9802 Mobil Overføring", counterparty: null })).toBe("Kontoregulering Mobil Overføring");
     expect(payeeOf({ text: "12345", counterparty: null })).toBe("12345");
+    // What is left after the bank's first word starts with a capital.
+    expect(payeeOf({ text: "Overføring fra sparekonto 3013", counterparty: null })).toBe("Fra sparekonto");
     expect(payeeOf({ text: "x".repeat(200), counterparty: null })).toHaveLength(80);
   });
 });
@@ -237,7 +240,60 @@ describe("the forecast", () => {
   });
 
   it("of a period that is over is what it spent", () => {
-    expect(forecastOf([expense("2026-11-02", 10, "meals")], [fiber], next, { year: 2026, month: 11 }, today)).toEqual({ spentMinor: 1000, regularDueMinor: 0, usualMinor: 0, totalMinor: 1000 });
+    expect(forecastOf([expense("2026-11-02", 10, "meals")], [fiber], next, { year: 2026, month: 11 }, today)).toEqual({
+      spentMinor: 1000,
+      regularDueMinor: 0,
+      billsDueMinor: 0,
+      usualMinor: 0,
+      totalMinor: 1000,
+    });
+  });
+});
+
+describe("suppliers' bills in the forecast (D954)", () => {
+  const today = "2026-12-10";
+  const december = { year: 2026, month: 12 };
+  const next = new Map<string, string | null>([["g1", "2026-12-20"]]);
+  const bill = (dueOn: string, kroner: number, category: BillDue["category"] = "accounting", issuedOn = "2026-11-25"): BillDue => ({
+    id: `b${++n}`,
+    issuedOn,
+    dueOn,
+    amountMinor: Math.round(kroner * 100),
+    category,
+  });
+
+  it("counts a bill that falls due in the period, one overdue from today, and none due after it", () => {
+    const f = forecastOf([], [], next, december, today, null, [bill("2026-12-15", 7500), bill("2026-11-30", 2000), bill("2027-01-05", 9000)]);
+    expect(f.billsDueMinor).toBe(950_000);
+    expect(f.totalMinor).toBe(950_000);
+    expect(forecastOf([], [], next, december, today, "accounting", [bill("2026-12-15", 7500, "office")]).billsDueMinor).toBe(0);
+    // A month to come does not take an overdue bill: it is counted today.
+    expect(forecastOf([], [], next, { year: 2027, month: 1 }, today, null, [bill("2026-11-30", 2000), bill("2027-01-05", 9000)]).billsDueMinor).toBe(900_000);
+  });
+
+  it("leaves out a bill that is a regular expense's charge, and one the bank shows paid", () => {
+    // Fibre's 1 339 on the 20th: a bill of 1 339 due the 18th is that charge.
+    expect(forecastOf([], [fiber], next, december, today, null, [bill("2026-12-18", 1339, "phone")]).billsDueMinor).toBe(0);
+    // Twice the amount, or another category, is a bill of its own.
+    expect(forecastOf([], [fiber], next, december, today, null, [bill("2026-12-18", 2678, "phone"), bill("2026-12-18", 1339, "office")]).billsDueMinor).toBe(401_700);
+    // A payment from the bank of exactly the bill's amount since it was issued: paid, the books not told yet.
+    const paid = { ...expense("2026-12-01", 7500, "accounting"), bankLineId: "l-paid", by: "rule" as const };
+    expect(forecastOf([paid], [], next, december, today, null, [bill("2026-12-15", 7500)]).billsDueMinor).toBe(0);
+    expect(forecastOf([paid], [], next, december, today, null, [bill("2026-12-15", 7500, "accounting", "2026-12-05")]).billsDueMinor).toBe(750_000);
+  });
+
+  it("keeps payments that paid a bill out of the usual spending", () => {
+    const usual = [expense("2026-11-15", 3000, "meals"), { ...expense("2026-11-20", 6000, "accounting"), paidBill: true }];
+    const f = forecastOf(usual, [], next, december, today);
+    expect(f.usualMinor).toBe(Math.round((300_000 / 30) * 21));
+  });
+
+  it("marks a bank line that paid a bill, and an own expense sorted from one", () => {
+    const line = { ...out("2026-12-01", 7500, "Regnskapsbyrå AS"), paidBill: true };
+    const { expenses } = sortPayments({ lines: [line], own: [], rules: [{ id: "r", matchText: "Regnskapsbyrå", category: "accounting", by: "owner" }], regulars: [] }, "NOK");
+    expect(expenses[0]).toMatchObject({ category: "accounting", paidBill: true });
+    const own: OwnExpense = { id: "o", day: "2026-12-01", amountMinor: 750_000, currency: "NOK", category: "accounting", payee: "x", note: null, bankLineId: line.id };
+    expect(sortPayments({ lines: [line], own: [own], rules: [], regulars: [] }, "NOK").expenses[0]).toMatchObject({ by: "own", paidBill: true });
   });
 });
 

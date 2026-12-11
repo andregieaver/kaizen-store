@@ -15,6 +15,7 @@ import {
   changeExpenseCategory,
   expenseCurrency,
   makeExpenseBudget,
+  markNotIncome,
   removeExpense,
   saveExpenseBudget,
   saveRegular,
@@ -73,6 +74,14 @@ export async function suggestAction(slug: string): Promise<FormState> {
     const result = await suggestExpenseCategories(member);
     if (!result.ok) return refused([result.problem === "no_ai" ? w.problems.no_ai : w.problems.failed]);
     return result.count > 0 ? done(countWords(result.count, w.sort.aiAsked)) : done(w.sort.aiNone);
+  });
+}
+
+/** A payment into the bank marked *Not income* (D954), or counted again. */
+export async function notIncomeAction(slug: string, lineId: string, notIncome: boolean): Promise<FormState> {
+  return asOwner(slug, notIncome ? "expenses.not_income" : "expenses.income_counted", async (member, w) => {
+    const result = await markNotIncome(member, lineId, notIncome);
+    return result.ok ? done(notIncome ? w.money.markedNot : w.money.counted) : refused([problemOf(result, w)]);
   });
 }
 

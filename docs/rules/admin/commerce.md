@@ -1037,6 +1037,22 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   in integer minor units; the model never states an amount.
 - Expenses never post to the books; every write is audited (`expenses.*`). The words are the `expenses` catalogue.
 
+## Money left, bills and heads-ups (D954, `src/lib/money-left.ts`, `src/lib/expense-heads-ups.ts`, `src/lib/platform-costs.ts`)
+
+- Money left is only `moneyIn()` and `moneyLeftOf()`: the period's bank lines paid in (the store's currency), less what Expenses
+  counts as spent. A payment in answering a payment out sorted `not_expense` (`ownTransfers()`: the same amount, at most
+  `SAME_PAYMENT_DAYS` apart, each once) is no income by itself; the owner marks a loan or deposit *Not income* (`markNotIncome()`,
+  a row in `commerce.not_income`, audited). Income's invoices and shop sales are never set against payments out.
+- The forecast takes a supplier's bill unpaid in the open books (`billsDue()`, the expenses' currency, with a due day) from its due
+  day (overdue from today), unless a payment of its exact amount since it was issued is sorted, or it is a regular expense's charge
+  (same category, days apart, within `BILL_IS_REGULAR_SHARE`). A bank line the books matched to a bill (`paidBill`) is left out of
+  the usual spending.
+- Home's heads-ups (`expenseAttention()`, kind `expenses`) are read only for stores the account owns that keep a budget this year or
+  a running regular expense (`keeps_expenses` in Home's store query, no query of its own), the module loaded with `import()` so the
+  admin's layouts carry none of Expenses; a store that fails is logged and left out. Never in the staff briefing.
+- Plans → Analytics sets the live sales of `platformSalesView()` against the Expenses of the store `platformBooks()` names
+  (`platformCostsView()`), in that store's currency only.
+
 ## Categories and tags (D50, `src/lib/taxonomy.ts`, `src/server/taxonomy.ts`)
 
 - Categories and tags (D50, `src/lib/taxonomy.ts`, `src/server/taxonomy.ts`):

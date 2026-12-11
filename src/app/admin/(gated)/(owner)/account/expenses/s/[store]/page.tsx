@@ -39,6 +39,13 @@ export default async function ExpensesOverviewPage({ params, searchParams }: Pag
         : total.totalMinor > total.budgetMinor
           ? fillWords(o.headingOver, { amount: money(total.totalMinor - total.budgetMinor) })
           : fillWords(o.onTrack, { amount: money(total.budgetMinor - total.totalMinor) });
+  const due = [
+    ...(total.regularDueMinor > 0 ? [fillWords(o.dueRegular, { amount: money(total.regularDueMinor) })] : []),
+    ...(total.billsDueMinor > 0 ? [fillWords(o.dueBills, { amount: money(total.billsDueMinor) })] : []),
+  ];
+  const label = periodLabel(period, locale);
+  const Label = label.charAt(0).toUpperCase() + label.slice(1);
+  const left = view.moneyLeft;
   const standing: Standing | null = total.budgetMinor === null ? null : standingOf({ budgetMinor: total.budgetMinor, spentMinor: total.spentMinor, forecastMinor: total.totalMinor });
 
   if (nothing) {
@@ -73,10 +80,18 @@ export default async function ExpensesOverviewPage({ params, searchParams }: Pag
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <KpiTile label={o.spent} value={money(total.spentMinor)} context={periodLabel(period, locale)} />
-        <KpiTile label={o.forecast} value={money(total.totalMinor)} context={total.regularDueMinor > 0 ? `${money(total.regularDueMinor)} · ${w.nav.regular.toLowerCase()}` : undefined} />
+        <KpiTile label={o.spent} value={money(total.spentMinor)} context={label} />
+        <KpiTile label={o.forecast} value={money(total.totalMinor)} context={due.length > 0 ? due.join(" · ") : undefined} />
         <KpiTile label={o.budget} value={total.budgetMinor === null ? null : money(total.budgetMinor)} context={total.budgetMinor === null ? o.noBudget : undefined} href={`${base}/budget?year=${period.year}`} />
       </div>
+
+      {left && (
+        <Card
+          title={left.leftMinor >= 0 ? fillWords(w.money.left, { period: Label, amount: money(left.leftMinor) }) : fillWords(w.money.short, { period: Label, amount: money(-left.leftMinor) })}
+          description={fillWords(w.money.sum, { in: money(left.inMinor), out: money(left.outMinor) })}
+          aside={<ButtonLink href={`${base}/in?${periodQuery(period)}`}>{w.money.seeIn}</ButtonLink>}
+        />
+      )}
 
       {view.unsorted.length > 0 && (
         <Card

@@ -23823,6 +23823,25 @@ export const expenseBudgets = commerce.table(
 ).enableRLS();
 
 /**
+ * A payment into the bank the owner said is no income (D954): a loan paid out, money they put in, a refund. Money left (`src/lib/money-left.ts`)
+ * counts every other payment in. One row per bank line; it goes with the line.
+ */
+export const notIncome = commerce.table(
+  "not_income",
+  {
+    storeId: storeId().references(() => stores.id),
+    bankLineId: uuid("bank_line_id").notNull(),
+    createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "not_income_pkey", columns: [t.storeId, t.bankLineId] }),
+    foreignKey({ name: "not_income_bank_line_fk", columns: [t.storeId, t.bankLineId], foreignColumns: [bankLines.storeId, bankLines.id] }).onDelete("cascade"),
+    index("not_income_created_by_idx").on(t.createdBy),
+  ],
+).enableRLS();
+
+/**
  * What Kaizena Flow itself sold (C3 of `docs/platform-parity-plan.md`, D507): each paid invoice of its own Stripe account (a store's plan,
  * a premium theme, D286, a domain, D315), kept from the billing webhook and read again from Stripe on demand, with what it was before VAT,
  * its VAT (25 % MVA for a buyer in Norway, none abroad) and what credit notes gave back. Live and test apart (`mode`). The buyer's store is

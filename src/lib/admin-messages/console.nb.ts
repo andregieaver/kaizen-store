@@ -174,6 +174,16 @@ export const consoleNb: ConsoleMessages = {
       readDone: { one: "1 faktura lest fra Stripe.", many: "{n} fakturaer lest fra Stripe." },
       payoutsDone: { one: "1 utbetaling lest.", many: "{n} utbetalinger lest." },
     },
+    costs: {
+      title: "Salg mot kostnader {year}",
+      description: "Kaizena Flows salg (med mva, minus kreditnotaer) mot det {store} har brukt, fra utgiftene: alle kostnadene til den bedriften.",
+      sentence: "Så langt i {year}: {sold} solgt, {spent} brukt, {left} igjen.",
+      short: "Så langt i {year}: {sold} solgt, {spent} brukt, {left} mer brukt enn solgt.",
+      sold: "Solgt",
+      spent: "Brukt",
+      left: "Igjen",
+      none: "Velg bedriften som har Kaizena Flows penger i regnskapet under Salg og mva, så vises kostnadene her.",
+    },
     payouts: {
       title: "Utbetalinger {year}",
       description: "Det Kaizena Flows Stripe-konto betalte inn i banken, Stripes gebyrer, hvor mange salg hver utbetaling dekket, og om den stemmer.",

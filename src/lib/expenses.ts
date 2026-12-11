@@ -47,8 +47,8 @@ export const isExpenseSort = (value: unknown): value is ExpenseSort => value ===
 /** The VAT the books would take for a regular expense of a category: the purchase kind's usual, nought for the rest. */
 export const usualVatOf = (category: ExpenseCategory): number => (isPurchaseKind(category) ? PURCHASE_KINDS[category].vat : 0);
 
-/** A line of the bank's statement: money out is negative. */
-export type BankOut = RecurringLine & { currency: string };
+/** A line of the bank's statement: money out is negative. `paidBill`: the books matched it to a supplier's bill it paid (D954). */
+export type BankOut = RecurringLine & { currency: string; paidBill?: boolean };
 
 /** A regular expense (the register of D503, `commerce.recurring_costs`): its category is its kind. */
 export type Regular = Pick<RecurringCost, "id" | "name" | "matchText" | "every" | "amountMinor" | "startedOn" | "endedOn"> & { category: ExpenseCategory };
@@ -84,6 +84,8 @@ export type Expense = {
   by: SortedBy;
   /** The regular expense it is the charge of, where it is one. */
   regularId: string | null;
+  /** It paid a supplier's bill the books hold (D954): such a payment is in the forecast as that bill, so not in the usual spending. */
+  paidBill?: boolean;
 };
 
 /** Words a bank puts before or after the other party's name, never the name itself. */
@@ -127,7 +129,7 @@ const carries = (words: string, match: string): boolean => {
 
 /**
  * Who was paid, as a person reads it: the other party the bank named, else the line's own words without digits and the bank's words, in
- * their own letters, else its text. At most 80 characters.
+ * their own letters but the first a capital, else its text. At most 80 characters.
  */
 export function payeeOf(line: Pick<RecurringLine, "text" | "counterparty">): string {
   const named = line.counterparty?.trim();
@@ -136,7 +138,8 @@ export function payeeOf(line: Pick<RecurringLine, "text" | "counterparty">): str
   const kept = tokens.filter((t) => !BANK_WORDS.has(plainWords(t)));
   // A single short word left (*Mobil* of *Kontoregulering Mobil Overføring*) says less than the line's own words.
   const name = (kept.length > 1 || (kept[0]?.length ?? 0) >= 6 ? kept : tokens).join(" ").trim();
-  return (name || line.text.trim() || "?").slice(0, 80);
+  // A name left after the bank's first word (*fra sparekonto* of *Overføring fra sparekonto*) starts as a name does.
+  return (name ? name.charAt(0).toLocaleUpperCase("nb") + name.slice(1) : line.text.trim() || "?").slice(0, 80);
 }
 
 /** Of the rules made by someone whose words a line carries, the one with the most words. */
@@ -172,7 +175,7 @@ export function sortPayments(
   const unsorted: BankOut[] = [];
   for (const line of input.lines) {
     if (line.amountMinor >= 0 || line.currency !== currency || taken.has(line.id)) continue;
-    const base = { id: line.id, day: line.day, amountMinor: -line.amountMinor, payee: payeeOf(line), note: null, bankLineId: line.id };
+    const base = { id: line.id, day: line.day, amountMinor: -line.amountMinor, payee: payeeOf(line), note: null, bankLineId: line.id, paidBill: line.paidBill === true };
     const rule = ruleOf(line, input.rules);
     const regular = chargeOf(line, input.regulars);
     if (rule) expenses.push({ ...base, category: rule.category, by: "rule", regularId: regular?.id ?? null });
@@ -183,7 +186,10 @@ export function sortPayments(
   for (const e of expenses) {
     if (e.by !== "own" || !e.bankLineId) continue;
     const line = input.lines.find((l) => l.id === e.bankLineId);
-    if (line) e.regularId = chargeOf(line, input.regulars)?.id ?? null;
+    if (line) {
+      e.regularId = chargeOf(line, input.regulars)?.id ?? null;
+      e.paidBill = line.paidBill === true;
+    }
   }
   expenses.sort((a, b) => b.day.localeCompare(a.day) || b.amountMinor - a.amountMinor);
   return { expenses, unsorted };
@@ -204,7 +210,8 @@ export type SortGroup = {
 /** Days apart a bank line and an expense added by hand may be and still be the same payment. */
 export const SAME_PAYMENT_DAYS = 5;
 
-const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
+/** A day (YYYY-MM-DD) as a count of days, for distances between days. */
+export const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 
 /** The expense added by hand a bank line most likely is: the same amount, within a few days, not tied to a bank line yet; the nearest day. */
 export function sameAsOf(line: BankOut, own: readonly OwnExpense[]): OwnExpense | null {
@@ -330,16 +337,31 @@ export type Period = { year: number; month: number | null };
 export const periodStart = (p: Period) => `${p.year}-${pad(p.month ?? 1)}-01`;
 export const periodEnd = (p: Period) => monthEnd(p.year, p.month ?? 12);
 
-/** How the period is likely to end: what was spent, what regular expenses will still be charged, and the usual spending for the days left. */
-export type Forecast = { spentMinor: number; regularDueMinor: number; usualMinor: number; totalMinor: number };
+/**
+ * How the period is likely to end: what was spent, what regular expenses will still be charged, the suppliers' bills still to pay (D954)
+ * and the usual spending for the days left.
+ */
+export type Forecast = { spentMinor: number; regularDueMinor: number; billsDueMinor: number; usualMinor: number; totalMinor: number };
+
+/**
+ * A supplier's bill the books hold and have not seen paid (`commerce.supplier_invoices`, D954): when it was issued and falls due, what it
+ * comes to, what it is.
+ */
+export type BillDue = { id: string; issuedOn: string; dueOn: string; amountMinor: number; category: ExpenseCategory };
+
+/** How far a bill's amount may be from a regular expense's charge (a share of the bill) and still be that charge. */
+export const BILL_IS_REGULAR_SHARE = 0.1;
 
 /** Days of spending the usual is reckoned from. */
 export const USUAL_DAYS = 90;
 
 /**
  * The period's forecast, for one category or all: spent so far; each regular expense still to be charged before the period ends (from its
- * next charge, a late one counted once, every period after it within the period); and the usual spending that is no regular expense, a
- * day's worth of the last ninety days (or the days there are expenses for) for each day left. A period over is what it spent.
+ * next charge, a late one counted once, every period after it within the period); each supplier's bill not paid that falls due within the
+ * period (one overdue counted from today), unless the bank shows it paid or it is one of those charges (the same category, days apart,
+ * nearly the same amount); and
+ * the usual spending that is no regular expense and paid no bill, a day's worth of the last ninety days (or the days there are expenses
+ * for) for each day left. A period over is what it spent.
  */
 export function forecastOf(
   expenses: readonly Expense[],
@@ -348,13 +370,15 @@ export function forecastOf(
   period: Period,
   today: string,
   category: ExpenseCategory | null = null,
+  bills: readonly BillDue[] = [],
 ): Forecast {
   const start = periodStart(period);
   const end = periodEnd(period);
   const counts = (e: Expense) => e.category !== NOT_EXPENSE && (category === null || e.category === category);
   const spentMinor = sumOf(expenses.filter((e) => counts(e) && e.day >= start && e.day <= end).map((e) => e.amountMinor));
-  if (today >= end) return { spentMinor, regularDueMinor: 0, usualMinor: 0, totalMinor: spentMinor };
+  if (today >= end) return { spentMinor, regularDueMinor: 0, billsDueMinor: 0, usualMinor: 0, totalMinor: spentMinor };
   let regularDueMinor = 0;
+  const charges: { day: string; amountMinor: number; category: ExpenseCategory }[] = [];
   for (const r of regulars) {
     if (category !== null && r.category !== category) continue;
     let next = nextCharges.get(r.id) ?? null;
@@ -362,18 +386,37 @@ export function forecastOf(
     // A late charge is still to come: once, from today.
     if (next < today) next = today;
     while (next <= end && (r.endedOn === null || next <= r.endedOn)) {
-      if (next >= start) regularDueMinor += r.amountMinor;
+      if (next >= start) {
+        regularDueMinor += r.amountMinor;
+        charges.push({ day: next, amountMinor: r.amountMinor, category: r.category });
+      }
       next = addPeriod(next, r.every);
     }
   }
+  let billsDueMinor = 0;
+  for (const bill of bills) {
+    if (category !== null && bill.category !== category) continue;
+    // An overdue bill is still to pay: once, from today.
+    const due = bill.dueOn < today ? today : bill.dueOn;
+    if (due < start || due > end) continue;
+    // Paid from the bank already, the books not told yet: a payment of exactly its amount since it was issued.
+    if (expenses.some((e) => e.bankLineId !== null && e.paidBill !== true && e.amountMinor === bill.amountMinor && e.day >= bill.issuedOn)) continue;
+    const isCharge = charges.some(
+      (c) =>
+        c.category === bill.category &&
+        Math.abs(dayNumber(c.day) - dayNumber(due)) <= SAME_PAYMENT_DAYS &&
+        Math.abs(c.amountMinor - bill.amountMinor) <= bill.amountMinor * BILL_IS_REGULAR_SHARE,
+    );
+    if (!isCharge) billsDueMinor += bill.amountMinor;
+  }
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - USUAL_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const recent = expenses.filter((e) => counts(e) && e.regularId === null && e.day > since && e.day <= today);
+  const recent = expenses.filter((e) => counts(e) && e.regularId === null && e.paidBill !== true && e.day > since && e.day <= today);
   const firstDay = recent.reduce((min, e) => (e.day < min ? e.day : min), today);
   const days = Math.max(30, Math.min(USUAL_DAYS, dayNumber(today) - dayNumber(firstDay) + 1));
   const perDay = sumOf(recent.map((e) => e.amountMinor)) / days;
   const left = dayNumber(end) - dayNumber(today < start ? start : today) + (today < start ? 1 : 0);
   const usualMinor = Math.round(perDay * left);
-  return { spentMinor, regularDueMinor, usualMinor, totalMinor: spentMinor + regularDueMinor + usualMinor };
+  return { spentMinor, regularDueMinor, billsDueMinor, usualMinor, totalMinor: spentMinor + regularDueMinor + billsDueMinor + usualMinor };
 }
 
 /** A category's line of the overview: its budget for the period, what was spent, the forecast and what is left (negative when over). */
@@ -384,6 +427,16 @@ export type Standing = "over" | "heading_over" | "on_track";
 
 export const standingOf = (line: Pick<CategoryLine, "budgetMinor" | "spentMinor" | "forecastMinor">): Standing =>
   line.budgetMinor === null ? "on_track" : line.spentMinor > line.budgetMinor ? "over" : line.forecastMinor > line.budgetMinor ? "heading_over" : "on_track";
+
+/** What was spent in each month of a year (D954): every expense but *Not an expense*, January first. */
+export function spentByMonth(expenses: readonly Expense[], year: number): Months {
+  const months = zeroMonths();
+  for (const e of expenses) {
+    if (e.category === NOT_EXPENSE || Number(e.day.slice(0, 4)) !== year) continue;
+    months[Number(e.day.slice(5, 7)) - 1] += e.amountMinor;
+  }
+  return months;
+}
 
 /** A category's budget for the period: its month's amount, or the year's sum. */
 export const budgetFor = (budget: ExpenseBudget, period: Period) => (period.month === null ? sumOf(budget.months) : budget.months[period.month - 1]);
@@ -399,17 +452,18 @@ export function overviewOf(
   nextCharges: ReadonlyMap<string, string | null>,
   period: Period,
   today: string,
+  bills: readonly BillDue[] = [],
 ): { lines: CategoryLine[]; total: Forecast & { budgetMinor: number | null } } {
   const lines: CategoryLine[] = [];
   for (const category of EXPENSE_CATEGORIES) {
     const budget = budgets.find((b) => b.category === category);
-    const f = forecastOf(expenses, regulars, nextCharges, period, today, category);
+    const f = forecastOf(expenses, regulars, nextCharges, period, today, category, bills);
     const budgetMinor = budget ? budgetFor(budget, period) : null;
     if (budgetMinor === null && f.totalMinor === 0) continue;
     lines.push({ category, budgetMinor, spentMinor: f.spentMinor, forecastMinor: f.totalMinor, leftMinor: budgetMinor === null ? null : budgetMinor - f.totalMinor });
   }
   const rank: Record<Standing, number> = { over: 0, heading_over: 1, on_track: 2 };
   lines.sort((a, b) => rank[standingOf(a)] - rank[standingOf(b)] || b.forecastMinor - a.forecastMinor);
-  const total = forecastOf(expenses, regulars, nextCharges, period, today);
+  const total = forecastOf(expenses, regulars, nextCharges, period, today, null, bills);
   return { lines, total: { ...total, budgetMinor: budgets.length > 0 ? sumOf(budgets.map((b) => budgetFor(b, period))) : null } };
 }

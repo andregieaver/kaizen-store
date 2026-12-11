@@ -265,6 +265,7 @@
     "src/db/schema.ts#mollieConnections",
     "src/db/schema.ts#notFoundHits",
     "src/db/schema.ts#notFoundIgnored",
+    "src/db/schema.ts#notIncome",
     "src/db/schema.ts#notificationSettings",
     "src/db/schema.ts#oauthStoreCutoffs",
     "src/db/schema.ts#oauthTokens",

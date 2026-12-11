@@ -180,6 +180,16 @@ export const consoleEn = {
       readDone: { one: "1 invoice read from Stripe.", many: "{n} invoices read from Stripe." },
       payoutsDone: { one: "1 payout read.", many: "{n} payouts read." },
     },
+    costs: {
+      title: "Sales against costs {year}",
+      description: "Kaizena Flow's sales (VAT included, less credit notes) against what {store} spent, from its Expenses: every cost of that business.",
+      sentence: "So far in {year}: {sold} sold, {spent} spent, {left} left.",
+      short: "So far in {year}: {sold} sold, {spent} spent, {left} more spent than sold.",
+      sold: "Sold",
+      spent: "Spent",
+      left: "Left",
+      none: "Choose the business whose books hold Kaizena Flow's money under Sales and VAT, and its costs show here.",
+    },
     payouts: {
       title: "Payouts {year}",
       description: "What Kaizena Flow's Stripe account paid into the bank, Stripe's fees, how many sales each payout carried, and whether it adds up.",

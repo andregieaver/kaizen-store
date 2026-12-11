@@ -3,7 +3,7 @@ import { connection } from "next/server";
 
 import { Stat, StatGrid } from "@/components/admin/overview-parts";
 import { PhoneRow, PhoneRows } from "@/components/admin/phone-row";
-import { Card, PageHeader } from "@/components/admin/ui";
+import { Card, EmptyState, List, ListRow, PageHeader, RowFact, RowLead } from "@/components/admin/ui";
 import { ShareBar } from "@/components/admin/ui/bars";
 import { adminDate, PLATFORM_TIME_ZONE } from "@/lib/admin-date";
 import { countWords, fillWords } from "@/lib/admin-fill";
@@ -21,6 +21,7 @@ import { platformPayoutsView, type PlatformPayoutRow } from "@/server/platform-p
 import { platformBriefingSetting, platformSnapshot } from "@/server/platform-briefing";
 import { BRIEFING_KINDS, monthOf, TARGET_METRICS } from "@/lib/platform-briefing";
 import { platformSalesView } from "@/server/platform-sales";
+import { platformCostsView } from "@/server/platform-costs";
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import type { SalesMonth } from "@/lib/platform-sales";
 import { addCalendarDays, todayIn } from "@/lib/work-dates";
@@ -69,6 +70,9 @@ export default async function PlanAnalyticsPage({ searchParams }: PageProps<"/ad
     platformSnapshot(),
     platformBriefingSetting(),
   ]);
+  // Sales against the costs of the business whose books hold Kaizena Flow's money (D954): its Expenses, beside the live sales just read.
+  const costs = await platformCostsView(year, sales.live.months);
+  const cw = w.costs;
   const tw = PLATFORM_WORDS[lang].briefing;
   const thisMonth = monthOf(snapshot.today);
   const monthLabel = new Date(`${thisMonth}T12:00:00Z`).toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" });
@@ -459,6 +463,38 @@ export default async function PlanAnalyticsPage({ searchParams }: PageProps<"/ad
               ))}
           </section>
         </div>
+      </Card>
+      </PhoneRow>
+
+      <PhoneRow flat title={fillWords(cw.title, { year })} change={w.phoneOpen} done={w.phoneClose}>
+      <Card title={fillWords(cw.title, { year })} description={costs ? fillWords(cw.description, { store: costs.store.name }) : undefined}>
+        {!costs ? (
+          <EmptyState compact title={cw.none} />
+        ) : (
+          <div className="flex flex-col gap-4">
+            <p className="text-body-strong text-ink">
+              {fillWords(costs.total.leftMinor >= 0 ? cw.sentence : cw.short, {
+                year,
+                sold: formatMoney(costs.total.soldMinor, costs.currency, locale),
+                spent: formatMoney(costs.total.spentMinor, costs.currency, locale),
+                left: formatMoney(Math.abs(costs.total.leftMinor), costs.currency, locale),
+              })}
+            </p>
+            <List label={fillWords(cw.title, { year })}>
+              {[...costs.months].reverse().map((m) => (
+                <ListRow key={m.month}>
+                  <RowLead
+                    title={<span className="first-letter:uppercase">{monthName(m.month)}</span>}
+                    sub={`${cw.sold} ${formatMoney(m.soldMinor, costs.currency, locale)} · ${cw.spent} ${formatMoney(m.spentMinor, costs.currency, locale)}`}
+                  />
+                  <RowFact className="ml-auto text-right" sub={cw.left}>
+                    <span className={m.leftMinor < 0 ? "text-danger-text" : undefined}>{formatMoney(m.leftMinor, costs.currency, locale)}</span>
+                  </RowFact>
+                </ListRow>
+              ))}
+            </List>
+          </div>
+        )}
       </Card>
       </PhoneRow>
 

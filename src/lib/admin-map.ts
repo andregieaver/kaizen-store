@@ -491,6 +491,11 @@ const PAGES: readonly MapEntry[] = [
     tasks: ["Add a regular expense", "See which regular payment is late"],
     keywords: ["subscriptions", "recurring", "rent", "fixed costs", "faste utgifter"],
   }),
+  account("expenses.in", "/account/expenses/s/[store]/in", "Money in", "The bank's payments in and what the period left after expenses.", {
+    needs: "owner",
+    tasks: ["Mark a payment as not income"],
+    keywords: ["money left", "profit", "cash flow"],
+  }),
 
   // Store: bookings ----------------------------------------------------------------------
   store("bookings", "/bookings", "Calendar", "The week's appointments, and cancelling or marking no-shows.", {

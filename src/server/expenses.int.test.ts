@@ -9,8 +9,11 @@ vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTa
 const { importBankStatement } = await import("./bank-statements");
 const expenses = await import("./expenses");
 const { suggestExpenseCategories } = await import("./expense-suggestions");
+const { addBill } = await import("./supplier-invoices");
+const { expenseAttention } = await import("./expense-attention");
+const { controlCenter } = await import("./control-center");
 
-import type { Membership } from "./auth";
+import type { Account, Membership } from "./auth";
 
 type Row = Record<string, unknown>;
 
@@ -41,8 +44,8 @@ async function storeWithBooks(tag: string): Promise<{ storeId: string; member: M
   return { storeId, member };
 }
 
-const entry = (ref: string, day: string, amount: string, words: string) =>
-  `<Ntry><Amt Ccy="NOK">${amount}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>${day}</Dt></BookgDt><AcctSvcrRef>${run}-${ref}</AcctSvcrRef><AddtlNtryInf>${words}</AddtlNtryInf></Ntry>`;
+const entry = (ref: string, day: string, amount: string, words: string, side: "DBIT" | "CRDT" = "DBIT") =>
+  `<Ntry><Amt Ccy="NOK">${amount}</Amt><CdtDbtInd>${side}</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>${day}</Dt></BookgDt><AcctSvcrRef>${run}-${ref}</AcctSvcrRef><AddtlNtryInf>${words}</AddtlNtryInf></Ntry>`;
 
 const statement = (entries: string[]) =>
   new TextEncoder().encode(
@@ -169,5 +172,119 @@ describe("Expenses (D953)", () => {
     const after = await expenses.expensesView(member.store, thisMonth, today);
     expect(after.unsorted).toEqual([]);
     expect(after.expenses.find((e) => e.payee === "Spotify AB")).toMatchObject({ category: "software", by: "rule" });
+  });
+});
+
+describe("Money left and bills in the forecast (D954)", () => {
+  it("counts the payments in that are income, leaves out a transfer back and what the owner marks, and adds the bills to pay", async () => {
+    const { storeId, member } = await storeWithBooks("exp-left");
+    await importBankStatement(member, {
+      name: "konto.xml",
+      bytes: statement([
+        entry("k1", "2026-11-05", "10000.00", "Innbetaling Kunde AS", "CRDT"),
+        entry("l1", "2026-11-06", "50000.00", "Innbetaling Lån DNB", "CRDT"),
+        entry("s1", "2026-11-07", "5000.00", "Overføring til sparekonto"),
+        entry("s2", "2026-11-09", "5000.00", "Overføring fra sparekonto", "CRDT"),
+        entry("r1", "2026-11-08", "300.00", "Varekjøp *4321 Rema 1000 Tønsberg"),
+      ]),
+    });
+    const first = await expenses.expensesView(member.store, thisMonth, today);
+    const words = (payee: string) => first.groups.find((g) => g.payee.includes(payee))!.words;
+    await expenses.sortGroup(member, words("sparekonto"), "not_expense", []);
+    await expenses.sortGroup(member, words("Rema"), "meals", []);
+
+    const view = await expenses.expensesView(member.store, thisMonth, today);
+    expect(view.moneyIn.map((l) => [l.text, l.why])).toEqual([
+      ["Overføring fra sparekonto", "own_transfer"],
+      ["Innbetaling Lån DNB", "counted"],
+      ["Innbetaling Kunde AS", "counted"],
+    ]);
+    expect(view.moneyLeft).toEqual({ inMinor: 6_000_000, outMinor: 30_000, leftMinor: 5_970_000 });
+
+    // The loan is no income: one press, and back again.
+    const loan = view.moneyIn.find((l) => l.text.includes("Lån"))!;
+    expect(await expenses.markNotIncome(member, loan.id, true)).toEqual({ ok: true, count: 1 });
+    expect(await expenses.markNotIncome(member, loan.id, true)).toEqual({ ok: true, count: 1 });
+    const marked = await expenses.expensesView(member.store, thisMonth, today);
+    expect(marked.moneyIn.find((l) => l.id === loan.id)?.why).toBe("not_income");
+    expect(marked.moneyLeft?.inMinor).toBe(1_000_000);
+    expect(await expenses.markNotIncome(member, loan.id, false)).toEqual({ ok: true, count: 1 });
+    expect((await expenses.expensesView(member.store, thisMonth, today)).moneyLeft?.inMinor).toBe(6_000_000);
+    await expenses.markNotIncome(member, loan.id, true);
+
+    // Only a payment in can be marked, and only the store's own.
+    const rema = view.expenses.find((e) => e.payee.includes("Rema"))!;
+    expect(await expenses.markNotIncome(member, rema.bankLineId!, true)).toEqual({ ok: false, problem: "not_found" });
+    const other = await storeWithBooks("exp-left-other");
+    expect(await expenses.markNotIncome(other.member, loan.id, false)).toEqual({ ok: false, problem: "not_found" });
+    expect((await expenses.expensesView(other.member.store, thisMonth, today)).moneyLeft).toBeNull();
+
+    // A supplier's bill due this month is in the forecast until it is paid.
+    const files = new Map<string, Uint8Array>();
+    const storage = {
+      upload: async (path: string, bytes: Uint8Array) => (files.has(path) ? false : (files.set(path, bytes), true)),
+      download: async (path: string) => files.get(path) ?? null,
+      remove: async () => true,
+    };
+    const bill = await addBill(
+      member,
+      { supplier: "Regnskapsbyrå AS", issuedOn: "2026-11-15", dueOn: "2026-11-28", totalMinor: 750_000, kind: "accounting", vatRate: 25 },
+      { name: "faktura.pdf", bytes: new TextEncoder().encode("%PDF-1.7\n%%EOF\n") },
+      { storage },
+    );
+    expect(bill).toMatchObject({ ok: true });
+    const withBill = await expenses.expensesView(member.store, thisMonth, today);
+    expect(withBill.bills.map((b) => [b.category, b.amountMinor, b.dueOn])).toEqual([["accounting", 750_000, "2026-11-28"]]);
+    expect(withBill.overview.total.billsDueMinor).toBe(750_000);
+    expect(withBill.overview.lines.find((l) => l.category === "accounting")?.forecastMinor).toBe(750_000);
+    // A month that is over takes no bill.
+    expect((await expenses.expensesView(member.store, { year: 2026, month: 10 }, today)).overview.total.billsDueMinor).toBe(0);
+
+    const actions = (await db().execute<Row>(sql`select action from commerce.audit_log where store_id = ${storeId}::uuid and action in ('expenses.not_income', 'expenses.income_counted')`)).map((r) => r.action);
+    expect(actions.filter((a) => a === "expenses.not_income")).toHaveLength(3);
+    expect(actions.filter((a) => a === "expenses.income_counted")).toHaveLength(1);
+  });
+});
+
+describe("Expenses' heads-ups on Home (D954)", () => {
+  it("tells the owner a category over its budget and a late regular expense, and Home asks only stores that keep a budget or a regular one", async () => {
+    const { member } = await storeWithBooks("exp-home");
+    const quiet = await storeWithBooks("exp-home-quiet");
+    // Home reads the month it is now, in the store's time zone.
+    const now = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Oslo" });
+    const year = Number(now.slice(0, 4));
+    const month = Number(now.slice(5, 7));
+    const firstOfMonth = `${now.slice(0, 8)}01`;
+    await importBankStatement(member, { name: "konto.xml", bytes: statement([entry("h1", firstOfMonth, "500.00", "Varekjøp *4321 Rema 1000 Tønsberg")]) });
+    const first = await expenses.expensesView(member.store, { year, month }, now);
+    await expenses.sortGroup(member, first.groups[0].words, "meals", []);
+    const months = Array.from({ length: 12 }, (_, i) => (i === month - 1 ? 10_000 : 0));
+    expect(await expenses.saveExpenseBudget(member, year, "meals", months, "NOK")).toMatchObject({ ok: true });
+    // Rent from four months back that the bank never charged: late.
+    const started = new Date(Date.UTC(year, month - 5, 1)).toISOString().slice(0, 10);
+    await expenses.saveRegular(member, { name: "Office rent", matchText: "Kontorhuset", category: "rent", every: "month", amountMinor: 1_200_000, startedOn: started, vat: "usual" }, "NOK");
+
+    const items = await expenseAttention(
+      [
+        { id: member.store.id, slug: member.store.slug },
+        { id: quiet.member.store.id, slug: quiet.member.store.slug },
+      ],
+      "en",
+    );
+    expect(items.has(quiet.member.store.id)).toBe(false);
+    const mine = items.get(member.store.id)!;
+    expect(mine.map((i) => [i.href.replace(member.store.slug, "S"), Boolean(i.urgent)])).toEqual([
+      ["/admin/account/expenses/s/S", true],
+      ["/admin/account/expenses/s/S/regular", false],
+    ]);
+    expect(mine[0].text).toMatch(/: Meals .* is over its budget this month$/);
+    expect(mine[1].text).toMatch(/: Office rent has not been charged when it usually is$/);
+
+    // Home's own query finds the store that keeps Expenses and leaves the quiet one out.
+    const owner = { id: member.account.id, email: "o@example.com", name: "O", platformAdmin: false } as Account;
+    const home = await controlCenter(owner, member.store.slug);
+    expect(home.stores[0].expenses?.map((i) => i.href.replace(member.store.slug, "S"))).toEqual(["/admin/account/expenses/s/S", "/admin/account/expenses/s/S/regular"]);
+    const quietOwner = { id: quiet.member.account.id, email: "q@example.com", name: "Q", platformAdmin: false } as Account;
+    expect((await controlCenter(quietOwner, quiet.member.store.slug)).stores[0].expenses).toBeUndefined();
   });
 });
