@@ -801,6 +801,7 @@ export function PageEditor({
         fieldGroups={context.fields?.groups ?? null}
         onTestPart={context.experimentsHref && saved?.published ? testPart : undefined}
         openPart={translating ? null : openPart}
+        panelWords={context.panelWords ?? null}
         checks={
           issues
             ? { count: issues.length, panel: <PageIssuesPanel issues={issues} /> }

@@ -5,7 +5,7 @@ import { useId, useState, useTransition } from "react";
 import { layoutBlocks } from "@/lib/page-layout";
 import { SAVED_NAME_MAX, type SavedPart } from "@/lib/saved-parts";
 
-import { useAdminText } from "./admin-text";
+import { useBuilderPanelText } from "./builder-panel-text";
 import { Modal } from "./modal";
 import type { PageOwnerContext } from "./page-context";
 import { countWords, fillWords } from "@/lib/admin-fill";
@@ -36,7 +36,7 @@ export function SavedLayoutDialog({
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, start] = useTransition();
   const layout = part.content;
-  const builderWords = useAdminText("builder");
+  const builderWords = useBuilderPanelText();
   const editWords = builderWords.savedPart.editOnCanvas;
   const w = builderWords.savedLayout;
   const types = builderWords.templates.layoutTypes[layout.pageType].many;

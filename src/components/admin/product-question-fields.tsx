@@ -41,7 +41,7 @@ function RecipientsField({ label, hint, value, onChange }: { label: string; hint
  * default is beside; a product priced on request offers only the quote whatever this says.
  */
 export function QuotePlacementField({ block, onChange }: { block: ProductBlock; onChange: (patch: Patch) => void }) {
-  const w = useAdminText("builder").quotePart;
+  const w = useAdminText("builderPanel").quotePart;
   return (
     <Choices
       legend={w.placement}
@@ -61,7 +61,7 @@ export function QuotePlacementField({ block, onChange }: { block: ProductBlock; 
  * asks and the copy's addresses are one step away (Fields, Copy by email), as the email form keeps its recipients.
  */
 export function QuestionPartFields({ block, onChange }: { block: ProductBlock; onChange: (patch: Patch) => void }) {
-  const w = useAdminText("builder").quotePart;
+  const w = useAdminText("builderPanel").quotePart;
   const kind = questionKindOf(block);
   const fields = questionFieldsOf(block);
   const need = (key: keyof typeof fields, value: ProductFieldNeed) => onChange({ questionFields: { ...block.questionFields, [key]: value } });

@@ -1,0 +1,59 @@
+import type { BlocksMessages } from "./admin-messages/blocks.en";
+import type { BuilderMessages } from "./admin-messages/builder.en";
+
+/**
+ * The groups of the builder's words that only its settings panel reads (the `Dialogs` part of `page-builder.tsx` and what it draws: each
+ * component's fields, a saved part's and a saved layout's dialogs). They are the areas `builderPanel` and `blocksPanel`, handed when the panel
+ * first opens (`LaterWords`, `later-words.tsx`), not with the page; `builder` and `blocks` are the rest, which the canvas, the sidebars and
+ * the Theme tab read as the page is drawn. A group the canvas reads stays out of these lists: a part outside the panel that reads one of
+ * these groups through `builder` or `blocks` does not compile.
+ */
+export const BUILDER_PANEL_GROUPS = [
+  "productPart",
+  "quotePart",
+  "savedLayout",
+  "link",
+  "layoutChoice",
+  "global",
+  "advanced",
+  "button",
+  "inlineHint",
+] as const satisfies readonly (keyof BuilderMessages)[];
+
+export const BLOCKS_PANEL_GROUPS = [
+  "custom",
+  "table",
+  "appPreview",
+  "gallery",
+  "brands",
+  "carousel",
+  "video",
+  "panels",
+  "testimonials",
+  "faq",
+  "cards",
+  "beforeAfter",
+  "menuHover",
+  "instagram",
+  "timeline",
+  "imageSize",
+  "iconList",
+  "html",
+  "social",
+  "titles",
+  "columns",
+  "link",
+  "stats",
+  "dual",
+  "countdown",
+  "items",
+  "button",
+  "units",
+  "separator",
+  "font",
+  "common",
+  "icons",
+] as const satisfies readonly (keyof BlocksMessages)[];
+
+export type BuilderPanelGroup = (typeof BUILDER_PANEL_GROUPS)[number];
+export type BlocksPanelGroup = (typeof BLOCKS_PANEL_GROUPS)[number];

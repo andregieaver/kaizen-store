@@ -43,6 +43,7 @@ import {
   sandboxGridTermsAction,
   sandboxInstallFontAction,
   sandboxLinkTargetsAction,
+  sandboxPanelWordsAction,
   sandboxMotionAction,
   sandboxPickMediaAction,
   sandboxPlaceThemeSectionAction,
@@ -155,6 +156,7 @@ export async function sandboxPageContext(sandbox: Sandbox, type: SandboxKind): P
     fields: { groups: fieldGroups, lookups, startFile: null },
     siteCss: store.customCss,
     textStyles: { styles: textStyles, save: bind(sandboxSaveTextStyleAction), remove: bind(sandboxDeleteTextStyleAction) },
+    panelWords: bind(sandboxPanelWordsAction),
     actions: {
       save: typed(sandboxSaveAction),
       unpublish: typed(sandboxUnpublishAction),

@@ -1,9 +1,7 @@
 /**
- * The builder's words for the Animation component (D538), in English. They are here, not in the admin's catalogues, because
- * every admin screen's first scripts carry the catalogues' English and the builder's alone needs these (D534's way,
- * `e2e/signed-in/admin-scripts.spec.ts`): the `animation` area is server-only (`SERVER_AREAS` in `admin-text.ts`), a page
- * that draws the builder in another language hands it down (`useHandedText("animation")`), and in English the fields read
- * this module, which comes with them.
+ * The builder's words for the Animation component (D538), in English: the `animation` area's catalogue (`admin-messages/animation.en.ts`).
+ * The fields read the area (`useAdminText("animation")`), which comes with the settings panel's words in every language (bloat review
+ * step 2.27), so this module is in no client part's scripts; the browser fetches it only on a fault (`admin-text-later.ts`).
  */
 export const ANIMATION_WORDS = {
   none: "No animation yet",

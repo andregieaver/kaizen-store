@@ -221,6 +221,7 @@ import { cleanHashtags, FEED_MAX } from "@/lib/instagram";
 import { cleanEnd, endFieldValue } from "@/lib/countdown";
 import { STAT_DURATION_DEFAULT, STAT_ITEMS_MAX } from "@/lib/stats-count";
 import { useAdminLang, useAdminText } from "./admin-text";
+import { useBlocksPanelText } from "./builder-panel-text";
 import { useSiteWords } from "./site-words";
 import { ImageUploadButton, type Upload } from "./image-upload";
 import { AnimationBlockFields, AnimationStyleFields } from "./animation-fields";
@@ -462,7 +463,7 @@ export function NumberField({
   muted?: string;
 }) {
   const id = useId();
-  const w = useAdminText("blocks");
+  const w = useBlocksPanelText();
   return (
     <div className={`flex flex-col gap-1 ${muted}`}>
       <div className="flex flex-wrap items-center gap-1">
@@ -567,7 +568,7 @@ export function OptionalColor({
   fallback: string;
   onChange: (color: string | undefined) => void;
 }) {
-  const w = useAdminText("blocks").common;
+  const w = useAdminText("blocksPanel").common;
   return (
     <div className="flex flex-col gap-3">
       <Check
@@ -603,7 +604,7 @@ export function TextAlignFields({
   onChange: (patch: { align?: TextAlign | undefined; at?: SizeOverrides | undefined }) => void;
 }) {
   const { size } = useSizeEdit();
-  const w = useAdminText("blocks");
+  const w = useBlocksPanelText();
   const what = asked ?? w.common.textAlign;
   const source = sizeSource(part, size, "align");
   return (
@@ -622,7 +623,7 @@ export function TextAlignFields({
 /** A button's kind, size, corners and colours (D49): a button's, or a content grid's tile buttons (D51). */
 export function ButtonLookFields({ look, onChange }: { look: ButtonLook; onChange: (patch: Partial<ButtonLook>) => void }) {
   const variant = look.variant ?? "filled";
-  const w = useAdminText("blocks");
+  const w = useBlocksPanelText();
   return (
     <>
       <Choices
@@ -670,7 +671,7 @@ export function LinkFields({
   onChange: (patch: { label?: string; href?: string; newTab?: boolean }) => void;
 }) {
   const id = useId();
-  const w = useAdminText("blocks").link;
+  const w = useAdminText("blocksPanel").link;
   const placeholder = asked ?? w.placeholder;
   const address = href.trim();
   const problem = address === "" ? w.noAddress : isLinkAddress(address) ? null : w.badAddress;
@@ -737,7 +738,7 @@ export function ItemsEditor<T extends { id: string }>({
   children: (item: T, change: (patch: Partial<T>) => void) => ReactNode;
 }) {
   const [open, setOpen] = useState<string | null>(items[0]?.id ?? null);
-  const w = useAdminText("blocks").items;
+  const w = useAdminText("blocksPanel").items;
   const change = (id: string, patch: Partial<T>) => onChange(items.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   const move = (index: number, by: number) => onChange(arrayMove(items, index, index + by));
   const sensors = useSensors(
@@ -844,7 +845,7 @@ export function ItemsEditor<T extends { id: string }>({
  */
 function SortableItem({ id, name, body, children }: { id: string; name: string; body: ReactNode; children: ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const w = useAdminText("blocks").items;
+  const w = useAdminText("blocksPanel").items;
   return (
     <li
       ref={setNodeRef}
@@ -878,7 +879,7 @@ export const optionsOf = <T extends string>(labels: Record<T, string>, own?: Par
 
 /** A separator line (D91): its style, thickness, colour, width and place. */
 function SeparatorFields({ block, onChange }: BlockEditorProps<SeparatorBlock>) {
-  const w = useAdminText("blocks");
+  const w = useBlocksPanelText();
   return (
     <>
       <Choices legend={w.separator.line} options={optionsOf(SEPARATOR_LINES, w.lists.separatorLines)} value={block.line ?? "solid"} onChange={(line) => onChange({ line })} />
@@ -903,7 +904,7 @@ function SeparatorFields({ block, onChange }: BlockEditorProps<SeparatorBlock>) 
  * It is gone at zero; a timer that starts again for each visitor is not offered (false urgency).
  */
 function CountdownFields({ block, onChange }: BlockEditorProps<CountdownBlock>) {
-  const w = useAdminText("blocks").countdown;
+  const w = useAdminText("blocksPanel").countdown;
   return (
     <>
       <p className="text-sm text-muted">{w.intro}</p>
@@ -945,7 +946,7 @@ function CountdownFields({ block, onChange }: BlockEditorProps<CountdownBlock>) 
  * how many across on larger screens and how long a count takes.
  */
 function StatsFields({ block, onChange }: BlockEditorProps<StatsBlock>) {
-  const w = useAdminText("blocks").stats;
+  const w = useAdminText("blocksPanel").stats;
   const id = useId();
   const setItem = (index: number, patch: Partial<StatItem>) => onChange({ items: block.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
   const field = "min-h-10 rounded-md border border-line bg-card px-3 text-sm font-normal";
@@ -1011,7 +1012,7 @@ function StatsFields({ block, onChange }: BlockEditorProps<StatsBlock>) {
  * many posts in how many columns, and the captions and Follow link. The account is connected under Integrations, Instagram.
  */
 function InstagramFields({ block, onChange }: BlockEditorProps<InstagramBlock>) {
-  const w = useAdminText("blocks").instagram;
+  const w = useAdminText("blocksPanel").instagram;
   const [typed, setTyped] = useState(() => block.hashtags.map((tag) => `#${tag}`).join(" "));
   return (
     <>
@@ -1073,7 +1074,7 @@ function InstagramFields({ block, onChange }: BlockEditorProps<InstagramBlock>) 
  */
 function ColumnsFields({ block, onChange }: BlockEditorProps<ColumnsBlock>) {
   const stacking = block.stack === undefined ? "phones" : block.stack ? "always" : "never";
-  const w = useAdminText("blocks").columns;
+  const w = useAdminText("blocksPanel").columns;
   return (
     <>
       <p className="text-sm text-muted">{w.intro}</p>
@@ -1107,7 +1108,7 @@ function ColumnsFields({ block, onChange }: BlockEditorProps<ColumnsBlock>) {
 /** Whether a Columns component's last column comes first at the size edited, side by side or one under another (D179). */
 function ReverseColumns({ block, onChange }: Pick<BlockEditorProps<ColumnsBlock>, "block" | "onChange">) {
   const { size } = useSizeEdit();
-  const w = useAdminText("blocks").columns;
+  const w = useAdminText("blocksPanel").columns;
   return (
     <div className={`flex flex-wrap items-start gap-1 ${inheritedClass(sizeSource(block, size, "reverse"), size)}`}>
       <Check
@@ -1123,7 +1124,7 @@ function ReverseColumns({ block, onChange }: Pick<BlockEditorProps<ColumnsBlock>
 
 /** A dual button's two buttons (D91): each one's text, address and new tab. */
 function DualButtonFields({ block, onChange }: BlockEditorProps<DualButtonBlock>) {
-  const w = useAdminText("blocks").dual;
+  const w = useAdminText("blocksPanel").dual;
   const side = (which: "first" | "second", title: string, placeholder: string) => (
     <fieldset className="flex flex-col gap-3 rounded-md border border-line p-3">
       <legend className="px-1 text-sm font-medium">{title}</legend>
@@ -1146,7 +1147,7 @@ function DualButtonFields({ block, onChange }: BlockEditorProps<DualButtonBlock>
 
 /** A dual button's look (D91): each button's style and colours, then their shared size, corners, weight, spacing and place. */
 function DualButtonStyleFields({ block, onChange }: BlockEditorProps<DualButtonBlock>) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.dual;
   const look = (which: "first" | "second", title: string, fallback: ButtonVariant) => {
     const side: DualButtonSide = block[which];
@@ -1183,7 +1184,7 @@ function DualButtonStyleFields({ block, onChange }: BlockEditorProps<DualButtonB
 /** A dual button's two one under another, each as wide as the column, at the size edited (D179). */
 function DualStackField({ block, onChange }: { block: DualButtonBlock; onChange: (patch: Partial<DualButtonBlock>) => void }) {
   const { size } = useSizeEdit();
-  const w = useAdminText("blocks").dual;
+  const w = useAdminText("blocksPanel").dual;
   const source = sizeSource(block, size, "stack");
   return (
     <div className={`flex flex-wrap items-start gap-1 ${inheritedClass(source, size)}`}>
@@ -1219,7 +1220,7 @@ function PanelItemsFields({
   editPart?: (blockId: string) => void;
   onChange: (items: PanelItem[]) => void;
 }) {
-  const w = useAdminText("blocks").panels;
+  const w = useAdminText("blocksPanel").panels;
   const names = asked ?? { title: w.title, body: w.text };
   return (
     <ItemsEditor
@@ -1250,7 +1251,7 @@ function PanelItemsFields({
 
 /** An accordion's sections (D91). */
 function AccordionFields({ block, onChange, context }: BlockEditorProps<AccordionBlock>) {
-  const w = useAdminText("blocks").panels;
+  const w = useAdminText("blocksPanel").panels;
   return (
     <>
       <PanelItemsFields items={block.items} noun="section" editPart={context.editPart} onChange={(items) => onChange({ items })} />
@@ -1267,7 +1268,7 @@ function AccordionStyleFields({
   block: AccordionBlock | FaqBlock;
   onChange: (patch: Partial<Pick<AccordionBlock, "openFirst" | "single" | "look">>) => void;
 }) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.panels;
   return (
     <>
@@ -1280,7 +1281,7 @@ function AccordionStyleFields({
 
 /** Tabs' titles and texts (D91). */
 function TabsFields({ block, onChange, context }: BlockEditorProps<TabsBlock>) {
-  const w = useAdminText("blocks").panels;
+  const w = useAdminText("blocksPanel").panels;
   return (
     <>
       <PanelItemsFields items={block.items} noun="tab" editPart={context.editPart} onChange={(items) => onChange({ items })} />
@@ -1301,7 +1302,7 @@ function TabsFields({ block, onChange, context }: BlockEditorProps<TabsBlock>) {
 
 /** How tabs look (D91). */
 function TabsStyleFields({ block, onChange }: BlockEditorProps<TabsBlock>) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   return (
     <>
       <Choices legend={all.panels.look} options={optionsOf(TABS_LOOKS, all.lists.tabsLooks)} value={block.look ?? "underline"} onChange={(look) => onChange({ look: look === "underline" ? undefined : look })} />
@@ -1317,7 +1318,7 @@ function TabsStyleFields({ block, onChange }: BlockEditorProps<TabsBlock>) {
 
 /** Questions and their answers (D91), each answer with components of its own under its text (D208). */
 function FaqFields({ block, onChange, context }: BlockEditorProps<FaqBlock>) {
-  const w = useAdminText("blocks").faq;
+  const w = useAdminText("blocksPanel").faq;
   return (
     <>
       <ItemsEditor
@@ -1383,7 +1384,7 @@ function PanelPartsFields({
 }) {
   const id = useId();
   const [kind, setKind] = useState<PanelChildType>("button");
-  const answer = useAdminText("blocks").faq;
+  const answer = useAdminText("blocksPanel").faq;
   const w = { ...answer, ...words };
   const nameOf = (block: PageBlock) => panelPartName(block, w.parts);
   const full = blocks.length >= PANEL_CHILDREN_MAX;
@@ -1455,7 +1456,7 @@ function PanelPartsFields({
 
 /** How FAQs open and look, and whether search engines are given them as questions and answers (D91). */
 function FaqStyleFields({ block, onChange }: BlockEditorProps<FaqBlock>) {
-  const w = useAdminText("blocks").faq;
+  const w = useAdminText("blocksPanel").faq;
   return (
     <>
       <AccordionStyleFields block={block} onChange={onChange} />
@@ -1471,7 +1472,7 @@ function FaqStyleFields({ block, onChange }: BlockEditorProps<FaqBlock>) {
 
 /** A video (D91): where it comes from, the video, its title and the picture shown before it plays. */
 function VideoFields({ block, onChange, context }: BlockEditorProps<VideoBlock>) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.video;
   const embedded = block.source !== "upload";
   const link = block.link.trim();
@@ -1552,7 +1553,7 @@ function VideoFields({ block, onChange, context }: BlockEditorProps<VideoBlock>)
 
 /** A video's shape and, uploaded, how it plays (D91). */
 function VideoStyleFields({ block, onChange }: BlockEditorProps<VideoBlock>) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.video;
   const play = videoPlay({ controls: block.controls !== false, autoplay: Boolean(block.autoplay), loop: Boolean(block.loop), once: Boolean(block.once) });
   return (
@@ -1588,7 +1589,7 @@ function VideoStyleFields({ block, onChange }: BlockEditorProps<VideoBlock>) {
 /** The owner's HTML and what names it (D91). */
 function HtmlFields({ block, onChange }: BlockEditorProps<HtmlBlock>) {
   const id = useId();
-  const w = useAdminText("blocks").html;
+  const w = useAdminText("blocksPanel").html;
   const locale = ADMIN_LANG_FACTS[useAdminLang()].locale;
   return (
     <>
@@ -1629,7 +1630,7 @@ function HtmlFields({ block, onChange }: BlockEditorProps<HtmlBlock>) {
 
 /** The HTML's height: its content's, or set (D91). */
 function HtmlStyleFields({ block, onChange }: BlockEditorProps<HtmlBlock>) {
-  const w = useAdminText("blocks").html;
+  const w = useAdminText("blocksPanel").html;
   return (
     <>
       <Choices
@@ -1650,7 +1651,7 @@ function HtmlStyleFields({ block, onChange }: BlockEditorProps<HtmlBlock>) {
 
 /** Testimonials written in by the owner (D91). */
 function TestimonialsFields({ block, onChange, context }: BlockEditorProps<TestimonialsBlock>) {
-  const w = useAdminText("blocks").testimonials;
+  const w = useAdminText("blocksPanel").testimonials;
   const source = (
     <Choices
       legend={w.from}
@@ -1754,7 +1755,7 @@ export function CarouselFields({ value, onChange }: { value: CarouselSettings | 
   const id = useId();
   // What is typed in the seconds field until it is a number in range; it settles on leaving the field.
   const [typed, setTyped] = useState<string | null>(null);
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.carousel;
   return (
     <div className="flex flex-col gap-4">
@@ -1820,7 +1821,7 @@ export function CarouselFields({ value, onChange }: { value: CarouselSettings | 
 
 /** How testimonials are laid out and look (D91). */
 function TestimonialsStyleFields({ block, onChange }: BlockEditorProps<TestimonialsBlock>) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.testimonials;
   return (
     <>
@@ -1850,7 +1851,7 @@ function TestimonialsStyleFields({ block, onChange }: BlockEditorProps<Testimoni
 /** A gallery's pictures and videos (D209), in the order they are dragged into, each with its description and caption. */
 function GalleryFields({ block, onChange, context }: BlockEditorProps<GalleryBlock>) {
   const sourceId = useId();
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.gallery;
   const v = all.video;
   return (
@@ -1979,7 +1980,7 @@ function GalleryFields({ block, onChange, context }: BlockEditorProps<GalleryBlo
 function GalleryStyleFields({ block, onChange }: BlockEditorProps<GalleryBlock>) {
   const { size } = useSizeEdit();
   const carousel = block.view === "carousel";
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.gallery;
   return (
     <>
@@ -2072,7 +2073,7 @@ function GalleryStyleFields({ block, onChange }: BlockEditorProps<GalleryBlock>)
 
 /** The logos of the brands, each with a name that shows under it (D204). */
 function BrandsFields({ block, onChange, context }: BlockEditorProps<BrandsBlock>) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.brands;
   return (
     <>
@@ -2131,7 +2132,7 @@ function BrandsStyleFields({ block, onChange }: BlockEditorProps<BrandsBlock>) {
   const { size } = useSizeEdit();
   const carousel = block.view === "carousel";
   const movement: BrandsMotion = block.movement ?? "continuous";
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.brands;
   return (
     <>
@@ -2228,7 +2229,7 @@ function BrandsStyleFields({ block, onChange }: BlockEditorProps<BrandsBlock>) {
 /** The profiles social media buttons link to (D91). */
 function SocialLinksFields({ block, onChange }: BlockEditorProps<SocialLinksBlock>) {
   const networkId = useId();
-  const w = useAdminText("blocks").social;
+  const w = useAdminText("blocksPanel").social;
   const networkName = (network: SocialNetwork) => (w.networks as Record<string, string>)[network] ?? SOCIAL_NETWORKS[network];
   return (
     <>
@@ -2283,7 +2284,7 @@ function SocialLinksFields({ block, onChange }: BlockEditorProps<SocialLinksBloc
 /** How social media buttons look (D91). */
 function SocialLinksStyleFields({ block, onChange }: BlockEditorProps<SocialLinksBlock>) {
   const look = block.look ?? "plain";
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.social;
   return (
     <>
@@ -2313,7 +2314,7 @@ function SocialLinksStyleFields({ block, onChange }: BlockEditorProps<SocialLink
 
 /** Chooses one of the icon list's icons (D91). */
 export function IconPicker({ value, onChange }: { value: IconName; onChange: (icon: IconName) => void }) {
-  const w = useAdminText("blocks").icons;
+  const w = useAdminText("blocksPanel").icons;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-medium">{fillWords(w.icon, { name: ICONS[value] })}</legend>
@@ -2340,7 +2341,7 @@ export function IconPicker({ value, onChange }: { value: IconName; onChange: (ic
 
 /** An icon list's lines (D91). */
 function IconListFields({ block, onChange }: BlockEditorProps<IconListBlock>) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.iconList;
   return (
     <>
@@ -2397,7 +2398,7 @@ function TableFields({ block, onChange }: BlockEditorProps<TableBlock>) {
   const set = (next: string[][]) => onChange({ rows: next });
   const setTable = (next: TableData) => onChange({ rows: next.rows, sections: next.sections });
   const table: TableData = { rows, sections: block.sections };
-  const w = useAdminText("blocks").table;
+  const w = useAdminText("blocksPanel").table;
   const isHeader = (r: number) => Boolean(block.header) && r === 0;
   // The cell last typed in: an icon from the palette goes into it, at the cursor (D201).
   const lastCell = useRef<{ r: number; c: number; input: HTMLInputElement } | null>(null);
@@ -2545,7 +2546,7 @@ function TableFields({ block, onChange }: BlockEditorProps<TableBlock>) {
 /** The icons that can go in a cell (D201): the common ones as buttons, the rest from a list; each puts `{{name}}` in the cell last typed in. */
 const TABLE_ICONS: IconName[] = ["check", "x", "minus", "plus", "circleCheck", "circleAlert", "star", "heart", "thumbsUp", "info"];
 function TableIconPalette({ onPick }: { onPick: (name: IconName) => void }) {
-  const w = useAdminText("blocks").table;
+  const w = useAdminText("blocksPanel").table;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">{w.icons}</legend>
@@ -2573,7 +2574,7 @@ function TableIconPalette({ onPick }: { onPick: (name: IconName) => void }) {
 /** One row of the table's grid (a body of its own, with the divider above it) that can be dragged by its handle (D200). */
 function SortableRows({ id, label, children }: { id: string; label: string; children: (handle: ReactNode) => ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const w = useAdminText("blocks").table;
+  const w = useAdminText("blocksPanel").table;
   const handle = (
     <button type="button" {...attributes} {...listeners} aria-label={fillWords(w.drag, { name: label })} title={w.dragTitle} className={`${ICON_BUTTON} cursor-grab touch-none active:cursor-grabbing`}>
       <span aria-hidden>⠿</span>
@@ -2588,7 +2589,7 @@ function SortableRows({ id, label, children }: { id: string; label: string; chil
 
 /** How a table looks and behaves on a phone (D194). */
 function TableStyleFields({ block, onChange }: BlockEditorProps<TableBlock>) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.table;
   return (
     <>
@@ -2633,7 +2634,7 @@ function TableStyleFields({ block, onChange }: BlockEditorProps<TableBlock>) {
 
 /** How an icon list is laid out and its icons look (D91). */
 function IconListStyleFields({ block, onChange }: BlockEditorProps<IconListBlock>) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.iconList;
   return (
     <>
@@ -2951,7 +2952,7 @@ const MOTION_UNITS: Record<MotionNumber, string> = { duration: "ms", movedSize: 
  * colour and size, and the animated labels' motion. Only what differs from the theme's and the defaults is stored (`trimFieldStyle()`).
  */
 function FieldStyleFields({ signup, style, onChange }: { signup: boolean; style: FieldStyle; onChange: (style: FieldStyle | undefined) => void }) {
-  const all = useAdminText("blocks");
+  const all = useBlocksPanelText();
   const w = all.form.fieldWords;
   const set = (patch: Partial<FieldStyle>) => onChange(trimFieldStyle({ ...style, ...patch }));
   const setMotion = (patch: Partial<LabelMotion>) => set({ motion: { ...style.motion, ...patch } });
@@ -3777,7 +3778,7 @@ export function FieldsStandIn({
  * screen readers; the words on them (the visitor's language's "Before" and "After" unless written, or none) and where the slider starts.
  */
 function BeforeAfterFields({ block, onChange, context }: BlockEditorProps<BeforeAfterBlock>) {
-  const w = useAdminText("blocks").beforeAfter;
+  const w = useAdminText("blocksPanel").beforeAfter;
   const shapes = (picture: BlockPicture | null) => (picture ? picture.width / picture.height : null);
   const [before, after] = [shapes(block.before), shapes(block.after)];
   const differ = !block.shape && before !== null && after !== null && Math.abs(before - after) > 0.02;
@@ -3831,7 +3832,7 @@ function BeforeAfterPicture({
   onChange: (picture: BlockPicture | null) => void;
 }) {
   const id = useId();
-  const w = useAdminText("blocks").beforeAfter;
+  const w = useAdminText("blocksPanel").beforeAfter;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-medium">{label}</legend>
@@ -3892,7 +3893,7 @@ function BeforeAfterStyleFields({ block, onChange }: BlockEditorProps<BeforeAfte
  * (else a dot). An event with neither title nor words is left out on the site.
  */
 function TimelineFields({ block, onChange }: BlockEditorProps<TimelineBlock>) {
-  const w = useAdminText("blocks").timeline;
+  const w = useAdminText("blocksPanel").timeline;
   return (
     <>
       <ItemsEditor<TimelineItem>
@@ -3925,7 +3926,7 @@ function TimelineFields({ block, onChange }: BlockEditorProps<TimelineBlock>) {
  * point's translation stays with it while it is not moved); the group's field only while the filter chips are on.
  */
 function CardsFields({ block, onChange, context }: BlockEditorProps<CardsBlock>) {
-  const words = useAdminText("blocks");
+  const words = useBlocksPanelText();
   const w = words.cards;
   // The timeline's words, as true here: the theme's accent unless chosen.
   const accentHint = words.timeline.colourHint;
@@ -4015,7 +4016,7 @@ function CardsFields({ block, onChange, context }: BlockEditorProps<CardsBlock>)
 
 /** Cards' look (D916): columns, boxed or plain, the points' marks and colour, the contents centred, and the filter chips. */
 function CardsStyleFields({ block, onChange }: BlockEditorProps<CardsBlock>) {
-  const w = useAdminText("blocks").cards;
+  const w = useAdminText("blocksPanel").cards;
   return (
     <>
       <Choices
@@ -4032,7 +4033,7 @@ function CardsStyleFields({ block, onChange }: BlockEditorProps<CardsBlock>) {
         value={block.pointMark ?? "check"}
         onChange={(pointMark) => onChange({ pointMark: pointMark === "check" ? undefined : pointMark })}
       />
-      <OptionalColor label={w.pointColour} hint={useAdminText("blocks").timeline.colourHint} value={block.pointColor} fallback="#22a04b" onChange={(pointColor) => onChange({ pointColor })} />
+      <OptionalColor label={w.pointColour} hint={useAdminText("blocksPanel").timeline.colourHint} value={block.pointColor} fallback="#22a04b" onChange={(pointColor) => onChange({ pointColor })} />
       <Check label={w.centred} checked={block.centred === true} onChange={(on) => onChange({ centred: on || undefined })} />
       <Check
         label={w.filters}
@@ -4046,7 +4047,7 @@ function CardsStyleFields({ block, onChange }: BlockEditorProps<CardsBlock>) {
 
 /** A timeline's look (D414): along one side or alternating sides on wide screens, and the colour of its line and dots. */
 function TimelineStyleFields({ block, onChange }: BlockEditorProps<TimelineBlock>) {
-  const w = useAdminText("blocks").timeline;
+  const w = useAdminText("blocksPanel").timeline;
   return (
     <>
       <Choices

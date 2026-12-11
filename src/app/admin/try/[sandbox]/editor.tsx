@@ -10,8 +10,6 @@ import { parseDualLayout, templateAsPage, type DualKind, type DualLayout, type D
 import { termContentOf } from "@/lib/page-content";
 import { SANDBOX_KINDS, type SandboxKind } from "@/lib/sandbox";
 import { areaTexts } from "@/lib/admin-area";
-import { ANIMATION_WORDS } from "@/lib/admin-words/animation";
-import { BACKDROPS_WORDS } from "@/lib/admin-words/backdrops";
 import { BLOCKS_WORDS } from "@/lib/admin-words/blocks";
 import { BLOG_EDITOR_WORDS } from "@/lib/admin-words/blog-editor";
 import { BUILDER_WORDS } from "@/lib/admin-words/builder";
@@ -35,7 +33,7 @@ import { sandboxPageContext } from "./context";
 import { offers } from "./sandbox";
 
 /** The catalogue areas the page editor's parts read (D312 A7), as the store's own editor hands them down. */
-const EDITOR_AREA_WORDS = { builder: BUILDER_WORDS, blocks: BLOCKS_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, designEditor: DESIGN_EDITOR_WORDS, blogEditor: BLOG_EDITOR_WORDS, schedulesEditor: SCHEDULES_EDITOR_WORDS, storeParts: STORE_PARTS_WORDS, backdrops: BACKDROPS_WORDS, animation: ANIMATION_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, builderVersions: BUILDER_VERSIONS_WORDS };
+const EDITOR_AREA_WORDS = { builder: BUILDER_WORDS, blocks: BLOCKS_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, designEditor: DESIGN_EDITOR_WORDS, blogEditor: BLOG_EDITOR_WORDS, schedulesEditor: SCHEDULES_EDITOR_WORDS, storeParts: STORE_PARTS_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, builderVersions: BUILDER_VERSIONS_WORDS };
 
 type Query = Record<string, string | string[] | undefined>;
 

@@ -28,6 +28,7 @@ import type { StoreTheme } from "@/lib/theme";
 import { KAIZEN_CHOICES, type VisibilityChoices } from "@/lib/visibility";
 import { actionAdminLang } from "@/server/admin-request-lang";
 import { AiError } from "@/server/ai";
+import { builderPanelTexts, type BuilderPanelTexts } from "@/server/builder-panel-words";
 import { listCssVersions, readCssVersion } from "@/server/css-versions";
 import { fieldsTag, pageFacts, saveFieldData } from "@/server/custom-fields";
 import { installFont } from "@/server/fonts";
@@ -290,6 +291,13 @@ export async function sandboxLinkTargetsAction(sandboxId: string): Promise<ItemL
   const sandbox = await open(sandboxId);
   if (!sandbox) return { kinds: [], targets: {} };
   return itemLinkTargets(sandbox.store.id, sandbox.store.localization.locales[0] ?? "en-GB");
+}
+
+/** The builder's settings panel's words (`builderPanelTexts()`), in the visitor's language as the sandbox's editor reads it, or null. */
+export async function sandboxPanelWordsAction(sandboxId: string): Promise<BuilderPanelTexts | null> {
+  const sandbox = await open(sandboxId);
+  if (!sandbox) return null;
+  return builderPanelTexts(await actionAdminLang());
 }
 
 /** What a part's conditions choose from; never the store's companies, which are customers. */

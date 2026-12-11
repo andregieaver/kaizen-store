@@ -98,7 +98,7 @@ function asKind(part: PreviewPart, kind: PreviewPartKind): PreviewPart {
 /** A note on the right and its colour, as a title and a bar chart have. */
 function AsideFields({ w, aside, tone, onChange }: { w: Words; aside: string; tone?: keyof typeof PREVIEW_TONES; onChange: (patch: { aside?: string; asideTone?: keyof typeof PREVIEW_TONES }) => void }) {
   // The colours are named as a card's badge colours are.
-  const tones = useAdminText("blocks").cards.tones;
+  const tones = useAdminText("blocksPanel").cards.tones;
   return (
     <>
       <TextField label={w.aside} value={aside} max={PREVIEW_SHORT_MAX} onChange={(next) => onChange({ aside: next })} />
@@ -121,7 +121,7 @@ function IconChoice({ w, icon, onChange }: { w: Words; icon: IconName | undefine
 
 /** One part's own fields, by its kind. */
 function PartFields({ w, part, change }: { w: Words; part: PreviewPart; change: Change }) {
-  const tones = useAdminText("blocks").cards.tones;
+  const tones = useAdminText("blocksPanel").cards.tones;
   switch (part.kind) {
     case "title":
       return (
@@ -346,7 +346,7 @@ function PartFields({ w, part, change }: { w: Words; part: PreviewPart; change: 
  * fields; a part turned into another kind keeps its place and title. Lines are typed one on each line; figures as numbers from 0 to 100.
  */
 export function AppPreviewFields({ block, onChange }: BlockEditorProps<AppPreviewBlock>) {
-  const w = useAdminText("blocks").appPreview;
+  const w = useAdminText("blocksPanel").appPreview;
   return (
     <>
       <Choices legend={w.frame} options={optionsOf(PREVIEW_FRAMES, w.frames)} value={block.frame} onChange={(frame) => onChange({ frame })} />

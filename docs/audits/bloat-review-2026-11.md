@@ -355,6 +355,8 @@ Change log:
   reading a page 183 to 72 source files, the renderer 467 to 430 with no path to pages.ts; waiting for review and the D-row.
 - 20 Nov 2026: step 2.22 carried out locally in three commits (the graph test's stores entry, the role names and reserved slugs,
   the part styles in a leaf): stores.ts 102 to 72 files with no path to stripe.ts or page-content.ts; waiting for review and the D-row.
+- 11 Dec 2026: step 2.27, the builder's settings panel's words on open (branch `claude/inspiring-fermat-892ms1`, not yet on main): builder
+  words handed nb 199,739 to 158,563 and en 186,820 to 147,293 bytes, script by idle 2,883,713 to 2,794,097; see the step's notes.
 
 
 **Notes on the steps**
@@ -648,6 +650,19 @@ can be wrapped; 27 one-code-span lines and 715 table rows left. rg --files: docs
 
 **Step 0.43.** 16 Nov: Done (D668). Baseline 13,252 bytes outside the index (the owner's word: 12,555 in the brief, four sentences
 added since); the one index line over 200 characters shortened.
+
+**Step 2.27.** 11 Dec: the builder's settings panel's words come when it opens, not with the page (`src/lib/builder-panel-groups.ts`,
+`builderPanelTexts()`, `LaterWords`; rule in `docs/rules/admin/website.md`, *The settings panel*). The panel-only groups of `builder` (9)
+and `blocks` (32) became the areas `builderPanel` and `blocksPanel`; with `animation` and `backdrops` the editor's `panelWords` action
+answers them at idle (one answer, 42 KB in Norwegian, about 1 s after load) or on the first open, and `?part=` hands them with the page. Local
+signed-in build, `admin-scripts.spec.ts` with `E2E_MEASURE=1`, before to after: builder words handed nb 199,739 to 158,563 and en 186,820
+to 147,293 bytes (baselines 190,465 and 182,315 lowered to the new figures); document nb 472,515 to 427,994 and en 460,383 to 416,939.
+Script by idle 2,883,713 to 2,794,097 bytes on both: the grid preview no longer fetches English before its items name their language
+(`useSiteWords(null)`, 79 KB), and the Animation fields' English left the idle scripts (`animation` is a client area now). Every admin
+screen's first scripts fell about 2.6 KB: the English fallback map takes one loader per catalogue, a cut's English whole
+(`admin-text-later.ts`); a page in the builder 2,007,451 to 2,005,091 bytes, `/settings` 747,630 (budget 750,000, which the three new
+areas' entries alone had crossed). The editors' hand-downs (`admin-words-handed.baseline.json`) fell
+38 to 40 KB each.
 
 **Step 2.28.** Before (19 Nov, local signed-in build after commit 1, `e2e/signed-in/admin-scripts.spec.ts` with `E2E_MEASURE=1`, the
 English owner; answer, words, menu in bytes): the product editor's save 127,821, 66,222, 13,514; the builder's save of a draft 1,087,

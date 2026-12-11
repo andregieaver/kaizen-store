@@ -13,7 +13,9 @@ import type { GridData } from "@/lib/content-grid";
 import { DESIGN_LAYOUT_KINDS, LAYOUT_PAGE_TYPE, type DesignLayoutKind } from "@/lib/design-presets";
 import { pageBlockSchema, type PageType } from "@/lib/page-content";
 import type { Term } from "@/lib/taxonomy";
+import { adminLangOf } from "@/lib/admin-lang";
 import { requirePlatform, type Account } from "@/server/auth";
+import { builderPanelTexts, type BuilderPanelTexts } from "@/server/builder-panel-words";
 import { chooseWorkspaceLayout, designTags, workspaceOf, type DesignWorkspace } from "@/server/design-presets";
 import { installFont } from "@/server/fonts";
 import { itemLinkTargets, type ItemLinkTargets } from "@/server/link-targets";
@@ -149,6 +151,12 @@ export async function workspaceLinkTargetsAction(presetId: string, locale: strin
   const found = await workspace(presetId);
   if (!found) return { kinds: [], targets: {} };
   return itemLinkTargets(found.workspace.store.id, locale);
+}
+
+/** The builder's settings panel's words (`builderPanelTexts()`), in the platform admin's language, or null. */
+export async function workspacePanelWordsAction(presetId: string): Promise<BuilderPanelTexts | null> {
+  const found = await workspace(presetId);
+  return found ? builderPanelTexts(adminLangOf(found.admin.adminLocale)) : null;
 }
 
 /** The workspace's CSS for every page (D100): the profile's CSS, saved as its draft. */

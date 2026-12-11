@@ -160,6 +160,15 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   link, motion, visibility or anchor; Paste style lays it only on a part of the same kind, through `patchPart()` so Undo takes it
   back. The copy is kept in the browser (`kaizen:copied-style`, read back through `readCopiedStyle()`), so it pastes on another
   page. A new kind-specific look setting is added to `KIND_KEYS` in `style-copy.ts`.
+- The panel's words come when it first opens, not with the page (bloat review step 2.27, `src/lib/builder-panel-groups.ts`): the groups of
+  `builder` and `blocks` that only the panel and what it draws read are the areas `builderPanel` and `blocksPanel`, and with `animation`
+  and `backdrops` they are answered by the editor's `panelWords` action (`builderPanelTexts()`, `src/server/builder-panel-words.ts`; the
+  store's, the platform's, the sandbox's and a theme's workspace's), asked when the builder is idle and drawn by `LaterWords` around
+  `Dialogs`. A store page opened on a part (`?part=`) hands them with the page. A part inside the panel reads them with
+  `useBuilderPanelText()`/`useBlocksPanelText()` or `useAdminText("builderPanel" | "blocksPanel")`; a part outside it (the canvas, the
+  sidebars, the Theme tab) reads only `builder` and `blocks`, and a group it needs stays out of the panel's lists, which the types
+  enforce (`AdminAreaMessages["builder"]` lacks the panel's groups). A new panel-only group goes in those lists, so it adds nothing to the
+  builder's first words (`e2e/signed-in/admin-handed.baseline.json`).
 
 ## Copying another website's page (D150, `docs/page-replicator.md`, `src/lib/replicate*.ts` pure, `src/server/replicate*.ts`, `ReplicatePanel` on…
 
@@ -1312,9 +1321,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `platform-layout.tsx`) draws `AnimatedLogo` in the logo's place, as tall as the logo and as wide as its shape, played once a
   visit: `once` names it (`logo:{store}`), the tab's storage remembers it (`animationSeenKey()`), and `animationSeenScript()`
   right after it marks it as seen before the page is drawn, so later pages never wait for scripts to show the logo; the name goes
-  into that script as data. The site's logo in Settings stays what every other place shows. The fields' words are the server-only
-  `animation` area (English in `src/lib/animation-words.ts`, handed down in other languages), so no admin screen's first scripts
-  grow (`e2e/signed-in/admin-scripts.spec.ts`); a new word for it goes there, never into `builder` or `blocks`. A new way for an
+  into that script as data. The site's logo in Settings stays what every other place shows. The fields' words are the
+  `animation` area (English in `src/lib/animation-words.ts`), which comes with the settings panel's words (`builderPanelTexts()`, bloat
+  review step 2.27) and is read with `useAdminText("animation")`, so no admin screen's first scripts or first words grow
+  (`e2e/signed-in/admin-scripts.spec.ts`); a new word for it goes there, never into `builder` or `blocks`. A new way for an
   animation to play goes into `animation.ts` and its test first.
 
 ## Icon list gradient (D199)
@@ -1358,7 +1368,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   turned (`huedBackground()`: the part stylesheet, `surfaceOf()`, the page check). A ready-made backdrop (`BACKDROPS`) is plain page
   content (`backdropPatch()`); a new one must keep its tone at every hue and pass the page check with theme text (`backdrops.test.ts`).
   The builder's panel (`BackdropPicker` for Homer, `LayerFields` for Lisa) is loaded lazily and reads its words with
-  `useHandedText("backdrops")`, English from `backdrops.ts`: keep it out of `builder.en.ts`, which every admin screen loads first.
+  `useHandedText("backdrops")`, which come with the settings panel's (`builderPanelTexts()`), English from `backdrops.ts` otherwise: keep
+  it out of `builder.en.ts`, which every admin screen loads first.
 
 ## Text on a part's own background (D390, `src/lib/background-surface.ts`)
 

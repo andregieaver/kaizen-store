@@ -44,6 +44,7 @@ import {
   storeGridPreviewAction,
   storeGridTermsAction,
   storeLinkTargetsAction,
+  storePanelWordsAction,
   storeVisibilityChoicesAction,
   templatesListAction,
   unpublishStorePageAction,
@@ -185,6 +186,8 @@ export async function storePageContext(
     // A button can claim one of the store's shared codes (D932) while its shop is on: the codes and their words come when the field opens.
     // A button's *Discount* (D932): the store's codes while its shop is on; Kaizena Flow's own store claims its plans' codes (D934).
     claimChoices: featureOn(store, "shop") || store.slug === HOUSE_STORE_SLUG ? bind(claimChoicesAction) : null,
+    // The settings panel's words come when the builder is idle after its first paint, or when the panel first opens (not with the page).
+    panelWords: bind(storePanelWordsAction),
     // The store's forms (D705), for a form component.
     forms: await builderForms(store.id, store.markets[0]?.lang ?? "en", `/admin/${store.slug}/forms`),
     startVideo: uploadsEnabled() ? startVideoUploadAction.bind(null, store.slug) : null,
