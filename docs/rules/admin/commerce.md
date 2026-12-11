@@ -1053,6 +1053,24 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - Plans → Analytics sets the live sales of `platformSalesView()` against the Expenses of the store `platformBooks()` names
   (`platformCostsView()`), in that store's currency only.
 
+## Receipts and vendors in Expenses (D957, `src/lib/expense-receipts.ts`, `src/lib/vendor-bills.ts`, `src/server/vendor-bills.ts`)
+
+- A receipt is a document of the books' inbox (D504), mailed to the store's books address or fetched from a vendor; Expenses reads the
+  waiting ones only through `expenseReceipts()` and places them only with `placeReceipts()`: the one added as an expense is that expense's,
+  the rest go to the bank payment `inboxMatches()` gives them (words, never amounts, within `INBOX_DAYS`). Its file is opened only by the
+  owner's route (`receipts/[documentId]`, `readInboxDocument()`), with the Books route's headers.
+- An expense is added from a receipt only by `addExpenseFromReceipt()`: in the store's currency as it left the bank (the vendor's total is
+  shown, never converted or copied), the receipt locked and tied (`books_inbox.expense_id`, one per expense) in the same transaction,
+  audited. Set aside is Books' `dismissInboxDocument()`.
+- A vendor is connected only by `connectVendor()`: the key tried with the vendor first, kept in `commerce.expense_connections` encrypted
+  with the secret box (`secret_encrypted`, rotated with the others; only `secret_hint` is shown), audited without it. A connection is
+  read only by `syncConnection()`: the dispatcher's `vendorBills` (`syncVendorBills()`, ten due a run, each part reported) or *Fetch now*.
+  Vercel's invoices come in with their PDF (checked as a PDF by its first bytes, no larger than a voucher), once per `external_id`, a
+  mailed copy of the same file becoming the fetched one; at most `INVOICES_PER_RUN` a run.
+- A vendor's spend is what it charged so far in its own currency (`vercelSpendOf()`, `anthropicSpendOf()`, summed in millionths and
+  rounded once), and what the period likely comes to only `projectedMinor()`. It is shown as *Bills on the way*, never added to the
+  forecast or a total in the store's currency. A vendor's answer becomes a problem only by `problemOfStatus()`; no amount comes from a model.
+
 ## Categories and tags (D50, `src/lib/taxonomy.ts`, `src/server/taxonomy.ts`)
 
 - Categories and tags (D50, `src/lib/taxonomy.ts`, `src/server/taxonomy.ts`):

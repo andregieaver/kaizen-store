@@ -1989,6 +1989,20 @@
       "when": 1796972631923,
       "tag": "20261211070351_not_income",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1796992155786,
+      "tag": "20261211122915_receipts_in_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1796992167433,
+      "tag": "20261211122927_receipts_in_expenses_rules",
+      "breakpoints": true
     }
   ]
 }

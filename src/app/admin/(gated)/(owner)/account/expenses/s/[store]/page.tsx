@@ -8,9 +8,12 @@ import { expensesBase, periodQuery } from "@/lib/expense-paths";
 import { periodEnd, periodStart, standingOf, sumOf, type Standing } from "@/lib/expenses";
 import { formatMoney } from "@/lib/money";
 import { storeHref } from "@/lib/paths";
+import { VENDOR_NAMES } from "@/lib/vendor-bills";
+import { vendorConnections } from "@/server/vendor-bills";
 
 import { periodArgs, storeExpenses } from "../../store-view";
 import { makeBudgetAction } from "./actions";
+import { spendWords } from "./receipts/vendor-row";
 
 export const metadata: Metadata = { title: "Expenses" };
 
@@ -23,8 +26,9 @@ const SIGNAL: Record<Standing, "danger" | "warning" | "positive"> = { over: "dan
  */
 export default async function ExpensesOverviewPage({ params, searchParams }: PageProps<"/admin/account/expenses/s/[store]">) {
   const { store } = await params;
-  const { member, today, period, locale, w, view } = await storeExpenses(store, ...periodArgs(await searchParams));
+  const { member, today, period, lang, locale, w, view } = await storeExpenses(store, ...periodArgs(await searchParams));
   const base = expensesBase(member.store.slug);
+  const vendors = (await vendorConnections(member.store.id)).filter((c) => c.spend !== null);
   const money = (minor: number) => formatMoney(minor, view.currency, locale);
   const o = w.overview;
   const { lines, total } = view.overview;
@@ -131,6 +135,19 @@ export default async function ExpensesOverviewPage({ params, searchParams }: Pag
             ))}
           </List>
           <p className="mt-4 text-caption text-muted">{o.forecastHow}</p>
+        </Card>
+      )}
+
+      {vendors.length > 0 && (
+        <Card title={o.vendorsTitle} description={o.vendorsLead} aside={<ButtonLink href={`${base}/receipts`}>{o.seeReceipts}</ButtonLink>}>
+          <List label={o.vendorsTitle}>
+            {vendors.map((c) => (
+              <ListRow key={c.vendor}>
+                <RowLead title={VENDOR_NAMES[c.vendor]} />
+                <RowFact className="ml-auto text-right">{c.spend ? spendWords(c.spend, locale, lang, o) : o.vendorNone}</RowFact>
+              </ListRow>
+            ))}
+          </List>
         </Card>
       )}
 

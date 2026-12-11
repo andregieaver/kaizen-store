@@ -151,6 +151,9 @@ export const DISPATCHER_JOBS = {
   challengeVersions: async () => (await import("@/server/challenge-pin")).watchChallengeVersions(),
   // The Meta ad accounts' daily spend into the books (docs/100-day-challenge.md D2), each account every six hours.
   adSpend: async () => (await import("@/server/ad-accounts")).syncAllAdSpend(),
+  // Vendors connected to Expenses (D957): Vercel's paid invoices kept in the books' inbox and Vercel's and Claude's spend so far, each
+  // connection every six hours (minutes apart while invoices from before it was connected remain), ten connections a run.
+  vendorBills: async () => (await import("@/server/vendor-bills")).syncVendorBills(),
   // Saved reports emailed on their schedules (D395), each once a store day.
   reportEmails: async () => (await import("@/server/report-schedules")).sendScheduledReports(),
   // The official legal texts the AI's legal pages rest on (D311): a few due reads, each source a week after its last good read.

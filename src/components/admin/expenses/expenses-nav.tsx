@@ -8,7 +8,7 @@ import { EXPENSE_SECTIONS, EXPENSES_ROOT, expenseSectionOf, expensesBase, storeO
 
 /**
  * Expenses' sub-navigation (D953): on one store's screens its sections (the overview, the payments to sort with how many wait, the list,
- * the budget and the regular expenses), the store's name, a way back to every store and a switch to another store's. Its words come
+ * the budget, the regular expenses and the receipts), the store's name, a way back to every store and a switch to another store's. Its words come
  * from the server (`expenses` is a server area).
  */
 

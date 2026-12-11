@@ -684,7 +684,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   picture inline in the mail, once per store, at most `INBOX_PER_DAY`; mail failing DMARC keeps nothing. A document is read only through
   `readInboxDocument()` (the store's own, its path checked), offered to a bank line only by `inboxMatches()`, and becomes a voucher only as
   the receipt of `postPurchaseFromBank()`, then `markInboxUsed()`; nothing is posted from a mail alone. `commerce.books_inbox` changes
-  once (used or set aside) and is never deleted.
+  once (used or set aside) and is never deleted; since D957 a waiting document may also be tied once to an expense, a mailed copy take on
+  a fetched invoice's vendor facts once, and a column a foreign key clears go to null (the `books_inbox_fixed` trigger). Fetched invoices
+  (`source = 'vercel'`) enter only through `src/server/vendor-bills.ts` (`docs/rules/admin/commerce.md`, Receipts and vendors in Expenses).
 
 ## Budget and forecast (D505, `src/lib/budget.ts`, `src/server/budget.ts`, `BudgetCard`)
 

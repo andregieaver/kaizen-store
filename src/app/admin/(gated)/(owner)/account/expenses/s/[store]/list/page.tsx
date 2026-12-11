@@ -4,15 +4,29 @@ import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { field, hint, label } from "@/components/admin/data/ui";
 import { CategorySelect, PeriodSwitch, sortName } from "@/components/admin/expenses/parts";
 import { Card, EmptyState, PageHeader } from "@/components/admin/ui";
-import { expensesBase } from "@/lib/expense-paths";
+import { expensesBase, receiptHref } from "@/lib/expense-paths";
 import { isExpenseSort, periodEnd, periodStart, sumOf } from "@/lib/expenses";
 import { formatMoney } from "@/lib/money";
 import { formatStoreDay } from "@/lib/return-time";
+import { receiptsOf } from "@/server/expense-receipts";
 
 import { periodArgs, storeExpenses } from "../../../store-view";
 import { addExpenseAction, changeCategoryAction, removeExpenseAction } from "../actions";
 
 export const metadata: Metadata = { title: "Expenses" };
+
+/** An expense's receipt, after its other facts: none when it has none. */
+function ReceiptLink({ href, word }: { href: string | null; word: string }) {
+  if (!href) return null;
+  return (
+    <>
+      {" · "}
+      <a href={href} target="_blank" rel="noopener" className="underline underline-offset-2">
+        {word}
+      </a>
+    </>
+  );
+}
 
 /**
  * Every expense of a period (D953): from the bank (sorted by a rule, as a regular expense, or one by one) and those added by hand, newest
@@ -29,6 +43,16 @@ export default async function ExpensesListPage({ params, searchParams }: PagePro
   const only = typeof query.category === "string" && isExpenseSort(query.category) ? query.category : null;
   const shown = view.expenses.filter((e) => e.day >= periodStart(period) && e.day <= periodEnd(period) && (only === null || e.category === only));
   const counted = shown.filter((e) => e.category !== "not_expense");
+  // Each expense's receipt (D957): the one added as it, else the one on its bank payment.
+  const places = await receiptsOf(
+    member.store,
+    view.regulars.map((r) => r.cost),
+    view.own,
+  );
+  const receiptOf = (e: (typeof shown)[number]): string | null => {
+    const receipt = (e.by === "own" ? places.byExpense.get(e.id) : undefined) ?? (e.bankLineId ? places.byLine.get(e.bankLineId) : undefined);
+    return receipt ? receiptHref(slug, receipt.id) : null;
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -78,6 +102,7 @@ export default async function ExpensesListPage({ params, searchParams }: PagePro
                   <span className="text-caption text-muted">
                     {formatStoreDay(e.day, locale)} · {e.by === "own" && !e.bankLineId ? l.by.own : e.by === "own" ? l.fromBank : l.by[e.by]}
                     {e.note ? ` · ${e.note}` : ""}
+                    <ReceiptLink href={receiptOf(e)} word={l.receipt} />
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

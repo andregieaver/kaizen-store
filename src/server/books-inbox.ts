@@ -156,6 +156,24 @@ export async function readInboxDocument(
   return bytes ? { bytes, contentType: row.content_type, fileName: row.file_name, status: row.status } : null;
 }
 
+/**
+ * A waiting inbox document as a page answers it (Books' inbox, D504; Expenses' receipts, D957): shown in the browser, never cached, with its
+ * own type and a sandbox; anything else (another store's, used or set aside, a file that cannot be read) is a 404.
+ */
+export function inboxDocumentResponse(doc: Awaited<ReturnType<typeof readInboxDocument>>): Response {
+  if (!doc || doc.status !== "waiting") return new Response("Not found", { status: 404 });
+  const name = doc.fileName.replace(/[^\w.\- ]+/g, "_");
+  return new Response(Buffer.from(doc.bytes), {
+    headers: {
+      "content-type": doc.contentType,
+      "content-disposition": `inline; filename="${name}"; filename*=UTF-8''${encodeURIComponent(doc.fileName)}`,
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+    },
+  });
+}
+
 /** Marks a waiting document used by the entry it became the voucher of; its file then goes (the voucher keeps its own copy). */
 export async function markInboxUsed(storeId: string, id: string, entryId: string, accountId: string, deps: { storage?: DocumentStorage | null } = {}): Promise<void> {
   const row = await typedRow(

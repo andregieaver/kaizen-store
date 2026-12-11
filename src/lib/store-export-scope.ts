@@ -154,6 +154,8 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   books_inbox: "record",
   ledger_budgets: "record",
   expenses: "record",
+  // A vendor connected in Expenses' Receipts (D957): a key to an outside service, connected again after a move.
+  expense_connections: "secret",
   expense_rules: "record",
   expense_budgets: "record",
   not_income: "record",

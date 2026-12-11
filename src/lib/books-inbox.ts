@@ -1,4 +1,4 @@
-import { chargeOf, chargeWords, plainWords, type RecurringCost, type RecurringLine } from "./recurring-costs";
+import { chargeOf, chargeWords, plainWords, type Chargeable, type RecurringLine } from "./recurring-costs";
 
 /**
  * The books' inbox (D504, subscriptions step 3): receipts and invoices sent or forwarded to a store's books address, each attachment kept
@@ -25,7 +25,7 @@ const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
  * Whether a document is a bank line's: within `INBOX_DAYS` of it, and carrying the words of the line's subscription (its `match_text`), or
  * else the first word the line's charge is known by (`chargeWords()`), as a whole word.
  */
-export function documentFits(doc: InboxDocument, line: RecurringLine, costs: readonly RecurringCost[]): boolean {
+export function documentFits(doc: InboxDocument, line: RecurringLine, costs: readonly Chargeable[]): boolean {
   if (line.amountMinor >= 0 || Math.abs(dayNumber(doc.receivedOn) - dayNumber(line.day)) > INBOX_DAYS) return false;
   const words = documentWords(doc);
   const cost = chargeOf(line, costs);
@@ -38,7 +38,7 @@ export function documentFits(doc: InboxDocument, line: RecurringLine, costs: rea
  * The document each waiting line most likely is, each document given to one line at most: the pairs that fit, the nearest days first (a
  * line's subscription before its bare words where days tie).
  */
-export function inboxMatches(docs: readonly InboxDocument[], lines: readonly RecurringLine[], costs: readonly RecurringCost[]): Map<string, string> {
+export function inboxMatches(docs: readonly InboxDocument[], lines: readonly RecurringLine[], costs: readonly Chargeable[]): Map<string, string> {
   const pairs: { lineId: string; docId: string; distance: number }[] = [];
   for (const line of lines) {
     for (const doc of docs) {

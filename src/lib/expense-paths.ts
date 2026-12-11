@@ -10,13 +10,17 @@ export const EXPENSES_ROOT = "/admin/account/expenses";
 /** One store's Expenses, for example `${expensesBase("acme")}/budget`. */
 export const expensesBase = (storeSlug: string): string => `${EXPENSES_ROOT}/s/${storeSlug}`;
 
-/** A store's sections, after its base: the overview, the payments to sort, the list, the budget and the regular expenses. */
+/** A receipt's file in Expenses (D957): a document of the books' inbox, opened in the browser. */
+export const receiptHref = (storeSlug: string, documentId: string): string => `${expensesBase(storeSlug)}/receipts/${documentId}`;
+
+/** A store's sections, after its base: the overview, the payments to sort, the list, the budget, the regular expenses and the receipts (D957). */
 export const EXPENSE_SECTIONS = [
   { path: "", key: "overview" },
   { path: "/sort", key: "sort" },
   { path: "/list", key: "list" },
   { path: "/budget", key: "budget" },
   { path: "/regular", key: "regular" },
+  { path: "/receipts", key: "receipts" },
 ] as const;
 export type ExpenseSectionKey = (typeof EXPENSE_SECTIONS)[number]["key"];
 
