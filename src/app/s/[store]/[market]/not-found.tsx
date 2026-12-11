@@ -1,16 +1,14 @@
 import Link from "next/link";
 import { market as marketParam, store as storeParam } from "next/root-params";
 
-import { CategoryChips } from "@/components/category-chips";
+import { CategoryChips } from "@/components/search-section";
 import { StorePageArticle } from "@/components/store-page-article";
 import { t } from "@/lib/i18n";
 import { localizePage } from "@/lib/page-translation";
 import { marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
-import { termsIn } from "@/lib/term-texts";
 import { pageForRole } from "@/server/page-reads";
 import { resolveShop } from "@/server/shop";
-import { siteTerms } from "@/server/taxonomy";
 
 /** How many of the store's top categories its 404 offers (code review FF7). */
 const TOP_CATEGORIES = 8;
@@ -32,10 +30,7 @@ export default async function MarketNotFound() {
   const m = t(shop?.market.lang ?? "en");
   const base = shop ? marketPath(shop.store.slug, shop.market.slug) : "/";
   const shopOn = shop ? featureOn(shop.store, "shop") : false;
-  const categories =
-    shop && shopOn
-      ? termsIn((await siteTerms(shop.store.id, "product")).filter((term) => term.kind === "category" && !term.parentId), shop.market.locale).slice(0, TOP_CATEGORIES)
-      : [];
+  const categories = shop && shopOn ? await topCategories(shop.store.id, shop.market.locale) : [];
   return (
     <div className="flex flex-col gap-4 py-16">
       <h1 className="text-2xl font-heading">{m.notFound}</h1>
@@ -62,4 +57,11 @@ export default async function MarketNotFound() {
       {categories.length > 0 && <CategoryChips base={base} categories={categories} />}
     </div>
   );
+}
+
+/** The store's top categories in the page's language, loaded only when a 404 is drawn (`route-load.graph.test.ts`: the routes beside it stay lean). */
+async function topCategories(storeId: string, locale: string) {
+  const [{ siteTerms }, { termsIn }] = await Promise.all([import("@/server/taxonomy"), import("@/lib/term-texts")]);
+  const top = (await siteTerms(storeId, "product")).filter((term) => term.kind === "category" && !term.parentId);
+  return termsIn(top, locale).slice(0, TOP_CATEGORIES);
 }

@@ -21,7 +21,6 @@ import { shownMeasureFromColumns } from "@/lib/unit-price-rules";
 import { stockOf, UNLIMITED, type VariantStock } from "@/lib/stock-availability";
 import type { MediaItemKind, VideoSource } from "@/lib/product-media";
 import { CATALOG_TAG, catalogTag } from "@/lib/cache-tags";
-import { parseTermTexts, termTextFor } from "@/lib/term-texts";
 
 import { shownRegistrationNumbers, type ShownRegistration } from "./producer-registrations";
 import { bundleItemsOf } from "./bundles";
@@ -217,7 +216,7 @@ async function groupsFor(storeId: string, locale: string, groupIds: readonly str
 const PRODUCT_ROW = z.looseObject({
   id: col.uuid,
   // Its first category in the owner's order (code review FF7), for the page's trail and its structured data's breadcrumbs.
-  category: z.object({ slug: z.string(), name: z.string(), texts: z.unknown() }).nullable(),
+  category: z.object({ slug: z.string(), name: z.string() }).nullable(),
 });
 
 const MEDIA_ROW = z.object({
@@ -441,8 +440,9 @@ export async function getProduct(storeId: string, market: Market, handle: string
       (select coalesce(json_agg(distinct cp.market_code), '[]')
         from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
         where v.product_id = p.id and v.active) as markets,
-      -- Its first category (code review FF7), for the trail: the owner's order of categories, then the name.
-      (select json_build_object('slug', t.slug, 'name', t.name, 'texts', t.texts)
+      -- Its first category (code review FF7), for the trail: the owner's order of categories, then the name; named in the page's
+      -- language where it has its own name there, else in the main language, as termTextFor() reads it.
+      (select json_build_object('slug', t.slug, 'name', coalesce(nullif(t.texts -> ${locale} ->> 'name', ''), t.name))
         from commerce.product_terms pt join commerce.terms t on t.store_id = pt.store_id and t.id = pt.term_id
         where pt.store_id = p.store_id and pt.product_id = p.id and t.kind = 'category'
         order by t.position, t.name limit 1) as category
@@ -590,9 +590,7 @@ export async function getProduct(storeId: string, market: Market, handle: string
     kind:
       product.kind === "appointment" || product.kind === "stay" || product.kind === "rental" || product.kind === "gift_card" ? product.kind : "goods",
     bundleItems,
-    category: product.category
-      ? { slug: product.category.slug, name: termTextFor({ name: product.category.name, texts: parseTermTexts(product.category.texts) }, locale).name }
-      : null,
+    category: product.category,
     standard: standardShown(product.standard_category, product.standard_attributes, product.standard_shown, locale),
     producerNumbers,
     priceOnRequest: Boolean(product.price_on_request),

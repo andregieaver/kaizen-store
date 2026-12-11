@@ -128,26 +128,25 @@ export function ProductPartView({ block, ctx }: { block: ProductBlock; ctx: Prod
 
   switch (block.part) {
     case "back": {
-      // The trail (code review FF7): Home, the All products page (D83) where the store has one, the product's first category, the product.
-      const steps = [
-        { href: base, name: m.home },
-        ...(ctx.back ? [{ href: ctx.back.href, name: ctx.back.title }] : []),
-        ...(product.category ? [{ href: marketPath(store.slug, market.slug, `/category/${product.category.slug}`), name: product.category.name }] : []),
-      ];
+      // The trail (code review FF7): Home, the product's first category (else the All products page, D83, where the store has one), the
+      // product. Kept small: the product page's <main> has a byte budget (e2e/performance.spec.ts).
+      const up = product.category
+        ? { href: marketPath(store.slug, market.slug, `/category/${product.category.slug}`), name: product.category.name }
+        : ctx.back
+          ? { href: ctx.back.href, name: ctx.back.title }
+          : null;
       return (
-        <nav aria-label={m.youAreHere} className="text-sm">
-          <ol className="flex flex-wrap items-center gap-x-1.5">
-            {steps.map((step) => (
-              <li key={step.href} className="flex items-center gap-x-1.5">
+        <nav aria-label={m.youAreHere}>
+          <ol className="flex flex-wrap gap-x-1.5 text-sm">
+            {[{ href: base, name: m.home }, ...(up ? [up] : [])].map((step) => (
+              <li key={step.href}>
                 <Link href={step.href} className="underline">
                   {step.name}
                 </Link>
-                <span aria-hidden="true">/</span>
+                {" /"}
               </li>
             ))}
-            <li aria-current="page" className="opacity-70">
-              {product.title}
-            </li>
+            <li aria-current="page">{product.title}</li>
           </ol>
         </nav>
       );

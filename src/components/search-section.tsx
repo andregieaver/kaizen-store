@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { Suspense } from "react";
 
-import { CategoryChips } from "@/components/category-chips";
+import { PolicyLink } from "@/components/policy-link";
 import { ProductListing } from "@/components/product-listing";
 import { RecommendTracker } from "@/components/recommend-tracker";
 import { SearchBox } from "@/components/lazy/blocks";
@@ -194,5 +194,24 @@ function Understood({ parts, exactHref, m, typed }: { parts: string[]; exactHref
         {m.search.exact(typed)}
       </Link>
     </div>
+  );
+}
+
+/** A row of a store's categories as chips, each to its page: search with nothing found and the store's 404 offer them (code review FF7). */
+export function CategoryChips({ base, categories }: { base: string; categories: readonly { id: string; slug: string; name: string }[] }) {
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {categories.map((category) => (
+        <li key={category.id}>
+          <PolicyLink
+            policy="intent"
+            href={`${base}/category/${category.slug}`}
+            className="inline-flex min-h-10 items-center rounded-button border border-border px-4 text-sm hover:bg-surface"
+          >
+            {category.name}
+          </PolicyLink>
+        </li>
+      ))}
+    </ul>
   );
 }
