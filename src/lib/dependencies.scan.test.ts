@@ -13,7 +13,6 @@ import pkg from "../../package.json";
  */
 type Loads = "server" | "browser" | "both" | "build" | "test" | "peer";
 const PACKAGES: Record<string, { why: string; loads: Loads }> = {
-  "@anthropic-ai/sdk": { why: "Claude through Anthropic's own Messages API, for the anthropic AI provider (ai-anthropic.ts, D958), loaded with import() only for a call to it.", loads: "server" },
   "@capacitor/app": { why: "The phone app's links handed to it (native-app-bridge.ts, D908), loaded only inside the app.", loads: "browser" },
   "@capacitor/browser": { why: "Closes the phone's browser after a sign-in comes back to the app (native-app-bridge.ts, D908).", loads: "browser" },
   "@capacitor/core": { why: "The phone app's bridge: which phone the app is on (native-app-bridge.ts, native-push-client.ts, D908).", loads: "browser" },

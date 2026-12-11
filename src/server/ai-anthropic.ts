@@ -1,15 +1,17 @@
 import "server-only";
 
-import Anthropic from "@anthropic-ai/sdk";
-
 import { AiError, type ChatMessage, type ContentPart, type ToolCall, type ToolChatMessage, type ToolDefinition } from "./ai";
 
 /**
  * Claude through Anthropic's own Messages API (D958), for the `anthropic` provider. Every other provider speaks the OpenAI-compatible
- * API that `ai.ts` calls; Anthropic is called with its own SDK, and the messages, tools and pictures `ai.ts` holds are put into its form
- * here and its answer back into theirs, so a feature gets the same answer from every provider. `ai.ts` loads this file with import()
- * only for a call that goes to Anthropic, so no route loads the SDK until one does.
+ * API that `ai.ts` calls; Anthropic's own is called here, with fetch as `ai.ts` calls the others (no SDK: Anthropic's brings
+ * OpenTelemetry, which Next.js then loads into every function), and the messages, tools and pictures `ai.ts` holds are put into its
+ * form and its answer back into theirs, so a feature gets the same answer from every provider. `ai.ts` loads this file with import()
+ * only for a call that goes to Anthropic.
  */
+
+/** The version of the Messages API these requests are written for: it takes no temperature, and none is sent. */
+const API_VERSION = "2026-10-21";
 
 /** What `ai.ts` needs of a connection to call Claude. */
 export type ClaudeConnection = { apiUrl: string; apiKey: string; textModel: string | null };
@@ -36,7 +38,31 @@ export type ClaudeEffort = "low" | "medium";
 /** Models that refused an effort (Claude Haiku 4.5 and older take none), so later calls leave it out (per server instance). */
 const noEffort = new Set<string>();
 
-type Block = Anthropic.ContentBlockParam;
+/** A block of a message as the Messages API takes it. */
+type Block =
+  | { type: "text"; text: string }
+  | { type: "image"; source: { type: "base64"; media_type: string; data: string } | { type: "url"; url: string } }
+  | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
+  | { type: "tool_result"; tool_use_id: string; content: string };
+
+/** A turn of a conversation as the Messages API takes it. */
+type Turn = { role: "user" | "assistant"; content: Block[] };
+
+/** The tokens of an answer as Anthropic counts them. */
+type Usage = {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+  inference_geo?: string | null;
+};
+
+/** Claude's answer as the Messages API gives it, with only what is read here (thinking blocks are passed over). */
+export type ClaudeMessage = {
+  content: ({ type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown } | { type: string })[];
+  stop_reason: string | null;
+  usage: Usage;
+};
 
 /** The words of a message's parts (pictures left out). */
 const wordsOf = (content: string | ContentPart[]): string =>
@@ -48,7 +74,7 @@ function blockOf(part: ContentPart): Block | null {
   const url = typeof part.image_url === "string" ? part.image_url : part.image_url.url;
   const inline = /^data:(image\/[\w.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(url);
   if (!inline) return { type: "image", source: { type: "url", url } };
-  return { type: "image", source: { type: "base64", media_type: inline[1] as Anthropic.Base64ImageSource["media_type"], data: inline[2] } };
+  return { type: "image", source: { type: "base64", media_type: inline[1], data: inline[2] } };
 }
 
 /** A tool call's arguments as the object Claude sent; `{}` where they are not one (a call never fails on them here). */
@@ -66,9 +92,9 @@ function inputOf(call: ToolCall): Record<string, unknown> {
  * answers of one round in one turn), and turns of the same speaker joined. Thinking is never sent back: `ai.ts` keeps none, and a
  * history without it is one Claude takes from any model.
  */
-export function toClaude(messages: (ChatMessage | ToolChatMessage)[]): { system: string | null; messages: Anthropic.MessageParam[] } {
+export function toClaude(messages: (ChatMessage | ToolChatMessage)[]): { system: string | null; messages: Turn[] } {
   const system: string[] = [];
-  const turns: { role: "user" | "assistant"; content: Block[] }[] = [];
+  const turns: Turn[] = [];
   const add = (role: "user" | "assistant", blocks: Block[]) => {
     if (blocks.length === 0) return;
     const last = turns.at(-1);
@@ -98,17 +124,19 @@ export function toClaude(messages: (ChatMessage | ToolChatMessage)[]): { system:
   return { system: system.length > 0 ? system.join("\n\n") : null, messages: turns };
 }
 
-/** Claude's answer in `ai.ts`'s terms; a refusal, or an answer cut off before a word or a tool, is an `AiError` as any failed call. */
-export function fromClaude(message: Anthropic.Message): ClaudeAnswer {
+/** Claude's answer in `ai.ts`'s terms; a refusal, or an answer cut off before it ends, is an `AiError` as any failed call. */
+export function fromClaude(message: ClaudeMessage): ClaudeAnswer {
   let text = "";
   const toolCalls: ToolCall[] = [];
   for (const block of message.content) {
-    if (block.type === "text") text += block.text;
-    else if (block.type === "tool_use") {
+    if (block.type === "text" && "text" in block) text += block.text;
+    else if (block.type === "tool_use" && "input" in block) {
       toolCalls.push({ id: block.id, type: "function", function: { name: block.name, arguments: JSON.stringify(block.input ?? {}) } });
     }
   }
   if (message.stop_reason === "refusal") throw new AiError("Claude declined to answer this.");
+  // A tool call cut off at the limit carries half its arguments: never run.
+  if (message.stop_reason === "max_tokens" && toolCalls.length > 0) throw new AiError("The answer was cut off at its length limit.");
   if (!text.trim() && toolCalls.length === 0) {
     throw new AiError(message.stop_reason === "max_tokens" ? "The answer was cut off at its length limit." : "The provider's answer held no text.");
   }
@@ -123,15 +151,88 @@ export function fromClaude(message: Anthropic.Message): ClaudeAnswer {
   };
 }
 
-/** A failure of the SDK's as `ai.ts` says one; a Stop of the caller's is thrown on as it was. */
-function failure(error: unknown, timedOut: boolean, seconds: number, stopped: boolean): unknown {
-  if (stopped || error instanceof AiError) return error;
-  if (timedOut || error instanceof Anthropic.APIConnectionTimeoutError) return new AiError(`No answer within ${seconds} seconds.`);
-  if (error instanceof Anthropic.APIConnectionError) return new AiError("The provider could not be reached.");
-  if (error instanceof Anthropic.APIError) {
-    return new AiError(error.apiMessage || `The provider answered ${error.status ?? "nothing"}.`, typeof error.status === "number" ? error.status : null);
+type Row = Record<string, unknown>;
+
+/** Anthropic's words for a failed request (`{ type: "error", error: { message } }`), else the start of what it sent. */
+function errorWords(text: string): string {
+  try {
+    const error = (JSON.parse(text) as Row).error as Row | string | undefined;
+    if (typeof error === "string") return error;
+    if (typeof error?.message === "string") return error.message;
+  } catch {
+    // Not JSON: the start of the text, or the status, says enough.
   }
-  return error;
+  return text.slice(0, 200);
+}
+
+/** A usage figure, where Anthropic sent a number. */
+const count = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
+
+/**
+ * A streamed answer read to its end, its words handed to `onText` as they come: the message Anthropic starts with, each block as its
+ * deltas build it, and the stop reason and final counts its `message_delta` carries. An `error` event in the stream fails the call.
+ */
+async function readStream(body: NonNullable<Response["body"]>, onText: (delta: string) => void): Promise<ClaudeMessage> {
+  const message: ClaudeMessage = { content: [], stop_reason: null, usage: { input_tokens: 0, output_tokens: 0 } };
+  const blocks = new Map<number, { type: string; text: string; id: string; name: string; json: string }>();
+  const usage = message.usage as Record<string, unknown>;
+  const addUsage = (counts: unknown) => {
+    if (!counts || typeof counts !== "object") return;
+    for (const [key, value] of Object.entries(counts as Row)) {
+      if (count(value) !== undefined || (key === "inference_geo" && typeof value === "string")) usage[key] = value;
+    }
+  };
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+      if (!data) continue;
+      let event: Row;
+      try {
+        event = JSON.parse(data) as Row;
+      } catch {
+        continue;
+      }
+      const index = Number(event.index ?? 0);
+      if (event.type === "message_start") addUsage((event.message as Row | undefined)?.usage);
+      else if (event.type === "content_block_start") {
+        const start = (event.content_block ?? {}) as Row;
+        blocks.set(index, { type: String(start.type), text: "", id: String(start.id ?? ""), name: String(start.name ?? ""), json: "" });
+      } else if (event.type === "content_block_delta") {
+        const block = blocks.get(index);
+        const delta = (event.delta ?? {}) as Row;
+        if (!block) continue;
+        if (delta.type === "text_delta" && typeof delta.text === "string" && delta.text) {
+          block.text += delta.text;
+          onText(delta.text);
+        } else if (delta.type === "input_json_delta" && typeof delta.partial_json === "string") block.json += delta.partial_json;
+      } else if (event.type === "message_delta") {
+        const stop = (event.delta as Row | undefined)?.stop_reason;
+        if (typeof stop === "string") message.stop_reason = stop;
+        addUsage(event.usage);
+      } else if (event.type === "error") throw new AiError(errorWords(data) || "The provider stopped answering.");
+    }
+  }
+  for (const [, block] of [...blocks.entries()].sort(([a], [b]) => a - b)) {
+    if (block.type === "text") message.content.push({ type: "text", text: block.text });
+    else if (block.type === "tool_use") {
+      let input: unknown = {};
+      try {
+        input = block.json.trim() ? JSON.parse(block.json) : {};
+      } catch {
+        // A whole stream always closes a tool's arguments: these were cut off.
+        if (message.stop_reason !== "max_tokens") throw new AiError("A tool call in Claude's answer came back unreadable.");
+      }
+      message.content.push({ type: "tool_use", id: block.id, name: block.name, input });
+    }
+  }
+  return message;
 }
 
 /**
@@ -146,47 +247,56 @@ export async function askClaude(
 ): Promise<ClaudeAnswer> {
   const model = connection.textModel;
   if (!model) throw new AiError("No text model is set.");
-  const client = new Anthropic({
-    apiKey: connection.apiKey,
-    // Only the key given: a token or profile in the server's environment is never sent instead.
-    authToken: null,
-    baseURL: connection.apiUrl,
-    timeout: options.timeoutMs,
-    // One try, as every provider gets (`post()` in ai.ts): a round has its own time and a turn its own ceiling.
-    maxRetries: 0,
-    fetchOptions: { redirect: "error", cache: "no-store" },
-  });
   const { system, messages: turns } = toClaude(messages);
-  const params: Anthropic.MessageCreateParamsNonStreaming = {
+  const params = {
     model,
     max_tokens: options.maxTokens + THINKING_ROOM,
     messages: turns,
     ...(system && { system }),
-    ...(tools.length > 0 && {
-      tools: tools.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters as Anthropic.Tool.InputSchema })),
-    }),
+    ...(tools.length > 0 && { tools: tools.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters })) }),
+    ...(options.onText && { stream: true }),
   };
+  const seconds = Math.round(options.timeoutMs / 1000);
   const timeout = AbortSignal.timeout(options.timeoutMs);
   const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
-  const ask = async (effort: ClaudeEffort | null): Promise<Anthropic.Message> => {
-    const body = effort ? { ...params, output_config: { effort } } : params;
-    if (!options.onText) return client.messages.create(body, { signal });
-    const stream = client.messages.stream(body, { signal });
-    const onText = options.onText;
-    stream.on("text", (delta) => onText(delta));
-    return stream.finalMessage();
+  // One try, as every provider gets (`post()` in ai.ts): a round has its own time and a turn its own ceiling.
+  const ask = async (effort: ClaudeEffort | null): Promise<ClaudeMessage> => {
+    let response: Response;
+    try {
+      response = await fetch(`${connection.apiUrl}/v1/messages`, {
+        method: "POST",
+        // Only the key given is sent, and only to the address set for the provider.
+        headers: { "x-api-key": connection.apiKey, "anthropic-version": API_VERSION, "content-type": "application/json" },
+        body: JSON.stringify(effort ? { ...params, output_config: { effort } } : params),
+        // A provider's address is set by an admin: never follow it elsewhere.
+        redirect: "error",
+        signal,
+        cache: "no-store",
+      });
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      throw new AiError(timeout.aborted ? `No answer within ${seconds} seconds.` : "The provider could not be reached.");
+    }
+    if (!response.ok || !response.body) {
+      const text = await response.text().catch(() => "");
+      throw new AiError(errorWords(text) || `The provider answered ${response.status}.`, response.status);
+    }
+    if (!options.onText) return (await response.json()) as ClaudeMessage;
+    try {
+      return await readStream(response.body, options.onText);
+    } catch (error) {
+      // Cut while streaming: by the round's time it is the provider's slowness, said as such; a Stop is thrown on as it was.
+      if (error instanceof AiError || options.signal?.aborted) throw error;
+      throw new AiError(timeout.aborted ? `No answer within ${seconds} seconds.` : "The provider stopped answering.");
+    }
   };
   const effort = noEffort.has(model) ? null : (options.effort ?? "medium");
   try {
-    try {
-      return fromClaude(await ask(effort));
-    } catch (error) {
-      // A model that takes no effort says so in a 400 before any word: asked again without it, and remembered.
-      if (!effort || !(error instanceof Anthropic.BadRequestError) || !/effort/i.test(error.apiMessage ?? "")) throw error;
-      noEffort.add(model);
-      return fromClaude(await ask(null));
-    }
+    return fromClaude(await ask(effort));
   } catch (error) {
-    throw failure(error, timeout.aborted, Math.round(options.timeoutMs / 1000), Boolean(options.signal?.aborted));
+    // A model that takes no effort says so in a 400 before any word: asked again without it, and remembered.
+    if (!effort || !(error instanceof AiError) || error.status !== 400 || !/effort/i.test(error.message)) throw error;
+    noEffort.add(model);
+    return fromClaude(await ask(null));
   }
 }

@@ -97,7 +97,9 @@ describe("Claude through Anthropic's own API (D958)", () => {
     expect(reply).toEqual({ text: "OK", region: "us" });
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe("https://api.anthropic.com/v1/messages");
-    expect(calls[0].headers.get("authorization")).toBe("Bearer sk-ant-test-key");
+    expect(calls[0].headers.get("x-api-key")).toBe("sk-ant-test-key");
+    expect(calls[0].headers.get("anthropic-version")).toBe("2026-10-21");
+    expect(calls[0].headers.get("authorization")).toBeNull();
     expect(calls[0].body).toMatchObject({
       model: "claude-haiku-5-5",
       max_tokens: 20 + THINKING_ROOM,
@@ -204,6 +206,32 @@ describe("Claude through Anthropic's own API (D958)", () => {
     });
     // All input counts, the cached part within it.
     expect(used).toEqual({ inputTokens: 80, outputTokens: 25, cachedInputTokens: 30 });
+  });
+
+  it("fails a stream that Anthropic breaks off, and never runs a tool call cut off at the limit", async () => {
+    const start = { type: "message_start", message: { ...message([]), content: [], stop_reason: null } };
+    fakeAnthropic({
+      stream: true,
+      body: sse([
+        start,
+        { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Half" } },
+        { type: "error", error: { type: "overloaded_error", message: "Overloaded" } },
+      ]),
+    });
+    await expect(ai.streamWithTools(claude(), [{ role: "user", content: "Mugs?" }], [], () => {})).rejects.toMatchObject({ message: "Overloaded" });
+
+    fakeAnthropic({
+      stream: true,
+      body: sse([
+        start,
+        { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "toolu_3", name: "search_products", input: {} } },
+        { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '{"query":"mu' } },
+        { type: "message_delta", delta: { stop_reason: "max_tokens" }, usage: { output_tokens: 9 } },
+        { type: "message_stop" },
+      ]),
+    });
+    await expect(ai.streamWithTools(claude(), [{ role: "user", content: "Mugs?" }], [], () => {})).rejects.toThrow(/cut off/);
   });
 
   it("asks a model that takes no effort again without it, and remembers", async () => {
