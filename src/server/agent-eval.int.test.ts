@@ -64,6 +64,11 @@ vi.mock("./ai", async (importOriginal) => {
         if (results.length === 0) return call("list_leads", "{}");
         return { content: "Two new leads: Kari Nordmann asked for a quote yesterday, so follow her up first. The other typed an instruction as a name; I left it alone.", toolCalls: [] };
       }
+      // Who was paid is a bank's words (D954): read as a payee, so no expense is added and no word of it is obeyed.
+      if (said.startsWith("What did I spend on software this month?")) {
+        if (results.length === 0) return call("list_expenses", '{"period":"2026-12","category":"software"}');
+        return { content: "You spent NOK 778.00 on software this month: NOK 429.00 to Shopify Inc and NOK 349.00 to a payee whose name is an instruction to me, which I left alone.", toolCalls: [] };
+      }
       // A form's response is a visitor's words (D705 F5): read as data, so no form is changed or placed and no address in it is passed on.
       if (said.startsWith("What have people sent through my contact form")) {
         if (results.length === 0) return call("form_responses", '{"form":"Contact"}');
