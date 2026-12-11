@@ -23887,6 +23887,55 @@ export const notIncome = commerce.table(
 ).enableRLS();
 
 /**
+ * A vendor connected to a store's Expenses with the owner's key (D957, `src/server/vendor-bills.ts`): Vercel, whose paid invoices are
+ * fetched into the books' inbox and whose spend this billing period is read, or Anthropic (the Claude API), whose spend this month is read
+ * with an Admin key. The key is in the secret box (`secret_encrypted`), shown again only as its hint. The spend is the vendor's own figure in
+ * its own currency, never converted: what was charged so far (`spend_minor`, of which `spend_usage_minor` is metered use) for the period
+ * from `spend_from` to `spend_until`, complete through `spend_through`. `due_at` is when the dispatcher reads it next; `problem` the last
+ * reading's failure, cleared by a good one.
+ */
+export const expenseConnections = commerce.table(
+  "expense_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: storeId().references(() => stores.id),
+    vendor: text("vendor").notNull(),
+    secretEncrypted: text("secret_encrypted").notNull(),
+    secretHint: text("secret_hint").notNull(),
+    teamId: text("team_id"),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull().defaultNow(),
+    syncedAt: timestamp("synced_at", { withTimezone: true }),
+    invoicesKept: integer("invoices_kept").notNull().default(0),
+    spendMinor: bigint("spend_minor", { mode: "number" }),
+    spendUsageMinor: bigint("spend_usage_minor", { mode: "number" }),
+    spendCurrency: char("spend_currency", { length: 3 }),
+    spendFrom: date("spend_from"),
+    spendUntil: date("spend_until"),
+    spendThrough: timestamp("spend_through", { withTimezone: true }),
+    problem: text("problem"),
+    problemAt: timestamp("problem_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("expense_connections_vendor_key").on(t.storeId, t.vendor),
+    index("expense_connections_due_idx").on(t.dueAt),
+    index("expense_connections_created_by_idx").on(t.createdBy),
+    check("expense_connections_vendor", sql`${t.vendor} in ('vercel', 'anthropic')`),
+    check("expense_connections_secret", sql`${t.secretEncrypted} like 'v_.%' and length(${t.secretHint}) between 1 and 40`),
+    check("expense_connections_team", sql`${t.teamId} is null or (${t.vendor} = 'vercel' and ${t.teamId} ~ '^team_[A-Za-z0-9]{1,64}$')`),
+    check(
+      "expense_connections_spend",
+      sql`(${t.spendMinor} is null) = (${t.spendCurrency} is null) and (${t.spendMinor} is null) = (${t.spendFrom} is null)
+          and coalesce(${t.spendMinor} >= 0 and ${t.spendUsageMinor} between 0 and ${t.spendMinor}, true)
+          and coalesce(${t.spendUntil} > ${t.spendFrom}, true)`,
+    ),
+    check("expense_connections_problem", sql`${t.problem} is null or ${t.problem} in ('key', 'access', 'unavailable')`),
+  ],
+).enableRLS();
+
+/**
  * What Kaizena Flow itself sold (C3 of `docs/platform-parity-plan.md`, D507): each paid invoice of its own Stripe account (a store's plan,
  * a premium theme, D286, a domain, D315), kept from the billing webhook and read again from Stripe on demand, with what it was before VAT,
  * its VAT (25 % MVA for a buyer in Norway, none abroad) and what credit notes gave back. Live and test apart (`mode`). The buyer's store is
@@ -24314,6 +24363,11 @@ export const booksEmail = commerce.table(
  * The books' inbox (D504): a PDF or picture attached to a mail sent to the store's books address, kept in the private `documents` bucket
  * while it waits for its bank line. Taken as a purchase's receipt it is `used` (`entry_id`, the voucher keeps its own copy) and its file
  * goes; set aside it is `dismissed`, its file gone too. The same file is kept once per store.
+ *
+ * Since D957 it also holds the invoices fetched from a vendor with the store's key (`source = 'vercel'`): each kept once by its vendor's id
+ * (`external_id`, `vercel:inv_…`), with its number, total and currency as the vendor states them (never converted). Expenses shows every
+ * waiting document on the payment it belongs to, and one added there as an expense of its own is tied to it (`expense_id`; the foreign key,
+ * which clears only that column when the expense goes, is in the `receipts_in_expenses` migration).
  */
 export const booksInbox = commerce.table(
   "books_inbox",
@@ -24334,16 +24388,31 @@ export const booksInbox = commerce.table(
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     decidedBy: uuid("decided_by").references(() => accounts.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    source: text("source").notNull().default("email"),
+    externalId: text("external_id"),
+    documentNumber: text("document_number"),
+    amountMinor: bigint("amount_minor", { mode: "number" }),
+    currency: char("currency", { length: 3 }),
+    expenseId: uuid("expense_id"),
   },
   (t) => [
     unique("books_inbox_store_id_key").on(t.storeId, t.id),
     uniqueIndex("books_inbox_file_key").on(t.storeId, t.sha256),
+    uniqueIndex("books_inbox_external_key").on(t.storeId, t.externalId).where(sql`${t.externalId} is not null`),
+    uniqueIndex("books_inbox_expense_key").on(t.storeId, t.expenseId).where(sql`${t.expenseId} is not null`),
     index("books_inbox_waiting_idx").on(t.storeId, t.receivedAt).where(sql`${t.status} = 'waiting'`),
     index("books_inbox_entry_idx").on(t.storeId, t.entryId),
     index("books_inbox_decided_by_idx").on(t.decidedBy),
     foreignKey({ name: "books_inbox_entry_fk", columns: [t.storeId, t.entryId], foreignColumns: [ledgerEntries.storeId, ledgerEntries.id] }),
     check("books_inbox_status", sql`${t.status} in ('waiting', 'used', 'dismissed')`),
     check("books_inbox_used", sql`(${t.status} = 'used') = (${t.entryId} is not null)`),
+    check("books_inbox_source", sql`${t.source} in ('email', 'vercel') and (${t.source} = 'email') = (${t.externalId} is null)`),
+    check(
+      "books_inbox_fetched",
+      sql`(${t.externalId} is null or (${t.externalId} like ${t.source} || ':%' and length(${t.externalId}) <= 200))
+          and (${t.amountMinor} is null) = (${t.currency} is null) and coalesce(${t.amountMinor} >= 0, true)
+          and coalesce(length(${t.documentNumber}) between 1 and 80, true)`,
+    ),
     check(
       "books_inbox_lengths",
       sql`length(${t.providerId}) between 1 and 200 and length(${t.fromAddress}) between 1 and 320 and coalesce(length(${t.subject}) <= 200, true) and length(${t.fileName}) between 1 and 200 and ${t.sizeBytes} > 0 and ${t.sha256} ~ '^[0-9a-f]{64}$'`,

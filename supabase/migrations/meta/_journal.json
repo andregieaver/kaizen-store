@@ -1996,6 +1996,20 @@
       "when": 1796991262043,
       "tag": "20261211121421_expense_items_bookless_bank",
       "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1796995951154,
+      "tag": "20261211133231_receipts_in_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1796995958346,
+      "tag": "20261211133238_receipts_in_expenses_rules",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,7 @@
 "use server";
 
-import { refresh } from "next/cache";
-
 import type { FormState } from "@/components/admin/action-form";
 import { countWords, fillWords } from "@/lib/admin-fill";
-import { EXPENSES_WORDS } from "@/lib/admin-words/expenses";
 import { todayIn } from "@/lib/analytics-period";
 import { budgetInputOf, budgetItemInputOf, expenseInputOf, regularInputOf, sortInputOf } from "@/lib/expenses-form";
 import { isExpenseSort } from "@/lib/expenses";
@@ -30,26 +27,15 @@ import {
 } from "@/server/expenses";
 import { suggestExpenseCategories } from "@/server/expense-suggestions";
 import { endRecurringCost } from "@/server/recurring-costs";
-import { storeAction } from "@/server/store-action";
-import type { Membership } from "@/server/auth";
+
+import { asOwner, done, fields, refused, type ExpensesWords } from "./answers";
 
 /**
  * Expenses' actions (D953, D956): uploading a bank statement, sorting the bank's payments, adding and changing expenses, the budget and its
  * items, and the regular expenses. Each runs for the store's owner only, through `storeAction()`, and answers in the owner's language.
  */
 
-type Words = (typeof EXPENSES_WORDS)["en"];
-
-const refused = (messages: string[]): FormState => ({ status: "error", messages });
-const done = (message: string): FormState => {
-  refresh();
-  return { status: "ok", messages: [message] };
-};
-const fields = (formData: FormData) => Object.fromEntries([...formData.keys()].map((k) => [k, formData.get(k)]));
-
-/** Runs an Expenses action for the store's owner (`storeAction()`, key `owner`): anyone else is refused in their words, a failure logged. */
-const asOwner = (slug: string, action: string, run: (member: Membership, w: Words) => Promise<FormState>): Promise<FormState> =>
-  storeAction({ store: slug, key: "owner", action, answer: (message) => refused([message]) }, (member, lang) => run(member, EXPENSES_WORDS[lang]));
+type Words = ExpensesWords;
 
 const problemOf = (result: ExpenseResult, w: Words): string =>
   result.ok
