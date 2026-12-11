@@ -960,6 +960,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D955 | **The builder hands the canvas's block words; the settings panels load the rest in the account's language** | 2026-12-11 | [text](decisions/D955.md) |
 | D956 | **Expenses: edit an expense, budget items in a category, edit and delete regular expenses, and bank files without Books** | 2026-12-11 | [text](decisions/D956.md) |
 | D957 | **Expenses: receipts by email and from Vercel on each payment, and Vercel's and Claude's spend so far this month** | 2026-12-11 | [text](decisions/D957.md) |
+| D958 | **Anthropic (Claude) as an AI provider, through its own Messages API** | 2026-12-11 | [text](decisions/D958.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
