@@ -10,6 +10,9 @@ describe("Work's addresses (D123)", () => {
 
   it("forwards every old address to the same page under Income (D952)", () => {
     expect(WORK_OLD_ROOT).toBe("/admin/account/work");
-    expect(WORK_REDIRECTS).toEqual([{ source: "/admin/account/work/:path*", destination: "/admin/account/income/:path*", permanent: true }]);
+    expect(WORK_REDIRECTS).toEqual([
+      { source: "/admin/account/work", destination: "/admin/account/income", permanent: true },
+      { source: "/admin/account/work/:path*", destination: "/admin/account/income/:path*", permanent: true },
+    ]);
   });
 });
