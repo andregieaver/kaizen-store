@@ -961,6 +961,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D956 | **Expenses: edit an expense, budget items in a category, edit and delete regular expenses, and bank files without Books** | 2026-12-11 | [text](decisions/D956.md) |
 | D957 | **Expenses: receipts by email and from Vercel on each payment, and Vercel's and Claude's spend so far this month** | 2026-12-11 | [text](decisions/D957.md) |
 | D958 | **Anthropic (Claude) as an AI provider, through its own Messages API** | 2026-12-11 | [text](decisions/D958.md) |
+| D959 | **AI by kind of work: search, voice and each type of text work from their own provider and model** | 2026-12-11 | [text](decisions/D959.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
