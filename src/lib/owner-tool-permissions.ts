@@ -35,6 +35,11 @@ export const TOOL_PERMISSIONS: Record<OwnerToolName, PermissionKey> = {
   list_work_assignments: "settings:read",
   log_time: "settings:write",
   issue_work_invoice: "settings:write",
+  // Expenses (D954): the owner's alone, as its pages are. Adding one is a change, so it takes a write key as Income's log_time does;
+  // its handler refuses anyone but an owner all the same.
+  expenses_overview: "owner",
+  list_expenses: "owner",
+  add_expense: "settings:write",
   // Order changes and exchanges (PSI AGT-01): the order editor and the return's page are the Orders section's.
   preview_order_change: "orders:read",
   change_order: "orders:write",

@@ -20,7 +20,7 @@ const CHANGING = new Set([
   "social_plan", "write_social_posts", "publish_social_post", "draft_broadcast", "send_broadcast", "tag_customer", "switch_email_automation", "write_email_automation", "write_cart_reminder", "tell_customer_about_order", "carry_out_address_change", "draft_text_message", "send_text_message", "issue_gift_card", "save_research_note", "compare_options", "set_brand", "design_look", "make_brand_marks",
   "add_support_note", "reply_to_support", "end_support_conversation",
   "add_task", "tick_task",
-  "invite_staff", "change_staff_role", "remove_staff", "change_plan", "end_plan", "change_order", "propose_exchange", "process_exchange", "send_replacement", "log_time", "issue_work_invoice",
+  "invite_staff", "change_staff_role", "remove_staff", "change_plan", "end_plan", "change_order", "propose_exchange", "process_exchange", "send_replacement", "log_time", "issue_work_invoice", "add_expense",
   "create_product", "update_product", "set_prices", "set_product_status", "write_product_texts", "update_category",
   "build_page", "cancel_page_build", "edit_page", "publish_page", "set_page_place", "save_menu", "set_header_footer",
   "set_store_details", "set_countries", "set_languages", "set_currencies", "set_flat_shipping", "save_shipping_method", "open_store",

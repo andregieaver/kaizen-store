@@ -8,6 +8,7 @@ import type {
 } from "./social-tools";
 
 import type { shopifyMoveTool as ShopifyMoveTool } from "./shopify-move-tool";
+import type { addExpenseTool as AddExpenseTool, expensesOverviewTool as ExpensesOverviewTool, listExpensesTool as ListExpensesTool } from "./expense-tools";
 import type { listRivalsTool as ListRivalsTool, marketCheckTool as MarketCheckTool, readRivalOfferTool as ReadRivalOfferTool } from "./market-check-tool";
 import { sql } from "drizzle-orm";
 
@@ -2600,6 +2601,10 @@ const handlersOf = (): Record<OwnerToolName, Handler> => (handlers ??= {
   list_work_assignments: listWorkAssignmentsTool,
   log_time: logTimeTool,
   issue_work_invoice: issueWorkInvoiceTool,
+  // Expenses (D954), loaded when asked: Home and the assistant's pages carry none of Expenses.
+  expenses_overview: async (...args: Parameters<typeof ExpensesOverviewTool>) => (await import("./expense-tools")).expensesOverviewTool(...args),
+  list_expenses: async (...args: Parameters<typeof ListExpensesTool>) => (await import("./expense-tools")).listExpensesTool(...args),
+  add_expense: async (...args: Parameters<typeof AddExpenseTool>) => (await import("./expense-tools")).addExpenseTool(...args),
   preview_order_change: previewOrderChangeTool,
   change_order: changeOrderTool,
   preview_exchange: previewExchangeTool,
@@ -2764,7 +2769,7 @@ export async function runOwnerTool(ctx: OwnerToolContext, name: string, raw: unk
 }
 
 /** Tools that change the store without a gate, written down all the same: a note on an order, products made or written for, pages built or changed (D308). */
-const AUDITED_UNGATED = new Set(["draft_workflow", "add_order_note", "create_product", "write_product_texts", "build_page", "cancel_page_build", "edit_page", "draft_header_footer", "add_support_note", "end_support_conversation", "log_time"]);
+const AUDITED_UNGATED = new Set(["draft_workflow", "add_order_note", "create_product", "write_product_texts", "build_page", "cancel_page_build", "edit_page", "draft_header_footer", "add_support_note", "end_support_conversation", "log_time", "add_expense"]);
 const PRODUCT_TOOLS = new Set(["create_product", "update_product", "set_prices", "set_product_status", "write_product_texts", "update_category"]);
 const PAGE_TOOLS = new Set(["build_page", "edit_page", "publish_page", "set_page_place", "save_menu", "set_header_footer", "draft_header_footer", "use_header_footer"]);
 

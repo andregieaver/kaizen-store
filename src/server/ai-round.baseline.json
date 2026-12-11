@@ -73,9 +73,9 @@
     "shop|settings": {
       "promptChars": 15692,
       "toolCount": 128,
-      "toolChars": 134630,
+      "toolChars": 133014,
       "alwaysSentChars": 36612,
-      "totalChars": 150322
+      "totalChars": 148706
     },
     "shop|billing": {
       "promptChars": 15692,
@@ -171,9 +171,9 @@
     "all|settings": {
       "promptChars": 16564,
       "toolCount": 128,
-      "toolChars": 132138,
-      "alwaysSentChars": 36672,
-      "totalChars": 148702
+      "toolChars": 131475,
+      "alwaysSentChars": 36673,
+      "totalChars": 148039
     },
     "all|billing": {
       "promptChars": 16564,
@@ -277,6 +277,7 @@
     "update_product": 11939
   },
   "tools": {
+    "add_expense": 1322,
     "add_order_note": 409,
     "add_recommendation_rule": 1114,
     "add_redirect": 1229,
@@ -360,6 +361,7 @@
     "email_customer": 898,
     "end_plan": 569,
     "end_support_conversation": 445,
+    "expenses_overview": 630,
     "explain_change": 991,
     "explain_import_problems": 1160,
     "explain_privacy_request": 936,
@@ -421,6 +423,7 @@
     "list_email_automations": 336,
     "list_emails": 306,
     "list_entries": 679,
+    "list_expenses": 817,
     "list_experiments": 737,
     "list_features": 658,
     "list_field_groups": 544,

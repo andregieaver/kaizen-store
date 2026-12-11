@@ -8,13 +8,21 @@ areas: [api, webhooks, mcp]
 features: []
 plans: []
 order: 1000
-checked: 2026-12-10
-sources: [D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
+checked: 2026-12-11
+sources: [D954, D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
 ---
 
 Every change to a published contract gets a version here, newest first: the Admin API (`/api/admin/v1/openapi.json`), the storefront API
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
+
+## 1.79 — 2026-12-11
+
+Three new owner MCP tools for Expenses (D954). `expenses_overview` and `list_expenses` only read: how a month or a year stands against its
+budget, what came in and was left, and what was spent, in one category or all (`period`: `YYYY-MM` or `YYYY`, this month when left out).
+`add_expense` adds an expense the bank's statements do not show, in the currency of the store's expenses (`amount` as written, `category`,
+`payee`, `date`, `note`); it is a change, so an assistant connected with *Read and propose changes* proposes it for the owner's yes. All three
+are the store owner's.
 
 ## 1.78 — 2026-12-10
 

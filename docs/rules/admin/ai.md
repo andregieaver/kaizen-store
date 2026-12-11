@@ -197,6 +197,13 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `issueInvoice()`, which issues through `commerce.issue_work_invoice()`, and `sendInvoiceEmail()`), with the membership read
   again; an unready draft is refused before the owner is asked, and amounts stay per currency.
 
+## The AI manager's Expenses tools (D954, `src/lib/expense-tools.ts`, `src/server/expense-tools.ts`)
+
+- `expenses_overview` and `list_expenses` (`owner`, in `OWNER_KEY_READS`) read a month or a year as Expenses' pages do
+  (`expensesView()`); `add_expense` (`settings:write`, as `log_time`, audited without a card) checks its input with the form's own
+  `expenseInputOf()` and refuses anyone but an owner, the membership read again. Amounts by `formatMoney()` in the expenses' currency;
+  who was paid and a note go out with a `read_as` line. The handlers load with `import()`. Case `manager-expense-payee`.
+
 ## The AI manager's quotes and price display (D437, `src/lib/quote-tools.ts`, `src/server/quote-tools.ts`)
 
 - **The AI manager's quotes and price display (D437, `src/lib/quote-tools.ts`, `src/server/quote-tools.ts`)**: each goes through

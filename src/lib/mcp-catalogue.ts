@@ -21,6 +21,8 @@ export type McpToolInfo = { name: string; title: string; description: string; in
 /** Tools whose permission is the owner's (`owner`) or another key not named `:read` that only read. A new such tool is decided here (the test asks). */
 export const OWNER_KEY_READS: ReadonlySet<string> = new Set([
   "store_overview",
+  "expenses_overview",
+  "list_expenses",
   "legal_pages_status",
   "list_features",
   "setup_progress",

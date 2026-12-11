@@ -1,9 +1,8 @@
 import type { Widen } from "./common.en";
 
 /**
- * The words of Work (D312 A10; D122, D123): clients, assignments, tasks, time, timers, invoices and credit notes, recurring invoices, reports
- * and settings. Read on the server with `workWords()` (`src/server/work-words.ts`) and in a client part with `useAdminText("work")` (the Work
- * layout scopes it). The invoice documents' own words stay in `src/lib/work-invoice-text.ts`. Legal and financial words only from the glossary.
+ * Income's words (once Work; D312 A10, D122, D123): clients, assignments, tasks, time, invoices, credit notes, reports and settings. Read by
+ * `workWords()` on the server and `useAdminText("work")` in a client part. The invoices' own words: `work-invoice-text.ts`. Legal words: the glossary.
  */
 export const workEn = {
   nav: {

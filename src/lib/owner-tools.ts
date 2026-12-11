@@ -39,6 +39,7 @@ import { checkoutQuestionSummary, checkoutQuestionsInput, saveCheckoutQuestionIn
 import { declineQuoteInput, priceDisplayInput, quoteToolSummary, setDraftPricesInput, setPriceDisplayInput, setQuoteRequestsInput } from "./quote-tools";
 import { draftContractInput, listContractsInput, remindContractSignerInput, remindSummary } from "./contract-tools";
 import { changeFormInput, changeFormSummary, formResponsesInput, listFormsInput, makeFormInput, placeFormInput } from "./form-tools";
+import { addExpenseInput, addExpenseSummary, expensesOverviewInput, listExpensesInput } from "./expense-tools";
 import { crmTodayInput, customerTimelineInput, getDealInput, listDealsInput, listLeadsInput, logActivityInput, makeDealFromLeadInput, moveDealInput } from "./crm-tools";
 import {
   saveShippingMethodInput,
@@ -2229,6 +2230,22 @@ const ALL_OWNER_TOOLS = [
     }),
     "send",
   ),
+  // Expenses (D954): the owner's, through Expenses' own functions; amounts in the currency of the store's expenses.
+  tool(
+    "expenses_overview",
+    "How the store's Expenses stand for a month or a year (this month unless asked): spent, the forecast and the budget, each category against its budget (over, heading over, on track), what came into the bank and what the period left, payments still to sort, and regular expenses that are late or charged more than usual. Answers 'am I on budget?'. Read-only.",
+    expensesOverviewInput,
+  ),
+  tool(
+    "list_expenses",
+    "What the store spent in a month or a year, in one category or all, newest first: each expense's day, who was paid, its amount and category, and the total. Answers 'what did I spend on software?'. Read-only.",
+    listExpensesInput,
+  ),
+  tool(
+    "add_expense",
+    "Adds an expense the owner names and the bank's statements do not show (cash, a receipt, a private card), in the currency of the store's expenses, on today's date unless given. It counts at once; the owner removes it under Expenses → Expenses. A payment the bank shows is sorted under Expenses → To sort, never added again.",
+    addExpenseInput,
+  ),
   // Order changes and exchanges (PSI AGT-01): the order editor's and the exchange builder's own functions.
   tool(
     "preview_order_change",
@@ -2607,6 +2624,8 @@ export function approvalSummary(name: string, input: Record<string, unknown>): s
       return `Make a paused copy of the campaign or ad set ${text("id")} in your Meta ad account. It spends nothing until it is switched on.`;
     case "set_ad_budget":
       return `Change the ad budget ${text("budget")} in your Meta ad account:${input.daily ? ` a daily budget of ${text("daily")} in the account's currency` : ""}${input.daily && input.on !== undefined ? ", and" : ""}${input.on === undefined ? "" : input.on ? " switch it on" : " pause it"}. Meta bills you as before.`;
+    case "add_expense":
+      return addExpenseSummary(input);
     case "issue_work_invoice":
       return `Issue the client draft invoice ${text("invoice")} today${input.email === false ? "" : " and email it to the client"}.`;
     case "change_order":

@@ -12,6 +12,8 @@ const { suggestExpenseCategories } = await import("./expense-suggestions");
 const { addBill } = await import("./supplier-invoices");
 const { expenseAttention } = await import("./expense-attention");
 const { controlCenter } = await import("./control-center");
+const tools = await import("./expense-tools");
+const { getStore } = await import("./stores");
 
 import type { Account, Membership } from "./auth";
 
@@ -286,5 +288,42 @@ describe("Expenses' heads-ups on Home (D954)", () => {
     expect(home.stores[0].expenses?.map((i) => i.href.replace(member.store.slug, "S"))).toEqual(["/admin/account/expenses/s/S", "/admin/account/expenses/s/S/regular"]);
     const quietOwner = { id: quiet.member.account.id, email: "q@example.com", name: "Q", platformAdmin: false } as Account;
     expect((await controlCenter(quietOwner, quiet.member.store.slug)).stores[0].expenses).toBeUndefined();
+  });
+});
+
+describe("The AI manager's Expenses tools (D954)", () => {
+  it("adds an expense the owner names, lists a category's spending and tells how the month stands, the owner's alone", async () => {
+    const { member } = await storeWithBooks("exp-tools");
+    const store = (await getStore(member.store.slug))!;
+    const ctx = { account: { id: member.account.id, email: "o@example.com", name: "O", platformAdmin: false } as Account, store };
+    const now = new Date().toLocaleDateString("en-CA", { timeZone: store.timeZone });
+    const year = Number(now.slice(0, 4));
+    const month = Number(now.slice(5, 7));
+
+    const added = await tools.addExpenseTool(ctx, { amount: "349", category: "meals", payee: "Lunch at Peppes" });
+    expect(added.done).toMatch(/^Added .*349.* to Meals( and entertainment)?.*: Lunch at Peppes, paid \d{4}-\d{2}-\d{2}\. It counts in Expenses now\.$/);
+    await expect(tools.addExpenseTool(ctx, { amount: "abc", category: "meals", payee: "Lunch" })).rejects.toThrow(/the amount/);
+    // Someone who is not the store's owner adds nothing.
+    const stranger = { ...ctx, account: { ...ctx.account, id: "00000000-0000-4000-8000-000000000000" } };
+    await expect(tools.addExpenseTool(stranger, { amount: "10", category: "meals", payee: "Coffee" })).rejects.toThrow(/Only an owner/);
+
+    const listed = await tools.listExpensesTool(ctx, { category: "meals" });
+    expect(listed.count).toBe(1);
+    expect(listed.expenses[0]).toMatchObject({ day: now, paid_to: "Lunch at Peppes" });
+    expect(listed.total).toMatch(/349/);
+    expect((await tools.listExpensesTool(ctx, { category: "software" })).count).toBe(0);
+
+    const months = Array.from({ length: 12 }, (_, i) => (i === month - 1 ? 20_000 : 0));
+    expect(await expenses.saveExpenseBudget(member, year, "meals", months, "NOK")).toMatchObject({ ok: true });
+    const overview = await tools.expensesOverviewTool(ctx, {});
+    expect(overview.standing).toMatch(/^Over the budget by .*149/);
+    expect(overview.categories.find((c) => c.category.startsWith("Meals"))?.standing).toBe("over");
+    expect(overview.money_in).toMatch(/no payment in yet/);
+    expect(overview.link).toBe(`/admin/account/expenses/s/${store.slug}?month=${now.slice(0, 7)}`);
+    // A whole year reads the same way.
+    expect((await tools.expensesOverviewTool(ctx, { period: String(year) })).period).toBe(`the year ${year}`);
+
+    const actions = (await db().execute<Row>(sql`select action from commerce.audit_log where store_id = ${member.store.id}::uuid and action = 'expenses.expense_added'`)).length;
+    expect(actions).toBe(1);
   });
 });
