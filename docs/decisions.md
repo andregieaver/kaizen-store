@@ -957,6 +957,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D952 | **Work is named Income: the owner's client invoicing, time and clients at /admin/account/income, every word a person reads** | 2026-12-10 | [text](decisions/D952.md) |
 | D953 | **Expenses beside Income: bank payments sorted into categories, a monthly and yearly budget, regular expenses and a forecast** | 2026-12-10 | [text](decisions/D953.md) |
 | D954 | **Expenses step 3: money left, heads-ups, bills in the forecast, the AI manager's tools and the platform's costs against plan sales** | 2026-12-11 | [text](decisions/D954.md) |
+| D955 | **The builder hands the canvas's block words; the settings panels load the rest in the account's language** | 2026-12-11 | [text](decisions/D955.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
