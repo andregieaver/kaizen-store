@@ -196,6 +196,7 @@
     "src/db/schema.ts#eventCursors",
     "src/db/schema.ts#eventLog",
     "src/db/schema.ts#expenseBudgets",
+    "src/db/schema.ts#expenseConnections",
     "src/db/schema.ts#expenseRules",
     "src/db/schema.ts#expenses",
     "src/db/schema.ts#experimentCarts",
