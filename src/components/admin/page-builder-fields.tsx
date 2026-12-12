@@ -19,7 +19,7 @@ import { useBuilderPanelText } from "./builder-panel-text";
 import { fillWords } from "@/lib/admin-fill";
 import { PixelRange } from "./pixel-range";
 import { BackgroundMotionFields, GradientFields } from "./gradient-fields";
-import { ROW_LAYOUTS, BACKDROP_BLUR_MAX, BLUR_MAX, BORDER_MAX, BORDER_STYLES, BUTTON_LABEL_MAX, GRID_COLUMNS_MAX, GRID_CONTENT, GRID_ELEMENTS, GRID_GAP_MAX, GRID_LIMIT_MAX, GRID_SORTS, PRICE_SORTS, PRODUCT_SORTS, HEADING_MAX, HTML_ID_MAX, IMAGE_SHAPES, RADIUS_MAX, CONTENT_MAX_MAX, CONTENT_MAX_MIN, COLUMN_SHARE_MAX, ROW_HEIGHT_VH, SHADOWS, shadowOpacityOf, SPACING_MAX, classNameProblem, htmlIdProblem, isLinkAddress, gridImageShape, DEFAULT_GRID_RECOMMEND, type RowBackground, type BorderStyle, type ButtonBlock, type HeadingBlock, type HeadingLevel, isDualHeading, type Shadow, type ColumnLink, type ContentGridBlock, type GridContent, type GridElement, type GridSort, type GridSource, type ImageShape, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageRow, type Sides, type Spacing, contentSides } from "@/lib/page-content";
+import { ROW_LAYOUTS, BACKDROP_BLUR_MAX, BLUR_MAX, BORDER_MAX, BORDER_STYLES, BUTTON_LABEL_MAX, GRID_COLUMNS_MAX, GRID_CONTENT, GRID_ELEMENTS, GRID_GAP_MAX, GRID_LIMIT_MAX, GRID_SORTS, PRICE_SORTS, PRODUCT_SORTS, HEADING_MAX, HTML_ID_MAX, IMAGE_SHAPES, RADIUS_MAX, CONTENT_MAX_MAX, CONTENT_MAX_MIN, COLUMN_SHARE_MAX, STICKY_TOP_MAX, ROW_HEIGHT_VH, SHADOWS, shadowOpacityOf, SPACING_MAX, classNameProblem, htmlIdProblem, isLinkAddress, gridImageShape, DEFAULT_GRID_RECOMMEND, type RowBackground, type BorderStyle, type ButtonBlock, type HeadingBlock, type HeadingLevel, isDualHeading, type Shadow, type ColumnLink, type ContentGridBlock, type GridContent, type GridElement, type GridSort, type GridSource, type ImageShape, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageRow, type Sides, type Spacing, contentSides } from "@/lib/page-content";
 import { type BackgroundMotion } from "@/lib/motion";
 import { backgroundMoves, switchBackground } from "@/lib/motion-edit";
 import type { BackgroundLayer } from "@/lib/background-layers";
@@ -1009,9 +1009,30 @@ export function ColumnSizeFields({ column, row, onChange }: { column: PageColumn
         />
         <SizeMark part={column} field="sticky" label={rw.sticky} onPatch={back} />
       </div>
+      {/* Where it rests (12 December 2026): under the site's header unless set; 96 pixels is the 6rem a page gets by itself. */}
+      {valueAt(column, "sticky", size) === true && !stackAt(row, size) && (
+        <NumberField
+          label={rw.stickyTop}
+          hint={rw.stickyTopHint}
+          value={valueAt(column, "stickyTop", size) ?? STICKY_TOP_DEFAULT}
+          max={STICKY_TOP_MAX}
+          mark={<SizeMark part={column} field="stickyTop" label={rw.stickyTop} onPatch={back} />}
+          muted={inheritedClass(sizeSource(column, size, "stickyTop"), size)}
+          onChange={(top) =>
+            onChange(
+              size !== "xl" && top === (inheritedAt(column, "stickyTop", size) ?? STICKY_TOP_DEFAULT)
+                ? clearAt(column, size, "stickyTop")
+                : setAt(column, size, { stickyTop: size === "xl" && top === STICKY_TOP_DEFAULT ? undefined : top }),
+            )
+          }
+        />
+      )}
     </div>
   );
 }
+
+/** Where a sticky column rests unless set: `--kz-sticky-top`'s 6rem, in pixels. */
+const STICKY_TOP_DEFAULT = 96;
 
 /**
  * A row's or column's background below Extra large (D179): a colour (see-through if wanted) or none, and the blur of what

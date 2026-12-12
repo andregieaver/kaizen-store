@@ -45,9 +45,19 @@ describe("a sticky column", () => {
     expect(firstColumnAt(row, WIDTHS.md).position).toBeUndefined();
   });
 
+  it("rests where the column says, per size, under the header's 6rem unless set", () => {
+    const column: PageColumn = { id: "c1", blocks: [], sticky: true, stickyTop: 120 };
+    const row = rowOf({ ...column, ...setAt(column, "md", { stickyTop: 24 }) });
+    expect(firstColumnAt(row, WIDTHS.xl).top).toBe("120px");
+    expect(firstColumnAt(row, WIDTHS.md).top).toBe("24px");
+    expect(firstColumnAt(rowOf({ sticky: true, stickyTop: 0 }), WIDTHS.xl).top).toBe("0px");
+  });
+
   it("is saved as a column's setting, also per size", () => {
     const page = (row: PageRow) => ({ title: "T", slug: "t", thumbnail: null, seo: { title: "", description: "" }, searchEngines: true, aiAssistants: true, categories: [], tags: [], rows: [row] });
     expect(pageInput.safeParse(page(rowOf({ sticky: true, at: { md: { sticky: false } } }))).success).toBe(true);
     expect(firstColumnAt(rowOf(), WIDTHS.xl).position).toBeUndefined();
+    expect(pageInput.safeParse(page(rowOf({ sticky: true, stickyTop: 112, at: { md: { stickyTop: 0 } } }))).success).toBe(true);
+    expect(pageInput.safeParse(page(rowOf({ sticky: true, stickyTop: 401 }))).success).toBe(false);
   });
 });

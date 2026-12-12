@@ -103,6 +103,35 @@ test.describe("dual page", () => {
     await expect(sides.getByRole("radio", { name: "Right page" })).toHaveAttribute("aria-checked", "true");
   });
 
+  test("each page's header stays at the top of its half while the page scrolls under it", async ({ page }) => {
+    // A short window, so both pages are taller than their halves.
+    await page.setViewportSize({ width: 1600, height: 560 });
+    await page.goto(`/admin/${E2E_STORE}/pages/new?with=new:article`);
+    for (const side of ["left", "right"] as const) {
+      const half = canvas(page, side);
+      const header = half.locator("[data-dual-header]");
+      await expect(header).toBeVisible();
+      const scrolled = await half.evaluate((el) => {
+        el.scrollTop = 400;
+        return el.scrollTop;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      // Still at the top of its half, and drawn over the page rather than under it.
+      await expect
+        .poll(async () => {
+          const [h, c] = await Promise.all([header.boundingBox(), half.boundingBox()]);
+          return Math.round(h!.y - c!.y);
+        })
+        .toBe(0);
+      const onTop = await header.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return hit !== null && el.contains(hit);
+      });
+      expect(onTop).toBe(true);
+    }
+  });
+
   test("the halves swap, close one at a time into an empty half that opens another document, and Close both empties the frame", async ({ page }) => {
     page.on("dialog", (dialog) => void dialog.accept());
     await page.setViewportSize({ width: 1600, height: 1000 });

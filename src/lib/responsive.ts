@@ -94,6 +94,7 @@ export const SIZE_KEYS = [
   "width",
   "order",
   "sticky",
+  "stickyTop",
   "align",
   "maxWidth",
   "contentMax",

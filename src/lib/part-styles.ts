@@ -74,6 +74,8 @@ export type PartSizeSettings = {
   order?: number;
   /** A column stays in view while its row scrolls past, where the row's columns are side by side. */
   sticky?: boolean;
+  /** How far under the top of the screen a sticky column rests, in pixels; `--kz-sticky-top` (6rem) unless set. */
+  stickyTop?: number;
   align?: TextAlign;
   maxWidth?: number | null;
   /** A row's content width in pixels, over the theme's (null: the theme's, though a larger size sets one). */
@@ -197,6 +199,9 @@ export const contentMaxWidth = z
   .max(CONTENT_MAX_MAX, `Keep the content at most ${CONTENT_MAX_MAX} pixels wide.`);
 
 export const columnOrder = z.number().int().min(-12).max(12, "A column's place is -12 to 12.").optional();
+/** How far under the top of the screen a sticky column rests (12 December 2026): whole pixels, 0 to 400. */
+export const STICKY_TOP_MAX = 400;
+export const stickyTop = z.number().int().min(0).max(STICKY_TOP_MAX, `A sticky column rests at most ${STICKY_TOP_MAX} pixels under the top.`).optional();
 
 /** What a part may set at a smaller size (D179): the same rules as its own settings, each optional. */
 const sizeSettings = z.object({
@@ -214,6 +219,7 @@ const sizeSettings = z.object({
   width: columnShare,
   order: columnOrder,
   sticky: z.boolean().optional(),
+  stickyTop,
   align: textAlign,
   maxWidth: pictureWidth.or(z.null()),
   contentMax: contentMaxWidth.or(z.null()).optional(),

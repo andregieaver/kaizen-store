@@ -665,6 +665,8 @@ export const builderNb: BuilderMessages = {
     sticky: "Blir stående mens raden rulles",
     stickyHint: "Den blir liggende øverst på skjermen mens de andre kolonnene ruller forbi, til raden slutter.",
     stickyStacked: "Bare der kolonnene står side om side: her står de under hverandre.",
+    stickyTop: "Avstand fra toppen",
+    stickyTopHint: "piksler, plass til nettstedets topp",
   },
   inlineHint: 'Innebygde tagger virker her: <strong>, <em>, <u>, <mark>, <br> og <span class="navn"> (en klasse CSS-en din gir stil).',
   link: {

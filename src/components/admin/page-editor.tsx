@@ -689,9 +689,16 @@ export function PageEditor({
   useEffect(() => {
     if (dualOnState && dualSide) dualOnState(dualSide, { name: pageName, dirty: dirty || themeDirty, css: content.css ?? "", noun, classNames: cssClassNames });
   }, [dualOnState, dualSide, pageName, dirty, themeDirty, content.css, noun, cssClassNames]);
-  /** Over a canvas of a dual page: what it shows, the page's name, and its Close. */
+  /**
+   * Over a canvas of a dual page: what it shows, the page's name, and its Close. It stays at the top of its half while the page
+   * scrolls under it (the owner, 12 December 2026), on the admin's own ground so the page does not show through; its half's
+   * top padding is taken back (`-top-2`), as a sticky inset counts from inside it.
+   */
   const canvasHeader = (line: string, onClose: (() => void) | null, closeLabel: string) => (
-    <div className="flex items-start justify-between gap-2 px-1" data-dual-header="">
+    <div
+      className="flex items-start justify-between gap-2 px-1 lg:sticky lg:-top-2 lg:z-40 lg:-mx-3 lg:-mt-2 lg:bg-sunken lg:px-4 lg:py-2"
+      data-dual-header=""
+    >
       <div className="min-w-0">
         <p className="text-xs text-muted">{line}</p>
         <p className="truncate font-medium text-ink">{pageName}</p>

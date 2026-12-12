@@ -658,6 +658,8 @@ export const builderEn = {
     sticky: "Stays in view while the row scrolls",
     stickyHint: "It rests under the top of the screen while the other columns scroll past, until the row ends.",
     stickyStacked: "Only where the columns are side by side: here they are one under another.",
+    stickyTop: "Distance from the top",
+    stickyTopHint: "pixels, room for the site's header",
   },
   /** `INLINE_HINT`: what a plain text field takes. */
   inlineHint: 'Inline tags work here: <strong>, <em>, <u>, <mark>, <br> and <span class="name"> (a class your CSS styles).',

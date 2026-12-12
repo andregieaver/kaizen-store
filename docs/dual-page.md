@@ -139,6 +139,7 @@ room between them, and the same page on both sides to work on the computer's and
 ### 7.1 What a person gets
 
 - Over the two pages: **Scroll together** (a switch, as before, kept per browser), **Swap sides** and **Close both**.
+- Each page's name and **Close** (over its canvas) stay at the top of its half while the page scrolls under them (12 December 2026).
 - Each page's **Close** (over its canvas) empties its half. An empty half says so and offers **Open a page here**, **Create new here**,
   and, when the other half holds a page, **{page} on a phone** (that page again at a phone's size) and **Work on {page} alone** (its own
   editor, one page).

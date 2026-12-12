@@ -235,7 +235,8 @@ export function rowGridStyle(row: PageRow): ElementStyle {
         else if (!stackAt(row, size) && valueAt(row, "reverse", size)) out.order = String(line.length - 1 - i);
         if (valueAt(column, "sticky", size) && !stackAt(row, size)) {
           out.position = "sticky";
-          out.top = "var(--kz-sticky-top, 6rem)";
+          const top = valueAt(column, "stickyTop", size);
+          out.top = top === undefined ? "var(--kz-sticky-top, 6rem)" : `${top}px`;
           out["align-self"] = "start";
         }
         return out;

@@ -1221,8 +1221,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 - A column may stay in view while the rest of its row scrolls past (`sticky`, per screen size like any size setting; the Size
   tab's *Stays in view while the row scrolls*). `rowGridStyle()` draws it as `position: sticky` under the header
-  (`var(--kz-sticky-top, 6rem)`) with `align-self: start`, and only where the row's columns sit side by side: a stacked row
-  draws no sticky column, whatever is set. Rows clip with `overflow: clip`, which keeps sticky working.
+  (`stickyTop` pixels, per size, under *Distance from the top*; else `var(--kz-sticky-top, 6rem)`) with `align-self: start`, and
+  only where the row's columns sit side by side: a stacked row draws no sticky column, whatever is set. Rows clip with `overflow: clip`, which keeps sticky working.
   `src/lib/sticky-column.test.ts` holds it.
 
 ## Gallery (D209, `src/lib/gallery.ts`, `src/components/gallery-view.tsx`, `src/components/gallery-lightbox.tsx`)
