@@ -13,7 +13,7 @@ import { ByPath } from "./by-path";
 import { AdminRail } from "./admin-rail";
 import { ShortcutSheet } from "./shortcut-sheet";
 import { AdminTooltips } from "./tooltips";
-import { AreaLinks, AreaMenu, AreaSidebar, PhoneTabBar, StoreSidebar, StoreTabs, type NavArea, type NavGroup, type NavItem } from "./store-admin-nav";
+import { AreaLinks, AreaMenu, AreaSidebar, PhoneTabBar, StoreSidebar, StoreTabs, WorkspaceBack, type NavArea, type NavGroup, type NavItem } from "./store-admin-nav";
 import { NavHereProvider } from "./ui/section-eyebrow";
 
 /** A level with one sidebar for every page has no sections' addresses: its tabs are matched by their own. */
@@ -114,6 +114,8 @@ export function AdminFrame({
     </NavHereProvider>
   );
   const workspace = workspaceLinks ? `(?:${fullWidth})|(?:${workspaceLinks})` : fullWidth;
+  // A tool in the workspace layout has no sidebar, so the top bar leads back to the menu's page above it (Pages, for a page in the builder).
+  const back = fullWidth && <ByPath pattern={fullWidth} match={<WorkspaceBack tabs={tabs} areas={areas ?? NO_AREAS} fallback={groups} />} otherwise={null} />;
   const hasMenu = tabs.length > 0 || groups.length > 0 || (areas?.length ?? 0) > 0 || Boolean(menuFooter);
   const bar = wide ? "" : "max-w-7xl";
   // Under `lg` a section's sidebar is not drawn (beside the rail too), so its pages are in the slide-out menu.
@@ -201,6 +203,7 @@ export function AdminFrame({
               {focused(
                 <>
                   {menuButton}
+                  {back}
                   {switcher}
                   {workspaceLinks && (
                     <ByPath pattern={workspaceLinks} match={<AreaLinks areas={areas ?? []} fallback={groups} label={w.thisSection} tabs={namingTabs} />} otherwise={null} />
@@ -236,6 +239,7 @@ export function AdminFrame({
           <div className={`mx-auto flex h-14 items-center gap-2 px-4 ${bar}`}>
             {/* The slide-out menu (below) opens on any `data-open-menu` button. */}
             {menuButton}
+            {back}
             {switcher}
             <div className="ml-auto flex shrink-0 items-center gap-2 text-sm">
               {actions}

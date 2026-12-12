@@ -667,7 +667,10 @@ done, the page in one 760 px column. The store's level asks it for its setup wiz
 Step 14, workspace (D230): a level's `fullWidth` and `workspaceLinks` addresses are drawn beside a rail narrowed to 64 px, without
 the sidebar, at the whole width: the page editors, the media library and the support inbox at every level. The inbox's section
 pages move to a row of links in the top bar (`AreaLinks`). Every layout of 6.3 is now built: `rail` (and its sidebar), `focus`,
-`workspace` and `classic` (hosting).
+`workspace` and `classic` (hosting). A workspace has no sidebar, so its top bar starts with the way back to the menu's page above it
+(`WorkspaceBack`, `backIndex()`, the owner on 12 December 2026: a page opened from Pages had no obvious way back), in the menu's words:
+Pages for a page in the builder, Blog, Headers, Footers, Product layouts, Recordings; none where the workspace is a page of the menu
+itself (Media, the inbox).
 
 Step 15, the rest (D231): every button and button-like link is a pill, section titles are `text-title`, sub-sections
 `text-body-strong`, figures `text-metric`, labels `text-eyebrow`, and boxes within a page `rounded-panel`, across the admin's

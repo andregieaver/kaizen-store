@@ -15,6 +15,7 @@ import { WORK_ROOT } from "@/lib/work-paths";
 
 import { AdminTextProvider } from "./admin-text-context";
 import { AreaMenu, AreaSidebar, StoreTabs, type NavArea, type NavItem } from "./store-admin-nav";
+import { WorkspaceBack } from "./workspace-back";
 
 const areas: NavArea[] = [
   { prefixes: [], exact: ["/admin/p"], groups: [] },
@@ -281,6 +282,38 @@ describe("one link marked in each list (D873)", () => {
     expect(sidebarAt(`${OWNER_BASE}/account/appearance`, areas)).toEqual(["Appearance"]);
     expect(tabsAt(`${OWNER_BASE}/stores`, tabs, areas)).toEqual(["Stores"]);
     expect(tabsAt(OWNER_BASE, tabs, areas)).toEqual(["Home"]);
+  });
+});
+
+describe("the way back from a workspace", () => {
+  const id = "0b1e2a3c-4d5e-6f70-8192-a3b4c5d6e7f8";
+  const backAt = (at: string, tabs: NavItem[], areas: NavArea[]) => {
+    path.current = at;
+    const out = html(createElement(WorkspaceBack, { tabs, areas, fallback: [] }));
+    const link = out.match(/<a [^>]*href="([^"]+)"[^>]*>(?:<svg.*?<\/svg>)?([^<]+)/);
+    return link ? `${link[1]} ${link[2]}` : "";
+  };
+
+  it("leads a store's page in the builder, and its other tools, back to the menu's page they were opened from", () => {
+    const { tabs, areas } = storeNav("/admin/s", [...FEATURE_IDS]);
+    expect(backAt(`/admin/s/pages/${id}`, tabs, areas)).toBe("/admin/s/pages Pages");
+    expect(backAt("/admin/s/pages/new", tabs, areas)).toBe("/admin/s/pages Pages");
+    expect(backAt(`/admin/s/articles/${id}`, tabs, areas)).toBe("/admin/s/articles Blog");
+    expect(backAt(`/admin/s/product-layouts/${id}`, tabs, areas)).toBe("/admin/s/product-layouts Product layouts");
+    expect(backAt(`/admin/s/headers/${id}`, tabs, areas)).toBe("/admin/s/headers Headers");
+    expect(backAt(`/admin/s/footers/${id}`, tabs, areas)).toBe("/admin/s/footers Footers");
+    expect(backAt(`/admin/s/analytics/recordings/${id}`, tabs, areas)).toBe("/admin/s/analytics/recordings Recordings");
+    // A tool that is a page of the menu itself has the rail and needs no way back.
+    expect(backAt("/admin/s/media", tabs, areas)).toBe("");
+  });
+
+  it("does the same on Kaizena Flow's own site", () => {
+    const tabs = platformTabs();
+    const areas = platformAreas();
+    expect(backAt(`/admin/platform/pages/${id}`, tabs, areas)).toBe("/admin/platform/pages Pages");
+    expect(backAt(`/admin/platform/articles/${id}`, tabs, areas)).toBe("/admin/platform/articles Blog");
+    expect(backAt(`/admin/platform/headers/${id}`, tabs, areas)).toBe("/admin/platform/headers Headers");
+    expect(backAt(`/admin/platform/footers/${id}`, tabs, areas)).toBe("/admin/platform/footers Footers");
   });
 });
 

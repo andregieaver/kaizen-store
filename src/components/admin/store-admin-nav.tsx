@@ -3,7 +3,7 @@
 import { useLinkStatus } from "next/link";
 import { AdminLink } from "./ui/link";
 import { usePathname } from "next/navigation";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
 import { hiddenIn, shownIn } from "@/lib/admin-view";
@@ -12,6 +12,7 @@ import { currentIndex, placeIndex } from "@/lib/nav-current";
 import { useAdminText } from "./admin-text";
 import { BasicViewHint, useAdminView } from "./admin-view";
 import { NavIcon, type NavIconName } from "./nav-icons";
+import type { WorkspaceBack as Drawn } from "./workspace-back";
 
 /**
  * The store admin's navigation (D39): the main sections as tabs along the
@@ -125,6 +126,22 @@ export function AreaLinks({ areas, fallback, label, tabs }: { areas: NavArea[]; 
         ))}
       </ul>
     </nav>
+  );
+}
+
+const Back = lazy(() => import("./workspace-back").then((m) => ({ default: m.WorkspaceBack })));
+
+/**
+ * The workspace's way back (`workspace-back.tsx`), fetched only on a screen that draws it: the frame is in every admin screen's first
+ * scripts, and the way back with the admin kit's button was 2.2 KB of them (Settings went over its budget). React's `lazy()`, not Next's
+ * `dynamic()`, whose loader would have cost more than it saved there. The server still draws it into the page; it waits for its script
+ * only to answer a press.
+ */
+export function WorkspaceBack(props: ComponentProps<typeof Drawn>) {
+  return (
+    <Suspense fallback={null}>
+      <Back {...props} />
+    </Suspense>
   );
 }
 
