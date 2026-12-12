@@ -194,7 +194,9 @@ under *What the router fetches ahead*.
   new page goes in the group a person would look in, and a new heading needs its Norwegian (`admin-nav-words.test.ts`). Every page in a
   sidebar or on a page of cards, at all three levels, has an `icon` that `NavIcon` draws (the test refuses a name the set lacks; a new icon
   is a key in `nav-icons.tsx`, lucide at the sections' stroke). The rail shows its sections' names on screens `RAIL_NAMES_WIDE` and wider
-  until the person narrows it, which is kept.
+  until the person narrows it, which is kept. A narrow rail's tile names itself under the pointer or the keyboard, drawn on the body
+  above everything (the sticky rail is a layer of its own, and the builder's sidebar covered a name drawn in it); Escape hides it
+  (`e2e/signed-in/admin-rail.spec.ts`).
 
 ## Guide: the admin shown around a little at a time (D909, `src/lib/guide.ts`, `src/server/guide.ts`, `src/components/admin/guide`)
 
