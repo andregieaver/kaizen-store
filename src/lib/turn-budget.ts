@@ -63,3 +63,32 @@ export const TURN_STOP_WORDS: Record<TurnStop, string> = {
 
 /** The message for a tool that was asked for but not run, because the turn's time was up. */
 export const TOOL_OUT_OF_TIME = "Not run: the turn ran out of time. Answer from what you have, and say what is left to do.";
+
+/** The wait before a round that failed for a passing reason is asked again (FA4). */
+export const RETRY_WAIT_MS = 1_000;
+
+/** What the person reads after an answer that stopped at its length limit, so they know to ask for the rest. */
+export const CUT_WORDS = "(The answer was cut off here: ask me to continue.)";
+
+/**
+ * Whether a round that failed is asked again, and how (code review step 3.19, FA3 and FA4). Once a turn, never after a Stop, and only
+ * with time left for it. An answer cut at its length limit goes again with more room; a busy or failing provider (429, 5xx, no answer
+ * at all) goes again after a short wait with the same room, but only when none of the round's words have been shown, so the person never reads them twice.
+ * A round that ran out of time is not asked again: its time is gone.
+ */
+export function retryPlan(input: {
+  error: { cut?: boolean; status?: number | null; message: string };
+  retried: boolean;
+  stopped: boolean;
+  shown: boolean;
+  left: number;
+}): { larger: boolean; waitMs: number } | null {
+  if (input.retried || input.stopped) return null;
+  const { error } = input;
+  if (error.cut) return input.left > TOO_LATE_MS ? { larger: true, waitMs: 0 } : null;
+  if (input.shown) return null;
+  const status = error.status ?? null;
+  const passing =
+    status === 429 || (status !== null && status >= 500) || (status === null && /could not be reached|stopped answering/.test(error.message));
+  return passing && input.left > TOO_LATE_MS + RETRY_WAIT_MS ? { larger: false, waitMs: RETRY_WAIT_MS } : null;
+}

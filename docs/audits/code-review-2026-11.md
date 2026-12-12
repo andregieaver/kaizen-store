@@ -123,7 +123,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 3.16 | One error shape for the API | FD10 | M | Open | |
 | 3.17 | Limit floods at the edge | FD11 | S | Open | |
 | 3.18 | Cheaper, faster AI rounds | FA1, FA9 | M | Open | |
-| 3.19 | A cut or failed round recovers | FA3, FA4 | S | Open | |
+| 3.19 | A cut or failed round recovers | FA3, FA4 | S | Done | 12 Dec 2026, D960 (incident 43bab457): one retry a turn, `retryPlan()`; the *Try again* button stays open. |
 | 3.20 | A quick model for small jobs | FA8 | M | Open | |
 | 3.21 | A tool's facts in one place | FA6 | M | Open | |
 

@@ -5,10 +5,11 @@ import { closeDb, db } from "@/db/client";
 import { FEATURE_IDS } from "@/lib/store-features";
 import { approvalSummary, OWNER_TOOLS, toolDefinition } from "@/lib/owner-tools";
 
-import type { AiConnection } from "./ai";
+import { STREAM_TOOLS_MAX_TOKENS, STREAM_TOOLS_RETRY_MAX_TOKENS, type AiConnection } from "./ai";
 import type { Membership } from "./auth";
 import type { Approval, AssistantEvent } from "./owner-assistant";
 import { unframe } from "@/lib/prompt-safety";
+import { CUT_WORDS } from "@/lib/turn-budget";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {} }));
@@ -434,6 +435,51 @@ describe("the owner assistant (D94)", () => {
     expect(done).toMatchObject({ type: "done", message: { tools: [{ name: "store_overview", ok: true }] } });
     const started = events.find((e) => e.type === "conversation") as { id: string };
     expect(await assistant.deleteConversation(member, started.id)).toBe(true);
+  });
+
+  it("asks a round cut at its limit again once with more room, so a large tool call still runs (code review 3.19, FA3)", async () => {
+    // The first answer's tool call stops at the limit with half its arguments; the second is whole.
+    const cut = sse([
+      { choices: [{ delta: { content: "Ser på det." } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, id: "call-0", function: { name: "store_overview", arguments: '{"a' } }] } }] },
+      { choices: [{ delta: {}, finish_reason: "length" }] },
+    ]);
+    const requests = fakeModel(cut, calls({ name: "store_overview", args: {} }), says("Alt ser bra ut."));
+    const events = await turn("Hvordan går det?");
+    expect(requests).toHaveLength(3);
+    expect((requests[0] as Row).max_completion_tokens).toBe(STREAM_TOOLS_MAX_TOKENS);
+    expect((requests[1] as Row).max_completion_tokens).toBe(STREAM_TOOLS_RETRY_MAX_TOKENS);
+    // The words the cut round showed are dropped before it is asked again.
+    expect(events.map((e) => e.type)).toContain("retry");
+    expect(events.find((e) => e.type === "error")).toBeUndefined();
+    const done = events.at(-1) as { type: "done"; message: { id: string; content: string; tools: { name: string; ok: boolean }[] } };
+    expect(done.message).toMatchObject({ content: "Alt ser bra ut.", tools: [{ name: "store_overview", ok: true }] });
+    const started = events.find((e) => e.type === "conversation") as { id: string };
+    expect(await assistant.deleteConversation(member, started.id)).toBe(true);
+  });
+
+  it("asks once more after one 503 before any word, so the turn completes (FA4)", async () => {
+    const requests = fakeModel(new Response(JSON.stringify({ error: { message: "Overloaded" } }), { status: 503 }), says("Her er svaret."));
+    const events = await turn("Hei");
+    expect(requests).toHaveLength(2);
+    expect(events.find((e) => e.type === "error")).toBeUndefined();
+    expect(events.at(-1)).toMatchObject({ type: "done", message: { content: "Her er svaret." } });
+    const started = events.find((e) => e.type === "conversation") as { id: string };
+    expect(await assistant.deleteConversation(member, started.id)).toBe(true);
+  });
+
+  it("asks only once a turn: a second failure ends it as before, and an answer cut mid-sentence says so", async () => {
+    const busy = () => new Response(JSON.stringify({ error: { message: "Overloaded" } }), { status: 503 });
+    const twice = fakeModel(busy(), busy());
+    const failed = await turn("Hei");
+    expect(twice).toHaveLength(2);
+    expect(failed.find((e) => e.type === "error")).toMatchObject({ message: "The AI did not answer: Overloaded" });
+    await assistant.deleteConversation(member, (failed.find((e) => e.type === "conversation") as { id: string }).id);
+
+    fakeModel(sse([{ choices: [{ delta: { content: "Først dette, og så" } }] }, { choices: [{ delta: {}, finish_reason: "length" }] }]));
+    const events = await turn("Fortell alt");
+    expect(events.at(-1)).toMatchObject({ type: "done", message: { content: `Først dette, og så\n\n${CUT_WORDS}` } });
+    await assistant.deleteConversation(member, (events.find((e) => e.type === "conversation") as { id: string }).id);
   });
 
   it("stops a turn over its ceiling of tokens with a plain message, keeping what ran (FA5)", async () => {

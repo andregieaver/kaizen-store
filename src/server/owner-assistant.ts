@@ -72,7 +72,18 @@ import type { MakeThemeLiveInput } from "@/lib/design-tools";
 import { SETUP_TOOLS } from "@/lib/setup-tools";
 import type { Store } from "./stores";
 import { effectiveFeatures } from "@/lib/store-features";
-import { nextRound, PLATFORM_DAILY_COST_MICROS, TOOL_OUT_OF_TIME, toolMayRun, TURN_LIMITS, TURN_STOP_WORDS, type TurnLimits, type TurnStop } from "@/lib/turn-budget";
+import {
+  CUT_WORDS,
+  nextRound,
+  PLATFORM_DAILY_COST_MICROS,
+  retryPlan,
+  TOOL_OUT_OF_TIME,
+  toolMayRun,
+  TURN_LIMITS,
+  TURN_STOP_WORDS,
+  type TurnLimits,
+  type TurnStop,
+} from "@/lib/turn-budget";
 import { can, canOpenPath, type PermissionHolder } from "@/lib/permissions";
 import { UNTRUSTED_TEXT } from "@/lib/prompt-safety";
 import { EVENT_LINES, type EventKind } from "@/lib/autopilot-events";
@@ -190,6 +201,8 @@ export type AssistantEvent =
   | { type: "text"; delta: string }
   /** The text streamed this round led to tools, so it was a preface: drop it. */
   | { type: "round"; tools: string[] }
+  /** The round is asked again (code review FA3): drop the words it showed. */
+  | { type: "retry" }
   | { type: "approval"; approval: Approval }
   /** Opens an admin page in the person's browser (open_admin_page). */
   | { type: "navigate"; href: string; label: string }
@@ -832,6 +845,8 @@ export async function runTurn(input: TurnInput): Promise<void> {
   let stopped: TurnStop | null = null;
   // Every round's usage row carries the turn and its round (bloat review step 1.19), so a turn's calls are read back together.
   const turnId = crypto.randomUUID();
+  // One round a turn may be asked again, when it was cut at its length limit or the provider failed for a passing reason (FA3, FA4).
+  let retried = false;
   try {
     for (let step = 0; step <= MAX_STEPS; step++) {
       if (input.signal?.aborted) throw new AiError("Stopped.");
@@ -850,18 +865,43 @@ export async function runTurn(input: TurnInput): Promise<void> {
       const sent = last ? [] : tools;
       const calledLoad = (calls: { function: { name: string } }[]) => calls.some((c) => c.function.name === LOAD_TOOLS);
       let roundUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
-      const answer = await streamWithTools(roundConnection, messages, sent, (delta) => emit({ type: "text", delta }), {
-        signal: input.signal,
-        timeoutMs: round.timeoutMs,
-        onTokens: (used) => {
-          tokens += used;
-        },
-        onUsage: (usage) => {
-          roundUsage = usage;
-        },
-        // The round's row says whether it called load_tools (bloat review step 1.19), for the share of turns that load tools.
-        usageOf: (reply) => ({ loadedTools: calledLoad(reply.toolCalls) }),
-      });
+      let shown = false;
+      const ask = (larger: boolean, timeoutMs: number) =>
+        streamWithTools(
+          roundConnection,
+          messages,
+          sent,
+          (delta) => {
+            shown = true;
+            emit({ type: "text", delta });
+          },
+          {
+            larger,
+            signal: input.signal,
+            timeoutMs,
+            onTokens: (used) => {
+              tokens += used;
+            },
+            onUsage: (usage) => {
+              roundUsage = usage;
+            },
+            // The round's row says whether it called load_tools (bloat review step 1.19), for the share of turns that load tools.
+            usageOf: (reply) => ({ loadedTools: calledLoad(reply.toolCalls) }),
+          },
+        );
+      let answer: Awaited<ReturnType<typeof ask>>;
+      try {
+        answer = await ask(false, round.timeoutMs);
+      } catch (error) {
+        const left = deadline - Date.now();
+        const again = error instanceof AiError ? retryPlan({ error, retried, stopped: Boolean(input.signal?.aborted), shown, left }) : null;
+        if (!again) throw error;
+        retried = true;
+        log("info", "ai_manager.round_retried", { step, cut: (error as AiError).cut, status: (error as AiError).status });
+        if (shown) emit({ type: "retry" });
+        if (again.waitMs > 0) await new Promise((resolve) => setTimeout(resolve, again.waitMs));
+        answer = await ask(again.larger, Math.min(round.timeoutMs, left - again.waitMs));
+      }
       // One line per round (bloat review step 1.19): numbers and one flag, never text, a tool's name or a person's id (D400).
       log("info", "ai_manager.round", {
         step,
@@ -875,7 +915,8 @@ export async function runTurn(input: TurnInput): Promise<void> {
         loaded: calledLoad(answer.toolCalls),
       });
       if (answer.toolCalls.length === 0 || last) {
-        reply = answer.content ?? "";
+        // An answer that stopped mid-sentence says so, so the person can ask for the rest (FA3).
+        reply = answer.cut ? `${answer.content ?? ""}\n\n${CUT_WORDS}` : (answer.content ?? "");
         break;
       }
       emit({ type: "round", tools: answer.toolCalls.map((call) => call.function.name) });

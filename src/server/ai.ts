@@ -676,6 +676,8 @@ export class AiError extends Error {
   constructor(
     message: string,
     readonly status: number | null = null,
+    /** The answer stopped at its output limit (code review FA3): asked again with more room, it may finish. */
+    readonly cut = false,
   ) {
     super(message);
     this.name = "AiError";
@@ -919,13 +921,13 @@ const framed = (messages: ToolChatMessage[]): ToolChatMessage[] => messages.map(
 
 /** A round of Claude's with tools as `chatWithTools()` answers one, with its tokens. */
 function claudeStep(
-  answer: { text: string; toolCalls: ToolCall[]; usage: unknown },
+  answer: { text: string; toolCalls: ToolCall[]; usage: unknown; cut?: boolean },
   messages: ToolChatMessage[],
   tools: ToolDefinition[],
-): Metered<{ content: string | null; toolCalls: ToolCall[] }> {
+): Metered<ToolStep> {
   const content = answer.text.trim() ? answer.text : null;
   return {
-    value: { content, toolCalls: answer.toolCalls },
+    value: { content, toolCalls: answer.toolCalls, ...(answer.cut && { cut: true }) },
     ...tokensOrEstimate(answer.usage, wordsIn(messages) + JSON.stringify(tools).length, answer.text.length + answer.toolCalls.reduce((n, c) => n + c.function.arguments.length, 0)),
   };
 }
@@ -940,12 +942,17 @@ export type ToolChatMessage =
 
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 
+/** One step's answer: its text or the tools it asks for; `cut` when its text stopped at the output limit (code review FA3). */
+export type ToolStep = { content: string | null; toolCalls: ToolCall[]; cut?: boolean };
+
 /** A tool the model may call: its name, what it does, and its arguments as JSON Schema. */
 export type ToolDefinition = { name: string; description: string; parameters: Record<string, unknown> };
 
 /** The output limit of a round with tools when the caller gives none: `chatWithTools()`'s and `streamWithTools()`'s (bloat review step 1.19). */
 export const CHAT_TOOLS_MAX_TOKENS = 800;
 export const STREAM_TOOLS_MAX_TOKENS = 1200;
+/** A streamed round's limit when it is asked again after it was cut at the limit above (code review FA3): room for a large tool call. */
+export const STREAM_TOOLS_RETRY_MAX_TOKENS = 4000;
 
 /** One step of a conversation with tools: the model's text, or the tools it asks for. */
 export async function chatWithTools(
@@ -1011,6 +1018,8 @@ export async function streamWithTools(
   onText: (delta: string) => void,
   options: {
     maxTokens?: number;
+    /** The round is asked again after it was cut at its limit: `STREAM_TOOLS_RETRY_MAX_TOKENS` instead of the default (FA3). */
+    larger?: boolean;
     timeoutMs?: number;
     signal?: AbortSignal;
     onTokens?: (tokens: number) => void;
@@ -1019,11 +1028,14 @@ export async function streamWithTools(
     /** What the answer adds to its usage row's context, worked out from the answer once it is whole. */
     usageOf?: (answer: { content: string | null; toolCalls: ToolCall[] }) => Pick<UsageContext, "loadedTools">;
   } = {},
-): Promise<{ content: string | null; toolCalls: ToolCall[] }> {
+): Promise<ToolStep> {
   const textModel = connection.textModel;
   if (!textModel) throw new AiError("No text model is set.");
   return metered(connection, { kind: "text", provider: connection.provider, model: textModel }, async () => {
-    const answer = await streamWithToolsOnce(connection, messages, tools, onText, options);
+    const answer = await streamWithToolsOnce(connection, messages, tools, onText, {
+      ...options,
+      maxTokens: options.maxTokens ?? (options.larger ? STREAM_TOOLS_RETRY_MAX_TOKENS : undefined),
+    });
     // The tokens the round used, in and out (reported, or estimated as usage records them), for a turn's ceiling (code review 0.8).
     options.onTokens?.((answer.amounts?.inputTokens ?? 0) + (answer.amounts?.outputTokens ?? 0));
     options.onUsage?.({
@@ -1044,7 +1056,7 @@ async function streamWithToolsOnce(
   tools: ToolDefinition[],
   onText: (delta: string) => void,
   options: { maxTokens?: number; timeoutMs?: number; signal?: AbortSignal },
-): Promise<Metered<{ content: string | null; toolCalls: ToolCall[] }>> {
+): Promise<Metered<ToolStep>> {
   const limit = options.maxTokens ?? STREAM_TOOLS_MAX_TOKENS;
   if (connection.provider === "anthropic") {
     const answer = await (await claude()).askClaude(connection, framed(messages), tools, {
@@ -1095,6 +1107,7 @@ async function streamWithToolsOnce(
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   let usage: unknown = null;
+  let finish: unknown = null;
   for (;;) {
     let read: ReadableStreamReadResult<string>;
     try {
@@ -1119,7 +1132,9 @@ async function streamWithToolsOnce(
         continue;
       }
       if (chunk.usage) usage = chunk.usage;
-      const delta = (((chunk.choices ?? []) as Row[])[0]?.delta ?? {}) as Row;
+      const choice = ((chunk.choices ?? []) as Row[])[0];
+      if (choice?.finish_reason) finish = choice.finish_reason;
+      const delta = (choice?.delta ?? {}) as Row;
       if (typeof delta.content === "string" && delta.content) {
         content += delta.content;
         onText(delta.content);
@@ -1140,9 +1155,12 @@ async function streamWithToolsOnce(
     .filter(([, call]) => call.name)
     .map(([index, call]) => ({ id: call.id || `call-${index}`, type: "function" as const, function: { name: call.name, arguments: call.args || "{}" } }));
   const text = content.trim() ? content : null;
+  const cut = finish === "length";
+  // A tool call cut off at the limit carries half its arguments: never run, and said as cut so the round can be asked again (FA3).
+  if (cut && (toolCalls.length > 0 || !text)) throw new AiError("The answer was cut off at its length limit.", null, true);
   if (!text && toolCalls.length === 0) throw new AiError("The provider's answer held no text.");
   return {
-    value: { content: text, toolCalls },
+    value: { content: text, toolCalls, ...(cut && { cut: true }) },
     ...tokensOrEstimate(usage, wordsIn(messages) + JSON.stringify(tools).length, content.length + toolCalls.reduce((n, c) => n + c.function.arguments.length, 0)),
   };
 }

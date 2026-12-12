@@ -23,6 +23,8 @@ export type ClaudeAnswer = {
   usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number };
   /** Where Anthropic ran it (`us`, `global`), as its answer says. */
   region: string | null;
+  /** The text stopped at the output limit (code review FA3). */
+  cut?: boolean;
 };
 
 /**
@@ -136,9 +138,10 @@ export function fromClaude(message: ClaudeMessage): ClaudeAnswer {
   }
   if (message.stop_reason === "refusal") throw new AiError("Claude declined to answer this.");
   // A tool call cut off at the limit carries half its arguments: never run.
-  if (message.stop_reason === "max_tokens" && toolCalls.length > 0) throw new AiError("The answer was cut off at its length limit.");
+  const cut = message.stop_reason === "max_tokens";
+  if (cut && toolCalls.length > 0) throw new AiError("The answer was cut off at its length limit.", null, true);
   if (!text.trim() && toolCalls.length === 0) {
-    throw new AiError(message.stop_reason === "max_tokens" ? "The answer was cut off at its length limit." : "The provider's answer held no text.");
+    throw cut ? new AiError("The answer was cut off at its length limit.", null, true) : new AiError("The provider's answer held no text.");
   }
   const used = message.usage;
   const cached = used.cache_read_input_tokens ?? 0;
@@ -148,6 +151,7 @@ export function fromClaude(message: ClaudeMessage): ClaudeAnswer {
     // Anthropic counts cached and newly cached input apart from the rest; usage counts all input, the cached part within it (as OpenAI's).
     usage: { input_tokens: used.input_tokens + cached + (used.cache_creation_input_tokens ?? 0), output_tokens: used.output_tokens, cache_read_input_tokens: cached },
     region: used.inference_geo ?? null,
+    ...(cut && { cut: true }),
   };
 }
 

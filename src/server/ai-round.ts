@@ -13,7 +13,7 @@ import { areaOfPath } from "@/lib/permissions";
 import { FEATURE_IDS } from "@/lib/store-features";
 import { CORE_TOOLS, LOAD_TOOLS, type ToolArea } from "@/lib/tool-budget";
 
-import { CHAT_TOOLS_MAX_TOKENS, STREAM_TOOLS_MAX_TOKENS, type ToolDefinition } from "./ai";
+import { CHAT_TOOLS_MAX_TOKENS, STREAM_TOOLS_MAX_TOKENS, STREAM_TOOLS_RETRY_MAX_TOKENS, type ToolDefinition } from "./ai";
 import { offeredTools } from "./offered-tools";
 import { AUTOPILOT_LINES, REVIEW_LINES, fixedPlatformPrompt, fixedPrincipal, holderOfPrincipal, managerPrompt, roundTools } from "./owner-assistant";
 import { PROMPT_DAY, fixedBriefMessages, fixedChatPrompt, fixedGuidePrompt, fixedReworkMessages } from "./prompt-versions";
@@ -146,6 +146,8 @@ const effortOf = (options: object): string | null => {
 export const AGENT_LIMITS: Record<string, AgentLimit> = {
   /** `runTurn()` passes no `maxTokens` to `streamWithTools()`. */
   manager: { maxTokens: STREAM_TOOLS_MAX_TOKENS, reasoningEffort: null },
+  /** A manager round cut at its limit is asked again once with more room (`larger`, code review FA3). */
+  manager_retry: { maxTokens: STREAM_TOOLS_RETRY_MAX_TOKENS, reasoningEffort: null },
   /** A round of `chatWithTools()` that gives no limit. */
   tools_default: { maxTokens: CHAT_TOOLS_MAX_TOKENS, reasoningEffort: null },
   chat: { maxTokens: 600, reasoningEffort: null },

@@ -356,6 +356,9 @@ export function AiManagerChat({
         setStreaming((current) => current + event.delta);
         if (speaking) voice.feed(event.delta);
         return;
+      case "retry":
+        setStreaming("");
+        return;
       case "round":
         setStreaming("");
         setWorking(event.tools.map((name) => words.tools[name] ?? TOOL_WORDS[name] ?? w.working).filter((v, i, all) => all.indexOf(v) === i).join(" · "));

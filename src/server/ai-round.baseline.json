@@ -711,6 +711,10 @@
       "maxTokens": 1200,
       "reasoningEffort": null
     },
+    "manager_retry": {
+      "maxTokens": 4000,
+      "reasoningEffort": null
+    },
     "tools_default": {
       "maxTokens": 800,
       "reasoningEffort": null

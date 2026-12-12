@@ -236,7 +236,8 @@ describe("Claude through Anthropic's own API (D958)", () => {
         { type: "message_stop" },
       ]),
     });
-    await expect(ai.streamWithTools(claude(), [{ role: "user", content: "Mugs?" }], [], () => {})).rejects.toThrow(/cut off/);
+    // Said as cut, so the AI manager asks the round again with more room (code review FA3).
+    await expect(ai.streamWithTools(claude(), [{ role: "user", content: "Mugs?" }], [], () => {})).rejects.toMatchObject({ message: expect.stringMatching(/cut off/), cut: true });
   });
 
   it("asks a model that takes no effort again without it, and remembers", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LAST_ROUND_MS, nextRound, ROUND_TIMEOUT_MS, toolMayRun, TURN_DEADLINE_MS, TURN_TOKENS_MAX } from "./turn-budget";
+import { LAST_ROUND_MS, nextRound, retryPlan, RETRY_WAIT_MS, ROUND_TIMEOUT_MS, toolMayRun, TURN_DEADLINE_MS, TURN_TOKENS_MAX } from "./turn-budget";
 
 const at = (elapsed: number, more: Partial<Parameters<typeof nextRound>[0]> = {}) =>
   nextRound({ step: 0, maxSteps: 10, now: elapsed, deadline: TURN_DEADLINE_MS, tokens: 0, ...more });
@@ -41,5 +41,34 @@ describe("a turn's budget (code review 0.8)", () => {
   it("lets no tool start once the last round's time has begun", () => {
     expect(toolMayRun(0, TURN_DEADLINE_MS)).toBe(true);
     expect(toolMayRun(TURN_DEADLINE_MS - LAST_ROUND_MS, TURN_DEADLINE_MS)).toBe(false);
+  });
+});
+
+describe("a cut or failed round is asked again once (code review 3.19, FA3 and FA4)", () => {
+  const plan = (error: Parameters<typeof retryPlan>[0]["error"], more: Partial<Parameters<typeof retryPlan>[0]> = {}) =>
+    retryPlan({ error, retried: false, stopped: false, shown: false, left: 60_000, ...more });
+  const cut = { cut: true, status: null, message: "The answer was cut off at its length limit." };
+
+  it("asks a cut answer again with more room, even after its words were shown", () => {
+    expect(plan(cut)).toEqual({ larger: true, waitMs: 0 });
+    expect(plan(cut, { shown: true })).toEqual({ larger: true, waitMs: 0 });
+  });
+
+  it("asks a busy or failing provider again after a short wait, while nothing was shown", () => {
+    for (const status of [429, 500, 502, 503, 529]) expect(plan({ status, message: "busy" })).toEqual({ larger: false, waitMs: RETRY_WAIT_MS });
+    expect(plan({ status: null, message: "The provider could not be reached." })).toEqual({ larger: false, waitMs: RETRY_WAIT_MS });
+    expect(plan({ status: null, message: "The provider stopped answering." })).toEqual({ larger: false, waitMs: RETRY_WAIT_MS });
+    expect(plan({ status: 503, message: "busy" }, { shown: true })).toBeNull();
+  });
+
+  it("never asks again after a refusal, a timeout, a Stop, a retry already made or with no time left", () => {
+    expect(plan({ status: 400, message: "bad request" })).toBeNull();
+    expect(plan({ status: 401, message: "bad key" })).toBeNull();
+    expect(plan({ status: null, message: "No answer within 60 seconds." })).toBeNull();
+    expect(plan({ status: null, message: "Claude declined to answer this." })).toBeNull();
+    expect(plan(cut, { stopped: true })).toBeNull();
+    expect(plan(cut, { retried: true })).toBeNull();
+    expect(plan({ status: 503, message: "busy" }, { left: 3_000 })).toBeNull();
+    expect(plan(cut, { left: 3_000 })).toBeNull();
   });
 });
