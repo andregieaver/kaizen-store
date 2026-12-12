@@ -204,3 +204,43 @@ describe("a cookie scan's visits", () => {
     expect(events).toEqual(["launch 1", "close 1", "launch 2", "close 2"]);
   });
 });
+
+/**
+ * Incident 1ba470d6, reopened 12 December 2026: one scan failed 23 seconds in at `browserContext.cookies` with "Target page, context or
+ * browser has been closed": Chromium died under the visit. A visit whose browser dies gets one fresh browser and runs again; a second death
+ * fails the scan as before.
+ */
+describe("a cookie scan whose browser dies", () => {
+  const target: ScanTarget = { origin: "https://shop.example", starts: ["/"], within: () => true, consent: null, maxPages: 3 };
+  function launcher(deaths: number) {
+    const events: string[] = [];
+    let launched = 0;
+    const launch = async () => {
+      const n = ++launched;
+      events.push(`launch ${n}`);
+      const dies = n <= deaths;
+      const page = { goto: async () => ({ status: () => 200 }), waitForLoadState: async () => {}, $$eval: async () => [], frames: () => [] };
+      const cookies = async () => {
+        if (dies) throw new Error("browserContext.cookies: Target page, context or browser has been closed");
+        return [];
+      };
+      return {
+        newContext: async () => ({ addCookies: async () => {}, newPage: async () => page, cookies, close: async () => {} }),
+        close: async () => void events.push(`close ${n}`),
+      } as never;
+    };
+    return { launch, events };
+  }
+
+  it("runs the visit again in a fresh browser once", async () => {
+    const { launch, events } = launcher(1);
+    await expect(scanWithin(launch, target, 5000)).resolves.toEqual({ pages: ["/"], items: [] });
+    expect(events).toEqual(["launch 1", "close 1", "launch 2", "close 2"]);
+  });
+
+  it("fails the scan when the fresh browser dies too", async () => {
+    const { launch, events } = launcher(2);
+    await expect(scanWithin(launch, target, 5000)).rejects.toThrow(/has been closed/);
+    expect(events).toEqual(["launch 1", "close 1", "launch 2", "close 2"]);
+  });
+});

@@ -145,14 +145,29 @@ async function visit(browser: Browser, target: ScanTarget, pages: string[] | nul
  */
 export type ScanBrowsers = Browser | { launch: () => Promise<Browser> };
 
-/** Runs one visit in its browser: the given one, or a fresh one closed after it, whatever happens. */
-async function inBrowser<T>(browsers: ScanBrowsers, run: (browser: Browser) => Promise<T>): Promise<T> {
+/**
+ * What Playwright says when the browser under a visit died (incident 1ba470d6, reopened 12 December 2026): after ten days of scans that
+ * finished, one failed 23 seconds in at `browserContext.cookies` with this, well inside its time, so Chromium itself had gone (a renderer
+ * that crashed takes the single-process browser with it on Vercel). A page of the site rarely does it twice in a row.
+ */
+const BROWSER_GONE = /has been closed|Target closed|Browser closed|crashed/i;
+
+/**
+ * Runs one visit in its browser: the given one, or a fresh one closed after it, whatever happens. A fresh browser that dies under the visit
+ * is replaced once and the visit run again while the scan has time; what the first try found is kept.
+ */
+async function inBrowser<T>(browsers: ScanBrowsers, run: (browser: Browser) => Promise<T>, clock: Clock): Promise<T> {
   if (!("launch" in browsers)) return run(browsers);
-  const browser = await browsers.launch();
-  try {
-    return await run(browser);
-  } finally {
-    await within(browser.close().catch(() => {}), SCAN_CLOSE_MS);
+  for (let attempt = 1; ; attempt += 1) {
+    const browser = await browsers.launch();
+    try {
+      return await run(browser);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (attempt >= 2 || !BROWSER_GONE.test(message) || clock.now() >= clock.deadline) throw error;
+    } finally {
+      await within(browser.close().catch(() => {}), SCAN_CLOSE_MS);
+    }
   }
 }
 
@@ -165,10 +180,10 @@ export async function scanSite(
   const now = options.now ?? Date.now;
   const clock: Clock = { now, deadline: now() + (options.budgetMs ?? SCAN_BUDGET_MS) };
   const found: Found = new Map();
-  const pages = await inBrowser(browsers, (browser) => visit(browser, target, null, true, found, clock));
+  const pages = await inBrowser(browsers, (browser) => visit(browser, target, null, true, found, clock), clock);
   if (pages.length === 0) throw new Error(`None of the site's pages opened at ${target.origin}.`);
   if (target.consent && clock.now() < clock.deadline) {
-    await inBrowser(browsers, (browser) => visit(browser, target, pages, false, found, clock));
+    await inBrowser(browsers, (browser) => visit(browser, target, pages, false, found, clock), clock);
   }
   const items = [...found.values()].sort(
     (a, b) => a.kind.localeCompare(b.kind) || a.domain.localeCompare(b.domain) || a.name.localeCompare(b.name),
