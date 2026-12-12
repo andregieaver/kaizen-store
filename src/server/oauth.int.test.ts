@@ -534,6 +534,10 @@ describe("budgets nobody can use up for everyone (review 1)", () => {
           `)
         )[0].n,
       );
+    // The budget is a minute's: calls that span two minutes find a fresh one half way (CI, 12 December 2026), so they start in a minute
+    // with three seconds or more to go.
+    const left = Number((await db().execute<Row>(sql`select 60 - extract(second from clock_timestamp()) as n`))[0].n);
+    if (left < 3) await new Promise((resolve) => setTimeout(resolve, left * 1000 + 100));
     const before = await storeBucket();
     const answers: boolean[] = [];
     for (let i = 0; i < 125; i++) answers.push(await budget.takeMcpBudget(grantKey, other.id));
