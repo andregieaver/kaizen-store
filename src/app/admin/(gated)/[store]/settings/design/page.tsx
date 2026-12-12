@@ -215,6 +215,13 @@ export default async function StoreDesignPage({ params, searchParams }: PageProp
                   <span className="block text-muted">{w.openCartHint}</span>
                 </span>
               </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="flyToCart" defaultChecked={store.flyToCart} className="mt-0.5 size-4" />
+                <span>
+                  {w.flyToCart}
+                  <span className="block text-muted">{w.flyToCartHint}</span>
+                </span>
+              </label>
               <div>
                 <SubmitButton>{all.common.save}</SubmitButton>
               </div>

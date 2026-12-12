@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."stores" ADD COLUMN "fly_to_cart" boolean DEFAULT true NOT NULL;

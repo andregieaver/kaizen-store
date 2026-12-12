@@ -287,7 +287,10 @@ function ShopTools({ store, market }: Props) {
         <WishlistCount store={store.slug} market={market.slug} storeId={store.id} />
         <span className="sr-only">{m.wishlist.title}</span>
       </PolicyLink>
-      <CartLink storeId={store.id} storeSlug={store.slug} market={market.slug} lang={market.lang} href={marketPath(store.slug, market.slug, "/cart")} hinted={store.markets.length > 1} />
+      {/* The bag an added product flies into (D964, `fly-to-cart.ts`): marked on the server, so the link's script is as it was. */}
+      <span data-cart-link={store.flyToCart ? "" : undefined} className="contents">
+        <CartLink storeId={store.id} storeSlug={store.slug} market={market.slug} lang={market.lang} href={marketPath(store.slug, market.slug, "/cart")} hinted={store.markets.length > 1} />
+      </span>
     </>
   );
 }
@@ -617,7 +620,9 @@ export async function StoreBottomBar({ store, market }: Props) {
   const base = marketPath(store.slug, market.slug);
   const item = "flex flex-1 flex-col items-center gap-0.5 py-2 text-xs";
   const cart = (
-    <CartLink storeId={store.id} storeSlug={store.slug} market={market.slug} lang={market.lang} href={marketPath(store.slug, market.slug, "/cart")} variant="bar" hinted={store.markets.length > 1} />
+    <span data-cart-link={store.flyToCart ? "" : undefined} className="contents">
+      <CartLink storeId={store.id} storeSlug={store.slug} market={market.slug} lang={market.lang} href={marketPath(store.slug, market.slug, "/cart")} variant="bar" hinted={store.markets.length > 1} />
+    </span>
   );
   // The slide-out menu opens on any `data-open-menu` button.
   const menuButton = (

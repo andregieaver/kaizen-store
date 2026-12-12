@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 
-import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type AdventBlock, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type StorePartBlock, type ThemeStoreBlock } from "@/lib/page-content";
+import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type AdventBlock, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type SpotsBlock, type StorePartBlock, type ThemeStoreBlock } from "@/lib/page-content";
 import { phoneShare } from "@/lib/column-share";
 import { inlineMarkOf } from "@/lib/inline-edit";
 
@@ -181,6 +181,12 @@ async function ThemeStorePart(props: { block: ThemeStoreBlock; place: GridPlace 
 async function AdventPart(props: { block: AdventBlock; place: GridPlace }) {
   const { AdventSection } = await import("./advent-section");
   return <AdventSection {...props} />;
+}
+
+/** A shoppable picture (D964): the server code that reads its products is loaded where one is drawn, as a calendar's (bloat review step 0.6). */
+async function SpotsPart(props: { block: SpotsBlock; place: GridPlace }) {
+  const { SpotsSection } = await import("./spots-section");
+  return <SpotsSection {...props} />;
 }
 
 /** A theme store part with nothing for the theme the address names (D285), which is left out. */
@@ -395,6 +401,8 @@ function RowMarkup({
                 <SearchSection place={place} results={block.results !== false} />
               ) : block.type === "advent" ? (
                 <AdventPart block={block} place={place} />
+              ) : block.type === "spots" ? (
+                <SpotsPart block={block} place={place} />
               ) : block.type === "plans" ? (
                 <PlansSection block={block} place={place} />
               ) : block.type === "extensions" ? (

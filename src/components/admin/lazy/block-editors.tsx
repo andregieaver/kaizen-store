@@ -11,3 +11,7 @@ import { lazyView } from "@/components/lazy/lazy-view";
  * finds the script to preload by it.
  */
 export const AppPreviewFields = lazyView(dynamic(() => import("../app-preview-fields").then((m) => m.AppPreviewFields)));
+/** Spin the product's and a shoppable picture's fields, and the picture on the canvas with its products named (D964). */
+export const SpinFields = lazyView(dynamic(() => import("../spin-fields").then((m) => m.SpinFields)));
+export const SpotsFields = lazyView(dynamic(() => import("../spots-fields").then((m) => m.SpotsFields)));
+export const SpotsCanvas = lazyView(dynamic(() => import("../spots-fields").then((m) => m.SpotsCanvas)));

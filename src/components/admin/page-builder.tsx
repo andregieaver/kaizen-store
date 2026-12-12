@@ -90,6 +90,7 @@ import type { GridStore } from "@/server/content-grid";
 import type { MenuPreview } from "@/server/menus";
 import { ExtensionsFields, ExtensionsStandIn } from "./extensions-block-fields";
 import { AdventFields, AdventStandIn } from "./advent-fields";
+import { SpotsCanvas } from "./lazy/block-editors";
 import { BindBadge, BindEntitiesContext, BindFields, Check, Choices, ColorField, editorFor, FieldGroupsContext, FormsContext, FieldsSettingsFields, FieldsStandIn, LoopSettingsFields, LoopStandIn, TextAlignFields } from "./block-fields";
 import { type InstallFont } from "./font-picker";
 import { TypographyFields } from "./typography-fields";
@@ -252,7 +253,7 @@ function slotOnRow(row: PageRow, move: Move): { slot: ColumnSlot; anchor: { id: 
 /** The builder's words as the canvas reads them: every group but the settings panel's (`builderPanel`). */
 type BuilderWords = AdminAreaMessages["builder"];
 
-const BLOCK_TYPES = ["richText", "heading", "image", "beforeAfter", "animation", "video", "button", "dualButton", "columns", "tabs", "accordion", "faq", "testimonials", "iconList", "timeline", "cards", "appPreview", "table", "brands", "gallery", "socialLinks", "form", "instagram", "countdown", "stats", "ticker", "story", "contentGrid", "menu", "separator", "html"] as const satisfies readonly BlockType[];
+const BLOCK_TYPES = ["richText", "heading", "image", "beforeAfter", "animation", "video", "button", "dualButton", "columns", "tabs", "accordion", "faq", "testimonials", "iconList", "timeline", "cards", "appPreview", "table", "brands", "gallery", "socialLinks", "form", "instagram", "countdown", "stats", "ticker", "story", "spots", "spin", "contentGrid", "menu", "separator", "html"] as const satisfies readonly BlockType[];
 
 /**
  * Components that get what they lack in their settings: the canvas says what each lacks (`emptyBlock`) and then, once for all
@@ -3336,6 +3337,8 @@ function BlockItem({
           <SearchStandIn block={block} />
         ) : block.type === "advent" ? (
           <AdventStandIn block={block} />
+        ) : block.type === "spots" ? (
+          <SpotsCanvas block={block} choices={actions.grid.actions.advent?.choices} />
         ) : block.type === "plans" ? (
           <PlansStandIn block={block} />
         ) : block.type === "extensions" ? (
@@ -4062,7 +4065,7 @@ function Dialogs({
       >
         {block && editor && (
           partTabs({ kind: "block", id: block.id }, {
-            content: (<editor.General block={block} context={{ upload, startVideo, editPart }} onChange={(patch) => onRows((current) => patchBlock(current, block.id, patch))} />),
+            content: (<editor.General block={block} context={{ upload, startVideo, editPart, products: grid.actions.advent?.choices }} onChange={(patch) => onRows((current) => patchBlock(current, block.id, patch))} />),
             design: (<>
                 {editor.Style && (
                   <editor.Style block={block} context={{ upload, startVideo, editPart }} onChange={(patch) => onRows((current) => patchBlock(current, block.id, patch))} />

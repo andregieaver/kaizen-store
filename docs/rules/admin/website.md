@@ -1830,7 +1830,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 - A countdown timer and animated stats (D561, `src/lib/countdown.ts`, `src/lib/stats-count.ts`, `CountdownView`, `StatsView`): a countdown only ever counts to a fixed moment the owner chose, the same for every visitor, and draws nothing once it has passed; never add one that starts again per visitor (false urgency). Stats' figures are the owner's own, in the server's HTML as typed; the count is decoration only, never under reduced motion and never read to a screen reader.
 
-## Ticker, turning words, scroll story, grain (D963)
+## Moving parts (D963, D964)
 
 - A ticker band (`TickerBlock`, `src/lib/ticker.ts`), a heading's words that take turns with its second part (`HeadingBlock.turns`, `heading-turns.ts`) and a scroll story
   (`StoryBlock`, `story.ts`) are drawn on the server and moved by CSS alone; each one's CSS (`TICKER_CSS`, `TURNS_CSS`, `STORY_CSS`) is a
@@ -1843,6 +1843,13 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   wrapped line, only the first word shows and the story's pictures sit above their steps; a ticker also stops under the pointer, on focus
   and with its Pause switch (a checkbox its CSS reads, WCAG 2.2.2), named in the band's own words, not the visitor text every page carries.
 - Film grain is a pattern layer (`grain`, D534) with no colour or size: the `[data-fx-grain]` noise in `motion.css`, still at any scroll.
+- A shoppable picture (`SpotsBlock`, `spots.ts`, `SpotsSection`) keeps a product spot's id only: its name, price and page are read on
+  the server from the market (`listGridProducts`), and a spot whose product has no card there is not drawn. A card is a popover placed
+  by CSS anchor positioning, centred where a browser lacks it; no script opens it. A spin (`SpinBlock`, `spin.ts`) stacks its photos
+  and shows one; it is a slider the arrow keys turn. Both load through `MovingPart` and draw their CSS with the part.
+- Into the cart (`fly-to-cart.ts`) loads after the first add, from `useFlyAfterAdd()` (Add to cart and the product bar only, never the
+  shared `useOpenCartAfterAdd()`, which an order's booking changes carry), and flies only to a bag in view inside the server's
+  `data-cart-link` mark (the store's `fly_to_cart`), never where the cart opens instead or for less motion.
 
 ## A Christmas calendar (D928, `src/lib/advent.ts`, `src/server/advent.ts`, `AdventBlock`, `AdventSection`, `AdventCalendar`, `/api/shop/advent`)
 

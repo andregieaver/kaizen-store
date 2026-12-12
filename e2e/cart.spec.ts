@@ -162,8 +162,11 @@ test.describe("on a phone, Add to cart", () => {
     await variants.getByRole("button", { name: "Legg i handlekurven" }).first().click();
     await expect.poll(() => body).not.toBe("");
     await page.waitForTimeout(3000);
-    // The action answers the count (bloat review step 2.4); the page is not drawn again, and nothing is fetched ahead.
-    expect(seen.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual(["POST /s/demo/no/p/demo-keramikkopp"]);
+    // The action answers the count (bloat review step 2.4); the page is not drawn again, and nothing is fetched ahead. The one script
+    // file an add may load is the flight into the bag (D964, `fly-to-cart.ts`), a static file the browser keeps.
+    const scripts = seen.filter((r) => new URL(r.url).pathname.startsWith("/_next/static/"));
+    expect(scripts.length).toBeLessThanOrEqual(1);
+    expect(seen.filter((r) => !scripts.includes(r)).map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual(["POST /s/demo/no/p/demo-keramikkopp"]);
     expect(seen.filter((r) => r.headers["next-router-prefetch"] || r.headers["rsc"])).toHaveLength(0);
     expect(body.length).toBeLessThan(5000);
     expect(body).toContain('"count":2');
@@ -218,6 +221,58 @@ test("an add on a page with a free-shipping note draws the note again", async ({
   await expect(note).toContainText("til for fri frakt");
   await expect(note).not.toHaveText(before);
   await expect(page.getByRole("link", { name: "Handlekurv (1)" }).first()).toBeAttached();
+});
+
+/** Counts the copies that fly into the bag (D964, `fly-to-cart.ts`): a hidden, fixed element added to the page's body. */
+const countFlights = (page: Page) =>
+  page.evaluate(() => {
+    const seen = window as unknown as { flights: number };
+    seen.flights = 0;
+    new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const node of change.addedNodes) if (node instanceof HTMLElement && node.style.position === "fixed" && node.getAttribute("aria-hidden") === "true") seen.flights++;
+    }).observe(document.body, { childList: true });
+  });
+const flights = (page: Page) => page.evaluate(() => (window as unknown as { flights: number }).flights);
+const flying = (page: Page) => page.evaluate(() => [...document.body.children].filter((e) => e instanceof HTMLElement && e.style.position === "fixed" && e.getAttribute("aria-hidden") === "true").length);
+
+test("an added product flies into the bag, and lands; not for less motion, nor where the store turns it off", async ({ page }) => {
+  await page.goto("/s/demo/no/p/demo-handlenett");
+  await expect(page.locator("header [data-cart-link]").first()).toBeAttached();
+  await countFlights(page);
+  await page.getByRole("button", { name: "Legg i handlekurven", disabled: false }).first().click();
+  await expect.poll(() => flights(page)).toBe(1);
+  // Gone once it lands.
+  await expect.poll(() => flying(page)).toBe(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await countFlights(page);
+  await page.getByRole("button", { name: "Legg i handlekurven", disabled: false }).first().click();
+  await expect(page.getByRole("link", { name: /Handlekurv \(2\)/ }).first()).toBeAttached();
+  await page.waitForTimeout(500);
+  expect(await flights(page)).toBe(0);
+
+  const slug = `still-cart-${Date.now()}`;
+  const sql = testDb();
+  try {
+    const [request] = await sql`
+      insert into commerce.access_requests (email, name, store_name)
+      values (${`${slug}@example.com`}, 'Kari', 'Kari') returning id`;
+    await sql`select commerce.approve_access_request(${request.id}, ${slug}, 'Karis Kopper', null)`;
+    await sql`update commerce.stores set fly_to_cart = false where slug = ${slug}`;
+  } finally {
+    await sql.end();
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(`/s/${slug}/no/p/demo-handlenett`);
+  await expect(page.locator("header").getByRole("link", { name: /handlekurv/i }).first()).toBeAttached();
+  await expect(page.locator("[data-cart-link]")).toHaveCount(0);
+  await countFlights(page);
+  await page.getByRole("button", { name: "Legg i handlekurven", disabled: false }).first().click();
+  await expect(page.getByRole("link", { name: "Handlekurv (1)" }).first()).toBeAttached();
+  await page.waitForTimeout(500);
+  expect(await flights(page)).toBe(0);
 });
 
 test.describe("on a phone, in a store that opens the cart on adding", () => {

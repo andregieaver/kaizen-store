@@ -58,6 +58,8 @@ export const builderEn = {
     stats: "these stats",
     ticker: "this ticker band",
     story: "this scroll story",
+    spin: "this spin",
+    spots: "this shoppable picture",
   },
   /** `PRODUCT_PARTS`. */
   productParts: {
@@ -385,6 +387,8 @@ export const builderEn = {
     stats: "Animated stats: add a figure.",
     ticker: "A ticker band: write its lines.",
     story: "A scroll story: write its steps and give them pictures.",
+    spin: "Spin the product: upload photos taken all around it.",
+    spots: "A shoppable picture: upload a picture, then put spots on it.",
     instagram: "No Instagram account is connected yet: connect it under Integrations, Instagram. The feed then shows your posts here.",
   },
   /** How a component gets what it lacks, said after what it lacks on the canvas (`OPENED_TO_FILL` in the page builder). */

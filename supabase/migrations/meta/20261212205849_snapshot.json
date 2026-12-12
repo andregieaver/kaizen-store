@@ -1,6 +1,6 @@
 {
-  "id": "3595d2d4-a1d9-4149-b5de-0427cf8d49ba",
-  "prevId": "b1d0bb2a-f18a-49f4-b107-e3511b064dd2",
+  "id": "64db2830-9221-460f-90be-3448afafc65a",
+  "prevId": "3595d2d4-a1d9-4149-b5de-0427cf8d49ba",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -100339,6 +100339,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "fly_to_cart": {
+          "name": "fly_to_cart",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "price_decimals": {
           "name": "price_decimals",

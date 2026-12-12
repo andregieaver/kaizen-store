@@ -53,6 +53,8 @@ export const designNb: DesignMessages = {
     cartHint: "På mobil glir handlekurven ut over siden. På større skjermer vises den som en egen side.",
     openCart: "Åpne handlekurven når noe legges i den",
     openCartHint: "På mobil glir handlekurven ut så snart en kunde legger til et produkt, i stedet for en kort melding under knappen.",
+    flyToCart: "La produktet fly ned i handleposen",
+    flyToCartHint: "Når en kunde legger til et produkt, flyr bildet opp i handleposen øverst. Kunder som har bedt om mindre bevegelse, ser det aldri.",
   },
   library: {
     title: "Temabibliotek",

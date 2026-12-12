@@ -12,7 +12,7 @@ import { BUILDER_WRITE } from "@/lib/permissions";
 import { actionAdminLang } from "@/server/admin-request-lang";
 import type { Membership } from "@/server/auth";
 import { checkPermission, requireAnyPermission, requirePermission } from "@/server/permissions";
-import { setOpenCartOnAdd } from "@/server/cart";
+import { setFlyToCart, setOpenCartOnAdd } from "@/server/cart";
 import { applyDesignPreset, designTags, installDesignPreset, restoreDesignLook, undoThemeUpdate, updateThemeInstall } from "@/server/design-presets";
 import { presetChoice } from "@/lib/design-variations";
 import { chargeToken, readChargeToken } from "@/lib/theme-prices";
@@ -106,11 +106,12 @@ export async function installStoreFontAction(storeSlug: string, fontFamily: stri
   return installFont(String(fontFamily));
 }
 
-/** Whether phones open the slide-out cart once something is added (D64). */
+/** Whether phones open the slide-out cart once something is added (D64), and whether the product flies into the bag (D964). */
 export async function saveCartBehaviourAction(storeSlug: string, _state: FormState, formData: FormData): Promise<FormState> {
   const member = await checkPermission(storeSlug, "website:write");
   if (!member) return { status: "error", messages: [await noAccess()] };
   await setOpenCartOnAdd(member, formData.get("openCartOnAdd") === "on");
+  await setFlyToCart(member, formData.get("flyToCart") === "on");
   // Product pages pass the choice to their add-to-cart buttons.
   updateTag(storeTag(member.store.slug));
   return { status: "ok", messages: [wordsOf(member).actions.saved] };

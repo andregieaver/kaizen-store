@@ -20,6 +20,8 @@ function picturesByKey(content: PageContent): Map<string, string> {
     for (const column of row.columns) {
       for (const block of withChildren(column.blocks)) {
         if (block.type === "image" && block.image) pictures.set(`block.${block.id}.alt`, block.image.url);
+        // A shoppable picture's (D964), described as a picture component's.
+        if (block.type === "spots" && block.image) pictures.set(`block.${block.id}.alt`, block.image.url);
         // A Before and after's two pictures, each described by its own alt text (`mapBlockTexts()`'s keys), or the library's.
         if (block.type === "beforeAfter") {
           if (block.before) pictures.set(`block.${block.id}.beforeAlt`, block.before.url);
@@ -61,6 +63,13 @@ export function withLibraryAlts(content: PageContent, lookup: (url: string) => L
     return library.alt;
   });
   return changed ? { ...filled, translations } : content;
+}
+
+/** The photos of the page's spins (D964), whose small copies a phone is given; described once, by the spin's own words. */
+export function spinFrameUrls(content: PageContent): string[] {
+  const urls = new Set<string>();
+  for (const row of content.rows) for (const column of row.columns) for (const block of withChildren(column.blocks)) if (block.type === "spin") for (const frame of block.frames) urls.add(frame.url);
+  return [...urls];
 }
 
 /** The pictures behind the page's rows and columns (D48), and those that are layers over their backgrounds (D537), whose small copies a phone can be given. */
@@ -117,6 +126,16 @@ export function withSmallCopies(
     if (out.type === "image" && out.image) {
       const image = copies(out.image);
       if (image !== out.image) out = { ...out, image };
+    }
+    // A shoppable picture's and a spin's photos (D964): a phone turns through the small copies.
+    if (out.type === "spots" && out.image) {
+      const image = copies(out.image);
+      if (image !== out.image) out = { ...out, image };
+    }
+    if (out.type === "spin") {
+      const before = out.frames;
+      const frames = before.map(copies);
+      if (frames.some((frame, index) => frame !== before[index])) out = { ...out, frames };
     }
     if (out.type === "beforeAfter") {
       const withCopies = <P extends { url: string; small?: string; medium?: string } | null>(picture: P): P => (picture ? copies(picture) : picture);

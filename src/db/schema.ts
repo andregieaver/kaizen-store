@@ -828,6 +828,8 @@ export const stores = commerce.table(
     businessPopup: boolean("business_popup").notNull().default(false),
     /** On phones, open the slide-out cart (D64) once something is added to it. */
     openCartOnAdd: boolean("open_cart_on_add").notNull().default(false),
+    // The product flies into the header's bag once added (D964): on unless the owner turns it off.
+    flyToCart: boolean("fly_to_cart").notNull().default(true),
     /**
      * Prices with or without decimals (D429, `src/lib/money.ts`): `always` (499,00 kr, the default) or `hide_whole` (499 kr where the amount
      * is whole; 499,50 kr stays so). Never a rounding: what is shown is what is charged. A market may differ (`markets.price_decimals`). Every

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import { addToCart, type AddToCartState } from "@/app/s/[store]/[market]/(shop)/cart/actions";
 import { withoutVat, type StoreAudience } from "@/lib/b2b";
@@ -16,6 +16,7 @@ import { RecommendField } from "./recommend-field";
 import type { AddToCartLabels } from "./add-to-cart";
 import { useBuyer } from "./buyer";
 import { useOpenCartAfterAdd } from "./cart-drawer";
+import { useFlyAfterAdd } from "./fly-after-add";
 import { useChosenPlan } from "./purchase-options";
 import { Dropdown } from "./dropdown";
 import { HidingBottomBar } from "./store-chrome";
@@ -88,6 +89,8 @@ export function ProductBar({
   const [state, action, pending] = useActionState(addToCart, initial);
   const keepFocus = useKeepFocus(pending);
   useOpenCartAfterAdd(openCart, cartHref, state);
+  const form = useRef<HTMLFormElement>(null);
+  useFlyAfterAdd(state, form, openCart);
   const plan = useChosenPlan();
   const buyer = useBuyer(storeAudience);
   // The variant chosen on the page, so the bar adds the same one.
@@ -128,7 +131,7 @@ export function ProductBar({
 
   return (
     <HidingBottomBar product>
-      <form action={action} onSubmit={keepFocus} className={`relative flex gap-x-3 gap-y-2 px-4 py-3 ${counted ? "flex-wrap items-end" : "items-center"}`}>
+      <form ref={form} action={action} onSubmit={keepFocus} className={`relative flex gap-x-3 gap-y-2 px-4 py-3 ${counted ? "flex-wrap items-end" : "items-center"}`}>
         <input type="hidden" name="store" value={store} />
         <input type="hidden" name="market" value={market} />
         <input type="hidden" name="variantId" value={variant.id} />

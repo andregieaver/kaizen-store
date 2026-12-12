@@ -3,7 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 
 import { readDb } from "@/db/client";
-import { backgroundImageUrls, pageImageUrls, withLibraryAlts, withSmallCopies, type LibraryAlt } from "@/lib/page-images";
+import { backgroundImageUrls, pageImageUrls, spinFrameUrls, withLibraryAlts, withSmallCopies, type LibraryAlt } from "@/lib/page-images";
 import type { PageContent } from "@/lib/page-content";
 
 type Row = Record<string, unknown>;
@@ -51,7 +51,7 @@ async function libraryFacts(urls: string[]): Promise<{ alts: Map<string, Library
  * small and 800 px copies (`withSmallCopies()`), in one query.
  */
 export async function withPageAlts<T extends { content: PageContent }>(pages: T[]): Promise<T[]> {
-  const { alts, small, medium } = await libraryFacts(pages.flatMap((page) => [...pageImageUrls(page.content), ...backgroundImageUrls(page.content)]));
+  const { alts, small, medium } = await libraryFacts(pages.flatMap((page) => [...pageImageUrls(page.content), ...backgroundImageUrls(page.content), ...spinFrameUrls(page.content)]));
   if (alts.size === 0 && small.size === 0 && medium.size === 0) return pages;
   return pages.map((page) => ({ ...page, content: withSmallCopies(withLibraryAlts(page.content, (url) => alts.get(url)), (url) => small.get(url), (url) => medium.get(url)) }));
 }

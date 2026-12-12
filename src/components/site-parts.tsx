@@ -176,7 +176,9 @@ function StorePart({ block, ctx }: { block: SiteBlock; ctx: Extract<SiteContext,
       );
     case "cart":
       return (
-        <CartLink storeId={store.id} storeSlug={store.slug} market={market.slug} lang={market.lang} href={marketPath(store.slug, market.slug, "/cart")} hinted={store.markets.length > 1} />
+        <span data-cart-link={store.flyToCart ? "" : undefined} className="contents">
+          <CartLink storeId={store.id} storeSlug={store.slug} market={market.slug} lang={market.lang} href={marketPath(store.slug, market.slug, "/cart")} hinted={store.markets.length > 1} />
+        </span>
       );
     case "markets":
       // With one country offered (D178) the list is of the languages and currencies, where there is a choice of them.

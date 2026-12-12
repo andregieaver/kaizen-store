@@ -173,6 +173,12 @@ export function newBlock(type: BlockType, id: NewId, part: ProductPart | SitePar
         type,
         steps: ["The idea", "The making", "Yours"].map((title) => ({ id: id(), title, text: "", picture: null })),
       };
+    case "spin":
+      // Photos to upload (D964); turned by dragging, with its hint.
+      return { id: id(), type, frames: [], alt: "" };
+    case "spots":
+      // A picture to upload, then spots to put on it (D964).
+      return { id: id(), type, image: null, spots: [] };
     case "ticker":
       // Three lines to write over (D963); a dot between them, at the normal speed.
       return { id: id(), type, items: [{ id: id(), text: "Free shipping" }, { id: id(), text: "New this week" }, { id: id(), text: "Made to last" }] };
@@ -815,6 +821,8 @@ export const ON_UNLESS_OFF: ReadonlySet<string> = new Set([
   "sound",
   // The Plans component's What's included on each card (the owner, 11 December 2026).
   "included",
+  // A spin's "Drag to turn" hint (D964).
+  "hint",
 ]);
 
 /** Merges settings in; one set to undefined or false is taken out, so the page stays as small as it can (`false` stays for the settings that are on unless off). */

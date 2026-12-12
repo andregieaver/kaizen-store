@@ -314,6 +314,9 @@ export function textRoles(part: TypedPart): RoleDef[] {
       return [TEXT, role("meta", "Dates", marked("meta")), role("title", "Titles", marked("title")), role("body", "Texts", marked("body"))];
     case "story":
       return [TEXT, role("title", "Titles", marked("title")), role("body", "Texts", marked("body"))];
+    case "spots":
+      // A spot's card (D964): its title (or the product's name), its words and the product's price.
+      return [TEXT, role("title", "Titles", marked("title")), role("body", "Texts", marked("body"))];
     case "cards":
       return [TEXT, role("meta", "Small lines", marked("meta")), role("title", "Titles", marked("title")), role("body", "Texts", marked("body"))];
     case "appPreview":
@@ -378,8 +381,9 @@ export function textRoles(part: TypedPart): RoleDef[] {
       return [{ ...TEXT, selector: "& [data-ticker]", align: false }];
     case "separator":
     case "video":
-    // An animation (D538) is its picture alone.
+    // An animation (D538) is its picture alone; a spin (D964) its photos.
     case "animation":
+    case "spin":
     case "html":
     // A Columns component (D294): its columns carry the text's look, as a row's do.
     case "columns":
@@ -474,6 +478,8 @@ export const TEXT_FIELDS: Record<string, Record<string, TextRole>> = {
   story: { "*.title": "title", "*.text": "body" },
   // A ticker band's lines and the mark between them (D963).
   ticker: { "*.text": "text", mark: "text" },
+  // A shoppable picture's cards (D964): a note's title and words, or a product's name and price.
+  spots: { "*.title": "title", "*.text": "body", "the products' names and prices": "title" },
 };
 
 /**
@@ -487,6 +493,8 @@ export const UNDRAWN_TEXTS: Record<string, readonly string[]> = {
   contentGrid: ["*.alt"],
   cards: ["*.alt"],
   story: ["*.alt"],
+  spots: ["alt"],
+  spin: ["alt"],
   appPreview: ["alt"],
   video: ["title"],
   html: ["title"],

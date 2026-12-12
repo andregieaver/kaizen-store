@@ -77,6 +77,8 @@ export type Store = {
   businessPopup: boolean;
   /** On phones, open the slide-out cart once something is added to it (D64). */
   openCartOnAdd: boolean;
+  /** The product's picture flies into the header's bag once added (D964, `fly-to-cart.ts`). */
+  flyToCart: boolean;
   /**
    * Prices with or without decimals, the store's own choice (D429); a market may differ, so shoppers' amounts are written with the market's
    * `priceStyle`, never with this. The settings page edits it.
@@ -277,7 +279,7 @@ async function readStore(slug: string): Promise<Store | null> {
       s.id, s.slug, s.name, s.status, s.closed_at, s.is_template, s.starter, s.sandbox, s.house, s.workspace, s.setup_completed_at,
       (s.house and coalesce((select p.site_from_store from commerce.platform_settings p), false)) as on_site,
       s.legal_name, s.organisation_number, s.contact_email, s.postal_address, s.country, s.seo, s.navigation, s.header_menu_id, s.footer_menu_id, s.front_page_id, s.products_page_id, s.tracking, s.custom_code, s.custom_css, s.theme,
-      s.terms_at_checkout, s.customer_accounts, s.checkout_phone, s.checkout_name, s.audience, s.business_popup, s.open_cart_on_add, s.visit_counting, s.heatmaps, s.recordings, s.recording_share, s.recording_mask, s.company_recognition, s.private_mode, s.shopping_agents, s.private_password is not null as private_password, s.modules, s.features, s.time_zone, s.booking_reminder_hours,
+      s.terms_at_checkout, s.customer_accounts, s.checkout_phone, s.checkout_name, s.audience, s.business_popup, s.open_cart_on_add, s.fly_to_cart, s.visit_counting, s.heatmaps, s.recordings, s.recording_share, s.recording_mask, s.company_recognition, s.private_mode, s.shopping_agents, s.private_password is not null as private_password, s.modules, s.features, s.time_zone, s.booking_reminder_hours,
       s.organisation_id, commerce.store_extension_facts(s.id) as extension_facts,
       s.price_decimals, s.price_words, s.quantity_picker,
       s.locales, s.rates_auto, s.rates_updated_at, s.language_rule, s.currency_follows_language, s.language_currencies, s.front_door,
@@ -355,6 +357,7 @@ async function readStore(slug: string): Promise<Store | null> {
     chosenAudience: parseStoreAudience(row.audience),
     businessPopup: Boolean(row.business_popup) && effectiveAudience(row.audience, normaliseFeatures(((row.features ?? []) as unknown[]).map(String))) === "both",
     openCartOnAdd: Boolean(row.open_cart_on_add),
+    flyToCart: row.fly_to_cart !== false,
     priceDecimals: isPriceDecimals(row.price_decimals) ? row.price_decimals : "always",
     priceWords: parseWordsByLocale(row.price_words),
     quantityPicker: isQuantityPicker(row.quantity_picker) ? row.quantity_picker : "buttons",

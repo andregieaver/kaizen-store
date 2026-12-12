@@ -890,6 +890,13 @@ async function otherRhythm(tx: Tx, cartId: string, sellingPlanId: string): Promi
   return rows.some((r) => !r.chosen && !sameRhythm(terms(r), terms(chosen)));
 }
 
+/** Whether an added product flies into the header's bag (D964): the store's choice. */
+export async function setFlyToCart({ account, store }: Membership, enabled: boolean): Promise<void> {
+  await db().execute(sql`update commerce.stores set fly_to_cart = ${enabled} where id = ${store.id}::uuid`);
+  await audit(account.id, store.id, "store.fly_to_cart", { enabled });
+  refreshTag(storeTag(store.slug));
+}
+
 /** Whether phones open the slide-out cart once something is added (D64): the store's choice. */
 export async function setOpenCartOnAdd({ account, store }: Membership, enabled: boolean): Promise<void> {
   await db().execute(sql`update commerce.stores set open_cart_on_add = ${enabled} where id = ${store.id}::uuid`);

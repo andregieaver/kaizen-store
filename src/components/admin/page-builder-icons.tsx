@@ -96,6 +96,12 @@ export function BlockIcon({ type }: { type: BlockType }) {
     case "story":
       // A picture beside lines of words, the way a story reads.
       return <StrokeIcon d={["M13 5h8v14h-8z", "M3 6h6", "M3 10h6", "M3 14h6", "M3 18h4"]} />;
+    case "spots":
+      // A picture with a spot on it, and the card it opens.
+      return <StrokeIcon d={["M3 5h18v14H3z", "M3 15l5-4 4 3 3-2 6 5", "M14 6h5v4h-5z"]} />;
+    case "spin":
+      // A thing with an arrow turning round it.
+      return <StrokeIcon d={["M9 8h6v8H9z", "M4 13a8 4 0 0 0 16 0", "M17.5 15.5 20 13l1 3.2"]} />;
     case "ticker":
       // Words in a band, moving along.
       return <StrokeIcon d={["M2 7h20", "M2 17h20", "M5 12h4", "M12 12h4", "M19 12h3", "M17 9.5 19.5 12 17 14.5"]} />;

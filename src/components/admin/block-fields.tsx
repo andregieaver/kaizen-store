@@ -1,7 +1,7 @@
 "use client";
 
 import { MarkupInput, RichTextEditor } from "./lazy/editors";
-import { AppPreviewFields } from "./lazy/block-editors";
+import { AppPreviewFields, SpinFields, SpotsFields } from "./lazy/block-editors";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -223,6 +223,7 @@ import {
 
 import type { BlocksMessages } from "@/lib/admin-messages/blocks.en";
 import type { BuilderForms } from "@/lib/form-records";
+import type { AdventActions } from "./page-context";
 import { fillWords } from "@/lib/admin-fill";
 
 import { ADMIN_LANG_FACTS } from "@/lib/admin-lang";
@@ -251,6 +252,8 @@ export type BlockEditorContext = {
   startVideo: StartVideo | null;
   /** Opens a component's own settings (an FAQ's answer's, D208); absent where it cannot be edited (a saved part). */
   editPart?: (blockId: string) => void;
+  /** The store's products, for a shoppable picture's spots (D964): absent where the site sells nothing. */
+  products?: AdventActions["choices"];
 };
 
 export type BlockEditorProps<T extends PageBlock> = {
@@ -302,6 +305,8 @@ export const BLOCK_EDITORS: Editors = {
   stats: { title: "Animated stats", General: StatsFields },
   ticker: { title: "Ticker band", General: TickerFields },
   story: { title: "Scroll story", General: StoryFields },
+  spin: { title: "Spin the product", General: SpinFields },
+  spots: { title: "Shoppable picture", General: SpotsFields },
   accordion: {
     title: "Accordion",
     font: { label: "Font", fallback: "The site's body font" },

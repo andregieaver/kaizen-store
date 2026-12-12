@@ -11,6 +11,7 @@ import { addToCart, type AddToCartState } from "@/app/s/[store]/[market]/(shop)/
 import { AffiliateField } from "./affiliate-field";
 import { RecommendField } from "./recommend-field";
 import { useOpenCartAfterAdd } from "./cart-drawer";
+import { useFlyAfterAdd } from "./fly-after-add";
 import { setCart } from "./shopper-own";
 import { useChosenPlan } from "./purchase-options";
 import { trackedItem, useShopTrack } from "./shop-track";
@@ -85,6 +86,8 @@ export function AddToCart({
   const [state, action, pending] = useActionState(addAndCount, initial);
   const keepFocus = useKeepFocus(pending);
   useOpenCartAfterAdd(openCart, cartHref, state);
+  const form = useRef<HTMLFormElement>(null);
+  useFlyAfterAdd(state, form, openCart);
   const plan = useChosenPlan();
   const track = useShopTrack();
   // What the press agrees to (D915): the variant's own, and the chosen option's renewals for it.
@@ -115,6 +118,7 @@ export function AddToCart({
 
   return (
     <form
+      ref={form}
       action={action}
       onSubmit={(event) => {
         keepFocus(event);

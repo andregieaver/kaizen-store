@@ -48,6 +48,8 @@ export const builderNb: BuilderMessages = {
     stats: "Animerte tall",
     ticker: "Rullende tekst",
     story: "Rullehistorie",
+    spin: "Snu produktet",
+    spots: "Handlebart bilde",
   },
   blockThis: {
     richText: "denne teksten",
@@ -94,6 +96,8 @@ export const builderNb: BuilderMessages = {
     stats: "disse tallene",
     ticker: "denne rullende teksten",
     story: "denne rullehistorien",
+    spin: "denne snurren",
+    spots: "dette handlebare bildet",
   },
   productParts: {
     back: "Tilbakelenke",
@@ -406,6 +410,8 @@ export const builderNb: BuilderMessages = {
     stats: "Animerte tall: legg til et tall.",
     ticker: "Rullende tekst: skriv linjene.",
     story: "En rullehistorie: skriv stegene og gi dem bilder.",
+    spin: "Snu produktet: last opp bilder tatt rundt det.",
+    spots: "Et handlebart bilde: last opp et bilde og sett punkter på det.",
     instagram: "Ingen Instagram-konto er koblet til ennå: koble den til under Integrasjoner, Instagram. Feeden viser da innleggene dine her.",
   },
   emptyHow: "Dobbeltklikk eller bruk skiftenøkkelen.",

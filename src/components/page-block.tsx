@@ -116,6 +116,11 @@ export function PageBlockView({
       return <MovingPart kind="ticker" block={block} />;
     case "story":
       return <MovingPart kind="story" block={block} />;
+    case "spin":
+      return <MovingPart kind="spin" block={block} />;
+    case "spots":
+      // A product spot's card is read where the page is shown (`SpotsSection`, D964); here only the notes show.
+      return <MovingPart kind="spots" block={block} />;
     case "search":
       // The store's search is looked up where it is shown (`SearchSection`, D112); the editor shows a stand-in.
       return null;

@@ -305,6 +305,18 @@ export function mapBlockTexts(b: PageBlock, visit: Visit): PageBlock {
       };
     case "ticker":
       return { ...b, items: b.items.map((item, n) => ({ ...item, text: str(`${item.id}.text`, item.text, 120, `Ticker line ${n + 1}`) })) };
+    case "spin":
+      return { ...b, alt: str("alt", b.alt, 300, "Spin's description") };
+    case "spots":
+      return {
+        ...b,
+        image: b.image ? { ...b.image, alt: str("alt", b.image.alt, 300, "Shoppable picture's description") } : b.image,
+        spots: b.spots.map((spot, n) => ({
+          ...spot,
+          title: str(`${spot.id}.title`, spot.title, 80, `Spot ${n + 1}: title`),
+          text: str(`${spot.id}.text`, spot.text, 300, `Spot ${n + 1}: words`),
+        })),
+      };
     // Hashtags are the owner's keys to their posts, never translated (D560).
     case "instagram":
       return b;

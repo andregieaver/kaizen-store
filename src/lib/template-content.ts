@@ -75,6 +75,8 @@ export const BLOCK_WORDS: Record<BlockType, string> = {
   stats: "stats",
   ticker: "ticker band",
   story: "scroll story",
+  spin: "spin",
+  spots: "shoppable picture",
 };
 
 /** The blocks a saved part holds, in reading order. */

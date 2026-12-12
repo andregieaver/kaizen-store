@@ -57,6 +57,8 @@ export const designEn = {
     cartHint: "On phones, the cart slides out over the page. Larger screens show it as a page.",
     openCart: "Open the cart when something is added",
     openCartHint: "On phones, the cart slides out as soon as a shopper adds a product, instead of a short message under the button.",
+    flyToCart: "Fly the product into the bag",
+    flyToCartHint: "When a shopper adds a product, its picture flies into the bag at the top. Shoppers who ask for less motion never see it.",
   },
   library: {
     title: "Theme library",

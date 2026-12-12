@@ -75,6 +75,8 @@ export const BLOCK_NAMES_EN = {
   stats: "Animated stats",
   ticker: "Ticker band",
   story: "Scroll story",
+  spin: "Spin the product",
+  spots: "Shoppable picture",
 };
 
 /** Both, as `differenceLine()` reads them. */

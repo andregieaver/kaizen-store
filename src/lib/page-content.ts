@@ -2136,6 +2136,55 @@ export type StoryBlock = PartBase & {
   side?: "left";
 };
 
+/**
+ * A photo a spin turns through (D964): uploaded and shrunk in the browser as any picture. `small` and `medium`: the library's 480 and
+ * 800 px copies, set when the page is read for the site (`withSmallCopies()`), never saved.
+ */
+export type SpinFrame = { url: string; width: number; height: number; small?: string; medium?: string };
+/** The fewest photos a spin needs and the most it holds (D964): a turn in 5° steps. */
+export const SPIN_FRAMES_MIN = 2;
+export const SPIN_FRAMES_MAX = 72;
+
+/**
+ * Spin the product (D964, `spin-view.tsx`): photos of one thing taken from all around, in turning order, that the visitor turns through
+ * by dragging across the picture (or with the arrow keys). Drawn at the first photo's shape, no wider than `maxWidth`.
+ */
+export type SpinBlock = PartBase & {
+  id: string;
+  type: "spin";
+  frames: SpinFrame[];
+  /** What it shows, for screen readers ("A blue mug, from every side"). */
+  alt: string;
+  /** Turns the other way as the visitor drags to the right (photos taken turning the other way). */
+  reverse?: true;
+  /** The "Drag to turn" hint over the photo until the visitor first turns it; shown unless off. */
+  hint?: false;
+};
+
+/**
+ * A spot on a shoppable picture (D964): where it sits, in percent of the picture from its left and top, and what it opens: a product of
+ * the store (`productId`: its name, price and picture, read where the page is shown, never written here) or the owner's note, a title
+ * and words with a link if any.
+ */
+export type Spot = { id: string; x: number; y: number; productId: string | null; title: string; text: string; href?: string };
+export const SPOTS_MAX = 8;
+export const SPOT_TITLE_MAX = 80;
+export const SPOT_TEXT_MAX = 300;
+
+/**
+ * A shoppable picture (D964, `spots-view.tsx`): a picture with spots on it, each opening a card at its place: a product with its price
+ * and a link to it, or a note. Drawn by the server with no script: each card is a popover its spot opens.
+ */
+export type SpotsBlock = PartBase & {
+  id: string;
+  type: "spots";
+  image: BlockPicture | null;
+  spots: Spot[];
+};
+
+/** Whether a spin has photos enough to turn (D964). */
+export const spinTurns = (block: Pick<SpinBlock, "frames">): boolean => block.frames.length >= SPIN_FRAMES_MIN;
+
 export type NewsletterBlock = PartBase & {
     id: string;
     type: "newsletter";
@@ -2230,6 +2279,8 @@ export type PageBlock =
   | StatsBlock
   | TickerBlock
   | StoryBlock
+  | SpinBlock
+  | SpotsBlock
   | ColumnsBlock;
 export type BlockType = PageBlock["type"];
 
@@ -2493,6 +2544,10 @@ export function blockOwnContent(block: PageBlock): boolean {
       return block.items.some((item) => item.text.trim());
     case "story":
       return block.steps.some((step) => Boolean(step.title.trim() || step.text.trim() || step.picture));
+    case "spin":
+      return block.frames.length > 0;
+    case "spots":
+      return block.image !== null;
     case "testimonials":
       // Google's reviews are known only when the page is shown.
       return block.source === "google" || block.items.some(testimonialShows);
@@ -2601,6 +2656,10 @@ export function blockText(block: PageBlock): string {
       return block.items.map((item) => item.text.trim()).filter(Boolean).join(". ");
     case "story":
       return block.steps.map((step) => `${step.title} ${step.text}`.trim()).filter(Boolean).join(" ");
+    case "spin":
+      return block.alt.trim();
+    case "spots":
+      return [block.image?.alt ?? "", ...block.spots.map((spot) => `${spot.title} ${spot.text}`)].map((t) => t.trim()).filter(Boolean).join(" ");
   }
 }
 
@@ -4187,6 +4246,49 @@ const storyBlock = z.object({
   ...partBase,
 });
 
+const spinBlock = z.object({
+  id: itemId,
+  type: z.literal("spin"),
+  frames: z
+    .array(
+      z.object({
+        url: z.url({ protocol: /^https?$/, error: "A spin's photo has an invalid address." }).max(1000),
+        width: z.number().int().min(1).max(10_000),
+        height: z.number().int().min(1).max(10_000),
+      }),
+    )
+    .max(SPIN_FRAMES_MAX, `A spin holds at most ${SPIN_FRAMES_MAX} photos.`),
+  alt: z.string().trim().max(ALT_MAX, `Keep a spin's description under ${ALT_MAX} characters.`).default(""),
+  reverse: z.literal(true).optional(),
+  hint: z.literal(false).optional(),
+  ...partBase,
+});
+
+const spotsBlock = z.object({
+  id: itemId,
+  type: z.literal("spots"),
+  image: blockPicture.default(null),
+  spots: z
+    .array(
+      z.object({
+        id: itemId,
+        x: z.number().min(0).max(100),
+        y: z.number().min(0).max(100),
+        productId: z.uuid("Choose a product for the spot, or none.").nullable().default(null),
+        title: z.string().trim().max(SPOT_TITLE_MAX, `Keep a spot's title under ${SPOT_TITLE_MAX} characters.`).default(""),
+        text: z.string().trim().max(SPOT_TEXT_MAX, `Keep a spot's words under ${SPOT_TEXT_MAX} characters.`).default(""),
+        href: z
+          .string()
+          .trim()
+          .max(1000)
+          .refine((href) => href === "" || isLinkAddress(href), "A spot's link must be https://…, a page like /about, an anchor like #contact, mailto: or tel:.")
+          .optional(),
+      }),
+    )
+    .max(SPOTS_MAX, `A shoppable picture has at most ${SPOTS_MAX} spots.`),
+  ...partBase,
+});
+
 const newsletterBlock = z.object({
   id: itemId,
   type: z.literal("newsletter"),
@@ -4251,6 +4353,8 @@ const BLOCK_KINDS = [
   statsBlock,
   tickerBlock,
   storyBlock,
+  spinBlock,
+  spotsBlock,
 ] as const;
 
 /**

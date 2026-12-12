@@ -58,6 +58,7 @@ async function createStore(slug: string): Promise<Store> {
     chosenAudience: "consumers",
     businessPopup: false,
     openCartOnAdd: false,
+    flyToCart: true,
     priceDecimals: "always",
     priceWords: {},
     quantityPicker: "buttons",
