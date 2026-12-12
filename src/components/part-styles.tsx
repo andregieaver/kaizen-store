@@ -1,4 +1,6 @@
 import { DEFAULT_BREAKPOINTS, type Breakpoints } from "@/lib/breakpoints";
+import { hasScrollPath } from "@/lib/motion-path";
+import { PATH_CSS } from "@/lib/motion-path-css";
 import type { PageBlock, PageRow } from "@/lib/page-content";
 import { breakpointClassCss, partCss } from "@/lib/part-css";
 import { breakpointsFor } from "@/server/breakpoints";
@@ -58,5 +60,15 @@ export async function PreviewBreakpoints({ owner }: { owner: string | null }) {
  * (`StoreThemeStyles`), and an admin preview draws `PreviewBreakpoints`.
  */
 export function PartStyles({ owner, ...drawn }: Drawn & { owner: string | null }) {
-  return owner ? <StoreSheet owner={owner} {...drawn} /> : <Sheet {...drawn} breakpoints={DEFAULT_BREAKPOINTS} />;
+  return (
+    <>
+      {owner ? <StoreSheet owner={owner} {...drawn} /> : <Sheet {...drawn} breakpoints={DEFAULT_BREAKPOINTS} />}
+      {hasScrollPath(drawn.rows, drawn.blocks) && (
+        <style href="kz-path" precedence="parts">
+          {PATH_CSS}
+        </style>
+      )}
+    </>
+  );
 }
+

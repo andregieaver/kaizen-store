@@ -12,6 +12,7 @@ import {
   type ScrollWaypoint,
 } from "./motion";
 import { lean, tidy } from "./motion-edit";
+import { withParts, type PageBlock, type PageRow } from "./page-content";
 
 /**
  * Scroll paths in the builder (D961, `docs/scroll-paths.md`): the ways in and out a person picks with one press, and the edits of a
@@ -91,4 +92,10 @@ export function patchPath(motion: PartMotion | undefined, patch: Partial<ScrollP
 export function presetOf<Id extends string>(presets: Record<Id, ScrollPose>, pose: ScrollPose | undefined): Id | null {
   const same = (a: ScrollPose | undefined, b: ScrollPose | undefined) => JSON.stringify(leanPose(a) ?? {}) === JSON.stringify(leanPose(b) ?? {});
   return (Object.keys(presets) as Id[]).find((id) => same(presets[id], pose)) ?? null;
+}
+
+/** Whether a part of these rows or blocks moves along a scroll path: then the page carries the path's rules (`PATH_CSS`), once. */
+export function hasScrollPath(rows: PageRow[] = [], blocks: PageBlock[] = []): boolean {
+  const parts = [...rows, ...rows.flatMap((row) => row.columns.flatMap((column) => [column, ...withParts(column.blocks)])), ...withParts(blocks)];
+  return parts.some((part) => part.motion?.scroll?.effect === "path");
 }

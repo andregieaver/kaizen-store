@@ -73,6 +73,8 @@ export function useCanvasMotion(ref: RefObject<HTMLElement | null>, on: boolean,
     void import("@/lib/canvas-window").then(({ followWindows }) => {
       if (!gone) stop = followWindows(canvas);
     });
+    // A scroll path's rules (D961) ride with the pages that have one, not in the stylesheet: the canvas fetches them with its preview.
+    void import("@/lib/motion-path-css").then(({ drawPathSheet }) => drawPathSheet(canvas.ownerDocument));
     return () => {
       gone = true;
       stop?.();

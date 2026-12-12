@@ -679,8 +679,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `motion.hints` by its list and name, `enter.blur-up`) are handed in no English, the library's own showing; `src/lib/motion-terms.test.ts`
   holds Norwegian to a word for each. A scroll path (D961, `docs/scroll-paths.md`, `effect: "path"`) moves, scales, fades, turns and blurs a part
   between two waypoints (`SCROLL_WAYPOINTS`, CSS scroll timeline ranges) and runs back as the page scrolls up, with an optional way
-  out in the fourth animation slot; it decides how the part comes in, so `partFx()` draws no entrance beside it. Where CSS has no
-  scroll timelines the runtime sets the waypoints as shares of the part's pass (`motion-waypoint-share.ts`); `scroll-path.test.ts`.
+  out in a fourth animation slot (its CSS, `PATH_CSS`, rides only with pages that have a path); it decides how the part comes in,
+  so `partFx()` draws no entrance beside it. Where CSS has no scroll timelines the runtime sets the waypoints as shares of the
+  part's pass (`motion-waypoint-share.ts`); `scroll-path.test.ts`.
 
 ## Kaizen's plans on its own pages (D142, `src/lib/plan-offer.ts` pure, `src/server/public-plans.ts`, `PlansView`/`PlansSection`, block `plans`)
 

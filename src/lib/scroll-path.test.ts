@@ -6,18 +6,20 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PATH, SCROLL_WAYPOINTS, WAYPOINT_IDS, type PartMotion } from "./motion";
 import { motionNeeds, partFx } from "./motion-attrs";
 import { setScrollEffect } from "./motion-edit";
-import { PATH_PRESETS_IN, PATH_PRESETS_OUT, leanPose, patchPath, pathOf, presetOf, waypointsAfter } from "./motion-path";
+import { PATH_PRESETS_IN, PATH_PRESETS_OUT, hasScrollPath, leanPose, patchPath, pathOf, presetOf, waypointsAfter } from "./motion-path";
+import { PATH_CSS, drawPathSheet } from "./motion-path-css";
 import { partMotionSchema } from "./motion-schema";
 import { waypointShare } from "./motion-waypoint-share";
 import type { PageRow } from "./page-content";
 
 /**
  * Scroll paths (D961): a part moved, faded, scaled, turned and blurred between two waypoints by the scroll, and back on the way up;
- * with a way out between two more. Drawn by CSS scroll timelines (`fx-s-path-in`, `fx-s-path-out` in motion.css), by the runtime's
- * shares where CSS has none.
+ * with a way out between two more. Drawn by CSS scroll timelines (`fx-s-path-in`, `fx-s-path-out` in `PATH_CSS`, which rides with the
+ * pages that have a path), by the runtime's shares where CSS has none.
  */
 
-const css = readFileSync(join(process.cwd(), "src/app/motion.css"), "utf8");
+const css = PATH_CSS;
+const stylesheet = readFileSync(join(process.cwd(), "src/app/motion.css"), "utf8");
 const path = (scroll: NonNullable<PartMotion["scroll"]>["path"], extra: PartMotion = {}): PartMotion => ({
   ...extra,
   scroll: { effect: "path", path: scroll },
@@ -79,28 +81,75 @@ describe("a scroll path on the page", () => {
 
 describe("the stylesheet", () => {
   it("draws a path in from its pose and out to the way out's, every channel reset so a path never takes a parent's numbers", () => {
-    expect(css).toMatch(/\[data-fx-scroll="path"\] \{[^}]*--fx-sn: fx-s-path-in;/);
-    expect(css).toMatch(/\[data-fx-scroll="path"\]\[data-fx-out\] \{\s*--fx-so: fx-s-path-out;/);
+    expect(css).toMatch(/\[data-fx-scroll="path"\]\[data-fx-scroll\]\{[^}]*--fx-sn:fx-s-path-in;/);
+    expect(css).toMatch(/\[data-fx-scroll="path"\]\[data-fx-out\]\{--fx-so:fx-s-path-out\}/);
     for (const channel of ["x", "y", "s", "o", "r", "f"]) {
       expect(css).toContain(`--fx-t${channel}:`);
       expect(css).toContain(`--fx-u${channel}:`);
     }
-    expect(css).toMatch(/@keyframes fx-s-path-in \{\s*from \{[^}]*translate: var\(--fx-tx\) var\(--fx-ty\);/);
-    expect(css).toMatch(/@keyframes fx-s-path-out \{\s*to \{[^}]*filter: var\(--fx-uf\);/);
+    expect(css).toMatch(/@keyframes fx-s-path-in\{from\{[^}]*translate:var\(--fx-tx\) var\(--fx-ty\);/);
+    expect(css).toMatch(/@keyframes fx-s-path-out\{to\{[^}]*filter:var\(--fx-uf\)\}/);
   });
 
-  it("gives every part four animation slots, the way out after the way in and holding only forwards", () => {
-    expect(css).toContain("animation-name: var(--fx-en), var(--fx-sn-on), var(--fx-so-on), var(--fx-fn);");
-    expect(css).toContain("animation-fill-mode: backwards, both, forwards, both;");
-    expect(css).toContain("animation-timeline: auto, var(--fx-tl), var(--fx-tl), auto;");
-    expect(css).toContain("animation-play-state: running, paused, paused, running;");
-    for (const list of css.matchAll(
-      /^\s*animation-(?:name|duration|timing-function|delay|fill-mode|iteration-count|direction|play-state|timeline|range):([^;]*);/gm,
-    )) {
-      let top = list[1];
-      while (/\([^()]*\)/.test(top)) top = top.replace(/\([^()]*\)/g, "_");
-      expect(top.split(",").length, list[0]).toBe(4);
+  it("gives a path's part four animation slots, the way out after the way in and holding only forwards; every other part keeps three", () => {
+    expect(css).toContain("animation-name:var(--fx-en),var(--fx-sn-on),var(--fx-so-on),var(--fx-fn);");
+    expect(css).toContain("animation-fill-mode:backwards,both,forwards,both;");
+    expect(css).toContain("animation-timeline:auto,var(--fx-tl),var(--fx-tl),auto;");
+    expect(css).toContain("animation-play-state:running,paused,paused,running;");
+    const lists = (text: string) =>
+      [...text.matchAll(/(?<![(\w-])animation-(?:name|duration|timing-function|delay|fill-mode|iteration-count|direction|play-state|timeline|range):([^;}]*)/g)].map(
+        (list) => {
+          let top = list[1];
+          while (/\([^()]*\)/.test(top)) top = top.replace(/\([^()]*\)/g, "_");
+          return top.split(",").length;
+        },
+      );
+    expect(lists(css).length).toBeGreaterThan(10);
+    expect(new Set(lists(css))).toEqual(new Set([4]));
+    expect(new Set(lists(stylesheet.replace(/\/\*[\s\S]*?\*\//g, "")))).toEqual(new Set([3]));
+    // Not in the stylesheet every page loads: its budget (`e2e/performance.spec.ts`) pays for paths only where a page has one.
+    expect(stylesheet).not.toMatch(/fx-s-path|--fx-so/);
+  });
+
+  it("weighs more than motion.css's rules for every part, whichever sheet comes first, and moves only where motion is welcome", () => {
+    for (const rule of css.matchAll(/(?:^|[{}\n])([^{}@\n][^{}]*)\{/g)) {
+      if (/^(?:from|to)$/.test(rule[1])) continue;
+      expect(rule[1], rule[1]).toMatch(/^\[data-fx-scroll="path"\]\[data-fx-(?:scroll|out)\]/);
     }
+    expect(css.startsWith("@layer components{@media (prefers-reduced-motion:no-preference){")).toBe(true);
+    expect(css.endsWith("}}")).toBe(true);
+  });
+
+  it("rides with a page only where a part on it has a path, however deep the part", () => {
+    const row = (motion?: PartMotion, inner?: PartMotion): PageRow => ({
+      id: "r",
+      type: "row",
+      layout: "1",
+      motion,
+      columns: [{ id: "c", blocks: [{ id: "b", type: "columns", layout: "1", columns: [{ id: "n", blocks: [{ id: "h", type: "heading", text: "Hi", motion: inner }] }] } as never] }],
+    });
+    expect(hasScrollPath([row()])).toBe(false);
+    expect(hasScrollPath([row({ scroll: { effect: "parallax" } })])).toBe(false);
+    expect(hasScrollPath([row(path(DEFAULT_PATH))])).toBe(true);
+    expect(hasScrollPath([row(undefined, path(DEFAULT_PATH))])).toBe(true);
+    expect(hasScrollPath([], [{ id: "g", type: "heading", text: "Hi", motion: path(DEFAULT_PATH) } as never])).toBe(true);
+  });
+
+  it("is drawn once in a document the canvas draws it into", () => {
+    const appended: { attrs: Record<string, string>; textContent: string }[] = [];
+    const doc = {
+      querySelector: () => (appended.length ? appended[0] : null),
+      createElement: () => {
+        const el = { attrs: {} as Record<string, string>, textContent: "", setAttribute: (k: string, v: string) => (el.attrs[k] = v) };
+        return el;
+      },
+      head: { append: (el: (typeof appended)[number]) => appended.push(el) },
+    } as unknown as Document;
+    drawPathSheet(doc);
+    drawPathSheet(doc);
+    expect(appended).toHaveLength(1);
+    expect(appended[0].textContent).toBe(PATH_CSS);
+    expect(appended[0].attrs).toHaveProperty("data-kz-path");
   });
 
   it("knows every waypoint's range", () => {

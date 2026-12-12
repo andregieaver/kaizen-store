@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { MARBLE_CSS } from "./marble-css";
+import { PATH_CSS } from "./motion-path-css";
 import { BACKGROUND_IDS, ENTER_IDS, GRADIENT_FLOWS, GRADIENT_STYLES, HOVER_IDS, SCROLL_IDS } from "./motion";
 
 /**
@@ -22,7 +23,8 @@ describe("motion.css", () => {
 
   it.each(ENTER_IDS)("draws the entrance %s", (id) => expect(css).toMatch(selectorFor("enter", id)));
   it.each(HOVER_IDS)("draws the hover effect %s", (id) => expect(css).toMatch(selectorFor("hover", id)));
-  it.each(SCROLL_IDS)("draws the scroll effect %s", (id) => expect(css).toMatch(selectorFor("scroll", id)));
+  // A scroll path's rules ride with the pages that have one (`PATH_CSS`), as the marbled gradient's do.
+  it.each(SCROLL_IDS)("draws the scroll effect %s", (id) => expect(id === "path" ? PATH_CSS : css).toMatch(selectorFor("scroll", id)));
   it.each(BACKGROUND_IDS)("draws the background effect %s", (id) => {
     const scrolls = ["parallax", "zoom-scroll", "blur-scroll", "fade-scroll"].includes(id);
     expect(css).toMatch(selectorFor(scrolls ? "scroll" : "bgm", scrolls ? `bg-${id}` : id));

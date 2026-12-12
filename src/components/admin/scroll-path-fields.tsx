@@ -14,6 +14,7 @@ import {
   type ScrollWaypoint,
 } from "@/lib/motion";
 import { PATH_PRESETS_IN, PATH_PRESETS_OUT, patchPath, pathOf, presetOf, waypointsAfter } from "@/lib/motion-path";
+import { PATH_CSS } from "@/lib/motion-path-css";
 
 import { useAdminText } from "./admin-text";
 import { Check, Choices } from "./block-fields";
@@ -50,6 +51,10 @@ export function ScrollPathFields({
   const change = (patch: Parameters<typeof patchPath>[1]) => onChange(patchPath(motion, patch));
   return (
     <div className="flex flex-col gap-4 rounded-md border border-line p-4" data-scroll-path="">
+      {/* The path's rules for the Motion tab's preview: not in the stylesheet every page loads (`PATH_CSS`). */}
+      <style href="kz-path" precedence="parts">
+        {PATH_CSS}
+      </style>
       <Choices<PresetIn | "own">
         legend={w.comesIn}
         options={[
