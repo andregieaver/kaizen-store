@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, lazy, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { SPEED_MS, partFx, type FxProps } from "@/lib/motion-attrs";
 import { initMotion } from "@/lib/motion-runtime";
@@ -12,7 +12,9 @@ import {
   MOTION_EASES,
   MOTION_INTENSITIES,
   MOTION_SPEEDS,
+  MORE_SCROLL,
   MOTION_STARTS,
+  SCROLL_WITHOUT_INTENSITY,
   STAGGER_MAX,
   type EnterEffect,
   type MotionTarget,
@@ -35,6 +37,7 @@ import {
   setHoverEffect,
   setHoverIntensity,
   setHoverTime,
+  setHold,
   setScrollEffect,
   setScrollIntensity,
   staggerKind,
@@ -42,38 +45,34 @@ import {
   type MotionPart,
   type StaggerKind,
 } from "@/lib/motion-edit";
+import { MOTION_HINTS, type MotionHintKey } from "@/lib/motion-hints";
 import { fillWords } from "@/lib/admin-fill";
 
 import { useAdminText } from "./admin-text";
 import { Check, Choices } from "./block-fields";
 import { HoverTimingFields } from "./hover-fields";
+import { useReducedMotion } from "./reduced-motion";
 
 /** A scroll path's settings load when one is chosen: the builder's first scripts stay within their budget (D961). */
 const ScrollPathFields = lazy(() => import("./scroll-path-fields").then((m) => ({ default: m.ScrollPathFields })));
+/** The rules of the scroll effects of D962 (`MORE_CSS`), fetched when one is chosen, so the sample shows it as the page will. */
+const MoreSheet = lazy(() =>
+  import("@/lib/motion-more-css").then((m) => ({
+    default: function MoreSheet() {
+      return (
+        <style href="kz-more" precedence="parts">
+          {m.MORE_CSS}
+        </style>
+      );
+    },
+  })),
+);
 
 /**
  * A part's Motion tab (D128): the effects an owner can give a row, column or component, chosen from lists built from
  * the catalogues in `src/lib/motion.ts`, with a preview that plays them. What is stored is only names and small named
  * amounts (`motion-edit.ts` keeps it lean); the drawing is `motion-attrs.ts` and the small runtime.
  */
-
-// ---------------------------------------------------------------------------
-// Reduced motion
-// ---------------------------------------------------------------------------
-
-const QUERY = "(prefers-reduced-motion: reduce)";
-function subscribe(callback: () => void) {
-  if (typeof matchMedia !== "function") return () => {};
-  const query = matchMedia(QUERY);
-  query.addEventListener("change", callback);
-  return () => query.removeEventListener("change", callback);
-}
-const snapshot = () => typeof matchMedia === "function" && matchMedia(QUERY).matches;
-
-/** Whether this device asks for less motion; where it does, nothing is played in the builder either. */
-export function useReducedMotion(): boolean {
-  return useSyncExternalStore(subscribe, snapshot, () => false);
-}
 
 export const REDUCED_NOTE = "Motion is reduced on this device, so effects are not played here.";
 
@@ -83,10 +82,10 @@ function useTerm(): (english: string) => string {
   return (english) => terms[english] ?? english;
 }
 
-/** An effect's hint in the admin's language: `motion.hints` by its list and name (`enter.blur-up`), else the library's English. */
-export function useHint(): (key: string, english: string) => string {
+/** An effect's hint in the admin's language: `motion.hints` by its list and name (`enter.blur-up`), else the library's English (`MOTION_HINTS`). */
+export function useHint(): (key: MotionHintKey) => string {
   const hints = useAdminText("blocks").motion.hints as Record<string, string>;
-  return (key, english) => hints[key] ?? english;
+  return (key) => hints[key] ?? MOTION_HINTS[key];
 }
 
 // ---------------------------------------------------------------------------
@@ -223,7 +222,8 @@ export function MotionFields({
             <ScrollPathFields motion={motion} onChange={onChange} />
           </Suspense>
         ) : (
-          scroll && (
+          scroll &&
+          !SCROLL_WITHOUT_INTENSITY.includes(scroll.effect) && (
             <Setting
               label={w.intensity}
               value={scroll.intensity ?? INTENSITY_DEFAULT}
@@ -231,6 +231,14 @@ export function MotionFields({
               onChange={(intensity) => onChange(setScrollIntensity(motion, intensity))}
             />
           )
+        )}
+        {scroll && (MORE_SCROLL as readonly string[]).includes(scroll.effect) && (
+          <Suspense fallback={null}>
+            <MoreSheet />
+          </Suspense>
+        )}
+        {part.kind === "row" && (
+          <Check label={w.hold} hint={w.holdHint} checked={Boolean(motion?.hold)} onChange={(on) => onChange(setHold(motion, on))} />
         )}
       </Section>
     </div>
@@ -457,7 +465,7 @@ function MotionRange({
 // ---------------------------------------------------------------------------
 
 type Kind = "enter" | "hover" | "scroll" | "background";
-type Groups<Id extends string> = { group: string; effects: { id: Id; label: string; hint: string }[] }[];
+type Groups<Id extends string> = { group: string; effects: { id: Id; label: string }[] }[];
 
 /**
  * The effects to choose from, as cards grouped by what they do: a group of radio buttons (arrow keys move between the
@@ -537,7 +545,7 @@ export function EffectPicker<Id extends string>({
                   key={effect.id}
                   id={effect.id}
                   label={term(effect.label)}
-                  hint={hint(`${kind}.${effect.id}`, effect.hint)}
+                  hint={hint(`${kind}.${effect.id}` as MotionHintKey)}
                   group={group.group}
                   kind={kind}
                   target={target}

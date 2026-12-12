@@ -14,6 +14,7 @@ import {
   MOTION_STARTS,
   SCROLL_EFFECTS,
 } from "@/lib/motion";
+import { MOTION_HINTS } from "@/lib/motion-hints";
 
 /**
  * The motion library's words in the builder (`useTerm`, `useHint` in motion-fields.tsx). English hands none: the library's own English is
@@ -22,11 +23,13 @@ import {
  */
 const LISTS = { enter: ENTER_EFFECTS, hover: HOVER_EFFECTS, scroll: SCROLL_EFFECTS, background: BACKGROUND_EFFECTS, gradient: GRADIENT_STYLES } as Record<
   string,
-  Record<string, { label: string; hint: string; group?: string }>
+  Record<string, { label: string; group?: string }>
 >;
 const SETTINGS = [MOTION_STARTS, MOTION_SPEEDS, MOTION_DISTANCES, MOTION_EASES, MOTION_INTENSITIES] as Record<string, string>[];
 
-const effects = Object.entries(LISTS).flatMap(([list, entries]) => Object.entries(entries).map(([id, entry]) => ({ key: `${list}.${id}`, ...entry })));
+const effects = Object.entries(LISTS).flatMap(([list, entries]) =>
+  Object.entries(entries).map(([id, entry]) => ({ key: `${list}.${id}`, ...entry, hint: (MOTION_HINTS as Record<string, string>)[`${list}.${id}`] })),
+);
 
 describe("the motion library's words", () => {
   it("are handed in English as none: the library's own English is shown", () => {
@@ -45,6 +48,11 @@ describe("the motion library's words", () => {
     expect(effects.filter((e) => !hints[e.key]?.trim()).map((e) => e.key)).toEqual([]);
     const known = new Set(effects.map((e) => e.key));
     expect(Object.keys(hints).filter((key) => !known.has(key))).toEqual([]);
+  });
+
+  it("have an English hint for every effect, beside the catalogue the canvas carries", () => {
+    expect(effects.filter((e) => !e.hint?.trim()).map((e) => e.key)).toEqual([]);
+    expect(Object.keys(MOTION_HINTS).sort()).toEqual(effects.map((e) => e.key).sort());
   });
 
   it("keep hints out of the terms, which are looked up by short English words", () => {

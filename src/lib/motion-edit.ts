@@ -1,5 +1,6 @@
 import {
   DEFAULT_PATH,
+  DRAWN_BLOCKS,
   ENTER_EFFECTS,
   GRADIENT_COLORS_MAX,
   GRADIENT_COLORS_MIN,
@@ -54,7 +55,7 @@ export function drawTarget(part: MotionPart): MotionTarget {
   return part.kind === "block" ? (isTextBlock(part.blockType) ? "text" : "block") : part.kind;
 }
 
-type Groups<Id extends string> = { group: string; effects: { id: Id; label: string; hint: string }[] }[];
+type Groups<Id extends string> = { group: string; effects: { id: Id; label: string }[] }[];
 
 /** The effects of a catalogue a part is offered, grouped, in the catalogue's order. */
 export function offered<Id extends string>(
@@ -66,7 +67,11 @@ export function offered<Id extends string>(
 
 export const enterOffered = (part: MotionPart) => offered<EnterEffect>(ENTER_EFFECTS, part);
 export const hoverOffered = (part: MotionPart) => offered<HoverEffect>(HOVER_EFFECTS, part);
-export const scrollOffered = (part: MotionPart) => offered<ScrollEffect>(SCROLL_EFFECTS, part);
+/** Draw with scroll (D962) is offered only on components with lines to draw (`DRAWN_BLOCKS`). */
+export const scrollOffered = (part: MotionPart) =>
+  offered<ScrollEffect>(SCROLL_EFFECTS, part)
+    .map((group) => ({ ...group, effects: group.effects.filter((e) => e.id !== "draw" || (DRAWN_BLOCKS as readonly string[]).includes(part.blockType ?? "")) }))
+    .filter((group) => group.effects.length > 0);
 
 const flat = <Id extends string>(groups: Groups<Id>): Id[] => groups.flatMap((g) => g.effects.map((e) => e.id));
 export const enterFitsPart = (effect: EnterEffect, part: MotionPart) => flat(enterOffered(part)).includes(effect);
@@ -112,7 +117,8 @@ export function tidy(motion: PartMotion | undefined): PartMotion | undefined {
   if (motion.hover) next.hover = motion.hover;
   if (motion.scroll) next.scroll = motion.scroll;
   if (motion.hoverTime) next.hoverTime = motion.hoverTime;
-  return next.enter || next.hover || next.scroll || next.hoverTime ? next : undefined;
+  if (motion.hold) next.hold = true;
+  return next.enter || next.hover || next.scroll || next.hoverTime || next.hold ? next : undefined;
 }
 
 /** Drops the keys that say nothing (left out, or a zero delay or stagger), so the page stays as small as it can. */
@@ -203,6 +209,11 @@ export function setScrollIntensity(
 ): PartMotion | undefined {
   if (!motion?.scroll) return motion;
   return tidy({ ...motion, scroll: lean({ ...motion.scroll, intensity }) });
+}
+
+/** Holds a row on the screen while the next row slides over it (D962), or lets it go. */
+export function setHold(motion: PartMotion | undefined, on: boolean): PartMotion | undefined {
+  return tidy({ ...motion, hold: on ? true : undefined });
 }
 
 /** The entrance and hover of a motion, without what moves with scrolling (for a preview that plays by itself). */

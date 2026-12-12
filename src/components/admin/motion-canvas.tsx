@@ -6,7 +6,7 @@ import { useEffect, useId, type RefObject } from "react";
 import { POINTER_HOVER, partFx, type FxProps } from "@/lib/motion-attrs";
 import { initMotion } from "@/lib/motion-runtime";
 import type { BackgroundMotion, EnterMotion, MotionTarget, PartMotion } from "@/lib/motion";
-import { useReducedMotion } from "./motion-fields";
+import { useReducedMotion } from "./reduced-motion";
 import { useAdminText } from "./admin-text";
 
 /**
@@ -75,6 +75,8 @@ export function useCanvasMotion(ref: RefObject<HTMLElement | null>, on: boolean,
     });
     // A scroll path's rules (D961) ride with the pages that have one, not in the stylesheet: the canvas fetches them with its preview.
     void import("@/lib/motion-path-css").then(({ drawPathSheet }) => drawPathSheet(canvas.ownerDocument));
+    // So are the scroll effects of D962 (`MORE_CSS`).
+    void import("@/lib/motion-more-css").then(({ drawMoreSheet }) => drawMoreSheet(canvas.ownerDocument));
     return () => {
       gone = true;
       stop?.();

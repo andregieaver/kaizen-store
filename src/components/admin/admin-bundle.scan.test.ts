@@ -117,7 +117,6 @@ const ZOD_ALLOWED: Record<string, string> = {
   "components/admin/menu-hover-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/modal-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/modal-preview.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
-  "components/admin/motion-canvas.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/motion-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/page-builder-fields.tsx": "content-types.ts: a content type's and an entry's schemas, on the page model; page-model work, code review 3.1",
   "components/admin/page-builder-icons.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
@@ -321,6 +320,18 @@ describe("the admin's browser scripts (bloat review step 1.4)", () => {
   it("the page editor opens its dialogs through lazy/builder-dialogs.tsx", () => {
     const found = DIALOG_IMPORTERS.flatMap((file) => directDialogImports(read(join(SRC, file))).map((statement) => `src/${file}: ${statement}`));
     expect(found, "Import the dialog from ./lazy/builder-dialogs: a direct import puts it back in the editor's first scripts (bloat review step 2.30).").toEqual([]);
+  });
+
+  it("the builder draws its Motion tab and the header's look through lazy/builder-fields.tsx (D962)", () => {
+    const FIELDS = /from "\.\/(motion-fields|header-stage-fields)"/;
+    const files = [...DIALOG_IMPORTERS, "components/admin/motion-canvas.tsx"];
+    const found = files.flatMap((file) =>
+      [...read(join(SRC, file)).matchAll(/^import\s[^;]*;/gm)]
+        .map((match) => match[0])
+        .filter((statement) => !statement.startsWith("import type") && FIELDS.test(statement))
+        .map((statement) => `src/${file}: ${statement}`),
+    );
+    expect(found, "Import them from ./lazy/builder-fields: a direct import puts the effects' pickers and hints back in the builder's first scripts.").toEqual([]);
   });
 
   it("would notice: a dialog imported directly, and not a type import", () => {

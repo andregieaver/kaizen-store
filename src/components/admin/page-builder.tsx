@@ -50,9 +50,9 @@ import { PageTypeBadge } from "./templates-parts";
 import { useTemplateUse, type TemplateUse } from "./templates-use";
 import type { ThemeSectionActions } from "./theme-sections-list";
 import { ModalBar } from "./modal-preview";
-import { AnimationFields, MotionFields } from "./motion-fields";
 import { ShopPartIcon } from "./shop-part-icons";
 import { MotionMark, MotionPreviewToggle, canvasBackground, canvasFx, useCanvasMotion } from "./motion-canvas";
+import { rowRoll } from "@/lib/motion-attrs";
 import { menuHoverStyle } from "@/lib/menu-hover";
 import { findPart as findPagePart } from "@/lib/experiment-parts";
 import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, CONTENT_MAX_MAX, CONTENT_MAX_MIN, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
@@ -104,7 +104,7 @@ import { Modal } from "./modal";
 import { InlineMarkupEditor, InlineRichEditor, RichTextEditor, warmEditors } from "./lazy/editors";
 import { DisplayBadge, DisplayFields, DisplayLegend, ScheduleFields, showPatch, type DisplaySetup } from "./display-fields";
 import { displayLocked, factsOffered, type Show } from "@/lib/visibility";
-import { ModalFields, ModalPicker } from "./lazy/builder-fields";
+import { AnimationFields, ModalFields, ModalPicker, MotionFields } from "./lazy/builder-fields";
 import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowWidthChoices, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields , warmBuilderFields } from "./lazy/builder-fields";
 import { ThemeRowWidths, ThemeSections, useStyleName, linkKindOf } from "./page-builder-fields-base";
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
@@ -2789,6 +2789,8 @@ function RowItem({
   const remove = () => actions.onRows((rows) => removeRow(rows, row.id));
   const box = rowBox(row, "canvas");
   const fx = canvasFx(actions.motionPreview, row.motion, "row", { firstRow: first });
+  // A row that scrolls sideways or holds (D962) does so on the canvas with the motion preview on, as on the site.
+  const roll = rowRoll(row, !actions.motionPreview || Boolean(row.modal));
   const frame = rowFrame(row);
   // Resizing (D182): dragging the row's side edges sets how wide its content may be, the edges between its columns how it is shared.
   const { size } = useSizeEdit();
@@ -2821,7 +2823,8 @@ function RowItem({
       tabIndex={0}
       aria-label={`${name}, ${rowLayoutLabel(row, w)}`}
       // Meeting the row above (D262): its band's own -1rem and the list's room between rows taken back.
-      style={{ ...frame.style, ...(meets && { marginTop: `calc(-1rem - ${ROW_GAP})` }), transform: CSS.Translate.toString(transform), transition }}
+      style={{ ...frame.style, ...roll.outer.style, ...(meets && { marginTop: `calc(-1rem - ${ROW_GAP})` }), transform: CSS.Translate.toString(transform), transition }}
+      {...roll.outer.attrs}
       // A full-width row reaches the canvas's edges; its band for pointing is then above and below only.
       className={`${frame.className} ${isDragging ? "z-30 bg-background opacity-80 shadow-xl" : ""}`}
     >
@@ -2858,7 +2861,7 @@ function RowItem({
       <DisplayBadge show={row.visibility?.show} />
       {/* A modal's row stays in the page here (D121): badged, with a preview of the real modal. */}
       {row.modal && <ModalBar row={row} lang={actions.lang} />}
-      <div className={box.className} style={{ ...box.style, ...fx.style }} {...fx.attrs}>
+      <div className={box.className} style={{ ...box.style, ...fx.style }} {...fx.attrs} {...roll.box}>
         {/*
           A background that stays in place while the page scrolls (D184) is pinned to the browser's window on the site. The canvas's page
           is a container (its screen sizes are container queries), which a pinned layer takes as its window, so it would lie at the top of
@@ -2874,7 +2877,7 @@ function RowItem({
           windowed={Boolean(row.backgroundFixed) && actions.motionPreview}
           {...canvasBackground(actions.motionPreview, row.backgroundMotion, first)}
         />
-        <div className={rowInnerClass(row, "canvas")} style={rowInnerStyle(row, "canvas")}>
+        <div className={rowInnerClass(row, "canvas")} style={rowInnerStyle(row, "canvas")} data-row-inner="">
           {resizable && widthLimited && row.width === "full" && (
             <RowWidthHandles inset={24} value={contentMax} label={name} onWidth={setWidth} onReset={resetWidth} />
           )}
@@ -2916,7 +2919,7 @@ function ColumnLinesView({
   const tw = useAdminText("builder").tools;
   const p = useContext(DndPrefix);
   return (
-    <div className={`relative ${grid.className}`} style={grid.style}>
+    <div className={`relative ${grid.className}`} style={grid.style} data-row-grid={nested ? undefined : ""}>
       {lines.map((line, l) => {
         const offset = lines.slice(0, l).reduce((n, earlier) => n + earlier.columns.length, 0);
         const content = (

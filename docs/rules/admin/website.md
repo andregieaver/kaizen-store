@@ -682,6 +682,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   out in a fourth animation slot (its CSS, `PATH_CSS`, rides only with pages that have a path); it decides how the part comes in,
   so `partFx()` draws no entrance beside it. Where CSS has no scroll timelines the runtime sets the waypoints as shares of the
   part's pass (`motion-waypoint-share.ts`); `scroll-path.test.ts`.
+  More scroll effects (D962, `docs/scroll-effects.md`): `read` (text), `unveil`, `draw` (only on `DRAWN_BLOCKS`), `sideways` (rows) and
+  a row's `motion.hold`. Their CSS, `MORE_CSS`, rides only with pages that need it (`hasMoreMotion()`); a row's outer box takes
+  `rowRoll()`'s attributes in both renderers. A `draw` moves `stroke-dashoffset` on icons' strokes, the one paint property an effect may
+  move. An article's reading bar (`READING_CSS`) is on unless its `readingBar` is `false`. The tab and its hints (`motion-hints.ts`)
+  load where drawn (`lazy/builder-fields.tsx`).
 
 ## Kaizen's plans on its own pages (D142, `src/lib/plan-offer.ts` pure, `src/server/public-plans.ts`, `PlansView`/`PlansSection`, block `plans`)
 

@@ -8,6 +8,7 @@ vi.mock("@/lib/motion-attrs", () => ({
   partFx: vi.fn(() => ({ attrs: {}, style: {} })),
   backgroundFx: vi.fn(() => ({ attrs: {}, style: {} })),
   pageUsesMotion: vi.fn(() => false),
+  rowRoll: vi.fn(() => ({ outer: { attrs: {}, style: {} }, box: {} })),
 }));
 vi.mock("@/lib/motion-runtime", () => ({ initMotion: vi.fn(() => () => {}) }));
 

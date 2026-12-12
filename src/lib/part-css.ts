@@ -730,13 +730,27 @@ export function renderPartCss(rules: PartRule[], breakpoints: Breakpoints, mode:
   return blocks.filter(Boolean).join("\n");
 }
 
-/** The stylesheet of these rows (and blocks drawn on their own, such as a listing's grid), for a `<style>` beside them. */
+/** Every row, column and component of these rows and blocks, nested ones too. */
+const allParts = (rows: PageRow[], blocks: PageBlock[]) => [
+  ...rows,
+  ...rows.flatMap((row) => row.columns.flatMap((column) => [column, ...withParts(column.blocks)])),
+  ...withParts(blocks),
+];
+
 /** Whether a part of these rows or blocks moves along a scroll path (D961): then the page carries the path's rules (`PATH_CSS`), once. */
 export function hasScrollPath(rows: PageRow[] = [], blocks: PageBlock[] = []): boolean {
-  const parts = [...rows, ...rows.flatMap((row) => row.columns.flatMap((column) => [column, ...withParts(column.blocks)])), ...withParts(blocks)];
-  return parts.some((part) => part.motion?.scroll?.effect === "path");
+  return allParts(rows, blocks).some((part) => part.motion?.scroll?.effect === "path");
 }
 
+/** The scroll effects of D962 (`MORE_SCROLL` in motion.ts, held equal by `scroll-effects.test.ts`): named here, so this file reaches no catalogue. */
+export const MORE_SCROLL_NAMES: ReadonlySet<string> = new Set(["read", "unveil", "draw", "sideways"]);
+
+/** Whether a part of these rows or blocks has a scroll effect of D962, or a row holds: then the page carries their rules (`MORE_CSS`), once. */
+export function hasMoreMotion(rows: PageRow[] = [], blocks: PageBlock[] = []): boolean {
+  return allParts(rows, blocks).some((part) => MORE_SCROLL_NAMES.has(part.motion?.scroll?.effect ?? "") || Boolean(part.motion?.hold));
+}
+
+/** The stylesheet of these rows (and blocks drawn on their own, such as a listing's grid), for a `<style>` beside them. */
 export const partCss = (
   rows: PageRow[],
   mode: PartsMode,

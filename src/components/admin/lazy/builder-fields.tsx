@@ -49,11 +49,16 @@ export const EntityFields = lazyView(dynamic(() => import("../entity-fields").th
 export const ThemeSectionsList = lazyView(dynamic(() => import("../theme-sections-list").then((m) => m.ThemeSectionsList)));
 export const ModalFields = lazyView(dynamic(() => import("../modal-fields").then((m) => m.ModalFields)));
 export const ModalPicker = lazyView(dynamic(() => import("../modal-fields").then((m) => m.ModalPicker)));
+// A part's Motion and Animation tabs (motion-fields.tsx, with the effects' pickers and hints) and the header's look at the top and on
+// scroll (header-stage-fields.tsx, which draws a gradient's effects with them) joined on 12 December 2026 (D962).
+export const MotionFields = lazyView(dynamic(() => import("../motion-fields").then((m) => m.MotionFields)));
+export const AnimationFields = lazyView(dynamic(() => import("../motion-fields").then((m) => m.AnimationFields)));
+export const HeaderStageFields = lazyView(dynamic(() => import("../header-stage-fields").then((m) => m.HeaderStageFields)));
 
 let warmed: Promise<unknown> | null = null;
 /** Fetches the settings fields' chunk ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
 export function warmBuilderFields(): void {
-  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields")]).catch(() => {
+  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields")]).catch(() => {
     warmed = null;
   });
 }

@@ -4,7 +4,8 @@
  *
  *  - marks a part `data-fx-in` when it reaches its waypoint (one shared `IntersectionObserver` per waypoint position),
  *    and takes the mark away again when it leaves and is set to play again (`data-fx-repeat`);
- *  - splits text into words, letters or lines (text nodes only, never HTML; the whole text stays for screen readers);
+ *  - splits text into words, letters or lines (text nodes only, never HTML; the whole text stays for screen readers), and a text that
+ *    lights up as it is read into words (D962); measures the strokes of a part that draws with scroll;
  *  - follows the pointer for tilt, magnetic and spotlight (one delegated, passive listener; devices that hover only);
  *  - where the browser has no CSS scroll timelines (Firefox), tracks the parts near the screen with `scroll()` from the
  *    `motion` package (loaded then, and only then) and feeds `--fx-p`, which the stylesheet turns into progress, and a scroll
@@ -177,8 +178,9 @@ function scan(root: ParentNode) {
     root.querySelectorAll(SELECTOR).forEach((el) => found.push(el));
     const fresh = found.filter((el) => !e.bound.has(el));
     for (const el of fresh) e.bound.add(el);
-    // Split first, so a text is shown before it waits for its waypoint.
-    for (const el of fresh) if (el.hasAttribute("data-fx-text")) split(el as HTMLElement);
+    // Split first, so a text is shown before it waits for its waypoint; a text that lights up as it is read (D962) is split too.
+    for (const el of fresh) if (el.hasAttribute("data-fx-text") || el.getAttribute("data-fx-scroll") === "read") split(el as HTMLElement);
+    for (const el of fresh) if (el.getAttribute("data-fx-scroll") === "draw") strokes(el);
     for (const el of fresh) {
       if (el.matches(WAYPOINT)) watch(el as HTMLElement);
       if (el.hasAttribute("data-fx-scroll")) follow(el as HTMLElement);
@@ -292,8 +294,8 @@ function track(el: HTMLElement) {
       if (!e.alive || !e.trackers.has(el)) return;
       const target = el.getAttribute("data-fx-tl") === "parent" ? (el.parentElement ?? el) : el;
       const source = scroller(el);
-      // A scroll path's waypoints (D961), placed in the pass by the part's height and the screen's.
-      const points = el.getAttribute("data-fx-scroll") === "path" ? (el.getAttribute("data-fx-wp") ?? "").split(" ") : null;
+      // A scroll path's waypoints (D961), or another effect's (D962), placed in the pass by the part's height and the screen's.
+      const points = el.hasAttribute("data-fx-wp") ? (el.getAttribute("data-fx-wp") ?? "").split(" ") : null;
       let live = false;
       let measured = "";
       const end = scroll(
@@ -425,6 +427,18 @@ function split(el: HTMLElement) {
   }
 }
 
+/**
+ * Draw with scroll (D962): each stroked shape of the part's drawings is measured as one long (`pathLength`), so the stylesheet can draw it
+ * from nothing to whole. Only shapes with a stroke, and only once.
+ */
+function strokes(el: Element) {
+  el.querySelectorAll("svg :is(path, line, polyline, polygon, circle, ellipse, rect)").forEach((shape) => {
+    if (shape.hasAttribute("data-fx-d") || getComputedStyle(shape).stroke === "none") return;
+    shape.setAttribute("pathLength", "1");
+    shape.setAttribute("data-fx-d", "");
+  });
+}
+
 function splitText(el: HTMLElement) {
   const mode = el.getAttribute("data-fx-enter");
   const nodes: Text[] = [];
@@ -491,6 +505,8 @@ function splitText(el: HTMLElement) {
   } else {
     spread(el, index);
   }
+  // Lighting up as it is read (D962): each word knows how many there are, so it takes its share of the way.
+  if (el.getAttribute("data-fx-scroll") === "read") el.style.setProperty("--fx-n", String(index));
 }
 
 /** Words on one line share a number, so a line comes in as one; the lines follow each other. */

@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { MARBLE_CSS } from "./marble-css";
+import { MORE_CSS } from "./motion-more-css";
 import { PATH_CSS } from "./motion-path-css";
-import { BACKGROUND_IDS, ENTER_IDS, GRADIENT_FLOWS, GRADIENT_STYLES, HOVER_IDS, SCROLL_IDS } from "./motion";
+import { BACKGROUND_IDS, ENTER_IDS, GRADIENT_FLOWS, GRADIENT_STYLES, HOVER_IDS, MORE_SCROLL, SCROLL_IDS } from "./motion";
 
 /**
  * The catalogue (`motion.ts`) and the stylesheet (`src/app/motion.css`) are two halves of one thing: an effect an owner can
@@ -23,8 +24,9 @@ describe("motion.css", () => {
 
   it.each(ENTER_IDS)("draws the entrance %s", (id) => expect(css).toMatch(selectorFor("enter", id)));
   it.each(HOVER_IDS)("draws the hover effect %s", (id) => expect(css).toMatch(selectorFor("hover", id)));
-  // A scroll path's rules ride with the pages that have one (`PATH_CSS`), as the marbled gradient's do.
-  it.each(SCROLL_IDS)("draws the scroll effect %s", (id) => expect(id === "path" ? PATH_CSS : css).toMatch(selectorFor("scroll", id)));
+  // A scroll path's rules ride with the pages that have one (`PATH_CSS`), as the marbled gradient's do, and so do D962's (`MORE_CSS`).
+  const sheetOf = (id: string) => (id === "path" ? PATH_CSS : (MORE_SCROLL as readonly string[]).includes(id) ? MORE_CSS : css);
+  it.each(SCROLL_IDS)("draws the scroll effect %s", (id) => expect(sheetOf(id)).toMatch(selectorFor("scroll", id)));
   it.each(BACKGROUND_IDS)("draws the background effect %s", (id) => {
     const scrolls = ["parallax", "zoom-scroll", "blur-scroll", "fade-scroll"].includes(id);
     expect(css).toMatch(selectorFor(scrolls ? "scroll" : "bgm", scrolls ? `bg-${id}` : id));

@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 
-/** What only the runtime can do: waypoints, split text, pointer effects. */
-const WAITING =
-  '[data-fx-trigger="view"]:not([data-fx-in]), [data-fx-text], [data-fx-hover="tilt"], [data-fx-hover="magnetic"], [data-fx-hover="spotlight"]';
+/** What only the runtime can do: waypoints, split text (words lit as read too), drawn icons, pointer effects. */
+export const WAITING =
+  '[data-fx-trigger="view"]:not([data-fx-in]), [data-fx-text], [data-fx-scroll="read"], [data-fx-scroll="draw"] svg, [data-fx-hover="tilt"], [data-fx-hover="magnetic"], [data-fx-hover="spotlight"]';
 
 /** Whether anything on the page needs the runtime in this browser (scroll effects only when CSS lacks scroll timelines). */
 function needed(): boolean {

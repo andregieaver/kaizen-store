@@ -1,6 +1,6 @@
 import { DEFAULT_BREAKPOINTS, type Breakpoints } from "@/lib/breakpoints";
 import type { PageBlock, PageRow } from "@/lib/page-content";
-import { breakpointClassCss, hasScrollPath, partCss } from "@/lib/part-css";
+import { breakpointClassCss, hasMoreMotion, hasScrollPath, partCss } from "@/lib/part-css";
 import { breakpointsFor } from "@/server/breakpoints";
 
 /** A short name for a stylesheet's text, so the same rules are one stylesheet to React wherever they are drawn. */
@@ -62,6 +62,7 @@ export function PartStyles({ owner, ...drawn }: Drawn & { owner: string | null }
     <>
       {owner ? <StoreSheet owner={owner} {...drawn} /> : <Sheet {...drawn} breakpoints={DEFAULT_BREAKPOINTS} />}
       {hasScrollPath(drawn.rows, drawn.blocks) && <PathSheet />}
+      {hasMoreMotion(drawn.rows, drawn.blocks) && <MoreSheet />}
     </>
   );
 }
@@ -76,3 +77,12 @@ async function PathSheet() {
   );
 }
 
+/** The rules of the scroll effects of D962 (`MORE_CSS`), loaded only where a page has one, as a path's are. */
+async function MoreSheet() {
+  const { MORE_CSS } = await import("@/lib/motion-more-css");
+  return (
+    <style href="kz-more" precedence="parts">
+      {MORE_CSS}
+    </style>
+  );
+}

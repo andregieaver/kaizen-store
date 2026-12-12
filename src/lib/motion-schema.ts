@@ -90,9 +90,10 @@ export const partMotionSchema = z
     hover: z.object({ effect: z.enum(HOVER_IDS), intensity }).optional(),
     scroll: z.object({ effect: z.enum(SCROLL_IDS), intensity, path: scrollPath.optional() }).optional(),
     hoverTime: hoverTimingSchema,
+    hold: z.literal(true).optional(),
   })
   .optional()
-  .transform((motion) => (motion && (motion.enter || motion.hover || motion.scroll || motion.hoverTime) ? motion : undefined));
+  .transform((motion) => (motion && (motion.enter || motion.hover || motion.scroll || motion.hoverTime || motion.hold) ? motion : undefined));
 
 /** A row's or column's background motion (D128). */
 export const backgroundMotionSchema = z.object({ effect: z.enum(BACKGROUND_IDS), intensity }).optional();

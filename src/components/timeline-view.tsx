@@ -16,9 +16,10 @@ export function TimelineView({ block }: { block: TimelineBlock }) {
   const colour: CSSProperties | undefined = block.markerColor ? { color: block.markerColor } : undefined;
   return (
     <ol className="kz-timeline relative flex flex-col gap-8" data-timeline={alternate ? "alternate" : "side"}>
-      {/* The line, behind the markers: at the left, or down the middle on wide screens when the events alternate. */}
+      {/* The line, behind the markers: at the left, or down the middle on wide screens when the events alternate. It draws down with scroll (D962). */}
       <span
         aria-hidden
+        data-fx-line=""
         className={`absolute inset-y-1 left-3.5 w-0.5 -translate-x-1/2 bg-current opacity-30 ${alternate ? "md:left-1/2" : ""} ${block.markerColor ? "" : "text-accent"}`}
         style={colour}
       />

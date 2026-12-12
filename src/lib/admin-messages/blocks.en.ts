@@ -970,6 +970,8 @@ export const blocksEn = {
     scrolling: "While scrolling",
     scrollingHint: "Moves, fades or changes as the page is scrolled.",
     scrollEffect: "Scroll effect",
+    hold: "Hold while the next row slides over it",
+    holdHint: "It stays on the screen as the page scrolls on, and the next row covers it. Give the next row a background.",
     animation: "Animation",
     delay: "Delay",
     delayHint: "0 to 10 seconds",

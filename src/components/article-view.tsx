@@ -11,6 +11,22 @@ import type { GridPlace } from "@/server/content-grid";
 import { PageArticle } from "./page-article";
 
 /**
+ * The reading bar (D962): a thin bar in the accent colour, filled by how far the article has been scrolled through (from its top at the
+ * top of the screen to its end at the bottom), by CSS alone on the article's own timeline. It runs along the foot of the site's header
+ * while that shows, so a dark announcement strip cannot hide it, and at the top of the screen, under the header, once the header slides
+ * away. Not drawn where the browser has no scroll timelines, nor for people who prefer less motion.
+ */
+const READING_CSS = `[data-kz-reading]{display:none}
+@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()){
+[data-kz-article]{view-timeline:--kz-article block}
+[data-kz-reading]{display:block;position:fixed;inset:0 0 auto;z-index:20;height:3px;pointer-events:none;background:var(--accent);transform-origin:0 50%;animation:kz-reading linear both;animation-timeline:--kz-article;animation-range:contain 0% contain 100%}
+@supports (timeline-scope:--kz-article){
+:root:has([data-kz-reading]){timeline-scope:--kz-article}
+:root:has([data-kz-reading]) [data-hiding-header]::after{content:"";position:absolute;inset:auto 0 0;height:3px;pointer-events:none;background:var(--accent);transform-origin:0 50%;animation:kz-reading linear both;animation-timeline:--kz-article;animation-range:contain 0% contain 100%}
+}}}
+@keyframes kz-reading{from{scale:0 1}to{scale:1 1}}`;
+
+/**
  * An article (D57): a header drawn from its settings (title, the day it was
  * first published, its author, its picture) above the rows built in the page
  * builder, so every article in the blog looks alike at the top. Kaizen's in
@@ -46,8 +62,18 @@ export function ArticleView({
   author?: BlogAuthor | null;
 }) {
   const m = t(lang);
+  // The reading bar (D962): on the site, unless the article turns it off; never in the admin's preview, which scrolls in a frame of its own.
+  const reading = !inAdmin && content.readingBar !== false;
   return (
-    <article className="flex flex-col gap-8">
+    <article className="flex flex-col gap-8" data-kz-article={reading ? "" : undefined}>
+      {reading && (
+        <>
+          <style href="kz-reading" precedence="parts">
+            {READING_CSS}
+          </style>
+          <div aria-hidden data-kz-reading="" />
+        </>
+      )}
       <header className="mx-auto flex w-full max-w-(--content-width) flex-col gap-4 px-4">
         <h1 className="text-3xl font-heading tracking-tight text-balance kzb-md-text-4xl">{content.title}</h1>
         <p className="text-sm text-muted">

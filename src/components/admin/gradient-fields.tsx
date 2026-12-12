@@ -93,7 +93,7 @@ export function GradientFields({
       />
       <Choices
         legend={w.style}
-        hint={hint(`gradient.${value.style}`, GRADIENT_STYLES[value.style].hint)}
+        hint={hint(`gradient.${value.style}`)}
         options={styles.map((style) => ({ value: style, label: term(GRADIENT_STYLES[style].label) }))}
         value={value.style}
         onChange={(style) => onChange(setGradientStyle(value, style))}

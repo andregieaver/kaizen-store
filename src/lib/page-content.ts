@@ -2579,6 +2579,8 @@ export type PageContent = {
   blogId?: string;
   /** An article's author record (D341), by id: shown on it and in its JSON-LD; without one, `author` (the free-text name) stands. */
   authorId?: string;
+  /** An article's reading bar (D962), the thin bar at the top that fills as it is read: on unless `false`. */
+  readingBar?: false;
   /** The content: rows of columns of blocks. */
   rows: PageRow[];
   /** A header's place over the page (D80); only headers have one. */
@@ -4324,6 +4326,7 @@ export const pageInput = z.preprocess(
       // Checked against the store's own blogs and authors when saved (`savePage`): one that is not the store's is left out.
       blogId: z.uuid("Choose one of the store's blogs.").optional(),
       authorId: z.uuid("Choose one of the store's authors.").optional(),
+      readingBar: z.literal(false).optional(),
       rows: z.array(pageRowSchema).max(ROWS_MAX, `A page takes at most ${ROWS_MAX} rows.`),
       footerReveal: z.boolean().optional(),
       // Checked against the owner's own headers when saved (`savePage`): one that is not theirs is left out.

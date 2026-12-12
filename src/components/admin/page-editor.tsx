@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useTransit
 import { applicableGroups } from "@/components/admin/entity-field-groups";
 import { fieldFileUploader } from "@/components/admin/field-file-upload";
 import { SearchSnippetFields } from "@/components/admin/seo-fields";
-import { EntityFields, TermPicker } from "@/components/admin/lazy/builder-fields";
+import { EntityFields, HeaderStageFields, TermPicker } from "@/components/admin/lazy/builder-fields";
 import { changesFrom, EMPTY_DATA, EMPTY_LOOKUPS, withParents, type FieldData } from "@/lib/custom-fields";
 import { shrinkImage } from "@/lib/image-resize";
 import {
@@ -83,7 +83,6 @@ import { CanvaFieldProvider, EditInCanvaButton } from "./canva-field";
 import { FormsContext, SignupCodesContext } from "./block-fields";
 import { ClaimCodesContext } from "./page-builder-fields-base";
 import { Button, ButtonLink } from "./ui/button";
-import { HeaderStageFields } from "./header-stage-fields";
 import { newId, PageBuilder, type DualBuilder } from "./page-builder";
 import { PageIssuesPanel } from "./page-issues-panel";
 import {
@@ -1005,6 +1004,13 @@ export function PageEditor({
                     {context.owner === null ? ew.authorHintKaizen : ew.authorHint}
                   </span>
                 </div>
+                {/* The thin bar at the top of the screen that fills as the article is read (D962); on unless turned off. */}
+                <Switch
+                  checked={content.readingBar !== false}
+                  onChange={(on) => change({ readingBar: on ? undefined : false })}
+                  title={ew.readingBar}
+                  help={ew.readingBarHint}
+                />
               </section>
               </PhoneRow>
             )}

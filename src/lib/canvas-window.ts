@@ -41,6 +41,7 @@ export function followWindows(canvas: HTMLElement): () => void {
   let frame = 0;
   const place = () => {
     frame = 0;
+    placeScreen(canvas);
     placeWindows(canvas);
   };
   const ask = () => {
@@ -62,6 +63,25 @@ export function followWindows(canvas: HTMLElement): () => void {
     resized.disconnect();
     changed.disconnect();
   };
+}
+
+/**
+ * How tall the screen is on the canvas (`--fx-vh` on its page, D962): what of the canvas's scroller is in view, in the page's own pixels. A
+ * row that scrolls sideways or holds is the screen's height on the site (`100svh`), which on the canvas is this.
+ */
+function placeScreen(canvas: HTMLElement) {
+  const page = canvas.querySelector<HTMLElement>(`.${PAGE_CONTAINER}`);
+  if (!page) return;
+  const scroller = scrollerOf(page);
+  const shown = scroller?.getBoundingClientRect();
+  const screen = inView(
+    shown && scroller ? { top: shown.top + scroller.clientTop, bottom: shown.top + scroller.clientTop + scroller.clientHeight } : null,
+    window.innerHeight,
+  );
+  const scale = page.offsetWidth ? page.getBoundingClientRect().width / page.offsetWidth : 1;
+  const height = Math.round(screen.size / (scale > 0 ? scale : 1));
+  const value = `${height}px`;
+  if (height > 0 && page.style.getPropertyValue("--fx-vh") !== value) page.style.setProperty("--fx-vh", value);
 }
 
 /** Each window's picture over what of the page is in view, across the page's width, as a fixed picture lies over the browser's window. */

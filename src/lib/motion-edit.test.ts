@@ -121,7 +121,8 @@ describe("which effects a part is offered", () => {
     expect(ids(hoverOffered(HEADING))).not.toContain("tilt");
     expect(ids(hoverOffered(HEADING))).toContain("lift");
     expect(ids(scrollOffered(HEADING))).not.toContain("rotate");
-    expect(ids(scrollOffered(ROW))).toEqual(SCROLL_IDS.filter((id) => scrollFits(id, "row")));
+    // Grouped (a sideways row is with the other moves), so compared as a set.
+    expect(ids(scrollOffered(ROW)).sort()).toEqual(SCROLL_IDS.filter((id) => scrollFits(id, "row")).sort());
     expect(ids(scrollOffered(ROW))).not.toContain("rotate");
     expect(ids(scrollOffered(IMAGE))).toContain("rotate");
   });

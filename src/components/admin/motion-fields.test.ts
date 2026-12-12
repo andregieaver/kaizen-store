@@ -10,6 +10,7 @@ vi.mock("@/lib/motion-attrs", () => ({
   partFx: vi.fn(() => ({ attrs: { "data-fx": "mock" }, style: { "--fx": "1" } })),
   backgroundFx: vi.fn(() => ({ attrs: {}, style: {} })),
   pageUsesMotion: vi.fn(() => false),
+  rowRoll: vi.fn(() => ({ outer: { attrs: {}, style: {} }, box: {} })),
   POINTER_HOVER: ["tilt", "magnetic", "spotlight"],
 }));
 vi.mock("@/lib/motion-runtime", () => ({ initMotion: vi.fn(() => () => {}) }));

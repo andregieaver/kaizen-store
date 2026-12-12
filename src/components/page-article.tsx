@@ -6,7 +6,7 @@ import { inlineMarkOf } from "@/lib/inline-edit";
 
 import { withoutBindings } from "@/lib/field-binding";
 import { t } from "@/lib/i18n";
-import { blockTarget, motionNeeds, partFx } from "@/lib/motion-attrs";
+import { blockTarget, motionNeeds, partFx, rowRoll } from "@/lib/motion-attrs";
 import { flowRows } from "@/lib/page-modal";
 import { rowWidthStyle } from "@/lib/part-css";
 import { drawsCartNote } from "@/lib/shop-notes";
@@ -450,19 +450,22 @@ function RowMarkup({
       </div>
     );
   };
+  // A row whose columns scroll sideways, or that holds while the next slides over it (D962): its outer box makes the room (MORE_CSS).
+  const roll = rowRoll(row, inPanel);
   return (
     <div
       className={row.width === "full" || inPanel ? undefined : `mx-auto w-full max-w-(--content-width) ${rowWidthStyle(row).className}`.trim()}
-      style={meets ? { marginTop: `calc(${ROW_GAP} * -1)` } : undefined}
+      style={{ ...(meets && { marginTop: `calc(${ROW_GAP} * -1)` }), ...roll.outer.style }}
+      {...roll.outer.attrs}
     >
-      <div id={box.id} className={box.className} style={{ ...box.style, ...rowFx.style }} {...rowFx.attrs} data-row="">
+      <div id={box.id} className={box.className} style={{ ...box.style, ...rowFx.style }} {...rowFx.attrs} {...roll.box} data-row="">
         <FontLinks families={partFonts(row)} />
         {/* Its picture, video or gradient in a box of no layout of its own, so a header's stage can set it aside (D533, globals.css). */}
         <div data-row-bg="" className="contents">
           <PartBackground background={row.background} motion={row.backgroundMotion} layers={row.backgroundLayers} hue={row.backgroundHue} firstRow={first} eager={eager} fixed={row.backgroundFixed} steady={row.backgroundSteady} align={row.backgroundAlign} />
         </div>
-        <div className={rowInnerClass(row, "site")}>
-          <div className={grid.className} style={grid.style}>
+        <div className={rowInnerClass(row, "site")} data-row-inner="">
+          <div className={grid.className} style={grid.style} data-row-grid="">
             {lines.length === 1
               ? row.columns.map((column, i) => renderColumn(column, i))
               : // A row of several lines (D187): each line is a box of its own in the row's grid.

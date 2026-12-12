@@ -17,7 +17,8 @@ import type { HoverTiming } from "./hover-timing";
 /** Which kind of part an effect can go on. `text` effects are for headings and rich text only. */
 export type MotionTarget = "row" | "column" | "block" | "text";
 
-type Catalogue<Id extends string> = Record<Id, { label: string; group: string; hint: string; targets: readonly MotionTarget[] }>;
+/** An effect's name and group in English, and the parts it can go on; its hint is in `motion-hints.ts` (not every screen needs it). */
+type Catalogue<Id extends string> = Record<Id, { label: string; group: string; targets: readonly MotionTarget[] }>;
 const ALL: readonly MotionTarget[] = ["row", "column", "block", "text"];
 
 // ---------------------------------------------------------------------------
@@ -25,26 +26,26 @@ const ALL: readonly MotionTarget[] = ["row", "column", "block", "text"];
 // ---------------------------------------------------------------------------
 
 export const ENTER_EFFECTS = {
-  fade: { label: "Fade in", group: "Fade", hint: "Appears gently.", targets: ALL },
-  "fade-up": { label: "Fade up", group: "Fade", hint: "Rises into place.", targets: ALL },
-  "fade-down": { label: "Fade down", group: "Fade", hint: "Drops into place.", targets: ALL },
-  "fade-left": { label: "Fade from the right", group: "Fade", hint: "Slides in from the right.", targets: ALL },
-  "fade-right": { label: "Fade from the left", group: "Fade", hint: "Slides in from the left.", targets: ALL },
-  "zoom-in": { label: "Zoom in", group: "Zoom", hint: "Grows from a little smaller.", targets: ALL },
-  "zoom-out": { label: "Zoom out", group: "Zoom", hint: "Settles down from a little larger.", targets: ALL },
-  pop: { label: "Pop", group: "Zoom", hint: "Springs in with a small overshoot.", targets: ALL },
-  "blur-in": { label: "Blur in", group: "Blur", hint: "Comes into focus.", targets: ALL },
-  "blur-up": { label: "Blur and rise", group: "Blur", hint: "Comes into focus as it rises.", targets: ALL },
-  "wipe-left": { label: "Wipe from the left", group: "Reveal", hint: "Uncovered from the left.", targets: ALL },
-  "wipe-up": { label: "Wipe up", group: "Reveal", hint: "Uncovered from the bottom.", targets: ALL },
-  iris: { label: "Iris", group: "Reveal", hint: "Opens from the centre.", targets: ALL },
-  "flip-x": { label: "Flip up", group: "3D", hint: "Turns up around its top edge.", targets: ALL },
-  "flip-y": { label: "Flip sideways", group: "3D", hint: "Turns around its left edge.", targets: ALL },
-  "rotate-in": { label: "Turn in", group: "3D", hint: "Straightens from a slight tilt.", targets: ALL },
-  words: { label: "Words, one by one", group: "Text", hint: "Each word rises in turn.", targets: ["text"] },
-  "words-blur": { label: "Words, out of focus", group: "Text", hint: "Each word comes into focus in turn.", targets: ["text"] },
-  chars: { label: "Letters, one by one", group: "Text", hint: "Each letter appears in turn (short texts).", targets: ["text"] },
-  lines: { label: "Lines, one by one", group: "Text", hint: "Each line rises in turn.", targets: ["text"] },
+  fade: { label: "Fade in", group: "Fade", targets: ALL },
+  "fade-up": { label: "Fade up", group: "Fade", targets: ALL },
+  "fade-down": { label: "Fade down", group: "Fade", targets: ALL },
+  "fade-left": { label: "Fade from the right", group: "Fade", targets: ALL },
+  "fade-right": { label: "Fade from the left", group: "Fade", targets: ALL },
+  "zoom-in": { label: "Zoom in", group: "Zoom", targets: ALL },
+  "zoom-out": { label: "Zoom out", group: "Zoom", targets: ALL },
+  pop: { label: "Pop", group: "Zoom", targets: ALL },
+  "blur-in": { label: "Blur in", group: "Blur", targets: ALL },
+  "blur-up": { label: "Blur and rise", group: "Blur", targets: ALL },
+  "wipe-left": { label: "Wipe from the left", group: "Reveal", targets: ALL },
+  "wipe-up": { label: "Wipe up", group: "Reveal", targets: ALL },
+  iris: { label: "Iris", group: "Reveal", targets: ALL },
+  "flip-x": { label: "Flip up", group: "3D", targets: ALL },
+  "flip-y": { label: "Flip sideways", group: "3D", targets: ALL },
+  "rotate-in": { label: "Turn in", group: "3D", targets: ALL },
+  words: { label: "Words, one by one", group: "Text", targets: ["text"] },
+  "words-blur": { label: "Words, out of focus", group: "Text", targets: ["text"] },
+  chars: { label: "Letters, one by one", group: "Text", targets: ["text"] },
+  lines: { label: "Lines, one by one", group: "Text", targets: ["text"] },
 } as const satisfies Catalogue<string>;
 export type EnterEffect = keyof typeof ENTER_EFFECTS;
 export const ENTER_IDS = Object.keys(ENTER_EFFECTS) as [EnterEffect, ...EnterEffect[]];
@@ -94,16 +95,16 @@ export type EnterMotion = {
 // ---------------------------------------------------------------------------
 
 export const HOVER_EFFECTS = {
-  lift: { label: "Lift", group: "Move", hint: "Rises with a soft shadow.", targets: ["row", "column", "block", "text"] },
-  grow: { label: "Grow", group: "Move", hint: "Gets a little bigger.", targets: ["row", "column", "block", "text"] },
-  float: { label: "Float", group: "Move", hint: "Bobs gently while pointed at.", targets: ["column", "block", "text"] },
-  tilt: { label: "Tilt", group: "Pointer", hint: "Leans towards the pointer, in 3D.", targets: ["column", "block"] },
-  magnetic: { label: "Magnetic", group: "Pointer", hint: "Follows the pointer a little.", targets: ["block"] },
-  spotlight: { label: "Spotlight", group: "Pointer", hint: "A soft light follows the pointer.", targets: ["row", "column", "block"] },
-  glow: { label: "Glow", group: "Light", hint: "A soft glow in the site's accent colour.", targets: ["column", "block"] },
-  shine: { label: "Shine", group: "Light", hint: "A glint sweeps across.", targets: ["column", "block"] },
-  "image-zoom": { label: "Picture zoom", group: "Picture", hint: "The picture inside grows, cropped by its frame.", targets: ["column", "block"] },
-  dim: { label: "Dim the rest", group: "Focus", hint: "Its neighbours fade back.", targets: ["column"] },
+  lift: { label: "Lift", group: "Move", targets: ["row", "column", "block", "text"] },
+  grow: { label: "Grow", group: "Move", targets: ["row", "column", "block", "text"] },
+  float: { label: "Float", group: "Move", targets: ["column", "block", "text"] },
+  tilt: { label: "Tilt", group: "Pointer", targets: ["column", "block"] },
+  magnetic: { label: "Magnetic", group: "Pointer", targets: ["block"] },
+  spotlight: { label: "Spotlight", group: "Pointer", targets: ["row", "column", "block"] },
+  glow: { label: "Glow", group: "Light", targets: ["column", "block"] },
+  shine: { label: "Shine", group: "Light", targets: ["column", "block"] },
+  "image-zoom": { label: "Picture zoom", group: "Picture", targets: ["column", "block"] },
+  dim: { label: "Dim the rest", group: "Focus", targets: ["column"] },
 } as const satisfies Catalogue<string>;
 export type HoverEffect = keyof typeof HOVER_EFFECTS;
 export const HOVER_IDS = Object.keys(HOVER_EFFECTS) as [HoverEffect, ...HoverEffect[]];
@@ -114,19 +115,32 @@ export type HoverMotion = { effect: HoverEffect; intensity?: MotionIntensity };
 // ---------------------------------------------------------------------------
 
 export const SCROLL_EFFECTS = {
-  parallax: { label: "Parallax", group: "Move", hint: "Drifts slower than the page.", targets: ALL },
-  "parallax-fast": { label: "Reverse parallax", group: "Move", hint: "Drifts faster than the page.", targets: ALL },
-  "drift-left": { label: "Drift left", group: "Move", hint: "Slides sideways as the page scrolls.", targets: ALL },
-  "drift-right": { label: "Drift right", group: "Move", hint: "Slides the other way.", targets: ALL },
-  "fade-scroll": { label: "Fade with scroll", group: "Fade", hint: "Fades in on the way in, out on the way out.", targets: ALL },
-  "scale-up": { label: "Grow with scroll", group: "Scale", hint: "Grows as it comes into view.", targets: ALL },
-  "scale-down": { label: "Settle with scroll", group: "Scale", hint: "Shrinks to its size as it comes into view.", targets: ALL },
-  "blur-scroll": { label: "Focus with scroll", group: "Blur", hint: "Sharpens as it comes into view.", targets: ALL },
-  rotate: { label: "Turn with scroll", group: "3D", hint: "Turns slightly as the page scrolls.", targets: ["column", "block"] },
-  path: { label: "Scroll path", group: "Path", hint: "Slides, fades, grows and turns between two points as the page scrolls, and back on the way up.", targets: ALL },
+  parallax: { label: "Parallax", group: "Move", targets: ALL },
+  "parallax-fast": { label: "Reverse parallax", group: "Move", targets: ALL },
+  "drift-left": { label: "Drift left", group: "Move", targets: ALL },
+  "drift-right": { label: "Drift right", group: "Move", targets: ALL },
+  "fade-scroll": { label: "Fade with scroll", group: "Fade", targets: ALL },
+  "scale-up": { label: "Grow with scroll", group: "Scale", targets: ALL },
+  "scale-down": { label: "Settle with scroll", group: "Scale", targets: ALL },
+  "blur-scroll": { label: "Focus with scroll", group: "Blur", targets: ALL },
+  rotate: { label: "Turn with scroll", group: "3D", targets: ["column", "block"] },
+  path: { label: "Scroll path", group: "Path", targets: ALL },
+  read: { label: "Light up as you read", group: "Text", targets: ["text"] },
+  unveil: { label: "Grow to full screen", group: "Reveal", targets: ["row", "column", "block"] },
+  draw: { label: "Draw with scroll", group: "Draw", targets: ["block"] },
+  sideways: { label: "Scroll sideways", group: "Move", targets: ["row"] },
 } as const satisfies Catalogue<string>;
 export type ScrollEffect = keyof typeof SCROLL_EFFECTS;
 export const SCROLL_IDS = Object.keys(SCROLL_EFFECTS) as [ScrollEffect, ...ScrollEffect[]];
+/**
+ * The scroll effects drawn by a sheet of their own rather than motion.css (D962, `MORE_CSS` in `src/lib/motion-more-css.ts`): a page
+ * carries it only when one of its parts has one, as a path carries `PATH_CSS`.
+ */
+export const MORE_SCROLL = ["read", "unveil", "draw", "sideways"] as const satisfies readonly ScrollEffect[];
+/** The components whose lines a `draw` can draw: a separator's line, a timeline's line and markers, and icons. */
+export const DRAWN_BLOCKS = ["separator", "timeline", "iconList", "cards"] as const;
+/** Scroll effects with no amount to choose: a path has its own settings, and a sideways row moves as far as its columns reach. */
+export const SCROLL_WITHOUT_INTENSITY: readonly ScrollEffect[] = ["path", "sideways"];
 
 /**
  * A scroll path (D961): where a part is as it comes in (and, if set, where it goes as it leaves), tied to the scroll between two
@@ -215,6 +229,8 @@ export type PartMotion = {
   scroll?: ScrollMotion;
   /** How long its hover changes (and those of what it holds) take, and their easing (D206, `src/lib/hover-timing.ts`). */
   hoverTime?: HoverTiming;
+  /** A row stays on the screen while the next row slides over it (D962, rows only). */
+  hold?: true;
 };
 
 // ---------------------------------------------------------------------------
@@ -222,12 +238,12 @@ export type PartMotion = {
 // ---------------------------------------------------------------------------
 
 export const BACKGROUND_EFFECTS = {
-  parallax: { label: "Parallax", group: "Scroll", hint: "The background moves slower than the page.", targets: ["row", "column"] },
-  "zoom-scroll": { label: "Zoom with scroll", group: "Scroll", hint: "Grows as the page scrolls.", targets: ["row", "column"] },
-  "blur-scroll": { label: "Focus with scroll", group: "Scroll", hint: "Sharpens as it comes into view.", targets: ["row", "column"] },
-  "fade-scroll": { label: "Fade with scroll", group: "Scroll", hint: "Fades in as it comes into view.", targets: ["row", "column"] },
-  "ken-burns": { label: "Slow zoom", group: "Ambient", hint: "Zooms and pans very slowly, on its own.", targets: ["row", "column"] },
-  drift: { label: "Slow drift", group: "Ambient", hint: "Glides sideways very slowly, on its own.", targets: ["row", "column"] },
+  parallax: { label: "Parallax", group: "Scroll", targets: ["row", "column"] },
+  "zoom-scroll": { label: "Zoom with scroll", group: "Scroll", targets: ["row", "column"] },
+  "blur-scroll": { label: "Focus with scroll", group: "Scroll", targets: ["row", "column"] },
+  "fade-scroll": { label: "Fade with scroll", group: "Scroll", targets: ["row", "column"] },
+  "ken-burns": { label: "Slow zoom", group: "Ambient", targets: ["row", "column"] },
+  drift: { label: "Slow drift", group: "Ambient", targets: ["row", "column"] },
 } as const satisfies Catalogue<string>;
 export type BackgroundEffect = keyof typeof BACKGROUND_EFFECTS;
 export const BACKGROUND_IDS = Object.keys(BACKGROUND_EFFECTS) as [BackgroundEffect, ...BackgroundEffect[]];
@@ -238,12 +254,12 @@ export type BackgroundMotion = { effect: BackgroundEffect; intensity?: MotionInt
  * moves by itself. `grain` lays a fine noise over it.
  */
 export const GRADIENT_STYLES = {
-  shift: { label: "Shifting", hint: "Two to four colours flowing across, at an angle." },
-  aurora: { label: "Aurora", hint: "Soft blobs of colour drifting and blending." },
-  mesh: { label: "Mesh", hint: "Soft spots of colour, still." },
-  conic: { label: "Sweep", hint: "Colours turning slowly around the centre." },
-  radial: { label: "Radial blur", hint: "Colours spreading softly from a point you place." },
-  marble: { label: "Marbled ink", hint: "Lines of ink stirred into waves on water: the first colour is the water, the others the ink." },
+  shift: { label: "Shifting" },
+  aurora: { label: "Aurora" },
+  mesh: { label: "Mesh" },
+  conic: { label: "Sweep" },
+  radial: { label: "Radial blur" },
+  marble: { label: "Marbled ink" },
 } as const;
 export type GradientStyle = keyof typeof GRADIENT_STYLES;
 export const GRADIENT_FLOWS = { still: "Still", slow: "Slow", medium: "Medium", fast: "Fast" } as const;
@@ -271,18 +287,18 @@ export const scrollFits = (effect: ScrollEffect, target: MotionTarget) => (SCROL
 export function effectsFor<Id extends string>(
   catalogue: Catalogue<Id>,
   target: MotionTarget,
-): { group: string; effects: { id: Id; label: string; hint: string }[] }[] {
-  const groups: { group: string; effects: { id: Id; label: string; hint: string }[] }[] = [];
+): { group: string; effects: { id: Id; label: string }[] }[] {
+  const groups: { group: string; effects: { id: Id; label: string }[] }[] = [];
   for (const id of Object.keys(catalogue) as Id[]) {
     const entry = catalogue[id];
     if (!(entry.targets as readonly MotionTarget[]).includes(target)) continue;
     let bucket = groups.find((g) => g.group === entry.group);
     if (!bucket) groups.push((bucket = { group: entry.group, effects: [] }));
-    bucket.effects.push({ id, label: entry.label, hint: entry.hint });
+    bucket.effects.push({ id, label: entry.label });
   }
   return groups;
 }
 
 /** Whether a part holds any motion of its own (not its children's). */
 export const hasMotion = (part: { motion?: PartMotion; backgroundMotion?: BackgroundMotion }): boolean =>
-  Boolean(part.motion?.enter || part.motion?.hover || part.motion?.scroll || part.backgroundMotion);
+  Boolean(part.motion?.enter || part.motion?.hover || part.motion?.scroll || part.motion?.hold || part.backgroundMotion);

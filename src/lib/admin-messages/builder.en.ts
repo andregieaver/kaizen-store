@@ -1243,6 +1243,8 @@ export const builderEn = {
       "The footer stays at the bottom of the screen, under the page, and is revealed as the page scrolls away. Where the page is too short to cover it, the footer is where it always is.",
     author: "Author",
     writtenBy: "Written by",
+    readingBar: "Reading bar",
+    readingBarHint: "A thin bar at the top of the screen that fills as the article is read.",
     authorHint: "Shown under the title with the date, and told to search engines. Empty shows the store as the author.",
     authorHintKaizen: "Shown under the title with the date, and told to search engines. Empty shows Kaizena Flow as the author.",
     terms: "Categories and tags",

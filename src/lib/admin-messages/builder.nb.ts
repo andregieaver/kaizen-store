@@ -1225,6 +1225,8 @@ export const builderNb: BuilderMessages = {
       "Bunnteksten blir liggende nederst på skjermen, under siden, og kommer fram når siden rulles bort. Der siden er for kort til å dekke det, står bunnteksten der det alltid står.",
     author: "Forfatter",
     writtenBy: "Skrevet av",
+    readingBar: "Lesefremdrift",
+    readingBarHint: "En tynn linje øverst på skjermen som fylles mens artikkelen leses.",
     authorHint: "Vises under tittelen med datoen, og oppgis til søkemotorer. Tomt viser butikken som forfatter.",
     authorHintKaizen: "Vises under tittelen med datoen, og oppgis til søkemotorer. Tomt viser Kaizena Flow som forfatter.",
     terms: "Kategorier og stikkord",

@@ -80,8 +80,14 @@ export const TEXT_STAGGER_MS: Record<string, number> = { words: 60, "words-blur"
 /** Hover effects that need pointer events (the runtime); the rest are CSS. */
 export const POINTER_HOVER = ["tilt", "magnetic", "spotlight"] as const;
 
-/** Scroll effects that would fight an entrance over the same properties (opacity, filter): the entrance wins. */
-const SCROLL_CLASHES_WITH_ENTRANCE = new Set(["fade-scroll", "blur-scroll"]);
+/** Scroll effects that would fight an entrance over the same properties (opacity, filter, a text's words): the entrance wins. */
+const SCROLL_CLASHES_WITH_ENTRANCE = new Set(["fade-scroll", "blur-scroll", "read"]);
+
+/**
+ * Where a scroll effect of D962 starts and ends, as a path's waypoints (`data-fx-wp`): where CSS has no scroll timelines the runtime
+ * places them as shares of the part's pass. Grow to full screen opens from the moment it appears until it is wholly in view.
+ */
+const SCROLL_POINTS: Partial<Record<string, string>> = { unveil: "enters inside" };
 
 export type FxOptions = {
   /** The part is in the page's first flow row: a `view` entrance behaves as `load` (no waiting for scripts) and an image never starts transparent. */
@@ -255,7 +261,11 @@ export function partFx(motion: PartMotion | undefined, target: MotionTarget, opt
   if (scroll && scrollFits(scroll.effect, target) && !(enter && SCROLL_CLASHES_WITH_ENTRANCE.has(scroll.effect))) {
     attrs["data-fx-scroll"] = scroll.effect;
     if (scroll.effect === "path") pathFx(scroll.path, attrs, style);
-    else if (scroll.intensity && scroll.intensity !== "medium") style["--fx-sk"] = INTENSITY_FACTOR[scroll.intensity];
+    else {
+      if (scroll.intensity && scroll.intensity !== "medium" && scroll.effect !== "sideways") style["--fx-sk"] = INTENSITY_FACTOR[scroll.intensity];
+      const points = SCROLL_POINTS[scroll.effect];
+      if (points) attrs["data-fx-wp"] = points;
+    }
   }
 
   // How long its hover changes take (D206): custom properties that what it holds inherits.
@@ -306,6 +316,19 @@ export function layerFx(layer: Pick<BackgroundLayer, "scroll" | "ambient"> | und
   }
   if (layer.ambient && layer.ambient in LAYER_AMBIENTS) attrs["data-fx-amb"] = layer.ambient;
   return { attrs, style: style as CSSProperties };
+}
+
+/**
+ * What a row's outer box and its own box carry when it scrolls sideways or holds (D962, `MORE_CSS`): the outer box makes the room, with
+ * the count of columns that travel (`data-fx-side`) or the screen's height a hold lasts (`data-row-hold`), and a held row's own box
+ * stays on the screen (`data-fx-held`). A row in a modal's panel does neither; scrolling sideways wins over holding.
+ */
+export function rowRoll(row: Pick<PageRow, "motion" | "columns">, inPanel = false): { outer: FxProps; box: Record<string, string> } {
+  const motion = inPanel ? undefined : row.motion;
+  if (motion?.scroll?.effect === "sideways")
+    return { outer: { attrs: { "data-fx-side": "" }, style: { "--fx-n": row.columns.length } as CSSProperties }, box: {} };
+  if (motion?.hold) return { outer: { attrs: { "data-row-hold": "" }, style: {} }, box: { "data-fx-held": "" } };
+  return { outer: none(), box: {} };
 }
 
 /** The kind of part a block is, for its effects: headings and rich text take the text ones. */

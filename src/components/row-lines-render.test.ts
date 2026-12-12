@@ -38,14 +38,14 @@ describe("a row of lines on the site", () => {
     const grid = /<div class="[^"]*-g[^"]*"[^>]*>((?:<div>[\s\S]*?<\/div>)+)<\/div><\/div><\/div>/.exec(out);
     expect(grid).not.toBeNull();
     expect(out.match(/<div class="kz-[a-c] /g)).toHaveLength(3);
-    expect(out).toMatch(/<div class="[^"]*-g[^"]*"><div><div[^>]*class="kz-a /);
+    expect(out).toMatch(/<div class="[^"]*-g[^"]*"[^>]*><div><div[^>]*class="kz-a /);
   });
 
   it("draws a row of one line as before: the columns are the grid's own children", () => {
     const one: PageRow = { id: "r2", type: "row", layout: "2", columns: [col("a", "Alpha"), col("b", "Bravo")] };
     const out = draw(one);
-    expect(out).toMatch(/<div class="[^"]*-g[^"]*"><div[^>]*class="kz-a /);
-    expect(out).not.toMatch(/<div class="[^"]*-g[^"]*"><div><div/);
+    expect(out).toMatch(/<div class="[^"]*-g[^"]*"[^>]*><div[^>]*class="kz-a /);
+    expect(out).not.toMatch(/<div class="[^"]*-g[^"]*"[^>]*><div><div/);
   });
 });
 
