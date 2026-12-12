@@ -745,7 +745,9 @@ export function MotionPreview({ part, motion }: { part: MotionPart; motion: Part
     return initMotion(box);
   }, [liveKey, scrollKey, reduced]);
   // The scroll box opens with the sample a little way in, so one that starts unseen (a path, a fade) shows at first look; scrolled up, it starts.
-  useEffect(() => scrollRef.current?.scrollTo(0, 32), [scrollKey]);
+  useEffect(() => {
+    scrollRef.current?.scrollTo(0, 32);
+  }, [scrollKey]);
 
   const fxOf = (value: PartMotion | undefined) => (reduced || !value ? null : partFx(value, target, { preview: true }));
   const liveFx = fxOf(live);
