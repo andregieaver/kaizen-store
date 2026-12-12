@@ -3,7 +3,10 @@ import type { CSSProperties } from "react";
 import { LAYER_AMBIENTS, layerTravel, layersScroll, type BackgroundLayer } from "./background-layers";
 import { hoverTimingVars } from "./hover-timing";
 import {
+  DEFAULT_PATH,
   ENTER_EFFECTS,
+  PATH_DEFAULTS,
+  SCROLL_WAYPOINTS,
   enterFits,
   hoverFits,
   scrollFits,
@@ -16,6 +19,9 @@ import {
   type MotionSpeed,
   type MotionTarget,
   type PartMotion,
+  type PathEase,
+  type ScrollPath,
+  type ScrollPose,
 } from "./motion";
 import type { PageBlock, PageRow } from "./page-content";
 import { flowRows } from "./page-modal";
@@ -28,7 +34,8 @@ import { flowRows } from "./page-modal";
  *
  * Attributes (all on the part's own element): `data-fx-enter` (the entrance's name), `data-fx-trigger` (`view` or
  * `load`), `data-fx-start`, `data-fx-repeat`, `data-fx-now`, `data-fx-nofade`, `data-fx-text`, `data-fx-each` (a row or
- * column whose children enter one after another) and `data-fx-c` (such a child), `data-fx-scroll`, `data-fx-hover`,
+ * column whose children enter one after another) and `data-fx-c` (such a child), `data-fx-scroll` (with a path's `data-fx-wp` and
+ * `data-fx-out`, D961), `data-fx-hover`,
  * and on a background's layer `data-fx-bgm`/`data-fx-tl`; on a layer over a background (D534) `data-fx-scroll="layer"` with
  * `data-fx-tl` and `data-fx-amb`. The runtime adds `data-fx-in`, `data-fx-split` and `data-fx-live`, and the document's
  * `data-fx-ready`.
@@ -126,14 +133,76 @@ function enterAttrs(enter: EnterMotion, resolved: Resolved, attrs: Record<string
   }
 }
 
+// ---------------------------------------------------------------------------
+// Scroll paths (D961)
+// ---------------------------------------------------------------------------
+
+type Curve = readonly [number, number, number, number];
+/** A path's curves on the way in (`smooth` a gentle ease-out); `even` keeps pace with the scroll. The way out runs each backwards (`mirrored`). */
+const PATH_CURVES: Record<PathEase, Curve | null> = {
+  smooth: [0.33, 1, 0.68, 1],
+  even: null,
+  snappy: [0.3, 0, 0, 1],
+  soft: [0.45, 0.05, 0.25, 1],
+  bounce: [0.34, 1.56, 0.64, 1],
+};
+const round = (n: number) => Math.round(n * 100) / 100;
+const mirrored = (c: Curve): Curve => [round(1 - c[2]), round(1 - c[3]), round(1 - c[0]), round(1 - c[1])];
+const bezier = (c: Curve | null) => (c ? `cubic-bezier(${c.join(",")})` : "linear");
+
+/** A pose's channels as the custom properties `fx-s-path-in` (`t`) or `fx-s-path-out` (`u`) reads; motion.css holds the neutral ones. */
+function poseVars(pose: ScrollPose | undefined, prefix: "t" | "u", into: Record<string, string | number>) {
+  if (!pose) return;
+  const { x = 0, y = 0, scale = 100, opacity = 100, rotate = 0, blur = 0 } = pose;
+  if (x) into[`--fx-${prefix}x`] = px(x);
+  if (y) into[`--fx-${prefix}y`] = px(y);
+  if (scale !== 100) into[`--fx-${prefix}s`] = round(scale / 100);
+  if (opacity !== 100) into[`--fx-${prefix}o`] = round(opacity / 100);
+  if (rotate) into[`--fx-${prefix}r`] = `${rotate}deg`;
+  if (blur) into[`--fx-${prefix}f`] = `blur(${px(blur)})`;
+}
+
+/** Whether a pose moves anything: a way out with none is no way out. */
+const moves = (pose: ScrollPose | undefined) =>
+  Boolean(pose && Object.entries(pose).some(([key, value]) => value !== undefined && value !== (key === "scale" || key === "opacity" ? 100 : 0)));
+
+/**
+ * A scroll path's attributes and custom properties: its waypoints as the scroll timeline's range (`--fx-range`, and `--fx-orange`
+ * for the way out), its poses, its curves, and `data-fx-wp` (the four waypoints) for the runtime where CSS has no scroll timelines.
+ */
+function pathFx(path: ScrollPath | undefined, attrs: Record<string, string>, style: Record<string, string | number>) {
+  const { from = PATH_DEFAULTS.from, to = PATH_DEFAULTS.to, outFrom = PATH_DEFAULTS.outFrom, outTo = PATH_DEFAULTS.outTo } = path ?? {};
+  const ease = path?.ease ?? PATH_DEFAULTS.ease;
+  const shown = path ?? DEFAULT_PATH;
+  style["--fx-range"] = `${SCROLL_WAYPOINTS[from]} ${SCROLL_WAYPOINTS[to]}`;
+  poseVars(shown.in, "t", style);
+  const out = moves(shown.out);
+  if (out) {
+    attrs["data-fx-out"] = "";
+    style["--fx-orange"] = `${SCROLL_WAYPOINTS[outFrom]} ${SCROLL_WAYPOINTS[outTo]}`;
+    poseVars(shown.out, "u", style);
+  }
+  attrs["data-fx-wp"] = out ? `${from} ${to} ${outFrom} ${outTo}` : `${from} ${to}`;
+  if (ease !== PATH_DEFAULTS.ease) {
+    const curve = PATH_CURVES[ease];
+    style["--fx-sease"] = bezier(curve);
+    if (out) style["--fx-oease"] = bezier(curve && mirrored(curve));
+  }
+}
+
+/** Whether a part's scroll effect is a path it can have: a path decides how the part comes in, so its entrance is not drawn. */
+const hasPath = (motion: PartMotion | undefined, target: MotionTarget) =>
+  motion?.scroll?.effect === "path" && scrollFits("path", target);
+
 /**
  * The attributes and custom properties for a part's motion (D128). `target` is the kind of part (`text` for headings
  * and rich text); an effect that does not fit it is left out. `{}` for both when nothing applies.
  */
 export function partFx(motion: PartMotion | undefined, target: MotionTarget, options: FxOptions = {}): FxProps {
   const { parentEnter, parentStagger, index } = options;
-  const own = motion?.enter && enterFits(motion.enter.effect, target) ? motion.enter : undefined;
-  const staggers = !own && parentEnter && parentStagger && parentStagger > 0 && index !== undefined;
+  const pathed = hasPath(motion, target);
+  const own = !pathed && motion?.enter && enterFits(motion.enter.effect, target) ? motion.enter : undefined;
+  const staggers = !pathed && !own && parentEnter && parentStagger && parentStagger > 0 && index !== undefined;
   const inherited =
     staggers && parentEnter && enterFits(parentEnter.effect, target) && !isTextEffect(parentEnter.effect)
       ? parentEnter
@@ -185,7 +254,8 @@ export function partFx(motion: PartMotion | undefined, target: MotionTarget, opt
   const scroll = motion?.scroll;
   if (scroll && scrollFits(scroll.effect, target) && !(enter && SCROLL_CLASHES_WITH_ENTRANCE.has(scroll.effect))) {
     attrs["data-fx-scroll"] = scroll.effect;
-    if (scroll.intensity && scroll.intensity !== "medium") style["--fx-sk"] = INTENSITY_FACTOR[scroll.intensity];
+    if (scroll.effect === "path") pathFx(scroll.path, attrs, style);
+    else if (scroll.intensity && scroll.intensity !== "medium") style["--fx-sk"] = INTENSITY_FACTOR[scroll.intensity];
   }
 
   // How long its hover changes take (D206): custom properties that what it holds inherits.
@@ -260,7 +330,7 @@ type Flags = { js: boolean; view: boolean; any: boolean };
 /** One part's own motion; `first` is the page's first flow row (`view` acts as `load` there). */
 function motionOf(motion: PartMotion | undefined, target: MotionTarget, first: boolean, into: Flags) {
   if (!motion) return;
-  const enter = motion.enter && enterFits(motion.enter.effect, target) ? motion.enter : undefined;
+  const enter = !hasPath(motion, target) && motion.enter && enterFits(motion.enter.effect, target) ? motion.enter : undefined;
   if (enter) {
     into.any = true;
     const wait = (enter.trigger ?? "view") === "view" && !first;

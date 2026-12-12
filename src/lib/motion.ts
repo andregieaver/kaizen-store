@@ -123,10 +123,90 @@ export const SCROLL_EFFECTS = {
   "scale-down": { label: "Settle with scroll", group: "Scale", hint: "Shrinks to its size as it comes into view.", targets: ALL },
   "blur-scroll": { label: "Focus with scroll", group: "Blur", hint: "Sharpens as it comes into view.", targets: ALL },
   rotate: { label: "Turn with scroll", group: "3D", hint: "Turns slightly as the page scrolls.", targets: ["column", "block"] },
+  path: { label: "Scroll path", group: "Path", hint: "Slides, fades, grows and turns between two points as the page scrolls, and back on the way up.", targets: ALL },
 } as const satisfies Catalogue<string>;
 export type ScrollEffect = keyof typeof SCROLL_EFFECTS;
 export const SCROLL_IDS = Object.keys(SCROLL_EFFECTS) as [ScrollEffect, ...ScrollEffect[]];
-export type ScrollMotion = { effect: ScrollEffect; intensity?: MotionIntensity };
+
+/**
+ * A scroll path (D961): where a part is as it comes in (and, if set, where it goes as it leaves), tied to the scroll between two
+ * waypoints, so it moves exactly as far as the page has scrolled and runs backwards when the page is scrolled up. Each channel is
+ * left out where it is the part's own: no offset, its size, fully shown, upright, sharp.
+ */
+export type ScrollPose = {
+  /** Pixels to the right (negative: to the left) of its place. */
+  x?: number;
+  /** Pixels below (negative: above) its place. */
+  y?: number;
+  /** Percent of its size. */
+  scale?: number;
+  /** Percent shown: 0 is invisible. */
+  opacity?: number;
+  /** Degrees turned clockwise. */
+  rotate?: number;
+  /** Pixels of blur. */
+  blur?: number;
+};
+export const POSE_LIMITS = {
+  x: { min: -1000, max: 1000, neutral: 0 },
+  y: { min: -1000, max: 1000, neutral: 0 },
+  scale: { min: 0, max: 300, neutral: 100 },
+  opacity: { min: 0, max: 100, neutral: 100 },
+  rotate: { min: -360, max: 360, neutral: 0 },
+  blur: { min: 0, max: 40, neutral: 0 },
+} as const satisfies Record<keyof ScrollPose, { min: number; max: number; neutral: number }>;
+export const POSE_KEYS = Object.keys(POSE_LIMITS) as (keyof ScrollPose)[];
+
+/**
+ * Where on the screen a path starts and ends, in the order a part passes them going down the page (it comes into view, is fully
+ * in view, is in the middle of the screen, starts to leave, is gone), each as the CSS scroll timeline's point (`animation-range`);
+ * where CSS has none, the runtime places the same point with `waypointShare`
+ * (`motion-waypoint-share.ts`, apart so the runtime loads no catalogue).
+ */
+export const SCROLL_WAYPOINTS = {
+  enters: "cover 0%",
+  inside: "entry 100%",
+  centre: "cover 50%",
+  leaves: "exit 0%",
+  gone: "cover 100%",
+} as const;
+export type ScrollWaypoint = keyof typeof SCROLL_WAYPOINTS;
+export const WAYPOINT_IDS = Object.keys(SCROLL_WAYPOINTS) as [ScrollWaypoint, ...ScrollWaypoint[]];
+/** Whether `a` comes before `b` going down the page. */
+export const waypointBefore = (a: ScrollWaypoint, b: ScrollWaypoint) => WAYPOINT_IDS.indexOf(a) < WAYPOINT_IDS.indexOf(b);
+
+/** The easing of a path: `even` keeps pace with the scroll; the others are the entrances' curves (the way out runs them backwards). */
+export const PATH_EASES = ["smooth", "even", "snappy", "soft", "bounce"] as const;
+export type PathEase = (typeof PATH_EASES)[number];
+
+export type ScrollPath = {
+  /** Where it is when it starts coming in; its own place when left out. */
+  in?: ScrollPose;
+  /** The waypoint where it starts coming in (`enters` unless set) and where it has arrived (`centre` unless set). */
+  from?: ScrollWaypoint;
+  to?: ScrollWaypoint;
+  /** Where it goes as it leaves; it stays where it is when left out. */
+  out?: ScrollPose;
+  /** The waypoints of the way out (`leaves` and `gone` unless set). */
+  outFrom?: ScrollWaypoint;
+  outTo?: ScrollWaypoint;
+  ease?: PathEase;
+};
+export const PATH_DEFAULTS = { from: "enters", to: "centre", outFrom: "leaves", outTo: "gone", ease: "smooth" } as const satisfies Required<
+  Pick<ScrollPath, "from" | "to" | "outFrom" | "outTo" | "ease">
+>;
+
+/** Coming in from the right, unseen and a little small: a new path's way in (the presets the builder offers: `src/lib/motion-path.ts`). */
+export const FROM_THE_RIGHT = { x: 160, scale: 90, opacity: 0 } as const satisfies ScrollPose;
+/** A new path: in from the right, fading in and growing to its size, arriving in the middle of the screen. */
+export const DEFAULT_PATH: ScrollPath = { in: FROM_THE_RIGHT };
+
+export type ScrollMotion = {
+  effect: ScrollEffect;
+  intensity?: MotionIntensity;
+  /** A scroll path's own points and places (`effect: "path"`, D961); a path without one is `DEFAULT_PATH`. */
+  path?: ScrollPath;
+};
 
 /** What can be on one part: an entrance, a hover effect and a scroll effect together. */
 export type PartMotion = {

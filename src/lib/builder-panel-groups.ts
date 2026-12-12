@@ -34,6 +34,7 @@ export const BLOCKS_PANEL_GROUPS = [
   "cards",
   "beforeAfter",
   "menuHover",
+  "scrollPath",
   "instagram",
   "timeline",
   "imageSize",

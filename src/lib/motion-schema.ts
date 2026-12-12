@@ -13,6 +13,11 @@ import {
   MOTION_INTENSITIES,
   MOTION_SPEEDS,
   MOTION_STARTS,
+  PATH_DEFAULTS,
+  PATH_EASES,
+  POSE_LIMITS,
+  WAYPOINT_IDS,
+  waypointBefore,
   type MotionDistance,
   type MotionEase,
   type MotionIntensity,
@@ -46,12 +51,44 @@ const enterMotion = z.object({
   stagger: z.number().int().min(0).max(STAGGER_MAX).optional(),
 });
 
+const poseValue = (key: keyof typeof POSE_LIMITS) =>
+  z.number().int().min(POSE_LIMITS[key].min).max(POSE_LIMITS[key].max).optional();
+/** Where a scroll path has a part as it comes in or goes out (D961): whole pixels, percents and degrees, each within its limits. */
+const scrollPose = z.object({
+  x: poseValue("x"),
+  y: poseValue("y"),
+  scale: poseValue("scale"),
+  opacity: poseValue("opacity"),
+  rotate: poseValue("rotate"),
+  blur: poseValue("blur"),
+});
+const waypoint = z.enum(WAYPOINT_IDS).optional();
+/** A scroll path (D961): each way's second waypoint comes after its first, going down the page. */
+const scrollPath = z
+  .object({
+    in: scrollPose.optional(),
+    from: waypoint,
+    to: waypoint,
+    out: scrollPose.optional(),
+    outFrom: waypoint,
+    outTo: waypoint,
+    ease: z.enum(PATH_EASES).optional(),
+  })
+  .superRefine((path, ctx) => {
+    const from = path.from ?? PATH_DEFAULTS.from;
+    const to = path.to ?? PATH_DEFAULTS.to;
+    if (!waypointBefore(from, to)) ctx.addIssue({ code: "custom", path: ["to"], message: "A scroll path arrives at a point after the one it starts at." });
+    const outFrom = path.outFrom ?? PATH_DEFAULTS.outFrom;
+    const outTo = path.outTo ?? PATH_DEFAULTS.outTo;
+    if (!waypointBefore(outFrom, outTo)) ctx.addIssue({ code: "custom", path: ["outTo"], message: "A scroll path's way out ends at a point after the one it starts at." });
+  });
+
 /** A part's motion (D128); an empty one is left out. */
 export const partMotionSchema = z
   .object({
     enter: enterMotion.optional(),
     hover: z.object({ effect: z.enum(HOVER_IDS), intensity }).optional(),
-    scroll: z.object({ effect: z.enum(SCROLL_IDS), intensity }).optional(),
+    scroll: z.object({ effect: z.enum(SCROLL_IDS), intensity, path: scrollPath.optional() }).optional(),
     hoverTime: hoverTimingSchema,
   })
   .optional()

@@ -36,7 +36,7 @@ describe("motion.css", () => {
   it("has a keyframes rule for every animation it names", () => {
     const declared = new Set([...css.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]));
     const used = new Set<string>();
-    for (const m of css.matchAll(/--fx-(?:en|sn|fn):\s*([\w-]+);/g)) used.add(m[1]);
+    for (const m of css.matchAll(/--fx-(?:en|sn|so|fn):\s*([\w-]+);/g)) used.add(m[1]);
     for (const m of css.matchAll(/animation:\s*([\w-]+)\s/g)) used.add(m[1]);
     used.delete("none");
     expect(used.size).toBeGreaterThan(15);

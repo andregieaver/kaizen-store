@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import { SPEED_MS, partFx, type FxProps } from "@/lib/motion-attrs";
 import { initMotion } from "@/lib/motion-runtime";
@@ -47,6 +47,9 @@ import { fillWords } from "@/lib/admin-fill";
 import { useAdminText } from "./admin-text";
 import { Check, Choices } from "./block-fields";
 import { HoverTimingFields } from "./hover-fields";
+
+/** A scroll path's settings load when one is chosen: the builder's first scripts stay within their budget (D961). */
+const ScrollPathFields = lazy(() => import("./scroll-path-fields").then((m) => ({ default: m.ScrollPathFields })));
 
 /**
  * A part's Motion tab (D128): the effects an owner can give a row, column or component, chosen from lists built from
@@ -215,13 +218,19 @@ export function MotionFields({
           fits={scroll ? scrollFitsPart(scroll.effect, part) : true}
           onChange={(effect) => onChange(setScrollEffect(motion, effect))}
         />
-        {scroll && (
-          <Setting
-            label={w.intensity}
-            value={scroll.intensity ?? INTENSITY_DEFAULT}
-            options={MOTION_INTENSITIES}
-            onChange={(intensity) => onChange(setScrollIntensity(motion, intensity))}
-          />
+        {scroll?.effect === "path" ? (
+          <Suspense fallback={null}>
+            <ScrollPathFields motion={motion} onChange={onChange} />
+          </Suspense>
+        ) : (
+          scroll && (
+            <Setting
+              label={w.intensity}
+              value={scroll.intensity ?? INTENSITY_DEFAULT}
+              options={MOTION_INTENSITIES}
+              onChange={(intensity) => onChange(setScrollIntensity(motion, intensity))}
+            />
+          )
         )}
       </Section>
     </div>
@@ -679,6 +688,12 @@ const GLYPHS: Record<string, ReactNode> = {
   Scale: <path d="M5 19l6-6M5 13v6h6M19 5l-6 6M19 11V5h-6" />,
   Scroll: <path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4" />,
   Ambient: <path d="M3 12c3-6 6-6 9 0s6 6 9 0" />,
+  Path: (
+    <>
+      <path d="M4 19c5 0 4-13 11-13h5" />
+      <path d="M17 3l3 3-3 3" />
+    </>
+  ),
 };
 
 /** A small picture for a group of effects. */

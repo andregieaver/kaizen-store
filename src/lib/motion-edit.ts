@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PATH,
   ENTER_EFFECTS,
   GRADIENT_COLORS_MAX,
   GRADIENT_COLORS_MIN,
@@ -115,7 +116,7 @@ export function tidy(motion: PartMotion | undefined): PartMotion | undefined {
 }
 
 /** Drops the keys that say nothing (left out, or a zero delay or stagger), so the page stays as small as it can. */
-function lean<T extends object>(value: T): T {
+export function lean<T extends object>(value: T): T {
   const next = { ...value } as Record<string, unknown>;
   for (const [key, v] of Object.entries(next)) {
     if (v === undefined || ((key === "delay" || key === "stagger") && v === 0)) delete next[key];
@@ -181,9 +182,18 @@ export function setHoverTime(motion: PartMotion | undefined, hoverTime: HoverTim
   return tidy({ ...motion, hoverTime: lean });
 }
 
+/**
+ * Chooses a scroll effect (its intensity stays), or none. A scroll path (D961) starts as `DEFAULT_PATH`, keeps no intensity, and is
+ * taken away with its numbers when another effect is chosen.
+ */
 export function setScrollEffect(motion: PartMotion | undefined, effect: ScrollEffect | null): PartMotion | undefined {
   if (!effect) return tidy({ ...motion, scroll: undefined });
-  const scroll: ScrollMotion = motion?.scroll ? { ...motion.scroll, effect } : { effect };
+  if (effect === "path") {
+    const path = motion?.scroll?.effect === "path" ? motion.scroll.path : undefined;
+    return tidy({ ...motion, scroll: { effect, path: path ?? DEFAULT_PATH } });
+  }
+  const scroll: ScrollMotion = { ...motion?.scroll, effect };
+  delete scroll.path;
   return tidy({ ...motion, scroll });
 }
 

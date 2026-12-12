@@ -12,7 +12,8 @@
  *  - Only `transform` (and `translate`, `scale`, `rotate`), `opacity`, `filter` and `clip-path` move, never layout.
  *    The entrance owns `transform`, `opacity`, `filter` and `clip-path` while it plays; a scroll effect owns
  *    `translate`, `scale`, `rotate` (a fade or focus with scroll also `opacity`/`filter`, and is left out on a part that
- *    has an entrance); hover owns `transform`. A part's animations are one list of three slots: entrance, scroll, ambient.
+ *    has an entrance; a scroll path, D961, all five, and its part's entrance is not drawn); hover owns `transform`. A part's
+ *    animations are one list of four slots: entrance, scroll, a scroll path's way out, ambient.
  *  - In the `components` layer, so a utility on the same element (`absolute`, `sticky`) still wins.
  */
 /* An entrance's own duration (D179 phase 3): never taken from a parent's, so each part's is its own. */
@@ -348,8 +349,10 @@
 
   @media (prefers-reduced-motion: no-preference) {
     /*
-     * Each part's animations are three slots: entrance, scroll-linked, ambient (a background's slow zoom or drift, a
-     * hover float). Names are reset here, so a part never takes a parent's from the custom properties it inherits.
+     * Each part's animations are four slots: entrance, scroll-linked, a scroll path's way out (D961), ambient (a background's
+     * slow zoom or drift, a hover float). Names are reset here, so a part never takes a parent's from the custom properties it
+     * inherits. The way out comes after the way in, so it takes over from where the way in left the part, and it holds only
+     * forwards: before its first waypoint it is not there at all.
      */
     [data-fx-enter],
     [data-fx-scroll],
@@ -358,14 +361,15 @@
     [data-fx-hover="float"] {
       --fx-en: none;
       --fx-sn-on: none;
+      --fx-so-on: none;
       --fx-fn: none;
-      animation-name: var(--fx-en), var(--fx-sn-on), var(--fx-fn);
-      animation-duration: var(--fx-dur, 700ms), 1s, var(--fx-fdur, 3s);
-      animation-timing-function: var(--fx-ease, cubic-bezier(0.22, 1, 0.36, 1)), linear, ease-in-out;
-      animation-delay: calc(var(--fx-delay, 0ms) + var(--fx-i, 0) * var(--fx-stagger, 0ms)), 0s, 0s;
-      animation-fill-mode: backwards, both, both;
-      animation-iteration-count: 1, 1, infinite;
-      animation-direction: normal, normal, alternate;
+      animation-name: var(--fx-en), var(--fx-sn-on), var(--fx-so-on), var(--fx-fn);
+      animation-duration: var(--fx-dur, 700ms), 1s, 1s, var(--fx-fdur, 3s);
+      animation-timing-function: var(--fx-ease, cubic-bezier(0.22, 1, 0.36, 1)), var(--fx-sease, linear), var(--fx-oease, linear), ease-in-out;
+      animation-delay: calc(var(--fx-delay, 0ms) + var(--fx-i, 0) * var(--fx-stagger, 0ms)), 0s, 0s, 0s;
+      animation-fill-mode: backwards, both, forwards, both;
+      animation-iteration-count: 1, 1, 1, infinite;
+      animation-direction: normal, normal, normal, alternate;
     }
 
     /* ------------------------------------------------------------ entrances */
@@ -527,6 +531,9 @@
       --fx-r0: 0;
       --fx-r1: 1;
       --fx-range: cover 0% cover 100%;
+      --fx-so: none;
+      --fx-sease: linear;
+      --fx-oease: linear;
     }
     /* A background's layer is measured on its frame. */
     [data-fx-tl="parent"] {
@@ -564,6 +571,36 @@
     }
     [data-fx-scroll="rotate"] {
       --fx-sn: fx-s-rotate;
+    }
+    /*
+     * A scroll path (D961): from where its pose has it (`--fx-t*`, set on the part) to its own place between its two waypoints
+     * (`--fx-range`), and with `data-fx-out` on to its way out's pose (`--fx-u*`) between two more (`--fx-orange`). Every channel
+     * is reset here to the part's own, so a path never takes a parent path's numbers. Its curve eases in; the way out's eases out.
+     */
+    [data-fx-scroll="path"] {
+      --fx-sn: fx-s-path-in;
+      --fx-sease: cubic-bezier(0.33, 1, 0.68, 1);
+      --fx-oease: cubic-bezier(0.32, 0, 0.67, 0);
+      --fx-range: cover 0% cover 50%;
+      --fx-orange: exit 0% cover 100%;
+      --fx-r1: 0.5;
+      --fx-q0: 0.5;
+      --fx-q1: 1;
+      --fx-tx: 0px;
+      --fx-ty: 0px;
+      --fx-ts: 1;
+      --fx-to: 1;
+      --fx-tr: 0deg;
+      --fx-tf: none;
+      --fx-ux: 0px;
+      --fx-uy: 0px;
+      --fx-us: 1;
+      --fx-uo: 1;
+      --fx-ur: 0deg;
+      --fx-uf: none;
+    }
+    [data-fx-scroll="path"][data-fx-out] {
+      --fx-so: fx-s-path-out;
     }
     [data-fx-scroll="bg-parallax"] {
       --fx-sn: fx-s-bg-parallax;
@@ -694,6 +731,24 @@
         filter: blur(0);
       }
     }
+    @keyframes fx-s-path-in {
+      from {
+        translate: var(--fx-tx) var(--fx-ty);
+        scale: var(--fx-ts);
+        rotate: var(--fx-tr);
+        opacity: var(--fx-to);
+        filter: var(--fx-tf);
+      }
+    }
+    @keyframes fx-s-path-out {
+      to {
+        translate: var(--fx-ux) var(--fx-uy);
+        scale: var(--fx-us);
+        rotate: var(--fx-ur);
+        opacity: var(--fx-uo);
+        filter: var(--fx-uf);
+      }
+    }
     @keyframes fx-s-rotate {
       from {
         rotate: calc(var(--fx-sk) * -5deg);
@@ -786,23 +841,27 @@
       }
       [data-fx-scroll] {
         --fx-sn-on: var(--fx-sn);
-        animation-duration: var(--fx-dur, 700ms), auto, var(--fx-fdur, 3s);
-        animation-timeline: auto, var(--fx-tl), auto;
-        animation-range: normal, var(--fx-range), normal;
+        --fx-so-on: var(--fx-so);
+        animation-duration: var(--fx-dur, 700ms), auto, auto, var(--fx-fdur, 3s);
+        animation-timeline: auto, var(--fx-tl), var(--fx-tl), auto;
+        animation-range: normal, var(--fx-range), var(--fx-orange, normal), normal;
       }
     }
     /*
      * Where it has not (Firefox), the runtime measures the parts near the screen and gives each `--fx-p` (0 to 1
      * through its pass), which sets how far a paused animation has got. Off screen, or before the runtime, the part
-     * simply sits in its own place.
+     * simply sits in its own place. A scroll path's waypoints are shares of that pass the runtime works out from the part's
+     * height and the screen's (`--fx-r0`/`--fx-r1` in, `--fx-q0`/`--fx-q1` out).
      */
     @supports not (animation-timeline: view()) {
       [data-fx-scroll][data-fx-live] {
         --fx-sn-on: var(--fx-sn);
-        animation-play-state: running, paused, running;
+        --fx-so-on: var(--fx-so);
+        animation-play-state: running, paused, paused, running;
         animation-delay:
           calc(var(--fx-delay, 0ms) + var(--fx-i, 0) * var(--fx-stagger, 0ms)),
-          calc(-1s * clamp(0, (var(--fx-p, 0) - var(--fx-r0)) / (var(--fx-r1) - var(--fx-r0)), 1)), 0s;
+          calc(-1s * clamp(0, (var(--fx-p, 0) - var(--fx-r0)) / (var(--fx-r1) - var(--fx-r0)), 1)),
+          calc(-1s * clamp(0, (var(--fx-p, 0) - var(--fx-q0, 1)) / (var(--fx-q1, 2) - var(--fx-q0, 1)), 1)), 0s;
         will-change: translate, scale, rotate, opacity, filter;
       }
     }

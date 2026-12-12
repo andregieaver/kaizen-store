@@ -226,7 +226,7 @@ describe("hover and scroll effects", () => {
     for (const target of ["row", "column", "block", "text"] as MotionTarget[]) {
       const fx = partFx({ scroll: { effect } }, target);
       if ((SCROLL_EFFECTS[effect].targets as readonly MotionTarget[]).includes(target))
-        expect(fx.attrs).toEqual({ "data-fx-scroll": effect });
+        expect(fx.attrs).toMatchObject({ "data-fx-scroll": effect });
       else expect(fx.attrs).toEqual({});
     }
   });

@@ -7,12 +7,15 @@
  *  - splits text into words, letters or lines (text nodes only, never HTML; the whole text stays for screen readers);
  *  - follows the pointer for tilt, magnetic and spotlight (one delegated, passive listener; devices that hover only);
  *  - where the browser has no CSS scroll timelines (Firefox), tracks the parts near the screen with `scroll()` from the
- *    `motion` package (loaded then, and only then) and feeds `--fx-p`, which the stylesheet turns into progress;
+ *    `motion` package (loaded then, and only then) and feeds `--fx-p`, which the stylesheet turns into progress, and a scroll
+ *    path's waypoints as shares of the part's pass (D961);
  *  - replays entrances inside a modal each time it opens.
  *
  * Nothing runs for people who prefer less motion, nothing is written to the page but attributes, custom properties and the
  * split text, and everything is undone when the last user stops it. `initMotion` may be called any number of times.
  */
+
+import { waypointShare } from "./motion-waypoint-share";
 
 const MARGIN = { early: 10, middle: 35, late: 60 } as const;
 type Start = keyof typeof MARGIN;
@@ -288,20 +291,40 @@ function track(el: HTMLElement) {
     .then((scroll) => {
       if (!e.alive || !e.trackers.has(el)) return;
       const target = el.getAttribute("data-fx-tl") === "parent" ? (el.parentElement ?? el) : el;
+      const source = scroller(el);
+      // A scroll path's waypoints (D961), placed in the pass by the part's height and the screen's.
+      const points = el.getAttribute("data-fx-scroll") === "path" ? (el.getAttribute("data-fx-wp") ?? "").split(" ") : null;
       let live = false;
+      let measured = "";
       const end = scroll(
         (progress: number) => {
           el.style.setProperty("--fx-p", progress.toFixed(4));
+          if (points) measured = placeWaypoints(el, points, source, measured);
           if (!live) {
             live = true;
             el.setAttribute("data-fx-live", "");
           }
         },
-        { target, offset: ["start end", "end start"], source: scroller(el) },
+        { target, offset: ["start end", "end start"], source },
       );
       e.trackers.set(el, end);
     })
     .catch(() => e.trackers.delete(el));
+}
+
+const SHARE_VARS = ["--fx-r0", "--fx-r1", "--fx-q0", "--fx-q1"];
+
+/** A path's waypoints as shares of its pass (`--fx-r0` to `--fx-q1`), set again only when its height or the screen's changes. */
+function placeWaypoints(el: HTMLElement, points: string[], source: HTMLElement | undefined, measured: string): string {
+  const height = el.offsetHeight;
+  const screen = source ? source.clientHeight : window.innerHeight;
+  const now = `${height}:${screen}`;
+  if (now === measured) return measured;
+  points.slice(0, 4).forEach((point, i) => {
+    const share = waypointShare(point, height, screen);
+    if (share !== undefined) el.style.setProperty(SHARE_VARS[i], share.toFixed(4));
+  });
+  return now;
 }
 
 function untrack(el: HTMLElement) {
