@@ -965,6 +965,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D960 | **The AI manager asks a cut or failed round again once** | 2026-12-12 | [text](decisions/D960.md) |
 | D961 | **Scroll paths: parts moved, faded, scaled and turned between waypoints by the scroll** | 2026-12-12 | [text](decisions/D961.md) |
 | D962 | **More scroll effects in a sheet of their own (read, grow, draw, sideways, hold) and the reading bar** | 2026-12-12 | [text](decisions/D962.md) |
+| D963 | **Ticker band, changing word, scroll story and a film grain layer** | 2026-12-12 | [text](decisions/D963.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
