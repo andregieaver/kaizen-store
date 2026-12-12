@@ -64,6 +64,9 @@ export const HEADER_BACKGROUNDS = {
   inverse: "Inverted (text colour)",
 } as const;
 export type HeaderBackground = keyof typeof HEADER_BACKGROUNDS;
+/** How one page gives way to the next (D965, `pageMoveCss()`): `fade` when the theme says nothing. */
+export const PAGE_MOVES = { fade: "Fade", rise: "Rise", zoom: "Zoom", none: "None" } as const;
+export type PageMove = keyof typeof PAGE_MOVES;
 
 export const CARD_IMAGES = { square: "Square", portrait: "Portrait", landscape: "Landscape" } as const;
 export type CardImage = keyof typeof CARD_IMAGES;
@@ -152,6 +155,8 @@ export type ThemeSettings = {
   library?: ColourLibrary;
   /** How hover changes play out on the site (D206): their time, easing and the buttons' default answer. */
   hover?: ThemeHover;
+  /** How one page gives way to the next (D965); none set: `fade`. */
+  pageMove?: PageMove;
   /** The checkout's look (D337): Design settings' *Checkout look*; what it leaves out follows the theme. */
   checkout?: CheckoutLook;
   /** The cookie banner and popup's look (D883): Design settings' *Cookie popup*; what it leaves out follows the theme. */

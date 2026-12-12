@@ -124,7 +124,7 @@ export function ProductPartView({ block, ctx }: { block: ProductBlock; ctx: Prod
       </h2>
     );
   const labelledBy = block.showHeading === false ? undefined : headingId;
-  const forBusiness = product.audience === "businesses" ? "for-business" : "";
+  const forBusiness = product.audience === "businesses" ? "for-business" : undefined;
 
   switch (block.part) {
     case "back": {
@@ -746,9 +746,7 @@ function Operator({ label, operator }: { label: string; operator: EconomicOperat
   return (
     <div>
       <dt className="font-medium">{label}</dt>
-      <dd>
-        {operator.name}, {operator.postalAddress}, {operator.electronicAddress}
-      </dd>
+      <dd>{`${operator.name}, ${operator.postalAddress}, ${operator.electronicAddress}`}</dd>
     </div>
   );
 }

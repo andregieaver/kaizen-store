@@ -51,18 +51,15 @@ export function VatAmount({
           {beforeAmount(words.prefix)}
         </span>
       )}
-      {formatMoney(excl ? withoutVat(amountMinor, vat.rate) : amountMinor, currency, locale, { decimals })}
+      {/* The space before the VAT label in the amount's own text: one text, no marker between two in the page (D965). */}
+      {formatMoney(excl ? withoutVat(amountMinor, vat.rate) : amountMinor, currency, locale, { decimals }) + (label && !words?.suffix ? " " : "")}
       {words?.suffix && (
         <span className="font-normal" data-price-suffix="">
           {afterAmount(words.suffix)}
         </span>
       )}
-      {label && (
-        <>
-          {" "}
-          <span className="text-sm font-normal text-muted">{excl ? labels.vatExcluded : labels.vatIncluded}</span>
-        </>
-      )}
+      {label && words?.suffix && " "}
+      {label && <span className="text-sm font-normal text-muted">{excl ? labels.vatExcluded : labels.vatIncluded}</span>}
     </>
   );
   if (vat.shown !== "choice") return shown(vat.shown === "excl");
@@ -227,7 +224,7 @@ export function Price({
       </p>
       {price.referenceMinor !== null && (
         <p className="text-sm text-muted">
-          {m.priorPrice}:{" "}
+          {`${m.priorPrice}: `}
           <VatAmount
             amountMinor={price.referenceMinor}
             currency={price.currency}

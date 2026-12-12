@@ -75,7 +75,7 @@ export function WishlistHeart({
             : "flex size-11 shrink-0 items-center justify-center rounded-full border border-border hover:bg-surface active:scale-95"
         }
       >
-        <span className={isSaved ? "text-red-600 dark:text-red-400" : ""}>
+        <span className={isSaved ? "text-red-600 dark:text-red-400" : undefined}>
           <HeartShape filled={isSaved} />
         </span>
       </button>

@@ -1,0 +1,120 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { pageMoveCss } from "../src/lib/page-move";
+
+/**
+ * Moving between pages (D965): a page fades out and the next comes in, a product's picture moves from its card to its page, and nothing
+ * moves for a visitor who prefers less motion or where the theme says None. Each view transition the page starts is recorded with the
+ * animations it runs, read once it is ready. A theme's other choices are tried by adding their rules after the demo store's own.
+ */
+
+type Move = { animations: { pseudo: string; name: string | null; duration: number; frames: string }[]; done?: boolean; error?: string };
+
+async function recordMoves(page: Page) {
+  await page.addInitScript(() => {
+    const moves: Move[] = [];
+    (window as unknown as { __moves: Move[] }).__moves = moves;
+    const start = Document.prototype.startViewTransition;
+    if (!start) return;
+    Document.prototype.startViewTransition = function (this: Document, ...args: Parameters<Document["startViewTransition"]>) {
+      const transition = start.apply(this, args);
+      const move: Move = { animations: [] };
+      moves.push(move);
+      transition.ready.then(
+        () => {
+          for (const animation of document.getAnimations()) {
+            const effect = animation.effect as KeyframeEffect | null;
+            if (!effect?.pseudoElement?.startsWith("::view-transition")) continue;
+            move.animations.push({
+              pseudo: effect.pseudoElement,
+              name: "animationName" in animation ? (animation as CSSAnimation).animationName : null,
+              duration: Number(effect.getComputedTiming().duration) || 0,
+              frames: JSON.stringify(effect.getKeyframes()),
+            });
+          }
+        },
+        (error: unknown) => {
+          move.error = String(error);
+        },
+      );
+      void transition.finished.then(() => {
+        move.done = true;
+      });
+      return transition;
+    };
+  });
+}
+
+const movesOf = (page: Page) => page.evaluate(() => (window as unknown as { __moves: Move[] }).__moves);
+
+/** Opens the demo store's products and follows the first product's card to its page, once the router has it. */
+async function openFirstProduct(page: Page, before?: (page: Page) => Promise<void>) {
+  await page.goto("/s/demo/no/products");
+  const card = page.locator(".product-card").first();
+  await expect(card.locator("img")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await before?.(page);
+  await card.locator("h2 a").click();
+  await page.waitForURL(/\/s\/demo\/no\/p\//);
+  await expect.poll(async () => (await movesOf(page)).some((move) => move.done)).toBe(true);
+  const moves = await movesOf(page);
+  expect(moves.filter((move) => move.error)).toEqual([]);
+  return moves.flatMap((move) => move.animations);
+}
+
+test.describe("moving between pages", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  test("the page fades and the product's picture moves from its card to its page", async ({ page }) => {
+    await recordMoves(page);
+    const animations = await openFirstProduct(page);
+    const names = animations.map((animation) => animation.name);
+    expect(names).toContain("kzo");
+    expect(names).toContain("kzi");
+    // The product's picture has a group of its own, moving the time the rules give it.
+    const picture = animations.find((animation) => /^::view-transition-group\(p[0-9a-f]{8}\)$/.test(animation.pseudo));
+    expect(picture?.duration).toBe(400);
+    // The header and the bottom bar stay where they are.
+    expect(animations.filter((animation) => /\(kz[hb]\)/.test(animation.pseudo) && animation.duration > 0)).toEqual([]);
+    await expect(page.locator("main img").first()).toBeVisible();
+  });
+
+  test("the theme's Rise brings the page up", async ({ page }) => {
+    await recordMoves(page);
+    const animations = await openFirstProduct(page, (p) => p.addStyleTag({ content: pageMoveCss("rise", true) }).then(() => undefined));
+    const coming = animations.find((animation) => animation.name === "kzi");
+    expect(coming?.frames).toContain("translate");
+  });
+
+  test("the theme's None moves nothing", async ({ page }) => {
+    await recordMoves(page);
+    const animations = await openFirstProduct(page, (p) => p.addStyleTag({ content: pageMoveCss("none", true) }).then(() => undefined));
+    expect(animations.filter((animation) => animation.duration > 0)).toEqual([]);
+  });
+});
+
+test.describe("moving within a page", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  test("a variant's own picture taking the first place, and Add to cart, move nothing", async ({ page }) => {
+    await recordMoves(page);
+    // The black cup's picture takes the gallery's first place as the page starts.
+    await page.goto("/s/demo/no/p/demo-keramikkopp");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Legg i handlekurven" }).first().click();
+    await expect(page.getByText("Lagt i handlekurven").first()).toBeVisible();
+    expect(await movesOf(page)).toEqual([]);
+  });
+});
+
+test.describe("moving between pages with less motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("nothing moves, and the next page is there", async ({ page }) => {
+    await recordMoves(page);
+    const animations = await openFirstProduct(page);
+    expect(animations.filter((animation) => animation.duration > 0)).toEqual([]);
+    // The page left stays in the document, hidden, for going back to it.
+    await expect(page.locator("main h1:visible")).toHaveCount(1);
+  });
+});

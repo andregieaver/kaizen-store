@@ -96,11 +96,11 @@ export async function PlatformRoot({ lang, children }: { lang: PlatformLang; chi
         className="flex min-h-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] font-sans md:pb-0"
         style={siteFontStyle(own ? own.store.fonts : chrome.fonts)}
       >
-        {/* The site's fonts, from its copies (D59), its theme (D235) and its screen sizes' breakpoint classes (D179). */}
+        {/* The site's fonts, from its copies (D59), its theme (D235), its screen sizes' breakpoint classes (D179) and its pages' moves (D965). */}
         {own ? (
-          <StoreThemeStyles store={own.store} />
+          <StoreThemeStyles store={own.store} moves="site" />
         ) : (
-          <StoreThemeStyles store={{ id: "kaizen", theme: chrome.theme, fonts: chrome.fonts }} rowSizes={DEFAULT_BREAKPOINTS} />
+          <StoreThemeStyles store={{ id: "kaizen", theme: chrome.theme, fonts: chrome.fonts }} rowSizes={DEFAULT_BREAKPOINTS} moves="site" />
         )}
         {/* The site's text styles (D393), before its own CSS. */}
         <CustomCss css={textStyles} name={own ? `text-styles-${own.store.id}` : "text-styles-kaizen"} />

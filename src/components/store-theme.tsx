@@ -1,5 +1,6 @@
 import { siteFontFamilies } from "@/lib/fonts";
 import { type SiteFonts } from "@/lib/fonts-schema";
+import { pageMoveCss } from "@/lib/page-move";
 import { STORE_THEME_SELECTOR, themeCss, type StoreTheme } from "@/lib/theme";
 
 import { breakpointsOf, type Breakpoints } from "@/lib/breakpoints";
@@ -21,10 +22,19 @@ function hash(text: string): string {
  * Kaizen's copies (D59), their files preloaded (`FontPreloads`), and its theme's colours and sizes. The `<html>`
  * carries the theme's choices (`themeAttributes`). Its screen sizes' breakpoint
  * classes (D179) serve what is drawn outside a page's rows: the standard header,
- * the listing, the gallery.
+ * the listing, the gallery. On the routes whose pages give way smoothly (`moves`: a store's, with its products' pictures, or
+ * Kaizena Flow's site's), the theme's sheet ends with how (D965, `pageMoveCss()`): once a page, not in each page's template.
  */
-export function StoreThemeStyles({ store, rowSizes }: { store: { id: string; theme: StoreTheme; fonts: SiteFonts }; rowSizes?: Breakpoints }) {
-  const css = themeCss(store.theme.settings, STORE_THEME_SELECTOR);
+export function StoreThemeStyles({
+  store,
+  rowSizes,
+  moves,
+}: {
+  store: { id: string; theme: StoreTheme; fonts: SiteFonts };
+  rowSizes?: Breakpoints;
+  moves?: "store" | "site";
+}) {
+  const css = themeCss(store.theme.settings, STORE_THEME_SELECTOR) + (moves ? pageMoveCss(store.theme.settings.pageMove, moves === "store") : "");
   return (
     <>
       <FontPreloads families={siteFontFamilies(store.fonts)} />

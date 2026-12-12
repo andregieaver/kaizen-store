@@ -81,8 +81,11 @@ export function ContentGridTiles({
   tiles = null,
   redraw = false,
   plain: plainLinks = false,
+  morph,
 }: {
   block: ContentGridBlock;
+  /** A product's picture as it keeps its name to the product's page (D965, `morphPicture()`): the store's pages pass it, the canvas does not. */
+  morph?: (productId: string, picture: ReactNode) => ReactNode;
   data: GridData;
   /** The page holds a note about the shopper's basket: a tile's Add to cart redraws it (bloat review step 2.4). */
   redraw?: boolean;
@@ -186,6 +189,7 @@ export function ContentGridTiles({
               load={eager && index < EAGER_TILES ? (index === 0 ? "first" : "eager") : "lazy"}
               sizes={sizes}
               plain={plainLinks}
+              morph={traits.products ? morph : undefined}
             />
           )}
           <TileBody padding={tile?.contentPadding}>
@@ -337,9 +341,11 @@ function TileImage({
   load,
   sizes,
   plain = false,
+  morph,
 }: {
   /** Plain anchors, as in the builder's canvas (`BlockLink`). */
   plain?: boolean;
+  morph?: (productId: string, picture: ReactNode) => ReactNode;
   load: TileLoad;
   sizes: string;
   item: GridData["items"][number];
@@ -351,9 +357,13 @@ function TileImage({
   only: boolean;
   fallbackName: string;
 }) {
+  const drawn = (alt: string) => {
+    const shown = <TilePicture image={image} alt={alt} shape={shape} load={load} sizes={sizes} />;
+    return morph ? morph(item.id, shown) : shown;
+  };
   const picture =
     item.href === "" ? (
-      <TilePicture image={image} alt={image.alt} shape={shape} load={load} sizes={sizes} />
+      drawn(image.alt)
     ) : only ? (
       <BlockLink
         plain={plain || item.external}
@@ -363,12 +373,12 @@ function TileImage({
         className="relative z-[2] block focus-visible:outline-2"
         {...externalAttributes(item)}
       >
-        <TilePicture image={image} alt={image.alt} shape={shape} load={load} sizes={sizes} />
+        {drawn(image.alt)}
       </BlockLink>
     ) : (
       <BlockLink plain={plain || item.external} href={item.href} tabIndex={-1} aria-hidden className="relative z-[2] block" {...externalAttributes(item)}>
         {isProduct && <CampaignBadge notices={noticesFor(notices, item.id)} m={m} />}
-        <TilePicture image={image} alt="" shape={shape} load={load} sizes={sizes} />
+        {drawn("")}
       </BlockLink>
     );
   return item.badge ? (

@@ -26,6 +26,7 @@ import {
   type ConsentLook,
   type ConsentScheme,
   type ConsentShadow,
+  type PageMove,
   type Palette,
   type StoreTheme,
   type ThemeSettings,
@@ -939,6 +940,14 @@ export function ThemeEditor({
                   ? w.darkLogo
                   : undefined
               }
+            />
+            {/* How one page gives way to the next (D965): a fade when nothing is chosen. */}
+            <Choice
+              legend={w.pageMove}
+              options={o.pageMoves as Record<PageMove, string>}
+              value={settings.pageMove ?? "fade"}
+              onChange={(pageMove) => set({ pageMove: pageMove === "fade" ? undefined : pageMove })}
+              hint={w.pageMoveHint}
             />
           </Section>
 

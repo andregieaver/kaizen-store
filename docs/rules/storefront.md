@@ -818,3 +818,15 @@ A storefront or site link is a `PolicyLink` with one of three policies (sight: f
 reaches it; never), and a new file may not import `next/link` (the ratchet count `directLinks` only falls). The table of which link has which policy
 is in `docs/performance.md` under *What the router fetches ahead*. A listing draws its first six tiles with policy sight and the rest with intent
 (`SIGHT_TILES`, `ProductGrid`), swatches and chips with intent, and `e2e/prefetch.spec.ts` holds a 48-product category at 20 router requests.
+
+## Moving between pages (D965, `src/components/page-move.tsx`, `src/lib/page-move.ts`, `morphPicture()` in `src/components/content-grid.tsx`)
+
+- Each page is wrapped by a template (`PageMove`) in React's `<ViewTransition enter exit="kzp" default="none">`: a new route segment of the
+  store's or Kaizena Flow's site that moves between pages of one kind (`/p/a` to `/p/b`) gets a template of its own, or that move is not animated.
+  Keep `default="none"` on every `<ViewTransition>`: without it any change on the page (an action, a Suspense reveal) would move it.
+- A product's picture is named with `morphName()` (`src/lib/picture-sizes.ts`): on a card through `morphPicture()` (one picture per name on the page; two elements
+  with one name stop the whole move), on its page on `ProductGallery`'s frame, which never draws anew (a named part drawn anew in an
+  update moves onto itself). A new card for products takes `morphPicture()` too. Both live in files every store route loads already
+  (`route-load.graph.test.ts`).
+- The rules (`pageMoveCss()`) end the theme's sheet where the routes have templates (`StoreThemeStyles` with `moves`), never a template's
+  style (one copy per slot in the payload) nor globals.css. Nothing is named for less motion or None. `e2e/page-move.spec.ts` holds it.
