@@ -73,6 +73,8 @@ export const BLOCK_WORDS: Record<BlockType, string> = {
   countdown: "countdown",
   advent: "Christmas calendar",
   stats: "stats",
+  ticker: "ticker band",
+  story: "scroll story",
 };
 
 /** The blocks a saved part holds, in reading order. */

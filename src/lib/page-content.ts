@@ -445,7 +445,23 @@ export type HeadingBlock = PartBase & Bindable & {
   second?: string;
   /** A dual heading's two parts one under the other, rather than side by side on one line (per size in `at`, D179). */
   stack?: boolean;
+  /**
+   * Words that take turns with the second part (D963, `heading-turns.ts`): "We make" "shoes", then "bags", then "hats", one at a time
+   * every `turnSeconds` (`TURN_SECONDS` unless set), each in the second part's look. Only with a second part; empty words are skipped.
+   */
+  turns?: string[];
+  turnSeconds?: number;
 };
+
+/** The most words that take turns with a heading's second part (D963), and each one's length. */
+export const HEADING_TURNS_MAX = 5;
+export const HEADING_TURN_MAX = 60;
+
+/** The words of a heading that take turns (D963): the second part, then each written word; none without a second part or another word. */
+export function headingTurns(block: Pick<HeadingBlock, "second" | "turns">): string[] {
+  const others = (block.turns ?? []).map((word) => word.trim()).filter(Boolean);
+  return isDualHeading(block) && others.length > 0 ? [block.second!.trim(), ...others] : [];
+}
 
 /** Whether a heading has a second part to draw (D425). */
 export const isDualHeading = (block: Pick<HeadingBlock, "second">): boolean => Boolean(block.second?.trim());
@@ -2076,6 +2092,50 @@ export type StatsBlock = PartBase & {
   duration?: number;
 };
 
+/** A ticker band's line (D963). */
+export type TickerItem = { id: string; text: string };
+/** How fast a ticker band travels (D963); normal unless set. */
+export const TICKER_SPEEDS = { slow: "Slow", normal: "Normal", fast: "Fast" } as const;
+export type TickerSpeed = keyof typeof TICKER_SPEEDS;
+export const TICKER_ITEMS_MAX = 12;
+export const TICKER_TEXT_MAX = 120;
+export const TICKER_MARK_MAX = 3;
+
+/**
+ * A ticker band (D963, `ticker-view.tsx`): the owner's short lines passing across the screen without end, a dot between them (or the
+ * owner's own mark, or nothing), drawn by CSS alone. It stops under the pointer, on focus and with its Pause switch, and is a still,
+ * wrapped line for a visitor who prefers less motion.
+ */
+export type TickerBlock = PartBase & {
+  id: string;
+  type: "ticker";
+  items: TickerItem[];
+  speed?: Exclude<TickerSpeed, "normal">;
+  /** From left to right, rather than right to left. */
+  reverse?: true;
+  /** What sits between the lines; a dot unless written, nothing when empty. */
+  mark?: string;
+};
+
+/** A scroll story's step (D963): a title, words and the picture the stage shows while it is read. */
+export type StoryStep = { id: string; title: string; text: string; picture: { url: string; width: number; height: number; alt: string } | null };
+export const STORY_STEPS_MAX = 8;
+export const STORY_TITLE_MAX = 120;
+export const STORY_TEXT_MAX = 600;
+
+/**
+ * A scroll story (D963, `story-view.tsx`): steps read one after another while a picture beside them stays on the screen and changes to
+ * each step's as it comes to the middle, drawn by CSS scroll timelines alone. Where it cannot be drawn so (a narrow part, less motion, no
+ * scroll timelines) each step shows its own picture above its words.
+ */
+export type StoryBlock = PartBase & {
+  id: string;
+  type: "story";
+  steps: StoryStep[];
+  /** The pictures on the left of the steps; on the right unless set. */
+  side?: "left";
+};
+
 export type NewsletterBlock = PartBase & {
     id: string;
     type: "newsletter";
@@ -2168,6 +2228,8 @@ export type PageBlock =
   | CountdownBlock
   | AdventBlock
   | StatsBlock
+  | TickerBlock
+  | StoryBlock
   | ColumnsBlock;
 export type BlockType = PageBlock["type"];
 
@@ -2427,6 +2489,10 @@ export function blockOwnContent(block: PageBlock): boolean {
       return true;
     case "stats":
       return block.items.length > 0;
+    case "ticker":
+      return block.items.some((item) => item.text.trim());
+    case "story":
+      return block.steps.some((step) => Boolean(step.title.trim() || step.text.trim() || step.picture));
     case "testimonials":
       // Google's reviews are known only when the page is shown.
       return block.source === "google" || block.items.some(testimonialShows);
@@ -2452,7 +2518,9 @@ export function blockText(block: PageBlock): string {
     case "animation":
       return block.alt;
     case "heading":
-      return [inlinePlain(block.text), isDualHeading(block) ? inlinePlain(block.second!) : ""].filter(Boolean).join(" ");
+      return [inlinePlain(block.text), isDualHeading(block) ? inlinePlain(block.second!) : "", ...(isDualHeading(block) ? (block.turns ?? []).map((word) => inlinePlain(word).trim()) : [])]
+        .filter(Boolean)
+        .join(" ");
     case "accordion":
     case "tabs":
       return [panelText(block.items), ...childBlocks(block).map(blockText)].filter(Boolean).join(" ");
@@ -2529,6 +2597,10 @@ export function blockText(block: PageBlock): string {
       return [block.title, block.text].map((t) => t.trim()).filter(Boolean).join(" ");
     case "stats":
       return block.items.map((item) => `${item.prefix}${item.value}${item.suffix} ${item.label}`.trim()).join(". ");
+    case "ticker":
+      return block.items.map((item) => item.text.trim()).filter(Boolean).join(". ");
+    case "story":
+      return block.steps.map((step) => `${step.title} ${step.text}`.trim()).filter(Boolean).join(" ");
   }
 }
 
@@ -3018,6 +3090,11 @@ const headingBlock = z.object({
   level: z.literal([1, 2, 3, 4, 5, 6], "A heading has an unknown level."),
   second: z.string().trim().max(HEADING_MAX, `Keep a heading's second part under ${HEADING_MAX} characters.`).optional(),
   stack: z.boolean().optional(),
+  turns: z
+    .array(z.string().trim().max(HEADING_TURN_MAX, `Keep a word that takes turns under ${HEADING_TURN_MAX} characters.`))
+    .max(HEADING_TURNS_MAX, `At most ${HEADING_TURNS_MAX} words take turns with the second part.`)
+    .optional(),
+  turnSeconds: z.number().int().min(1).max(8).optional(),
   bind: bindRule,
   ...partBase,
 });
@@ -4066,6 +4143,50 @@ const statsBlock = z.object({
   ...partBase,
 });
 
+const tickerBlock = z.object({
+  id: itemId,
+  type: z.literal("ticker"),
+  items: z
+    .array(
+      z.object({
+        id: itemId,
+        text: z.string().trim().max(TICKER_TEXT_MAX, `Keep a ticker's line under ${TICKER_TEXT_MAX} characters.`).default(""),
+      }),
+    )
+    .max(TICKER_ITEMS_MAX, `A ticker band holds at most ${TICKER_ITEMS_MAX} lines.`),
+  speed: z.enum(["slow", "fast"]).optional(),
+  reverse: z.literal(true).optional(),
+  mark: z.string().trim().max(TICKER_MARK_MAX, `A ticker's mark is at most ${TICKER_MARK_MAX} characters.`).optional(),
+  ...partBase,
+});
+
+const storyText = (what: string, max: number) => z.string().trim().max(max, `Keep a story step's ${what} under ${max} characters.`).default("");
+
+const storyBlock = z.object({
+  id: itemId,
+  type: z.literal("story"),
+  steps: z
+    .array(
+      z.object({
+        id: itemId,
+        title: storyText("title", STORY_TITLE_MAX),
+        text: storyText("words", STORY_TEXT_MAX),
+        picture: z
+          .object({
+            url: z.url({ protocol: /^https?$/, error: "A story step's picture has an invalid address." }).max(1000),
+            width: z.number().int().min(1).max(10_000),
+            height: z.number().int().min(1).max(10_000),
+            alt: z.string().trim().max(300).default(""),
+          })
+          .nullable()
+          .default(null),
+      }),
+    )
+    .max(STORY_STEPS_MAX, `A scroll story has at most ${STORY_STEPS_MAX} steps.`),
+  side: z.literal("left").optional(),
+  ...partBase,
+});
+
 const newsletterBlock = z.object({
   id: itemId,
   type: z.literal("newsletter"),
@@ -4128,6 +4249,8 @@ const BLOCK_KINDS = [
   countdownBlock,
   adventBlock,
   statsBlock,
+  tickerBlock,
+  storyBlock,
 ] as const;
 
 /**

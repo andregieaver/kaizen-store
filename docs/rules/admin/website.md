@@ -1830,6 +1830,20 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 - A countdown timer and animated stats (D561, `src/lib/countdown.ts`, `src/lib/stats-count.ts`, `CountdownView`, `StatsView`): a countdown only ever counts to a fixed moment the owner chose, the same for every visitor, and draws nothing once it has passed; never add one that starts again per visitor (false urgency). Stats' figures are the owner's own, in the server's HTML as typed; the count is decoration only, never under reduced motion and never read to a screen reader.
 
+## Ticker, turning words, scroll story, grain (D963)
+
+- A ticker band (`TickerBlock`, `src/lib/ticker.ts`), a heading's words that take turns with its second part (`HeadingBlock.turns`, `heading-turns.ts`) and a scroll story
+  (`StoryBlock`, `story.ts`) are drawn on the server and moved by CSS alone; each one's CSS (`TICKER_CSS`, `TURNS_CSS`, `STORY_CSS`) is a
+  `<style href precedence="parts">` drawn with the part, never in the site's stylesheet or `motion.css`, which every page loads (both are
+  full, `e2e/performance.spec.ts`). A new rule for them goes in their own sheet. Their views load through one stand-in (`MovingPart`,
+  `moving-parts.tsx`), so a page without them carries none of their files (`route-load.graph.test.ts`) and every store page names one more
+  stand-in, not three.
+- Every text is read once by a screen reader: a ticker's copies (`data-copy`) and the stacked words are hidden from it, with the whole
+  words in a hidden line; a scroll story draws its stage or each step's own picture, never both. With less motion a ticker is a still,
+  wrapped line, only the first word shows and the story's pictures sit above their steps; a ticker also stops under the pointer, on focus
+  and with its Pause switch (a checkbox its CSS reads, WCAG 2.2.2), named in the band's own words, not the visitor text every page carries.
+- Film grain is a pattern layer (`grain`, D534) with no colour or size: the `[data-fx-grain]` noise in `motion.css`, still at any scroll.
+
 ## A Christmas calendar (D928, `src/lib/advent.ts`, `src/server/advent.ts`, `AdventBlock`, `AdventSection`, `AdventCalendar`, `/api/shop/advent`)
 
 - A Christmas calendar (D928, `src/lib/advent.ts`, `src/lib/advent-days.ts`, `src/server/advent.ts`, `src/server/advent-admin.ts`,

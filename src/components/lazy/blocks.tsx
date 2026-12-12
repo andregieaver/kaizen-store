@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 
+import type { MovingPartProps } from "../moving-parts";
+
 import { lazyView, showChildren, whenIdle } from "./lazy-view";
 
 /**
@@ -38,6 +40,14 @@ export const CountdownView = lazyView(dynamic(() => import("../countdown-view").
 export const CardsFilter = lazyView(dynamic(() => import("../cards-filter").then((m) => m.CardsFilter)));
 /** Figures that count up as they come into view (D561); the server's HTML holds them as typed. */
 export const StatsView = lazyView(dynamic(() => import("../stats-view").then((m) => m.StatsView)));
+/**
+ * A ticker band, a scroll story or a heading's words that take turns (D963, `moving-parts.tsx`): moved by CSS alone, drawn by the server,
+ * their CSS and words loaded only on a page that has one; one stand-in for the three. Words taking turns show the first while it loads.
+ */
+export const MovingPart = lazyView(
+  dynamic(() => import("../moving-parts").then((m) => m.MovingPart)),
+  (props: MovingPartProps) => props.kind === "turns" && props.words[0],
+);
 /** The theme store's preview stage (D247): drawn only on the theme pages. */
 export const ThemePreviewStage = lazyView(dynamic(() => import("../theme-preview-stage").then((m) => m.ThemePreviewStage)));
 /** The language switch (D479, D312): drawn only where a site offers more than one language. */

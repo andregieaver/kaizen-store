@@ -45,6 +45,8 @@ export const BLOCKS_PANEL_GROUPS = [
   "columns",
   "link",
   "stats",
+  "ticker",
+  "story",
   "dual",
   "countdown",
   "items",

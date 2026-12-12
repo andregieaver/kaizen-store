@@ -48,7 +48,7 @@ export const backdropsNb: BackdropsMessages = {
   width: "Bredde",
   height: "Høyde",
   pattern: "Mønster",
-  patterns: { grid: "Rutenett", dots: "Prikker", stars: "Stjerner" },
+  patterns: { grid: "Rutenett", dots: "Prikker", stars: "Stjerner", grain: "Filmkorn" },
   size: "Størrelse",
   fade: "Toner ut",
   fades: { none: "Ingen steder", edges: "Mot kantene", down: "Mot bunnen", up: "Mot toppen" },

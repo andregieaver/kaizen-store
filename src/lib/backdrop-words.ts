@@ -53,7 +53,7 @@ export const BACKDROP_WORDS = {
   width: "Width",
   height: "Height",
   pattern: "Pattern",
-  patterns: { grid: "Grid", dots: "Dots", stars: "Stars" },
+  patterns: { grid: "Grid", dots: "Dots", stars: "Stars", grain: "Film grain" },
   size: "Size",
   fade: "Fades away",
   fades: { none: "Nowhere", edges: "Towards the edges", down: "Towards the bottom", up: "Towards the top" },

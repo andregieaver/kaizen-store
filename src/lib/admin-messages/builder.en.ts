@@ -56,6 +56,8 @@ export const builderEn = {
     countdown: "this countdown",
     advent: "this Christmas calendar",
     stats: "these stats",
+    ticker: "this ticker band",
+    story: "this scroll story",
   },
   /** `PRODUCT_PARTS`. */
   productParts: {
@@ -381,6 +383,8 @@ export const builderEn = {
     countdown: "A countdown: it needs when it ends.",
     advent: "A Christmas calendar: put a product behind each door.",
     stats: "Animated stats: add a figure.",
+    ticker: "A ticker band: write its lines.",
+    story: "A scroll story: write its steps and give them pictures.",
     instagram: "No Instagram account is connected yet: connect it under Integrations, Instagram. The feed then shows your posts here.",
   },
   /** How a component gets what it lacks, said after what it lacks on the canvas (`OPENED_TO_FILL` in the page builder). */
@@ -715,6 +719,14 @@ export const builderEn = {
     secondHint: "Words after the first in another look, such as a name in colour.",
     stack: "One under the other",
     stackHint: "Each part on a line of its own; otherwise side by side on one line.",
+    /** Words that take turns with the second part (D963). */
+    turns: "Other words take turns with it",
+    turnsHint: "The second part changes to each word in turn, such as shoes, then bags, then hats.",
+    turnWord: "Word",
+    addTurn: "Add a word",
+    removeTurn: "Remove word",
+    turnSeconds: "Each word shows for",
+    seconds: "seconds",
   },
   /** A button component's text, address and width. */
   button: {

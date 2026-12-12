@@ -29,6 +29,7 @@ import {
   testimonialShows,
   isDualHeading,
   isLinkAddress,
+  headingTurns,
 } from "@/lib/page-content";
 
 import { faqJsonLd } from "@/lib/seo";
@@ -37,7 +38,7 @@ import { embedUrl } from "@/lib/video-embed";
 
 import { BlockLink } from "./block-link";
 import { SHAPES, buttonLook } from "./button-look";
-import { AnimationPlayer, BeforeAfterSlider, EmbeddedVideo, HtmlFrame, TabsView, UploadedVideo, CountdownView, StatsView } from "./lazy/blocks";
+import { AnimationPlayer, BeforeAfterSlider, EmbeddedVideo, HtmlFrame, TabsView, UploadedVideo, CountdownView, StatsView, MovingPart } from "./lazy/blocks";
 import { blockBox } from "./page-parts";
 import { IconListView } from "./icon-list-view";
 import { TimelineView } from "./timeline-view";
@@ -111,6 +112,10 @@ export function PageBlockView({
           duration={block.duration}
         />
       );
+    case "ticker":
+      return <MovingPart kind="ticker" block={block} />;
+    case "story":
+      return <MovingPart kind="story" block={block} />;
     case "search":
       // The store's search is looked up where it is shown (`SearchSection`, D112); the editor shows a stand-in.
       return null;
@@ -291,6 +296,8 @@ export function PageBlockView({
  */
 function Heading({ block }: { block: HeadingBlock }) {
   const Tag = `h${block.level}` as const;
+  // The words that take turns in its second part (D963), if any.
+  const turns = headingTurns(block);
   // A dual heading (D425): one heading of two parts, each marked for its own look; one under the other where it stacks.
   return (
     <Tag className="leading-tight text-balance font-heading">
@@ -300,7 +307,7 @@ function Heading({ block }: { block: HeadingBlock }) {
             <Inline text={block.text} links />
           </span>{" "}
           <span data-kz-text="second">
-            <Inline text={block.second!} links />
+            {turns.length > 0 ? <MovingPart kind="turns" words={turns} seconds={block.turnSeconds} /> : <Inline text={block.second!} links />}
           </span>
         </>
       ) : (

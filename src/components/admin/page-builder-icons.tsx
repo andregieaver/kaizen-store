@@ -93,6 +93,12 @@ export function BlockIcon({ type }: { type: BlockType }) {
       return <StrokeIcon d={["M4 5h16v15H4z", "M4 10h16", "M9.3 10v10", "M14.7 10v10", "M4 15h16", "M8 3v4", "M16 3v4"]} />;
     case "stats":
       return <StrokeIcon d={["M4 20V12", "M10 20V6", "M16 20v-9", "M22 20H2"]} />;
+    case "story":
+      // A picture beside lines of words, the way a story reads.
+      return <StrokeIcon d={["M13 5h8v14h-8z", "M3 6h6", "M3 10h6", "M3 14h6", "M3 18h4"]} />;
+    case "ticker":
+      // Words in a band, moving along.
+      return <StrokeIcon d={["M2 7h20", "M2 17h20", "M5 12h4", "M12 12h4", "M19 12h3", "M17 9.5 19.5 12 17 14.5"]} />;
     default:
       return <LetterIcon letter="T" />;
   }

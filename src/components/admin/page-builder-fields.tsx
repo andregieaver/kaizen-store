@@ -37,6 +37,7 @@ import { byName, categoryTree, type Term } from "@/lib/taxonomy";
 import type { GridStore } from "@/server/content-grid";
 import { ButtonLookFields, CarouselFields, Check, Choices, ColorField, TileFieldsPicker, OptionalColor, TextAlignFields } from "./block-fields";
 import { FixedBackgroundFields } from "./fixed-background-fields";
+import { HeadingTurnsField } from "./heading-turns-field";
 import { ImageUploadButton, type Upload } from "./image-upload";
 import { VideoUploadButton, type StartVideo } from "./video-upload";
 import type { GridContext } from "./page-builder";
@@ -1533,6 +1534,7 @@ export function HeadingFields({
         </div>
       )}
       {dual && isDualHeading(block) && <HeadingStackField block={block} onChange={onChange} />}
+      {dual && isDualHeading(block) && <HeadingTurnsField block={block} onChange={onChange} />}
     </div>
   );
 }

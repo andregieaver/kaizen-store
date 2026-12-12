@@ -33,14 +33,20 @@ export const PICTURE_WIDTH_MIN = 5;
 export const PICTURE_WIDTH_MAX = 300;
 export const PICTURE_WIDTH_DEFAULT = 50;
 
-export const LAYER_PATTERNS = { grid: "Grid", dots: "Dots", stars: "Stars" } as const;
+export const LAYER_PATTERNS = { grid: "Grid", dots: "Dots", stars: "Stars", grain: "Film grain" } as const;
 export type LayerPattern = keyof typeof LAYER_PATTERNS;
-/** A pattern's size in pixels: a grid's square, the room between dots, how far apart stars are sown. */
+/**
+ * A pattern's size in pixels: a grid's square, the room between dots, how far apart stars are sown. Film grain (D963) is a fine noise of
+ * one size and no colour of its own: the gradients' grain (`[data-fx-grain]` in motion.css), over any background.
+ */
 export const PATTERN_SIZES: Record<LayerPattern, { min: number; max: number; start: number }> = {
   grid: { min: 12, max: 200, start: 52 },
   dots: { min: 8, max: 120, start: 24 },
   stars: { min: 80, max: 400, start: 200 },
+  grain: { min: 160, max: 160, start: 160 },
 };
+/** The patterns drawn in the layer's colour and at a size the owner sets: every one but film grain. */
+export const patternHasColour = (pattern: LayerPattern): boolean => pattern !== "grain";
 
 /** Where a pattern fades away; it covers the whole part unless one is set. */
 export const LAYER_FADES = { edges: "Towards the edges", down: "Towards the bottom", up: "Towards the top" } as const;
@@ -64,7 +70,7 @@ export const LAYER_SCROLL_MAX = 100;
  */
 export const GLOW_DEPTH = -60;
 export const HORIZON_DEPTH = -40;
-export const PATTERN_DEPTHS: Record<LayerPattern, number> = { grid: -20, dots: -15, stars: 50 };
+export const PATTERN_DEPTHS: Record<LayerPattern, number> = { grid: -20, dots: -15, stars: 50, grain: 0 };
 export const PICTURE_DEPTHS: Record<PictureFit, number> = { placed: 30, cover: -30 };
 /**
  * A layer's travel when what it is changes: the new kind's start where the owner had left the old kind's, else theirs.
@@ -206,7 +212,8 @@ export function layerDraw(layer: BackgroundLayer, hue?: number): LayerDraw | nul
     if (!(layer.pattern in LAYER_PATTERNS)) return null;
     style["--fx-lc1"] = main;
     style["--fx-size"] = `${patternSize(layer)}px`;
-    const inner: Record<string, string> = { "data-fx-pattern": layer.pattern };
+    // Film grain is the gradients' own noise (D963), placed and faded as a pattern is.
+    const inner: Record<string, string> = { "data-fx-pattern": layer.pattern, ...(layer.pattern === "grain" ? { "data-fx-grain": "" } : {}) };
     if (layer.fade && layer.fade in LAYER_FADES) inner["data-fx-fade"] = layer.fade;
     return { attrs: { "data-fx-bglayer": "pattern", ...soft }, style, inner };
   }
@@ -379,7 +386,14 @@ export function setPattern(layer: PatternLayer, pattern: LayerPattern): PatternL
   void _size;
   // Stars come close and a grid lies behind (D584), unless the owner had set the depth themselves.
   const depth = followDepth(scroll, PATTERN_DEPTHS[layer.pattern] ?? 0, PATTERN_DEPTHS[pattern]);
-  return { ...rest, pattern, ...(depth === undefined ? {} : { scroll: depth }) };
+  const moved = depth === undefined ? {} : { scroll: depth };
+  if (pattern === "grain" && layer.pattern !== "grain") {
+    // Film grain (D963) starts over the whole part as strong as a gradient's grain, which its opacity then softens.
+    const { fade: _fade, ...clear } = rest;
+    void _fade;
+    return { ...clear, pattern, opacity: 100, ...moved };
+  }
+  return { ...rest, pattern, ...moved };
 }
 
 /** A list as a part keeps it: none at all when it is empty. */

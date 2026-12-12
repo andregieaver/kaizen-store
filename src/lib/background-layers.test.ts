@@ -13,6 +13,7 @@ import {
   LAYER_KINDS,
   LAYER_PATTERNS,
   PATTERN_SIZES,
+  patternHasColour,
   PICTURE_FITS,
   PICTURE_WIDTH_DEFAULT,
   PICTURE_WIDTH_MAX,
@@ -197,8 +198,20 @@ describe("how a layer moves", () => {
     expect(layersScroll(undefined)).toBe(false);
   });
 
+  it("lays film grain over any background (D963): the gradients' noise, placed and faded as a pattern, with no colour or size to set", () => {
+    const grain = { id: "g", type: "pattern" as const, pattern: "grain" as const, color: "#ffffff", fade: "edges" as const };
+    const drawn = layerDraw(grain);
+    expect(drawn?.inner).toEqual({ "data-fx-pattern": "grain", "data-fx-grain": "", "data-fx-fade": "edges" });
+    expect(patternHasColour("grain")).toBe(false);
+    expect(patternHasColour("dots")).toBe(true);
+    expect(PATTERN_DEPTHS.grain).toBe(0);
+    expect(patternSize({ pattern: "grain", size: 400 })).toBe(160);
+  });
+
   it("is drawn by the stylesheet: every pattern, fade and movement by itself, and the travel", () => {
-    for (const pattern of Object.keys(LAYER_PATTERNS)) expect(css).toContain(`[data-fx-pattern="${pattern}"]`);
+    // Film grain is the gradients' grain (D963): no rule of its own.
+    for (const pattern of Object.keys(LAYER_PATTERNS).filter((name) => name !== "grain")) expect(css).toContain(`[data-fx-pattern="${pattern}"]`);
+    expect(css).toContain("[data-fx-grain]");
     for (const fade of Object.keys(LAYER_FADES)) expect(css).toContain(`[data-fx-fade="${fade}"]`);
     for (const ambient of Object.keys(LAYER_AMBIENTS)) expect(css).toContain(`[data-fx-amb="${ambient}"]`);
     for (const selector of ["[data-fx-layers]", "[data-fx-bglayer]", "[data-fx-glow]", "[data-fx-disc]", '[data-fx-scroll="layer"]']) expect(css).toContain(selector);
@@ -301,8 +314,12 @@ describe("editing the layers", () => {
     // Far ones fall behind the page, and none of them sits with it.
     for (const depth of depths) expect(depth).toBeLessThan(0);
     expect(new Set(depths).size).toBe(depths.length);
-    // Every start is one the slider reaches (steps of 5) and the page accepts, and travels.
-    for (const depth of [GLOW_DEPTH, HORIZON_DEPTH, ...Object.values(PATTERN_DEPTHS), ...Object.values(PICTURE_DEPTHS)]) {
+    // Every start is one the slider reaches (steps of 5) and the page accepts, and travels; film grain stays with the page (D963), as
+    // noise that moves reads as dirt on the lens.
+    expect(PATTERN_DEPTHS.grain).toBe(0);
+    const { grain: _grain, ...travelling } = PATTERN_DEPTHS;
+    void _grain;
+    for (const depth of [GLOW_DEPTH, HORIZON_DEPTH, ...Object.values(travelling), ...Object.values(PICTURE_DEPTHS)]) {
       expect(Math.abs(depth) % 5).toBe(0);
       expect(Math.abs(depth)).toBeLessThanOrEqual(LAYER_SCROLL_MAX);
       expect(layerTravel(depth)).not.toBe(0);
@@ -317,6 +334,11 @@ describe("editing the layers", () => {
     const stars = setPattern(newLayer("pattern", "p") as PatternLayer, "stars");
     expect(stars.scroll).toBe(PATTERN_DEPTHS.stars);
     expect(setPattern(stars, "grid").scroll).toBe(PATTERN_DEPTHS.grid);
+    // Film grain starts over the whole part, as strong as a gradient's grain (D963); leaving it keeps the owner's opacity.
+    const grain = setPattern({ ...stars, fade: "edges" }, "grain");
+    expect(grain).toMatchObject({ pattern: "grain", opacity: 100 });
+    expect(grain.fade).toBeUndefined();
+    expect(setPattern({ ...grain, opacity: 60 }, "dots").opacity).toBe(60);
     // A depth of the owner's own stays, and so does none.
     expect(setPattern({ ...grid, scroll: -80 }, "stars").scroll).toBe(-80);
     expect(setPattern(grid, "stars").scroll).toBeUndefined();

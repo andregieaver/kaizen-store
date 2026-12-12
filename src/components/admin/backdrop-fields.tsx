@@ -18,6 +18,7 @@ import {
   LAYER_PATTERNS,
   LAYER_SCROLL_MAX,
   PATTERN_SIZES,
+  patternHasColour,
   PICTURE_FITS,
   PICTURE_FIT_DEFAULT,
   PICTURE_WIDTH_DEFAULT,
@@ -448,8 +449,13 @@ function OneLayer({
     own = (
       <>
         <Choices legend={w.pattern} options={choices(w.patterns, LAYER_PATTERNS)} value={layer.pattern} onChange={(pattern) => replace(setPattern(layer, pattern))} />
-        <ColorField label={w.colour} value={layer.color} onChange={(color) => patch({ color })} />
-        <Slider label={w.size} min={limits.min} max={limits.max} value={size} shown={`${size} px`} onChange={(next) => patch({ size: next === limits.start ? undefined : next })} />
+        {/* Film grain (D963) has no colour or size of its own: its strength is the layer's opacity. */}
+        {patternHasColour(layer.pattern) && (
+          <>
+            <ColorField label={w.colour} value={layer.color} onChange={(color) => patch({ color })} />
+            <Slider label={w.size} min={limits.min} max={limits.max} value={size} shown={`${size} px`} onChange={(next) => patch({ size: next === limits.start ? undefined : next })} />
+          </>
+        )}
         <Choices
           legend={w.fade}
           options={[{ value: "none" as const, label: w.fades.none }, ...choices(w.fades, LAYER_FADES)]}

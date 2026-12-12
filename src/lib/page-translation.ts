@@ -42,7 +42,13 @@ export function mapBlockTexts(b: PageBlock, visit: Visit): PageBlock {
     }
     case "heading":
       // A dual heading's second part (D425) is translated as its first is.
-      return { ...b, text: str("text", b.text, 300, "Heading"), ...(b.second ? { second: str("second", b.second, 300, "Heading's second part") } : {}) };
+      return {
+        ...b,
+        text: str("text", b.text, 300, "Heading"),
+        ...(b.second ? { second: str("second", b.second, 300, "Heading's second part") } : {}),
+        // The words that take turns with it (D963), each as the second part is.
+        ...(b.turns ? { turns: b.turns.map((word, n) => str(`turns.${n}`, word, 60, `Heading's word ${n + 2} taking turns`)) } : {}),
+      };
     case "button":
       return { ...b, label: str("label", b.label, 100, "Button text") };
     case "image":
@@ -287,6 +293,18 @@ export function mapBlockTexts(b: PageBlock, visit: Visit): PageBlock {
           label: str(`${item.id}.label`, item.label, 120, `Figure ${n + 1}: label`),
         })),
       };
+    case "story":
+      return {
+        ...b,
+        steps: b.steps.map((step, n) => ({
+          ...step,
+          title: str(`${step.id}.title`, step.title, 120, `Story step ${n + 1}: title`),
+          text: str(`${step.id}.text`, step.text, 600, `Story step ${n + 1}: words`),
+          picture: step.picture ? { ...step.picture, alt: str(`${step.id}.alt`, step.picture.alt, 300, `Story step ${n + 1}: picture description`) } : step.picture,
+        })),
+      };
+    case "ticker":
+      return { ...b, items: b.items.map((item, n) => ({ ...item, text: str(`${item.id}.text`, item.text, 120, `Ticker line ${n + 1}`) })) };
     // Hashtags are the owner's keys to their posts, never translated (D560).
     case "instagram":
       return b;

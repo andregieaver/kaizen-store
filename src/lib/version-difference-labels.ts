@@ -73,6 +73,8 @@ export const BLOCK_NAMES_EN = {
   countdown: "Countdown",
   advent: "Christmas calendar",
   stats: "Animated stats",
+  ticker: "Ticker band",
+  story: "Scroll story",
 };
 
 /** Both, as `differenceLine()` reads them. */

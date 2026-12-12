@@ -35,6 +35,7 @@ vi.mock("@/components/lazy/blocks", async () => ({
   LanguageSwitch: await pick(() => import("@/components/language-switch"), "LanguageSwitch"),
   CarouselControls: await pick(() => import("@/components/carousel-controls"), "CarouselControls"),
   CardsFilter: await pick(() => import("@/components/cards-filter"), "CardsFilter"),
+  MovingPart: await pick(() => import("@/components/moving-parts"), "MovingPart"),
 }));
 
 // The shop's stand-ins, one module per group (bloat review step 2.9, commit 3).

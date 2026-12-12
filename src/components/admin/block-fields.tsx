@@ -86,6 +86,15 @@ import {
   type CountdownBlock,
   type StatsBlock,
   type StatItem,
+  type TickerBlock,
+  type StoryBlock,
+  type StoryStep,
+  STORY_STEPS_MAX,
+  STORY_TEXT_MAX,
+  STORY_TITLE_MAX,
+  TICKER_ITEMS_MAX,
+  TICKER_MARK_MAX,
+  TICKER_TEXT_MAX,
   SIGNUP_TAGS_MAX,
   ICON_LIST_LAYOUTS,
   ICON_LIST_TEXT_MAX,
@@ -291,6 +300,8 @@ export const BLOCK_EDITORS: Editors = {
   instagram: { title: "Instagram feed", General: InstagramFields },
   countdown: { title: "Countdown", General: CountdownFields },
   stats: { title: "Animated stats", General: StatsFields },
+  ticker: { title: "Ticker band", General: TickerFields },
+  story: { title: "Scroll story", General: StoryFields },
   accordion: {
     title: "Accordion",
     font: { label: "Font", fallback: "The site's body font" },
@@ -1003,6 +1014,122 @@ function StatsFields({ block, onChange }: BlockEditorProps<StatsBlock>) {
       )}
       <NumberField label={w.columns} value={block.columns} min={1} max={6} onChange={(columns) => onChange({ columns })} />
       <NumberField label={w.duration} value={block.duration ?? STAT_DURATION_DEFAULT} min={1} max={6} unit={w.seconds} onChange={(duration) => onChange({ duration: duration === STAT_DURATION_DEFAULT ? undefined : duration })} />
+    </>
+  );
+}
+
+/**
+ * A scroll story (D963): its steps (a title, words and a picture each, up to eight), then which side the pictures are on beside them.
+ */
+function StoryFields({ block, onChange, context }: BlockEditorProps<StoryBlock>) {
+  const w = useBlocksPanelText().story;
+  return (
+    <>
+      <p className="text-sm text-muted">{w.intro}</p>
+      <ItemsEditor<StoryStep>
+        label={w.steps}
+        items={block.steps}
+        max={STORY_STEPS_MAX}
+        addLabel={w.add}
+        nameOf={(step, index) => step.title.trim() || fillWords(w.unnamed, { n: index + 1 })}
+        newItem={() => ({ id: newItemId(), title: "", text: "", picture: null })}
+        onChange={(steps) => onChange({ steps })}
+      >
+        {(step, change) => (
+          <>
+            <TextField label={w.title} value={step.title} max={STORY_TITLE_MAX} onChange={(title) => change({ title })} />
+            <TextField label={w.text} value={step.text} max={STORY_TEXT_MAX} multiline onChange={(text) => change({ text })} />
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium">{w.picture}</p>
+              <div className="flex flex-wrap items-center gap-3">
+                {step.picture && (
+                  // eslint-disable-next-line @next/next/no-img-element -- the site's own picture, shown as it is
+                  <img src={step.picture.url} alt="" className="h-16 w-24 rounded-md object-cover" />
+                )}
+                <ImageUploadButton
+                  upload={context.upload}
+                  label={step.picture ? w.chooseAnother : w.upload}
+                  current={step.picture}
+                  onUploaded={(picture, made) => change({ picture: { ...picture, alt: made?.alt ?? step.picture?.alt ?? "" } })}
+                />
+                {step.picture && (
+                  <button type="button" onClick={() => change({ picture: null })} className={smallButton}>
+                    {w.remove}
+                  </button>
+                )}
+              </div>
+              {step.picture && (
+                <TextField label={w.describe} value={step.picture.alt} max={300} onChange={(alt) => change({ picture: { ...step.picture!, alt } })} />
+              )}
+            </div>
+          </>
+        )}
+      </ItemsEditor>
+      <Choices
+        legend={w.side}
+        options={[
+          { value: "right", label: w.sides.right },
+          { value: "left", label: w.sides.left },
+        ]}
+        value={block.side ?? "right"}
+        onChange={(side) => onChange({ side: side === "left" ? "left" : undefined })}
+      />
+    </>
+  );
+}
+
+/**
+ * A ticker band (D963): its lines, up to twelve, then how fast and which way it moves and what sits between the lines (a dot unless
+ * written; empty for none). Its size, font and colour are its Typography's.
+ */
+function TickerFields({ block, onChange }: BlockEditorProps<TickerBlock>) {
+  const w = useAdminText("blocksPanel").ticker;
+  return (
+    <>
+      <p className="text-sm text-muted">{w.intro}</p>
+      <ol className="flex flex-col gap-2">
+        {block.items.map((item, index) => (
+          <li key={item.id} className="flex items-center gap-2">
+            <TextInput
+              aria-label={`${w.line} ${index + 1}`}
+              value={item.text}
+              maxLength={TICKER_TEXT_MAX}
+              onChange={(event) => onChange({ items: block.items.map((one, i) => (i === index ? { ...one, text: event.target.value } : one)) })}
+              className="min-w-0 flex-1"
+            />
+            <button type="button" aria-label={`${w.remove} ${index + 1}`} title={w.remove} onClick={() => onChange({ items: block.items.filter((_, i) => i !== index) })} className="inline-flex size-10 items-center justify-center rounded-md text-muted hover:bg-sunken">
+              <span aria-hidden>×</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {block.items.length < TICKER_ITEMS_MAX && (
+        <button
+          type="button"
+          onClick={() => onChange({ items: [...block.items, { id: crypto.randomUUID().slice(0, 8), text: "" }] })}
+          className="inline-flex min-h-10 w-fit items-center rounded-pill border border-edge px-4 text-sm font-medium hover:bg-sunken"
+        >
+          {w.add}
+        </button>
+      )}
+      <Choices
+        legend={w.speed}
+        options={(["slow", "normal", "fast"] as const).map((value) => ({ value, label: w.speeds[value] }))}
+        value={block.speed ?? "normal"}
+        onChange={(speed) => onChange({ speed: speed === "slow" || speed === "fast" ? speed : undefined })}
+      />
+      <Check label={w.reverse} checked={block.reverse === true} onChange={(on) => onChange({ reverse: on || undefined })} />
+      <Field label={w.mark} hint={w.markHint}>
+        {(control) => (
+          <TextInput
+            {...control}
+            value={block.mark ?? "•"}
+            maxLength={TICKER_MARK_MAX}
+            onChange={(event) => onChange({ mark: event.target.value === "•" ? undefined : event.target.value })}
+            className="w-24"
+          />
+        )}
+      </Field>
     </>
   );
 }

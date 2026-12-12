@@ -166,6 +166,16 @@ export function newBlock(type: BlockType, id: NewId, part: ProductPart | SitePar
     case "countdown":
       // Ends in a week, at the minute (D561); the owner sets the real end.
       return { id: id(), type, endsAt: null, title: "" };
+    case "story":
+      // Three steps to write over and give pictures (D963).
+      return {
+        id: id(),
+        type,
+        steps: ["The idea", "The making", "Yours"].map((title) => ({ id: id(), title, text: "", picture: null })),
+      };
+    case "ticker":
+      // Three lines to write over (D963); a dot between them, at the normal speed.
+      return { id: id(), type, items: [{ id: id(), text: "Free shipping" }, { id: id(), text: "New this week" }, { id: id(), text: "Made to last" }] };
     case "stats":
       return {
         id: id(),

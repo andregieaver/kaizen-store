@@ -312,6 +312,8 @@ export function textRoles(part: TypedPart): RoleDef[] {
       return [TEXT, role("body", "Descriptions", marked("body"))];
     case "timeline":
       return [TEXT, role("meta", "Dates", marked("meta")), role("title", "Titles", marked("title")), role("body", "Texts", marked("body"))];
+    case "story":
+      return [TEXT, role("title", "Titles", marked("title")), role("body", "Texts", marked("body"))];
     case "cards":
       return [TEXT, role("meta", "Small lines", marked("meta")), role("title", "Titles", marked("title")), role("body", "Texts", marked("body"))];
     case "appPreview":
@@ -371,6 +373,9 @@ export function textRoles(part: TypedPart): RoleDef[] {
       // The title's own element (the builder's stand-in is not a heading).
       if (part.part === "title") return [{ ...TEXT, selector: "& :is(h1, [data-kz-stand-in=title])", align: "box" }];
       return [{ ...TEXT, align: ALIGNED_PRODUCT_PARTS.includes(part.part ?? "") ? "box" : false, flatten: true }, role("heading", "Heading", "& h2")];
+    case "ticker":
+      // A ticker band (D963): on the band, whose own size (a heading's) is the default it overrides; it moves, so it has no alignment.
+      return [{ ...TEXT, selector: "& [data-ticker]", align: false }];
     case "separator":
     case "video":
     // An animation (D538) is its picture alone.
@@ -393,7 +398,7 @@ export function textRoles(part: TypedPart): RoleDef[] {
  */
 export const TEXT_FIELDS: Record<string, Record<string, TextRole>> = {
   richText: { doc: "text" },
-  heading: { text: "text", second: "second" },
+  heading: { text: "text", second: "second", "turns.*": "second" },
   button: { label: "text" },
   dualButton: { "first.label": "text", "second.label": "text" },
   image: { caption: "caption" },
@@ -465,6 +470,10 @@ export const TEXT_FIELDS: Record<string, Record<string, TextRole>> = {
   // A Christmas calendar (D928): its heading and words; the doors, the products behind them and the reveal are drawn in the calendar's look.
   advent: { title: "text", text: "text", "the doors and what is behind them": "text" },
   stats: { "*.prefix": "text", "*.suffix": "text", "*.label": "text", "the figures": "text" },
+  // A scroll story's steps (D963).
+  story: { "*.title": "title", "*.text": "body" },
+  // A ticker band's lines and the mark between them (D963).
+  ticker: { "*.text": "text", mark: "text" },
 };
 
 /**
@@ -477,6 +486,7 @@ export const UNDRAWN_TEXTS: Record<string, readonly string[]> = {
   animation: ["alt"],
   contentGrid: ["*.alt"],
   cards: ["*.alt"],
+  story: ["*.alt"],
   appPreview: ["alt"],
   video: ["title"],
   html: ["title"],

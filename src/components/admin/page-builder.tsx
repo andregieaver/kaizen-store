@@ -252,7 +252,7 @@ function slotOnRow(row: PageRow, move: Move): { slot: ColumnSlot; anchor: { id: 
 /** The builder's words as the canvas reads them: every group but the settings panel's (`builderPanel`). */
 type BuilderWords = AdminAreaMessages["builder"];
 
-const BLOCK_TYPES = ["richText", "heading", "image", "beforeAfter", "animation", "video", "button", "dualButton", "columns", "tabs", "accordion", "faq", "testimonials", "iconList", "timeline", "cards", "appPreview", "table", "brands", "gallery", "socialLinks", "form", "instagram", "countdown", "stats", "contentGrid", "menu", "separator", "html"] as const satisfies readonly BlockType[];
+const BLOCK_TYPES = ["richText", "heading", "image", "beforeAfter", "animation", "video", "button", "dualButton", "columns", "tabs", "accordion", "faq", "testimonials", "iconList", "timeline", "cards", "appPreview", "table", "brands", "gallery", "socialLinks", "form", "instagram", "countdown", "stats", "ticker", "story", "contentGrid", "menu", "separator", "html"] as const satisfies readonly BlockType[];
 
 /**
  * Components that get what they lack in their settings: the canvas says what each lacks (`emptyBlock`) and then, once for all
