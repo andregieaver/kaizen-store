@@ -19,7 +19,7 @@ import { useAdminText } from "./admin-text";
 import { Check, Choices } from "./block-fields";
 import { Setting } from "./motion-fields";
 import { Fold } from "./settings-panel-parts";
-import { TextInput } from "./ui";
+import { TextInput } from "./ui/field";
 
 type PresetIn = keyof typeof PATH_PRESETS_IN;
 type PresetOut = keyof typeof PATH_PRESETS_OUT;
