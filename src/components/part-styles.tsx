@@ -1,8 +1,6 @@
 import { DEFAULT_BREAKPOINTS, type Breakpoints } from "@/lib/breakpoints";
-import { hasScrollPath } from "@/lib/motion-path";
-import { PATH_CSS } from "@/lib/motion-path-css";
 import type { PageBlock, PageRow } from "@/lib/page-content";
-import { breakpointClassCss, partCss } from "@/lib/part-css";
+import { breakpointClassCss, hasScrollPath, partCss } from "@/lib/part-css";
 import { breakpointsFor } from "@/server/breakpoints";
 
 /** A short name for a stylesheet's text, so the same rules are one stylesheet to React wherever they are drawn. */
@@ -63,12 +61,18 @@ export function PartStyles({ owner, ...drawn }: Drawn & { owner: string | null }
   return (
     <>
       {owner ? <StoreSheet owner={owner} {...drawn} /> : <Sheet {...drawn} breakpoints={DEFAULT_BREAKPOINTS} />}
-      {hasScrollPath(drawn.rows, drawn.blocks) && (
-        <style href="kz-path" precedence="parts">
-          {PATH_CSS}
-        </style>
-      )}
+      {hasScrollPath(drawn.rows, drawn.blocks) && <PathSheet />}
     </>
+  );
+}
+
+/** A scroll path's rules (D961, `PATH_CSS`), loaded only where a page has a path, so no other page's server code reaches them. */
+async function PathSheet() {
+  const { PATH_CSS } = await import("@/lib/motion-path-css");
+  return (
+    <style href="kz-path" precedence="parts">
+      {PATH_CSS}
+    </style>
   );
 }
 

@@ -6,11 +6,12 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PATH, SCROLL_WAYPOINTS, WAYPOINT_IDS, type PartMotion } from "./motion";
 import { motionNeeds, partFx } from "./motion-attrs";
 import { setScrollEffect } from "./motion-edit";
-import { PATH_PRESETS_IN, PATH_PRESETS_OUT, hasScrollPath, leanPose, patchPath, pathOf, presetOf, waypointsAfter } from "./motion-path";
+import { PATH_PRESETS_IN, PATH_PRESETS_OUT, leanPose, patchPath, pathOf, presetOf, waypointsAfter } from "./motion-path";
 import { PATH_CSS, drawPathSheet } from "./motion-path-css";
 import { partMotionSchema } from "./motion-schema";
 import { waypointShare } from "./motion-waypoint-share";
 import type { PageRow } from "./page-content";
+import { hasScrollPath } from "./part-css";
 
 /**
  * Scroll paths (D961): a part moved, faded, scaled, turned and blurred between two waypoints by the scroll, and back on the way up;

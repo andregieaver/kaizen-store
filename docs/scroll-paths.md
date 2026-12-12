@@ -51,8 +51,9 @@ PATH_CSS      slot 2: fx-s-path-in   pose in ──► the part's own place   ov
 
 - A path's part has four animation slots: entrance, scroll, the way out, ambient; every other part keeps motion.css's three.
 - Its rules are `PATH_CSS` (`src/lib/motion-path-css.ts`), not in motion.css: `PartStyles` draws them on a page with a path
-  (`hasScrollPath()`), the builder's canvas fetches them when Preview motion is turned on (`drawPathSheet()`), and the Motion
-  tab's path panel draws them beside its preview. The stylesheet every page loads stays within its budget (`e2e/performance.spec.ts`).
+  (`hasScrollPath()` in `part-css.ts`), the builder's canvas fetches them when Preview motion is turned on (`drawPathSheet()`),
+  and the Motion tab's path panel draws them beside its preview. The stylesheet every page loads stays within its budget
+  (`e2e/performance.spec.ts`).
 - A keyframe that is left out takes the part's own value, so a path ends at the part's style.
 - Each path channel is reset on the part, so a path never takes a parent path's numbers.
 - `waypointShare` is its own module (`src/lib/motion-waypoint-share.ts`) so the runtime loads no catalogue.

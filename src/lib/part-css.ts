@@ -731,6 +731,12 @@ export function renderPartCss(rules: PartRule[], breakpoints: Breakpoints, mode:
 }
 
 /** The stylesheet of these rows (and blocks drawn on their own, such as a listing's grid), for a `<style>` beside them. */
+/** Whether a part of these rows or blocks moves along a scroll path (D961): then the page carries the path's rules (`PATH_CSS`), once. */
+export function hasScrollPath(rows: PageRow[] = [], blocks: PageBlock[] = []): boolean {
+  const parts = [...rows, ...rows.flatMap((row) => row.columns.flatMap((column) => [column, ...withParts(column.blocks)])), ...withParts(blocks)];
+  return parts.some((part) => part.motion?.scroll?.effect === "path");
+}
+
 export const partCss = (
   rows: PageRow[],
   mode: PartsMode,
