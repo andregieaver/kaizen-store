@@ -962,6 +962,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D957 | **Expenses: receipts by email and from Vercel on each payment, and Vercel's and Claude's spend so far this month** | 2026-12-11 | [text](decisions/D957.md) |
 | D958 | **Anthropic (Claude) as an AI provider, through its own Messages API** | 2026-12-11 | [text](decisions/D958.md) |
 | D959 | **AI by kind of work: search, voice and each type of text work from their own provider and model** | 2026-12-11 | [text](decisions/D959.md) |
+| D960 | **The AI manager asks a cut or failed round again once** | 2026-12-12 | [text](decisions/D960.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
