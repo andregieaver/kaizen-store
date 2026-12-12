@@ -107,15 +107,15 @@ const example = () =>
       parts: [
         { kind: "title", title: L("While scrolling", "Mens siden rulles"), aside: L("Scroll path", "Rullebane"), asidePill: true },
         {
-          kind: "checklist",
+          kind: "rows",
+          icon: "arrowRight",
           title: L("Comes in from the right", "Kommer inn fra høyre"),
-          mark: "tick",
-          divided: true,
+          boxed: true,
           items: [
-            { text: L("Starts when it comes into view", "Starter når den kommer til syne"), done: true },
-            { text: L("Is in place when it is in the middle of the screen", "Er på plass når den er midt på skjermen"), done: true },
-            { text: L("Moves as far as the page is scrolled, and back again", "Beveger seg like langt som siden rulles, og tilbake igjen"), done: true },
-            { text: L("Goes out as it leaves", "Går ut når den forsvinner"), done: false },
+            { text: L("Starts when it comes into view", "Starter når den kommer til syne"), tone: "accent" },
+            { text: L("Is in place in the middle of the screen", "Er på plass midt på skjermen"), tone: "accent" },
+            { text: L("Moves as far as the page is scrolled, and back again", "Beveger seg like langt som siden rulles, og tilbake igjen"), tone: "neutral" },
+            { text: L("Stays in place as it leaves", "Blir stående når den forsvinner"), tone: "neutral" },
           ],
         },
       ],
