@@ -963,6 +963,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D958 | **Anthropic (Claude) as an AI provider, through its own Messages API** | 2026-12-11 | [text](decisions/D958.md) |
 | D959 | **AI by kind of work: search, voice and each type of text work from their own provider and model** | 2026-12-11 | [text](decisions/D959.md) |
 | D960 | **The AI manager asks a cut or failed round again once** | 2026-12-12 | [text](decisions/D960.md) |
+| D961 | **Scroll paths: parts moved, faded, scaled and turned between waypoints by the scroll** | 2026-12-12 | [text](decisions/D961.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
