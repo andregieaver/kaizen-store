@@ -19,6 +19,7 @@ the platform's rows (`store_id` null, `commerce.platform_page_roles`), edited at
 | Sell | `/b2b-b2c` | `b2b-b2c.test.ts` | `3e6af650-057e-4542-9eeb-7766f467fd70` |
 | Sell | `/languages-and-currencies` | `languages-and-currencies.test.ts` | `77b0e9f4-f8f8-42bb-b787-634ce8a18c3d` |
 | Build | `/page-builder` | `page-builder.test.ts` | `2208192a-4bf9-41e4-b3f1-9064031b29d7` |
+| Build | `/page-builder/scroll-motion` | `scroll-motion.test.ts` | `41d8e95d-b73a-4000-9f32-a90c3d5279cf` (new) |
 | Build | `/themes` (`theme-store`) | `themes.test.ts` | `4756504e-5297-4858-a38c-d9267b66e0db` (platform) |
 | Build | a theme's page (`theme-page`) | `theme-page.test.ts` | `ff052ec7-c8e7-41e0-be47-06e8cf3024f4` (platform) |
 | Build | `/integrations` | `integrations.test.ts` | `af3c795e-8e68-4c12-a166-5eca5037b194` |
@@ -325,3 +326,17 @@ found them too much behind it), the parts beside a headline that stays in view,
 the three levels as self-playing tabs each holding a chat of that level at work, Europe as a raised band with its facts side by side, and
 motion from the builder's library (*Blur and rise*, *Fade up*, *Settle with scroll*). No issues and no claims in either language. The draft
 in production stays the ink page until this code is live: a page saved with the new components before then would not pass the live schema.
+
+### Scroll motion, 12 December 2026
+
+The owner asked for a show page of every scroll motion effect, "spectacular", that also moves in the builder. Its subject is motion, so
+its parts move throughout: the chorus (four words as large as the screen allows, each on a scroll path of its own), the path's seven ways
+in, five waypoints and five ways out (D961), the nine fixed effects beside a headline that stays in view, the four background effects,
+questions and the end. The drawn window of the Motion tab lists the settings the part beside it uses, not ticked tasks. Every line is
+built (the builder has each effect it names), and the Norwegian is its `nb-NO` translation, built from the same ids.
+
+**Saved** as a new draft of Kaizena Flow's own store (`published` null, a `saved` version, a `store.page_saved` entry), once production
+ran the scroll paths (c759da7): five guarded steps, each only over the draft the step before left, the last only if the whole draft's md5
+was the checked JSON's (`08d45366c38772f61357cd91d2630427`). **Before publishing:** looked at in a local build at desktop and phone width
+(nothing wider than a phone) and in the builder's canvas with Preview motion on. It is linked from nowhere yet: the page builder's page
+could point to it (the owner's to approve).
