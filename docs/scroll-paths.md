@@ -63,4 +63,10 @@ within their budget; the presets and edits it alone uses are in `src/lib/motion-
 starts and where it is in place, and **Goes out as it leaves** with five ways out. Lisa's view, under **Customise the path**: a slider
 and number for every channel at each end, and the easing. Its words are the panel-only group `blocksPanel.scrollPath`.
 
-Tests: `src/lib/scroll-path.test.ts`.
+The Motion tab's preview has a small box to scroll; it opens a little way in, so a sample that starts unseen (a path, a fade) shows at
+first look, and scrolling it up reaches the start. On the canvas, every scroll effect plays as on the site once *Preview motion* is on
+(checked effect by effect on 12 December 2026); it is off by default so parts hold still while a page is edited.
+
+A show page of every effect: `/page-builder/scroll-motion` (`docs/site-pages/scroll-motion.test.ts`).
+
+Tests: `src/lib/scroll-path.test.ts`, `e2e/signed-in/scroll-path.spec.ts`.

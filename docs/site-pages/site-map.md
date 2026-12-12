@@ -70,6 +70,7 @@ Draft: an unpublished page in the house store, made again in ink. Design only: t
 | B2B and wholesale | `/b2b-b2c` | Rewrite; renamed | Price lists, VAT-free business prices, pay by invoice. Touch: a Private and Business switch that flips the page's prices and *Pay now* to *Pay in 30 days*. |
 | Selling across Europe | `/languages-and-currencies` | Rewrite, halved; renamed | Markets, languages, currencies, VAT with OSS and IOSS, EU rules, data in Dublin. Touch: one product card that changes language, price, VAT line and payment marks by country. |
 | Page builder | `/page-builder` | Rewrite; *Try the page builder* joins | Building by dragging, every screen size, blog and forms, AI that builds, and the free try as its main action. Touch: a drawn editor that drops a block and flips phone and computer, then *Open the real one*. |
+| Scroll motion | `/page-builder/scroll-motion` | New, draft (12 December 2026, the owner's ask) | Every scroll effect the builder has, each part doing what it is named: the scroll path's seven ways in, five waypoints and five ways out (D961), the nine fixed effects beside a headline that stays in view, the four background effects, and an end on layers with depth. Touch: the chorus, four words as large as the screen allows, each on a scroll path of its own. Linked from nowhere yet. |
 | Themes | `/themes` (`themes`, a platform row) | Rewrite around the Themes component | Themes in one click, your content kept. Touch: one storefront re-dressed theme by theme, its words unchanged. |
 | A theme's page | `/themes/{theme}` (`theme`, a platform row) | Design | The template drawn for every theme; its components stay, the words and frame become ink. |
 | Integrations | `/integrations` | Rewrite as a grouped directory | Payments, shipping, accounting, marketing, AI assistants, Zapier, webhooks and the API, each labelled native or through Zapier. Touch: one event, *Order paid*, travelling to a Slack message, an invoice and a label. |
@@ -171,6 +172,8 @@ free*; Norwegian beside every English line, as the front page does.
 - The comparisons' evidence was read on 4 and 5 November 2026: read again before the comparisons are published?
 - Wording kept as it was, with slips the owner may want to fix: the imprint's Norwegian VAT line ends in two full stops and its *Register*
   heading has no Norwegian; the challenge's questions still say *AI store manager* and *krone*.
+- Scroll motion (`/page-builder/scroll-motion`): motion is its subject, so its parts move as the page scrolls throughout, where the ink
+  look moves only a page's hero and windows (site-design.md 0.3). Publish it as it is? And link it from Page builder, the menu or the footer?
 - Social posting (Social media): the platform has Facebook's app keys but none for Instagram's own login, Pinterest, TikTok, LinkedIn or
   Canva, and other stores' Meta accounts need Meta's App Review. Until those are in, the page marks posting to the channels *on the way*.
 - An owners' guide on social media in the docs portal, for the page to link to (it links to the AI manager's page meanwhile).

@@ -17,7 +17,9 @@ import { PATH_PRESETS_IN, PATH_PRESETS_OUT, patchPath, pathOf, presetOf, waypoin
 
 import { useAdminText } from "./admin-text";
 import { Check, Choices } from "./block-fields";
+import { Setting } from "./motion-fields";
 import { Fold } from "./settings-panel-parts";
+import { TextInput } from "./ui";
 
 type PresetIn = keyof typeof PATH_PRESETS_IN;
 type PresetOut = keyof typeof PATH_PRESETS_OUT;
@@ -61,8 +63,8 @@ export function ScrollPathFields({
         onChange={(id) => id !== "own" && change({ in: PATH_PRESETS_IN[id] })}
       />
       <div className="flex flex-wrap gap-4">
-        <Point label={w.starts} value={from} options={points(WAYPOINT_IDS.slice(0, -1))} onChange={(next) => change({ from: next })} />
-        <Point label={w.arrives} value={to} options={points(waypointsAfter(from))} onChange={(next) => change({ to: next })} />
+        <Setting label={w.starts} value={from} options={points(WAYPOINT_IDS.slice(0, -1))} onChange={(next) => change({ from: next })} />
+        <Setting label={w.arrives} value={to} options={points(waypointsAfter(from))} onChange={(next) => change({ to: next })} />
       </div>
       <p className="text-xs text-muted">{w.reverses}</p>
       {motion?.enter && <p className="text-xs text-muted">{w.noEntrance}</p>}
@@ -89,60 +91,26 @@ export function ScrollPathFields({
             onChange={(id) => id !== "own" && change({ out: PATH_PRESETS_OUT[id] })}
           />
           <div className="flex flex-wrap gap-4">
-            <Point
+            <Setting
               label={w.leaves}
               value={outFrom}
               options={points(waypointsAfter(to, true).slice(0, -1))}
               onChange={(next) => change({ outFrom: next })}
             />
-            <Point label={w.gone} value={outTo} options={points(waypointsAfter(outFrom))} onChange={(next) => change({ outTo: next })} />
+            <Setting label={w.gone} value={outTo} options={points(waypointsAfter(outFrom))} onChange={(next) => change({ outTo: next })} />
           </div>
         </>
       )}
       <Fold id="scroll-path" title={w.customise} summary={w.eases[path.ease ?? PATH_DEFAULTS.ease]}>
         <Pose legend={w.where} pose={path.in} onChange={(pose) => change({ in: pose })} />
         {going && <Pose legend={w.whereOut} pose={path.out} onChange={(pose) => change({ out: pose ?? {} })} />}
-        <Point<PathEase>
+        <Setting<PathEase>
           label={w.easing}
           value={path.ease ?? PATH_DEFAULTS.ease}
           options={Object.fromEntries(PATH_EASES.map((ease) => [ease, w.eases[ease]])) as Record<PathEase, string>}
           onChange={(ease) => change({ ease })}
         />
       </Fold>
-    </div>
-  );
-}
-
-/** A choice from a short list, its words given (a waypoint's or an easing's). */
-function Point<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: Record<T, string>;
-  onChange: (value: T) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value as T)}
-        className="min-h-10 rounded-md border border-line bg-card px-3 text-sm"
-      >
-        {(Object.keys(options) as T[]).map((key) => (
-          <option key={key} value={key}>
-            {options[key]}
-          </option>
-        ))}
-      </select>
     </div>
   );
 }
@@ -216,7 +184,7 @@ function PoseRange({
       <span id={`${id}-name`} className="sr-only">
         {label}
       </span>
-      <input
+      <TextInput
         id={id}
         type="number"
         inputMode="numeric"
@@ -224,7 +192,7 @@ function PoseRange({
         max={max}
         value={value}
         onChange={(event) => read(event.target.value)}
-        className="min-h-10 w-20 rounded-md border border-line bg-card px-2 text-sm tabular-nums"
+        className="w-20 tabular-nums"
       />
     </div>
   );

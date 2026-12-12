@@ -134,6 +134,7 @@ const ZOD_ALLOWED: Record<string, string> = {
   "components/admin/row-resize.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/save-template-dialog.tsx": "page-layout.ts: checks a layout against the page model; page-model work, code review 3.1",
   "components/admin/saved-layout-dialog.tsx": "saved-parts.ts: checks a saved row, column or part against the page model; page-model work, code review 3.1",
+  "components/admin/scroll-path-fields.tsx": "page-content.ts: the page model's schemas, through motion-edit.ts; page-model work, code review 3.1",
   "components/admin/store-translator.tsx": "page-translate-ai.ts: reads a translated page against the page model; page-model work, code review 3.1",
   "components/admin/templates-apply.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/templates-lists.ts": "page-layout.ts: checks a layout against the page model; page-model work, code review 3.1",

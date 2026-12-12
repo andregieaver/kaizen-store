@@ -731,6 +731,7 @@ export function MotionPreview({ part, motion }: { part: MotionPart; motion: Part
   const w = useAdminText("blocks").motion;
   const [replay, setReplay] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const target = drawTarget(part);
   const live = withoutScroll(motion);
   const scrolling = onlyScroll(motion);
@@ -743,6 +744,8 @@ export function MotionPreview({ part, motion }: { part: MotionPart; motion: Part
     if (!box || reduced) return;
     return initMotion(box);
   }, [liveKey, scrollKey, reduced]);
+  // The scroll box opens with the sample a little way in, so one that starts unseen (a path, a fade) shows at first look; scrolled up, it starts.
+  useEffect(() => scrollRef.current?.scrollTo(0, 32), [scrollKey]);
 
   const fxOf = (value: PartMotion | undefined) => (reduced || !value ? null : partFx(value, target, { preview: true }));
   const liveFx = fxOf(live);
@@ -788,6 +791,7 @@ export function MotionPreview({ part, motion }: { part: MotionPart; motion: Part
         {motion?.scroll && (
           <div className="flex flex-col gap-1">
             <div
+              ref={scrollRef}
               tabIndex={0}
               role="region"
               aria-label={w.scrollBox}
