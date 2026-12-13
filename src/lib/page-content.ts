@@ -31,7 +31,7 @@ export { CONTENT_MAX_MIN, CONTENT_MAX_MAX } from "./content-width";
 export { BACKDROP_BLUR_MAX, BORDER_MAX, BORDER_STYLES, COLUMN_SHARE_MAX, STICKY_TOP_MAX, GRID_COLUMNS_MAX, GRID_GAP_MAX, IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, RADIUS_MAX, ROW_HEIGHT_VH, SHADOWS, SPACING_MAX, themeElementSchema, type Border, type BorderStyle, type Color, type ColorBackground, type PartSizeSettings, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 // What a content grid's tiles read, in a module with no schema (bloat review step 2.10).
 export { contentSides, gridImageShape, shadowCss, shadowOpacityOf } from "./grid-view";
-import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, gridArea, gridCellHeight, gridLayer, gridTracks, isGridRow, type GridArea, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
+import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, fluid, gridArea, gridCellHeight, gridLayer, gridTracks, isGridRow, type GridArea, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 import { holdsPanels } from "./block-walk";
 export { holdsPanels, mapChildBlocks, mapInnerColumns } from "./block-walk";
 import { customPictureProblem } from "./custom-picture";
@@ -200,6 +200,11 @@ export type PartBase = {
    * `src/lib/global-parts.ts`), its look the global's.
    */
   ownContent?: true;
+  /**
+   * Its sizes scale with the screen (D970, `fluidSize()`): its text sizes and spacing slide from their phone values to their
+   * computer values between a phone's width and a computer's, where they differ, in place of steps at the screen sizes between.
+   */
+  fluid?: true;
   /**
    * The settings that differ at the smaller screen sizes (D179, `src/lib/responsive.ts`): the part's own are its Extra large
    * values, and each size holds only what it changes, read with `valueAt()` from smaller to larger.
@@ -2982,6 +2987,7 @@ const partBase = {
   global: z.uuid().optional(),
   local: z.literal(true).optional(),
   ownContent: z.literal(true).optional(),
+  fluid,
   htmlId: optionalText(
     z
       .string()

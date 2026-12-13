@@ -470,6 +470,8 @@ export const builderNb: BuilderMessages = {
     margin: "Marg",
     padding: "Utfylling",
     sides: { top: "Topp", right: "Høyre", bottom: "Bunn", left: "Venstre" },
+    fluid: "Skalerer med skjermen",
+    fluidHint: "Tekststørrelser og avstander glir jevnt fra mobilstørrelsen til datamaskinstørrelsen, uten trinn.",
     sideSlider: "{what} {side}, glidebryter",
     shape: "Form",
     shapeHint: "bildet beskjæres til den",

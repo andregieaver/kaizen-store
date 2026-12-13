@@ -2480,6 +2480,18 @@ function Canvas({
   // Two canvases share one drag and drop in a dual page (D412): each one's ids carry its side.
   const p = useContext(DndPrefix);
   const headingId = `${p}content-heading`;
+  // The screen's width a size that scales with it reads (D970, `fluidSize()`): the canvas's, so it slides as the canvas narrows. In
+  // pixels, not `1cqi`, which a part inside a container of its own (a story, a pinned or a sideways row) would read as that one's.
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const page = pageRef.current;
+    if (!page || view) return;
+    const read = () => page.style.setProperty("--kz-vw", `${page.clientWidth / 100}px`);
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(page);
+    return () => observer.disconnect();
+  }, [view]);
   const section = (
     <section
       aria-labelledby={headingId}
@@ -2498,8 +2510,9 @@ function Canvas({
       </h2>
       {/* The page's container (D179): the part rules' sizes are its width. */}
       <div
+        ref={pageRef}
         className={`${PAGE_CONTAINER} flex flex-col gap-8`}
-        style={{ containerType: "inline-size", containerName: PAGE_CONTAINER, ...(view && { width: view.width }) }}
+        style={{ containerType: "inline-size", containerName: PAGE_CONTAINER, ...(view && { width: view.width, ...screenWidth(view.width) }) }}
       >
         <SortableContext items={rows.map((r) => p + r.id)} strategy={verticalListSortingStrategy}>
           <ol className="flex flex-col gap-8">
@@ -3003,6 +3016,9 @@ function ColumnLinesView({
     </div>
   );
 }
+
+/** A page `width` pixels wide as the screen's width, for a size that scales with the screen (D970). */
+const screenWidth = (width: number) => ({ "--kz-vw": `${width / 100}px` }) as CSSProperties;
 
 /** A track's guide: dashed edges and a breath of blue (inline, so the site's stylesheet carries none of it). */
 const GUIDE: CSSProperties = { borderInline: "1px dashed rgb(59 130 246 / 0.45)", background: "rgb(59 130 246 / 0.05)" };
@@ -3802,6 +3818,19 @@ function Dialogs({
       </Fold>
     );
   };
+  /** Whether the part's sizes scale with the screen (D970): one setting for its text and its spacing, offered in both folds. */
+  const fluidField = (target: Styled) => {
+    const part = partOf(rows, target);
+    if (!part) return null;
+    return (
+      <Check
+        label={w.fields.fluid}
+        hint={w.fields.fluidHint}
+        checked={part.fluid === true}
+        onChange={(on) => onRows((current) => patchPart(current, target, { fluid: on || undefined }))}
+      />
+    );
+  };
   /**
    * Design's folds, the same on every part and in this order (D631): its text (named for what it styles), spacing, border and
    * shadow, and its classes last. Each says its value while closed.
@@ -3813,9 +3842,11 @@ function Dialogs({
       <>
         <Fold id="text" title={textTitle ?? pw.folds.text} summary={typographyWords(part.typography, pw)}>
           {typographyFields(target, font)}
+          {fluidField(target)}
         </Fold>
         <Fold id="spacing" title={pw.folds.spacing} summary={spacingWords(spacingAt(part, size), pw)}>
           {spacingFields(target)}
+          {fluidField(target)}
         </Fold>
         <Fold id="frame" title={pw.folds.frame} summary={frameWords(viewAt(part, size), pw, w.frameFields.borderStyles)}>
           {frameFields(target)}

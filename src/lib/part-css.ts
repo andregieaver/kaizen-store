@@ -24,7 +24,7 @@ import {
   withParts,
 } from "./page-content";
 import { hiddenAt, neverStacks, spacingAt, stackAt, valueAt } from "./responsive";
-import { areaCss, areaOn, GRID_CELL } from "./part-styles";
+import { areaCss, areaOn, fluidSize, GRID_CELL } from "./part-styles";
 import { sizesWhere, type SwitcherLook } from "./language-switch";
 import { gridListStyle, named, perSize, type Decl, type ElementStyle, type PartRule } from "./grid-list-style";
 import { colourCss } from "./colour";
@@ -34,7 +34,7 @@ import { galleryColumns } from "./gallery";
 import { INNER_KEYS, INNER_SELECTORS, type ThemedBlock } from "./theme-elements";
 import type { PartMotion, StateLook } from "./motion";
 import type { Shadow } from "./grid-view";
-import { colourCssAt, familyClassOf, familyStack, headingDefaultSize, textRoles, typographyAt, typographyDecl, typographyValueAt } from "./typography";
+import { colourCssAt, familyClassOf, familyStack, headingDefaultSize, textRoles, typographyAt, typographyDecl, typographyValueAt, type TextRole } from "./typography";
 
 /**
  * The part stylesheet (D179, `docs/responsive-editing.md` 3): every setting of a row, column or block that can differ by
@@ -75,6 +75,28 @@ function spacingDecl(spacing: Spacing, dropMargin = false): Decl {
     const sides: Sides | undefined = spacing[kind];
     if (!sides) continue;
     for (const side of SIDES) if (kind === "margin" ? sides[side] !== 0 : sides[side] > 0) out[`${kind}-${side}`] = `${sides[side]}px`;
+  }
+  return out;
+}
+
+/**
+ * A part's margin and padding at a size (as `spacingDecl()`, `padding` where none is set: a row's). Where its sizes scale with the
+ * screen (D970), each side whose phone and computer values differ slides between them, at every size.
+ */
+function spacingDeclAt(part: PartBase, size: Size, padding?: Sides, dropMargin = false): Decl {
+  const at = (s: Size): Spacing => {
+    const spacing = spacingAt(part, s);
+    return padding ? { ...spacing, padding: spacing.padding ?? padding } : spacing;
+  };
+  const out = spacingDecl(at(size), dropMargin);
+  if (!part.fluid) return out;
+  const [small, large] = [at("sm"), at("xl")];
+  for (const kind of ["margin", "padding"] as const) {
+    if (kind === "margin" && dropMargin) continue;
+    for (const side of SIDES) {
+      const [phone, computer] = [small[kind]?.[side] ?? 0, large[kind]?.[side] ?? 0];
+      if (phone !== computer) out[`${kind}-${side}`] = fluidSize(phone, computer, "px");
+    }
   }
   return out;
 }
@@ -197,9 +219,8 @@ export function rowStyle(row: PageRow, inPanel = false, mode: PartsMode = "site"
       important: true,
       where: true,
       sizes: perSize((size) => {
-        const spacing = spacingAt(row, size);
         return {
-          ...spacingDecl({ ...spacing, padding: spacing.padding ?? ROW_PADDING }, inPanel),
+          ...spacingDeclAt(row, size, ROW_PADDING, inPanel),
           // At least this share of the screen's height (D184): with a fixed background, a window onto it.
           ...(valueAt(row, "height", size) ? { "min-height": `${valueAt(row, "height", size)}vh` } : {}),
           ...(inPanel ? {} : frameAt(row, size)),
@@ -365,7 +386,7 @@ export function columnStyle(column: PageColumn, mode: PartsMode = "site"): Eleme
       selector: "&",
       important: true,
       where: true,
-      sizes: perSize((size) => ({ ...spacingDecl(spacingAt(column, size)), ...frameAt(column, size), ...colorDecl(column, size) })),
+      sizes: perSize((size) => ({ ...spacingDeclAt(column, size), ...frameAt(column, size), ...colorDecl(column, size) })),
     },
     ...typographyRules(column),
     ...stateRules(column.motion),
@@ -378,6 +399,24 @@ export function columnStyle(column: PageColumn, mode: PartsMode = "site"): Eleme
 
 /** What keeps its own colour inside a component whose colour is the colour of all it draws: buttons and what is in them. */
 const FLATTEN_KEEPS = "button, button *, .button-primary, .button-primary *, [data-button-frame], [data-button-frame] *";
+
+/**
+ * A kind of text's size where the part's sizes scale with the screen (D970): from its size on Small to its size on Extra large (a
+ * heading's by its level where none is set), in pixels or rem; none where they are the same or are not lengths (per cent, em, vw).
+ */
+function fluidFont(part: PartBase & { level?: number }, role: TextRole, heading: boolean): string | undefined {
+  if (!part.fluid) return undefined;
+  const sizeOf = (size: Size): { value: number; unit: "px" | "rem" } | undefined => {
+    const set = typographyValueAt(part, role, "size", size);
+    if (set) return set.unit === "px" || set.unit === "rem" ? { value: set.value, unit: set.unit } : undefined;
+    return heading ? { value: parseFloat(headingDefaultSize(part.level ?? 2, size)), unit: "rem" } : undefined;
+  };
+  const [phone, computer] = [sizeOf("sm"), sizeOf("xl")];
+  if (!phone || !computer) return undefined;
+  if (phone.unit === computer.unit) return phone.value === computer.value ? undefined : fluidSize(phone.value, computer.value, phone.unit);
+  const px = (m: { value: number; unit: "px" | "rem" }) => (m.unit === "rem" ? m.value * 16 : m.value);
+  return px(phone) === px(computer) ? undefined : fluidSize(px(phone), px(computer), "px");
+}
 
 /** The headings a family's class also sets (its stylesheet's `.kf-… :where(h1, …)`), which a family by size must set too. */
 const HEADINGS = ":where(h1, h2, h3, h4, h5, h6)";
@@ -394,6 +433,7 @@ const HEADINGS = ":where(h1, h2, h3, h4, h5, h6)";
 export function typographyRules(part: PartBase & { type?: string; part?: string; level?: number }): PartRule[] {
   const rules: PartRule[] = [];
   for (const def of textRoles(part)) {
+    const sliding = fluidFont(part, def.role, part.type === "heading" && def.role === "text");
     rules.push({
       selector: def.selector,
       important: false,
@@ -402,6 +442,7 @@ export function typographyRules(part: PartBase & { type?: string; part?: string;
         const settings = typographyAt(part, def.role, size);
         const decl = typographyDecl(settings);
         if (part.type === "heading" && def.role === "text" && !decl["font-size"]) decl["font-size"] = headingDefaultSize(part.level ?? 2, size);
+        if (sliding) decl["font-size"] = sliding;
         if (def.align === "self" && settings.align) decl["text-align"] = settings.align;
         if (settings.gradient) {
           // A gradient fills the letters across the width of the words, not of the whole column: the element fits its text and sits
@@ -587,7 +628,7 @@ export function blockStyle(block: PageBlock, mode: PartsMode): ElementStyle {
     important: true,
     where: true,
     sizes: perSize((size) => {
-      const out: Decl = { ...spacingDecl(spacingAt(block, size)), ...(block.type === "button" ? {} : frameAt(block, size)) };
+      const out: Decl = { ...spacingDeclAt(block, size), ...(block.type === "button" ? {} : frameAt(block, size)) };
       if (picture && (block.type === "image" || block.type === "beforeAfter" || block.type === "animation")) {
         const maxWidth = valueAt(block, "maxWidth", size) ?? undefined;
         const shown =

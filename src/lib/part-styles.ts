@@ -303,6 +303,29 @@ const gridStep = (max: number) => z.number().int().min(1).max(max, `A place on t
 export const gridArea = z.object({ x: gridStep(GRID_TRACKS.max), y: gridStep(GRID_ROWS_MAX), w: gridStep(GRID_TRACKS.max), h: gridStep(GRID_ROWS_MAX) });
 export const gridLayer = z.number().int().min(0).max(GRID_LAYER_MAX, `A layer is 0 to ${GRID_LAYER_MAX}.`).optional();
 
+// ---------------------------------------------------------------------------
+// Sizes that scale with the screen (D970)
+// ---------------------------------------------------------------------------
+
+/**
+ * A part whose sizes scale with the screen (`PartBase.fluid`): from a phone's width to a computer's, a text size or a side's spacing
+ * slides from its phone value (Small's) to its computer value (Extra large's), and holds them beyond. The screen's width is
+ * `var(--kz-vw, 1vw)`: the builder's canvas sets it to its own width (`1cqi`), so it slides there as the canvas is made narrower.
+ */
+export const FLUID = { from: 375, to: 1440 } as const;
+export const fluid = z.literal(true).optional();
+
+const short = (n: number) => String(Math.round(n * 10_000) / 10_000);
+
+/** A size that slides from `small` on a phone to `large` on a computer, as CSS (`clamp()`); the one where both are the same. */
+export function fluidSize(small: number, large: number, unit: "px" | "rem"): string {
+  if (small === large) return `${short(small)}${unit}`;
+  // Per 1vw past a phone's width, the size grows by this many pixels times its unit's.
+  const per = ((large - small) * (unit === "rem" ? 16 : 1) * 100) / (FLUID.to - FLUID.from);
+  const slide = `calc(${short(small)}${unit} + ${short(per)} * (var(--kz-vw, 1vw) - ${short(FLUID.from / 100)}px))`;
+  return `clamp(${short(Math.min(small, large))}${unit}, ${slide}, ${short(Math.max(small, large))}${unit})`;
+}
+
 /** What a part may set at a smaller size (D179): the same rules as its own settings, each optional. */
 const sizeSettings = z.object({
   style: spacing,

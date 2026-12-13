@@ -18,8 +18,8 @@ export type CopiedStyle = {
   at?: Partial<Record<SmallerSize, Record<string, unknown>>>;
 };
 
-/** Every part's design: spacing, frame, typography and its classes. */
-const PART_KEYS = ["style", "border", "radius", "shadow", "shadowOpacity", "typography", "className"] as const;
+/** Every part's design: spacing, frame, typography, its classes and whether its sizes scale with the screen (D970). */
+const PART_KEYS = ["style", "border", "radius", "shadow", "shadowOpacity", "typography", "className", "fluid"] as const;
 
 /** A background's settings, a row's and a column's (a row's alone can be fixed and placed). */
 const BACKGROUND_KEYS = ["background", "backgroundMotion", "backgroundLayers", "backgroundHue", "backdropBlur"] as const;

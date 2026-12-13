@@ -453,6 +453,8 @@ export const builderEn = {
     margin: "Margin",
     padding: "Padding",
     sides: { top: "Top", right: "Right", bottom: "Bottom", left: "Left" },
+    fluid: "Scales with the screen",
+    fluidHint: "Its text sizes and spacing slide smoothly from their phone size to their computer size, without steps.",
     sideSlider: "{what} {side}, slider",
     shape: "Shape",
     shapeHint: "the picture is cropped to it",

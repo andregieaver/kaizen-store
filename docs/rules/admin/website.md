@@ -793,6 +793,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   also when it is `content` over a theme that spans the screen; laid under a row by `layerUnder()` like the rest, so the site and
   the canvas read the row as drawn; a row's fields show what it comes to through `ThemeRowWidths` and write its own only where
   that is not what it would be without it, `rowWidthPatch()`).
+- **Sizes that scale with the screen (D970, `fluidSize()` and `FLUID` in `src/lib/part-styles.ts`)**: `PartBase.fluid` slides a
+  part's margin, padding and text sizes from their Small to their Extra large values between 375 and 1,440 pixels, written at every
+  size (values set at Medium and Large give way), through `spacingDeclAt()` and `fluidFont()` in `part-css.ts`; only px and rem
+  slide. The CSS reads `var(--kz-vw, 1vw)`: the builder's canvas sets `--kz-vw` to its page's width in pixels (never `1cqi`, which a
+  nested container would answer), and a new canvas or preview that draws parts at a width that is not the window's sets it too.
 
 ## The Theme tab and the site (D195)
 
