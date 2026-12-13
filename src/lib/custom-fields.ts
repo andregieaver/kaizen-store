@@ -1564,6 +1564,31 @@ export function slugOf(name: string, fallback = "group"): string {
   return slug || fallback;
 }
 
+// ---------------------------------------------------------------------------
+// A content type's entries (D326)
+// ---------------------------------------------------------------------------
+// Here, not in `content-types.ts`, because the entry editor (`entry-editor.tsx`, a client part) needs them and that file reaches the page
+// model (`page-content.ts`) for its schemas: through it the editor carried the page model's 50 kB chunk (`scripts/bundle-budget.mjs`, run
+// 2268). `content-types.ts` re-exports them for everything else; `entry-editor.scan.test.ts` keeps the editor off the page model and zod.
+
+export const ENTRY_SLUG_MAX = 120;
+
+/** A content type as a group of fields, which the custom fields' form, checks and drawing take: one group on nothing but its entries. */
+export function typeAsGroup(type: Pick<FieldGroup, "id" | "name" | "slug" | "fields">): FieldGroup {
+  return { id: type.id, name: type.name, slug: type.slug, entities: [], location: [], fields: type.fields, position: "main", active: true, sort: 0 };
+}
+
+/** An entry's title in a language: its title field's words there, else the main language's; empty when it has none. */
+export function entryTitle(type: { fields: FieldDef[]; titleField: string }, data: FieldData, locale: string, main: string): string {
+  const def = type.fields.find((field) => field.id === type.titleField);
+  if (!def) return "";
+  const value = readField(def, data, locale, main);
+  return typeof value === "string" && !isEmptyValue(value) ? value.trim() : "";
+}
+
+/** An entry's slug made from its title, cut to fit; `entry` when the title gives nothing. */
+export const entrySlugOf = (title: string): string => slugOf(title, "entry").slice(0, ENTRY_SLUG_MAX).replace(/-+$/, "") || "entry";
+
 /** A field name from a label: lowercase words with underscores, starting with a letter. */
 export function nameOf(label: string): string {
   const name = slugOf(label, "field").replace(/-/g, "_");

@@ -105,7 +105,6 @@ const ZOD_ALLOWED: Record<string, string> = {
   "components/admin/drafts/draft-editor.tsx": "draftInput: checks the draft order in the editor before the save",
   "components/admin/drafts/draft-screen.tsx": "draws draft-editor.tsx, which runs draftInput on the draft order",
   "components/admin/dual-page-editor.tsx": "saved-parts.ts: checks a saved row, column or part against the page model; page-model work, code review 3.1",
-  "components/admin/entry-editor.tsx": "content-types.ts: a content type's and an entry's schemas, on the page model; page-model work, code review 3.1",
   "components/admin/find-replace-dialog.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/fixed-background-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/forms/form-editor.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",

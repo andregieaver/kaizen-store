@@ -2,18 +2,19 @@ import { z } from "zod";
 
 import {
   EMPTY_DATA,
-  isEmptyValue,
+  ENTRY_SLUG_MAX,
+  entrySlugOf,
+  entryTitle,
   newFieldId,
   nameOf,
   readField,
   slugOf,
   subFieldsOf,
+  typeAsGroup,
   uniqueName,
   type FieldAccess,
   type FieldData,
   type FieldDef,
-  type FieldEntity,
-  type FieldGroup,
   type FieldImage,
   type FieldType,
   type FieldValue,
@@ -45,7 +46,8 @@ export const contentTag = (owner: string | null) => `content:${owner ?? "kaizena
 
 export const TYPE_NAME_MAX = 80;
 export const TYPE_SLUG_MAX = 60;
-export const ENTRY_SLUG_MAX = 120;
+// An entry's title, slug and group of fields live in `custom-fields.ts`, which the entry editor imports without the page model.
+export { ENTRY_SLUG_MAX, entrySlugOf, entryTitle, typeAsGroup };
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -119,31 +121,8 @@ function stable(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** The type as a group of fields, which the custom fields' form, checks and drawing take: one group on nothing but its entries. */
-export function typeAsGroup(type: Pick<ContentType, "id" | "name" | "slug" | "fields">): FieldGroup {
-  return {
-    id: type.id,
-    name: type.name,
-    slug: type.slug,
-    entities: [] as FieldEntity[],
-    location: [],
-    fields: type.fields,
-    position: "main",
-    active: true,
-    sort: 0,
-  };
-}
-
 /** A content type as the page builder offers it for a grid of entries (D326): its key, name and fields (for the tiles' lines). */
 export type GridContentType = { key: string; name: string; fields: FieldDef[] };
-
-/** An entry's title in a language: its title field's words there, else the main language's; empty when it has none. */
-export function entryTitle(type: Pick<ContentType, "fields" | "titleField">, data: FieldData, locale: string, main: string): string {
-  const def = type.fields.find((field) => field.id === type.titleField);
-  if (!def) return "";
-  const value = readField(def, data, locale, main);
-  return typeof value === "string" && !isEmptyValue(value) ? value.trim() : "";
-}
 
 /** An entry's summary in a language as plain words (D326): its summary field's, rich text made plain; empty when it has none. */
 export function entrySummary(type: Pick<ContentType, "fields" | "summaryField">, data: FieldData, locale: string, main: string): string {
@@ -168,9 +147,6 @@ export function entrySeoIn(content: EntryContent, locale: string, main: string):
   const own = content.seoTranslations[locale];
   return { title: own?.title || content.seo.title, description: own?.description || content.seo.description };
 }
-
-/** A slug made from a title, cut to fit; `entry` when the title gives nothing. */
-export const entrySlugOf = (title: string): string => slugOf(title, "entry").slice(0, ENTRY_SLUG_MAX).replace(/-+$/, "") || "entry";
 
 /** A type's web name made from its name, cut to fit; empty when the name gives nothing yet. */
 export const typeSlugOf = (name: string): string => slugOf(name, "").slice(0, TYPE_SLUG_MAX).replace(/-+$/, "");

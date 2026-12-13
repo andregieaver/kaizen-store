@@ -13,17 +13,12 @@ import {
 } from "@/components/admin/field-file-upload";
 import { uploadPictureWith, type UploadPictureAction } from "@/components/admin/field-picture-upload";
 import { fillWords } from "@/lib/admin-fill";
+import type { ContentAction, EntryContent, EntrySeo, EntryStatus } from "@/lib/content-types";
 import {
+  changesFrom,
   entrySlugOf,
   entryTitle,
   typeAsGroup,
-  type ContentAction,
-  type EntryContent,
-  type EntrySeo,
-  type EntryStatus,
-} from "@/lib/content-types";
-import {
-  changesFrom,
   type FieldData,
   type FieldDef,
   type FieldLookups,
