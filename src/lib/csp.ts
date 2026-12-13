@@ -149,8 +149,8 @@ const TAG_CONNECT = [
   "https://analytics.tiktok.com",
   "https://ct.pinterest.com",
 ];
-/** The videos a page may embed (D209, D325): YouTube's privacy-enhanced player and Vimeo's. */
-const VIDEO_FRAME = ["https://www.youtube-nocookie.com", "https://www.youtube.com", "https://player.vimeo.com"];
+/** The videos a page may embed (D209, D325): YouTube's privacy-enhanced player and Vimeo's; and a Spline scene's viewer (D972), loaded on a press. */
+const VIDEO_FRAME = ["https://www.youtube-nocookie.com", "https://www.youtube.com", "https://player.vimeo.com", "https://my.spline.design"];
 /** Stripe's embedded components on the Payments page (Connect, D17) beside its payment forms. */
 const STRIPE_CONNECT_SCRIPT = ["https://connect-js.stripe.com"];
 
@@ -167,7 +167,9 @@ export function siteReportOnlyCsp(env: CspEnv = {}): string {
   const realtime = storage ? storage.replace(/^http/, "ws") : null;
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
-    ["script-src", ["'self'", "'unsafe-inline'", ...STRIPE_SCRIPT, ...STRIPE_CONNECT_SCRIPT, ...TAG_SCRIPT]],
+    // `'wasm-unsafe-eval'` lets the site's own WebAssembly compile (a Rive animation's player, D972, served from the site): it allows no
+    // JavaScript eval.
+    ["script-src", ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...STRIPE_SCRIPT, ...STRIPE_CONNECT_SCRIPT, ...TAG_SCRIPT]],
     ["style-src", ["'self'", "'unsafe-inline'"]],
     ["img-src", ["'self'", "data:", "blob:", "https:"]],
     ["font-src", ["'self'", "data:"]],

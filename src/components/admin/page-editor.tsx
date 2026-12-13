@@ -822,6 +822,7 @@ export function PageEditor({
         siteParts={shape === "header" || shape === "footer" ? sitePartsFor(context.owner, context.house === true) : null}
         upload={upload}
         startVideo={context.startVideo}
+        startVector={context.startVector ?? null}
         fonts={{ ...context.fonts, install: context.actions.installFont, theme: context.theme }}
         // The Theme tab (D182): a store's own pages only.
         onThemeState={(state) => {

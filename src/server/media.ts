@@ -6,6 +6,8 @@ import { createClient } from "@supabase/supabase-js";
 
 import { publicEnv } from "@/lib/env";
 import { supabaseKeyKind } from "@/lib/supabase-key";
+import { VECTOR_FILE_MAX_BYTES } from "@/lib/animation-model";
+import type { VectorExtension } from "@/lib/animation-vector";
 import { MEDIA_BUCKETS, MODEL_MAX_BYTES, MODEL_MAX_MB, MODEL_TYPE } from "@/lib/product-media";
 import { log } from "./log";
 
@@ -226,6 +228,33 @@ export async function startVideoUpload(folder: string, file: { type: string; siz
   const { data, error } = await storage.createSignedUploadUrl(path);
   if (error || !data) {
     log("error", "media.video_upload_start_failed", {}, error ?? undefined);
+    return { ok: false, problem: "The upload could not be started. Try again." };
+  }
+  return { ok: true, path, token: data.token, bucket: VIDEOS_BUCKET, url: storage.getPublicUrl(path).data.publicUrl };
+}
+
+// ---------------------------------------------------------------------------
+// Lottie and Rive files in the Animation component (D972)
+// ---------------------------------------------------------------------------
+
+/**
+ * Lets the owner's browser upload a Lottie (as JSON) or Rive file straight to the public `page-videos` bucket, beside a page's videos: a
+ * signed upload for one new path in the folder, the address it will have, and the type to send it as (the bucket takes only its own).
+ * Not kept in the media library: it is no picture or video it could show or compress.
+ */
+export async function startVectorUpload(folder: string, file: { name: string; size: number }): Promise<VideoUpload> {
+  const extension = /\.([a-z]+)$/i.exec(file.name)?.[1]?.toLowerCase();
+  if (extension !== "json" && extension !== "riv") return { ok: false, problem: "Use a Lottie file (.json or .lottie) or a Rive file (.riv)." };
+  if (!(file.size > 0) || file.size > VECTOR_FILE_MAX_BYTES) return { ok: false, problem: "That animation is too large. Use one under 10 MB." };
+  const secret = secretKey();
+  if ("problem" in secret) return { ok: false, problem: secret.problem };
+  const storage = createClient(publicEnv().NEXT_PUBLIC_SUPABASE_URL, secret.key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  }).storage.from(VIDEOS_BUCKET);
+  const path = `${folder}/${randomUUID()}.${extension satisfies VectorExtension}`;
+  const { data, error } = await storage.createSignedUploadUrl(path);
+  if (error || !data) {
+    log("error", "media.vector_upload_start_failed", {}, error ?? undefined);
     return { ok: false, problem: "The upload could not be started. Try again." };
   }
   return { ok: true, path, token: data.token, bucket: VIDEOS_BUCKET, url: storage.getPublicUrl(path).data.publicUrl };

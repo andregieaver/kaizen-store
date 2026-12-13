@@ -149,6 +149,7 @@ const ZOD_ALLOWED: Record<string, string> = {
   "components/admin/terms.tsx": "draws term-rules-fields.tsx, which runs termRulesSchema on a collection's rules",
   "components/admin/theme-editor.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/typography-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
+  "components/admin/vector-fields.tsx": "page-content.ts: the page model's schemas, through block-fields.tsx's Choices; page-model work, code review 3.1",
   "components/admin/work/assignment-form.tsx": "work-ui-schema.ts: runs a Work form through work-input-schema.ts before the save",
   "components/admin/work/client-actions.tsx": "draws client-form.tsx, which runs clientPayload (work-ui-schema.ts) before the save",
   "components/admin/work/client-form.tsx": "work-ui-schema.ts: runs a Work form through work-input-schema.ts before the save",

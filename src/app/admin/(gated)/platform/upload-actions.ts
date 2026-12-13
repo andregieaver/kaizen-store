@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { PLATFORM_WORDS } from "@/lib/admin-words/platform";
-import { startVideoUpload, type UploadResult, type VideoUpload } from "@/server/media";
+import { startVectorUpload, startVideoUpload, type UploadResult, type VideoUpload } from "@/server/media";
 import { forgetUnstoredVideo, registerVideo, uploadToLibrary } from "@/server/media-library";
 import { platformAction } from "@/server/store-action";
 
@@ -22,6 +22,15 @@ export async function uploadPlatformImageAction(formData: FormData): Promise<Upl
     // Kept in Kaizen's media library too (D88).
     uploadToLibrary({ storeId: null, accountId: admin.id }, formData),
   );
+}
+
+/** Starts an upload of a Lottie or Rive file for an Animation on Kaizena Flow's pages (D972), straight from the browser to the public bucket. */
+export async function startPlatformVectorUploadAction(file: unknown): Promise<VideoUpload> {
+  return platformAction({ area: "website", action: "platform.vector_upload", answer: problem }, async () => {
+    const parsed = z.object({ name: z.string().trim().min(1).max(255), size: z.number().int().nonnegative() }).safeParse(file);
+    if (!parsed.success) return problem("Choose a Lottie or Rive file to upload.");
+    return startVectorUpload("platform", parsed.data);
+  });
 }
 
 /** Starts an upload of a row's background video on Kaizen's pages, straight from the browser to the public bucket. */

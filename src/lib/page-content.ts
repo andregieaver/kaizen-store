@@ -15,7 +15,8 @@ import {
   type PartMotion,
 } from "./motion";
 import { backgroundMotionSchema, gradientFocusSchema, partMotionSchema } from "./motion-schema";
-import { ANIMATION_SIDE_MIN, type AnimationFile } from "./animation";
+import type { AnimationFile } from "./animation";
+import { ANIMATION_SIDE_MIN, SPLINE_SCENE, VECTOR_KINDS, VECTOR_PLAYS, type AnimationVector, type VectorPlay } from "./animation-model";
 import { layersShow, type BackgroundLayer } from "./background-layers";
 import { MENU_SIDES, MENU_TYPES, type MenuSide, type MenuType } from "./menu-drawer";
 import { backgroundHueSchema, backgroundLayersSchema } from "./background-layers-schema";
@@ -394,6 +395,10 @@ export type AnimationBlock = PartBase & {
   type: "animation";
   /** What the owner's browser made of the WebM they chose (`makeAnimation()`); none until one is uploaded. */
   animation: AnimationFile | null;
+  /** A Lottie or Rive file, or a Spline scene, played in its place (D972); `animation` is then null. */
+  vector?: AnimationVector;
+  /** When a Lottie or Rive plays: when it comes into view unless set (D972). */
+  play?: VectorPlay;
   /** What it shows, for screen readers. */
   alt: string;
   /** Goes round and round instead of playing once. */
@@ -407,12 +412,19 @@ export type AnimationBlock = PartBase & {
   align?: TextAlign;
 };
 
-/** An animation as the picture it is sized and placed as: its still, with its description. Null without one. */
-export const animationPicture = (block: Pick<AnimationBlock, "animation" | "alt">): BlockPicture | null =>
-  block.animation ? { url: block.animation.still.url, width: block.animation.still.width, height: block.animation.still.height, alt: block.alt } : null;
+/** An animation as the picture it is sized and placed as: its still, or a Lottie's, Rive's or Spline's shape (D972), with its description. Null without one. */
+export const animationPicture = (block: Pick<AnimationBlock, "animation" | "vector" | "alt">): BlockPicture | null =>
+  block.animation
+    ? { url: block.animation.still.url, width: block.animation.still.width, height: block.animation.still.height, alt: block.alt }
+    : block.vector
+      ? { url: block.vector.url, width: block.vector.width, height: block.vector.height, alt: block.alt }
+      : null;
+
+/** Whether an animation has something to play: its see-through video, or a Lottie, Rive or Spline (D972). */
+export const animationShows = (block: Pick<AnimationBlock, "animation" | "vector">): boolean => block.animation !== null || Boolean(block.vector);
 
 /** How big an animation is drawn: as a picture block of its still would be. */
-export const animationDisplaySize = (block: Pick<AnimationBlock, "animation" | "alt" | "maxWidth">): { width: number; height: number } | null =>
+export const animationDisplaySize = (block: Pick<AnimationBlock, "animation" | "vector" | "alt" | "maxWidth">): { width: number; height: number } | null =>
   imageDisplaySize({ image: animationPicture(block), maxWidth: block.maxWidth });
 
 /**
@@ -435,7 +447,7 @@ export const beforeAfterDisplaySize = (block: Pick<BeforeAfterBlock, "before" | 
 export const hasPictureBox = (block: PageBlock): boolean =>
   (block.type === "image" && block.image !== null) ||
   (block.type === "beforeAfter" && block.before !== null) ||
-  (block.type === "animation" && block.animation !== null);
+  (block.type === "animation" && animationShows(block));
 
 /** Heading levels: 1 is the page's main heading, used once (D49). */
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -2482,7 +2494,7 @@ export function blockOwnContent(block: PageBlock): boolean {
     case "beforeAfter":
       return beforeAfterShows(block);
     case "animation":
-      return block.animation !== null;
+      return animationShows(block);
     case "heading":
       return block.text.trim() !== "" || isDualHeading(block);
     case "button":
@@ -3137,10 +3149,23 @@ const animationFile = z.object({
   height: animationSide,
 });
 
+/** A Lottie or Rive file, or a Spline scene (D972): a Spline scene only at its public address on Spline's own viewer. */
+const animationVector = z
+  .object({
+    kind: z.enum(VECTOR_KINDS),
+    url: animationAddress("file"),
+    width: animationSide,
+    height: animationSide,
+    stateMachine: z.string().trim().max(200).optional(),
+  })
+  .refine((vector) => vector.kind !== "spline" || SPLINE_SCENE.test(vector.url), "A Spline scene's address starts https://my.spline.design/.");
+
 const animationBlock = z.object({
   id: itemId,
   type: z.literal("animation"),
   animation: animationFile.nullable(),
+  vector: animationVector.optional(),
+  play: z.enum(VECTOR_PLAYS).optional(),
   alt: z.string().trim().max(ALT_MAX, `Keep an animation's description under ${ALT_MAX} characters.`).default(""),
   loop: z.boolean().optional(),
   href: z

@@ -4,21 +4,26 @@ import { useId, useState } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
 import { ANIMATION_SOURCE_TYPES, type AnimationFile } from "@/lib/animation";
+import type { AnimationVector } from "@/lib/animation-model";
+import { VECTOR_FILE_ACCEPT, vectorFileKind } from "@/lib/animation-vector";
 import { makeAnimation } from "@/lib/animation-make";
 import type { AnimationWords } from "@/lib/animation-words";
-import { ALT_MAX, animationPicture, isLinkAddress, type AnimationBlock } from "@/lib/page-content";
+import { ALT_MAX, animationPicture, animationShows, isLinkAddress, type AnimationBlock } from "@/lib/page-content";
 
 import { useAdminText } from "./admin-text";
 import { Check, smallButton, type BlockEditorProps } from "./block-fields";
 import { ImageSizeFields } from "./image-size-fields";
 import { uploadPicture } from "./image-upload";
+import { VectorFields } from "./lazy/block-editors";
 import { sendVideo } from "./video-upload";
 
 /**
  * An animation's fields in the builder (D538, `src/lib/animation.ts`). For Homer: one button. He chooses the WebM his
  * animation program gave him, his browser prepares it (`makeAnimation()`) and uploads the two files it makes, and the
- * animation is on the page, playing once and resting on its last frame. Then what a picture has: its description and
- * where it leads. For Lisa, on the Style tab: its width and position by screen size, and whether it goes round.
+ * animation is on the page, playing once and resting on its last frame. The same button takes a Lottie or Rive file (D972),
+ * uploaded as it is, and then *Plays* says when it moves; a Spline scene is its public address, one fold below. Then what a
+ * picture has: its description and where it leads. For Lisa, on the Style tab: its width and position by screen size, and
+ * whether it goes round.
  */
 
 /** The words in the account's language: they come with the settings panel's (`animation`, `builderPanelTexts()`, bloat review step 2.27). */
@@ -30,12 +35,17 @@ const useWords = (): AnimationWords => useAdminText("animation");
  */
 export function AnimationUpload({
   animation,
+  vector,
   context,
   onChange,
+  onVector,
 }: {
   animation: AnimationFile | null;
-  context: Pick<BlockEditorProps<AnimationBlock>["context"], "upload" | "startVideo">;
+  /** The Animation component's Lottie, Rive or Spline (D972); the logo part takes only a video. */
+  vector?: AnimationVector;
+  context: Pick<BlockEditorProps<AnimationBlock>["context"], "upload" | "startVideo" | "startVector">;
   onChange: (animation: AnimationFile | null) => void;
+  onVector?: (vector: AnimationVector | undefined) => void;
 }) {
   const w = useWords();
   const iw = useAdminText("builder").image;
@@ -43,14 +53,31 @@ export function AnimationUpload({
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const startVector = onVector ? (context.startVector ?? null) : null;
+  const videos = Boolean(context.upload && context.startVideo);
   const choose = async (file: File | undefined) => {
     const { upload, startVideo } = context;
-    if (!file || !upload || !startVideo) return;
+    if (!file) return;
     setProblem(null);
     const failed = (why: string) => {
       setProblem(why);
       setBusy(null);
     };
+    if (startVector && onVector && vectorFileKind(file.name)) {
+      // A Lottie or Rive file goes up as it is: its own player draws it (D972).
+      setBusy(ui.uploading);
+      try {
+        const { sendVector } = await import("./vector-upload");
+        const sent = await sendVector(startVector, file);
+        if (!sent.ok) return failed("why" in sent ? w.vectorRefusals[sent.why] : (sent.problem ?? fillWords(ui.notUploaded, { name: file.name })));
+        onVector(sent.vector);
+        setBusy(null);
+      } catch {
+        failed(fillWords(ui.notUploaded, { name: file.name }));
+      }
+      return;
+    }
+    if (!upload || !startVideo) return;
     const preparing = (share: number) => setBusy(fillWords(w.preparing, { percent: Math.round(share * 100) }));
     preparing(0);
     const outcome = await makeAnimation(file, { onProgress: preparing });
@@ -78,17 +105,21 @@ export function AnimationUpload({
       {animation ? (
         // eslint-disable-next-line @next/next/no-img-element -- admin preview of the animation's last frame
         <img src={animation.still.url} alt="" className="max-h-72 w-full rounded-md border border-line bg-sunken object-contain" />
+      ) : vector ? (
+        <div className="flex h-24 items-center justify-center rounded-md border border-line bg-sunken text-sm font-medium" data-vector-kind={vector.kind}>
+          {w.kinds[vector.kind]}
+        </div>
       ) : (
         <div className="flex h-24 items-center justify-center rounded-md border border-dashed border-line bg-sunken text-sm text-muted">{w.none}</div>
       )}
-      {context.upload && context.startVideo ? (
+      {videos || startVector ? (
         <>
           <div className="flex flex-wrap items-center gap-3">
             <label className="w-fit cursor-pointer rounded-md border border-line px-3 py-2 text-sm focus-within:outline-2">
-              {busy ?? (animation ? w.another : w.upload)}
+              {busy ?? (animation || vector ? w.another : w.upload)}
               <input
                 type="file"
-                accept={ANIMATION_SOURCE_TYPES.join(",")}
+                accept={[...(videos ? ANIMATION_SOURCE_TYPES : []), ...(startVector ? VECTOR_FILE_ACCEPT : [])].join(",")}
                 className="sr-only"
                 disabled={busy !== null}
                 onChange={(event) => {
@@ -97,13 +128,13 @@ export function AnimationUpload({
                 }}
               />
             </label>
-            {animation && busy === null && (
-              <button type="button" onClick={() => onChange(null)} className={smallButton}>
+            {(animation || vector) && busy === null && (
+              <button type="button" onClick={() => (vector ? onVector?.(undefined) : onChange(null))} className={smallButton}>
                 {iw.remove}
               </button>
             )}
           </div>
-          <p className="text-xs text-muted">{w.hint}</p>
+          <p className="text-xs text-muted">{startVector ? w.vectorHint : w.hint}</p>
           {problem && (
             <p role="alert" className="text-sm text-danger-text">
               {problem}
@@ -121,14 +152,21 @@ export function AnimationBlockFields({ block, onChange, context }: BlockEditorPr
   const id = useId();
   const w = useWords();
   const iw = useAdminText("builder").image;
-  const still = animationPicture(block);
+  const still = block.animation ? animationPicture(block) : null;
   const href = block.href?.trim() ?? "";
   const badLink = href !== "" && !isLinkAddress(href);
   return (
     <div className="flex flex-col gap-4">
-      <AnimationUpload animation={block.animation} context={context} onChange={(animation) => onChange({ animation })} />
+      <AnimationUpload
+        animation={block.animation}
+        vector={block.vector}
+        context={context}
+        onChange={(animation) => onChange({ animation, vector: undefined, play: undefined })}
+        onVector={(vector) => onChange({ vector, animation: null, play: undefined })}
+      />
       {still && <p className="text-xs text-muted">{fillWords(w.ownSize, { width: still.width, height: still.height })}</p>}
-      {block.animation && (
+      <VectorFields block={block} onChange={onChange} />
+      {animationShows(block) && (
         <>
           <label htmlFor={`${id}-alt`} className="flex flex-col gap-1 text-sm font-medium">
             {w.description}
@@ -197,7 +235,10 @@ export function AnimationStyleFields({ block, onChange }: BlockEditorProps<Anima
   return (
     <>
       <ImageSizeFields block={block} onChange={(patch) => onChange(patch as Partial<AnimationBlock>)} />
-      <Check label={w.loop} hint={w.loopHint} checked={Boolean(block.loop)} onChange={(loop) => onChange({ loop: loop || undefined })} />
+      {/* A Rive file's state machine and a Spline scene decide their own going round; a Lottie goes round when it plays as it comes into view. */}
+      {(!block.vector || (block.vector.kind === "lottie" && (block.play ?? "view") === "view")) && (
+        <Check label={w.loop} hint={w.loopHint} checked={Boolean(block.loop)} onChange={(loop) => onChange({ loop: loop || undefined })} />
+      )}
     </>
   );
 }

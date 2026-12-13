@@ -70,7 +70,7 @@ export const ExtensionsFields = lazyView(dynamic(() => import("../extensions-blo
 let warmed: Promise<unknown> | null = null;
 /** Fetches the settings fields' chunk ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
 export function warmBuilderFields(): void {
-  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields"), import("../grid-row-fields"), import("../picture-sizes-fields"), import("../advent-fields"), import("../extensions-block-fields")]).catch(() => {
+  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields"), import("../grid-row-fields"), import("../picture-sizes-fields"), import("../advent-fields"), import("../extensions-block-fields"), import("../vector-fields")]).catch(() => {
     warmed = null;
   });
 }

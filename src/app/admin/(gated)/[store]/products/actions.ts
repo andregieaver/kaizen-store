@@ -33,6 +33,7 @@ import { addressBefore, addressChangedAfter } from "@/server/redirect-notes";
 import {
   startFileUpload,
   startModelUpload,
+  startVectorUpload,
   startVideoUpload,
   type FileUpload,
   type UploadResult,
@@ -181,6 +182,17 @@ export async function startVideoUploadAction(storeSlug: string, file: unknown): 
   // Kept in the store's media library as its upload starts (D88).
   if (started.ok) await registerVideo({ storeId: store.id, accountId: account.id }, started, parsed.data);
   return started;
+}
+
+/** Starts an upload of a Lottie or Rive file for an Animation (D972) straight from the browser to the public `page-videos` bucket. */
+export async function startVectorUploadAction(storeSlug: string, file: unknown): Promise<VideoUpload> {
+  const member = await checkAnyPermission(storeSlug, ["products:write", "website:write"]);
+  if (!member) return { ok: false, problem: NO_ACCESS };
+  const parsed = z.object({ name: z.string().trim().min(1).max(255), size: z.number().int().nonnegative() }).safeParse(file);
+  if (!parsed.success) return { ok: false, problem: "Choose a Lottie or Rive file to upload." };
+  const full = await storageRefusal(member.store.id, parsed.data.size);
+  if (full) return { ok: false, problem: full };
+  return startVectorUpload(member.store.id, parsed.data);
 }
 
 /** Starts an upload of a product's 3D model (one GLB file, D325) straight from the browser to the public `product-models` bucket. */

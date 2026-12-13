@@ -47,8 +47,8 @@ describe("every stored file has a lifetime", () => {
         expect(call, `${rel(file)}: an uploadToSignedUrl call without cacheControl`).toContain("cacheControl");
       }
     }
-    // 10 with a social post's slideshow video (D870 S2.5).
-    expect(total).toBe(10);
+    // 10 with a social post's slideshow video (D870 S2.5), 11 with an Animation's Lottie or Rive file (D972).
+    expect(total).toBe(11);
   });
 
   it("says how long it is kept for every server upload of made or fetched bytes", () => {

@@ -29,7 +29,7 @@ import { storeMenuPreviews } from "@/server/menus";
 import type { Store } from "@/server/stores";
 
 import { startFieldFileUploadAction } from "../fields/actions";
-import { startVideoUploadAction, uploadImageAction } from "../products/actions";
+import { startVectorUploadAction, startVideoUploadAction, uploadImageAction } from "../products/actions";
 import { installStoreFontAction, saveLibraryAction, saveThemeTabAction } from "../settings/design/actions";
 import {
   createStorePageTermAction,
@@ -191,6 +191,7 @@ export async function storePageContext(
     // The store's forms (D705), for a form component.
     forms: await builderForms(store.id, store.markets[0]?.lang ?? "en", `/admin/${store.slug}/forms`),
     startVideo: uploadsEnabled() ? startVideoUploadAction.bind(null, store.slug) : null,
+    startVector: uploadsEnabled() ? startVectorUploadAction.bind(null, store.slug) : null,
     // A store's grids show its own products.
     gridStores: [],
     fonts: { site: store.fonts, style: siteFontStyle(store.fonts) },

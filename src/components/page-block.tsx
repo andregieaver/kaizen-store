@@ -193,8 +193,11 @@ export function PageBlockView({
     case "animation": {
       // Sized and placed as a picture is (D151), by its still; the box `blockBox()` draws hugs it.
       const size = animationDisplaySize(block);
-      if (!block.animation || !size) return null;
-      const player = (
+      if (!size || (!block.animation && !block.vector)) return null;
+      // A Lottie, Rive or Spline (D972) has its own player, loaded with the moving parts.
+      const player = block.vector ? (
+        <MovingPart kind="vector" vector={block.vector} alt={block.alt} width={size.width} height={size.height} play={block.play} loop={Boolean(block.loop)} />
+      ) : block.animation ? (
         <AnimationPlayer
           video={block.animation.video.url}
           still={block.animation.still.url}
@@ -205,7 +208,7 @@ export function PageBlockView({
           pictureHeight={block.animation.height}
           loop={Boolean(block.loop)}
         />
-      );
+      ) : null;
       const href = block.href?.trim() ?? "";
       return href !== "" && isLinkAddress(href) ? (
         <BlockLink plain={preview} href={href} className="inline-block max-w-full focus-visible:outline-2" {...(block.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>

@@ -179,7 +179,9 @@ describe("the site-wide Report-Only policy (D389, SEC-05)", () => {
     expect(policy["script-src"]).toEqual(expect.arrayContaining(["'self'", "https://js.stripe.com", "https://www.googletagmanager.com"]));
     expect(policy["script-src"]).not.toContain("'unsafe-eval'");
     expect(policy["connect-src"]).toEqual(expect.arrayContaining(["https://abc.supabase.co", "wss://abc.supabase.co"]));
-    expect(policy["frame-src"]).toEqual(expect.arrayContaining(["https://www.youtube-nocookie.com", "https://player.vimeo.com"]));
+    expect(policy["frame-src"]).toEqual(expect.arrayContaining(["https://www.youtube-nocookie.com", "https://player.vimeo.com", "https://my.spline.design"]));
+    // A Rive player's WebAssembly compiles (D972); JavaScript eval stays shut.
+    expect(policy["script-src"]).toContain("'wasm-unsafe-eval'");
     expect(policy["object-src"]).toEqual(["'none'"]);
     expect(policy["frame-ancestors"]).toBeUndefined();
   });

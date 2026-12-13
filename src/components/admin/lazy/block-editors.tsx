@@ -15,3 +15,5 @@ export const AppPreviewFields = lazyView(dynamic(() => import("../app-preview-fi
 export const SpinFields = lazyView(dynamic(() => import("../spin-fields").then((m) => m.SpinFields)));
 export const SpotsFields = lazyView(dynamic(() => import("../spots-fields").then((m) => m.SpotsFields)));
 export const SpotsCanvas = lazyView(dynamic(() => import("../spots-fields").then((m) => m.SpotsCanvas)));
+/** A Lottie's, Rive's or Spline's settings in the Animation component (D972): `animation-fields.tsx`, which `block-fields.tsx` imports, draws them. */
+export const VectorFields = lazyView(dynamic(() => import("../vector-fields").then((m) => m.VectorFields)));

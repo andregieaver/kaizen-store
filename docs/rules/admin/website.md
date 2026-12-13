@@ -1348,6 +1348,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   review step 2.27) and is read with `useAdminText("animation")`, so no admin screen's first scripts or first words grow
   (`e2e/signed-in/admin-scripts.spec.ts`); a new word for it goes there, never into `builder` or `blocks`. A new way for an
   animation to play goes into `animation.ts` and its test first.
+- **A Lottie, Rive or Spline (D972, `AnimationVector` in `animation-model.ts`, `vectorPlays()` and `lottieSafe()` in `animation-vector.ts`, `vector-animation-view.tsx`)**:
+  `AnimationBlock.vector` plays instead of the video (`animation` null). A Lottie (a `.lottie` unpacked by `unpackDotLottie()`) and a
+  Rive file go to `page-videos` (`startVectorUpload()`); their players load from the site when the box is near (lottie_light, no eval;
+  Rive's wasm from `rive-wasm.ts`, never a CDN). A Spline scene is only `splineFrameUrl()`'s address, framed on a press.
 
 ## Icon list gradient (D199)
 

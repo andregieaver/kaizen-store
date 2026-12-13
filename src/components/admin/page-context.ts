@@ -45,6 +45,7 @@ import type { StartFieldFile } from "./field-file-upload";
 import type { Upload } from "./image-upload";
 import type { PictureEditor, PictureMaker } from "./picture-maker";
 import type { StartVideo } from "./video-upload";
+import type { StartVector } from "./vector-upload";
 
 /** A Christmas calendar's settings' actions (D928), bound to the store. */
 export type AdventActions = {
@@ -178,6 +179,8 @@ export type PageOwnerContext = {
   forms?: BuilderForms | null;
   /** Starts a row's background video upload from the browser; null where uploads are not set up. */
   startVideo: StartVideo | null;
+  /** Starts a Lottie or Rive file's upload for the Animation component (D972); null where uploads are not set up. */
+  startVector?: StartVector | null;
   /** Stores whose products a content grid can show; empty on a store's pages, which show their own. */
   gridStores: GridStore[];
   /** The owner's own fonts, and the style that sets them, for the canvas (D59). */

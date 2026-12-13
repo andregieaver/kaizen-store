@@ -513,8 +513,8 @@ export function pageIssues(
             break;
           }
           case "animation": {
-            // It is a picture to a screen reader, which hears its description while it plays and after (D538).
-            if (block.animation) {
+            // It is a picture to a screen reader, which hears its description while it plays and after (D538), whatever plays it (D972).
+            if (block.animation || block.vector) {
               const alt = block.alt.trim();
               if (alt === "") add("image_alt", place, where, "This animation has no description, so a screen reader cannot say what it shows.");
               else if (alt.length > ALT_ADVISED_MAX) add("alt_long", place, where, `The description is ${alt.length} characters; aim for under ${ALT_ADVISED_MAX}.`);

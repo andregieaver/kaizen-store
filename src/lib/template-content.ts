@@ -397,7 +397,10 @@ export function mapTemplateMedia(kind: SavedPartKind, content: PartContent, reso
         // Its video and its still go together: without either there is no animation.
         const video = block.animation ? resolved(block.animation.video, resolve) : null;
         const still = block.animation ? resolved(block.animation.still, resolve) : null;
-        return { ...block, animation: block.animation && video && still ? { ...block.animation, video, still } : null };
+        // A Lottie or Rive file is copied as a video is; a Spline scene's address is Spline's and stays (D972).
+        const { vector, ...plain } = block;
+        const copied = vector ? (vector.kind === "spline" ? vector : resolved(vector, resolve)) : null;
+        return { ...plain, animation: block.animation && video && still ? { ...block.animation, video, still } : null, ...(copied ? { vector: copied } : {}) };
       }
       if (block.type === "video") {
         return {

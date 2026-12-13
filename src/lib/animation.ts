@@ -9,8 +9,11 @@
  *   - its last frame as a picture with a see-through background: what it rests on, what visitors who prefer less motion
  *     see, and what is shown wherever it cannot play.
  *
- * Pure: the sizes, the player's two shaders and what a visitor gets. No page model and no browser here.
+ * Pure: the sizes, the player's two shaders and what a visitor gets. No page model and no browser here; what the page model
+ * checks of an animation is in `animation-model.ts`, so a page that only reads one does not carry this.
  */
+
+import { ANIMATION_SIDE_MIN } from "./animation-model";
 
 /** An animation as a component keeps it. */
 export type AnimationFile = {
@@ -23,8 +26,6 @@ export type AnimationFile = {
   height: number;
 };
 
-/** An animation's picture is at least this many pixels each way. */
-export const ANIMATION_SIDE_MIN = 16;
 /**
  * No wider or taller than this is kept as the still, the size the animation is shown at: what a page's pictures are kept
  * at (`uploadPicture()` shrinks to it), so the still is made at the size it is stored.
