@@ -326,6 +326,47 @@ export function fluidSize(small: number, large: number, unit: "px" | "rem"): str
   return `clamp(${short(Math.min(small, large))}${unit}, ${slide}, ${short(Math.max(small, large))}${unit})`;
 }
 
+// ---------------------------------------------------------------------------
+// A picture per screen size, and its focal point (D971)
+// ---------------------------------------------------------------------------
+
+/** Where a picture's subject is (D971): whole per cent across and down from its top left. Where the picture is cut to fit, it stays in view. */
+export type Focus = { x: number; y: number };
+/**
+ * A picture of its own at a smaller screen size (D971): its file and its focal point. Its description and what is drawn over it
+ * are the main picture's. `small` and `medium`: the library's copies, set when the page is read for the site, never saved.
+ */
+export type PictureAt = { url: string; width: number; height: number; focus?: Focus; small?: string; medium?: string };
+/** The smaller screen sizes that show a picture of their own, and theirs (D971); a size without one shows the next larger size's. */
+export type PicturesAt = Partial<Record<SmallerSize, PictureAt>>;
+
+export const focusSchema = z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) });
+const pictureAtSchema = z.object({
+  url: z.url({ protocol: /^https?$/, error: "A picture has an invalid address." }).max(1000),
+  width: z.number().int().min(1).max(10_000),
+  height: z.number().int().min(1).max(10_000),
+  focus: focusSchema.optional(),
+});
+/** Pictures by size: none is kept where no size has one. */
+export const picturesAtSchema = z
+  .object({ lg: pictureAtSchema.optional(), md: pictureAtSchema.optional(), sm: pictureAtSchema.optional() })
+  .optional()
+  .transform((at) => (at && (at.lg || at.md || at.sm) ? (Object.fromEntries(Object.entries(at).filter(([, p]) => p)) as PicturesAt) : undefined));
+
+/** The size whose picture is shown at `size` (D971): its own, else the next larger size's that has one, else Extra large's (the main picture). */
+export function pictureSizeAt(at: PicturesAt | undefined, size: "xl" | SmallerSize): "xl" | SmallerSize {
+  const order = ["sm", "md", "lg"] as const;
+  if (size === "xl" || !at) return "xl";
+  for (const s of order.slice(order.indexOf(size))) if (at[s]) return s;
+  return "xl";
+}
+
+/** A focal point as CSS (`object-position`); none for the middle, which is where a picture is cut from anyway. */
+export const focusCss = (focus: Focus | undefined): string | undefined => (focus && (focus.x !== 50 || focus.y !== 50) ? `${focus.x}% ${focus.y}%` : undefined);
+
+/** The mark on each of a part's pictures (`data-kz-pic`) that its rules show at its sizes: the part's id and the picture's size. */
+export const pictureMark = (partId: string, size: "xl" | SmallerSize): string => `${partId}:${size}`;
+
 /** What a part may set at a smaller size (D179): the same rules as its own settings, each optional. */
 const sizeSettings = z.object({
   style: spacing,

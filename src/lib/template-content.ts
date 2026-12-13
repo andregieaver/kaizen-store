@@ -3,7 +3,7 @@ import { isCustomPicture } from "./custom-picture";
 import { cssProblem } from "./custom-css";
 import { withoutRecipients } from "./forms";
 import { withoutUses } from "./global-parts";
-import { mapChildBlocks, ownProducts, withChildren, type BlockType, type PageBlock, type PageColumn, type PageRow, type RichTextDoc } from "./page-content";
+import { mapChildBlocks, ownProducts, withChildren, type BlockType, type PageBlock, type PageColumn, type PageRow, type PicturesAt, type RichTextDoc } from "./page-content";
 import { layoutBlocks, type PageLayout } from "./page-layout";
 import type { SavedPartKind } from "./saved-parts";
 import { summaryText } from "./templates";
@@ -339,7 +339,17 @@ const resolved = <T extends { url: string }>(value: T, resolve: MediaResolver): 
   return url === null ? null : { ...value, url };
 };
 
-type Background = { type: string; image?: Picture; video?: { url: string }; poster?: Picture | null };
+type Background = { type: string; image?: Picture; video?: { url: string }; poster?: Picture | null; atSize?: PicturesAt };
+
+/** Pictures by screen size (D971) through `resolve`: one left out goes, and the size shows the next larger size's picture. */
+function resolvedAtSize(at: PicturesAt | undefined, resolve: MediaResolver): PicturesAt | undefined {
+  if (!at) return undefined;
+  const kept = Object.entries(at).flatMap(([size, picture]) => {
+    const copy = picture ? resolved(picture, resolve) : null;
+    return copy ? [[size, copy] as const] : [];
+  });
+  return kept.length > 0 ? (Object.fromEntries(kept) as PicturesAt) : undefined;
+}
 
 /**
  * A background with its pictures and video through `resolve`, or undefined when what it shows is left out. A colour or a
@@ -349,7 +359,10 @@ function editBackground<T extends Background | undefined>(background: T, resolve
   if (!background) return background;
   if (background.type === "image" && background.image) {
     const image = resolved(background.image, resolve);
-    return image ? ({ ...background, image } as T) : undefined;
+    if (!image) return undefined;
+    const { atSize, ...plain } = background;
+    const sized = resolvedAtSize(atSize, resolve);
+    return { ...plain, image, ...(sized ? { atSize: sized } : {}) } as T;
   }
   if (background.type === "video" && background.video) {
     const video = resolved(background.video, resolve);
@@ -367,7 +380,11 @@ function editBackground<T extends Background | undefined>(background: T, resolve
 export function mapTemplateMedia(kind: SavedPartKind, content: PartContent, resolve: MediaResolver): PartContent {
   return editPart(kind, content, {
     block: (block) => {
-      if (block.type === "image") return { ...block, image: block.image ? resolved(block.image, resolve) : null };
+      if (block.type === "image") {
+        const { atSize, ...plain } = block;
+        const sized = resolvedAtSize(atSize, resolve);
+        return { ...plain, image: block.image ? resolved(block.image, resolve) : null, ...(sized ? { atSize: sized } : {}) };
+      }
       if (block.type === "beforeAfter") return { ...block, before: block.before ? resolved(block.before, resolve) : null, after: block.after ? resolved(block.after, resolve) : null };
       if (block.type === "site" && block.animation) {
         // An animated logo (D538): both files, or the part goes back to the site's logo.

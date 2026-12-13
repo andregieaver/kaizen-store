@@ -886,6 +886,25 @@ export const builderEn = {
     stacked: "Here the columns are one under another; their places on the grid apply where they are side by side.",
     summary: "Column {x}, {w} across; row {y}, {h} down",
   },
+  /** A picture's focal point and its pictures by screen size (D971), under a picture background and a picture component's picture. */
+  pictureSizes: {
+    focus: "Focal point",
+    focusHint: "Click where the picture matters most. That part stays in view wherever the picture is cut to fit.",
+    focusAt: "{x} % across, {y} % down",
+    focusLabel: "Focal point of the picture: {x} % across, {y} % down. Use the arrow keys to move it.",
+    centre: "Centre",
+    phones: "On phones",
+    phonesHint: "A taller picture, or one cut closer, reads better on a small screen.",
+    same: "The same picture",
+    sameAs: "The same as on {size}",
+    own: "A picture of its own",
+    choose: "Choose another picture",
+    change: "Change",
+    useLarger: "Use the larger screens' picture",
+    more: "Tablets and large screens",
+    onSize: "On {size}",
+    sizes: { lg: "large screens", md: "tablets", sm: "phones" },
+  },
   /** A part's place among globals' uses (D98). */
   global: {
     everyPage: "Changes here change it on every page that uses it, when you save.",

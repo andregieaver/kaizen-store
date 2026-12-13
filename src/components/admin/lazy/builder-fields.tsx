@@ -60,11 +60,13 @@ export const InteractionFields = lazyView(dynamic(() => import("../interaction-f
 export const GridChoice = lazyView(dynamic(() => import("../grid-row-fields").then((m) => m.GridChoice)));
 export const GridTrackFields = lazyView(dynamic(() => import("../grid-row-fields").then((m) => m.GridTrackFields)));
 export const GridPlaceFields = lazyView(dynamic(() => import("../grid-row-fields").then((m) => m.GridPlaceFields)), showChildren);
+// A picture's focal point and its pictures by screen size (picture-sizes-fields.tsx) joined on 13 December 2026 (D971).
+export const PictureSizes = lazyView(dynamic(() => import("../picture-sizes-fields").then((m) => m.PictureSizes)));
 
 let warmed: Promise<unknown> | null = null;
 /** Fetches the settings fields' chunk ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
 export function warmBuilderFields(): void {
-  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields"), import("../grid-row-fields")]).catch(() => {
+  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields"), import("../grid-row-fields"), import("../picture-sizes-fields")]).catch(() => {
     warmed = null;
   });
 }

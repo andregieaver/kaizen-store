@@ -56,7 +56,7 @@ import { rowRoll } from "@/lib/motion-attrs";
 import { isGridRow } from "@/lib/part-styles";
 import { menuHoverStyle } from "@/lib/menu-hover";
 import { findPart as findPagePart } from "@/lib/experiment-parts";
-import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, CONTENT_MAX_MAX, CONTENT_MAX_MIN, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
+import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, CONTENT_MAX_MAX, CONTENT_MAX_MIN, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowBackground, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
 import { DRAWER_PARTS, isDrawerPart, menuLook, ownDrawer, type DrawerPart } from "@/lib/menu-drawer";
 import { applyPageLayout, isBlankPage, type ApplyMode } from "@/lib/page-layout-apply";
 import { hasMotion, type EnterMotion } from "@/lib/motion";
@@ -121,7 +121,7 @@ import { InlineMarkupEditor, InlineRichEditor, RichTextEditor, warmEditors } fro
 import { DisplayBadge, DisplayFields, DisplayLegend, ScheduleFields, showPatch, type DisplaySetup } from "./display-fields";
 import { displayLocked, factsOffered, type Show } from "@/lib/visibility";
 import { AnimationFields, InteractionFields, ModalFields, ModalPicker, MotionFields } from "./lazy/builder-fields";
-import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowWidthChoices, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields, GridChoice, GridTrackFields, GridPlaceFields, warmBuilderFields } from "./lazy/builder-fields";
+import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowWidthChoices, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields, GridChoice, GridTrackFields, GridPlaceFields, PictureSizes, warmBuilderFields } from "./lazy/builder-fields";
 import { ThemeRowWidths, ThemeSections, useStyleName, linkKindOf } from "./page-builder-fields-base";
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
@@ -2909,6 +2909,7 @@ function RowItem({
           on it is a window the canvas places over what of the page is in view (D951, `useCanvasMotion()`).
         */}
         <PartBackground
+          part={row.id}
           background={row.background}
           align={row.backgroundAlign}
           layers={row.backgroundLayers}
@@ -3192,7 +3193,7 @@ function ColumnItem({
       <DisplayBadge show={column.visibility?.show} />
       {/* The column itself, as the site draws it, inside its band for pointing. */}
       <div className={box.className} style={{ ...box.style, ...fx.style }} {...fx.attrs}>
-      <PartBackground background={column.background} layers={column.backgroundLayers} hue={column.backgroundHue} stillLayers={!actions.motionPreview} {...canvasBackground(actions.motionPreview, column.backgroundMotion)} />
+      <PartBackground part={column.id} background={column.background} layers={column.backgroundLayers} hue={column.backgroundHue} stillLayers={!actions.motionPreview} {...canvasBackground(actions.motionPreview, column.backgroundMotion)} />
       {column.link && (
         <span className="pointer-events-none absolute top-0 right-0 z-10 max-w-[80%] -translate-y-full truncate rounded-t bg-foreground/80 px-1.5 py-0.5 text-[11px] text-background">
           {fillWords(tw.linksTo, { href: column.link.href || "…" })}
@@ -3800,8 +3801,33 @@ function Dialogs({
   const backgroundFields = (target: Styled, own: ReactNode) => {
     const part = partOf(rows, target) as PageRow | PageColumn | undefined;
     if (!part) return null;
-    if (size === "xl") return own;
-    return <BackgroundAtSize key={size} part={part} size={size} onChange={(patch) => sizedPatch(target, patch)} onPatch={plainPatch(target)} />;
+    // A picture's focal point and its pictures by screen size (D971): at Extra large under the background's fields; at a smaller size,
+    // that size's picture (a picture is otherwise the same at every size).
+    const background = part.background?.type === "image" ? part.background : null;
+    // Each change made to the picture background as it is then, not as it was drawn.
+    type PictureBackground = Extract<RowBackground, { type: "image" }>;
+    const change = (edit: (now: PictureBackground) => PictureBackground) =>
+      onRows((current) => {
+        const now = (partOf(current, target) as PageRow | PageColumn | undefined)?.background;
+        return now?.type === "image" ? patchPart(current, target, { background: edit(now) } as Partial<PartBase>) : current;
+      });
+    const pictures = background && (
+      <PictureSizes
+        main={background.image}
+        atSize={background.atSize}
+        upload={upload}
+        cut
+        onFocus={(focus) => change((now) => ({ ...now, image: { ...now.image, focus } }))}
+        onAtSize={(atSize) => change((now) => ({ ...now, atSize }))}
+      />
+    );
+    if (size === "xl") return (
+      <>
+        {own}
+        {pictures}
+      </>
+    );
+    return pictures ?? <BackgroundAtSize key={size} part={part} size={size} onChange={(patch) => sizedPatch(target, patch)} onPatch={plainPatch(target)} />;
   };
 
   /** Content's last fold (D631): what it takes from a custom field (was the top of General) and its anchor (was Advanced). */
@@ -4105,7 +4131,22 @@ function Dialogs({
       >
         {block?.type === "image" && (
           partTabs({ kind: "block", id: block.id }, {
-            content: (<ImageFields block={block} upload={upload} onChange={(next) => onRows((current) => updateBlock(current, block.id, () => next))} />),
+            content: (
+              <>
+                <ImageFields block={block} upload={upload} onChange={(next) => onRows((current) => updateBlock(current, block.id, () => next))} />
+                {/* Its focal point where a shape cuts it, and its pictures by screen size (D971). */}
+                {block.image && (
+                  <PictureSizes
+                    main={block.image}
+                    atSize={block.atSize}
+                    upload={upload}
+                    cut={Boolean(block.shape)}
+                    onFocus={(focus) => onRows((current) => updateBlock(current, block.id, (b) => (b.type === "image" && b.image ? { ...b, image: { ...b.image, focus } } : b)))}
+                    onAtSize={(atSize) => onRows((current) => patchBlock<ImageBlock>(current, block.id, { atSize }))}
+                  />
+                )}
+              </>
+            ),
             contentFolds: (
               <Fold id="link" title={pw.folds.link} summary={block.href?.trim() || pw.summary.none}>
                 <ImageLinkFields block={block} onChange={(next) => onRows((current) => updateBlock(current, block.id, () => next))} />

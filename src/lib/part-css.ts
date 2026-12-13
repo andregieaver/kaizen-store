@@ -24,7 +24,7 @@ import {
   withParts,
 } from "./page-content";
 import { hiddenAt, neverStacks, spacingAt, stackAt, valueAt } from "./responsive";
-import { areaCss, areaOn, fluidSize, GRID_CELL } from "./part-styles";
+import { areaCss, areaOn, fluidSize, GRID_CELL, pictureMark, pictureSizeAt, type PicturesAt } from "./part-styles";
 import { sizesWhere, type SwitcherLook } from "./language-switch";
 import { gridListStyle, named, perSize, type Decl, type ElementStyle, type PartRule } from "./grid-list-style";
 import { colourCss } from "./colour";
@@ -133,6 +133,23 @@ function colorDecl(part: PageRow | PageColumn, size: Size): Decl {
   return out;
 }
 
+/**
+ * A part's pictures by screen size (D971): each picture (`data-kz-pic`, `pictureMark()`) left out at the sizes another of them is
+ * for. A picture left out so is not loaded: they are all lazy (`BaseBackground`, the image block).
+ */
+function pictureRules(partId: string, at: PicturesAt | undefined): PartRule[] {
+  if (!at) return [];
+  const own = ["xl" as const, ...SMALLER_SIZES.filter((size) => at[size])];
+  if (own.length === 1) return [];
+  return own.flatMap((picture): PartRule[] => {
+    const hidden = SIZES.filter((size) => pictureSizeAt(at, size) !== picture);
+    return hidden.length > 0 ? [{ selector: `& [data-kz-pic="${pictureMark(partId, picture)}"]`, important: false, where: false, only: hidden, decl: { display: "none" } }] : [];
+  });
+}
+
+/** A row's or column's background pictures by size (D971). */
+const backgroundPictureRules = (part: PageRow | PageColumn): PartRule[] => (part.background?.type === "image" ? pictureRules(part.id, part.background.atSize) : []);
+
 /** On the site, a part left out at the sizes it is hidden at (D179 4: `visibility.hideAt`); the canvas shows it (`canvasHiddenCss()`). */
 function hiddenRules(part: PartBase, mode: PartsMode): PartRule[] {
   const hidden = mode === "site" ? SIZES.filter((size) => hiddenAt(part, size)) : [];
@@ -214,6 +231,7 @@ export function hasStates(rows: PageRow[] = [], blocks: PageBlock[] = []): boole
 export function rowStyle(row: PageRow, inPanel = false, mode: PartsMode = "site"): ElementStyle {
   return named([
     ...hiddenRules(row, inPanel ? "canvas" : mode),
+    ...backgroundPictureRules(row),
     {
       selector: "&",
       important: true,
@@ -382,6 +400,7 @@ export const inlineNowrap = (row: PageRow): boolean => neverStacks(row);
 export function columnStyle(column: PageColumn, mode: PartsMode = "site"): ElementStyle {
   return named([
     ...hiddenRules(column, mode),
+    ...backgroundPictureRules(column),
     {
       selector: "&",
       important: true,
@@ -648,6 +667,7 @@ export function blockStyle(block: PageBlock, mode: PartsMode): ElementStyle {
   }
   rules.push(...typographyRules(block));
   rules.push(...themeInnerRules(block));
+  if (block.type === "image") rules.push(...pictureRules(block.id, block.atSize));
   // A component's Position (D48): a button, a menu, a picture, a site component (text alignment is typography, above).
   if ("align" in block || (block.at && SMALLER_SIZES.some((s) => block.at?.[s]?.align))) {
     rules.push({

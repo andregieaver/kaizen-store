@@ -798,6 +798,12 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   size (values set at Medium and Large give way), through `spacingDeclAt()` and `fluidFont()` in `part-css.ts`; only px and rem
   slide. The CSS reads `var(--kz-vw, 1vw)`: the builder's canvas sets `--kz-vw` to its page's width in pixels (never `1cqi`, which a
   nested container would answer), and a new canvas or preview that draws parts at a width that is not the window's sets it too.
+- **A picture per screen size and a focal point (D971, `pictureSizeAt()` and `picturesAtSchema` in `src/lib/part-styles.ts`,
+  `pictureRules()` in `part-css.ts`, `PictureSizes` in `picture-sizes-fields.tsx`)**: a picture background's `image` and an
+  `ImageBlock` carry `focus` (drawn as `object-position`, over a row's top or bottom) and `atSize` (a picture for `lg`, `md`, `sm`; a
+  size without one takes the next larger size's). Every picture is drawn, marked `data-kz-pic`, and the part's rules hide all but the
+  size's, so it follows the store's screen sizes and the canvas's container queries; with pictures by size all load lazily, so a
+  hidden one is never fetched. A new reader of picture URLs (small copies, library, templates) reads `atSize` too.
 
 ## The Theme tab and the site (D195)
 

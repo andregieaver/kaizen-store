@@ -1,5 +1,5 @@
 import { layerPictureUrls, withLayerSmallCopies, type BackgroundLayer } from "./background-layers";
-import { innerColumns, mapChildBlocks, mapInnerColumns, withChildren, type Background, type PageBlock, type PageContent, type RowBackground } from "./page-content";
+import { innerColumns, mapChildBlocks, mapInnerColumns, withChildren, type Background, type PageBlock, type PageContent, type PicturesAt, type RowBackground } from "./page-content";
 import { mapTexts } from "./page-translation";
 import { MEDIUM_COPY_WIDTH, SMALL_COPY_WIDTH } from "./picture-sizes";
 
@@ -86,6 +86,22 @@ export function backgroundImageUrls(content: PageContent): string[] {
   return [...urls];
 }
 
+/** The pictures of their own that smaller screen sizes show (D971), behind rows and columns and in picture components, whose small copies a phone can be given. */
+export function picturesAtUrls(content: PageContent): string[] {
+  const urls = new Set<string>();
+  const add = (at: PicturesAt | undefined) => {
+    for (const picture of Object.values(at ?? {})) if (picture) urls.add(picture.url);
+  };
+  for (const row of content.rows) {
+    if (row.background?.type === "image") add(row.background.atSize);
+    for (const column of [...row.columns, ...row.columns.flatMap((c) => c.blocks.flatMap(innerColumns))]) {
+      if (column.background?.type === "image") add(column.background.atSize);
+      for (const block of withChildren(column.blocks)) if (block.type === "image") add(block.atSize);
+    }
+  }
+  return [...urls];
+}
+
 /**
  * The page with each background picture's, picture layer's (D537) and picture component's small copy (`image.small`, the library's
  * 480 px one) where the library has one, so a phone is not sent the large file (D211, D336) and a blurred picture loads the small one
@@ -108,10 +124,17 @@ export function withSmallCopies(
     changed = true;
     return { ...picture, ...(newSmall ? { small: newSmall } : {}), ...(newMedium ? { medium: newMedium } : {}) };
   };
+  // The pictures smaller sizes show (D971): the same object when none has a new copy.
+  const sized = (at: PicturesAt | undefined): PicturesAt | undefined => {
+    if (!at) return at;
+    const filled = Object.fromEntries(Object.entries(at).map(([size, picture]) => [size, picture && copies(picture)])) as PicturesAt;
+    return Object.entries(filled).some(([size, picture]) => picture !== at[size as keyof PicturesAt]) ? filled : at;
+  };
   const fill = <B extends Background | RowBackground | undefined>(background: B): B => {
     if (background?.type !== "image") return background;
     const image = copies(background.image);
-    return image === background.image ? background : { ...background, image };
+    const atSize = sized(background.atSize);
+    return image === background.image && atSize === background.atSize ? background : { ...background, image, ...(atSize ? { atSize } : {}) };
   };
   // The layers' pictures (D537): the key is written only where a part has layers, so a part without them stays as it was.
   const layered = (layers: BackgroundLayer[] | undefined): { backgroundLayers?: BackgroundLayer[] } => {
@@ -125,7 +148,8 @@ export function withSmallCopies(
     let out = block;
     if (out.type === "image" && out.image) {
       const image = copies(out.image);
-      if (image !== out.image) out = { ...out, image };
+      const atSize = sized(out.atSize);
+      if (image !== out.image || atSize !== out.atSize) out = { ...out, image, ...(atSize ? { atSize } : {}) };
     }
     // A shoppable picture's and a spin's photos (D964): a phone turns through the small copies.
     if (out.type === "spots" && out.image) {

@@ -28,10 +28,11 @@ import { cleanRichText, isLinkAddress, richTextIsEmpty, richTextPlain, type Rich
 export { RESERVED_STORE_PAGE_SLUGS, RESERVED_ARTICLE_SLUGS } from "./reserved-slugs";
 import { RESERVED_ARTICLE_SLUGS, RESERVED_STORE_PAGE_SLUGS } from "./reserved-slugs";
 export { CONTENT_MAX_MIN, CONTENT_MAX_MAX } from "./content-width";
+export { focusCss, pictureMark, type Focus, type PictureAt, type PicturesAt } from "./part-styles";
 export { BACKDROP_BLUR_MAX, BORDER_MAX, BORDER_STYLES, COLUMN_SHARE_MAX, STICKY_TOP_MAX, GRID_COLUMNS_MAX, GRID_GAP_MAX, IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, RADIUS_MAX, ROW_HEIGHT_VH, SHADOWS, SPACING_MAX, themeElementSchema, type Border, type BorderStyle, type Color, type ColorBackground, type PartSizeSettings, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 // What a content grid's tiles read, in a module with no schema (bloat review step 2.10).
 export { contentSides, gridImageShape, shadowCss, shadowOpacityOf } from "./grid-view";
-import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, fluid, gridArea, gridCellHeight, gridLayer, gridTracks, isGridRow, type GridArea, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
+import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, fluid, focusSchema, picturesAtSchema, type Focus, type PicturesAt, gridArea, gridCellHeight, gridLayer, gridTracks, isGridRow, type GridArea, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 import { holdsPanels } from "./block-walk";
 export { holdsPanels, mapChildBlocks, mapInnerColumns } from "./block-walk";
 import { customPictureProblem } from "./custom-picture";
@@ -239,11 +240,13 @@ export type Background =
        * `small`: the library's 480 px copy, set when the page is read for the site (`withSmallCopies()`), never saved.
        * `medium`: the library's 800 px copy, set the same way, never saved.
        */
-      image: { url: string; width: number; height: number; small?: string; medium?: string };
+      image: { url: string; width: number; height: number; small?: string; medium?: string; focus?: Focus };
       /** A colour laid over the picture, `opacity` 0–100, so text on it can be read. */
       overlay: { color: Color; opacity: number } | null;
       /** How soft the picture is drawn, in pixels (up to `BLUR_MAX`); none when left out. */
       blur?: number;
+      /** Pictures of their own at smaller screen sizes (D971); the overlay and the softness are this picture's. */
+      atSize?: PicturesAt;
     }
   | GradientBackground;
 /** Colours that move (D128): no picture to load; `flow` is how fast they move by themselves. */
@@ -333,7 +336,9 @@ export type ImageBlock = PartBase & Bindable & {
    * `small`: the library's 480 px copy, set when the page is read for the site (`withSmallCopies()`, D336), never saved.
    * `medium`: the library's 800 px copy, set the same way, never saved.
    */
-  image: { url: string; width: number; height: number; alt: string; small?: string; medium?: string } | null;
+  image: { url: string; width: number; height: number; alt: string; small?: string; medium?: string; focus?: Focus } | null;
+  /** Pictures of their own at smaller screen sizes (D971), described by the main picture's words. */
+  atSize?: PicturesAt;
   caption: string;
   /** Where the picture leads when pressed (a web address, a page like /about, #anchor, mailto: or tel:); none for a plain picture. */
   href?: string;
@@ -3015,7 +3020,7 @@ const picture = z.object({
 });
 const overlay = z.object({ color, opacity: z.number().int().min(0).max(100) }).nullable();
 const blur = z.number().int().min(1).max(BLUR_MAX).optional();
-const imageBackground = z.object({ type: z.literal("image"), image: picture, overlay, blur });
+const imageBackground = z.object({ type: z.literal("image"), image: picture.extend({ focus: focusSchema.optional() }), overlay, blur, atSize: picturesAtSchema });
 const gradientBackground = z.object({
   type: z.literal("gradient"),
   style: z.enum(Object.keys(GRADIENT_STYLES) as [GradientStyle, ...GradientStyle[]]),
@@ -3094,8 +3099,10 @@ const imageBlock = z.object({
       width: z.number().int().min(1).max(10_000),
       height: z.number().int().min(1).max(10_000),
       alt: z.string().trim().max(ALT_MAX, `Keep a picture's description under ${ALT_MAX} characters.`),
+      focus: focusSchema.optional(),
     })
     .nullable(),
+  atSize: picturesAtSchema,
   caption: z.string().trim().max(ALT_MAX, `Keep a caption under ${ALT_MAX} characters.`).default(""),
   href: z
     .string()

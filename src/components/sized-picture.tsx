@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 import Image from "next/image";
 
 import { pictureSources } from "@/lib/picture-sizes";
@@ -21,6 +23,8 @@ export function SizedPicture({
   fetchPriority,
   priority = false,
   draggable,
+  style,
+  mark,
 }: {
   url: string;
   /** The library's 480 px copy, when it has one. */
@@ -40,6 +44,10 @@ export function SizedPicture({
   /** The page's main picture: loaded at once and first (`next/image`'s priority for one file). */
   priority?: boolean;
   draggable?: boolean;
+  /** Its own style: where it is cut from (its focal point, D971). */
+  style?: CSSProperties;
+  /** Which of a part's pictures by size it is (`data-kz-pic`, D971). */
+  mark?: string;
 }) {
   const sources = pictureSources({ url, small, medium, width: sourceWidth });
   if (!sources.srcSet) {
@@ -55,6 +63,8 @@ export function SizedPicture({
         fetchPriority={priority ? undefined : fetchPriority}
         draggable={draggable}
         className={className}
+        style={style}
+        data-kz-pic={mark}
       />
     );
   }
@@ -72,6 +82,8 @@ export function SizedPicture({
       decoding={priority ? undefined : "async"}
       draggable={draggable}
       className={className}
+      style={style}
+      data-kz-pic={mark}
     />
   );
 }

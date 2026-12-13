@@ -15,6 +15,7 @@ export const BUILDER_PANEL_GROUPS = [
   "link",
   "layoutChoice",
   "gridRow",
+  "pictureSizes",
   "global",
   "advanced",
   "button",

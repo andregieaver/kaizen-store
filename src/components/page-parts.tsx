@@ -10,6 +10,9 @@ import {
   type PageRow,
   type RowBackground,
   type VerticalAlign,
+  focusCss,
+  pictureMark,
+  type Focus,
 } from "@/lib/page-content";
 import { surfaceClass } from "@/lib/background-surface";
 import { fontClass } from "@/lib/fonts";
@@ -18,7 +21,7 @@ import type { BackgroundMotion } from "@/lib/motion";
 import { PICTURE_WIDTH_DEFAULT, huedBackground, layerDraw, type BackgroundLayer, type PictureLayer } from "@/lib/background-layers";
 import { backgroundFx, layerFx } from "@/lib/motion-attrs";
 import { blockStyle, clipsAnywhere, columnStyle, inlineNowrap, panelStyle, partClass, rowGridStyle, rowStyle, rowWidthStyle, type PartsMode } from "@/lib/part-css";
-import { SIZES } from "@/lib/breakpoints";
+import { SIZES, SMALLER_SIZES } from "@/lib/breakpoints";
 import { valueAt } from "@/lib/responsive";
 import { summarize } from "@/lib/seo";
 import { boxFamilies } from "@/lib/typography";
@@ -374,6 +377,8 @@ type BackgroundProps = {
   steady?: boolean;
   /** The builder's canvas: a fixed background drawn as a window it places over what of the page is in view (D951), never fixed. */
   windowed?: boolean;
+  /** The row's or column's id, which marks its pictures by size (D971); left out, the main picture alone is drawn (a field's preview). */
+  part?: string;
 };
 
 /**
@@ -412,7 +417,7 @@ export function PartBackground({
  * the builder's canvas. `eager`: it may be on the first screen (a page's or a header's first row, never a footer's), so its
  * picture is loaded at once and before the others; any other is loaded only as it comes near.
  */
-function BaseBackground({ background, motion, firstRow, preview, fixed = false, steady = false, windowed = false, align = "middle", eager = false }: BackgroundProps) {
+function BaseBackground({ background, motion, firstRow, preview, fixed = false, steady = false, windowed = false, align = "middle", eager = false, part }: BackgroundProps) {
   if (background?.type === "gradient") return <GradientLayer gradient={background} motion={motion} firstRow={firstRow} preview={preview} fixed={fixed} windowed={windowed} />;
   if (background?.type !== "image" && background?.type !== "video") return null;
   // A fixed one is not moved by the scroll or by effects: a layer that moves would hold it in the row. Nor is the canvas's window onto one.
@@ -424,24 +429,45 @@ function BaseBackground({ background, motion, firstRow, preview, fixed = false, 
   const anchor = align === "top" ? "object-top" : align === "bottom" ? "object-bottom" : "";
   const media = cx(fixed ? "fixed object-cover" : "absolute object-cover", anchor, blur ? "max-w-none" : steadily ? STEADY_SIZE : "inset-0 size-full");
   const still = background.type === "image" ? background.image : background.poster;
-  // A phone gets the library's small copy where there is one, a blurred picture only that (`backgroundSources()`).
-  const sources = background.type === "image" ? backgroundSources(background.image, blur) : still ? { src: still.url } : null;
-  const picture = still && sources && (
-    // eslint-disable-next-line @next/next/no-img-element -- the owner's picture with its small copy by width, behind the part
-    <img
-      src={sources.src}
-      srcSet={sources.srcSet}
-      sizes={sources.srcSet ? "100vw" : undefined}
-      alt=""
-      width={still.width}
-      height={still.height}
-      loading={eager ? "eager" : "lazy"}
-      fetchPriority={eager ? "high" : undefined}
-      decoding="async"
-      className={media}
-      style={blurredMedia(blur, steadily)}
-    />
-  );
+  // Pictures of their own at smaller sizes (D971): each drawn, marked for its size, and the part's rules leave out all but the size's.
+  // All are lazy then, so the ones left out are never loaded; a first row's is still asked for first.
+  const atSize = background.type === "image" && part ? background.atSize : undefined;
+  const sized = atSize ? SMALLER_SIZES.filter((size) => atSize[size]) : [];
+  const draw = (image: { url: string; width: number; height: number; small?: string; medium?: string; focus?: Focus }, mark?: string) => {
+    // A phone gets the library's small copy where there is one, a blurred picture only that (`backgroundSources()`).
+    const sources = background.type === "image" ? backgroundSources(image, blur) : { src: image.url };
+    // Its focal point stays in view where it is cut to fit (D971); else the row's top, middle or bottom (D184).
+    const position = focusCss(image.focus);
+    const style = blurredMedia(blur, steadily);
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- the owner's picture with its small copy by width, behind the part
+      <img
+        key={mark}
+        data-kz-pic={mark}
+        src={sources.src}
+        srcSet={sources.srcSet}
+        sizes={sources.srcSet ? "100vw" : undefined}
+        alt=""
+        width={image.width}
+        height={image.height}
+        loading={eager && sized.length === 0 ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : undefined}
+        decoding="async"
+        className={media}
+        style={position ? { ...style, objectPosition: position } : style}
+      />
+    );
+  };
+  const picture =
+    still &&
+    (sized.length > 0 && atSize && part ? (
+      <>
+        {draw(still, pictureMark(part, "xl"))}
+        {sized.map((size) => draw(atSize[size]!, pictureMark(part, size)))}
+      </>
+    ) : (
+      draw(still)
+    ));
   return (
     <>
       <div aria-hidden className={cx(BACKGROUND_FRAME, fixed && FIXED_FRAME)} {...(layered ? { "data-fx-bgroot": "" } : {})}>

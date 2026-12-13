@@ -13,6 +13,9 @@ import {
   blockHasContent,
   buttonShows,
   imageDisplaySize,
+  focusCss,
+  pictureMark,
+  type Focus,
   animationDisplaySize,
   beforeAfterDisplaySize,
   BEFORE_AFTER_START,
@@ -33,6 +36,7 @@ import {
 } from "@/lib/page-content";
 
 import { faqJsonLd } from "@/lib/seo";
+import { SMALLER_SIZES } from "@/lib/breakpoints";
 import { fixedSizes } from "@/lib/picture-sizes";
 import { embedUrl } from "@/lib/video-embed";
 
@@ -253,21 +257,42 @@ export function PageBlockView({
       // the column, so the picture shrinks to a narrower column or a phone, keeping its shape, and the caption stays under it.
       const size = imageDisplaySize(block);
       if (!block.image || !size) return null;
-      // The library's small copy beside it by width (D336), for a phone or a narrow column.
-      const picture = (
-        <SizedPicture
-          url={block.image.url}
-          small={block.image.small}
-          medium={block.image.medium}
-          sourceWidth={block.image.width}
-          sizes={fixedSizes(size.width, share)}
-          alt={block.image.alt}
-          width={size.width}
-          height={size.height}
-          {...(eager ? { loading: "eager" as const, fetchPriority: "high" as const } : {})}
-          className={`h-auto max-w-full ${block.shape ? SHAPES[block.shape] : "rounded-lg"}`}
-        />
-      );
+      const main = block.image;
+      // Pictures of their own at smaller sizes (D971): each drawn, marked for its size, the part's rules leaving out all but the
+      // size's; all lazy then, so those left out are never loaded. They are described by the main picture's words.
+      const atSize = block.atSize;
+      const sized = atSize ? SMALLER_SIZES.filter((s) => atSize[s]) : [];
+      const draw = (image: { url: string; width: number; height: number; small?: string; medium?: string; focus?: Focus }, mark?: string) => {
+        const shown = imageDisplaySize({ ...block, image: { ...image, alt: main.alt } }) ?? size;
+        const position = focusCss(image.focus);
+        return (
+          // The library's small copy beside it by width (D336), for a phone or a narrow column; cut around its focal point (D971).
+          <SizedPicture
+            key={mark}
+            mark={mark}
+            url={image.url}
+            small={image.small}
+            medium={image.medium}
+            sourceWidth={image.width}
+            sizes={fixedSizes(shown.width, share)}
+            alt={main.alt}
+            width={shown.width}
+            height={shown.height}
+            {...(eager ? { loading: sized.length > 0 ? ("lazy" as const) : ("eager" as const), fetchPriority: "high" as const } : {})}
+            className={`h-auto max-w-full ${block.shape ? SHAPES[block.shape] : "rounded-lg"}`}
+            style={position ? { objectPosition: position } : undefined}
+          />
+        );
+      };
+      const picture =
+        sized.length > 0 && atSize ? (
+          <>
+            {draw(main, pictureMark(block.id, "xl"))}
+            {sized.map((s) => draw(atSize[s]!, pictureMark(block.id, s)))}
+          </>
+        ) : (
+          draw(main)
+        );
       const href = block.href?.trim() ?? "";
       return (
         <figure>
