@@ -8,13 +8,6 @@ import { DEFAULT_BREAKPOINTS, type Breakpoints, type Size } from "./breakpoints"
  * these return.
  */
 
-/**
- * The name a product's picture keeps from its card to its page (D965, `morphPicture()` on the card, `ProductGallery`'s frame), so the
- * browser moves it there as the page opens: the same product, wherever it is drawn. The id's last eight characters (random in every
- * id the database gives) after a letter, as a name may not begin with a digit; two products that share them only lose the move.
- */
-export const morphName = (productId: string) => `p${productId.slice(-8)}`;
-
 /** The width of the library's small copy of a picture, made in the browser when it is uploaded (D213). */
 export const SMALL_COPY_WIDTH = 480;
 /** The widest a picture is kept at (D213); the width assumed for a picture whose own width is not known. */

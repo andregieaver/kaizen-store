@@ -6,28 +6,30 @@ const COMING = { fade: "", rise: ";translate:0 28px", zoom: ";scale:.96" } as co
 /**
  * How one page gives way to the next (D965), in the theme's stylesheet (`StoreThemeStyles`), once per page: React's
  * `<ViewTransition>` around each page (`PageMove`, in the templates of the store's and Kaizena Flow's own site's routes) gives the
- * leaving page and the coming one the class `kzp`, and on a store's pages (`products`) a product's picture keeps its name from its
- * card to its page (class `kzm`, `morphName()`), so the browser moves it there. The old page fades out quickly and the new one comes
- * in a little after, as the theme says (none set: a fade). The header (`kzh`) and the phone's bottom bar (`kzb`), both of class
- * `kzc`, stay put above both, the picture flies between them. Where the theme says None, or for a visitor who prefers less motion,
- * nothing is named: the next page is there at once. Every byte is on every page: keep it short.
+ * leaving page and the coming one the class `kzp`. The old page fades out quickly and the new one comes in a little after, as the
+ * theme says (none set: a fade). The header, the phone's bottom bar and an open dialog (the cart drawer) keep their own pictures of
+ * class `kzc`, above both pages: the drawer, coming in last, above the header. On a store's pages (`products`) the picture of the
+ * card under the pointer and the product page's gallery frame (`kzg`) share the name `kzm`, so the browser moves the picture from the
+ * card to the page, between the pages and the header: named by the stylesheet, so a card carries no byte for it, and only one card
+ * at a time (two of one name would stop the move). Where the theme says None, or for a visitor who prefers less motion, nothing is
+ * named: the next page is there at once. Every byte is on every page: keep it short.
  */
 export function pageMoveCss(move: PageMove | undefined, products: boolean): string {
-  const none = "*{view-transition-name:none!important}";
+  // `:root` weighs as much as the header's rule, both `!important`, and comes after it.
+  const none = ":root,:root *{view-transition-name:none!important}";
   if (move === "none") return none;
   return [
-    "::view-transition{pointer-events:none}",
-    "::view-transition-old(.kzp){animation:kzo .15s linear both}",
-    "::view-transition-new(.kzp){animation:kzi .3s ease-out .08s both}",
-    "@keyframes kzo{to{opacity:0}}",
+    "::view-transition-old(.kzp){animation-duration:.15s}",
+    "::view-transition-new(.kzp){animation:kzi .3s .08s both}",
     `@keyframes kzi{from{opacity:0${COMING[move ?? "fade"]}}}`,
-    "[data-hiding-header]{view-transition-name:kzh;view-transition-class:kzc}",
-    "[data-default-bar]{view-transition-name:kzb;view-transition-class:kzc}",
-    // The page coming in is drawn after the picture, so the picture is lifted above it; the header and the bar above all.
-    products ? "::view-transition-group(.kzm){animation-duration:.4s;z-index:1}" : "",
-    "::view-transition-group(.kzc){animation:none;z-index:2}",
-    "::view-transition-old(.kzc){display:none}",
-    "::view-transition-new(.kzc){animation:none}",
-    `@media(prefers-reduced-motion:reduce){${none}}`,
+    // `!important` over the name and class React gives the drawer as it comes in with its slot's template.
+    "[data-hiding-header],[data-default-bar],dialog{view-transition-name:match-element!important;view-transition-class:kzc!important}",
+    products ? ".kzg,.product-card:hover .product-card-image{view-transition-name:kzm;view-transition-class:kzc}" : "",
+    // The gallery, while a card of another product on its page is under the pointer: the page, as a page left stays (hidden) with its
+    // card hovered.
+    products ? ".store-page:has(.product-card:hover) .kzg{view-transition-name:none}" : "",
+    // Shown at once, not faded in: the drawer slides in on its own, the picture moving to the gallery is the gallery's.
+    "::view-transition-group(.kzc){z-index:2}::view-transition-new(.kzc){animation:none}",
+    `@media(prefers-reduced-motion){${none}}`,
   ].join("");
 }

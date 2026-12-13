@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { CART_DRAWER_LOOK, type MenuLook } from "@/lib/menu-drawer";
 
@@ -51,7 +51,9 @@ function OpenCartDrawer({ title, labels, look = CART_DRAWER_LOOK, surface, blur,
   const [open, setOpen] = useState(false);
   const closing = useRef(false);
 
-  useEffect(() => {
+  // A layout effect: open as the page is drawn, so a move between pages takes it open and its picture lies above the header's and the
+  // product's picture's (D965, `pageMoveCss()`), not under them while it slides in.
+  useLayoutEffect(() => {
     const wide = window.matchMedia(DESKTOP);
     if (wide.matches) {
       window.location.reload();

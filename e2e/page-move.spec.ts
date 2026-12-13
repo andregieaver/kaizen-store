@@ -8,7 +8,13 @@ import { pageMoveCss } from "../src/lib/page-move";
  * animations it runs, read once it is ready. A theme's other choices are tried by adding their rules after the demo store's own.
  */
 
-type Move = { animations: { pseudo: string; name: string | null; duration: number; frames: string }[]; done?: boolean; error?: string };
+type Move = {
+  animations: { pseudo: string; name: string | null; duration: number; frames: string }[];
+  /** The header's, the bottom bar's and an open dialog's view transition name and class, read as the move starts. */
+  kept: { what: string; name: string; group: string }[];
+  done?: boolean;
+  error?: string;
+};
 
 async function recordMoves(page: Page) {
   await page.addInitScript(() => {
@@ -18,10 +24,16 @@ async function recordMoves(page: Page) {
     if (!start) return;
     Document.prototype.startViewTransition = function (this: Document, ...args: Parameters<Document["startViewTransition"]>) {
       const transition = start.apply(this, args);
-      const move: Move = { animations: [] };
+      const move: Move = { animations: [], kept: [] };
       moves.push(move);
       transition.ready.then(
         () => {
+          for (const element of document.querySelectorAll<HTMLElement>("[data-hiding-header],[data-default-bar],dialog[open]")) {
+            if (!element.checkVisibility()) continue;
+            const style = getComputedStyle(element);
+            const what = element.localName === "dialog" ? "dialog" : element.hasAttribute("data-hiding-header") ? "header" : "bar";
+            move.kept.push({ what, name: style.viewTransitionName, group: style.viewTransitionClass });
+          }
           for (const animation of document.getAnimations()) {
             const effect = animation.effect as KeyframeEffect | null;
             if (!effect?.pseudoElement?.startsWith("::view-transition")) continue;
@@ -68,14 +80,16 @@ test.describe("moving between pages", () => {
   test("the page fades and the product's picture moves from its card to its page", async ({ page }) => {
     await recordMoves(page);
     const animations = await openFirstProduct(page);
-    const names = animations.map((animation) => animation.name);
-    expect(names).toContain("kzo");
-    expect(names).toContain("kzi");
-    // The product's picture has a group of its own, moving the time the rules give it.
-    const picture = animations.find((animation) => /^::view-transition-group\(p[0-9a-f]{8}\)$/.test(animation.pseudo));
-    expect(picture?.duration).toBe(400);
-    // The header and the bottom bar stay where they are.
-    expect(animations.filter((animation) => /\(kz[hb]\)/.test(animation.pseudo) && animation.duration > 0)).toEqual([]);
+    // The old page leaves quickly, the new one comes in after it.
+    expect(animations.some((animation) => /^::view-transition-old\(/.test(animation.pseudo) && animation.duration === 150)).toBe(true);
+    expect(animations.map((animation) => animation.name)).toContain("kzi");
+    // The card's picture (the one under the pointer) has a group of its own, moving to the gallery's frame.
+    const picture = animations.find((animation) => animation.pseudo === "::view-transition-group(kzm)");
+    expect(picture?.duration).toBeGreaterThan(0);
+    const frames = JSON.parse(picture?.frames ?? "[]") as { transform?: string }[];
+    expect(frames.at(0)?.transform).not.toBe(frames.at(-1)?.transform);
+    // The header keeps a picture of its own, above the pages.
+    expect((await movesOf(page)).flatMap((move) => move.kept)).toContainEqual({ what: "header", name: "match-element", group: "kzc" });
     await expect(page.locator("main img").first()).toBeVisible();
   });
 
@@ -104,6 +118,24 @@ test.describe("moving within a page", () => {
     await page.getByRole("button", { name: "Legg i handlekurven" }).first().click();
     await expect(page.getByText("Lagt i handlekurven").first()).toBeVisible();
     expect(await movesOf(page)).toEqual([]);
+  });
+});
+
+test.describe("the cart drawer on a phone", () => {
+  test.use({ reducedMotion: "no-preference", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("comes in above the header and the gallery, not as a page", async ({ page }) => {
+    await recordMoves(page);
+    await page.goto("/s/demo/no/p/demo-keramikkopp");
+    await page.waitForLoadState("networkidle");
+    await page.locator('header a[href$="/cart"]:visible').first().click();
+    await expect(page.locator("dialog[open]")).toBeVisible();
+    await expect.poll(async () => (await movesOf(page)).some((move) => move.done)).toBe(true);
+    const moves = await movesOf(page);
+    expect(moves.filter((move) => move.error)).toEqual([]);
+    // The drawer's picture is of the header's class, so it comes last among them, above both; the page itself does not move.
+    expect(moves.flatMap((move) => move.kept)).toContainEqual({ what: "dialog", name: "match-element", group: "kzc" });
+    expect(moves.flatMap((move) => move.animations).map((animation) => animation.name)).not.toContain("kzi");
   });
 });
 

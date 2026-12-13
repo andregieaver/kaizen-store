@@ -819,14 +819,15 @@ reaches it; never), and a new file may not import `next/link` (the ratchet count
 is in `docs/performance.md` under *What the router fetches ahead*. A listing draws its first six tiles with policy sight and the rest with intent
 (`SIGHT_TILES`, `ProductGrid`), swatches and chips with intent, and `e2e/prefetch.spec.ts` holds a 48-product category at 20 router requests.
 
-## Moving between pages (D965, `src/components/page-move.tsx`, `src/lib/page-move.ts`, `morphPicture()` in `src/components/content-grid.tsx`)
+## Moving between pages (D965, `src/components/page-move.tsx`, `src/lib/page-move.ts`)
 
 - Each page is wrapped by a template (`PageMove`) in React's `<ViewTransition enter exit="kzp" default="none">`: a new route segment of the
   store's or Kaizena Flow's site that moves between pages of one kind (`/p/a` to `/p/b`) gets a template of its own, or that move is not animated.
   Keep `default="none"` on every `<ViewTransition>`: without it any change on the page (an action, a Suspense reveal) would move it.
-- A product's picture is named with `morphName()` (`src/lib/picture-sizes.ts`): on a card through `morphPicture()` (one picture per name on the page; two elements
-  with one name stop the whole move), on its page on `ProductGallery`'s frame, which never draws anew (a named part drawn anew in an
-  update moves onto itself). A new card for products takes `morphPicture()` too. Both live in files every store route loads already
-  (`route-load.graph.test.ts`).
+- A product's picture moves by the stylesheet alone: the hovered card's `.product-card-image` and the gallery's frame (`kzg`) are named
+  `kzm`. Never name a card's picture in its markup (each card's name cost about 140 bytes, over the listing budgets) nor more than one
+  element `kzm` at a time (two of one name stop the whole move).
+- The header, the bottom bar and an open `dialog` keep pictures of class `kzc` above the pages (`!important`, over React's name for the
+  cart drawer, which comes in with its slot's template); a new fixed part that must stay above a move joins that rule.
 - The rules (`pageMoveCss()`) end the theme's sheet where the routes have templates (`StoreThemeStyles` with `moves`), never a template's
   style (one copy per slot in the payload) nor globals.css. Nothing is named for less motion or None. `e2e/page-move.spec.ts` holds it.

@@ -1,5 +1,4 @@
 import { CampaignBadge } from "@/components/campaign-notice";
-import { morphPicture } from "@/components/content-grid";
 import { PolicyLink } from "@/components/policy-link";
 import { Price } from "@/components/price";
 import { SizedPicture } from "@/components/sized-picture";
@@ -67,23 +66,20 @@ export function ProductCard({
         labels={{ save: m.wishlist.save(product.title), saved: m.wishlist.saved, removed: m.wishlist.removed }}
       />
       <CampaignBadge notices={noticesFor(notices, product.id)} m={m} />
-      {product.image &&
-        // The small copy and the picture by width (D336), at the listing's two columns on a phone and four from Medium; it moves to the
-        // product's page as that opens (D965).
-        morphPicture(
-          product.id,
-          <SizedPicture
-            url={product.image.large ?? product.image.url}
-            small={product.image.large ? product.image.url : null}
-            medium={product.image.medium}
-            sourceWidth={product.image.width}
-            sizes={CARD_SIZES}
-            alt={product.image.alt}
-            width={400}
-            height={400}
-            className="product-card-image w-full rounded-lg bg-surface object-cover"
-          />,
-        )}
+      {product.image && (
+        // The small copy and the picture by width (D336), at the listing's two columns on a phone and four from Medium.
+        <SizedPicture
+          url={product.image.large ?? product.image.url}
+          small={product.image.large ? product.image.url : null}
+          medium={product.image.medium}
+          sourceWidth={product.image.width}
+          sizes={CARD_SIZES}
+          alt={product.image.alt}
+          width={400}
+          height={400}
+          className="product-card-image w-full rounded-lg bg-surface object-cover"
+        />
+      )}
       <h2 className="font-medium">
         {tracked ? (
           <a href={href} rel="nofollow" className="after:absolute after:inset-0 focus-visible:outline-2">

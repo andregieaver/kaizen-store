@@ -1,9 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { createElement, useCallback, useEffect, useRef, useState, ViewTransition } from "react";
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
 
-import { morphName } from "@/lib/picture-sizes";
 import { embedUrl } from "@/lib/video-embed";
 
 import { SizedPicture } from "./sized-picture";
@@ -142,53 +141,51 @@ export function ProductGallery({
   return (
     <section aria-label={labels.label} aria-roledescription="carousel" className="mt-4 flex flex-col gap-3">
       <div className="relative">
-        {/* The frame the product's card's picture moves to as the page opens (D965, `morphPicture()`): the frame, not a picture in it,
-            as a variant's picture taking the first place draws that place anew, which would move the picture onto itself. */}
-        <ViewTransition name={morphName(productId)} share="kzm" default="none">
-          <div
-            ref={main}
-            tabIndex={many ? 0 : undefined}
-            className="flex snap-x snap-mandatory overflow-x-auto rounded-lg bg-surface [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-scrollbar]:hidden"
-            onKeyDown={(event) => {
-              if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-                event.preventDefault();
-                show(Math.min(images.length - 1, Math.max(0, active + (event.key === "ArrowRight" ? 1 : -1))));
-              }
-            }}
-          >
-            {images.map((image, i) => (
-              <div
-                key={`${i}:${image.mediaUrl ?? image.url}`}
-                role="group"
-                aria-roledescription="slide"
-                aria-label={labels.slide[i]}
-                className="w-full shrink-0 snap-center"
-              >
-                {image.kind === "video" && image.mediaUrl ? (
-                  <GalleryVideo item={image} index={i} title={title} labels={labels.media} started={started === i} onStart={() => setStarted(i)} />
-                ) : image.kind === "model" && image.mediaUrl ? (
-                  <GalleryModel item={image} title={title} labels={labels.media} />
-                ) : (
-                  // The library's copies beside it by width (D336, bloat review step 0.33): a phone at 1x or 2x fetches the 800 px copy
-                  // when the picture has one; the 1,600 px file on a 3x phone, whose screen needs over 1,100 pixels.
-                  <SizedPicture
-                    url={image.url}
-                    small={image.thumbnailUrl}
-                    medium={image.medium}
-                    sizes={GALLERY_SIZES}
-                    alt={image.alt || (i === 0 ? title : "")}
-                    width={600}
-                    height={600}
-                    priority={i === 0}
-                    loading="lazy"
-                    draggable={false}
-                    className="aspect-square w-full object-cover"
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-        </ViewTransition>
+        {/* `kzg`: the frame a product's card's picture moves to as the page opens (D965, `pageMoveCss()`), the frame and not a
+            picture in it, as a variant's picture taking the first place draws that place anew. */}
+        <div
+          ref={main}
+          tabIndex={many ? 0 : undefined}
+          className="kzg flex snap-x snap-mandatory overflow-x-auto rounded-lg bg-surface [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-scrollbar]:hidden"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+              event.preventDefault();
+              show(Math.min(images.length - 1, Math.max(0, active + (event.key === "ArrowRight" ? 1 : -1))));
+            }
+          }}
+        >
+          {images.map((image, i) => (
+            <div
+              key={`${i}:${image.mediaUrl ?? image.url}`}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={labels.slide[i]}
+              className="w-full shrink-0 snap-center"
+            >
+              {image.kind === "video" && image.mediaUrl ? (
+                <GalleryVideo item={image} index={i} title={title} labels={labels.media} started={started === i} onStart={() => setStarted(i)} />
+              ) : image.kind === "model" && image.mediaUrl ? (
+                <GalleryModel item={image} title={title} labels={labels.media} />
+              ) : (
+                // The library's copies beside it by width (D336, bloat review step 0.33): a phone at 1x or 2x fetches the 800 px copy
+                // when the picture has one; the 1,600 px file on a 3x phone, whose screen needs over 1,100 pixels.
+                <SizedPicture
+                  url={image.url}
+                  small={image.thumbnailUrl}
+                  medium={image.medium}
+                  sizes={GALLERY_SIZES}
+                  alt={image.alt || (i === 0 ? title : "")}
+                  width={600}
+                  height={600}
+                  priority={i === 0}
+                  loading="lazy"
+                  draggable={false}
+                  className="aspect-square w-full object-cover"
+                />
+              )}
+            </div>
+          ))}
+        </div>
         {many && (
           <>
             <Arrow direction="previous" label={labels.previous} disabled={active === 0} onClick={() => show(active - 1)} />
