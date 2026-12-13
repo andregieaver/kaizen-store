@@ -1,7 +1,7 @@
 "use client";
 
 import { ROW_LAYOUTS, type BlockType, type RowLayout } from "@/lib/page-content";
-import { ExtensionsIcon } from "./extensions-block-fields";
+import { ExtensionsIcon } from "./extensions-block-stand-in";
 import { ThemeStoreIcon } from "./theme-store-fields";
 
 /**

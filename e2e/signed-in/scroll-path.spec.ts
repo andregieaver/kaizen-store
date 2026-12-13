@@ -64,12 +64,15 @@ test.beforeAll(async () => {
 test("the Motion tab gives a column a scroll path in one press, coming in from the right", async ({ page }) => {
   await page.goto(`/admin/${E2E_STORE}/pages/${pageId}`);
   const row = page.locator('[data-builder-item="row"]').nth(1);
-  // A press before the builder has hydrated opens nothing: press until the settings are open.
+  // A press before the builder has hydrated opens nothing: press until the panel is open. The panel shows at once and its fields when
+  // their script has come (lazy/builder-fields.tsx), which on a busy CI machine took more than a second; the next try's hover then waited
+  // behind the open panel until the test's time ran out (CI run 49144696928). So the retry waits for the panel only.
   await expect(async () => {
     await row.locator('[data-builder-item="block"]').first().hover();
     await row.getByRole("button", { name: "Settings (column 1)" }).click();
-    await expect(page.getByRole("tab", { name: "Motion" })).toBeVisible({ timeout: 1000 });
+    await expect(page.locator("[data-settings-panel]")).toBeVisible({ timeout: 1000 });
   }).toPass();
+  await expect(page.getByRole("tab", { name: "Motion" })).toBeVisible();
   await page.getByRole("tab", { name: "Motion" }).click();
   await page.getByRole("radio", { name: /^Scroll path/ }).click();
 

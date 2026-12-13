@@ -4,7 +4,6 @@ import { useId } from "react";
 
 import { useAdminText } from "@/components/admin/admin-text";
 import { Select, TextInput } from "@/components/admin/ui/field";
-import { fillWords } from "@/lib/admin-fill";
 import type { ExtensionChoice } from "@/lib/extension-offer";
 import type { ExtensionsBlock } from "@/lib/page-content";
 import type { BlockPatch } from "@/lib/page-rows";
@@ -14,7 +13,7 @@ import { Check } from "./check-field";
 /**
  * The Extensions block in the page builder (D748 E8): its settings (currency, which price shows or a switch, whole amounts, the one to
  * recommend, the comparison table, which extensions and bundles show, the button, as the Plans block has)
- * and its stand-in on the canvas, which reads no catalogue. The extensions, bundles and prices are edited under Plans → Extensions; a change
+ * (its stand-in on the canvas, which reads no catalogue, is in `extensions-block-stand-in.tsx`). The extensions, bundles and prices are edited under Plans → Extensions; a change
  * there shows on the page. Each extension and bundle is on unless switched off here (`hide`), so one added to the catalogue later shows too.
  */
 
@@ -148,40 +147,5 @@ export function ExtensionsFields({
         <span className="text-xs font-normal text-muted">{w.buttonAddressHint}</span>
       </label>
     </div>
-  );
-}
-
-/** The block on the canvas: what it will draw, in words. */
-export function ExtensionsStandIn({ block }: { block: ExtensionsBlock }) {
-  const w = useAdminText("builder").extensions;
-  const pw = useAdminText("builder").plans;
-  const parts = [
-    block.currency ? fillWords(w.pricesIn, { currency: block.currency }) : w.mainCurrency,
-    block.switcher ? pw.switchPrices : block.interval === "month" ? pw.monthlyPrices : block.interval === "year" ? pw.yearlyPrices : pw.bothPrices,
-    ...(block.decimals === "hide_whole" ? [w.wholePrices] : []),
-    ...(block.highlightId ? [w.oneRecommended] : []),
-    ...(block.comparison ? [pw.withComparison] : []),
-    block.bundles === false ? w.withoutBundles : w.withBundles,
-    ...(block.hide && block.hide.length > 0 ? [fillWords(w.hiddenCount, { count: block.hide.length })] : []),
-  ];
-  return (
-    <div className="rounded-md border border-dashed border-edge bg-sunken p-4 text-sm">
-      <p className="font-medium">{w.title}</p>
-      <p className="text-xs text-muted">{fillWords(w.cards, { parts: parts.join(", ") })}</p>
-    </div>
-  );
-}
-
-/** The block's tile in the builder's list: a card with a plus, for something added to a plan. */
-export function ExtensionsIcon() {
-  return (
-    <span aria-hidden className="flex h-9 items-center justify-center rounded-sm bg-inverse text-inverse-ink">
-      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="3" width="8" height="8" rx="1" />
-        <rect x="3" y="13" width="8" height="8" rx="1" />
-        <rect x="13" y="13" width="8" height="8" rx="1" />
-        <path d="M17 3v8M13 7h8" />
-      </svg>
-    </span>
   );
 }

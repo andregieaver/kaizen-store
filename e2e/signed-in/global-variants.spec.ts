@@ -72,11 +72,13 @@ test.afterAll(async () => {
 test("a heading's words become each page's own, and a new variant is made and switched back", async ({ page }) => {
   await page.goto(`/admin/${E2E_STORE}/pages/${pageId}`);
   const heading = page.locator('[data-builder-item="block"]').filter({ hasText: "Ready to start?" }).first();
-  // A press before the builder has hydrated opens nothing: press until the settings are open.
+  // A press before the builder has hydrated opens nothing: press until the panel is open. The panel shows at once and its fields when
+  // their script has come (lazy/builder-fields.tsx), which on a busy CI machine took more than a second; the next try's hover then waited
+  // behind the open panel until the test's time ran out (CI run 49144696928). So the retry waits for the panel only.
   await expect(async () => {
     await heading.hover();
     await heading.locator(":scope > [data-builder-tools]").getByRole("button", { name: /^Edit \(/ }).click();
-    await expect(page.getByLabel("Each page's own")).toBeVisible({ timeout: 1000 });
+    await expect(page.locator("[data-settings-panel]")).toBeVisible({ timeout: 1000 });
   }).toPass();
   const own = page.getByLabel("Each page's own");
   await expect(own).toHaveValue("none");
