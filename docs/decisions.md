@@ -968,6 +968,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D963 | **Ticker band, changing word, scroll story and a film grain layer** | 2026-12-12 | [text](decisions/D963.md) |
 | D964 | **Shoppable picture, spin the product and into the cart** | 2026-12-12 | [text](decisions/D964.md) |
 | D965 | **Smooth moves between pages (view transitions)** | 2026-12-12 | [text](decisions/D965.md) |
+| D966 | **Interactions: hover and click looks, show and hide, on rows, columns and components** | 2026-12-13 | [text](decisions/D966.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
