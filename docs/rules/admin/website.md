@@ -1851,7 +1851,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   shared `useOpenCartAfterAdd()`, which an order's booking changes carry), and flies only to a bag in view inside the server's
   `data-cart-link` mark (the store's `fly_to_cart`), never where the cart opens instead or for less motion.
 
-## Interactions (D966)
+## Interactions and the pointer (D966, D968)
 
 - A part's looks and clicks live in its motion (`PartMotion.states`, `PartMotion.click`); `tidy()` keeps them, so a motion edit never
   drops them. A look is CSS in the part's own stylesheet (`stateRules()`), never a script; only switching (`data-kz-on`) needs one.
@@ -1864,6 +1864,14 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   any other link or field inside a part goes where it goes.
 - Homer's "When clicked" hides the part it shows and shows it again when no click is left on it (`clicksOn()`); a copied part's
   click on a part inside the copy follows the copy (`relinkClicks()`). Tests: `src/lib/interactions.test.ts`, `e2e/interactions.spec.ts`, `e2e/signed-in/interactions.spec.ts`.
+- The site's own cursor (`ThemeSettings.cursor`, `data-kz-cursor` on `<html>`) and a part's (`PartMotion.cursor`, `data-fx-cursor`) are
+  drawn by `pointer-cursor.ts`, fetched by `initPage()` only where one is set; a layout draws `MotionRuntime` for a theme's cursor (the
+  stand-in is already in every store and platform route's scripts, and its selector is written short: the order page's budget is full).
+- The browser's cursor is hidden only by the marks the script sets on `<html>` while it draws (`data-kz-cur-live`, `data-kz-cur-parts`),
+  never over a field one types in, an open dialog or popover (top layer), a frame, or a part set to the browser's own. Nothing is drawn
+  without a fine pointer that hovers, for less motion or with forced colours; it follows changes to those. A part's cursor is a sign,
+  never words. Moving with the pointer (`follow`) is the runtime's: an inline `transform` eased each frame, as hover owns `transform`.
+  Tests: `src/lib/pointer.test.ts`, `e2e/pointer.spec.ts`.
 
 ## Global variants (D967)
 

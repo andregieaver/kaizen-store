@@ -35,7 +35,7 @@ import { flowRows } from "./page-modal";
  * Attributes (all on the part's own element): `data-fx-enter` (the entrance's name), `data-fx-trigger` (`view` or
  * `load`), `data-fx-start`, `data-fx-repeat`, `data-fx-now`, `data-fx-nofade`, `data-fx-text`, `data-fx-each` (a row or
  * column whose children enter one after another) and `data-fx-c` (such a child), `data-fx-scroll` (with a path's `data-fx-wp` and
- * `data-fx-out`, D961), `data-fx-hover`,
+ * `data-fx-out`, D961), `data-fx-hover`, `data-fx-cursor` (D968),
  * and on a background's layer `data-fx-bgm`/`data-fx-tl`; on a layer over a background (D534) `data-fx-scroll="layer"` with
  * `data-fx-tl` and `data-fx-amb`. The runtime adds `data-fx-in`, `data-fx-split` and `data-fx-live`, and the document's
  * `data-fx-ready`.
@@ -77,8 +77,8 @@ const TEXT_FALLBACK: Record<string, EnterEffect> = {
 /** Words (and letters) come in this many milliseconds apart, unless the entrance sets its own `stagger`. */
 export const TEXT_STAGGER_MS: Record<string, number> = { words: 60, "words-blur": 60, chars: 24, lines: 120 };
 
-/** Hover effects that need pointer events (the runtime); the rest are CSS. */
-export const POINTER_HOVER = ["tilt", "magnetic", "spotlight"] as const;
+/** Hover effects that need pointer events (the runtime); the rest are CSS. `follow` moves with the pointer anywhere on the screen (D968). */
+export const POINTER_HOVER = ["tilt", "magnetic", "spotlight", "follow"] as const;
 
 /** Scroll effects that would fight an entrance over the same properties (opacity, filter, a text's words): the entrance wins. */
 const SCROLL_CLASHES_WITH_ENTRANCE = new Set(["fade-scroll", "blur-scroll", "read"]);
@@ -287,6 +287,9 @@ export function partFx(motion: PartMotion | undefined, target: MotionTarget, opt
     }
   }
 
+  // What the pointer becomes over it (D968): the cursor script (`pointer-cursor.ts`) reads the mark; nothing else draws it.
+  if (motion?.cursor) attrs["data-fx-cursor"] = motion.cursor;
+
   // How long its hover changes take (D206): custom properties that what it holds inherits.
   Object.assign(style, hoverTimingVars(motion?.hoverTime));
 
@@ -375,6 +378,8 @@ type Flags = { js: boolean; view: boolean; any: boolean; clicks?: boolean };
 function motionOf(motion: PartMotion | undefined, target: MotionTarget, first: boolean, into: Flags) {
   if (!motion) return;
   if (motion.click) into.clicks = true;
+  // A cursor of its own (D968) is drawn by the cursor script, which the runtime starts.
+  if (motion.cursor) into.js = true;
   if (motion.states?.hover || motion.states?.on) into.any = true;
   const enter = !hasPath(motion, target) && motion.enter && enterFits(motion.enter.effect, target) ? motion.enter : undefined;
   if (enter) {

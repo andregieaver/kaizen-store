@@ -67,6 +67,12 @@ export type HeaderBackground = keyof typeof HEADER_BACKGROUNDS;
 /** How one page gives way to the next (D965, `pageMoveCss()`): `fade` when the theme says nothing. */
 export const PAGE_MOVES = { fade: "Fade", rise: "Rise", zoom: "Zoom", none: "None" } as const;
 export type PageMove = keyof typeof PAGE_MOVES;
+/**
+ * The site's own cursor (D968, `src/lib/pointer-cursor.ts`): a dot with a ring that trails it, a ring, or a disc that turns what is
+ * under it inside out; the browser's own when the theme says nothing. Drawn only with a mouse, and never for less motion.
+ */
+export const SITE_CURSORS = { dot: "Dot and ring", ring: "Ring", invert: "Inverting disc" } as const;
+export type SiteCursor = keyof typeof SITE_CURSORS;
 
 export const CARD_IMAGES = { square: "Square", portrait: "Portrait", landscape: "Landscape" } as const;
 export type CardImage = keyof typeof CARD_IMAGES;
@@ -157,6 +163,8 @@ export type ThemeSettings = {
   hover?: ThemeHover;
   /** How one page gives way to the next (D965); none set: `fade`. */
   pageMove?: PageMove;
+  /** The site's own cursor (D968); none set: the browser's. */
+  cursor?: SiteCursor;
   /** The checkout's look (D337): Design settings' *Checkout look*; what it leaves out follows the theme. */
   checkout?: CheckoutLook;
   /** The cookie banner and popup's look (D883): Design settings' *Cookie popup*; what it leaves out follows the theme. */
@@ -461,6 +469,8 @@ export function themeAttributes(settings: ThemeSettings): Record<string, string>
     // The cookie popup's headings in the body text's font (D883); without it they take the headings' font.
     ...(settings.consent?.heading === "body" && { "data-consent-heading": "body" }),
     ...(settings.mode !== "auto" && { "data-color-mode": settings.mode }),
+    // The site's own cursor (D968): the motion runtime starts the cursor script where this is set.
+    ...(settings.cursor && { "data-kz-cursor": settings.cursor }),
   };
 }
 

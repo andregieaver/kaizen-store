@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { SiteConsent } from "@/components/consent/site-consent";
 import { CustomCss } from "@/components/custom-css";
 import { StoreThemeStyles } from "@/components/store-theme";
+import { MotionRuntime } from "@/components/motion-runtime";
 import { DEFAULT_BREAKPOINTS } from "@/lib/breakpoints";
 import { themeAttributes } from "@/lib/theme";
 import { PlatformBottomBar, PlatformFooter, PlatformHeader, PlatformMenu } from "@/components/platform-layout";
@@ -164,6 +165,8 @@ export async function PlatformRoot({ lang, children }: { lang: PlatformLang; chi
             </Suspense>
           </OffPayRoutes>
         </Suspense>
+        {/* The theme's own cursor (D968), as on a store's pages. */}
+        {theme.settings.cursor && <MotionRuntime />}
       </body>
     </html>
   );

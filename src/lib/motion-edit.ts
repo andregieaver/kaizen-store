@@ -22,6 +22,7 @@ import {
   type HoverMotion,
   type MotionIntensity,
   type MotionTarget,
+  type PartCursor,
   type PartMotion,
   type ScrollEffect,
   type ScrollMotion,
@@ -121,6 +122,8 @@ export function tidy(motion: PartMotion | undefined): PartMotion | undefined {
   // Its states and what a click on it does (D966, `interaction-edit.ts`).
   if (motion.states) next.states = motion.states;
   if (motion.click) next.click = motion.click;
+  // What the pointer becomes over it (D968).
+  if (motion.cursor) next.cursor = motion.cursor;
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
@@ -183,6 +186,11 @@ export function setHoverIntensity(
 ): PartMotion | undefined {
   if (!motion?.hover) return motion;
   return tidy({ ...motion, hover: lean({ ...motion.hover, intensity }) });
+}
+
+/** What the pointer becomes over the part (D968); none: the site's cursor. */
+export function setCursor(motion: PartMotion | undefined, cursor: PartCursor | undefined): PartMotion | undefined {
+  return tidy({ ...motion, cursor });
 }
 
 /** Sets how long its hover changes take and their easing (D206); an empty timing is taken away. */

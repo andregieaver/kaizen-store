@@ -6,6 +6,7 @@ import { StoreColorScript } from "@/components/store-color-switch";
 import { StoreThemeStyles } from "@/components/store-theme";
 import { siteIcons } from "@/lib/site-icons";
 import { themeAttributes } from "@/lib/theme";
+import { MotionRuntime } from "@/components/motion-runtime";
 import { siteFontStyle } from "@/server/fonts";
 import { resolveShop } from "@/server/shop";
 
@@ -44,6 +45,8 @@ export default async function PrivateLayout({ children, params }: Props) {
         <main id="main" className="mx-auto flex w-full max-w-(--content-width) flex-1 flex-col justify-center px-4 py-8 has-[>.store-page]:max-w-none has-[>.store-page]:p-0">
           {children}
         </main>
+        {/* The theme's own cursor (D968). */}
+        {store.theme.settings.cursor && <MotionRuntime />}
       </body>
     </html>
   );

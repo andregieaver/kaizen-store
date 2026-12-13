@@ -30,6 +30,7 @@ import {
   HEADING_CASES,
   HEADING_WEIGHTS,
   PAGE_MOVES,
+  SITE_CURSORS,
   PALETTE_KEYS,
   type PaletteKey,
   type StoreTheme,
@@ -96,6 +97,7 @@ export const themeSettingsSchema = z.object({
   library: colourLibrarySchema.optional(),
   hover: themeHoverSchema,
   pageMove: z.enum(keys(PAGE_MOVES)).optional(),
+  cursor: z.enum(keys(SITE_CURSORS)).optional(),
   checkout: checkoutLookSchema.optional(),
   consent: consentLookSchema.optional(),
 }) satisfies z.ZodType<ThemeSettings, unknown>;

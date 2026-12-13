@@ -18,6 +18,7 @@ import { CustomCss } from "@/components/custom-css";
 import { StoreColorScript } from "@/components/store-color-switch";
 import { UiTexts } from "@/components/ui-texts";
 import { StoreThemeStyles } from "@/components/store-theme";
+import { MotionRuntime } from "@/components/motion-runtime";
 import { buyerScript } from "@/lib/b2b";
 import { t } from "@/lib/i18n";
 import { languageChoices } from "@/lib/localization";
@@ -254,6 +255,8 @@ export default async function MarketLayout({ children, params }: Props) {
         <Suspense fallback={null}>
           <StoreExperiments storeId={store.id} store={store.slug} market={market.slug} />
         </Suspense>
+        {/* The theme's own cursor (D968): the motion runtime starts the cursor script, on every page of the store. */}
+        {store.theme.settings.cursor && <MotionRuntime />}
       </body>
     </html>
   );

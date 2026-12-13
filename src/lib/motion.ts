@@ -101,6 +101,7 @@ export const HOVER_EFFECTS = {
   tilt: { label: "Tilt", group: "Pointer", targets: ["column", "block"] },
   magnetic: { label: "Magnetic", group: "Pointer", targets: ["block"] },
   spotlight: { label: "Spotlight", group: "Pointer", targets: ["row", "column", "block"] },
+  follow: { label: "Move with the pointer", group: "Pointer", targets: ["column", "block", "text"] },
   glow: { label: "Glow", group: "Light", targets: ["column", "block"] },
   shine: { label: "Shine", group: "Light", targets: ["column", "block"] },
   "image-zoom": { label: "Picture zoom", group: "Picture", targets: ["column", "block"] },
@@ -261,6 +262,25 @@ export type ClickAction = (typeof CLICK_ACTIONS)[number];
 /** What a click on a part does, to the part with the id `to`, or to itself when it is left out. */
 export type PartClick = { do: ClickAction; to?: string };
 
+// ---------------------------------------------------------------------------
+// The pointer (D968)
+// ---------------------------------------------------------------------------
+
+/**
+ * What the pointer becomes over a part (D968, `src/lib/pointer-cursor.ts`): a bigger ring, a disc with a sign (an arrow, play, drag
+ * sideways, zoom), or the browser's own where the site has a cursor of its own. Signs, not words, so no language is needed.
+ */
+export const PART_CURSORS = {
+  grow: "Bigger",
+  arrow: "An arrow",
+  play: "Play",
+  drag: "Drag sideways",
+  zoom: "Zoom",
+  native: "The browser's own",
+} as const;
+export type PartCursor = keyof typeof PART_CURSORS;
+export const PART_CURSOR_IDS = Object.keys(PART_CURSORS) as [PartCursor, ...PartCursor[]];
+
 /** What can be on one part: an entrance, a hover effect and a scroll effect together. */
 export type PartMotion = {
   enter?: EnterMotion;
@@ -274,6 +294,8 @@ export type PartMotion = {
   states?: PartStates;
   /** What a click on it does (D966). */
   click?: PartClick;
+  /** What the pointer becomes over it (D968), on a computer with a mouse. */
+  cursor?: PartCursor;
 };
 
 // ---------------------------------------------------------------------------

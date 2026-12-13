@@ -15,6 +15,7 @@ import {
   MOTION_INTENSITIES,
   MOTION_SPEEDS,
   MOTION_STARTS,
+  PART_CURSOR_IDS,
   PATH_DEFAULTS,
   PATH_EASES,
   POSE_LIMITS,
@@ -118,7 +119,7 @@ const partStates = z
 /** What a click on a part does (D966): to the part with the id `to`, or to itself. */
 const partClick = z.object({ do: z.enum(CLICK_ACTIONS), to: z.string().min(1).max(64).optional() }).optional();
 
-/** A part's motion (D128) and its interactions (D966); an empty one is left out. */
+/** A part's motion (D128), its interactions (D966) and its cursor (D968); an empty one is left out. */
 export const partMotionSchema = z
   .object({
     enter: enterMotion.optional(),
@@ -128,10 +129,13 @@ export const partMotionSchema = z
     hold: z.literal(true).optional(),
     states: partStates,
     click: partClick,
+    cursor: z.enum(PART_CURSOR_IDS).optional(),
   })
   .optional()
   .transform((motion) =>
-    motion && (motion.enter || motion.hover || motion.scroll || motion.hoverTime || motion.hold || motion.states || motion.click) ? motion : undefined,
+    motion && (motion.enter || motion.hover || motion.scroll || motion.hoverTime || motion.hold || motion.states || motion.click || motion.cursor)
+      ? motion
+      : undefined,
   );
 
 /** A row's or column's background motion (D128). */

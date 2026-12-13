@@ -23,7 +23,12 @@ describe("motion.css", () => {
   });
 
   it.each(ENTER_IDS)("draws the entrance %s", (id) => expect(css).toMatch(selectorFor("enter", id)));
-  it.each(HOVER_IDS)("draws the hover effect %s", (id) => expect(css).toMatch(selectorFor("hover", id)));
+  // Moving with the pointer (D968) has no rule: the runtime moves the part each frame (`FOLLOW` in `motion-runtime.ts`).
+  const RUNTIME_HOVER: readonly string[] = ["follow"];
+  it.each(HOVER_IDS.filter((id) => !RUNTIME_HOVER.includes(id)))("draws the hover effect %s", (id) => expect(css).toMatch(selectorFor("hover", id)));
+  it.each(RUNTIME_HOVER)("leaves the hover effect %s to the runtime", (id) => {
+    expect(readFileSync(join(process.cwd(), "src/lib/motion-runtime.ts"), "utf8")).toMatch(selectorFor("hover", id));
+  });
   // A scroll path's rules ride with the pages that have one (`PATH_CSS`), as the marbled gradient's do, and so do D962's (`MORE_CSS`).
   const sheetOf = (id: string) => (id === "path" ? PATH_CSS : (MORE_SCROLL as readonly string[]).includes(id) ? MORE_CSS : css);
   it.each(SCROLL_IDS)("draws the scroll effect %s", (id) => expect(sheetOf(id)).toMatch(selectorFor("scroll", id)));

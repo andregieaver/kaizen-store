@@ -970,7 +970,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D965 | **Smooth moves between pages (view transitions)** | 2026-12-12 | [text](decisions/D965.md) |
 | D966 | **Interactions: hover and click looks, show and hide, on rows, columns and components** | 2026-12-13 | [text](decisions/D966.md) |
 | D967 | **Global parts' settings and variants: each page's own words, and variants a use can switch** | 2026-12-13 | [text](decisions/D967.md) |
-| D968 | **--help** | 2026-12-13 | [text](decisions/D968.md) |
+| D968 | **Pointer effects: the site's own cursor, a part's cursor, and parts that move with the pointer** | 2026-12-13 | [text](decisions/D968.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

@@ -6,7 +6,8 @@
  *    and takes the mark away again when it leaves and is set to play again (`data-fx-repeat`);
  *  - splits text into words, letters or lines (text nodes only, never HTML; the whole text stays for screen readers), and a text that
  *    lights up as it is read into words (D962); measures the strokes of a part that draws with scroll;
- *  - follows the pointer for tilt, magnetic and spotlight (one delegated, passive listener; devices that hover only);
+ *  - follows the pointer for tilt, magnetic and spotlight (one delegated, passive listener; devices that hover only), and moves the
+ *    parts that move with the pointer (D968) after it wherever it is on the screen, easing each frame until they settle;
  *  - where the browser has no CSS scroll timelines (Firefox), tracks the parts near the screen with `scroll()` from the
  *    `motion` package (loaded then, and only then) and feeds `--fx-p`, which the stylesheet turns into progress, and a scroll
  *    path's waypoints as shares of the part's pass (D961);
@@ -26,6 +27,9 @@ const WAYPOINT = '[data-fx-trigger="view"]:not([data-fx-c])';
 const SELECTOR = `${WAYPOINT}, [data-fx-scroll], [data-fx-text]`;
 const POINTER = '[data-fx-hover="tilt"], [data-fx-hover="magnetic"], [data-fx-hover="spotlight"]';
 const POINTER_VARS = ["--fx-px", "--fx-py", "--fx-x", "--fx-y"];
+/** Parts that move with the pointer anywhere on the screen (D968), by up to this many pixels at medium strength. */
+const FOLLOW = '[data-fx-hover="follow"]';
+const FOLLOW_PX = 18;
 /** Text is split into at most this many words, or letters (longer texts keep their words). */
 const MAX_WORDS = 400;
 const MAX_CHARS = 300;
@@ -42,6 +46,11 @@ type Engine = {
   pointer: boolean;
   pending: { el: HTMLElement; x: number; y: number } | null;
   frame: number;
+  /** The parts that move with the pointer, each with its strength and where it is now (D968). */
+  followers: Map<HTMLElement, { k: number; x: number; y: number }>;
+  /** Where the pointer is on the screen, -1 to 1 from the middle each way (0 when it has left the window). */
+  aim: { x: number; y: number };
+  glide: number;
   scrollReady: Promise<(typeof import("./motion-scroll"))["scroll"]> | null;
   alive: boolean;
 };
@@ -56,13 +65,14 @@ const supportsScrollTimelines = () =>
  * later (streamed in) are picked up. With "reduce motion" nothing starts, and it starts if the person changes that.
  */
 /**
- * A page's start (`MotionRuntime`): its motion, and the click script (D966, `part-clicks.ts`) where a part does something when
- * clicked, whatever the visitor's motion preference. The click script's start is here, fetched with the runtime, so the scripts
- * every page with motion loads first carry nothing for it.
+ * A page's start (`MotionRuntime`): its motion, the click script (D966, `part-clicks.ts`) where a part does something when
+ * clicked, whatever the visitor's motion preference, and the cursor script (D968, `pointer-cursor.ts`) where the site or a part
+ * has one. Both starts are here, fetched with the runtime, so the scripts every page with motion loads first carry nothing for them.
  */
 export function initPage(root: Document): () => void {
   const stop = initMotion(root);
   let stopClicks: (() => void) | undefined;
+  let stopCursor: (() => void) | undefined;
   let gone = false;
   if (root.querySelector("[data-kz-do]")) {
     void import("./part-clicks")
@@ -71,10 +81,19 @@ export function initPage(root: Document): () => void {
       })
       .catch(() => undefined);
   }
+  // A cursor of the site's own or a part's (D968): the cursor script decides for itself whether this device and visitor get it.
+  if (root.querySelector("[data-kz-cursor],[data-fx-cursor]")) {
+    void import("./pointer-cursor")
+      .then((m) => {
+        if (!gone) stopCursor = m.initCursor(root);
+      })
+      .catch(() => undefined);
+  }
   return () => {
     gone = true;
     stop();
     stopClicks?.();
+    stopCursor?.();
   };
 }
 
@@ -160,6 +179,9 @@ function start(): Engine {
     pointer: false,
     pending: null,
     frame: 0,
+    followers: new Map(),
+    aim: { x: 0, y: 0 },
+    glide: 0,
     scrollReady: null,
     alive: true,
   };
@@ -183,6 +205,9 @@ function stop(e: Engine) {
     document.removeEventListener("pointerout", onOut);
   }
   if (e.frame) cancelAnimationFrame(e.frame);
+  if (e.glide) cancelAnimationFrame(e.glide);
+  for (const el of e.followers.keys()) el.style.removeProperty("transform");
+  e.followers.clear();
   // Without the runtime, the failsafe (motion.css) reveals what still waits for a waypoint.
   document.documentElement.removeAttribute("data-fx-ready");
   engine = null;
@@ -208,7 +233,13 @@ function scan(root: ParentNode) {
       if (el.matches(WAYPOINT)) watch(el as HTMLElement);
       if (el.hasAttribute("data-fx-scroll")) follow(el as HTMLElement);
     }
-    if (root instanceof Element ? root.matches(POINTER) || root.querySelector(POINTER) : root.querySelector(POINTER))
+    const followers: Element[] = root instanceof Element && root.matches(FOLLOW) ? [root] : [];
+    root.querySelectorAll(FOLLOW).forEach((el) => followers.push(el));
+    for (const el of followers) {
+      const k = Number.parseFloat(getComputedStyle(el).getPropertyValue("--fx-hk")) || 1;
+      if (!e.followers.has(el as HTMLElement)) e.followers.set(el as HTMLElement, { k, x: 0, y: 0 });
+    }
+    if (followers.length > 0 || (root instanceof Element ? root.matches(POINTER) || root.querySelector(POINTER) : root.querySelector(POINTER)))
       listenToPointer();
   } finally {
     // Said last, and always: from here the stylesheet's failsafe stands down.
@@ -376,6 +407,11 @@ function listenToPointer() {
 function onMove(event: PointerEvent) {
   const e = engine;
   if (!e || event.pointerType === "touch") return;
+  if (e.followers.size > 0) {
+    const w = window.innerWidth || 1;
+    const h = window.innerHeight || 1;
+    aimAt(e, (event.clientX / w) * 2 - 1, (event.clientY / h) * 2 - 1);
+  }
   const el = (event.target as Element | null)?.closest?.(POINTER) as HTMLElement | null | undefined;
   if (!el) return;
   e.pending = { el, x: event.clientX, y: event.clientY };
@@ -399,12 +435,45 @@ function onMove(event: PointerEvent) {
 
 function onOut(event: PointerEvent) {
   const e = engine;
+  // The pointer left the window: what moves with it goes home.
+  if (e && !event.relatedTarget && e.followers.size > 0) aimAt(e, 0, 0);
   const el = (event.target as Element | null)?.closest?.(POINTER) as HTMLElement | null | undefined;
   if (!e || !el) return;
   const to = event.relatedTarget as Node | null;
   if (to && el.contains(to)) return;
   if (e.pending?.el === el) e.pending = null;
   for (const name of POINTER_VARS) el.style.removeProperty(name);
+}
+
+/** Where the parts that move with the pointer head (D968); each frame takes them a share of the way, until they settle. */
+function aimAt(e: Engine, x: number, y: number) {
+  const clamp = (n: number) => Math.max(-1, Math.min(1, n));
+  e.aim = { x: clamp(x), y: clamp(y) };
+  if (!e.glide) e.glide = requestAnimationFrame(glide);
+}
+
+function glide() {
+  const e = engine;
+  if (!e) return;
+  e.glide = 0;
+  let moving = false;
+  for (const [el, at] of e.followers) {
+    if (!el.isConnected) {
+      e.followers.delete(el);
+      continue;
+    }
+    const toX = e.aim.x * FOLLOW_PX * at.k;
+    const toY = e.aim.y * FOLLOW_PX * at.k;
+    at.x += (toX - at.x) * 0.12;
+    at.y += (toY - at.y) * 0.12;
+    if (Math.abs(toX - at.x) < 0.05 && Math.abs(toY - at.y) < 0.05) {
+      at.x = toX;
+      at.y = toY;
+    } else moving = true;
+    if (at.x === 0 && at.y === 0) el.style.removeProperty("transform");
+    else el.style.transform = `translate3d(${at.x.toFixed(2)}px, ${at.y.toFixed(2)}px, 0)`;
+  }
+  if (moving) e.glide = requestAnimationFrame(glide);
 }
 
 // ---------------------------------------------------------------------------

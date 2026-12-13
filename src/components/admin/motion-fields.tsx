@@ -14,6 +14,7 @@ import {
   MOTION_SPEEDS,
   MORE_SCROLL,
   MOTION_STARTS,
+  PART_CURSORS,
   SCROLL_WITHOUT_INTENSITY,
   STAGGER_MAX,
   type EnterEffect,
@@ -33,6 +34,7 @@ import {
   patchEnter,
   scrollFitsPart,
   scrollOffered,
+  setCursor,
   setEnterEffect,
   setHoverEffect,
   setHoverIntensity,
@@ -73,6 +75,9 @@ const MoreSheet = lazy(() =>
  * the catalogues in `src/lib/motion.ts`, with a preview that plays them. What is stored is only names and small named
  * amounts (`motion-edit.ts` keeps it lean); the drawing is `motion-attrs.ts` and the small runtime.
  */
+
+/** A part's cursor choices (D968): the site's first, then the library's. */
+const CURSOR_CHOICES = { site: "The site's", ...PART_CURSORS } as const;
 
 export const REDUCED_NOTE = "Motion is reduced on this device, so effects are not played here.";
 
@@ -205,6 +210,16 @@ export function MotionFields({
           />
         )}
         <HoverTimingFields value={motion?.hoverTime} onChange={(hoverTime) => onChange(setHoverTime(motion, hoverTime))} />
+        {/* What the pointer becomes over it (D968); the site's cursor when nothing is chosen. */}
+        <div className="flex flex-col gap-1" data-cursor-choice="">
+          <Setting
+            label={w.cursor}
+            value={motion?.cursor ?? "site"}
+            options={CURSOR_CHOICES}
+            onChange={(cursor) => onChange(setCursor(motion, cursor === "site" ? undefined : cursor))}
+          />
+          <p className="text-xs text-muted">{w.cursorHint}</p>
+        </div>
       </Section>
 
       <Section title={w.scrolling} hint={w.scrollingHint}>

@@ -115,8 +115,9 @@ describe("the sheet", () => {
   });
 
   it("starts the runtime for a text that lights up and for a drawing to measure, even where CSS has scroll timelines", () => {
-    expect(WAITING).toContain('[data-fx-scroll="read"]');
-    expect(WAITING).toContain('[data-fx-scroll="draw"] svg');
+    // Written without quotes: the list is in every store page's first scripts (D968).
+    expect(WAITING).toContain("[data-fx-scroll=read]");
+    expect(WAITING).toContain("[data-fx-scroll=draw] svg");
   });
 
   it("names each effect's attribute twice in the components layer, to outweigh motion.css whichever comes first", () => {

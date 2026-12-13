@@ -1031,6 +1031,8 @@ export const blocksEn = {
     hoverHint: "What happens while the pointer is over it. Touch screens have no hover.",
     hoverEffect: "Hover effect",
     intensity: "Intensity",
+    cursor: "Cursor here",
+    cursorHint: "What the pointer becomes over it, for visitors with a mouse. The site's own cursor is under Design, Layout.",
     scrolling: "While scrolling",
     scrollingHint: "Moves, fades or changes as the page is scrolled.",
     scrollEffect: "Scroll effect",

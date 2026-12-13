@@ -41,6 +41,7 @@ export const MOTION_HINTS: Record<MotionHintKey, string> = {
   "hover.tilt": "Leans towards the pointer, in 3D.",
   "hover.magnetic": "Follows the pointer a little.",
   "hover.spotlight": "A soft light follows the pointer.",
+  "hover.follow": "Drifts after the pointer wherever it is on the screen; give layers different strengths for depth.",
   "hover.glow": "A soft glow in the site's accent colour.",
   "hover.shine": "A glint sweeps across.",
   "hover.image-zoom": "The picture inside grows, cropped by its frame.",

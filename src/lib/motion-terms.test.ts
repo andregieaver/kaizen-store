@@ -12,6 +12,7 @@ import {
   MOTION_INTENSITIES,
   MOTION_SPEEDS,
   MOTION_STARTS,
+  PART_CURSORS,
   SCROLL_EFFECTS,
 } from "@/lib/motion";
 import { MOTION_HINTS } from "@/lib/motion-hints";
@@ -25,7 +26,11 @@ const LISTS = { enter: ENTER_EFFECTS, hover: HOVER_EFFECTS, scroll: SCROLL_EFFEC
   string,
   Record<string, { label: string; group?: string }>
 >;
-const SETTINGS = [MOTION_STARTS, MOTION_SPEEDS, MOTION_DISTANCES, MOTION_EASES, MOTION_INTENSITIES] as Record<string, string>[];
+/** The settings' choices, and a part's cursors (D968) with the site's, which the Motion tab offers first. */
+const SETTINGS = [MOTION_STARTS, MOTION_SPEEDS, MOTION_DISTANCES, MOTION_EASES, MOTION_INTENSITIES, { ...PART_CURSORS, site: "The site's" }] as Record<
+  string,
+  string
+>[];
 
 const effects = Object.entries(LISTS).flatMap(([list, entries]) =>
   Object.entries(entries).map(([id, entry]) => ({ key: `${list}.${id}`, ...entry, hint: (MOTION_HINTS as Record<string, string>)[`${list}.${id}`] })),

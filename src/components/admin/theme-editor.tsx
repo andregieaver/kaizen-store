@@ -27,6 +27,7 @@ import {
   type ConsentScheme,
   type ConsentShadow,
   type PageMove,
+  type SiteCursor,
   type Palette,
   type StoreTheme,
   type ThemeSettings,
@@ -948,6 +949,14 @@ export function ThemeEditor({
               value={settings.pageMove ?? "fade"}
               onChange={(pageMove) => set({ pageMove: pageMove === "fade" ? undefined : pageMove })}
               hint={w.pageMoveHint}
+            />
+            {/* The site's own cursor (D968): the browser's when nothing is chosen. */}
+            <Choice
+              legend={w.cursor}
+              options={o.cursors as Record<SiteCursor | "browser", string>}
+              value={settings.cursor ?? "browser"}
+              onChange={(cursor) => set({ cursor: cursor === "browser" ? undefined : cursor })}
+              hint={w.cursorHint}
             />
           </Section>
 
