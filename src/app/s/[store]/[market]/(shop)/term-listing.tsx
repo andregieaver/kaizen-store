@@ -121,10 +121,14 @@ export async function TermProducts({ kind, params, searchParams }: { kind: TermK
   const loaded = await load(kind, params);
   if (!loaded) return missed(kind, params);
   const { store, market, term } = loaded;
+  // The whole page is one `.store-page` (a page built for its role draws its own inside, around the same parts), so its picture lets go
+  // while a card on it is under the pointer (D973, `pageMoveCss()`); `contents` draws no box of its own.
   return (
-    <RolePage store={store} market={market} role={kind} route={{ part: kind, param: term.slug, query: searchParams }} place={{ term: { id: term.id, kind } }} storePart={termParts}>
-      <TermListing store={store} market={market} kind={kind} slug={term.slug} query={searchParams} />
-    </RolePage>
+    <div className="store-page contents">
+      <RolePage store={store} market={market} role={kind} route={{ part: kind, param: term.slug, query: searchParams }} place={{ term: { id: term.id, kind } }} storePart={termParts}>
+        <TermListing store={store} market={market} kind={kind} slug={term.slug} query={searchParams} />
+      </RolePage>
+    </div>
   );
 }
 
@@ -220,9 +224,10 @@ function TermHeader({ name, image, imageAlt, description }: { name: string; imag
   return (
     <header className="mb-6 flex flex-col gap-4" data-term-header>
       {image && (
-        // The library's own address, drawn at its size within the page's width; the first screen's picture loads at once.
+        // The library's own address, drawn at its size within the page's width; the first screen's picture loads at once. `kzg`: where
+        // a card's picture moves to as the page opens (D973, `pageMoveCss()`).
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image.url} alt={imageAlt} className="max-h-96 w-full rounded-lg object-cover" fetchPriority="high" />
+        <img src={image.url} alt={imageAlt} className="kzg max-h-96 w-full rounded-lg object-cover" fetchPriority="high" />
       )}
       <h1 className="text-3xl font-heading tracking-tight">{name}</h1>
       {description && (

@@ -85,6 +85,7 @@ export function ArticleView({
           )}
           {m.byAuthor(byline)}
         </p>
+        {/* `kzg`: where the picture of the card that opened the post moves to (D973, `pageMoveCss()`). */}
         {content.thumbnail && (
           <Image
             src={content.thumbnail.url}
@@ -93,7 +94,7 @@ export function ArticleView({
             height={content.thumbnail.height}
             unoptimized
             priority
-            className="h-auto w-full rounded-lg bg-surface"
+            className="kzg h-auto w-full rounded-lg bg-surface"
           />
         )}
       </header>

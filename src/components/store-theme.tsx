@@ -22,8 +22,8 @@ function hash(text: string): string {
  * Kaizen's copies (D59), their files preloaded (`FontPreloads`), and its theme's colours and sizes. The `<html>`
  * carries the theme's choices (`themeAttributes`). Its screen sizes' breakpoint
  * classes (D179) serve what is drawn outside a page's rows: the standard header,
- * the listing, the gallery. On the routes whose pages give way smoothly (`moves`: a store's, with its products' pictures, or
- * Kaizena Flow's site's), the theme's sheet ends with how (D965, `pageMoveCss()`): once a page, not in each page's template.
+ * the listing, the gallery. On the routes whose pages give way smoothly (`moves`: a store's or Kaizena Flow's site's), the theme's
+ * sheet ends with how (D965, `pageMoveCss()`): once a page, not in each page's template.
  */
 export function StoreThemeStyles({
   store,
@@ -32,9 +32,9 @@ export function StoreThemeStyles({
 }: {
   store: { id: string; theme: StoreTheme; fonts: SiteFonts };
   rowSizes?: Breakpoints;
-  moves?: "store" | "site";
+  moves?: boolean;
 }) {
-  const css = themeCss(store.theme.settings, STORE_THEME_SELECTOR) + (moves ? pageMoveCss(store.theme.settings.pageMove, moves === "store") : "");
+  const css = themeCss(store.theme.settings, STORE_THEME_SELECTOR) + (moves ? pageMoveCss(store.theme.settings.pageMove) : "");
   return (
     <>
       <FontPreloads families={siteFontFamilies(store.fonts)} />

@@ -99,9 +99,9 @@ export async function PlatformRoot({ lang, children }: { lang: PlatformLang; chi
       >
         {/* The site's fonts, from its copies (D59), its theme (D235), its screen sizes' breakpoint classes (D179) and its pages' moves (D965). */}
         {own ? (
-          <StoreThemeStyles store={own.store} moves="site" />
+          <StoreThemeStyles store={own.store} moves />
         ) : (
-          <StoreThemeStyles store={{ id: "kaizen", theme: chrome.theme, fonts: chrome.fonts }} rowSizes={DEFAULT_BREAKPOINTS} moves="site" />
+          <StoreThemeStyles store={{ id: "kaizen", theme: chrome.theme, fonts: chrome.fonts }} rowSizes={DEFAULT_BREAKPOINTS} moves />
         )}
         {/* The site's text styles (D393), before its own CSS. */}
         <CustomCss css={textStyles} name={own ? `text-styles-${own.store.id}` : "text-styles-kaizen"} />

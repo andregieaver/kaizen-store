@@ -156,7 +156,7 @@ export default async function MarketLayout({ children, params }: Props) {
         {store.audience === "both" && <script dangerouslySetInnerHTML={{ __html: buyerScript(store.id) }} />}
         <StoreColorScript store={store} />
         {/* The store's own fonts (D59) and theme (D60), with how its pages give way (D965). */}
-        <StoreThemeStyles store={store} moves="store" />
+        <StoreThemeStyles store={store} moves />
         {/* The site's text styles (D393), after the theme and before the owner's own CSS, which can still say otherwise. */}
         <CustomCss css={textStyles} name={`text-styles-${store.id}`} />
         {/* The owner's own CSS for every page, and the header's and footer's (D100), after the theme. */}
