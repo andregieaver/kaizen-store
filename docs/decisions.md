@@ -976,6 +976,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D971 | **A picture per screen size, and a focal point that stays in view** | 2026-12-13 | [text](decisions/D971.md) |
 | D972 | **Lottie, Rive and Spline in the Animation component** | 2026-12-13 | [text](decisions/D972.md) |
 | D973 | **More shared-element moves: a post's card to its post, a category's tile to its page** | 2026-12-13 | [text](decisions/D973.md) |
+| D974 | **Locked content: a lock line, a gate row and an email key on pages and articles** | 2026-12-13 | [text](decisions/D974.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
