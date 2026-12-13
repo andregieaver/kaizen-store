@@ -310,7 +310,7 @@ export const gridLayer = z.number().int().min(0).max(GRID_LAYER_MAX, `A layer is
 /**
  * A part whose sizes scale with the screen (`PartBase.fluid`): from a phone's width to a computer's, a text size or a side's spacing
  * slides from its phone value (Small's) to its computer value (Extra large's), and holds them beyond. The screen's width is
- * `var(--kz-vw, 1vw)`: the builder's canvas sets it to its own width (`1cqi`), so it slides there as the canvas is made narrower.
+ * `var(--kz-vw, 1vw)`: the builder's canvas sets it to a hundredth of its page's width in pixels, so it slides there as the canvas narrows.
  */
 export const FLUID = { from: 375, to: 1440 } as const;
 export const fluid = z.literal(true).optional();
