@@ -103,7 +103,8 @@ function GridPicture({ preset }: { preset: GridPreset }) {
           rx={1.2}
           fill="currentColor"
           opacity={grid.layers ? 0.35 + 0.25 * (grid.layers[i] ?? 0) : 0.75}
-          style={grid.layers ? { stroke: "var(--color-card)" } : undefined}
+          // The card's own variable, not Tailwind's colour of it: naming that one adds it to every page's stylesheet.
+          style={grid.layers ? { stroke: "var(--card)" } : undefined}
           strokeWidth={grid.layers ? 1 : undefined}
         />
       ))}
