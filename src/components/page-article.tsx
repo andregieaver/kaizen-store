@@ -386,9 +386,11 @@ function RowMarkup({
           if (own === null || themePartLeftOut(block, place)) return null;
           // A heading or text of the page's own that signed-in staff may edit where it stands (D192): marked for them, never on a preview.
           const mark = editable && !preview && place.pageId ? inlineMarkOf({ row, column: outer ?? column, block }, inPanel) : null;
+          // A preview link's review page (D975): each component named by its builder id, for a client's comment to point at.
+          const pin = preview && place.pins ? block.id : undefined;
           return (
             <VisiblePart key={block.id} show={block.visibility?.show} place={place} preview={preview}>
-            <div id={b.id} className={b.className || undefined} style={{ ...b.style, ...fx.style }} {...fx.attrs} {...(mark && { "data-kz-edit": mark, "data-kz-block": block.id })}>
+            <div id={b.id} className={b.className || undefined} style={{ ...b.style, ...fx.style }} {...fx.attrs} {...(mark && { "data-kz-edit": mark, "data-kz-block": block.id })} data-kz-pin={pin}>
               <FontLinks families={blockFonts(block)} />
               {own !== undefined ? (
                 own
@@ -467,7 +469,7 @@ function RowMarkup({
       style={{ ...(meets && { marginTop: `calc(${ROW_GAP} * -1)` }), ...roll.outer.style }}
       {...roll.outer.attrs}
     >
-      <div id={box.id} className={box.className} style={{ ...box.style, ...rowFx.style }} {...rowFx.attrs} {...roll.box} data-row="">
+      <div id={box.id} className={box.className} style={{ ...box.style, ...rowFx.style }} {...rowFx.attrs} {...roll.box} data-row="" data-kz-pin={preview && place.pins ? row.id : undefined}>
         <FontLinks families={partFonts(row)} />
         {/* Its picture, video or gradient in a box of no layout of its own, so a header's stage can set it aside (D533, globals.css). */}
         <div data-row-bg="" className="contents">

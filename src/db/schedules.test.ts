@@ -7,7 +7,8 @@ import { createTestDatabase } from "./testing";
 /**
  * Changes by the clock and links to share (wave 7 unit F, D340) as the database holds them: a schedule's way back is settled once and only
  * after its publish; a theme's plan names its own store's install; a preview link opens one of its own store's pages or themes, keeps its
- * token's hash and expiry as made (30 days at most) and is revoked once; a version of the look is never changed.
+ * token's hash and expiry as made (30 days at most) and is revoked once; a version of the look is never changed. A page's comments (D975) belong
+ * to its store and, a client's, to a link of the same page, and only their resolving changes.
  */
 
 let db: PGlite;
@@ -144,6 +145,67 @@ describe("a preview link", () => {
     await insert(store, gone, null, "1".repeat(64));
     await db.query("delete from commerce.pages where id = $1", [gone]);
     expect(await scalar<number>("select count(*)::int from commerce.preview_links where token_hash = $1", ["1".repeat(64)])).toBe(0);
+  });
+});
+
+describe("a page's comments (D975)", () => {
+  const comment = (storeId: string | null, pageId: string, over: { author?: string | null; guest?: string | null; link?: string | null; body?: string; block?: string | null } = {}) =>
+    db.query<{ id: string }>(
+      "insert into commerce.page_comments (store_id, page_id, block_id, body, author_id, guest_name, link_id) values ($1, $2, $3, $4, $5, $6, $7) returning id",
+      [storeId, pageId, over.block ?? null, over.body ?? "Bigger picture, please.", over.author === undefined ? account : over.author, over.guest ?? null, over.link ?? null],
+    );
+  const linkTo = async (pageId: string, hash: string) =>
+    scalar<string>(
+      "insert into commerce.preview_links (store_id, page_id, token_hash, expires_at, created_by) values ($1, $2, $3, now() + interval '7 days', $4) returning id",
+      [store, pageId, hash, account],
+    );
+
+  it("belongs to its page's store, and Kaizena Flow's own pages to none", async () => {
+    await expect(comment(other, page)).rejects.toThrow(/page_comments\.page/);
+    await expect(comment(null, page)).rejects.toThrow(/page_comments\.page/);
+    const own = await scalar<string>("insert into commerce.pages (store_id, type, slug, draft) values (null, 'page', 'd975-own', '{}'::jsonb) returning id");
+    await comment(null, own, { block: "row-1" });
+    await expect(comment(store, own)).rejects.toThrow(/page_comments\.page/);
+  });
+
+  it("is a team member's, or a named client's through a link to the same page", async () => {
+    const link = await linkTo(page, "7".repeat(64));
+    await comment(store, page, { author: null, guest: "Ola", link });
+    await expect(comment(store, page, { author: null, guest: "Ola" })).rejects.toThrow(/page_comments\.who/);
+    await expect(comment(store, page, { author: null, link })).rejects.toThrow(/page_comments\.who/);
+    await expect(comment(store, page, { author: null })).rejects.toThrow(/page_comments\.who/);
+    await expect(comment(store, page, { guest: "Ola", link })).rejects.toThrow(/page_comments.who/);
+    const elsewhere = await scalar<string>("insert into commerce.pages (store_id, type, slug, draft) values ($1, 'page', 'd975-other', '{}'::jsonb) returning id", [store]);
+    await expect(comment(store, elsewhere, { author: null, guest: "Ola", link })).rejects.toThrow(/page_comments\.link/);
+  });
+
+  it("holds its words and a part's id within bounds", async () => {
+    await expect(comment(store, page, { body: "   " })).rejects.toThrow(/page_comments_body/);
+    await expect(comment(store, page, { body: "x".repeat(2001) })).rejects.toThrow(/page_comments_body/);
+    await expect(comment(store, page, { block: "not an id!" })).rejects.toThrow(/page_comments_block/);
+    await expect(comment(store, page, { author: null, guest: "x".repeat(81), link: await linkTo(page, "8".repeat(64)) })).rejects.toThrow(/page_comments_guest/);
+  });
+
+  it("changes only by being resolved and reopened, and keeps its words when its writer or link goes", async () => {
+    const link = await linkTo(page, "9".repeat(64));
+    const { rows } = await comment(store, page, { author: null, guest: "Kari", link, block: "b1" });
+    const id = rows[0].id;
+    await rejects("update commerce.page_comments set body = 'Changed' where id = $1", [id], /page_comments\.fixed/);
+    await rejects("update commerce.page_comments set block_id = 'b2' where id = $1", [id], /page_comments\.fixed/);
+    await rejects("update commerce.page_comments set author_id = $2, guest_name = null, link_id = null where id = $1", [id, account], /page_comments\.fixed/);
+    await rejects("update commerce.page_comments set resolved_by = $2 where id = $1", [id, account], /page_comments_resolved/);
+    await db.query("update commerce.page_comments set resolved_at = now(), resolved_by = $2 where id = $1", [id, account]);
+    await db.query("update commerce.page_comments set resolved_at = null, resolved_by = null where id = $1", [id]);
+    await db.query("delete from commerce.preview_links where id = $1", [link]);
+    expect(await scalar<string | null>("select link_id from commerce.page_comments where id = $1", [id])).toBeNull();
+    expect(await scalar<string>("select body from commerce.page_comments where id = $1", [id])).toBe("Bigger picture, please.");
+  });
+
+  it("goes with its page", async () => {
+    const gone = await scalar<string>("insert into commerce.pages (store_id, type, slug, draft) values ($1, 'page', 'd975-gone', '{}'::jsonb) returning id", [store]);
+    await comment(store, gone);
+    await db.query("delete from commerce.pages where id = $1", [gone]);
+    expect(await scalar<number>("select count(*)::int from commerce.page_comments where page_id = $1", [gone])).toBe(0);
   });
 });
 

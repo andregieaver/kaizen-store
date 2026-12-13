@@ -254,6 +254,9 @@ export const PERSONAL_DATA_REASONS_NB: Readonly<Record<string, string>> = {
     "Dokumentasjonen på at en forespørsel ble besvart i tide: adressen fjernes 30 dager etter at forespørselen ble besvart, raden (bare tall og datoer) etter 24 måneder.",
   idempotency_keys: "En ubrukt tabell; den har en forespørselsnøkkel og et svar, men ingenting skrives til den.",
 
+  page_comments:
+    "En kommentar på et utkast av en side (D975): en kundes, skrevet gjennom en forhåndsvisningslenke butikken ga dem, med navnet de skrev og ordene deres, som bare butikkens team ser; eller et teammedlems, under kontoen sin. Finnes ikke ut fra en person (ingen adresse spørres om); teamet sletter en kommentar når noen ber om det, og kommentarene følger siden sin.",
+
   // Eierens eget regnskap
   work_clients:
     "Inntekter er eierens eget regnskap (D122), som oppbevares etter bokføringsplikten og gjelder en annen registrert; forhåndsvisningen varsler når personen er en klient i Inntekter.",

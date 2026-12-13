@@ -35,6 +35,7 @@ export function PageDrawing({
   publishedAt,
   asked,
   themed = false,
+  pins = false,
 }: {
   store: Store;
   type: PageType;
@@ -46,9 +47,11 @@ export function PageDrawing({
   /** A product layout's preview (D79): `product`, the handle of the product it is shown with. */
   asked?: string | string[] | undefined;
   themed?: boolean;
+  /** A preview link's review page (D975): rows and components marked for a client's comments. */
+  pins?: boolean;
 }) {
   const market = store.markets[0];
-  const place = { pageId: id, owner: store.id, market: market?.code };
+  const place = { pageId: id, owner: store.id, market: market?.code, ...(pins && { pins }) };
   const drawing = (
     // Whatever it draws stays inside the preview, even `position: fixed`.
     <div data-site-css="" className="flex flex-col gap-6 [contain:paint]">

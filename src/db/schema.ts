@@ -10404,6 +10404,45 @@ export const previewLinks = commerce.table(
 );
 
 /**
+ * Comments on a page (D975): the team's, left in the page builder by a signed-in account (`author_id`), and a client's, left through a
+ * page's preview link with the name they typed (`guest_name`, `link_id`). A comment may point at one part of the page (`block_id`, the
+ * builder's id of a row, column or component) and is resolved and reopened by the team; its words never change. Written only by
+ * `src/server/page-comments.ts`; a trigger holds the page's store, the link's page and what may change. Never copied with a store; goes
+ * with its page.
+ */
+export const pageComments = commerce.table(
+  "page_comments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Null for Kaizena Flow's own pages, as on `pages`. */
+    storeId: uuid("store_id").references(() => stores.id),
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    blockId: text("block_id"),
+    body: text("body").notNull(),
+    authorId: uuid("author_id").references(() => accounts.id, { onDelete: "set null" }),
+    guestName: text("guest_name"),
+    linkId: uuid("link_id").references(() => previewLinks.id, { onDelete: "set null" }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: uuid("resolved_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("page_comments_page_idx").on(t.pageId, t.createdAt),
+    index("page_comments_store_idx").on(t.storeId),
+    index("page_comments_author_idx").on(t.authorId),
+    index("page_comments_link_idx").on(t.linkId),
+    index("page_comments_resolved_by_idx").on(t.resolvedBy),
+    check("page_comments_body", sql`length(btrim(${t.body})) between 1 and 2000`),
+    check("page_comments_block", sql`${t.blockId} is null or ${t.blockId} ~ '^[A-Za-z0-9_-]{1,64}$'`),
+    check("page_comments_guest", sql`${t.guestName} is null or length(btrim(${t.guestName})) between 1 and 80`),
+    check("page_comments_who", sql`${t.guestName} is null or ${t.authorId} is null`),
+    check("page_comments_resolved", sql`${t.resolvedAt} is not null or ${t.resolvedBy} is null`),
+  ],
+).enableRLS();
+
+/**
  * The live look as each save left it (D340, `docs/wave-7-storefront.md` F): the whole `stores.theme` after a save in Design settings
  * (`design`), the page builder's Theme tab (`theme_tab`) or its saved colours (`colours`). Written only by `keepLookVersion()` in the save's
  * own transaction, never changed, the newest 50 per store; taken back into the theme editor as unsaved changes.

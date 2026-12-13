@@ -93,6 +93,7 @@ export async function platformPageContext(type: PageType = "page", author = ""):
     // *Edit in Canva* on picture fields (D898 C2), through Kaizena Flow's library's Canva route.
     canva: await canvaForField("/admin/platform/media/canva", null, "website:write"),
     aiChange: (type === "page" || type === "article") && (await canChangePages(null)) ? { endpoint: "/admin/platform/pages/change" } : null,
+    comments: { store: null },
     startVideo: uploadsEnabled() ? startPlatformVideoUploadAction : null,
     // Kaizena Flow's own forms (D705), for a form component.
     forms: await builderForms(null, "en", "/admin/platform/forms"),

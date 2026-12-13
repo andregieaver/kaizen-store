@@ -257,6 +257,7 @@ export const PERSONAL_DATA: PersonalEntry[] = [
   entry("idempotency_keys", "none", none, [], null, "none", "An unused table; it holds a request key and a response, nothing is written to it."),
 
   // The owner's own bookkeeping -----------------------------------------------------------------------------------------------------
+  entry("page_comments", "business", via("none"), ["guest_name", "body"], null, "none", "A comment on a page's draft (D975): a client's, left through a preview link the store gave them, with the name they typed and their words, seen only by the store's team; or a team member's, under their account. Not found from a person (no address is asked); the team deletes a comment when asked, and comments go with their page."),
   entry("work_clients", "business", via("none"), ["name", "legal_name", "contact_name", "billing_email", "billing_address", "phone", "notes"], null, "none", "Income is the owner's own accounting (D122), kept under the bookkeeping duty and a separate subject; the preview warns when the person is a Work client."),
   entry("work_assignments", "business", via("none"), ["name"], null, "none", "The owner's own accounting (D122); " + OWN),
   entry("work_credit_notes", "business", via("none"), ["lines"], null, "none", "The owner's own accounting (D122); " + OWN),

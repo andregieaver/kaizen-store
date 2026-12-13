@@ -493,6 +493,7 @@ export const COPY_RULES: Record<string, CopyRule> = {
   // Changes by the clock and links to share (wave 7 unit F, D340).
   theme_schedules: never("A plan switches the original's theme in the name of who set it: a copy's look is not scheduled."),
   theme_submissions: never("A look shared as a theme (D344) is its author's, sent from the original: a copy shares nothing until someone sends its look."),
+  page_comments: never("Comments on the original's pages are a conversation between its team and its clients: a copy starts with none."),
   preview_links: never("A link opens the original's draft or theme to whoever it was given: a copy shares nothing until its owner makes links."),
   look_versions: never("The original's earlier looks are its own history: a copy starts with its look as it is now."),
   text_styles: settings("The site's text styles (D393), by slug, so the copy's words that wear one look as they did (`copy_text_styles()`)."),

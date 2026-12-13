@@ -89,8 +89,8 @@ export async function listPreviewLinks(storeId: string, target: PreviewTarget): 
   return rows.map((r) => ({ id: r.id, createdAt: r.created_at, expiresAt: r.expires_at, by: r.by, live: r.live, revokedAt: r.revoked_at }));
 }
 
-/** What a good token opens: its store, and the page (with its kind) or the installed theme. */
-export type PreviewOpen = { storeId: string; storeSlug: string; expiresAt: string } & (
+/** What a good token opens: its store, and the page (with its kind) or the installed theme; `linkId` the link's own id (D975's comments). */
+export type PreviewOpen = { linkId: string; storeId: string; storeSlug: string; expiresAt: string } & (
   | { kind: "page"; pageId: string; type: "page" | "article" }
   | { kind: "theme"; installId: string }
 );
@@ -102,9 +102,9 @@ export type PreviewOpen = { storeId: string; storeSlug: string; expiresAt: strin
 export async function previewLinkOf(token: unknown): Promise<PreviewOpen | null> {
   if (!isPreviewToken(token)) return null;
   const row = await typedRow(
-    z.object({ store_id: col.uuid, slug: col.text, page_id: col.uuid.nullable(), install_id: col.uuid.nullable(), type: col.textOrNull, expires_at: col.timestamp }),
+    z.object({ id: col.uuid, store_id: col.uuid, slug: col.text, page_id: col.uuid.nullable(), install_id: col.uuid.nullable(), type: col.textOrNull, expires_at: col.timestamp }),
     sql`
-      select l.store_id, s.slug, l.page_id, l.install_id, p.type, l.expires_at
+      select l.id, l.store_id, s.slug, l.page_id, l.install_id, p.type, l.expires_at
       from commerce.preview_links l
       join commerce.stores s on s.id = l.store_id
       left join commerce.pages p on p.id = l.page_id and p.store_id = l.store_id
@@ -113,8 +113,8 @@ export async function previewLinkOf(token: unknown): Promise<PreviewOpen | null>
   );
   if (!row) return null;
   if (row.page_id && (row.type === "page" || row.type === "article")) {
-    return { storeId: row.store_id, storeSlug: row.slug, expiresAt: row.expires_at, kind: "page", pageId: row.page_id, type: row.type };
+    return { linkId: row.id, storeId: row.store_id, storeSlug: row.slug, expiresAt: row.expires_at, kind: "page", pageId: row.page_id, type: row.type };
   }
-  if (row.install_id) return { storeId: row.store_id, storeSlug: row.slug, expiresAt: row.expires_at, kind: "theme", installId: row.install_id };
+  if (row.install_id) return { linkId: row.id, storeId: row.store_id, storeSlug: row.slug, expiresAt: row.expires_at, kind: "theme", installId: row.install_id };
   return null;
 }

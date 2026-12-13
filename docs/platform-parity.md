@@ -58,6 +58,7 @@ Nothing left: the platform home shows this month's revenue and sales, what needs
 |---|---|---|
 | Pages, blog (one), content types, media, menus, headers, footers, fonts, design | Website | Website (a twin: `platform_theme_installs`, `platform_page_roles`) |
 | Templates, themes | Website, Design | Themes, Templates |
+| Comments on a page (D975): the team's in the page builder, a client's through the page's preview link | Website → the page builder, *Share* | Kaizena Flow's page builder: the team's; a client's on its store's pages (D484), as its own pages (no store) have no preview links yet |
 | Canva in the media library: *Edit in Canva*, *Import from Canva* (D898; a person's own Canva, used in every library they work in) | Website → Media, Integrations → Canva | Website → Media, Account → Connected apps |
 | *Edit in Canva* on picture fields (D898 C2): the page builder's, and a product's photos (Kaizena Flow sells plans: no product editor) | The page builder, Products → a product | Kaizena Flow's page builder |
 | *Send to my store* from Figma (D898 F1, F2): a frame as a draft page, its pictures in the library | Account → Connect Figma, then the page builder | Kaizena Flow's site is its house store's: its owner connects the plugin to that store |

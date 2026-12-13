@@ -1,6 +1,6 @@
 {
-  "id": "76b0223e-5dfe-4227-b668-815e27e64a9b",
-  "prevId": "8eb26539-014a-49f9-98ab-ca0dc9e28c4f",
+  "id": "ee297980-b8f3-436f-8cfa-4db722610bee",
+  "prevId": "3cc2c336-b8bc-4114-a241-a9b33aff00ff",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -61760,6 +61760,261 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "commerce.page_comments": {
+      "name": "page_comments",
+      "schema": "commerce",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "block_id": {
+          "name": "block_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "guest_name": {
+          "name": "guest_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link_id": {
+          "name": "link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_by": {
+          "name": "resolved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "page_comments_page_idx": {
+          "name": "page_comments_page_idx",
+          "columns": [
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "page_comments_store_idx": {
+          "name": "page_comments_store_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "page_comments_author_idx": {
+          "name": "page_comments_author_idx",
+          "columns": [
+            {
+              "expression": "author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "page_comments_link_idx": {
+          "name": "page_comments_link_idx",
+          "columns": [
+            {
+              "expression": "link_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "page_comments_resolved_by_idx": {
+          "name": "page_comments_resolved_by_idx",
+          "columns": [
+            {
+              "expression": "resolved_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "page_comments_store_id_stores_id_fk": {
+          "name": "page_comments_store_id_stores_id_fk",
+          "tableFrom": "page_comments",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "page_comments_page_id_pages_id_fk": {
+          "name": "page_comments_page_id_pages_id_fk",
+          "tableFrom": "page_comments",
+          "columnsFrom": [
+            "page_id"
+          ],
+          "tableTo": "pages",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "page_comments_author_id_accounts_id_fk": {
+          "name": "page_comments_author_id_accounts_id_fk",
+          "tableFrom": "page_comments",
+          "columnsFrom": [
+            "author_id"
+          ],
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "page_comments_link_id_preview_links_id_fk": {
+          "name": "page_comments_link_id_preview_links_id_fk",
+          "tableFrom": "page_comments",
+          "columnsFrom": [
+            "link_id"
+          ],
+          "tableTo": "preview_links",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "page_comments_resolved_by_accounts_id_fk": {
+          "name": "page_comments_resolved_by_accounts_id_fk",
+          "tableFrom": "page_comments",
+          "columnsFrom": [
+            "resolved_by"
+          ],
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "page_comments_body": {
+          "name": "page_comments_body",
+          "value": "length(btrim(\"commerce\".\"page_comments\".\"body\")) between 1 and 2000"
+        },
+        "page_comments_block": {
+          "name": "page_comments_block",
+          "value": "\"commerce\".\"page_comments\".\"block_id\" is null or \"commerce\".\"page_comments\".\"block_id\" ~ '^[A-Za-z0-9_-]{1,64}$'"
+        },
+        "page_comments_guest": {
+          "name": "page_comments_guest",
+          "value": "\"commerce\".\"page_comments\".\"guest_name\" is null or length(btrim(\"commerce\".\"page_comments\".\"guest_name\")) between 1 and 80"
+        },
+        "page_comments_who": {
+          "name": "page_comments_who",
+          "value": "\"commerce\".\"page_comments\".\"guest_name\" is null or \"commerce\".\"page_comments\".\"author_id\" is null"
+        },
+        "page_comments_resolved": {
+          "name": "page_comments_resolved",
+          "value": "\"commerce\".\"page_comments\".\"resolved_at\" is not null or \"commerce\".\"page_comments\".\"resolved_by\" is null"
+        }
+      },
+      "isRLSEnabled": true
     },
     "commerce.page_heat_days": {
       "name": "page_heat_days",

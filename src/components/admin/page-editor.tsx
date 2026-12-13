@@ -101,6 +101,7 @@ import { ScheduleButton } from "./schedule-dialog";
 import { DraftOffer, useLeaveGuard } from "./leave-guard";
 import { useBrowserDraft } from "./use-browser-draft";
 import { ShareButton } from "./share-links";
+import { CommentsButton } from "./page-comments";
 import { TextStylesProvider, useTextStylesState } from "./text-styles";
 import { regionName } from "@/lib/markets";
 
@@ -227,7 +228,8 @@ export function PageEditor({
   // Round 27 (D700): the page's settings as rows on a phone.
   const pw = w.phone;
   const prow = { change: pw.change, done: pw.done, flat: true } as const;
-  const dateLocale = ADMIN_LANG_FACTS[useAdminLang()].locale;
+  const adminLang = useAdminLang();
+  const dateLocale = ADMIN_LANG_FACTS[adminLang].locale;
   const [terms, setTerms] = useState(initialTerms);
   // The address a title makes, kept under the page's parent; the platform's reserved addresses are only for the top level.
   const slugFromTitle = (title: string, current = "") =>
@@ -1273,6 +1275,7 @@ export function PageEditor({
                 <ScheduleButton pageId={saved.id} noun={context.type} schedule={context.schedule} dirty={dirty} saveDraft={() => save(false)} />
               )}
               {context.share && saved && (context.type === "page" || context.type === "article") && <ShareButton id={saved.id} noun={context.type} actions={context.share} timeZone={context.timeZone} />}
+              {context.comments && saved && <CommentsButton source={{ kind: "team", store: context.comments.store, page: saved.id }} words={w.comments} zone={context.timeZone} lang={adminLang} />}
             </>
           ) : context.draftOnly ? (
             // A design profile's workspace (D177): every save is the profile's draft, published with the profile from its own page.
@@ -1312,6 +1315,12 @@ export function PageEditor({
               {context.share && saved && (context.type === "page" || context.type === "article") && (
                 <span className={`contents ${more}`}>
                   <ShareButton id={saved.id} noun={context.type} actions={context.share} timeZone={context.timeZone} />
+                </span>
+              )}
+              {/* The team's comments, and a client's through a preview link (D975): once the page has been saved. */}
+              {context.comments && saved && (
+                <span className={`contents ${more}`}>
+                  <CommentsButton source={{ kind: "team", store: context.comments.store, page: saved.id }} words={w.comments} zone={context.timeZone} lang={adminLang} />
                 </span>
               )}
             </>

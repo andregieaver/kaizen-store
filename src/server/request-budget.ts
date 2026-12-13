@@ -116,6 +116,9 @@ export const BUDGETS = {
   plugin_sign_in: { window: "hour", visitor: 30, store: 3000 },
   // The app asking whether its sign-in was approved, every two seconds while the owner looks: a minute's worth from one address and more.
   plugin_poll: { window: "minute", visitor: 60, store: 6000 },
+  // A client's comments through a page's preview link (D975): each is a stored row the team reads, so a person's steady review from one
+  // address and a ceiling for the store, beside the cap of comments per link (`REVIEW_COMMENTS_PER_LINK`).
+  review_comment: { window: "hour", visitor: 60, store: 600 },
 } as const satisfies Record<string, { window: BudgetWindow; visitor: number; store: number }>;
 
 export type BudgetEndpoint = keyof typeof BUDGETS;

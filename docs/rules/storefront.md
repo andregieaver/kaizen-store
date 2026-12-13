@@ -442,6 +442,24 @@ the path, component or table you change, or list the rules with a search for lin
   only into the theme editor as unsaved changes (`LookVersionsDialog`, the editor's `load()`). The words are the `schedules` catalogue; the
   AI manager has `list_scheduled_changes` and the gated `schedule_site_change`. All three tables are `never` in `COPY_RULES`.
 
+## Comments on pages (D975, `src/server/page-comments.ts`, `/api/page-comments`)
+
+- **Comments (D975)**: `commerce.page_comments`, written only by `src/server/page-comments.ts`: a page's (a store's, or Kaizena Flow's own
+  with no store) comment by a team member (`author_id`) or by a client through the page's preview link (`guest_name`, `link_id`), on the
+  whole page or one part (`block_id`, the builder's id). Its trigger holds the page's store and a client's link to the same page; only
+  `resolved_at` and `resolved_by` change, and a gone account or link is cleared. It goes with its page and is never copied with a store.
+- The team reaches them through `/api/page-comments` (GET, POST, PATCH to resolve or reopen, DELETE), checked on every call by
+  `commentAccess()`: a member who may see the kind of page reads, comments and deletes their own; one who may change it resolves, reopens
+  and deletes any; Kaizena Flow's own pages are the platform team's `website` area. Open comments are capped at 500 a page.
+- A client reaches them through `/api/page-comments/review`, POST only (`op: "list"` or `"add"`) with the token in the body, through
+  `previewLinkOf()`; they see only their link's comments. Budget `review_comment` and 200 comments a link; a name and words are cleaned
+  by `cleanCommentText()` (`src/lib/page-comments.ts`). Only page links take comments, never a theme's.
+- The builder's bar shows *Comments* where the context has `comments` (a store's pages and Kaizena Flow's; `null` in a sandbox); the
+  review page shows it in its banner, with its words from `BUILDER_WORDS[lang].comments`. Its card loads on the first press
+  (`page-comments-panel.tsx`): *Point at a part* takes the next press on `[data-builder-id]` (the canvas) or `[data-kz-pin]` (the review
+  page's drawing, `PageDrawing pins`, `GridPlace.pins`, only there); pins follow the parts with open comments while it is open.
+  Tests: `src/db/schedules.test.ts`, `src/server/page-comments.int.test.ts`, `e2e/signed-in/schedules-and-sharing.spec.ts`.
+
 ## Sorting and filtering listings (D78, `src/lib/listing-filters.ts`, `src/server/listing.ts`, `FilterDialog`, `ProductListing`)
 
 - Sorting and filtering listings (D78, `src/lib/listing-filters.ts`,

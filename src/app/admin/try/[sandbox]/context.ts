@@ -125,6 +125,7 @@ export async function sandboxPageContext(sandbox: Sandbox, type: SandboxKind): P
     pictures: pictures ? { endpoint: `${sandboxHome(id)}/ai/make` } : null,
     pictureEdit: pictureEdit ? { endpoint: `${sandboxHome(id)}/ai/edit` } : null,
     aiChange: aiChange ? { endpoint: `${sandboxHome(id)}/ai/change` } : null,
+    comments: null,
     signupCodes: [],
     startVideo: null,
     gridStores: [],

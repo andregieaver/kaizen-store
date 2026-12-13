@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { builderNb } from "../../src/lib/admin-messages/builder.nb";
 import { templateSettings } from "../../src/lib/theme";
 import { testDb } from "../db";
 import { E2E_STORE, OWNER } from "./accounts";
@@ -7,7 +8,8 @@ import { E2E_STORE, OWNER } from "./accounts";
 /**
  * Changes by the clock and links to share (wave 7 unit F, D340), as the store's owner uses them: a page's draft shared through the builder's
  * *Share*, opened by someone signed out (noindex, no Referer, the draft and not the live page), then revoked so the link opens nothing; a
- * page scheduled with a way back, shown in the pages list; and an earlier look taken back into Design settings as unsaved changes.
+ * page scheduled with a way back, shown in the pages list; and an earlier look taken back into Design settings as unsaved changes. Comments
+ * (D975): the team's on a part in the builder, a client's through the link signed out, each seeing their own, and the team resolving.
  * Everything here is made for this run and taken away after it.
  */
 test.use({ storageState: OWNER.state });
@@ -96,6 +98,61 @@ test("a page's draft is shared, opened signed out, and the link revoked", async 
   } finally {
     await visitor.close();
   }
+});
+
+test("the team and a client comment on a part, and the team resolves it (D975)", async ({ page, browser }) => {
+  await page.goto(`/admin/${E2E_STORE}/pages/${pageId}`);
+  // The team's note, on the heading pointed at on the canvas.
+  await page.locator("[data-comments-button]").click();
+  const panel = page.getByRole("dialog", { name: "Comments" });
+  await expect(panel.getByText("No comments yet.")).toBeVisible();
+  await panel.getByRole("button", { name: "Point at a part" }).click();
+  await page.locator('[data-builder-id="head-s"]').click();
+  await expect(panel.locator("[data-comment-target]")).toContainText("On:");
+  await panel.getByLabel("What should change?").fill(`Team note ${RUN}`);
+  await panel.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(panel.locator("[data-comment]")).toContainText(`Team note ${RUN}`);
+  await expect(page.locator('[data-comment-pin="head-s"]')).toHaveText("1");
+
+  await page.locator("[data-share-button]").click();
+  const share = page.getByRole("dialog", { name: "Share a preview" });
+  await share.locator("[data-make-link]").click();
+  const link = await share.locator("[data-made-link]").inputValue();
+
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  try {
+    const shared = await visitor.newPage();
+    await shared.goto(link);
+    await shared.locator("[data-comments-button]").click();
+    // The review page speaks the store's language (Norwegian here), as its banner does.
+    const nb = builderNb.comments;
+    const theirs = shared.getByRole("dialog", { name: nb.label });
+    // A client sees only what came through their link, never the team's notes.
+    await expect(theirs.getByText(nb.none)).toBeVisible();
+    await theirs.getByLabel(nb.yourName).fill("Kari");
+    await theirs.getByRole("button", { name: nb.pick }).click();
+    await shared.locator('[data-kz-pin="head-s"]').click();
+    await expect(theirs.locator("[data-comment-target]")).toContainText(`Coming soon ${RUN}`);
+    await theirs.getByLabel(nb.placeholder).fill(`Client note ${RUN}`);
+    await theirs.getByRole("button", { name: nb.send, exact: true }).click();
+    await expect(theirs.locator("[data-comment]")).toHaveCount(1);
+    await expect(theirs.locator("[data-comment]")).toContainText(`Client note ${RUN}`);
+    expect(await visitor.cookies()).toEqual([]);
+  } finally {
+    await visitor.close();
+  }
+
+  // Back in the builder: two open, the client's marked, and resolving it leaves one.
+  await page.reload();
+  await expect(page.locator("[data-comments-button]")).toHaveText("Comments (2)");
+  await page.locator("[data-comments-button]").click();
+  const again = page.getByRole("dialog", { name: "Comments" });
+  const client = again.locator("[data-comment]", { hasText: `Client note ${RUN}` });
+  await expect(client).toContainText("Kari");
+  await expect(client).toContainText("Client");
+  await client.getByRole("button", { name: "Resolve" }).click();
+  await expect(page.locator("[data-comments-button]")).toHaveText("Comments (1)");
+  await expect(again.getByText("1 resolved")).toBeVisible();
 });
 
 test("a page is scheduled with a way back, and the pages list says when", async ({ page }) => {

@@ -181,6 +181,7 @@ export async function storePageContext(
     // *Edit in Canva* on picture fields (D898 C2), through the library's Canva route, for a member who may change the website.
     canva: await canvaForField(`/admin/${store.slug}/media/canva`, store.slug, "website:write"),
     aiChange: (type === "page" || type === "article") && (await canChangePages(store.id)) ? { endpoint: `/admin/${store.slug}/pages/change` } : null,
+    comments: { store: store.slug },
     // A newsletter form's welcome code is one of the store's discounts with single-use codes (D304 J3).
     signupCodes: await signupCodeChoices(store.id),
     // A button can claim one of the store's shared codes (D932) while its shop is on: the codes and their words come when the field opens.

@@ -4,9 +4,11 @@ import { Suspense } from "react";
 
 import { PageDrawing } from "@/app/admin/(gated)/[store]/pages/drawing";
 import { InstallPreviewView } from "@/components/admin/install-preview-view";
+import { CommentsButton } from "@/components/admin/page-comments";
 import { fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { pageInput } from "@/lib/page-content";
+import { BUILDER_WORDS } from "@/lib/admin-words/builder";
 import { DESIGN_WORDS } from "@/lib/admin-words/design";
 import { SCHEDULES_WORDS } from "@/lib/admin-words/schedules";
 import { getPageForEdit } from "@/server/pages";
@@ -76,11 +78,21 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/admin/account/s
   if (!page || !content?.success) notFound();
   return (
     <div data-shared-preview="page" className="min-h-screen">
-      <p role="status" className="sticky top-0 z-50 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 bg-foreground px-4 py-2 text-xs text-background">
-        <span className="font-medium">{fillWords(w.banner, { store: store.name })}</span>
-        <span>{until}</span>
-      </p>
-      <PageDrawing themed store={store} type={link.type} id={page.id} content={content.data} publishedAt={null} />
+      <div className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-foreground px-4 py-2 text-background">
+        <p role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs">
+          <span className="font-medium">{fillWords(w.banner, { store: store.name })}</span>
+          <span>{until}</span>
+        </p>
+        {/* The client's comments on the draft (D975), seen by the store's team in the page builder. */}
+        <CommentsButton
+          source={{ kind: "client", token, store: store.name }}
+          words={BUILDER_WORDS[lang].comments}
+          zone={store.timeZone}
+          lang={lang}
+          className="min-h-9 rounded-pill bg-background px-4 text-sm font-medium text-foreground"
+        />
+      </div>
+      <PageDrawing themed pins store={store} type={link.type} id={page.id} content={content.data} publishedAt={null} />
     </div>
   );
 }

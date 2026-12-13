@@ -309,6 +309,7 @@ export const PURPOSE_OF: Readonly<Record<string, PurposeKey>> = {
   privacy_requests: "privacy_rights",
   idempotency_keys: "security",
   work_clients: "business_customers",
+  page_comments: "business_customers",
   work_assignments: "business_customers",
   work_credit_notes: "bookkeeping",
   work_events: "business_customers",

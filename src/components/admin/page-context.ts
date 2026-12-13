@@ -162,6 +162,11 @@ export type PageOwnerContext = {
    * page or an article; absent or null elsewhere. The answer is the page changed, unsaved, which the editor holds as one change.
    */
   aiChange?: { endpoint: string } | null;
+  /**
+   * Comments on the page (D975, `/api/page-comments`): the store's slug, or null for Kaizena Flow's own pages; absent where the team does
+   * not comment (a sandbox, a theme's workspace).
+   */
+  comments?: { store: string | null } | null;
   /** The store's discounts with single-use codes, for a newsletter form's welcome code (D304 J3); absent on Kaizena Flow's own pages. */
   signupCodes?: { id: string; code: string }[];
   /**
