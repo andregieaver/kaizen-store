@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ContentGridView } from "@/components/content-grid";
-import { MoveTargets, PartStyles } from "@/components/part-styles";
+import { PartStyles } from "@/components/part-styles";
 import { PolicyLink } from "@/components/policy-link";
 import { PageEditLink } from "@/components/page-edit-link";
 import { StorePageArticle } from "@/components/store-page-article";
@@ -239,8 +239,7 @@ export async function StoreBlogTerm({ kind, params, handle = null }: { kind: Ter
       <Link href={pathIn(store, market.slug, blogPath(blog))} className="w-fit text-sm underline">
         {name}
       </Link>
-      <MoveTargets />
-      <h1 className="kzh text-3xl font-heading tracking-tight">{term.name}</h1>
+      <h1 className="text-3xl font-heading tracking-tight">{term.name}</h1>
       <CategoryLinks label={term.name} terms={subcategories} href={(slug) => pathIn(store, market.slug, `${blogPath(blog)}/category/${slug}`)} />
       <PartStyles blocks={[grid]} owner={store.id} />
       <ContentGridView block={{ ...grid, emptyText: m.noArticles }} data={data} />

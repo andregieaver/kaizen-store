@@ -83,7 +83,6 @@ import { QuoteRequest } from "@/components/lazy/product-pickers";
 import { questionForm, questionKindOf, quoteFieldsOf } from "@/lib/product-question";
 import { quoteFor } from "@/lib/quotes";
 import { quotePrefill, quotesOfferedHere } from "@/server/quote-requests";
-import { MoveTargets } from "./part-styles";
 
 /**
  * The parts of a product's page (D79), each drawn where a product layout
@@ -155,41 +154,36 @@ export function ProductPartView({ block, ctx }: { block: ProductBlock; ctx: Prod
     case "gallery": {
       const images = galleryImages(product);
       return (
-        <>
-          {/* The frame a card's picture moves into (D973, `kzg` in the gallery): its sheet, with the title's. */}
-          <MoveTargets />
-          <ProductGallery
-            images={images}
-            productId={product.id}
-            title={product.title}
-            thumbnails={block.thumbnails !== false}
-            labels={{
-              label: m.galleryLabel,
-              previous: m.galleryPrevious,
-              next: m.galleryNext,
-              show: images.map((image, i) =>
-                image.kind === "video" ? m.productMedia.showVideo(i + 1) : image.kind === "model" ? m.productMedia.showModel(i + 1) : m.galleryShow(i + 1),
-              ),
-              slide: images.map((_, i) => m.gallerySlide(i + 1, images.length)),
-              media: {
-                video: m.productMedia.video,
-                model: m.productMedia.model,
-                view3d: m.productMedia.view3d,
-                loading3d: m.productMedia.loading3d,
-                controls3d: m.productMedia.controls3d,
-                play: m.productMedia.play,
-                playsFrom: { youtube: m.productMedia.playsFrom("YouTube"), vimeo: m.productMedia.playsFrom("Vimeo") },
-              },
-            }}
-          />
-        </>
+        <ProductGallery
+          images={images}
+          productId={product.id}
+          title={product.title}
+          thumbnails={block.thumbnails !== false}
+          labels={{
+            label: m.galleryLabel,
+            previous: m.galleryPrevious,
+            next: m.galleryNext,
+            show: images.map((image, i) =>
+              image.kind === "video" ? m.productMedia.showVideo(i + 1) : image.kind === "model" ? m.productMedia.showModel(i + 1) : m.galleryShow(i + 1),
+            ),
+            slide: images.map((_, i) => m.gallerySlide(i + 1, images.length)),
+            media: {
+              video: m.productMedia.video,
+              model: m.productMedia.model,
+              view3d: m.productMedia.view3d,
+              loading3d: m.productMedia.loading3d,
+              controls3d: m.productMedia.controls3d,
+              play: m.productMedia.play,
+              playsFrom: { youtube: m.productMedia.playsFrom("YouTube"), vimeo: m.productMedia.playsFrom("Vimeo") },
+            },
+          }}
+        />
       );
     }
     case "title":
       return (
         <div className="flex items-start justify-between gap-4">
-          <MoveTargets />
-          <h1 className="kzh flex-1 font-heading text-3xl tracking-tight">{product.title}</h1>
+          <h1 className="flex-1 font-heading text-3xl tracking-tight">{product.title}</h1>
           {block.wishlist !== false && (
             <WishlistHeart
               store={store.slug}

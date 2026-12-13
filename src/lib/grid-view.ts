@@ -59,15 +59,3 @@ export function frameStyle(part: Pick<PartBase, "border" | "radius" | "shadow" |
 /** How a grid's pictures are cropped: its own choice, else the theme's cards for products (D60) and landscape for the rest. */
 export const gridImageShape = (block: Pick<ContentGridBlock, "imageShape" | "source">) =>
   block.imageShape ?? (sourceTraits(block.source).products ? "theme" : "landscape");
-
-/**
- * A card's picture and title moving into the page it opens (D973): the tile under the pointer in a grid (`ContentGridTiles`, a post's,
- * a category's, a product's or any page's card) names its picture `kzm` and its title `kzt`, as the page it opens names its own
- * (`MOVE_TARGET_CSS` in `page-move.ts`). The tiles draw it once in a sheet of its own, so a page without a grid carries no byte of
- * it; it is here, with the rest the tiles read, so the store's pages load no file more for it (`route-load.graph.test.ts`). A card
- * whose page has neither leaves with the page, quickly (`:only-child`: there is nothing to move to).
- */
-export const TILE_MOVE_CSS =
-  "[data-item-id]:hover img{view-transition-name:kzm;view-transition-class:kzc}" +
-  "[data-item-id]:hover [data-kz-text=title]{view-transition-name:kzt;view-transition-class:kzc}" +
-  "::view-transition-old(kzm):only-child,::view-transition-old(kzt):only-child{animation-duration:.15s}";

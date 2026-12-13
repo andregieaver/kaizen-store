@@ -88,16 +88,6 @@ async function MoreSheet() {
   );
 }
 
-/** A page a card opens: its picture (`kzg`) and heading (`kzh`) are where the card's move into it (D973, `MOVE_TARGET_CSS`). */
-export async function MoveTargets() {
-  const { MOVE_TARGET_CSS } = await import("@/lib/page-move");
-  return (
-    <style href="kz-move-targets" precedence="parts">
-      {MOVE_TARGET_CSS}
-    </style>
-  );
-}
-
 /** The rules of parts hidden until a click shows them and of parts a click acts on (D966, `STATE_CSS`), loaded only where a page has one. */
 async function StateSheet() {
   const { STATE_CSS } = await import("@/lib/part-states-css");

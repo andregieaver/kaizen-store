@@ -10,7 +10,7 @@ import { familyClassOf, textRoles } from "@/lib/typography";
 import type { Messages } from "@/lib/i18n";
 import { inlinePlain } from "@/lib/inline-text";
 import { sourceTraits } from "@/lib/grid-source";
-import { contentSides, frameStyle, gridImageShape, TILE_MOVE_CSS } from "@/lib/grid-view";
+import { contentSides, frameStyle, gridImageShape } from "@/lib/grid-view";
 import type { ContentGridBlock, Sides } from "@/lib/page-content";
 import { gridListStyle } from "@/lib/grid-list-style";
 import { gridSizes } from "@/lib/picture-sizes";
@@ -296,17 +296,7 @@ export function ContentGridTiles({
       ))}
     </ul>
   );
-  const drawn = carousel ? <Carousel settings={block.carousel}>{list}</Carousel> : list;
-  // A card opening a page in place moves its picture and title into it (D973); plain links load the page anew, with nothing to move.
-  if (plainLinks || !data.items.some((item) => item.href !== "" && !item.external)) return drawn;
-  return (
-    <>
-      <style href="kz-tile-moves" precedence="parts">
-        {TILE_MOVE_CSS}
-      </style>
-      {drawn}
-    </>
-  );
+  return carousel ? <Carousel settings={block.carousel}>{list}</Carousel> : list;
 }
 
 /**

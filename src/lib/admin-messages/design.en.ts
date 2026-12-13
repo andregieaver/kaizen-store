@@ -209,7 +209,7 @@ export const designEn = {
     headerBackground: "Header background",
     darkLogo: "Your logo will sit on a dark background here. If it is dark, add a logo for dark backgrounds under Header and footer.",
     pageMove: "Moving between pages",
-    pageMoveHint: "How one page gives way to the next. A card's picture and title move into the page it opens: a product, a post or a category.",
+    pageMoveHint: "How one page gives way to the next. A product's picture moves from its card to its page.",
     cursor: "Cursor",
     cursorHint: "Shown to visitors with a mouse; phones, and visitors who prefer less motion, keep their own.",
     screenSizes: "Screen sizes",

@@ -9,7 +9,6 @@ import type { PageContent } from "@/lib/page-content";
 import type { GridPlace } from "@/server/content-grid";
 
 import { PageArticle } from "./page-article";
-import { MoveTargets } from "./part-styles";
 
 /**
  * The reading bar (D962): a thin bar in the accent colour, filled by how far the article has been scrolled through (from its top at the
@@ -76,8 +75,7 @@ export function ArticleView({
         </>
       )}
       <header className="mx-auto flex w-full max-w-(--content-width) flex-col gap-4 px-4">
-        <MoveTargets />
-        <h1 className="kzh text-3xl font-heading tracking-tight text-balance kzb-md-text-4xl">{content.title}</h1>
+        <h1 className="text-3xl font-heading tracking-tight text-balance kzb-md-text-4xl">{content.title}</h1>
         <p className="text-sm text-muted">
           {date && (
             <>
@@ -95,7 +93,7 @@ export function ArticleView({
             height={content.thumbnail.height}
             unoptimized
             priority
-            className="kzg h-auto w-full rounded-lg bg-surface"
+            className="h-auto w-full rounded-lg bg-surface"
           />
         )}
       </header>

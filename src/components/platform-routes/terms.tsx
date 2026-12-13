@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ContentGridView } from "@/components/content-grid";
-import { MoveTargets, PartStyles } from "@/components/part-styles";
+import { PartStyles } from "@/components/part-styles";
 import { termContentOf, type ContentGridBlock, type PageType } from "@/lib/page-content";
 import { newBlock } from "@/lib/page-rows";
 import { byName, type Term, type TermKind } from "@/lib/taxonomy";
@@ -94,8 +94,7 @@ export async function TermPages({ kind, params, type = "page", lang = "en" }: { 
           {platformText(lang).blog.title}
         </Link>
       )}
-      <MoveTargets />
-      <h1 className="kzh text-3xl font-semibold tracking-tight">{term.name}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{term.name}</h1>
       <CategoryLinks label={term.name} terms={subcategories} type={type} lang={lang} />
       <PartStyles blocks={[grid]} owner={null} />
       <ContentGridView block={grid} data={data} />
