@@ -23,9 +23,10 @@ import {
   type RowLayout,
   type Spacing,
 } from "./page-content";
-import type { Size } from "./breakpoints";
+import { SMALLER_SIZES, type Size } from "./breakpoints";
 import { copyWithUses } from "./global-parts";
-import { clearAt, setAt } from "./responsive";
+import { GRID_PRESETS, isGridRow, type GridArea, type GridPreset } from "./part-styles";
+import { clearAt, setAt, withAt } from "./responsive";
 import { modalDomId, slugifyKey, uniqueKey } from "./page-modal";
 import { isShopPart, type ShopPart } from "./store-parts";
 import { isThemeStorePart, THEME_STORE_PART_COPY, type ThemeStorePart } from "./theme-store-parts";
@@ -326,10 +327,13 @@ export function spotAtIndex(row: PageRow, index: number): ColumnSpot {
   return { rowId: row.id, line: 0, index: 0 };
 }
 
-/** The lines with a column put at a spot; null where it cannot go: a line holds six columns, a row six lines. */
-function placeInLines(lines: RowLine[], spot: ColumnSpot, column: PageColumn): RowLine[] | null {
+/**
+ * The lines with a column put at a spot; null where it cannot go: a line holds six columns, a row six lines, and a grid row
+ * (`oneLine`, D969) only its one line.
+ */
+function placeInLines(lines: RowLine[], spot: ColumnSpot, column: PageColumn, oneLine = false): RowLine[] | null {
   if ("newLine" in spot) {
-    if (lines.length >= ROW_LINES_MAX) return null;
+    if (oneLine || lines.length >= ROW_LINES_MAX) return null;
     const next = [...lines];
     next.splice(clamp(spot.newLine, lines.length), 0, { layout: "1", columns: [column] });
     return next;
@@ -422,6 +426,55 @@ function setLineLayoutOn(rows: PageRow[], rowId: string, lineIndex: number, layo
 function setRowLayoutOn(rows: PageRow[], rowId: string, layout: RowLayout, id: NewId): PageRow[] {
   return setLineLayoutOn(rows, rowId, 0, layout, id, "move");
 }
+
+/** A column without its place on a grid (D969): its area and layer, at every size. */
+function withoutGridPlace(column: PageColumn): PageColumn {
+  if (column.area === undefined && column.layer === undefined && !column.at) return column;
+  const { area: _area, layer: _layer, ...rest } = column;
+  void _area;
+  void _layer;
+  let at = rest.at;
+  for (const size of SMALLER_SIZES) at = withAt(withAt(at, size, "area", undefined), size, "layer", undefined);
+  return { ...rest, at } as PageColumn;
+}
+
+/**
+ * A row made a grid row in one of the builder's grids (D969, `GRID_PRESETS`): one line of as many columns as the grid has areas,
+ * each in its area and layer at every size (what a smaller size set is taken back), the grid's tracks and rows' height. Its
+ * columns are kept in order; past the grid's number, what they hold moves to the last column that stays, unless `dropped` is
+ * `delete`. A row of several lines is one line after.
+ */
+function toGridOn(rows: PageRow[], rowId: string, preset: GridPreset, id: NewId, dropped: DroppedColumns): PageRow[] {
+  return rows.map((row) => {
+    if (row.id !== rowId) return row;
+    const grid: { tracks: number; cell: number; areas: readonly GridArea[]; layers?: readonly number[] } = GRID_PRESETS[preset];
+    const count = grid.areas.length;
+    const kept = row.columns.slice(0, count).map((c) => ({ ...withoutGridPlace(withoutShares(c)), blocks: [...c.blocks] }));
+    const moved = dropped === "move" ? row.columns.slice(count).flatMap((c) => c.blocks) : [];
+    while (kept.length < count) kept.push({ id: id(), blocks: [] });
+    kept[count - 1].blocks.push(...moved);
+    const columns = kept.map((c, i) => ({ ...c, area: { ...grid.areas[i] }, ...(grid.layers?.[i] ? { layer: grid.layers[i] } : {}) }));
+    const { moreLines: _more, ...rest } = withoutGrid(row);
+    void _more;
+    return { ...rest, layout: equalLayout(count), columns, tracks: grid.tracks, cellHeight: grid.cell };
+  });
+}
+
+/** A row without its grid (D969): its tracks and rows' height at every size, and its columns' places; a line of columns again. */
+function withoutGrid(row: PageRow): PageRow {
+  const { tracks: _tracks, cellHeight: _cell, ...rest } = row;
+  void _tracks;
+  void _cell;
+  let at = rest.at;
+  for (const size of SMALLER_SIZES) at = withAt(withAt(at, size, "tracks", undefined), size, "cellHeight", undefined);
+  return { ...rest, at, columns: rest.columns.map(withoutGridPlace) } as PageRow;
+}
+
+const fromGridOn = (rows: PageRow[], rowId: string): PageRow[] => rows.map((row) => (row.id === rowId && isGridRow(row) ? withoutGrid(row) : row));
+
+/** The columns a row would lose by taking a grid (its columns past the grid's number) that hold anything, in order (D969). */
+export const columnsLostToGrid = (row: PageRow, preset: GridPreset): PageColumn[] =>
+  row.columns.slice(GRID_PRESETS[preset].areas.length).filter((column) => column.blocks.length > 0);
 
 /**
  * The columns a line would lose by taking a layout (its columns past the layout's number) that hold anything, in order: what
@@ -750,7 +803,9 @@ function moveColumnAtOn(rows: PageRow[], columnId: string, spot: ColumnSpot): Pa
     if ("newLine" in spot && spot.newLine > place.line) at = { rowId: spot.rowId, newLine: spot.newLine - 1 };
     else if ("line" in spot && spot.line > place.line) at = { rowId: spot.rowId, line: spot.line - 1, index: spot.index };
   }
-  const placed = placeInLines(sameRow ? left : linesOf(target), at, column);
+  // A column that joins another row leaves its place on a grid behind (D969): on a grid row it takes the next free place.
+  const joining = sameRow ? column : withoutGridPlace(column);
+  const placed = placeInLines(sameRow ? left : linesOf(target), at, joining, isGridRow(target));
   if (!placed) return rows;
   return rows.flatMap((row) => {
     if (row.id === found.row.id && !sameRow) {
@@ -784,7 +839,8 @@ function moveColumnToOn(rows: PageRow[], columnId: string, rowId: string, index:
 function insertColumnAtOn(rows: PageRow[], spot: ColumnSpot, column: PageColumn): PageRow[] {
   const row = rows.find((r) => r.id === spot.rowId);
   if (!row) return rows;
-  const lines = placeInLines(linesOf(row), spot, column);
+  // A column put in (a copy, a pasted one) takes the next free place on a grid row, not the place of the one it was copied from (D969).
+  const lines = placeInLines(linesOf(row), spot, withoutGridPlace(column), isGridRow(row));
   const next = lines ? rowOf(row, lines) : null;
   return next ? rows.map((r) => (r.id === row.id ? next : r)) : rows;
 }
@@ -1013,6 +1069,9 @@ export const clearColumnShares = (rows: PageRow[], rowId: string, size: Size) =>
 export const setLineLayout = (rows: PageRow[], rowId: string, lineIndex: number, layout: RowLayout, id: NewId, dropped: DroppedColumns = "move") =>
   held(rows, (h) => setLineLayoutOn(h, rowId, lineIndex, layout, id, dropped));
 export const setRowLayout = (rows: PageRow[], rowId: string, layout: RowLayout, id: NewId) => held(rows, (h) => setRowLayoutOn(h, rowId, layout, id));
+/** A row made a grid row in one of the builder's grids (D969), and back to a line of columns. Rows only: a Columns component has no grid. */
+export const toGrid = (rows: PageRow[], rowId: string, preset: GridPreset, id: NewId, dropped: DroppedColumns = "move") => toGridOn(rows, rowId, preset, id, dropped);
+export const fromGrid = (rows: PageRow[], rowId: string) => fromGridOn(rows, rowId);
 export const patchColumn = (rows: PageRow[], columnId: string, patch: ColumnPatch) => held(rows, (h) => patchColumnOn(h, columnId, patch));
 export const patchBlock = <T extends PageBlock = PageBlock>(rows: PageRow[], blockId: string, patch: BlockPatch<T>) => held(rows, (h) => patchBlockOn<T>(h, blockId, patch));
 export const partOf = (rows: PageRow[], target: Styled) => partOfOn(asHolders(rows), target);

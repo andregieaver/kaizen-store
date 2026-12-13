@@ -109,6 +109,7 @@ const ZOD_ALLOWED: Record<string, string> = {
   "components/admin/fixed-background-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/forms/form-editor.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/gradient-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
+  "components/admin/grid-row-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/header-stage-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/heading-turns-field.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/interaction-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",

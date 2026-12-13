@@ -24,6 +24,7 @@ import {
   withParts,
 } from "./page-content";
 import { hiddenAt, neverStacks, spacingAt, stackAt, valueAt } from "./responsive";
+import { areaCss, areaOn, GRID_CELL } from "./part-styles";
 import { sizesWhere, type SwitcherLook } from "./language-switch";
 import { gridListStyle, named, perSize, type Decl, type ElementStyle, type PartRule } from "./grid-list-style";
 import { colourCss } from "./colour";
@@ -228,15 +229,25 @@ export function rowGridStyle(row: PageRow): ElementStyle {
   const align = row.align ?? "top";
   const layouts = rowLayouts(row);
   const lines = columnLines(row);
+  /** A grid row's tracks at a size (D969): none on a row of lines, which is every row but a grid row. */
+  const tracksAt = (size: Size): number | undefined => valueAt(row, "tracks", size);
   const gapOf = (size: Size) => {
     const gap = valueAt(row, "gap", size);
     return gap === undefined ? "2rem" : `${gap}px`;
   };
-  /** One line's columns, side by side in its layout's widths or stacked. */
+  /** One line's columns, side by side in its layout's widths or stacked; on a grid of its own where the row is a grid row (D969). */
   const arrange = (out: Decl, size: Size, line: PageColumn[], widths: readonly number[]) => {
+    const tracks = tracksAt(size);
     if (stackAt(row, size)) {
       out.display = "flex";
       out["flex-direction"] = valueAt(row, "reverse", size) ? "column-reverse" : "column";
+    } else if (tracks) {
+      out.display = "grid";
+      out["grid-template-columns"] = `repeat(${tracks}, minmax(0, 1fr))`;
+      out["grid-auto-rows"] = `minmax(${valueAt(row, "cellHeight", size) ?? GRID_CELL.default}px, auto)`;
+      // A column without an area takes the first free cell, earlier holes filled.
+      out["grid-auto-flow"] = "row dense";
+      out["align-items"] = "stretch";
     } else {
       out.display = "grid";
       const tracks = line.map((column, i) => trackOf(valueAt(column, "width", size) ?? widths[i] ?? 1));
@@ -290,6 +301,16 @@ export function rowGridStyle(row: PageRow): ElementStyle {
         if (value !== undefined) out.order = String(value);
         // Side by side and reversed: the last column first in its line.
         else if (!stackAt(row, size) && valueAt(row, "reverse", size)) out.order = String(line.length - 1 - i);
+        // On a grid row: the column's area, kept on the grid, and its layer over the others (D969).
+        const tracks = tracksAt(size);
+        if (tracks && !stackAt(row, size)) {
+          const area = valueAt(column, "area", size);
+          if (area) Object.assign(out, areaCss(areaOn(area, tracks)));
+          const layer = valueAt(column, "layer", size);
+          if (layer) out["z-index"] = String(layer);
+          // It fills its area, so the row's Column content places what it holds: at the top, the middle or the bottom.
+          if (align !== "top" && !column.inline) out["justify-content"] = JUSTIFY[align];
+        }
         if (valueAt(column, "sticky", size) && !stackAt(row, size)) {
           out.position = "sticky";
           const top = valueAt(column, "stickyTop", size);

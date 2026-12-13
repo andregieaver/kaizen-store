@@ -849,6 +849,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   column the component (`removeColumn()`, as a column moved out of them does), and the question, where there is one, says so
   (`lastColumnNote()`, the delete dialog's `note`). A column's tools sit a step above its top (`globals.css`, an empty strip under them keeping the pointer in the
   column), so they never cover its first component's in a narrow column and never move as the pointer goes to them.
+- A grid row (D969, `isGridRow()`, `toGrid()`) is one line whose columns sit in areas on its own tracks, overlapping by `layer`:
+  it never takes a second line, and a column moved or copied into it takes the next free place.
 
 ## Nested columns (D294, `ColumnsBlock` in `src/lib/page-content.ts`)
 

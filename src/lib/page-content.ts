@@ -31,7 +31,7 @@ export { CONTENT_MAX_MIN, CONTENT_MAX_MAX } from "./content-width";
 export { BACKDROP_BLUR_MAX, BORDER_MAX, BORDER_STYLES, COLUMN_SHARE_MAX, STICKY_TOP_MAX, GRID_COLUMNS_MAX, GRID_GAP_MAX, IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, RADIUS_MAX, ROW_HEIGHT_VH, SHADOWS, SPACING_MAX, themeElementSchema, type Border, type BorderStyle, type Color, type ColorBackground, type PartSizeSettings, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 // What a content grid's tiles read, in a module with no schema (bloat review step 2.10).
 export { contentSides, gridImageShape, shadowCss, shadowOpacityOf } from "./grid-view";
-import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
+import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, gridArea, gridCellHeight, gridLayer, gridTracks, isGridRow, type GridArea, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 import { holdsPanels } from "./block-walk";
 export { holdsPanels, mapChildBlocks, mapInnerColumns } from "./block-walk";
 import { customPictureProblem } from "./custom-picture";
@@ -2325,6 +2325,10 @@ export type PageColumn = PartBase & {
   sticky?: boolean;
   /** How far under the top of the screen it rests, in pixels (12 December 2026, per size): `--kz-sticky-top` unless set. */
   stickyTop?: number;
+  /** Its area on its row's grid, where the row is a grid row (D969, per size in `at`): the next free cell unless set. */
+  area?: GridArea;
+  /** Its layer there (D969, per size): where areas overlap, the higher is on top; the later column unless set. */
+  layer?: number;
 };
 
 export type VerticalAlign = "top" | "middle" | "bottom";
@@ -2377,6 +2381,13 @@ export type PageRow = PartBase & {
   reverse?: boolean;
   /** Pixels between the columns (per size in `at`); 32 unless set. */
   gap?: number;
+  /**
+   * A grid row (D969, `part-styles.ts`, per size in `at`): its columns are laid on this many equal tracks, each in its
+   * `area`, rather than side by side in a line. Set only on a row of one line; it stacks where any row does.
+   */
+  tracks?: number;
+  /** How tall a grid row's rows are at least, in pixels (D969, per size): `GRID_CELL.default` unless set. */
+  cellHeight?: number;
   /** Columns as tall as the tallest; what is in them sits at `align`. */
   equalHeight?: boolean;
   /** Where columns' content sits, top (the default), middle or bottom. */
@@ -4427,6 +4438,8 @@ function columnSchemaOf<B extends z.ZodType>(blocks: B) {
   order: columnOrder,
   sticky: z.boolean().optional(),
   stickyTop,
+  area: gridArea.optional(),
+  layer: gridLayer,
   ...partBase,
 }));
 }
@@ -4488,6 +4501,8 @@ export const pageRowSchema = z.preprocess(upgradeRow, z
     stack: z.boolean().optional(),
     reverse: z.boolean().optional(),
     gap: partGap,
+    tracks: gridTracks,
+    cellHeight: gridCellHeight,
     equalHeight: z.boolean().optional(),
     align: z.enum(["top", "middle", "bottom"]).optional(),
     background: rowBackground,
@@ -4500,7 +4515,8 @@ export const pageRowSchema = z.preprocess(upgradeRow, z
   })
   .refine((r) => r.columns.length === columnsOfLayouts(rowLayouts(r)), {
     message: "A row has the wrong number of columns for its layout. Reload the page and try again.",
-  }));
+  })
+  .refine((r) => !isGridRow(r) || !r.moreLines, { message: "A grid row holds one line of columns. Reload the page and try again." }));
 
 /**
  * Pages saved before rows (a plain list of blocks) read as one row with

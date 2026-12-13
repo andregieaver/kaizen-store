@@ -53,6 +53,7 @@ import { ModalBar } from "./modal-preview";
 import { ShopPartIcon } from "./shop-part-icons";
 import { MotionMark, MotionPreviewToggle, canvasBackground, canvasFx, useCanvasMotion } from "./motion-canvas";
 import { rowRoll } from "@/lib/motion-attrs";
+import { isGridRow } from "@/lib/part-styles";
 import { menuHoverStyle } from "@/lib/menu-hover";
 import { findPart as findPagePart } from "@/lib/experiment-parts";
 import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, CONTENT_MAX_MAX, CONTENT_MAX_MIN, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
@@ -63,7 +64,7 @@ import { drawTarget, motionSignature, type MotionPart } from "@/lib/motion-edit"
 import { PIECE_GROUPS, STORE_NOTE_KEYS, STORE_PART_KEYS, STORE_PARTS, notesForRoles, piecesOf, shopPartCopy, type ShopPart, type StoreNote } from "@/lib/store-parts";
 import { partDrawsWhenOff, partFeature, partFeatureOn } from "@/lib/part-features";
 import { requirementLabel } from "@/lib/feature-labels";
-import { type ColumnSpot, type DroppedColumns, columnsLostTo, copyBlock, copyColumn, copyRow, duplicateBlock, addColumn, duplicateColumn, duplicateRow, canDuplicateColumn, findBlock, findHolder, nestColumn, newColumnsBlock, htmlIds, insertBlock, insertColumn, insertColumnAt, insertRow, moveBlock, linesOf, locateColumn, moveColumnAt, moveRow, newBlock, newRow, removeBlock, removeColumn, removeRow, setLineLayout, setLineShares, clearLineShares, partKind, partOf, patchBlock, patchColumn, patchPart, patchRow, setSpacing, updateBlock, type BlockPatch, type Styled } from "@/lib/page-rows";
+import { type ColumnSpot, type DroppedColumns, columnsLostTo, copyBlock, copyColumn, copyRow, duplicateBlock, addColumn, duplicateColumn, duplicateRow, canDuplicateColumn, findBlock, findHolder, nestColumn, newColumnsBlock, htmlIds, insertBlock, insertColumn, insertColumnAt, insertRow, moveBlock, linesOf, locateColumn, moveColumnAt, moveRow, newBlock, newRow, removeBlock, removeColumn, removeRow, setLineLayout, setLineShares, toGrid, fromGrid, clearLineShares, partKind, partOf, patchBlock, patchColumn, patchPart, patchRow, setSpacing, updateBlock, type BlockPatch, type Styled } from "@/lib/page-rows";
 import { fixedPatch, windowRow } from "@/lib/window-row";
 import { blockTextFields, setBlockText } from "@/lib/page-translation";
 import type { ExtensionChoice } from "@/lib/extension-offer";
@@ -120,7 +121,7 @@ import { InlineMarkupEditor, InlineRichEditor, RichTextEditor, warmEditors } fro
 import { DisplayBadge, DisplayFields, DisplayLegend, ScheduleFields, showPatch, type DisplaySetup } from "./display-fields";
 import { displayLocked, factsOffered, type Show } from "@/lib/visibility";
 import { AnimationFields, InteractionFields, ModalFields, ModalPicker, MotionFields } from "./lazy/builder-fields";
-import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowWidthChoices, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields , warmBuilderFields } from "./lazy/builder-fields";
+import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowWidthChoices, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields, GridChoice, GridTrackFields, GridPlaceFields, warmBuilderFields } from "./lazy/builder-fields";
 import { ThemeRowWidths, ThemeSections, useStyleName, linkKindOf } from "./page-builder-fields-base";
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
@@ -2944,8 +2945,17 @@ function ColumnLinesView({
   const gapPx = valueAt(holder, "gap", size) ?? 32;
   const tw = useAdminText("builder").tools;
   const p = useContext(DndPrefix);
+  // A grid row (D969): its columns sit in places on its own grid, so no dividers share a line's width and no column starts a line.
+  const onGrid = isGridRow(holder);
+  const [pointed, setPointed] = useState(false);
   return (
-    <div className={`relative ${grid.className}`} style={grid.style} data-row-grid={nested ? undefined : ""}>
+    <div
+      className={`relative ${grid.className}`}
+      style={grid.style}
+      data-row-grid={nested ? undefined : ""}
+      onPointerEnter={onGrid ? () => setPointed(true) : undefined}
+      onPointerLeave={onGrid ? () => setPointed(false) : undefined}
+    >
       {lines.map((line, l) => {
         const offset = lines.slice(0, l).reduce((n, earlier) => n + earlier.columns.length, 0);
         const content = (
@@ -2966,7 +2976,7 @@ function ColumnLinesView({
               />
             ))}
             {/* After the columns, so their places (`:nth-child`) are what they were. */}
-            {resizable && sideBySide && line.columns.length > 1 && (
+            {resizable && sideBySide && !onGrid && line.columns.length > 1 && (
               <ColumnDividers
                 count={line.columns.length}
                 signature={line.columns.map((c) => valueAt(c, "width", size) ?? "").join(",") + `|${size}|${valueAt(holder, "gap", size) ?? ""}`}
@@ -2976,8 +2986,8 @@ function ColumnLinesView({
               />
             )}
             {/* While a column is dragged: where it can go on a line of its own, above the first line, between two, or under the last. */}
-            {dragColumn && l === 0 && <NewLineZone rowId={holder.id} at={0} place="before" height={20} />}
-            {dragColumn && <NewLineZone rowId={holder.id} at={l + 1} place="after" height={l === lines.length - 1 ? 20 : Math.min(Math.max(gapPx, 16), 48)} />}
+            {dragColumn && !onGrid && l === 0 && <NewLineZone rowId={holder.id} at={0} place="before" height={20} />}
+            {dragColumn && !onGrid && <NewLineZone rowId={holder.id} at={l + 1} place="after" height={l === lines.length - 1 ? 20 : Math.min(Math.max(gapPx, 16), 48)} />}
           </SortableContext>
         );
         return lines.length === 1 ? (
@@ -2988,6 +2998,44 @@ function ColumnLinesView({
           </div>
         );
       })}
+      {/* A grid row's tracks (D969): after the columns, so their places are what they were. */}
+      {onGrid && <GridGuides shown={pointed} signature={`${size}|${JSON.stringify([holder.tracks, holder.at, holder.gap])}`} />}
+    </div>
+  );
+}
+
+/** A track's guide: dashed edges and a breath of blue (inline, so the site's stylesheet carries none of it). */
+const GUIDE: CSSProperties = { borderInline: "1px dashed rgb(59 130 246 / 0.45)", background: "rgb(59 130 246 / 0.05)" };
+
+/**
+ * A grid row's tracks on the canvas (D969), faint while the pointer is over the row: read from the row's grid as the canvas draws
+ * it (its container's width picks the screen size), so they show only where its columns are on the grid, and line up with them.
+ */
+function GridGuides({ shown, signature }: { shown: boolean; signature: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [tracks, setTracks] = useState<{ columns: string; gap: string } | null>(null);
+  useLayoutEffect(() => {
+    const grid = ref.current?.parentElement;
+    if (!grid) return;
+    const read = () => {
+      const style = getComputedStyle(grid);
+      const columns = style.display === "grid" ? style.gridTemplateColumns : "none";
+      setTracks((was) => (columns === "none" ? null : was?.columns === columns && was.gap === style.columnGap ? was : { columns, gap: style.columnGap }));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [signature]);
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      data-grid-guides=""
+      className="pointer-events-none absolute inset-0 grid"
+      style={tracks && shown ? { gridTemplateColumns: tracks.columns, columnGap: tracks.gap } : { display: "none" }}
+    >
+      {tracks?.columns.split(" ").map((_, i) => <span key={i} style={GUIDE} />)}
     </div>
   );
 }
@@ -3549,6 +3597,7 @@ function Dialogs({
   // Who sees a part (D179 phase 4): the facts the page offers and the store's choices.
   const displaySetup = useDisplaySetup(grid, pageType);
   const pw = w.panel;
+  const gw = useBuilderPanelText().gridRow;
   // The style last copied (D631), in this browser; what the part's menu last did, said in the footer of that part's panel.
   const [copied, setCopied] = useCopiedStyle();
   const [said, setSaid] = useState<{ text: string; dialog: Dialog | null } | null>(null);
@@ -4393,23 +4442,25 @@ function Dialogs({
           partTabs({ kind: "column", id: column.id }, {
             content: (
               <>
-                {/* How wide it is, in words: a column's width is its row's layout, changed in the row (D631). */}
-                <div className="flex flex-col gap-2">
-                  <span className="text-sm font-medium">{pw.width}</span>
-                  <div className="flex flex-wrap items-center gap-3 rounded-lg bg-sunken p-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-sm font-medium">{columnShareWords(row, column)}</span>
-                      <span className="text-xs text-muted">{pw.widthFromRow}</span>
+                {/* How wide it is, in words: a column's width is its row's layout, changed in the row (D631); on a grid row its place, below (D969). */}
+                {!isGridRow(row) && (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-sm font-medium">{pw.width}</span>
+                    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-sunken p-3">
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="text-sm font-medium">{columnShareWords(row, column)}</span>
+                        <span className="text-xs text-muted">{pw.widthFromRow}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => open({ kind: "edit-row", rowId: row.id, columnId: null })}
+                        className="min-h-9 rounded-md border border-border bg-background px-3 text-sm"
+                      >
+                        {pw.changeInRow}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => open({ kind: "edit-row", rowId: row.id, columnId: null })}
-                      className="min-h-9 rounded-md border border-border bg-background px-3 text-sm"
-                    >
-                      {pw.changeInRow}
-                    </button>
                   </div>
-                </div>
+                )}
                 <Choices
                   legend={pw.componentsIn}
                   hint={column.inline ? dw.inlineHint : undefined}
@@ -4439,10 +4490,20 @@ function Dialogs({
                 </Fold>
                 <Fold
                   id="width-order"
-                  title={pw.folds.widthOrder}
-                  summary={column.width !== undefined || column.order !== undefined ? pw.summary.own : pw.summary.fromLayout}
+                  title={isGridRow(row) ? gw.place : pw.folds.widthOrder}
+                  summary={
+                    column.area
+                      ? fillWords(gw.summary, column.area)
+                      : isGridRow(row)
+                        ? gw.auto
+                        : column.width !== undefined || column.order !== undefined
+                          ? pw.summary.own
+                          : pw.summary.fromLayout
+                  }
                 >
-                  <ColumnSizeFields column={column} row={row} onChange={(patch) => onRows((current) => patchColumn(current, column.id, patch))} />
+                  <GridPlaceFields column={column} row={row} onChange={(patch) => onRows((current) => patchColumn(current, column.id, patch))}>
+                    <ColumnSizeFields column={column} row={row} onChange={(patch) => onRows((current) => patchColumn(current, column.id, patch))} />
+                  </GridPlaceFields>
                 </Fold>
               </>
             ),
@@ -4477,10 +4538,18 @@ function Dialogs({
             // Layout (D631): its columns, its width and its height; the rest folded. Choosing fewer columns asks what to do with what they hold.
             content: (
               <>
-                <div className="flex flex-col gap-2">
-                  <span className="text-sm font-medium">{w.row.columns}</span>
-                  {layoutChoice(row)}
-                </div>
+                {!isGridRow(row) && (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-sm font-medium">{w.row.columns}</span>
+                    {layoutChoice(row)}
+                  </div>
+                )}
+                {/* Or a grid of its own (D969): columns of several sizes, or over each other. */}
+                <GridChoice
+                  row={row}
+                  onGrid={(preset, dropped) => onRows((current) => toGrid(current, row.id, preset, newId, dropped))}
+                  onLeave={() => onRows((current) => fromGrid(current, row.id))}
+                />
                 <RowLayoutFields row={row} onChange={(patch) => onRows((current) => patchRow(current, row.id, patch))} />
               </>
             ),
@@ -4488,6 +4557,7 @@ function Dialogs({
               <>
                 <Fold id="row-columns" title={pw.folds.columns} summary={rowColumnWords(row)}>
                   <RowColumnFields row={row} onChange={(patch) => onRows((current) => patchRow(current, row.id, patch))} />
+                  <GridTrackFields row={row} onChange={(patch) => onRows((current) => patchRow(current, row.id, patch))} />
                 </Fold>
                 <Fold id="row-max" title={pw.folds.maxWidth} summary={row.contentMax ? fillWords(pw.summary.px, { n: row.contentMax }) : pw.summary.themeDefault}>
                   <RowContentMaxField row={row} onChange={(patch) => onRows((current) => patchRow(current, row.id, patch))} />

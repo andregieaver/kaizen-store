@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-import { lazyView } from "@/components/lazy/lazy-view";
+import { lazyView, showChildren } from "@/components/lazy/lazy-view";
 
 /**
  * The page builder's settings fields, the terms manager, the custom-fields form and the theme's sections, loaded where they are drawn (bloat
@@ -56,11 +56,15 @@ export const AnimationFields = lazyView(dynamic(() => import("../motion-fields")
 export const HeaderStageFields = lazyView(dynamic(() => import("../header-stage-fields").then((m) => m.HeaderStageFields)));
 // A part's interactions (interaction-fields.tsx: "When clicked" and its looks and states) joined on 13 December 2026 (D966).
 export const InteractionFields = lazyView(dynamic(() => import("../interaction-fields").then((m) => m.InteractionFields)));
+// A row's grid and a column's place on it (grid-row-fields.tsx) joined on 13 December 2026 (D969).
+export const GridChoice = lazyView(dynamic(() => import("../grid-row-fields").then((m) => m.GridChoice)));
+export const GridTrackFields = lazyView(dynamic(() => import("../grid-row-fields").then((m) => m.GridTrackFields)));
+export const GridPlaceFields = lazyView(dynamic(() => import("../grid-row-fields").then((m) => m.GridPlaceFields)), showChildren);
 
 let warmed: Promise<unknown> | null = null;
 /** Fetches the settings fields' chunk ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
 export function warmBuilderFields(): void {
-  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields")]).catch(() => {
+  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields"), import("../grid-row-fields")]).catch(() => {
     warmed = null;
   });
 }

@@ -76,6 +76,14 @@ export type PartSizeSettings = {
   sticky?: boolean;
   /** How far under the top of the screen a sticky column rests, in pixels; `--kz-sticky-top` (6rem) unless set. */
   stickyTop?: number;
+  /** A grid row's tracks (D969). */
+  tracks?: number;
+  /** How tall a grid row's rows are at least, in pixels (D969). */
+  cellHeight?: number;
+  /** A column's area on its grid row (D969); `null`: placed in the next free cell at this size, though a larger size places it. */
+  area?: GridArea | null;
+  /** A column's layer on its grid row (D969): the higher is drawn over the lower where areas overlap. */
+  layer?: number;
   align?: TextAlign;
   maxWidth?: number | null;
   /** A row's content width in pixels, over the theme's (null: the theme's, though a larger size sets one). */
@@ -203,6 +211,98 @@ export const columnOrder = z.number().int().min(-12).max(12, "A column's place i
 export const STICKY_TOP_MAX = 400;
 export const stickyTop = z.number().int().min(0).max(STICKY_TOP_MAX, `A sticky column rests at most ${STICKY_TOP_MAX} pixels under the top.`).optional();
 
+// ---------------------------------------------------------------------------
+// Grid rows (D969)
+// ---------------------------------------------------------------------------
+// A row whose columns are laid on a grid of its own rather than side by side in a line: each column takes an area (a first
+// track and grid row, and how many of each it spans), areas may overlap, and a column's layer says which is on top. Per screen
+// size like the rest of a row (`at`); where the row stacks (phones, unless set) its columns are one under another as in any
+// row. A grid row holds one line of columns, so every edit of a row's columns works on it unchanged. Here, in the leaf every
+// page loads, so the stylesheet, the page's edits and the builder read it without a file more.
+
+/** Where a column sits on its row's grid: its first track (`x`) and grid row (`y`), from 1, and how many of each it spans. */
+export type GridArea = { x: number; y: number; w: number; h: number };
+
+/** A grid row's tracks: at least 2, at most 12. */
+export const GRID_TRACKS = { min: 2, max: 12 } as const;
+/** How tall one grid row is at least, in pixels (it grows with what its columns hold): 160 unless set. */
+export const GRID_CELL = { min: 40, max: 800, default: 160 } as const;
+/** A column's area starts at most this far down, and spans at most this many grid rows. */
+export const GRID_ROWS_MAX = 24;
+/** Layers above the others: 0 (none, the default) to 10. */
+export const GRID_LAYER_MAX = 10;
+
+/** Whether a row is a grid row at some size: it has tracks of its own, or at a smaller size. */
+export const isGridRow = (row: { tracks?: number; at?: Partial<Record<string, { tracks?: number } | undefined>> }): boolean =>
+  row.tracks !== undefined || Object.values(row.at ?? {}).some((at) => at?.tracks !== undefined);
+
+/** An area kept on a grid of `tracks` tracks: never wider than the grid, never past its right edge. */
+export function areaOn(area: GridArea, tracks: number): GridArea {
+  const w = Math.min(Math.max(1, area.w), tracks);
+  const x = Math.min(Math.max(1, area.x), tracks - w + 1);
+  return { x, y: Math.max(1, area.y), w, h: Math.max(1, area.h) };
+}
+
+/** The CSS that places a column in its area. */
+export const areaCss = ({ x, y, w, h }: GridArea) => ({ "grid-column": `${x} / span ${w}`, "grid-row": `${y} / span ${h}` });
+
+/** The rows of a grid its areas fill: the lowest area's last grid row. */
+export const gridRowsOf = (areas: readonly GridArea[]): number => areas.reduce((most, a) => Math.max(most, a.y + a.h - 1), 1);
+
+/**
+ * The grids a row can take in one press (the row's Layout, under Grid): bento tiles and layered compositions. Each lists its
+ * columns' areas in order, and the layers of those on top; the builder keeps what the row's columns hold, adding empty ones or
+ * asking about those that go (as a layout with fewer columns does).
+ */
+export const GRID_PRESETS = {
+  feature: { tracks: 3, cell: 200, areas: [{ x: 1, y: 1, w: 2, h: 2 }, { x: 3, y: 1, w: 1, h: 1 }, { x: 3, y: 2, w: 1, h: 1 }] },
+  tall: {
+    tracks: 3,
+    cell: 180,
+    areas: [{ x: 1, y: 1, w: 1, h: 2 }, { x: 2, y: 1, w: 2, h: 1 }, { x: 2, y: 2, w: 1, h: 1 }, { x: 3, y: 2, w: 1, h: 1 }],
+  },
+  mosaic: {
+    tracks: 4,
+    cell: 180,
+    areas: [
+      { x: 1, y: 1, w: 2, h: 2 },
+      { x: 3, y: 1, w: 1, h: 1 },
+      { x: 4, y: 1, w: 1, h: 2 },
+      { x: 3, y: 2, w: 1, h: 1 },
+      { x: 1, y: 3, w: 4, h: 1 },
+    ],
+  },
+  tiles: {
+    tracks: 4,
+    cell: 180,
+    areas: [
+      { x: 1, y: 1, w: 2, h: 1 },
+      { x: 3, y: 1, w: 1, h: 2 },
+      { x: 4, y: 1, w: 1, h: 1 },
+      { x: 1, y: 2, w: 1, h: 1 },
+      { x: 2, y: 2, w: 1, h: 1 },
+      { x: 4, y: 2, w: 1, h: 1 },
+    ],
+  },
+  card: { tracks: 12, cell: 80, areas: [{ x: 1, y: 1, w: 8, h: 5 }, { x: 7, y: 2, w: 6, h: 3 }], layers: [0, 1] },
+  layers: {
+    tracks: 12,
+    cell: 80,
+    areas: [{ x: 1, y: 1, w: 7, h: 6 }, { x: 6, y: 2, w: 7, h: 4 }, { x: 3, y: 5, w: 5, h: 3 }],
+    layers: [0, 1, 2],
+  },
+} as const satisfies Record<string, { tracks: number; cell: number; areas: readonly GridArea[]; layers?: readonly number[] }>;
+
+export type GridPreset = keyof typeof GRID_PRESETS;
+export const GRID_PRESET_IDS = Object.keys(GRID_PRESETS) as [GridPreset, ...GridPreset[]];
+
+/** A grid row (D969): its tracks, its rows' height, a column's area and layer. */
+export const gridTracks = z.number().int().min(GRID_TRACKS.min, `A grid has at least ${GRID_TRACKS.min} tracks.`).max(GRID_TRACKS.max, `A grid has at most ${GRID_TRACKS.max} tracks.`).optional();
+export const gridCellHeight = z.number().int().min(GRID_CELL.min, `A grid's rows are at least ${GRID_CELL.min} pixels tall.`).max(GRID_CELL.max, `A grid's rows are at most ${GRID_CELL.max} pixels tall.`).optional();
+const gridStep = (max: number) => z.number().int().min(1).max(max, `A place on the grid is 1 to ${max}.`);
+export const gridArea = z.object({ x: gridStep(GRID_TRACKS.max), y: gridStep(GRID_ROWS_MAX), w: gridStep(GRID_TRACKS.max), h: gridStep(GRID_ROWS_MAX) });
+export const gridLayer = z.number().int().min(0).max(GRID_LAYER_MAX, `A layer is 0 to ${GRID_LAYER_MAX}.`).optional();
+
 /** What a part may set at a smaller size (D179): the same rules as its own settings, each optional. */
 const sizeSettings = z.object({
   style: spacing,
@@ -220,6 +320,10 @@ const sizeSettings = z.object({
   order: columnOrder,
   sticky: z.boolean().optional(),
   stickyTop,
+  tracks: gridTracks,
+  cellHeight: gridCellHeight,
+  area: gridArea.or(z.null()).optional(),
+  layer: gridLayer,
   align: textAlign,
   maxWidth: pictureWidth.or(z.null()),
   contentMax: contentMaxWidth.or(z.null()).optional(),
