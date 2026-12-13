@@ -376,6 +376,7 @@ function RowMarkup({
           const fx = partFx(block.motion, blockTarget(block), {
             firstRow: first,
             image: block.type === "image",
+            control: block.type === "button",
             index: blockIndex,
             parentStagger: column.motion?.enter?.stagger,
             parentEnter: column.motion?.enter,

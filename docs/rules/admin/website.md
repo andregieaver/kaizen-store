@@ -1851,6 +1851,20 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   shared `useOpenCartAfterAdd()`, which an order's booking changes carry), and flies only to a bag in view inside the server's
   `data-cart-link` mark (the store's `fly_to_cart`), never where the cart opens instead or for less motion.
 
+## Interactions (D966)
+
+- A part's looks and clicks live in its motion (`PartMotion.states`, `PartMotion.click`); `tidy()` keeps them, so a motion edit never
+  drops them. A look is CSS in the part's own stylesheet (`stateRules()`), never a script; only switching (`data-kz-on`) needs one.
+- The click script and the state sheet are reached by `import()` only (`PartClicks`, `PartStyles`'s `StateSheet`, the canvas preview):
+  a page without a click or a state loads neither, and neither may join a store route's static imports or the site's stylesheet.
+- A part hidden until a click is hidden only `@media (scripting:enabled)`: without scripts every part shows. Its coming in waits for
+  `prefers-reduced-motion:no-preference` and leaves a part with its own entrance or scroll effect alone.
+- Every click is reachable by the keyboard: a part that is not a button takes `role="button"` and `tabindex="0"` (`partFx()`, never on
+  the canvas), and the script says what it did with `aria-expanded` or `aria-pressed`. A button's own link acts and stays on the page;
+  any other link or field inside a part goes where it goes.
+- Homer's "When clicked" hides the part it shows and shows it again when no click is left on it (`clicksOn()`); a copied part's
+  click on a part inside the copy follows the copy (`relinkClicks()`). Tests: `src/lib/interactions.test.ts`, `e2e/interactions.spec.ts`, `e2e/signed-in/interactions.spec.ts`.
+
 ## A Christmas calendar (D928, `src/lib/advent.ts`, `src/server/advent.ts`, `AdventBlock`, `AdventSection`, `AdventCalendar`, `/api/shop/advent`)
 
 - A Christmas calendar (D928, `src/lib/advent.ts`, `src/lib/advent-days.ts`, `src/server/advent.ts`, `src/server/advent-admin.ts`,

@@ -31,6 +31,8 @@ import { shiftHue } from "./hue";
 import { brandColumns } from "./brands";
 import { galleryColumns } from "./gallery";
 import { INNER_KEYS, INNER_SELECTORS, type ThemedBlock } from "./theme-elements";
+import type { PartMotion, StateLook } from "./motion";
+import type { Shadow } from "./grid-view";
 import { colourCssAt, familyClassOf, familyStack, headingDefaultSize, textRoles, typographyAt, typographyDecl, typographyValueAt } from "./typography";
 
 /**
@@ -131,6 +133,60 @@ export const partClass = (part: { id: string }): string => `kz-${part.id}`;
 const JUSTIFY: Record<VerticalAlign, string> = { top: "start", middle: "center", bottom: "end" };
 const ITEMS: Record<VerticalAlign, string> = { top: "flex-start", middle: "center", bottom: "flex-end" };
 
+// ---------------------------------------------------------------------------
+// States (D966)
+// ---------------------------------------------------------------------------
+
+/** What a look changes, which the part eases between (with the hover timing of D206, `--kz-hover-dur` and `--kz-hover-ease`). */
+const LOOK_PROPERTIES = "background-color,color,border-color,box-shadow,translate,scale,rotate,opacity,filter,transform";
+
+/** A look's declarations: its colours, shadow and moves; what it leaves out stays as it is. */
+export function lookDecl(look: StateLook): Decl {
+  const out: Decl = {};
+  if (look.background) out["background-color"] = look.background;
+  if (look.color) out.color = look.color;
+  if (look.border) out["border-color"] = look.border;
+  if (look.shadow) out["box-shadow"] = shadowCss(look.shadow as Shadow);
+  if (look.x || look.y) out.translate = `${look.x ?? 0}px ${look.y ?? 0}px`;
+  if (look.scale !== undefined && look.scale !== 100) out.scale = String(look.scale / 100);
+  if (look.rotate) out.rotate = `${look.rotate}deg`;
+  if (look.opacity !== undefined && look.opacity !== 100) out.opacity = String(look.opacity / 100);
+  if (look.blur) out.filter = `blur(${look.blur}px)`;
+  return out;
+}
+
+/**
+ * A part's looks while pointed at (or while the keyboard is on something it holds) and while switched on (`[data-kz-on]`, set by
+ * the click script, D966), at every size: important, as the part's own colours are, and named by its class, so they win over them;
+ * switched on wins over pointed at. The part eases between its looks.
+ */
+export function stateRules(motion: PartMotion | undefined): PartRule[] {
+  const states = motion?.states;
+  const hover = states?.hover ? lookDecl(states.hover) : {};
+  const on = states?.on ? lookDecl(states.on) : {};
+  if (Object.keys(hover).length === 0 && Object.keys(on).length === 0) return [];
+  const always = (decl: Decl) => perSize(() => decl);
+  return [
+    {
+      selector: "&",
+      important: false,
+      where: false,
+      sizes: always({
+        "transition-property": LOOK_PROPERTIES,
+        "transition-duration": "var(--kz-hover-dur,.3s)",
+        "transition-timing-function": "var(--kz-hover-ease,ease)",
+      }),
+    },
+    { selector: "&:is(:hover,:has(:focus-visible))", important: true, where: false, sizes: always(hover) },
+    { selector: "&[data-kz-on]", important: true, where: false, sizes: always(on) },
+  ];
+}
+
+/** Whether a part of these rows or blocks has states or a click (D966): then the page carries the state sheet (`STATE_CSS`), once. */
+export function hasStates(rows: PageRow[] = [], blocks: PageBlock[] = []): boolean {
+  return allParts(rows, blocks).some((part) => Boolean(part.motion?.states || part.motion?.click));
+}
+
 /** A row's own box: its spacing (20 px of padding until set), frame and colour; inside a modal's panel (D121) the panel takes its margin and frame. */
 export function rowStyle(row: PageRow, inPanel = false, mode: PartsMode = "site"): ElementStyle {
   return named([
@@ -151,6 +207,7 @@ export function rowStyle(row: PageRow, inPanel = false, mode: PartsMode = "site"
       }),
     },
     ...typographyRules(row),
+    ...stateRules(row.motion),
   ]);
 }
 
@@ -290,6 +347,7 @@ export function columnStyle(column: PageColumn, mode: PartsMode = "site"): Eleme
       sizes: perSize((size) => ({ ...spacingDecl(spacingAt(column, size)), ...frameAt(column, size), ...colorDecl(column, size) })),
     },
     ...typographyRules(column),
+    ...stateRules(column.motion),
   ]);
 }
 
@@ -606,6 +664,7 @@ export function blockStyle(block: PageBlock, mode: PartsMode): ElementStyle {
       });
     }
   }
+  rules.push(...stateRules(block.motion));
   return named(rules);
 }
 
@@ -786,6 +845,15 @@ export function canvasHiddenCss(rows: PageRow[], breakpoints: Breakpoints, hide:
       if (query === null) continue;
       byQuery.set(query, [...(byQuery.get(query) ?? []), ...rules]);
     }
+  }
+  // A part hidden until a click shows it (D966): faded with its eye, at every size, unless the canvas leaves hidden parts out.
+  for (const part of parts as (PartBase & { id: string })[]) {
+    if (!part.motion?.states?.hidden) continue;
+    const item = `[data-builder-id=${quoted(part.id)}]`;
+    const rules = hide
+      ? [`${item}{display:none}`]
+      : [`${item} > [class~=${quoted(partClass(part))}]{opacity:.4}`, `${item} > [data-builder-hidden]{display:inline-flex}`];
+    byQuery.set("always", [...(byQuery.get("always") ?? []), ...rules]);
   }
   // Who sees a part (D179 phase 4), at every size: a Never part faded (or, with the switch, every part some visitors do
   // not see left out); its eye (`DisplayBadge`) is always there.

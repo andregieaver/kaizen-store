@@ -43,3 +43,24 @@ export function MotionRuntime(): null {
   }, []);
   return null;
 }
+
+/**
+ * The click script (D966, `src/lib/part-clicks.ts`): drawn only by pages with a part that does something when clicked
+ * (`motionNeeds().clicks`), fetched at once after hydration (a click does not wait for the browser to be idle).
+ */
+export function PartClicks(): null {
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void import("@/lib/part-clicks")
+      .then((m) => {
+        if (!gone) stop = m.initClicks(document);
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
+  return null;
+}

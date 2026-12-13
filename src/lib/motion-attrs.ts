@@ -102,6 +102,8 @@ export type FxOptions = {
   parentStagger?: number;
   /** The parent's entrance, which a child with none of its own takes when the parent staggers. */
   parentEnter?: EnterMotion;
+  /** The part is a button (its own link or button takes a click and the keyboard, D966). */
+  control?: boolean;
 };
 
 type Resolved = { trigger: "view" | "load"; now: boolean; text: boolean };
@@ -268,6 +270,23 @@ export function partFx(motion: PartMotion | undefined, target: MotionTarget, opt
     }
   }
 
+  // Its states and what a click on it does (D966): the looks are the part stylesheet's (`stateRules()`), the switching the small
+  // script's (`src/lib/part-clicks.ts`), and a hidden part's hiding the page's state sheet (`STATE_CSS`).
+  const states = motion?.states;
+  if (states?.hidden) attrs["data-kz-hide"] = "";
+  if (states?.startOn) attrs["data-kz-on"] = "";
+  if (states?.group) attrs["data-kz-group"] = states.group;
+  const click = motion?.click;
+  if (click) {
+    attrs["data-kz-do"] = click.do;
+    if (click.to) attrs["data-kz-to"] = click.to;
+    // Any part but a button becomes one for the keyboard and screen readers; not on the canvas, whose parts are chosen by a click.
+    if (!options.control && !options.preview) {
+      attrs.role = "button";
+      attrs.tabIndex = "0";
+    }
+  }
+
   // How long its hover changes take (D206): custom properties that what it holds inherits.
   Object.assign(style, hoverTimingVars(motion?.hoverTime));
 
@@ -340,6 +359,8 @@ export const blockTarget = (block: Pick<PageBlock, "type">): MotionTarget =>
 // ---------------------------------------------------------------------------
 
 export type MotionNeeds = {
+  /** A part does something when clicked (D966): the page loads the small click script (`PartClicks`). */
+  clicks?: boolean;
   /** Something needs the runtime: a waypoint entrance, split text, a pointer effect, or a scroll effect (for browsers without CSS scroll timelines). */
   js: boolean;
   /** Something starts hidden until a waypoint (needs the no-script fallback). */
@@ -348,11 +369,13 @@ export type MotionNeeds = {
   any: boolean;
 };
 
-type Flags = { js: boolean; view: boolean; any: boolean };
+type Flags = { js: boolean; view: boolean; any: boolean; clicks?: boolean };
 
 /** One part's own motion; `first` is the page's first flow row (`view` acts as `load` there). */
 function motionOf(motion: PartMotion | undefined, target: MotionTarget, first: boolean, into: Flags) {
   if (!motion) return;
+  if (motion.click) into.clicks = true;
+  if (motion.states?.hover || motion.states?.on) into.any = true;
   const enter = !hasPath(motion, target) && motion.enter && enterFits(motion.enter.effect, target) ? motion.enter : undefined;
   if (enter) {
     into.any = true;

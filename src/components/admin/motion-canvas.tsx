@@ -36,11 +36,16 @@ export function canvasFx(
   // A part with no motion of its own may still take part in its parent's stagger, so the renderer decides.
   // Hover timing (D206) and a hover effect drawn by CSS alone are no motion to preview: they answer the pointer, so the canvas
   // always shows them (the pointer-following ones need the runtime, which runs only with the preview on).
+  // A part that starts switched on (D966) shows its look as the page first does.
   if (!on) {
+    const start: FxProps["attrs"] = motion?.states?.startOn ? { "data-kz-on": "" } : {};
     const hover = motion?.hover && !(POINTER_HOVER as readonly string[]).includes(motion.hover.effect) ? motion.hover : undefined;
-    if (hover) return partFx({ hover, hoverTime: motion?.hoverTime }, target);
+    if (hover) {
+      const fx = partFx({ hover, hoverTime: motion?.hoverTime }, target);
+      return { attrs: { ...fx.attrs, ...start }, style: fx.style };
+    }
     const style = hoverTimingVars(motion?.hoverTime);
-    return Object.keys(style).length > 0 ? { attrs: {}, style } : NO_FX;
+    return Object.keys(style).length > 0 || motion?.states?.startOn ? { attrs: start, style } : NO_FX;
   }
   return partFx(motion, target, { ...options, preview: true });
 }
@@ -77,9 +82,16 @@ export function useCanvasMotion(ref: RefObject<HTMLElement | null>, on: boolean,
     void import("@/lib/motion-path-css").then(({ drawPathSheet }) => drawPathSheet(canvas.ownerDocument));
     // So are the scroll effects of D962 (`MORE_CSS`).
     void import("@/lib/motion-more-css").then(({ drawMoreSheet }) => drawMoreSheet(canvas.ownerDocument));
+    // And what a click does (D966): a part hidden until a click shows it is hidden, and a click on the canvas acts as on the site.
+    let stopClicks: (() => void) | undefined;
+    void import("@/lib/part-states-css").then(({ drawStateSheet }) => drawStateSheet(canvas.ownerDocument));
+    void import("@/lib/part-clicks").then(({ initClicks }) => {
+      if (!gone) stopClicks = initClicks(canvas);
+    });
     return () => {
       gone = true;
       stop?.();
+      stopClicks?.();
     };
   }, [ref, on]);
 }

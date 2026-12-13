@@ -63,7 +63,7 @@ import { drawTarget, motionSignature, type MotionPart } from "@/lib/motion-edit"
 import { PIECE_GROUPS, STORE_NOTE_KEYS, STORE_PART_KEYS, STORE_PARTS, notesForRoles, piecesOf, shopPartCopy, type ShopPart, type StoreNote } from "@/lib/store-parts";
 import { partDrawsWhenOff, partFeature, partFeatureOn } from "@/lib/part-features";
 import { requirementLabel } from "@/lib/feature-labels";
-import { type ColumnSpot, type DroppedColumns, columnsLostTo, copyBlock, copyColumn, copyRow, duplicateBlock, addColumn, duplicateColumn, duplicateRow, canDuplicateColumn, findBlock, findHolder, nestColumn, newColumnsBlock, htmlIds, insertBlock, insertColumn, insertColumnAt, insertRow, moveBlock, linesOf, locateColumn, moveColumnAt, moveRow, newBlock, newRow, removeBlock, removeColumn, removeRow, setLineLayout, setLineShares, clearLineShares, partOf, patchBlock, patchColumn, patchPart, patchRow, setSpacing, updateBlock, type BlockPatch, type Styled } from "@/lib/page-rows";
+import { type ColumnSpot, type DroppedColumns, columnsLostTo, copyBlock, copyColumn, copyRow, duplicateBlock, addColumn, duplicateColumn, duplicateRow, canDuplicateColumn, findBlock, findHolder, nestColumn, newColumnsBlock, htmlIds, insertBlock, insertColumn, insertColumnAt, insertRow, moveBlock, linesOf, locateColumn, moveColumnAt, moveRow, newBlock, newRow, removeBlock, removeColumn, removeRow, setLineLayout, setLineShares, clearLineShares, partKind, partOf, patchBlock, patchColumn, patchPart, patchRow, setSpacing, updateBlock, type BlockPatch, type Styled } from "@/lib/page-rows";
 import { fixedPatch, windowRow } from "@/lib/window-row";
 import { blockTextFields, setBlockText } from "@/lib/page-translation";
 import type { ExtensionChoice } from "@/lib/extension-offer";
@@ -105,7 +105,7 @@ import { Modal } from "./modal";
 import { InlineMarkupEditor, InlineRichEditor, RichTextEditor, warmEditors } from "./lazy/editors";
 import { DisplayBadge, DisplayFields, DisplayLegend, ScheduleFields, showPatch, type DisplaySetup } from "./display-fields";
 import { displayLocked, factsOffered, type Show } from "@/lib/visibility";
-import { AnimationFields, ModalFields, ModalPicker, MotionFields } from "./lazy/builder-fields";
+import { AnimationFields, InteractionFields, ModalFields, ModalPicker, MotionFields } from "./lazy/builder-fields";
 import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowWidthChoices, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields , warmBuilderFields } from "./lazy/builder-fields";
 import { ThemeRowWidths, ThemeSections, useStyleName, linkKindOf } from "./page-builder-fields-base";
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
@@ -3644,6 +3644,18 @@ function Dialogs({
     return (
       <>
         <MotionFields part={kind} motion={part.motion} onChange={change} />
+        <InteractionFields
+          self={target.id}
+          motion={part.motion}
+          rows={rows}
+          onChange={change}
+          onPart={(id, edit) =>
+            onRows((current) => {
+              const other = pageParts(current).find((p) => p.id === id);
+              return other ? patchPart(current, { kind: partKind(other), id }, { motion: edit(other.motion) }) : current;
+            })
+          }
+        />
         <Folds>
           <Fold
             id="timing"

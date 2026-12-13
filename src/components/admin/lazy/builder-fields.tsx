@@ -54,11 +54,13 @@ export const ModalPicker = lazyView(dynamic(() => import("../modal-fields").then
 export const MotionFields = lazyView(dynamic(() => import("../motion-fields").then((m) => m.MotionFields)));
 export const AnimationFields = lazyView(dynamic(() => import("../motion-fields").then((m) => m.AnimationFields)));
 export const HeaderStageFields = lazyView(dynamic(() => import("../header-stage-fields").then((m) => m.HeaderStageFields)));
+// A part's interactions (interaction-fields.tsx: "When clicked" and its looks and states) joined on 13 December 2026 (D966).
+export const InteractionFields = lazyView(dynamic(() => import("../interaction-fields").then((m) => m.InteractionFields)));
 
 let warmed: Promise<unknown> | null = null;
 /** Fetches the settings fields' chunk ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
 export function warmBuilderFields(): void {
-  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields")]).catch(() => {
+  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields")]).catch(() => {
     warmed = null;
   });
 }

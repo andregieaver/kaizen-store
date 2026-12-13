@@ -222,6 +222,45 @@ export type ScrollMotion = {
   path?: ScrollPath;
 };
 
+// ---------------------------------------------------------------------------
+// Interactions (D966)
+// ---------------------------------------------------------------------------
+
+/**
+ * A look a part takes while pointed at or while switched on (D966): a scroll pose's moves (where, size, how seen, turn, blur) and
+ * colours and a shadow of its own. What is left out stays as it is.
+ */
+export type StateLook = ScrollPose & {
+  /** Its background, its text and its border, each `#rrggbb`. */
+  background?: string;
+  color?: string;
+  border?: string;
+  /** One of the shadows a part can have (`SHADOWS`, `src/lib/grid-view.ts`). */
+  shadow?: string;
+};
+export const LOOK_COLOURS = ["background", "color", "border"] as const;
+
+/** A part's states (D966): its looks while pointed at and while switched on, and whether it starts on or stays hidden until it is. */
+export type PartStates = {
+  /** While the pointer is on it, or the keyboard is on something it holds. */
+  hover?: StateLook;
+  /** While it is switched on: a click on it or on another part switches it (`PartClick`). */
+  on?: StateLook;
+  /** It starts switched on. */
+  startOn?: true;
+  /** It is hidden until it is switched on: a click shows it. */
+  hidden?: true;
+  /** One at a time: switching it on switches off the parts of the same group (an accordion, tabs made of parts). */
+  group?: string;
+};
+
+/** What a click can do (D966): switch a part on or off, show it, hide it, scroll to it, or play its entrance again. */
+export const CLICK_ACTIONS = ["toggle", "show", "hide", "scroll", "replay"] as const;
+export type ClickAction = (typeof CLICK_ACTIONS)[number];
+
+/** What a click on a part does, to the part with the id `to`, or to itself when it is left out. */
+export type PartClick = { do: ClickAction; to?: string };
+
 /** What can be on one part: an entrance, a hover effect and a scroll effect together. */
 export type PartMotion = {
   enter?: EnterMotion;
@@ -231,6 +270,10 @@ export type PartMotion = {
   hoverTime?: HoverTiming;
   /** A row stays on the screen while the next row slides over it (D962, rows only). */
   hold?: true;
+  /** Its looks while pointed at and switched on, and whether it starts on or hidden (D966). */
+  states?: PartStates;
+  /** What a click on it does (D966). */
+  click?: PartClick;
 };
 
 // ---------------------------------------------------------------------------

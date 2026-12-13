@@ -1,8 +1,10 @@
 import { z } from "zod";
 
+import { SHADOWS } from "./grid-view";
 import { hoverTimingSchema } from "./hover-timing-schema";
 import {
   BACKGROUND_IDS,
+  CLICK_ACTIONS,
   DELAY_MAX,
   DURATION_MAX,
   DURATION_MIN,
@@ -83,7 +85,40 @@ const scrollPath = z
     if (!waypointBefore(outFrom, outTo)) ctx.addIssue({ code: "custom", path: ["outTo"], message: "A scroll path's way out ends at a point after the one it starts at." });
   });
 
-/** A part's motion (D128); an empty one is left out. */
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "A colour is written as # and six hex digits, like #1f2937.");
+
+/** A look while pointed at or switched on (D966): a pose's moves, colours and a shadow; an empty one is left out. */
+const stateLook = z
+  .object({
+    ...scrollPose.shape,
+    background: hex.optional(),
+    color: hex.optional(),
+    border: hex.optional(),
+    shadow: z.enum(Object.keys(SHADOWS) as [string, ...string[]]).optional(),
+  })
+  .optional()
+  .transform((look) => (look && Object.values(look).some((value) => value !== undefined) ? look : undefined));
+
+/** A part's states (D966); empty ones are left out. */
+const partStates = z
+  .object({
+    hover: stateLook,
+    on: stateLook,
+    startOn: z.literal(true).optional(),
+    hidden: z.literal(true).optional(),
+    group: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{1,40}$/, "A group's name is 1 to 40 letters, digits, - and _.")
+      .optional(),
+  })
+  .optional()
+  .transform((states) => (states && (states.hover || states.on || states.startOn || states.hidden || states.group) ? states : undefined));
+
+/** What a click on a part does (D966): to the part with the id `to`, or to itself. */
+const partClick = z.object({ do: z.enum(CLICK_ACTIONS), to: z.string().min(1).max(64).optional() }).optional();
+
+/** A part's motion (D128) and its interactions (D966); an empty one is left out. */
 export const partMotionSchema = z
   .object({
     enter: enterMotion.optional(),
@@ -91,9 +126,13 @@ export const partMotionSchema = z
     scroll: z.object({ effect: z.enum(SCROLL_IDS), intensity, path: scrollPath.optional() }).optional(),
     hoverTime: hoverTimingSchema,
     hold: z.literal(true).optional(),
+    states: partStates,
+    click: partClick,
   })
   .optional()
-  .transform((motion) => (motion && (motion.enter || motion.hover || motion.scroll || motion.hoverTime || motion.hold) ? motion : undefined));
+  .transform((motion) =>
+    motion && (motion.enter || motion.hover || motion.scroll || motion.hoverTime || motion.hold || motion.states || motion.click) ? motion : undefined,
+  );
 
 /** A row's or column's background motion (D128). */
 export const backgroundMotionSchema = z.object({ effect: z.enum(BACKGROUND_IDS), intensity }).optional();

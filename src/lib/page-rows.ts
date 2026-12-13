@@ -613,18 +613,51 @@ function withFreshModalKey(row: PageRow, taken: Set<string>): PageRow {
   return { ...row, modal: { ...row.modal, key } };
 }
 
+type Part = PageRow | PageColumn | PageBlock;
+
+/** Whether a part is a row, a column or a component. */
+export const partKind = (part: Part): Styled["kind"] => ("type" in part ? (part.type === "row" ? "row" : "block") : "column");
+
+/** A part and every part inside it, in page order (`pageParts()`). */
+export function partsIn(part: Part): Part[] {
+  if ("type" in part && part.type === "row") return pageParts([part]);
+  const wrap: PageRow = { id: "", type: "row", layout: "1", columns: [] };
+  if (!("type" in part)) return pageParts([{ ...wrap, columns: [part] }]).slice(1);
+  return pageParts([{ ...wrap, columns: [{ id: "", blocks: [part] }] }]).slice(2);
+}
+
+/**
+ * A copy's clicks (D966) that act on a part inside what was copied act on that part's copy: a row copied with its button and the part the
+ * button shows works by itself. `copy` is the copy of `original` with new ids, part for part (a global's use keeps its relation instead).
+ */
+export function relinkClicks<T extends Part>(original: T, copy: T): T {
+  const from = partsIn(original);
+  const to = partsIn(copy);
+  if (from.length !== to.length) return copy;
+  const ids = new Map(from.map((part, index) => [part.id, to[index].id]));
+  for (const part of to) {
+    const click = part.motion?.click;
+    const next = click?.to ? ids.get(click.to) : undefined;
+    if (click && next && next !== click.to) part.motion = { ...part.motion, click: { ...click, to: next } };
+  }
+  return copy;
+}
+
 /** A copy of the row, with new ids throughout, right after it. */
 export function duplicateRow(rows: PageRow[], rowId: string, id: NewId): PageRow[] {
   const index = rows.findIndex((r) => r.id === rowId);
   if (index < 0) return rows;
-  return insertRow(rows, copyRow(rows[index], id, htmlIds(rows)), index + 1);
+  // A click inside the row on a part inside it (D966) acts on the copy's part.
+  return insertRow(rows, relinkClicks(rows[index], copyRow(rows[index], id, htmlIds(rows))), index + 1);
 }
 
 /** A copy of the block right after it. */
 function duplicateBlockOn(rows: PageRow[], blockId: string, id: NewId): PageRow[] {
   const place = findBlockOn(rows, blockId);
-  if (place?.parent) return insertChildOn(rows, place.parent, copyBlock(place.block, id, htmlIds(rows)), place.index + 1);
-  return place ? insertBlockOn(rows, place.columnId, copyBlock(place.block, id, htmlIds(rows)), place.index + 1) : rows;
+  if (!place) return rows;
+  const copy = relinkClicks(place.block, copyBlock(place.block, id, htmlIds(rows)));
+  if (place.parent) return insertChildOn(rows, place.parent, copy, place.index + 1);
+  return insertBlockOn(rows, place.columnId, copy, place.index + 1);
 }
 
 function findColumnOn(rows: PageRow[], columnId: string): { row: PageRow; index: number } | null {
@@ -653,7 +686,7 @@ function duplicateColumnOn(rows: PageRow[], columnId: string, id: NewId): PageRo
   const lines = linesOf(found.row);
   if (lines[place.line].columns.length >= LINE_COLUMNS_MAX) return rows;
   const columns = [...lines[place.line].columns];
-  columns.splice(place.index + 1, 0, copyColumn(columns[place.index], id, htmlIds(rows)));
+  columns.splice(place.index + 1, 0, relinkClicks(columns[place.index], copyColumn(columns[place.index], id, htmlIds(rows))));
   const next = rowOf(found.row, lines.map((l, i) => (i === place.line ? evenLine(columns) : l)));
   return next ? rows.map((r) => (r.id === found.row.id ? next : r)) : rows;
 }

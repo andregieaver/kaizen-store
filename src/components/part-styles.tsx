@@ -1,6 +1,6 @@
 import { DEFAULT_BREAKPOINTS, type Breakpoints } from "@/lib/breakpoints";
 import type { PageBlock, PageRow } from "@/lib/page-content";
-import { breakpointClassCss, hasMoreMotion, hasScrollPath, partCss } from "@/lib/part-css";
+import { breakpointClassCss, hasMoreMotion, hasScrollPath, hasStates, partCss } from "@/lib/part-css";
 import { breakpointsFor } from "@/server/breakpoints";
 
 /** A short name for a stylesheet's text, so the same rules are one stylesheet to React wherever they are drawn. */
@@ -63,6 +63,7 @@ export function PartStyles({ owner, ...drawn }: Drawn & { owner: string | null }
       {owner ? <StoreSheet owner={owner} {...drawn} /> : <Sheet {...drawn} breakpoints={DEFAULT_BREAKPOINTS} />}
       {hasScrollPath(drawn.rows, drawn.blocks) && <PathSheet />}
       {hasMoreMotion(drawn.rows, drawn.blocks) && <MoreSheet />}
+      {hasStates(drawn.rows, drawn.blocks) && <StateSheet />}
     </>
   );
 }
@@ -83,6 +84,16 @@ async function MoreSheet() {
   return (
     <style href="kz-more" precedence="parts">
       {MORE_CSS}
+    </style>
+  );
+}
+
+/** The rules of parts hidden until a click shows them and of parts a click acts on (D966, `STATE_CSS`), loaded only where a page has one. */
+async function StateSheet() {
+  const { STATE_CSS } = await import("@/lib/part-states-css");
+  return (
+    <style href="kz-states" precedence="parts">
+      {STATE_CSS}
     </style>
   );
 }

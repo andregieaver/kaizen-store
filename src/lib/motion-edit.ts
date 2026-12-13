@@ -118,7 +118,10 @@ export function tidy(motion: PartMotion | undefined): PartMotion | undefined {
   if (motion.scroll) next.scroll = motion.scroll;
   if (motion.hoverTime) next.hoverTime = motion.hoverTime;
   if (motion.hold) next.hold = true;
-  return next.enter || next.hover || next.scroll || next.hoverTime || next.hold ? next : undefined;
+  // Its states and what a click on it does (D966, `interaction-edit.ts`).
+  if (motion.states) next.states = motion.states;
+  if (motion.click) next.click = motion.click;
+  return Object.keys(next).length > 0 ? next : undefined;
 }
 
 /** Drops the keys that say nothing (left out, or a zero delay or stagger), so the page stays as small as it can. */
