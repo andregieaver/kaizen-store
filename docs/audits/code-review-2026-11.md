@@ -122,7 +122,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 3.15 | Keep the big tables lean | FD7, FD8 | M | Open | The 13 duplicate indexes dropped by bloat step 0.26, 15 November 2026, commit f1c57b2f; hot-table index counts held by the surface budget. |
 | 3.16 | One error shape for the API | FD10 | M | Open | |
 | 3.17 | Limit floods at the edge | FD11 | S | Open | |
-| 3.18 | Cheaper, faster AI rounds | FA1, FA9 | M | Open | |
+| 3.18 | Cheaper, faster AI rounds | FA1, FA9 | M | Open | FA9 done 13 Dec 2026, this change (incident 8dfa162e): `toolDefinition()` is worked out once per tool, and a round's reading calls run together (up to 4, `roundBatches()`, `onlyReads()`), changing calls alone in the model's order. FA1 (cached input) is left. |
 | 3.19 | A cut or failed round recovers | FA3, FA4 | S | Done | 12 Dec 2026, D960 (incident 43bab457): one retry a turn, `retryPlan()`; the *Try again* button stays open. |
 | 3.20 | A quick model for small jobs | FA8 | M | Open | |
 | 3.21 | A tool's facts in one place | FA6 | M | Open | |

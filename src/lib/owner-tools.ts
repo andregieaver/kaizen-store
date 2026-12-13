@@ -2564,7 +2564,19 @@ export type OwnerToolInput<N extends OwnerToolName> = z.output<Extract<(typeof A
 export const OWNER_TOOLS_BY_NAME: Record<string, OwnerTool> = Object.assign(Object.create(null) as Record<string, OwnerTool>, Object.fromEntries(OWNER_TOOLS.map((t) => [t.name, t])));
 
 /** A tool as the model is offered it: an OpenAI-compatible function. */
-export function toolDefinition(t: OwnerTool): { name: string; description: string; parameters: Record<string, unknown> } {
+type ToolDefinitionOf = { name: string; description: string; parameters: Record<string, unknown> };
+const definitions = new WeakMap<OwnerTool, ToolDefinitionOf>();
+
+/** A tool as a model is offered it, worked out once per tool (code review FA9), as every round of every turn sends it again. */
+export function toolDefinition(t: OwnerTool): ToolDefinitionOf {
+  const known = definitions.get(t);
+  if (known) return known;
+  const made = makeToolDefinition(t);
+  definitions.set(t, made);
+  return made;
+}
+
+function makeToolDefinition(t: OwnerTool): ToolDefinitionOf {
   const schema = z.toJSONSchema(t.input, { io: "input" }) as Record<string, unknown>;
   delete schema.$schema;
   // A gated call only asks: said on the tool itself, as a model reads a tool's words more closely than the rules (consolidation 3).

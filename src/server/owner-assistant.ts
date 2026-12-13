@@ -16,6 +16,7 @@ import { areaOfPath } from "@/lib/permissions";
 import { LOAD_TOOLS, chooseTools, loadToolsDefinition, readLoadTools, toolArea, type ToolArea } from "@/lib/tool-budget";
 import { MANAGER_TOOLS, MANAGER_TOOLS_BY_NAME, OUTSIDE_MANAGER_TOOLS, PLATFORM_TOOLS_BY_NAME, managerToolsFor } from "@/lib/manager-tools";
 import { isReadOnly } from "@/lib/mcp-catalogue";
+import { onlyReads } from "@/lib/tool-reads";
 import { GRANT_ENDED_NOTE, safeClientName } from "@/lib/oauth";
 import { approvalSummary, OWNER_TOOLS_BY_NAME, readToolInput, toolDefinition, type ApprovalCategory, type OwnerTool } from "@/lib/owner-tools";
 
@@ -77,6 +78,7 @@ import {
   nextRound,
   PLATFORM_DAILY_COST_MICROS,
   retryPlan,
+  roundBatches,
   TOOL_OUT_OF_TIME,
   toolMayRun,
   TURN_LIMITS,
@@ -921,16 +923,11 @@ export async function runTurn(input: TurnInput): Promise<void> {
       }
       emit({ type: "round", tools: answer.toolCalls.map((call) => call.function.name) });
       messages.push({ role: "assistant", content: answer.content, tool_calls: answer.toolCalls });
-      for (const call of answer.toolCalls) {
-        if (input.signal?.aborted) throw new AiError("Stopped.");
-        // Once the last round's time has begun, the calls left are answered as not run, so the model can still say what it did.
-        if (!toolMayRun(Date.now(), deadline, limits)) {
-          trail.push({ name: call.function.name, ok: false });
-          messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: TOOL_OUT_OF_TIME }) });
-          continue;
-        }
+      // A round's reading calls run together and its changing calls alone, in the model's order (code review FA9); the answers go back
+      // in that order, so the model reads them as it asked.
+      const runCall = async (call: (typeof answer.toolCalls)[number]): Promise<Record<string, unknown>> => {
         const loading = call.function.name === LOAD_TOOLS && tools.some((t) => t.name === LOAD_TOOLS);
-        const result = loading
+        return loading
           ? loadTools(call.function.arguments)
           : withLife && call.function.name === ASK_KAIZEN_LIFE.name
             ? await askKaizenLife(p, call.function.arguments)
@@ -939,10 +936,25 @@ export async function runTurn(input: TurnInput): Promise<void> {
             : isAppToolName(call.function.name)
               ? await callApp(ctx, conversationId, appTools, call.function.name, call.function.arguments, emit)
               : await callTool(ctx, conversationId, call.function.name, call.function.arguments, emit);
-        if (REPORT_TOOLS.has(call.function.name) && connection.usage) metered = { ...connection, usage: { ...connection.usage, feature: "analytics_question" } };
-        // Loaded when a call ran, not with every route that reaches the engine (the site chunk's budget, ci-red #101).
-        trail.push((await import("@/lib/change-link")).trailEntry(call.function.name, result));
-        messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result).slice(0, RESULT_MAX) });
+      };
+      for (const batch of roundBatches(answer.toolCalls.map((call) => onlyReads(call.function.name, Boolean(store))))) {
+        if (input.signal?.aborted) throw new AiError("Stopped.");
+        const calls = batch.map((index) => answer.toolCalls[index]);
+        // Once the last round's time has begun, the calls left are answered as not run, so the model can still say what it did.
+        const mayRun = toolMayRun(Date.now(), deadline, limits);
+        const results = mayRun ? await Promise.all(calls.map(runCall)) : null;
+        for (const [n, call] of calls.entries()) {
+          if (!results) {
+            trail.push({ name: call.function.name, ok: false });
+            messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: TOOL_OUT_OF_TIME }) });
+            continue;
+          }
+          const result = results[n];
+          if (REPORT_TOOLS.has(call.function.name) && connection.usage) metered = { ...connection, usage: { ...connection.usage, feature: "analytics_question" } };
+          // Loaded when a call ran, not with every route that reaches the engine (the site chunk's budget, ci-red #101).
+          trail.push((await import("@/lib/change-link")).trailEntry(call.function.name, result));
+          messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result).slice(0, RESULT_MAX) });
+        }
       }
     }
   } catch (error) {

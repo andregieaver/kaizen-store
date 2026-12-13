@@ -92,3 +92,21 @@ export function retryPlan(input: {
     status === 429 || (status !== null && status >= 500) || (status === null && /could not be reached|stopped answering/.test(error.message));
   return passing && input.left > TOO_LATE_MS + RETRY_WAIT_MS ? { larger: false, waitMs: RETRY_WAIT_MS } : null;
 }
+
+/** At most this many reading calls of one round run at once (code review FA9): enough for a round's look-ups, few for the database. */
+export const READS_AT_ONCE = 4;
+
+/**
+ * A round's tool calls in the order they run (code review FA9): neighbouring calls that only read go together, up to `READS_AT_ONCE`,
+ * and every other call runs alone, in the place the model gave it, so a change never overtakes a read before it or a read after it.
+ * Each batch is the calls' indexes, so the answers go back in the model's order.
+ */
+export function roundBatches(reads: readonly boolean[], atOnce: number = READS_AT_ONCE): number[][] {
+  const batches: number[][] = [];
+  reads.forEach((read, index) => {
+    const last = batches.at(-1);
+    if (read && last && last.length < atOnce && reads[last[0]]) last.push(index);
+    else batches.push([index]);
+  });
+  return batches;
+}

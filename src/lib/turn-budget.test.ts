@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LAST_ROUND_MS, nextRound, retryPlan, RETRY_WAIT_MS, ROUND_TIMEOUT_MS, toolMayRun, TURN_DEADLINE_MS, TURN_TOKENS_MAX } from "./turn-budget";
+import { LAST_ROUND_MS, nextRound, READS_AT_ONCE, retryPlan, roundBatches, RETRY_WAIT_MS, ROUND_TIMEOUT_MS, toolMayRun, TURN_DEADLINE_MS, TURN_TOKENS_MAX } from "./turn-budget";
 
 const at = (elapsed: number, more: Partial<Parameters<typeof nextRound>[0]> = {}) =>
   nextRound({ step: 0, maxSteps: 10, now: elapsed, deadline: TURN_DEADLINE_MS, tokens: 0, ...more });
@@ -70,5 +70,22 @@ describe("a cut or failed round is asked again once (code review 3.19, FA3 and F
     expect(plan(cut, { retried: true })).toBeNull();
     expect(plan({ status: 503, message: "busy" }, { left: 3_000 })).toBeNull();
     expect(plan(cut, { left: 3_000 })).toBeNull();
+  });
+});
+
+describe("roundBatches", () => {
+  it("runs neighbouring reads together and every change alone, in the model's order", () => {
+    expect(roundBatches([])).toEqual([]);
+    expect(roundBatches([true, true, true])).toEqual([[0, 1, 2]]);
+    expect(roundBatches([false, false])).toEqual([[0], [1]]);
+    expect(roundBatches([true, true, false, true, true])).toEqual([[0, 1], [2], [3, 4]]);
+    expect(roundBatches([false, true, true])).toEqual([[0], [1, 2]]);
+  });
+
+  it("holds a batch to READS_AT_ONCE calls", () => {
+    const reads = Array.from({ length: READS_AT_ONCE * 2 + 1 }, () => true);
+    const batches = roundBatches(reads);
+    expect(batches.map((b) => b.length)).toEqual([READS_AT_ONCE, READS_AT_ONCE, 1]);
+    expect(batches.flat()).toEqual(reads.map((_, i) => i));
   });
 });
