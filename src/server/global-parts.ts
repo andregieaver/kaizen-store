@@ -32,7 +32,16 @@ type Row = Record<string, unknown>;
 type Owner = string | null;
 
 /** A saved part as stored. */
-export type StoredPart = { id: string; kind: PartKind; name: string; global: boolean; content: AnyPart; translations: Translations };
+export type StoredPart = {
+  id: string;
+  kind: PartKind;
+  name: string;
+  global: boolean;
+  content: AnyPart;
+  translations: Translations;
+  /** A variant's family (D967): the global it started from. */
+  family?: string | null;
+};
 
 /** The changes cannot be made: a page would become one that cannot be saved. */
 export class GlobalsRefused extends Error {
@@ -46,7 +55,7 @@ const KINDS: PartKind[] = ["block", "column", "row"];
 /** The owner's saved parts that can be global (not whole page layouts, D127), locked until the transaction ends. */
 export async function lockSavedParts(tx: Tx, owner: Owner): Promise<StoredPart[]> {
   const rows = await tx.execute<Row>(sql`
-    select id, kind, name, global, content, translations from commerce.saved_parts
+    select id, kind, name, global, content, translations, family from commerce.saved_parts
     where ${owned(owner)} and kind <> 'page'
     order by created_at
     for update
@@ -58,6 +67,7 @@ export async function lockSavedParts(tx: Tx, owner: Owner): Promise<StoredPart[]
     global: Boolean(row.global),
     content: row.content as AnyPart,
     translations: (row.translations ?? {}) as Translations,
+    family: row.family ? String(row.family) : null,
   }));
 }
 

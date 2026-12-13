@@ -2031,6 +2031,13 @@
       "when": 1797109129954,
       "tag": "20261212205849_fly_to_cart",
       "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1797164678981,
+      "tag": "20261213122438_global_part_variants",
+      "breakpoints": true
     }
   ]
 }

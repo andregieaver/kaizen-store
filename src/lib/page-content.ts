@@ -196,6 +196,11 @@ export type PartBase = {
   /** Inside a global's use: this part is the page's own, not shared with the global's other uses (D98). */
   local?: true;
   /**
+   * A component inside a global (D967): its words, picture and link are each page's own (`OWN_CONTENT` in
+   * `src/lib/global-parts.ts`), its look the global's.
+   */
+  ownContent?: true;
+  /**
    * The settings that differ at the smaller screen sizes (D179, `src/lib/responsive.ts`): the part's own are its Extra large
    * values, and each size holds only what it changes, read with `valueAt()` from smaller to larger.
    */
@@ -2965,6 +2970,7 @@ const partBase = {
   typography: typographyGroupsSchema,
   global: z.uuid().optional(),
   local: z.literal(true).optional(),
+  ownContent: z.literal(true).optional(),
   htmlId: optionalText(
     z
       .string()

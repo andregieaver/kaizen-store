@@ -73,13 +73,27 @@ import { Select } from "@/components/admin/ui/field";
 import type { FieldEntity, FieldGroup } from "@/lib/custom-fields";
 import { siteFontFamilies } from "@/lib/fonts";
 import { type SiteFonts } from "@/lib/fonts-schema";
-import { SAVED_NAME_MAX, globalOf, type SavedPart } from "@/lib/saved-parts";
+import { SAVED_NAME_MAX, globalOf, variantsOf, type SavedPart } from "@/lib/saved-parts";
 import { productLoopConfig, productLoopPatch } from "@/lib/field-loop";
 import { type GridContentType } from "@/lib/content-types";
 import { sourceTraits } from "@/lib/grid-source";
 import { ThemeStoreFields, ThemeStoreStandIn } from "./theme-store-fields";
 import { THEME_STORE_PART_COPY, type ThemeStorePart } from "@/lib/theme-store-parts";
-import { detachUse, globalContent, markUse, newUse, setLocal, usePlace, withoutUses } from "@/lib/global-parts";
+import {
+  canOwnContent,
+  detachUse,
+  globalContent,
+  markUse,
+  newUse,
+  ownShare,
+  setLocal,
+  setOwnShare,
+  switchUse,
+  usePlace,
+  withoutUses,
+  type GlobalPart,
+  type OwnShare,
+} from "@/lib/global-parts";
 import { ScopedCss } from "@/components/custom-css";
 import { HiddenBadge, HiddenPartsToggle, ResponsiveBar, ResponsiveToggle, SizeEditContext, SizeMark, SizeSwitch, VisibilityFields, inheritedClass, useSizeEdit, isResponsiveShortcut, typingIn, useResponsiveMode, type CanvasView, type SizeEdit } from "./responsive-edit";
 import type { PartSharing, TemplateActions, TemplateItem, TemplateSource } from "@/lib/templates";
@@ -285,7 +299,8 @@ type Dialog =
   | { kind: "edit-row"; rowId: string; columnId: string | null; fresh?: true }
   /** `note`: what else goes with it, said under the question (a row's only column takes the row). */
   | { kind: "delete"; what: string; run: () => void; note?: string }
-  | { kind: "save-as"; part: SavedPartDraft; back: Dialog | null }
+  /** `variantOf`: a new variant of the global the part is a use of (D967). */
+  | { kind: "save-as"; part: SavedPartDraft; back: Dialog | null; variantOf?: string }
   | { kind: "edit-saved"; partId: string };
 
 /** A row, column or component about to be saved, or being changed. */
@@ -670,7 +685,13 @@ export function PageBuilder({
   dual = null,
   openPart = null,
   panelWords = null,
+  onSwitchUse,
 }: {
+  /**
+   * Switches a use of a global to another variant (D967) with its texts in other languages, as one change of the page; unset, the
+   * rows alone are switched (a saved part edited on the canvas has no texts in other languages).
+   */
+  onSwitchUse?: (id: string, global: GlobalPart) => void;
   /**
    * Asks for the settings panel's words (`builderPanel`, `blocksPanel` and the backdrop and animation fields'), which the page does not
    * hand: asked when the browser is idle and drawn with the panel when it first opens (`LaterWords`). Null in a unit test's editor.
@@ -758,6 +779,9 @@ export function PageBuilder({
         setPartProblem(null);
       }
     : onPageRows;
+  /** A use switched to another variant of its global (D967). */
+  const switchTo = (id: string, global: GlobalPart) =>
+    !partEdit && onSwitchUse ? onSwitchUse(id, global) : onRows((current) => switchUse({ rows: current }, id, global).rows);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -1626,6 +1650,7 @@ export function PageBuilder({
             if (savedId) setTab("saved");
           }}
           onUse={(part) => placeSaved(part)}
+          onSwitchUse={switchTo}
           onEditOnCanvas={editOnCanvas}
           upload={upload}
           startVideo={startVideo}
@@ -3482,6 +3507,7 @@ function Dialogs({
   parts,
   onParts,
   onUse,
+  onSwitchUse,
   onEditOnCanvas,
   upload,
   startVideo,
@@ -3491,6 +3517,8 @@ function Dialogs({
   sharing,
   pageType,
 }: {
+  /** Switches a use of a global to another variant (D967). */
+  onSwitchUse: (id: string, global: GlobalPart) => void;
   grid: GridContext;
   fonts: BuilderFonts;
   translate: Translating | null;
@@ -3939,7 +3967,18 @@ function Dialogs({
                 {pw.saveAs}
               </button>
             )}
-            {!answer && <GlobalControls id={part.id} rows={rows} onRows={onRows} nameOf={(id) => parts.find((p) => p.id === id)?.name ?? w.frame.global} />}
+            {!answer && (
+              <GlobalControls
+                id={part.id}
+                rows={rows}
+                onRows={onRows}
+                nameOf={(id) => parts.find((p) => p.id === id)?.name ?? w.frame.global}
+                component={target.kind === "block" ? (part as PageBlock) : null}
+                parts={parts}
+                onSwitch={onSwitchUse}
+                onNewVariant={(globalId) => open({ kind: "save-as", part: draft, back: dialog, variantOf: globalId })}
+              />
+            )}
             <p aria-live="polite" className="text-xs text-muted">
               {notice}
             </p>
@@ -4525,10 +4564,11 @@ function Dialogs({
           create={grid.actions.createPart}
           sharing={sharing}
           part={dialog.part}
+          variantOf={dialog.variantOf ? variantChoice(parts, dialog.variantOf) : undefined}
           onCancel={() => (dialog.back ? open(dialog.back) : onClose())}
           onSaved={(next, id, global) => {
             onParts(next, id);
-            // Saved as global (D98): the part on the page is its first use.
+            // Saved as global (D98): the part on the page is its first use. A new variant (D967): this use is its first.
             if (global) onRows((current) => markUse(current, dialog.part.content.id, id));
             onClose();
           }}
@@ -4961,16 +5001,32 @@ function GlobalControls({
   rows,
   onRows,
   nameOf,
+  component,
+  parts,
+  onSwitch,
+  onNewVariant,
 }: {
   id: string;
   rows: PageRow[];
   onRows: Rows;
   nameOf: (globalId: string) => string;
+  /** The part, when it is a component: inside a use, its words can be each page's own (D967). */
+  component: PageBlock | null;
+  /** The owner's saved parts: a use's variants (D967). */
+  parts: SavedPart[];
+  onSwitch: (id: string, global: GlobalPart) => void;
+  /** Opens New variant of the global (D967). */
+  onNewVariant: (globalId: string) => void;
 }) {
   const place = usePlace(rows, id);
   const gw = useAdminText("builderPanel").global;
   if (!place || (!place.global && !place.within)) return null;
   const within = place.within;
+  const variants = place.global ? variantsOf(parts, place.global) : [];
+  const ownable = within && !within.shared && !place.inLocal;
+  // A component's words can be each page's own (D967); a use inside the use, or another part, is all or nothing.
+  const words = ownable && !place.global && component && canOwnContent(component) ? component : null;
+  const pictureOnly = words && (words.type === "image" || words.type === "animation" || words.type === "beforeAfter");
   return (
     <>
       {place.global && (
@@ -4981,6 +5037,37 @@ function GlobalControls({
           >
             {fillWords(gw.mark, { name: nameOf(place.global) })}
           </span>
+          {variants.length > 1 && (
+            <label className="flex items-center gap-2 text-sm" title={fillWords(gw.variantHint, { name: nameOf(place.global) })}>
+              {gw.variant}
+              <Select
+                dense
+                value={place.global}
+                data-variant-choice=""
+                onChange={(event) => {
+                  const chosen = parts.find((p) => p.id === event.target.value);
+                  const global = chosen ? globalOf(chosen) : null;
+                  if (global) onSwitch(id, global);
+                }}
+              >
+                {variants.map((variant) => (
+                  <option key={variant.id} value={variant.id}>
+                    {variant.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          {variants.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onNewVariant(place.global!)}
+              title={fillWords(gw.newVariantHint, { name: nameOf(place.global) })}
+              className="min-h-10 rounded-md border border-border px-3 text-sm"
+            >
+              {gw.newVariant}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onRows((current) => detachUse(current, id))}
@@ -4991,7 +5078,22 @@ function GlobalControls({
           </button>
         </>
       )}
-      {within && !within.shared && !place.inLocal && (
+      {words && (
+        <label className="flex items-center gap-2 text-sm" title={gw.ownHint}>
+          {gw.own}
+          <Select
+            dense
+            value={ownShare(words)}
+            data-own-share=""
+            onChange={(event) => onRows((current) => setOwnShare(current, id, event.target.value as OwnShare))}
+          >
+            <option value="none">{gw.ownOptions.none}</option>
+            <option value="words">{pictureOnly ? gw.ownOptions.picture : gw.ownOptions.words}</option>
+            <option value="all">{gw.ownOptions.all}</option>
+          </Select>
+        </label>
+      )}
+      {ownable && !words && (
         <label className="flex items-center gap-2 text-sm" title={fillWords(gw.notShared, { name: nameOf(within.global) })}>
           <input type="checkbox" checked={place.local} onChange={(event) => onRows((current) => setLocal(current, id, event.target.checked))} />
           {gw.onlyHere}
@@ -5003,11 +5105,21 @@ function GlobalControls({
   );
 }
 
+/** A global as New variant names it (D967): its name, and the next variant's name to start from. */
+function variantChoice(parts: SavedPart[], globalId: string): { id: string; name: string; suggested: string } | undefined {
+  const global = parts.find((p) => p.id === globalId);
+  if (!global) return undefined;
+  const family = variantsOf(parts, globalId);
+  const base = family[0]?.name ?? global.name;
+  return { id: global.id, name: global.name, suggested: `${base} ${family.length + 1}`.slice(0, SAVED_NAME_MAX) };
+}
+
 /** Names a row, column or component and saves it under Saved (D46). */
 function SaveAsDialog({
   create,
   sharing: canShare,
   part,
+  variantOf,
   onCancel,
   onSaved,
 }: {
@@ -5015,12 +5127,15 @@ function SaveAsDialog({
   /** Offers who else can use it (D125): a store's builder only. */
   sharing: boolean;
   part: SavedPartDraft;
+  /** A new variant of this global (D967): global, in its family, named from the next variant's name. */
+  variantOf?: { id: string; name: string; suggested: string };
   onCancel: () => void;
   onSaved: (parts: SavedPart[], id: string, global: boolean) => void;
 }) {
   const id = useId();
-  const [name, setName] = useState("");
-  const [global, setGlobal] = useState(false);
+  const [name, setName] = useState(variantOf?.suggested ?? "");
+  const [global, setGlobal] = useState(Boolean(variantOf));
+  const gw = useAdminText("builderPanel").global;
   const [shared, setShared] = useState<PartSharing>("private");
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, start] = useTransition();
@@ -5029,10 +5144,11 @@ function SaveAsDialog({
   const kind = w.savedKinds[part.kind].one.toLowerCase();
   const submit = () =>
     start(async () => {
-      const sharing = canShare ? { sharing: shared } : {};
+      const sharing = canShare && !variantOf ? { sharing: shared } : {};
+      const family = variantOf ? { family: variantOf.id } : {};
       // A global's content gets ids of its own; the part on the page keeps its ids and becomes its first use.
       const result = await create(
-        global ? { kind: part.kind, content: globalContent(part.kind, part.content), name, global, ...sharing } : { ...part, name, ...sharing },
+        global ? { kind: part.kind, content: globalContent(part.kind, part.content), name, global, ...sharing, ...family } : { ...part, name, ...sharing },
       );
       if (result.ok) onSaved(result.parts, result.id, global);
       else setProblems(result.problems);
@@ -5041,7 +5157,7 @@ function SaveAsDialog({
     <Modal
       open
       onClose={onCancel}
-      title={fillWords(sw.saveThis, { kind })}
+      title={variantOf ? fillWords(gw.variantTitle, { name: variantOf.name }) : fillWords(sw.saveThis, { kind })}
       footer={
         <>
           <button type="button" onClick={onCancel} className="min-h-10 rounded-md border border-border px-4 text-sm">
@@ -5082,17 +5198,19 @@ function SaveAsDialog({
           placeholder={sw.namePlaceholders[part.kind === "row" ? "row" : part.kind === "column" ? "column" : "block"]}
           className={field}
         />
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={global} onChange={(event) => setGlobal(event.target.checked)} className="mt-1" />
-          <span>
-            <span className="font-medium">{w.frame.global}</span>
-            <span className="block text-xs text-muted">{fillWords(sw.globalHint, { kind })}</span>
-          </span>
-        </label>
+        {!variantOf && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={global} onChange={(event) => setGlobal(event.target.checked)} className="mt-1" />
+            <span>
+              <span className="font-medium">{w.frame.global}</span>
+              <span className="block text-xs text-muted">{fillWords(sw.globalHint, { kind })}</span>
+            </span>
+          </label>
+        )}
         <p className="text-xs text-muted">
-          {fillWords(global ? sw.addedGlobal : sw.added, { kind })}
+          {variantOf ? gw.variantNote : fillWords(global ? sw.addedGlobal : sw.added, { kind })}
         </p>
-        {canShare && <SharingChoice value={shared} onChange={setShared} />}
+        {canShare && !variantOf && <SharingChoice value={shared} onChange={setShared} />}
         {problems.length > 0 && (
           <p role="alert" className="text-sm text-red-700 dark:text-red-400">
             {problems.join(" ")}

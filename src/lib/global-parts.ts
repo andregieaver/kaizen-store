@@ -10,6 +10,12 @@ import { maskBetween, maskId, randomMask } from "./part-ids";
  * global can hold uses of other globals (a row a global component); a
  * `local` mark belongs to the nearest use it is in.
  *
+ * A component inside a global can keep its design shared and its words,
+ * picture and link each page's own (`ownContent`, D967): its uses take the
+ * global's look and keep what `OWN_CONTENT` names. A global can have
+ * variants (D967): globals of one family, any of which a use can switch to
+ * and keep its page's own parts and words (`switchUse`).
+ *
  * Pages keep whole copies, so the site and everything reading pages works
  * on them as on any part: when a global changes, every copy is written
  * again (`src/server/saved-parts.ts`). These pure functions are shared by
@@ -28,6 +34,47 @@ export type PartsDoc = { rows: PageRow[]; translations?: Translations };
 
 const CHILD = { row: "column", column: "block", block: "block" } as const;
 
+/**
+ * What of a component is each page's own when the global marks it
+ * `ownContent` (D967): its words, picture and link. The rest (its look,
+ * size, motion) stays the global's.
+ */
+export const OWN_CONTENT = {
+  heading: ["text", "second", "turns"],
+  richText: ["doc"],
+  button: ["label", "href", "newTab"],
+  image: ["image", "caption", "href", "newTab"],
+  animation: ["animation", "alt", "href", "newTab"],
+  beforeAfter: ["before", "after", "beforeLabel", "afterLabel"],
+} as const satisfies Partial<Record<PageBlock["type"], readonly string[]>>;
+
+/** Whether a component can keep its words each page's own (D967). */
+export const canOwnContent = (block: PageBlock): boolean => Object.hasOwn(OWN_CONTENT, block.type);
+
+const ownKeys = (block: PageBlock): readonly string[] => (OWN_CONTENT as Record<string, readonly string[]>)[block.type] ?? [];
+
+/** A component whose words are each use's own: marked so, and not inside a use of another global in the use. */
+const ownsContent = (kind: PartKind, part: AnyPart, nested: boolean): boolean =>
+  !nested && kind === "block" && Boolean(part.ownContent) && ownKeys(part as PageBlock).length > 0;
+
+/** `block` with the words, picture and link `from` has (and none it has not). */
+function withOwnContent(block: PageBlock, from: PageBlock): PageBlock {
+  const next = { ...block } as Record<string, unknown>;
+  for (const key of ownKeys(block)) {
+    const value = (from as Record<string, unknown>)[key];
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+  }
+  return next as PageBlock;
+}
+
+/** `block` without its words, picture and link: what of it every use shares. */
+function withoutOwnContent(block: PageBlock): PageBlock {
+  const next = { ...block } as Record<string, unknown>;
+  for (const key of ownKeys(block)) delete next[key];
+  return next as PageBlock;
+}
+
 function kids(kind: PartKind, part: AnyPart): AnyPart[] {
   if (kind === "row") return (part as PageRow).columns;
   if (kind === "column") return (part as PageColumn).blocks;
@@ -42,7 +89,7 @@ function withKids<T extends AnyPart>(kind: PartKind, part: T, children: AnyPart[
   return mapChildBlocks(part as PageBlock, () => children[next++] as PageBlock) as T;
 }
 
-function without<T extends AnyPart>(part: T, keys: ("global" | "local")[]): T {
+function without<T extends AnyPart>(part: T, keys: ("global" | "local" | "ownContent")[]): T {
   const next = { ...part };
   for (const key of keys) delete next[key];
   return next;
@@ -61,15 +108,23 @@ function subtreeIds(kind: PartKind, part: AnyPart, into = new Set<string>()): Se
 
 /**
  * The ids a use shares with its global: all but the page's own parts
- * (`local`, with what they hold). Marks inside another global's use in it
+ * (`local`, with what they hold) and, unless `withOwn`, the components whose
+ * words are each page's own (D967). Marks inside another global's use in it
  * are that global's, so everything there is shared.
  */
-function syncedIds(kind: PartKind, part: AnyPart, into = new Set<string>(), root = true, nested = false): Set<string> {
+function syncedIds(kind: PartKind, part: AnyPart, into = new Set<string>(), withOwn = false, root = true, nested = false): Set<string> {
   if (!root && !nested && part.local) return into;
-  into.add(part.id);
+  if (withOwn || !ownsContent(kind, part, nested)) into.add(part.id);
   const inner = nested || (!root && Boolean(part.global));
-  for (const child of kids(kind, part)) syncedIds(CHILD[kind], child, into, false, inner);
+  for (const child of kids(kind, part)) syncedIds(CHILD[kind], child, into, withOwn, false, inner);
   return into;
+}
+
+/** The ids of the components in a use whose words are each page's own (D967). */
+function ownIds(kind: PartKind, part: AnyPart): Set<string> {
+  const all = syncedIds(kind, part, new Set(), true);
+  for (const id of syncedIds(kind, part)) all.delete(id);
+  return all;
 }
 
 function findIn(kind: PartKind, part: AnyPart, id: string): { kind: PartKind; part: AnyPart } | null {
@@ -92,8 +147,9 @@ type Changes = { drop: Set<string>; add: Translations };
  * A use of `global` made again from its content, where `old` is: its ids
  * follow from `old`'s first id; the page's own parts are kept from `old`
  * (and passed to `refreshLocal`), or taken from the global when `old` has
- * none there yet. `changes` collects the texts in other languages to drop
- * (the use's shared parts, old and new) and to add (the global's).
+ * none there yet, and so are the words of components whose words are each
+ * page's own (D967). `changes` collects the texts in other languages to
+ * drop (the use's shared parts, old and new) and to add (the global's).
  */
 function expandUse(
   global: GlobalPart,
@@ -113,8 +169,12 @@ function expandUse(
       subtreeIds(kind, taken, fromGlobal);
       return taken;
     }
-    fromGlobal.add(id);
     let node = { ...part, id } as AnyPart;
+    const was = ownsContent(kind, part, nested) ? findIn(global.kind, old, id) : null;
+    // Its words are each page's own (D967): the page's stay, with their texts in other languages.
+    if (was && was.kind === "block" && (was.part as PageBlock).type === (part as PageBlock).type) {
+      node = withOwnContent(node as PageBlock, was.part as PageBlock);
+    } else fromGlobal.add(id);
     // The use's first part: the global's mark, and the page's own mark from a global around it, if any.
     if (root) node = { ...without(node, ["local"]), global: global.id, ...(old.local ? { local: true as const } : {}) };
     const inner = nested || (!root && Boolean(part.global));
@@ -122,6 +182,9 @@ function expandUse(
   };
   const use = build(global.kind, global.content, true, false);
   for (const id of fromGlobal) changes.drop.add(id);
+  // A component whose words were the page's own and is gone from the global takes its texts with it.
+  const now = subtreeIds(global.kind, use);
+  for (const id of ownIds(global.kind, old)) if (!now.has(id)) changes.drop.add(id);
   for (const [locale, texts] of Object.entries(global.translations)) {
     for (const [key, text] of Object.entries(texts)) {
       const id = keyId(key);
@@ -153,11 +216,11 @@ function withTranslations<T extends PartsDoc>(doc: T, rows: PageRow[], translati
   return translations ? { ...next, translations } : next;
 }
 
-/** A use made a plain copy: no global's mark on it, and its own parts' marks gone. */
+/** A use made a plain copy: no global's mark on it, and its own parts' and own words' marks gone. */
 function detachOne<T extends AnyPart>(kind: PartKind, part: T): T {
   const strip = (k: PartKind, p: AnyPart, root: boolean): AnyPart => {
     if (!root && p.global) return p;
-    return withKids(k, root ? without(p, ["global"]) : without(p, ["local"]), kids(k, p).map((c) => strip(CHILD[k], c, false)));
+    return withKids(k, root ? without(p, ["global", "ownContent"]) : without(p, ["local", "ownContent"]), kids(k, p).map((c) => strip(CHILD[k], c, false)));
   };
   return strip(kind, part, true) as T;
 }
@@ -231,12 +294,17 @@ function canonical(value: unknown): string {
 /** Whether two values are the same JSON, whatever the order of their keys (as stored in jsonb, say). */
 export const sameJson = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);
 
-/** What all uses of a global share: its content without what is in the page's own parts, and those parts' texts. */
+/**
+ * What all uses of a global share: its content without what is in the
+ * page's own parts and without the words that are each page's own (D967),
+ * and the shared parts' texts.
+ */
 function fingerprint(kind: PartKind, global: { content: AnyPart; translations: Translations }): string {
   const shape = (k: PartKind, part: AnyPart, root: boolean, nested: boolean): unknown => {
     if (!root && !nested && part.local) return { id: part.id, local: true };
     const inner = nested || (!root && Boolean(part.global));
-    return withKids(k, part, kids(k, part).map((c) => shape(CHILD[k], c, false, inner) as AnyPart));
+    const shared = ownsContent(k, part, nested) ? withoutOwnContent(part as PageBlock) : part;
+    return withKids(k, shared, kids(k, part).map((c) => shape(CHILD[k], c, false, inner) as AnyPart));
   };
   const shared = syncedIds(kind, global.content);
   const texts = Object.fromEntries(
@@ -314,7 +382,8 @@ function fillNewUses<T extends PartsDoc>(prev: PartsDoc, next: T, known: Readonl
     if (!saved || saved.kind !== kind) continue;
     const global = currentGlobal(prev, saved);
     const mask = maskBetween(part.id, global.content.id);
-    const shared = syncedIds(kind, part);
+    // A new use starts with the global's texts, also those of the words each page may then make its own (D967).
+    const shared = syncedIds(kind, part, new Set(), true);
     for (const [locale, entries] of Object.entries(global.translations)) {
       for (const [key, text] of Object.entries(entries)) {
         const id = keyId(key);
@@ -382,6 +451,33 @@ export const markUse = (rows: PageRow[], id: string, globalId: string): PageRow[
 export const setLocal = (rows: PageRow[], id: string, local: boolean): PageRow[] =>
   mapPart(rows, id, (_kind, part) => (local ? { ...part, local: true } : without(part, ["local"])));
 
+/** What of a part inside a use is each page's own (D967): nothing, its words (a component's), or all of it. */
+export type OwnShare = "none" | "words" | "all";
+
+export const ownShare = (part: AnyPart): OwnShare => (part.local ? "all" : part.ownContent ? "words" : "none");
+
+/** Makes nothing, a component's words or all of a part inside a use each page's own (D967). */
+export const setOwnShare = (rows: PageRow[], id: string, share: OwnShare): PageRow[] =>
+  mapPart(rows, id, (_kind, part) => {
+    const plain = without(part, ["local", "ownContent"]);
+    return share === "all" ? { ...plain, local: true } : share === "words" ? { ...plain, ownContent: true } : plain;
+  });
+
+/**
+ * The use starting at `id` switched to another global of its family (a
+ * variant, D967): made from `global` where it is, keeping its ids, the page's
+ * own parts and words, with the texts in other languages of `global`'s.
+ * Variants are made from one another (`globalContent`), so their parts'
+ * ids keep their relation and the same parts meet again.
+ */
+export function switchUse<T extends PartsDoc>(doc: T, id: string, global: GlobalPart): T {
+  const changes: Changes = { drop: new Set(), add: {} };
+  const rows = mapPart(doc.rows, id, (kind, part) =>
+    part.global && kind === global.kind ? expandUse(global, part, (_k, own) => own, changes) : part,
+  );
+  return withTranslations(doc, rows, applyTranslations(doc.translations, changes));
+}
+
 /**
  * A global's content made from a part on the page: its ids under a new
  * random mask, so the part itself, marked with `markUse`, is its first use
@@ -393,7 +489,7 @@ export function globalContent<T extends AnyPart>(kind: PartKind, part: T): T {
 
 /** A copy with no global's marks anywhere in it: Kaizen's library in a store (D56). */
 export function withoutUses<T extends AnyPart>(kind: PartKind, part: T): T {
-  return withKids(kind, without(part, ["global", "local"]), kids(kind, part).map((c) => withoutUses(CHILD[kind], c)));
+  return withKids(kind, without(part, ["global", "local", "ownContent"]), kids(kind, part).map((c) => withoutUses(CHILD[kind], c)));
 }
 
 /**

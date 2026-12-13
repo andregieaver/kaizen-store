@@ -81,4 +81,41 @@ describe("saved rows, columns and components", () => {
     expect(results.map((r) => r.ok)).toEqual([false, false, false]);
     expect(results[0]).toMatchObject({ problems: ["Give it a name."] });
   });
+
+  it("makes variants of a global (D967): one family, whichever variant it is made from", async () => {
+    const heading = (id: string, words: string) => ({ id, type: "heading", text: words, level: 2 });
+    const first = await saved.createSavedPart(admin, null, { kind: "block", name: `Banner ${run}`, content: heading(crypto.randomUUID(), "Sale"), global: true });
+    if (!first.ok) throw new Error("not saved");
+    const dark = await saved.createSavedPart(admin, null, {
+      kind: "block",
+      name: `Banner dark ${run}`,
+      content: heading(crypto.randomUUID(), "Sale"),
+      global: true,
+      family: first.id,
+    });
+    if (!dark.ok) throw new Error("not saved");
+    // A variant of a variant joins the same family.
+    const small = await saved.createSavedPart(admin, null, {
+      kind: "block",
+      name: `Banner small ${run}`,
+      content: heading(crypto.randomUUID(), "Sale"),
+      global: true,
+      family: dark.id,
+    });
+    if (!small.ok) throw new Error("not saved");
+    const parts = await saved.listSavedParts(null);
+    const { variantsOf } = await import("@/lib/saved-parts");
+    expect(variantsOf(parts, small.id).map((p) => p.name)).toEqual([`Banner ${run}`, `Banner dark ${run}`, `Banner small ${run}`]);
+    expect(parts.find((p) => p.id === first.id)?.family).toBeUndefined();
+
+    // Not of a plain part, of another kind, or as a plain one.
+    const plain = await saved.createSavedPart(admin, null, { kind: "block", name: `Plain ${run}`, content: heading(crypto.randomUUID(), "x") });
+    if (!plain.ok) throw new Error("not saved");
+    const refused = await Promise.all([
+      saved.createSavedPart(admin, null, { kind: "block", name: `V1 ${run}`, content: heading(crypto.randomUUID(), "x"), global: true, family: plain.id }),
+      saved.createSavedPart(admin, null, { kind: "column", name: `V2 ${run}`, content: { id: crypto.randomUUID(), blocks: [] }, global: true, family: first.id }),
+      saved.createSavedPart(admin, null, { kind: "block", name: `V3 ${run}`, content: heading(crypto.randomUUID(), "x"), family: first.id }),
+    ]);
+    expect(refused.map((r) => r.ok)).toEqual([false, false, false]);
+  });
 });

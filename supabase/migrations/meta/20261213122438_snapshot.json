@@ -1,6 +1,6 @@
 {
-  "id": "64db2830-9221-460f-90be-3448afafc65a",
-  "prevId": "3595d2d4-a1d9-4149-b5de-0427cf8d49ba",
+  "id": "8eb26539-014a-49f9-98ab-ca0dc9e28c4f",
+  "prevId": "64db2830-9221-460f-90be-3448afafc65a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -86238,6 +86238,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
+        },
+        "family": {
+          "name": "family",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "sharing": {
           "name": "sharing",

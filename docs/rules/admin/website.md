@@ -1865,6 +1865,19 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - Homer's "When clicked" hides the part it shows and shows it again when no click is left on it (`clicksOn()`); a copied part's
   click on a part inside the copy follows the copy (`relinkClicks()`). Tests: `src/lib/interactions.test.ts`, `e2e/interactions.spec.ts`, `e2e/signed-in/interactions.spec.ts`.
 
+## Global variants (D967)
+
+- A component inside a global marked `ownContent` keeps each use's words, picture and link (`OWN_CONTENT`, `src/lib/global-parts.ts`)
+  and takes the rest from the global. Three places decide what a use shares and must agree, each through `ownsContent()`:
+  `expandUse()` (what a use keeps), `syncedIds()` (whose texts in other languages are the page's) and `fingerprint()` (what is an
+  edit to the global). A component with words joins `OWN_CONTENT` with its words', picture's and link's keys only, never its look's.
+- Variants are globals of one family (`saved_parts.family`: the global the family started from, null for that one; not a reference,
+  so a family outlives its first). A variant is made from a use (`globalContent()`), so the ids keep their relation and `switchUse()`
+  keeps the use's ids, its page's own parts and words. `createSavedPart()` takes a family only from a global of the same owner and kind.
+- Switching changes the page's texts in other languages with its rows, as one edit (`onSwitchUse`); a saved part edited on the
+  canvas switches its rows only. Tests: `src/lib/global-parts-own.test.ts`, `src/server/saved-parts.int.test.ts`,
+  `e2e/signed-in/global-variants.spec.ts`.
+
 ## A Christmas calendar (D928, `src/lib/advent.ts`, `src/server/advent.ts`, `AdventBlock`, `AdventSection`, `AdventCalendar`, `/api/shop/advent`)
 
 - A Christmas calendar (D928, `src/lib/advent.ts`, `src/lib/advent-days.ts`, `src/server/advent.ts`, `src/server/advent-admin.ts`,

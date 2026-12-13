@@ -35,7 +35,7 @@ const actionPrefix = (owner: Owner) => (owner === null ? "platform" : "store");
 
 export async function listSavedParts(owner: Owner): Promise<SavedPart[]> {
   const rows = await db().execute<Row>(sql`
-    select sp.id, sp.kind, sp.name, sp.content, sp.updated_at, sp.global, sp.translations, sp.sharing,
+    select sp.id, sp.kind, sp.name, sp.content, sp.updated_at, sp.global, sp.translations, sp.sharing, sp.family,
       case when sp.global then (
         select count(*)::int from commerce.pages p
         where ${owned(owner, sql`p.store_id`)}
@@ -56,6 +56,7 @@ export async function listSavedParts(owner: Owner): Promise<SavedPart[]> {
       translations: row.translations,
       uses: Number(row.uses ?? 0),
       sharing: String(row.sharing),
+      family: row.family ? String(row.family) : null,
     });
     return part ? [part] : [];
   });
@@ -110,7 +111,12 @@ async function inTransaction(run: (tx: Parameters<Parameters<ReturnType<typeof d
   }
 }
 
-/** Saves a row, column or component under a name; a global one's first use is the part it was made from (D98). */
+const NO_FAMILY = "The global to make a variant of no longer exists. Reload the page and try again.";
+
+/**
+ * Saves a row, column or component under a name; a global one's first use is the part it was made from (D98). A variant
+ * (D967) names the global it is made from (`family`): it joins that one's family.
+ */
 export async function createSavedPart(account: Account, owner: Owner, input: unknown): Promise<SavedResult> {
   const parsed = savedPartInput.safeParse(input);
   if (!parsed.success) return { ok: false, problems: problemsOf(parsed.error.issues) };
@@ -118,6 +124,7 @@ export async function createSavedPart(account: Account, owner: Owner, input: unk
   // Kaizen's own are the marketplace's (D125); a store's are shared only by its owners.
   const sharing = owner === null ? "marketplace" : parsed.data.sharing;
   if (owner !== null && sharing !== "private" && !(await isStoreOwner(account.id, owner))) return { ok: false, problems: [NOT_OWNER] };
+  let variantOf = null as string | null;
   const result = await inTransaction(async (tx) => {
     const parts = await lockSavedParts(tx, owner);
     // Whole page layouts (D127) are not among the locked parts (never global) but count toward the same limit.
@@ -127,21 +134,28 @@ export async function createSavedPart(account: Account, owner: Owner, input: unk
     if (parts.length + Number(layouts.n) >= SAVED_PARTS_MAX) {
       return { ok: false, problems: [`At most ${SAVED_PARTS_MAX} saved parts. Delete some first.`] };
     }
+    let family: string | null = null;
+    if (parsed.data.family !== undefined) {
+      const from = parts.find((p) => p.id === parsed.data.family);
+      if (!from || !from.global || from.kind !== kind || !global) return { ok: false, problems: [NO_FAMILY] };
+      family = from.family ?? from.id;
+    }
     const ready =
       parsed.data.kind === "page"
         ? { content: plainLayout(parsed.data.content), translations: {} }
         : await prepare(owner, parts, parsed.data.kind, parsed.data.content, parsed.data.translations, global);
     if ("problems" in ready) return { ok: false, problems: ready.problems };
     const [row] = await tx.execute<Row>(sql`
-      insert into commerce.saved_parts (store_id, kind, name, content, global, translations, sharing, created_by, updated_by)
+      insert into commerce.saved_parts (store_id, kind, name, content, global, translations, sharing, family, created_by, updated_by)
       values (${owner}::uuid, ${kind}, ${name}, ${JSON.stringify(ready.content)}::jsonb, ${global},
-        ${JSON.stringify(ready.translations)}::jsonb, ${sharing}, ${account.id}::uuid, ${account.id}::uuid)
+        ${JSON.stringify(ready.translations)}::jsonb, ${sharing}, ${family}::uuid, ${account.id}::uuid, ${account.id}::uuid)
       returning id
     `);
+    variantOf = family;
     return { ok: true, id: String(row.id), parts: [] };
   });
   if (!result.ok) return result;
-  await audit(account.id, owner, `${actionPrefix(owner)}.part_saved`, { part: result.id, kind, name, ...(global && { global }), ...(owner !== null && sharing !== "private" && { sharing }) });
+  await audit(account.id, owner, `${actionPrefix(owner)}.part_saved`, { part: result.id, kind, name, ...(global && { global }), ...(variantOf && { family: variantOf }), ...(owner !== null && sharing !== "private" && { sharing }) });
   return { ...result, parts: await listSavedParts(owner) };
 }
 

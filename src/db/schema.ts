@@ -10504,6 +10504,11 @@ export const savedParts = commerce.table(
     /** A global's texts in the owner's other languages (D55), by their place in `content`. */
     translations: jsonb("translations").notNull().default({}),
     /**
+     * A variant of a global (D967): the id of the global its family started from, which a use can switch
+     * between; null for a global that started one (or none). Not a reference: a family outlives its first.
+     */
+    family: uuid("family"),
+    /**
      * Who else can use it as a template (D125): `private` (this store), `stores` (the other stores its
      * owner owns) or `marketplace` (every store owner). Kaizen's own (no store) are always the marketplace's.
      */

@@ -39,6 +39,8 @@ export type SavedPart = {
   uses: number;
   /** Who else can use it as a template (D125); Kaizen's own are the marketplace's. */
   sharing: PartSharing;
+  /** A variant of a global (D967): the id its family started from (`familyOf`). */
+  family?: string;
 } & (
   | { kind: "row"; content: PageRow }
   | { kind: "column"; content: PageColumn }
@@ -51,6 +53,19 @@ export function globalOf(part: SavedPart): GlobalPart | null {
   return part.global && part.kind !== "page"
     ? { id: part.id, kind: part.kind, content: part.content, translations: part.translations }
     : null;
+}
+
+/** Which family of variants a global is in (D967): the global it started from, or its own id. */
+export const familyOf = (part: Pick<SavedPart, "id" | "family">): string => part.family ?? part.id;
+
+/** A global's variants (D967), itself among them: the globals of its family and kind, the one it started from first. */
+export function variantsOf(parts: readonly SavedPart[], id: string): SavedPart[] {
+  const part = parts.find((p) => p.id === id);
+  if (!part?.global) return [];
+  const family = familyOf(part);
+  return parts
+    .filter((p) => p.global && p.kind === part.kind && familyOf(p) === family)
+    .sort((a, b) => (a.id === family ? -1 : b.id === family ? 1 : 0));
 }
 
 /** The owner's globals by id. */
@@ -103,7 +118,14 @@ const translations = z
   )
   .default({});
 
-const shared = { name, global: z.boolean().default(false), translations, sharing: z.enum(PART_SHARING).default("private") };
+const shared = {
+  name,
+  global: z.boolean().default(false),
+  translations,
+  sharing: z.enum(PART_SHARING).default("private"),
+  /** A new variant of this global (D967), when it is made. */
+  family: z.uuid().optional(),
+};
 
 /** What the builder sends to save, with the checks shown to the admin. */
 export const savedPartInput = z
@@ -137,6 +159,7 @@ export function parseSavedPart(row: {
   translations?: unknown;
   uses?: number;
   sharing?: string;
+  family?: string | null;
 }): SavedPart | null {
   const parsed = savedPartInput.safeParse({
     kind: row.kind,
@@ -145,6 +168,7 @@ export function parseSavedPart(row: {
     global: row.global ?? false,
     translations: row.translations ?? {},
     sharing: row.sharing ?? "private",
+    family: row.family ?? undefined,
   });
   return parsed.success ? ({ id: row.id, updatedAt: row.updatedAt, uses: row.uses ?? 0, ...parsed.data } as SavedPart) : null;
 }

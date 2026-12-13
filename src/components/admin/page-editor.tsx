@@ -61,6 +61,7 @@ import {
   refreshUses,
   sameJson,
   settleUses,
+  switchUse,
   type GlobalPart,
 } from "@/lib/global-parts";
 import { globalsOf, type SavedPart } from "@/lib/saved-parts";
@@ -796,6 +797,8 @@ export function PageEditor({
         css={[textStyles.css, siteCss, content.css ?? ""]}
         saved={parts}
         onSaved={updateParts}
+        // A variant (D967) brings its texts in other languages: the page and its translations change as one.
+        onSwitchUse={(id, global) => edit((current) => switchUse(current, id, global))}
         templates={context.templates}
         // A signature theme's own sections (D272), not while translating: a section is placed in the page's main language.
         themeSections={translating ? null : (context.themeSections ?? null)}

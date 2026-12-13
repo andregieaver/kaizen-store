@@ -862,6 +862,17 @@ export const builderEn = {
     onlyHere: "Only on this page",
     partOf: "Part of {name}",
     pagesOwn: "This page's own",
+    /** What of a component inside a global is each page's own (D967). */
+    own: "Each page's own",
+    ownOptions: { none: "Nothing", words: "Its words", picture: "Its picture", all: "All of it" },
+    ownHint: "Its words: the look stays the global's on every page, and each page writes its own words or chooses its own picture.",
+    /** Variants of a global (D967). */
+    variant: "Variant",
+    variantHint: "Switch this one to another variant of {name}: this page's own parts and words stay.",
+    newVariant: "New variant",
+    newVariantHint: "A copy of {name} to change as a variant of it: this one switches to it, the other pages stay as they are.",
+    variantTitle: "New variant of {name}",
+    variantNote: "This one switches to the new variant. Change it here: every page that uses the variant follows.",
   },
   /** Saving a row, column or component, and a saved one opened from Saved. `{kind}` is a `savedKinds` name in lower case. */
   savedPart: {
