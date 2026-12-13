@@ -205,7 +205,7 @@ export const designNb: DesignMessages = {
     headerBackground: "Bakgrunn i toppteksten",
     darkLogo: "Logoen din kommer på en mørk bakgrunn her. Er den mørk, legger du til en logo for mørke bakgrunner under Topptekst og bunntekst.",
     pageMove: "Mellom sidene",
-    pageMoveHint: "Hvordan én side gir plass til den neste. Et produkts bilde flytter seg fra kortet til siden sin.",
+    pageMoveHint: "Hvordan én side gir plass til den neste. Et korts bilde og tittel flytter seg inn på siden det åpner: et produkt, et innlegg eller en kategori.",
     cursor: "Musepeker",
     cursorHint: "Vises for besøkende med mus; telefoner, og besøkende som vil ha mindre bevegelse, beholder sin egen.",
     screenSizes: "Skjermstørrelser",

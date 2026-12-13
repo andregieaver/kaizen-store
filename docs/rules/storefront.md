@@ -824,9 +824,13 @@ is in `docs/performance.md` under *What the router fetches ahead*. A listing dra
 - Each page is wrapped by a template (`PageMove`) in React's `<ViewTransition enter exit="kzp" default="none">`: a new route segment of the
   store's or Kaizena Flow's site that moves between pages of one kind (`/p/a` to `/p/b`) gets a template of its own, or that move is not animated.
   Keep `default="none"` on every `<ViewTransition>`: without it any change on the page (an action, a Suspense reveal) would move it.
-- A product's picture moves by the stylesheet alone: the hovered card's `.product-card-image` and the gallery's frame (`kzg`) are named
-  `kzm`. Never name a card's picture in its markup (each card's name cost about 140 bytes, over the listing budgets) nor more than one
-  element `kzm` at a time (two of one name stop the whole move).
+- A card's picture and title move by stylesheets alone: the hovered product card's picture and a built grid's hovered tile's picture
+  (`kzm`) and title (`kzt`, D973) go to the page's receivers, class `kzg` (a gallery, a post's or term's picture) and `kzh` (its
+  heading). Never name a card's picture in its markup (each card's name cost about 140 bytes, over the listing budgets) nor more than
+  one element of a name at a time (two of one name stop the whole move): receivers let go while a card on their page is hovered.
+- The tiles' and receivers' rules are sheets of their own (`ContentGridTiles` draws `TILE_MOVE_CSS` from `grid-view.ts`; a receiving
+  page draws `MoveTargets`, `part-styles.tsx`, which loads `MOVE_TARGET_CSS` by `import()`), never the theme's sheet: pages without
+  grids keep their bytes. A new page a card opens draws `<MoveTargets />` and marks its picture `kzg` and heading `kzh`.
 - The header, the bottom bar and an open `dialog` keep pictures of class `kzc` above the pages (`!important`, over React's name for the
   cart drawer, which comes in with its slot's template); a new fixed part that must stay above a move joins that rule.
 - The rules (`pageMoveCss()`) end the theme's sheet where the routes have templates (`StoreThemeStyles` with `moves`), never a template's

@@ -29,6 +29,7 @@ import { libraryAlts } from "@/server/media-alts";
 import type { LibraryAlt } from "@/lib/page-images";
 
 import { termParts } from "./term-parts";
+import { MoveTargets } from "@/components/part-styles";
 
 /**
  * A store's products in one category (with its subcategories) or with one
@@ -219,12 +220,13 @@ async function pictureAlt(storeId: string, url: string): Promise<LibraryAlt | nu
 function TermHeader({ name, image, imageAlt, description }: { name: string; image: { url: string } | null; imageAlt: string; description: ReturnType<typeof termTextFor>["description"] }) {
   return (
     <header className="mb-6 flex flex-col gap-4" data-term-header>
+      <MoveTargets />
       {image && (
         // The library's own address, drawn at its size within the page's width; the first screen's picture loads at once.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image.url} alt={imageAlt} className="max-h-96 w-full rounded-lg object-cover" fetchPriority="high" />
+        <img src={image.url} alt={imageAlt} className="kzg max-h-96 w-full rounded-lg object-cover" fetchPriority="high" />
       )}
-      <h1 className="text-3xl font-heading tracking-tight">{name}</h1>
+      <h1 className="kzh text-3xl font-heading tracking-tight">{name}</h1>
       {description && (
         <div className="rich-text max-w-prose text-muted-foreground">
           <RichText doc={description} />
