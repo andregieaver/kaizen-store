@@ -359,7 +359,7 @@ export const blockTarget = (block: Pick<PageBlock, "type">): MotionTarget =>
 // ---------------------------------------------------------------------------
 
 export type MotionNeeds = {
-  /** A part does something when clicked (D966): the page loads the small click script (`PartClicks`). */
+  /** A part does something when clicked (D966): the page loads the small click script (`initPage()` in `motion-runtime.ts`). */
   clicks?: boolean;
   /** Something needs the runtime: a waypoint entrance, split text, a pointer effect, or a scroll effect (for browsers without CSS scroll timelines). */
   js: boolean;

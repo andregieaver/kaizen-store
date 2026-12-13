@@ -6,9 +6,12 @@ import { useEffect } from "react";
 export const WAITING =
   '[data-fx-trigger="view"]:not([data-fx-in]), [data-fx-text], [data-fx-scroll="read"], [data-fx-scroll="draw"] svg, [data-fx-hover="tilt"], [data-fx-hover="magnetic"], [data-fx-hover="spotlight"]';
 
-/** Whether anything on the page needs the runtime in this browser (scroll effects only when CSS lacks scroll timelines). */
+/**
+ * Whether anything on the page needs the runtime in this browser (scroll effects only when CSS lacks scroll timelines), or a part
+ * does something when clicked (D966: the runtime starts the click script).
+ */
 function needed(): boolean {
-  if (document.querySelector(WAITING)) return true;
+  if (document.querySelector(WAITING + ",[data-kz-do]")) return true;
   const timelines =
     typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("animation-timeline: view()");
   return !timelines && document.querySelector("[data-fx-scroll]") !== null;
@@ -16,8 +19,8 @@ function needed(): boolean {
 
 /**
  * Starts the motion runtime (`src/lib/motion-runtime.ts`) once the page is up, and stops it when the page goes. Drawn only
- * by pages that use motion that needs it (`pageUsesMotion()`), so no other page loads it; the code itself is fetched
- * only when something on the page needs it in this browser.
+ * by pages that use motion that needs it (`pageUsesMotion()`) or a click (D966), so no other page loads it; the code itself is
+ * fetched only when something on the page needs it in this browser.
  */
 export function MotionRuntime(): null {
   useEffect(() => {
@@ -27,7 +30,7 @@ export function MotionRuntime(): null {
       if (gone || !needed()) return;
       void import("@/lib/motion-runtime")
         .then((m) => {
-          if (!gone) stop = m.initMotion(document);
+          if (!gone) stop = m.initPage(document);
         })
         .catch(() => undefined);
     };
@@ -44,23 +47,3 @@ export function MotionRuntime(): null {
   return null;
 }
 
-/**
- * The click script (D966, `src/lib/part-clicks.ts`): drawn only by pages with a part that does something when clicked
- * (`motionNeeds().clicks`), fetched at once after hydration (a click does not wait for the browser to be idle).
- */
-export function PartClicks(): null {
-  useEffect(() => {
-    let stop: (() => void) | undefined;
-    let gone = false;
-    void import("@/lib/part-clicks")
-      .then((m) => {
-        if (!gone) stop = m.initClicks(document);
-      })
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-      stop?.();
-    };
-  }, []);
-  return null;
-}

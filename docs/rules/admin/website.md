@@ -1855,7 +1855,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 - A part's looks and clicks live in its motion (`PartMotion.states`, `PartMotion.click`); `tidy()` keeps them, so a motion edit never
   drops them. A look is CSS in the part's own stylesheet (`stateRules()`), never a script; only switching (`data-kz-on`) needs one.
-- The click script and the state sheet are reached by `import()` only (`PartClicks`, `PartStyles`'s `StateSheet`, the canvas preview):
+- The click script and the state sheet are reached by `import()` only (`initPage()` in the lazy motion runtime, `PartStyles`'s `StateSheet`, the canvas preview):
   a page without a click or a state loads neither, and neither may join a store route's static imports or the site's stylesheet.
 - A part hidden until a click is hidden only `@media (scripting:enabled)`: without scripts every part shows. Its coming in waits for
   `prefers-reduced-motion:no-preference` and leaves a part with its own entrance or scroll effect alone.

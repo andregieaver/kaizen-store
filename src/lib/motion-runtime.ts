@@ -55,6 +55,29 @@ const supportsScrollTimelines = () =>
  * Starts (or extends) the runtime on `root` and returns the function that stops this use of it. Parts added to the root
  * later (streamed in) are picked up. With "reduce motion" nothing starts, and it starts if the person changes that.
  */
+/**
+ * A page's start (`MotionRuntime`): its motion, and the click script (D966, `part-clicks.ts`) where a part does something when
+ * clicked, whatever the visitor's motion preference. The click script's start is here, fetched with the runtime, so the scripts
+ * every page with motion loads first carry nothing for it.
+ */
+export function initPage(root: Document): () => void {
+  const stop = initMotion(root);
+  let stopClicks: (() => void) | undefined;
+  let gone = false;
+  if (root.querySelector("[data-kz-do]")) {
+    void import("./part-clicks")
+      .then((m) => {
+        if (!gone) stopClicks = m.initClicks(root);
+      })
+      .catch(() => undefined);
+  }
+  return () => {
+    gone = true;
+    stop();
+    stopClicks?.();
+  };
+}
+
 export function initMotion(given?: ParentNode): () => void {
   if (typeof window === "undefined" || typeof document === "undefined") return () => {};
   const root: ParentNode = given ?? document;

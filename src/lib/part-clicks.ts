@@ -2,7 +2,7 @@
  * What a click on a part does (D966, `PartClick`): the page's parts carry it as attributes (`partFx()`): `data-kz-do` (toggle, show,
  * hide, scroll, replay) and `data-kz-to` (the part's id, itself when left out). A part switched on carries `data-kz-on` (its look,
  * `stateRules()`; shown, when hidden until then, `data-kz-hide`); switching on a part of a group (`data-kz-group`) switches the others
- * off. One listener on the document for every part, fetched by `PartClicks` only on pages with a click. A click on a link or a field
+ * off. One listener on the document for every part, fetched by the motion runtime (`initPage()`) only on pages with a click. A click on a link or a field
  * inside a part goes where it goes; a button's own link takes its click (and does not leave the page). The parts that switch another
  * say whether it is shown (`aria-expanded`), a part that switches itself whether it is on (`aria-pressed`).
  */
