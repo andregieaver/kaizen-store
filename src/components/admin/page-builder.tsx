@@ -113,7 +113,6 @@ import { ImageSizeFields } from "./image-size-fields";
 import { type Upload } from "./image-upload";
 import { AnimatedLogoFields } from "./animation-fields";
 import { type StartVideo } from "./video-upload";
-import type { StartVector } from "./vector-upload";
 import { LaterWords, warmLaterWords } from "./later-words";
 import type { PageOwnerContext } from "./page-context";
 import { FloatingPanel as SettingsPanel } from "./floating-panel";
@@ -663,7 +662,6 @@ export function PageBuilder({
   css = [],
   upload,
   startVideo = null,
-  startVector = null,
   aside,
   grid,
   fonts,
@@ -755,7 +753,6 @@ export function PageBuilder({
   /** Starts a row's background video upload; null where uploads are not set up. */
   startVideo?: StartVideo | null;
   /** Starts a Lottie or Rive file's upload for the Animation component (D972); null where uploads are not set up. */
-  startVector?: StartVector | null;
   /** The owner's saved rows, columns and components (D46), global ones too (D98). */
   saved: SavedPart[];
   /** The saved parts changed: one saved, changed or deleted here. */
@@ -1659,7 +1656,6 @@ export function PageBuilder({
           onEditOnCanvas={editOnCanvas}
           upload={upload}
           startVideo={startVideo}
-          startVector={startVector}
           grid={grid}
           fonts={fonts}
           translate={translate}
@@ -3581,7 +3577,6 @@ function Dialogs({
   onEditOnCanvas,
   upload,
   startVideo,
-  startVector,
   grid,
   fonts,
   translate,
@@ -3610,7 +3605,6 @@ function Dialogs({
   onEditOnCanvas: (part: SavedPart) => void;
   upload: Upload | null;
   startVideo: StartVideo | null;
-  startVector: StartVector | null;
 }) {
   // The screen size the fields edit (D179 phase 2): Extra large is the parts' own settings, a smaller size its overrides.
   const { size } = useSizeEdit();
@@ -4244,7 +4238,7 @@ function Dialogs({
       >
         {block && editor && (
           partTabs({ kind: "block", id: block.id }, {
-            content: (<editor.General block={block} context={{ upload, startVideo, startVector, editPart, products: grid.actions.advent?.choices }} onChange={(patch) => onRows((current) => patchBlock(current, block.id, patch))} />),
+            content: (<editor.General block={block} context={{ upload, startVideo, editPart, products: grid.actions.advent?.choices }} onChange={(patch) => onRows((current) => patchBlock(current, block.id, patch))} />),
             design: (<>
                 {editor.Style && (
                   <editor.Style block={block} context={{ upload, startVideo, editPart }} onChange={(patch) => onRows((current) => patchBlock(current, block.id, patch))} />

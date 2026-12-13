@@ -5,9 +5,16 @@ import { uploadToSignedUrl } from "@/lib/supabase/signed-upload";
 import { putWithRetry } from "@/lib/upload-retry";
 
 import { RIVE_FALLBACK_WASM, RIVE_WASM } from "../rive-wasm";
+import type { StartVideo } from "./video-upload";
 
-/** Starts a Lottie or Rive file's upload (D972): the store's, Kaizena Flow's or a theme workspace's action. */
-export type StartVector = (file: { name: string; size: number }) => Promise<{ ok: true; path: string; token: string; bucket: string; url: string } | { ok: false; problem: string }>;
+/** Starts a Lottie or Rive file's upload (D972). */
+type StartVector = (file: { name: string; size: number }) => ReturnType<StartVideo>;
+
+/** The builder's video action starts a Lottie or Rive file's upload too (`vector`): one action, one entry in each page's manifest. */
+export const vectorStarter =
+  (startVideo: StartVideo): StartVector =>
+  (file) =>
+    startVideo({ name: file.name, type: "", size: file.size, vector: true });
 
 /** Why a chosen file is not taken, in the builder's words (`ANIMATION_WORDS.vectorRefusals`). */
 export type VectorRefusal = "size" | "lottie" | "rive";

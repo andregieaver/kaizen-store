@@ -195,6 +195,8 @@ const videoFile = z.object({
   size: z.number().int().nonnegative(),
   /** The path an earlier start gave, when the browser's upload to it never arrived (D536). */
   abandoned: z.string().max(300).optional(),
+  /** A Lottie or Rive file for an Animation (D972), kept outside the media library: one action for both (`scripts/route-budget.mjs`). */
+  vector: z.boolean().optional(),
 });
 
 export async function startWorkspaceVideoAction(presetId: string, file: unknown): Promise<VideoUpload> {
@@ -206,18 +208,13 @@ export async function startWorkspaceVideoAction(presetId: string, file: unknown)
     await forgetUnstoredVideo({ storeId: found.workspace.store.id }, parsed.data.abandoned);
     return { ok: false, problem: "" };
   }
+  if (parsed.data.vector) {
+    if (!parsed.data.name?.trim()) return { ok: false, problem: "Choose a Lottie or Rive file to upload." };
+    return startVectorUpload(found.workspace.store.id, { name: parsed.data.name, size: parsed.data.size });
+  }
   const started = await startVideoUpload(found.workspace.store.id, parsed.data);
   if (started.ok) await registerVideo({ storeId: found.workspace.store.id, accountId: found.admin.id }, started, parsed.data);
   return started;
-}
-
-/** A Lottie or Rive file for an Animation in the workspace's store (D972). */
-export async function startWorkspaceVectorAction(presetId: string, file: unknown): Promise<VideoUpload> {
-  const found = await workspace(presetId);
-  if (!found) return { ok: false, problem: (await platformActionWords()).notYours };
-  const parsed = z.object({ name: z.string().trim().min(1).max(255), size: z.number().int().nonnegative() }).safeParse(file);
-  if (!parsed.success) return { ok: false, problem: "Choose a Lottie or Rive file to upload." };
-  return startVectorUpload(found.workspace.store.id, parsed.data);
 }
 
 // --- The theme (ThemeEditor's actions) -------------------------------------------------------

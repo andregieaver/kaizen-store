@@ -16,7 +16,7 @@ import type { CommonMessages } from "@/lib/admin-messages/common.en";
  * Starts a video's upload: a signed upload to the public bucket and the address it will have. Called again with
  * `abandoned` (the path it gave) when the file never arrived, so the media library forgets the video it had kept (D536).
  */
-export type StartVideo = (file: { name?: string; type: string; size: number; compressed?: boolean; abandoned?: string }) => Promise<
+export type StartVideo = (file: { name?: string; type: string; size: number; compressed?: boolean; abandoned?: string; vector?: boolean }) => Promise<
   { ok: true; path: string; token: string; bucket: string; url: string } | { ok: false; problem: string }
 >;
 

@@ -43,7 +43,7 @@ export function AnimationUpload({
   animation: AnimationFile | null;
   /** The Animation component's Lottie, Rive or Spline (D972); the logo part takes only a video. */
   vector?: AnimationVector;
-  context: Pick<BlockEditorProps<AnimationBlock>["context"], "upload" | "startVideo" | "startVector">;
+  context: Pick<BlockEditorProps<AnimationBlock>["context"], "upload" | "startVideo">;
   onChange: (animation: AnimationFile | null) => void;
   onVector?: (vector: AnimationVector | undefined) => void;
 }) {
@@ -53,7 +53,8 @@ export function AnimationUpload({
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const startVector = onVector ? (context.startVector ?? null) : null;
+  // A Lottie or Rive file starts through the video action too (`vectorStarter()`).
+  const vectors = Boolean(onVector && context.startVideo);
   const videos = Boolean(context.upload && context.startVideo);
   const choose = async (file: File | undefined) => {
     const { upload, startVideo } = context;
@@ -63,12 +64,12 @@ export function AnimationUpload({
       setProblem(why);
       setBusy(null);
     };
-    if (startVector && onVector && vectorFileKind(file.name)) {
+    if (startVideo && onVector && vectorFileKind(file.name)) {
       // A Lottie or Rive file goes up as it is: its own player draws it (D972).
       setBusy(ui.uploading);
       try {
-        const { sendVector } = await import("./vector-upload");
-        const sent = await sendVector(startVector, file);
+        const { sendVector, vectorStarter } = await import("./vector-upload");
+        const sent = await sendVector(vectorStarter(startVideo), file);
         if (!sent.ok) return failed("why" in sent ? w.vectorRefusals[sent.why] : (sent.problem ?? fillWords(ui.notUploaded, { name: file.name })));
         onVector(sent.vector);
         setBusy(null);
@@ -112,14 +113,14 @@ export function AnimationUpload({
       ) : (
         <div className="flex h-24 items-center justify-center rounded-md border border-dashed border-line bg-sunken text-sm text-muted">{w.none}</div>
       )}
-      {videos || startVector ? (
+      {videos || vectors ? (
         <>
           <div className="flex flex-wrap items-center gap-3">
             <label className="w-fit cursor-pointer rounded-md border border-line px-3 py-2 text-sm focus-within:outline-2">
               {busy ?? (animation || vector ? w.another : w.upload)}
               <input
                 type="file"
-                accept={[...(videos ? ANIMATION_SOURCE_TYPES : []), ...(startVector ? VECTOR_FILE_ACCEPT : [])].join(",")}
+                accept={[...(videos ? ANIMATION_SOURCE_TYPES : []), ...(vectors ? VECTOR_FILE_ACCEPT : [])].join(",")}
                 className="sr-only"
                 disabled={busy !== null}
                 onChange={(event) => {
@@ -134,7 +135,7 @@ export function AnimationUpload({
               </button>
             )}
           </div>
-          <p className="text-xs text-muted">{startVector ? w.vectorHint : w.hint}</p>
+          <p className="text-xs text-muted">{vectors ? w.vectorHint : w.hint}</p>
           {problem && (
             <p role="alert" className="text-sm text-danger-text">
               {problem}

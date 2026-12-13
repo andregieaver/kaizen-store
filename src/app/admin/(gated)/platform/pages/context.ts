@@ -25,7 +25,7 @@ import { platformMenuPreviews } from "@/server/menus";
 import { getPlatformChrome, getPlatformFonts } from "@/server/platform-navigation";
 import { PLATFORM_DEFAULTS } from "@/server/seo";
 
-import { startPlatformVectorUploadAction, startPlatformVideoUploadAction, uploadPlatformImageAction } from "../upload-actions";
+import { startPlatformVideoUploadAction, uploadPlatformImageAction } from "../upload-actions";
 import { installPlatformFontAction } from "../fonts/actions";
 import {
   createPageTermAction,
@@ -94,7 +94,6 @@ export async function platformPageContext(type: PageType = "page", author = ""):
     canva: await canvaForField("/admin/platform/media/canva", null, "website:write"),
     aiChange: (type === "page" || type === "article") && (await canChangePages(null)) ? { endpoint: "/admin/platform/pages/change" } : null,
     startVideo: uploadsEnabled() ? startPlatformVideoUploadAction : null,
-    startVector: uploadsEnabled() ? startPlatformVectorUploadAction : null,
     // Kaizena Flow's own forms (D705), for a form component.
     forms: await builderForms(null, "en", "/admin/platform/forms"),
     gridStores,

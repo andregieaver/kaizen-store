@@ -236,7 +236,6 @@ import { useSiteWords } from "./site-words";
 import { ImageUploadButton, type Upload } from "./image-upload";
 import { AnimationBlockFields, AnimationStyleFields } from "./animation-fields";
 import { VideoUploadButton, type StartVideo } from "./video-upload";
-import type { StartVector } from "./vector-upload";
 import { ImageSizeFields } from "./image-size-fields";
 
 /**
@@ -251,8 +250,6 @@ import { ImageSizeFields } from "./image-size-fields";
 export type BlockEditorContext = {
   upload: Upload | null;
   startVideo: StartVideo | null;
-  /** Starts a Lottie or Rive file's upload (D972); absent where uploads are not set up or the place takes none. */
-  startVector?: StartVector | null;
   /** Opens a component's own settings (an FAQ's answer's, D208); absent where it cannot be edited (a saved part). */
   editPart?: (blockId: string) => void;
   /** The store's products, for a shoppable picture's spots (D964): absent where the site sells nothing. */
