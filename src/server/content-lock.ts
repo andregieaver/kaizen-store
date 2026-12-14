@@ -122,6 +122,16 @@ export async function platformMember(who: { account: string } | { email: string 
 }
 
 /**
+ * The order `o` is not refunded in full (D981): what the store paid back on it (money or store credit) is less than its total, so a refund of
+ * the whole order ends a pass and a partial one does not. Shared with what a paid page sold (`lock-results.ts`, D988).
+ */
+export const NOT_REFUNDED = sql`coalesce((
+  select sum(r.amount_minor) from commerce.refunds r
+  join commerce.payments pm on pm.store_id = r.store_id and pm.id = r.payment_id
+  where pm.store_id = o.store_id and pm.order_id = o.id and r.status = 'succeeded' and r.kind in ('money', 'store_credit')
+), 0) < greatest(o.total_minor, 1)`;
+
+/**
  * Whether a store's customer holds a page's pass (D981): a paid order of theirs (paid, fulfilled or closed; an order made as a guest is theirs
  * once they sign in with its email, `claimOrders()`) with a line of the pass, within its days of payment when it has some (`download_days`),
  * and not refunded in full: what the store paid back on the order (money or store credit) is less than its total, so a refund of the whole
@@ -142,11 +152,7 @@ export async function storePass(storeId: string, customerId: string, productId: 
             and (p.download_days is null or coalesce(
               (select min(pm.created_at) from commerce.payments pm where pm.store_id = o.store_id and pm.order_id = o.id and pm.status = 'captured'),
               o.created_at) > now() - make_interval(days => p.download_days))
-            and coalesce((
-              select sum(r.amount_minor) from commerce.refunds r
-              join commerce.payments pm on pm.store_id = r.store_id and pm.id = r.payment_id
-              where pm.store_id = o.store_id and pm.order_id = o.id and r.status = 'succeeded' and r.kind in ('money', 'store_credit')
-            ), 0) < greatest(o.total_minor, 1)
+            and ${NOT_REFUNDED}
         ) as held`,
     );
     return row?.held ?? false;

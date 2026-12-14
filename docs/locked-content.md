@@ -80,7 +80,8 @@ its email box has its own words (button, note, the newsletter box's sentence, wh
 | 1 | The email key, stores and Kaizena Flow's own site: lock line, gate row, `unlock` component, the access check, the leaks closed, card badges, `isAccessibleForFree`, unlock counts | `lock_keys`, `page_unlocks` |
 | 2 | Members: the gate takes plans (any, or the ones picked); *Become a member* → Buy now → back on the page, signed in by the order (`takeCheckoutSignIn()`); access while `accessOf()` says active or ending. Kaizena Flow: owners with a running plan | none expected |
 | 3 | This page: a hidden `pass` product made from the price typed in *Lock*, priced per market through `set_price`, access for good or a number of days, ended by a refund. Stores only: Kaizena Flow sells plans, not content | the product kind |
-| Later | Free articles a month (a counting cookie needs consent), gifting a locked page by link, access for a company (D108), courses, AI manager tools (`lock_content` gated `public`, unlocks in reports) | |
+| 4 | What each lock brings in, in the Pages and Articles lists and the page's *Who may read it* card; the AI manager locks a page (`lock_content` gated `public`) and reports the counts | none expected |
+| Later | Free articles a month (a counting cookie needs consent), gifting a locked page by link, access for a company (D108), courses | |
 
 ## 5. Kaizena Flow's own site
 
@@ -95,7 +96,9 @@ edits), `src/server/content-lock.int.test.ts` (the key for a confirmed customer 
 unlock steps, the newsletter consent, the counts, the accounts check), `e2e/locked-content.spec.ts` (a locked article read whole,
 signed out and with a customer's session: the locked words only in the second). The pass (D981): `src/db/pass-product.test.ts` (the kind's
 rules in the database) and `src/server/page-pass.int.test.ts` (made hidden and priced per country, who holds it: paid, within its days,
-not refunded in full; a guest's order opened by the code; the pages an order's passes open).
+not refunded in full; a guest's order opened by the code; the pages an order's passes open). Results and the AI manager (D988): `src/lib/lock-results.test.ts` (the line
+in both languages), `src/lib/site-tools.test.ts` (`lock` and `unlock` in `edit_page`) and `src/server/lock-results.int.test.ts` (the 30 days,
+refunds, a lock only in a draft; `edit_page` locking a store's page and making its pass once; `list_pages`).
 
 ## 7. Built
 
@@ -112,6 +115,10 @@ not refunded in full; a guest's order opened by the code; the pages an order's p
   prices. The reader pays through Buy now and reads on; the order page links the page; a guest who paid opens it by signing in with the
   order's email. A refund of the whole order ends it. How it differs from the plan above: the price is saved from the lock field at once
   (a price is a product's, not a draft's), and the reader is not yet brought back to the page after paying (D979's next step).
+- **Phase 4** (14 December 2026): see D988. Each locked page's key and last 30 days in the Pages and Articles lists ("Free with email · 42
+  opened in 30 days", "Pay to read · 12 sold for 588 kr in 30 days") and in its *Who may read it* card; Kaizena Flow's own lists the same,
+  with readers who opened. How it differs from the plan above: no `lock_content` tool: `edit_page` takes `lock` and `unlock` on the draft,
+  as every edit, and `publish_page` keeps the owner's approval; `list_pages` gives each locked page's counts.
 - **Budgets** (14 December 2026, D974 and D979):
   - The builder's budgets (14 December 2026, after its first push went red): the canvas's lock line and email box stand-in
     (`lock-canvas.tsx`), the box's settings (`unlock-fields.tsx`) and the *Who may read it* fields (`page-reader-fields.tsx`) load where they

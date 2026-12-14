@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { findClaims } from "./claims";
+import { gateIndex, lockKind, type LockKey } from "./content-lock";
+import { withLock, withoutLock } from "./content-lock-edits";
 import { LEGAL_ROLES, LEGAL_ROLE_COPY, isLegalRole } from "./legal-roles";
 import { LABEL_MAX, MENU_MAX_DEPTH, MENU_MAX_ITEMS, MENU_NAME_MAX, type AnyMenuLink, type BarIcon, type MegaMenu, type MenuPicture } from "./navigation";
 import { menuLinkSchema, platformMenuLinkSchema } from "./navigation-schema";
@@ -90,6 +92,13 @@ export const pageChange = z.discriminatedUnion("do", [
     category: z.string().trim().max(100).optional().describe("A product grid's category, by its address (slug)."),
   }),
   z.object({ do: z.literal("remove_row"), row: z.string().trim().min(1).max(100).describe("The row's id, as get_page gives it.") }),
+  z.object({
+    do: z.literal("lock"),
+    who: z.enum(["email", "members", "pay"]).describe("Who reads past it: email (free), members (a plan) or pay (buys the page)."),
+    after: z.number().int().min(1).max(ROWS_MAX).optional().describe("The row it goes under (get_page's numbers); else the second."),
+    price: z.number().positive().max(100_000).optional().describe("pay: the owner's price with VAT in the main currency (49 for 49 kr), for a page with none yet."),
+  }),
+  z.object({ do: z.literal("unlock") }),
   z.object({
     do: z.literal("move_row"),
     row: z.string().trim().min(1).max(100).describe("The row's id, as get_page gives it."),
@@ -208,7 +217,16 @@ export type EditOutcome = { ok: true; content: PageContent; done: string[] } | {
 export function applyPageEdits(
   content: PageContent,
   changes: readonly PageChange[],
-  { sections, allowLink }: { sections: readonly PageRow[][]; allowLink: (href: string) => boolean },
+  {
+    sections,
+    allowLink,
+    lock,
+  }: {
+    sections: readonly PageRow[][];
+    allowLink: (href: string) => boolean;
+    /** For a `lock`: the page's main language (the gate's heading) and a paid lock's pass, made or found before. */
+    lock?: { locale: string; pass?: string };
+  },
 ): EditOutcome {
   let page = content;
   const done: string[] = [];
@@ -271,6 +289,34 @@ export function applyPageEdits(
         done.push(`Removed row ${at + 1}.`);
         break;
       }
+      case "lock": {
+        const keys: LockKey[] = [change.who === "pay" ? "pass" : change.who];
+        const pass = change.who === "pay" ? lock?.pass : undefined;
+        if (change.who === "pay" && !pass) return refuse("Give the page its price (price) to sell it.");
+        const had = gateIndex(page.rows);
+        if (had < 0 && page.rows.length >= ROWS_MAX) return refuse(`A page holds at most ${ROWS_MAX} rows.`);
+        const under = change.after === undefined ? null : page.rows[Math.min(change.after, page.rows.length) - 1];
+        if (under?.gate) return refuse("That row is the lock itself: give the row it goes under.");
+        let rows = withLock(page.rows, keys, () => globalThis.crypto.randomUUID(), lock?.locale ?? "en", undefined, pass);
+        if (under) {
+          const gate = rows[gateIndex(rows)];
+          const rest = rows.filter((row) => row !== gate);
+          const at = rest.indexOf(under) + 1;
+          rows = [...rest.slice(0, at), gate, ...rest.slice(at)];
+        }
+        const place = gateIndex(rows);
+        page = { ...page, rows };
+        const kind = lockKind({ keys });
+        const what = kind === "email" ? "readers give their email to read on" : kind === "members" ? "members on a plan read on" : "readers buy the page to read on";
+        done.push(`${had < 0 ? "Locked" : "Changed the lock of"} the page under row ${place}: ${what}. Visitors see it once the page is published.`);
+        break;
+      }
+      case "unlock": {
+        if (gateIndex(page.rows) < 0) return refuse("The page is not locked.");
+        page = { ...page, rows: withoutLock(page.rows) };
+        done.push("Took the lock away: the whole page is open once it is published.");
+        break;
+      }
       case "move_row": {
         const from = page.rows.findIndex((row) => row.id === change.row);
         if (from < 0) return refuse(`The page has no row "${change.row}". get_page lists its rows.`);
@@ -311,7 +357,8 @@ export function briefOf(args: BuildPageArgs): PageBrief {
 export function dryRunEdits(content: PageContent, changes: readonly PageChange[]): EditOutcome {
   const stub = (n: number): PageRow[] => [{ id: `planned-${n}`, type: "row", layout: "1", columns: [{ id: `planned-${n}-column`, blocks: [] }] }];
   const sections = changes.filter((change) => change.do === "add_section").map((_, n) => stub(n));
-  return applyPageEdits(content, changes, { sections, allowLink: () => true });
+  // A paid lock's pass is made or found after this: a stand-in here, so the dry run only refuses what no pass would fix.
+  return applyPageEdits(content, changes, { sections, allowLink: () => true, lock: { locale: "en", pass: "planned-pass" } });
 }
 
 /** The words the brief carries that the claims filter finds: refused before anything is built. */

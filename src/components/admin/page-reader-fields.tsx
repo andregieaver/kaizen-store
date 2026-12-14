@@ -82,6 +82,12 @@ export function PageLockField({
           )}
         </p>
       )}
+      {/* The lock on the site and what it brought in over the last 30 days (D988), as the Pages list says it. */}
+      {lock.result && (
+        <p className="text-xs text-ink-2" data-lock-result="">
+          {lock.result}
+        </p>
+      )}
       <p id={`${id}-help`} className="text-xs text-muted">
         {paid ? lw.passHint : gate ? lw.line : !plans?.length ? lw.hint : `${lw.hint} ${lw.membersHint}`}
       </p>

@@ -38,6 +38,7 @@ import { siteLayoutChoice } from "@/server/site-layouts";
 import { listTerms } from "@/server/taxonomy";
 import { buttonClass, ButtonLink, Card, CARD_CLASS, Chip, CountBadge, EmptyState, PageHeader, Pager, Select } from "@/components/admin/ui";
 import { commentCounts } from "@/server/blog-comments";
+import { lockResults } from "@/server/lock-results";
 
 import {
   chooseStoreSiteLayoutAction,
@@ -78,7 +79,7 @@ export async function StorePagesListView({ type, params, searchParams }: { type:
   const writes = memberCan(gated, "website:write");
   // Every read of the list at once: the hundred shown and their count; every page of the kind by title for what the list says of all of
   // them (how many are live, the newest, the front page) and the own-page choices; and what each kind of list draws beside.
-  const [pages, total, every, context, comments, schedules, jobs, uses, terms, layoutChoice, offers, take] = await Promise.all([
+  const [pages, total, every, context, comments, schedules, jobs, uses, terms, layoutChoice, offers, take, locks] = await Promise.all([
     listPages(store.id, type, { limit: LIST_PAGE_SIZE, offset: listOffset(page) }),
     countPages(store.id, type),
     type === "page" || type === "article" ? pageTitles(store.id, type) : Promise.resolve([]),
@@ -91,6 +92,8 @@ export async function StorePagesListView({ type, params, searchParams }: { type:
     type === "header" || type === "footer" ? siteLayoutChoice(store.id) : Promise.resolve(null),
     type === "page" && writes ? homePageOffers() : Promise.resolve([]),
     type === "page" && writes ? latestHomeTake(store.id) : Promise.resolve(null),
+    // What each locked page brought in over the last 30 days (D988), beside its state.
+    type === "page" || type === "article" ? lockResults(store, type) : Promise.resolve({}),
   ]);
   const base = storePagesBase(store, type);
   // Pages that have a place of their own (D112) are not offered for another.
@@ -224,6 +227,7 @@ export async function StorePagesListView({ type, params, searchParams }: { type:
           productsPageId={store.productsPageId}
           roles={Object.fromEntries(Object.entries(store.pageRoles).map(([role, id]) => [id, role as PageRole]))}
           schedules={schedules}
+          locks={locks}
           duplicate={context.actions.duplicate}
         />
       ) : type === "article" ? (
@@ -242,6 +246,7 @@ export async function StorePagesListView({ type, params, searchParams }: { type:
             adminBase={base}
             siteBase={context.siteBase}
             schedules={schedules}
+            locks={locks}
             duplicate={context.actions.duplicate}
             label={blogWords.list.label}
             newLabel={tw.new}

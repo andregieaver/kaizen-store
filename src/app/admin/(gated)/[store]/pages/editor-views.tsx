@@ -30,6 +30,7 @@ import { STORE_PARTS_WORDS } from "@/lib/admin-words/store-parts";
 import { WEBSITE_PICK_WORDS } from "@/lib/admin-words/website-pick";
 import { CANVA_FIELD_WORDS } from "@/lib/admin-words/canva-field";
 import { WEBSITE_WORDS } from "@/lib/admin-words/website";
+import { lockLineFor } from "@/server/lock-results";
 import { typeOfLayout } from "@/server/content-types";
 import { checkPageTypeAccess, memberCan, requirePageTypeAccess } from "@/server/permissions";
 import { testOfVersionPage } from "@/server/experiment-admin";
@@ -211,7 +212,11 @@ export async function StoreEditPageView({ type, params, searchParams }: { type: 
   const test = type === "variant" ? await testOfVersionPage(store.id, page.id) : null;
   // An entry layout (D326) offers its type's fields to its blocks.
   const entryType = type === "entry_layout" ? await typeOfLayout(store.id, page.id) : null;
-  const ownContext = await storePageContext(store, type, account.name ?? "", test?.targetType ?? null, entryType);
+  const [ownContext, lockLine] = await Promise.all([
+    storePageContext(store, type, account.name ?? "", test?.targetType ?? null, entryType),
+    // What the lock on the site brought in (D988), in the page's *Who may read it* card: not for the staging set's copy.
+    (type === "page" || type === "article") && page.published && !staged ? lockLineFor(store, type, page.id, adminLangOf(account.adminLocale)) : null,
+  ]);
   const sw = WEBSITE_WORDS[adminLangOf(account.adminLocale)].staging;
   // In staging mode every save is the set's copy's (D385): no Publish, schedule or share link, which would act on the page itself.
   const context = staged
@@ -223,7 +228,9 @@ export async function StoreEditPageView({ type, params, searchParams }: { type: 
         draftOnly: { preview: `${storePagesBase(store, type)}/${page.id}/preview?staging=1`, note: sw.stagedCopyNote },
         actions: { ...ownContext.actions, save: saveStagedPageAction.bind(null, store.slug, type) },
       }
-    : ownContext;
+    : lockLine && ownContext.lock
+      ? { ...ownContext, lock: { ...ownContext.lock, result: lockLine } }
+      : ownContext;
   // What is entered in the page's or article's custom fields (D118).
   const fieldData = type === "page" || type === "article" ? await getFieldData(store.id, type, page.id) : undefined;
   const lang = adminLangOf(account.adminLocale);

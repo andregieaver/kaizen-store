@@ -4,6 +4,8 @@ import type { PageSummary } from "@/server/pages";
 import { adminDate } from "@/lib/admin-date";
 import type { DuplicateResult } from "@/lib/page-duplicate";
 import { fillWords } from "@/lib/admin-fill";
+import { ADMIN_LANG_FACTS } from "@/lib/admin-lang";
+import { lockFacts, type LockResult } from "@/lib/lock-results";
 import type { ScheduleChip } from "@/lib/page-schedules";
 
 import { useAdminLang, useAdminText } from "./admin-text";
@@ -30,6 +32,7 @@ export function PagesTable({
   productsPageId = null,
   placed = {},
   schedules = {},
+  locks = {},
   duplicate,
   timeZone,
 }: {
@@ -44,6 +47,8 @@ export function PagesTable({
   placed?: Record<string, { name: string; address: string }>;
   /** What is scheduled for each page or did not happen (D340), by page id. */
   schedules?: Record<string, ScheduleChip>;
+  /** Each published locked page's key and its last 30 days (D988), by page id. */
+  locks?: Record<string, LockResult>;
   /** Makes a copy as a draft (D126), bound to the owner and kind of page; without it the list offers no Duplicate. */
   duplicate?: (id: string) => Promise<DuplicateResult>;
   /** The time zone its dates are read in: the store's, or the platform's on Kaizena Flow's own pages (D786). */
@@ -79,6 +84,11 @@ export function PagesTable({
                     </span>
                   }
                 />
+                {locks[page.id] && (
+                  <RowFact className="hidden lg:block" sub={lockFacts(locks[page.id], w.lock, ADMIN_LANG_FACTS[lang].locale)}>
+                    <span data-lock-result="">{w.lock[locks[page.id].kind]}</span>
+                  </RowFact>
+                )}
                 <RowFact className="hidden md:block" sub={`${page.searchEngines ? w.searchListed : w.searchNotListed} · ${page.aiAssistants ? w.aiOpen : w.aiClosed}`}>
                   {fillWords(w.changed, { date: adminDate(timeZone, page.updatedAt, "dayTime", lang) })}
                 </RowFact>

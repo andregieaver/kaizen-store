@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal, Plus } from "lucide-react";
+import { Lock, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 
 import type { PageSummary } from "@/server/pages";
@@ -8,6 +8,8 @@ import { adminDate } from "@/lib/admin-date";
 import type { DuplicateResult } from "@/lib/page-duplicate";
 import type { PageRole } from "@/lib/page-role-copy";
 import { fillWords } from "@/lib/admin-fill";
+import { ADMIN_LANG_FACTS } from "@/lib/admin-lang";
+import { lockLine, type LockResult } from "@/lib/lock-results";
 import type { ScheduleChip } from "@/lib/page-schedules";
 
 import { useAdminLang, useAdminText } from "./admin-text";
@@ -36,6 +38,7 @@ export function PageCards({
   productsPageId = null,
   roles = {},
   schedules = {},
+  locks = {},
   duplicate,
   label,
   newLabel,
@@ -49,6 +52,8 @@ export function PageCards({
   productsPageId?: string | null;
   roles?: Record<string, PageRole>;
   schedules?: Record<string, ScheduleChip>;
+  /** Each published locked page's key and its last 30 days (D988), by page id. */
+  locks?: Record<string, LockResult>;
   duplicate?: (id: string) => Promise<DuplicateResult>;
   /** Another kind of page (the blog's articles, round 9): the list's name and the new card's words. */
   label?: string;
@@ -123,7 +128,7 @@ export function PageCards({
                 </span>
                 {/* Round 33 (D707): on a phone the state, its place in the shop and the day as one line of words, never cut off. */}
                 <span className={`min-w-0 text-caption sm:hidden ${page.state === "draft" ? "text-ink-2" : page.state === "changed" ? "text-warning-text" : "text-positive-text"}`}>
-                  {[list.states[page.state], place, adminDate(timeZone, page.updatedAt, "short", lang)].filter(Boolean).join(" · ")}
+                  {[list.states[page.state], place, locks[page.id] && list.lock[locks[page.id].kind], adminDate(timeZone, page.updatedAt, "short", lang)].filter(Boolean).join(" · ")}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
                   <span className="text-caption text-muted max-sm:hidden">{adminDate(timeZone, page.updatedAt, "day", lang)}</span>
@@ -151,6 +156,13 @@ export function PageCards({
                 </span>
               </span>
               {schedules[page.id] && <ScheduleChipView chip={schedules[page.id]} />}
+              {/* A locked page (D988): its key and what it brought in over the last 30 days; a phone says the key in its line above. */}
+              {locks[page.id] && (
+                <span className="flex items-center gap-1.5 text-caption text-ink-2 max-sm:hidden" data-lock-result="">
+                  <Lock aria-hidden className="size-3.5 shrink-0" />
+                  <span className="min-w-0 truncate">{lockLine(locks[page.id], list.lock, ADMIN_LANG_FACTS[lang].locale)}</span>
+                </span>
+              )}
             </div>
           </li>
         );

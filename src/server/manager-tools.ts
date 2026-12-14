@@ -56,6 +56,7 @@ import { getReferralSettings, listReferrers, referralTotals, referrerOverview, R
 import { approveAccessRequest, declineAccessRequest, listAccessRequests } from "./platform";
 import { getPlatformCustomer, listPlatformCustomers } from "./platform-customers";
 import { explainAbTest, listAbTests } from "./platform-experiment-tools";
+import { lockForTool, lockResults } from "./lock-results";
 import { listPages } from "./pages";
 import {
   buildPageTool,
@@ -578,9 +579,20 @@ async function setReferralProgram(ctx: ManagerContext, input: PlatformToolInput<
 const ownSite = (ctx: ManagerContext) => ({ account: ctx.account, store: null, invalidate: ctx.invalidate });
 
 const PLATFORM_HANDLERS: Record<PlatformToolName, Handler> = {
-  list_pages: async (_ctx: ManagerContext, { type }: PlatformToolInput<"list_pages">) => ({
-    pages: (await listPages(null, type)).map((p) => ({ id: p.id, title: p.title, address: p.slug, state: p.state, published: p.publishedAt })),
-  }),
+  list_pages: async (_ctx: ManagerContext, { type }: PlatformToolInput<"list_pages">) => {
+    const [pages, locks] = await Promise.all([listPages(null, type), lockResults(null, type)]);
+    return {
+      pages: pages.map((p) => ({
+        id: p.id,
+        title: p.title,
+        address: p.slug,
+        state: p.state,
+        published: p.publishedAt,
+        // A locked page on the site (D988): its key and how many readers opened it over the last 30 days. Kaizena Flow sells no pages.
+        ...(locks[p.id] && { lock: lockForTool(locks[p.id], () => "") }),
+      })),
+    };
+  },
   get_page: (ctx: ManagerContext, input: PlatformToolInput<"get_page">) => getPageTool(ownSite(ctx), input),
   list_page_builds: (ctx: ManagerContext, input: PlatformToolInput<"list_page_builds">) => listPageBuildsTool(ownSite(ctx), input),
   build_page: (ctx: ManagerContext, input: PlatformToolInput<"build_page">) => buildPageTool(ownSite(ctx), input),

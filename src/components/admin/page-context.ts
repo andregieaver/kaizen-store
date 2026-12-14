@@ -150,7 +150,13 @@ export type PageOwnerContext = {
    * page or article while its shop is on (D981): the countries it keeps prices in, its main one first, and the action that reads and saves the
    * page's pass; absent on Kaizena Flow's own pages, which sell plans, not pages.
    */
-  lock?: { accountsOff: boolean; accountsHref: string | null; pass?: PassContext };
+  lock?: {
+    accountsOff: boolean;
+    accountsHref: string | null;
+    pass?: PassContext;
+    /** The lock on the site and what it brought in over the last 30 days (D988), in the admin's words, for a published locked page. */
+    result?: string;
+  };
   /**
    * Whether the person may lock a page's layout (D986), and change a locked one: a store's `settings:write`, the platform's owners. Absent:
    * they may not, and a locked page opens in words and pictures only.
