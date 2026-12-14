@@ -139,7 +139,7 @@ const CARD_MAP: Record<string, Mapped[]> = {
   author_id: ["authorId"],
   first_published_at: [NOT_CONTENT],
   published_at: [NOT_CONTENT],
-  locked: ["lock"],
+  lock: ["lock"],
 };
 
 /** What the page branch of `gridData()` (`gridPages()` in src/server/content-grid.ts) reads of a page besides its card. */

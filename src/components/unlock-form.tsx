@@ -5,6 +5,8 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent 
 
 /** The email box's words, in the page's language: the owner's own where they wrote them, else the storefront's (`t(lang).lock`). */
 type UnlockWords = {
+  /** A members lock's line above the box (D979): *Already a member? Sign in with your email.*; null for the email key. */
+  lead: string | null;
   email: string;
   button: string;
   note: string;
@@ -19,13 +21,14 @@ type UnlockWords = {
 /** Where the box sends (`/api/unlock`): the page's owner (null for Kaizena Flow's own), its market or language, and the page. */
 type UnlockTarget = { store: string | null; market: string | null; lang?: string; page: string };
 
-type Answer = { step: "code"; message: string } | { step: "open" } | { step: "email" | "code"; error: string };
+type Answer = { step: "code" | "member"; message: string } | { step: "open" } | { step: "email" | "code"; error: string };
 
 const input = "kf-ctl min-h-11 w-full rounded-md border border-border bg-background px-3 text-base";
 
 /**
  * A lock's email box on the site (D974, `docs/locked-content.md`): the reader's email, then the code the store emails them. A right code
  * signs them in and the page is drawn again, the locked rows in place of the gate. The newsletter box is unticked, and its own consent.
+ * A members lock's box (D979) signs members in: a reader without a plan that opens the page is told so and stays signed in, to choose one.
  * In the admin's preview it sends nothing.
  */
 export function UnlockForm({
@@ -42,7 +45,7 @@ export function UnlockForm({
 }) {
   const router = useRouter();
   const id = useId();
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [step, setStep] = useState<"email" | "code" | "member">("email");
   const [email, setEmail] = useState("");
   const [news, setNews] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -82,8 +85,8 @@ export function UnlockForm({
       setError(words.failed);
     } else if ("error" in answer) {
       setError(answer.error);
-    } else if (answer.step === "code") {
-      setStep("code");
+    } else if (answer.step === "code" || answer.step === "member") {
+      setStep(answer.step);
       setMessage(answer.message);
     } else {
       // Signed in: the page is drawn again, and the locked rows with it.
@@ -93,7 +96,17 @@ export function UnlockForm({
 
   return (
     <form method="post" action="/api/unlock" noValidate onSubmit={submit} className="mx-auto flex w-full max-w-md flex-col gap-3" data-kz-private="">
-      {step === "email" ? (
+      {step === "email" && words.lead && <p className="text-sm">{words.lead}</p>}
+      {step === "member" ? (
+        <>
+          <p role="status" className="text-sm">
+            {message}
+          </p>
+          <button type="button" className="self-start text-sm underline underline-offset-4" onClick={() => setStep("email")}>
+            {words.otherEmail}
+          </button>
+        </>
+      ) : step === "email" ? (
         <div className="flex flex-wrap items-end gap-2">
           <label htmlFor={`${id}-email`} className="flex min-w-48 flex-1 flex-col gap-1 text-sm font-medium">
             {words.email}

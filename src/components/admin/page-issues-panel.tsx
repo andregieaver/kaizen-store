@@ -33,7 +33,7 @@ export function PageIssuesPanel({ issues, onShow = showOnCanvas }: { issues: rea
   const groups = groupIssues(issues);
   const blocking = issues.filter((i) => i.severity === "blocking").length;
   const warnings = issues.length - blocking;
-  const w = useAdminText("builder").issues;
+  const w = useAdminText("builderPanel").issues;
   return (
     <section aria-labelledby="page-checks" className="flex flex-col gap-3">
       <h3 id="page-checks" className="text-body-strong text-ink">
@@ -101,7 +101,7 @@ export function PublishWithIssuesDialog({
     }
   }, [ref]);
   const groups = groupIssues(issues);
-  const w = useAdminText("builder").issues;
+  const w = useAdminText("builderPanel").issues;
   return (
     <dialog
       ref={ref}

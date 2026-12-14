@@ -47,7 +47,7 @@ import { modalDomId, repeatedModalKey, type RowModal } from "./page-modal";
 import { rowModalSchema } from "./page-modal-schema";
 import { upgradeBlock, upgradeColumn, upgradeRow } from "./responsive";
 import { QUANTITY_PICKERS, type QuantityPicker } from "./quantity-stepper";
-import { LOCK_KEYS, lockProblem, UNLOCK_BUTTON_MAX, UNLOCK_NEWS_TEXT_MAX, UNLOCK_NOTE_MAX, type RowGate } from "./content-lock";
+import { LOCK_KEYS, LOCK_PLANS_MAX, lockProblem, UNLOCK_BUTTON_MAX, UNLOCK_NEWS_TEXT_MAX, UNLOCK_NOTE_MAX, type RowGate } from "./content-lock";
 import { displaysProblem, publicRows, type Show } from "./visibility";
 import { showSchema } from "./visibility-schema";
 import { withoutIcons } from "./table-icons";
@@ -1016,6 +1016,8 @@ export type PlansBlock = PartBase & {
    * its own plans; none shows every plan the store sells. Kaizena Flow's own plans are one set and take none.
    */
   categoryId?: string;
+  /** Only these plans (D979): a members lock's gate shows the plans that open it; absent shows every plan (or the category's). */
+  planIds?: string[];
   /** Show the comparison table of features under the cards. */
   comparison?: boolean;
   /**
@@ -3563,6 +3565,11 @@ const plansBlock = z.object({
   decimals: z.literal("hide_whole").optional(),
   highlightId: z.uuid().optional(),
   categoryId: z.uuid().optional(),
+  planIds: z
+    .array(z.uuid())
+    .max(LOCK_PLANS_MAX)
+    .optional()
+    .transform((ids) => (ids?.length ? [...new Set(ids)] : undefined)),
   comparison: z.boolean().optional(),
   included: z.boolean().optional(),
   buttonLabel: buttonText,
@@ -4590,7 +4597,14 @@ export const pageRowSchema = z.preprocess(upgradeRow, z
     backgroundHue: backgroundHueSchema,
     backdropBlur,
     modal: rowModalSchema.optional(),
-    gate: z.object({ keys: z.array(z.enum(LOCK_KEYS, "A lock has an unknown key.")).max(10).transform((keys) => [...new Set(keys)]) }).optional(),
+    // A members lock (D979) may name the plans whose members read on; any other lock names none.
+    gate: z
+      .object({
+        keys: z.array(z.enum(LOCK_KEYS, "A lock has an unknown key.")).max(10).transform((keys) => [...new Set(keys)]),
+        plans: z.array(z.uuid()).max(LOCK_PLANS_MAX, `A lock names at most ${LOCK_PLANS_MAX} plans.`).optional(),
+      })
+      .transform(({ keys, plans }): RowGate => ({ keys, ...(keys.includes("members") && plans?.length ? { plans: [...new Set(plans)] } : {}) }))
+      .optional(),
     ...partBase,
   })
   .refine((r) => r.columns.length === columnsOfLayouts(rowLayouts(r)), {

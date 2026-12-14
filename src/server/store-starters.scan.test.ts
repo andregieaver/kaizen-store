@@ -52,6 +52,8 @@ const READERS: Record<string, "real" | "template" | "both"> = {
   "src/server/review-picture-store.ts": "real",
   "src/server/reviews.ts": "real",
   "src/server/content-grid.ts": "real",
+  // A members lock on Kaizena Flow's own pages (D979): a plan counts on a real store only, never a template's, a demo's or a sandbox's.
+  "src/server/content-lock.ts": "real",
   // Domains (D315): a template or a store template never buys one, and is never opened for buying.
   "src/server/domain-purchases.ts": "real",
   "src/server/domain-admin.ts": "real",

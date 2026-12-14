@@ -58,8 +58,8 @@ its email box has its own words (button, note, the newsletter box's sentence, wh
 - `PageRow.gate: { keys: LockKey[] }` marks the gate row; `LOCK_KEYS` is `email` in phase 1 (`members`, `pass` later).
 - `UnlockBlock` (`type: "unlock"`): `button`, `note`, `news` (offer the newsletter box, on unless `false`), `newsText`; its words are
   in `mapBlockTexts()` for translations. Not in the palette: the gate row brings it.
-- Pure helpers in `src/lib/content-lock.ts`: `splitAtGate()`, `openRows()`, `openContent()`, `lockOf()`, `lockProblem()`,
-  `gateRow()` (the starter), `withLock()` and `withoutLock()` (the builder's edits).
+- Pure helpers in `src/lib/content-lock.ts`: `splitAtGate()`, `openRows()`, `openContent()`, `lockOf()`, `gateOf()`, `membersOnly()`,
+  `lockProblem()`; the builder's edits in `src/lib/content-lock-edits.ts`: `gateRow()` (the starter), `withLock()` and `withoutLock()`.
 - `pages.lock_keys`: derived by the database from `published` (bloat review step 2.16), never written: the keys of the published
   gate, or null. Cards (`pageCards()`, `articleCards()`) and the accounts check read it.
 - `commerce.page_unlocks (page_id, day, unlocks)`: counts only.
@@ -92,3 +92,17 @@ signed out and with a customer's session: the locked words only in the second).
   *Who may read it* settings, not a toolbar button; the canvas tags the rows under the line *Locked* and a gate row cannot be
   duplicated; the unlock counts are kept from the first day, and the Pages and Articles lists show them as the next step. The builder
   sandbox (D457) offers the lock too.
+- **Phase 2** (14 December 2026): see D979. *Members with a plan* beside the email key, with *Any plan* or *Only these plans*; the gate's
+  starter holds the Plans component showing the plans that open it, and its box signs members in (no newsletter). A store's members are
+  its customers with an active subscription to a plan product; Kaizena Flow's are accounts on a live store or workspace with an active or
+  trialing plan. How it differs from the plan above: after buying, the reader is not yet brought back to the page (D979's next step).
+- **Budgets** (14 December 2026, D974 and D979):
+  - The builder's budgets (14 December 2026, after its first push went red): the canvas's lock line and email box stand-in
+    (`lock-canvas.tsx`), the box's settings (`unlock-fields.tsx`) and the *Who may read it* fields (`page-reader-fields.tsx`) load where they
+    are drawn, as the Christmas calendar's stand-in now does too; the lock line uses classes the stylesheet had; and the page editors no
+    longer hand `builderVersions` beside `builder`, whose two groups it repeated (the versions dialog reads them from `builder`,
+    `DifferenceList`).
+  - The words and the store pages (14 December 2026, the second push): Flight sends an object once, so `builderVersions` beside `builder`
+    had cost almost nothing; the builder came back under its words baseline when D979 moved the lock field's and the checker's words to
+    the settings panel's. Every store page's list of lazy parts names the email box (`UnlockBox`), and the order page measured 652,216 against
+    652,000: its first-scripts budget is 653,000, as D928 raised it for the calendar.

@@ -1,3 +1,4 @@
+import { membersOnly } from "@/lib/content-lock";
 import { t } from "@/lib/i18n";
 import { lockText } from "@/lib/lock-text";
 import type { UnlockBlock } from "@/lib/page-content";
@@ -12,7 +13,8 @@ import { UnlockBox } from "./lazy/blocks";
 /**
  * A lock's email box on the site (D974, `docs/locked-content.md`), in the language of the page's place: the owner's own words where they
  * wrote them, the storefront's for the rest. The newsletter sentence is the one `/api/unlock` keeps as the consent, worked out the same
- * way there (`content-unlock.ts`). Its script is loaded only on a page that draws one.
+ * way there (`content-unlock.ts`). A members lock's box (D979) signs members in, under the plans that open it, and offers no newsletter.
+ * Its script is loaded only on a page that draws one.
  */
 export async function UnlockSection({ block, place, preview = false }: { block: UnlockBlock; place: GridPlace; preview?: boolean }) {
   const storeId = place.owner ?? (await houseStoreIdCached());
@@ -21,15 +23,17 @@ export async function UnlockSection({ block, place, preview = false }: { block: 
   const market = store && place.owner ? marketIn(store, place.market) : undefined;
   const lang = market?.lang ?? place.lang ?? "en";
   const w = lockText(lang);
+  const members = place.gate ? membersOnly(place.gate) : false;
   const words = {
+    lead: members ? w.memberLead : null,
     email: w.email,
-    button: block.button ?? w.button,
+    button: block.button ?? (members ? w.signIn : w.button),
     note: block.note ?? w.note,
     code: w.code,
     open: w.open,
     otherEmail: w.otherEmail,
     failed: w.failed,
-    news: block.news === false || !store ? null : (block.newsText ?? t(lang).news.consent(store.name)),
+    news: block.news === false || !store || members ? null : (block.newsText ?? t(lang).news.consent(store.name)),
   };
   const { className, style } = buttonLook(undefined);
   return (

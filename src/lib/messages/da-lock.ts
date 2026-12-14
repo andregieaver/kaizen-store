@@ -10,4 +10,8 @@ export const daLock: LockMessages = {
   otherEmail: "Brug en anden e-mail",
   failed: "Det lykkedes ikke. Prøv igen.",
   badge: "Gratis med e-mail",
+  memberLead: "Allerede medlem? Log ind med din e-mail.",
+  signIn: "Log ind",
+  noPlan: "Du er logget ind, men denne e-mail har ingen plan, der åbner siden. Vælg en ovenfor.",
+  memberBadge: "For medlemmer",
 };

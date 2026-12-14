@@ -1984,9 +1984,9 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   seeded rows (`starter`), hidden but never deleted; a template holds no recipients, subject, inbox, welcome code or tags; only a store's
   owners share one beyond the store.
 
-## Locked content (D974)
+## Locked content (D974, D979)
 
-How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `src/server/content-lock.ts`, `content-unlock.ts`, `/api/unlock`.
+How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `content-lock-edits.ts`, `src/server/content-lock.ts`, `content-unlock.ts`, `/api/unlock`.
 
 - A page's lock is its gate row (`PageRow.gate`): one a page, in the flow, Display Always, holding the email box (`unlock`), which stands
   nowhere else (`lockProblem()`). Pages, articles and their A/B versions only; never a working page (`page-rules.ts`).
@@ -2002,3 +2002,8 @@ How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `src/server/cont
 - `pages.lock_keys` is derived from `published`; `page_unlocks` is written only by `countUnlock()`. A store's customer accounts cannot be
   switched off while a published page is locked (`saveAccountsMode()`). Locked cards carry *Free with email*; their structured data says
   `isAccessibleForFree: false`. The box's and the badge's words are `lockText()`, apart from `t()` as a calendar's (the layout's budget).
+- The members key (D979) is a plan: on a store's page a signed-in customer with an active subscription to one of its plan products
+  (`storeMember()`); on Kaizena Flow's own an account on a live store or workspace whose plan is active or trialing (`platformMember()`),
+  or the platform's team. `gate.plans` narrows both and is the gate's Plans component's `planIds`. A reader without a plan is signed in
+  and told so; a members lock offers no newsletter. Its cards say *For members*.
+- The lock field's words (`lock`) and the checker's (`issues`) are settings-panel groups: what reads them draws inside `LaterWords`.

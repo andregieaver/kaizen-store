@@ -1,21 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  GATE_AFTER_ROWS,
-  gateHeading,
-  gatePlace,
-  gateRow,
-  lockedRowIds,
-  lockOf,
-  lockProblem,
-  lockTypeProblem,
-  openContent,
-  openRows,
-  splitAtGate,
-  unlockBlocks,
-  withLock,
-  withoutLock,
-} from "./content-lock";
+import { blocksOf, GATE_AFTER_ROWS, gateOf, lockedRowIds, lockOf, lockProblem, lockTypeProblem, membersOnly, openContent, openRows, splitAtGate, unlockBlocks } from "./content-lock";
+import { gateHeading, gatePlace, gateRow, withLock, withoutLock } from "./content-lock-edits";
 import { listFacts } from "./page-list-facts";
 import { pageKnowledgeText } from "./knowledge";
 import { mapTexts } from "./page-translation";
@@ -24,7 +10,7 @@ import { publicRows } from "./visibility";
 
 /**
  * Locked content (D974, `docs/locked-content.md`): the split at the gate row, what every visitor may read, the checks a lock must pass,
- * and the builder's edits.
+ * and the builder's edits; a members lock's gate and plans (D979).
  */
 
 const doc = (text: string) => ({ type: "doc" as const, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
@@ -147,6 +133,69 @@ describe("the builder's edits", () => {
     const open = withoutLock(rows);
     expect(open.map((r) => r.id)).toEqual(["r1", "r2", "r3"]);
     expect(lockProblem(open)).toBeNull();
+  });
+});
+
+describe("a members lock (D979)", () => {
+  const planA = "0b9d6a52-6a3e-4c55-9d43-6a0e4a8f3c11";
+  const planB = "5f0c1e8e-2d4b-4b8f-8a77-0d6f1c2e9b22";
+  const membersGate = gateRow(id, "nb-NO", ["members"]);
+  const memberRows: PageRow[] = [teaser, second, membersGate, locked];
+
+  it("is opened by a plan alone: an email key beside it opens it to anyone who gives one", () => {
+    expect(membersOnly({ keys: ["members"] })).toBe(true);
+    expect(membersOnly({ keys: ["email", "members"] })).toBe(false);
+    expect(membersOnly({ keys: ["email"] })).toBe(false);
+    expect(gateOf({ rows: memberRows })).toEqual({ keys: ["members"] });
+    expect(gateOf({ rows: [teaser] })).toBeNull();
+  });
+
+  it("starts as a heading for members, the plans that open it and a box that signs members in, without a newsletter", () => {
+    const blocks = membersGate.columns[0].blocks;
+    expect(blocks.map((b) => b.type)).toEqual(["heading", "plans", "unlock"]);
+    expect(blocks[0]).toMatchObject({ text: "For medlemmer" });
+    expect(blocks[2]).toMatchObject({ type: "unlock", news: false });
+    expect(gateHeading("sv-SE", "members")).toBe("För medlemmar");
+    expect(gateHeading("fr-FR", "members")).toBe("For members");
+    expect(lockProblem(memberRows)).toBeNull();
+    expect(pageInput.safeParse(page({ rows: memberRows })).success).toBe(true);
+  });
+
+  it("changes kind as a new starter in the gate's place, never a second gate", () => {
+    const changed = withLock(rows, ["members"], id, "en");
+    expect(changed.filter((r) => r.gate)).toHaveLength(1);
+    expect(changed.map((r) => (r.gate ? "gate" : r.id))).toEqual(["r1", "r2", "gate", "r3"]);
+    expect(gateOf({ rows: changed })).toEqual({ keys: ["members"] });
+    expect(blocksOf(changed[2], "plans")).toHaveLength(1);
+    const back = withLock(changed, ["email"], id, "en");
+    expect(blocksOf(back[2], "plans")).toHaveLength(0);
+    expect(blocksOf(back[2], "heading")[0]).toMatchObject({ text: "Keep reading, free" });
+  });
+
+  it("names the plans that open it on the gate and its Plans component, keeping the owner's words; none is every plan again", () => {
+    const own: PageRow = { ...membersGate, columns: [{ ...membersGate.columns[0], blocks: [text("own", "Our members' corner"), ...membersGate.columns[0].blocks.slice(1)] }] };
+    const some = withLock([teaser, own], ["members"], id, "en", [planA, planB]);
+    expect(some[1].gate).toEqual({ keys: ["members"], plans: [planA, planB] });
+    expect(blocksOf(some[1], "plans")[0].planIds).toEqual([planA, planB]);
+    expect(some[1].columns[0].blocks[0].id).toBe("own");
+    const every = withLock(some, ["members"], id, "en");
+    expect(every[1].gate).toEqual({ keys: ["members"] });
+    expect(blocksOf(every[1], "plans")[0]).not.toHaveProperty("planIds");
+  });
+
+  it("keeps a gate's plans once each, only with the members key, and refuses one that is not a plan's id", () => {
+    const gateOfParsed = (gate: unknown) => pageInput.parse(page({ rows: [{ ...membersGate, gate } as PageRow] })).rows[0].gate;
+    expect(gateOfParsed({ keys: ["members"], plans: [planA, planA, planB] })).toEqual({ keys: ["members"], plans: [planA, planB] });
+    expect(gateOfParsed({ keys: ["members"], plans: [] })).toEqual({ keys: ["members"] });
+    expect(pageInput.safeParse(page({ rows: [{ ...membersGate, gate: { keys: ["members"], plans: ["gold"] } }] })).success).toBe(false);
+    const email = gateRow(id, "en");
+    expect(pageInput.parse(page({ rows: [{ ...email, gate: { keys: ["email"], plans: [planA] } }] })).rows[0].gate).toEqual({ keys: ["email"] });
+  });
+
+  it("reads a Plans component's plans once each", () => {
+    const plans: PageBlock = { id: "p", type: "plans", buttonLabel: "", buttonHref: "", planIds: [planA, planA] } as PageBlock;
+    const parsed = pageInput.parse(page({ rows: [row("pr", [plans])] }));
+    expect(parsed.rows[0].columns[0].blocks[0]).toMatchObject({ planIds: [planA] });
   });
 });
 

@@ -4,7 +4,8 @@ import { sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { z } from "zod";
 
-import type { LockKey } from "@/lib/content-lock";
+import type { RowGate } from "@/lib/content-lock";
+import { normaliseEmail } from "@/lib/email-address";
 
 import type { GridPlace } from "./content-grid";
 import { getCustomer } from "./customers";
@@ -13,8 +14,15 @@ import { perRequest } from "./request-memo";
 import { col, typedRow } from "./typed-rows";
 
 /**
- * Locked content (D974, `docs/locked-content.md`): who holds a lock's key. The email key is a confirmed address: on a store's page a signed-in customer of the store whose email is proven (`email_verified_at`); on Kaizena
- * Flow's own pages a customer of Kaizena Flow's own store (D467) proven so and signed in on its site, or a person signed in to the admin.
+ * Locked content (D974, D979, `docs/locked-content.md`): who holds a lock's key.
+ *
+ * - The email key is a confirmed address: on a store's page a signed-in customer of the store whose email is proven (`email_verified_at`); on
+ *   Kaizena Flow's own pages a customer of Kaizena Flow's own store (D467) proven so and signed in on its site, or a person signed in to the admin.
+ * - The members key is a plan: on a store's page a signed-in customer with an active subscription (a trial counts, a cancellation that waits
+ *   for the period's end too, as `accessOf()` reads them) to one of the store's plan products, or one of the plans the lock names; on Kaizena
+ *   Flow's own pages an account on a store or workspace whose Kaizena Flow plan is active or trialing (`store_plans`' rule), or one of the
+ *   plans named, found by the admin's sign-in or by the proven email of the house store's customer; the platform's own team always.
+ *
  * Opening a lock is `content-unlock.ts`, loaded by its route alone: this module is read by every locked page.
  */
 
@@ -22,26 +30,99 @@ import { col, typedRow } from "./typed-rows";
  * Whether the visitor of this request holds one of a lock's keys. Read inside the locked rows' `<Suspense>` hole only (`LockedRows`): it
  * asks for the request's cookies, so the page around stays prerendered.
  */
-export async function holdsKey(place: Pick<GridPlace, "owner">, keys: readonly LockKey[]): Promise<boolean> {
+export async function holdsKey(place: Pick<GridPlace, "owner">, gate: RowGate): Promise<boolean> {
   await connection();
-  if (!keys.includes("email")) return false;
-  if (place.owner) return provenCustomer(place.owner);
+  if (gate.keys.includes("email") && (await holdsEmail(place))) return true;
+  return gate.keys.includes("members") && holdsPlan(place, gate.plans);
+}
+
+async function holdsEmail(place: Pick<GridPlace, "owner">): Promise<boolean> {
+  if (place.owner) return (await provenCustomer(place.owner)) !== null;
   // Kaizena Flow's own pages: a person of the admin has given and proven their email already (its sign-in loaded only here).
   const { getAccount } = await import("./auth");
   if (await getAccount()) return true;
   const house = await houseStoreIdCached();
-  return house ? provenCustomer(house) : false;
+  return house ? (await provenCustomer(house)) !== null : false;
 }
 
-/** Whether the request's customer of a store (its session cookie) has a proven email, read once per request. */
-async function provenCustomer(storeId: string): Promise<boolean> {
+async function holdsPlan(place: Pick<GridPlace, "owner">, plans: readonly string[] | undefined): Promise<boolean> {
+  const house = await houseStoreIdCached();
+  if (place.owner && place.owner !== house) {
+    const customer = await getCustomer(place.owner);
+    return customer ? storeMember(place.owner, customer.id, plans) : false;
+  }
+  // Kaizena Flow's own pages, and its own store's (D484): a person of the admin, then the house store's customer by their proven email.
+  const { getAccount } = await import("./auth");
+  const account = await getAccount();
+  if (account && (account.platformAdmin || account.platformRole)) return true;
+  if (account && (await platformMember({ account: account.id }, plans))) return true;
+  const proven = house ? await provenCustomer(house) : null;
+  return proven ? platformMember({ email: proven.email }, plans) : false;
+}
+
+/**
+ * Whether a store's customer holds one of its plans now: an active subscription (a trial is active; a cancellation that waits keeps it
+ * until the period ends) with a line of a plan product, of one of `plans` when the lock names some.
+ */
+export async function storeMember(storeId: string, customerId: string, plans: readonly string[] | undefined): Promise<boolean> {
+  const named = plans?.length ? sql`and p.id = any(${`{${plans.join(",")}}`}::uuid[])` : sql``;
+  return perRequest(`lock:member:${storeId}:${customerId}:${plans?.join(",") ?? ""}`, async () => {
+    const row = await typedRow(
+      z.object({ member: col.bool }),
+      sql`
+        select exists (
+          select 1 from commerce.subscriptions s
+          join commerce.subscription_lines l on l.store_id = s.store_id and l.subscription_id = s.id
+          join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
+          join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
+          where s.store_id = ${storeId}::uuid and s.customer_id = ${customerId}::uuid and s.status = 'active' and p.kind = 'plan' ${named}
+        ) as member`,
+    );
+    return row?.member ?? false;
+  });
+}
+
+/**
+ * Whether an account (by its id, or by an email proven another way) is on a store or a workspace with a Kaizena Flow plan that is active or
+ * trialing, one of `plans` when the lock names some. A store's plan is its account's when the account is billed as one, else its own
+ * (`commerce.store_plans`); a closed store, a template, a starter, a sandbox and Kaizena Flow's own store count for nothing.
+ */
+export async function platformMember(who: { account: string } | { email: string }, plans: readonly string[] | undefined): Promise<boolean> {
+  const person = "account" in who ? sql`a.id = ${who.account}::uuid` : sql`lower(a.email) = lower(${who.email})`;
+  const ids = plans?.length ? `{${plans.join(",")}}` : null;
+  const key = "account" in who ? `a:${who.account}` : `e:${normaliseEmail(who.email)}`;
+  return perRequest(`lock:platform-member:${key}:${plans?.join(",") ?? ""}`, async () => {
+    const row = await typedRow(
+      z.object({ member: col.bool }),
+      sql`
+        with person as (select a.id from commerce.accounts a where ${person} and a.disabled_at is null)
+        select exists (
+          select 1 from person
+          join commerce.store_members m on m.account_id = person.id and m.disabled_at is null and (m.expires_at is null or m.expires_at > now())
+          join commerce.stores st on st.id = m.store_id and st.status <> 'closed' and not (st.is_template or st.starter or st.sandbox or st.house)
+          join commerce.store_plans b on b.store_id = st.id
+          where b.status in ('active', 'trialing') ${ids ? sql`and b.plan_id = any(${ids}::uuid[])` : sql``}
+        ) or exists (
+          select 1 from person
+          join commerce.organisation_members om on om.account_id = person.id
+          join commerce.organisation_billing ob on ob.organisation_id = om.organisation_id
+          where ob.status in ('active', 'trialing') ${ids ? sql`and ob.plan_id = any(${ids}::uuid[])` : sql``}
+        ) as member`,
+    );
+    return row?.member ?? false;
+  });
+}
+
+/** The request's customer of a store (its session cookie) if their email is proven, read once per request. */
+async function provenCustomer(storeId: string): Promise<{ id: string; email: string } | null> {
   const customer = await getCustomer(storeId);
-  if (!customer) return false;
-  return perRequest(`lock:proven:${storeId}:${customer.id}`, async () => {
+  if (!customer) return null;
+  const proven = await perRequest(`lock:proven:${storeId}:${customer.id}`, async () => {
     const row = await typedRow(
       z.object({ proven: col.bool }),
       sql`select email_verified_at is not null as proven from commerce.customers where store_id = ${storeId}::uuid and id = ${customer.id}::uuid`,
     );
     return row?.proven ?? false;
   });
+  return proven ? { id: customer.id, email: customer.email } : null;
 }

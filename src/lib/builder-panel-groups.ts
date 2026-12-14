@@ -20,6 +20,10 @@ export const BUILDER_PANEL_GROUPS = [
   "advanced",
   "button",
   "inlineHint",
+  // The lock field of the page's *Who may read it* card (D974, D979): drawn with these words when they come (`page-editor.tsx`).
+  "lock",
+  // The checker's findings (wave 1, 1e): the Checks tab and the dialog before publishing with issues, drawn when these words come.
+  "issues",
 ] as const satisfies readonly (keyof BuilderMessages)[];
 
 export const BLOCKS_PANEL_GROUPS = [

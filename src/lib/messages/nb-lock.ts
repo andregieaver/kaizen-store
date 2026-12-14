@@ -10,4 +10,8 @@ export const nbLock: LockMessages = {
   otherEmail: "Bruk en annen e-post",
   failed: "Det gikk ikke. Prøv igjen.",
   badge: "Gratis med e-post",
+  memberLead: "Allerede medlem? Logg inn med e-posten din.",
+  signIn: "Logg inn",
+  noPlan: "Du er logget inn, men denne e-posten har ingen plan som åpner siden. Velg en ovenfor.",
+  memberBadge: "For medlemmer",
 };

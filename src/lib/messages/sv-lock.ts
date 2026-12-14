@@ -10,4 +10,8 @@ export const svLock: LockMessages = {
   otherEmail: "Använd en annan e-post",
   failed: "Det gick inte. Försök igen.",
   badge: "Gratis med e-post",
+  memberLead: "Redan medlem? Logga in med din e-post.",
+  signIn: "Logga in",
+  noPlan: "Du är inloggad, men den här e-posten har ingen plan som öppnar sidan. Välj en ovan.",
+  memberBadge: "För medlemmar",
 };

@@ -4,14 +4,16 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb, db } from "@/db/client";
-import { gateRow } from "@/lib/content-lock";
+import { gateRow } from "@/lib/content-lock-edits";
 import { t } from "@/lib/i18n";
 import { newPageContent, pageInput, type PageRow } from "@/lib/page-content";
 
 /**
  * Locked content (D974, `docs/locked-content.md`): who holds the email key (a signed-in customer whose email is proven, never a guest or
  * an unproven account), opening a lock by the store's sign-in code, the newsletter consent kept only when ticked and offered, the counts,
- * the derived `lock_keys` and the published locked pages that keep customer accounts on.
+ * the derived `lock_keys` and the published locked pages that keep customer accounts on. A members lock (D979): opened by a code only for a
+ * customer holding one of the store's plans, of those the lock names when it names some; on Kaizena Flow's own pages, for an account on a
+ * live store with a Kaizena Flow plan.
  */
 
 vi.mock("server-only", () => ({}));
@@ -36,7 +38,7 @@ vi.mock("./shopper-emails", () => ({
   },
 }));
 
-const { holdsKey } = await import("./content-lock");
+const { holdsKey, platformMember } = await import("./content-lock");
 const { unlockStep } = await import("./content-unlock");
 const { startSession } = await import("./customers");
 
@@ -46,6 +48,7 @@ const run = Date.now().toString(36);
 let storeId: string;
 let lockedId: string;
 let openId: string;
+let membersId: string;
 let ids = 0;
 const id = () => `${run}-${(ids += 1)}`;
 
@@ -92,6 +95,7 @@ beforeAll(async () => {
   storeId = String(store.id);
   lockedId = await page(`locked-${run}`, [text("The free start"), gateRow(id, "nb-NO"), text("The locked rest")]);
   openId = await page(`open-${run}`, [text("All free")]);
+  membersId = await page(`members-${run}`, [text("The members' start"), gateRow(id, "en", ["members"]), text("For members only")]);
 });
 
 beforeEach(() => {
@@ -110,16 +114,16 @@ describe("a locked page (D974)", () => {
     expect(keys[lockedId]).toEqual(["email"]);
     expect(keys[openId]).toBeNull();
     const [count] = await db().execute<Row>(sql`select count(*)::int as n from commerce.pages where store_id = ${storeId}::uuid and lock_keys is not null`);
-    expect(count.n).toBe(1);
+    expect(count.n).toBe(2); // this one and the members lock's (D979)
   });
 
   it("is closed to a guest and to a customer whose email is not proven", async () => {
-    expect(await holdsKey({ owner: storeId }, ["email"])).toBe(false);
+    expect(await holdsKey({ owner: storeId }, { keys: ["email"] })).toBe(false);
     const [unproven] = await db().execute<Row>(sql`
       insert into commerce.customers (store_id, email) values (${storeId}::uuid, ${`unproven-${run}@example.com`}) returning id
     `);
     await startSession(storeId, String(unproven.id), { verified: false });
-    expect(await holdsKey({ owner: storeId }, ["email"])).toBe(false);
+    expect(await holdsKey({ owner: storeId }, { keys: ["email"] })).toBe(false);
   });
 
   it("opens with the code sent to the reader's email, and keeps the newsletter only when ticked", async () => {
@@ -130,11 +134,11 @@ describe("a locked page (D974)", () => {
 
     const wrong = await unlockStep(request("code", { code: sent[0] === "000000" ? "111111" : "000000" }));
     expect(wrong.status).toBe(400);
-    expect(await holdsKey({ owner: storeId }, ["email"])).toBe(false);
+    expect(await holdsKey({ owner: storeId }, { keys: ["email"] })).toBe(false);
 
     const opened = await unlockStep(request("code", { code: sent[0], news: true }));
     expect(opened).toEqual({ status: 200, answer: { step: "open" } });
-    expect(await holdsKey({ owner: storeId }, ["email"])).toBe(true);
+    expect(await holdsKey({ owner: storeId }, { keys: ["email"] })).toBe(true);
 
     const [subscriber] = await db().execute<Row>(sql`
       select status, source, consent_text from commerce.marketing_subscribers
@@ -162,5 +166,133 @@ describe("a locked page (D974)", () => {
     expect((await unlockStep(request("email", { page: randomUUID() }))).status).toBe(404);
     expect((await unlockStep(request("email", { store: null }))).status).toBe(404);
     expect(sent).toHaveLength(0);
+  });
+});
+
+/** A plan product of the store (D912) with one variant: its id and its variant's. */
+async function planProduct(handle: string): Promise<{ id: string; variant: string }> {
+  const [product] = await db().execute<Row>(sql`
+    insert into commerce.products (store_id, handle, tax_code, kind, subscription_only) values (${storeId}::uuid, ${handle}, 'standard', 'plan', true)
+    returning id
+  `);
+  const [variant] = await db().execute<Row>(sql`
+    insert into commerce.product_variants (store_id, product_id, sku, delivery)
+    values (${storeId}::uuid, ${String(product.id)}::uuid, ${`${handle}-sku`}, 'service') returning id
+  `);
+  return { id: String(product.id), variant: String(variant.id) };
+}
+
+/** A verified customer with a subscription in this state to one plan's variant. */
+async function subscriber(email: string, variant: string, status: "active" | "cancelled"): Promise<string> {
+  const [customer] = await db().execute<Row>(sql`
+    insert into commerce.customers (store_id, email, email_verified_at) values (${storeId}::uuid, ${email}, now()) returning id
+  `);
+  const customerId = String(customer.id);
+  const number = `M-${email}`;
+  const [order] = await db().execute<Row>(sql`
+    insert into commerce.orders (store_id, number, market_code, currency, locale, email, status, customer_id,
+      subtotal_minor, shipping_minor, tax_minor, total_minor, billing_address, shipping_address)
+    values (${storeId}::uuid, ${number}, 'NO', 'NOK', 'nb-NO', ${email}, 'paid', ${customerId}::uuid, 10000, 0, 2000, 10000, '{}', '{}')
+    returning id
+  `);
+  const [subscription] = await db().execute<Row>(sql`
+    insert into commerce.subscriptions (store_id, number, status, market_code, currency, locale, email, customer_id,
+      interval, interval_count, subtotal_minor, shipping_minor, total_minor, tax_minor, first_order_id, manage_token)
+    values (${storeId}::uuid, ${number}, ${status}, 'NO', 'NOK', 'nb-NO', ${email}, ${customerId}::uuid,
+      'month', 1, 10000, 0, 10000, 2000, ${String(order.id)}::uuid, ${`manage-${email}`})
+    returning id
+  `);
+  await db().execute(sql`
+    insert into commerce.subscription_lines (store_id, subscription_id, variant_id, unit_price_minor, total_minor, tax_rate, quantity, sku, title, tax_code)
+    values (${storeId}::uuid, ${String(subscription.id)}::uuid, ${variant}::uuid, 10000, 10000, 0.25, 1, 'plan', 'Plan', 'standard')
+  `);
+  return customerId;
+}
+
+describe("a members lock (D979)", () => {
+  let gold: { id: string; variant: string };
+  let silver: { id: string; variant: string };
+  const member = `member-${run}@example.com`;
+  const lapsed = `lapsed-${run}@example.com`;
+
+  beforeAll(async () => {
+    gold = await planProduct(`gold-${run}`);
+    silver = await planProduct(`silver-${run}`);
+    await subscriber(member, gold.variant, "active");
+    await subscriber(lapsed, gold.variant, "cancelled");
+  });
+
+  it("is known to the database by its derived keys", async () => {
+    const [row] = await db().execute<Row>(sql`select lock_keys from commerce.pages where id = ${membersId}::uuid`);
+    expect(row.lock_keys).toEqual(["members"]);
+  });
+
+  it("opens with the code to a customer holding one of the store's plans, of those the lock names", async () => {
+    await unlockStep(request("email", { page: membersId, email: member }));
+    const opened = await unlockStep(request("code", { page: membersId, email: member, code: sent[0] }));
+    expect(opened).toEqual({ status: 200, answer: { step: "open" } });
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"] })).toBe(true);
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"], plans: [gold.id] })).toBe(true);
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"], plans: [silver.id] })).toBe(false);
+  });
+
+  it("signs in a reader without a live plan and says so, opening nothing and subscribing nobody", async () => {
+    for (const email of [lapsed, `stranger-${run}@example.com`]) {
+      sent.length = 0;
+      jar.clear();
+      await unlockStep(request("email", { page: membersId, email }));
+      const answer = await unlockStep(request("code", { page: membersId, email, code: sent[0], news: true }));
+      expect(answer).toMatchObject({ status: 200, answer: { step: "member" } });
+      expect(await holdsKey({ owner: storeId }, { keys: ["members"] })).toBe(false);
+      const subscribers = await db().execute<Row>(sql`select 1 from commerce.marketing_subscribers where store_id = ${storeId}::uuid and lower(email) = ${email}`);
+      expect(subscribers).toHaveLength(0);
+    }
+    expect(await unlocks(membersId)).toBe(1);
+  });
+});
+
+describe("a members lock on Kaizena Flow's own pages (D979)", () => {
+  const plans: Record<string, string> = {};
+  const accounts: Record<string, string> = {};
+  const email = (who: string) => `d979-${who}-${run}@example.com`;
+
+  beforeAll(async () => {
+    for (const name of ["Starter", "Growth"]) {
+      const [plan] = await db().execute<Row>(sql`insert into commerce.plans (name, position) values (${`D979 ${name} ${run}`}, 99) returning id`);
+      plans[name] = String(plan.id);
+    }
+    // Paying owns a store on Starter; Trial's store is on a trial of Growth; Ended's plan was cancelled; Closed's store is closed.
+    for (const [who, status, storeStatus] of [
+      ["paying", "active", "active"],
+      ["trial", "trialing", "active"],
+      ["ended", "canceled", "active"],
+      ["closed", "active", "closed"],
+    ] as const) {
+      const [account] = await db().execute<Row>(sql`insert into commerce.accounts (email, name) values (${email(who)}, ${who}) returning id`);
+      accounts[who] = String(account.id);
+      const [store] = await db().execute<Row>(sql`insert into commerce.stores (slug, name) values (${`d979-${who}-${run}`}, ${who}) returning id`);
+      await db().execute(sql`insert into commerce.store_members (store_id, account_id, role) values (${String(store.id)}::uuid, ${accounts[who]}::uuid, 'owner')`);
+      const plan = who === "trial" ? plans.Growth : plans.Starter;
+      await db().execute(sql`insert into commerce.store_billing (store_id, plan_id, status) values (${String(store.id)}::uuid, ${plan}::uuid, ${status})`);
+      if (storeStatus === "closed") await db().execute(sql`update commerce.stores set status = 'closed', status_reason = 'Asked to close' where id = ${String(store.id)}::uuid`);
+    }
+  });
+
+  it("opens for an account on a live store whose plan is active or on trial, found by its id or its email in any case", async () => {
+    expect(await platformMember({ account: accounts.paying }, undefined)).toBe(true);
+    expect(await platformMember({ email: email("paying").toUpperCase() }, undefined)).toBe(true);
+    expect(await platformMember({ account: accounts.trial }, undefined)).toBe(true);
+  });
+
+  it("opens only for the plans the lock names, when it names some", async () => {
+    expect(await platformMember({ account: accounts.paying }, [plans.Starter])).toBe(true);
+    expect(await platformMember({ account: accounts.paying }, [plans.Growth])).toBe(false);
+    expect(await platformMember({ account: accounts.trial }, [plans.Starter, plans.Growth])).toBe(true);
+  });
+
+  it("stays shut for a cancelled plan, a closed store and an email with no account", async () => {
+    expect(await platformMember({ account: accounts.ended }, undefined)).toBe(false);
+    expect(await platformMember({ account: accounts.closed }, undefined)).toBe(false);
+    expect(await platformMember({ email: email("nobody") }, undefined)).toBe(false);
   });
 });

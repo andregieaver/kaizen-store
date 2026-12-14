@@ -16,7 +16,8 @@ import { PlansView } from "./plans-view";
  * market, priced in it, each card's button putting the plan in the cart (`getStorePlans()`, cached with the catalogue). On Kaizena Flow's own
  * pages, and on its own store while that serves Kaizena Flow's site (D484), Kaizena Flow's plans (D142): the active plans and their features
  * (cached, refreshed when the platform changes a plan), in the page's language (D312: its words, and the plans' own lines and features where
- * they are written in it, `plansIn()`). Draws nothing when no plan has a price. A store's table may show one product category's plans (D914).
+ * they are written in it, `plansIn()`). Draws nothing when no plan has a price. A store's table may show one product category's plans (D914),
+ * and a members lock's gate the plans that open it (D979).
  */
 export async function PlansSection({ block, place }: { block: PlansBlock; place: GridPlace }) {
   if (place.owner) {
@@ -33,7 +34,7 @@ export async function PlansSection({ block, place }: { block: PlansBlock; place:
       ]);
       // A pricing table of one product category shows the plans in it or under it (D914); every plan when it names none.
       const all = await getStorePlans(store.id, market);
-      const plans = plansOfCategory(all.plans, block.categoryId);
+      const plans = onlyPlans(plansOfCategory(all.plans, block.categoryId), block.planIds);
       const withVat = all.withVat;
       // What a plan's button agrees to, where a plan skips the cart (D915): its words loaded only then.
       const agreed = plans.some((plan) => plan.skipsCart)
@@ -51,5 +52,9 @@ export async function PlansSection({ block, place }: { block: PlansBlock; place:
   }
   // Kaizena Flow's own page's language, or its own store's market's (D484).
   const lang = await sitePlaceLang(place);
-  return <PlansView block={block} data={plansIn(await getPublicPlans(), lang)} lang={lang} />;
+  const data = plansIn(await getPublicPlans(), lang);
+  return <PlansView block={block} data={{ ...data, plans: onlyPlans(data.plans, block.planIds) }} lang={lang} />;
 }
+
+/** The plans a members lock's gate offers (D979, `planIds`): those that open it, or every one. */
+const onlyPlans = <T extends { id: string }>(plans: readonly T[], ids: readonly string[] | undefined): T[] => (ids ? plans.filter((plan) => ids.includes(plan.id)) : [...plans]);

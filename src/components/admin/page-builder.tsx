@@ -108,6 +108,7 @@ import type { GridStore } from "@/server/content-grid";
 import type { MenuPreview } from "@/server/menus";
 import { ExtensionsStandIn } from "./extensions-block-stand-in";
 import { AdventStandIn, LockLine, SpotsCanvas, UnlockStandIn } from "./lazy/block-editors";
+import { CanvasGate } from "./canvas-gate";
 import { BindBadge, BindEntitiesContext, BindFields, Check, Choices, ColorField, editorFor, FieldGroupsContext, FormsContext, FieldsSettingsFields, FieldsStandIn, LoopSettingsFields, LoopStandIn, TextAlignFields } from "./block-fields";
 import { type InstallFont } from "./font-picker";
 import { TypographyFields } from "./typography-fields";
@@ -1403,7 +1404,17 @@ export function PageBuilder({
             pageType={pageType}
             onOpenSaved={(partId) => setDialog({ kind: "edit-saved", partId })}
             onUseLayout={(part) => placeSaved(part)}
-            checks={checks}
+            // The checker's findings read the settings panel's words (`issues`), asked when the builder is idle and drawn once the tab opens.
+            checks={
+              checks && {
+                ...checks,
+                panel: (
+                  <LaterWords load={panelWords} open={tab === "checks"} has="builderPanel">
+                    {checks.panel}
+                  </LaterWords>
+                ),
+              }
+            }
             // The page's weight under the checker's findings (D977), drawn by the precision tools while the tab is shown.
             weightSlot={setWeightSlot}
             themePanel={
@@ -2932,7 +2943,7 @@ function RowItem({
       className={`${frame.className} ${isDragging ? "z-30 bg-background opacity-80 shadow-xl" : ""}`}
     >
       {/* The page's lock line (D974): above its gate row, where readers without a key stop. */}
-      {row.gate && <LockLine />}
+      {row.gate && <LockLine gate={row.gate} />}
       {!actions.translating && (
       <Tools
         label={name}
@@ -2988,7 +2999,10 @@ function RowItem({
           {resizable && widthLimited && row.width === "full" && (
             <RowWidthHandles inset={24} value={contentMax} label={name} onWidth={setWidth} onReset={resetWidth} />
           )}
-          <ColumnLinesView holder={row} name={name} dragging={dragging} target={target} actions={actions} />
+          {/* A gate row's parts know its lock (D979): the email box's stand-in signs members in. */}
+          <CanvasGate value={row.gate ?? null}>
+            <ColumnLinesView holder={row} name={name} dragging={dragging} target={target} actions={actions} />
+          </CanvasGate>
         </div>
       </div>
     </li>

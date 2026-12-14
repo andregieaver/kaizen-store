@@ -7,7 +7,8 @@ import { applicableGroups } from "@/components/admin/entity-field-groups";
 import { fieldFileUploader } from "@/components/admin/field-file-upload";
 import { SearchSnippetFields } from "@/components/admin/seo-fields";
 import { CountriesField, EntityFields, HeaderStageFields, PageLockField, TermPicker } from "@/components/admin/lazy/builder-fields";
-import { lockOf, withLock, withoutLock } from "@/lib/content-lock";
+import { LaterWords } from "@/components/admin/later-words";
+import { gateOf, membersOnly } from "@/lib/content-lock";
 import { changesFrom, EMPTY_DATA, EMPTY_LOOKUPS, withParents, type FieldData } from "@/lib/custom-fields";
 import { shrinkImage } from "@/lib/image-resize";
 import {
@@ -667,6 +668,8 @@ export function PageEditor({
 
   const state: PageState | null = saved ? (dirty && saved.published ? "changed" : saved.state) : null;
 
+  // The page's lock (D974, D979): its keys and plans, or null.
+  const gate = gateOf(content);
   // One of the two of a dual page (D412): the frame saves through this editor, asks its checker first, and shows its name and CSS.
   const dw = w.dual;
   const pageName = content.title.trim() || `${dual?.kindName ?? ""} (${dw.untitled.toLowerCase()})`;
@@ -1065,7 +1068,7 @@ export function PageEditor({
             </PhoneRow>
             <PhoneRow
               title={ew.whoMayRead}
-              sub={lockOf(content) ? ew.lockedSub : content.searchEngines && content.aiAssistants && !content.markets ? pw.everyone : pw.someOff}
+              sub={gate ? (membersOnly(gate) ? ew.lockedMembersSub : ew.lockedSub) : content.searchEngines && content.aiAssistants && !content.markets ? pw.everyone : pw.someOff}
               {...prow}
             >
             <section aria-labelledby="visibility-heading" className={card}>
@@ -1088,12 +1091,10 @@ export function PageEditor({
                 <CountriesField countries={context.countries} value={content.markets} onChange={(markets) => change({ markets })} />
               )}
               {context.lock && (
-                <PageLockField
-                  lock={context.lock}
-                  locked={lockOf(content) !== null}
-                  onLock={() => changeRows((rows) => withLock(rows, ["email"], newId, main.locale))}
-                  onUnlock={() => changeRows(withoutLock)}
-                />
+                // Its words are the settings panel's, asked once the builder is idle (D979): drawn when they come.
+                <LaterWords load={context.panelWords ?? null} open has="builderPanel">
+                  <PageLockField lock={context.lock} gate={gate} plans={context.plans} locale={main.locale} newId={newId} onRows={changeRows} />
+                </LaterWords>
               )}
             </section>
             </PhoneRow>
@@ -1254,16 +1255,19 @@ export function PageEditor({
       {guard.dialog}
 
       {asking && (
-        <PublishWithIssuesDialog
-          issues={asking}
-          busy={busy}
-          onFixFirst={() => setAsking(null)}
-          onPublishAnyway={() => {
-            const seen = asking.map(issueId);
-            setAsking(null);
-            submit(true, seen);
-          }}
-        />
+        // Its words are the settings panel's (`issues`), asked when the builder is idle.
+        <LaterWords load={context.panelWords ?? null} open has="builderPanel">
+          <PublishWithIssuesDialog
+            issues={asking}
+            busy={busy}
+            onFixFirst={() => setAsking(null)}
+            onPublishAnyway={() => {
+              const seen = asking.map(issueId);
+              setAsking(null);
+              submit(true, seen);
+            }}
+          />
+        </LaterWords>
       )}
 
       {/* A dual page shows the active page's bar only, with Save both and Publish both (D412). */}

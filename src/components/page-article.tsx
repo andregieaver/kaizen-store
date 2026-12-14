@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 
 import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type AdventBlock, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type SpotsBlock, type StorePartBlock, type ThemeStoreBlock, type UnlockBlock } from "@/lib/page-content";
-import { splitAtGate, type LockKey } from "@/lib/content-lock";
+import { splitAtGate, type RowGate } from "@/lib/content-lock";
 import { phoneShare } from "@/lib/column-share";
 import { inlineMarkOf } from "@/lib/inline-edit";
 
@@ -130,7 +130,7 @@ export function PageArticle({
   // Locked content (D974): the rows are split at the lock line before any is left out for having nothing to show, so an emptied gate row
   // still locks the rows under it. The admin's preview draws them all; the site draws the locked rows in one hole of their own.
   const split = inAdmin ? null : splitAtGate(content.rows);
-  const lock = split?.gate?.gate ? { keys: split.gate.gate.keys, gate: shown(split.gate) ? split.gate : null, locked: split.locked.filter(shown) } : null;
+  const lock = split?.gate?.gate ? { key: split.gate.gate, gate: shown(split.gate) ? split.gate : null, locked: split.locked.filter(shown) } : null;
   const rows = (lock ? split!.open : content.rows).filter(shown);
   // Without a main heading in the rows (`mainHeadingIn()`), the title is the page's, for screen readers.
   const hasMainHeading = mainHeadingIn(rows, place.themeSlug);
@@ -145,7 +145,8 @@ export function PageArticle({
       row={row}
       // The row drawn above it in the page's flow (a modal's row is not), which it meets when both draw a box (D262).
       above={above}
-      place={place}
+      // A gate row's parts know its lock (D979): a members lock's box signs members in.
+      place={row.gate ? { ...place, gate: row.gate } : place}
       renderBlock={renderBlock}
       storePart={storePart}
       inAdmin={inAdmin}
@@ -164,7 +165,7 @@ export function PageArticle({
       {rows.map((row, index) => rowView(row, rowAbove(rows, index)))}
       {lock && (
         <LockedRows
-          keys={lock.keys}
+          lock={lock.key}
           place={place}
           gate={lock.gate && rowView(lock.gate, rowAbove(drawn, rows.length))}
           locked={
@@ -185,18 +186,18 @@ export function PageArticle({
  * holder of the lock's key, the gate row to anyone else. The gate row is also what shows while the hole is read, so the page around stays
  * prerendered with the gate in place; the locked rows' words, pictures and styles are in no page but a key holder's.
  */
-function LockedRows({ keys, place, gate, locked }: { keys: LockKey[]; place: GridPlace; gate: ReactNode; locked: ReactNode }) {
+function LockedRows({ lock, place, gate, locked }: { lock: RowGate; place: GridPlace; gate: ReactNode; locked: ReactNode }) {
   return (
     <Suspense fallback={gate}>
-      <KeyHole keys={keys} place={place} gate={gate} locked={locked} />
+      <KeyHole lock={lock} place={place} gate={gate} locked={locked} />
     </Suspense>
   );
 }
 
 /** Who holds a key is read where a page has a lock: its server code is loaded there, not with every page (bloat review step 0.6). */
-async function KeyHole({ keys, place, gate, locked }: { keys: LockKey[]; place: GridPlace; gate: ReactNode; locked: ReactNode }) {
+async function KeyHole({ lock, place, gate, locked }: { lock: RowGate; place: GridPlace; gate: ReactNode; locked: ReactNode }) {
   const { holdsKey } = await import("@/server/content-lock");
-  return (await holdsKey(place, keys)) ? locked : gate;
+  return (await holdsKey(place, lock)) ? locked : gate;
 }
 
 /**

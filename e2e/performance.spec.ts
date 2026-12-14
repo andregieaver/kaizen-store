@@ -86,7 +86,8 @@ const FIRST_SCRIPTS_BUDGETS: Record<string, number> = {
   // draw a form, and the order page had 7 bytes left; its look is worked out on the server and its stylesheet comes only with a styled form.
   // Raised by 1,000 on 3 December 2026 (D928): every store page's list of lazy parts names the Christmas calendar (about 130 bytes), and
   // the order page measured 651,108.
-  "/s/demo/no/order/6f1c0b9e-1111-2222-3333-444444444444": 652_000,
+  // Raised by 1,000 on 14 December 2026 (D974): the list names the lock's email box too, and the order page measured 652,216.
+  "/s/demo/no/order/6f1c0b9e-1111-2222-3333-444444444444": 653_000,
   "/s/demo/no/cookies": 644_000,
   "/": 633_000,
   "/sign-up": 652_000,

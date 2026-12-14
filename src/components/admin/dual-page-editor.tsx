@@ -25,6 +25,7 @@ import { fillWords } from "@/lib/admin-fill";
 
 import { useAdminText } from "./admin-text";
 import { CssPanel } from "./css-panel";
+import { LaterWords } from "./later-words";
 import { DualCreateDialog, DualOpenDialog, PublishWithIssuesDialog } from "./lazy/builder-dialogs";
 import { DualFrame, DualHalf } from "./page-builder";
 import { PageEditor, type DualEditorHandle, type DualEditorState } from "./page-editor";
@@ -498,18 +499,21 @@ export function DualPageEditor({
         />
       )}
       {asking && (
-        <PublishWithIssuesDialog
-          issues={asking.flatMap(({ side, issues }) => issues.map((issue) => ({ ...issue, where: `${name(side)}: ${issue.where}` })))}
-          busy={busy}
-          onFixFirst={() => setAsking(null)}
-          onPublishAnyway={() => {
-            const seenIds = { ...acknowledged.current };
-            for (const { side, issues } of asking) seenIds[side] = [...new Set([...seenIds[side], ...issues.map(issueId)])];
-            acknowledged.current = seenIds;
-            setAsking(null);
-            void publishBoth(seenIds);
-          }}
-        />
+        // Its words are the settings panel's (`issues`), asked when the builder is idle.
+        <LaterWords load={left.props.context.panelWords ?? null} open has="builderPanel">
+          <PublishWithIssuesDialog
+            issues={asking.flatMap(({ side, issues }) => issues.map((issue) => ({ ...issue, where: `${name(side)}: ${issue.where}` })))}
+            busy={busy}
+            onFixFirst={() => setAsking(null)}
+            onPublishAnyway={() => {
+              const seenIds = { ...acknowledged.current };
+              for (const { side, issues } of asking) seenIds[side] = [...new Set([...seenIds[side], ...issues.map(issueId)])];
+              acknowledged.current = seenIds;
+              setAsking(null);
+              void publishBoth(seenIds);
+            }}
+          />
+        </LaterWords>
       )}
     </DualFrame>
   );

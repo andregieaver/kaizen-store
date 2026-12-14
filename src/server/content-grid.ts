@@ -6,6 +6,7 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import { readDb } from "@/db/client";
 import { EMPTY_GRID, type GridData, type GridItem } from "@/lib/content-grid";
+import type { RowGate } from "@/lib/content-lock";
 import { customGridData } from "@/lib/custom-grid";
 import { PLATFORM_TIME_ZONE } from "@/lib/dates";
 import { assertNever, sourceTraits } from "@/lib/grid-source";
@@ -79,6 +80,8 @@ export type GridPlace = {
   query?: Promise<Record<string, string | string[] | undefined>>;
   /** On Kaizena Flow's own pages (D312): the language the page is drawn in, so the site's own links in it stay in that language. English unless said. */
   lang?: PlatformLang;
+  /** In a lock's gate row (D974, D979): its lock, so a members lock's email box signs members in and offers no newsletter. */
+  gate?: RowGate;
   /** On the page chosen for a theme's page in the theme store (D285): the theme its address names, which the theme store's parts draw. */
   themeSlug?: string;
   /**
@@ -288,8 +291,8 @@ async function gridPages(
     `,
     readDb(),
   );
-  // A locked page or article (D974) says on its card that the rest is free with an email: a lock's words loaded only then.
-  const freeWithEmail = rows.some((row) => row.locked) ? (await import("@/lib/lock-text")).lockText(language.lang).badge : null;
+  // A locked page or article (D974) says on its card that the rest is free with an email, or for members (D979): a lock's words loaded only then.
+  const lockWords = rows.some((row) => row.lock) ? (await import("@/lib/lock-text")).lockText(language.lang) : null;
   const items = (await pageCards(owner, rows, locale, EXCERPT_MAX)).map(
     (card): GridItem => ({
       id: card.id,
@@ -299,7 +302,7 @@ async function gridPages(
       image: card.image,
       price: null,
       ...(dated && { date: card.firstPublishedAt }),
-      ...(card.locked && freeWithEmail && { badge: freeWithEmail }),
+      ...(card.lock && lockWords && { badge: card.lock === "members" ? lockWords.memberBadge : lockWords.badge }),
     }),
   );
   if (owner && shop && filter.tileFields.length > 0) {
