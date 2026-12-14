@@ -81,12 +81,12 @@ describe("Stripe's appearance from the theme (D337)", () => {
     const look = checkoutAppearanceFor(settings, null);
     expect(stripeAppearance(look, false).variables).toMatchObject({ colorPrimary: "#1d4ed8", accessibleColorOnColorPrimary: "#ffffff", buttonBorderRadius: "6px" });
     expect(stripeAppearance(look, true).variables).toMatchObject({ colorPrimary: "#fde047", accessibleColorOnColorPrimary: "#0a0a0a" });
-    // The storefront's own pay button reads the same colours through `.checkout-look` (globals.css).
+    // The storefront's own pay button reads the same colours through `.checkout-look` (src/app/_styles/base.css).
     const css = themeCss(settings, "html");
     expect(css).toContain("--checkout-accent: #1d4ed8; --checkout-accent-foreground: #ffffff");
     expect(css).toContain("--checkout-accent: #fde047; --checkout-accent-foreground: #0a0a0a");
     expect(css).toContain("--checkout-button-radius: 0.375rem");
-    expect(readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8")).toMatch(/\.checkout-look \{\s*--accent: var\(--checkout-accent\);/);
+    expect(readFileSync(join(process.cwd(), "src/app/_styles/base.css"), "utf8")).toMatch(/\.checkout-look \{\s*--accent: var\(--checkout-accent\);/);
   });
 
   it("follows the accent and the theme's button corners when the checkout sets none", () => {

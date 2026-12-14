@@ -1,0 +1,106 @@
+/*
+ * The page builder's canvas rules (D44, D98, D182), drawn only in the admin: the outlines and tools of the row, column or part under the
+ * pointer, the global parts' colours, a modal's row and the resize handles. Moved from `globals.css` unchanged (bloat review step 2.11).
+ */
+
+/*
+ * The page builder's canvas (D44): the row, column or block under the
+ * pointer, or holding the focus, is outlined and shows its tools; only the
+ * innermost one, so a block's outline hides its column's and row's. While
+ * something is dragged, none show.
+ */
+[data-builder-item] {
+  position: relative;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+[data-builder-item="column"] {
+  outline-style: dashed;
+}
+[data-builder-item] > [data-builder-tools] {
+  opacity: 0;
+  pointer-events: none;
+}
+[data-builder-item]:is(:hover, :focus-within):not(:has([data-builder-item]:is(:hover, :focus-within))) {
+  outline-color: #2563eb;
+}
+[data-builder-item]:is(:hover, :focus-within):not(:has([data-builder-item]:is(:hover, :focus-within))) > [data-builder-tools] {
+  opacity: 1;
+  pointer-events: auto;
+}
+/*
+ * A column's tools (its drag handle, settings, copy and delete) show whenever anything in it is pointed at, at its top-right: a
+ * column whose first component starts at its top edge would otherwise never show them, the component's own tools taking the place.
+ */
+[data-builder-item="column"]:is(:hover, :focus-within) > [data-builder-tools] {
+  opacity: 1;
+  pointer-events: auto;
+}
+/*
+ * A column's tools sit a step above its top, clear of its first component's own (at the component's top left), which in a narrow
+ * column they would otherwise cover. The column's top is 8px above its first component's and the tools are 28px high, so 22px up
+ * leaves 2px between them. They never move as the pointer goes to them (moving them when a component was pointed at made them slip
+ * away from it); an empty strip under them keeps the pointer in the column on its way up.
+ */
+[data-builder-item="column"] > [data-builder-tools] {
+  top: -22px;
+}
+[data-builder-item="column"] > [data-builder-tools]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 22px;
+}
+[data-builder-dragging] [data-builder-tools] {
+  display: none;
+}
+[data-builder-dragging] [data-builder-item] {
+  outline-color: transparent !important;
+}
+/*
+ * Global parts (D98): a global's use keeps a faint violet outline, so the
+ * shared parts of a page show at a glance; pointed at, it is violet, and
+ * the page's own parts inside a use are teal.
+ */
+[data-builder-global] {
+  outline-color: rgb(124 58 237 / 0.35);
+}
+[data-builder-global]:is(:hover, :focus-within):not(:has([data-builder-item]:is(:hover, :focus-within))) {
+  outline-color: #7c3aed;
+}
+[data-builder-local]:is(:hover, :focus-within):not(:has([data-builder-item]:is(:hover, :focus-within))) {
+  outline-color: #0f766e;
+}
+/* A frame on the canvas (HTML, a video's player) would take the pointer: the block is chosen, edited and dragged instead. */
+[data-builder-item="block"] iframe {
+  pointer-events: none;
+}
+
+/* A modal's row in the builder's canvas is drawn in the page, outlined and badged (D44). */
+[data-builder-item][data-builder-modal] {
+  outline-style: dashed;
+  outline-color: rgb(217 119 6 / 0.6);
+}
+
+/*
+ * The page builder's resize handles (D182): a row's side edges and the edges between its columns show while the row is
+ * pointed at or holds the focus, or while one is dragged; they are the builder's alone.
+ */
+[data-resize-handle] {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+[data-builder-item]:is(:hover, :focus-within) [data-resize-handle],
+[data-resize-handle]:focus-visible,
+[data-resize-handle][data-active] {
+  opacity: 1;
+}
+[data-builder-dragging] [data-resize-handle] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-resize-handle] {
+    transition: none;
+  }
+}

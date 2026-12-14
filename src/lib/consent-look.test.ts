@@ -18,7 +18,7 @@ describe("the cookie popup's own look (D883)", () => {
       colours: expect.objectContaining({ background: s.light.background, text: s.light.text, button: s.light.accent, buttonText: s.light.accentText }),
     });
     expect(consentColours(s, "dark").set).toBe("dark");
-    // Without a look of its own the theme writes nothing for it: globals.css's :root takes the page's, so a store pays no bytes.
+    // Without a look of its own the theme writes nothing for it: the shared sheet's :root (src/app/_styles/base.css) takes the page's, so a store pays no bytes.
     expect(themeCss(s, "html")).not.toContain("--consent-");
     // The admin's preview is not the root, so it always carries them.
     expect(themeCss(s, "[data-theme-preview]", "light")).toContain(`--consent-background: ${s.light.background}`);
@@ -84,7 +84,7 @@ describe("the cookie popup's own look (D883)", () => {
   it("is drawn by the banner and the popup through .consent-look alone", () => {
     const manager = readFileSync(path.join(__dirname, "../components/consent/consent-manager.tsx"), "utf8");
     expect(manager.match(/className="consent-look /g)).toHaveLength(2);
-    const css = readFileSync(path.join(__dirname, "../app/globals.css"), "utf8");
+    const css = readFileSync(path.join(__dirname, "../app/_styles/base.css"), "utf8");
     for (const name of ["background", "foreground", "muted", "border", "accent", "accent-foreground", "button-radius"]) {
       expect(css).toContain(`--${name}: var(--consent-${name});`);
     }

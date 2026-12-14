@@ -11,25 +11,28 @@ import { describe, expect, it } from "vitest";
  *     colour names (`border-border`, `bg-background`), never a role.
  *  2. An admin part that a public page imports (ActionForm, the print button, the on-site editor's fields), or a module outside the
  *     shop and site files that holds its classes (src/lib/submit-class.ts), reads only roles that the
- *     block `:where(html:not([data-admin]))` in globals.css gives a value, and a role fixed to a literal colour has a dark value too.
+ *     block `:where(html:not([data-admin]))` in src/app/_styles/base.css gives a value, and a role fixed to a literal colour has a dark value too.
  * A third rule keeps that block at specificity 0, so an owner's own `:root { --brand: ... }` still wins over it.
  */
 
 const ROOT = join(__dirname, "../..");
+/** The site's Tailwind entry: what it reads (its `@source` lines). */
 const css = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
+/** The rules every surface shares, the colours among them (bloat review step 2.11 moved them here from globals.css). */
+const base = readFileSync(join(ROOT, "src/app/_styles/base.css"), "utf8");
 
-const rolesFrom = css.indexOf("The admin's colour roles");
-const rolesTo = css.indexOf("The admin's type scale and shapes");
-const ROLES = [...css.slice(rolesFrom, rolesTo).matchAll(/--color-([a-z0-9-]+): var\(--\1\);/g)].map((m) => m[1]);
+const rolesFrom = base.indexOf("The admin's colour roles");
+const rolesTo = base.indexOf("The admin's type scale and shapes");
+const ROLES = [...base.slice(rolesFrom, rolesTo).matchAll(/--color-([a-z0-9-]+): var\(--\1\);/g)].map((m) => m[1]);
 
 const LIGHT = ":where(html:not([data-admin]))";
 const DARK_SELECTORS = [':where(html:not([data-admin]):not([data-color-mode="light"]))', ':where(html:not([data-admin])[data-color-mode="dark"])'];
 
 /** The text of the rule that starts at `selector`, up to its closing brace. */
 function ruleText(selector: string): string {
-  const start = css.indexOf(`${selector} {`);
+  const start = base.indexOf(`${selector} {`);
   if (start < 0) return "";
-  return css.slice(start, css.indexOf("}", start));
+  return base.slice(start, base.indexOf("}", start));
 }
 
 /** Property name and value of every declaration of a rule. */
@@ -156,8 +159,8 @@ describe("the colour roles outside the admin", () => {
   });
 
   it("rule 3: the block is at specificity 0, so an owner's :root variables of the same names win", () => {
-    for (const selector of [LIGHT, ...DARK_SELECTORS]) expect(css).toContain(selector);
-    expect(css.match(/(?<!:where\()html:not\(\[data-admin\]\)/g) ?? []).toHaveLength(0);
+    for (const selector of [LIGHT, ...DARK_SELECTORS]) expect(base).toContain(selector);
+    expect(base.match(/(?<!:where\()html:not\(\[data-admin\]\)/g) ?? []).toHaveLength(0);
   });
 });
 

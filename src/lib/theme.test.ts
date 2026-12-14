@@ -58,7 +58,7 @@ describe("design themes (D60)", () => {
     expect(parseStoreTheme({ savedId: "not-an-id" }).savedId).toBeNull();
   });
 
-  it("draws a store's colours over globals.css's own, also for a theme that is always dark", () => {
+  it("draws a store's colours over the shared sheet's own, also for a theme that is always dark", () => {
     // Specificity of a simple compound selector (no combinators): ids, then attributes, classes and pseudo-classes, then types; `:not()` and
     // `:is()` count their argument, `:where()` nothing.
     const weight = (selector: string): number[] => {
@@ -69,7 +69,7 @@ describe("design themes (D60)", () => {
       return [ids, parts, types];
     };
     const beats = (a: number[], b: number[]) => a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])));
-    const globals = readFileSync(path.join(__dirname, "..", "app", "globals.css"), "utf8");
+    const globals = readFileSync(path.join(__dirname, "..", "app", "_styles", "base.css"), "utf8");
     const rival = [...globals.matchAll(/([^{}]+)\{[^{}]*--background:/g)].map((m) => m[1].trim()).filter((sel) => sel.startsWith(":root"));
     expect(rival.length).toBeGreaterThan(0);
     for (const sel of rival) expect(beats(weight(STORE_THEME_SELECTOR), weight(sel)), sel).toBe(true);
