@@ -11,7 +11,7 @@ import { listPlans, planCurrencies } from "@/server/billing";
 import { campaignRuns } from "@/lib/plan-campaigns";
 import { isPlanOfferKey, PLAN_OFFER_KEYS, planOfferDraft } from "@/lib/plan-offers";
 import Link from "next/link";
-import { CHIP_STRIP } from "@/components/admin/chip-strip";
+import { CHIP_STRIP } from "@/lib/chip-strip";
 import { listPlatformDiscounts } from "@/server/platform-discounts";
 import { platformModes } from "@/server/stripe";
 

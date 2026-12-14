@@ -8,8 +8,7 @@ import { addressText } from "@/lib/work-input";
 import { documentLanguage } from "@/lib/work-invoice-text";
 import { VAT_TREATMENT_LABELS } from "@/lib/work-vat";
 import { formatDuration } from "@/lib/work-time";
-import { progressView } from "@/lib/work-ui";
-import { STAGE_STYLES } from "./stage-styles";
+import { STAGE_STYLES, progressView } from "@/lib/work-ui";
 import type { WorkAssignmentItem, WorkClientItem } from "@/server/work";
 
 import { Badge, card } from "./work-parts";

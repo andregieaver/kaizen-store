@@ -181,33 +181,13 @@ function cssFiles(dir: string): string[] {
   });
 }
 
-/** The admin's Tailwind entry (bloat review step 2.11): it reads all of src, as the builder's canvas and the previews draw store parts. */
-const ADMIN_ENTRY = "src/app/admin/admin-entry.css";
-const adminCss = existsSync(join(ROOT, ADMIN_ENTRY)) ? readFileSync(join(ROOT, ADMIN_ENTRY), "utf8") : "";
-
-/** A source line of the site's entry (relative to src/app) as a path from the repository root. */
-const fromApp = (line: string) => join("src/app", line).split("\\").join("/");
-
-/** The site entry's lines that name one admin file each, as paths from the repository root. */
-const namedParts = sourceLines(css)
-  .positive.filter((line) => line !== "../")
-  .map(fromApp);
-
 describe("Tailwind reads code only (bloat review 0.35)", () => {
   it("keeps the import without automatic sources", () => {
     expect(css).toContain('@import "tailwindcss" source(none);\n');
-    expect(adminCss).toContain('@import "tailwindcss" source(none);\n');
   });
 
   it("reads only src: no source leaves it, so no SQL, docs or snapshot is read", () => {
-    const [first, ...files] = sourceLines(css).positive;
-    expect(first).toBe("../");
-    // Past "../", only single admin files a public page draws (step 2.11), each one that exists.
-    for (const file of files.map(fromApp)) {
-      expect(isAdmin(file), file).toBe(true);
-      expect(existsSync(join(ROOT, file)) && statSync(join(ROOT, file)).isFile(), file).toBe(true);
-    }
-    expect(sourceLines(adminCss).positive).toEqual(["../../"]);
+    expect(sourceLines(css).positive).toEqual(["../"]);
   });
 
   it("leaves out the data, the tests, the interface texts, the schema folder and the JSON and text files", () => {
@@ -219,73 +199,12 @@ describe("Tailwind reads code only (bloat review 0.35)", () => {
 
   it("has no other css file under src that starts its own scan", () => {
     const scanning = cssFiles("src").filter((file) => /^@source/m.test(readFileSync(join(ROOT, file), "utf8")));
-    expect(scanning.sort()).toEqual([ADMIN_ENTRY, "src/app/globals.css"]);
+    expect(scanning).toEqual(["src/app/globals.css"]);
   });
 
   it("would notice a source outside src", () => {
     const sample = '@source "../";\n@source "../../supabase/migrations/*.sql";';
     expect(sourceLines(sample).positive).not.toEqual(["../"]);
-  });
-});
-
-/**
- * The storefront's own stylesheet (bloat review step 2.11): `src/app/globals.css`, the entry of stores, Kaizena Flow's site and the docs,
- * reads no admin folder but the admin files a public page draws, each named on a line of its own; the admin's entry reads everything.
- */
-describe("the storefront's own stylesheet (bloat review 2.11)", () => {
-  const drawn = [...reached].filter(isAdmin).sort();
-  const text = (file: string) => readFileSync(join(ROOT, file), "utf8");
-
-  it("every admin part a public page imports has its line", () => {
-    expect(drawn.length).toBeGreaterThanOrEqual(11);
-    expect(
-      drawn.filter((file) => !namedParts.includes(file)),
-      "A public page imports this admin part: add an @source line for it to src/app/globals.css, after the not lines, or its classes are missing on the live site.",
-    ).toEqual([]);
-  });
-
-  it("every line names a part a public page still imports", () => {
-    expect(
-      namedParts.filter((file) => !drawn.includes(file)),
-      "Remove this @source line from src/app/globals.css: no public page imports the file any more.",
-    ).toEqual([]);
-  });
-
-  it("names them one per line, sorted, after every not line", () => {
-    expect(namedParts).toEqual([...namedParts].sort());
-    const lastNot = css.lastIndexOf("@source not ");
-    const firstPart = css.indexOf('@source "', css.indexOf('@source "../";') + 1);
-    expect(firstPart).toBeGreaterThan(lastNot);
-    // The admin folders are what the site leaves out.
-    expect(sourceLines(css).negative).toEqual(expect.arrayContaining(["./admin", "../components/admin"]));
-  });
-
-  it("would notice a part without its line and a line without its part", () => {
-    const planted = [...namedParts.filter((file) => file !== "src/components/admin/modal.tsx"), "src/components/admin/page-builder.tsx"];
-    expect(drawn.filter((file) => !planted.includes(file))).toEqual(["src/components/admin/modal.tsx"]);
-    expect(planted.filter((file) => !drawn.includes(file))).toEqual(["src/components/admin/page-builder.tsx"]);
-  });
-
-  it("the admin has an entry of its own, imported only by the admin", () => {
-    const layout = text("src/app/admin/layout.tsx");
-    expect(layout).toContain('import "./admin-entry.css";');
-    expect(layout).not.toContain("globals.css");
-    const outside = sourceFiles("src")
-      .filter((file) => !file.startsWith("src/app/admin/"))
-      .filter((file) => /import\s+["'][^"']*(admin-entry\.css|admin\/schemes\/[^"']+\.css|admin\/admin\.css|admin\/builder\.css)["']/.test(text(file)));
-    expect(outside).toEqual([]);
-    // The site's entry draws no canvas rules: they are the admin's.
-    expect(css).not.toContain("builder.css");
-    expect(adminCss).toContain('@import "./builder.css";');
-  });
-
-  it("both entries read code only, and leave out the same things", () => {
-    for (const entry of [css, adminCss]) {
-      expect(sourceLines(entry).positive.filter((line) => /supabase|\.sql|\.json|(^|\/)data(\/|$)/.test(line))).toEqual([]);
-    }
-    const siteNot = sourceLines(css).negative.filter((line) => line !== "./admin" && line !== "../components/admin");
-    const adminNot = sourceLines(adminCss).negative.map((line) => (line.startsWith("../../") ? `../${line.slice("../../".length)}` : line));
-    expect(adminNot.sort()).toEqual(siteNot.sort());
   });
 });
 

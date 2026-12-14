@@ -1,16 +1,10 @@
 /*
- * The site's Tailwind entry (bloat review step 2.11, 14 December 2026): stores, Kaizena Flow's site and the docs link the sheet made here.
- * It reads the code under `src` but the two admin folders, and the admin files a public page draws, each named on a line of its own
- * (ActionForm on sign-up, the on-site editor's fields, the print button of a hosted invoice ...): `src/lib/stylesheet-sources.scan.test.ts`
- * computes that list from the imports and fails both ways, naming the line to add or remove. Each line comes after every `not` line.
- * The admin has an entry of its own that reads everything (`src/app/admin/admin-entry.css`). A class typed in a part's Advanced tab is
- * promised on the live site only when the owner's own CSS styles it.
- *
- * Tailwind reads class names from code only (28 October 2026, D378; narrowed by bloat review step 0.35 on 16 November 2026): not the
+ * Tailwind reads class names from the code under `src` only (28 October 2026, D378; narrowed by bloat review step 0.35 on 16 November 2026): not the
  * taxonomy's data, not tests, not the interface texts, not the schema folder, and no SQL; nor the JSON and text files under `src` (the
  * baselines, snapshots and fixtures, 14 December 2026), whose words made rules no page uses. Left to itself it read every file git tracks,
- * among them 560 MB of Drizzle's snapshots, which held Vercel's build past its memory (docs/build-memory.md). A page stored in the database
- * is edited in production without a build, so it can never rely on this scan: its classes are the themes' own or ones the code names.
+ * among them 560 MB of Drizzle's snapshots, which held Vercel's build past its memory. A page stored in the database is edited in
+ * production without a build, so it can never rely on this scan: its classes are the themes' own or ones the code names.
+ * `src/lib/stylesheet-sources.scan.test.ts` holds these lines.
  */
 @import "tailwindcss" source(none);
 @source "../";
@@ -23,25 +17,6 @@
 @source not "../db";
 @source not "../**/*.json";
 @source not "../**/*.txt";
-/* CSS property names in the site copier (`src/lib/replicate-styles.ts`), not classes: Tailwind read them as two old aliases no page uses. */
-@source not inline("flex-grow flex-shrink");
-@source not "./admin";
-@source not "../components/admin";
-@source "../components/admin/action-form.tsx";
-@source "../components/admin/admin-text-context.tsx";
-@source "../components/admin/admin-text-later.ts";
-@source "../components/admin/admin-text.tsx";
-@source "../components/admin/colour-field.tsx";
-@source "../components/admin/colour-library.tsx";
-@source "../components/admin/css-code-editor.tsx";
-@source "../components/admin/design-cards.tsx";
-@source "../components/admin/form-answer.ts";
-@source "../components/admin/form-work.ts";
-@source "../components/admin/modal.tsx";
-@source "../components/admin/movable.tsx";
-@source "../components/admin/rich-text-editor.tsx";
-@source "../components/admin/rich-text-tools.tsx";
-@source "../components/admin/text-styles.tsx";
-@source "../components/admin/work/print-button.tsx";
 @import "./motion.css";
 @import "./_styles/base.css";
+@import "./admin/builder.css";

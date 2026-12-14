@@ -52,10 +52,6 @@ Pek på en rad, en kolonne eller en komponent, eller trykk på den, så kommer v
 
 Skiftenøkkelen åpner innstillingene i fire faner: **Generelt**, **Stil**, **Bevegelse** og **Avansert**.
 
-En klasse du skriver under **Avansert**, er til din egen CSS (**Egen CSS** i linjen nederst): skriv regelen der, så vises den både
-på lerretet og på nettstedet. Et klassenavn fra byggerens eget verktøysett kan vises på lerretet uten å vises på det publiserte
-nettstedet, så ikke stol på et slikt.
-
 ### Rett tekst der den står
 
 Trykk én gang på en overskrift eller en tekst på lerretet og skriv: den ser ut slik den vil gjøre på nettstedet. **Esc** setter ordene

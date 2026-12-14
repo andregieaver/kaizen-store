@@ -239,8 +239,6 @@ test.describe("a page's document and its payload stay within their budgets", () 
  * The stylesheets a page links (bloat review step 1.3): every `<link>` whose `rel` is stylesheet and whose `href` is under `/_next/static/`
  * (the fonts' route is not counted), each fetched once; `raw` is the sum of the bodies' bytes, `brotli` the sum of what Brotli makes of
  * each. Each budget is its figure plus 4 %, rounded up to the next 500, measured on the build of 17 November 2026 (the store home and Kaizena Flow's front page, one file each: 217,830 raw and 28,866 Brotli, 183,124 raw on the review's build of 12 November; the admin's sign-in, two files: 238,913 raw and 32,362 Brotli).
- * Lowered on 14 December 2026 (bloat review step 2.11, D997: the site's sheet reads no admin code): the store home and Kaizena Flow's front page 132,964 raw and
- * 20,153 Brotli, held at the step's caps of 135,000 and 20,600; the sign-in's two sheets, the admin's own, 246,277 and 33,519.
  * A budget only falls.
  */
 async function stylesheetsOf(page: Page, address: string): Promise<{ raw: number; brotli: number; files: number }> {
@@ -497,17 +495,16 @@ test("a product tile takes the 800 px copy on a 3x phone, and no tile or gallery
  * bytes on the wire (`wire`: body and headers of every request), the script files the page's HTML did not name (`lateScripts` and
  * `lateScriptBytes`, decoded: one file more fails, and the bytes have room of max(2,000, 2 %), as everyday code moves shared chunks by a few bytes), the page's own fetches that are not the router's
  * (`ownFetches`: the visit count, the tiles' call) and every request to another host (none is allowed). `wire` is its figure plus 4 %,
- * rounded up to the next 1,000. Measured on the build of 17 November 2026 (three runs: the largest wire of each page is the figure: the front page 351,687, the product page 370,098, /products 360,361, /om-oss 405,020 and the cart 410,890 bytes; the late scripts, 3, 4, 3, 7 and 5 files, were the same each time). Each wire budget fell
- * by 13,000 on 14 December 2026: the site's stylesheet, which every one of these pages links, fell 13,516 bytes gzip (bloat review step 2.11). A budget only falls.
+ * rounded up to the next 1,000. Measured on the build of 17 November 2026 (three runs: the largest wire of each page is the figure: the front page 351,687, the product page 370,098, /products 360,361, /om-oss 405,020 and the cart 410,890 bytes; the late scripts, 3, 4, 3, 7 and 5 files, were the same each time). A budget only falls.
  * `ownFetches` is 1 since bloat review step 2.4: the demo store sells in three countries, so each page asks `/api/shop/mine` once for the
  * country suggestion, which the page drew per request before (a store in one country with no marker cookie asks nothing: wishlist.spec).
  */
 const WIRE_BUDGETS: Record<string, { wire: number; lateScripts: number; lateScriptBytes: number; ownFetches: number }> = {
-  "/s/demo/no": { wire: 353_000, lateScripts: 3, lateScriptBytes: 61_416, ownFetches: 1 },
-  "/s/demo/no/p/demo-keramikkopp": { wire: 372_000, lateScripts: 4, lateScriptBytes: 65_979, ownFetches: 1 },
-  "/s/demo/no/products": { wire: 362_000, lateScripts: 3, lateScriptBytes: 61_416, ownFetches: 1 },
-  "/s/demo/no/om-oss": { wire: 409_000, lateScripts: 7, lateScriptBytes: 197_608, ownFetches: 1 },
-  "/s/demo/no/cart": { wire: 415_000, lateScripts: 5, lateScriptBytes: 81_954, ownFetches: 1 },
+  "/s/demo/no": { wire: 366_000, lateScripts: 3, lateScriptBytes: 61_416, ownFetches: 1 },
+  "/s/demo/no/p/demo-keramikkopp": { wire: 385_000, lateScripts: 4, lateScriptBytes: 65_979, ownFetches: 1 },
+  "/s/demo/no/products": { wire: 375_000, lateScripts: 3, lateScriptBytes: 61_416, ownFetches: 1 },
+  "/s/demo/no/om-oss": { wire: 422_000, lateScripts: 7, lateScriptBytes: 197_608, ownFetches: 1 },
+  "/s/demo/no/cart": { wire: 428_000, lateScripts: 5, lateScriptBytes: 81_954, ownFetches: 1 },
 };
 
 const QUIET_MS = 3_000;
@@ -671,10 +668,9 @@ const THEMED_BUDGETS: Record<ThemedPage, { document: number; payload: number; ma
   page: { document: 161_000, payload: 118_500, main: 5_500, styleText: 13_500, identicalRows: 0 },
 };
 
-/** The themed home's stylesheets, by the pattern of their address: the build's one file and the two families' sheets. Raw bytes plus 5 %, to the byte
- * (the build's file: 132,964 since bloat review step 2.11, 14 December 2026). */
+/** The themed home's stylesheets, by the pattern of their address: the build's one file and the two families' sheets. Raw bytes plus 5 %, to the byte. */
 const THEMED_STYLESHEETS: Record<string, number> = {
-  "/_next/static/chunks/*.css": 139_613,
+  "/_next/static/chunks/*.css": 228_722,
   "/api/fonts/css/unbounded": 614,
   "/api/fonts/css/manrope": 605,
 };

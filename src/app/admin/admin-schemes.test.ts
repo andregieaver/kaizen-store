@@ -62,9 +62,6 @@ describe.each(ADMIN_SCHEMES.map((s) => [s.id, s] as const))("the admin's colour 
     const at = layout.indexOf(`import "./schemes/${id}.css"`);
     expect(at, `the layout imports ./schemes/${id}.css`).toBeGreaterThan(-1);
     expect(at).toBeLessThan(layout.indexOf('import "./admin.css"'));
-    // After the admin's Tailwind entry (bloat review step 2.11), whose colours it sets over.
-    expect(layout.indexOf('import "./admin-entry.css"')).toBeGreaterThan(-1);
-    expect(layout.indexOf('import "./admin-entry.css"')).toBeLessThan(at);
   });
 
   const all = existsSync(file) ? blocks(readFileSync(file, "utf8")) : [];

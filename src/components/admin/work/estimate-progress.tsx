@@ -1,8 +1,7 @@
 "use client";
 
 import { liveMinutes } from "@/lib/work-timer-ui";
-import { progressView } from "@/lib/work-ui";
-import { STAGE_STYLES } from "./stage-styles";
+import { STAGE_STYLES, progressView } from "@/lib/work-ui";
 import { formatDuration } from "@/lib/work-time";
 
 import { useWorkTimerApi } from "./timer-context";

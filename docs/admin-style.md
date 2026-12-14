@@ -589,8 +589,7 @@ directions are right.
 
 **Built so far.** Step 1, the roles and `meadow` (D217): `src/app/admin/schemes/meadow.css` sets every role in light and dark,
 `admin.css` maps the older names onto them and reads roles only (no colour of its own), the role names are in the `@theme`
-of `src/app/_styles/base.css` (shared by the site's Tailwind entry, `globals.css`, and the admin's, `src/app/admin/admin-entry.css`,
-bloat review step 2.11), the registry is `src/lib/admin-schemes.ts` (`ADMIN_SCHEMES`, `ADMIN_ROLES`, `CONTRAST_RULES`) and
+of `src/app/_styles/base.css` (which `globals.css` imports, bloat review step 2.11), the registry is `src/lib/admin-schemes.ts` (`ADMIN_SCHEMES`, `ADMIN_ROLES`, `CONTRAST_RULES`) and
 `src/app/admin/admin-schemes.test.ts` holds every scheme to it.
 Step 2, the components (D218): the type scale and shapes of 5.1 and 5.2 are Tailwind names in `_styles/base.css`'s `@theme`
 (`text-display`, `text-metric`, `text-title`, `text-body-strong`, `text-caption`, `text-chip`, `text-eyebrow`; `rounded-card`,

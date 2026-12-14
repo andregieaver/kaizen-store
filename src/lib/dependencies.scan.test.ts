@@ -104,7 +104,7 @@ const PACKAGES: Record<string, { why: string; loads: Loads }> = {
   "drizzle-kit": { why: "Writes migrations from the schema (drizzle.config.ts).", loads: "build" },
   eslint: { why: "The linter.", loads: "build" },
   "eslint-config-next": { why: "Next's lint rules (eslint.config.mjs).", loads: "build" },
-  tailwindcss: { why: "The stylesheets' engine (@import in globals.css and admin/admin-entry.css).", loads: "build" },
+  tailwindcss: { why: "The stylesheet's engine (@import in globals.css).", loads: "build" },
   typescript: { why: "The type check and Next's type tooling.", loads: "build" },
   vitest: { why: "The unit and integration tests.", loads: "test" },
 };

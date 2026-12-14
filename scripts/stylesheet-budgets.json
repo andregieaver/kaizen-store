@@ -1,5 +1,5 @@
 {
-  "/s/demo/no": { "raw": 135000, "brotli": 20600 },
-  "/": { "raw": 135000, "brotli": 20600 },
+  "/s/demo/no": { "raw": 227000, "brotli": 30500 },
+  "/": { "raw": 227000, "brotli": 30500 },
   "/admin/sign-in": { "raw": 248500, "brotli": 34000 }
 }

@@ -15,7 +15,7 @@ import { getPlatformFavicon } from "@/server/platform-navigation";
 // The client parts nearly every admin page draws, in the chunk every admin route loads (see the file).
 import "@/components/admin/shared-client-parts";
 
-import "./admin-entry.css";
+import "../globals.css";
 // The colour schemes (docs/admin-style.md section 4), each setting the colour roles; `admin.css` reads only the roles.
 import "./schemes/meadow.css";
 import "./schemes/indigo.css";

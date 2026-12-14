@@ -10,9 +10,7 @@ export function PlanFeatureTable({ matrix, planIds, current }: { matrix: Feature
   if (columns.length === 0 || groups.length === 0) return null;
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-background">
-      {/* The width inline, not as a class: only the admin draws this table today, and the site's stylesheet holds no class only the admin
-          names (bloat review step 2.11). */}
-      <table className="w-full text-left text-sm" style={{ minWidth: "32rem" }}>
+      <table className="w-full min-w-[32rem] text-left text-sm">
         <caption className="sr-only">What each plan includes</caption>
         <thead>
           <tr className="border-b border-border">

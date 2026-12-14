@@ -1,5 +1,5 @@
 import { zoneOf } from "@/lib/admin-date";
-import { CHIP_ITEM, CHIP_STRIP, chosenFirst } from "@/components/admin/chip-strip";
+import { CHIP_ITEM, CHIP_STRIP, chosenFirst } from "@/lib/chip-strip";
 import type { Metadata } from "next";
 
 import { ActivityFilters, ActivityList, valuesFromQuery } from "@/components/admin/activity-view";

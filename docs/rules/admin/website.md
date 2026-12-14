@@ -155,8 +155,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   while closed (`settings-summary.ts`), and Advanced is the last fold (Content: Take from field and the anchor; Design: classes).
   Design is always its own look, then the text fold (named for what it styles), Spacing, Border and shadow, Advanced; Motion is
   the effects, then the entrance's Timing; Visibility is a sentence of what it comes to (`VisibilitySentence`), the screens, who
-  sees it, *When*, and a row's popup. A class from Advanced is for the owner's own CSS: a Tailwind name is not promised on the live site, whose
-  sheet reads no admin code (bloat review step 2.11).
+  sees it, *When*, and a row's popup.
 - The panel remembers, for as long as the builder is open, the tab last chosen, how far each kind of part's tab was scrolled and which folds are open (`SettingsMemoryProvider`, `useRememberedTab()`, `useRememberedScroll()`); a component just added opens on Content (`fresh`).
 - Copy style takes a part's Design settings (`styleKeys()`: every part's spacing, frame, typography and classes, plus its kind's
   own, such as a button's look or a row's section style and background) and their values at the smaller sizes, never its content,
