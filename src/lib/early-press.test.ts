@@ -13,7 +13,7 @@ const { EARLY_PRESS_KEEP_MS } = replay;
  */
 
 type Listener = (event: Ev) => void;
-type Ev = { type: string; target: Box; isTrusted: boolean; stopped: boolean; stopImmediatePropagation(): void; stopPropagation(): void };
+type Ev = { type: string; target: Box | Combo; isTrusted: boolean; stopped: boolean; stopImmediatePropagation(): void; stopPropagation(): void };
 
 class Part {
   /** Whether React has taken this part over (its boxes have React's keys). */
@@ -144,6 +144,69 @@ class Box {
   }
 }
 
+/**
+ * A dropdown's box (the store's `Dropdown`, a `div` with the role combobox): a press changes nothing in the page; React opens or closes
+ * it on a press it hears, for a part it has and is not waiting for, as for a box.
+ */
+class Combo {
+  readonly tagName = "DIV";
+  readonly nodeType = 1;
+  isConnected = true;
+  open = false;
+  /** How many presses React heard. */
+  heard = 0;
+  readonly parentNode = { nodeType: 1, parentNode: null };
+  private listeners: Listener[] = [];
+
+  constructor(readonly part: Part) {
+    part.page.combos.push(this);
+  }
+
+  closest(selector: string) {
+    return selector === "div[role=combobox]" ? this : null;
+  }
+
+  getAttribute(name: string) {
+    return name === "aria-expanded" ? String(this.open) : null;
+  }
+
+  take() {
+    Object.assign(this, { __reactFiber$x: {}, __reactProps$x: { role: "combobox" } });
+  }
+
+  addEventListener(type: string, listener: Listener) {
+    if (type === "auxclick") this.listeners.push(listener);
+  }
+
+  removeEventListener(type: string, listener: Listener) {
+    this.listeners = this.listeners.filter((each) => each !== listener);
+  }
+
+  dispatchEvent(event: Ev) {
+    event.target = this;
+    this.part.page.toWindow(event);
+    if (event.stopped) return true;
+    if (!this.part.owned || this.part.waiting) {
+      if (this.part.page.listening) return true;
+    } else if (event.type === "click") {
+      this.heard += 1;
+      this.open = !this.open;
+    }
+    for (const listener of this.listeners) if (this.part.owned && !this.part.waiting) listener(event);
+    return true;
+  }
+
+  /** A person's press. */
+  press() {
+    this.dispatchEvent(makeEvent("click", true));
+  }
+
+  /** `click()` from code. */
+  click() {
+    this.dispatchEvent(makeEvent("click"));
+  }
+}
+
 function makeEvent(type: string, isTrusted = false): Ev {
   return {
     type,
@@ -161,6 +224,7 @@ function makeEvent(type: string, isTrusted = false): Ev {
 
 class Page {
   boxes: Box[] = [];
+  combos: Combo[] = [];
   /** Whether React's listeners are on the document yet (its scripts have run). */
   listening = false;
   /** Whether React takes a waiting part over at once when an event comes for it (its code is there). */
@@ -170,7 +234,7 @@ class Page {
   readonly window: Record<string, unknown> = {};
   readonly document = {
     addEventListener: (type: string, listener: () => void) => type === "DOMContentLoaded" && this.loaded.push(listener),
-    querySelectorAll: () => [...this.boxes],
+    querySelectorAll: () => [...this.boxes, ...this.combos],
     getElementsByName: (name: string) => this.boxes.filter((box) => box.name === name),
   };
   windowListeners: { type: string; listener: Listener }[] = [];
@@ -220,7 +284,7 @@ class Page {
 
   take(part: Part) {
     part.owned = true;
-    for (const box of this.boxes) if (box.part === part) box.take();
+    for (const box of [...this.boxes, ...this.combos]) if (box.part === part) box.take();
   }
 
   /** React draws a part it has again: each box it controls is set to what it holds (`updateInput`), through its record. */
@@ -287,6 +351,40 @@ describe("a box pressed before React has its part", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect([box.heard, every.heard, some.heard]).toEqual([[], [], []]);
     expect([box.checked, every.checked, some.checked]).toEqual([false, true, false]);
+  });
+
+  it("opens a dropdown pressed before React had it, once React has it, however often it was pressed", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const box = new Combo(part);
+    page.read();
+    // Nothing shows for these: the person presses again, waiting for it to open.
+    box.press();
+    box.press();
+    expect(box.open).toBe(false);
+    page.scriptsArrive();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.heard).toBe(0);
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(box.open).toBe(true);
+    expect(box.heard).toBe(1);
+  });
+
+  it("leaves a dropdown React opened on a press of its own: it is not closed again", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const box = new Combo(part);
+    page.read();
+    box.press();
+    page.scriptsArrive();
+    page.take(part);
+    // Pressed again once React has it, before the replay looked: React hears that one and opens it.
+    box.press();
+    expect(box.open).toBe(true);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.open).toBe(true);
+    expect(box.heard).toBe(1);
   });
 
   it("is never sent to React before React has the box: a part asked for while its code is still coming is drawn anew, without it", async () => {

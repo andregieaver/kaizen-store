@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { createPortal } from "react-dom";
 
 import { copyMenuLook } from "./bar-look";
 import { slide, useFocusShows, useScroll } from "./header-chrome";
@@ -48,10 +47,6 @@ export function PageHeaderMark() {
   return null;
 }
 
-/** Whether this render is in the browser after hydration (false on the server and in the first, hydrating render). */
-const noSubscribe = () => () => {};
-const useInBrowser = () => useSyncExternalStore(noSubscribe, () => true, () => false);
-
 /**
  * The bottom bar dressed as the phone's slide-out menu is (D30, 21 November 2026): the menu takes its look from the header's menu
  * button (its background, its colour set and frosted glass, `DrawerLook`), so the bar copies that same background behind its links,
@@ -59,7 +54,7 @@ const useInBrowser = () => useSyncExternalStore(noSubscribe, () => true, () => f
  * and menu). A header with no look of its own leaves the bar as it was: the theme's background. Worked out in the browser after the
  * page is drawn, so the cached page stays the same; again after each navigation, as a page may bring a header of its own.
  */
-function useMenuLookForBar(ready: boolean) {
+function useMenuLookForBar() {
   const ref = useRef<HTMLDivElement>(null);
   const backgroundRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -69,7 +64,7 @@ function useMenuLookForBar(ready: boolean) {
     if (!bar) return;
     // Copied once the page is drawn: the background a header carries for its menu is only in the document then.
     setLook(copyMenuLook(bar, backgroundRef.current));
-  }, [pathname, ready]);
+  }, [pathname]);
   return [ref, backgroundRef, look] as const;
 }
 
@@ -77,16 +72,14 @@ function useMenuLookForBar(ready: boolean) {
  * The bar along the bottom of a phone's screen; slides down out of view
  * while scrolling up, when the header comes back, so only one shows. A product's bar is drawn in the product's own part, deep in the page,
  * where a row with motion or its own layer would keep it under what follows (the tiles of You may also like, 15 November 2026): once the
- * page has hydrated it is moved to the end of the body, above every row, and stays under the admin's own buttons (z-50).
+ * page has hydrated it is moved to the end of the body, above every row (`MovedToBody`), and stays under the admin's own buttons (z-50).
  */
 export function HidingBottomBar({ children, product = false }: { children: ReactNode; product?: boolean }) {
   const { direction, atTop } = useScroll();
   const { focused, onFocus } = useFocusShows();
-  const inBrowser = useInBrowser();
   const hidden = direction === "up" && !atTop && !focused;
-  // A product's bar is drawn again at the end of the body once hydrated, so its look is copied again there.
-  const [barRef, backgroundRef, look] = useMenuLookForBar(inBrowser);
-  const bar = (
+  const [barRef, backgroundRef, look] = useMenuLookForBar();
+  return (
     <div
       ref={barRef}
       onFocus={onFocus}
@@ -101,6 +94,5 @@ export function HidingBottomBar({ children, product = false }: { children: React
       {children}
     </div>
   );
-  return product && inBrowser ? createPortal(bar, document.body) : bar;
 }
 

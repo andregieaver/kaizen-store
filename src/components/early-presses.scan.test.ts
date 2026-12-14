@@ -4,8 +4,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * A part that draws a checkbox or radio React follows (`checked=` or `onChange=`) draws `<EarlyPresses />` beside it
- * (`docs/rules/storefront.md`, `src/lib/early-press.ts`), so a press made before the part's scripts arrive is heard once they have.
+ * A part that draws a checkbox or radio React follows (`checked=` or `onChange=`), or a dropdown's box (a `<div role="combobox">`),
+ * draws `<EarlyPresses />` beside it (`docs/rules/storefront.md`, `src/lib/early-press.ts`), so a press made before the part's scripts
+ * arrive is heard once they have.
  * It is drawn by the parts, not by the store's layout: only a document with such a box pays for the first script (the front page's
  * document and the order page's first scripts have no room for it). The admin draws it once in its layout, for every screen.
  */
@@ -25,9 +26,10 @@ function files(dir: string): string[] {
   });
 }
 
-/** Whether the file draws an `<input>` of type checkbox or radio that React follows. */
+/** Whether the file draws an `<input>` of type checkbox or radio that React follows, or a dropdown's box. */
 function followsABox(source: string): boolean {
-  return [...source.matchAll(/<input\b[\s\S]*?\/>/g)].some(([input]) => /"(checkbox|radio)"/.test(input) && /\b(checked|onChange)=/.test(input));
+  const boxes = [...source.matchAll(/<input\b[\s\S]*?\/>/g)].some(([input]) => /"(checkbox|radio)"/.test(input) && /\b(checked|onChange)=/.test(input));
+  return boxes || /<div\b[^>]*?\brole="combobox"/.test(source);
 }
 
 describe("a box React follows is drawn with EarlyPresses", () => {

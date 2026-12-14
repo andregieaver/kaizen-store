@@ -44,9 +44,9 @@ test.describe("on a phone", () => {
 
   test("a product page's bottom bar adds to the cart, and hides while scrolling up", async ({ page }) => {
     await page.goto("/s/demo/no/p/demo-notatbok");
-    // The bar is drawn in the product's part, then drawn again at the end of the body once the page has hydrated (`HidingBottomBar`):
-    // a tap on the first does nothing before hydration and is lost with it after, so the test taps the one the page keeps.
-    const bar = page.locator("body > [data-product-bar]");
+    // Tapped at once, as a shopper does: the bar moves (the same element) to the end of the body once the page has hydrated
+    // (`HidingBottomBar`), and a tap on its dropdown before then opens it once the page can (`EarlyPresses`, `early-press.spec.ts`).
+    const bar = page.locator("[data-product-bar]");
     await expect(page.locator("[data-default-bar]")).toBeHidden();
     // The bar's dropdown opens upwards, with each variant's picture.
     await bar.getByRole("combobox", { name: "Velg variant" }).click();

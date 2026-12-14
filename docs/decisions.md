@@ -998,7 +998,8 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D993 | **Locked pages for a whole company: the plan or the page its main account holds opens the lock for everyone in the company** | 2026-12-14 | [text](decisions/D993.md) |
 | D994 | **Back on the page after paying: buying from a lock returns the reader to the page, which opens for the browser that paid** | 2026-12-14 | [text](decisions/D994.md) |
 | D995 | **Courses: a course page with its lessons in order under one lock, each reader's place kept on their account** | 2026-12-14 | [text](decisions/D995.md) |
-| D996 | **Storefront: a dropdown tapped before its part's scripts arrive opens once they have, and the product bar moves its own e** | 2026-12-14 | [text](decisions/D996.md) |
+| D996 | **Storefront: a dropdown tapped before its part's scripts arrive opens once they have** | 2026-12-14 | [text](decisions/D996.md) |
+| D997 | **Stylesheet: stores, Kaizena Flow's site and the docs link a sheet without the admin's classes; the admin has its own** | 2026-12-14 | [text](decisions/D997.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
