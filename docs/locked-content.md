@@ -1,7 +1,7 @@
 # Locked content (D974)
 
 Written 13 December 2026. The plan for paid and email-gated pages and articles: one feature, *locked content*, with three keys,
-built in phases. Phase 1 (the email key) is built; section 7 says how it differs from this plan.
+built in phases. Phases 1 to 3 (an email, a plan, buying the page) are built; section 7 says how each differs from this plan.
 
 The owner's choices, 13 December 2026:
 
@@ -23,6 +23,14 @@ The owner's choices, 13 December 2026:
 - **The reader.** The teaser rows, then the gate row: *Keep reading, free*, an email box and *Read on*. A code arrives by email;
   typed in the same box, the page draws the rest. On any other device, the same: their email and a code. A store's blog cards say
   *Free with email* on a locked article.
+- **A paid page (phase 3, D981).** The owner chooses *Readers who pay for this page*: one price in the store's main country, already
+  typed (49 in a krone or krona country, else 5), and *Lock with this price*, which makes and prices the page's pass at once and puts the
+  paid gate (*Read the rest*) under the second row; the canvas's line reads *Under this line, only readers who paid for the page*. Lisa's
+  *Customise*: how long it stays open (*For good*, or a number of days), and a price of its own in each other country, an empty one
+  saying what it takes instead (*Your price rule*, *Same as Norway*, *Not sold there*). The reader sees the teaser, *Read the rest of
+  this page for 49 kr. Yours to read for good.*, a *Pay 49 kr* button straight to payment (no cart) with the withdrawal sentence under
+  it, and the sign-in box for someone who paid already. The order page has *Read the page*, a link to it and the email to sign in with.
+  Cards of a paid page say *Pay to read*.
 
 Lisa's depth: the gate row is a normal row (style, section style, translations, a saved or global row, an A/B test of two gates);
 its email box has its own words (button, note, the newsletter box's sentence, whether the box is offered); Display rules
@@ -55,10 +63,11 @@ its email box has its own words (button, note, the newsletter box's sentence, wh
 
 ## 3. The model
 
-- `PageRow.gate: { keys: LockKey[] }` marks the gate row; `LOCK_KEYS` is `email` in phase 1 (`members`, `pass` later).
+- `PageRow.gate: { keys: LockKey[]; plans?: string[]; pass?: string }` marks the gate row; `LOCK_KEYS` are `email`, `members` (D979)
+  and `pass` (D981). `plans` is kept with the members key alone and `pass` (the product's id) with the pass key alone.
 - `UnlockBlock` (`type: "unlock"`): `button`, `note`, `news` (offer the newsletter box, on unless `false`), `newsText`; its words are
   in `mapBlockTexts()` for translations. Not in the palette: the gate row brings it.
-- Pure helpers in `src/lib/content-lock.ts`: `splitAtGate()`, `openRows()`, `openContent()`, `lockOf()`, `gateOf()`, `membersOnly()`,
+- Pure helpers in `src/lib/content-lock.ts`: `splitAtGate()`, `openRows()`, `openContent()`, `lockOf()`, `gateOf()`, `lockKind()`,
   `lockProblem()`; the builder's edits in `src/lib/content-lock-edits.ts`: `gateRow()` (the starter), `withLock()` and `withoutLock()`.
 - `pages.lock_keys`: derived by the database from `published` (bloat review step 2.16), never written: the keys of the published
   gate, or null. Cards (`pageCards()`, `articleCards()`) and the accounts check read it.
@@ -84,7 +93,9 @@ broadcasts like any store's reader; the code email is that store's. A person sig
 `src/lib/content-lock.test.ts` (the split, open rows, the checks, `publicRows()` and the excerpt stopping at the line, the builder's
 edits), `src/server/content-lock.int.test.ts` (the key for a confirmed customer and not for an unconfirmed one or a guest, the
 unlock steps, the newsletter consent, the counts, the accounts check), `e2e/locked-content.spec.ts` (a locked article read whole,
-signed out and with a customer's session: the locked words only in the second).
+signed out and with a customer's session: the locked words only in the second). The pass (D981): `src/db/pass-product.test.ts` (the kind's
+rules in the database) and `src/server/page-pass.int.test.ts` (made hidden and priced per country, who holds it: paid, within its days,
+not refunded in full; a guest's order opened by the code; the pages an order's passes open).
 
 ## 7. Built
 
@@ -96,6 +107,11 @@ signed out and with a customer's session: the locked words only in the second).
   starter holds the Plans component showing the plans that open it, and its box signs members in (no newsletter). A store's members are
   its customers with an active subscription to a plan product; Kaizena Flow's are accounts on a live store or workspace with an active or
   trialing plan. How it differs from the plan above: after buying, the reader is not yet brought back to the page (D979's next step).
+- **Phase 3** (14 December 2026): see D981. *Readers who pay for this page*: one price in the main country and *Lock with this price* make
+  the page's pass, a hidden digital product priced per country through `set_price`; Customise holds the days and the other countries'
+  prices. The reader pays through Buy now and reads on; the order page links the page; a guest who paid opens it by signing in with the
+  order's email. A refund of the whole order ends it. How it differs from the plan above: the price is saved from the lock field at once
+  (a price is a product's, not a draft's), and the reader is not yet brought back to the page after paying (D979's next step).
 - **Budgets** (14 December 2026, D974 and D979):
   - The builder's budgets (14 December 2026, after its first push went red): the canvas's lock line and email box stand-in
     (`lock-canvas.tsx`), the box's settings (`unlock-fields.tsx`) and the *Who may read it* fields (`page-reader-fields.tsx`) load where they

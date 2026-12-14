@@ -1,14 +1,14 @@
 import type { PageBlock, PageColumn, PageRow } from "./page-content";
-import { blocksOf, gateIndex, GATE_AFTER_ROWS, membersOnly, type LockKey, type RowGate } from "./content-lock";
+import { blocksOf, gateIndex, GATE_AFTER_ROWS, lockKind, type LockKey, type LockKind, type RowGate } from "./content-lock";
 
 /**
- * The builder's edits of a page's lock (D974, D979, `docs/locked-content.md`): a new gate row, where it goes, a lock changed or taken
+ * The builder's edits of a page's lock (D974, D979, D981, `docs/locked-content.md`): a new gate row, where it goes, a lock changed or taken
  * away. Apart from `content-lock.ts`, which the page's schema reads on every screen: only the *Who may read it* field loads these
  * (`page-reader-fields.tsx`, loaded where it is drawn), so the builder's first scripts do not carry them.
  */
 
 /** The gate row's heading in the page's main language: Norwegian, Swedish and Danish written by hand, English for the rest. */
-const GATE_HEADINGS: Record<"email" | "members", Record<string, string>> = {
+const GATE_HEADINGS: Record<LockKind, Record<string, string>> = {
   email: {
     en: "Keep reading, free",
     nb: "Les videre, gratis",
@@ -23,10 +23,17 @@ const GATE_HEADINGS: Record<"email" | "members", Record<string, string>> = {
     sv: "För medlemmar",
     da: "For medlemmer",
   },
+  pass: {
+    en: "Read the rest",
+    nb: "Les resten",
+    nn: "Les resten",
+    sv: "Läs resten",
+    da: "Læs resten",
+  },
 };
 
 /** The gate row's heading for a locale (`nb-NO`) and the lock's kind, English where none is written. */
-export function gateHeading(locale: string, kind: "email" | "members" = "email"): string {
+export function gateHeading(locale: string, kind: LockKind = "email"): string {
   const words = GATE_HEADINGS[kind];
   return words[locale.split("-")[0]?.toLowerCase() ?? ""] ?? words.en;
 }
@@ -34,25 +41,33 @@ export function gateHeading(locale: string, kind: "email" | "members" = "email")
 /**
  * A new gate row: one column, centred, with a heading in the page's language and the email box, whose button, note and newsletter words are
  * the visitor's language's until the owner writes their own (`lockText(lang)`). A members gate (D979) puts the plans that open it between
- * them, and its box signs members in.
+ * them, and its box signs members in. A paid gate (D981) names its pass; its box shows the price and the button that buys the page, and signs
+ * in a reader who paid already.
  */
-export function gateRow(id: () => string, locale: string, keys: LockKey[] = ["email"], plans?: readonly string[]): PageRow {
-  const members = membersOnly({ keys });
-  const heading: PageBlock = { id: id(), type: "heading", text: gateHeading(locale, members ? "members" : "email"), level: 2, typography: { text: { align: "center" } } };
-  const offer: PageBlock[] = members
-    ? // Its buttons' words are each reader's own language's (*Choose*) until the owner writes some.
-      [{ id: id(), type: "plans", buttonLabel: "", buttonHref: "", ...(plans?.length ? { planIds: [...plans] } : {}) }]
-    : [];
-  // A members lock's box offers no newsletter: they sign in (the site leaves it out whatever the box says).
-  const unlock: PageBlock = { id: id(), type: "unlock", ...(members ? { news: false } : {}) };
+export function gateRow(id: () => string, locale: string, keys: LockKey[] = ["email"], plans?: readonly string[], pass?: string): PageRow {
+  const kind = lockKind({ keys });
+  const heading: PageBlock = { id: id(), type: "heading", text: gateHeading(locale, kind), level: 2, typography: { text: { align: "center" } } };
+  const offer: PageBlock[] =
+    kind === "members"
+      ? // Its buttons' words are each reader's own language's (*Choose*) until the owner writes some.
+        [{ id: id(), type: "plans", buttonLabel: "", buttonHref: "", ...(plans?.length ? { planIds: [...plans] } : {}) }]
+      : [];
+  // A members or paid lock's box offers no newsletter: they sign in (the site leaves it out whatever the box says).
+  const unlock: PageBlock = { id: id(), type: "unlock", ...(kind !== "email" ? { news: false } : {}) };
   return {
     id: id(),
     type: "row",
     layout: "1",
-    gate: { keys, ...(members && plans?.length ? { plans: [...plans] } : {}) },
+    gate: gateOfKind(keys, plans, pass),
     columns: [{ id: id(), blocks: [heading, ...offer, unlock] }],
     style: { padding: { top: 48, right: 20, bottom: 48, left: 20 } },
   };
+}
+
+/** A gate's lock as kept: the plans with the members key alone, the pass with the pass key alone. */
+function gateOfKind(keys: LockKey[], plans: readonly string[] | undefined, pass: string | undefined): RowGate {
+  const kind = lockKind({ keys });
+  return { keys, ...(kind === "members" && plans?.length ? { plans: [...plans] } : {}), ...(kind === "pass" && pass ? { pass } : {}) };
 }
 
 /** Where a new gate goes among the rows: after the second row of the flow, or at the end. */
@@ -67,22 +82,28 @@ export function gatePlace(rows: readonly Pick<PageRow, "modal">[]): number {
 }
 
 /**
- * The page locked: a gate row put in place, or the gate it has changed. A gate that changes kind (email to members, or back) is a new starter
+ * The page locked: a gate row put in place, or the gate it has changed. A gate that changes kind (email, members or paid) is a new starter
  * in the same place, as its words and parts are the other kind's; one that keeps its kind keeps the owner's rows and words, its plans and its
- * Plans components' (`planIds`) following the plans chosen.
+ * Plans components' (`planIds`) following the plans chosen, and a paid one its pass.
  */
-export function withLock(rows: readonly PageRow[], keys: LockKey[], id: () => string, locale: string, plans?: readonly string[]): PageRow[] {
+export function withLock(
+  rows: readonly PageRow[],
+  keys: LockKey[],
+  id: () => string,
+  locale: string,
+  plans?: readonly string[],
+  pass?: string,
+): PageRow[] {
   const at = gateIndex(rows);
   if (at < 0) {
     const place = gatePlace(rows);
-    return [...rows.slice(0, place), gateRow(id, locale, keys, plans), ...rows.slice(place)];
+    return [...rows.slice(0, place), gateRow(id, locale, keys, plans, pass), ...rows.slice(place)];
   }
-  const members = membersOnly({ keys });
+  const kind = lockKind({ keys });
   const old = rows[at];
-  if (membersOnly(old.gate!) !== members) return rows.map((row, i) => (i === at ? gateRow(id, locale, keys, plans) : row));
-  const chosen = members && plans?.length ? [...plans] : undefined;
-  const gate: RowGate = { keys, ...(chosen ? { plans: chosen } : {}) };
-  return rows.map((row, i) => (i === at ? { ...withPlanIds(row, members ? chosen : undefined), gate } : row));
+  if (lockKind(old.gate!) !== kind) return rows.map((row, i) => (i === at ? gateRow(id, locale, keys, plans, pass) : row));
+  const gate = gateOfKind(keys, plans, pass ?? old.gate!.pass);
+  return rows.map((row, i) => (i === at ? { ...withPlanIds(row, kind === "members" ? gate.plans : undefined), gate } : row));
 }
 
 /** A row whose Plans components show these plans (`planIds`), or every plan again when none. */

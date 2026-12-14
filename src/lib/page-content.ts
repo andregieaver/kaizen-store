@@ -4590,13 +4590,20 @@ export const pageRowSchema = z.preprocess(upgradeRow, z
     backgroundHue: backgroundHueSchema,
     backdropBlur,
     modal: rowModalSchema.optional(),
-    // A members lock (D979) may name the plans whose members read on; any other lock names none.
+    // A members lock (D979) may name the plans whose members read on, and a paid one (D981) names its pass; any other lock names neither.
     gate: z
       .object({
         keys: z.array(z.enum(LOCK_KEYS, "A lock has an unknown key.")).max(10).transform((keys) => [...new Set(keys)]),
         plans: z.array(z.uuid()).max(LOCK_PLANS_MAX, `A lock names at most ${LOCK_PLANS_MAX} plans.`).optional(),
+        pass: z.uuid().optional(),
       })
-      .transform(({ keys, plans }): RowGate => ({ keys, ...(keys.includes("members") && plans?.length ? { plans: [...new Set(plans)] } : {}) }))
+      .transform(
+        ({ keys, plans, pass }): RowGate => ({
+          keys,
+          ...(keys.includes("members") && plans?.length ? { plans: [...new Set(plans)] } : {}),
+          ...(keys.includes("pass") && pass ? { pass } : {}),
+        }),
+      )
       .optional(),
     ...partBase,
   })

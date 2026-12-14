@@ -66,6 +66,7 @@ import { deleteStoreTextStyleAction, saveStoreTextStyleAction } from "./text-sty
 import { listTextStyles } from "@/server/text-styles";
 import { cancelScheduleAction, readScheduleAction, scheduleAction } from "./schedule-actions";
 import { adventChoicesAction, adventPricesAction } from "./advent-actions";
+import { pagePassAction } from "./pass-actions";
 import { listPageLinksAction, makePageLinkAction, revokePageLinkAction } from "./share-actions";
 import { authorsNow, blogsNow } from "@/server/blogs";
 import { blogPath, blogTitle } from "@/lib/blogs";
@@ -166,9 +167,16 @@ export async function storePageContext(
     // The countries a page or article may be limited to (D338), and the one the canvas draws it as.
     ...((type === "page" || type === "article") && store.keptMarkets.length > 1 && { countries: store.keptMarkets.map((m) => m.code) }),
     viewCountry: store.markets[0]?.code,
-    // A page or article may be locked (D974): readers open it by signing in, so it waits for customer accounts.
+    // A page or article may be locked (D974): readers open it by signing in, so it waits for customer accounts. One may be sold (D981) while
+    // the store's shop is on: not a version of a page in an A/B test, whose lock is its page's, nor Kaizena Flow's own store's.
     ...(LOCKABLE_TYPES.includes(variantOf ?? type) && {
-      lock: { accountsOff: store.customerAccounts === "off", accountsHref: `/admin/${store.slug}/settings/checkout` },
+      lock: {
+        accountsOff: store.customerAccounts === "off",
+        accountsHref: `/admin/${store.slug}/settings/checkout`,
+        ...((type === "page" || type === "article") && !variantOf && !store.house && featureOn(store, "shop") && store.keptMarkets.length > 0 && {
+          pass: { markets: store.keptMarkets.map((m) => ({ code: m.code, name: m.name, currency: m.nativeCurrency })), action: bind(pagePassAction) },
+        }),
+      },
     }),
     // A language or currency the store keeps is a short address of its own (D181), never a page's.
     reserved: [...reservedPageSlugs(store.id, type), ...(type === "page" ? reservedChoiceSlugs(store.address) : [])],

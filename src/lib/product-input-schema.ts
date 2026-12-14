@@ -22,11 +22,11 @@ import {
   BUNDLE_PRICINGS,
   BUNDLE_QUANTITY_MAX,
   DELIVERIES,
+  EDITABLE_KINDS,
   MAX_FILES,
   MAX_OPTIONS,
   MAX_VARIANTS,
   PRODUCER_SCHEMES,
-  PRODUCT_KINDS,
   WITHDRAWAL_EXCLUSIONS,
 } from "./product-input";
 
@@ -387,8 +387,8 @@ export const productInput = z.object({
   priceOnRequest: z.boolean().default(false),
   /** Which VAT rate it takes (D65). */
   vatCategory: z.string().regex(VAT_CATEGORY_CODE, "Choose a VAT category.").default("standard"),
-  /** Goods, or an appointment booked for a time (D65), with how it is booked. */
-  kind: z.enum(PRODUCT_KINDS).default("goods"),
+  /** Goods, or an appointment booked for a time (D65), with how it is booked. Never a page's pass (D981): its page's lock makes it. */
+  kind: z.enum(EDITABLE_KINDS).default("goods"),
   appointment: appointmentInput.nullable().default(null),
   /** A bundle's components and pricing (D322); null for every other kind. */
   bundle: bundleInput.nullable().default(null),

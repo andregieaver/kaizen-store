@@ -6,7 +6,7 @@ import { z } from "zod";
 import { isUuid, pageSize, type ApiErrorCode, type ApiScope } from "@/lib/admin-api";
 import { ADMIN_API_BY_NAME, bodyProblems, PRODUCT_STATES, type AdminAnswer, type AdminApiName, type AdminBody } from "@/lib/admin-api-routes";
 import { grants } from "@/lib/admin-api";
-import { PRODUCT_KINDS } from "@/lib/product-input";
+import { EDITABLE_KINDS } from "@/lib/product-input";
 
 import type { ApiCaller } from "./api-tokens";
 import { audit } from "./auth";
@@ -167,7 +167,7 @@ const productRow = z.object({
   id: col.uuid,
   handle: col.text,
   status: z.enum(PRODUCT_STATES),
-  kind: z.enum(PRODUCT_KINDS),
+  kind: z.enum(EDITABLE_KINDS),
   title: col.textOrNull,
   created_at: col.timestamp,
   cursor_at: z.string(),
@@ -197,7 +197,8 @@ export async function readProducts(storeId: string, where: SQL, limit: number) {
               from commerce.kept_prices kp where kp.variant_id = v.id), '[]'::json)) order by v.created_at, v.id)
           from commerce.product_variants v where v.product_id = p.id), '[]'::json) as variants
       from commerce.products p
-      where p.store_id = ${storeId}::uuid and ${where}
+      -- A page's pass (D981) is its page's, as the admin's Products list leaves it out.
+      where p.store_id = ${storeId}::uuid and p.kind <> 'pass' and ${where}
       order by p.created_at desc, p.id desc
       limit ${limit}
     `,

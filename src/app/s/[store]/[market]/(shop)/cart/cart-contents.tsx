@@ -200,9 +200,14 @@ function linesList({ store, market, m, view }: Draw, drawer: boolean) {
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <div className="flex justify-between gap-4">
               <div className="min-w-0">
-                <Link href={`${home}/p/${line.handle}`} className="font-medium underline-offset-2 hover:underline">
-                  {line.title}
-                </Link>
+                {/* A page's pass (D981) has no product page: it is named by its page's title. */}
+                {line.pass ? (
+                  <p className="font-medium">{line.title}</p>
+                ) : (
+                  <Link href={`${home}/p/${line.handle}`} className="font-medium underline-offset-2 hover:underline">
+                    {line.title}
+                  </Link>
+                )}
                 {/* A gift card (D300) is named by its amount; what is said of it is who it goes to and when, else that it comes to the buyer. */}
                 {line.giftCard ? (
                   <p className="text-sm text-muted">
@@ -216,7 +221,7 @@ function linesList({ store, market, m, view }: Draw, drawer: boolean) {
                 ) : (
                   <>
                     {Object.keys(line.options).length > 0 && <p className="text-sm text-muted">{optionLabel(m, line.options)}</p>}
-                    {line.delivery === "digital" && <p className="text-sm text-muted">{m.digitalDelivery}</p>}
+                    {line.delivery === "digital" && !line.pass && <p className="text-sm text-muted">{m.digitalDelivery}</p>}
                   </>
                 )}
                 {/* The price per kg, litre or metre of one unit as this cart shows it (D160): netted for a business buyer, whatever the quantity. */}
@@ -791,7 +796,7 @@ function checkoutAction({ store, market, m, view }: Draw) {
           }}
           vat={vat}
           // A subscription that costs nothing (D913) charges nothing ever: no consent to charges is asked (`placeOrder()` asks none either).
-          consents={checkoutConsents(m, { digital, service: serviceRequest, plan, renewal }, money)}
+          consents={checkoutConsents(m, { digital, service: serviceRequest, plan, renewal, pages: view.pagesConsent }, money)}
         />
       ) : (
         // A store template (D175) is a preview: it says so instead of the button.

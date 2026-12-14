@@ -22,6 +22,7 @@ import { bookingWhen, isRange } from "@/lib/booking-text";
 import { t, type Messages } from "@/lib/i18n";
 import type { Market } from "@/lib/markets";
 import type { StoreQuery } from "@/lib/store-parts";
+import { lockText } from "@/lib/lock-text";
 import { formatMoney } from "@/lib/money";
 import { marketPath, marketHome } from "@/lib/paths";
 import { fileSize } from "@/lib/file-size";
@@ -55,8 +56,13 @@ async function loadOrderView(store: Store, market: Market, orderId: string, quer
   if (!order) notFound();
   const m: Messages = t(market.lang);
   const money = (minor: number) => formatMoney(minor, order.currency, market.locale, market.priceStyle);
-  const digital = order.lines.some((line) => line.delivery === "digital" && line.variantId !== null && line.giftCard === null);
+  const delivered = order.lines.filter((line) => line.delivery === "digital" && line.variantId !== null && line.giftCard === null);
   const paid = order.status === "paid" || order.status === "fulfilled" || order.status === "closed";
+  // A page's pass (D981) is digital but downloads nothing: its page is linked once the order is paid (`passesBlock`), and it is left out of
+  // the downloads.
+  const passes =
+    delivered.length > 0 ? await import("@/server/page-pass").then((pass) => pass.orderPasses(store.id, order.id)) : { variantIds: [], pages: [] };
+  const digital = delivered.some((line) => !passes.variantIds.includes(line.variantId!));
   const [downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, app] = await Promise.all([
     digital && paid ? getOrderDownloads(store.id, order.id) : [],
     order.subscriptionId ? getSubscriptionForOrder(store.id, order.id) : null,
@@ -82,7 +88,7 @@ async function loadOrderView(store: Store, market: Market, orderId: string, quer
       ? await getCheckoutInfo(store.id, order.marketCode).then((info) => info.paymentsOn && info.provider === "stripe")
       : false;
   const payFailed = (await query).pay === "failed";
-  return { store, market, order, sessionId, m, money, digital, paid, downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, termsPay, payFailed, app };
+  return { store, market, order, sessionId, m, money, digital, paid, passes: passes.pages, downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, termsPay, payFailed, app };
 }
 
 const FRAME = "rounded-lg border border-border p-4";
@@ -403,7 +409,19 @@ function subscriptionBlock({ store, market, m, subscription, app }: OrderView) {
   );
 }
 
-function downloadsBlock({ store, market, order, m, digital, paid, downloads }: OrderView) {
+/** The order's files and the pages its passes open (D981): the downloads piece holds both, so a store's own order page (D117) shows them too. */
+function downloadsBlock(view: OrderView) {
+  const [files, pages] = [filesBlock(view), passesBlock(view)];
+  if (!files || !pages) return files ?? pages;
+  return (
+    <div className="flex flex-col gap-4">
+      {files}
+      {pages}
+    </div>
+  );
+}
+
+function filesBlock({ store, market, order, m, digital, paid, downloads }: OrderView) {
   if (!digital || order.status === "cancelled") return null;
   return (
     <section aria-labelledby="downloads-heading">
@@ -421,6 +439,32 @@ function downloadsBlock({ store, market, order, m, digital, paid, downloads }: O
       ) : (
         <p className="text-sm text-muted">{m.downloadsAfterPayment}</p>
       )}
+    </section>
+  );
+}
+
+/**
+ * The pages the order's passes open (D981), once it is paid: each a link to read it. A reader who paid as a guest signs in on the page with the
+ * order's email (the sign-in makes the order theirs, `claimOrders()`).
+ */
+function passesBlock({ store, market, order, paid, passes }: OrderView) {
+  if (!paid || passes.length === 0) return null;
+  const w = lockText(market.lang);
+  return (
+    <section aria-labelledby="passes-heading">
+      <h2 id="passes-heading" className="mb-2 font-medium">
+        {w.readPage}
+      </h2>
+      <ul className="flex flex-col gap-2">
+        {passes.map((page) => (
+          <li key={page.path}>
+            <Link href={marketPath(store.slug, market.slug, page.path)} className="underline underline-offset-2">
+              {page.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {order.email && <p className="mt-2 text-sm text-muted">{w.readPageNote.replace("{email}", order.email)}</p>}
     </section>
   );
 }

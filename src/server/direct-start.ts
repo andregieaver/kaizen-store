@@ -3,6 +3,7 @@ import "server-only";
 import { cartView } from "@/app/s/[store]/[market]/(shop)/cart/cart-view";
 import { agreedAll, checkoutConsents } from "@/lib/checkout-consents";
 import { t } from "@/lib/i18n";
+import { lockText } from "@/lib/lock-text";
 import type { Market } from "@/lib/markets";
 
 import { readCartId } from "./cart";
@@ -34,7 +35,8 @@ export async function startDirect(store: Store, market: Market, origin: string, 
   if (summary.blocked || !summary.checkout.paymentsOn || summary.checkout.provider === "mollie") return null;
   if (summary.nothingDue || summary.giftCards.coverAll || summary.atVenueOnly) return null;
   if (view.mustSignInFirst || view.companyNeeded || view.onTerms || view.companyBuy || view.questions.fields.length > 0) return null;
-  const asked = checkoutConsents(m, { digital: summary.digital, service: summary.serviceRequest, plan: summary.plan, renewal: summary.renewal }, view.money);
+  const pages = summary.digitalPages ? lockText(market.lang).passConsent : null;
+  const asked = checkoutConsents(m, { digital: summary.digital, service: summary.serviceRequest, plan: summary.plan, renewal: summary.renewal, pages }, view.money);
   if (!agreedAll(asked, shown)) return null;
   const customerId = (await getCustomer(store.id))?.id ?? null;
   if (!(await deliveryReady(cartShop, cartId, customerId)).ok) return null;

@@ -8,7 +8,7 @@ import { fieldFileUploader } from "@/components/admin/field-file-upload";
 import { SearchSnippetFields } from "@/components/admin/seo-fields";
 import { CountriesField, EntityFields, HeaderStageFields, PageLockField, TermPicker } from "@/components/admin/lazy/builder-fields";
 import { LaterWords } from "@/components/admin/later-words";
-import { gateOf, membersOnly } from "@/lib/content-lock";
+import { gateOf, lockKind } from "@/lib/content-lock";
 import { changesFrom, EMPTY_DATA, EMPTY_LOOKUPS, withParents, type FieldData } from "@/lib/custom-fields";
 import { shrinkImage } from "@/lib/image-resize";
 import {
@@ -1068,7 +1068,7 @@ export function PageEditor({
             </PhoneRow>
             <PhoneRow
               title={ew.whoMayRead}
-              sub={gate ? (membersOnly(gate) ? ew.lockedMembersSub : ew.lockedSub) : content.searchEngines && content.aiAssistants && !content.markets ? pw.everyone : pw.someOff}
+              sub={gate ? { email: ew.lockedSub, members: ew.lockedMembersSub, pass: ew.lockedPassSub }[lockKind(gate)] : content.searchEngines && content.aiAssistants && !content.markets ? pw.everyone : pw.someOff}
               {...prow}
             >
             <section aria-labelledby="visibility-heading" className={card}>
@@ -1093,7 +1093,7 @@ export function PageEditor({
               {context.lock && (
                 // Its words are the settings panel's, asked once the builder is idle (D979): drawn when they come.
                 <LaterWords load={context.panelWords ?? null} open has="builderPanel">
-                  <PageLockField lock={context.lock} gate={gate} plans={context.plans} locale={main.locale} newId={newId} onRows={changeRows} />
+                  <PageLockField lock={context.lock} gate={gate} plans={context.plans} title={pageName} locale={main.locale} newId={newId} onRows={changeRows} />
                 </LaterWords>
               )}
             </section>

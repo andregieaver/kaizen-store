@@ -40,9 +40,13 @@ describe("readers of the Selling group's features (D178)", () => {
     expect(textOf("src/server/product-conditions.ts")).toMatch(/export const OFFERED = sql`[^`]*commerce\.kind_offered\(p\.store_id, p\.kind, p\.subscription_only\)/);
   });
 
-  it("leaves plans out of every read OFFERED answers, and only the pricing table and the cart reach them (D912)", () => {
-    // A plan has no page and no place in a list: OFFERED leaves it out, so every listing, search, sitemap, feed and recommendation does.
-    expect(textOf("src/server/product-conditions.ts")).toMatch(/export const OFFERED = sql`[^`]*and p\.kind <> 'plan'\)`/);
+  it("leaves plans and passes out of every read OFFERED answers, and only the pricing table, a page's gate and the cart reach them (D912, D981)", () => {
+    // A plan or a pass has no page and no place in a list: OFFERED leaves it out, so every listing, search, sitemap, feed and recommendation does.
+    expect(textOf("src/server/product-conditions.ts")).toMatch(/export const OFFERED = sql`[^`]*and p\.kind not in \('plan', 'pass'\)\)`/);
+    // The readers that ask neither leave both out by hand.
+    for (const file of ["src/server/redirect-resolve.ts", "src/server/redirect-live.ts", "src/server/page-ai.ts", "src/server/page-looks.ts"]) {
+      expect(textOf(file), file).not.toMatch(/kind <> 'plan'/);
+    }
     const planReaders = files.filter(({ text }) => /\$\{PLAN_OFFERED\}/.test(text)).map(({ file }) => file);
     expect(planReaders).toEqual(["src/server/store-plans.ts"]);
   });

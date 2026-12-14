@@ -8,10 +8,10 @@ import type { PageBlock, PageColumn, PageContent, PageRow, PageType, UnlockBlock
  */
 
 /**
- * The keys a gate can take: the email key (a confirmed address, D974) and the members key (a plan, D979: a store's plan products, or on Kaizena
- * Flow's own pages its own plans). Buying the page comes later.
+ * The keys a gate can take: the email key (a confirmed address, D974), the members key (a plan, D979: a store's plan products, or on Kaizena
+ * Flow's own pages its own plans) and the pass key (this page bought, D981: a store's hidden pass product).
  */
-export const LOCK_KEYS = ["email", "members"] as const;
+export const LOCK_KEYS = ["email", "members", "pass"] as const;
 export type LockKey = (typeof LOCK_KEYS)[number];
 
 /** The most plans a members lock names. */
@@ -19,9 +19,19 @@ export const LOCK_PLANS_MAX = 50;
 
 /**
  * A gate row's lock: the keys any one of which opens it. `plans`, with the members key only: the plans whose members read on (a store's plan
- * products' ids, or Kaizena Flow's plans' on its own pages); absent is any plan.
+ * products' ids, or Kaizena Flow's plans' on its own pages); absent is any plan. `pass`, with the pass key only: the page's pass product's id
+ * (made by its lock, `src/server/page-pass.ts`), whose price the gate shows and sells.
  */
-export type RowGate = { keys: LockKey[]; plans?: string[] };
+export type RowGate = { keys: LockKey[]; plans?: string[]; pass?: string };
+
+/** A page's pass as its lock's field shows it (D981, `src/server/page-pass.ts`): its days (null: for good) and each country's price, typed or a rule's. */
+export type PagePass = { productId: string; days: number | null; prices: Record<string, { minor: number; derived: boolean }> };
+
+/** What the lock's field saves: the pass to change (null makes one), the page's title and language, each country's typed price (null: none), the days. */
+export type PassInput = { productId: string | null; title: string; locale: string; prices: Record<string, number | null>; days: number | null };
+
+/** What a lock asks of a reader, as the builder offers it: an email (to anyone), a plan, or buying the page; the email key wins. */
+export type LockKind = LockKey;
 
 /** The kinds of page that may be locked: pages, articles and the versions of a page made for an A/B test (D148). */
 export const LOCKABLE_TYPES: readonly PageType[] = ["page", "article", "variant"];
@@ -64,8 +74,12 @@ export const lockOf = (content: Pick<PageContent, "rows">): LockKey[] | null => 
 /** The page's gate: its keys and, for members, its plans; null when nothing is locked. */
 export const gateOf = (content: Pick<PageContent, "rows">): RowGate | null => content.rows[gateIndex(content.rows)]?.gate ?? null;
 
-/** Whether a lock is opened by a plan (D979): its members key, where no email key opens it to anyone first. */
-export const membersOnly = (gate: Pick<RowGate, "keys">): boolean => gate.keys.includes("members") && !gate.keys.includes("email");
+/**
+ * What a lock asks of a reader (D981): `email` when an email opens it to anyone, else `members` when a plan opens it, else `pass` (the page
+ * bought). The gate's starter, its box and the card's badge follow it.
+ */
+export const lockKind = (gate: Pick<RowGate, "keys">): LockKind =>
+  gate.keys.includes("email") ? "email" : gate.keys.includes("members") ? "members" : gate.keys.includes("pass") ? "pass" : "email";
 
 /** The blocks of one type in a row, a Columns component's (D294) included. */
 export function blocksOf<T extends PageBlock["type"]>(row: Pick<PageRow, "columns">, type: T): Extract<PageBlock, { type: T }>[] {
@@ -98,6 +112,7 @@ export function lockProblem(rows: readonly PageRow[]): string | null {
     const show = gate.visibility?.show;
     if (show !== undefined && show !== "always") return "Everyone sees the lock's gate row: set its Display to Always.";
     if (gate.gate!.keys.length === 0) return "Choose who can read past the lock line.";
+    if (gate.gate!.keys.includes("pass") && !gate.gate!.pass) return "Give the page its price in Who may read it, or choose another lock.";
     if (unlockBlocks(gate).length === 0) return "The lock's gate row needs its email box. Undo, or remove the lock.";
   }
   const elsewhere = rows.some((row) => row !== gate && unlockBlocks(row).length > 0);

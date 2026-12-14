@@ -22,7 +22,7 @@ import {
   parsePrice,
   MAX_VARIANTS,
   newProductMaker,
-  PRODUCT_KINDS,
+  EDITABLE_KINDS,
   productProblems,
   variantLabel,
   type AppointmentInput,
@@ -331,10 +331,11 @@ export async function getProductForEdit(
            standard_category, standard_attributes, price_words, price_on_request, zero_free, skip_cart
     from commerce.products where store_id = ${store.id}::uuid and id = ${productId}::uuid
   `);
-  if (!product) return null;
+  // A page's pass (D981) is made and changed by its page's lock, never in the editor, the bulk editor or an import.
+  if (!product || product.kind === "pass") return null;
   // Prices are typed without VAT at this product's rate in stores selling only to businesses.
   const category = parseVatCategory(product.vat_category);
-  const kind = PRODUCT_KINDS.find((k) => k === product.kind) ?? "goods";
+  const kind = EDITABLE_KINDS.find((k) => k === product.kind) ?? "goods";
 
   const [translations, media, schemes, variants, prices, files, plans, termRows, [appointment], resources, seasons, bundle, breaks, levels] = await Promise.all([
     db().execute<Row>(sql`
@@ -770,6 +771,10 @@ export async function saveProduct(
   const [stored] = productId
     ? await db().execute<Row>(sql`select kind, subscription_only, status from commerce.products where store_id = ${store.id}::uuid and id = ${productId}::uuid`)
     : [];
+  // A page's pass (D981) is its page's: made and priced by the page's lock (`page-pass.ts`), never here.
+  if (stored?.kind === "pass") {
+    return { ok: false, problems: ["A page's pass is set in its page's Who may read it, not here."] };
+  }
   const neededFeature = kindFeature(given.kind);
   if (neededFeature && !featureOn(store, neededFeature) && stored?.kind !== given.kind) {
     return { ok: false, problems: [`${featureOffText(neededFeature, FEATURE_COMMON_EN)} Products of that kind can't be added until it is switched on.`] };

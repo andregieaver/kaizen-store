@@ -6,12 +6,19 @@ import { unlockRequest, unlockStep } from "@/server/content-unlock";
 
 /**
  * A reader opening a page's lock with their email (D974, `docs/locked-content.md`), from the site's own pages only: the first step emails
- * the store's sign-in code, the second signs them in with it. The lock is looked up in its owner's published page; the answer is the email
+ * the store's sign-in code, the second signs them in with it; or buying a paid page (D981), the gate's *Pay* form. The lock is looked up in its owner's published page; the answer is the email
  * box's next step or what went wrong, in the reader's words.
  */
 export async function POST(request: Request) {
   await connection();
   if (!sameSite(request)) return fail(403, "Locks open from their own site only.");
+  // *Pay* on a paid lock (D981): the gate's plain form, answered with where to go next (payment, or the cart).
+  if ((request.headers.get("content-type") ?? "").startsWith("application/x-www-form-urlencoded")) {
+    const [{ buyPass }, { siteUrl }] = await Promise.all([import("@/server/page-pass"), import("@/lib/site")]);
+    const origin = request.headers.get("origin");
+    const to = await buyPass(await request.formData(), origin ? new URL(origin).origin : siteUrl());
+    return new Response(null, { status: 303, headers: { Location: new URL(to, request.url).toString(), "Cache-Control": "no-store" } });
+  }
   let body: unknown;
   try {
     const text = await request.text();

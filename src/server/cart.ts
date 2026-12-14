@@ -152,6 +152,8 @@ export type CartLine = {
   delivery: Delivery;
   /** The product's withdrawal exclusion (D407): a booked service keeps the right unless it is `dated_service`. */
   withdrawalExclusion: string;
+  /** A page's pass (D981): digital content that opens a locked page, whose consent speaks of the page and not of a download. */
+  pass: boolean;
   /** Who the product is for (B2B), as kept; `companyRequired()` reads it with the store's audience. */
   audience: ProductAudience;
   /** Its product's VAT rate in the market (D65). */
@@ -239,12 +241,12 @@ export async function readCartId(shop: Shop): Promise<string | null> {
 
 /**
  * An appointment, a stay or a rental is in the cart with its time, and goods,
- * gift cards, bundles and plans without one (D65, D67, D300, D322, D912); a time is kept while it is at least the notice
+ * gift cards, bundles, plans and pages' passes without one (D65, D67, D300, D322, D912, D981); a time is kept while it is at least the notice
  * away. Whether it is still free is checked when adding and again at
  * checkout.
  */
 export const bookable = sql`
-  ((p.kind in ('goods', 'gift_card', 'bundle', 'plan')) = (cl.starts_at is null))
+  ((p.kind in ('goods', 'gift_card', 'bundle', 'plan', 'pass')) = (cl.starts_at is null))
   and (cl.starts_at is null or cl.starts_at > now() + make_interval(mins => coalesce(aps.min_notice_minutes, 0)))
 `;
 
@@ -438,6 +440,7 @@ export async function getCart(
         status,
         delivery: parseDelivery(row.delivery),
         withdrawalExclusion: String(row.withdrawal_exclusion ?? "none"),
+        pass: row.kind === "pass",
         audience: parseProductAudience(row.audience),
         vatRate: Number(row.vat_rate ?? 0),
         plan,
@@ -641,8 +644,8 @@ export async function sellableQuantity(
       and commerce.market_offered(v.store_id, ${market.code}, ${market.currency})
       -- Not under a producer responsibility scheme with no valid registration in this country today (D342): nothing is put in the cart.
       and not commerce.line_unregistered(v.store_id, ${market.code}, v.id)
-      -- Appointments, stays and rentals are booked for a time (D65, D67), and goods, gift cards, bundles and plans (D912) have none.
-      and (p.kind in ('goods', 'gift_card', 'bundle', 'plan')) = ${booking === null}
+      -- Appointments, stays and rentals are booked for a time (D65, D67), and goods, gift cards, bundles, plans (D912) and passes (D981) have none.
+      and (p.kind in ('goods', 'gift_card', 'bundle', 'plan', 'pass')) = ${booking === null}
       -- A product is offered only where the store sells to its kind (D178: never a business-only one where it sells to consumers, Sell to
       -- businesses switched off included), and business-only products are sold to businesses where the store sells to both (B2B).
       -- A product an exclusive price list reaches is sold to that list's buyers only (D321 C.3).

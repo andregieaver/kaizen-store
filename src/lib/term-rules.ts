@@ -9,7 +9,7 @@
  */
 import { z } from "zod";
 
-import { PRODUCT_KINDS } from "./product-input";
+import { EDITABLE_KINDS } from "./product-input";
 
 /** The most conditions one collection holds. */
 export const RULES_MAX = 10;
@@ -46,7 +46,7 @@ const fieldCondition = z
     unit: z.string().trim().max(20).nullable().default(null),
   })
   .refine((c) => c.value !== null || c.min !== null || c.max !== null, "Give the field's value or a range.");
-const kindCondition = z.object({ kind: z.literal("kind"), values: z.array(z.enum(PRODUCT_KINDS)).min(1, "Choose a kind of product.").max(PRODUCT_KINDS.length) });
+const kindCondition = z.object({ kind: z.literal("kind"), values: z.array(z.enum(EDITABLE_KINDS)).min(1, "Choose a kind of product.").max(EDITABLE_KINDS.length) });
 const newCondition_ = z.object({ kind: z.literal("newWithin"), days: z.number().int().min(1, "At least one day.").max(365, "At most a year.") });
 
 export const conditionSchema = z.union([termCondition, priceCondition, stockCondition, manufacturerCondition, optionCondition, fieldCondition, kindCondition, newCondition_]);

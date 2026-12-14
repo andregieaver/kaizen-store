@@ -71,6 +71,8 @@ export async function cartSummary(
   const ships = cart.lines.some((line) => line.delivery === "physical");
   // Downloads (D24) ask a tick that ends the right of withdrawal; a gift card (D300) is emailed as a code and asks none.
   const digital = cart.lines.some((line) => line.delivery === "digital" && line.giftCard === null);
+  // Every digital line a page's pass (D981): the consent speaks of the page opening, not of a download.
+  const digitalPages = digital && cart.lines.every((line) => line.delivery !== "digital" || line.giftCard !== null || line.pass);
   // A booked service inside the 14 days (D407) asks the shopper's express request, as `placeOrder()` does.
   const serviceRequest = needsServiceRequest(
     cart.lines.map((line) => ({ delivery: line.delivery, startsAt: line.booking?.startsAt ?? null, withdrawalExclusion: line.withdrawalExclusion })),
@@ -327,6 +329,7 @@ export async function cartSummary(
     subtotal,
     ships,
     digital,
+    digitalPages,
     serviceRequest,
     basket,
     shipping,
