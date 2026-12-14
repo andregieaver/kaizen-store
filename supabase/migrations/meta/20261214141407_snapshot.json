@@ -1,6 +1,6 @@
 {
-  "id": "6b43ac60-0114-4693-844f-e37c13f8f3b1",
-  "prevId": "ee297980-b8f3-436f-8cfa-4db722610bee",
+  "id": "8ee65ba8-7ea9-4d00-a6ff-24b0319b0a1d",
+  "prevId": "6b43ac60-0114-4693-844f-e37c13f8f3b1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -62014,6 +62014,91 @@
           "value": "\"commerce\".\"page_comments\".\"resolved_at\" is not null or \"commerce\".\"page_comments\".\"resolved_by\" is null"
         }
       },
+      "isRLSEnabled": true
+    },
+    "commerce.page_editors": {
+      "name": "page_editors",
+      "schema": "commerce",
+      "columns": {
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seen_at": {
+          "name": "seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "page_editors_account_idx": {
+          "name": "page_editors_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "page_editors_page_id_pages_id_fk": {
+          "name": "page_editors_page_id_pages_id_fk",
+          "tableFrom": "page_editors",
+          "tableTo": "pages",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "page_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "page_editors_account_id_accounts_id_fk": {
+          "name": "page_editors_account_id_accounts_id_fk",
+          "tableFrom": "page_editors",
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "page_editors_page_id_account_id_pk": {
+          "name": "page_editors_page_id_account_id_pk",
+          "columns": [
+            "page_id",
+            "account_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "commerce.page_heat_days": {

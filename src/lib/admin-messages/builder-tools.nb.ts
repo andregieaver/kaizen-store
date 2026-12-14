@@ -1,5 +1,5 @@
 /**
- * The page builder's newer tools (D978 to D986: layers, edit together, snapping, the spacing scale, a locked layout), in a file of their own
+ * The page builder's newer tools (D978 to D987: layers, edit together, snapping, the spacing scale, a locked layout, editing together), in a file of their own
  * so the builder's catalogue stays under the source-size ratchet. `builder.nb.ts` spreads them, so BUILDER_WORDS still holds every group.
  */
 export const builderToolsNb = {
@@ -44,5 +44,15 @@ export const builderToolsNb = {
     moved: "Flyttet {what}.",
     empty: "Ingen deler ennå. Legg til en rad fra Byggeklosser.",
     keys: "Piltastene går gjennom delene, Enter åpner innstillingene, F2 gir nytt navn, Ctrl eller ⌘ + ↑ eller ↓ flytter én plass.",
+  },
+  /** Editing a page together (D987): who else has the page open, and a newer version saved since it was read. */
+  coEdit: {
+    here: "Også på denne siden: {names}",
+    someone: "Noen",
+    newer: "{name} lagret denne siden etter at du åpnet den.",
+    newerMine: "Du lagret denne siden i et annet vindu etter at dette åpnet den.",
+    load: "Hent den nyere versjonen",
+    saveOver: "Lagre min over den",
+    saveOverHint: "Den nyere versjonen blir liggende i Versjoner.",
   },
 };

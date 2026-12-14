@@ -78,7 +78,7 @@ export async function saveWorkspacePageAction(presetId: string, type: PageType, 
   }
   // A theme's workspace is the platform owner's own (D986: who may lock a layout).
   const result = await savePage(found.admin, found.workspace.store.id, id, json, { publish: false, type, mayLock: true });
-  if (!result.ok) return { status: "error", problems: result.problems, code: result.code, issues: result.issues };
+  if (!result.ok) return { status: "error", problems: result.problems, code: result.code, issues: result.issues, newer: result.newer };
   changed(found.workspace);
   const page = await getPageForEdit(found.workspace.store.id, result.id, type);
   if (!page) return { status: "error", problems: [(await platformActionWords()).pageNotBack] };

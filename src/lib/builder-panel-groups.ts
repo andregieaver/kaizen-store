@@ -33,6 +33,8 @@ export const BUILDER_PANEL_GROUPS = [
   // A locked layout (D986): the page settings' switch (`page-editor.tsx`), the note in place of the sidebar and the bar over the canvas,
   // each drawn inside LaterWords.
   "layoutLock",
+  // Editing together (D987): the bar over the canvas naming the others on the page and a newer version, drawn inside LaterWords.
+  "coEdit",
   // Edit together (D982): the chosen parts' bar on the canvas and the banner of the first's settings.
   "together",
   // Snapping (D983): the move handle's hint on the canvas, read by the precision tools inside LaterWords.

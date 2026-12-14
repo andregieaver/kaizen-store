@@ -1,4 +1,5 @@
 import type { AdminAreaMessages } from "@/lib/admin-text";
+import type { PageNewer, PagePresence } from "@/lib/page-presence";
 import type { DualChoice, DualKind } from "@/lib/dual-page";
 import type { CssVersionActions } from "@/lib/css-versions";
 import type { PageVersionItem } from "@/lib/page-versions";
@@ -65,7 +66,15 @@ export type PageSaveState =
    * `code: "needs_confirmation"` (wave 1, 1e): publishing was held for blocking problems the owner has not acknowledged; `issues` lists them.
    * `code: "legal_page"` (D950): Unpublish was refused because the page is a legal page; `fix` is the admin screen where its place is changed.
    */
-  | { status: "error"; problems: string[]; code?: "needs_confirmation" | "pay_page_block" | "legal_page"; issues?: PageIssue[]; fix?: string };
+  | {
+      status: "error";
+      problems: string[];
+      /** `code: "changed_elsewhere"` (D987): someone saved a newer version since the editor read the page; `newer` says who. */
+      code?: "needs_confirmation" | "pay_page_block" | "legal_page" | "changed_elsewhere";
+      issues?: PageIssue[];
+      fix?: string;
+      newer?: PageNewer;
+    };
 
 /**
  * A page's schedule as the editor shows it (D341, D340): the waiting one with its time in words and its way back, a way back that waits
@@ -298,6 +307,12 @@ export type PageOwnerContext = {
     save: (id: string | null, payload: string, publish: boolean, acknowledged?: string[]) => Promise<PageSaveState>;
     unpublish: (id: string) => Promise<PageSaveState>;
     remove: (id: string) => Promise<{ problems: string[] } | void>;
+    /**
+     * Editing together (D987): the open editor's beat, every twenty seconds, with the newest version it read (null: it does not ask),
+     * answered with the others on the page and a newer version; `leaving` when it closes. Absent where one person edits (the sandbox, a
+     * theme's workspace).
+     */
+    presence?: (id: string, base: string | null, leaving: boolean) => Promise<PagePresence | null>;
     /** Makes a draft copy (D126): from what the editor holds (its JSON), or from the saved draft when none is given. */
     duplicate: (id: string, edited?: string) => Promise<DuplicateResult>;
     /**

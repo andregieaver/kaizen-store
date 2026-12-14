@@ -22,7 +22,7 @@
   "shopOnlyTools": 278,
   "managerTools": 28,
   "featureIds": 15,
-  "tables": 612,
+  "tables": 613,
   "platformTables": 32,
   "hot": {
     "orders": {
@@ -1078,6 +1078,12 @@
       "from": 611,
       "to": 612,
       "decision": "D974"
+    },
+    {
+      "count": "tables",
+      "from": 612,
+      "to": 613,
+      "decision": "D987"
     }
   ]
 }

@@ -1,5 +1,5 @@
 /**
- * The page builder's newer tools (D978 to D986: layers, edit together, snapping, the spacing scale, a locked layout), in a file of their own
+ * The page builder's newer tools (D978 to D987: layers, edit together, snapping, the spacing scale, a locked layout, editing together), in a file of their own
  * so the builder's catalogue stays under the source-size ratchet. `builder.en.ts` spreads them, so BUILDER_WORDS still holds every group.
  */
 export const builderToolsEn = {
@@ -47,5 +47,15 @@ export const builderToolsEn = {
     moved: "Moved {what}.",
     empty: "No parts yet. Add a row from Building blocks.",
     keys: "Arrow keys go through the parts, Enter opens one's settings, F2 renames it, Ctrl or ⌘ + ↑ or ↓ moves it one place.",
+  },
+  /** Editing a page together (D987): who else has the page open, and a newer version saved since it was read. */
+  coEdit: {
+    here: "Also on this page: {names}",
+    someone: "Someone",
+    newer: "{name} saved this page after you opened it.",
+    newerMine: "You saved this page in another window after this one opened it.",
+    load: "Load the newer version",
+    saveOver: "Save mine over it",
+    saveOverHint: "The newer version stays in Versions.",
   },
 };

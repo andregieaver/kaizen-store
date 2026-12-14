@@ -7,6 +7,8 @@ import type { CssVersionItem } from "@/lib/css-versions";
 import type { PageVersionItem } from "@/lib/page-versions";
 import { listCssVersions, readCssVersion } from "@/server/css-versions";
 import { listVersions, readVersion } from "@/server/page-versions";
+import { notePresence } from "@/server/page-presence";
+import { baseOf, type PagePresence } from "@/lib/page-presence";
 import { NO_ACCESS, checkPageTypeAccess, checkPermission } from "@/server/permissions";
 
 /** A store's page's versions (D305), for those who may read that kind of page; bound to the store and the kind like its other page actions. */
@@ -14,6 +16,16 @@ export async function storePageVersionsAction(storeSlug: string, type: PageType,
   const member = await checkPageTypeAccess(storeSlug, type, "read");
   if (!member || !PAGE_TYPES.includes(type) || !z.uuid().safeParse(id).success) return [];
   return listVersions(member.store.id, id, type);
+}
+
+/**
+ * The page builder's beat (D987), for those who may read that kind of page: it has the page open (or, `leaving`, no longer), and hears
+ * who else has and whether a version newer than `base` was saved.
+ */
+export async function storePagePresenceAction(storeSlug: string, type: PageType, id: string, base: string | null, leaving: boolean): Promise<PagePresence | null> {
+  const member = await checkPageTypeAccess(storeSlug, type, "read");
+  if (!member || !PAGE_TYPES.includes(type) || !z.uuid().safeParse(id).success) return null;
+  return notePresence(member.account, member.store.id, id, type, base === null ? undefined : baseOf({ base }), leaving === true);
 }
 
 /** One version's content, to hold in the editor (nothing is saved here). */

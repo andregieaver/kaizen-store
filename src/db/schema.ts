@@ -10469,6 +10469,25 @@ export const pageComments = commerce.table(
 ).enableRLS();
 
 /**
+ * Who has a page open in the page builder (D987, `src/server/page-presence.ts`): one row per page and account, `seen_at` moved on by the
+ * builder every twenty seconds while its tab is seen, so it can name the others on the page. A row past a minute counts no more and is
+ * deleted after an hour; it goes with its page or account. The store is its page's.
+ */
+export const pageEditors = commerce.table(
+  "page_editors",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.pageId, t.accountId] }), index("page_editors_account_idx").on(t.accountId)],
+).enableRLS();
+
+/**
  * The live look as each save left it (D340, `docs/wave-7-storefront.md` F): the whole `stores.theme` after a save in Design settings
  * (`design`), the page builder's Theme tab (`theme_tab`) or its saved colours (`colours`). Written only by `keepLookVersion()` in the save's
  * own transaction, never changed, the newest 50 per store; taken back into the theme editor as unsaved changes.
