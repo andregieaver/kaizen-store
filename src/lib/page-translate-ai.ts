@@ -18,7 +18,7 @@ import { richRuns, withRichRuns, type TranslateItem, type TranslateMode, type Tr
  * `translate-items.ts`, re-exported here.
  */
 export { batchItems, richRuns, withRichRuns } from "./translate-items";
-export type { Skipped, TranslateItem, TranslateMode, TranslateResult, Translated } from "./translate-items";
+export type { TranslateItem, TranslateMode, TranslateResult, Translated } from "./translate-items";
 
 /** What the browser asks for: the texts, and the two languages by name. */
 export const translateRequest = z.object({
