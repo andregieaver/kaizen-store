@@ -1931,48 +1931,37 @@ export function galleryItemShows(item: GalleryItem): boolean {
 /** A table that shows: some cell has words. */
 export const tableShows = (block: Pick<TableBlock, "rows">) => block.rows.some((row) => row.some((cell) => cell.trim() !== ""));
 
-/** Kinds of question a form asks (D93). */
-export const FORM_FIELD_KINDS = {
-  name: "Name",
-  text: "Short text",
-  email: "Email address",
-  phone: "Phone number",
-  textarea: "Long text",
-  select: "Choice from a list",
-  checkbox: "Tick box",
-  // A form's own kinds (D705 F3), as the checkout's questions have them (D357).
-  radio: "One choice",
-  checklist: "Tick list",
-  number: "Number",
-  date: "Date",
-  // A form's own (D738 F6): not asked, its answer read from the address the form is sent on, such as a campaign code.
-  hidden: "From the address",
-  // A form's own (D738 F6b): one picture or PDF, kept privately for the owner.
-  file: "File",
-} as const;
-export type FormFieldKind = keyof typeof FORM_FIELD_KINDS;
-export const FORM_FIELDS_MAX = 20;
-export const FORM_OPTIONS_MAX = 20;
-export const FORM_LABEL_MAX = 200;
-export const FORM_TEXT_MAX = 500;
-export const FORM_RECIPIENTS_MAX = 5;
-
-/** Kinds whose words must be written: the others have their usual name in the page's language. */
-export const LABELLED_KINDS: readonly FormFieldKind[] = ["text", "select", "checkbox", "radio", "checklist", "number", "date", "hidden", "file"];
-/** A page's own email form asks these (D93): a hidden field from the address and a file are a form's only (D738). */
-export const PAGE_FORM_KINDS = (Object.keys(FORM_FIELD_KINDS) as FormFieldKind[]).filter((k) => k !== "hidden" && k !== "file");
-/** An address parameter a hidden field reads (D738), such as `utm_campaign` or `code`. */
-export const ADDRESS_PARAM = /^[A-Za-z0-9_.-]{1,64}$/;
-import { OPTION_FIELD_KINDS } from "./questions";
-export { OPTION_FIELD_KINDS };
-
-/**
- * When a form's question is asked (D705 F3): an earlier question of the form `is` (or `is_not`) one of its options, is `any_of` them, is
- * `answered`, or (a tick box or tick list) `ticked`. Options are named by their place in the list, as answers are.
- */
-export const SHOW_WHEN_OPS = ["is", "is_not", "any_of", "answered", "ticked"] as const;
-export type ShowWhenOp = (typeof SHOW_WHEN_OPS)[number];
-export type ShowWhen = { question: string; op: ShowWhenOp; values?: number[] };
+// A form's kinds of question and its limits live in questions.ts, which the forms editor reads without the schemas.
+import {
+  FORM_FIELDS_MAX,
+  FORM_OPTIONS_MAX,
+  FORM_LABEL_MAX,
+  FORM_TEXT_MAX,
+  FORM_RECIPIENTS_MAX,
+  LABELLED_KINDS,
+  PAGE_FORM_KINDS,
+  OPTION_FIELD_KINDS,
+  SIGNUP_TAGS_MAX,
+  type FormFieldKind,
+  type ShowWhen,
+} from "./questions";
+export {
+  FORM_FIELD_KINDS,
+  FORM_FIELDS_MAX,
+  FORM_OPTIONS_MAX,
+  FORM_LABEL_MAX,
+  FORM_TEXT_MAX,
+  FORM_RECIPIENTS_MAX,
+  LABELLED_KINDS,
+  PAGE_FORM_KINDS,
+  ADDRESS_PARAM,
+  OPTION_FIELD_KINDS,
+  SHOW_WHEN_OPS,
+  SIGNUP_TAGS_MAX,
+  type FormFieldKind,
+  type ShowWhenOp,
+  type ShowWhen,
+} from "./questions";
 
 /**
  * One question: its kind, the words beside it (a name's, email's, phone's
@@ -2277,8 +2266,6 @@ export type FormBlock = PartBase & {
   fieldStyle?: FieldStyle;
 };
 
-/** Tags a sign-up form puts on an address (D304 J3). */
-export const SIGNUP_TAGS_MAX = 5;
 
 /** A form that shows: it has somewhere to send to, and something to ask. */
 export const formShows = (block: EmailFormBlock | NewsletterBlock) =>
