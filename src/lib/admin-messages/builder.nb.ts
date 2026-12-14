@@ -1871,6 +1871,23 @@ export const builderNb: BuilderMessages = {
     deleted: "Slettet. Ctrl eller ⌘ + Z henter den tilbake",
     refused: { rows: "Siden har alle radene den kan ha", columns: "Denne linjen har sine seks kolonner", panel: "Dette panelet kan ikke ha flere deler" },
   },
+  together: {
+    button: "Rediger samlet",
+    hint: "Velg to eller flere deler av samme slag, som tre overskrifter, for å redigere dem samlet.",
+    on: "Du redigerer {n} deler samlet: hver endring her gjøres på alle. Tekst, bilder og lenker forblir deres egne.",
+    stop: "Rediger bare denne",
+  },
+  spaceScale: {
+    none: "Ingen",
+    inside: "Luft inni",
+    outside: "Over og under",
+    gap: "Luft mellom kolonnene, i trinn",
+    pixels: "{n} px",
+  },
+  snap: {
+    move: "Dra for å flytte den. Den fester seg til kantene og midtene på delene rundt: hold Alt for å plassere den fritt, Shift for å holde den rett, Esc for å sette den tilbake.",
+  },
+
   /** Lag (D978): siden som et tre i sidepanelet. */
   layers: {
     intro: "Alle delene av siden. Velg en for å finne den, dra den for å flytte den, dobbeltklikk navnet for å gi den nytt navn.",

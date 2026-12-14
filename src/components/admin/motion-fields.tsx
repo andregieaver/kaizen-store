@@ -57,6 +57,8 @@ import { useReducedMotion } from "./reduced-motion";
 
 /** A scroll path's settings load when one is chosen: the builder's first scripts stay within their budget (D961). */
 const ScrollPathFields = lazy(() => import("./scroll-path-fields").then((m) => ({ default: m.ScrollPathFields })));
+/** The scroll scrubber (D985), fetched with a part's first scroll effect, as the path's fields are. */
+const ScrollScrubber = lazy(() => import("./scroll-scrubber").then((m) => ({ default: m.ScrollScrubber })));
 /** The rules of the scroll effects of D962 (`MORE_CSS`), fetched when one is chosen, so the sample shows it as the page will. */
 const MoreSheet = lazy(() =>
   import("@/lib/motion-more-css").then((m) => ({
@@ -99,10 +101,13 @@ export function useHint(): (key: MotionHintKey) => string {
 
 export function MotionFields({
   part,
+  partId,
   motion,
   onChange,
 }: {
   part: MotionPart;
+  /** The part's id, so the scroll scrubber (D985) can find it on the canvas. */
+  partId?: string;
   motion: PartMotion | undefined;
   /** The part's new motion; undefined when nothing is left, which takes the `motion` key away. */
   onChange: (motion: PartMotion | undefined) => void;
@@ -115,7 +120,7 @@ export function MotionFields({
   const w = useAdminText("blocks").motion;
   return (
     <div className="flex flex-col gap-6">
-      <MotionPreview part={part} motion={motion} />
+      <MotionPreview part={part} motion={motion} partId={partId} />
       <p className="text-sm text-muted">{w.intro}</p>
 
       <Section title={w.entrance} hint={w.entranceHint}>
@@ -749,12 +754,13 @@ export const GLYPH_GROUPS = Object.keys(GLYPHS);
  * in a small box that scrolls, its scroll effect. It is drawn with the same attributes and styles as the page, so it
  * is what visitors get; with less motion asked for, it is left still.
  */
-export function MotionPreview({ part, motion }: { part: MotionPart; motion: PartMotion | undefined }) {
+export function MotionPreview({ part, motion, partId }: { part: MotionPart; motion: PartMotion | undefined; partId?: string }) {
   const reduced = useReducedMotion();
   const w = useAdminText("blocks").motion;
   const [replay, setReplay] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const sampleRef = useRef<HTMLDivElement>(null);
   const target = drawTarget(part);
   const live = withoutScroll(motion);
   const scrolling = onlyScroll(motion);
@@ -823,7 +829,7 @@ export function MotionPreview({ part, motion }: { part: MotionPart; motion: Part
               className="h-32 overflow-y-auto rounded-md bg-card focus-visible:outline-2"
             >
               <div className="h-32" aria-hidden />
-              <div className="px-4">
+              <div ref={sampleRef} className="px-4">
                 <div key={scrollKey} aria-hidden {...scrollFx?.attrs} style={scrollFx?.style}>
                   <Sample part={part} childFx={childFx} />
                 </div>
@@ -831,6 +837,11 @@ export function MotionPreview({ part, motion }: { part: MotionPart; motion: Part
               <div className="h-44" aria-hidden />
             </div>
             <p className="text-xs text-muted">{w.scrollInside}</p>
+            {!reduced && (
+              <Suspense fallback={null}>
+                <ScrollScrubber box={scrollRef} sample={sampleRef} motion={motion} partId={partId} />
+              </Suspense>
+            )}
           </div>
         )}
       </div>

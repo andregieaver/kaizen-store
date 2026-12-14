@@ -30,6 +30,12 @@ export const BUILDER_PANEL_GROUPS = [
   "elements",
   // The clipboard's words (D980): read by the canvas's keys (drawn inside LaterWords) and the settings panel's menu.
   "clip",
+  // Edit together (D982): the chosen parts' bar on the canvas and the banner of the first's settings.
+  "together",
+  // Snapping (D983): the move handle's hint on the canvas, read by the precision tools inside LaterWords.
+  "snap",
+  // The spacing scale's steps (D984): drawn in the settings panel's spacing and a row's gap, and in the Theme tab's spacing.
+  "spaceScale",
 ] as const satisfies readonly (keyof BuilderMessages)[];
 
 export const BLOCKS_PANEL_GROUPS = [
@@ -47,6 +53,8 @@ export const BLOCKS_PANEL_GROUPS = [
   "beforeAfter",
   "menuHover",
   "scrollPath",
+  // The scroll scrubber's words (D985), drawn under the Motion tab's sample.
+  "scrub",
   "instagram",
   "timeline",
   "imageSize",

@@ -269,6 +269,60 @@ export function rulerMarks(length: number, step = 100): number[] {
 }
 
 // ---------------------------------------------------------------------------
+// Snapping (D983)
+// ---------------------------------------------------------------------------
+
+/** A line a dragged part lies on: across (`x`, a vertical line at `at`) or down (`y`), drawn from `from` to `to`. */
+export type Guide = { axis: "x" | "y"; at: number; from: number; to: number };
+
+/** How near, in pixels, a part's edge or middle comes to another's before it snaps there. */
+export const SNAP_REACH = 6;
+
+const linesX = (box: Box) => [box.left, box.left + box.width / 2, box.left + box.width];
+const linesY = (box: Box) => [box.top, box.top + box.height / 2, box.top + box.height];
+
+/** The move on one axis that brings one of `own` lines (moved by `by`) onto the nearest of `targets`, within `reach`; else `by`. */
+function snapAxis(own: readonly number[], targets: readonly number[], by: number, reach: number): number {
+  let best: number | null = null;
+  for (const line of own) {
+    for (const target of targets) {
+      const gap = target - (line + by);
+      if (Math.abs(gap) <= reach && (best === null || Math.abs(gap) < Math.abs(best))) best = gap;
+    }
+  }
+  return best === null ? by : by + best;
+}
+
+/**
+ * A part dragged by `dx` and `dy`, snapped to the parts around it (smart guides): on each axis, when one of its edges or its middle
+ * comes within `reach` of another part's edge or middle, it goes there, the nearest line winning. `free` drags without snapping (Alt
+ * held). `guides` are the lines it then lies on, each drawn across it and the part it lines up with. Pure.
+ */
+export function snapMove(box: Box, others: readonly Box[], dx: number, dy: number, { reach = SNAP_REACH, free = false } = {}): { dx: number; dy: number; guides: Guide[] } {
+  const x = free ? dx : snapAxis(linesX(box), others.flatMap(linesX), dx, reach);
+  const y = free ? dy : snapAxis(linesY(box), others.flatMap(linesY), dy, reach);
+  const moved = { ...box, left: box.left + x, top: box.top + y };
+  const guides = new Map<string, Guide>();
+  const add = (axis: Guide["axis"], at: number, from: number, to: number) => {
+    const key = `${axis}:${Math.round(at * 2) / 2}`;
+    const now = guides.get(key);
+    guides.set(key, now ? { ...now, from: Math.min(now.from, from), to: Math.max(now.to, to) } : { axis, at, from, to });
+  };
+  for (const other of others) {
+    for (const line of linesX(moved)) {
+      if (linesX(other).some((target) => Math.abs(target - line) < 0.5)) add("x", line, Math.min(moved.top, other.top), Math.max(moved.top + moved.height, other.top + other.height));
+    }
+    for (const line of linesY(moved)) {
+      if (linesY(other).some((target) => Math.abs(target - line) < 0.5)) add("y", line, Math.min(moved.left, other.left), Math.max(moved.left + moved.width, other.left + other.width));
+    }
+  }
+  return { dx: x, dy: y, guides: [...guides.values()] };
+}
+
+/** A drag kept straight (Shift held): only along the axis it has gone furthest on. */
+export const straight = (dx: number, dy: number): [number, number] => (Math.abs(dx) >= Math.abs(dy) ? [dx, 0] : [0, dy]);
+
+// ---------------------------------------------------------------------------
 // A page's weight
 // ---------------------------------------------------------------------------
 

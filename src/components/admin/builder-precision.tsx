@@ -1,7 +1,7 @@
 "use client";
 
-import { AlignCenter, AlignLeft, AlignRight, AlignVerticalDistributeCenter, Gauge, X } from "lucide-react";
-import { useEffect, useId, useState, type CSSProperties, type RefObject } from "react";
+import { AlignCenter, AlignLeft, AlignRight, AlignVerticalDistributeCenter, Gauge, Move, SquareStack, X } from "lucide-react";
+import { useEffect, useId, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { countWords, fillWords } from "@/lib/admin-fill";
@@ -21,8 +21,11 @@ import {
   nudgeGridColumn,
   nudgePart,
   rulerMarks,
+  snapMove,
+  straight,
   weightGrade,
   type Box,
+  type Guide,
   type EffectScript,
   type Gap,
 } from "@/lib/builder-precision";
@@ -58,7 +61,7 @@ type Kind = Styled["kind"];
  * page-builder.tsx), screen marks included, which stand 12 px above the ruler.
  */
 const RULER_TOP = -(16 + 28 + 4 + 18);
-const INK = { rule:"#a1a1aa", ruleText: "#52525b", screen: "#8b5cf6", screenText: "#7c3aed", size: "#3b82f6", sizeFill: "rgb(59 130 246 / 0.25)", picked: "#d946ef", gap: "#ef4444" };
+const INK = { rule:"#a1a1aa", ruleText: "#52525b", screen: "#8b5cf6", screenText: "#7c3aed", size: "#3b82f6", sizeFill: "rgb(59 130 246 / 0.25)", picked: "#d946ef", gap: "#ef4444", guide: "#ec4899" };
 const PART = "[data-builder-item]";
 
 /** A part taken off the page, as its tools' Delete takes it (a row's only column takes its row with it). */
@@ -83,11 +86,20 @@ const elementIn = (container: HTMLElement, id: string) => container.querySelecto
 const drawnOf = (element: HTMLElement) => element.querySelector<HTMLElement>(":scope > [data-builder-box]") ?? element;
 const targetOf = (element: HTMLElement): Styled => ({ kind: element.dataset.builderItem as Kind, id: element.dataset.builderId ?? "" });
 
+/** Draws a part shifted while it is dragged (D983), found by its id; none takes the shift away. */
+function shift(container: HTMLElement | null, id: string, by: [number, number] | null) {
+  const element = container ? elementIn(container, id) : null;
+  if (element) element.style.translate = by ? `${by[0]}px ${by[1]}px` : "";
+}
+
 /** A box in the page's own pixels: the canvas's zoom (responsive mode) taken out. */
 function boxIn(element: Element, base: DOMRect, zoom: number): Box {
   const r = element.getBoundingClientRect();
   return { left: (r.left - base.left) / zoom, top: (r.top - base.top) / zoom, width: r.width / zoom, height: r.height / zoom };
 }
+
+/** A part being dragged by its move handle (D983). */
+type Moving = { target: Styled; origin: Box; others: Box[]; sideways: boolean; x: number; y: number; dx: number; dy: number; guides: Guide[] };
 
 const ARROWS: Record<string, { dx: number; dy: number; way: "up" | "down" | "left" | "right" }> = {
   ArrowUp: { dx: 0, dy: -1, way: "up" },
@@ -140,11 +152,14 @@ export type PrecisionProps = {
   /** Whose page this is, which page and its kind (what a paste is checked against), and the builder's ids (D980). */
   clipTo: { owner: string | null; page: string | null; kind: PageType };
   newId: NewId;
+  /** Opens the first chosen part's settings with the others edited together (D982): each change there is made to them all. */
+  onTogether: (first: Styled, others: Styled[]) => void;
 };
 
-export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, measure, active, dragging, weightSlot, siteFonts, clipTo, newId }: PrecisionProps) {
+export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, measure, active, dragging, weightSlot, siteFonts, clipTo, newId, onTogether }: PrecisionProps) {
   const w = useAdminText("builder").precision;
   const cw = useAdminText("builderPanel").clip;
+  const tw = useAdminText("builderPanel").together;
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   // The part with the focus when the tools came (they load on the canvas's first focus).
@@ -156,6 +171,9 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
   const [picked, setPicked] = useState<string[]>([]);
   const [said, setSaid] = useState("");
   const [, setTick] = useState(0);
+  // A part dragged by its move handle (D983): where it started, the boxes it can snap to, and where it is now.
+  const [moving, setMoving] = useState<Moving | null>(null);
+  const sw = useAdminText("builderPanel").snap;
 
   // The canvas is drawn again when its screen size or the motion preview changes: its page is found again each time.
   useEffect(() => {
@@ -243,6 +261,20 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
       window.removeEventListener("blur", away);
     };
   }, [active]);
+
+  // Esc puts a part being dragged back where it was (D983).
+  useEffect(() => {
+    if (!moving) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      shift(container, moving.target.id, null);
+      setMoving(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [moving, container]);
 
   // The arrow keys on a part, Shift + Space to choose it, and the clipboard's keys (D980).
   useEffect(() => {
@@ -420,6 +452,10 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
   // Several chosen: aligned at once, or spaced evenly when three or more lie one under another in one column (or among the rows).
   const chosen = present.map((id) => elementIn(container, id)!).filter(Boolean);
   const stacked = chosen.length >= 3 && chosen.every((element) => element.parentElement === chosen[0].parentElement);
+  // Edit together (D982): two or more of one kind (rows, columns, or components of one type, such as headings).
+  const targets = chosen.map(targetOf);
+  const typeOf = (target: Styled) => (target.kind === "block" ? (findBlock(rows, target.id)?.block.type ?? null) : target.kind);
+  const oneKind = targets.length >= 2 && targets.every((target) => target.kind === targets[0].kind && typeOf(target) !== null && typeOf(target) === typeOf(targets[0]));
   const align = (to: TextAlign) => {
     const done = alignParts(rows, chosen.map(targetOf), size, to);
     if (done.count > 0) onRows(() => done.rows);
@@ -437,6 +473,56 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
     });
     onRows(() => next);
     setSaid(fillWords(w.spaced, { n: ordered.length }));
+  };
+  // Moving a part by its handle (D983): it follows the pointer, snapping to the lines of the parts around it, and lands as the arrow
+  // keys move it (its margins, at the size edited), in one step Undo takes back. Alt places it freely, Shift keeps it straight.
+  const mover = measure && active && !dragging && focused ? elementIn(container, focused) : null;
+  // A column placed on a grid row moves by cells (the arrow keys), not by margins: it has no handle.
+  const moverBox = !moving && mover && !(mover.dataset.builderItem === "column" && gridOf(rows, focused!, size)) ? boxIn(drawnOf(mover), base, zoom) : null;
+  // The handle stays the one element through the drag, so the pointer it holds keeps coming to it.
+  const handleAt = moving ? { left: moving.origin.left + moving.dx, top: moving.origin.top + moving.dy, height: moving.origin.height } : moverBox;
+  const startMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (moving || !mover || !moverBox || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const target = targetOf(mover);
+    const outer = outerOf(mover, container);
+    const others = Array.from(container.querySelectorAll<HTMLElement>(PART))
+      .filter((element) => element !== mover && !element.contains(mover) && !mover.contains(element))
+      .map((element) => boxIn(drawnOf(element), base, zoom));
+    const holder = outer ? boxIn(drawnOf(outer), base, zoom) : { left: 0, top: 0, width, height };
+    const tried = nudgePart(rows, target, size, 1, 0);
+    setMoving({ target, origin: moverBox, others: [holder, ...others], sideways: !("refused" in tried && tried.refused === "positioned"), x: event.clientX, y: event.clientY, dx: 0, dy: 0, guides: [] });
+  };
+  const followMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!moving) return;
+    let [dx, dy] = [(event.clientX - moving.x) / zoom, (event.clientY - moving.y) / zoom];
+    if (!moving.sideways) dx = 0;
+    if (event.shiftKey) [dx, dy] = straight(dx, dy);
+    const snapped = snapMove(moving.origin, moving.others, dx, dy, { free: event.altKey });
+    const next = { ...moving, dx: moving.sideways ? Math.round(snapped.dx) : 0, dy: Math.round(snapped.dy), guides: snapped.guides };
+    shift(container, moving.target.id, [next.dx, next.dy]);
+    setMoving(next);
+  };
+  const endMove = () => {
+    if (!moving) return;
+    shift(container, moving.target.id, null);
+    setMoving(null);
+    const { dx, dy, target } = moving;
+    if (dx === 0 && dy === 0) return;
+    const done = nudgePart(rows, target, size, dx, dy);
+    if ("refused" in done) {
+      setSaid(done.refused === "limit" ? fillWords(w.limit, { max: SPACING_MAX }) : done.refused === "positioned" ? w.positioned : "");
+      return;
+    }
+    onRows((current) => {
+      const now = nudgePart(current, target, size, dx, dy);
+      return "rows" in now ? now.rows : current;
+    });
+    const sideways = dx === 0 ? "" : fillWords(w.moved[dx > 0 ? "right" : "left"], { n: Math.abs(dx) });
+    const down = dy === 0 ? "" : fillWords(w.moved[dy > 0 ? "down" : "up"], { n: Math.abs(dy) });
+    setSaid([sideways, down].filter(Boolean).join(". "));
   };
   const barButton = "flex min-h-9 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-sunken disabled:opacity-40";
   // Above the editor's own bar at the window's foot (Save, Publish), which they would cover.
@@ -469,6 +555,10 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
           <button type="button" className={barButton} onClick={spread} disabled={!stacked} title={stacked ? undefined : w.spaceHint}>
             <AlignVerticalDistributeCenter aria-hidden className="size-4" strokeWidth={1.75} />
             {w.spaceEvenly}
+          </button>
+          <button type="button" className={barButton} onClick={() => onTogether(targets[0], targets.slice(1))} disabled={!oneKind} title={oneKind ? undefined : tw.hint}>
+            <SquareStack aria-hidden className="size-4" strokeWidth={1.75} />
+            {tw.button}
           </button>
           <button type="button" className={`${barButton} ml-auto`} onClick={() => setPicked([])}>
             <X aria-hidden className="size-4" strokeWidth={1.75} />
@@ -550,6 +640,44 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
               </div>
             ) : null;
           })}
+          {handleAt && (
+            // For the pointer: the arrow keys move the part with the focus as this does.
+            <span
+              data-builder-move=""
+              title={sw.move}
+              onPointerDown={startMove}
+              onPointerMove={followMove}
+              onPointerUp={endMove}
+              onPointerCancel={endMove}
+              className="absolute flex items-center justify-center rounded-full text-white shadow"
+              style={{ left: handleAt.left - 10 / zoom, top: handleAt.top + handleAt.height + 4 / zoom, width: 20 / zoom, height: 20 / zoom, backgroundColor: INK.guide, pointerEvents: "auto", cursor: "move", touchAction: "none" }}
+            >
+              <Move aria-hidden style={{ width: 12 / zoom, height: 12 / zoom }} />
+            </span>
+          )}
+          {moving && (
+            <>
+              <span
+                data-builder-moving=""
+                className="absolute rounded px-1 whitespace-nowrap text-white"
+                style={{ left: moving.origin.left + moving.dx + 14 / zoom, top: moving.origin.top + moving.dy + moving.origin.height + 6 / zoom, backgroundColor: INK.guide, ...label }}
+              >
+                {`${moving.dx >= 0 ? "+" : ""}${moving.dx}, ${moving.dy >= 0 ? "+" : ""}${moving.dy}`}
+              </span>
+              {moving.guides.map((guide, i) => (
+                <div
+                  key={i}
+                  data-builder-guide={guide.axis}
+                  className="absolute"
+                  style={
+                    guide.axis === "x"
+                      ? { left: guide.at, top: guide.from, width: 1 / zoom, height: guide.to - guide.from, backgroundColor: INK.guide }
+                      : { left: guide.from, top: guide.at, width: guide.to - guide.from, height: 1 / zoom, backgroundColor: INK.guide }
+                  }
+                />
+              ))}
+            </>
+          )}
           {pair.map((box, i) => (
             <div key={i} className="absolute" style={{ left: box.left, top: box.top, width: box.width, height: box.height, outline: `1px solid ${INK.gap}` }} />
           ))}

@@ -1085,6 +1085,16 @@ export const blocksEn = {
     terms: {} as Record<string, string>,
     hints: {} as Record<string, string>,
   },
+  /** The scroll scrubber (D985, `scroll-scrubber.tsx`): a scroll effect seen at any moment of the part's pass, in the settings panel only. */
+  scrub: {
+    label: "Scrub through the scroll",
+    at: "{n} % of the way through",
+    play: "Play through",
+    stop: "Stop",
+    page: "Turn on Preview motion above the page and the part there moves with it.",
+    pageOn: "The part on the page moves with it.",
+    marks: { from: "Starts", to: "Arrives", outFrom: "Starts to go", outTo: "Gone" },
+  },
   /** A scroll path's fields (D961, `scroll-path-fields.tsx`), in the settings panel only. */
   scrollPath: {
     comesIn: "Comes in",

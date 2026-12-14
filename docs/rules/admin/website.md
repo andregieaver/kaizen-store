@@ -171,6 +171,12 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   sidebars, the Theme tab) reads only `builder` and `blocks`, and a group it needs stays out of the panel's lists, which the types
   enforce (`AdminAreaMessages["builder"]` lacks the panel's groups). A new panel-only group goes in those lists, so it adds nothing to the
   builder's first words (`e2e/signed-in/admin-handed.baseline.json`).
+- The spacing scale (D984, `src/lib/space-scale.ts`, `SpaceSteps`): its steps, XS to XXL, write their pixels, as a side typed by
+  hand does; never store a step's name, which the site would then have to read. A step's pixels changed later change no page, only
+  which step shows pressed.
+- The scroll scrubber (D985, `src/lib/scroll-scrub.ts`, `scroll-scrubber.tsx`): it only scrolls the Motion tab's sample and the canvas,
+  never moves a part itself, so a new scroll effect is scrubbed as the page plays it; it measures a part by the element its effect
+  does not move.
 
 ## Copying another website's page (D150, `docs/page-replicator.md`, `src/lib/replicate*.ts` pure, `src/server/replicate*.ts`, `ReplicatePanel` on…
 
@@ -963,7 +969,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   part hands its tools over with `useStaffDockItems()` and hides its worded buttons below `md`; a new staff tool on the live site does
   the same.
 - The builder's precision tools (D977, `src/lib/builder-precision.ts` pure, `builder-precision.tsx` through
-  `lazy/builder-precision.tsx`): Measure (Shift + R), Alt's distances, the arrow keys, Shift + click to align or space several, and the
+  `lazy/builder-precision.tsx`): Measure (Shift + R) and its move handle, which snaps (D983, `snapMove()`), Alt's distances, the arrow keys, Shift + click to align or space several, and the
   page's weight in the Checks tab. A move is only a setting the site has at the size edited (a margin the next one gives back, a grid
   area, a place, an alignment), made through `onRows`, so Undo takes it back and nothing new is stored. The tools load at the first sign
   they are wanted (the pointer or the focus on the canvas, Measure, Checks), not at idle, which has no room, and draw over the canvas,
@@ -978,6 +984,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
 - The clipboard (D980, `src/lib/part-clip.ts`): a paste goes through `pasteClip()`, which refuses what a save would; a new page rule one
   part can break is checked there too. A new page drawn on the server passes `startSeed`, so its first ids (`seededIds()`) are the
   same in the browser: the canvas's tools find a part by its id.
+- Edit together (D982, `src/lib/edit-together.ts`): a new setting that holds what a part says, shows or is goes in `OWN`, never spread.
 
 ## Dual page (D412, `docs/dual-page.md`, `src/lib/dual-page.ts`, `DualPageEditor`, `DualFrame`)
 
