@@ -50,7 +50,7 @@ export default defineConfig({
   projects: [
     { name: "chromium", testIgnore: "signed-in/**", use: chromium },
     ...(webkit
-      ? [{ name: "webkit", testMatch: WEBKIT_SPECS, use: { ...devices["Desktop Safari"], baseURL: `https://localhost:${httpsPort}`, ignoreHTTPSErrors: true } }]
+      ? [{ name: "webkit", testMatch: WEBKIT_SPECS, testIgnore: "signed-in/**", use: { ...devices["Desktop Safari"], baseURL: `https://localhost:${httpsPort}`, ignoreHTTPSErrors: true } }]
       : []),
     ...(signedIn
       ? [
