@@ -17,10 +17,13 @@ import { card, field, hint, label, primary } from "./ui";
 /** The forms' words; a page passes them in the account's language (D312 A11). */
 export type ExportWords = AdminAreaMessages["bookings"]["exports"];
 
-/** A phone row's line for each file format, shown while it is the chosen one (round 39, D731); written out so Tailwind finds them. */
+/**
+ * A phone row's line for each file format, shown while it is the chosen one (round 39, D731); written out so Tailwind finds them. No
+ * underscore in a selector: Tailwind reads one as a space, and the empty selector it made of `excel_nordic` voided every phone row's line.
+ */
 const DIALECT_SHOWN: Record<DialectId, string> = {
   standard: "hidden group-has-[option[value=standard]:checked]/format:inline",
-  excel_nordic: "hidden group-has-[option[value=excel_nordic]:checked]/format:inline",
+  excel_nordic: "hidden group-has-[option[value^=excel]:checked]/format:inline",
 };
 
 export function DialectField({ defaultValue, id = "dialect", words: w }: { defaultValue: DialectId; id?: string; words: ExportWords }) {

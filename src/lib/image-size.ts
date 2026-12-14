@@ -1,3 +1,5 @@
+import { fillWords } from "./admin-fill";
+
 /**
  * A picture's width and height from its first bytes (D88), for the media
  * library: PNG, JPEG, WebP, AVIF and GIF, the types the admin uploads. Anything
@@ -64,6 +66,18 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${(bytes / 1000).toFixed(bytes < 10_000 ? 1 : 0)} kB`;
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+/**
+ * A saving as people read it: "Saved 4.2 MB (82%)", or null when there was none worth saying. Kept here, beside `formatBytes()`, and not
+ * with the compressor's likeness (`image-quality.ts`), so an upload field that says it carries none of the compressor's code.
+ */
+export function savingWords(before: number, after: number, template = "Saved {size} ({percent}%)"): string | null {
+  if (before <= 0 || after >= before) return null;
+  const saved = before - after;
+  const percent = Math.round((saved / before) * 100);
+  if (percent < 1) return null;
+  return fillWords(template, { size: formatBytes(saved), percent });
 }
 
 /** A file's type for people, from its media type: WebP picture, MP4 video. */

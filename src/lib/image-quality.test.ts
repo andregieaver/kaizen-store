@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { likeness, looksTheSame, lowestPassing, savingWords, type Pixels } from "./image-quality";
+import { likeness, looksTheSame, lowestPassing, type Pixels } from "./image-quality";
 import { videoTarget } from "./video-compress";
 
 /** A picture drawn by a function of x and y giving RGBA. */
@@ -78,19 +78,6 @@ describe("the lowest setting that passes", () => {
   it("falls back to the highest setting when nothing lower passes", async () => {
     const found = await lowestPassing(0.5, 0.95, 4, async (q) => q, () => false);
     expect(found.setting).toBe(0.95);
-  });
-});
-
-describe("what a saving says", () => {
-  it("says the bytes and the share saved", () => {
-    expect(savingWords(5_000_000, 900_000)).toBe("Saved 4.1 MB (82%)");
-    expect(savingWords(10_000, 4_000)).toBe("Saved 6.0 kB (60%)");
-  });
-
-  it("says nothing when nothing was saved", () => {
-    expect(savingWords(1000, 1000)).toBeNull();
-    expect(savingWords(1000, 1200)).toBeNull();
-    expect(savingWords(0, 0)).toBeNull();
   });
 });
 

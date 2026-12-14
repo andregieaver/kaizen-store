@@ -135,8 +135,10 @@ Steps of the bloat review write their sentence under a heading of their own belo
   browser only is a `drawnInBrowser()` over a loader the warm-up calls too (src/components/lazy/lazy-view.tsx). A plain `import()` of a
   module that a `dynamic()` also imports fetches a second copy that no press uses (Turbopack compiles them apart, 14 December 2026); it
   stays only where the chunks it shares with the press are the point (the rich text editor's Tiptap, `page-builder-fields`).
-- The builder's first scripts: /admin/[store]/pages/[pageId] 2,007,139 bytes (scripts/bundle-budget.baseline.json), the editor marker
-  (ProseMirror) in no route's first load, and /pages/{page} in e2e/signed-in/admin-scripts.spec.ts at 2,190,000.
+- The builder's first scripts: /admin/[store]/pages/[pageId] 1,826,980 bytes (scripts/bundle-budget.baseline.json), the editor marker
+  (ProseMirror) in no route's first load, and /pages/{page} in e2e/signed-in/admin-scripts.spec.ts at 2,010,000 (1,986,176 on 14 December
+  2026). The CSS panel is fetched when first opened (`lazy/builder-panels.tsx`) and the two-page editor only where it is drawn
+  (`lazy/dual-editor.tsx`): the editor's routes import it on the server, which put it in every page's first scripts, two pages or one.
 
 ### Migrations in tests (step 0.39)
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { savingWords } from "@/lib/image-quality";
+import { savingWords } from "@/lib/image-size";
 
 import { EditInCanvaButton } from "./canva-field";
 import { LibraryButton } from "./media-picker";

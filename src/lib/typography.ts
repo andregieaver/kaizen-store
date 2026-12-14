@@ -589,9 +589,9 @@ export function colourCssAt(part: WithTypography, def: Pick<RoleDef, "role" | "c
 export type HeadingPreset = "sm" | "md" | "lg" | "xl" | "2xl";
 
 /**
- * Each preset's text size and line height from Medium up and on Small, in rem and pixels: what Tailwind's `text-lg`,
- * `text-xl md:text-2xl`, `text-2xl md:text-3xl`, `text-3xl md:text-5xl` and `text-4xl md:text-6xl` were (`md:` is the
- * store's Medium now, D179). Line heights are each size's own (Tailwind's), for text that has no line height of its own.
+ * Each preset's text size and line height from Medium up and on Small, in rem and pixels: what Tailwind's text-lg, and its
+ * xl rising to 2xl, 2xl to 3xl, 3xl to 5xl and 4xl to 6xl at its md width, were (that width is the store's Medium now, D179;
+ * the sizes are written here without class names, which the stylesheet would read as rules to make). Line heights are each size's own (Tailwind's), for text that has no line height of its own.
  */
 export const HEADING_PRESETS: Record<HeadingPreset, { from: [number, number]; small: [number, number] }> = {
   sm: { from: [1.125, 28], small: [1.125, 28] },

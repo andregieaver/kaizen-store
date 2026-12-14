@@ -13,7 +13,7 @@ import { LayoutLockField, LayoutOpenBar } from "./layout-lock-note";
 import { HeaderOverlayFields, LanguageField, PageHeaderField } from "./page-editor-sections";
 import { useLivePage } from "./page-live";
 import { usePagePresence } from "./page-presence";
-import { CoEditBar } from "@/components/admin/lazy/builder-panels";
+import { CoEditBar, CssPanel } from "@/components/admin/lazy/builder-panels";
 import { NO_VERSION, type PagePresence } from "@/lib/page-presence";
 import { gateOf, lockKind } from "@/lib/content-lock";
 import { changesFrom, EMPTY_DATA, EMPTY_LOOKUPS, withParents, type FieldData } from "@/lib/custom-fields";
@@ -75,7 +75,6 @@ import { globalsOf, type SavedPart } from "@/lib/saved-parts";
 import type { Term } from "@/lib/taxonomy";
 import type { EditablePage, PageState } from "@/server/pages";
 
-import { CssPanel } from "./css-panel";
 import { useAdminLang, useAdminText } from "./admin-text";
 import { adminDate } from "@/lib/admin-date";
 import { countWords, fillWords } from "@/lib/admin-fill";
@@ -334,7 +333,8 @@ export function PageEditor({
   const [main, ...others] = context.languages;
   const [locale, setLocale] = useState(main.locale);
   // The CSS panel (D100): the page's own CSS, and the site's as written there (saved from the panel).
-  const [cssOpen, setCssOpen] = useState(false);
+  // The CSS panel: null until first opened, when its script is fetched (`lazy/builder-panels`); drawn from then on.
+  const [cssOpen, setCssOpen] = useState<boolean | null>(null);
   // Saving the page's layout as a template (D127).
   const [templateOpen, setTemplateOpen] = useState(false);
   // "Make my page cool" (D128): the AI manager adds motion; the rows from before are kept for one undo, and the canvas plays it.
@@ -1293,7 +1293,7 @@ export function PageEditor({
         }}
       />
 
-      {!dual && (
+      {!dual && cssOpen !== null && (
       <CssPanel
         open={cssOpen}
         onClose={() => setCssOpen(false)}
@@ -1534,7 +1534,7 @@ export function PageEditor({
           <button
             type="button"
             onClick={() => (dual ? dual.openCss() : setCssOpen((open) => !open))}
-            aria-expanded={dual ? undefined : cssOpen}
+            aria-expanded={dual ? undefined : cssOpen === true}
             aria-controls="css-panel"
             className={`flex min-h-11 items-center gap-2 rounded-pill border border-edge px-4 text-sm font-medium hover:bg-sunken ${more}`}
           >

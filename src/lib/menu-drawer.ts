@@ -94,7 +94,7 @@ const WIDER: Record<string, string> = {
 };
 
 /**
- * The panel's place and size, and how it looks while closed (it moves to `translate-0` and full opacity as it opens). `wide`: the
+ * The panel's place and size, and how it looks while closed (it moves to no offset and full opacity as it opens). `wide`: the
  * cart's, a little wider from the left or right.
  */
 export function menuPanelClass(look: MenuLook, open: boolean, wide = false): string {

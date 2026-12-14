@@ -96,8 +96,13 @@ test.describe("dual page", () => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.goto(`/admin/${E2E_STORE}/pages/new?with=new:article`);
     await expect(page.getByRole("switch", { name: "Scroll together" })).toHaveAttribute("aria-checked", "true");
-    await page.getByRole("button", { name: "Custom CSS" }).click();
     const sides = page.getByRole("radiogroup", { name: "Which page" });
+    // A press before the two-page editor has hydrated (its script is its own, D211) opens nothing: press until the panel is open. Pressed
+    // again, the panel stays open on the same page.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Custom CSS" }).click({ timeout: 2_000 });
+      await expect(sides).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(sides.getByRole("radio", { name: "Left page" })).toHaveAttribute("aria-checked", "true");
     await sides.getByRole("radio", { name: "Right page" }).click();
     await expect(sides.getByRole("radio", { name: "Right page" })).toHaveAttribute("aria-checked", "true");

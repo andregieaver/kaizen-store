@@ -24,7 +24,7 @@ import type { SavedPart } from "@/lib/saved-parts";
 import { fillWords } from "@/lib/admin-fill";
 
 import { useAdminText } from "./admin-text";
-import { CssPanel } from "./css-panel";
+import { CssPanel } from "./lazy/builder-panels";
 import { LaterWords } from "./later-words";
 import { DualCreateDialog, DualOpenDialog, PublishWithIssuesDialog } from "./lazy/builder-dialogs";
 import { DualFrame, DualHalf } from "./page-builder";

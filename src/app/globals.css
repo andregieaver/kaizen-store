@@ -1,6 +1,7 @@
 /*
  * Tailwind reads class names from the code under `src` only (28 October 2026, D378; narrowed by bloat review step 0.35 on 16 November 2026): not the
- * taxonomy's data, not tests, not the interface texts, not the schema folder, and no SQL. Left to itself it read every file git tracks,
+ * taxonomy's data, not tests, not the interface texts, not the schema folder, and no SQL; nor the JSON and text files under `src` (the
+ * baselines, snapshots and fixtures, 14 December 2026), whose words made rules no page uses. Left to itself it read every file git tracks,
  * among them 560 MB of Drizzle's snapshots, which held Vercel's build past its memory. A page stored in the database is edited in
  * production without a build, so it can never rely on this scan: its classes are the themes' own or ones the code names.
  * `src/lib/stylesheet-sources.scan.test.ts` holds these lines.
@@ -14,6 +15,8 @@
 @source not "../lib/messages";
 @source not "../lib/admin-messages";
 @source not "../db";
+@source not "../**/*.json";
+@source not "../**/*.txt";
 @import "./motion.css";
 
 /*

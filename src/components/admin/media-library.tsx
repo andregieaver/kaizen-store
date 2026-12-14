@@ -65,7 +65,7 @@ function describeType(contentType: string, w: Words): string {
   return contentType;
 }
 
-/** What compressing saved, as `savingWords()` says it (`src/lib/image-quality.ts`), in the admin's words. */
+/** What compressing saved, as `savingWords()` says it (`src/lib/image-size.ts`), in the admin's words. */
 function savingWords(before: number, after: number, w: Words): string | null {
   if (before <= 0 || after >= before) return null;
   const saved = before - after;

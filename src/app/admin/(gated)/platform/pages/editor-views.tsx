@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 
 import { PageEditor } from "@/components/admin/page-editor";
-import { DualPageEditor, type DualDoc } from "@/components/admin/dual-page-editor";
+import type { DualDoc } from "@/components/admin/dual-page-editor";
+import { DualPageEditor } from "@/components/admin/lazy/dual-editor";
 import { parseDualLayout, templateAsPage, type DualKind, type DualLayout, type DualWith } from "@/lib/dual-page";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 import { WEBSITE_WORDS } from "@/lib/admin-words/website";

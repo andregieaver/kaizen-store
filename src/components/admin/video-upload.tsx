@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { savingWords } from "@/lib/image-quality";
+import { savingWords } from "@/lib/image-size";
 import { uploadToSignedUrl } from "@/lib/supabase/signed-upload";
 import { putWithRetry } from "@/lib/upload-retry";
 import { canCompressVideo, compressVideo, VIDEO_CHOOSE_MAX_BYTES, VIDEO_MAX_BYTES } from "@/lib/video-compress";

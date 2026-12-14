@@ -3,7 +3,8 @@ import "server-only";
 import { notFound } from "next/navigation";
 
 import { AdminTextScope } from "@/components/admin/admin-text";
-import { DualPageEditor, type DualDoc } from "@/components/admin/dual-page-editor";
+import type { DualDoc } from "@/components/admin/dual-page-editor";
+import { DualPageEditor } from "@/components/admin/lazy/dual-editor";
 import { PageEditor } from "@/components/admin/page-editor";
 import type { AdminLang } from "@/lib/admin-lang";
 import { parseDualLayout, templateAsPage, type DualKind, type DualLayout, type DualWith } from "@/lib/dual-page";

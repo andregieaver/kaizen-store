@@ -427,7 +427,7 @@ export function upgradeRow(value: unknown): unknown {
   delete row.reverseOnMobile;
   clearRawAt(row, "reverse");
   if (sideBySide) {
-    // Never stacked; 8 px between columns on phones, 32 from tablets (`gap-2 md:gap-8`). Reversing never applied.
+    // Never stacked; 8 px between columns on phones, 32 from tablets (Tailwind's gap 2, and 8 from md). Reversing never applied.
     row.stack = false;
     clearRawAt(row, "stack");
     clearRawAt(row, "gap");

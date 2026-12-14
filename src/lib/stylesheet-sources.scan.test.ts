@@ -187,9 +187,9 @@ describe("Tailwind reads code only (bloat review 0.35)", () => {
     expect(sourceLines(css).positive).toEqual(["../"]);
   });
 
-  it("leaves out the data, the tests, the interface texts and the schema folder", () => {
+  it("leaves out the data, the tests, the interface texts, the schema folder and the JSON and text files", () => {
     const { negative } = sourceLines(css);
-    for (const path of ["../data", "../**/*.test.ts", "../**/*.test.tsx", "../test", "../lib/messages", "../lib/admin-messages", "../db"]) {
+    for (const path of ["../data", "../**/*.test.ts", "../**/*.test.tsx", "../test", "../lib/messages", "../lib/admin-messages", "../db", "../**/*.json", "../**/*.txt"]) {
       expect(negative).toContain(path);
     }
   });

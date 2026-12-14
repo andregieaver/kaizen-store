@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeType, formatBytes, imageSize } from "./image-size";
+import { describeType, formatBytes, imageSize, savingWords } from "./image-size";
 
 const bytes = (...parts: (string | number[])[]) =>
   Uint8Array.from(parts.flatMap((part) => (typeof part === "string" ? [...part].map((c) => c.charCodeAt(0)) : part)));
@@ -69,5 +69,18 @@ describe("file details for people", () => {
     expect(describeType("image/svg+xml")).toBe("SVG picture");
     expect(describeType("video/mp4")).toBe("MP4 video");
     expect(describeType("application/pdf")).toBe("application/pdf");
+  });
+});
+
+describe("what a saving says", () => {
+  it("says the bytes and the share saved", () => {
+    expect(savingWords(5_000_000, 900_000)).toBe("Saved 4.1 MB (82%)");
+    expect(savingWords(10_000, 4_000)).toBe("Saved 6.0 kB (60%)");
+  });
+
+  it("says nothing when nothing was saved", () => {
+    expect(savingWords(1000, 1000)).toBeNull();
+    expect(savingWords(1000, 1200)).toBeNull();
+    expect(savingWords(0, 0)).toBeNull();
   });
 });
