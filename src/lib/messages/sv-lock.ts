@@ -25,4 +25,10 @@ export const svLock: LockMessages = {
   passBadge: "Betala för att läsa",
   readPage: "Läs sidan",
   readPageNote: "Om sidan frågar, logga in med {email}.",
+  freeLeft: "En av dina gratis sidor den här månaden. {left} kvar.",
+  freeLast: "Din sista gratis sida den här månaden.",
+  freeAgain: "Du öppnade den här sidan gratis den här månaden.",
+  freeSpent: "Du har läst dina gratis sidor den här månaden.",
+  gift: "En gåva: den här sidan är öppen för dig.",
+  giftEnded: "Gåvolänken till den här sidan har gått ut.",
 };

@@ -753,6 +753,27 @@ the path, component or table you change, or list the rules with a search for lin
   A crawler that runs no scripts finds stock and add-to-cart at the end of the document in hidden containers, as Googlebot does; only link-preview fetchers get a blocking render (`htmlLimitedBots` in `next.config.ts`, `e2e/crawlers.spec.ts`).
 - `prerenderedShops()` (`src/server/shop.ts`) also returns the markets of Kaizena Flow's own store while its site is served from it (`Store.onSite`, D484), so kaizenaflow.com's pages are built with each deploy (bloat review step 0.3). It reads the store through `getOpenStore()`, never through `house-switch.ts`.
 
+## A box pressed before the page's scripts arrive is kept for them (D991, `EarlyPresses`, `src/lib/early-press.ts`)
+
+- A checkbox or radio pressed before React has its part of the page changes on screen, but React 19 drops the press and, taking the
+  part over, keeps the box as it finds it: a box React follows (the cart's gift box, a picker, a form's tick) then shows a choice its
+  component does not hold, and pressing it again does nothing. A part that draws such a box draws `<EarlyPresses />` beside it
+  (`early-presses.scan.test.ts` fails without it, or without the reason its boxes are drawn after the scripts). It answers in two parts.
+  Its first script (under 600 bytes) is asked for on the server alone and written once per document by Next's writer
+  (`ServerInsertedHTMLContext`; a page prerendered at build is drawn twice with one writer, so it is asked for once per writer),
+  outside React's tree: it is in neither the payload, the browser's scripts nor the ~12.8 kB shell React counts before it moves
+  boundaries out of line. It keeps such a press from React and remembers the box. The replay (`early-press-replay.ts`), loaded only
+  once a press is kept and shared by every part on the page, presses the box again once React hears it, for 60 s at most
+  (`e2e/early-press.spec.ts`, Chromium and WebKit). It presses from the first script's record of the press, not from the page (React
+  may have drawn the part again), and sends nothing to a box React does not have yet: React would take the part over at once, and one
+  whose code is still coming is drawn anew, without the press.
+- It is drawn by the parts, not the store's layout: a document with no such box (the front page, the order page) carries no first
+  script, as the front page's has no room for it (`e2e/performance.spec.ts`). What wakes the replay (634 bytes) is in every store
+  page's first scripts, with the site's form. The admin draws it once in its layout. Kaizena Flow's own site has it where its
+  extension picker is.
+- A form sent without scripts is untouched: the box still changes and is posted. A box in given HTML (`dangerouslySetInnerHTML`) and
+  one made by other code after the page was read are left alone. Never answer a lost early press inside one component.
+
 ## The cart (`src/server/cart.ts`) is per store and market, identified by an httpOnly cookie
 
 - The cart (`src/server/cart.ts`) is per store and market, identified by an httpOnly
@@ -829,6 +850,40 @@ the path, component or table you change, or list the rules with a search for lin
   the keeper, and the site's cookie list declares it, only while a published page asks about a first visit (`siteFacts()`'s `firstVisit`).
   Without consent the server answers unknown, and Display's *First visit* holds for nobody: never read a missing cookie as a first visit.
   `known-cookies.ts` takes its lifetime from `CONSENT_DAYS`, not `first-visit.ts`, which the pages' load cannot take (route-load budget).
+
+## The free pages cookie (D990, `src/lib/free-reads.ts`)
+
+- `kaizen_free_{store id|kaizen}` is a preference: `/api/unlock` writes it only while the site's consent cookie allows preferences, it is
+  readable in the browser so withdrawing the choice deletes it, and the site's cookie list declares it (so the banner asks about
+  preferences) only while a published lock has free pages a month (`siteFacts()`'s `freeReads`). Without consent a locked page stays locked.
+
+## Gift links (D992, `src/lib/page-gifts.ts`, `src/server/page-gifts.ts`)
+
+- A gift link opens one locked page or article, a store's or Kaizena Flow's own, to whoever follows it, without the lock's key, until it
+  ends (7, 30, 90 or 365 days) or is stopped; at most 20 good ones a page. Made, listed and stopped in the lock field's *Give it by link*
+  (`GiftLinks`) through `pageLockAction` (who may change that kind of page; the platform's website area), never by the assistant: a link
+  is a key, shown once to the person who made it.
+- `commerce.page_gifts` is written only by `page-gifts.ts`: the token kept as its SHA-256, its page and end fixed by `page_gifts_rules()`,
+  stopped once, `opens` only growing. `giftByToken()` is the one reader of a token.
+- Followed (`giftPath()`, `/api/unlock?gift=…`), the token is kept in `kaizen_gift_{store id|kaizen}` (necessary, httpOnly, the last five,
+  366 days), the follow is counted while the gift is good, and the reader is sent on (303, no referrer) to the page in its store's main
+  market, on the host the link was made for (`giftLinkUrl()`). A token that names nothing is a plain 404.
+- The locked rows' hole asks `giftNow()` after `holdsKey()` and before free pages: a good gift draws the locked rows under a line (`gift`),
+  an ended one a line over the gate (`giftEnded`) unless free pages open it. The database is asked only when the cookie holds a token, and
+  the site's cookie list declares the cookie while a gift works (`siteFacts()`'s `gifts`).
+
+## Back on the page after paying (D994, `src/lib/paid-reads.ts`, `src/server/paid-return.ts`)
+
+- *Pay* on a paid lock and *Buy now* in a members lock's Plans component start the checkout with the page's id (`backToPage`); Stripe then
+  returns the buyer to `/api/unlock?paid=…&page=…&session_id=…` (`paidPath()`) on the store's host, not to the order page. Only a store's
+  pages: Kaizena Flow sells no pages, and its members are signed in to the admin.
+- `paidReturn()` reads the order with the payment's reference as the order page does. Paid, it is kept in `kaizen_paid_{store id}`
+  (necessary, httpOnly, the order's id and the reference, the last five, 366 days) and the buyer goes on (303, no referrer) to the page in
+  the order's market; not paid yet, or the page gone, to the order page; a reference that does not match, a plain 404. The order page links
+  its pass's pages through the same route.
+- `holdsKey()` asks `paidKey()` last, for a members or pass lock, only when the cookie is there: an order of the store, paid, its payment
+  carrying the kept reference, holding the page's pass (within its days, not refunded in full) or a running plan the lock takes that it
+  started. No account is signed in. The site's cookie list declares the cookie while a published page has such a lock (`siteFacts()`'s `paid`).
 
 ## Links say what they may fetch ahead (bloat review step 2.6)
 

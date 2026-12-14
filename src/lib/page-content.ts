@@ -47,7 +47,7 @@ import { modalDomId, repeatedModalKey, type RowModal } from "./page-modal";
 import { rowModalSchema } from "./page-modal-schema";
 import { upgradeBlock, upgradeColumn, upgradeRow } from "./responsive";
 import { QUANTITY_PICKERS, type QuantityPicker } from "./quantity-stepper";
-import { LOCK_KEYS, LOCK_PLANS_MAX, lockProblem, UNLOCK_BUTTON_MAX, UNLOCK_NEWS_TEXT_MAX, UNLOCK_NOTE_MAX, type RowGate } from "./content-lock";
+import { LOCK_FREE_MAX, LOCK_KEYS, LOCK_PLANS_MAX, lockProblem, UNLOCK_BUTTON_MAX, UNLOCK_NEWS_TEXT_MAX, UNLOCK_NOTE_MAX, type RowGate } from "./content-lock";
 import { displaysProblem, publicRows, type Show } from "./visibility";
 import { showSchema } from "./visibility-schema";
 import { withoutIcons } from "./table-icons";
@@ -4598,12 +4598,18 @@ export const pageRowSchema = z.preprocess(upgradeRow, z
         keys: z.array(z.enum(LOCK_KEYS, "A lock has an unknown key.")).max(10).transform((keys) => [...new Set(keys)]),
         plans: z.array(z.uuid()).max(LOCK_PLANS_MAX, `A lock names at most ${LOCK_PLANS_MAX} plans.`).optional(),
         pass: z.uuid().optional(),
+        // Free pages a month (D990), with any key.
+        free: z.number().int().min(1).max(LOCK_FREE_MAX, `A lock lets a reader open at most ${LOCK_FREE_MAX} pages a month free.`).optional(),
+        // A whole company (D993), with the members or the pass key.
+        company: z.literal(true).optional(),
       })
       .transform(
-        ({ keys, plans, pass }): RowGate => ({
+        ({ keys, plans, pass, free, company }): RowGate => ({
           keys,
           ...(keys.includes("members") && plans?.length ? { plans: [...new Set(plans)] } : {}),
           ...(keys.includes("pass") && pass ? { pass } : {}),
+          ...(free ? { free } : {}),
+          ...(company && (keys.includes("members") || keys.includes("pass")) ? { company } : {}),
         }),
       )
       .optional(),

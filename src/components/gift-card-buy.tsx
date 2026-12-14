@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 
 import { addToCart, type AddToCartState } from "@/app/s/[store]/[market]/(shop)/cart/actions";
+import { EarlyPresses } from "@/components/early-presses";
 import { GIFT_CARD_SEND_DAYS_MAX, addDays, type GiftCardField, type GiftCardProblem } from "@/lib/gift-card-line";
 import { GIFT_MESSAGE_MAX, GIFT_NAME_MAX } from "@/lib/order-limits";
 import type { BrowserMessages } from "@/lib/messages/en-browser";
@@ -88,6 +89,7 @@ export function GiftCardBuy({
 
   return (
     <form action={action} onSubmit={keepFocus} data-kz-private="" className="flex flex-col gap-4">
+      <EarlyPresses />
       <input type="hidden" name="store" value={store} />
       <input type="hidden" name="market" value={market} />
       <input type="hidden" name="variantId" value={variantId} />

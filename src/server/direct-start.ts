@@ -22,9 +22,10 @@ import type { Store } from "./stores";
  * said beside the button (`checkoutConsents()`, the cart's own words), so pressing it is the agreement (the owner's choice, 27 November 2026):
  * `shown` is what the button said, and a basket asking anything it did not say (another renewal price, a download added earlier, a booked
  * service) is shown the cart. The payment page shows the store's terms as for any checkout. Loaded with import() by the actions that press it, so a
- * page that only draws the button loads none of the order writer.
+ * page that only draws the button loads none of the order writer. `backToPage`: bought from a page's lock (D994), so payment returns the buyer to
+ * that page, opened for their browser.
  */
-export async function startDirect(store: Store, market: Market, origin: string, shown: readonly string[]): Promise<string | null> {
+export async function startDirect(store: Store, market: Market, origin: string, shown: readonly string[], backToPage?: string): Promise<string | null> {
   const cartShop = { storeId: store.id, market };
   const cartId = await readCartId(cartShop);
   if (!cartId || !(await cartSkips(store.id, cartId))) return null;
@@ -46,7 +47,7 @@ export async function startDirect(store: Store, market: Market, origin: string, 
     origin,
     m.shipping,
     { digital: asked.digital !== undefined, subscription: asked.subscription !== undefined, service: asked.service !== undefined },
-    { customerId },
+    { customerId, backToPage },
   );
   return started.ok ? started.url : null;
 }

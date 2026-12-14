@@ -22,7 +22,7 @@ export const LOCK_RESULT_DAYS = 30;
 /** Ids go into an array literal: only uuids. */
 const UUIDS = z.array(z.uuid());
 
-const pageRow = z.object({ id: col.uuid, lock_keys: z.array(z.enum(LOCK_KEYS)), opened: col.int, pass: col.textOrNull });
+const pageRow = z.object({ id: col.uuid, lock_keys: z.array(z.enum(LOCK_KEYS)), opened: col.int, free: col.int, pass: col.textOrNull });
 const saleRow = z.object({ product_id: col.uuid, currency: col.currency, sold: col.int, gross: col.minor });
 
 /**
@@ -38,10 +38,13 @@ export async function lockResults(store: Store | null, type: PageType, ids?: rea
     pageRow,
     sql`
       select p.id, p.lock_keys,
-        coalesce((select sum(u.unlocks) from commerce.page_unlocks u
-          where u.page_id = p.id and u.day > (now() at time zone ${zone})::date - ${LOCK_RESULT_DAYS}::int), 0)::int as opened,
+        coalesce(u.opened, 0)::int as opened, coalesce(u.free, 0)::int as free,
         case when p.lock_keys @> '["pass"]'::jsonb then jsonb_path_query_first(p.published -> 'rows', '$[*].gate.pass') #>> '{}' end as pass
       from commerce.pages p
+      left join lateral (
+        select sum(u.unlocks) as opened, sum(u.free_reads) as free from commerce.page_unlocks u
+        where u.page_id = p.id and u.day > (now() at time zone ${zone})::date - ${LOCK_RESULT_DAYS}::int
+      ) u on true
       where ${owned(store?.id ?? null, sql`p.store_id`)} and p.type = ${type} and p.lock_keys is not null
         ${wanted ? sql`and p.id = any(${`{${wanted.join(",")}}`}::uuid[])` : sql``}
     `,
@@ -52,7 +55,7 @@ export async function lockResults(store: Store | null, type: PageType, ids?: rea
   for (const page of pages) {
     const kind = lockKind({ keys: page.lock_keys });
     const sale = kind === "pass" && page.pass ? sales.get(page.pass) : undefined;
-    results[page.id] = { kind, opened: page.opened, sold: sale?.sold ?? 0, earned: sale?.earned ?? null };
+    results[page.id] = { kind, opened: page.opened, sold: sale?.sold ?? 0, earned: sale?.earned ?? null, free: page.free };
   }
   return results;
 }
@@ -72,6 +75,7 @@ export function lockForTool(result: LockResult, money: (minor: number, currency:
   return {
     key: result.kind === "pass" ? ("pay" as const) : result.kind,
     opened_30_days: result.opened,
+    ...(result.free > 0 && { free_30_days: result.free }),
     ...(result.kind === "pass" && { sold_30_days: result.sold, ...(result.earned && { earned_30_days: money(result.earned.minor, result.earned.currency) }) }),
   };
 }

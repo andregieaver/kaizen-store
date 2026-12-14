@@ -120,6 +120,12 @@ export const COOKIE_PATTERNS = [
     category: "preferences",
   },
   {
+    // Free pages a month (D990): the locked pages this browser opened free this month, only after consent to preferences.
+    name: "kaizen_free_…",
+    pattern: /^kaizen_free_(?:[0-9a-f-]{36}|kaizen)$/,
+    category: "preferences",
+  },
+  {
     name: "kaizen_lang_hint",
     pattern: /^kaizen_lang_hint$/,
     category: "preferences",
@@ -202,6 +208,18 @@ export const COOKIE_PATTERNS = [
   {
     name: "kaizen_unlock_…",
     pattern: /^kaizen_unlock_[0-9a-f-]{36}$/,
+    category: "necessary",
+  },
+  {
+    // Gift links (D992): the gift links this browser followed on the site, set only when one is followed.
+    name: "kaizen_gift_…",
+    pattern: /^kaizen_gift_(?:[0-9a-f-]{36}|kaizen)$/,
+    category: "necessary",
+  },
+  {
+    // Back on the page after paying (D994): the orders this browser paid on a store's locked pages, set only when Stripe brings the buyer back.
+    name: "kaizen_paid_…",
+    pattern: /^kaizen_paid_[0-9a-f-]{36}$/,
     category: "necessary",
   },
   {

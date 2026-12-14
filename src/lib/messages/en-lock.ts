@@ -29,6 +29,14 @@ export const enLock = {
   passBadge: "Pay to read",
   readPage: "Read the page",
   readPageNote: "If the page asks, sign in with {email}.",
+  /** Free pages a month (D990): the line over a page opened free, and over the lock once the month's are read. `{left}` is filled in. */
+  freeLeft: "One of your free pages this month. {left} left.",
+  freeLast: "Your last free page this month.",
+  freeAgain: "You opened this page free this month.",
+  freeSpent: "You have read your free pages this month.",
+  /** Gift links (D992): the line over a page opened by a gift, and over the lock once the gift has ended or was stopped. */
+  gift: "A gift: this page is open to you.",
+  giftEnded: "The gift link to this page has ended.",
 };
 
 export type LockMessages = typeof enLock;

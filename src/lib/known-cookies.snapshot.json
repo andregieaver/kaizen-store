@@ -333,6 +333,21 @@
  },
  {
   "category": "preferences",
+  "days": 32,
+  "freeReads": true,
+  "name": "kaizen_free_…",
+  "on": "both",
+  "pattern": "^kaizen_free_(?:[0-9a-f-]{36}|kaizen)$/",
+  "provider": "Kaizena Flow",
+  "purpose": {
+   "en": "Remembers which locked pages you opened free this month, so the site can count your free pages; it holds the month and short marks of the pages, nothing else.",
+   "nb": "Husker hvilke låste sider du har åpnet gratis denne måneden, slik at nettstedet kan telle dine gratis sider; den inneholder måneden og korte merker for sidene, ikke noe annet.",
+   "sv": "Kommer ihåg vilka låsta sidor du har öppnat gratis den här månaden, så att webbplatsen kan räkna dina gratis sidor; den innehåller månaden och korta märken för sidorna, inget annat.",
+   "da": "Husker, hvilke låste sider du har åbnet gratis denne måned, så webstedet kan tælle dine gratis sider; den indeholder måneden og korte mærker for siderne, intet andet."
+  }
+ },
+ {
+  "category": "preferences",
   "days": null,
   "languages": true,
   "name": "kaizen_lang_hint",
@@ -578,6 +593,36 @@
    "nb": "Lar en besøkende som har skrevet inn passordet til en butikk som ikke er åpnet ennå, se sidene uten å bli spurt på nytt for hver side.",
    "sv": "Låter en besökare som har skrivit lösenordet till en butik som inte har öppnat ännu se sidorna, utan att bli tillfrågad igen på varje sida.",
    "da": "Lader en besøgende, der har skrevet adgangskoden til en butik, som ikke er åbnet endnu, se siderne uden at blive spurgt igen på hver side."
+  }
+ },
+ {
+  "category": "necessary",
+  "days": 366,
+  "gifts": true,
+  "name": "kaizen_gift_…",
+  "on": "both",
+  "pattern": "^kaizen_gift_(?:[0-9a-f-]{36}|kaizen)$/",
+  "provider": "Kaizena Flow",
+  "purpose": {
+   "en": "Keeps the gift links you followed to locked pages here, so those pages open for you while the gift lasts.",
+   "nb": "Tar vare på gavelenkene du har fulgt til låste sider her, slik at de sidene er åpne for deg så lenge gaven varer.",
+   "sv": "Sparar gåvolänkarna du har följt till låsta sidor här, så att de sidorna är öppna för dig så länge gåvan varar.",
+   "da": "Gemmer de gavelinks, du har fulgt til låste sider her, så de sider er åbne for dig, så længe gaven varer."
+  }
+ },
+ {
+  "category": "necessary",
+  "days": 366,
+  "name": "kaizen_paid_…",
+  "on": "store",
+  "paid": true,
+  "pattern": "^kaizen_paid_[0-9a-f-]{36}$/",
+  "provider": "Kaizena Flow",
+  "purpose": {
+   "en": "Keeps the orders you paid for locked pages in this browser, so those pages open for you without signing in.",
+   "nb": "Tar vare på bestillingene du har betalt for låste sider i denne nettleseren, slik at de sidene er åpne for deg uten å logge inn.",
+   "sv": "Sparar beställningarna du har betalat för låsta sidor i den här webbläsaren, så att de sidorna är öppna för dig utan att logga in.",
+   "da": "Gemmer de ordrer, du har betalt for låste sider i denne browser, så de sider er åbne for dig uden at logge ind."
   }
  },
  {

@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."page_unlocks" ADD COLUMN "free_reads" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."page_unlocks" ADD CONSTRAINT "page_unlocks_free_reads" CHECK ("commerce"."page_unlocks"."free_reads" >= 0);

@@ -219,3 +219,48 @@ describe("a version of the look", () => {
     await db.query("update commerce.look_versions set created_by = null where id = $1", [id]);
   });
 });
+
+describe("a gift link (D992)", () => {
+  const give = (owner: string | null, target: string, hash: string, ends = "30 days") =>
+    db.query<{ id: string }>(
+      `insert into commerce.page_gifts (store_id, page_id, token_hash, expires_at, created_by) values ($1, $2, $3, now() + interval '${ends}', $4) returning id`,
+      [owner, target, hash, account],
+    );
+
+  it("opens one of its own site's pages or articles, kept as a hash, for a year at most", async () => {
+    await expect(give(store, otherPage, "1".repeat(64))).rejects.toThrow(/page_gifts\.page|page_gifts_store_page_fk/);
+    await expect(give(null, page, "1".repeat(64))).rejects.toThrow(/page_gifts\.page/);
+    const header = await scalar<string>("insert into commerce.pages (store_id, type, slug, draft) values ($1, 'header', 'd992-head', '{}'::jsonb) returning id", [store]);
+    await expect(give(store, header, "1".repeat(64))).rejects.toThrow(/page_gifts\.page/);
+    await expect(give(store, page, "gf_not-a-hash")).rejects.toThrow(/page_gifts_token/);
+    await expect(give(store, page, "1".repeat(64), "367 days")).rejects.toThrow(/page_gifts_expiry/);
+    await give(store, page, "1".repeat(64), "365 days");
+    await expect(give(store, page, "1".repeat(64))).rejects.toThrow(/page_gifts_token_idx/);
+    // Kaizena Flow's own pages (no store) are given the same way.
+    const own = await scalar<string>("insert into commerce.pages (store_id, type, slug, draft) values (null, 'article', 'd992-own', '{}'::jsonb) returning id");
+    await give(null, own, "2".repeat(64));
+    await expect(give(store, own, "3".repeat(64))).rejects.toThrow(/page_gifts\.page|page_gifts_store_page_fk/);
+  });
+
+  it("stays as made: only its opens grow and it is stopped once", async () => {
+    const id = (await give(store, page, "4".repeat(64))).rows[0].id;
+    await rejects("insert into commerce.page_gifts (store_id, page_id, token_hash, expires_at, opens) values ($1, $2, $3, now() + interval '1 day', 2)", [store, page, "5".repeat(64)], /page_gifts\.new/);
+    await rejects("update commerce.page_gifts set expires_at = expires_at + interval '1 day' where id = $1", [id], /page_gifts\.fixed/);
+    await rejects("update commerce.page_gifts set token_hash = $2 where id = $1", [id, "6".repeat(64)], /page_gifts\.fixed/);
+    await db.query("update commerce.page_gifts set opens = opens + 1 where id = $1", [id]);
+    await rejects("update commerce.page_gifts set opens = 0 where id = $1", [id], /page_gifts\.opens/);
+    await rejects("update commerce.page_gifts set revoked_by = $2 where id = $1", [id, account], /page_gifts\.revoked/);
+    await db.query("update commerce.page_gifts set revoked_at = now(), revoked_by = $2 where id = $1", [id, account]);
+    await rejects("update commerce.page_gifts set revoked_at = null where id = $1", [id], /page_gifts\.revoked/);
+    // An account deleted since is let go of.
+    await db.query("update commerce.page_gifts set created_by = null, revoked_by = null where id = $1", [id]);
+    expect(await scalar<number>("select opens from commerce.page_gifts where id = $1", [id])).toBe(1);
+  });
+
+  it("goes with its page", async () => {
+    const gone = await scalar<string>("insert into commerce.pages (store_id, type, slug, draft) values ($1, 'article', 'd992-gone', '{}'::jsonb) returning id", [store]);
+    await give(store, gone, "7".repeat(64));
+    await db.query("delete from commerce.pages where id = $1", [gone]);
+    expect(await scalar<number>("select count(*)::int from commerce.page_gifts where page_id = $1", [gone])).toBe(0);
+  });
+});

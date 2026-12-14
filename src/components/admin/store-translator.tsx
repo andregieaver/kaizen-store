@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 
-import { batchItems, type TranslateMode, type TranslateResult } from "@/lib/page-translate-ai";
+import { batchItems, type TranslateMode, type TranslateResult } from "@/lib/translate-items";
 import { TRANSLATE_SCOPES, unitItems, type Accepted, type TranslateScope, type Unit } from "@/lib/store-translate";
 import type { PageLanguage } from "@/lib/page-translation";
 import type { ApplyResult } from "@/server/store-translate";

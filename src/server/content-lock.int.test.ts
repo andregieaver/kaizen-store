@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { closeDb, db } from "@/db/client";
 import { gateRow } from "@/lib/content-lock-edits";
 import { t } from "@/lib/i18n";
+import type { RowGate } from "@/lib/content-lock";
 import { newPageContent, pageInput, type PageRow } from "@/lib/page-content";
 
 /**
@@ -13,7 +14,8 @@ import { newPageContent, pageInput, type PageRow } from "@/lib/page-content";
  * an unproven account), opening a lock by the store's sign-in code, the newsletter consent kept only when ticked and offered, the counts,
  * the derived `lock_keys` and the published locked pages that keep customer accounts on. A members lock (D979): opened by a code only for a
  * customer holding one of the store's plans, of those the lock names when it names some; on Kaizena Flow's own pages, for an account on a
- * live store with a Kaizena Flow plan.
+ * live store with a Kaizena Flow plan. A lock for a whole company (D993): opened for a company's people by its main account's plan. Back from paying (D994): opened in
+ * the browser that paid for the plan, by the order it keeps.
  */
 
 vi.mock("server-only", () => ({}));
@@ -248,6 +250,121 @@ describe("a members lock (D979)", () => {
       expect(subscribers).toHaveLength(0);
     }
     expect(await unlocks(membersId)).toBe(1);
+  });
+});
+
+/** A company of the store (D108), switched on, with these customers in it: the first its main account, the rest employees. */
+async function company(name: string, owner: string, ...employees: string[]): Promise<string> {
+  const [row] = await db().execute<Row>(sql`insert into commerce.customer_companies (store_id, name) values (${storeId}::uuid, ${name}) returning id`);
+  const companyId = String(row.id);
+  await db().execute(sql`update commerce.customers set company_id = ${companyId}::uuid, company_role = 'owner' where store_id = ${storeId}::uuid and id = ${owner}::uuid`);
+  for (const employee of employees) {
+    await db().execute(sql`
+      update commerce.customers set company_id = ${companyId}::uuid, company_role = 'employee' where store_id = ${storeId}::uuid and id = ${employee}::uuid
+    `);
+  }
+  return companyId;
+}
+
+describe("a members lock for a whole company (D993)", () => {
+  let team: { id: string; variant: string };
+  let companyPage: string;
+  let companyId: string;
+  let employee: string;
+  const head = `head-${run}@example.com`;
+  const worker = `worker-${run}@example.com`;
+  const gate = (more: Partial<RowGate> = {}): RowGate => ({ keys: ["members"], company: true, ...more });
+
+  beforeAll(async () => {
+    team = await planProduct(`team-${run}`);
+    const owner = await subscriber(head, team.variant, "active");
+    const [row] = await db().execute<Row>(sql`
+      insert into commerce.customers (store_id, email, email_verified_at) values (${storeId}::uuid, ${worker}, now()) returning id
+    `);
+    employee = String(row.id);
+    companyId = await company(`Fjord ${run}`, owner, employee);
+    companyPage = await page(`company-${run}`, [text("The team's start"), gateRow(id, "en", ["members"], undefined, undefined, { company: true }), text("For the team")]);
+  });
+
+  it("keeps the company on the page's lock", async () => {
+    const [row] = await db().execute<{ published: { rows: PageRow[] } }>(sql`select published from commerce.pages where id = ${companyPage}::uuid`);
+    expect(row.published.rows.find((r) => r.gate)?.gate).toEqual({ keys: ["members"], company: true });
+  });
+
+  it("opens with the code to an employee whose company's main account holds the plan, and only when the lock lets companies in", async () => {
+    await unlockStep(request("email", { page: companyPage, email: worker }));
+    const opened = await unlockStep(request("code", { page: companyPage, email: worker, code: sent[0] }));
+    expect(opened).toEqual({ status: 200, answer: { step: "open" } });
+    expect(await holdsKey({ owner: storeId }, gate())).toBe(true);
+    expect(await holdsKey({ owner: storeId }, gate({ plans: [team.id] }))).toBe(true);
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"] })).toBe(false);
+    expect(await holdsKey({ owner: storeId }, gate({ plans: [randomUUID()] }))).toBe(false);
+    // The members page that does not let companies in stays shut to them, and says so.
+    sent.length = 0;
+    jar.clear();
+    await unlockStep(request("email", { page: membersId, email: worker }));
+    const shut = await unlockStep(request("code", { page: membersId, email: worker, code: sent[0] }));
+    expect(shut).toMatchObject({ status: 200, answer: { step: "member" } });
+  });
+
+  it("gives nothing once the company is switched off, or the employee has left it", async () => {
+    await startSession(storeId, employee);
+    expect(await holdsKey({ owner: storeId }, gate())).toBe(true);
+    await db().execute(sql`update commerce.customer_companies set active = false where store_id = ${storeId}::uuid and id = ${companyId}::uuid`);
+    expect(await holdsKey({ owner: storeId }, gate())).toBe(false);
+    await db().execute(sql`update commerce.customer_companies set active = true where store_id = ${storeId}::uuid and id = ${companyId}::uuid`);
+    expect(await holdsKey({ owner: storeId }, gate())).toBe(true);
+    await db().execute(sql`update commerce.customers set company_id = null, company_role = null where store_id = ${storeId}::uuid and id = ${employee}::uuid`);
+    expect(await holdsKey({ owner: storeId }, gate())).toBe(false);
+  });
+
+  it("opens nothing for the main account's company when the main account's plan has lapsed", async () => {
+    const lapsedHead = await subscriber(`lapsed-head-${run}@example.com`, team.variant, "cancelled");
+    const [row] = await db().execute<Row>(sql`
+      insert into commerce.customers (store_id, email, email_verified_at) values (${storeId}::uuid, ${`lapsed-worker-${run}@example.com`}, now()) returning id
+    `);
+    await company(`Lapsed ${run}`, lapsedHead, String(row.id));
+    await startSession(storeId, String(row.id));
+    expect(await holdsKey({ owner: storeId }, gate())).toBe(false);
+  });
+});
+
+describe("a members lock opened in the browser that paid for the plan (D994)", () => {
+  let gold: { id: string; variant: string };
+  let silver: { id: string; variant: string };
+
+  /** The plan's first order, kept in this browser's paid cookie with its payment's reference, as `/api/unlock?paid=` keeps it. */
+  async function paidInBrowser(email: string, status: "active" | "cancelled", reference = `cs_test_${run}${(ids += 1)}`): Promise<void> {
+    await subscriber(email, gold.variant, status);
+    const [order] = await db().execute<Row>(sql`select first_order_id from commerce.subscriptions where store_id = ${storeId}::uuid and email = ${email}`);
+    await db().execute(sql`
+      insert into commerce.payments (store_id, order_id, provider, provider_reference, amount_minor, currency, status)
+      values (${storeId}::uuid, ${String(order.first_order_id)}::uuid, 'stripe', ${reference}, 10000, 'NOK', 'captured')
+    `);
+    jar.set(`kaizen_paid_${storeId}`, `${String(order.first_order_id)}~${reference}`);
+  }
+
+  beforeAll(async () => {
+    gold = await planProduct(`paid-gold-${run}`);
+    silver = await planProduct(`paid-silver-${run}`);
+  });
+
+  it("opens for the plan the order started, without signing in, and only for the plans the lock names", async () => {
+    await paidInBrowser(`paid-member-${run}@example.com`, "active");
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"] })).toBe(true);
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"], plans: [gold.id] })).toBe(true);
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"], plans: [silver.id] })).toBe(false);
+    expect(await holdsKey({ owner: storeId }, { keys: ["email"] })).toBe(false);
+  });
+
+  it("stays shut once the plan has ended, and for a reference that is not the order's payment", async () => {
+    await paidInBrowser(`paid-lapsed-${run}@example.com`, "cancelled");
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"] })).toBe(false);
+    jar.clear();
+    await paidInBrowser(`paid-forged-${run}@example.com`, "active");
+    const [order] = (jar.get(`kaizen_paid_${storeId}`) ?? "").split("~");
+    jar.set(`kaizen_paid_${storeId}`, `${order}~cs_test_notthisone123`);
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"] })).toBe(false);
   });
 });
 

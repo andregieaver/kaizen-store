@@ -2030,7 +2030,7 @@ How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `content-lock-ed
   or the platform's team. `gate.plans` narrows both and is the gate's Plans component's `planIds`. A reader without a plan is signed in
   and told so; a members lock offers no newsletter. Its cards say *For members*.
 - The pass key (D981, stores only, not the builder sandbox) is a page's own hidden product (`products.kind = 'pass'`, one digital variant,
-  skipping the cart), made, priced and changed only by the lock field (`savePagePass()`, `pagePassAction`, `products:write` to save);
+  skipping the cart), made, priced and changed only by the lock field (`savePagePass()`, `pageLockAction`, `products:write` to save);
   `saveProduct()`, the product editor and the Admin API leave it out (`EDITABLE_KINDS`), and `OFFERED` leaves it out of every list. The
   key is a signed-in customer's paid, fulfilled or closed order of it, within its `download_days` of payment and not refunded in full
   (`storePass()`); a guest's order is claimed by signing in with its email. The gate's pay box buys it through Buy now (a plain form
@@ -2053,3 +2053,23 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
 - `edit_page`'s `lock` and `unlock` change the draft with the builder's `withLock()`/`withoutLock()` and ask no approval: publishing is
   `publish_page`'s. A paid lock makes the page's pass once (`savePagePass()`, `products:write`) and never changes a price a page has (it is
   live at once); Kaizena Flow's own pages take email and members only.
+
+## Free pages a month (D990)
+
+- A gate's `free` (1 to 10, with any key) lets a reader without the key open that many of the site's locked pages free in a calendar month
+  (UTC). Set in *Who may read it* (a box that gives three, the number Lisa's), by `withFreeReads()`, and by `edit_page`'s `lock` with `free`;
+  `withLock()` keeps it when the lock changes.
+- The pages opened free are the site's `kaizen_free_{store id|kaizen}` cookie (the month and an eight-digit mark a page): a preference,
+  written by `/api/unlock` (`recordFreeRead()`) only while the consent cookie allows preferences, readable in the browser so a withdrawn
+  choice deletes it. A page never sets it: the locked rows' hole reads it (`freeReadNow()`, after `holdsKey()`) and draws the locked rows
+  under a line and `FreeReadKeeper`, or the gate with a line once the month's are read. Without consent the reader meets the lock.
+- Each page is counted once a reader and month in `page_unlocks.free_reads`, through `countUnlock()` alone; the results line adds
+  "· 12 read free" and `list_pages` `free_30_days`.
+- A gift link (D992) opens one locked page to whoever follows it: its rule is in `docs/rules/storefront.md`, *Gift links*.
+- A buyer from a lock (D994) comes back from Stripe to the page, opened for their browser: the rule is in `docs/rules/storefront.md`,
+  *Back on the page after paying*.
+- A whole company (D993, stores only): a members or paid gate's `company` lets a signed-in customer of a company (D108) that is switched on
+  read when one of its main accounts holds a plan the lock takes or bought the page (`companyKey()`, in `holdsKey()` and the unlock's sign-in).
+  Offered while the store's Business feature is on (`lock.companies`), set by `withCompany()` and `edit_page`'s `company`; `withLock()`
+  keeps it while a plan or the page opens the lock. Kaizena Flow's own pages take none: their members key counts a whole team already.
+

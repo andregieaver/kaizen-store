@@ -17,9 +17,9 @@ import { PlansView } from "./plans-view";
  * pages, and on its own store while that serves Kaizena Flow's site (D484), Kaizena Flow's plans (D142): the active plans and their features
  * (cached, refreshed when the platform changes a plan), in the page's language (D312: its words, and the plans' own lines and features where
  * they are written in it, `plansIn()`). Draws nothing when no plan has a price. A store's table may show one product category's plans (D914),
- * and a members lock's gate the plans that open it (D979).
+ * and a members lock's gate the plans that open it (D979). On the gate, `back` is the page's id: payment brings the buyer back to it (D994).
  */
-export async function PlansSection({ block, place }: { block: PlansBlock; place: GridPlace }) {
+export async function PlansSection({ block, place, back }: { block: PlansBlock; place: GridPlace; back?: string | null }) {
   if (place.owner) {
     const slug = await storeSlugOf(place.owner);
     const store = slug ? await getOpenStore(slug) : null;
@@ -45,7 +45,7 @@ export async function PlansSection({ block, place }: { block: PlansBlock; place:
           block={{ ...block, currency: undefined }}
           data={storePlansData(plans)}
           lang={await placeLang(place)}
-          sale={{ action: choosePlanAction, store: store.slug, market: market.slug, plans, withVat, agreed }}
+          sale={{ action: choosePlanAction, store: store.slug, market: market.slug, plans, withVat, agreed, ...(back && { back }) }}
         />
       );
     }

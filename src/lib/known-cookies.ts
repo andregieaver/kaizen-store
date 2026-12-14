@@ -34,6 +34,12 @@ export type KnownCookie = {
   modals?: boolean;
   /** Set only on sites whose published pages ask about a first visit (D933). */
   firstVisit?: boolean;
+  /** Set only on sites with a published lock that lets readers open pages free each month (D990). */
+  freeReads?: boolean;
+  /** Set only on sites with a gift link to one of their pages that still works (D992). */
+  gifts?: boolean;
+  /** Set only on stores with a published page whose lock a plan or buying the page opens (D994). */
+  paid?: boolean;
   /** Set only on Kaizen's site while its referral program is on (D131). */
   referrals?: boolean;
   /** Set only on a site offered in more than one language: Kaizena Flow's own (D312), a store with Several languages on (D479). */
@@ -361,6 +367,20 @@ const DETAILS: Record<KnownCookieName, Omit<KnownCookie, "name" | "pattern" | "c
       da: "Husker, hvornår denne browser sidst åbnede en side her, for at skelne et første besøg fra et senere.",
     },
   },
+  "kaizen_free_…": {
+    // Only once a visitor allowed preferences, on a site with a published lock that lets readers open pages free each month (D990).
+    provider: "Kaizena Flow",
+    // Past the end of a month (`FREE_READS_DAYS`, not imported here: the cookie list stays out of the pages' load).
+    days: 32,
+    on: "both",
+    freeReads: true,
+    purpose: {
+      en: "Remembers which locked pages you opened free this month, so the site can count your free pages; it holds the month and short marks of the pages, nothing else.",
+      nb: "Husker hvilke låste sider du har åpnet gratis denne måneden, slik at nettstedet kan telle dine gratis sider; den inneholder måneden og korte merker for sidene, ikke noe annet.",
+      sv: "Kommer ihåg vilka låsta sidor du har öppnat gratis den här månaden, så att webbplatsen kan räkna dina gratis sidor; den innehåller månaden och korta märken för sidorna, inget annat.",
+      da: "Husker, hvilke låste sider du har åbnet gratis denne måned, så webstedet kan tælle dine gratis sider; den indeholder måneden og korte mærker for siderne, intet andet.",
+    },
+  },
   "kaizen_lang_hint": {
     // In local storage, not a cookie: only once a visitor who allowed preferences closes the bar suggesting the site in their browser's
     // language (D312, `LanguageHint`); without that choice the bar is closed for the page view only.
@@ -575,6 +595,34 @@ const DETAILS: Record<KnownCookieName, Omit<KnownCookie, "name" | "pattern" | "c
       da: "Lader en besøgende, der har skrevet adgangskoden til en butik, som ikke er åbnet endnu, se siderne uden at blive spurgt igen på hver side.",
     },
   },
+  "kaizen_gift_…": {
+    // Gift links (D992): set only when a visitor follows a link the site gave them to a locked page; closed to scripts.
+    provider: "Kaizena Flow",
+    // As long as the longest gift (`GIFT_COOKIE_DAYS`, not imported here: the cookie list stays out of the pages' load).
+    days: 366,
+    on: "both",
+    gifts: true,
+    purpose: {
+      en: "Keeps the gift links you followed to locked pages here, so those pages open for you while the gift lasts.",
+      nb: "Tar vare på gavelenkene du har fulgt til låste sider her, slik at de sidene er åpne for deg så lenge gaven varer.",
+      sv: "Sparar gåvolänkarna du har följt till låsta sidor här, så att de sidorna är öppna för dig så länge gåvan varar.",
+      da: "Gemmer de gavelinks, du har fulgt til låste sider her, så de sider er åbne for dig, så længe gaven varer.",
+    },
+  },
+  "kaizen_paid_…": {
+    // Back on the page after paying (D994): set only when Stripe brings a buyer back to the locked page they paid for; closed to scripts.
+    provider: "Kaizena Flow",
+    // `PAID_COOKIE_DAYS`, not imported here: the cookie list stays out of the pages' load.
+    days: 366,
+    on: "store",
+    paid: true,
+    purpose: {
+      en: "Keeps the orders you paid for locked pages in this browser, so those pages open for you without signing in.",
+      nb: "Tar vare på bestillingene du har betalt for låste sider i denne nettleseren, slik at de sidene er åpne for deg uten å logge inn.",
+      sv: "Sparar beställningarna du har betalat för låsta sidor i den här webbläsaren, så att de sidorna är öppna för dig utan att logga in.",
+      da: "Gemmer de ordrer, du har betalt for låste sider i denne browser, så de sider er åbne for dig uden at logge ind.",
+    },
+  },
   "__stripe_mid, __stripe_sid": {
     provider: "Stripe",
     days: 365,
@@ -694,6 +742,9 @@ export function declaredCookies(
     colorMode = false,
     modals = false,
     firstVisit = false,
+    freeReads = false,
+    gifts = false,
+    paid = false,
     referrals = false,
     affiliate = false,
     recommendations = false,
@@ -702,7 +753,7 @@ export function declaredCookies(
     languages = false,
     touch = false,
     privateStore = false,
-  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; firstVisit?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
+  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; firstVisit?: boolean; freeReads?: boolean; gifts?: boolean; paid?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
 ): KnownCookie[] {
   return KNOWN_COOKIES.filter(
     (cookie) =>
@@ -712,6 +763,9 @@ export function declaredCookies(
       (!cookie.colorMode || colorMode) &&
       (!cookie.modals || modals) &&
       (!cookie.firstVisit || firstVisit) &&
+      (!cookie.freeReads || freeReads) &&
+      (!cookie.gifts || gifts) &&
+      (!cookie.paid || paid) &&
       (!cookie.affiliate || affiliate) &&
       (!cookie.recommendations || recommendations) &&
       (!cookie.experiments || experiments) &&

@@ -71,3 +71,5 @@ export const AbAssign = lazyView(dynamic(() => import("../ab/ab-assign").then((m
  * address box keeps what was typed before (it is read from the box when sent), and without a script it posts nowhere in the address bar.
  */
 export const UnlockBox = lazyView(dynamic(() => import("../unlock-form").then((m) => m.UnlockForm)));
+/** Free pages a month (D990): keeps a page the reader opened free, under it; drawn only on such a page, once the browser is idle. */
+export const FreeReadKeeper = whenIdle(lazyView(dynamic(() => import("../free-read-keeper").then((m) => m.FreeReadKeeper))));

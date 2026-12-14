@@ -233,7 +233,8 @@ export async function buyPass(form: FormData, origin: string): Promise<string> {
   if (!pass) return cart;
   const chosen = await changeLine({ storeId: shop.store.id, market: shop.market }, pass.variantId, 1, "set");
   if (chosen.outcome !== "added") return cart;
-  return (await direct.startDirect(shop.store, shop.market, origin, direct.shownWith(form))) ?? cart;
+  // Paid, Stripe sends the reader back to the page, opened for their browser (D994).
+  return (await direct.startDirect(shop.store, shop.market, origin, direct.shownWith(form), parsed.data.page)) ?? cart;
 }
 
 /**
@@ -241,7 +242,7 @@ export async function buyPass(form: FormData, origin: string): Promise<string> {
  * they open, for its *Read the page*: each pass's page or article as published, at its address under the order's market. A page whose lock no
  * longer sells that pass is left out.
  */
-export async function orderPasses(storeId: string, orderId: string): Promise<{ variantIds: string[]; pages: { title: string; path: string }[] }> {
+export async function orderPasses(storeId: string, orderId: string): Promise<{ variantIds: string[]; pages: { id: string; title: string; path: string }[] }> {
   const lines = await typedRows(
     z.object({ variant_id: col.uuid, product_id: col.uuid }),
     sql`select distinct l.variant_id, p.id as product_id
@@ -253,8 +254,8 @@ export async function orderPasses(storeId: string, orderId: string): Promise<{ v
   if (lines.length === 0) return { variantIds: [], pages: [] };
   const passes = `{${[...new Set(lines.map((line) => line.product_id))].join(",")}}`;
   const rows = await typedRows(
-    z.object({ title: col.textOrNull, type: col.text, slug: col.text, blog_id: col.textOrNull }),
-    sql`select pg.published_title as title, pg.type, pg.slug, pg.published->>'blogId' as blog_id
+    z.object({ id: col.uuid, title: col.textOrNull, type: col.text, slug: col.text, blog_id: col.textOrNull }),
+    sql`select pg.id, pg.published_title as title, pg.type, pg.slug, pg.published->>'blogId' as blog_id
         from commerce.pages pg
         where pg.store_id = ${storeId}::uuid and pg.type in ('page', 'article') and pg.published_at is not null
           and pg.lock_keys @> '["pass"]'
@@ -267,7 +268,7 @@ export async function orderPasses(storeId: string, orderId: string): Promise<{ v
   const blogs = rows.some((row) => row.type === "article") ? await storeBlogs(storeId) : [];
   const pages = rows.map((row) => {
     const blog = row.type === "article" ? blogOfArticle(blogs, { blogId: row.blog_id ?? undefined }) : null;
-    return { title: row.title ?? row.slug, path: row.type === "article" ? (blog ? articlePath(blog, row.slug) : `/blog/${row.slug}`) : `/${row.slug}` };
+    return { id: row.id, title: row.title ?? row.slug, path: row.type === "article" ? (blog ? articlePath(blog, row.slug) : `/blog/${row.slug}`) : `/${row.slug}` };
   });
   return { variantIds: lines.map((line) => line.variant_id), pages };
 }

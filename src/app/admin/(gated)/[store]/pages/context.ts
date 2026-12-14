@@ -66,7 +66,7 @@ import { deleteStoreTextStyleAction, saveStoreTextStyleAction } from "./text-sty
 import { listTextStyles } from "@/server/text-styles";
 import { cancelScheduleAction, readScheduleAction, scheduleAction } from "./schedule-actions";
 import { adventChoicesAction, adventPricesAction } from "./advent-actions";
-import { pagePassAction } from "./pass-actions";
+import { pageLockAction } from "../../page-lock-actions";
 import { changePageLinkAction, listPageLinksAction } from "./share-actions";
 import { authorsNow, blogsNow } from "@/server/blogs";
 import { blogPath, blogTitle } from "@/lib/blogs";
@@ -176,8 +176,12 @@ export async function storePageContext(
         accountsOff: store.customerAccounts === "off",
         accountsHref: `/admin/${store.slug}/settings/checkout`,
         ...((type === "page" || type === "article") && !variantOf && !store.house && featureOn(store, "shop") && store.keptMarkets.length > 0 && {
-          pass: { markets: store.keptMarkets.map((m) => ({ code: m.code, name: m.name, currency: m.nativeCurrency })), action: bind(pagePassAction) },
+          pass: { markets: store.keptMarkets.map((m) => ({ code: m.code, name: m.name, currency: m.nativeCurrency })), action: typed(pageLockAction) },
         }),
+        // A whole company (D993) while the store sells to companies (its Business feature); never Kaizena Flow's own store, read as the platform.
+        ...(!store.house && featureOn(store, "business") && { companies: true as const }),
+        // Gift links (D992): a page or an article, never a version of one in an A/B test (the same action as the pass).
+        ...((type === "page" || type === "article") && !variantOf && { gifts: typed(pageLockAction) }),
       },
     }),
     // Who may change the store's settings locks a page's layout, and changes a locked one (D986).

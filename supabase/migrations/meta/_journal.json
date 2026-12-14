@@ -2087,6 +2087,27 @@
       "when": 1797259851627,
       "tag": "20261214145051_pass_product_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1797268469833,
+      "tag": "20261214171429_white_malice",
+      "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1797270554737,
+      "tag": "20261214174914_page_gifts",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1797270596527,
+      "tag": "20261214174956_page_gifts_rules",
+      "breakpoints": true
     }
   ]
 }

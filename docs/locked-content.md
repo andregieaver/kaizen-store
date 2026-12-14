@@ -1,7 +1,7 @@
 # Locked content (D974)
 
 Written 13 December 2026. The plan for paid and email-gated pages and articles: one feature, *locked content*, with three keys,
-built in phases. Phases 1 to 3 (an email, a plan, buying the page) are built; section 7 says how each differs from this plan.
+built in phases. Phases 1 to 7 (an email, a plan, buying the page, the results, free pages a month, gift links, a whole company) are built; section 7 says how each differs from this plan.
 
 The owner's choices, 13 December 2026:
 
@@ -81,7 +81,11 @@ its email box has its own words (button, note, the newsletter box's sentence, wh
 | 2 | Members: the gate takes plans (any, or the ones picked); *Become a member* → Buy now → back on the page, signed in by the order (`takeCheckoutSignIn()`); access while `accessOf()` says active or ending. Kaizena Flow: owners with a running plan | none expected |
 | 3 | This page: a hidden `pass` product made from the price typed in *Lock*, priced per market through `set_price`, access for good or a number of days, ended by a refund. Stores only: Kaizena Flow sells plans, not content | the product kind |
 | 4 | What each lock brings in, in the Pages and Articles lists and the page's *Who may read it* card; the AI manager locks a page (`lock_content` gated `public`) and reports the counts | none expected |
-| Later | Free articles a month (a counting cookie needs consent), gifting a locked page by link, access for a company (D108), courses | |
+| 5 | Free pages a month (D990): a gate's `free`, counted per reader in a preference cookie, only with consent; the count in `page_unlocks` | `free_reads` |
+| 6 | Gift links (D992): a link that opens one locked page to whoever follows it, until it ends or is stopped; kept in a necessary cookie | `page_gifts` |
+| 7 | A whole company (D993): a members or paid lock opened to everyone in a company (D108) whose main account holds the plan or bought the page | none |
+| 8 | Back on the page after paying (D994): Stripe returns a buyer from a lock to the page, which opens for the browser that paid (a necessary cookie) | none |
+| Later | Courses | |
 
 ## 5. Kaizena Flow's own site
 
@@ -98,7 +102,16 @@ signed out and with a customer's session: the locked words only in the second). 
 rules in the database) and `src/server/page-pass.int.test.ts` (made hidden and priced per country, who holds it: paid, within its days,
 not refunded in full; a guest's order opened by the code; the pages an order's passes open). Results and the AI manager (D988): `src/lib/lock-results.test.ts` (the line
 in both languages), `src/lib/site-tools.test.ts` (`lock` and `unlock` in `edit_page`) and `src/server/lock-results.int.test.ts` (the 30 days,
-refunds, a lock only in a draft; `edit_page` locking a store's page and making its pass once; `list_pages`).
+refunds, a lock only in a draft; `edit_page` locking a store's page and making its pass once; `list_pages`). Free pages a month (D990): `src/lib/free-reads.test.ts` (the cookie's value, the month,
+what a lock says to a reader), `src/server/free-reads.int.test.ts` (nothing without consent, each page kept and counted once, then refused;
+the site's fact; the results) and `e2e/free-pages.spec.ts` (the lock without consent; one page free, the next locked, the first open again). Gift links (D992): `src/lib/page-gifts.test.ts` (the token, the cookie's last five), `src/db/schedules.test.ts` (the table's rules),
+`src/server/page-gifts.int.test.ts` (made, followed, counted, stopped, a wrong token; Kaizena Flow's own) and `e2e/gift-links.spec.ts` (a
+link made in the builder opens the page signed out; stopped, the page says so). A whole company (D993): `src/lib/content-lock.test.ts` (the flag's edits and
+checks), `src/lib/site-tools.test.ts` (`edit_page`'s `company`), `src/server/content-lock.int.test.ts` (an employee opens a members page with
+the code; switched off, left or lapsed, nothing) and `src/server/page-pass.int.test.ts` (a page the main account bought). Back on the page
+after paying (D994): `src/lib/paid-reads.test.ts` (the cookie's orders, the last five), `src/server/payment-session.int.test.ts` (Stripe's
+return address), `src/server/page-pass.int.test.ts` (the route keeps a paid order and goes on to the page, which opens without signing in; a
+refund closes it; a wrong reference, a page gone, an order not paid yet) and `src/server/content-lock.int.test.ts` (a plan the order started).
 
 ## 7. Built
 
@@ -119,6 +132,20 @@ refunds, a lock only in a draft; `edit_page` locking a store's page and making i
   opened in 30 days", "Pay to read · 12 sold for 588 kr in 30 days") and in its *Who may read it* card; Kaizena Flow's own lists the same,
   with readers who opened. How it differs from the plan above: no `lock_content` tool: `edit_page` takes `lock` and `unlock` on the draft,
   as every edit, and `publish_page` keeps the owner's approval; `list_pages` gives each locked page's counts.
+- **Phase 5** (14 December 2026): see D990. *Let readers open a few locked pages free each month* in *Who may read it* (three, or Lisa's number);
+  a reader who allowed preference cookies reads that many locked pages a month whole, under a line saying how many are left, and then meets
+  the lock with a line saying the month's are read. How it differs from the plan above: the count is a preference cookie on the reader's
+  device, not a server's count, so a reader without consent meets the lock and the gate never asks for consent.
+- **Phase 6** (14 December 2026): see D992. *Give it by link* under a locked page's *Who may read it*: *Make a gift link* (a month, or a week,
+  three months or a year) shows the address once; whoever follows it reads the page whole under a line saying it is a gift, until it ends
+  or is stopped, and the list says how often each was followed. How it differs from the plan above: the link goes through `/api/unlock` and
+  a necessary cookie, not a signed address on the page itself, so the page stays prerendered.
+- **Phase 7** (14 December 2026): see D993. *Open it to the whole company when its main account has the plan* (or *has bought it*) under a
+  members or paid lock, offered while the store's Business feature is on; everyone in a company that is switched on reads when its main
+  account holds the key. How it differs from the plan above: no switch for Kaizena Flow's own pages, whose members key is a team's already.
+- **Phase 8** (14 December 2026): see D994. *Pay* and a members lock's *Buy now* bring the buyer back from Stripe to the page, which opens
+  for that browser while the order holds the key. How it differs from the plan above (phase 2's *signed in by the order*): the order is kept
+  in a necessary cookie with its payment's reference, and no account is signed in, since Stripe takes whatever email is typed.
 - **Budgets** (14 December 2026, D974 and D979):
   - The builder's budgets (14 December 2026, after its first push went red): the canvas's lock line and email box stand-in
     (`lock-canvas.tsx`), the box's settings (`unlock-fields.tsx`) and the *Who may read it* fields (`page-reader-fields.tsx`) load where they

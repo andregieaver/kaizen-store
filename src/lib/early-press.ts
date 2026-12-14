@@ -4,52 +4,77 @@
  * The page is drawn on the server and shown before React has taken its parts over (hydration), part by part as each part's code
  * arrives. A checkbox or radio pressed before React has its part changes in the page, but React never hears of it: with no part to
  * give the press to, React drops it and does not replay it (React 19.3, `dispatchEvent`), and when it takes the part over it keeps the
- * box as it finds it and starts its own record from there (`initInput`, `track`). So the screen shows the choice while the editor
- * holds the old one, and pressing the shown choice again changes nothing (main's run 49291812622: "Only some countries" shown
- * chosen, the countries' boxes never drawn).
+ * box as it finds it and starts its own record from there (`initInput`, `track`). So the screen shows the choice while the page's
+ * state holds the old one, and pressing the shown choice again changes nothing (main's run 49291812622: "Only some countries" shown
+ * chosen, the countries' boxes never drawn; on a store, a gift box ticked without its message fields).
  *
- * The page's first script therefore listens for such presses on the window, before React's own listeners on the document. A press
- * on a server-drawn box whose part React does not have yet is kept from React (the box still changes in the page, as the person
- * pressed it), and once React can take a press on that box (it has the box, and a probing `auxclick` gets past React's listener,
- * which stops events for a part still waiting), the box is put back to what React holds and pressed again for React to hear. A box
- * pressed twice before then (back where it was) is not pressed again. Boxes React never draws (HTML a part gives as it is,
- * `dangerouslySetInnerHTML`; boxes other code makes after the page loaded) are left alone, and a press still kept after a minute is
- * let go as it stands.
+ * Two parts, drawn by `EarlyPresses` (`src/components/early-presses.tsx`):
+ * - The first script (`earlyPressScript()`), a few hundred bytes in the document's `<head>`, listens for presses on the window,
+ *   before React's own listeners on the document. A press on a server-drawn box React does not have yet (a person's, the one a label
+ *   hands on, or one from code) is kept from React (the box still changes in the page, as pressed) and put on a list on `window`. The
+ *   replay's own press comes once React has the box, so it passes.
+ * - The replay (`replayEarlyPresses()` in `early-press-replay.ts`) works the list: once React can take a press on a box (it has the
+ *   box, and a probing `auxclick` gets past React's listener, which stops events for a part still waiting), the box is put back to
+ *   what React holds and pressed again for React to hear, from the list's record of what the press made it (React may have drawn the
+ *   part again since). Nothing is sent to a box React does not have yet (`reaches` says why). It is loaded only once a press is kept
+ *   (`replayOnFirstPress()`): most visits press nothing that early, and the pages' first scripts carry only what wakes it.
+ *
+ * A box pressed back to where it was is not pressed again. Boxes React never draws (HTML a part gives as it is,
+ * `dangerouslySetInnerHTML`; boxes other code makes after the page was read) are left alone, and a press still kept after a minute
+ * is let go as it stands.
  */
 
-/** How long a press is kept for its part to arrive, in milliseconds; after that it stays as it was pressed, unheard. */
-export const EARLY_PRESS_KEEP_MS = 60_000;
+/** The name on `window` of the first script's list of kept presses. */
+export const EARLY_PRESSES = "__kaizenEarlyPresses";
+
+/** A press the first script kept: the box, when (`Date.now()`), and what it made the box (`checked`). Short names: the first script writes them. */
+export type EarlyPress = { t: HTMLInputElement; a: number; c: boolean };
 
 /**
- * The script, about 2 KB: it runs in the page's `<head>`, before the body is read and before any of Next's scripts. The
- * names inside are short to keep every document small; what each does:
- * - `own(node, prefix)`: the value of the node's own key that starts with the prefix (React writes `__reactFiber$…` and
- *   `__reactProps$…` on each element it has).
- * - `raw(el)`: whether the nearest element React has drew its inside as given HTML (`dangerouslySetInnerHTML`).
- * - `poke(el)`: an `auxclick` sent to the box; true when it reached the box past React's listener, which stops it while the box's
- *   part waits, after trying to take that part over at once (as React does for a press it hears).
- * - `want(el)`: what React holds for the box: its `checked` when React controls it, else the state it was drawn with.
- * - `replay(el)`: put the box (a radio: its whole group) back to what React holds, then press it, unless the page already agrees (a
- *   radio no longer chosen is left to the one chosen after it). Setting `checked` goes through React's record of the box, so React
- *   starts again from what it holds and hears the press as a change.
+ * The first script, in every document of a store, so it is written short: `o(node, prefix)` is the value of the node's key that
+ * starts with the prefix (React writes `__reactFiber$…` and `__reactProps$…` on each element it has; `for…in` comes to an element's
+ * own keys before its prototype's); `s` is every input in the document as it was read (`DOMContentLoaded`), so a box other code makes
+ * later is not kept. A press is let by when React has the box, or when the
+ * nearest element React has gives its inside as HTML. Drawn twice, it listens once.
  */
 export function earlyPressScript(): string {
-  return `(function(){var held=[],timer=0,drawn=null,P="__reactProps$",F="__reactFiber$";
-function own(n,p){var k=Object.keys(n);for(var i=0;i<k.length;i++)if(k[i].lastIndexOf(p,0)===0)return n[k[i]]}
-function raw(n){for(n=n.parentNode;n&&n.nodeType===1;n=n.parentNode){var p=own(n,P);if(p)return!!p.dangerouslySetInnerHTML}return false}
-function poke(el){var on=0,h=function(){on=1};el.addEventListener("auxclick",h);el.dispatchEvent(new MouseEvent("auxclick",{bubbles:true,cancelable:true,button:1}));el.removeEventListener("auxclick",h);return on}
-function want(el){var p=own(el,P);return p&&p.checked!=null?!!p.checked:el.defaultChecked}
-function group(el){if(el.type!=="radio"||!el.name)return[el];var all=document.getElementsByName(el.name),g=[];for(var i=0;i<all.length;i++)if(all[i].type==="radio"&&all[i].form===el.form)g.push(all[i]);return g}
-function replay(el){if(el.type==="radio"?!el.checked||want(el):el.checked===want(el))return;var g=group(el),i;for(i=0;i<g.length;i++)g[i].checked=false;for(i=0;i<g.length;i++)if(want(g[i]))g[i].checked=true;el.click()}
-function tick(){timer=0;var now=Date.now(),rest=[];for(var i=0;i<held.length;i++){var h=held[i],el=h.el;
-if(!el.isConnected||raw(el)||now-h.at>${EARLY_PRESS_KEEP_MS})continue;
-if(now<h.next||!own(el,F)){rest.push(h);continue}
-if(poke(el)){replay(el);continue}
-h.wait=Math.min(h.wait*2,1e3);h.next=now+h.wait;rest.push(h)}
-held=rest;if(held.length)timer=setTimeout(tick,50)}
-document.addEventListener("DOMContentLoaded",function(){drawn=new WeakSet();var l=document.querySelectorAll("input");for(var i=0;i<l.length;i++)drawn.add(l[i])});
-addEventListener("click",function(e){var el=e.target;
-if(!e.isTrusted||!el||el.tagName!=="INPUT"||(el.type!=="checkbox"&&el.type!=="radio")||own(el,F)||raw(el)||(drawn&&!drawn.has(el)))return;
-e.stopImmediatePropagation();for(var i=0;i<held.length;i++)if(held[i].el===el)return;
-held.push({el:el,at:Date.now(),next:0,wait:50});poke(el);if(!timer)timer=setTimeout(tick,50)},true)})();`;
+  return `(function(d,q,s){if(window.${EARLY_PRESSES})return;q=window.${EARLY_PRESSES}=[];function o(n,p,k){for(k in n)if(!k.indexOf(p))return n[k]}d.addEventListener("DOMContentLoaded",function(){s=new WeakSet(d.querySelectorAll("input"))});addEventListener("click",function(e){var t=e.target,n=t,p;if(t.tagName!="INPUT"||t.type!="checkbox"&&t.type!="radio"||o(t,"__reactFiber$")||s&&!s.has(t))return;while((n=n.parentNode)&&n.nodeType==1)if(p=o(n,"__reactProps$")){if(p.dangerouslySetInnerHTML)return;break}e.stopImmediatePropagation();q.push({t:t,a:Date.now(),c:t.checked})},!0)})(document);`;
+}
+
+/** The replay's module, as `import()` gives it. */
+type Replay = { replayEarlyPresses: (kept: EarlyPress[]) => unknown };
+
+/** The first script's list, marked once a part has set the replay to wake at its first press. */
+type Kept = EarlyPress[] & { woken?: true };
+
+declare global {
+  interface Window {
+    /** The first script's list of kept presses (`earlyPressScript()`), where it ran. */
+    [EARLY_PRESSES]?: Kept;
+  }
+}
+
+/**
+ * Sets the replay to start once the first script has kept a press: at once when it already holds one, else at its first (its `push`
+ * is taken over until then). The replay is loaded only then. The first part that draws a box does this, once per document: it is
+ * never undone, as a box drawn in the browser is React's from the start and never kept. Does nothing where the first script did not
+ * run (a page drawn in the browser alone).
+ */
+export function replayOnFirstPress(load: () => Promise<Replay>): void {
+  const kept = window[EARLY_PRESSES];
+  if (!kept || kept.woken) return;
+  kept.woken = true;
+  const push = kept.push;
+  // A replay that cannot be loaded leaves every kept press as it was pressed, unheard, as one kept past its minute is.
+  const start = () => {
+    kept.push = push;
+    load().then(({ replayEarlyPresses }) => replayEarlyPresses(kept), () => {});
+  };
+  if (kept.length > 0) start();
+  else
+    kept.push = (...presses: EarlyPress[]) => {
+      const length = push.apply(kept, presses);
+      start();
+      return length;
+    };
 }

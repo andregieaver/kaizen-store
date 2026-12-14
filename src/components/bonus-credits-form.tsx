@@ -2,6 +2,7 @@
 
 import { useActionState, useId, useState } from "react";
 
+import { EarlyPresses } from "@/components/early-presses";
 import { CREDITS_IDLE, type CreditsState } from "@/lib/bonus-shopper";
 
 /**
@@ -43,6 +44,7 @@ export function BonusCreditsForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-2">
+      <EarlyPresses />
       <label htmlFor={`${id}-use`} className="flex min-h-11 items-center gap-2 text-sm">
         <input
           id={`${id}-use`}

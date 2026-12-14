@@ -31,7 +31,7 @@ import { FormSection } from "./form-section";
 import { GoogleReviewsSection } from "./google-reviews-section";
 import { InstagramSection } from "./instagram-section";
 import { PageBlockView } from "./page-block";
-import { PageModal } from "./lazy/blocks";
+import { FreeReadKeeper, PageModal } from "./lazy/blocks";
 import { DomainSearchSection } from "./domain-search-section";
 import { ExtensionsSection } from "./extensions-section";
 import { PlansSection } from "./plans-section";
@@ -194,10 +194,59 @@ function LockedRows({ lock, place, gate, locked }: { lock: RowGate; place: GridP
   );
 }
 
-/** Who holds a key is read where a page has a lock: its server code is loaded there, not with every page (bloat review step 0.6). */
+/**
+ * Who holds a key is read where a page has a lock: its server code is loaded there, not with every page (bloat review step 0.6). A reader
+ * given the page by a gift link (D992) reads it under a line that says so, and is told when the gift has ended. A lock with free pages a
+ * month (D990) opens to a reader without a key while they have some left, under a line that says so, and keeps the page with
+ * `FreeReadKeeper`; once the month's are read, a line over the gate says that.
+ */
 async function KeyHole({ lock, place, gate, locked }: { lock: RowGate; place: GridPlace; gate: ReactNode; locked: ReactNode }) {
   const { holdsKey } = await import("@/server/content-lock");
-  return (await holdsKey(place, lock)) ? locked : gate;
+  if (await holdsKey(place, lock)) return locked;
+  if (!place.pageId) return gate;
+  const { giftNow } = await import("@/server/page-gifts");
+  const gift = await giftNow(place.owner, place.pageId);
+  if (!gift && !lock.free) return gate;
+  const [{ freeReadNow }, { lockText }] = await Promise.all([import("@/server/free-reads"), import("@/lib/lock-text")]);
+  const [read, lang] = await Promise.all([gift === "open" ? null : freeReadNow(place, lock), placeLang(place)]);
+  const w = lockText(lang);
+  if (gift === "open") {
+    return (
+      <>
+        <LockNote text={w.gift} of="gift" />
+        {locked}
+      </>
+    );
+  }
+  if (!read?.open) {
+    return (
+      <>
+        {gift === "ended" ? <LockNote text={w.giftEnded} of="gift" /> : read && read.used > 0 && <LockNote text={w.freeSpent} of="free" />}
+        {gate}
+      </>
+    );
+  }
+  const text = !read.counts ? w.freeAgain : read.left > 0 ? w.freeLeft.replace("{left}", String(read.left)) : w.freeLast;
+  return (
+    <>
+      <LockNote text={text} of="free" />
+      {locked}
+      {read.counts && <FreeReadKeeper store={place.owner} page={place.pageId} />}
+    </>
+  );
+}
+
+/** The line over a page opened free or by a gift, or over the lock once the month's free pages are read or the gift ended (D990, D992), in the page's own colours. */
+function LockNote({ text, of }: { text: string; of: "free" | "gift" }) {
+  return (
+    <p
+      className="mx-auto w-full max-w-2xl px-5 py-3 text-center text-sm opacity-75"
+      data-free-read={of === "free" ? "" : undefined}
+      data-gift={of === "gift" ? "" : undefined}
+    >
+      {text}
+    </p>
+  );
 }
 
 /**
@@ -456,7 +505,7 @@ function RowMarkup({
               ) : block.type === "spots" ? (
                 <SpotsPart block={block} place={place} />
               ) : block.type === "plans" ? (
-                <PlansSection block={block} place={place} />
+                <PlansSection block={block} place={place} back={row.gate ? place.pageId : null} />
               ) : block.type === "extensions" ? (
                 <ExtensionsSection block={block} place={place} />
               ) : block.type === "table" ? (

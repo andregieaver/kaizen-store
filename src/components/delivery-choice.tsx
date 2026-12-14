@@ -7,6 +7,7 @@ import {
   lookUpDeliveryAction,
   type DeliveryLookup,
 } from "@/app/s/[store]/[market]/(shop)/checkout/actions";
+import { EarlyPresses } from "@/components/early-presses";
 import { withoutVat } from "@/lib/b2b";
 import type { DeliveryKind } from "@/lib/delivery-options";
 import type { ShownDeliveryOption, ShownDeliveryOptions } from "@/lib/delivery-words";
@@ -109,6 +110,7 @@ export function DeliveryChoice({
     : null;
   return (
     <section aria-labelledby="delivery-choice-heading" data-kz-private="" className="flex flex-col gap-3 rounded-lg border border-border p-4">
+      <EarlyPresses />
       <h2 id="delivery-choice-heading" className="text-lg font-medium">
         {labels.heading}
       </h2>

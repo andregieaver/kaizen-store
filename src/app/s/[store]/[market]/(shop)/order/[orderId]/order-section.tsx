@@ -24,6 +24,7 @@ import type { Market } from "@/lib/markets";
 import type { StoreQuery } from "@/lib/store-parts";
 import { lockText } from "@/lib/lock-text";
 import { formatMoney } from "@/lib/money";
+import { paidPath } from "@/lib/paid-reads";
 import { marketPath, marketHome } from "@/lib/paths";
 import { fileSize } from "@/lib/file-size";
 import { getCheckoutAccount, type CheckoutAccount } from "@/server/customers";
@@ -444,10 +445,11 @@ function filesBlock({ store, market, order, m, digital, paid, downloads }: Order
 }
 
 /**
- * The pages the order's passes open (D981), once it is paid: each a link to read it. A reader who paid as a guest signs in on the page with the
- * order's email (the sign-in makes the order theirs, `claimOrders()`).
+ * The pages the order's passes open (D981), once it is paid: each a link to read it, through `/api/unlock` (D994), which opens it for this
+ * browser, as the order page's own key proves it paid. On another device the reader signs in on the page with the order's email (the sign-in
+ * makes the order theirs, `claimOrders()`). A plain link: a route is never fetched ahead.
  */
-function passesBlock({ store, market, order, paid, passes }: OrderView) {
+function passesBlock({ market, order, paid, passes, sessionId }: OrderView) {
   if (!paid || passes.length === 0) return null;
   const w = lockText(market.lang);
   return (
@@ -458,9 +460,9 @@ function passesBlock({ store, market, order, paid, passes }: OrderView) {
       <ul className="flex flex-col gap-2">
         {passes.map((page) => (
           <li key={page.path}>
-            <Link href={marketPath(store.slug, market.slug, page.path)} className="underline underline-offset-2">
+            <a href={`${paidPath(order.id, page.id)}&session_id=${encodeURIComponent(sessionId)}`} className="underline underline-offset-2">
               {page.title}
-            </Link>
+            </a>
           </li>
         ))}
       </ul>

@@ -1,6 +1,6 @@
 {
-  "id": "471a395d-4e11-4614-9460-25b33c05b519",
-  "prevId": "0595bdd5-55ab-40d3-bdf9-14df5394f696",
+  "id": "d32fa5fc-968c-4f21-be0f-c80aa62d5f59",
+  "prevId": "964dd3c3-a484-4132-a193-bf75224f49c5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -62101,6 +62101,256 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
+    "commerce.page_gifts": {
+      "name": "page_gifts",
+      "schema": "commerce",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opens": {
+          "name": "opens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_by": {
+          "name": "revoked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "page_gifts_token_idx": {
+          "name": "page_gifts_token_idx",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "page_gifts_page_idx": {
+          "name": "page_gifts_page_idx",
+          "columns": [
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "page_gifts_store_idx": {
+          "name": "page_gifts_store_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "page_gifts_created_by_idx": {
+          "name": "page_gifts_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "page_gifts_revoked_by_idx": {
+          "name": "page_gifts_revoked_by_idx",
+          "columns": [
+            {
+              "expression": "revoked_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "page_gifts_store_id_stores_id_fk": {
+          "name": "page_gifts_store_id_stores_id_fk",
+          "tableFrom": "page_gifts",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "page_gifts_page_id_pages_id_fk": {
+          "name": "page_gifts_page_id_pages_id_fk",
+          "tableFrom": "page_gifts",
+          "columnsFrom": [
+            "page_id"
+          ],
+          "tableTo": "pages",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "page_gifts_created_by_accounts_id_fk": {
+          "name": "page_gifts_created_by_accounts_id_fk",
+          "tableFrom": "page_gifts",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "page_gifts_revoked_by_accounts_id_fk": {
+          "name": "page_gifts_revoked_by_accounts_id_fk",
+          "tableFrom": "page_gifts",
+          "columnsFrom": [
+            "revoked_by"
+          ],
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "page_gifts_store_page_fk": {
+          "name": "page_gifts_store_page_fk",
+          "tableFrom": "page_gifts",
+          "columnsFrom": [
+            "store_id",
+            "page_id"
+          ],
+          "tableTo": "pages",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "page_gifts_token": {
+          "name": "page_gifts_token",
+          "value": "\"commerce\".\"page_gifts\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "page_gifts_expiry": {
+          "name": "page_gifts_expiry",
+          "value": "\"commerce\".\"page_gifts\".\"expires_at\" > \"commerce\".\"page_gifts\".\"created_at\" and \"commerce\".\"page_gifts\".\"expires_at\" <= \"commerce\".\"page_gifts\".\"created_at\" + interval '366 days'"
+        },
+        "page_gifts_opens": {
+          "name": "page_gifts_opens",
+          "value": "\"commerce\".\"page_gifts\".\"opens\" >= 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "commerce.page_heat_days": {
       "name": "page_heat_days",
       "schema": "commerce",
@@ -63642,6 +63892,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "free_reads": {
+          "name": "free_reads",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {
@@ -63712,6 +63969,10 @@
         "page_unlocks_unlocks": {
           "name": "page_unlocks_unlocks",
           "value": "\"commerce\".\"page_unlocks\".\"unlocks\" >= 0"
+        },
+        "page_unlocks_free_reads": {
+          "name": "page_unlocks_free_reads",
+          "value": "\"commerce\".\"page_unlocks\".\"free_reads\" >= 0"
         }
       },
       "isRLSEnabled": true

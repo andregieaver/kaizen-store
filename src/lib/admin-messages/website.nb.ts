@@ -58,6 +58,7 @@ export const websiteNb: WebsiteMessages = {
       opened: "{n} åpnet de siste 30 dagene",
       sold: "{n} solgt de siste 30 dagene",
       soldFor: "{n} solgt for {amount} de siste 30 dagene",
+      free: "{n} lest gratis",
     },
     changed: "Endret {date}",
     edit: "Rediger",

@@ -10072,11 +10072,49 @@ export const pageUnlocks = commerce.table(
     storeId: uuid("store_id").references(() => stores.id, { onDelete: "cascade" }),
     day: date("day", { mode: "string" }).notNull(),
     unlocks: integer("unlocks").notNull().default(0),
+    /** Pages opened free (D990): a reader's first opening of the page in a month, through the lock's free pages. */
+    freeReads: integer("free_reads").notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.pageId, t.day] }),
     index("page_unlocks_store_idx").on(t.storeId, t.day),
     check("page_unlocks_unlocks", sql`${t.unlocks} >= 0`),
+    check("page_unlocks_free_reads", sql`${t.freeReads} >= 0`),
+  ],
+).enableRLS();
+
+/**
+ * Gift links (D992, `docs/locked-content.md`): a link that opens one locked page or article for whoever has it, without its key, until it
+ * ends (at most a year) or is stopped. Kaizena Flow's own pages (`store_id` null) too. The token is kept only as its SHA-256; `opens` counts
+ * the times the link was followed while good, nothing about who. Written only by `src/server/page-gifts.ts`. Never copied with a store.
+ */
+export const pageGifts = commerce.table(
+  "page_gifts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    storeId: uuid("store_id").references(() => stores.id, { onDelete: "cascade" }),
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    opens: integer("opens").notNull().default(0),
+    createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedBy: uuid("revoked_by").references(() => accounts.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    // A store's gift is to one of its own pages: the pair is checked where the store is named (Kaizena Flow's own rows by the writer).
+    foreignKey({ name: "page_gifts_store_page_fk", columns: [t.storeId, t.pageId], foreignColumns: [pages.storeId, pages.id] }).onDelete("cascade"),
+    uniqueIndex("page_gifts_token_idx").on(t.tokenHash),
+    index("page_gifts_page_idx").on(t.pageId, t.createdAt),
+    index("page_gifts_store_idx").on(t.storeId, t.pageId),
+    index("page_gifts_created_by_idx").on(t.createdBy),
+    index("page_gifts_revoked_by_idx").on(t.revokedBy),
+    check("page_gifts_token", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check("page_gifts_expiry", sql`${t.expiresAt} > ${t.createdAt} and ${t.expiresAt} <= ${t.createdAt} + interval '366 days'`),
+    check("page_gifts_opens", sql`${t.opens} >= 0`),
   ],
 ).enableRLS();
 
