@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useEffect, useState } from "react";
 
+import type { AdminLang } from "@/lib/admin-lang";
 import { opensShortcutSheet } from "@/lib/shortcut-key";
 import type { ShortcutAction, ShortcutGroup } from "@/lib/shortcut-sheet";
 import { typingIn } from "@/lib/typing-in";
@@ -21,9 +22,9 @@ const ShortcutDialog = lazy(() => import("./shortcut-dialog").then((m) => ({ def
 
 /**
  * The admin's keyboard shortcuts, shown on `?` from any page of the admin (PSI UX-07). Every screen carries only this listener: the list
- * (`shortcut-dialog.tsx`) is fetched the first time it is asked for (D977), and typing a question mark in a field types it.
+ * (`shortcut-dialog.tsx`) is fetched the first time it is asked for (D977), its words with it, and typing a question mark in a field types it.
  */
-export function ShortcutSheet({ words }: { words: ShortcutWords }) {
+export function ShortcutSheet({ lang }: { lang: AdminLang }) {
   const [asked, setAsked] = useState(0);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -36,7 +37,7 @@ export function ShortcutSheet({ words }: { words: ShortcutWords }) {
   }, []);
   return asked > 0 ? (
     <Suspense fallback={null}>
-      <ShortcutDialog words={words} asked={asked} />
+      <ShortcutDialog lang={lang} asked={asked} />
     </Suspense>
   ) : null;
 }

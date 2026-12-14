@@ -1878,6 +1878,19 @@ export const builderNb: BuilderMessages = {
     unmeasured: { one: "{n} fil kunne ikke måles", many: "{n} filer kunne ikke måles" },
     measuring: "Måler …",
   },
+  /** The builder's clipboard and its keys (D980): a part copied, cut, pasted, duplicated or deleted on the canvas or from its menu. */
+  clip: {
+    copy: "Kopier {what}",
+    paste: "Lim inn etter",
+    copied: "Kopiert. Velg en del og trykk Ctrl eller ⌘ + V for å lime inn etter den",
+    cut: "Klippet ut. Velg en del og trykk Ctrl eller ⌘ + V for å sette den der",
+    pasted: "Limt inn",
+    nothing: "Ingenting er kopiert ennå: trykk Ctrl eller ⌘ + C på en del",
+    duplicated: "Duplisert",
+    noDuplicate: "Denne delen kan ikke dupliseres her",
+    deleted: "Slettet. Ctrl eller ⌘ + Z henter den tilbake",
+    refused: { rows: "Siden har alle radene den kan ha", columns: "Denne linjen har sine seks kolonner", panel: "Dette panelet kan ikke ha flere deler" },
+  },
   /** Lag (D978): siden som et tre i sidepanelet. */
   layers: {
     intro: "Alle delene av siden. Velg en for å finne den, dra den for å flytte den, dobbeltklikk navnet for å gi den nytt navn.",

@@ -39,6 +39,20 @@ import { isThemeStorePart, THEME_STORE_PART_COPY, type ThemeStorePart } from "./
 
 export type NewId = () => string;
 
+/**
+ * Ids made in the same order from one seed (a uuid, made once per request on the server): a new page's first rows are made when the
+ * editor is drawn on the server and again in the browser, and with these both get the same ids, so the canvas's parts carry the ids
+ * the builder's rows have (its keys, Layers and Alt's distances find a part by its id). Each is a uuid: the seed's first 24 characters
+ * and its last 12 hex digits counted on. Null for a seed that is not a uuid.
+ */
+export function seededIds(seed: string): NewId | null {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seed)) return null;
+  const head = seed.slice(0, 24).toLowerCase();
+  const tail = Number.parseInt(seed.slice(24), 16);
+  let n = 0;
+  return () => head + ((tail + ++n) % 2 ** 48).toString(16).padStart(12, "0");
+}
+
 /** Where a block is: its row, its column in that row, and its place in the column. */
 export type BlockPlace = { rowId: string; columnId: string; index: number };
 

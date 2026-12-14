@@ -9,7 +9,7 @@ import { closeDb, db } from "@/db/client";
 import { areaTexts } from "@/lib/admin-area";
 import type { AdminLang } from "@/lib/admin-lang";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
-import { SHELL_WORDS } from "@/lib/admin-words/shell";
+import { SHELL_HANDED_WORDS, SHELL_WORDS } from "@/lib/admin-words/shell";
 import { presetPeriod, rangeLabel, todayIn } from "@/lib/analytics-period";
 
 import { addMember, auditRows, fakeAuthState, fakeSupabase, linkAuthUser, makeAccount } from "./trust-fixtures";
@@ -225,7 +225,7 @@ describe("the page", () => {
     // (`(gated)/layout.tsx`); outside it the shell would be fetched in English and the screen would wait for it.
     const inLayout = (lang: AdminLang) =>
       renderToString(
-        createElement(AdminTextProvider, { lang, texts: areaTexts(lang, { common: COMMON_WORDS, shell: SHELL_WORDS }) } as Parameters<typeof AdminTextProvider>[0], loading.default()),
+        createElement(AdminTextProvider, { lang, texts: areaTexts(lang, { common: COMMON_WORDS, shell: SHELL_HANDED_WORDS }) } as Parameters<typeof AdminTextProvider>[0], loading.default()),
       );
     const out = inLayout("en");
     expect(out).toContain("animate-pulse");

@@ -98,7 +98,7 @@ export function AdminFrame({
   // `?` lists the admin's keyboard shortcuts on every page (PSI UX-07).
   const sheet = (
     <>
-      <ShortcutSheet words={SHELL_WORDS[lang].shortcuts} />
+      <ShortcutSheet lang={lang} />
       <AdminTooltips />
     </>
   );

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 
 import { PageEditor } from "@/components/admin/page-editor";
@@ -101,7 +102,8 @@ export async function NewPageView({ type, searchParams }: { type: PageType; sear
   const gridTerms = await bothTerms(null);
   const { lang, w } = await platformSiteWords();
   const dual = context.dualPages ? await platformDual({ kind: type as DualKind, id: null }, query, lang, admin.name ?? "") : null;
-  const props = { page: null, savedParts: saved, terms, gridTerms, context };
+  // The seed of a new page's first ids: the editor drawn here and in the browser gives its parts the same ids (seededIds()).
+  const props = { page: null, startSeed: randomUUID(), savedParts: saved, terms, gridTerms, context };
   const bw = BUILDER_WORDS[lang];
   return (
     <AdminTextScope texts={areaTexts(lang, PLATFORM_SITE_AREA_WORDS)}>

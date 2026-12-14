@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { lazy, Suspense, type ComponentProps, type ReactNode } from "react";
 
-import { lazyView } from "@/components/lazy/lazy-view";
+import { drawnInBrowser, lazyView } from "@/components/lazy/lazy-view";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 
 /**
@@ -39,11 +39,16 @@ function wordsOf(node: { text?: string; content?: unknown[] }): string {
 }
 export const EntityFieldsCard = lazyView(dynamic(() => import("../entity-fields-card").then((m) => m.EntityFieldsCard)));
 
-/** A plain field of the settings panel that takes inline markup: drawn in the browser, its place held by a box of its own size. */
-export const MarkupInput = dynamic(() => import("../markup-input").then((m) => m.MarkupInput), {
-  ssr: false,
-  loading: () => <div className="min-h-10 rounded-md border border-line bg-card" aria-busy />,
-});
+/**
+ * A plain field of the settings panel that takes inline markup: drawn in the browser, its place held by a box of its own size. Through
+ * `loadMarkupInput`, which `warmEditors()` calls too, not `dynamic()` (14 December 2026): Turbopack gives an `import()` inside `dynamic()`
+ * chunks of its own, so the warm-up fetched a copy of the field's own chunk (10.7 KB) that a press did not use (`lazy/builder-dialogs.tsx`).
+ */
+const loadMarkupInput = () => import("../markup-input");
+export const MarkupInput = drawnInBrowser(
+  () => loadMarkupInput().then((m) => m.MarkupInput),
+  () => <div className="min-h-10 rounded-md border border-line bg-card" aria-busy />,
+);
 /**
  * The canvas's inline editors, opened by a press. Until their chunk is there the block keeps what it shows (`fallback`, the block's own view):
  * a fallback of nothing took the heading out of the page for a moment, the block shrank, and the second press of a double press (the block's
@@ -71,11 +76,18 @@ export function InlineRichEditor({ fallback, ...props }: ComponentProps<typeof I
 }
 
 let warmed: Promise<unknown> | null = null;
-/** Fetches the four editors' chunks ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
+/**
+ * Fetches the four editors' chunks ahead of a press (once); a failed fetch is forgotten so the press itself asks again.
+ *
+ * The markup field and the inline editors through the loaders their presses use. The rich text editor stays a `dynamic()`, as the server
+ * draws it (a product's, a term's and a custom field's, and a builder opened on a part), so this `import()` fetches a copy of its own chunk
+ * (12.3 KB, 14 December 2026) that its press does not use: it stays for the two Tiptap chunks it shares with the press (408 KB), which
+ * would otherwise come only on the press.
+ */
 export function warmEditors(): void {
   warmed ??= Promise.all([
     import("../rich-text-editor"),
-    import("../markup-input"),
+    loadMarkupInput(),
     loadInlineMarkup(),
     loadInlineRich(),
   ]).catch(() => {

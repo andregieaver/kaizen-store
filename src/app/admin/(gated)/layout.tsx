@@ -15,7 +15,7 @@ import { log } from "@/server/log";
 import { renderCount, renderFields } from "@/server/render-count";
 import { areaTexts } from "@/lib/admin-area";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
-import { SHELL_WORDS } from "@/lib/admin-words/shell";
+import { SHELL_HANDED_WORDS, SHELL_WORDS } from "@/lib/admin-words/shell";
 import { OFFLINE_MARK_ATTR } from "@/lib/admin-offline";
 
 /**
@@ -50,7 +50,7 @@ async function Gate({ children }: { children: React.ReactNode }) {
   // The account's language for the admin (D312 A0): its client parts read their areas' words from the provider.
   const lang = adminLangOf(account.adminLocale);
   return (
-    <AdminTextProvider lang={lang} texts={areaTexts(lang, { common: COMMON_WORDS, shell: SHELL_WORDS })}>
+    <AdminTextProvider lang={lang} texts={areaTexts(lang, { common: COMMON_WORDS, shell: SHELL_HANDED_WORDS })}>
       <div className="flex min-h-screen flex-col">
         <SessionKeeper />
         <AdminColorSync saved={account.colorMode ?? "system"} />

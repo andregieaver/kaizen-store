@@ -984,6 +984,8 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D979 | **Members-only pages: the lock's plan key, for a store's plans and Kaizena Flow's own** | 2026-12-14 | [text](decisions/D979.md) |
 | D980 | **Copy and paste in the builder: parts copied, cut and pasted with the keys and the part menu, across pages and stores** | 2026-12-14 | [text](decisions/D980.md) |
 | D981 | **Pay per page: a locked page opened by buying it, through a hidden pass product** | 2026-12-14 | [text](decisions/D981.md) |
+| D982 | **Edit together: several chosen parts of one kind edited as one in the builder** | 2026-12-14 | [text](decisions/D982.md) |
+| D983 | **Snapping and smart guides: a part dragged by its handle on the canvas snaps to the parts around it** | 2026-12-14 | [text](decisions/D983.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

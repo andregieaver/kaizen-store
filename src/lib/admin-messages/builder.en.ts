@@ -1884,6 +1884,19 @@ export const builderEn = {
     unmeasured: { one: "{n} file could not be measured", many: "{n} files could not be measured" },
     measuring: "Measuring…",
   },
+  /** The builder's clipboard and its keys (D980): a part copied, cut, pasted, duplicated or deleted on the canvas or from its menu. */
+  clip: {
+    copy: "Copy {what}",
+    paste: "Paste after it",
+    copied: "Copied. Choose a part and press Ctrl or ⌘ + V to paste after it",
+    cut: "Cut. Choose a part and press Ctrl or ⌘ + V to put it there",
+    pasted: "Pasted",
+    nothing: "Nothing copied yet: press Ctrl or ⌘ + C on a part",
+    duplicated: "Duplicated",
+    noDuplicate: "This part cannot be duplicated here",
+    deleted: "Deleted. Ctrl or ⌘ + Z brings it back",
+    refused: { rows: "The page has all the rows it can hold", columns: "This line has its six columns", panel: "This panel holds no more parts" },
+  },
   /** Layers (D978): the page as a tree in the sidebar, to find, move, name and hide its parts. */
   layers: {
     intro: "Every part of the page. Choose one to find it, drag it to move it, double-click its name to rename it.",
