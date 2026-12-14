@@ -69,7 +69,8 @@ import { adventChoicesAction, adventPricesAction } from "./advent-actions";
 import { listPageLinksAction, makePageLinkAction, revokePageLinkAction } from "./share-actions";
 import { authorsNow, blogsNow } from "@/server/blogs";
 import { blogPath, blogTitle } from "@/lib/blogs";
-import { storeCssVersionAction, storeCssVersionsAction, storePagePresenceAction, storePageVersionAction, storePageVersionsAction } from "./version-actions";
+import { pagePresenceAction } from "@/app/admin/(gated)/page-presence-actions";
+import { storeCssVersionAction, storeCssVersionsAction, storePageVersionAction, storePageVersionsAction } from "./version-actions";
 import { planMotionAction } from "./motion-action";
 import { claimChoicesAction } from "./claim-actions";
 import { HOUSE_STORE_SLUG } from "@/lib/house-store";
@@ -265,7 +266,7 @@ export async function storePageContext(
       remove: typed(deleteStorePageAction),
       duplicate: typed(duplicateStorePageAction),
       versions: { list: typed(storePageVersionsAction), read: typed(storePageVersionAction) },
-      presence: typed(storePagePresenceAction),
+      presence: typed(pagePresenceAction),
       motion: typed(planMotionAction),
       createTerm: typed(createStorePageTermAction),
       createPart: bind(createStorePartAction),

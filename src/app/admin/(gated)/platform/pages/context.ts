@@ -52,7 +52,8 @@ import {
 } from "./actions";
 import { CREATE_KINDS } from "@/lib/dual-page";
 import { duplicatePageAction } from "./duplicate-action";
-import { platformCssVersionAction, platformCssVersionsAction, platformPagePresenceAction, platformPageVersionAction, platformPageVersionsAction } from "./version-actions";
+import { pagePresenceAction } from "@/app/admin/(gated)/page-presence-actions";
+import { platformCssVersionAction, platformCssVersionsAction, platformPageVersionAction, platformPageVersionsAction } from "./version-actions";
 import { planChoices } from "@/lib/plan-offer";
 import { extensionChoices } from "@/lib/extension-offer";
 import { getPublicExtensions } from "@/server/public-extensions";
@@ -149,7 +150,7 @@ export async function platformPageContext(type: PageType = "page", author = ""):
       remove: deletePageAction.bind(null, type),
       duplicate: duplicatePageAction.bind(null, type),
       versions: { list: platformPageVersionsAction.bind(null, type), read: platformPageVersionAction.bind(null, type) },
-      presence: platformPagePresenceAction.bind(null, type),
+      presence: pagePresenceAction.bind(null, null, type),
       motion: planMotionAction.bind(null, type),
       createTerm: createPageTermAction.bind(null, type),
       createPart: createSavedPartAction,
