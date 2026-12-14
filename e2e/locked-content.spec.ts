@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type postgres from "postgres";
 
 import { storePageRows, testDb } from "./db";
@@ -92,11 +92,22 @@ test("a customer with a proven email reads the locked rows in the gate's place",
   expect(page).toContain(LOCKED);
 });
 
+/**
+ * The page as the reader has it once React has put its streamed parts in place. Until then the gate is in the page twice: the shell's,
+ * shown, and the streamed copy in a hidden `S:` segment, which React reveals after a short throttle. A look or a typed email before that
+ * meets two gates, or is lost when the shell's is replaced (main went red on it, ci-red #138).
+ */
+async function settled(page: Page) {
+  await page.waitForLoadState("load");
+  await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0);
+}
+
 test("a reader opens the lock with their email and the code", async ({ page }) => {
   // The store sells in Norway: the box speaks Norwegian.
   const email = `${slug}-reader@example.com`;
   await page.goto(address);
-  await expect(page.getByText(GATE)).toBeVisible();
+  await settled(page);
+  await expect(page.getByRole("heading", { name: GATE })).toBeVisible();
   await expect(page.getByText(LOCKED)).toHaveCount(0);
   await page.getByLabel("E-posten din").fill(email);
   await page.getByRole("button", { name: "Les videre" }).click();
