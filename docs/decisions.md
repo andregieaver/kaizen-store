@@ -987,6 +987,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D982 | **Edit together: several chosen parts of one kind edited as one in the builder** | 2026-12-14 | [text](decisions/D982.md) |
 | D983 | **Snapping and smart guides: a part dragged by its handle on the canvas snaps to the parts around it** | 2026-12-14 | [text](decisions/D983.md) |
 | D984 | **A spacing scale: six named steps, XS to XXL, for the space inside a part, above and below it, and between columns** | 2026-12-14 | [text](decisions/D984.md) |
+| D985 | **A scroll scrubber: a slider in the Motion tab that shows a scroll effect at any moment of its part's pass** | 2026-12-14 | [text](decisions/D985.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
