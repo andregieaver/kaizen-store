@@ -67,7 +67,7 @@ import { listTextStyles } from "@/server/text-styles";
 import { cancelScheduleAction, readScheduleAction, scheduleAction } from "./schedule-actions";
 import { adventChoicesAction, adventPricesAction } from "./advent-actions";
 import { pagePassAction } from "./pass-actions";
-import { listPageLinksAction, makePageLinkAction, revokePageLinkAction } from "./share-actions";
+import { changePageLinkAction, listPageLinksAction } from "./share-actions";
 import { authorsNow, blogsNow } from "@/server/blogs";
 import { blogPath, blogTitle } from "@/lib/blogs";
 import { pagePresenceAction } from "@/app/admin/(gated)/page-presence-actions";
@@ -148,7 +148,7 @@ export async function storePageContext(
     // Links that open a page's or article's draft without signing in (D340).
     share:
       (type === "page" || type === "article") && !variantOf
-        ? { list: typed(listPageLinksAction), make: typed(makePageLinkAction), revoke: typed(revokePageLinkAction) }
+        ? { list: typed(listPageLinksAction), make: typed(changePageLinkAction), revoke: typed(changePageLinkAction) }
         : null,
     adminBase: storePagesBase(store, type),
     // A second document beside this one (D412): the store's kinds (product layouts while the shop is on), never for an A/B test's version.
