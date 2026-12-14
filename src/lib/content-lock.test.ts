@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blocksOf, GATE_AFTER_ROWS, gateOf, lockedRowIds, lockOf, lockProblem, lockTypeProblem, membersOnly, openContent, openRows, splitAtGate, unlockBlocks } from "./content-lock";
+import { blocksOf, GATE_AFTER_ROWS, gateOf, lockedRowIds, lockOf, lockProblem, lockKind, lockTypeProblem, openContent, openRows, splitAtGate, unlockBlocks } from "./content-lock";
 import { gateHeading, gatePlace, gateRow, withLock, withoutLock } from "./content-lock-edits";
 import { listFacts } from "./page-list-facts";
 import { pageKnowledgeText } from "./knowledge";
@@ -143,9 +143,9 @@ describe("a members lock (D979)", () => {
   const memberRows: PageRow[] = [teaser, second, membersGate, locked];
 
   it("is opened by a plan alone: an email key beside it opens it to anyone who gives one", () => {
-    expect(membersOnly({ keys: ["members"] })).toBe(true);
-    expect(membersOnly({ keys: ["email", "members"] })).toBe(false);
-    expect(membersOnly({ keys: ["email"] })).toBe(false);
+    expect(lockKind({ keys: ["members"] })).toBe("members");
+    expect(lockKind({ keys: ["email", "members"] })).toBe("email");
+    expect(lockKind({ keys: ["email"] })).toBe("email");
     expect(gateOf({ rows: memberRows })).toEqual({ keys: ["members"] });
     expect(gateOf({ rows: [teaser] })).toBeNull();
   });
@@ -196,6 +196,56 @@ describe("a members lock (D979)", () => {
     const plans: PageBlock = { id: "p", type: "plans", buttonLabel: "", buttonHref: "", planIds: [planA, planA] } as PageBlock;
     const parsed = pageInput.parse(page({ rows: [row("pr", [plans])] }));
     expect(parsed.rows[0].columns[0].blocks[0]).toMatchObject({ planIds: [planA] });
+  });
+});
+
+describe("a paid lock (D981)", () => {
+  const passA = "7a1f3c2e-4b5d-4e6f-8a9b-0c1d2e3f4a5b";
+  const passB = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+  const paidGate = gateRow(id, "nb-NO", ["pass"], undefined, passA);
+  const paidRows: PageRow[] = [teaser, second, paidGate, locked];
+
+  it("asks for the page bought: its gate names the pass it sells", () => {
+    expect(lockKind({ keys: ["pass"] })).toBe("pass");
+    expect(lockKind({ keys: ["email", "pass"] })).toBe("email");
+    expect(lockKind({ keys: ["members", "pass"] })).toBe("members");
+    expect(gateOf({ rows: paidRows })).toEqual({ keys: ["pass"], pass: passA });
+  });
+
+  it("starts as a heading to read the rest and a box that signs buyers in, without a newsletter", () => {
+    const blocks = paidGate.columns[0].blocks;
+    expect(blocks.map((b) => b.type)).toEqual(["heading", "unlock"]);
+    expect(blocks[0]).toMatchObject({ text: "Les resten" });
+    expect(blocks[1]).toMatchObject({ type: "unlock", news: false });
+    expect(gateHeading("en-GB", "pass")).toBe("Read the rest");
+    expect(lockProblem(paidRows)).toBeNull();
+    expect(pageInput.safeParse(page({ rows: paidRows })).success).toBe(true);
+  });
+
+  it("is refused without its pass, and keeps a pass only with the pass key", () => {
+    const bare = { ...paidGate, gate: { keys: ["pass"] } } as PageRow;
+    expect(lockProblem([teaser, bare, locked])).toBe("Give the page its price in Who may read it, or choose another lock.");
+    const parsedGate = (gate: unknown) => pageInput.parse(page({ rows: [{ ...paidGate, gate } as PageRow] })).rows[0].gate;
+    expect(parsedGate({ keys: ["email"], pass: passA })).toEqual({ keys: ["email"] });
+    expect(pageInput.safeParse(page({ rows: [{ ...paidGate, gate: { keys: ["pass"], pass: "page-1" } } as PageRow] })).success).toBe(false);
+  });
+
+  it("keeps its pass when the gate is drawn again, takes a new one when given, and changes kind as a new starter", () => {
+    const own: PageRow = { ...paidGate, columns: [{ ...paidGate.columns[0], blocks: [text("own", "The full guide"), ...paidGate.columns[0].blocks.slice(1)] }] };
+    const same = withLock([teaser, own], ["pass"], id, "en");
+    expect(same[1].gate).toEqual({ keys: ["pass"], pass: passA });
+    expect(same[1].columns[0].blocks[0].id).toBe("own");
+    expect(withLock(same, ["pass"], id, "en", undefined, passB)[1].gate).toEqual({ keys: ["pass"], pass: passB });
+    const fromEmail = withLock(rows, ["pass"], id, "en", undefined, passB);
+    expect(fromEmail.filter((r) => r.gate)).toHaveLength(1);
+    expect(gateOf({ rows: fromEmail })).toEqual({ keys: ["pass"], pass: passB });
+    expect(blocksOf(fromEmail[2], "heading")[0]).toMatchObject({ text: "Read the rest" });
+    const back = withLock(fromEmail, ["email"], id, "en");
+    expect(gateOf({ rows: back })).toEqual({ keys: ["email"] });
+  });
+
+  it("is listed with its keys, so a card says it is paid for", () => {
+    expect(listFacts(page({ rows: paidRows })).lock).toEqual(["pass"]);
   });
 });
 

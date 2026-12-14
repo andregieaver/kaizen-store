@@ -175,7 +175,7 @@ export const PLATFORM_TOOLS = [
   // Kaizena Flow's own site (D308 A2c): the store's website tools, on its own pages, menus, header and footer.
   tool(
     "list_pages",
-    "Kaizena Flow's own pages or blog articles: id, title, address and whether they are published.",
+    "Kaizena Flow's own pages or blog articles: id, title, address and whether they are published; a locked one its lock and last 30 days.",
     z.object({ type: z.enum(["page", "article"]).default("page") }),
   ),
   ...SITE_TOOLS,

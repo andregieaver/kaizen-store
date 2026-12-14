@@ -5,12 +5,14 @@ import { connection } from "next/server";
 import { PageEditor } from "@/components/admin/page-editor";
 import { DualPageEditor, type DualDoc } from "@/components/admin/dual-page-editor";
 import { parseDualLayout, templateAsPage, type DualKind, type DualLayout, type DualWith } from "@/lib/dual-page";
-import type { AdminLang } from "@/lib/admin-lang";
+import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
+import { WEBSITE_WORDS } from "@/lib/admin-words/website";
 import { LAYOUT_TYPES, termContentOf, type PageType } from "@/lib/page-content";
 import { THEME_STORE_PARTS } from "@/lib/theme-store-parts";
 import { THEME_STORE_PAGES } from "@/lib/theme-admin-paths";
 import { PLATFORM_ROLE_COPY } from "@/lib/platform-roles";
 import { requirePlatformReader } from "@/server/auth";
+import { lockLineFor } from "@/server/lock-results";
 import { getPageForEdit } from "@/server/pages";
 import { themeStoreRoleOf } from "@/server/platform-roles";
 import { listSavedParts } from "@/server/saved-parts";
@@ -145,6 +147,9 @@ export async function EditPageView({ type, params, searchParams, themeStore = fa
   const elsewhere = await editedElsewhere(type, page.id, themeStore);
   if (elsewhere) redirect(elsewhere);
   const role = themeStore ? await themeStoreRoleOf(page.id) : null;
+  const { lang, w } = await platformSiteWords();
+  // What the lock on the site brought in (D988), in the page's *Who may read it* card.
+  const lockLine = !role && (type === "page" || type === "article") && page.published ? await lockLineFor(null, type, page.id, WEBSITE_WORDS[lang].list.lock, ADMIN_LANG_FACTS[lang].locale) : null;
   const context = role
     ? {
         ...base,
@@ -155,9 +160,10 @@ export async function EditPageView({ type, params, searchParams, themeStore = fa
         place: { view: (await themeStoreView(role)).view, address: PLATFORM_ROLE_COPY[role].address },
         actions: { ...base.actions, remove: deleteThemeStorePageAction },
       }
-    : base;
+    : lockLine && base.lock
+      ? { ...base, lock: { ...base.lock, result: lockLine } }
+      : base;
   const address = role ? PLATFORM_ROLE_COPY[role].address : `${context.siteBase}/${page.slug}`;
-  const { lang, w } = await platformSiteWords();
   const notice =
     justSaved === "draft"
       ? w.pages.draftSaved

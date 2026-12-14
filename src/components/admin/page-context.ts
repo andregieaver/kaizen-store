@@ -11,6 +11,7 @@ import type { ColourSwatch } from "@/lib/colour";
 import type { CSSProperties } from "react";
 
 import type { GridData } from "@/lib/content-grid";
+import type { PagePass, PassInput } from "@/lib/content-lock";
 import type { PageIssue, ThemeSet } from "@/lib/page-a11y";
 import type { FieldGroup, FieldLookups } from "@/lib/custom-fields";
 import type { SiteFonts } from "@/lib/fonts-schema";
@@ -145,9 +146,17 @@ export type PageOwnerContext = {
   countries?: readonly string[];
   /**
    * Where a page or article may be locked (D974, `docs/locked-content.md`): absent for a layout, a header or a footer. `accountsOff`: the
-   * store's customer accounts are off, so readers could not open a lock; `accountsHref` is where they are switched on.
+   * store's customer accounts are off, so readers could not open a lock; `accountsHref` is where they are switched on. `pass`, on a store's
+   * page or article while its shop is on (D981): the countries it keeps prices in, its main one first, and the action that reads and saves the
+   * page's pass; absent on Kaizena Flow's own pages, which sell plans, not pages.
    */
-  lock?: { accountsOff: boolean; accountsHref: string | null };
+  lock?: {
+    accountsOff: boolean;
+    accountsHref: string | null;
+    pass?: PassContext;
+    /** The lock on the site and what it brought in over the last 30 days (D988), in the admin's words, for a published locked page. */
+    result?: string;
+  };
   /**
    * Whether the person may lock a page's layout (D986), and change a locked one: a store's `settings:write`, the platform's owners. Absent:
    * they may not, and a locked page opens in words and pictures only.
@@ -358,3 +367,12 @@ export type PageOwnerContext = {
     advent?: AdventActions;
   };
 };
+
+/** The page's pass in the builder (D981): the countries it is priced in (each with its currency), and its read and save. */
+export type PassContext = {
+  markets: { code: string; name: string; currency: string }[];
+  action: (request: { read: string | null } | { save: PassInput }) => Promise<PagePassAnswer>;
+};
+
+/** A pass read or saved: the pass (null before it is made), the countries a price rule prices, and whether the member may price it. */
+export type PagePassAnswer = { ok: true; pass: PagePass | null; ruled: string[]; canPrice: boolean } | { ok: false; problem: string };

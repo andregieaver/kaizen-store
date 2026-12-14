@@ -16,6 +16,8 @@ const PRICES_TABLE: Record<string, string> = {
   "src/server/bundles.ts": "the bundle editor's facts about the components an owner may choose",
   "src/server/cart-reminders.ts": "the sample products in the admin's preview of a reminder email",
   "src/server/market-prices.ts": "market price rules (D335 A.2): a base price and whether a market's price is the rule's, to write derived prices through `commerce.set_price`",
+  "src/server/page-pass.ts":
+    "a page's pass (D981): its lock field shows and writes the pass's prices as the product editor does; the price a reader pays (`passPriceIn()`) reads `commerce.current_prices`",
 };
 
 const KEPT_PRICES: Record<string, string> = {

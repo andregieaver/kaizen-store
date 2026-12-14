@@ -25,22 +25,22 @@ export async function listPageLinksAction(storeSlug: string, type: PageType, id:
   return listPreviewLinks(member.store.id, { page: id, type });
 }
 
-export async function makePageLinkAction(storeSlug: string, type: PageType, id: string, days: number): Promise<PreviewLinkAnswer> {
+/**
+ * Makes a link good for `change` days, or revokes the link `change` names: one action for both, bound as the builder's *make* and *revoke*,
+ * since each server action is an entry in every route that imports it (the route budget, D981).
+ */
+export async function changePageLinkAction(storeSlug: string, type: PageType, id: string, change: number | string): Promise<PreviewLinkAnswer> {
   const member = await checkPageTypeAccess(storeSlug, type, "write");
   if (!member) return { ok: false, problem: SCHEDULES_WORDS[await actionAdminLang()].noChange };
   const all = SCHEDULES_WORDS[adminLangOf(member.account.adminLocale)];
+  if (typeof change === "string") {
+    if (!shareable(type) || !isId(id)) return { ok: false, problem: all.noChange };
+    await revokePreviewLink(member.account, member.store.id, { page: id, type }, change);
+    return { ok: true, url: null, links: await listPreviewLinks(member.store.id, { page: id, type }), message: all.share.revokedMessage };
+  }
   if (!shareable(type) || !isId(id)) return { ok: false, problem: fillWords(all.share.missing, { noun: all.nouns.page }) };
   const noun = all.nouns[type];
-  const made = await makePreviewLink(member.account, member.store.id, { page: id, type }, previewDays(days));
+  const made = await makePreviewLink(member.account, member.store.id, { page: id, type }, previewDays(Number(change)));
   if (!made.ok) return { ok: false, problem: fillWords(made.problem === "too_many" ? all.share.tooMany : all.share.missing, { noun }) };
   return { ok: true, url: previewPath(made.token), links: await listPreviewLinks(member.store.id, { page: id, type }), message: all.share.made };
-}
-
-export async function revokePageLinkAction(storeSlug: string, type: PageType, id: string, link: string): Promise<PreviewLinkAnswer> {
-  const member = await checkPageTypeAccess(storeSlug, type, "write");
-  if (!member) return { ok: false, problem: SCHEDULES_WORDS[await actionAdminLang()].noChange };
-  const all = SCHEDULES_WORDS[adminLangOf(member.account.adminLocale)];
-  if (!shareable(type) || !isId(id)) return { ok: false, problem: all.noChange };
-  await revokePreviewLink(member.account, member.store.id, { page: id, type }, String(link));
-  return { ok: true, url: null, links: await listPreviewLinks(member.store.id, { page: id, type }), message: all.share.revokedMessage };
 }

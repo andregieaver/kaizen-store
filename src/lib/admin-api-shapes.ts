@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { PAGE_DEFAULT, PAGE_MAX, type ApiErrorCode, type ApiMethod, type ApiScope } from "./admin-api";
 import type { PermissionKey } from "./permission-keys";
-import { PRODUCT_KINDS } from "./product-input";
+import { EDITABLE_KINDS } from "./product-input";
 import type { FeatureId } from "./store-features";
 
 /**
@@ -50,7 +50,7 @@ export const apiProduct = z.object({
   handle: z.string().describe("Its web address after /p/."),
   title: z.string().describe("Its title in the store's main language."),
   status: z.enum(PRODUCT_STATES).describe("draft: off the site. active: on the site, for sale. archived: put away."),
-  kind: z.enum(PRODUCT_KINDS),
+  kind: z.enum(EDITABLE_KINDS),
   created_at: when,
   updated_at: when,
   variants: z.array(

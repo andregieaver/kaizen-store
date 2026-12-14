@@ -68,10 +68,13 @@ export { MAX_MEDIA };
 
 /**
  * What a product is (D65): goods (shipped or downloaded), an appointment, a stay, a rental, a gift card (D300, its variants its amounts), a
- * bundle (D322: one variant made of other goods, its stock and, when computed, its price coming from them), or a plan (D912: access sold only
- * by subscription, its variants its billing periods, shown in a pricing table and never on a page or in a list of its own).
+ * bundle (D322: one variant made of other goods, its stock and, when computed, its price coming from them), a plan (D912: access sold only
+ * by subscription, its variants its billing periods, shown in a pricing table and never on a page or in a list of its own), or a pass (D981:
+ * one locked page bought once, made by the page's lock and sold only from its gate; never made or changed in the product editor).
  */
-export const PRODUCT_KINDS = ["goods", "appointment", "stay", "rental", "gift_card", "bundle", "plan"] as const;
+export const PRODUCT_KINDS = ["goods", "appointment", "stay", "rental", "gift_card", "bundle", "plan", "pass"] as const;
+/** The kinds a person makes in the product editor, an import or the Admin API: a pass is its page's (`src/server/page-pass.ts`). */
+export const EDITABLE_KINDS = PRODUCT_KINDS.filter((kind): kind is Exclude<ProductKind, "pass"> => kind !== "pass");
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
 /** Kinds booked for a time (D65, D67): sold as services, with the settings below. */
 export const BOOKED_KINDS = ["appointment", "stay", "rental"] as const;

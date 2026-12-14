@@ -56,6 +56,15 @@ export const websiteEn = {
     searchNotListed: "Search not listed",
     aiOpen: "AI open",
     aiClosed: "AI closed",
+    /** A locked page's key and what it brought in over the last 30 days (D988), under its state in the list. */
+    lock: {
+      email: "Free with email",
+      members: "For members",
+      pass: "Pay to read",
+      opened: "{n} opened in 30 days",
+      sold: "{n} sold in 30 days",
+      soldFor: "{n} sold for {amount} in 30 days",
+    },
     changed: "Changed {date}",
     edit: "Edit",
     view: "View",

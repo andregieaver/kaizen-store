@@ -302,7 +302,7 @@ async function gridPages(
       image: card.image,
       price: null,
       ...(dated && { date: card.firstPublishedAt }),
-      ...(card.lock && lockWords && { badge: card.lock === "members" ? lockWords.memberBadge : lockWords.badge }),
+      ...(card.lock && lockWords && { badge: card.lock === "members" ? lockWords.memberBadge : card.lock === "pass" ? lockWords.passBadge : lockWords.badge }),
     }),
   );
   if (owner && shop && filter.tileFields.length > 0) {

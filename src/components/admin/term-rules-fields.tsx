@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { useAdminText } from "@/components/admin/admin-text";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { minorUnitDigits } from "@/lib/money";
-import { PRODUCT_KINDS } from "@/lib/product-input";
+import { EDITABLE_KINDS } from "@/lib/product-input";
 import { RULE_KINDS, RULES_MAX, newCondition, termRulesSchema, type RuleCondition, type RuleKind, type TermRules } from "@/lib/term-rules";
 import type { RuleChoices } from "@/server/term-rules";
 
@@ -307,10 +307,10 @@ function ConditionFields({ id, condition, choices, onChange }: { id: string; con
         <select
           aria-label={w.kinds.kind}
           value={condition.values[0] ?? "goods"}
-          onChange={(e) => onChange({ ...condition, values: [e.target.value as (typeof PRODUCT_KINDS)[number]] })}
+          onChange={(e) => onChange({ ...condition, values: [e.target.value as (typeof EDITABLE_KINDS)[number]] })}
           className={input}
         >
-          {PRODUCT_KINDS.map((k) => (
+          {EDITABLE_KINDS.map((k) => (
             <option key={k} value={k}>
               {w.productKinds[k]}
             </option>

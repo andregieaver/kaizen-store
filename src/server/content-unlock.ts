@@ -4,7 +4,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { membersOnly, splitAtGate, unlockBlocks, type RowGate } from "@/lib/content-lock";
+import { lockKind, splitAtGate, unlockBlocks, type RowGate } from "@/lib/content-lock";
 import { PLATFORM_TIME_ZONE } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { lockText } from "@/lib/lock-text";
@@ -12,7 +12,7 @@ import type { Market } from "@/lib/markets";
 import { parsePageContent } from "@/lib/page-content";
 import { PLATFORM_LANGS, type PlatformLang } from "@/lib/platform-lang";
 
-import { platformMember, storeMember } from "./content-lock";
+import { platformMember, storeMember, storePass } from "./content-lock";
 import { createSignInCode, startSession, verifySignInCode } from "./customers";
 import { experimentOfPage } from "./experiments-read";
 import { houseStoreId } from "./house-customers";
@@ -25,9 +25,10 @@ import { getOpenStore, storeSlugOf, type Store } from "./stores";
 import { typedRow } from "./typed-rows";
 
 /**
- * Opening a page's lock (D974, D979, `docs/locked-content.md`): signing in with the store's own code (D28), as My account does, so nothing is
- * added to who a customer is and there is no new cookie. The email key opens with the code; the members key with the code of a reader who
- * holds a plan (`content-lock.ts`). Loaded by `/api/unlock` alone.
+ * Opening a page's lock (D974, D979, D981, `docs/locked-content.md`): signing in with the store's own code (D28), as My account does, so
+ * nothing is added to who a customer is and there is no new cookie. The email key opens with the code; the members key with the code of a
+ * reader who holds a plan, the pass key with that of a reader who bought the page (`content-lock.ts`). Loaded by `/api/unlock` and the
+ * page's *Pay* (`publishedLock()`) alone.
  */
 
 /** What the email box sends: the page's owner (a store's id, or null for Kaizena Flow's own), its market or language, and a step. */
@@ -65,12 +66,15 @@ async function lockWhere(owner: string | null, where: SQL): Promise<{ gate: RowG
   const gate = content ? splitAtGate(content.rows).gate : null;
   const box = gate ? unlockBlocks(gate)[0] : undefined;
   if (!gate?.gate || !box) return null;
-  // A members lock (D979) offers no newsletter box: its box signs members in.
-  return { gate: gate.gate, news: { offered: box.news !== false && !membersOnly(gate.gate), text: box.newsText ?? null } };
+  // A members lock (D979) and a paid one (D981) offer no newsletter box: their box signs members and buyers in.
+  return { gate: gate.gate, news: { offered: box.news !== false && lockKind(gate.gate) === "email", text: box.newsText ?? null } };
 }
 
-/** The lock of the page the email box stands on: the page's own, or that of a version of it a running A/B test (D148) draws under its id. */
-async function publishedLock(owner: string | null, pageId: string) {
+/**
+ * The lock of the page the email box stands on: the page's own, or that of a version of it a running A/B test (D148) draws under its id.
+ * The page's *Pay* reads it too (D981): the pass it sells is the published lock's, never one a form names.
+ */
+export async function publishedLock(owner: string | null, pageId: string) {
   const own = await lockWhere(owner, sql`id = ${pageId}::uuid`);
   if (own || !owner) return own;
   const slugs = ((await experimentOfPage(owner, pageId))?.variants ?? []).flatMap((v) => (v.slug ? [v.slug] : []));
@@ -117,10 +121,9 @@ export async function unlockStep(request: UnlockRequest): Promise<{ status: numb
   const customerId = code.length === 6 ? await verifySignInCode(store.id, request.email, code) : null;
   if (!customerId) return { status: 400, answer: { step: "code", error: words.account.wrongCode } };
   await startSession(store.id, customerId);
-  if (!lock.gate.keys.includes("email")) {
-    // Kaizena Flow's own pages (its own store's too, D484) are opened by a Kaizena Flow plan, found by the address the code just proved.
-    const member = store.house || !request.store ? await platformMember({ email: request.email }, lock.gate.plans) : await storeMember(store.id, customerId, lock.gate.plans);
-    if (!member) return { status: 200, answer: { step: "member", message: lockText(lang).noPlan } };
+  if (!lock.gate.keys.includes("email") && !(await holdsAfterSignIn(lock.gate, request, store, customerId))) {
+    // Signed in, but neither a plan nor the page bought opens it: they stay signed in, so the plan or the page they then buy is theirs.
+    return { status: 200, answer: { step: "member", message: lockKind(lock.gate) === "pass" ? lockText(lang).noPass : lockText(lang).noPlan } };
   }
   if (request.news && lock.news.offered) {
     await setAccountSubscription(store.id, customerId, true, {
@@ -133,6 +136,20 @@ export async function unlockStep(request: UnlockRequest): Promise<{ status: numb
   await countUnlock(request.page);
   log("info", "lock.opened", { page: request.page, store: request.store ?? "platform", news: Boolean(request.news && lock.news.offered) });
   return { status: 200, answer: { step: "open" } };
+}
+
+/**
+ * Whether the reader the code just signed in holds a lock's members or pass key. Kaizena Flow's own pages (its own store's too, D484) are opened
+ * by a Kaizena Flow plan, found by the address the code proved; a store's by one of its plans, or by a paid order of the page's pass (D981),
+ * a guest's order among them, as the sign-in claimed it.
+ */
+async function holdsAfterSignIn(gate: RowGate, request: UnlockRequest, store: Store, customerId: string): Promise<boolean> {
+  const platform = store.house || !request.store;
+  if (gate.keys.includes("members")) {
+    const member = platform ? await platformMember({ email: request.email }, gate.plans) : await storeMember(store.id, customerId, gate.plans);
+    if (member) return true;
+  }
+  return gate.keys.includes("pass") && gate.pass !== undefined && !platform && storePass(store.id, customerId, gate.pass);
 }
 
 /** Counts one unlock of a page for today, in its store's time zone (Kaizena Flow's for its own pages): the only writer of `page_unlocks`. */

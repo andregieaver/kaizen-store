@@ -2007,7 +2007,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   seeded rows (`starter`), hidden but never deleted; a template holds no recipients, subject, inbox, welcome code or tags; only a store's
   owners share one beyond the store.
 
-## Locked content (D974, D979)
+## Locked content (D974, D979, D981)
 
 How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `content-lock-edits.ts`, `src/server/content-lock.ts`, `content-unlock.ts`, `/api/unlock`.
 
@@ -2029,8 +2029,27 @@ How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `content-lock-ed
   (`storeMember()`); on Kaizena Flow's own an account on a live store or workspace whose plan is active or trialing (`platformMember()`),
   or the platform's team. `gate.plans` narrows both and is the gate's Plans component's `planIds`. A reader without a plan is signed in
   and told so; a members lock offers no newsletter. Its cards say *For members*.
+- The pass key (D981, stores only, not the builder sandbox) is a page's own hidden product (`products.kind = 'pass'`, one digital variant,
+  skipping the cart), made, priced and changed only by the lock field (`savePagePass()`, `pagePassAction`, `products:write` to save);
+  `saveProduct()`, the product editor and the Admin API leave it out (`EDITABLE_KINDS`), and `OFFERED` leaves it out of every list. The
+  key is a signed-in customer's paid, fulfilled or closed order of it, within its `download_days` of payment and not refunded in full
+  (`storePass()`); a guest's order is claimed by signing in with its email. The gate's pay box buys it through Buy now (a plain form
+  posted to `/api/unlock`, `buyPass()`) with the withdrawal consent for content supplied at once (`passConsent`); the order page links
+  the pages its passes open (`orderPasses()`). Its cards say *Pay to read*.
 - The lock field's words (`lock`) and the checker's (`issues`) are settings-panel groups: what reads them draws inside `LaterWords`.
 - A locked layout (D986, `src/lib/layout-lock.ts`, `layoutLocked`) is another lock: of who edits, not who reads. Who may not lock it
   (`mayLock`: a store's `settings:write`, the platform's owners) saves words, pictures and links only; `savePage()` refuses any other
   change, a lock change or a global's new layout, and the live CSS editor its CSS. What is layout is `layoutOfValue()`: every key but
   `WORD_KEYS` and `MEDIA_KEYS`; a key a new part says with goes there. The builder (`wordsOnly`, `actions.fixed`) only spares the refusal.
+
+## Locked content's results and the AI manager (D988)
+
+How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/lock-results.ts`, `edit_page`'s `lock` and `unlock`
+(`src/lib/site-tools.ts`, `src/server/site-tools.ts`).
+
+- What a lock brought in is `lockResults()` alone: a published locked page's readers who opened it at its gate (`page_unlocks`) over the
+  last 30 days on the owner's clock, and a paid page's pass orders, paid and not refunded in full (`NOT_REFUNDED`, as `storePass()` reads
+  it), with their total with VAT in the main currency. The Pages and Articles lists, the *Who may read it* card and `list_pages` read it.
+- `edit_page`'s `lock` and `unlock` change the draft with the builder's `withLock()`/`withoutLock()` and ask no approval: publishing is
+  `publish_page`'s. A paid lock makes the page's pass once (`savePagePass()`, `products:write`) and never changes a price a page has (it is
+  live at once); Kaizena Flow's own pages take email and members only.

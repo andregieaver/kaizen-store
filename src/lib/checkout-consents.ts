@@ -6,17 +6,24 @@ export type ConsentPlan = Pick<PlanTerms, "interval" | "intervalCount"> & { tria
 
 /**
  * What a checkout asks the shopper to agree to, in the shopper's words, written once for the cart's ticks and the button that skips the cart (D915):
- * a download's withdrawal (D24), a booked service's express request (D407), and a subscription's renewals with its trial and commitment (D29),
+ * a download's withdrawal (D24, a paid page's in its own words, D981), a booked service's express request (D407), and a subscription's renewals with its trial and commitment (D29),
  * never for one that renews at nothing (D913). `renewal` is what each renewal costs, `money` how the cart writes an amount.
  */
 export function checkoutConsents(
   m: Pick<Messages, "digitalConsent" | "serviceRequest" | "subscriptionConsent" | "planEvery" | "trialNote" | "commitmentNote">,
-  asked: { digital: boolean; service: boolean; plan: ConsentPlan | null; renewal: number | null },
+  asked: {
+    digital: boolean;
+    service: boolean;
+    plan: ConsentPlan | null;
+    renewal: number | null;
+    /** The words for a basket whose digital lines are all pages' passes (D981, `lockText().passConsent`): the page opens, nothing downloads. */
+    pages?: string | null;
+  },
   money: (minor: number) => string,
 ): { digital?: string; service?: string; subscription?: string } {
   const { plan, renewal } = asked;
   return {
-    digital: asked.digital ? m.digitalConsent : undefined,
+    digital: asked.digital ? (asked.pages ?? m.digitalConsent) : undefined,
     service: asked.service ? m.serviceRequest : undefined,
     subscription:
       plan && renewal !== null && renewal > 0

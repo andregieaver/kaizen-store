@@ -11,6 +11,7 @@ import { LAYOUT_TYPES, type PageType } from "@/lib/page-content";
 import { isThemeStoreRole, PLATFORM_ROLE_COPY, SPECIAL_ROLES, type PlatformRole } from "@/lib/platform-roles";
 import { requirePlatformReader } from "@/server/auth";
 import { countPages, listPages, pageTitles } from "@/server/pages";
+import { lockResults } from "@/server/lock-results";
 import { runningPageJobs } from "@/server/page-jobs";
 import { getPlatformPageRoles } from "@/server/platform-roles";
 import { siteLayoutChoice } from "@/server/site-layouts";
@@ -60,7 +61,7 @@ export async function PagesListView({ type, searchParams }: { type: PageType; se
   const query = await searchParams;
   const page = listPage(query.page);
   // Every read of the list at once: the hundred shown and their count, every page by title for the places' choices, and what is beside.
-  const [all, total, every, roles, legal, platform, jobs, layoutChoice] = await Promise.all([
+  const [all, total, every, roles, legal, platform, jobs, layoutChoice, locks] = await Promise.all([
     listPages(null, type, { limit: LIST_PAGE_SIZE, offset: listOffset(page) }),
     countPages(null, type),
     type === "page" ? pageTitles(null, type) : Promise.resolve([]),
@@ -70,6 +71,8 @@ export async function PagesListView({ type, searchParams }: { type: PageType; se
     type === "page" ? platformAccountId() : Promise.resolve(null),
     type === "page" || type === "article" ? runningPageJobs(null) : Promise.resolve([]),
     type === "header" || type === "footer" ? siteLayoutChoice(null) : Promise.resolve(null),
+    // What each locked page brought in over the last 30 days (D988), beside its state.
+    type === "page" || type === "article" ? lockResults(null, type) : Promise.resolve({}),
   ]);
   const layoutCurrent = layoutChoice && (type === "header" || type === "footer") ? layoutChoice[type] : null;
   const officer = legal && platform
@@ -169,6 +172,7 @@ export async function PagesListView({ type, searchParams }: { type: PageType; se
           adminBase={base}
           siteBase={copy.sitePrefix}
           placed={Object.fromEntries(roles.map(([role, id]) => [id, { name: w.tables.roles[role].name, address: PLATFORM_ROLE_COPY[role].address }]))}
+          locks={locks}
           duplicate={duplicatePageAction.bind(null, type)}
         />
       )}

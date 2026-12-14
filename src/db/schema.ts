@@ -3232,7 +3232,7 @@ export const products = commerce.table(
     delivery: delivery("delivery").notNull().default("physical"),
     /** Digital variants: times each file can be downloaded per order (null: no limit). */
     downloadLimit: integer("download_limit"),
-    /** Digital variants: days the download links work after payment (null: no end). */
+    /** Digital variants: days the download links work after payment (null: no end); a pass (D981): days its page stays open after payment. */
     downloadDays: integer("download_days"),
     /** Sold only through its purchase options (selling plans), never once (D25). */
     subscriptionOnly: boolean("subscription_only").notNull().default(false),
@@ -3246,7 +3246,8 @@ export const products = commerce.table(
     vatCategory: text("vat_category").notNull().default("standard"),
     /**
      * What it is (D65, D67): goods (physical or digital), an appointment, a stay (nights) or a rental (days); a gift card (D300), a bundle
-     * (D322), or a plan (D912: access sold only by subscription, shown in a pricing table and never on a page or in a list of its own).
+     * (D322), a plan (D912: access sold only by subscription, shown in a pricing table and never on a page or in a list of its own), or a
+     * pass (D981: one locked page or article bought once, made by the page's lock and sold only from its gate; `download_days` its days).
      */
     kind: text("kind").notNull().default("goods"),
     /** The outside host who lists it, when the store is a marketplace (D71); null for the store's own. */
@@ -3330,7 +3331,9 @@ export const products = commerce.table(
     check("products_audience", sql`${t.audience} in ('all', 'consumers', 'businesses')`),
     foreignKey({ name: "products_vat_category_fk", columns: [t.vatCategory], foreignColumns: [vatCategories.code] }),
     index("products_vat_category_idx").on(t.vatCategory),
-    check("products_kind", sql`${t.kind} in ('goods', 'appointment', 'stay', 'rental', 'gift_card', 'bundle', 'plan')`),
+    check("products_kind", sql`${t.kind} in ('goods', 'appointment', 'stay', 'rental', 'gift_card', 'bundle', 'plan', 'pass')`),
+    // A page's pass (D981) is digital content bought once from the store itself; its one variant is its writer's (`page-pass.ts`).
+    check("products_pass", sql`${t.kind} <> 'pass' or (${t.delivery} = 'digital' and not ${t.subscriptionOnly} and ${t.hostId} is null)`),
     check(
       "products_bundle_pricing",
       sql`(${t.kind} = 'bundle') = (${t.bundlePricing} is not null) and (${t.bundlePricing} is null or ${t.bundlePricing} in ('fixed', 'computed'))

@@ -16,7 +16,7 @@ import {
 } from "./integrations";
 import { LEAD_KINDS, LEAD_SOURCES } from "./leads";
 import { SUBSCRIBE_SOURCES, SUBSCRIBER_STATUSES, UNSUBSCRIBE_SOURCES } from "./marketing-consent";
-import { DELIVERIES, PRODUCT_KINDS } from "./product-input";
+import { DELIVERIES, EDITABLE_KINDS } from "./product-input";
 import { CHECKLIST_STATES, PRIORITIES, PROJECT_HEALTHS, PROJECT_STATUSES } from "./projects-model";
 import { VAT_KINDS } from "./vat-treatment";
 import { ID_HEADER, PAYLOAD_VERSION, SIGNATURE_HEADER, TIMESTAMP_HEADER, TOLERANCE_SECONDS, TOPIC_HEADER } from "./webhook-signature";
@@ -128,7 +128,7 @@ export const WEBHOOK_SUBJECTS = {
     handle: z.string(),
     title: z.string(),
     status: z.enum(PRODUCT_STATES),
-    kind: z.enum(PRODUCT_KINDS),
+    kind: z.enum(EDITABLE_KINDS),
     variants: z.array(z.object({ id, sku: z.string(), active: z.boolean() })),
     created_at: when,
     updated_at: when,

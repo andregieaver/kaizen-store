@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { settleQuantity } from "./cart";
-import { MAX_LINE_QUANTITY, PLAIN_RULE, fitQuantity, lineMax, nextQuantity, quantityProblem, ruleOf, ruleWords } from "./quantity-rules";
+import { MAX_LINE_QUANTITY, ONE_RULE, PLAIN_RULE, fitQuantity, lineMax, nextQuantity, quantityProblem, ruleForKind, ruleOf, ruleWords } from "./quantity-rules";
 
 const sixes = { min: 6, max: null, step: 6 };
 const twelveBySix = { min: 12, max: 48, step: 6 };
@@ -67,5 +67,13 @@ describe("quantity rules (D323)", () => {
     expect(ruleWords(sixes, words)).toBe("In multiples of 6");
     expect(ruleWords(twelveBySix, words)).toBe("At least 12 · In multiples of 6 · At most 48");
     expect(ruleWords({ min: 3, max: null, step: 1 }, words)).toBe("At least 3");
+  });
+
+  it("sells a plan (D912) and a page's pass (D981) one at a time, whatever the variant's row says", () => {
+    const many = { min_quantity: 2, max_quantity: 10, quantity_step: 2 };
+    expect(ruleForKind("plan", many)).toEqual(ONE_RULE);
+    expect(ruleForKind("pass", many)).toEqual(ONE_RULE);
+    expect(lineMax(ruleForKind("pass", {}))).toBe(1);
+    expect(ruleForKind("gift_card", many)).toEqual(PLAIN_RULE);
   });
 });

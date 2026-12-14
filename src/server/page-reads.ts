@@ -228,7 +228,7 @@ export function pageCardColumns(locale: string | null): SQL {
     case when jsonb_typeof(p.published -> 'markets') = 'array' then p.published -> 'markets' end as markets,
     p.published ->> 'author' as author, p.published ->> 'authorId' as author_id,
     coalesce(p.first_published_at, p.published_at) as first_published_at, p.published_at,
-    case when p.lock_keys @> '["email"]' then 'email' when p.lock_keys is not null then 'members' end as lock`;
+    case when p.lock_keys @> '["email"]' then 'email' when p.lock_keys @> '["members"]' then 'members' when p.lock_keys is not null then 'pass' end as lock`;
 }
 
 export const pageCardRow = z.object({
@@ -245,7 +245,7 @@ export const pageCardRow = z.object({
   author_id: col.textOrNull,
   first_published_at: col.timestamp,
   published_at: col.timestamp,
-  lock: z.enum(["email", "members"]).nullable(),
+  lock: z.enum(["email", "members", "pass"]).nullable(),
 });
 
 export type PageCard = {
@@ -263,8 +263,8 @@ export type PageCard = {
   /** When it was first published: an article's date (D57). */
   firstPublishedAt: string;
   publishedAt: string;
-  /** Part of it is locked (D974): its card says it is free with an email, or that it is for members (D979). */
-  lock: "email" | "members" | null;
+  /** Part of it is locked (D974): its card says it is free with an email, that it is for members (D979), or that it is paid for (D981). */
+  lock: "email" | "members" | "pass" | null;
 };
 
 /**

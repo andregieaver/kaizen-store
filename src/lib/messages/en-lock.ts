@@ -17,6 +17,18 @@ export const enLock = {
   signIn: "Sign in",
   noPlan: "You are signed in, but this email has no plan that opens this page. Choose one above.",
   memberBadge: "For members",
+  /** A paid page (D981): its gate sells the page, and its box signs in a reader who paid already. `{price}` and `{days}` are filled in. */
+  passLead: "Read the rest of this page for {price}.",
+  passForGood: "Yours to read for good.",
+  passDays: "Yours to read for {days} days.",
+  pay: "Pay {price}",
+  passConsent: "I agree that the page opens straight after payment, and understand that I then lose the right of withdrawal.",
+  passSignIn: "Already paid? Sign in with the email you paid with.",
+  noPass: "You are signed in, but this email has not bought this page. Pay above to read it.",
+  notSold: "This page is not for sale in your country.",
+  passBadge: "Pay to read",
+  readPage: "Read the page",
+  readPageNote: "If the page asks, sign in with {email}.",
 };
 
 export type LockMessages = typeof enLock;

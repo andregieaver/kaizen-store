@@ -319,7 +319,7 @@ export const SITE_TOOLS = [
   ),
   tool(
     "edit_page",
-    "Changes a page's DRAFT, saved as the builder saves it with a version kept: set a text by its key from get_page, replace words everywhere on the page, add a section in one of the page studio's designs (its words written from your brief and the owner's facts, its picture made after), remove a row or move one. Several changes are made in order and saved together; one that cannot be made refuses them all, with why. Words in parts shared with other pages are changed in the builder. A page on the site stays as it is there until publish_page. After a change that moves things about, look at it again with look_at_page.",
+    "Changes a page's DRAFT, saved as the builder saves it with a version kept: set a text by its key from get_page, replace words everywhere on the page, add a section in one of the page studio's designs (its words written from your brief and the owner's facts, its picture made after), remove a row or move one, lock what follows a row (email, members or pay) or unlock it. Several changes are made in order and saved together; one that cannot be made refuses them all, with why. Words in parts shared with other pages are changed in the builder. A page on the site stays as it is there until publish_page. After a change that moves things about, look at it again with look_at_page.",
     editPageInput,
   ),
   tool(
@@ -852,7 +852,7 @@ const ALL_OWNER_TOOLS = [
   ),
   tool(
     "list_pages",
-    "The store's pages or blog articles: title, address and whether they are published.",
+    "The store's pages or blog articles: title, address and whether they are published; a locked one its lock and last 30 days.",
     z.object({ type: z.enum(["page", "article"]).default("page") }),
   ),
   ...SITE_TOOLS,

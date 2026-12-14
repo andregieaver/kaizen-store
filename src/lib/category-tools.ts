@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PRODUCT_KINDS } from "./product-input";
+import { EDITABLE_KINDS } from "./product-input";
 import { RULES_MAX } from "./term-rules";
 
 /**
@@ -32,7 +32,7 @@ const ruleCondition = z.discriminatedUnion("kind", [
     min: z.number().optional(),
     max: z.number().optional(),
   }),
-  z.object({ kind: z.literal("kind"), values: z.array(z.enum(PRODUCT_KINDS)).min(1) }),
+  z.object({ kind: z.literal("kind"), values: z.array(z.enum(EDITABLE_KINDS)).min(1) }),
   z.object({ kind: z.literal("newWithin"), days: z.number().int().min(1).max(365) }),
 ]);
 export type CategoryRuleArg = z.infer<typeof ruleCondition>;

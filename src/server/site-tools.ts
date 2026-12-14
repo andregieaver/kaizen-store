@@ -13,6 +13,10 @@ import { menuInput, parseBusinessDetails, platformMenuInput } from "@/lib/naviga
 import { isSpecialRole, type SpecialRole } from "@/lib/platform-roles";
 import { storeDomain } from "@/lib/paths";
 import { can, type PermissionHolder } from "@/lib/permissions";
+import { gateIndex, lockKind } from "@/lib/content-lock";
+import { minorUnitDigits } from "@/lib/money";
+import { PLATFORM_PAGE_LOCALES } from "@/lib/platform-lang";
+import { featureOn } from "@/lib/store-features";
 import { CORE_SECTION_STYLES } from "@/lib/section-styles";
 import { siteLayoutProblem } from "@/lib/site-layout";
 import {
@@ -279,6 +283,50 @@ export async function cancelPageBuildTool(ctx: SiteToolContext, { build }: { bui
  * after), a row removed or moved. What could not be made is refused before anything is written; a live page stays as it is on the site
  * until it is published.
  */
+/**
+ * Why a page cannot be locked this way (D988), or null: readers open a lock by signing in, so a store's needs customer accounts; members read
+ * on with a plan, so a store needs one; a page is sold by a store with its shop and a country (Kaizena Flow's own pages sell plans, D981), and
+ * priced by someone who may change products.
+ */
+async function lockRefusal(ctx: SiteToolContext, who: "email" | "members" | "pay"): Promise<string | null> {
+  const store = ctx.store;
+  if (!store) return who === "pay" ? "Kaizena Flow's own pages sell plans, not pages: lock it for email or members." : null;
+  if (store.customerAccounts === "off") return "Readers open a locked page by signing in: turn customer accounts on first (Settings > Checkout).";
+  if (who === "members" && !store.house) {
+    const plans = featureOn(store, "subscriptions") && store.markets[0] ? (await (await import("./store-plans")).getStorePlans(store.id, store.markets[0])).plans : [];
+    if (plans.length === 0) return "The store sells no plans yet: members read on with one. Make a plan first, or lock it for email.";
+  }
+  if (who === "pay") {
+    if (store.house || !featureOn(store, "shop") || store.keptMarkets.length === 0) return "Selling a page needs the online shop and a country to sell in.";
+    if (!can(ctx.holder ?? { role: "owner" }, "products:write")) return "Only someone who may change products sets a page's price.";
+  }
+  return null;
+}
+
+/**
+ * The pass a paid lock sells (D981, D988): the one the page's lock has, or a new one at the owner's price in the main country (with VAT; the
+ * other countries in its currency take it, and those with a price rule theirs). A price on a pass the page has already is the builder's to
+ * change: it is live at once, on the published page too, and this tool changes only the draft.
+ */
+async function passForLock(
+  ctx: SiteToolContext,
+  store: Store,
+  content: PageContent,
+  price: number | undefined,
+  locale: string,
+): Promise<{ ok: true; pass: string } | { ok: false; problem: string }> {
+  const at = gateIndex(content.rows);
+  const gate = at < 0 ? null : content.rows[at].gate!;
+  const had = gate && lockKind(gate) === "pass" ? gate.pass : undefined;
+  if (had) return price === undefined ? { ok: true, pass: had } : { ok: false, problem: "The page has its price already: change it in the builder's Who may read it." };
+  if (price === undefined) return { ok: false, problem: "Give the page its price (price) to sell it." };
+  const main = store.keptMarkets[0]!;
+  const minor = Math.round(price * 10 ** minorUnitDigits(main.nativeCurrency));
+  const { savePagePass } = await import("./page-pass");
+  const saved = await savePagePass(store, { productId: null, title: content.title, locale, prices: { [main.code]: minor }, days: null }, ctx.account);
+  return saved.ok ? { ok: true, pass: saved.pass.productId } : saved;
+}
+
 export async function editPageTool(ctx: SiteToolContext, { page: ref, type, changes }: { page: string; type: PageType; changes: PageChange[] }, deps: SiteToolDeps = {}) {
   const id = await findPage(ctx, ref, type);
   const page = await getPageForEdit(ownerOf(ctx), id, type);
@@ -287,6 +335,11 @@ export async function editPageTool(ctx: SiteToolContext, { page: ref, type, chan
   if (adding.length > SECTIONS_PER_EDIT) return fail(`Add at most ${SECTIONS_PER_EDIT} sections in one change.`);
   const dry = dryRunEdits(page.draft, changes);
   if (!dry.ok) return fail(dry.problem);
+  const locking = changes.find((change) => change.do === "lock");
+  const lockRefused = locking ? await lockRefusal(ctx, locking.who) : null;
+  if (lockRefused) return fail(lockRefused);
+  // The gate's heading is in the page's main language; a paid lock's pass is found or made when its change comes (`passForLock()`).
+  const lock: { locale: string; pass?: string } = { locale: ctx.store?.localization.locales[0] ?? PLATFORM_PAGE_LOCALES[0] };
 
   const owner = studioOwner(ctx);
   const facts = adding.length > 0 ? await siteFacts(owner, await aiFor(owner.storeId)) : null;
@@ -316,7 +369,12 @@ export async function editPageTool(ctx: SiteToolContext, { page: ref, type, chan
       pictures.push(...built.pictures);
       notes.push(...built.notes);
     }
-    const next = applyPageEdits(content, [change], { sections: rows, allowLink });
+    if (change.do === "lock" && change.who === "pay" && ctx.store && lock.pass === undefined) {
+      const found = await passForLock(ctx, ctx.store, content, change.price, lock.locale);
+      if (!found.ok) return fail(`${found.problem} Nothing was changed.`);
+      lock.pass = found.pass;
+    }
+    const next = applyPageEdits(content, [change], { sections: rows, allowLink, lock });
     if (!next.ok) return fail(`${next.problem} Nothing was changed.`);
     content = next.content;
     done.push(...next.done);

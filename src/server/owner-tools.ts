@@ -254,6 +254,7 @@ import { onHandActive } from "./stock-sql";
 import { taxProfileView } from "./tax-profile";
 import { addOrderNote, cancelOrder, CARRIERS, getOrderAdmin, liveShipments, markSent, refundOrder, sendRefusalText } from "./order-admin";
 import { archiveOrdersTool, createDraftOrderTool, listDraftOrdersTool, listOrdersTool, preflightSendDraft, sendDraftOrderTool, tagOrdersTool } from "./order-ops-tools";
+import { lockForTool, lockResults } from "./lock-results";
 import { listPages, unpublishPage, unpublishProblem } from "./pages";
 import { pagesTag } from "@/lib/cache-tags";
 import { runningTestOf } from "./experiment-admin";
@@ -1004,9 +1005,17 @@ async function listCampaignsTool({ store }: OwnerToolContext) {
 }
 
 async function listPagesTool({ store }: OwnerToolContext, { type }: OwnerToolInput<"list_pages">) {
-  const pages = await listPages(store.id, type);
+  const [pages, locks] = await Promise.all([listPages(store.id, type), lockResults(store, type)]);
   return {
-    pages: pages.map((p) => ({ id: p.id, title: p.title, address: p.slug, state: p.state, published: p.publishedAt })),
+    pages: pages.map((p) => ({
+      id: p.id,
+      title: p.title,
+      address: p.slug,
+      state: p.state,
+      published: p.publishedAt,
+      // A locked page on the site (D988): its key and what it brought in over the last 30 days.
+      ...(locks[p.id] && { lock: lockForTool(locks[p.id], (minor, currency) => money(store, minor, currency)) }),
+    })),
   };
 }
 

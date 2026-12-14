@@ -1,15 +1,17 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 
-import { membersOnly, type LockKey, type RowGate } from "@/lib/content-lock";
+import { lockKind, type LockKey, type PagePass, type RowGate } from "@/lib/content-lock";
 import { withLock, withoutLock } from "@/lib/content-lock-edits";
+import { minorUnitDigits } from "@/lib/money";
 import type { PageRow } from "@/lib/page-content";
 import type { PlanChoice } from "@/lib/plan-offer";
 
 import { useAdminText } from "./admin-text";
 import { useCountryName } from "./country-name";
-import type { PageOwnerContext } from "./page-context";
+import { TextInput } from "./ui/field";
+import type { PageOwnerContext, PassContext } from "./page-context";
 
 /**
  * The fields of a page's *Who may read it* card that are not switches: the countries it is for (D338) and its lock (D974). Loaded where they
@@ -17,15 +19,17 @@ import type { PageOwnerContext } from "./page-context";
  */
 
 /**
- * Who reads past the lock line (D974, `docs/locked-content.md`): everyone (no lock), anyone who gives their email, or members with a plan
- * (D979): any of the plans the page's owner sells, or only some, ticked. Choosing a key puts the gate row on the page, under its second row
- * (its starter changes with the key); choosing everyone takes it away. A store whose customer accounts are off is told so, and a page
- * with no plans to sell offers no members. Its words come with the settings panel's (`builderPanel`): `page-editor.tsx` draws it when they do.
+ * Who reads past the lock line (D974, `docs/locked-content.md`): everyone (no lock), anyone who gives their email, members with a plan
+ * (D979): any of the plans the page's owner sells, or only some, ticked; or, on a store's page while its shop is on, readers who pay for it
+ * (D981), at the price typed here (`PassPrice`). Choosing a key puts the gate row on the page, under its second row (its starter changes
+ * with the key); choosing everyone takes it away. A store whose customer accounts are off is told so, and a page with no plans to sell offers
+ * no members. Its words come with the settings panel's (`builderPanel`): `page-editor.tsx` draws it when they do.
  */
 export function PageLockField({
   lock,
   gate,
   plans,
+  title,
   locale,
   newId,
   onRows,
@@ -33,15 +37,24 @@ export function PageLockField({
   lock: NonNullable<PageOwnerContext["lock"]>;
   gate: RowGate | null;
   plans: readonly PlanChoice[] | null;
+  /** The page's title, the pass's name in the cart and on the receipt. */
+  title: string;
   locale: string;
   newId: () => string;
   onRows: (edit: (rows: PageRow[]) => PageRow[]) => void;
 }) {
   const lw = useAdminText("builderPanel").lock;
   const id = useId();
-  const members = gate !== null && membersOnly(gate);
+  const kind = gate === null ? null : lockKind(gate);
+  const members = kind === "members";
+  // Paying is chosen before the page has a price: the lock goes on once its price is saved.
+  const [pricing, setPricing] = useState(false);
+  const paid = kind === "pass" || pricing;
   const off = gate === null && lock.accountsOff;
-  const lockWith = (keys: LockKey[], only?: readonly string[]) => onRows((rows) => withLock(rows, keys, newId, locale, only));
+  const lockWith = (keys: LockKey[], only?: readonly string[], pass?: string) => {
+    setPricing(false);
+    onRows((rows) => withLock(rows, keys, newId, locale, only, pass));
+  };
   const radio = (checked: boolean, disabled: boolean, onChange: () => void, words: string) => (
     <label className="flex items-center gap-2">
       <input type="radio" name={`${id}-lock`} checked={checked} disabled={!checked && disabled} onChange={onChange} className="accent-brand" />
@@ -52,11 +65,13 @@ export function PageLockField({
     <fieldset className="flex flex-col gap-2" aria-describedby={`${id}-help`} data-page-lock="">
       <legend className="text-sm font-medium">{lw.legend}</legend>
       <div className="flex flex-col gap-2 text-sm">
-        {radio(gate === null, false, () => onRows(withoutLock), lw.none)}
-        {radio(gate !== null && !members, off, () => lockWith(["email"]), lw.email)}
-        {radio(members, off || !plans?.length, () => lockWith(["members"]), lw.members)}
+        {radio(gate === null && !paid, false, () => (setPricing(false), onRows(withoutLock)), lw.none)}
+        {radio(kind === "email" && !paid, off, () => lockWith(["email"]), lw.email)}
+        {radio(members && !paid, off || !plans?.length, () => lockWith(["members"]), lw.members)}
+        {lock.pass && radio(paid, off, () => setPricing(true), lw.pass)}
       </div>
-      {members && plans && plans.length > 0 && <PlansPicked plans={plans} value={gate.plans} onChange={(only) => lockWith(["members"], only)} />}
+      {members && !paid && plans && plans.length > 0 && <PlansPicked plans={plans} value={gate!.plans} onChange={(only) => lockWith(["members"], only)} />}
+      {paid && lock.pass && <PassPrice pass={lock.pass} productId={kind === "pass" ? (gate!.pass ?? null) : null} title={title} locale={locale} onMade={(made) => lockWith(["pass"], undefined, made)} />}
       {lock.accountsOff && (
         <p className="text-xs text-muted">
           {lw.accountsOff}{" "}
@@ -67,10 +82,134 @@ export function PageLockField({
           )}
         </p>
       )}
+      {/* The lock on the site and what it brought in over the last 30 days (D988), as the Pages list says it. */}
+      {lock.result && (
+        <p className="text-xs text-ink-2" data-lock-result="">
+          {lock.result}
+        </p>
+      )}
       <p id={`${id}-help`} className="text-xs text-muted">
-        {gate ? lw.line : !plans?.length ? lw.hint : `${lw.hint} ${lw.membersHint}`}
+        {paid ? lw.passHint : gate ? lw.line : !plans?.length ? lw.hint : `${lw.hint} ${lw.membersHint}`}
       </p>
     </fieldset>
+  );
+}
+
+/** An amount typed in a currency's units (`49`, `49,50`) in minor units, or null when it is empty or not an amount. */
+function minorOf(typed: string, currency: string): number | null {
+  const text = typed.trim().replace(/\s/g, "").replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(text)) return null;
+  return Math.round(Number(text) * 10 ** minorUnitDigits(currency));
+}
+
+/** Minor units as the field shows them: `49`, or `49.50` where there are cents. */
+function typedOf(minor: number, currency: string): string {
+  const digits = minorUnitDigits(currency);
+  return minor % 10 ** digits === 0 ? String(minor / 10 ** digits) : (minor / 10 ** digits).toFixed(digits);
+}
+
+/** What a page costs until its owner types a price: 49 in a krone currency, else 5. */
+const startingPrice = (currency: string) => (["NOK", "SEK", "DKK", "ISK"].includes(currency) ? "49" : "5");
+
+/**
+ * A paid page's price (D981): Homer types one price in the store's main country and presses *Lock with this price* (later *Save the price*),
+ * which makes or changes the page's pass and puts the lock on. Customise holds Lisa's: how long it stays open, and a price of its own in
+ * each other country (empty follows the store's price rule there, else the main price where the currency is the same, else it is not sold
+ * there). A price is live once saved, on the published page too.
+ */
+function PassPrice({ pass, productId, title, locale, onMade }: { pass: PassContext; productId: string | null; title: string; locale: string; onMade: (productId: string) => void }) {
+  const lw = useAdminText("builderPanel").lock;
+  const name = useCountryName();
+  const id = useId();
+  const [main, ...others] = pass.markets;
+  const [read, setRead] = useState<{ pass: PagePass | null; ruled: string[]; canPrice: boolean } | null>(null);
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [days, setDays] = useState<number | null>(null);
+  const [state, setState] = useState<{ busy: boolean; saved: boolean; problem: string | null }>({ busy: false, saved: false, problem: null });
+  useEffect(() => {
+    let live = true;
+    void pass.action({ read: productId }).then((answer) => {
+      if (!live) return;
+      if (!answer.ok) return setState({ busy: false, saved: false, problem: answer.problem });
+      setRead(answer);
+      setDays(answer.pass?.days ?? null);
+      const own = answer.pass ? Object.entries(answer.pass.prices).filter(([, price]) => !price.derived) : [];
+      const currency = (code: string) => pass.markets.find((m) => m.code === code)?.currency ?? main.currency;
+      setTyped({ [main.code]: startingPrice(main.currency), ...Object.fromEntries(own.map(([code, price]) => [code, typedOf(price.minor, currency(code))])) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [pass, productId, main]);
+  if (!read) return state.problem ? <p className="text-xs text-danger">{state.problem}</p> : null;
+  const save = async () => {
+    setState({ busy: true, saved: false, problem: null });
+    const prices = Object.fromEntries(pass.markets.map((m) => [m.code, typed[m.code] ? minorOf(typed[m.code], m.currency) : null]));
+    const answer = await pass.action({ save: { productId, title, locale, prices, days } });
+    if (!answer.ok) return setState({ busy: false, saved: false, problem: answer.problem });
+    setRead(answer);
+    setState({ busy: false, saved: true, problem: null });
+    if (!productId && answer.pass) onMade(answer.pass.productId);
+  };
+  const field = (code: string, currency: string, label: string, placeholder?: string) => (
+    <label key={code} className="flex flex-col gap-1">
+      <span>{label}</span>
+      <span className="flex items-center gap-2">
+        <TextInput
+          inputMode="decimal"
+          value={typed[code] ?? ""}
+          placeholder={placeholder}
+          disabled={!read.canPrice}
+          onChange={(event) => (setTyped({ ...typed, [code]: event.target.value }), setState({ busy: false, saved: false, problem: null }))}
+          className="w-28"
+        />
+        <span className="text-muted">{currency}</span>
+      </span>
+    </label>
+  );
+  return (
+    <div className="flex flex-col gap-3 border-l border-line pl-4 text-sm" data-lock-pass="">
+      {field(main.code, main.currency, lw.price.replace("{country}", name(main.code)))}
+      {read.canPrice ? (
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={save} disabled={state.busy} className="button-primary min-h-10 rounded-button px-4 font-medium disabled:opacity-60">
+            {state.busy ? lw.saving : productId ? lw.savePrice : lw.usePrice}
+          </button>
+          {state.saved && <span role="status" className="text-xs text-muted">{lw.saved}</span>}
+        </div>
+      ) : (
+        <p className="text-xs text-muted">{lw.noPrice}</p>
+      )}
+      {state.problem && <p role="alert" className="text-xs text-danger">{state.problem}</p>}
+      <details className="flex flex-col gap-2">
+        <summary className="cursor-pointer text-xs font-medium">{lw.customise}</summary>
+        <fieldset className="mt-2 flex flex-col gap-2">
+          <legend className="text-xs font-medium">{lw.stays}</legend>
+          <label className="flex items-center gap-2">
+            <input type="radio" name={`${id}-days`} checked={days === null} onChange={() => setDays(null)} className="accent-brand" />
+            {lw.forGood}
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name={`${id}-days`} checked={days !== null} onChange={() => setDays(30)} className="accent-brand" />
+            {lw.forDays}
+          </label>
+          {days !== null && (
+            <label className="flex items-center gap-2 pl-6">
+              <TextInput type="number" min={1} max={3650} value={days} onChange={(event) => setDays(Math.max(1, Math.round(Number(event.target.value) || 1)))} className="w-24" />
+              {lw.days}
+            </label>
+          )}
+        </fieldset>
+        {others.length > 0 && (
+          <fieldset className="mt-2 flex flex-col gap-2">
+            <legend className="text-xs font-medium">{lw.otherPrices}</legend>
+            {others.map((m) =>
+              field(m.code, m.currency, name(m.code), read.ruled.includes(m.code) ? lw.byRule : m.currency === main.currency ? lw.sameAs.replace("{country}", name(main.code)) : lw.notSold),
+            )}
+          </fieldset>
+        )}
+      </details>
+    </div>
   );
 }
 

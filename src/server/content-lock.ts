@@ -22,6 +22,8 @@ import { col, typedRow } from "./typed-rows";
  *   for the period's end too, as `accessOf()` reads them) to one of the store's plan products, or one of the plans the lock names; on Kaizena
  *   Flow's own pages an account on a store or workspace whose Kaizena Flow plan is active or trialing (`store_plans`' rule), or one of the
  *   plans named, found by the admin's sign-in or by the proven email of the house store's customer; the platform's own team always.
+ * - The pass key is the page bought (D981), a store's pages only: a signed-in customer of the store with a paid order of the page's pass
+ *   (`storePass()`); a guest's order is theirs once they sign in with its email (`claimOrders()`).
  *
  * Opening a lock is `content-unlock.ts`, loaded by its route alone: this module is read by every locked page.
  */
@@ -33,7 +35,13 @@ import { col, typedRow } from "./typed-rows";
 export async function holdsKey(place: Pick<GridPlace, "owner">, gate: RowGate): Promise<boolean> {
   await connection();
   if (gate.keys.includes("email") && (await holdsEmail(place))) return true;
-  return gate.keys.includes("members") && holdsPlan(place, gate.plans);
+  if (gate.keys.includes("members") && (await holdsPlan(place, gate.plans))) return true;
+  return gate.keys.includes("pass") && gate.pass !== undefined && place.owner !== null && holdsPass(place.owner, gate.pass);
+}
+
+async function holdsPass(storeId: string, productId: string): Promise<boolean> {
+  const customer = await getCustomer(storeId);
+  return customer ? storePass(storeId, customer.id, productId) : false;
 }
 
 async function holdsEmail(place: Pick<GridPlace, "owner">): Promise<boolean> {
@@ -110,6 +118,44 @@ export async function platformMember(who: { account: string } | { email: string 
         ) as member`,
     );
     return row?.member ?? false;
+  });
+}
+
+/**
+ * The order `o` is not refunded in full (D981): what the store paid back on it (money or store credit) is less than its total, so a refund of
+ * the whole order ends a pass and a partial one does not. Shared with what a paid page sold (`lock-results.ts`, D988).
+ */
+export const NOT_REFUNDED = sql`coalesce((
+  select sum(r.amount_minor) from commerce.refunds r
+  join commerce.payments pm on pm.store_id = r.store_id and pm.id = r.payment_id
+  where pm.store_id = o.store_id and pm.order_id = o.id and r.status = 'succeeded' and r.kind in ('money', 'store_credit')
+), 0) < greatest(o.total_minor, 1)`;
+
+/**
+ * Whether a store's customer holds a page's pass (D981): a paid order of theirs (paid, fulfilled or closed; an order made as a guest is theirs
+ * once they sign in with its email, `claimOrders()`) with a line of the pass, within its days of payment when it has some (`download_days`),
+ * and not refunded in full: what the store paid back on the order (money or store credit) is less than its total, so a refund of the whole
+ * order ends it and a partial one (a goodwill amount, another line) does not. An order that cost nothing holds it while it is paid.
+ */
+export async function storePass(storeId: string, customerId: string, productId: string): Promise<boolean> {
+  return perRequest(`lock:pass:${storeId}:${customerId}:${productId}`, async () => {
+    const row = await typedRow(
+      z.object({ held: col.bool }),
+      sql`
+        select exists (
+          select 1 from commerce.orders o
+          join commerce.order_lines l on l.store_id = o.store_id and l.order_id = o.id
+          join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
+          join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
+          where o.store_id = ${storeId}::uuid and o.customer_id = ${customerId}::uuid and o.status in ('paid', 'fulfilled', 'closed')
+            and p.id = ${productId}::uuid and p.kind = 'pass'
+            and (p.download_days is null or coalesce(
+              (select min(pm.created_at) from commerce.payments pm where pm.store_id = o.store_id and pm.order_id = o.id and pm.status = 'captured'),
+              o.created_at) > now() - make_interval(days => p.download_days))
+            and ${NOT_REFUNDED}
+        ) as held`,
+    );
+    return row?.held ?? false;
   });
 }
 

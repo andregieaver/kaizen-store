@@ -163,6 +163,8 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
         .filter(Boolean)
         .join(" ")
     : null;
+  // A basket of pages' passes (D981) asks its own withdrawal consent: the page opens, nothing downloads. Its words come with such a basket only.
+  const pagesConsent = summary.digitalPages ? (await import("@/lib/lock-text")).lockText(market.lang).passConsent : null;
   return {
     empty: false as const,
     home,
@@ -182,6 +184,7 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
     companyNeeded,
     company,
     terms,
+    pagesConsent,
     vatWords,
     onTerms,
     cardsPayAll,

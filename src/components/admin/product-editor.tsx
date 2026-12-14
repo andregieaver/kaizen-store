@@ -453,6 +453,7 @@ export function ProductEditor(props: Props) {
                   bundle: productId === null,
                   // A plan (D912) is sold by subscription: offered while Subscriptions is on.
                   plan: context.subscriptionsOn || props.initial.kind === "plan",
+                  // A page's pass (D981) is made by its page's lock, never here.
                 }
           }
         />

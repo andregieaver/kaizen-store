@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { agreedAll, checkoutConsents } from "./checkout-consents";
 import { directBuyWords } from "./direct-buy-words";
 import { t } from "./i18n";
+import { lockText } from "./lock-text";
 import { planAgreements, type StorePlan } from "./store-plans";
 
 /**
@@ -23,6 +24,15 @@ describe("what a checkout asks to be agreed to", () => {
     expect(asked.subscription).toBe(
       `${m.subscriptionConsent(m.planEvery("month", 1), "NOK 99")} ${m.trialNote(7)} ${m.commitmentNote(3)}`,
     );
+  });
+
+  it("asks a paid page's own withdrawal words where every digital line is a page's pass (D981), and the pay button said them", () => {
+    const pages = lockText("nb").passConsent;
+    const asked = checkoutConsents(t("nb"), { digital: true, service: false, plan: null, renewal: null, pages }, money);
+    expect(asked.digital).toBe(pages);
+    expect(agreedAll(asked, [pages])).toBe(true);
+    expect(agreedAll(asked, [t("nb").digitalConsent])).toBe(false);
+    expect(checkoutConsents(m, { digital: false, service: false, plan: null, renewal: null, pages }, money).digital).toBeUndefined();
   });
 
   it("asks nothing of a subscription that renews at nothing (D913), nor of goods bought once", () => {

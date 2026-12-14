@@ -95,7 +95,8 @@ export const onlyOne = (rule: QuantityRule): boolean => rule.min === 1 && rule.m
 
 /** A variant's rule as its row keeps it, for goods and bundles; a plan (D912) one at a time; anything else by the plain rule. */
 export function ruleForKind(kind: unknown, row: { min_quantity?: unknown; max_quantity?: unknown; quantity_step?: unknown }): QuantityRule {
-  if (kind === "plan") return ONE_RULE;
+  // A plan (D912) and a page's pass (D981) are bought one at a time.
+  if (kind === "plan" || kind === "pass") return ONE_RULE;
   return kind === "goods" || kind === "bundle" ? ruleOf(row) : PLAIN_RULE;
 }
 

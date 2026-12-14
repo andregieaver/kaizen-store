@@ -171,6 +171,58 @@ describe("changing a page's rows", () => {
   });
 });
 
+describe("locking a page (D988)", () => {
+  const lock = (changes: unknown[], content = page(), pass?: string) =>
+    applyPageEdits(content, edit(changes), { sections: [], allowLink: () => false, lock: { locale: "nb-NO", pass } });
+  const ids = (outcome: ReturnType<typeof lock>) => (outcome.ok ? outcome.content.rows.map((r) => (r.gate ? `gate:${r.gate.keys.join()}` : r.id)) : outcome.problem);
+
+  it("puts the builder's gate under the second row, or under the row asked, in the page's language", () => {
+    const second = lock([{ do: "lock", who: "email" }]);
+    expect(ids(second)).toEqual(["r1", "r2", "gate:email", "r3"]);
+    expect(second.ok && second.done).toEqual(["Locked the page under row 2: readers give their email to read on. Visitors see it once the page is published."]);
+    const gate = second.ok ? second.content.rows[2] : null;
+    expect(gate?.columns[0].blocks.map((b) => b.type)).toEqual(["heading", "unlock"]);
+    expect(gate?.columns[0].blocks[0]).toMatchObject({ text: "Les videre, gratis" });
+    expect(ids(lock([{ do: "lock", who: "email", after: 1 }]))).toEqual(["r1", "gate:email", "r2", "r3"]);
+    expect(ids(lock([{ do: "lock", who: "members", after: 3 }]))).toEqual(["r1", "r2", "r3", "gate:members"]);
+  });
+
+  it("changes a lock in its place, moves it under another row, and refuses the lock as its own place", () => {
+    const locked = lock([{ do: "lock", who: "email" }]);
+    const content = locked.ok ? locked.content : page();
+    const members = lock([{ do: "lock", who: "members" }], content);
+    expect(ids(members)).toEqual(["r1", "r2", "gate:members", "r3"]);
+    expect(members.ok && members.done[0]).toMatch(/^Changed the lock of the page under row 2: members/);
+    expect(ids(lock([{ do: "lock", who: "email", after: 4 }], content))).toEqual(["r1", "r2", "r3", "gate:email"]);
+    expect(ids(lock([{ do: "lock", who: "email", after: 1 }], content))).toEqual(["r1", "gate:email", "r2", "r3"]);
+    expect(lock([{ do: "lock", who: "email", after: 3 }], content)).toMatchObject({ ok: false, problem: expect.stringContaining("the lock itself") });
+  });
+
+  it("sells the page only with its pass, which the server finds or makes first", () => {
+    expect(lock([{ do: "lock", who: "pay", price: 49 }])).toMatchObject({ ok: false, problem: expect.stringContaining("price") });
+    const paid = lock([{ do: "lock", who: "pay", price: 49 }], page(), "8a5b3c1e-0000-4000-8000-000000000001");
+    expect(ids(paid)).toEqual(["r1", "r2", "gate:pass", "r3"]);
+    expect(paid.ok && paid.content.rows[2].gate).toEqual({ keys: ["pass"], pass: "8a5b3c1e-0000-4000-8000-000000000001" });
+    expect(paid.ok && paid.done[0]).toMatch(/readers buy the page to read on/);
+    // The dry run stands in for the pass, so a page is not refused before its pass is made.
+    expect(dryRunEdits(page(), edit([{ do: "lock", who: "pay", price: 49 }])).ok).toBe(true);
+    expect(() => edit([{ do: "lock", who: "pay", price: -1 }])).toThrow();
+  });
+
+  it("takes the lock away, and says when there is none", () => {
+    const locked = lock([{ do: "lock", who: "email" }]);
+    const open = lock([{ do: "unlock" }], locked.ok ? locked.content : page());
+    expect(ids(open)).toEqual(["r1", "r2", "r3"]);
+    expect(open.ok && open.done).toEqual(["Took the lock away: the whole page is open once it is published."]);
+    expect(lock([{ do: "unlock" }])).toMatchObject({ ok: false, problem: "The page is not locked." });
+  });
+
+  it("keeps a locked page valid for the builder's save", () => {
+    const locked = lock([{ do: "lock", who: "email", after: 1 }]);
+    expect(locked.ok && pageInput.safeParse(locked.content).success).toBe(true);
+  });
+});
+
 describe("a brief for a page", () => {
   const args = buildPageInput.parse({
     title: "Catering",

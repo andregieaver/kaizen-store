@@ -66,7 +66,8 @@ import { deleteStoreTextStyleAction, saveStoreTextStyleAction } from "./text-sty
 import { listTextStyles } from "@/server/text-styles";
 import { cancelScheduleAction, readScheduleAction, scheduleAction } from "./schedule-actions";
 import { adventChoicesAction, adventPricesAction } from "./advent-actions";
-import { listPageLinksAction, makePageLinkAction, revokePageLinkAction } from "./share-actions";
+import { pagePassAction } from "./pass-actions";
+import { changePageLinkAction, listPageLinksAction } from "./share-actions";
 import { authorsNow, blogsNow } from "@/server/blogs";
 import { blogPath, blogTitle } from "@/lib/blogs";
 import { pagePresenceAction } from "@/app/admin/(gated)/page-presence-actions";
@@ -147,7 +148,7 @@ export async function storePageContext(
     // Links that open a page's or article's draft without signing in (D340).
     share:
       (type === "page" || type === "article") && !variantOf
-        ? { list: typed(listPageLinksAction), make: typed(makePageLinkAction), revoke: typed(revokePageLinkAction) }
+        ? { list: typed(listPageLinksAction), make: typed(changePageLinkAction), revoke: typed(changePageLinkAction) }
         : null,
     adminBase: storePagesBase(store, type),
     // A second document beside this one (D412): the store's kinds (product layouts while the shop is on), never for an A/B test's version.
@@ -168,9 +169,16 @@ export async function storePageContext(
     // The countries a page or article may be limited to (D338), and the one the canvas draws it as.
     ...((type === "page" || type === "article") && store.keptMarkets.length > 1 && { countries: store.keptMarkets.map((m) => m.code) }),
     viewCountry: store.markets[0]?.code,
-    // A page or article may be locked (D974): readers open it by signing in, so it waits for customer accounts.
+    // A page or article may be locked (D974): readers open it by signing in, so it waits for customer accounts. One may be sold (D981) while
+    // the store's shop is on: not a version of a page in an A/B test, whose lock is its page's, nor Kaizena Flow's own store's.
     ...(LOCKABLE_TYPES.includes(variantOf ?? type) && {
-      lock: { accountsOff: store.customerAccounts === "off", accountsHref: `/admin/${store.slug}/settings/checkout` },
+      lock: {
+        accountsOff: store.customerAccounts === "off",
+        accountsHref: `/admin/${store.slug}/settings/checkout`,
+        ...((type === "page" || type === "article") && !variantOf && !store.house && featureOn(store, "shop") && store.keptMarkets.length > 0 && {
+          pass: { markets: store.keptMarkets.map((m) => ({ code: m.code, name: m.name, currency: m.nativeCurrency })), action: bind(pagePassAction) },
+        }),
+      },
     }),
     // Who may change the store's settings locks a page's layout, and changes a locked one (D986).
     mayLockLayout: await memberHolds(store.slug, "settings:write"),

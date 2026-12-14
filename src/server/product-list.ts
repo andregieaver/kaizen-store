@@ -75,7 +75,8 @@ function marked(storeId: string, { show = "all", q = "" }: ProductListFilter): S
           where v.product_id = p.id and v.active
         ) end as stock
       from commerce.products p
-      where p.store_id = ${storeId}::uuid and ${state}
+      -- A page's pass (D981) is its page's, changed in the page's lock: the products list leaves it out.
+      where p.store_id = ${storeId}::uuid and ${state} and p.kind <> 'pass'
         ${search ? sql`and (lower(p.handle) like ${like}
           or exists (select 1 from commerce.product_translations t where t.product_id = p.id and lower(t.title) like ${like})
           or exists (select 1 from commerce.product_variants v where v.product_id = p.id and lower(v.sku) like ${like}))` : sql``}

@@ -264,7 +264,7 @@ async function targetsOf(look: Claimed, store: Store, origin: string): Promise<T
   const product = await typedRow(
     z.object({ handle: col.text }),
     // A plan (D912) has no page of its own to look at.
-    sql`select handle from commerce.products where store_id = ${store.id}::uuid and status = 'active' and kind <> 'plan' order by created_at limit 1`,
+    sql`select handle from commerce.products where store_id = ${store.id}::uuid and status = 'active' and kind not in ('plan', 'pass') order by created_at limit 1`,
   );
   // How the site looks (D528): the front page, a product page and the pages a visitor is most likely to open, never the cart.
   if (look.kind === "appearance") {
