@@ -258,6 +258,11 @@ under *What the router fetches ahead*.
   There is no proxy: `getAccount()` verifies the session on each request,
   `SessionKeeper` refreshes tokens in the browser (it uses Supabase's auth client alone, `src/lib/supabase/auth-client.ts`, loaded with import() once the page is idle, at most 2 s after it; uploads load the full client on the press through `uploadToSignedUrl()`, `src/lib/supabase/signed-upload.ts`; no admin client module imports the full client statically, bloat review steps 0.9 and 2.31, `admin-bundle.scan.test.ts`), and `SessionRecovery`
   handles an expired token.
+- The root layout's first script, in `<head>` before any of Next's, sets the colours, the rail and the language on `<html>`, adds the
+  leave guard's Back listener (D787) and keeps an early press (`src/lib/early-press.ts`, 14 December 2026): a checkbox or radio
+  pressed before React has its part changes in the page but React 19 never hears it, so the script keeps such a press from React and
+  presses the box again once React can take it (`e2e/signed-in/early-press.spec.ts`). A box a component draws needs nothing of its own
+  for this; never answer a lost early press in one component.
 
 ## `/admin` lists the account's stores; `/admin/{store}/…` is one store
 
