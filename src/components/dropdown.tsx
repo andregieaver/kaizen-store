@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
+import { EarlyPresses } from "./early-presses";
 import { Icon } from "./icons";
 
 /** A choice in a dropdown: its words, an optional picture, and what shows beside it (a price, stock). */
@@ -22,7 +23,8 @@ export type DropdownOption = {
  * can show only text. It is a select-only combobox (WAI-ARIA): the arrow
  * keys, Home and End move through the choices, Enter or Space chooses,
  * Escape closes, typing jumps to a choice starting with the letters, and a
- * choice that cannot be had is shown but skipped.
+ * choice that cannot be had is shown but skipped. A press on it before the
+ * page's scripts arrive opens it once they have (`EarlyPresses`).
  */
 export function Dropdown({
   label,
@@ -168,6 +170,7 @@ export function Dropdown({
 
   return (
     <div ref={rootRef} className={`${spanParent ? "" : "relative"} ${className}`}>
+      <EarlyPresses />
       <span id={`${id}-label`} className={hideLabel ? "sr-only" : "mb-1 block text-sm font-medium"}>
         {label}
       </span>

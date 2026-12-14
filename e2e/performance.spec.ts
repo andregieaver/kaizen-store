@@ -89,7 +89,7 @@ const FIRST_SCRIPTS_BUDGETS: Record<string, number> = {
   // Raised by 1,000 on 14 December 2026 (D974): the list names the lock's email box too, and the order page measured 652,216.
   // Raised by 1,000 on 14 December 2026 (D990): the list names the free pages' keeper too, and the order page measured 653,176.
   // D991 (the same day) fits in that room: the site's form, in every store page's first scripts, draws `EarlyPresses` (634 bytes), and the
-  // order page measured 653,813 with both.
+  // order page measured 653,813 with both. D996 (the same day) draws it with the dropdown too, and the bar lost its portal: 653,729.
   "/s/demo/no/order/6f1c0b9e-1111-2222-3333-444444444444": 654_000,
   "/s/demo/no/cookies": 644_000,
   "/": 633_000,

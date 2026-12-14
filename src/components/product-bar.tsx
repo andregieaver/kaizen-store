@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { addToCart, type AddToCartState } from "@/app/s/[store]/[market]/(shop)/cart/actions";
+import {
+  addToCart,
+  type AddToCartState,
+} from "@/app/s/[store]/[market]/(shop)/cart/actions";
 import { withoutVat, type StoreAudience } from "@/lib/b2b";
 import { formatMoney, type PriceDecimals } from "@/lib/money";
 import { withWords, type PriceWords } from "@/lib/price-words";
@@ -19,11 +22,15 @@ import { useOpenCartAfterAdd } from "./cart-drawer";
 import { useFlyAfterAdd } from "./fly-after-add";
 import { useChosenPlan } from "./purchase-options";
 import { Dropdown } from "./dropdown";
+import { MovedToBody } from "./moved-to-body";
 import { HidingBottomBar } from "./store-chrome";
 import { useVariantChoice } from "./variant-chosen";
 import { useKeepFocus } from "./keep-focus";
 import { useQuantityChoice } from "./quantity-choice";
-import { QuantityStepper, type QuantityStepperLabels } from "./quantity-stepper";
+import {
+  QuantityStepper,
+  type QuantityStepperLabels,
+} from "./quantity-stepper";
 
 export type BarVariant = {
   id: string;
@@ -76,7 +83,12 @@ export function ProductBar({
   variants: BarVariant[];
   /** Open the slide-out cart once added (D64). */
   openCart?: boolean;
-  labels: AddToCartLabels & { chooseVariant: string; soldOut: string; goCart: string; /** A price of nothing (D913). */ free?: string };
+  labels: AddToCartLabels & {
+    chooseVariant: string;
+    soldOut: string;
+    goCart: string;
+    /** A price of nothing (D913). */ free?: string;
+  };
   /** Each option is chosen in a list of its own on the page (D320): the bar names the variant chosen there and adds it, with no list of every variant. */
   choosesOnPage?: boolean;
   /** The market's way with a whole amount's decimals (D429). */
@@ -94,7 +106,9 @@ export function ProductBar({
   const plan = useChosenPlan();
   const buyer = useBuyer(storeAudience);
   // The variant chosen on the page, so the bar adds the same one.
-  const [chosen, setChosen] = useVariantChoice((variants.find((v) => v.available) ?? variants[0])?.id ?? "");
+  const [chosen, setChosen] = useVariantChoice(
+    (variants.find((v) => v.available) ?? variants[0])?.id ?? "",
+  );
   // The outcome shows for a few seconds, then the price again.
   const [expired, setExpired] = useState<AddToCartState | null>(null);
   const shown = state.outcome !== "idle" && expired !== state;
@@ -108,13 +122,26 @@ export function ProductBar({
 
   if (!variant) return null;
   // The variant's rule where the shopper chooses how many (D430).
-  const counted = quantity && variant.rule ? { rule: variant.rule, offer: quantity } : null;
+  const counted =
+    quantity && variant.rule ? { rule: variant.rule, offer: quantity } : null;
   const money = (v: BarVariant) => {
     // An option for one variant (D911) prices only that variant.
     const fits = plan && (!plan.variantId || plan.variantId === v.id);
-    const amount = fits ? planPrice(v.amountMinor, plan.discountPercent) : v.amountMinor;
+    const amount = fits
+      ? planPrice(v.amountMinor, plan.discountPercent)
+      : v.amountMinor;
     if (amount === 0 && labels.free) return labels.free;
-    return withWords(formatMoney(vat.shown !== "incl" && buyer === "business" ? withoutVat(amount, vat.rate) : amount, currency, locale, { decimals }), words);
+    return withWords(
+      formatMoney(
+        vat.shown !== "incl" && buyer === "business"
+          ? withoutVat(amount, vat.rate)
+          : amount,
+        currency,
+        locale,
+        { decimals },
+      ),
+      words,
+    );
   };
   const message =
     state.outcome === "added"
@@ -130,62 +157,86 @@ export function ProductBar({
               : null;
 
   return (
-    <HidingBottomBar product>
-      <form ref={form} action={action} onSubmit={keepFocus} className={`relative flex gap-x-3 gap-y-2 px-4 py-3 ${counted ? "flex-wrap items-end" : "items-center"}`}>
-        <input type="hidden" name="store" value={store} />
-        <input type="hidden" name="market" value={market} />
-        <input type="hidden" name="variantId" value={variant.id} />
-        {redraw && <input type="hidden" name="redraw" value="1" />}
-        {!counted && <input type="hidden" name="quantity" value="1" />}
-        <AffiliateField store={store} />
-        <RecommendField />
-        {plan && <input type="hidden" name="sellingPlanId" value={plan.id} />}
-        <div className={`min-w-0 flex-1 ${counted ? "basis-full" : ""}`} aria-live="polite">
-          {shown && message ? (
-            <p className="text-sm">
-              {message}{" "}
-              {(state.outcome === "added" || state.outcome === "capped") && (
-                <Link href={cartHref} className="font-medium underline">
-                  {labels.goCart}
-                </Link>
-              )}
-            </p>
-          ) : variants.length > 1 && choosesOnPage ? (
-            <p className="flex min-w-0 items-baseline gap-2 text-sm">
-              <span className="truncate">{variant.label}</span>
-              <span className="shrink-0 font-semibold">{variant.available ? money(variant) : labels.soldOut}</span>
-            </p>
-          ) : variants.length > 1 ? (
-            <Dropdown
-              label={labels.chooseVariant}
-              hideLabel
-              size="compact"
-              placement="up"
-              spanParent
-              value={chosen}
-              onChange={setChosen}
-              options={variants.map((v) => ({
-                value: v.id,
-                label: v.label,
-                image: v.image,
-                detail: v.available ? money(v) : labels.soldOut,
-                disabled: !v.available,
-              }))}
-            />
-          ) : (
-            <p className="font-semibold">{money(variant)}</p>
-          )}
-        </div>
-        {counted && <BarQuantity key={variant.id} variantId={variant.id} rule={counted.rule} offer={counted.offer} disabled={!variant.available} />}
-        <button
-          type="submit"
-          disabled={!variant.available || pending}
-          className={`min-h-11 shrink-0 button-primary px-5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40 ${counted ? "flex-1" : ""}`}
+    <MovedToBody>
+      <HidingBottomBar product>
+        <form
+          ref={form}
+          action={action}
+          onSubmit={keepFocus}
+          className={`relative flex gap-x-3 gap-y-2 px-4 py-3 ${counted ? "flex-wrap items-end" : "items-center"}`}
         >
-          {!variant.available ? labels.soldOut : pending ? labels.adding : labels.addToCart}
-        </button>
-      </form>
-    </HidingBottomBar>
+          <input type="hidden" name="store" value={store} />
+          <input type="hidden" name="market" value={market} />
+          <input type="hidden" name="variantId" value={variant.id} />
+          {redraw && <input type="hidden" name="redraw" value="1" />}
+          {!counted && <input type="hidden" name="quantity" value="1" />}
+          <AffiliateField store={store} />
+          <RecommendField />
+          {plan && <input type="hidden" name="sellingPlanId" value={plan.id} />}
+          <div
+            className={`min-w-0 flex-1 ${counted ? "basis-full" : ""}`}
+            aria-live="polite"
+          >
+            {shown && message ? (
+              <p className="text-sm">
+                {message}{" "}
+                {(state.outcome === "added" || state.outcome === "capped") && (
+                  <Link href={cartHref} className="font-medium underline">
+                    {labels.goCart}
+                  </Link>
+                )}
+              </p>
+            ) : variants.length > 1 && choosesOnPage ? (
+              <p className="flex min-w-0 items-baseline gap-2 text-sm">
+                <span className="truncate">{variant.label}</span>
+                <span className="shrink-0 font-semibold">
+                  {variant.available ? money(variant) : labels.soldOut}
+                </span>
+              </p>
+            ) : variants.length > 1 ? (
+              <Dropdown
+                label={labels.chooseVariant}
+                hideLabel
+                size="compact"
+                placement="up"
+                spanParent
+                value={chosen}
+                onChange={setChosen}
+                options={variants.map((v) => ({
+                  value: v.id,
+                  label: v.label,
+                  image: v.image,
+                  detail: v.available ? money(v) : labels.soldOut,
+                  disabled: !v.available,
+                }))}
+              />
+            ) : (
+              <p className="font-semibold">{money(variant)}</p>
+            )}
+          </div>
+          {counted && (
+            <BarQuantity
+              key={variant.id}
+              variantId={variant.id}
+              rule={counted.rule}
+              offer={counted.offer}
+              disabled={!variant.available}
+            />
+          )}
+          <button
+            type="submit"
+            disabled={!variant.available || pending}
+            className={`min-h-11 shrink-0 button-primary px-5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40 ${counted ? "flex-1" : ""}`}
+          >
+            {!variant.available
+              ? labels.soldOut
+              : pending
+                ? labels.adding
+                : labels.addToCart}
+          </button>
+        </form>
+      </HidingBottomBar>
+    </MovedToBody>
   );
 }
 
@@ -202,5 +253,16 @@ function BarQuantity({
   disabled: boolean;
 }) {
   const [n, setN] = useQuantityChoice(variantId, rule);
-  return <QuantityStepper rule={rule} value={n} onChange={setN} labels={offer.labels} buttons={offer.buttons} disabled={disabled} hideLabel compact />;
+  return (
+    <QuantityStepper
+      rule={rule}
+      value={n}
+      onChange={setN}
+      labels={offer.labels}
+      buttons={offer.buttons}
+      disabled={disabled}
+      hideLabel
+      compact
+    />
+  );
 }

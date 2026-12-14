@@ -32,7 +32,7 @@ function given(box: Element): boolean {
  * a box answers it. Sent only to a box React has: for one it does not, React's listener tries to take the part over at once, and a
  * part whose code is still coming is then drawn anew in the browser, the pressed box with it (the builder's countries did).
  */
-function reaches(box: HTMLInputElement): boolean {
+function reaches(box: HTMLElement): boolean {
   let reached = false;
   const mark = () => {
     reached = true;
@@ -62,8 +62,16 @@ function group(box: HTMLInputElement): HTMLInputElement[] {
  * it (a box pressed back, a radio React has chosen). What the press made it is the first script's record, not the page: React may have
  * drawn its part again since it took it over, setting each box back to what it holds. Setting `checked` goes through React's record of
  * the box, so React starts again from what it holds and hears the press as a change.
+ *
+ * A dropdown's box is opened, once, unless React has it open: nothing showed for a press before React had it, so each was one to open
+ * it, and a person who pressed twice waiting for it meant it no less.
  */
-function pressAgain(box: HTMLInputElement, pressed: boolean) {
+function pressAgain(element: HTMLElement, pressed: boolean | undefined) {
+  if (element.tagName !== "INPUT") {
+    if (element.getAttribute("aria-expanded") !== "true") element.click();
+    return;
+  }
+  const box = element as HTMLInputElement;
   if (pressed === holds(box)) return;
   const boxes = group(box);
   for (const each of boxes) each.checked = false;
@@ -71,14 +79,15 @@ function pressAgain(box: HTMLInputElement, pressed: boolean) {
   box.click();
 }
 
-/** Whether two boxes are radios of one group (same name, same form). */
-function sameGroup(one: HTMLInputElement, other: HTMLInputElement): boolean {
-  return one.type === "radio" && other.type === "radio" && !!one.name && one.name === other.name && one.form === other.form;
+/** Whether two boxes are radios of one group (same name, same form); a dropdown's box is in none. */
+function sameGroup(one: HTMLElement, other: HTMLElement): boolean {
+  const [a, b] = [one as HTMLInputElement, other as HTMLInputElement];
+  return a.type === "radio" && b.type === "radio" && !!a.name && a.name === b.name && a.form === b.form;
 }
 
 /** Works the first script's list until it is empty, and again whenever a press is added (its `push` is taken over). Returns what stops it. */
 export function replayEarlyPresses(kept: EarlyPress[]): () => void {
-  const waiting = new Map<HTMLInputElement, { at: number; pressed: boolean; next: number; wait: number }>();
+  const waiting = new Map<HTMLElement, { at: number; pressed: boolean | undefined; next: number; wait: number }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const look = () => {
     timer = undefined;
