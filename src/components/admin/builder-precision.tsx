@@ -30,8 +30,9 @@ import { fontCssHref, siteFontFamilies } from "@/lib/fonts";
 import type { SiteFonts } from "@/lib/fonts-schema";
 import { formatBytes } from "@/lib/image-size";
 import { rowsUseJsMotion } from "@/lib/motion-attrs";
-import { pageFonts, type PageRow } from "@/lib/page-content";
-import type { Styled } from "@/lib/page-rows";
+import { pageFonts, type PageRow, type PageType } from "@/lib/page-content";
+import { canDuplicateColumn, duplicateBlock, duplicateColumn, duplicateRow, findBlock, removeBlock, removeColumn, removeRow, type NewId, type Styled } from "@/lib/page-rows";
+import { clipOf, keepClip, keptClip, pasteClip } from "@/lib/part-clip";
 import { SPACING_MAX, type GridArea, type TextAlign } from "@/lib/part-styles";
 
 import { useAdminText } from "./admin-text";
@@ -41,7 +42,8 @@ import { useAdminText } from "./admin-text";
  * `builder-measure-toggle.tsx`: rulers and sizes on the canvas while Measure is on, distances while Alt is held, arrow keys that
  * nudge the part that has the focus, Shift + click to choose several parts and align or space them, and the page's weight in the Checks
  * tab. The arithmetic is `src/lib/builder-precision.ts`; this measures the canvas and draws over it. Every change goes through the
- * builder's `onRows`, so Undo takes it back.
+ * builder's `onRows`, so Undo takes it back. The clipboard's keys (D980, `src/lib/part-clip.ts`) are here too: copy, cut, paste,
+ * duplicate and delete the part with the focus, and Esc to the part around it.
  */
 
 type Kind = Styled["kind"];
@@ -58,6 +60,23 @@ type Kind = Styled["kind"];
 const RULER_TOP = -(16 + 28 + 4 + 18);
 const INK = { rule:"#a1a1aa", ruleText: "#52525b", screen: "#8b5cf6", screenText: "#7c3aed", size: "#3b82f6", sizeFill: "rgb(59 130 246 / 0.25)", picked: "#d946ef", gap: "#ef4444" };
 const PART = "[data-builder-item]";
+
+/** A part taken off the page, as its tools' Delete takes it (a row's only column takes its row with it). */
+const without = (rows: PageRow[], target: Styled): PageRow[] =>
+  target.kind === "row" ? removeRow(rows, target.id) : target.kind === "column" ? removeColumn(rows, target.id) : removeBlock(rows, target.id);
+
+/** The part duplicated beside itself, or null where its menu offers no Duplicate: a lock's gate row, a column its line has no room for, a component in an answer. */
+function duplicated(rows: PageRow[], target: Styled, newId: NewId): PageRow[] | null {
+  if (target.kind === "row") return rows.find((row) => row.id === target.id)?.gate ? null : duplicateRow(rows, target.id, newId);
+  if (target.kind === "column") return canDuplicateColumn(rows, target.id) ? duplicateColumn(rows, target.id, newId) : null;
+  return findBlock(rows, target.id)?.parent ? null : duplicateBlock(rows, target.id, newId);
+}
+
+/** The part around a part on the canvas (a row's column, a column's row), or null at the page's top. */
+const outerOf = (element: HTMLElement, root: HTMLElement): HTMLElement | null => {
+  const outer = element.parentElement?.closest<HTMLElement>(PART) ?? null;
+  return outer && root.contains(outer) ? outer : null;
+};
 
 /** A part's element on the canvas, and the box the site draws for it (inside the band the builder points with). */
 const elementIn = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`[data-builder-id="${CSS.escape(id)}"]`);
@@ -118,10 +137,14 @@ export type PrecisionProps = {
   /** Where the Checks tab keeps the page's weight while it is open, and the site's fonts, which it counts. */
   weightSlot: HTMLElement | null;
   siteFonts: SiteFonts;
+  /** Whose page this is, which page and its kind (what a paste is checked against), and the builder's ids (D980). */
+  clipTo: { owner: string | null; page: string | null; kind: PageType };
+  newId: NewId;
 };
 
-export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, measure, active, dragging, weightSlot, siteFonts }: PrecisionProps) {
+export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, measure, active, dragging, weightSlot, siteFonts, clipTo, newId }: PrecisionProps) {
   const w = useAdminText("builder").precision;
+  const cw = useAdminText("builderPanel").clip;
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   // The part with the focus when the tools came (they load on the canvas's first focus).
@@ -221,14 +244,54 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
     };
   }, [active]);
 
-  // The arrow keys on a part, and Shift + Space to choose it.
+  // The arrow keys on a part, Shift + Space to choose it, and the clipboard's keys (D980).
   useEffect(() => {
     const root = canvas.current;
     if (!root || !active) return;
     const onKey = (event: KeyboardEvent) => {
       const element = event.target as HTMLElement;
-      if (!element.matches?.(PART) || !root.contains(element)) return;
+      if (!element.matches?.(PART) || !root.contains(element) || element.isContentEditable) return;
       const target = targetOf(element);
+      const mod = event.ctrlKey || event.metaKey;
+      const letter = event.key.length === 1 ? event.key.toLowerCase() : "";
+      if (mod && !event.altKey && !event.shiftKey && letter !== "" && "cxvd".includes(letter)) {
+        // Words chosen on the page are the browser's to copy.
+        if ((letter === "c" || letter === "x") && !(window.getSelection()?.isCollapsed ?? true)) return;
+        event.preventDefault();
+        if (letter === "c" || letter === "x") {
+          const clip = clipOf(rows, target, clipTo, letter === "x");
+          if (!clip || !keepClip(clip)) return;
+          if (letter === "x") {
+            const outer = outerOf(element, root);
+            onRows((now) => without(now, target));
+            window.requestAnimationFrame(() => outer?.focus({ preventScroll: true }));
+          }
+          return setSaid(letter === "x" ? cw.cut : cw.copied);
+        }
+        if (letter === "v") {
+          const clip = keptClip();
+          if (!clip) return setSaid(cw.nothing);
+          const done = pasteClip(rows, clip, target, clipTo, newId);
+          if ("refused" in done) return setSaid(done.refused === "problem" ? (done.problem ?? "") : cw.refused[done.refused]);
+          onRows(() => done.rows);
+          setSaid(cw.pasted);
+          // The pasted part takes the focus, so a second paste goes after it.
+          window.requestAnimationFrame(() => elementIn(root, done.id)?.focus({ preventScroll: false }));
+          return;
+        }
+        const next = duplicated(rows, target, newId);
+        if (!next) return setSaid(cw.noDuplicate);
+        onRows(() => next);
+        return setSaid(cw.duplicated);
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && !mod && !event.altKey && !event.shiftKey) {
+        event.preventDefault();
+        const outer = outerOf(element, root);
+        onRows((now) => without(now, target));
+        setSaid(cw.deleted);
+        window.requestAnimationFrame(() => outer?.focus({ preventScroll: true }));
+        return;
+      }
       if (event.key === " " && event.shiftKey) {
         event.preventDefault();
         setPicked((list) => (list.includes(target.id) ? list.filter((id) => id !== target.id) : [...list, target.id]));
@@ -236,6 +299,14 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
       }
       if (event.key === "Escape" && picked.length > 0) {
         setPicked([]);
+        return;
+      }
+      if (event.key === "Escape") {
+        // To the part around it: a component's column, a column's row.
+        const outer = outerOf(element, root);
+        if (!outer) return;
+        event.preventDefault();
+        outer.focus({ preventScroll: false });
         return;
       }
       const arrow = ARROWS[event.key];
@@ -274,7 +345,7 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
     };
     root.addEventListener("keydown", onKey);
     return () => root.removeEventListener("keydown", onKey);
-  }, [canvas, active, rows, onRows, size, zoom, picked.length, w]);
+  }, [canvas, active, rows, onRows, size, zoom, picked.length, w, cw, clipTo, newId]);
 
   // Shift + click chooses a part (or lets it go), and never starts writing in it or opens its settings.
   useEffect(() => {

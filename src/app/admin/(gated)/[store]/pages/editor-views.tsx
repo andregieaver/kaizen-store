@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -160,7 +161,8 @@ export async function StoreNewPageView({ type, params, searchParams }: { type: P
   ]);
   const context = await storePageContext(store, type, account.name ?? "");
   const dual = type === "variant" || !context.dualPages ? null : await storeDual(store.slug, { kind: type as DualKind, id: null }, query, lang);
-  const props = { page: null, savedParts: saved, terms, gridTerms, fieldRoles: [], context };
+  // The seed of a new page's first ids: the editor drawn here and in the browser gives its parts the same ids (seededIds()).
+  const props = { page: null, startSeed: randomUUID(), savedParts: saved, terms, gridTerms, fieldRoles: [], context };
   return (
     <AdminTextScope texts={areaTexts(lang, EDITOR_AREA_WORDS)}>
       {/* Only for screen readers: the title is in the editor, and the list is in the menu. */}

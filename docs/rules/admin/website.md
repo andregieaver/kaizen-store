@@ -974,6 +974,9 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   do) is walked in `pageLayers()` and given its rule in `layerSpots()`. A part's `layerName` is the builder's alone: never render it on
   the site or hand it to a visitor. The Theme tab is `builder-theme-panel.tsx`, fetched when first opened like Layers: neither is
   imported directly by the builder (`admin-bundle.scan.test.ts`).
+- The clipboard (D980, `src/lib/part-clip.ts`): a paste goes through `pasteClip()`, which refuses what a save would; a new page rule one
+  part can break is checked there too. A new page drawn on the server passes `startSeed`, so its first ids (`seededIds()`) are the
+  same in the browser: the canvas's tools find a part by its id.
 
 ## Dual page (D412, `docs/dual-page.md`, `src/lib/dual-page.ts`, `DualPageEditor`, `DualFrame`)
 

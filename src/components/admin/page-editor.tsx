@@ -45,7 +45,7 @@ import { emptyHistory, historyKey, record, redo as redoStep, undo as undoStep, t
 import type { PageVersionItem } from "@/lib/page-versions";
 import { draftKey } from "@/lib/browser-draft";
 
-import { copyRow, newBlock, newRow } from "@/lib/page-rows";
+import { copyRow, newBlock, newRow, seededIds, type NewId } from "@/lib/page-rows";
 import { DEFAULT_PRODUCT_LAYOUT } from "@/lib/product-layout";
 import { defaultFooter, defaultHeader, type StandardMenus } from "@/lib/site-layout";
 import { applyTranslated, translationItems, type TranslateMode } from "@/lib/page-translate-ai";
@@ -114,13 +114,13 @@ const small = "min-h-9 rounded-pill border border-edge px-3 text-sm disabled:opa
 const hint = "text-xs font-normal text-muted";
 
 /** A new page starts with one full-width row holding an empty text block. */
-function startingRows(type: PageType, owner: string | null, menus: StandardMenus): PageRow[] {
+function startingRows(type: PageType, owner: string | null, menus: StandardMenus, id: NewId): PageRow[] {
   // A product layout (D79), header or footer (D80) starts as the standard one, to change from.
-  if (type === "product_layout") return DEFAULT_PRODUCT_LAYOUT.rows.map((row) => copyRow(row, newId));
-  if (type === "header") return defaultHeader(owner, menus).rows.map((row) => copyRow(row, newId));
-  if (type === "footer") return defaultFooter(owner, menus).rows.map((row) => copyRow(row, newId));
-  const row = newRow("1", newId);
-  row.columns[0].blocks.push(newBlock("richText", newId));
+  if (type === "product_layout") return DEFAULT_PRODUCT_LAYOUT.rows.map((row) => copyRow(row, id));
+  if (type === "header") return defaultHeader(owner, menus).rows.map((row) => copyRow(row, id));
+  if (type === "footer") return defaultFooter(owner, menus).rows.map((row) => copyRow(row, id));
+  const row = newRow("1", id);
+  row.columns[0].blocks.push(newBlock("richText", id));
   return [row];
 }
 
@@ -180,6 +180,7 @@ export type EditorDual = {
  */
 export function PageEditor({
   page,
+  startSeed,
   notice = null,
   savedParts,
   terms: initialTerms,
@@ -207,6 +208,8 @@ export function PageEditor({
   /** One of the two documents of a dual page (D412); null on a page alone. */
   dual?: EditorDual | null;
   page: EditablePage | null;
+  /** A new page's seed for its first rows' ids (`seededIds()`), made on the server, so the browser draws the ids the server drew. */
+  startSeed?: string;
   /** Said when the editor opens, such as "Draft saved." after a new page's first save. */
   notice?: string | null;
   /** The owner's saved rows, columns and components, for the builder's Saved tab (D46). */
@@ -260,7 +263,7 @@ export function PageEditor({
   const [content, setContent] = useState<PageContent>(() => {
     const start = page?.draft ?? {
       ...newPageContent(),
-      rows: startingRows(context.type, context.owner, context.standardMenus),
+      rows: startingRows(context.type, context.owner, context.standardMenus, (startSeed ? seededIds(startSeed) : null) ?? newId),
       ...(context.type === "article" && context.defaultAuthor ? { author: context.defaultAuthor } : {}),
     };
     // Uses of globals as they are now; a use of one deleted is the page's own.
@@ -1043,6 +1046,9 @@ export function PageEditor({
               </section>
               </PhoneRow>
             )}
+            {/* Drawn only when a group applies: an empty one draws nothing, but the server would still preload the custom-fields form's
+                scripts for every page (the builder's scripts by idle, 14 December 2026). */}
+            {fieldGroups.length > 0 && (
             <EntityFields
               groups={fieldGroups}
               data={fieldData}
@@ -1059,6 +1065,7 @@ export function PageEditor({
               lookups={context.fields?.lookups ?? EMPTY_LOOKUPS}
               locale={locale}
             />
+            )}
             <PhoneRow title={ew.picture} sub={content.thumbnail ? pw.pictureSet : pw.noPicture} {...prow}>
             <ThumbnailField
               value={content.thumbnail}

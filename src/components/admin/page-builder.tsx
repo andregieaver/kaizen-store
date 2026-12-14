@@ -125,7 +125,7 @@ import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, Setting
 import { ThemeRowWidths, ThemeSections, linkKindOf } from "./page-builder-fields-base";
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
-import { BookmarkPlus, ClipboardPaste, Copy, Paintbrush, Trash2 } from "lucide-react";
+import { BookmarkPlus, ClipboardCopy, ClipboardPaste, Copy, Paintbrush, Trash2 } from "lucide-react";
 import { BlockIcon, Icon, LayoutPreview, WindowPreview } from "./page-builder-icons";
 import { LayersPanel, ThemePanel } from "./lazy/builder-panels";
 
@@ -1544,7 +1544,9 @@ export function PageBuilder({
             />
           )}
           {/* Measure, Alt's distances, the arrow keys, choosing several parts and the page's weight in Checks (D977), over the canvas edited. */}
+          {/* The clipboard's words (D980) are the panel's, which come when the browser is idle: the tools are drawn with them. */}
           {!translate && (toolsWanted || measureOn || weightSlot) && (
+            <LaterWords load={panelWords} open has="builderPanel">
             <PrecisionLayer
               canvas={canvasRef}
               rows={rows}
@@ -1557,7 +1559,10 @@ export function PageBuilder({
               dragging={dragging !== null}
               weightSlot={weightSlot}
               siteFonts={fonts.site}
+              clipTo={{ owner: grid.owner, page: grid.pageId, kind: pageType }}
+              newId={newId}
             />
+            </LaterWords>
           )}
           {drawCanvas(
             canvasRef,
@@ -3711,6 +3716,7 @@ function Dialogs({
   // Who sees a part (D179 phase 4): the facts the page offers and the store's choices.
   const displaySetup = useDisplaySetup(grid, pageType);
   const pw = w.panel;
+  const cw = useAdminText("builderPanel").clip;
   const gw = useBuilderPanelText().gridRow;
   // The style last copied (D631), in this browser; what the part's menu last did, said in the footer of that part's panel.
   const [copied, setCopied] = useCopiedStyle();
@@ -4101,9 +4107,25 @@ function Dialogs({
     const remove = () => onRows((current) => removeBlock(current, block.id));
     return { label: pw.deleteComponent, icon, danger: true, onSelect: () => (blockHasContent(block) ? open({ kind: "delete", what: pw.thisComponent, run: remove }) : (remove(), onClose())) };
   };
+  // The clipboard (D980), loaded when the menu first uses it.
+  const clipTo = { owner: grid.owner, page: grid.pageId, kind: pageType };
+  const copyPart = async (target: Styled) => {
+    const { clipOf, keepClip } = await import("@/lib/part-clip");
+    const clip = clipOf(rows, target, clipTo);
+    if (clip && keepClip(clip)) setNotice(cw.copied);
+  };
+  const pastePart = async (target: Styled) => {
+    const { keptClip, pasteClip } = await import("@/lib/part-clip");
+    const clip = keptClip();
+    if (!clip) return setNotice(cw.nothing);
+    const done = pasteClip(rows, clip, target, clipTo, newId);
+    if ("refused" in done) return setNotice(done.refused === "problem" ? (done.problem ?? "") : cw.refused[done.refused]);
+    onRows(() => done.rows);
+    setNotice(cw.pasted);
+  };
   /**
-   * A settings panel's frame for a part (D631): the trail to its row and column, its menu (Copy and Paste style, Duplicate,
-   * Delete) and a footer of Save as, a global's controls and what the menu last did, beside Done.
+   * A settings panel's frame for a part (D631): the trail to its row and column, its menu (Copy and Paste style, Duplicate, Copy and
+   * Paste after it, Delete) and a footer of Save as, a global's controls and what the menu last did, beside Done.
    */
   const chrome = (target: Styled, { save = true }: { save?: boolean } = {}) => {
     const part = partOf(rows, target);
@@ -4151,6 +4173,9 @@ function Dialogs({
       },
       "line",
       ...(duplicate ? [{ label: pw.duplicate, icon: <Copy aria-hidden className="size-4" />, onSelect: duplicate }] : []),
+      // The clipboard (D980), as Ctrl or ⌘ + C and V do on the canvas.
+      { label: fillWords(cw.copy, { what }), icon: <ClipboardCopy aria-hidden className="size-4" />, onSelect: () => void copyPart(target) },
+      { label: cw.paste, icon: <ClipboardPaste aria-hidden className="size-4" />, onSelect: () => void pastePart(target) },
       ...(remove ? (["line", remove] as MenuItem[]) : []),
     ];
     return {

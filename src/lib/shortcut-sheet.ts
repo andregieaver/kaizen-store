@@ -4,7 +4,7 @@
  */
 
 export type ShortcutGroup = "everywhere" | "builder" | "writing";
-export type ShortcutAction = "finder" | "assistant" | "sheet" | "save" | "undo" | "redo" | "find" | "sizes" | "measure" | "distances" | "nudge" | "place" | "choose" | "send";
+export type ShortcutAction = "finder" | "assistant" | "sheet" | "save" | "undo" | "redo" | "find" | "sizes" | "measure" | "distances" | "nudge" | "place" | "choose" | "copy" | "cut" | "paste" | "duplicate" | "remove" | "outer" | "send";
 
 /** `mod` is Cmd on a Mac and Ctrl elsewhere. */
 export const SHORTCUTS: readonly { group: ShortcutGroup; action: ShortcutAction; keys: readonly string[] }[] = [
@@ -22,6 +22,13 @@ export const SHORTCUTS: readonly { group: ShortcutGroup; action: ShortcutAction;
   { group: "builder", action: "nudge", keys: ["←↑→↓"] },
   { group: "builder", action: "place", keys: ["mod", "←↑→↓"] },
   { group: "builder", action: "choose", keys: ["Shift", "Space"] },
+  // The clipboard (D980), on the part that has the focus.
+  { group: "builder", action: "copy", keys: ["mod", "C"] },
+  { group: "builder", action: "cut", keys: ["mod", "X"] },
+  { group: "builder", action: "paste", keys: ["mod", "V"] },
+  { group: "builder", action: "duplicate", keys: ["mod", "D"] },
+  { group: "builder", action: "remove", keys: ["Delete"] },
+  { group: "builder", action: "outer", keys: ["Esc"] },
   { group: "writing", action: "send", keys: ["mod", "Enter"] },
 ];
 

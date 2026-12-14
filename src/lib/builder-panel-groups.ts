@@ -28,6 +28,8 @@ export const BUILDER_PANEL_GROUPS = [
   // The sidebar's Layers (D978) and the Theme tab's elements, drawn only once their tab is opened.
   "layers",
   "elements",
+  // The clipboard's words (D980): read by the canvas's keys (drawn inside LaterWords) and the settings panel's menu.
+  "clip",
 ] as const satisfies readonly (keyof BuilderMessages)[];
 
 export const BLOCKS_PANEL_GROUPS = [

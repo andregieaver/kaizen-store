@@ -32,6 +32,7 @@ import {
   setSpacing,
   spacingOf,
   updateBlock,
+  seededIds,
 } from "./page-rows";
 
 let n = 0;
@@ -377,5 +378,21 @@ describe("columns' shares set by dragging their edges (D182)", () => {
     const next = setRowLayout(rows, "r", "3", () => `n${++n}`)[0];
     expect(next.columns).toHaveLength(3);
     expect(next.columns.every((c) => c.width === undefined && !c.at)).toBe(true);
+  });
+});
+
+describe("seededIds", () => {
+  it("makes the same uuids in the same order from one seed, and others from another, so server and browser agree on a new page's ids", () => {
+    const seed = "3f2b8c1e-9a4d-4e6f-8b2a-0123456789ab";
+    const first = seededIds(seed)!;
+    const again = seededIds(seed)!;
+    const ids = [first(), first(), first()];
+    expect([again(), again(), again()]).toEqual(ids);
+    expect(new Set(ids).size).toBe(3);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(seededIds("9d1c0f2e-1b3a-4c5d-9e6f-fedcba987654")!()).not.toBe(ids[0]);
+    // The count runs on past the last hex digit without leaving the uuid's shape.
+    expect(seededIds("3f2b8c1e-9a4d-4e6f-8b2a-ffffffffffff")!()).toBe("3f2b8c1e-9a4d-4e6f-8b2a-000000000000");
+    expect(seededIds("not a uuid")).toBeNull();
   });
 });
