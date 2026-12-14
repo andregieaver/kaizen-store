@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState, useTransition, type ReactNode } fr
 
 import { addToCart, type AddToCartState } from "@/app/s/[store]/[market]/(shop)/cart/actions";
 import { rangeDatesAction, rentalTimesAction, type RentalTimeChoice } from "@/app/s/[store]/[market]/(shop)/p/actions";
+import { EarlyPresses } from "@/components/early-presses";
 import { rangeCount, rangeOpen, type RangeCalendar, type RangeKind, type RentalPeriod } from "@/lib/booking-ranges";
 import { bookingPrice, type Season } from "@/lib/booking-prices";
 import { addDays, zonedTime } from "@/lib/booking-slots";
@@ -403,6 +404,7 @@ export function RangePicker({
           )}
         </p>
       </form>
+      <EarlyPresses />
     </div>
   );
 }

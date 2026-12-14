@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { EarlyPresses } from "@/components/early-presses";
 
 /** The email box's words, in the page's language: the owner's own where they wrote them, else the storefront's (`t(lang).lock`). */
 type UnlockWords = {
@@ -96,6 +97,7 @@ export function UnlockForm({
 
   return (
     <form method="post" action="/api/unlock" noValidate onSubmit={submit} className="mx-auto flex w-full max-w-md flex-col gap-3" data-kz-private="">
+      <EarlyPresses />
       {step === "email" && words.lead && <p className="text-sm">{words.lead}</p>}
       {step === "member" ? (
         <>

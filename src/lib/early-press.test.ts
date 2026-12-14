@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EARLY_PRESS_KEEP_MS, earlyPressScript } from "./early-press";
+import { EARLY_PRESSES, earlyPressScript, replayOnFirstPress } from "./early-press";
+import * as replay from "./early-press-replay";
+
+const { EARLY_PRESS_KEEP_MS } = replay;
 
 /**
- * The script run against a small stand-in for a page and for React 19.3 as it treats a checkbox or radio (`early-press.ts` says
- * why): a press changes the box at once; React hears it only for a box it has in a part that is not waiting, takes a part over keeping
- * the boxes as it finds them and starts its record of each from there, and a `checked` set by code goes through its record.
+ * The first script (run from its text) and the replay (loaded by the page's scripts at the first kept press) against a small stand-in for a page and for React 19.3 as
+ * it treats a checkbox or radio (`early-press.ts` says why): a press changes the box at once; React hears it only for a box it has in a
+ * part that is not waiting, takes a part over keeping the boxes as it finds them and starts its record of each from there, and a
+ * `checked` set by code goes through its record.
  */
 
 type Listener = (event: Ev) => void;
@@ -37,6 +41,8 @@ class Box {
   holds: boolean;
   /** Every change React heard, in order. */
   heard: boolean[] = [];
+  /** Every click React handed to the page's handlers (`onClick`). */
+  clicks = 0;
   readonly parentNode: { nodeType: number; parentNode: null; [key: string]: unknown };
   private on = false;
   private listeners: Listener[] = [];
@@ -120,12 +126,14 @@ class Box {
     const page = this.part.page;
     if (!page.listening) return true;
     if (!this.part.owned || this.part.waiting) {
+      if (page.drawsAnew && !this.part.owned) for (const box of page.boxes) if (box.part === this.part) box.isConnected = false;
       if (page.takesAtOnce && !this.part.owned) page.take(this.part);
       if (!this.part.owned || this.part.waiting) {
         event.stopPropagation();
         return false;
       }
     }
+    if (event.type === "click") this.clicks += 1;
     if (event.type === "click" && this.record !== null && this.on !== this.record) {
       this.record = this.on;
       this.heard.push(this.on);
@@ -157,23 +165,44 @@ class Page {
   listening = false;
   /** Whether React takes a waiting part over at once when an event comes for it (its code is there). */
   takesAtOnce = false;
-  private windowListeners: { type: string; listener: Listener }[] = [];
+  /** Whether React, when an event comes for a part whose code is still coming, draws the part anew in the browser: its boxes are let go. */
+  drawsAnew = false;
+  readonly window: Record<string, unknown> = {};
+  readonly document = {
+    addEventListener: (type: string, listener: () => void) => type === "DOMContentLoaded" && this.loaded.push(listener),
+    querySelectorAll: () => [...this.boxes],
+    getElementsByName: (name: string) => this.boxes.filter((box) => box.name === name),
+  };
+  windowListeners: { type: string; listener: Listener }[] = [];
+  /** How often the page's scripts loaded the replay. */
+  loads = 0;
   private loaded: (() => void)[] = [];
 
   constructor() {
-    const document = {
-      addEventListener: (type: string, listener: () => void) => type === "DOMContentLoaded" && this.loaded.push(listener),
-      querySelectorAll: () => [...this.boxes],
-      getElementsByName: (name: string) => this.boxes.filter((box) => box.name === name),
-    };
+    this.drawFirstScript();
+  }
+
+  /** The first script, as the document's `<head>` runs it. */
+  drawFirstScript() {
     const addEventListener = (type: string, listener: Listener, capture: unknown) => {
       expect(capture).toBe(true);
       this.windowListeners.push({ type, listener });
     };
-    const MouseEvent = function (type: string) {
+    new Function("window", "addEventListener", "document", earlyPressScript())(this.window, addEventListener, this.document);
+  }
+
+  /** The page's scripts arrive: React listens on the document, and `EarlyPresses`' effect waits for a kept press to load the replay. */
+  scriptsArrive() {
+    this.listening = true;
+    vi.stubGlobal("window", this.window);
+    vi.stubGlobal("document", this.document);
+    vi.stubGlobal("MouseEvent", function (type: string) {
       return makeEvent(type);
-    };
-    new Function("addEventListener", "document", "MouseEvent", earlyPressScript())(addEventListener, document, MouseEvent);
+    });
+    replayOnFirstPress(() => {
+      this.loads += 1;
+      return Promise.resolve(replay);
+    });
   }
 
   toWindow(event: Ev) {
@@ -193,32 +222,41 @@ class Page {
     part.owned = true;
     for (const box of this.boxes) if (box.part === part) box.take();
   }
+
+  /** React draws a part it has again: each box it controls is set to what it holds (`updateInput`), through its record. */
+  redraw(part: Part) {
+    for (const box of this.boxes) if (box.part === part) box.checked = box.holds;
+  }
 }
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("a box pressed before React has its part", () => {
-  it("shows the press at once, and React hears it once it takes the part over", () => {
+  it("shows the press at once, and React hears it once it takes the part over", async () => {
     const page = new Page();
     const part = new Part(page);
     const box = new Box(part, "checkbox", "news", false);
     page.read();
     box.press();
     expect(box.checked).toBe(true);
-    vi.advanceTimersByTime(500);
+    await vi.advanceTimersByTimeAsync(500);
+    page.scriptsArrive();
+    await vi.advanceTimersByTimeAsync(500);
     expect(box.heard).toEqual([]);
-    page.listening = true;
     page.take(part);
-    // React took the part over as the box was, pressed; without the script it would never hear the press.
+    // React took the part over as the box was, pressed; without the replay it would never hear the press.
     expect(box.record).toBe(true);
-    vi.advanceTimersByTime(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(box.heard).toEqual([true]);
     expect(box.checked).toBe(true);
     expect(box.holds).toBe(true);
   });
 
-  it("the round choice pressed is the one React holds, the group's others let go", () => {
+  it("the round choice pressed is the one React holds, the group's others let go", async () => {
     const page = new Page();
     const part = new Part(page);
     const every = new Box(part, "radio", "countries", true);
@@ -226,15 +264,15 @@ describe("a box pressed before React has its part", () => {
     page.read();
     some.press();
     expect([every.checked, some.checked]).toEqual([false, true]);
-    page.listening = true;
+    page.scriptsArrive();
     page.take(part);
-    vi.advanceTimersByTime(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(some.heard).toEqual([true]);
     expect([every.checked, some.checked]).toEqual([false, true]);
     expect(some.holds).toBe(true);
   });
 
-  it("is not pressed again when the person pressed it back to where it was", () => {
+  it("is not pressed again when the person pressed it back to where it was", async () => {
     const page = new Page();
     const part = new Part(page);
     const box = new Box(part, "checkbox", "news", false);
@@ -244,90 +282,140 @@ describe("a box pressed before React has its part", () => {
     box.press();
     some.press();
     every.press();
-    page.listening = true;
+    page.scriptsArrive();
     page.take(part);
-    vi.advanceTimersByTime(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect([box.heard, every.heard, some.heard]).toEqual([[], [], []]);
     expect([box.checked, every.checked, some.checked]).toEqual([false, true, false]);
   });
 
-  it("asks React to take the part over when pressed, as React does for a press it hears", () => {
+  it("is never sent to React before React has the box: a part asked for while its code is still coming is drawn anew, without it", async () => {
     const page = new Page();
     const part = new Part(page);
     const box = new Box(part, "checkbox", "news", false);
     page.read();
-    page.listening = true;
-    page.takesAtOnce = true;
+    page.scriptsArrive();
+    page.drawsAnew = true;
+    // Pressed after the list went quiet: the press wakes the replay, which waits for React to take the part over in its own time.
     box.press();
-    expect(part.owned).toBe(true);
-    vi.advanceTimersByTime(100);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(box.isConnected).toBe(true);
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(100);
     expect(box.heard).toEqual([true]);
   });
 
-  it("waits while React has the box but still waits for its part, then hands the press on", () => {
+  it("is kept from React while it would take the part over in the middle of the press: React hears it once, as a change", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const box = new Box(part, "checkbox", "news", false);
+    page.read();
+    page.scriptsArrive();
+    page.takesAtOnce = true;
+    box.press();
+    await vi.advanceTimersByTimeAsync(100);
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(box.clicks).toBe(1);
+    expect(box.heard).toEqual([true]);
+  });
+
+  it("is heard when React drew its part again before the replay came, setting the boxes back to what it holds", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const every = new Box(part, "radio", "countries", true);
+    const some = new Box(part, "radio", "countries", false);
+    const news = new Box(part, "checkbox", "news", false);
+    page.read();
+    some.press();
+    news.press();
+    page.take(part);
+    page.redraw(part);
+    expect([every.checked, some.checked, news.checked]).toEqual([true, false, false]);
+    page.scriptsArrive();
+    await vi.advanceTimersByTimeAsync(100);
+    expect([some.heard, news.heard]).toEqual([[true], [true]]);
+    expect([every.checked, some.checked, news.checked]).toEqual([false, true, true]);
+  });
+
+  it("waits while React has the box but still waits for its part, then hands the press on", async () => {
     const page = new Page();
     const part = new Part(page);
     const box = new Box(part, "checkbox", "news", false);
     page.read();
     box.press();
-    page.listening = true;
+    page.scriptsArrive();
     page.take(part);
     part.waiting = true;
-    vi.advanceTimersByTime(3_000);
+    await vi.advanceTimersByTimeAsync(3_000);
     expect(box.heard).toEqual([]);
     expect(box.checked).toBe(true);
     part.waiting = false;
-    vi.advanceTimersByTime(1_100);
+    await vi.advanceTimersByTimeAsync(1_100);
     expect(box.heard).toEqual([true]);
   });
 
-  it("is let go as it stands when its part never comes", () => {
+  it("is let go as it stands when its part never comes", async () => {
     const page = new Page();
     const part = new Part(page);
     const box = new Box(part, "checkbox", "news", false);
     page.read();
     box.press();
-    vi.advanceTimersByTime(EARLY_PRESS_KEEP_MS + 100);
-    page.listening = true;
+    page.scriptsArrive();
+    await vi.advanceTimersByTimeAsync(EARLY_PRESS_KEEP_MS + 100);
     page.take(part);
-    vi.advanceTimersByTime(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(box.heard).toEqual([]);
     expect(box.checked).toBe(true);
   });
 
-  it("is let go when the box leaves the page", () => {
+  it("a press from code (or the one a label hands on) is kept as a person's is", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const box = new Box(part, "checkbox", "news", false);
+    page.read();
+    box.click();
+    expect(box.checked).toBe(true);
+    page.scriptsArrive();
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(box.heard).toEqual([true]);
+    expect(box.clicks).toBe(1);
+  });
+
+  it("is let go when the box leaves the page", async () => {
     const page = new Page();
     const part = new Part(page);
     const box = new Box(part, "checkbox", "news", false);
     box.press();
     box.isConnected = false;
-    page.listening = true;
+    page.scriptsArrive();
     page.take(part);
-    vi.advanceTimersByTime(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(box.heard).toEqual([]);
   });
 });
 
-describe("presses the script leaves to the page", () => {
-  it("a box React has: React hears it straight away", () => {
+describe("presses the first script leaves to the page", () => {
+  it("a box React has: React hears it straight away", async () => {
     const page = new Page();
     const part = new Part(page);
     const box = new Box(part, "checkbox", "news", false);
     page.read();
-    page.listening = true;
+    page.scriptsArrive();
     page.take(part);
     box.press();
     expect(box.heard).toEqual([true]);
-    vi.advanceTimersByTime(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(box.heard).toEqual([true]);
   });
 
-  it("a box in HTML given as it is, which React never takes over", () => {
+  it("a box in HTML given as it is, which React never takes over", async () => {
     const page = new Page();
     const given = new Part(page, true);
     const box = new Box(given, "checkbox", "news", false);
     page.read();
-    page.listening = true;
+    page.scriptsArrive();
     const event = makeEvent("click", true);
     box.press();
     expect(box.checked).toBe(true);
@@ -335,17 +423,84 @@ describe("presses the script leaves to the page", () => {
     expect(event.stopped).toBe(false);
   });
 
-  it("a box other code made after the page was read, and a press from code", () => {
+  it("a box other code made after the page was read", async () => {
     const page = new Page();
     page.read();
     const later = new Box(new Part(page), "checkbox", "late", false);
     const event = makeEvent("click", true);
     later.dispatchEvent(event);
     expect(event.stopped).toBe(false);
-    const drawn = new Page();
-    const box = new Box(new Part(drawn), "checkbox", "news", false);
-    const fromCode = makeEvent("click", false);
-    box.dispatchEvent(fromCode);
-    expect(fromCode.stopped).toBe(false);
+  });
+});
+
+describe("the two parts", () => {
+  it("the first script drawn twice listens once", async () => {
+    const page = new Page();
+    page.drawFirstScript();
+    expect(page.windowListeners.filter(({ type }) => type === "click")).toHaveLength(1);
+    expect(page.window[EARLY_PRESSES]).toEqual([]);
+  });
+
+  it("the replay is loaded only once a press is kept, and once", async () => {
+    const page = new Page();
+    const ready = new Part(page);
+    const later = new Part(page);
+    const box = new Box(ready, "checkbox", "news", false);
+    const first = new Box(later, "checkbox", "gift", false);
+    const second = new Box(later, "radio", "size", false);
+    page.read();
+    page.scriptsArrive();
+    page.take(ready);
+    box.press();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(page.loads).toBe(0);
+    first.press();
+    second.press();
+    page.take(later);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(page.loads).toBe(1);
+    expect([first.heard, second.heard]).toEqual([[true], [true]]);
+  });
+
+  it("a press kept before the page's scripts loads the replay as soon as they arrive", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const box = new Box(part, "checkbox", "news", false);
+    page.read();
+    box.press();
+    page.scriptsArrive();
+    expect(page.loads).toBe(1);
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(box.heard).toEqual([true]);
+  });
+
+  it("the parts that draw boxes share one replay: the first to arrive sets it, the others leave it be", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const box = new Box(part, "checkbox", "news", false);
+    page.read();
+    page.scriptsArrive();
+    replayOnFirstPress(() => {
+      page.loads += 1;
+      return Promise.resolve(replay);
+    });
+    box.press();
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(page.loads).toBe(1);
+    expect(box.heard).toEqual([true]);
+  });
+
+  it("the replay does nothing on a page the first script was not drawn on", async () => {
+    vi.stubGlobal("window", {});
+    let loads = 0;
+    expect(() =>
+      replayOnFirstPress(() => {
+        loads += 1;
+        return Promise.resolve(replay);
+      }),
+    ).not.toThrow();
+    expect(loads).toBe(0);
   });
 });

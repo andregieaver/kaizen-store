@@ -32,7 +32,7 @@ const SWITCHING_SPECS = ["signed-in/contracts.spec.ts", "signed-in/deals.spec.ts
 
 // The shopper's own path in Safari's engine as well (PSI UX-12): in CI, or locally with E2E_WEBKIT and WebKit installed.
 const webkit = Boolean(process.env.CI || process.env.E2E_WEBKIT);
-const WEBKIT_SPECS = ["store-pages.spec.ts", "search.spec.ts", "cookies.spec.ts", "withdrawal.spec.ts", "cart.spec.ts", "account.spec.ts", "products-page.spec.ts"];
+const WEBKIT_SPECS = ["store-pages.spec.ts", "search.spec.ts", "cookies.spec.ts", "withdrawal.spec.ts", "cart.spec.ts", "account.spec.ts", "products-page.spec.ts", "early-press.spec.ts"];
 // WebKit reaches the server through HTTPS (e2e/fixtures/https-proxy.mjs): it refuses the production build's `Secure` cookies over http.
 const httpsPort = Number(process.env.HTTPS_PROXY_PORT ?? 3443);
 

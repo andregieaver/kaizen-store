@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { EarlyPresses } from "@/components/early-presses";
 import { bundleUpsell, signUpCurrency, type UpsellBundle } from "@/lib/bundle-upsell";
 import type { ExtensionId } from "@/lib/extensions";
 import { formatMoney } from "@/lib/money";
@@ -121,6 +122,7 @@ export function ExtensionPicker({
 
   return (
     <div ref={box} className="flex flex-col gap-3">
+      <EarlyPresses />
       {bundles.length > 0 && <p className="text-sm font-medium">{w.bundles}</p>}
       {bundles.map((b) => {
         const price = currency ? b.prices[currency] : undefined;

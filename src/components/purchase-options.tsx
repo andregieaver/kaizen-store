@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 
+import { EarlyPresses } from "@/components/early-presses";
 import type { PriceDecimals } from "@/lib/money";
 import type { PriceWords } from "@/lib/price-words";
 import type { PriceVat } from "@/lib/pricing";
@@ -64,6 +65,7 @@ export function PurchaseOptions({
   );
   return (
     <Chosen.Provider value={chosen}>
+      <EarlyPresses />
       <fieldset className="mb-4 flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium">{labels.legend}</legend>
         {!subscriptionOnly && option(null, labels.oneTime, "")}

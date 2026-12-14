@@ -15,6 +15,7 @@ import {
   type PublicForm,
   type PublicNewsletter,
 } from "@/lib/forms";
+import { EarlyPresses } from "@/components/early-presses";
 import { browserText as t } from "@/lib/browser-text";
 import type { BrowserMessages as Messages } from "@/lib/browser-text";
 import type { FormField } from "@/lib/page-content";
@@ -192,6 +193,7 @@ export function SiteForm({
 
   return (
     <div ref={root} data-kz-private="" className="flex flex-col gap-4">
+      <EarlyPresses />
       {notice && (
         <p role="status" className="rounded-md bg-surface p-3 text-sm">
           {notice}

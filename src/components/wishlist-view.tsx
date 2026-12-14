@@ -14,6 +14,7 @@ import {
   setItemAction,
   updateListAction,
 } from "@/app/s/[store]/[market]/(shop)/wishlist/actions";
+import { EarlyPresses } from "@/components/early-presses";
 
 export type WishlistItemView = {
   id: string;
@@ -192,6 +193,7 @@ export function WishlistView({
 
   return (
     <div className="flex flex-col gap-6">
+      <EarlyPresses />
       <nav aria-label={labels.lists} className="flex flex-col gap-3">
         <ul className="flex flex-wrap gap-2">
           {lists.map((list, i) => (

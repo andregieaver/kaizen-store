@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
 
 import { checkoutAction, vatNumberAction, type CheckoutState } from "@/app/s/[store]/[market]/(shop)/cart/actions";
+import { EarlyPresses } from "@/components/early-presses";
 import { payHeld, type TermsDisplay } from "@/lib/checkout-terms";
 import type { AnswerInput, ShownField } from "@/lib/checkout-rules";
 import type { AddressChoice } from "@/lib/customer-addresses";
@@ -274,6 +275,7 @@ export function CheckoutButton({
   const field = "min-h-11 w-full rounded-md border border-border bg-background px-3";
   return (
     <form action={action} className="flex flex-col gap-3">
+      <EarlyPresses />
       {terms && !terms.onlyWay && (
         <fieldset className="flex min-w-0 flex-col gap-2 text-sm">
           <legend className="sr-only">{terms.labels.choice}</legend>
