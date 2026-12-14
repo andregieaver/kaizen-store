@@ -318,7 +318,7 @@ The existing chart roles (`--chart-1…6`, `--chart-seq-*`, `--chart-good/bad/wa
 | `--shadow-modal` | `0 24px 64px -12px rgb(16 22 20 / 0.28)` | `0 24px 64px -12px rgb(0 0 0 / 0.7)` | Dialogs |
 
 **Outside the admin.** A few admin parts are drawn on public pages (ActionForm, the print button, the on-site editor's toolbar
-and fields). There the roles they read follow the site's own colours through one block in `src/app/globals.css`
+and fields). There the roles they read follow the site's own colours through one block in `src/app/_styles/base.css`
 (`:where(html:not([data-admin]))`, specificity 0 so an owner's own `:root` variables win): card and canvas the background,
 sunken the surface, line and edge the border, ink the foreground, ink-2 the muted text, inverse the foreground with inverse-ink
 the background, brand the accent with brand-ink its foreground, and two fixed signal colours with dark values. A new admin part
@@ -589,9 +589,10 @@ directions are right.
 
 **Built so far.** Step 1, the roles and `meadow` (D217): `src/app/admin/schemes/meadow.css` sets every role in light and dark,
 `admin.css` maps the older names onto them and reads roles only (no colour of its own), the role names are in the `@theme`
-of `globals.css`, the registry is `src/lib/admin-schemes.ts` (`ADMIN_SCHEMES`, `ADMIN_ROLES`, `CONTRAST_RULES`) and
+of `src/app/_styles/base.css` (shared by the site's Tailwind entry, `globals.css`, and the admin's, `src/app/admin/admin-entry.css`,
+bloat review step 2.11), the registry is `src/lib/admin-schemes.ts` (`ADMIN_SCHEMES`, `ADMIN_ROLES`, `CONTRAST_RULES`) and
 `src/app/admin/admin-schemes.test.ts` holds every scheme to it.
-Step 2, the components (D218): the type scale and shapes of 5.1 and 5.2 are Tailwind names in `globals.css`'s `@theme`
+Step 2, the components (D218): the type scale and shapes of 5.1 and 5.2 are Tailwind names in `_styles/base.css`'s `@theme`
 (`text-display`, `text-metric`, `text-title`, `text-body-strong`, `text-caption`, `text-chip`, `text-eyebrow`; `rounded-card`,
 `rounded-panel`, `rounded-pill`, `rounded-tile`), and `src/components/admin/ui/` holds `Button`/`ButtonLink` (5.6), `Chip`,
 `TrendChip`, `CountBadge` (5.7), `Card`, `KpiTile`, `ShareBar`, `ScoreBar`, `InsightPanel`, `List`/`ListRow` with `RowId`,

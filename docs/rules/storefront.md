@@ -906,4 +906,4 @@ is in `docs/performance.md` under *What the router fetches ahead*. A listing dra
 - The header, the bottom bar and an open `dialog` keep pictures of class `kzc` above the pages (`!important`, over React's name for the
   cart drawer, which comes in with its slot's template); a new fixed part that must stay above a move joins that rule.
 - The rules (`pageMoveCss()`) end the theme's sheet where the routes have templates (`StoreThemeStyles` with `moves`), never a template's
-  style (one copy per slot in the payload) nor globals.css. Nothing is named for less motion or None. `e2e/page-move.spec.ts` holds it.
+  style (one copy per slot in the payload) nor the shared sheet (`src/app/_styles/base.css`). Nothing is named for less motion or None. `e2e/page-move.spec.ts` holds it.

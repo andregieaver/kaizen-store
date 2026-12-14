@@ -39,7 +39,10 @@ Stage 2 is needed.
 Peak with the switches: 6.8 GB; step 1.29 builds in CI and deploys the prebuilt output.
 
 - `pnpm build` is `scripts/next-build.mjs`: `next build` with a 7 GB heap everywhere except Vercel.
-- `src/app/globals.css` points Tailwind at the code under `src`: without `src/data`, tests (`*.test.ts`, `*.test.tsx`, `src/test`), the interface texts (`src/lib/messages`, `src/lib/admin-messages`) and `src/db`, and without any SQL.
+- Tailwind reads the code under `src`, never data: without `src/data`, tests (`*.test.ts`, `*.test.tsx`, `src/test`), the interface texts (`src/lib/messages`, `src/lib/admin-messages`), `src/db`, the JSON and text files, and without any SQL.
+  It has two entries since 14 December 2026 (bloat review step 2.11, D997): `src/app/globals.css`, the site's, which also leaves out
+  `src/app/admin` and `src/components/admin` but the admin files a public page draws, one line each; and `src/app/admin/admin-entry.css`,
+  the admin's, which reads it all. Both read the files once more each build: measured below.
   - The CSS lost 37 selectors, all of them words in docs, e2e selectors or numbers in the taxonomy's JSON. No class the app uses was lost.
   - Narrowed on 16 November 2026 (bloat review step 0.35). Measured on 12 November 2026: the SQL and the message files added no
     class, and the tests added ten that nothing draws (order-1038, order-1042, col-1, row-1, row-2, m-1, sepia, block-1, md:mr-0,
@@ -141,6 +144,19 @@ at the same time, and is not the figure. No build was killed.
 gained 0.8 to 1.0 GB over (a) alone and 0.4 to 0.6 GB with the other switch, more than 0.3 GB each time, so it stays in `next.config.ts` for Vercel only; CI's and local builds
 keep their source maps. The name `turbopackSourceMaps` (already off since D709) is the Turbopack one in this Next version's config type, `serverSourceMaps` is the
 generic one beside it.
+
+## Two Tailwind entries, 14 December 2026 (bloat review step 2.11)
+
+Two `VERCEL=1` builds of each commit of step 2.11 on the same machine (4 cores, 15 GB, no cap, the seeded database), one at a time. "Peak"
+is the highest sum of resident memory over the build's processes, sampled every half second; the `Build:` line's own figure (the machine's
+used memory) read 8.2 to 8.9 GB.
+
+| Setup | Peaks of two builds | Seconds |
+| --- | --- | --- |
+| One Tailwind entry (commit 1: the rules moved, the sheet unchanged) | 8,127 and 8,765 MB | 188 and 182 |
+| Two Tailwind entries (commit 2: the site's and the admin's) | 8,284 and 8,350 MB | 184 and 191 |
+
+The second entry adds nothing two builds can tell apart: the median went from 8,446 to 8,317 MB, inside the 640 MB between two builds of one commit.
 
 ## The type check in CI, 26 November 2026
 

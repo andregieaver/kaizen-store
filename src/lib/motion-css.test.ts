@@ -14,12 +14,18 @@ import { BACKGROUND_IDS, ENTER_IDS, GRADIENT_FLOWS, GRADIENT_STYLES, HOVER_IDS, 
  */
 const css = readFileSync(join(process.cwd(), "src/app/motion.css"), "utf8");
 const globals = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+/** The admin's own Tailwind entry (bloat review step 2.11), which draws the same effects on the builder's canvas. */
+const adminEntry = readFileSync(join(process.cwd(), "src/app/admin/admin-entry.css"), "utf8");
 
 const selectorFor = (attribute: string, id: string) => new RegExp(`\\[data-fx-${attribute}="${id}"\\]`);
 
 describe("motion.css", () => {
   it("is imported by the global stylesheet, after Tailwind", () => {
     expect(globals.indexOf('@import "./motion.css"')).toBeGreaterThan(globals.indexOf('@import "tailwindcss"'));
+  });
+
+  it("is imported by the admin's entry too, after Tailwind", () => {
+    expect(adminEntry.indexOf('@import "../motion.css"')).toBeGreaterThan(adminEntry.indexOf('@import "tailwindcss"'));
   });
 
   it.each(ENTER_IDS)("draws the entrance %s", (id) => expect(css).toMatch(selectorFor("enter", id)));

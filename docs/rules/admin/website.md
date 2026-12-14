@@ -19,7 +19,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`ROW_LAYOUTS`) of columns of blocks (D43), edited in `PageBuilder`
   (`src/components/admin/page-builder.tsx`: sidebar tabs, a canvas that
   renders the page as the site does with hover tools per row, column and
-  block (D44, rules in globals.css), dialogs, dnd-kit) through the pure
+  block (D44, rules in builder.css), dialogs, dnd-kit) through the pure
   edits in `src/lib/page-rows.ts`. Rows, columns and components saved to
   use again (D46) are in `commerce.saved_parts` (`src/server/saved-parts.ts`,
   checked by `savedPartInput`); the page gets copies (`copyRow()` etc.).
@@ -155,7 +155,8 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   while closed (`settings-summary.ts`), and Advanced is the last fold (Content: Take from field and the anchor; Design: classes).
   Design is always its own look, then the text fold (named for what it styles), Spacing, Border and shadow, Advanced; Motion is
   the effects, then the entrance's Timing; Visibility is a sentence of what it comes to (`VisibilitySentence`), the screens, who
-  sees it, *When*, and a row's popup.
+  sees it, *When*, and a row's popup. A class from Advanced is for the owner's own CSS: a Tailwind name is not promised on the live site, whose
+  sheet reads no admin code (bloat review step 2.11).
 - The panel remembers, for as long as the builder is open, the tab last chosen, how far each kind of part's tab was scrolled and which folds are open (`SettingsMemoryProvider`, `useRememberedTab()`, `useRememberedScroll()`); a component just added opens on Content (`fresh`).
 - Copy style takes a part's Design settings (`styleKeys()`: every part's spacing, frame, typography and classes, plus its kind's
   own, such as a button's look or a row's section style and background) and their values at the smaller sizes, never its content,
@@ -725,7 +726,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   platform's admin shows in English until its Norwegian is written there; a migration that adds a feature adds its Norwegian too,
   or `src/db/plan-words.test.ts` fails. Since D481 the block can leave the decimals off whole amounts (`decimals: "hide_whole"`,
   never rounding a price with cents) and let visitors switch between monthly and yearly (`switcher`): both sets of cards are drawn
-  and the radio chosen shows one by CSS (`data-plan-switch` in `globals.css`), never a script; each set names its headings apart.
+  and the radio chosen shows one by CSS (`data-plan-switch` in `_styles/base.css`), never a script; each set names its headings apart.
   The AI a plan includes is in euros and shown in the block's currency at the ECB's latest rate (`euroRates`), carried through
   `plansIn()`. Each card's *What's included* (its features) can be turned off (`included: false`, the owner, 11 December 2026), for a
   pricing table whose comparison table lists them: the cards keep their prices, fee, button and limits.
@@ -878,7 +879,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   answered. A column's settings have *Delete column* (asked first when it holds text, as its tools' delete). Any column can be
   deleted, the last one too (the owner, 11 December 2026): a row's only column takes the row with it, a Columns component's only
   column the component (`removeColumn()`, as a column moved out of them does), and the question, where there is one, says so
-  (`lastColumnNote()`, the delete dialog's `note`). A column's tools sit a step above its top (`globals.css`, an empty strip under them keeping the pointer in the
+  (`lastColumnNote()`, the delete dialog's `note`). A column's tools sit a step above its top (`admin/builder.css`, an empty strip under them keeping the pointer in the
   column), so they never cover its first component's in a narrow column and never move as the pointer goes to them.
 - A grid row (D969, `isGridRow()`, `toGrid()`) is one line whose columns sit in areas on its own tracks, overlapping by `layer`:
   it never takes a second line, and a column moved or copied into it takes the next free place.
@@ -898,7 +899,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   it would nest deeper or lose a component. A new column edit is written for rows and exported through `held()`. Columns,
   the *Column* tile and a row layout are nested by dropping them on a column's *Nest columns here* strip (`NestZone`, drag kind
   `nest`, `nestColumn()`/`newColumnsBlock()`). On the canvas the smallest of the block or column under the pointer is where a drop
-  goes. A column's tools show at its top-right whenever anything in it is pointed at (globals.css), so its handle is reachable
+  goes. A column's tools show at its top-right whenever anything in it is pointed at (`admin/builder.css`), so its handle is reachable
   when a component starts at its top edge.
 
 ## Editing words where they are (D191, D192, D193)
@@ -1172,7 +1173,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   coloured by `iconColor`; the editor's palette puts a token at the cursor of the cell last typed in. Rows and dividers are each
   dragged by their own handle in `TableFields` (dnd-kit; `entriesOf()` lists the body, `moveEntry()` moves one entry and refuses
   two dividers together or one at the end; the header is fixed). D203: `fixedHeader` (`popup` unless set, `always`, `never`) and
-  `maxHeight` put the table in `TableScroll`'s `.kz-table-box` (rules in `globals.css`: a box as tall as `--kz-table-max` or
+  `maxHeight` put the table in `TableScroll`'s `.kz-table-box` (rules in `_styles/base.css`: a box as tall as `--kz-table-max` or
   70dvh, header cells `.kz-th-head` and section titles `.kz-th-section` sticky, the titles under the header at `--kz-head-h`,
   which `TableScroll` measures); inside a `dialog` the `popup` setting applies, so a long table scrolls rather than the pop-up. A
   margin may be negative (`marginSides`, −240 to 240; `spacingDecl()` and `spacingStyle()` write any non-zero margin), padding
@@ -1199,7 +1200,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   written only from `hoverTimingVars()` (milliseconds 0–2000, easings from `HOVER_EASES`, never owner text as CSS): the theme's
   for the site (`ThemeSettings.hover`, kept by the Theme tab through `saveThemeTab()`, written by `themeCss()` only when set) and
   a part's own for itself and what it holds (`PartMotion.hoverTime`, set in the Motion tab's Hover with `setHoverTime()`, drawn by
-  `partFx()` and on the canvas by `canvasFx()` even with the preview off, as a part's CSS hover effect is, D214). `globals.css`
+  `partFx()` and on the canvas by `canvasFx()` even with the preview off, as a part's CSS hover effect is, D214). `_styles/base.css`
   gives links, buttons, fields, `[data-button-frame]`, product cards and logos the time and easing (the properties that move are a
   `@layer base` rule, so a component's own `transition-property` stays), `motion.css`'s hover effects read the same properties
   with their own times as fallbacks, and reduced motion makes every change instant. A new hover anywhere reads the two properties.
@@ -1217,7 +1218,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   component's `itemHover` (`kind` `line` or `background`, `edge`, `travel` `grow` or `slide`, `thickness`, `color`, a background's
   `gradient` and `radius`, `textColor`, `active`) becomes attributes and custom properties only through `menuHoverStyle()`
   (checked `#rrggbb` and numbers, never owner text as CSS), on a `.kz-menu` box `MenuTreeView` draws around the list (rows and
-  columns, never the phone's drawer), whose top links' items are `.kz-mi`; the rules are in `globals.css` (growing as background
+  columns, never the phone's drawer), whose top links' items are `.kz-mi`; the rules are in `_styles/base.css` (growing as background
   layers on the link, so the mega menu's `::after` stays free; gliding as the one `.kz-mi-ind` marker). `MenuGlide` (drawn inside
   a `<Suspense>`, D268: it reads the address) marks the page shown in the browser (`isCurrentPath()`, `aria-current="page"`,
   `data-active`; never on the server, so pages stay cached; a link to a place on a page, `/#…`, never is, or the marker would rest
@@ -1317,7 +1318,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   the first screen (`eager`: a page's or a header's first, never a footer's) loads its pictures at once and first, as does the
   first grid's first row of tiles; a background picture is drawn by `backgroundSources()` with the library's small copy
   (`withSmallCopies()`, never saved). A footer revealed on scroll is pinned only after a scroll near the page's end
-  (`FooterRevealGuard`), and while it is, the page above it (`.over-footer`) casts a soft shadow on it (globals.css, heavier on
+  (`FooterRevealGuard`), and while it is, the page above it (`.over-footer`) casts a soft shadow on it (_styles/base.css, heavier on
   dark colours). Font stylesheets are `immutable` under `FONT_CSS_VERSION`. `e2e/performance.spec.ts` holds the first scripts'
   budget; `pnpm perf` runs Lighthouse.
 
@@ -1555,9 +1556,9 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   covers (only over a first row with a background): pages mark themselves
   `data-header-overlay` and render `HeaderOverlayMark` (visited pages stay in
   the document hidden, so the shown one marks `<html data-overlay-on>`), and
-  globals.css does the rest. A page may have a header of its own (`PageContent.header`, the *Header* setting made for the
+  _styles/base.css does the rest. A page may have a header of its own (`PageContent.header`, the *Header* setting made for the
   special pages, 21 November 2026; only the owner's headers, `isOwnHeader()` in `savePage()`): `StorePageArticle` (given `shop`)
-  and `PlatformPageView` draw it above the page (`headerLayoutById()`, `pageOwn`), render `PageHeaderMark`, and globals.css hides
+  and `PlatformPageView` draw it above the page (`headerLayoutById()`, `pageOwn`), render `PageHeaderMark`, and _styles/base.css hides
   the site's header while it is shown, as the overlay's mark does; one not published shows the site's. The phone menu's links stay
   the site header's. The phone's bottom bar (`HidingBottomBar`) dresses as the slide-out menu (21 November 2026): it copies the
   header menu button's drawer background, colour set and blur (`DrawerLook`), and its Menu button takes that button's `data-menu-*`,
@@ -1585,7 +1586,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   are the theme's (`store.fonts` is derived from it). Logos are drawn with
   `LogoPicture` and `darkBehindLogo()`, which swap in the logo for dark
   backgrounds (`navigation.logoDark`) where the theme puts it on a dark one.
-  A store's theme is drawn on `<html>` under `STORE_THEME_SELECTOR` (D268), heavier than globals.css's own colours for a mode, so a theme
+  A store's theme is drawn on `<html>` under `STORE_THEME_SELECTOR` (D268), heavier than _styles/base.css's own colours for a mode, so a theme
   that is always dark keeps its own. Kaizen's own site has a theme too (D235, `platform_settings.theme`, a store's
   shape, read by `platformTheme()`/`getPlatformTheme()`: Minimal until changed,
   which is what Kaizen always looked like, with `platform_settings.fonts` laid
@@ -1762,8 +1763,8 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   platform), which renders `MenuTreeView` (`src/components/menu-view.tsx`:
   side by side with lists opening below on hover or focus, a column, or the
   phone's drawer). A list or mega menu (`data-menu-panel`) opens 0.1 s after the pointer or focus reaches its link and stays 0.3 s
-  after it leaves (`globals.css`), so a slanting way to it holds and the one opening lies over one closing; a pressed link shuts it
-  at once (`MenuCloser`). It opens on plain `:hover` in `globals.css`, never Tailwind's `hover:`, which holds only under `(hover: hover)`:
+  after it leaves (`_styles/base.css`), so a slanting way to it holds and the one opening lies over one closing; a pressed link shuts it
+  at once (`MenuCloser`). It opens on plain `:hover` in `_styles/base.css`, never Tailwind's `hover:`, which holds only under `(hover: hover)`:
   a touch-screen laptop or a tablet with a trackpad may count touch as its main input, and its pointer then opened nothing
   (`e2e/menus.spec.ts`). Its words start at the left whatever the menu block's alignment, and a list is as wide as its longest
   link, up to 20rem. A top link can be a mega menu (D87, `MenuEntry.mega`:
@@ -1828,7 +1829,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
 ## Light and dark (D99, `src/lib/color-mode.ts`)
 
 - Light and dark (D99, `src/lib/color-mode.ts`): a person's choice is
-  `data-color-mode` on `<html>`, else the device's; globals.css, `dark:`,
+  `data-color-mode` on `<html>`, else the device's; _styles/base.css, `dark:`,
   store themes (`themeCss()`) and logos (`LogoPicture`) follow it, so never
   read `prefers-color-scheme` directly (use `showsDark()`/`useShowsDark()`).
   The admin's is the account's (`accounts.color_mode`, Your account and the

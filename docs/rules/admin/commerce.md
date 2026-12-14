@@ -215,7 +215,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   on the page's own origin, never a font host's), the fields' corners from the theme's field corners and the buttons' from its
   button corners, in pixels. The checkout's own choices are `ThemeSettings.checkout` (`CheckoutLook`; the logo's switch is `mark`,
   as a theme holds no `logo`), edited in the theme editor's *Checkout look* card and saved with the theme; the page's pay button
-  reads them through `themeCss()`'s `--checkout-*` variables under `.checkout-look` (globals.css), which the checkout section
+  reads them through `themeCss()`'s `--checkout-*` variables under `.checkout-look` (`src/app/_styles/base.css`), which the checkout section
   draws around the payment form. A new checkout choice is a key of `CheckoutLook` and its schema, read in
   `checkoutAppearanceFor()` (and `themeCss()` where the page draws it), a field in the card, words in the `design` catalogues and
   a case in `checkout-appearance.test.ts`; never a new origin in the pay routes' policy for it.
