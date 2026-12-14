@@ -61,14 +61,15 @@ export function CoEditBar({
     const names = live.map((peer) => (peer.account === me ? cw.elsewhere : (peer.name ?? cw.someone)));
     return (
       <p role="status" data-co-edit="live" className="flex flex-wrap items-center gap-2 rounded-md bg-insight-soft px-3 py-1.5 text-sm text-insight-text">
-        <span className="flex -space-x-1.5">
+        <span className="flex">
           {live.map((peer, i) => (
             <span
               key={peer.session}
               title={names[i]}
               data-live-face=""
-              className="flex size-6 items-center justify-center rounded-full text-xs font-medium text-white ring-2 ring-insight-soft"
-              style={{ backgroundColor: peer.colour }}
+              className="flex size-6 items-center justify-center rounded-full text-xs font-medium text-white"
+              // Overlapping faces, each ringed in the bar's colour: inline, so the one stylesheet gains no rule (docs/rules/budgets.md).
+              style={{ backgroundColor: peer.colour, boxShadow: "0 0 0 2px var(--insight-soft)", marginInlineStart: i > 0 ? "-0.375rem" : undefined }}
             >
               {initials(peer.name)}
             </span>
