@@ -186,9 +186,9 @@ export async function savePagePass(
 }
 
 /**
- * A pass's price in a market, as its gate shows it (in the currency shown, with VAT), and its days; null where it is not sold. Read for the
- * gate's hole, which is drawn for each request anyway (it reads the reader's session), and for a purchase: not cached on its own, which would
- * add a server reference to the manifest (`scripts/route-budget.json`).
+ * A pass's price in a market, as its gate shows it (in the currency shown, with VAT), and its days; null where it is not sold. Read in the
+ * pay box's own `<Suspense>` hole, which arrives with the locked rows' (read for each request anyway: it reads the reader's session), and for
+ * a purchase: not cached on its own, which would add a server reference to the manifest (`scripts/route-budget.json`).
  */
 export async function passPriceIn(
   storeId: string,

@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { lockKind, type RowGate } from "@/lib/content-lock";
 import { t } from "@/lib/i18n";
 import { lockText } from "@/lib/lock-text";
@@ -48,11 +50,15 @@ export async function UnlockSection({ block, place, preview = false }: { block: 
       preview={preview || !place.pageId}
     />
   );
-  // A paid lock (D981): the page's price and its button above the box, on a store's page only (Kaizena Flow sells plans, not pages).
+  // A paid lock (D981): the page's price and its button above the box, on a store's page only (Kaizena Flow sells plans, not pages). The
+  // gate is also the locked rows' fallback in the prerendered page, so the price, read fresh, is a hole of its own: its room is kept in
+  // the shell and it arrives with the locked rows' hole, which every request reads anyway.
   if (kind !== "pass" || !store || store.house || !market || !place.gate || !place.pageId) return box;
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-6">
-      <PassPay store={store} market={market} gate={place.gate} pageId={place.pageId} w={w} button={{ className, style }} preview={preview} />
+      <Suspense fallback={<div className="min-h-32" aria-hidden="true" />}>
+        <PassPay store={store} market={market} gate={place.gate} pageId={place.pageId} w={w} button={{ className, style }} preview={preview} />
+      </Suspense>
       {box}
     </div>
   );
@@ -60,7 +66,7 @@ export async function UnlockSection({ block, place, preview = false }: { block: 
 
 /**
  * A paid page's sale (D981): its price in the reader's country and how long it stays theirs, and *Pay*, a plain form (it works before any
- * script) to the cart's pass action, which puts the published lock's pass in the cart and goes straight to payment. What pressing it agrees to
+ * script) to `/api/unlock` (`buyPass()`), which puts the published lock's pass in the cart and goes straight to payment. What pressing it agrees to
  * (the page opening at once, so no withdrawal) is said under the button, as Buy now says it (D915). Where the page has no price in the country,
  * it says so. In the admin's preview the button does nothing.
  */
