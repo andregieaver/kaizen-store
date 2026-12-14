@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { BUDGET_STEPS, databaseProblem, planBudgets } from "../../scripts/lib/budgets.mjs";
+import { htmlFileOf, linkedSheets, overBudget } from "../../scripts/stylesheet-budget.mjs";
 
 /**
  * `pnpm budgets` (scripts/budgets.mjs, incident 9b3d2c37) runs before a push the budget checks CI holds after its quick gate. Its list is
@@ -62,5 +63,25 @@ describe("pnpm budgets", () => {
     expect(full.warnings).toHaveLength(1);
 
     expect(planBudgets({ databaseUrl: "postgres://localhost/x", hasBuild: false, only: ["db"] }).run.map((s) => s.label)).toEqual(["query-budget", "int-budgets"]);
+  });
+
+  it("holds the spec's stylesheet budgets from the build, with the spec's figures (incident 65d4c30e)", () => {
+    const spec = readFileSync(join(root, "e2e/performance.spec.ts"), "utf8");
+    expect(spec).toContain('from "../scripts/stylesheet-budgets.json"');
+    expect(spec).not.toMatch(/"\/admin\/sign-in": \{ raw:/);
+
+    const html =
+      '<link rel="stylesheet" href="/_next/static/chunks/a.css" data-precedence="next"/><link rel="stylesheet" href="/_next/static/chunks/a.css"/>' +
+      '<link rel="stylesheet" href="/_next/static/chunks/b.css?v=1&amp;x=2"/><link rel="stylesheet" href="/api/fonts/css/mona-sans?v=1"/>' +
+      '<link rel="preload" href="/_next/static/chunks/c.css"/>';
+    expect(linkedSheets(html)).toEqual(["/_next/static/chunks/a.css", "/_next/static/chunks/b.css"]);
+    expect(htmlFileOf("/")).toBe("index.html");
+    expect(htmlFileOf("/s/demo/no")).toBe("s/demo/no.html");
+
+    const budget = { raw: 227_000, brotli: 30_500 };
+    expect(overBudget("/", { files: 1, raw: 226_994, brotli: 30_215 }, budget)).toBeNull();
+    expect(overBudget("/", { files: 1, raw: 227_000, brotli: 30_215 }, budget)).toMatch(/raw/);
+    expect(overBudget("/", { files: 1, raw: 1, brotli: 30_500 }, budget)).toMatch(/Brotli/);
+    expect(overBudget("/", { files: 0, raw: 0, brotli: 0 }, budget)).toMatch(/no stylesheet/);
   });
 });

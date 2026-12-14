@@ -3,6 +3,7 @@ import { brotliCompressSync } from "node:zlib";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import stylesheetBudgets from "../scripts/stylesheet-budgets.json";
 import { parsePageContent } from "../src/lib/page-content";
 import { PAYMENT_CAPABILITIES } from "../src/lib/payment-methods";
 import { ORBIT_PACK, orbitHomePage } from "../src/lib/signature/orbit";
@@ -256,11 +257,8 @@ async function stylesheetsOf(page: Page, address: string): Promise<{ raw: number
   };
 }
 
-const STYLESHEET_BUDGETS: Record<string, { raw: number; brotli: number }> = {
-  "/s/demo/no": { raw: 227_000, brotli: 30_500 },
-  "/": { raw: 227_000, brotli: 30_500 },
-  "/admin/sign-in": { raw: 248_500, brotli: 34_000 },
-};
+/** The budgets, shared with scripts/stylesheet-budget.mjs, which holds them from the build in `pnpm budgets` before a push (incident 65d4c30e). */
+const STYLESHEET_BUDGETS: Record<string, { raw: number; brotli: number }> = stylesheetBudgets;
 
 for (const [path, budget] of Object.entries(STYLESHEET_BUDGETS)) {
   test(`${path}'s stylesheets stay within their budget, raw and Brotli`, async ({ page }) => {

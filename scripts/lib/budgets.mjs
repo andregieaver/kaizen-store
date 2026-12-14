@@ -34,6 +34,12 @@ export const BUDGET_STEPS = [
     command: ["node", "docs/audits/bloat-review-2026-11/scripts/stylesheet-audiences.mjs"],
     what: "classes no store page can draw",
   },
+  {
+    label: "stylesheet-budget",
+    needs: "build",
+    command: ["node", "scripts/stylesheet-budget.mjs"],
+    what: "the stylesheet bytes of the store home, the site's front page and the sign-in (e2e/performance.spec.ts's budgets)",
+  },
   { label: "bundle-budget", needs: "build", command: ["node", "scripts/bundle-budget.mjs"], what: "every route's first scripts" },
   { label: "server-budget", needs: "e2e", command: ["node", "scripts/server-budget.mjs"], what: "statements per store page, counted after Playwright" },
 ];

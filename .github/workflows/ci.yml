@@ -214,6 +214,10 @@ jobs:
         run: |
           set -o pipefail
           node scripts/timed.mjs stylesheet-audiences -- node docs/audits/bloat-review-2026-11/scripts/stylesheet-audiences.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      # The stylesheet bytes e2e/performance.spec.ts holds, read from the prerendered pages (scripts/stylesheet-budgets.json, incident 65d4c30e):
+      # the same figures pnpm budgets checks before a push, failing here before Playwright starts.
+      - name: The stylesheets' bytes
+        run: node scripts/timed.mjs stylesheet-budget -- node scripts/stylesheet-budget.mjs >> "$GITHUB_STEP_SUMMARY"
       # WebKit too: the shopper's pages also run in Safari's engine (playwright.config.ts, the webkit project; PSI UX-12).
       # The image has both browsers, so this finds them and does nothing; were the pinned version ever ahead of the
       # image, it would fetch the browsers from Playwright's own servers, never the Ubuntu mirror (no --with-deps).
