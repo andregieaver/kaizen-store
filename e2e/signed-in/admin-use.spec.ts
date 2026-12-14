@@ -66,8 +66,10 @@ test.describe("the owner", () => {
     await page.waitForLoadState("networkidle");
     await page.mouse.click(400, 400);
     await page.waitForTimeout(2500);
-    // Leaving the screen ends its view and sends its summary.
-    await page.goto(`/admin/${E2E_STORE}/orders`);
+    // Leaving the screen ends its view and sends its summary: by the admin's own link, as an owner moves on, so the page that sends it
+    // stays. Headless Chromium loses about one beacon in ten sent while its page is replaced (page.goto), as `e2e/heatmaps.spec.ts` says.
+    await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: /^Orders(,|$)/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/${E2E_STORE}/orders$`));
     await expect
       .poll(
         async () => {

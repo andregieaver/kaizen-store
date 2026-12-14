@@ -21,3 +21,7 @@ Never add a bypass to the app's sign-in for a test: the stand-in is the only fak
 The specs that switch the one test store's Deals and Projects on and off (`contracts`, `deals`, `projects`) run one at a time in the project
 `signed-in-switches` beside the rest (`playwright.config.ts`); run them with `--project=signed-in-switches`, and add a spec
 there when it switches a store feature another spec relies on.
+
+CI runs Playwright's own headless shell, not the full Chrome a sandbox points `PLAYWRIGHT_CHROMIUM_PATH` at: to chase a flake only CI
+shows, point it at the headless shell (`/opt/pw-browsers/chromium_headless_shell` in the cloud sandbox). That shell loses about one
+beacon in ten sent while its page is replaced (`page.goto`); a test that waits for a beacon leaves by the page's own link or closes the tab.
