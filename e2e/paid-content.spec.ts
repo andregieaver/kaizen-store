@@ -114,10 +114,13 @@ test("a customer who has not bought it is still at the gate", async ({ context }
   expect(page).not.toContain(LOCKED);
 });
 
-test("a customer with a paid order of the page's pass reads the paid rows in the gate's place", async ({ context }) => {
+test("a customer with a paid order of the page's pass reads the paid rows in the gate's place", async ({ context, page }) => {
   await context.addCookies([cookie(await signedIn(`${storeId}-buyer@example.com`, true))]);
-  const page = await html(context.request, address);
-  expect(page).toContain(FREE);
-  expect(page).toContain(LOCKED);
-  expect(page).not.toContain("data-pass-pay");
+  const text = await html(context.request, address);
+  expect(text).toContain(FREE);
+  expect(text).toContain(LOCKED);
+  // The gate is the prerendered page's stand-in while the locked rows are read (D974), so the HTML holds it; once they arrive it is gone.
+  await page.goto(address);
+  await expect(page.getByText(LOCKED)).toBeVisible();
+  await expect(page.locator("[data-pass-pay]")).toHaveCount(0);
 });
