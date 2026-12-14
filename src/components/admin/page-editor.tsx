@@ -1165,7 +1165,17 @@ export function PageEditor({
               {context.lock && (
                 // Its words are the settings panel's, asked once the builder is idle (D979): drawn when they come.
                 <LaterWords load={context.panelWords ?? null} open has="builderPanel">
-                  <PageLockField lock={context.lock} gate={gate} plans={context.plans} title={pageName} locale={main.locale} newId={newId} onRows={changeRows} />
+                  <PageLockField
+                    lock={context.lock}
+                    gate={gate}
+                    plans={context.plans}
+                    title={pageName}
+                    locale={main.locale}
+                    newId={newId}
+                    onRows={changeRows}
+                    pageId={saved?.id ?? null}
+                    timeZone={context.timeZone}
+                  />
                 </LaterWords>
               )}
             </section>

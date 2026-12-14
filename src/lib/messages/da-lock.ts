@@ -29,4 +29,6 @@ export const daLock: LockMessages = {
   freeLast: "Din sidste gratis side denne måned.",
   freeAgain: "Du åbnede denne side gratis denne måned.",
   freeSpent: "Du har læst dine gratis sider denne måned.",
+  gift: "En gave: denne side er åben for dig.",
+  giftEnded: "Gavelinket til denne side er udløbet.",
 };

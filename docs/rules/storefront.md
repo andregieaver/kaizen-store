@@ -836,6 +836,21 @@ the path, component or table you change, or list the rules with a search for lin
   readable in the browser so withdrawing the choice deletes it, and the site's cookie list declares it (so the banner asks about
   preferences) only while a published lock has free pages a month (`siteFacts()`'s `freeReads`). Without consent a locked page stays locked.
 
+## Gift links (D992, `src/lib/page-gifts.ts`, `src/server/page-gifts.ts`)
+
+- A gift link opens one locked page or article, a store's or Kaizena Flow's own, to whoever follows it, without the lock's key, until it
+  ends (7, 30, 90 or 365 days) or is stopped; at most 20 good ones a page. Made, listed and stopped in the lock field's *Give it by link*
+  (`GiftLinks`) through `pageLockAction` (who may change that kind of page; the platform's website area), never by the assistant: a link
+  is a key, shown once to the person who made it.
+- `commerce.page_gifts` is written only by `page-gifts.ts`: the token kept as its SHA-256, its page and end fixed by `page_gifts_rules()`,
+  stopped once, `opens` only growing. `giftByToken()` is the one reader of a token.
+- Followed (`giftPath()`, `/api/unlock?gift=…`), the token is kept in `kaizen_gift_{store id|kaizen}` (necessary, httpOnly, the last five,
+  366 days), the follow is counted while the gift is good, and the reader is sent on (303, no referrer) to the page in its store's main
+  market, on the host the link was made for (`giftLinkUrl()`). A token that names nothing is a plain 404.
+- The locked rows' hole asks `giftNow()` after `holdsKey()` and before free pages: a good gift draws the locked rows under a line (`gift`),
+  an ended one a line over the gate (`giftEnded`) unless free pages open it. The database is asked only when the cookie holds a token, and
+  the site's cookie list declares the cookie while a gift works (`siteFacts()`'s `gifts`).
+
 ## Links say what they may fetch ahead (bloat review step 2.6)
 
 A storefront or site link is a `PolicyLink` with one of three policies (sight: fetched when in view; intent: when the pointer, a touch or focus

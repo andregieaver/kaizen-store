@@ -12,6 +12,7 @@ import type { CSSProperties } from "react";
 
 import type { GridData } from "@/lib/content-grid";
 import type { PagePass, PassInput } from "@/lib/content-lock";
+import type { PageGiftItem } from "@/lib/page-gifts";
 import type { PageIssue, ThemeSet } from "@/lib/page-a11y";
 import type { FieldGroup, FieldLookups } from "@/lib/custom-fields";
 import type { SiteFonts } from "@/lib/fonts-schema";
@@ -154,6 +155,8 @@ export type PageOwnerContext = {
     accountsOff: boolean;
     accountsHref: string | null;
     pass?: PassContext;
+    /** Gift links (D992): the page's links that open it to whoever follows them, listed, made and stopped; a page's or an article's, never a variant's. */
+    gifts?: LockAction;
     /** The lock on the site and what it brought in over the last 30 days (D988), in the admin's words, for a published locked page. */
     result?: string;
   };
@@ -368,11 +371,19 @@ export type PageOwnerContext = {
   };
 };
 
+/**
+ * A page's lock in the builder (D981, D992): one server action (`pageLockAction`) reads and saves a paid page's pass, and lists, makes and
+ * stops its gift links. A gift link's address is in the answer only when it is made.
+ */
+export type LockRequest = { read: string | null } | { save: PassInput } | { gifts: string } | { give: { page: string; days: number } } | { stop: { page: string; gift: string } };
+export type LockAction = (request: LockRequest) => Promise<PageLockAnswer>;
+export type PageLockAnswer =
+  | { ok: true; pass: PagePass | null; ruled: string[]; canPrice: boolean }
+  | { ok: true; gifts: PageGiftItem[]; url: string | null }
+  | { ok: false; problem: string };
+
 /** The page's pass in the builder (D981): the countries it is priced in (each with its currency), and its read and save. */
 export type PassContext = {
   markets: { code: string; name: string; currency: string }[];
-  action: (request: { read: string | null } | { save: PassInput }) => Promise<PagePassAnswer>;
+  action: LockAction;
 };
-
-/** A pass read or saved: the pass (null before it is made), the countries a price rule prices, and whether the member may price it. */
-export type PagePassAnswer = { ok: true; pass: PagePass | null; ruled: string[]; canPrice: boolean } | { ok: false; problem: string };

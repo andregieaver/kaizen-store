@@ -34,6 +34,9 @@ export const enLock = {
   freeLast: "Your last free page this month.",
   freeAgain: "You opened this page free this month.",
   freeSpent: "You have read your free pages this month.",
+  /** Gift links (D992): the line over a page opened by a gift, and over the lock once the gift has ended or was stopped. */
+  gift: "A gift: this page is open to you.",
+  giftEnded: "The gift link to this page has ended.",
 };
 
 export type LockMessages = typeof enLock;

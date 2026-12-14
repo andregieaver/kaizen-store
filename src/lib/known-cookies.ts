@@ -36,6 +36,8 @@ export type KnownCookie = {
   firstVisit?: boolean;
   /** Set only on sites with a published lock that lets readers open pages free each month (D990). */
   freeReads?: boolean;
+  /** Set only on sites with a gift link to one of their pages that still works (D992). */
+  gifts?: boolean;
   /** Set only on Kaizen's site while its referral program is on (D131). */
   referrals?: boolean;
   /** Set only on a site offered in more than one language: Kaizena Flow's own (D312), a store with Several languages on (D479). */
@@ -591,6 +593,20 @@ const DETAILS: Record<KnownCookieName, Omit<KnownCookie, "name" | "pattern" | "c
       da: "Lader en besøgende, der har skrevet adgangskoden til en butik, som ikke er åbnet endnu, se siderne uden at blive spurgt igen på hver side.",
     },
   },
+  "kaizen_gift_…": {
+    // Gift links (D992): set only when a visitor follows a link the site gave them to a locked page; closed to scripts.
+    provider: "Kaizena Flow",
+    // As long as the longest gift (`GIFT_COOKIE_DAYS`, not imported here: the cookie list stays out of the pages' load).
+    days: 366,
+    on: "both",
+    gifts: true,
+    purpose: {
+      en: "Keeps the gift links you followed to locked pages here, so those pages open for you while the gift lasts.",
+      nb: "Tar vare på gavelenkene du har fulgt til låste sider her, slik at de sidene er åpne for deg så lenge gaven varer.",
+      sv: "Sparar gåvolänkarna du har följt till låsta sidor här, så att de sidorna är öppna för dig så länge gåvan varar.",
+      da: "Gemmer de gavelinks, du har fulgt til låste sider her, så de sider er åbne for dig, så længe gaven varer.",
+    },
+  },
   "__stripe_mid, __stripe_sid": {
     provider: "Stripe",
     days: 365,
@@ -711,6 +727,7 @@ export function declaredCookies(
     modals = false,
     firstVisit = false,
     freeReads = false,
+    gifts = false,
     referrals = false,
     affiliate = false,
     recommendations = false,
@@ -719,7 +736,7 @@ export function declaredCookies(
     languages = false,
     touch = false,
     privateStore = false,
-  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; firstVisit?: boolean; freeReads?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
+  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; firstVisit?: boolean; freeReads?: boolean; gifts?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
 ): KnownCookie[] {
   return KNOWN_COOKIES.filter(
     (cookie) =>
@@ -730,6 +747,7 @@ export function declaredCookies(
       (!cookie.modals || modals) &&
       (!cookie.firstVisit || firstVisit) &&
       (!cookie.freeReads || freeReads) &&
+      (!cookie.gifts || gifts) &&
       (!cookie.affiliate || affiliate) &&
       (!cookie.recommendations || recommendations) &&
       (!cookie.experiments || experiments) &&

@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 
 import { LOCK_FREE_MAX, LOCK_FREE_START, lockKind, type LockKey, type PagePass, type RowGate } from "@/lib/content-lock";
 import { withFreeReads, withLock, withoutLock } from "@/lib/content-lock-edits";
+import { adminDate } from "@/lib/admin-date";
 import { minorUnitDigits } from "@/lib/money";
+import { GIFT_DAY_CHOICES, GIFT_DEFAULT_DAYS, type PageGiftItem } from "@/lib/page-gifts";
 import type { PageRow } from "@/lib/page-content";
 import type { PlanChoice } from "@/lib/plan-offer";
 
-import { useAdminText } from "./admin-text";
+import { useAdminLang, useAdminText } from "./admin-text";
 import { useCountryName } from "./country-name";
-import { TextInput } from "./ui/field";
-import type { PageOwnerContext, PassContext } from "./page-context";
+import { Button } from "./ui/button";
+import { EmptyState } from "./ui/empty-state";
+import { Select, TextInput } from "./ui/field";
+import type { LockAction, LockRequest, PageOwnerContext, PassContext } from "./page-context";
 
 /**
  * The fields of a page's *Who may read it* card that are not switches: the countries it is for (D338) and its lock (D974). Loaded where they
@@ -33,6 +37,8 @@ export function PageLockField({
   locale,
   newId,
   onRows,
+  pageId,
+  timeZone,
 }: {
   lock: NonNullable<PageOwnerContext["lock"]>;
   gate: RowGate | null;
@@ -42,6 +48,10 @@ export function PageLockField({
   locale: string;
   newId: () => string;
   onRows: (edit: (rows: PageRow[]) => PageRow[]) => void;
+  /** The page's id once saved: a gift link (D992) opens a saved page. */
+  pageId: string | null;
+  /** The owner's clock, for until when a gift link works (D812). */
+  timeZone: string;
 }) {
   const lw = useAdminText("builderPanel").lock;
   const id = useId();
@@ -83,6 +93,7 @@ export function PageLockField({
           )}
         </p>
       )}
+      {gate && lock.gifts && <GiftLinks action={lock.gifts} pageId={pageId} timeZone={timeZone} />}
       {/* The lock on the site and what it brought in over the last 30 days (D988), as the Pages list says it. */}
       {lock.result && (
         <p className="text-xs text-ink-2" data-lock-result="">
@@ -129,6 +140,129 @@ function FreePages({ free, onChange }: { free: number | null; onChange: (free: n
   );
 }
 
+const GIFT_CHOICES = [
+  [7, "week"],
+  [30, "month"],
+  [90, "quarter"],
+  [365, "year"],
+] as const satisfies readonly (readonly [(typeof GIFT_DAY_CHOICES)[number], string])[];
+
+/**
+ * Gift links (D992): Homer presses *Make a gift link* (good for a month) and copies the address, shown this once; how long it works is one
+ * choice beside it. The links made are listed with until when each works, how often it was followed, and *Stop*. A page not saved yet says so.
+ */
+function GiftLinks({ action, pageId, timeZone }: { action: LockAction; pageId: string | null; timeZone: string }) {
+  const w = useAdminText("builderPanel").lock.gift;
+  const lang = useAdminLang();
+  const field = useId();
+  const [gifts, setGifts] = useState<PageGiftItem[] | null>(null);
+  const [days, setDays] = useState<number>(GIFT_DEFAULT_DAYS);
+  const [made, setMade] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [busy, start] = useTransition();
+  const when = (iso: string) => adminDate(timeZone, iso, "dayTime", lang);
+
+  useEffect(() => {
+    if (!pageId) return;
+    let live = true;
+    void action({ gifts: pageId }).then((answer) => {
+      if (live && answer.ok && "gifts" in answer) setGifts(answer.gifts);
+    });
+    return () => {
+      live = false;
+    };
+  }, [action, pageId]);
+
+  const step = (request: LockRequest, done: string | null) =>
+    start(async () => {
+      setCopied(false);
+      const answer = await action(request);
+      if (!answer.ok) return setMessage({ tone: "error", text: answer.problem });
+      if (!("gifts" in answer)) return;
+      setGifts(answer.gifts);
+      // The address is shown once, when made; a link stopped meanwhile leaves it as it was.
+      if ("give" in request) setMade(answer.url);
+      setMessage(done ? { tone: "ok", text: done } : null);
+    });
+  const copy = async () => {
+    if (!made) return;
+    try {
+      await navigator.clipboard.writeText(made);
+      setCopied(true);
+    } catch {
+      // Without the clipboard the address stays selected in its field to copy by hand.
+      (document.getElementById(field) as HTMLInputElement | null)?.select();
+    }
+  };
+  const opens = (n: number) => (n === 0 ? w.opensNone : n === 1 ? w.opensOne : w.opensMany.replace("{n}", String(n)));
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-3 text-sm" data-gift-links="">
+      <p className="font-medium">{w.legend}</p>
+      <p className="text-xs text-muted">{w.intro}</p>
+      {!pageId ? (
+        <p className="text-xs text-muted">{w.saveFirst}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex flex-col gap-1">
+              <span className="text-xs">{w.days}</span>
+              <Select dense value={days} onChange={(event) => setDays(Number(event.target.value))}>
+                {GIFT_CHOICES.map(([n, word]) => (
+                  <option key={n} value={n}>
+                    {w[word]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <Button kind="main" size="dense" onClick={() => step({ give: { page: pageId, days } }, w.made)} disabled={busy} data-make-gift="">
+              {w.make}
+            </Button>
+          </div>
+          {made && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor={field} className="text-xs font-medium">
+                {w.address}
+              </label>
+              <div className="flex gap-2">
+                <input id={field} readOnly value={made} onFocus={(event) => event.target.select()} className="min-h-9 min-w-0 flex-1 rounded-md border border-line bg-card px-2 font-mono text-xs" data-made-gift="" />
+                <Button size="dense" onClick={() => void copy()}>
+                  {copied ? w.copied : w.copy}
+                </Button>
+              </div>
+            </div>
+          )}
+          <div role="status" aria-live="polite" className="text-xs">
+            {message && <p className={message.tone === "error" ? "text-danger-text" : ""}>{message.text}</p>}
+          </div>
+          {gifts && gifts.length === 0 ? (
+            <EmptyState compact title={w.none} />
+          ) : (
+            <ul aria-label={w.list} className="flex flex-col divide-y divide-line">
+              {gifts?.map((gift) => (
+                <li key={gift.id} className="flex items-center gap-2 py-1.5" data-gift-row="">
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-xs text-ink">
+                      {gift.revokedAt ? w.stoppedOn.replace("{when}", when(gift.revokedAt)) : (gift.live ? w.open : w.ended).replace("{when}", when(gift.expiresAt))}
+                    </span>
+                    <span className="text-xs text-muted">{opens(gift.opens)}</span>
+                  </div>
+                  {gift.live && (
+                    <Button kind="quiet" size="dense" onClick={() => step({ stop: { page: pageId, gift: gift.id } }, w.stopped)} disabled={busy}>
+                      {w.stop}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 /** An amount typed in a currency's units (`49`, `49,50`) in minor units, or null when it is empty or not an amount. */
 function minorOf(typed: string, currency: string): number | null {
   const text = typed.trim().replace(/\s/g, "").replace(",", ".");
@@ -165,6 +299,7 @@ function PassPrice({ pass, productId, title, locale, onMade }: { pass: PassConte
     void pass.action({ read: productId }).then((answer) => {
       if (!live) return;
       if (!answer.ok) return setState({ busy: false, saved: false, problem: answer.problem });
+      if (!("pass" in answer)) return;
       setRead(answer);
       setDays(answer.pass?.days ?? null);
       const own = answer.pass ? Object.entries(answer.pass.prices).filter(([, price]) => !price.derived) : [];
@@ -181,6 +316,7 @@ function PassPrice({ pass, productId, title, locale, onMade }: { pass: PassConte
     const prices = Object.fromEntries(pass.markets.map((m) => [m.code, typed[m.code] ? minorOf(typed[m.code], m.currency) : null]));
     const answer = await pass.action({ save: { productId, title, locale, prices, days } });
     if (!answer.ok) return setState({ busy: false, saved: false, problem: answer.problem });
+    if (!("pass" in answer)) return;
     setRead(answer);
     setState({ busy: false, saved: true, problem: null });
     if (!productId && answer.pass) onMade(answer.pass.productId);

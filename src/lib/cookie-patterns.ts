@@ -211,6 +211,12 @@ export const COOKIE_PATTERNS = [
     category: "necessary",
   },
   {
+    // Gift links (D992): the gift links this browser followed on the site, set only when one is followed.
+    name: "kaizen_gift_…",
+    pattern: /^kaizen_gift_(?:[0-9a-f-]{36}|kaizen)$/,
+    category: "necessary",
+  },
+  {
     name: "__stripe_mid, __stripe_sid",
     pattern: /^__stripe_(mid|sid)$/,
     category: "necessary",

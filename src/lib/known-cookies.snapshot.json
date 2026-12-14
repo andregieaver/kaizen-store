@@ -597,6 +597,21 @@
  },
  {
   "category": "necessary",
+  "days": 366,
+  "gifts": true,
+  "name": "kaizen_gift_…",
+  "on": "both",
+  "pattern": "^kaizen_gift_(?:[0-9a-f-]{36}|kaizen)$/",
+  "provider": "Kaizena Flow",
+  "purpose": {
+   "en": "Keeps the gift links you followed to locked pages here, so those pages open for you while the gift lasts.",
+   "nb": "Tar vare på gavelenkene du har fulgt til låste sider her, slik at de sidene er åpne for deg så lenge gaven varer.",
+   "sv": "Sparar gåvolänkarna du har följt till låsta sidor här, så att de sidorna är öppna för dig så länge gåvan varar.",
+   "da": "Gemmer de gavelinks, du har fulgt til låste sider her, så de sider er åbne for dig, så længe gaven varer."
+  }
+ },
+ {
+  "category": "necessary",
   "days": 365,
   "name": "__stripe_mid, __stripe_sid",
   "on": "both",

@@ -2030,7 +2030,7 @@ How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `content-lock-ed
   or the platform's team. `gate.plans` narrows both and is the gate's Plans component's `planIds`. A reader without a plan is signed in
   and told so; a members lock offers no newsletter. Its cards say *For members*.
 - The pass key (D981, stores only, not the builder sandbox) is a page's own hidden product (`products.kind = 'pass'`, one digital variant,
-  skipping the cart), made, priced and changed only by the lock field (`savePagePass()`, `pagePassAction`, `products:write` to save);
+  skipping the cart), made, priced and changed only by the lock field (`savePagePass()`, `pageLockAction`, `products:write` to save);
   `saveProduct()`, the product editor and the Admin API leave it out (`EDITABLE_KINDS`), and `OFFERED` leaves it out of every list. The
   key is a signed-in customer's paid, fulfilled or closed order of it, within its `download_days` of payment and not refunded in full
   (`storePass()`); a guest's order is claimed by signing in with its email. The gate's pay box buys it through Buy now (a plain form
@@ -2065,4 +2065,5 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
   under a line and `FreeReadKeeper`, or the gate with a line once the month's are read. Without consent the reader meets the lock.
 - Each page is counted once a reader and month in `page_unlocks.free_reads`, through `countUnlock()` alone; the results line adds
   "· 12 read free" and `list_pages` `free_30_days`.
+- A gift link (D992) opens one locked page to whoever follows it: its rule is in `docs/rules/storefront.md`, *Gift links*.
 

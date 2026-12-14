@@ -53,6 +53,7 @@ import {
 import { CREATE_KINDS } from "@/lib/dual-page";
 import { duplicatePageAction } from "./duplicate-action";
 import { pagePresenceAction } from "@/app/admin/(gated)/page-presence-actions";
+import { pageLockAction } from "@/app/admin/(gated)/page-lock-actions";
 import { platformCssVersionAction, platformCssVersionsAction, platformPageVersionAction, platformPageVersionsAction } from "./version-actions";
 import { planChoices } from "@/lib/plan-offer";
 import { extensionChoices } from "@/lib/extension-offer";
@@ -83,7 +84,8 @@ export async function platformPageContext(type: PageType = "page", author = ""):
     // English and then the site's other languages (D312 P4): the builder's translate mode writes their texts over the page.
     languages: pageLanguages(PLATFORM_PAGE_LOCALES),
     // Kaizena Flow's own pages and articles may be locked (D974): readers sign in to its own store (D467), whose accounts stay on.
-    ...((type === "page" || type === "article") && { lock: { accountsOff: false, accountsHref: null } }),
+    // Gift links (D992) through the store's lock action, bound to no store: the platform's website area.
+    ...((type === "page" || type === "article") && { lock: { accountsOff: false, accountsHref: null, gifts: pageLockAction.bind(null, null, type) } }),
     // The platform's owners lock a page's layout, and change a locked one (D986).
     mayLockLayout: platformMayLockLayout(await getAccount()),
     reserved: reservedPageSlugs(null, type),

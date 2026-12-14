@@ -114,6 +114,8 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   payout_reads: "record",
   payouts: "record",
   preview_links: "secret",
+  // A link that opens a locked page to whoever has it (D992): the token is a key; a moved store makes its gifts again.
+  page_gifts: "secret",
   price_breaks: "catalogue",
   prices: "catalogue",
   product_files: "catalogue",

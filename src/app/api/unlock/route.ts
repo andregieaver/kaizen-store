@@ -39,3 +39,28 @@ export async function POST(request: Request) {
   const { status, answer } = await unlockStep(parsed.data);
   return Response.json(answer, { status, headers: { "Cache-Control": "no-store" } });
 }
+
+/**
+ * A gift link followed (D992, `giftPath()`): its token is kept in the site's gift cookie (necessary: the reader asked for the page by
+ * following it) and the reader is sent on to the page, which opens while the gift is good (`giftNow()`) and says so once it has ended. A
+ * token that names nothing is a plain 404, whatever the reason.
+ */
+export async function GET(request: Request) {
+  await connection();
+  const token = new URL(request.url).searchParams.get("gift");
+  const [gifts, rules] = await Promise.all([import("@/server/page-gifts"), import("@/lib/page-gifts")]);
+  const gift = await gifts.giftByToken(token);
+  if (!gift || !token) return fail(404, "This gift link opens nothing.");
+  const jar = await cookies();
+  const name = rules.giftCookieName(gift.storeId);
+  jar.set(name, rules.withGiftToken(jar.get(name)?.value, token), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: rules.GIFT_COOKIE_DAYS * 86_400,
+  });
+  const to = await gifts.giftPageUrl(gift);
+  // The link's token stays out of the page's referrer.
+  return new Response(null, { status: 303, headers: { Location: new URL(to, request.url).toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+}
