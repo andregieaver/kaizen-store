@@ -17,7 +17,6 @@ import { CoEditBar } from "@/components/admin/lazy/builder-panels";
 import { NO_VERSION, type PagePresence } from "@/lib/page-presence";
 import { gateOf, lockKind } from "@/lib/content-lock";
 import { changesFrom, EMPTY_DATA, EMPTY_LOOKUPS, withParents, type FieldData } from "@/lib/custom-fields";
-import { shrinkImage } from "@/lib/image-resize";
 import {
   ALT_MAX,
   AUTHOR_MAX,
@@ -43,7 +42,7 @@ import { knownClassNames } from "@/lib/css-completions";
 import { layoutOf, type PageLayout } from "@/lib/page-layout";
 import { partFromRows } from "@/lib/saved-part-canvas";
 import { blockingIssues, issueId, pageIssues, type PageIssue } from "@/lib/page-a11y";
-import { applyMotionPlan, type MotionPlan } from "@/lib/motion-plan";
+import type { MotionPlan } from "@/lib/motion-plan";
 import { ChevronDown, ChevronUp, History, Redo2, Replace, Sparkles, Undo2, WandSparkles, X } from "lucide-react";
 import { formatDualWith, withCopiedTranslations, type DualSide, type DualWith } from "@/lib/dual-page";
 import { PAGE_TYPE_COPY } from "./page-type-copy";
@@ -412,10 +411,13 @@ export function PageEditor({
   };
   // Rows change by function: a text block's editor reports from an earlier render.
   const changeRows = (update: (rows: PageRow[]) => PageRow[]) => edit((current) => ({ ...current, rows: update(current.rows) }));
-  /** Puts the plan's motion on the page (nothing the owner already animated is changed) and shows it on the canvas. */
-  const applyCool = (plan: MotionPlan) => {
+  /**
+   * Puts the plan's motion on the page (nothing the owner already animated is changed) and shows it on the canvas. The plan's code is
+   * the dialog's, loaded with it, so it is not in the builder's first scripts.
+   */
+  const applyCool = async (plan: MotionPlan) => {
     const before = content.rows;
-    const result = applyMotionPlan(before, plan);
+    const result = (await import("@/lib/motion-plan")).applyMotionPlan(before, plan);
     if (result.changed === 0) {
       setMessage(ew.coolNothing);
       return;
@@ -1851,6 +1853,7 @@ function ThumbnailField({
     setBusy(true);
     setProblem(null);
     try {
+      const { shrinkImage } = await import("@/lib/image-resize");
       const [image, thumbnail] = await Promise.all([shrinkImage(file, 1600), shrinkImage(file, 480)]);
       const size = await createImageBitmap(image);
       const ext = image.type === "image/webp" ? "webp" : "jpg";

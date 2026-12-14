@@ -1,4 +1,3 @@
-import { compressPicture, extensionOf, mediumCopy } from "@/lib/image-compress";
 import { compressPlan, COMPRESS_WORTH } from "@/lib/media-compress";
 import { uploadToSignedUrl } from "@/lib/supabase/signed-upload";
 import { compressVideo } from "@/lib/video-compress";
@@ -41,6 +40,7 @@ export async function compressLibraryFile(
 
   if (item.kind === "image") {
     try {
+      const { compressPicture, extensionOf, mediumCopy } = await import("@/lib/image-compress");
       const [image, thumbnail] = await Promise.all([compressPicture(original, 1600, { avif: plan.avif }), compressPicture(original, 480)]);
       if (image.blob.size > before * COMPRESS_WORTH) return { ok: false, problem: ALREADY };
       // Its 800 px copy (bloat review step 0.33), for a compressed picture wider than that.

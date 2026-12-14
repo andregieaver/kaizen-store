@@ -33,7 +33,6 @@ import {
 import { moveItem } from "@/lib/move-item";
 import { amountText, isMoney, parseAmount } from "@/lib/field-money";
 import { EMPTY_DOC, type RichTextDoc } from "@/lib/rich-text-doc";
-import { shrinkImage } from "@/lib/image-resize";
 
 import { FileField, LinkField, RelationField } from "./field-pickers";
 import { editableSubs, ownView, rowLimits, rowsNeeded, withCell, type FieldFileUploader } from "./fields-form-helpers";
@@ -62,6 +61,7 @@ export async function shrinkAndUpload(
   notPicture = "{name} could not be read as a picture. Use a JPEG, PNG, WebP or AVIF.",
 ): Promise<{ url: string; thumbnailUrl: string | null } | { problem: string }> {
   try {
+    const { shrinkImage } = await import("@/lib/image-resize");
     const [image, thumbnail] = await Promise.all([shrinkImage(file, 1600), shrinkImage(file, 480)]);
     const ext = image.type === "image/webp" ? "webp" : "jpg";
     const outcome = await send(

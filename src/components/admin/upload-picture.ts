@@ -2,8 +2,6 @@
  * The upload of one picture from the browser (D213), apart from the buttons that offer it (`image-upload.tsx`, which brings the media
  * library, the picture maker and Canva): a part that only uploads, like the quick product form (D941), loads this alone.
  */
-import { compressPicture, extensionOf, mediumCopy } from "@/lib/image-compress";
-
 export type Upload = (data: FormData) => Promise<{ ok: true; url: string; thumbnailUrl?: string } | { ok: false; problem: string }>;
 
 /** `thumbnailUrl` is the 480 px copy's address, where the upload said it (a product's picture keeps it, D941's quick form). */
@@ -15,12 +13,13 @@ export type Saving = { before: number; after: number };
 /**
  * Compresses a picture in the browser (1600 px, with an 800 px copy for a picture wider than that and a 480 px thumbnail; the
  * smallest that still looks the same, AVIF where it is clearly smaller, D213) and uploads it; also used for a background video's
- * first picture.
+ * first picture. The compressing code is loaded when a picture is chosen, not with the screen.
  */
 export async function uploadPicture(
   upload: Upload,
   file: File,
 ): Promise<{ ok: true; image: Uploaded; saving: Saving } | { ok: false; problem: string }> {
+  const { compressPicture, extensionOf, mediumCopy } = await import("@/lib/image-compress");
   const [image, thumbnail] = await Promise.all([compressPicture(file, 1600, { avif: true }), compressPicture(file, 480)]);
   const medium = await mediumCopy(file, image);
   const data = new FormData();

@@ -5,7 +5,6 @@ import { useId, useState } from "react";
 import { useCommonText } from "./admin-text-context";
 
 import type { CommonMessages } from "@/lib/admin-messages/common.en";
-import { shrinkImage } from "@/lib/image-resize";
 import { DESCRIPTION_ADVICE, DESCRIPTION_MAX, TITLE_ADVICE, TITLE_MAX, summarize } from "@/lib/seo";
 
 const input = "min-h-10 w-full rounded-md border border-border bg-background px-3 text-sm font-normal";
@@ -180,6 +179,7 @@ export function ShareImageField({
     setBusy(true);
     setProblem(null);
     try {
+      const { shrinkImage } = await import("@/lib/image-resize");
       const [image, thumbnail] = await Promise.all([shrinkImage(file, 1200), shrinkImage(file, 480)]);
       const ext = image.type === "image/webp" ? "webp" : "jpg";
       const data = new FormData();
