@@ -1,13 +1,15 @@
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
-import { unlockRequest, unlockStep } from "@/server/content-unlock";
+import { freeReadRequest, recordFreeRead, unlockRequest, unlockStep } from "@/server/content-unlock";
 
 /**
  * A reader opening a page's lock with their email (D974, `docs/locked-content.md`), from the site's own pages only: the first step emails
- * the store's sign-in code, the second signs them in with it; or buying a paid page (D981), the gate's *Pay* form. The lock is looked up in its owner's published page; the answer is the email
- * box's next step or what went wrong, in the reader's words.
+ * the store's sign-in code, the second signs them in with it; or buying a paid page (D981), the gate's *Pay* form; or keeping a page opened
+ * free (D990, `FreeReadKeeper`). The lock is looked up in its owner's published page; the answer is the email box's next step or what went
+ * wrong, in the reader's words.
  */
 export async function POST(request: Request) {
   await connection();
@@ -26,6 +28,11 @@ export async function POST(request: Request) {
     body = JSON.parse(text);
   } catch {
     return fail(400, "The email box could not be read.");
+  }
+  const free = freeReadRequest.safeParse(body);
+  if (free.success) {
+    const status = await recordFreeRead(free.data, await cookies(), process.env.NODE_ENV === "production");
+    return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
   }
   const parsed = unlockRequest.safeParse(body);
   if (!parsed.success) return fail(400, "The email box could not be read.");

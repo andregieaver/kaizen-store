@@ -120,6 +120,12 @@ export const COOKIE_PATTERNS = [
     category: "preferences",
   },
   {
+    // Free pages a month (D990): the locked pages this browser opened free this month, only after consent to preferences.
+    name: "kaizen_free_…",
+    pattern: /^kaizen_free_(?:[0-9a-f-]{36}|kaizen)$/,
+    category: "preferences",
+  },
+  {
     name: "kaizen_lang_hint",
     pattern: /^kaizen_lang_hint$/,
     category: "preferences",

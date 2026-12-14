@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { blocksOf, GATE_AFTER_ROWS, gateOf, lockedRowIds, lockOf, lockProblem, lockKind, lockTypeProblem, openContent, openRows, splitAtGate, unlockBlocks } from "./content-lock";
-import { gateHeading, gatePlace, gateRow, withLock, withoutLock } from "./content-lock-edits";
+import { gateHeading, gatePlace, gateRow, withFreeReads, withLock, withoutLock } from "./content-lock-edits";
 import { listFacts } from "./page-list-facts";
 import { pageKnowledgeText } from "./knowledge";
 import { mapTexts } from "./page-translation";
@@ -259,5 +259,33 @@ describe("an email box's words in other languages", () => {
     });
     expect(keys).toEqual(expect.arrayContaining(["block.u.button", "block.u.note"]));
     expect(keys).not.toContain("block.u.newsText");
+  });
+});
+
+describe("free pages a month (D990)", () => {
+  const gated = (rowsNow: PageRow[]) => rowsNow.find((r) => r.gate)?.gate;
+  const pass = "7a1f3c2e-4b5d-4e6f-8a9b-0c1d2e3f4a5b";
+
+  it("is set on the gate, any key's, within 1 to 10, and taken away with none", () => {
+    expect(gated(withFreeReads(rows, 3))).toEqual({ keys: ["email"], free: 3 });
+    expect(gated(withFreeReads(rows, 40))).toEqual({ keys: ["email"], free: 10 });
+    expect(gated(withFreeReads(withFreeReads(rows, 3), null))).toEqual({ keys: ["email"] });
+    expect(withFreeReads([teaser, second], 3)).toEqual([teaser, second]);
+  });
+
+  it("stays when the lock changes, its kind too", () => {
+    const free = withFreeReads(rows, 2);
+    expect(gated(withLock(free, ["members"], id, "en"))).toEqual({ keys: ["members"], free: 2 });
+    expect(gated(withLock(free, ["pass"], id, "en", undefined, pass))).toEqual({ keys: ["pass"], pass, free: 2 });
+    expect(gated(withLock(withLock(free, ["members"], id, "en"), ["members"], id, "en"))).toEqual({ keys: ["members"], free: 2 });
+  });
+
+  it("is kept by the page's checks with any key, and refused past ten or below one", () => {
+    const parsed = (gate: unknown) => pageInput.safeParse(page({ rows: [teaser, { ...gateRow(id, "en"), gate } as PageRow, locked] }));
+    expect(parsed({ keys: ["email"], free: 3 }).data?.rows[1].gate).toEqual({ keys: ["email"], free: 3 });
+    expect(parsed({ keys: ["pass"], pass, free: 1 }).data?.rows[1].gate).toEqual({ keys: ["pass"], pass, free: 1 });
+    expect(parsed({ keys: ["email"], free: 11 }).success).toBe(false);
+    expect(parsed({ keys: ["email"], free: 0 }).success).toBe(false);
+    expect(parsed({ keys: ["email"], free: 2.5 }).success).toBe(false);
   });
 });

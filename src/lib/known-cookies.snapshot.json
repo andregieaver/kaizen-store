@@ -333,6 +333,21 @@
  },
  {
   "category": "preferences",
+  "days": 32,
+  "freeReads": true,
+  "name": "kaizen_free_…",
+  "on": "both",
+  "pattern": "^kaizen_free_(?:[0-9a-f-]{36}|kaizen)$/",
+  "provider": "Kaizena Flow",
+  "purpose": {
+   "en": "Remembers which locked pages you opened free this month, so the site can count your free pages; it holds the month and short marks of the pages, nothing else.",
+   "nb": "Husker hvilke låste sider du har åpnet gratis denne måneden, slik at nettstedet kan telle dine gratis sider; den inneholder måneden og korte merker for sidene, ikke noe annet.",
+   "sv": "Kommer ihåg vilka låsta sidor du har öppnat gratis den här månaden, så att webbplatsen kan räkna dina gratis sidor; den innehåller månaden och korta märken för sidorna, inget annat.",
+   "da": "Husker, hvilke låste sider du har åbnet gratis denne måned, så webstedet kan tælle dine gratis sider; den indeholder måneden og korte mærker for siderne, intet andet."
+  }
+ },
+ {
+  "category": "preferences",
   "days": null,
   "languages": true,
   "name": "kaizen_lang_hint",

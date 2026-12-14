@@ -10072,11 +10072,14 @@ export const pageUnlocks = commerce.table(
     storeId: uuid("store_id").references(() => stores.id, { onDelete: "cascade" }),
     day: date("day", { mode: "string" }).notNull(),
     unlocks: integer("unlocks").notNull().default(0),
+    /** Pages opened free (D990): a reader's first opening of the page in a month, through the lock's free pages. */
+    freeReads: integer("free_reads").notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.pageId, t.day] }),
     index("page_unlocks_store_idx").on(t.storeId, t.day),
     check("page_unlocks_unlocks", sql`${t.unlocks} >= 0`),
+    check("page_unlocks_free_reads", sql`${t.freeReads} >= 0`),
   ],
 ).enableRLS();
 

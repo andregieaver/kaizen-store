@@ -76,6 +76,9 @@ export const builderToolsNb = {
     byRule: "Prisregelen din",
     sameAs: "Som i {country}",
     notSold: "Selges ikke der",
+    free: "La lesere åpne noen låste sider gratis hver måned",
+    freeCount: "Gratis sider i måneden",
+    freeHint: "Telles på hele nettstedet, for lesere som tillater informasjonskapsler for preferanser. Alle andre møter låsen.",
   },
   /** Editing a page together (D987): who else has the page open, and a newer version saved since it was read. */
   coEdit: {

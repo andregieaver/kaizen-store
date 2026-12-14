@@ -5,7 +5,9 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import { lockKind, splitAtGate, unlockBlocks, type RowGate } from "@/lib/content-lock";
+import { consentCookieName, decodeConsent } from "@/lib/cookie-consent";
 import { PLATFORM_TIME_ZONE } from "@/lib/dates";
+import { decodeFreeReads, encodeFreeReads, FREE_READS_DAYS, freeReadMonth, freeReadOf, freeReadsCookieName, withFreeRead } from "@/lib/free-reads";
 import { t } from "@/lib/i18n";
 import { lockText } from "@/lib/lock-text";
 import type { Market } from "@/lib/markets";
@@ -152,13 +154,51 @@ async function holdsAfterSignIn(gate: RowGate, request: UnlockRequest, store: St
   return gate.keys.includes("pass") && gate.pass !== undefined && !platform && storePass(store.id, customerId, gate.pass);
 }
 
-/** Counts one unlock of a page for today, in its store's time zone (Kaizena Flow's for its own pages): the only writer of `page_unlocks`. */
-async function countUnlock(pageId: string): Promise<void> {
+/**
+ * Counts one opening of a page for today, in its store's time zone (Kaizena Flow's for its own pages): an unlock, or a page opened free
+ * (D990). The only writer of `page_unlocks`.
+ */
+async function countUnlock(pageId: string, free = false): Promise<void> {
+  const [unlocks, frees] = free ? [0, 1] : [1, 0];
   await db().execute(sql`
-    insert into commerce.page_unlocks (page_id, store_id, day, unlocks)
-    select p.id, p.store_id, (now() at time zone coalesce(s.time_zone, ${PLATFORM_TIME_ZONE}))::date, 1
+    insert into commerce.page_unlocks (page_id, store_id, day, unlocks, free_reads)
+    select p.id, p.store_id, (now() at time zone coalesce(s.time_zone, ${PLATFORM_TIME_ZONE}))::date, ${unlocks}::int, ${frees}::int
       from commerce.pages p left join commerce.stores s on s.id = p.store_id
      where p.id = ${pageId}::uuid
-    on conflict (page_id, day) do update set unlocks = commerce.page_unlocks.unlocks + 1
+    on conflict (page_id, day) do update
+      set unlocks = commerce.page_unlocks.unlocks + excluded.unlocks, free_reads = commerce.page_unlocks.free_reads + excluded.free_reads
   `);
+}
+
+/** A page opened free (D990), as `FreeReadKeeper` sends it: the page's owner (a store's id, or null for Kaizena Flow's own) and the page. */
+export const freeReadRequest = z.object({ free: z.literal(true), store: z.uuid().nullable(), page: z.uuid() });
+export type FreeReadRequest = z.infer<typeof freeReadRequest>;
+
+/** The cookies of the request and its answer, as a route handler has them (`next/headers`). */
+type CookieJar = {
+  get(name: string): { value: string } | undefined;
+  set(name: string, value: string, options: { maxAge: number; path: string; sameSite: "lax"; secure: boolean; httpOnly: boolean }): unknown;
+};
+
+/**
+ * Keeps a page the reader opened free (D990): only while the page's published lock lets readers open pages free, the reader allows preference
+ * cookies on the site, and the month has room or already holds the page. The page goes into the site's free pages cookie (readable in the
+ * browser, so the consent manager deletes it with the choice) and counts one for the page and the day, once a month a reader. Answers 204, 403
+ * without consent, 404 without such a lock, 409 when the month's are read.
+ */
+export async function recordFreeRead(request: FreeReadRequest, jar: CookieJar, secure: boolean, now = new Date()): Promise<number> {
+  const lock = await publishedLock(request.store, request.page);
+  if (!lock?.gate.free) return 404;
+  const preferences = decodeConsent(jar.get(consentCookieName(request.store))?.value)?.choices.preferences === true;
+  if (!preferences) return 403;
+  const month = freeReadMonth(now);
+  const name = freeReadsCookieName(request.store);
+  const marks = decodeFreeReads(jar.get(name)?.value, month);
+  const read = freeReadOf(marks, request.page, lock.gate.free, true);
+  if (!read.open) return 409;
+  if (!read.counts) return 204;
+  jar.set(name, encodeFreeReads(month, withFreeRead(marks, request.page)), { maxAge: FREE_READS_DAYS * 86_400, path: "/", sameSite: "lax", secure, httpOnly: false });
+  await countUnlock(request.page, true);
+  log("info", "lock.free_read", { page: request.page, store: request.store ?? "platform" });
+  return 204;
 }

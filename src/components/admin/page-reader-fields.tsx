@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 
-import { lockKind, type LockKey, type PagePass, type RowGate } from "@/lib/content-lock";
-import { withLock, withoutLock } from "@/lib/content-lock-edits";
+import { LOCK_FREE_MAX, LOCK_FREE_START, lockKind, type LockKey, type PagePass, type RowGate } from "@/lib/content-lock";
+import { withFreeReads, withLock, withoutLock } from "@/lib/content-lock-edits";
 import { minorUnitDigits } from "@/lib/money";
 import type { PageRow } from "@/lib/page-content";
 import type { PlanChoice } from "@/lib/plan-offer";
@@ -72,6 +72,7 @@ export function PageLockField({
       </div>
       {members && !paid && plans && plans.length > 0 && <PlansPicked plans={plans} value={gate!.plans} onChange={(only) => lockWith(["members"], only)} />}
       {paid && lock.pass && <PassPrice pass={lock.pass} productId={kind === "pass" ? (gate!.pass ?? null) : null} title={title} locale={locale} onMade={(made) => lockWith(["pass"], undefined, made)} />}
+      {gate && !pricing && <FreePages free={gate.free ?? null} onChange={(free) => onRows((rows) => withFreeReads(rows, free))} />}
       {lock.accountsOff && (
         <p className="text-xs text-muted">
           {lw.accountsOff}{" "}
@@ -92,6 +93,39 @@ export function PageLockField({
         {paid ? lw.passHint : gate ? lw.line : !plans?.length ? lw.hint : `${lw.hint} ${lw.membersHint}`}
       </p>
     </fieldset>
+  );
+}
+
+/**
+ * Free pages a month (D990): one box lets readers without the key open a few of the site's locked pages free each month (three, chosen for
+ * Homer); ticked, the number is Lisa's. Counted per reader across the site, in a preference cookie, so only readers who allow preference
+ * cookies get them.
+ */
+function FreePages({ free, onChange }: { free: number | null; onChange: (free: number | null) => void }) {
+  const lw = useAdminText("builderPanel").lock;
+  return (
+    <div className="flex flex-col gap-2 text-sm" data-free-pages="">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={free !== null} onChange={(event) => onChange(event.target.checked ? LOCK_FREE_START : null)} className="accent-brand" />
+        {lw.free}
+      </label>
+      {free !== null && (
+        <>
+          <label className="flex items-center gap-2 pl-6">
+            <TextInput
+              type="number"
+              min={1}
+              max={LOCK_FREE_MAX}
+              value={free}
+              onChange={(event) => onChange(Math.min(LOCK_FREE_MAX, Math.max(1, Math.round(Number(event.target.value) || 1))))}
+              className="w-20"
+            />
+            {lw.freeCount}
+          </label>
+          <p className="pl-6 text-xs text-muted">{lw.freeHint}</p>
+        </>
+      )}
+    </div>
   );
 }
 

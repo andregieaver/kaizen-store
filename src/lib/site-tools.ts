@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { findClaims } from "./claims";
-import { gateIndex, lockKind, type LockKey } from "./content-lock";
-import { withLock, withoutLock } from "./content-lock-edits";
+import { gateIndex, LOCK_FREE_MAX, lockKind, type LockKey } from "./content-lock";
+import { withFreeReads, withLock, withoutLock } from "./content-lock-edits";
 import { LEGAL_ROLES, LEGAL_ROLE_COPY, isLegalRole } from "./legal-roles";
 import { LABEL_MAX, MENU_MAX_DEPTH, MENU_MAX_ITEMS, MENU_NAME_MAX, type AnyMenuLink, type BarIcon, type MegaMenu, type MenuPicture } from "./navigation";
 import { menuLinkSchema, platformMenuLinkSchema } from "./navigation-schema";
@@ -97,6 +97,7 @@ export const pageChange = z.discriminatedUnion("do", [
     who: z.enum(["email", "members", "pay"]).describe("Who reads past it: email (free), members (a plan) or pay (buys the page)."),
     after: z.number().int().min(1).max(ROWS_MAX).optional().describe("The row it goes under (get_page's numbers); else the second."),
     price: z.number().positive().max(100_000).optional().describe("pay: the owner's price with VAT in the main currency (49 for 49 kr), for a page with none yet."),
+    free: z.number().int().min(0).max(LOCK_FREE_MAX).optional().describe("Locked pages a reader may open free a month; 0 none."),
   }),
   z.object({ do: z.literal("unlock") }),
   z.object({
@@ -304,11 +305,15 @@ export function applyPageEdits(
           const at = rest.indexOf(under) + 1;
           rows = [...rest.slice(0, at), gate, ...rest.slice(at)];
         }
+        // Free pages a month (D990): kept as they were unless the change names them.
+        if (change.free !== undefined) rows = withFreeReads(rows, change.free || null);
         const place = gateIndex(rows);
         page = { ...page, rows };
         const kind = lockKind({ keys });
         const what = kind === "email" ? "readers give their email to read on" : kind === "members" ? "members on a plan read on" : "readers buy the page to read on";
-        done.push(`${had < 0 ? "Locked" : "Changed the lock of"} the page under row ${place}: ${what}. Visitors see it once the page is published.`);
+        const free = rows[place]?.gate?.free;
+        const extra = free ? ` A reader may open ${free} locked pages a month free first.` : "";
+        done.push(`${had < 0 ? "Locked" : "Changed the lock of"} the page under row ${place}: ${what}.${extra} Visitors see it once the page is published.`);
         break;
       }
       case "unlock": {

@@ -34,6 +34,8 @@ export type KnownCookie = {
   modals?: boolean;
   /** Set only on sites whose published pages ask about a first visit (D933). */
   firstVisit?: boolean;
+  /** Set only on sites with a published lock that lets readers open pages free each month (D990). */
+  freeReads?: boolean;
   /** Set only on Kaizen's site while its referral program is on (D131). */
   referrals?: boolean;
   /** Set only on a site offered in more than one language: Kaizena Flow's own (D312), a store with Several languages on (D479). */
@@ -359,6 +361,20 @@ const DETAILS: Record<KnownCookieName, Omit<KnownCookie, "name" | "pattern" | "c
       nb: "Husker når denne nettleseren sist åpnet en side her, for å skille et første besøk fra et senere.",
       sv: "Kommer ihåg när den här webbläsaren senast öppnade en sida här, för att skilja ett första besök från ett senare.",
       da: "Husker, hvornår denne browser sidst åbnede en side her, for at skelne et første besøg fra et senere.",
+    },
+  },
+  "kaizen_free_…": {
+    // Only once a visitor allowed preferences, on a site with a published lock that lets readers open pages free each month (D990).
+    provider: "Kaizena Flow",
+    // Past the end of a month (`FREE_READS_DAYS`, not imported here: the cookie list stays out of the pages' load).
+    days: 32,
+    on: "both",
+    freeReads: true,
+    purpose: {
+      en: "Remembers which locked pages you opened free this month, so the site can count your free pages; it holds the month and short marks of the pages, nothing else.",
+      nb: "Husker hvilke låste sider du har åpnet gratis denne måneden, slik at nettstedet kan telle dine gratis sider; den inneholder måneden og korte merker for sidene, ikke noe annet.",
+      sv: "Kommer ihåg vilka låsta sidor du har öppnat gratis den här månaden, så att webbplatsen kan räkna dina gratis sidor; den innehåller månaden och korta märken för sidorna, inget annat.",
+      da: "Husker, hvilke låste sider du har åbnet gratis denne måned, så webstedet kan tælle dine gratis sider; den indeholder måneden og korte mærker for siderne, intet andet.",
     },
   },
   "kaizen_lang_hint": {
@@ -694,6 +710,7 @@ export function declaredCookies(
     colorMode = false,
     modals = false,
     firstVisit = false,
+    freeReads = false,
     referrals = false,
     affiliate = false,
     recommendations = false,
@@ -702,7 +719,7 @@ export function declaredCookies(
     languages = false,
     touch = false,
     privateStore = false,
-  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; firstVisit?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
+  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; firstVisit?: boolean; freeReads?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
 ): KnownCookie[] {
   return KNOWN_COOKIES.filter(
     (cookie) =>
@@ -712,6 +729,7 @@ export function declaredCookies(
       (!cookie.colorMode || colorMode) &&
       (!cookie.modals || modals) &&
       (!cookie.firstVisit || firstVisit) &&
+      (!cookie.freeReads || freeReads) &&
       (!cookie.affiliate || affiliate) &&
       (!cookie.recommendations || recommendations) &&
       (!cookie.experiments || experiments) &&

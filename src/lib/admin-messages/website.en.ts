@@ -64,6 +64,7 @@ export const websiteEn = {
       opened: "{n} opened in 30 days",
       sold: "{n} sold in 30 days",
       soldFor: "{n} sold for {amount} in 30 days",
+      free: "{n} read free",
     },
     changed: "Changed {date}",
     edit: "Edit",

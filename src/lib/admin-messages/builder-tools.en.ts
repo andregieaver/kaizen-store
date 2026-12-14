@@ -79,6 +79,9 @@ export const builderToolsEn = {
     byRule: "Your price rule",
     sameAs: "Same as {country}",
     notSold: "Not sold there",
+    free: "Let readers open a few locked pages free each month",
+    freeCount: "Free pages a month",
+    freeHint: "Counted across your site, for readers who allow preference cookies. Everyone else meets the lock.",
   },
   /** Editing a page together (D987): who else has the page open, and a newer version saved since it was read. */
   coEdit: {

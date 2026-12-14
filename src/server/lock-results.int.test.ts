@@ -108,7 +108,7 @@ describe("what a locked page brought in (D988)", () => {
     await page("open-page", null);
     await page("draft-lock", gateRow(newId, "nb-NO", ["email"]), false);
     const results = await lockResults(await store(), "page");
-    expect(results[id]).toEqual({ kind: "email", opened: 7, sold: 0, earned: null });
+    expect(results[id]).toEqual({ kind: "email", opened: 7, sold: 0, earned: null, free: 0 });
     expect(results[ids["open-page"]]).toBeUndefined();
     expect(results[ids["draft-lock"]]).toBeUndefined();
     expect(Object.keys(await lockResults(await store(), "page", [ids["open-page"], "not-an-id"]))).toEqual([]);
@@ -133,7 +133,7 @@ describe("what a locked page brought in (D988)", () => {
     await refundAll(await passOrder(variantId, 4900, true), 4900);
     await opened(id, 1, 1);
     const result = (await lockResults(st, "page", [id]))[id];
-    expect(result).toEqual({ kind: "pass", opened: 1, sold: 2, earned: { minor: 9800, currency: main.nativeCurrency } });
+    expect(result).toEqual({ kind: "pass", opened: 1, sold: 2, earned: { minor: 9800, currency: main.nativeCurrency }, free: 0 });
     expect(await lockLineFor(st, "page", id, WEBSITE_WORDS.en.list.lock, "en-GB")).toMatch(/^Pay to read · 2 sold for .*98.* in 30 days$/);
   });
 });

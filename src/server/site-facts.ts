@@ -45,6 +45,8 @@ export type SiteFacts = {
   modals: boolean;
   /** A published page asks about a first visit (D933), so the site keeps one once a visitor allows preferences. */
   firstVisit: boolean;
+  /** A published lock lets readers open pages free each month (D990), so the site keeps them once a visitor allows preferences. */
+  freeReads: boolean;
   /** Kaizena Flow's referral program (D131); null for a store. */
   referral: { enabled: boolean; cookieDays: number } | null;
   /** A store's referral or creator link capture (D131, D386); null for Kaizena Flow. */
@@ -67,6 +69,7 @@ const FACTS = z.object({
   chat: col.bool,
   modals: col.bool,
   first_visit: col.bool,
+  free_reads: col.bool,
   referral: z.object({ enabled: z.boolean().nullable(), cookieDays: z.number().nullable() }).nullable(),
   affiliate_on: col.bool,
   affiliate_days: col.int,
@@ -90,6 +93,14 @@ function firstVisitAsked(storeId: string | null) {
     )`;
 }
 
+/** Whether one of the site's published pages has a lock with free pages a month (D990): only locked pages are looked into (`lock_keys`). */
+function freeReadsOffered(storeId: string | null) {
+  return sql`exists (
+      select 1 from commerce.pages
+      where ${owned(storeId)} and lock_keys is not null and published is not null and jsonb_path_exists(published -> 'rows', '$[*].gate.free')
+    )`;
+}
+
 export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
   "use cache";
   cacheLife("hours");
@@ -107,6 +118,7 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
         exists (select 1 from commerce.chat_agents where ${owned(storeId)} and enabled) as chat,
         ${rememberedModalExists(storeId)} as modals,
         ${firstVisitAsked(storeId)} as first_visit,
+        ${freeReadsOffered(storeId)} as free_reads,
         ${store ? sql`null::jsonb` : sql`(select jsonb_build_object('enabled', r.enabled, 'cookieDays', r.cookie_days) from commerce.referral_program() r)`} as referral,
         ${store ? sql`coalesce(commerce.affiliate_program_on(${store}), false)` : sql`false`} as affiliate_on,
         ${store ? sql`coalesce((select cookie_days from commerce.affiliate_settings where store_id = ${store}), 30)` : sql`30`}::int as affiliate_days,
@@ -138,6 +150,7 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
     chat: row.chat,
     modals: row.modals,
     firstVisit: row.first_visit,
+    freeReads: row.free_reads,
     referral:
       storeId === null ? { enabled: Boolean(row.referral?.enabled), cookieDays: Number(row.referral?.cookieDays ?? REFERRAL_DEFAULTS.cookieDays) } : null,
     affiliate:

@@ -25,4 +25,8 @@ export const nbLock: LockMessages = {
   passBadge: "Betal for å lese",
   readPage: "Les siden",
   readPageNote: "Hvis siden spør, logg inn med {email}.",
+  freeLeft: "En av dine gratis sider denne måneden. {left} igjen.",
+  freeLast: "Din siste gratis side denne måneden.",
+  freeAgain: "Du åpnet denne siden gratis denne måneden.",
+  freeSpent: "Du har lest dine gratis sider denne måneden.",
 };

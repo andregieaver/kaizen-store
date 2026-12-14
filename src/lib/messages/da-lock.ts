@@ -25,4 +25,8 @@ export const daLock: LockMessages = {
   passBadge: "Betal for at læse",
   readPage: "Læs siden",
   readPageNote: "Hvis siden spørger, så log ind med {email}.",
+  freeLeft: "En af dine gratis sider denne måned. {left} tilbage.",
+  freeLast: "Din sidste gratis side denne måned.",
+  freeAgain: "Du åbnede denne side gratis denne måned.",
+  freeSpent: "Du har læst dine gratis sider denne måned.",
 };
