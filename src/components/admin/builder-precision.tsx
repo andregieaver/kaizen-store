@@ -50,7 +50,13 @@ type Kind = Styled["kind"];
  * The overlay's colours, inline rather than as utility classes: they are the builder's alone, and a class no other part uses joins the
  * stylesheet every store page loads (`e2e/performance.spec.ts`).
  */
-const INK = { rule: "#a1a1aa", ruleText: "#52525b", screen: "#8b5cf6", screenText: "#7c3aed", size: "#3b82f6", sizeFill: "rgb(59 130 246 / 0.25)", picked: "#d946ef", gap: "#ef4444" };
+/**
+ * Where the top ruler sits above the page: in a lane of its own, above the first row's tools (the row's box reaches 16 px past the
+ * page and its tools are 28 px tall over that), 4 px clear of them. The canvas gives it that room while Measure is on (`measuring` in
+ * page-builder.tsx), screen marks included, which stand 12 px above the ruler.
+ */
+const RULER_TOP = -(16 + 28 + 4 + 18);
+const INK = { rule:"#a1a1aa", ruleText: "#52525b", screen: "#8b5cf6", screenText: "#7c3aed", size: "#3b82f6", sizeFill: "rgb(59 130 246 / 0.25)", picked: "#d946ef", gap: "#ef4444" };
 const PART = "[data-builder-item]";
 
 /** A part's element on the canvas, and the box the site draws for it (inside the band the builder points with). */
@@ -411,7 +417,7 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
                 style={{
                   borderColor: INK.rule,
                   color: INK.ruleText,
-                  top: -26,
+                  top: RULER_TOP,
                   width,
                   backgroundImage: "linear-gradient(to right, #71717a 1px, transparent 1px), linear-gradient(to right, #a1a1aa 1px, transparent 1px), linear-gradient(to right, #d4d4d8 1px, transparent 1px)",
                   backgroundSize: "100px 100%, 50px 8px, 10px 4px",

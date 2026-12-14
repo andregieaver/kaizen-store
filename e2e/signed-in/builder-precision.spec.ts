@@ -6,7 +6,7 @@ import { ADMIN, E2E_STORE, OWNER } from "./accounts";
 /**
  * The builder's precision tools (D977): Measure draws rulers and a part's size, Alt shows the distances from the part with the focus,
  * the arrow keys nudge a part (Shift by ten) and Ctrl or Cmd moves it one place, Shift + click chooses several to align, and the Checks
- * tab says what the page weighs. The tools load once the builder is idle, and the canvas does not move when they come. The store's
+ * tab says what the page weighs. The tools load when the canvas is first pointed at, and the canvas does not move when they come. The store's
  * builder and Kaizena Flow's own (the same builder).
  */
 test.use({ storageState: OWNER.state, viewport: { width: 1600, height: 1000 } });
@@ -69,7 +69,7 @@ const topOf = async (part: Locator) => (await part.locator(":scope > [data-build
 const order = (page: Page) => page.locator('[data-builder-item="block"]').evaluateAll((parts) => parts.map((part) => (part as HTMLElement).dataset.builderId));
 
 /**
- * Switches Measure on and waits for its rulers: the tools load once the builder is idle, and a press before the builder has hydrated does
+ * Switches Measure on and waits for its rulers: the tools load on the press, and a press before the builder has hydrated does
  * nothing, so it presses again only while the switch is still off (a second press would switch it off).
  */
 async function measureOn(page: Page) {
@@ -108,6 +108,14 @@ test("the tools load when the canvas is first pointed at, and it stays where it 
 test("Measure draws rulers and the size of the part pointed at, and Shift + R takes them away", async ({ page }) => {
   await openBuilder(page);
   await expect(page.locator('[data-builder-ruler="left"]')).toBeVisible();
+  // The top ruler has a lane of its own, inside the canvas and clear of the first row's tools (its own, its column's, its parts').
+  const ruler = (await page.locator('[data-builder-ruler="top"]').boundingBox())!;
+  const canvas = (await page.locator("[data-builder-page]").locator("..").boundingBox())!;
+  expect(ruler.y - 12).toBeGreaterThanOrEqual(canvas.y);
+  for (const tools of await page.locator('[data-builder-item="row"]').first().locator("[data-builder-tools]").all()) {
+    const box = (await tools.boundingBox())!;
+    expect(box.y >= ruler.y + ruler.height || box.y + box.height <= ruler.y, `${await tools.textContent()} clear of the ruler`).toBe(true);
+  }
   await block(page, "head-first").hover();
   await expect(page.locator("[data-builder-sized]")).toHaveText(/^\d+ × \d+$/);
   // Off with its key, as long as nothing takes typing.

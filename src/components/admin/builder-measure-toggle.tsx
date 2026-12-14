@@ -5,7 +5,7 @@ import { useAdminText } from "./admin-text";
 /**
  * Measure (D977): rulers, sizes and distances over the canvas while it is on (Shift + R). The switch alone, in the builder's first
  * scripts and drawn with the page, so the canvas's switches never move once it is up; what it shows is `builder-precision.tsx`, loaded
- * once the builder is idle. A ruler without a word, as the switches beside it fill their line; its name is for screen readers and the
+ * when the canvas is first pointed at or Measure is pressed. A ruler without a word, as the switches beside it fill their line; its name is for screen readers and the
  * pointer's tip.
  */
 export function MeasureToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {

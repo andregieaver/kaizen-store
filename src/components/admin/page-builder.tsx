@@ -1465,6 +1465,7 @@ export function PageBuilder({
               actions={canvasActs}
               onStartFromLayout={startFromLayout}
               blank={blankPage}
+              measuring={measureOn && !translate}
             />
           </div>
   );
@@ -2514,6 +2515,7 @@ function Canvas({
   actions,
   onStartFromLayout,
   blank,
+  measuring = false,
 }: {
   /** Responsive mode (D179): the page at this width and height, zoomed; null is as wide as the canvas is. */
   view?: CanvasView | null;
@@ -2525,6 +2527,8 @@ function Canvas({
   onStartFromLayout: (() => void) | null;
   /** Nothing is written on the page yet. */
   blank: boolean;
+  /** Measure is on (D977): the page moves down to give its ruler a lane of its own above the first row's tools. */
+  measuring?: boolean;
 }) {
   const w = useAdminText("builder");
   // Two canvases share one drag and drop in a dual page (D412): each one's ids carry its side.
@@ -2552,8 +2556,10 @@ function Canvas({
         if ((event.target as Element).closest("a")) event.preventDefault();
       }}
       className={`rounded-lg border border-border bg-background px-6 pt-10 pb-8 ${view ? "mx-auto w-max" : "min-w-0"}`}
-      // At a size the page is that wide and the section that much zoomed, so the part rules' container queries see that width.
-      style={view ? { zoom: view.zoom / 100, minHeight: view.height } : undefined}
+      // At a size the page is that wide and the section that much zoomed, so the part rules' container queries see that width. While
+      // Measure is on, 80 px above the page instead of 40: the first row's tools reach 44 px above it, and the ruler (`RULER_TOP` in
+      // builder-precision.tsx) and its screen marks sit above them. Only the top: the page keeps its width, so what is measured does not change.
+      style={view || measuring ? { ...(view && { zoom: view.zoom / 100, minHeight: view.height }), ...(measuring && { paddingTop: 80 }) } : undefined}
     >
       <h2 id={headingId} className="sr-only">
         {w.canvas.content}
