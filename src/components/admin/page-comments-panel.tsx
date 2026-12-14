@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 
 import { adminDate } from "@/lib/admin-date";
@@ -208,7 +208,9 @@ export default function CommentsPanel({
         role="dialog"
         aria-labelledby={`${id}-title`}
         data-comments-panel=""
-        className="fixed top-16 right-3 bottom-20 z-50 flex w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-lg border border-line bg-card text-ink shadow-2xl"
+        // Its top and width are inline: as classes they were rules of their own in the stylesheet every page loads (D975, e2e/performance.spec.ts).
+        style={{ top: "4rem", width: "22rem" }}
+        className="fixed right-3 bottom-20 z-50 flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-lg border border-line bg-card text-ink shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
           <h2 id={`${id}-title`} className="text-body-strong text-ink">
@@ -345,8 +347,9 @@ function Pins({
           data-comment-pin={place.id}
           aria-label={label(place.count)}
           onClick={() => onPin(place.first)}
-          style={{ top: place.top, left: place.left }}
-          className="fixed z-40 grid size-7 place-items-center rounded-full rounded-bl-none bg-brand text-xs font-medium text-brand-ink shadow-md ring-2 ring-card"
+          // The ring's colour is the card's, inline for the same reason as the card's size.
+          style={{ top: place.top, left: place.left, "--tw-ring-color": "var(--card)" } as CSSProperties}
+          className="fixed z-40 grid size-7 place-items-center rounded-full rounded-bl-none bg-brand text-xs font-medium text-brand-ink shadow-md ring-2"
         >
           {place.count}
         </button>
