@@ -39,6 +39,7 @@ import { clipOf, keepClip, keptClip, pasteClip } from "@/lib/part-clip";
 import { SPACING_MAX, type GridArea, type TextAlign } from "@/lib/part-styles";
 
 import { useAdminText } from "./admin-text";
+import { useBuilderPage } from "./use-builder-page";
 
 /**
  * The builder's precision tools (D977), loaded at the first sign they are wanted (`lazy/builder-precision.tsx`); Measure's switch is
@@ -160,7 +161,7 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
   const w = useAdminText("builder").precision;
   const cw = useAdminText("builderPanel").clip;
   const tw = useAdminText("builderPanel").together;
-  const [container, setContainer] = useState<HTMLElement | null>(null);
+  const container = useBuilderPage(canvas);
   const [hovered, setHovered] = useState<string | null>(null);
   // The part with the focus when the tools came (they load on the canvas's first focus).
   const [focused, setFocused] = useState<string | null>(() => {
@@ -174,20 +175,6 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
   // A part dragged by its move handle (D983): where it started, the boxes it can snap to, and where it is now.
   const [moving, setMoving] = useState<Moving | null>(null);
   const sw = useAdminText("builderPanel").snap;
-
-  // The canvas is drawn again when its screen size or the motion preview changes: its page is found again each time.
-  useEffect(() => {
-    const root = canvas.current;
-    if (!root) return;
-    const find = () => setContainer(root.querySelector<HTMLElement>("[data-builder-page]"));
-    const observer = new MutationObserver(find);
-    observer.observe(root, { childList: true, subtree: true });
-    const frame = window.requestAnimationFrame(find);
-    return () => {
-      observer.disconnect();
-      window.cancelAnimationFrame(frame);
-    };
-  }, [canvas]);
 
   // What is drawn follows the page's layout: a picture that loads or a font that arrives moves the boxes.
   useEffect(() => {

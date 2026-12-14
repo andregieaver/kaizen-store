@@ -48,7 +48,7 @@ export const builderToolsEn = {
     empty: "No parts yet. Add a row from Building blocks.",
     keys: "Arrow keys go through the parts, Enter opens one's settings, F2 renames it, Ctrl or ⌘ + ↑ or ↓ moves it one place.",
   },
-  /** Editing a page together (D987): who else has the page open, and a newer version saved since it was read. */
+  /** Editing a page together (D987, live D989): who else has the page open, who edits it live and what, and a newer version saved since it was read. */
   coEdit: {
     here: "Also on this page: {names}",
     someone: "Someone",
@@ -57,5 +57,8 @@ export const builderToolsEn = {
     load: "Load the newer version",
     saveOver: "Save mine over it",
     saveOverHint: "The newer version stays in Versions.",
+    live: "Editing with you: {names}",
+    editing: "{name} is editing this",
+    elsewhere: "You, in another window",
   },
 };

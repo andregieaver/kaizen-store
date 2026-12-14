@@ -290,6 +290,10 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
 - Editing together (D987, `src/server/page-presence.ts`): a save carries `base`, the newest version the editor read
   (`EditablePage.version`), and `savePage()` refuses it when a newer one was kept, so a new writer of a page people edit keeps a version
   or its change is not seen. Who has a page open is `page_editors`, written only by `notePresence()`.
+- Editing live (D989, `src/lib/page-live.ts`, `src/components/admin/page-live.tsx`): the shared draft changes only through
+  `LiveDraft` (`see()` for a change made here, `hear()` for one sent, `rebase()` for undo); a new part kind that holds others names its
+  lists in `listsOf()`, or what it holds is not shared. The channel's name comes only from `liveChannel()`, with the beat, for who may
+  change the page; a part someone else holds is never changed here.
 
 ## Themes, one concept (D273, `docs/themes-unified.md`, `src/lib/theme-admin-paths.ts`)
 

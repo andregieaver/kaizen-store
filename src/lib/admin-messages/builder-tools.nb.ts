@@ -45,7 +45,7 @@ export const builderToolsNb = {
     empty: "Ingen deler ennå. Legg til en rad fra Byggeklosser.",
     keys: "Piltastene går gjennom delene, Enter åpner innstillingene, F2 gir nytt navn, Ctrl eller ⌘ + ↑ eller ↓ flytter én plass.",
   },
-  /** Editing a page together (D987): who else has the page open, and a newer version saved since it was read. */
+  /** Editing a page together (D987, live D989): who else has the page open, who edits it live and what, and a newer version saved since it was read. */
   coEdit: {
     here: "Også på denne siden: {names}",
     someone: "Noen",
@@ -54,5 +54,8 @@ export const builderToolsNb = {
     load: "Hent den nyere versjonen",
     saveOver: "Lagre min over den",
     saveOverHint: "Den nyere versjonen blir liggende i Versjoner.",
+    live: "Redigerer med deg: {names}",
+    editing: "{name} redigerer denne",
+    elsewhere: "Du, i et annet vindu",
   },
 };

@@ -4,19 +4,33 @@ import { fillWords } from "@/lib/admin-fill";
 import type { PagePresence } from "@/lib/page-presence";
 
 import { useAdminText } from "./admin-text";
+import type { LivePeer } from "./page-live";
+
+/** A person's initials, as their face in the bar: the first letters of their first two names. */
+const initials = (name: string | null) =>
+  (name ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("") || "?";
 
 /**
  * Above the canvas (D987): a newer version saved since the page was read, with the way to load it and, with changes of one's own, to save
- * over it (the newer one stays in Versions); otherwise who else has the page open. Nothing while one is alone with the newest version.
+ * over it (the newer one stays in Versions); otherwise who edits it live with this editor (D989), each a face in their colour, or who
+ * else has it open. Nothing while one is alone with the newest version.
  */
 export function CoEditBar({
   presence,
+  live = [],
   dirty,
   busy,
   onLoad,
   onSaveOver,
 }: {
   presence: PagePresence;
+  /** Who edits the page live with this editor (D989). */
+  live?: readonly LivePeer[];
   dirty: boolean;
   busy: boolean;
   onLoad: () => void;
@@ -40,6 +54,28 @@ export function CoEditBar({
           </>
         )}
       </div>
+    );
+  }
+  if (live.length > 0) {
+    const me = presence.live?.me.id;
+    const names = live.map((peer) => (peer.account === me ? cw.elsewhere : (peer.name ?? cw.someone)));
+    return (
+      <p role="status" data-co-edit="live" className="flex flex-wrap items-center gap-2 rounded-md bg-insight-soft px-3 py-1.5 text-sm text-insight-text">
+        <span className="flex -space-x-1.5">
+          {live.map((peer, i) => (
+            <span
+              key={peer.session}
+              title={names[i]}
+              data-live-face=""
+              className="flex size-6 items-center justify-center rounded-full text-xs font-medium text-white ring-2 ring-insight-soft"
+              style={{ backgroundColor: peer.colour }}
+            >
+              {initials(peer.name)}
+            </span>
+          ))}
+        </span>
+        {fillWords(cw.live, { names: names.join(", ") })}
+      </p>
     );
   }
   if (presence.others.length === 0) return null;
