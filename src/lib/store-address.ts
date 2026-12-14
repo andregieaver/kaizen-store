@@ -517,6 +517,7 @@ export const MARKET_ROUTES: readonly string[] = [
   "category",
   "checkout",
   "cookies",
+  "courses",
   "deliveries",
   "download",
   "from-app",

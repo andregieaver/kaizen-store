@@ -158,6 +158,12 @@ export async function mergeCustomers(member: Membership, keep: string, remove: s
     await tx.execute(sql`update commerce.carts set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     await tx.execute(sql`update commerce.wishlists set customer_id = ${keep}::uuid, updated_at = now() where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     await tx.execute(sql`update commerce.wishlist_cart_adds set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
+    // Lessons done (D995): one the kept account has not done moves; one it has goes with the removed account.
+    await tx.execute(sql`
+      update commerce.course_progress p set customer_id = ${keep}::uuid
+       where p.store_id = ${storeId}::uuid and p.customer_id = ${remove}::uuid
+         and not exists (select 1 from commerce.course_progress k where k.lesson_id = p.lesson_id and k.customer_id = ${keep}::uuid)
+    `);
     await tx.execute(sql`update commerce.support_conversations set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     await tx.execute(sql`update commerce.work_clients set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     // A code for named customers (a jsonb array of ids) names the kept one in the removed one's place, once.

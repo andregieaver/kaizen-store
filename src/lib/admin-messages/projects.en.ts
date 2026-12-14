@@ -102,6 +102,9 @@ export const projectsEn = {
 
   projects: {
     title: "Projects",
+    /** The platform's entry (Platform → Projects, D904 P7.1): Kaizena Flow's projects live in its own store (moved from the platform's words, D995). */
+    elsewhere: "Kaizena Flow's projects and checklists are in its own store",
+    notMember: "You are not on that store's team yet. Its owner adds you under Team, and Projects opens here.",
     leadNone: "No projects yet.",
     leadActive: { one: "{n} active project", many: "{n} active projects" },
     newProject: "New project",

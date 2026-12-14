@@ -195,6 +195,7 @@ export const AREA_LABELS: Record<Area, string> = {
   bookings: "Bookings",
   support: "Support",
   projects: "Projects",
+  courses: "Courses",
   settings: "Settings",
   billing: "Billing",
   staff: "Team",
@@ -247,8 +248,8 @@ export const ROLE_TEMPLATES: Record<RoleTemplateKey, { name: string; description
   },
   content: {
     name: "Content",
-    description: "Writes and designs the site: pages, blog, menus, pictures and translations.",
-    permissions: normalisePermissions(["website:write", "products:read"]),
+    description: "Writes and designs the site: pages, blog, courses, menus, pictures and translations.",
+    permissions: normalisePermissions(["website:write", "courses:write", "products:read"]),
   },
   analytics: {
     name: "Analytics",
@@ -270,7 +271,7 @@ export const ROLE_TEMPLATES: Record<RoleTemplateKey, { name: string; description
   read_only: {
     name: "Read-only",
     description: "Can look at everything except billing and the team, and change nothing.",
-    permissions: normalisePermissions(["orders:read", "products:read", "customers:read", "marketing:read", "analytics:read", "website:read", "bookings:read", "support:read", "projects:read", "settings:read", "books:read"]),
+    permissions: normalisePermissions(["orders:read", "products:read", "customers:read", "marketing:read", "analytics:read", "website:read", "bookings:read", "support:read", "projects:read", "courses:read", "settings:read", "books:read"]),
   },
 };
 

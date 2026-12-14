@@ -323,6 +323,8 @@ export type SupportRow = {
 /** A product review the person wrote (D301): the product, their stars and words, its state and the store's answer. */
 /** A comment the person wrote on an article (D341): where, the name they gave, their words and what became of it. */
 export type CommentExportRow = { article: string; name: string; email: string | null; body: string; status: string; postedAt: Ts };
+/** A lesson of the store's courses the person marked done (D995): the course, the lesson and when. */
+export type CourseExportRow = { course: string; lesson: string; doneAt: Ts };
 
 export type ReviewExportRow = {
   product: string;
@@ -380,6 +382,8 @@ export type ExportInput = {
   reviews?: ReviewExportRow[];
   /** Comments the person wrote on the store's articles (D341), found by their proven addresses; absent is none. */
   comments?: CommentExportRow[];
+  /** The lessons the person marked done in the store's courses (D995); absent is none. */
+  courses?: CourseExportRow[];
   /** Staff's tags on the person (D296); absent is none. */
   customerTags?: string[];
   /** Staff's notes on the person (D366): the words and when, never who wrote them; absent is none. */
@@ -448,6 +452,7 @@ export type ExportSections = {
   marketing: Json[];
   reviews: Json[];
   comments: Json[];
+  courses: Json[];
 };
 
 export type ExportCounts = Record<ExportSection, number>;
@@ -797,6 +802,7 @@ export function countsOf(input: ExportInput): ExportCounts {
     support: (input.support ?? []).length,
     reviews: (input.reviews ?? []).length,
     comments: (input.comments ?? []).length,
+    courses: (input.courses ?? []).length,
     marketing: (input.marketing ?? []).length + ((input.customerTags ?? []).length > 0 ? 1 : 0) + (input.customerNotes ?? []).length + (input.customerDeals ?? []).length + (input.customerContracts ?? []).length + (input.customerActivities ?? []).length + (input.broadcasts ?? []).length + (input.emailClicks ?? []).length + (input.flowRuns ?? []).length + (input.topicChoices ?? []).length + (input.automations ?? []).length + (input.stockRequests ?? []).length + (input.productViews ?? []).length + (input.signupCodes ?? []).length + (input.smsNumbers ?? []).length,
   };
 }
@@ -864,6 +870,7 @@ export function shapeExport(input: ExportInput): ExportFile {
     },
     customFields: input.customFields.map((f) => ({ entity: f.entity, reference: text(f.reference), group: f.group, label: f.label, value: text(f.value), locale: text(f.locale) })),
     comments: (input.comments ?? []).map((c) => ({ article: c.article, name: c.name, email: text(c.email), body: c.body, status: c.status, postedAt: iso(c.postedAt) })),
+    courses: (input.courses ?? []).map((c) => ({ course: c.course, lesson: c.lesson, doneAt: iso(c.doneAt) })),
     reviews: (input.reviews ?? []).map((r) => ({
       product: r.product,
       rating: r.rating,
@@ -1051,6 +1058,7 @@ export function validateExport(file: unknown): string[] {
     marketing: listOf(sections.marketing),
     reviews: listOf(sections.reviews),
     comments: listOf(sections.comments),
+    courses: listOf(sections.courses),
   };
   for (const [s, n] of Object.entries(expected)) {
     if (counts[s] !== n) out.push(`counts.${s} is ${String(counts[s])} but the section holds ${n}`);

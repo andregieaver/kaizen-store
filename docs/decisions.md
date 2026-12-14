@@ -997,7 +997,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D992 | **Gift links for locked pages: the owner gives a locked page by a link that opens it for whoever has it, until it ends or is stopped** | 2026-12-14 | [text](decisions/D992.md) |
 | D993 | **Locked pages for a whole company: the plan or the page its main account holds opens the lock for everyone in the company** | 2026-12-14 | [text](decisions/D993.md) |
 | D994 | **Back on the page after paying: buying from a lock returns the reader to the page, which opens for the browser that paid** | 2026-12-14 | [text](decisions/D994.md) |
-| D995 | **Courses: a course page with its lessons in order under one lock, each reader's place kept on their account** | 2026-12-14 | [text](decisions/D995.md) |
+| D995 | **Courses, a paid extension: courses of lessons in order on a store's site, under one lock, each learner's place kept on their account** | 2026-12-14 | [text](decisions/D995.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

@@ -1,0 +1,122 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+
+import type { FormState } from "@/components/admin/action-form";
+import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
+import { COMMON_WORDS } from "@/lib/admin-words/common";
+import { COURSES_WORDS } from "@/lib/admin-words/courses";
+import { parseAccessForm, parseCourseForm, parseLessonForm, type CourseProblem } from "@/lib/courses";
+import { featureOffText } from "@/lib/feature-labels";
+import { featureOn } from "@/lib/store-features";
+import {
+  addLesson,
+  createCourse,
+  deleteCourse,
+  deleteLesson,
+  moveLesson,
+  publishCourse,
+  setCourseGate,
+  setLessonPreview,
+  updateCourse,
+  updateLesson,
+  type CourseResult,
+} from "@/server/courses";
+import { storeAction } from "@/server/store-action";
+
+/**
+ * Every change the Courses screens make (D995, `docs/courses.md`), as one action: each form binds the store and its `op`, which is checked
+ * here whatever a stale page sends (the server-reference manifest keeps one entry for all of them). Each checks the member may change courses, that the account has the extension (refused while it is
+ * read-only too) and that the feature is on, answers in the member's language, and draws the page again on success; making a course or a
+ * lesson moves to it, deleting one moves back.
+ */
+
+type Moved = FormState | { to: string };
+
+const OPS = ["create", "save", "access", "publish", "unpublish", "delete", "lesson.add", "lesson.save", "lesson.preview", "lesson.up", "lesson.down", "lesson.delete"] as const;
+type Op = (typeof OPS)[number];
+
+const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+const field = (form: FormData, key: string) => {
+  const value = form.get(key);
+  return typeof value === "string" ? value : "";
+};
+
+/** A refusal in the editor's words; with `field`, said at that field too. */
+const refused = (message: string, field?: string): FormState => ({ status: "error", messages: [message], ...(field && { fields: { [field]: message } }) });
+
+/** A form's problem, said under its field where it has one. */
+function formProblem(w: CoursesMessages, problem: CourseProblem): FormState {
+  const fieldOf: Partial<Record<CourseProblem, string>> = { title: "title", summary: "summary", image: "imageUrl", slug: "slug", video: "videoUrl", minutes: "minutes", plans: "plan" };
+  const message = w.problems[problem];
+  const at = fieldOf[problem];
+  return { status: "error", messages: [message], ...(at ? { fields: { [at]: message } } : {}) };
+}
+
+const answer = (w: CoursesMessages, result: CourseResult): FormState => (result.ok ? { status: "ok", messages: [] } : refused(w.problems[result.problem]));
+
+export async function courseAction(store: string, raw: string, _state: FormState, form: FormData): Promise<FormState> {
+  const op: Op | null = (OPS as readonly string[]).includes(raw) ? (raw as Op) : null;
+  const moved = await storeAction(
+    { store, key: "courses:write", action: `courses.${op ?? "unknown"}`, extension: "courses", answer: (message): Moved => refused(message) },
+    async (member, lang): Promise<Moved> => {
+      const w = COURSES_WORDS[lang];
+      if (!op) return refused(w.problems.invalid);
+      if (!featureOn(member.store, "courses")) return refused(featureOffText("courses", COMMON_WORDS[lang].features));
+      const storeId = member.store.id;
+      const base = `/admin/${member.store.slug}/courses`;
+      const course = field(form, "course");
+      const lesson = field(form, "lesson");
+      // A stale or altered form names no course or lesson of this store: refused as one, not left to the database's cast.
+      if (op !== "create" && !isUuid(course)) return refused(w.problems.not_found);
+      if (op.startsWith("lesson.") && op !== "lesson.add" && !isUuid(lesson)) return refused(w.problems.not_found);
+      switch (op) {
+        case "create": {
+          const made = await createCourse(storeId, member.account.id, field(form, "title"));
+          return made.ok ? { to: `${base}/${made.id}` } : made.problem === "invalid" ? formProblem(w, "title") : answer(w, made);
+        }
+        case "save": {
+          const parsed = parseCourseForm(form);
+          if (!parsed.ok) return formProblem(w, parsed.problem);
+          const saved = await updateCourse(storeId, course, parsed.input);
+          return saved.ok || saved.problem !== "taken" ? answer(w, saved) : refused(w.problems.taken, "slug");
+        }
+        case "access": {
+          const parsed = parseAccessForm(form);
+          return parsed.ok ? answer(w, await setCourseGate(storeId, course, parsed.gate)) : formProblem(w, parsed.problem);
+        }
+        case "publish":
+        case "unpublish":
+          return answer(w, await publishCourse(storeId, course, op === "publish"));
+        case "delete": {
+          const gone = await deleteCourse(storeId, course);
+          return gone.ok ? { to: base } : answer(w, gone);
+        }
+        case "lesson.add": {
+          const made = await addLesson(storeId, course, field(form, "title"));
+          return made.ok ? { to: `${base}/${course}/lessons/${made.id}` } : made.problem === "invalid" ? formProblem(w, "title") : answer(w, made);
+        }
+        case "lesson.save": {
+          const parsed = parseLessonForm(form);
+          if (!parsed.ok) return formProblem(w, parsed.problem);
+          const saved = await updateLesson(storeId, course, lesson, parsed.input);
+          return saved.ok || saved.problem !== "taken" ? answer(w, saved) : refused(w.problems.taken, "slug");
+        }
+        case "lesson.preview":
+          return answer(w, await setLessonPreview(storeId, course, lesson, field(form, "preview") === "on"));
+        case "lesson.up":
+        case "lesson.down":
+          return answer(w, await moveLesson(storeId, course, lesson, op === "lesson.up" ? -1 : 1));
+        case "lesson.delete": {
+          const gone = await deleteLesson(storeId, course, lesson);
+          return gone.ok ? { to: `${base}/${course}` } : answer(w, gone);
+        }
+      }
+    },
+  );
+  if ("to" in moved) redirect(moved.to);
+  if (moved.status === "ok") refresh();
+  return moved;
+}

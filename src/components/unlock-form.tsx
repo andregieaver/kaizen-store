@@ -19,8 +19,8 @@ type UnlockWords = {
   news: string | null;
 };
 
-/** Where the box sends (`/api/unlock`): the page's owner (null for Kaizena Flow's own), its market or language, and the page. */
-type UnlockTarget = { store: string | null; market: string | null; lang?: string; page: string };
+/** Where the box sends (`/api/unlock`): the page's owner (null for Kaizena Flow's own), its market or language, and the page, or a course (D995). */
+type UnlockTarget = { store: string | null; market: string | null; lang?: string } & ({ page: string } | { course: string });
 
 type Answer = { step: "code" | "member"; message: string } | { step: "open" } | { step: "email" | "code"; error: string };
 

@@ -39,13 +39,15 @@ export const unlockRequest = z.object({
   market: z.string().max(40).nullable(),
   /** Kaizena Flow's own pages: the language the page is drawn in. */
   lang: z.enum(PLATFORM_LANGS).optional(),
-  page: z.uuid(),
+  /** The page whose lock the box stands on; or, for a course's box (D995), the course. */
+  page: z.uuid().optional(),
+  course: z.uuid().optional(),
   step: z.enum(["email", "code"]),
   email: z.email().max(254),
   code: z.string().max(20).optional(),
   /** The reader ticked the newsletter box (only where the box offers it). */
   news: z.boolean().optional(),
-});
+}).refine((request) => (request.page === undefined) !== (request.course === undefined), { message: "A page or a course." });
 export type UnlockRequest = z.infer<typeof unlockRequest>;
 
 /**
@@ -84,6 +86,21 @@ export async function publishedLock(owner: string | null, pageId: string) {
   return lockWhere(owner, sql`type = 'variant' and slug in (${sql.join(slugs.map((slug) => sql`${slug}`), sql`, `)})`);
 }
 
+/**
+ * A published course's gate (D995, `docs/courses.md`), as its email box opens it: the store's course (Kaizena Flow's own are its own store's),
+ * null when it is not published or anyone may take it. Its box offers no newsletter: a course's learners are asked nothing more.
+ */
+async function courseLock(owner: string | null, courseId: string): Promise<{ gate: RowGate; news: { offered: boolean; text: string | null } } | null> {
+  if (!owner) return null;
+  const row = await typedRow(
+    z.object({ gate: z.unknown() }),
+    sql`select gate from commerce.courses where store_id = ${owner}::uuid and id = ${courseId}::uuid and status = 'published' and gate is not null`,
+  );
+  const { readGate } = await import("@/lib/courses");
+  const gate = row ? readGate(row.gate) : null;
+  return gate ? { gate, news: { offered: false, text: null } } : null;
+}
+
 async function signInPlace(request: UnlockRequest): Promise<SignIn | null> {
   if (request.store) {
     const slug = await storeSlugOf(request.store);
@@ -108,7 +125,10 @@ async function signInPlace(request: UnlockRequest): Promise<SignIn | null> {
  * its plans; one who holds none stays signed in and is told so, so the plan they then choose is theirs.
  */
 export async function unlockStep(request: UnlockRequest): Promise<{ status: number; answer: UnlockAnswer }> {
-  const [lock, place] = await Promise.all([publishedLock(request.store, request.page), signInPlace(request)]);
+  const [lock, place] = await Promise.all([
+    request.course ? courseLock(request.store, request.course) : request.page ? publishedLock(request.store, request.page) : null,
+    signInPlace(request),
+  ]);
   const lang = place?.lang ?? request.lang ?? "en";
   const words = t(lang);
   if (!lock || !place) return { status: 404, answer: { step: request.step, error: lockText(lang).failed } };
@@ -135,8 +155,8 @@ export async function unlockStep(request: UnlockRequest): Promise<{ status: numb
       source: "form",
     });
   }
-  await countUnlock(request.page);
-  log("info", "lock.opened", { page: request.page, store: request.store ?? "platform", news: Boolean(request.news && lock.news.offered) });
+  if (request.page) await countUnlock(request.page);
+  log("info", "lock.opened", { ...(request.course ? { course: request.course } : { page: request.page }), store: request.store ?? "platform", news: Boolean(request.news && lock.news.offered) });
   return { status: 200, answer: { step: "open" } };
 }
 

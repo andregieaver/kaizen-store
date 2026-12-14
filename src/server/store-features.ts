@@ -124,7 +124,9 @@ export async function featureFacts(storeId: string, executor: Executor = db()): 
       (select count(*)::int from commerce.deals d where d.store_id = ${storeId}::uuid and d.status = 'open') as open_deals,
       (select count(*)::int from commerce.projects p where p.store_id = ${storeId}::uuid)
         + (select count(*)::int from commerce.checklists c where c.store_id = ${storeId}::uuid) as projects_kept,
-      (select count(*)::int from commerce.checklist_items i where i.store_id = ${storeId}::uuid and i.done_at is null and i.archived_at is null) as open_tasks
+      (select count(*)::int from commerce.checklist_items i where i.store_id = ${storeId}::uuid and i.done_at is null and i.archived_at is null) as open_tasks,
+      (select count(*)::int from commerce.courses c where c.store_id = ${storeId}::uuid) as courses_kept,
+      (select count(*)::int from commerce.courses c where c.store_id = ${storeId}::uuid and c.status = 'published') as published_courses
   `);
   return {
     paidUnshipped: obligations.paidUnshipped,
@@ -166,6 +168,8 @@ export async function featureFacts(storeId: string, executor: Executor = db()): 
     openDeals: n(row?.open_deals),
     projectsKept: n(row?.projects_kept),
     openTasks: n(row?.open_tasks),
+    coursesKept: n(row?.courses_kept),
+    publishedCourses: n(row?.published_courses),
   };
 }
 

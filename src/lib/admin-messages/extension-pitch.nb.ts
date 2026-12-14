@@ -9,4 +9,5 @@ export const extensionPitchNb: ExtensionPitchMessages = {
   deals: "Følg hver avtale fra første henvendelse til signert kontrakt.",
   social: "Innlegg og bilder til hver kanal, skrevet i din merkevare, og en rådgiver som sier hva du bør poste nå ut fra tallene dine.",
   projects: "Teamets prosjekter og sjekklister: hvem gjør hva, og innen når.",
+  courses: "Kurs med leksjoner på nettstedet, med hver deltakers plass husket.",
 };
