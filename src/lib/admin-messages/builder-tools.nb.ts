@@ -1,6 +1,7 @@
 /**
- * The page builder's newer tools (D978 to D986: layers, edit together, snapping, the spacing scale, a locked layout) and who reads past a
- * page's lock line (D974, D979, D981), in a file of their own so the builder's catalogue stays under the source-size ratchet. `builder.nb.ts` spreads them, so BUILDER_WORDS still holds every group.
+ * The page builder's newer tools (D978 to D987: layers, edit together, snapping, the spacing scale, a locked layout, editing together) and
+ * who reads past a page's lock line (D974, D979, D981), in a file of their own so the builder's catalogue stays under the source-size
+ * ratchet. `builder.nb.ts` spreads them, so BUILDER_WORDS still holds every group.
  */
 export const builderToolsNb = {
   /** A locked layout (D986): the page settings' switch, the note in place of the sidebar and the bar over the canvas. */
@@ -75,5 +76,15 @@ export const builderToolsNb = {
     byRule: "Prisregelen din",
     sameAs: "Som i {country}",
     notSold: "Selges ikke der",
+  },
+  /** Editing a page together (D987): who else has the page open, and a newer version saved since it was read. */
+  coEdit: {
+    here: "Også på denne siden: {names}",
+    someone: "Noen",
+    newer: "{name} lagret denne siden etter at du åpnet den.",
+    newerMine: "Du lagret denne siden i et annet vindu etter at dette åpnet den.",
+    load: "Hent den nyere versjonen",
+    saveOver: "Lagre min over den",
+    saveOverHint: "Den nyere versjonen blir liggende i Versjoner.",
   },
 };

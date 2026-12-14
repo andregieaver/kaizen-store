@@ -94,7 +94,7 @@ export async function saveStorePageAction(
   // Who may change the store's settings may lock a page's layout, and change a locked one (D986).
   const mayLock = memberCan(member, "settings:write");
   const result = await savePage(member.account, member.store.id, id, json, { publish: publish === true, type, variantOf, acknowledgedIssues, mayLock });
-  if (!result.ok) return { status: "error", problems: result.problems, code: result.code, issues: result.issues };
+  if (!result.ok) return { status: "error", problems: result.problems, code: result.code, issues: result.issues, newer: result.newer };
   // Custom fields (D118) come along with the page's JSON; the page is saved, and its fields are checked against the store's groups.
   const fields = typeof json === "object" && json !== null ? (json as { fields?: unknown }).fields : undefined;
   if ((type === "page" || type === "article") && fields !== undefined) {

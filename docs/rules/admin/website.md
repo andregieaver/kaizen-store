@@ -287,6 +287,9 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   live together, and *Make live* goes only through `savePage()`, `switchToInstall()` and `saveStoreMenu()`, each part refused or made on its own
   and the outcome kept; a new part a set may hold is staged as the store already holds it and made live through its own saver, never products,
   orders or customers.
+- Editing together (D987, `src/server/page-presence.ts`): a save carries `base`, the newest version the editor read
+  (`EditablePage.version`), and `savePage()` refuses it when a newer one was kept, so a new writer of a page people edit keeps a version
+  or its change is not seen. Who has a page open is `page_editors`, written only by `notePresence()`.
 
 ## Themes, one concept (D273, `docs/themes-unified.md`, `src/lib/theme-admin-paths.ts`)
 

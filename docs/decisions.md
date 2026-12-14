@@ -989,7 +989,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D984 | **A spacing scale: six named steps, XS to XXL, for the space inside a part, above and below it, and between columns** | 2026-12-14 | [text](decisions/D984.md) |
 | D985 | **A scroll scrubber: a slider in the Motion tab that shows a scroll effect at any moment of its part's pass** | 2026-12-14 | [text](decisions/D985.md) |
 | D986 | **A locked layout: a page whose layout is locked is edited in its words and pictures only, by whoever may not lock it** | 2026-12-14 | [text](decisions/D986.md) |
-| D987 | **Editing a page together: the builder shows who else has the page open, and a save over a newer version is refused with t** | 2026-12-14 | [text](decisions/D987.md) |
+| D987 | **Editing a page together: the builder shows who else has the page open, and a save over a newer version is refused with the way to loa…** | 2026-12-14 | [text](decisions/D987.md) |
 | D988 | **Locked content's results and the AI manager: what each lock brings in, in the lists and the page's card, and a tool that** | 2026-12-14 | [text](decisions/D988.md) |
 <!-- /decisions:index -->
 

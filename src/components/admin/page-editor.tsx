@@ -11,6 +11,9 @@ import { LaterWords } from "@/components/admin/later-words";
 import { samePageLayout } from "@/lib/layout-lock";
 import { LayoutLockField, LayoutOpenBar } from "./layout-lock-note";
 import { HeaderOverlayFields, LanguageField, PageHeaderField } from "./page-editor-sections";
+import { usePagePresence } from "./page-presence";
+import { CoEditBar } from "@/components/admin/lazy/builder-panels";
+import { NO_VERSION, type PagePresence } from "@/lib/page-presence";
 import { gateOf, lockKind } from "@/lib/content-lock";
 import { changesFrom, EMPTY_DATA, EMPTY_LOOKUPS, withParents, type FieldData } from "@/lib/custom-fields";
 import { shrinkImage } from "@/lib/image-resize";
@@ -317,6 +320,11 @@ export function PageEditor({
     opened: () => opened,
   });
   const [busy, startBusy] = useTransition();
+  // Editing together (D987): the others with the page open and a newer version saved since it was read, heard every twenty seconds.
+  // The base is the newest version the editor read (none yet: NO_VERSION); null where a page keeps no versions, which asks nothing.
+  const [presence, setPresence] = useState<PagePresence>({ others: [], newer: null });
+  const versionBase = saved?.version === undefined ? null : (saved.version ?? NO_VERSION);
+  usePagePresence(template ? null : (actions.presence ?? null), saved?.id ?? null, versionBase, setPresence);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Publishing with a blocking problem asks first (wave 1, 1e): the problems the owner is being asked about, or none.
   const [asking, setAsking] = useState<PageIssue[] | null>(null);
@@ -538,7 +546,8 @@ export function PageEditor({
     return { ok: true };
   };
   // The save itself, with why it was not: a dual page's frame (D412) asks the checker's question for both pages at once.
-  const saveNow = async (publish: boolean, acknowledged?: string[]): Promise<DualSaveOutcome> => {
+  // `over` (D987): saved over a newer version someone saved since the page was read, by sending no base.
+  const saveNow = async (publish: boolean, acknowledged?: string[], over = false): Promise<DualSaveOutcome> => {
       setProblems([]);
       if (template) return saveTemplate();
       if (theme.current.dirty) {
@@ -552,7 +561,12 @@ export function PageEditor({
       // The globals changed here (D98): the server takes them from this page to every page using them.
       const globalEdits = editedGlobals(sent, known.current);
       const fields = fieldGroups.length > 0 ? changesFrom(fieldGroups.flatMap((g) => g.fields), fieldData, context.languages.map((l) => l.locale)) : undefined;
-      const outcome: PageSaveState = await actions.save(saved?.id ?? null, JSON.stringify({ ...sent, globalEdits, fields }), publish, acknowledged);
+      const outcome: PageSaveState = await actions.save(saved?.id ?? null, JSON.stringify({ ...sent, globalEdits, fields, base: over ? undefined : (versionBase ?? undefined) }), publish, acknowledged);
+      if (outcome.status === "error" && outcome.code === "changed_elsewhere") {
+        // Someone saved a newer version (D987): the bar over the canvas says who, with the ways on.
+        setPresence((now) => ({ ...now, newer: outcome.newer ?? { by: null, mine: false } }));
+        return { ok: false, problems: [] };
+      }
       if (outcome.status === "error") {
         // The server holds the same question as the dialog: something it found that this editor did not is asked about now.
         if (outcome.code === "needs_confirmation" && outcome.issues && outcome.issues.length > 0) {
@@ -575,6 +589,7 @@ export function PageEditor({
       if (latest.current === sent && !sameJson(outcome.page.draft, sent)) setContent(outcome.page.draft);
       setDirty(false);
       setSaved(outcome.page);
+      setPresence((now) => ({ ...now, newer: null }));
       // An article in another of the store's blogs (D341) is at that blog's address, not under /blog.
       const blogAddress = context.blog?.blogs.find((b) => b.id === sent.blogId && !b.main)?.address;
       const base = blogAddress ? siteBase.replace(/\/blog$/, blogAddress) : siteBase;
@@ -830,6 +845,17 @@ export function PageEditor({
             {layoutLocked && layoutOpen && (
               <LaterWords load={context.panelWords ?? null} open has="builderPanel">
                 <LayoutOpenBar onBack={() => setLayoutOpen(false)} />
+              </LaterWords>
+            )}
+            {(presence.newer || presence.others.length > 0) && (
+              <LaterWords load={context.panelWords ?? null} open has="builderPanel">
+                <CoEditBar
+                  presence={presence}
+                  dirty={dirty}
+                  busy={busy}
+                  onLoad={() => window.location.reload()}
+                  onSaveOver={() => startBusy(async () => void (await saveNow(false, undefined, true)))}
+                />
               </LaterWords>
             )}
             <ViewNote country={context.viewCountry} language={language.name} markets={content.markets} />

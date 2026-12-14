@@ -20,6 +20,7 @@ import {
 
 import { currentGlobal, refreshUses, sameGlobal, type GlobalPart, type PartKind } from "@/lib/global-parts";
 import type { LockProblem } from "@/lib/layout-lock";
+import type { PageNewer } from "@/lib/page-presence";
 import { mergeLocales } from "@/lib/localization";
 import { PLATFORM_PAGE_LOCALES } from "@/lib/platform-lang";
 import { cleanTranslations, pageLanguages, type PageLanguage } from "@/lib/page-translation";
@@ -114,6 +115,11 @@ export type EditablePage = {
   published: boolean;
   publishedAt: string | null;
   updatedAt: string;
+  /**
+   * The newest kept version (D305) when it was read: what the editor's changes are made on, sent back with a save (`base`, D987) so a save
+   * over a version someone saved since is refused. Null for a page that has none yet; absent where a page keeps none.
+   */
+  version?: string | null;
 };
 
 /**
@@ -128,7 +134,7 @@ export type PageResult =
    * has not acknowledged; nothing was saved or published, and `issues` lists them. Sending the same page again with `acknowledgedIssues` (the
    * issue ids or rule ids the owner saw) publishes it and records the choice.
    */
-  | { ok: false; problems: string[]; code?: "needs_confirmation" | "pay_page_block"; issues?: PageIssue[] };
+  | { ok: false; problems: string[]; code?: "needs_confirmation" | "pay_page_block" | "changed_elsewhere"; issues?: PageIssue[]; newer?: PageNewer };
 
 
 function stateOf(draft: PageContent, published: PageContent | null): PageState {
@@ -250,7 +256,10 @@ export async function headerChoices(owner: PageOwner): Promise<{ id: string; tit
 
 export async function getPageForEdit(owner: PageOwner, id: string, type: PageType = "page"): Promise<EditablePage | null> {
   const [row] = await db().execute<Row>(sql`
-    select id, slug, draft, published, published_at, updated_at from commerce.pages
+    select id, slug, draft, published, published_at, updated_at, newest.version from commerce.pages
+    left join lateral (
+      select v.id as version from commerce.page_versions v where v.page_id = pages.id order by v.created_at desc, v.id desc limit 1
+    ) newest on true
     where id = ${id}::uuid and ${ownedBy(owner, type)}
   `);
   if (!row) return null;
@@ -264,6 +273,7 @@ export async function getPageForEdit(owner: PageOwner, id: string, type: PageTyp
     published: published !== null,
     publishedAt: iso(row.published_at),
     updatedAt: iso(row.updated_at)!,
+    version: row.version === null ? null : String(row.version),
   };
 }
 
@@ -325,6 +335,9 @@ async function platformSiteServedElsewhere(id: string | null): Promise<boolean> 
  * `settings:write` does for its pages. Here, so the website's own folder names only its own area (D510).
  */
 export const platformMayLockLayout = (account: Pick<Account, "platformAdmin" | "platformRole"> | null | undefined): boolean => platformCan(account, "settings");
+
+/** Why a save was refused (D987): the editor shows its own words with who saved, and the ways on. */
+const CHANGED_ELSEWHERE = "Someone saved this page after you opened it: saving now would replace their changes.";
 
 /** Why a save was refused by a page's locked layout (D986). */
 const LOCK_PROBLEMS: Record<LockProblem, string> = {
@@ -459,6 +472,10 @@ export async function savePage(
   };
   // Who sees a part (D179 phase 4): only the store's own groups, companies, products and categories stay in its conditions.
   const { keepOwnRuleIds } = await import("./visibility");
+  // The version the editor's changes were made on (D987), and the page's newest; loaded here as the lock's helpers are.
+  const { baseOf } = await import("@/lib/page-presence");
+  const { newestVersion } = await import("./page-presence");
+  const base = id === null ? undefined : baseOf(input);
   // A locked layout (D986): loaded here, so the storefront's pages that read this file do not reach it.
   const { isLayoutLocked, layoutLockProblem, samePartLayout } = await import("@/lib/layout-lock");
   content = { ...content, rows: await keepOwnRuleIds(owner, content.rows) };
@@ -529,6 +546,12 @@ export async function savePage(
         for update
       `);
       if (!row) throw new GlobalsRefused(["This page no longer exists. It may have been deleted."]);
+      // Editing together (D987): a save made on an older version than the newest kept one is refused, naming who saved it; sent again
+      // without a base it goes through (their version stays in Versions). Checked here, with the page's row locked.
+      if (base !== undefined) {
+        const newest = await newestVersion(id, account.id, tx);
+        if ((newest?.id ?? null) !== base) return { ok: false, problems: [CHANGED_ELSEWHERE], code: "changed_elsewhere", newer: newest?.newer ?? { by: null, mine: false } };
+      }
       // The address changes now unless the page is live and this is only a draft.
       const moveAddress = publish || !row.live;
       await tx.execute(sql`
