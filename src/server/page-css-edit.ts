@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { cssProblem } from "@/lib/custom-css";
 import { pageInput, parsePageContent, type PageContent } from "@/lib/page-content";
 
-import { audit, getAccount, type Account } from "./auth";
+import { audit, getAccount, platformCan, type Account } from "./auth";
 import { runningTestOf } from "./experiment-admin";
 import { keepVersion } from "./page-versions";
 import { PLATFORM_NAVIGATION_TAG } from "./platform-navigation";
@@ -38,6 +38,12 @@ const cssRevision = (page: string, site: string) => revisionOf(`${page}\u0000${s
 async function maySiteCss(store: string | null, account: Account): Promise<boolean> {
   if (store === null) return Boolean(account.platformAdmin);
   return Boolean((await checkPermission(store, "website:write")) ?? (await checkPassPermission(store, "website:write")));
+}
+
+/** Whether the person may change a locked page's layout, its CSS with it (D986): the platform's owners, else the store's settings key. */
+async function mayLockLayout(store: string | null, account: Account): Promise<boolean> {
+  if (store === null) return platformCan(account, "settings");
+  return Boolean((await checkPermission(store, "settings:write")) ?? (await checkPassPermission(store, "settings:write")));
 }
 
 async function siteCssOf(owner: string | null): Promise<string> {
@@ -126,11 +132,15 @@ export async function savePageCss(input: {
       return fail(409, "conflict", "This CSS was changed by someone else while you were editing it. Reload the page to see their version.");
     }
     if (pageCss === before.trim()) return { ok: true, draftKept: false, changed: false, slug: String(page.slug), title: published.title, type: String(page.type) };
+    // A locked layout (D986): the page's CSS is part of it, changed by who may lock it.
+    const draft = parsePageContent(page.draft);
+    if ((published.layoutLocked || draft?.layoutLocked) && !(await mayLockLayout(input.store, account))) {
+      return fail(403, "forbidden", "This page's layout is locked: its CSS is changed by someone who may change the site's settings.");
+    }
     const checked = pageInput.safeParse({ ...published, css: pageCss || undefined });
     if (!checked.success) return fail(422, "invalid", [...new Set(checked.error.issues.map((issue) => issue.message))].join(" "));
     const next: PageContent = checked.data;
     // The draft keeps its own work: it takes the CSS only where it still has the one the page had.
-    const draft = parsePageContent(page.draft);
     const follows = Boolean(draft && (draft.css ?? "").trim() === before.trim());
     const nextDraft = draft && follows ? { ...draft, css: pageCss || undefined } : null;
     await tx.execute(sql`

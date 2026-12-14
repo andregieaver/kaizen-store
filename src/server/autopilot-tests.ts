@@ -109,7 +109,7 @@ export async function testInsteadOfPublishing(a: { account: Account; store: Stor
   const b = test?.variants.find((v) => v.key === "b");
   const copy = b?.pageId ? await publishedContentOf(a.store.id, b.pageId) : null;
   if (!b?.pageId || !copy) return given("no_version");
-  const version = await savePage(a.account, a.store.id, b.pageId, { ...page.draft, slug: copy.slug, title: copy.title }, { publish: true, type: "variant", variantOf: "page" });
+  const version = await savePage(a.account, a.store.id, b.pageId, { ...page.draft, slug: copy.slug, title: copy.title }, { publish: true, type: "variant", variantOf: "page", mayLock: true });
   if (!version.ok) return given("version_not_saved");
   // Kept before the start, so a second change to the page under test is refused by the database (one undecided autopilot test a page).
   try {
@@ -124,7 +124,8 @@ export async function testInsteadOfPublishing(a: { account: Account; store: Stor
   const started = await startExperiment(a.account, a.store.id, made.id);
   if (!started.ok) return given("not_started");
   // The page's draft goes back to what is live: the change is version B now, and nothing of it waits to be published over the test.
-  const reset = await savePage(a.account, a.store.id, page.id, original, { publish: false, type: "page" });
+  // The autopilot acts for the owner, who may lock a page's layout (D986): its version and the reset keep the page's lock as it is.
+  const reset = await savePage(a.account, a.store.id, page.id, original, { publish: false, type: "page", mayLock: true });
   if (!reset.ok) log("warn", "autopilot.test_draft_not_reset", { storeId: a.store.id, pageId: page.id });
   log("info", "autopilot.change_tested", { storeId: a.store.id, experimentId: made.id, goal: choice.goal, days: choice.days });
   return { started: { ...choice, experimentId: made.id, name } };

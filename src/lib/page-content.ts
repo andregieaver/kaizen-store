@@ -2771,6 +2771,8 @@ export type PageContent = {
   authorId?: string;
   /** An article's reading bar (D962), the thin bar at the top that fills as it is read: on unless `false`. */
   readingBar?: false;
+  /** Its layout is locked (D986, `src/lib/layout-lock.ts`): who may not lock it changes its words, pictures and links only. */
+  layoutLocked?: true;
   /** The content: rows of columns of blocks. */
   rows: PageRow[];
   /** A header's place over the page (D80); only headers have one. */
@@ -4663,6 +4665,7 @@ export const pageInput = z.preprocess(
       blogId: z.uuid("Choose one of the store's blogs.").optional(),
       authorId: z.uuid("Choose one of the store's authors.").optional(),
       readingBar: z.literal(false).optional(),
+      layoutLocked: z.literal(true).optional(),
       rows: z.array(pageRowSchema).max(ROWS_MAX, `A page takes at most ${ROWS_MAX} rows.`),
       footerReveal: z.boolean().optional(),
       // Checked against the owner's own headers when saved (`savePage`): one that is not theirs is left out.

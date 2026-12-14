@@ -1,5 +1,6 @@
 import type { BuilderMessages } from "./builder.en";
 import { builderTextNb } from "./builder-text.nb";
+import { builderToolsNb } from "./builder-tools.nb";
 
 /** Norwegian (bokmål), written by hand (D312 A7). */
 export const builderNb: BuilderMessages = {
@@ -1316,6 +1317,10 @@ export const builderNb: BuilderMessages = {
     writtenBy: "Skrevet av",
     readingBar: "Lesefremdrift",
     readingBarHint: "En tynn linje øverst på skjermen som fylles mens artikkelen leses.",
+    whoMayEdit: "Hvem som kan endre den",
+    layoutLockedSub: "Bare tekst og bilder",
+    layoutFreeSub: "Alt",
+    layoutRefused: "Oppsettet er låst: her endres bare tekst, bilder og lenker.",
     authorHint: "Vises under tittelen med datoen, og oppgis til søkemotorer. Tomt viser butikken som forfatter.",
     authorHintKaizen: "Vises under tittelen med datoen, og oppgis til søkemotorer. Tomt viser Kaizena Flow som forfatter.",
     terms: "Kategorier og stikkord",
@@ -1798,6 +1803,7 @@ export const builderNb: BuilderMessages = {
     copyHint: "Opptil 5 adresser, skilt med komma. De vises aldri på nettstedet.",
   },
   ...builderTextNb,
+  ...builderToolsNb,
   comments: {
     label: "Kommentarer",
     count: "Kommentarer ({count})",
@@ -1871,37 +1877,7 @@ export const builderNb: BuilderMessages = {
     deleted: "Slettet. Ctrl eller ⌘ + Z henter den tilbake",
     refused: { rows: "Siden har alle radene den kan ha", columns: "Denne linjen har sine seks kolonner", panel: "Dette panelet kan ikke ha flere deler" },
   },
-  together: {
-    button: "Rediger samlet",
-    hint: "Velg to eller flere deler av samme slag, som tre overskrifter, for å redigere dem samlet.",
-    on: "Du redigerer {n} deler samlet: hver endring her gjøres på alle. Tekst, bilder og lenker forblir deres egne.",
-    stop: "Rediger bare denne",
-  },
-  spaceScale: {
-    none: "Ingen",
-    inside: "Luft inni",
-    outside: "Over og under",
-    gap: "Luft mellom kolonnene, i trinn",
-    pixels: "{n} px",
-  },
-  snap: {
-    move: "Dra for å flytte den. Den fester seg til kantene og midtene på delene rundt: hold Alt for å plassere den fritt, Shift for å holde den rett, Esc for å sette den tilbake.",
-  },
 
-  /** Lag (D978): siden som et tre i sidepanelet. */
-  layers: {
-    intro: "Alle delene av siden. Velg en for å finne den, dra den for å flytte den, dobbeltklikk navnet for å gi den nytt navn.",
-    tree: "Sidens deler",
-    column: "Kolonne {n}",
-    hide: "Skjul {what} for besøkende",
-    show: "Vis {what} for besøkende",
-    hidden: "Skjult for besøkende",
-    some: "Vises for noen besøkende eller på noen skjermstørrelser: se Synlighet",
-    rename: "Navn på {what}",
-    moved: "Flyttet {what}.",
-    empty: "Ingen deler ennå. Legg til en rad fra Byggeklosser.",
-    keys: "Piltastene går gjennom delene, Enter åpner innstillingene, F2 gir nytt navn, Ctrl eller ⌘ + ↑ eller ↓ flytter én plass.",
-  },
   savedLayout: {
     title: "Lagret sideoppsett",
     notSaved: "Det kunne ikke lagres. Prøv igjen.",

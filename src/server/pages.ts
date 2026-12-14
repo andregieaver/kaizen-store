@@ -8,6 +8,7 @@ import {
   pageBlocks,
   pageInput,
   pageFonts,
+  pageRowSchema,
   pageSlugProblem,
   parsePageContent,
   reservedPageSlugs,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/page-content";
 
 import { currentGlobal, refreshUses, sameGlobal, type GlobalPart, type PartKind } from "@/lib/global-parts";
+import type { LockProblem } from "@/lib/layout-lock";
 import { mergeLocales } from "@/lib/localization";
 import { PLATFORM_PAGE_LOCALES } from "@/lib/platform-lang";
 import { cleanTranslations, pageLanguages, type PageLanguage } from "@/lib/page-translation";
@@ -29,7 +31,7 @@ import { reservedChoiceSlugs } from "@/lib/store-address";
 import { parseStoreTheme } from "@/lib/theme-schema";
 import { textStylesCss } from "@/lib/text-styles";
 
-import { audit, type Account } from "./auth";
+import { audit, platformCan, type Account } from "./auth";
 import { col, typedRow, typedRows, type Executor } from "./typed-rows";
 import { auditChange } from "./audit";
 import { findFont, installFonts } from "./fonts";
@@ -319,6 +321,48 @@ async function platformSiteServedElsewhere(id: string | null): Promise<boolean> 
 }
 
 /**
+ * Who on the platform's team may lock and unlock a Kaizena Flow page's layout (D986): who may change the platform's settings, as a store's
+ * `settings:write` does for its pages. Here, so the website's own folder names only its own area (D510).
+ */
+export const platformMayLockLayout = (account: Pick<Account, "platformAdmin" | "platformRole"> | null | undefined): boolean => platformCan(account, "settings");
+
+/** Why a save was refused by a page's locked layout (D986). */
+const LOCK_PROBLEMS: Record<LockProblem, string> = {
+  lock: "Only someone who may change the site's settings can lock or unlock this page's layout.",
+  layout:
+    "This page's layout is locked: change only its words, pictures and links, or ask someone who may change the site's settings to change its layout.",
+};
+
+/**
+ * What of a saved page's draft is its layout (D986, `pageLayout()`), read under the save's lock: its rows (as the editor reads them, through
+ * the rows' schema) and its page settings that are layout. Null for a new page, or one that is gone.
+ */
+async function storedLayout(tx: Executor, owner: PageOwner, type: PageType, id: string | null) {
+  if (id === null) return null;
+  const row = await typedRow(
+    z.object({ rows: z.unknown(), css: z.unknown(), header: z.unknown(), overlay: z.unknown(), reveal: z.unknown(), bar: z.unknown(), locked: z.unknown() }),
+    sql`
+      select draft->'rows' as rows, draft->'css' as css, draft->'header' as header, draft->'overlay' as overlay,
+             draft->'footerReveal' as reveal, draft->'readingBar' as bar, draft->'layoutLocked' as locked
+        from commerce.pages
+       where id = ${id}::uuid and ${ownedBy(owner, type)}
+         for update`,
+    tx,
+  );
+  if (!row) return null;
+  const rows = z.array(pageRowSchema).safeParse(row.rows);
+  return {
+    rows: rows.success ? rows.data : [],
+    css: row.css ?? undefined,
+    header: row.header ?? undefined,
+    overlay: row.overlay ?? undefined,
+    footerReveal: row.reveal ?? undefined,
+    readingBar: row.bar ?? undefined,
+    layoutLocked: row.locked === true ? (true as const) : undefined,
+  };
+}
+
+/**
  * Saves the editor's page as the draft, and with `publish` also as what
  * visitors see. A page not yet published takes its draft's address at
  * once; a published page keeps its live address until it is published
@@ -336,6 +380,7 @@ export async function savePage(
     variantOf = null,
     acknowledgedIssues,
     fonts = installFonts,
+    mayLock = false,
   }: {
     publish: boolean;
     type?: PageType;
@@ -345,6 +390,11 @@ export async function savePage(
     acknowledgedIssues?: readonly string[];
     /** How the page's fonts are installed: from Google Fonts (the default), or as a caller that set them up already needs (a test). */
     fonts?: (families: string[]) => Promise<{ ok: true } | { ok: false; problem: string }>;
+    /**
+     * Whether the person may lock the page's layout (D986): a store's `settings:write`, the platform's owners. Without it, a locked page's
+     * layout and its lock stay as they are (`layoutLockProblem()`), and so does the layout of a global it uses; with it, anything goes.
+     */
+    mayLock?: boolean;
   },
 ): Promise<PageResult> {
   // While Kaizena Flow's site is served from its own store (D484), its pages and articles are edited there: the platform's own are on the
@@ -409,6 +459,8 @@ export async function savePage(
   };
   // Who sees a part (D179 phase 4): only the store's own groups, companies, products and categories stay in its conditions.
   const { keepOwnRuleIds } = await import("./visibility");
+  // A locked layout (D986): loaded here, so the storefront's pages that read this file do not reach it.
+  const { isLayoutLocked, layoutLockProblem, samePartLayout } = await import("@/lib/layout-lock");
   content = { ...content, rows: await keepOwnRuleIds(owner, content.rows) };
   // The page checker (wave 1, 1e): what a shopper, a screen reader or the checkout's policy would meet. The checkout page may not hold
   // what the policy would break (refused on any save); publishing with another blocking issue asks first, on the server, so skipping
@@ -422,6 +474,10 @@ export async function savePage(
   try {
     result = await db().transaction(async (tx): Promise<PageResult> => {
       if (await slugTaken(tx, owner, type, content.slug, id)) return { ok: false, problems: [takenProblem(content.slug, type)] };
+      // A locked layout (D986), against what the editor sent (the page as it was read, with the person's changes).
+      const stored = mayLock ? null : await storedLayout(tx, owner, type, id);
+      const lockProblem = mayLock ? null : layoutLockProblem(stored, parsed.data, false);
+      if (lockProblem) throw new GlobalsRefused([LOCK_PROBLEMS[lockProblem]]);
 
       // Global parts (D98): those changed on this page go to every page using them; the page's other uses follow them.
       const parts = await lockSavedParts(tx, owner);
@@ -434,6 +490,10 @@ export async function savePage(
           const mine = currentGlobal(content, global);
           if (!sameGlobal(kind, mine, global)) changed.push(mine);
         }
+      }
+      // A locked page changes no global's layout either, only its words, pictures and links.
+      if (isLayoutLocked(stored) && changed.some((mine) => !samePartLayout(mine.content, known.get(mine.id)?.content ?? mine.content))) {
+        throw new GlobalsRefused([LOCK_PROBLEMS.layout]);
       }
       const spread = await spreadGlobals(tx, {
         accountId: account.id,

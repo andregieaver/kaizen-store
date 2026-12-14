@@ -2023,3 +2023,7 @@ How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `content-lock-ed
   or the platform's team. `gate.plans` narrows both and is the gate's Plans component's `planIds`. A reader without a plan is signed in
   and told so; a members lock offers no newsletter. Its cards say *For members*.
 - The lock field's words (`lock`) and the checker's (`issues`) are settings-panel groups: what reads them draws inside `LaterWords`.
+- A locked layout (D986, `src/lib/layout-lock.ts`, `layoutLocked`) is another lock: of who edits, not who reads. Who may not lock it
+  (`mayLock`: a store's `settings:write`, the platform's owners) saves words, pictures and links only; `savePage()` refuses any other
+  change, a lock change or a global's new layout, and the live CSS editor its CSS. What is layout is `layoutOfValue()`: every key but
+  `WORD_KEYS` and `MEDIA_KEYS`; a key a new part says with goes there. The builder (`wordsOnly`, `actions.fixed`) only spares the refusal.

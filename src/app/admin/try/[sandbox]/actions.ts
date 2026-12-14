@@ -107,7 +107,8 @@ export async function sandboxSaveAction(
   if (json === null) return { status: "error", problems: [(await said()).unreadable] };
   const { store, account } = sandbox;
   const acknowledgedIssues = Array.isArray(acknowledged) ? acknowledged.filter((a): a is string => typeof a === "string" && a.length <= 120).slice(0, 200) : undefined;
-  const result = await savePage(account, store.id, id, json, { publish: publish === true, type: kind, variantOf: null, acknowledgedIssues });
+  // The sandbox is the person's own store to try: they may lock its pages' layout (D986).
+  const result = await savePage(account, store.id, id, json, { publish: publish === true, type: kind, variantOf: null, acknowledgedIssues, mayLock: true });
   if (!result.ok) return { status: "error", problems: result.problems, code: result.code, issues: result.issues };
   // Custom fields (D118) come along with a page's JSON, as in the store's own action.
   const fields = typeof json === "object" && json !== null ? (json as { fields?: unknown }).fields : undefined;

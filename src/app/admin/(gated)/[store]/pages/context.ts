@@ -73,6 +73,7 @@ import { storeCssVersionAction, storeCssVersionsAction, storePageVersionAction, 
 import { planMotionAction } from "./motion-action";
 import { claimChoicesAction } from "./claim-actions";
 import { HOUSE_STORE_SLUG } from "@/lib/house-store";
+import { memberHolds } from "@/server/permissions";
 import { signupCodeChoices } from "@/server/discounts";
 import { builderForms } from "@/server/forms-admin";
 import { planChoices } from "@/lib/plan-offer";
@@ -170,6 +171,8 @@ export async function storePageContext(
     ...(LOCKABLE_TYPES.includes(variantOf ?? type) && {
       lock: { accountsOff: store.customerAccounts === "off", accountsHref: `/admin/${store.slug}/settings/checkout` },
     }),
+    // Who may change the store's settings locks a page's layout, and changes a locked one (D986).
+    mayLockLayout: await memberHolds(store.slug, "settings:write"),
     // A language or currency the store keeps is a short address of its own (D181), never a page's.
     reserved: [...reservedPageSlugs(store.id, type), ...(type === "page" ? reservedChoiceSlugs(store.address) : [])],
     // The pages a new or edited page can be nested under (`/projects/project-a`).

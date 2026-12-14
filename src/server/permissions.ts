@@ -100,6 +100,15 @@ export async function checkPermission(storeSlug: string, key: PermissionKey, ext
   return extension && !storeExtensionOn(member.store, extension) ? null : member;
 }
 
+/**
+ * Whether the signed-in member holds a key, for a screen that only shows or hides a tool by it (the page builder's *Lock the layout*,
+ * D986): nothing is refused, so no refusal is written down. The action behind the tool checks again.
+ */
+export async function memberHolds(storeSlug: string, key: PermissionKey): Promise<boolean> {
+  const member = await getMembership(storeSlug);
+  return member !== null && memberCan(member, key);
+}
+
 /** For a page or a route handler that any of several keys opens (the page builder's side actions): the first the member holds, else a 404. */
 export async function requireAnyPermission(storeSlug: string, keys: readonly PermissionKey[]): Promise<Membership> {
   const member = await requireMember(storeSlug);

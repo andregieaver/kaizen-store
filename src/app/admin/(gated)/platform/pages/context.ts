@@ -1,5 +1,6 @@
 import { pickPlatformMediaAction } from "../media/actions";
-import { headerChoices, listMenuPages } from "@/server/pages";
+import { headerChoices, listMenuPages, platformMayLockLayout } from "@/server/pages";
+import { getAccount } from "@/server/auth";
 import "server-only";
 
 import { themeSwatches } from "@/lib/colour";
@@ -82,6 +83,8 @@ export async function platformPageContext(type: PageType = "page", author = ""):
     languages: pageLanguages(PLATFORM_PAGE_LOCALES),
     // Kaizena Flow's own pages and articles may be locked (D974): readers sign in to its own store (D467), whose accounts stay on.
     ...((type === "page" || type === "article") && { lock: { accountsOff: false, accountsHref: null } }),
+    // The platform's owners lock a page's layout, and change a locked one (D986).
+    mayLockLayout: platformMayLockLayout(await getAccount()),
     reserved: reservedPageSlugs(null, type),
     // The pages a new or edited page can be nested under (`/projects/project-a`).
     parents: (await listMenuPages(null, "page")).map(({ slug, title }) => ({ slug, title })),

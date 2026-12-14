@@ -20,6 +20,7 @@ import { fillWords } from "@/lib/admin-fill";
 import { PixelRange } from "./pixel-range";
 import { sharedSpace, withStep } from "@/lib/space-scale";
 import { SpaceSteps } from "./space-steps";
+import { WordsOnly } from "./words-only";
 import { BackgroundMotionFields, GradientFields } from "./gradient-fields";
 import { ROW_LAYOUTS, BACKDROP_BLUR_MAX, BLUR_MAX, BORDER_MAX, BORDER_STYLES, BUTTON_LABEL_MAX, GRID_COLUMNS_MAX, GRID_CONTENT, GRID_ELEMENTS, GRID_GAP_MAX, GRID_LIMIT_MAX, GRID_SORTS, PRICE_SORTS, PRODUCT_SORTS, HEADING_MAX, HTML_ID_MAX, IMAGE_SHAPES, RADIUS_MAX, CONTENT_MAX_MAX, CONTENT_MAX_MIN, COLUMN_SHARE_MAX, STICKY_TOP_MAX, ROW_HEIGHT_VH, SHADOWS, shadowOpacityOf, SPACING_MAX, classNameProblem, htmlIdProblem, isLinkAddress, gridImageShape, DEFAULT_GRID_RECOMMEND, type RowBackground, type BorderStyle, type ButtonBlock, type HeadingBlock, type HeadingLevel, isDualHeading, type Shadow, type ColumnLink, type ContentGridBlock, type GridContent, type GridElement, type GridSort, type GridSource, type ImageShape, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageRow, type Sides, type Spacing, contentSides } from "@/lib/page-content";
 import { type BackgroundMotion } from "@/lib/motion";
@@ -324,14 +325,18 @@ export function SettingsTabs({
   const id = useId();
   const pw = useAdminText("builder").panel;
   const panels: Record<SettingsTab, ReactNode> = { content, design, motion, visibility };
+  // Words and pictures only (D986): what the part says, without the tabs.
+  const wordsOnly = useContext(WordsOnly);
+  const settingsLabel = useAdminText("builder").fields.settings;
   const select = (index: number) => {
     const next = SETTINGS_TABS[(index + SETTINGS_TABS.length) % SETTINGS_TABS.length];
     setTab(next);
     document.getElementById(`${id}-${next}`)?.focus();
   };
+  if (wordsOnly) return <div className="flex flex-col gap-5">{content}</div>;
   return (
     <div ref={root} className="flex flex-col gap-5">
-      <div role="tablist" aria-label={useAdminText("builder").fields.settings} className="sticky -top-5 z-10 -mx-5 -mt-5 flex border-b border-border bg-background px-3">
+      <div role="tablist" aria-label={settingsLabel} className="sticky -top-5 z-10 -mx-5 -mt-5 flex border-b border-border bg-background px-3">
         {SETTINGS_TABS.map((t, index) => (
           <button
             key={t}
