@@ -66,11 +66,15 @@ export const PictureSizes = lazyView(dynamic(() => import("../picture-sizes-fiel
 // in the first scripts) joined on 13 December 2026 (D971), to keep the builder within its first-scripts budget.
 export const AdventFields = lazyView(dynamic(() => import("../advent-fields").then((m) => m.AdventFields)));
 export const ExtensionsFields = lazyView(dynamic(() => import("../extensions-block-fields").then((m) => m.ExtensionsFields)));
+// The page's *Who may read it* fields (page-reader-fields.tsx: its countries and its lock) joined on 14 December 2026 (D974), to keep the
+// builder within its first-scripts budget.
+export const CountriesField = lazyView(dynamic(() => import("../page-reader-fields").then((m) => m.CountriesField)));
+export const PageLockField = lazyView(dynamic(() => import("../page-reader-fields").then((m) => m.PageLockField)));
 
 let warmed: Promise<unknown> | null = null;
 /** Fetches the settings fields' chunk ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
 export function warmBuilderFields(): void {
-  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields"), import("../grid-row-fields"), import("../picture-sizes-fields"), import("../advent-fields"), import("../extensions-block-fields"), import("../vector-fields")]).catch(() => {
+  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields"), import("../grid-row-fields"), import("../picture-sizes-fields"), import("../advent-fields"), import("../extensions-block-fields"), import("../vector-fields"), import("../unlock-fields"), import("../page-reader-fields")]).catch(() => {
     warmed = null;
   });
 }

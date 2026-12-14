@@ -125,6 +125,8 @@ const ZOD_ALLOWED: Record<string, string> = {
   "components/admin/motion-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/page-builder-fields.tsx": "content-types.ts: a content type's and an entry's schemas, on the page model; page-model work, code review 3.1",
   "components/admin/page-builder-icons.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
+  "components/admin/lock-canvas.tsx": "page-content.ts, through page-builder-icons.tsx: the page model's schemas; page-model work, code review 3.1",
+  "components/admin/unlock-fields.tsx": "page-content.ts, through block-fields.tsx: the page model's schemas; page-model work, code review 3.1",
   "components/admin/page-builder.tsx": "saved-parts.ts: checks a saved row, column or part against the page model; page-model work, code review 3.1",
   "components/admin/page-editor.tsx": "plan-features.ts, through the builder's plan offer; page-model work, code review 3.1",
   "components/admin/page-issues-panel.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",

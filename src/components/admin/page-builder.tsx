@@ -57,7 +57,7 @@ import { rowRoll } from "@/lib/motion-attrs";
 import { isGridRow } from "@/lib/part-styles";
 import { menuHoverStyle } from "@/lib/menu-hover";
 import { findPart as findPagePart } from "@/lib/experiment-parts";
-import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, CONTENT_MAX_MAX, CONTENT_MAX_MIN, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowBackground, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type UnlockBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
+import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, CONTENT_MAX_MAX, CONTENT_MAX_MIN, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowBackground, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
 import { DRAWER_PARTS, isDrawerPart, menuLook, ownDrawer, type DrawerPart } from "@/lib/menu-drawer";
 import { applyPageLayout, isBlankPage, type ApplyMode } from "@/lib/page-layout-apply";
 import { hasMotion, type EnterMotion } from "@/lib/motion";
@@ -107,8 +107,7 @@ import { type Term } from "@/lib/taxonomy";
 import type { GridStore } from "@/server/content-grid";
 import type { MenuPreview } from "@/server/menus";
 import { ExtensionsStandIn } from "./extensions-block-stand-in";
-import { AdventStandIn } from "./advent-stand-in";
-import { SpotsCanvas } from "./lazy/block-editors";
+import { AdventStandIn, LockLine, SpotsCanvas, UnlockStandIn } from "./lazy/block-editors";
 import { BindBadge, BindEntitiesContext, BindFields, Check, Choices, ColorField, editorFor, FieldGroupsContext, FormsContext, FieldsSettingsFields, FieldsStandIn, LoopSettingsFields, LoopStandIn, TextAlignFields } from "./block-fields";
 import { type InstallFont } from "./font-picker";
 import { TypographyFields } from "./typography-fields";
@@ -129,7 +128,7 @@ import { ThemeRowWidths, ThemeSections, useStyleName, linkKindOf } from "./page-
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
 import { BookmarkPlus, ClipboardPaste, Copy, Paintbrush, Trash2 } from "lucide-react";
-import { BlockIcon, Icon, LayoutPreview, LockIcon, WindowPreview } from "./page-builder-icons";
+import { BlockIcon, Icon, LayoutPreview, WindowPreview } from "./page-builder-icons";
 
 /**
  * The page builder (D43, D44): a left sidebar with tabs (components, rows,
@@ -2933,21 +2932,7 @@ function RowItem({
       className={`${frame.className} ${isDragging ? "z-30 bg-background opacity-80 shadow-xl" : ""}`}
     >
       {/* The page's lock line (D974): above its gate row, where readers without a key stop. */}
-      {row.gate && (
-        <div
-          aria-hidden
-          data-builder-lock-line=""
-          title={w.editor.lockStopHint}
-          className="pointer-events-none absolute inset-x-0 -top-6 z-[1] flex items-center gap-2 text-caption font-medium text-brand"
-        >
-          <span className="h-0 flex-1 border-t-2 border-dashed border-current" />
-          <span className="flex items-center gap-1 rounded-pill border border-current bg-background px-2 py-0.5">
-            <LockIcon small />
-            {w.editor.lockStop}
-          </span>
-          <span className="h-0 flex-1 border-t-2 border-dashed border-current" />
-        </div>
-      )}
+      {row.gate && <LockLine />}
       {!actions.translating && (
       <Tools
         label={name}
@@ -5975,21 +5960,6 @@ function SearchStandIn({ block }: { block: SearchBlock }) {
     <div className="flex flex-col gap-2">
       <div className="flex min-h-11 items-center rounded-md border border-border bg-background px-3 text-sm text-muted">{shop.searchStore}</div>
       <p className="text-xs text-muted">{block.results === false ? sw.searchBox : sw.searchResults}</p>
-    </div>
-  );
-}
-
-/** A lock's email box on the canvas (D974): the box and its button as readers see them, with what happens next said under it. */
-function UnlockStandIn({ block }: { block: UnlockBlock }) {
-  const sw = useAdminText("builder").standIns;
-  return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-2" data-unlock-stand-in="">
-      <div className="flex gap-2">
-        <div className="flex min-h-11 flex-1 items-center rounded-md border border-border bg-background px-3 text-sm text-muted">{sw.unlockEmail}</div>
-        <div className="flex min-h-11 items-center rounded-md bg-accent px-5 text-sm font-medium text-accent-foreground">{block.button ?? sw.unlockButton}</div>
-      </div>
-      {block.news !== false && <p className="text-xs text-muted">{block.newsText ?? sw.unlockNews}</p>}
-      <p className="text-xs text-muted">{block.note ?? sw.unlockHow}</p>
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { compareVersions, type PageDifference } from "@/lib/version-compare";
 import { useAdminLang, useAdminText } from "./admin-text";
 import { Modal } from "./modal";
 import { VersionLabel } from "./version-label";
-import { VersionDifferences } from "./version-differences";
+import { DifferenceList } from "./version-differences";
 import { fillWords } from "@/lib/admin-fill";
 import { adminDate } from "@/lib/admin-date";
 
@@ -47,7 +47,8 @@ export function PageVersionsDialog({
   const [compared, setCompared] = useState<{ id: string; differences: PageDifference[] } | null>(null);
   // An answer for a dialog closed meanwhile is thrown away.
   const ticket = useRef(0);
-  const w = useAdminText("builder").versions;
+  const builder = useAdminText("builder");
+  const w = builder.versions;
   const lang = useAdminLang();
   const when = (iso: string) => adminDate(timeZone, iso, "dayTime", lang);
 
@@ -151,7 +152,7 @@ export function PageVersionsDialog({
                     ) : (
                       <>
                         <p className="text-sm text-muted">{w.differencesTitle}</p>
-                        <VersionDifferences differences={compared.differences} />
+                        <DifferenceList differences={compared.differences} all={builder} />
                       </>
                     )}
                   </div>

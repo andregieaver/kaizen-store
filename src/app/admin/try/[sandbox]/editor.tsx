@@ -14,7 +14,6 @@ import { BLOCKS_WORDS } from "@/lib/admin-words/blocks";
 import { BLOG_EDITOR_WORDS } from "@/lib/admin-words/blog-editor";
 import { BUILDER_WORDS } from "@/lib/admin-words/builder";
 import { BUILDER_TEXT_WORDS } from "@/lib/admin-words/builder-text";
-import { BUILDER_VERSIONS_WORDS } from "@/lib/admin-words/builder-versions";
 import { DESIGN_EDITOR_WORDS } from "@/lib/admin-words/design-editor";
 import { FIELDS_EDITOR_WORDS } from "@/lib/admin-words/fields-editor";
 import { PRODUCTS_EDITOR_WORDS } from "@/lib/admin-words/products-editor";
@@ -33,7 +32,7 @@ import { sandboxPageContext } from "./context";
 import { offers } from "./sandbox";
 
 /** The catalogue areas the page editor's parts read (D312 A7), as the store's own editor hands them down. */
-const EDITOR_AREA_WORDS = { builder: BUILDER_WORDS, blocks: BLOCKS_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, designEditor: DESIGN_EDITOR_WORDS, blogEditor: BLOG_EDITOR_WORDS, schedulesEditor: SCHEDULES_EDITOR_WORDS, storeParts: STORE_PARTS_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, builderVersions: BUILDER_VERSIONS_WORDS };
+const EDITOR_AREA_WORDS = { builder: BUILDER_WORDS, blocks: BLOCKS_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, designEditor: DESIGN_EDITOR_WORDS, blogEditor: BLOG_EDITOR_WORDS, schedulesEditor: SCHEDULES_EDITOR_WORDS, storeParts: STORE_PARTS_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS };
 
 type Query = Record<string, string | string[] | undefined>;
 

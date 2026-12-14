@@ -17,3 +17,12 @@ export const SpotsFields = lazyView(dynamic(() => import("../spots-fields").then
 export const SpotsCanvas = lazyView(dynamic(() => import("../spots-fields").then((m) => m.SpotsCanvas)));
 /** A Lottie's, Rive's or Spline's settings in the Animation component (D972): `animation-fields.tsx`, which `block-fields.tsx` imports, draws them. */
 export const VectorFields = lazyView(dynamic(() => import("../vector-fields").then((m) => m.VectorFields)));
+/**
+ * A locked page's lock line and its email box's stand-in on the canvas (D974), and the Christmas calendar's stand-in (D928): drawn only on a
+ * page that has one, so loaded there (14 December 2026, to keep the builder within its first-scripts budget).
+ */
+export const LockLine = lazyView(dynamic(() => import("../lock-canvas").then((m) => m.LockLine)));
+export const UnlockStandIn = lazyView(dynamic(() => import("../lock-canvas").then((m) => m.UnlockStandIn)));
+export const AdventStandIn = lazyView(dynamic(() => import("../advent-stand-in").then((m) => m.AdventStandIn)));
+/** A lock's email box's settings (D974): `block-fields.tsx` names them for the unlock component. */
+export const UnlockFields = lazyView(dynamic(() => import("../unlock-fields").then((m) => m.UnlockFields)));

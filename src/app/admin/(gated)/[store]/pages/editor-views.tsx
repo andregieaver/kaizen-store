@@ -21,7 +21,6 @@ import { BLOCKS_WORDS } from "@/lib/admin-words/blocks";
 import { BLOG_EDITOR_WORDS } from "@/lib/admin-words/blog-editor";
 import { BUILDER_WORDS } from "@/lib/admin-words/builder";
 import { BUILDER_TEXT_WORDS } from "@/lib/admin-words/builder-text";
-import { BUILDER_VERSIONS_WORDS } from "@/lib/admin-words/builder-versions";
 import { DESIGN_EDITOR_WORDS } from "@/lib/admin-words/design-editor";
 import { FIELDS_EDITOR_WORDS } from "@/lib/admin-words/fields-editor";
 import { PRODUCTS_EDITOR_WORDS } from "@/lib/admin-words/products-editor";
@@ -48,7 +47,7 @@ import { requireExtension } from "@/components/admin/extension-off";
  * The catalogue areas the page editor's parts read (D312 A7): the builder, its components' fields, the font and picture pickers. The settings
  * panel's own words come when it first opens (`panelWords`, `src/server/builder-panel-words.ts`), unless the address opens a part.
  */
-const EDITOR_AREA_WORDS = { builder: BUILDER_WORDS, blocks: BLOCKS_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, designEditor: DESIGN_EDITOR_WORDS, blogEditor: BLOG_EDITOR_WORDS, schedulesEditor: SCHEDULES_EDITOR_WORDS, storeParts: STORE_PARTS_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, builderVersions: BUILDER_VERSIONS_WORDS, canvaField: CANVA_FIELD_WORDS };
+const EDITOR_AREA_WORDS = { builder: BUILDER_WORDS, blocks: BLOCKS_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, designEditor: DESIGN_EDITOR_WORDS, blogEditor: BLOG_EDITOR_WORDS, schedulesEditor: SCHEDULES_EDITOR_WORDS, storeParts: STORE_PARTS_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, canvaField: CANVA_FIELD_WORDS };
 
 /**
  * A store's page editor and preview (D53, D57), apart from its lists (`views.tsx`): a list's route loads every client component its

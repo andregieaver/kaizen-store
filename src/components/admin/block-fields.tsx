@@ -1,7 +1,7 @@
 "use client";
 
 import { MarkupInput, RichTextEditor } from "./lazy/editors";
-import { AppPreviewFields, SpinFields, SpotsFields } from "./lazy/block-editors";
+import { AppPreviewFields, SpinFields, SpotsFields, UnlockFields } from "./lazy/block-editors";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -41,7 +41,6 @@ import {
 } from "@/lib/form-field-style";
 import { Field, fieldClass as kitFieldClass, TextArea, TextInput } from "./ui/field";
 import { Check } from "./check-field";
-import { UNLOCK_BUTTON_MAX, UNLOCK_NEWS_TEXT_MAX, UNLOCK_NOTE_MAX } from "@/lib/content-lock";
 
 export { Check };
 import { ColorField } from "./colour-field";
@@ -302,7 +301,7 @@ export const BLOCK_EDITORS: Editors = {
     Style: BeforeAfterStyleFields,
   },
   separator: { title: "Separator line", General: SeparatorFields },
-  unlock: { title: "Email box", General: UnlockFields },
+  unlock: { title: "Email box", General: UnlockFields as (props: BlockEditorProps<UnlockBlock>) => ReactNode },
   instagram: { title: "Instagram feed", General: InstagramFields },
   countdown: { title: "Countdown", General: CountdownFields },
   stats: { title: "Animated stats", General: StatsFields },
@@ -913,32 +912,6 @@ function SeparatorFields({ block, onChange }: BlockEditorProps<SeparatorBlock>) 
       <NumberField label={w.separator.width} value={block.width ?? 100} min={10} max={100} unit="% of the column" onChange={(width) => onChange({ width })} />
       {(block.width ?? 100) < 100 && (
         <Choices legend={w.separator.position} options={optionsOf(SEPARATOR_POSITIONS, w.lists.positions)} value={block.position ?? "center"} onChange={(position) => onChange({ position })} />
-      )}
-    </>
-  );
-}
-
-/**
- * A lock's email box (D974, `docs/locked-content.md`): its button and the line under it, and the newsletter box offered beside it (unticked,
- * and offered unless taken away). Empty keeps the storefront's words in each reader's language.
- */
-function UnlockFields({ block, onChange }: BlockEditorProps<UnlockBlock>) {
-  const w = useAdminText("blocksPanel").unlock;
-  return (
-    <>
-      <p className="text-sm text-muted">{w.intro}</p>
-      <TextField label={w.button} value={block.button ?? ""} max={UNLOCK_BUTTON_MAX} placeholder={w.buttonExample} onChange={(button) => onChange({ button: button || undefined })} />
-      <TextField label={w.note} value={block.note ?? ""} max={UNLOCK_NOTE_MAX} placeholder={w.noteExample} multiline onChange={(note) => onChange({ note: note || undefined })} />
-      <Check label={w.news} hint={w.newsHint} checked={block.news !== false} onChange={(on) => onChange({ news: on ? undefined : false })} />
-      {block.news !== false && (
-        <TextField
-          label={w.newsText}
-          value={block.newsText ?? ""}
-          max={UNLOCK_NEWS_TEXT_MAX}
-          placeholder={w.newsTextExample}
-          multiline
-          onChange={(newsText) => onChange({ newsText: newsText || undefined })}
-        />
       )}
     </>
   );

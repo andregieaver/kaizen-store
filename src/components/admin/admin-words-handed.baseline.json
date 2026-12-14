@@ -3260,7 +3260,7 @@
       "whole": [],
       "unnamed": []
     },
-    "src/app/admin/(gated)/platform/themes/[presetId]/shell.tsx#designEditor+builder+blocks+fieldsEditor+productsEditor+storeParts+builderText+websitePick+builderVersions+platformSite+design": {
+    "src/app/admin/(gated)/platform/themes/[presetId]/shell.tsx#designEditor+builder+blocks+fieldsEditor+productsEditor+storeParts+builderText+websitePick+platformSite+design": {
       "areas": [
         "designEditor",
         "builder",
@@ -3270,7 +3270,6 @@
         "storeParts",
         "builderText",
         "websitePick",
-        "builderVersions",
         "platformSite",
         "design"
       ],
@@ -3292,7 +3291,6 @@
         "storeParts",
         "builderText",
         "websitePick",
-        "builderVersions",
         "platformSite",
         "design"
       ]

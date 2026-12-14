@@ -1,14 +1,15 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useId } from "react";
 
-import { ADMIN_LANG_FACTS } from "@/lib/admin-lang";
-import { regionName } from "@/lib/markets";
-
-import { useAdminLang, useAdminText } from "./admin-text";
+import { useAdminText } from "./admin-text";
+import { useCountryName } from "./country-name";
 import type { PageOwnerContext } from "./page-context";
 
-/** The fields of a page's *Who may read it* card that are not switches: the countries it is for (D338) and its lock (D974). */
+/**
+ * The fields of a page's *Who may read it* card that are not switches: the countries it is for (D338) and its lock (D974). Loaded where they
+ * are drawn (`lazy/builder-fields.tsx`), so the builder's first scripts do not carry them.
+ */
 
 /**
  * Who reads past the lock line (D974, `docs/locked-content.md`): everyone (no lock), or anyone who gives their email. Choosing the email puts
@@ -55,12 +56,6 @@ export function PageLockField({
       </p>
     </fieldset>
   );
-}
-
-/** A country's name in the admin's language (D338). */
-export function useCountryName(): (code: string) => string {
-  const locale = ADMIN_LANG_FACTS[useAdminLang()].locale;
-  return useMemo(() => (code: string) => regionName(code, locale), [locale]);
 }
 
 /**

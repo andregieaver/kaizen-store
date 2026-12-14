@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useTransit
 import { applicableGroups } from "@/components/admin/entity-field-groups";
 import { fieldFileUploader } from "@/components/admin/field-file-upload";
 import { SearchSnippetFields } from "@/components/admin/seo-fields";
-import { EntityFields, HeaderStageFields, TermPicker } from "@/components/admin/lazy/builder-fields";
+import { CountriesField, EntityFields, HeaderStageFields, PageLockField, TermPicker } from "@/components/admin/lazy/builder-fields";
 import { lockOf, withLock, withoutLock } from "@/lib/content-lock";
 import { changesFrom, EMPTY_DATA, EMPTY_LOOKUPS, withParents, type FieldData } from "@/lib/custom-fields";
 import { shrinkImage } from "@/lib/image-resize";
@@ -73,7 +73,7 @@ import { CssPanel } from "./css-panel";
 import { useAdminLang, useAdminText } from "./admin-text";
 import { adminDate } from "@/lib/admin-date";
 import { countWords, fillWords } from "@/lib/admin-fill";
-import { CountriesField, PageLockField, useCountryName } from "./page-reader-fields";
+import { useCountryName } from "./country-name";
 import { PhoneRow, PhoneRows } from "./phone-row";
 import { ADMIN_LANG_FACTS } from "@/lib/admin-lang";
 import type { Upload } from "./image-upload";

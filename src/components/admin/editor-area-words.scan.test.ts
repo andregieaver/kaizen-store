@@ -7,10 +7,11 @@ import { describe, expect, it } from "vitest";
  * areas' modules (`EDITOR_AREA_WORDS`, `PLATFORM_SITE_AREA_WORDS`) where it once named a list of areas. Each object's keys are the list it
  * replaced, in the same order, and each key is read from its own module (`builder: BUILDER_WORDS`). The settings panel's own words
  * (`backdrops`, `animation` and the panel's groups of `builder` and `blocks`) left these lists in bloat review step 2.27: they come when the
- * panel first opens (`src/server/builder-panel-words.ts`).
+ * panel first opens (`src/server/builder-panel-words.ts`). `builderVersions` left them with D974: it is a cut of `builder`, which they hand
+ * whole, so the versions dialog reads its words there (`DifferenceList`).
  */
-const EDITOR = ["builder", "blocks", "fieldsEditor", "productsEditor", "designEditor", "blogEditor", "schedulesEditor", "storeParts", "builderText", "websitePick", "builderVersions"];
-const PLATFORM_SITE = ["designEditor", "builder", "blocks", "fieldsEditor", "productsEditor", "storeParts", "builderText", "websitePick", "builderVersions"];
+const EDITOR = ["builder", "blocks", "fieldsEditor", "productsEditor", "designEditor", "blogEditor", "schedulesEditor", "storeParts", "builderText", "websitePick"];
+const PLATFORM_SITE = ["designEditor", "builder", "blocks", "fieldsEditor", "productsEditor", "storeParts", "builderText", "websitePick"];
 /** A store's editor adds Canva on its picture fields (D898 C2); the sandbox has no Canva. */
 const STORE_EDITOR = [...EDITOR, "canvaField"];
 
