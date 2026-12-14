@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import { PageEditor } from "@/components/admin/page-editor";
 import { DualPageEditor, type DualDoc } from "@/components/admin/dual-page-editor";
 import { parseDualLayout, templateAsPage, type DualKind, type DualLayout, type DualWith } from "@/lib/dual-page";
-import type { AdminLang } from "@/lib/admin-lang";
+import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
+import { WEBSITE_WORDS } from "@/lib/admin-words/website";
 import { LAYOUT_TYPES, termContentOf, type PageType } from "@/lib/page-content";
 import { THEME_STORE_PARTS } from "@/lib/theme-store-parts";
 import { THEME_STORE_PAGES } from "@/lib/theme-admin-paths";
@@ -148,7 +149,7 @@ export async function EditPageView({ type, params, searchParams, themeStore = fa
   const role = themeStore ? await themeStoreRoleOf(page.id) : null;
   const { lang, w } = await platformSiteWords();
   // What the lock on the site brought in (D988), in the page's *Who may read it* card.
-  const lockLine = !role && (type === "page" || type === "article") && page.published ? await lockLineFor(null, type, page.id, lang) : null;
+  const lockLine = !role && (type === "page" || type === "article") && page.published ? await lockLineFor(null, type, page.id, WEBSITE_WORDS[lang].list.lock, ADMIN_LANG_FACTS[lang].locale) : null;
   const context = role
     ? {
         ...base,

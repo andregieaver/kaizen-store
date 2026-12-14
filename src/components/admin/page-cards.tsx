@@ -158,9 +158,12 @@ export function PageCards({
               {schedules[page.id] && <ScheduleChipView chip={schedules[page.id]} />}
               {/* A locked page (D988): its key and what it brought in over the last 30 days; a phone says the key in its line above. */}
               {locks[page.id] && (
-                <span className="flex items-center gap-1.5 text-caption text-ink-2 max-sm:hidden" data-lock-result="">
-                  <Lock aria-hidden className="size-3.5 shrink-0" />
-                  <span className="min-w-0 truncate">{lockLine(locks[page.id], list.lock, ADMIN_LANG_FACTS[lang].locale)}</span>
+                <span className="flex items-start gap-1.5 text-caption text-ink-2 max-sm:hidden">
+                  <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                  {/* Wrapped, never cut: what a paid page sold is the end of the line. */}
+                  <span className="min-w-0" data-lock-result="">
+                    {lockLine(locks[page.id], list.lock, ADMIN_LANG_FACTS[lang].locale)}
+                  </span>
                 </span>
               )}
             </div>

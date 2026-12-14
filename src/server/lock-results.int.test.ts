@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { WEBSITE_WORDS } from "@/lib/admin-words/website";
 import { gateIndex } from "@/lib/content-lock";
 import { gateRow } from "@/lib/content-lock-edits";
 import { newPageContent, pageInput, type PageRow } from "@/lib/page-content";
@@ -111,7 +112,7 @@ describe("what a locked page brought in (D988)", () => {
     expect(results[ids["open-page"]]).toBeUndefined();
     expect(results[ids["draft-lock"]]).toBeUndefined();
     expect(Object.keys(await lockResults(await store(), "page", [ids["open-page"], "not-an-id"]))).toEqual([]);
-    expect(await lockLineFor(await store(), "page", id, "en")).toBe("Free with email · 7 opened in 30 days");
+    expect(await lockLineFor(await store(), "page", id, WEBSITE_WORDS.en.list.lock, "en-GB")).toBe("Free with email · 7 opened in 30 days");
     // Kaizena Flow's own pages are counted apart from every store's.
     expect((await lockResults(null, "page"))[id]).toBeUndefined();
   });
@@ -133,7 +134,7 @@ describe("what a locked page brought in (D988)", () => {
     await opened(id, 1, 1);
     const result = (await lockResults(st, "page", [id]))[id];
     expect(result).toEqual({ kind: "pass", opened: 1, sold: 2, earned: { minor: 9800, currency: main.nativeCurrency } });
-    expect(await lockLineFor(st, "page", id, "en")).toMatch(/^Pay to read · 2 sold for .*98.* in 30 days$/);
+    expect(await lockLineFor(st, "page", id, WEBSITE_WORDS.en.list.lock, "en-GB")).toMatch(/^Pay to read · 2 sold for .*98.* in 30 days$/);
   });
 });
 

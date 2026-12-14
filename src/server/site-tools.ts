@@ -74,7 +74,6 @@ import { memberCan } from "./permissions";
 import { PLATFORM_NAVIGATION_TAG, getPlatformSiteCss, getPlatformTheme, savePlatformNavigation } from "./platform-navigation";
 import { setPlatformPageRole } from "./platform-roles";
 import { readNavigation, storeSlugOf, storeTag, type Store } from "./stores";
-import { getStorePlans } from "./store-plans";
 import { chooseSiteLayout } from "./site-layouts";
 import { themeLayersFor } from "./theme-elements";
 import { aiFor } from "./ai";
@@ -294,7 +293,7 @@ async function lockRefusal(ctx: SiteToolContext, who: "email" | "members" | "pay
   if (!store) return who === "pay" ? "Kaizena Flow's own pages sell plans, not pages: lock it for email or members." : null;
   if (store.customerAccounts === "off") return "Readers open a locked page by signing in: turn customer accounts on first (Settings > Checkout).";
   if (who === "members" && !store.house) {
-    const plans = featureOn(store, "subscriptions") && store.markets[0] ? (await getStorePlans(store.id, store.markets[0])).plans : [];
+    const plans = featureOn(store, "subscriptions") && store.markets[0] ? (await (await import("./store-plans")).getStorePlans(store.id, store.markets[0])).plans : [];
     if (plans.length === 0) return "The store sells no plans yet: members read on with one. Make a plan first, or lock it for email.";
   }
   if (who === "pay") {
