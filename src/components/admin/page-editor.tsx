@@ -11,6 +11,7 @@ import { LaterWords } from "@/components/admin/later-words";
 import { samePageLayout } from "@/lib/layout-lock";
 import { LayoutLockField, LayoutOpenBar } from "./layout-lock-note";
 import { HeaderOverlayFields, LanguageField, PageHeaderField } from "./page-editor-sections";
+import { useLivePage } from "./page-live";
 import { usePagePresence } from "./page-presence";
 import { CoEditBar } from "@/components/admin/lazy/builder-panels";
 import { NO_VERSION, type PagePresence } from "@/lib/page-presence";
@@ -325,6 +326,8 @@ export function PageEditor({
   const [presence, setPresence] = useState<PagePresence>({ others: [], newer: null });
   const versionBase = saved?.version === undefined ? null : (saved.version ?? NO_VERSION);
   usePagePresence(template ? null : (actions.presence ?? null), saved?.id ?? null, versionBase, setPresence);
+  // Live (D989): one draft shared with the others on the page, and the parts they hold.
+  const live = useLivePage({ live: template || dual ? null : (presence.live ?? null), others: presence.others.length, saved, setSaved, content, setContent, setDirty, say: setMessage, words: ew });
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Publishing with a blocking problem asks first (wave 1, 1e): the problems the owner is being asked about, or none.
   const [asking, setAsking] = useState<PageIssue[] | null>(null);
@@ -433,7 +436,7 @@ export function PageEditor({
     const moved = (direction === "undo" ? undoStep : redoStep)(history, content);
     if (!moved) return;
     setHistory(moved.history);
-    setContent(moved.value);
+    setContent(live.rebase(moved.value));
     setDirty(true);
     setMessage(null);
   };
@@ -589,6 +592,7 @@ export function PageEditor({
       if (latest.current === sent && !sameJson(outcome.page.draft, sent)) setContent(outcome.page.draft);
       setDirty(false);
       setSaved(outcome.page);
+      live.announce(outcome.page, sent);
       setPresence((now) => ({ ...now, newer: null }));
       // An article in another of the store's blogs (D341) is at that blog's address, not under /blog.
       const blogAddress = context.blog?.blogs.find((b) => b.id === sent.blogId && !b.main)?.address;
@@ -838,6 +842,7 @@ export function PageEditor({
         rows={view.rows}
         onRows={changeRows}
         onPartEditing={setPartEditing}
+        live={live.canvas}
         translate={translating ? { name: language.name, mainName: main.name, source: content.rows } : null}
         wordsOnly={wordsOnly ? { onLayout: context.mayLockLayout ? () => setLayoutOpen(true) : null } : null}
         viewNote={
@@ -847,10 +852,11 @@ export function PageEditor({
                 <LayoutOpenBar onBack={() => setLayoutOpen(false)} />
               </LaterWords>
             )}
-            {(presence.newer || presence.others.length > 0) && (
+            {(presence.newer || presence.others.length > 0 || live.canvas) && (
               <LaterWords load={context.panelWords ?? null} open has="builderPanel">
                 <CoEditBar
                   presence={presence}
+                  live={live.canvas?.peers}
                   dirty={dirty}
                   busy={busy}
                   onLoad={() => window.location.reload()}

@@ -6,8 +6,19 @@
 /** A version of the page saved after the editor read it: by whom (null without a name), and whether by this same person in another window. */
 export type PageNewer = { by: string | null; mine: boolean };
 
-/** What the editor hears each beat: the others with the page open (their names, null for one without a name), and a newer version. */
-export type PagePresence = { others: (string | null)[]; newer: PageNewer | null };
+/**
+ * Editing live (D989): the page's channel, and who this editor is there (their account and name). Only for who may change the page.
+ */
+export type PageLive = { topic: string; me: { id: string; name: string | null } };
+
+/**
+ * What the editor hears each beat: the others with the page open (their names, null for one without a name), a newer version, and
+ * the page's live channel.
+ */
+export type PagePresence = { others: (string | null)[]; newer: PageNewer | null; live?: PageLive };
+
+/** A channel's name as `liveChannel()` makes it. */
+export const isLiveTopic = (topic: unknown): topic is string => typeof topic === "string" && /^pl:[0-9a-f]{32}$/.test(topic);
 
 /** How often an open editor says it is still there, while its tab is seen. */
 export const PRESENCE_EVERY_MS = 20_000;

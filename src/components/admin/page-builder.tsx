@@ -41,6 +41,7 @@ import { DualSplitter, dualBareTemplate, dualRailTemplate, FoldButton, Rail, Rai
 import { SharingBadge, SharingChoice, SharingSelect } from "./templates-sharing";
 import { TemplatesTab } from "./templates-tab";
 import { useTemplateLists, type TemplateController } from "./templates-lists";
+import type { LiveCanvas } from "./page-live";
 import type { PendingLayout } from "./templates-apply";
 import { ApplyLayoutDialog, SavedLayoutDialog, TemplatePreviewDialog, TemplatesModal, warmBuilderDialogs } from "./lazy/builder-dialogs";
 import { fitsPage, blockedReason, type KindFilter } from "./templates-helpers";
@@ -96,6 +97,7 @@ import {
 } from "@/lib/global-parts";
 import { ScopedCss } from "@/components/custom-css";
 import { MeasureToggle } from "./builder-measure-toggle";
+import { LiveLayer } from "./lazy/builder-live";
 import { PrecisionLayer } from "./lazy/builder-precision";
 import { HiddenBadge, HiddenPartsToggle, ResponsiveBar, ResponsiveToggle, SizeEditContext, SizeMark, VisibilityFields, inheritedClass, useSizeEdit, isResponsiveShortcut, typingIn, useResponsiveMode, type CanvasView, type SizeEdit } from "./responsive-edit";
 import type { PartSharing, TemplateActions, TemplateItem, TemplateSource } from "@/lib/templates";
@@ -694,7 +696,13 @@ export function PageBuilder({
   openPart = null,
   panelWords = null,
   onSwitchUse,
+  live = null,
 }: {
+  /**
+   * Editing live with others (D989, `page-live.tsx`): who is here and the parts they hold, drawn on the canvas; this builder says which
+   * part it has open, and closes one someone else opened first. Null while no one else edits the page live.
+   */
+  live?: LiveCanvas | null;
   /**
    * Switches a use of a global to another variant (D967) with its texts in other languages, as one change of the page; unset, the
    * rows alone are switched (a saved part edited on the canvas has no texts in other languages).
@@ -861,6 +869,17 @@ export function PageBuilder({
   };
   // The heading or text edited where it stands (D191): one at a time; opening a component's settings ends it.
   const [inline, setInline] = useState<{ blockId: string; point: { x: number; y: number } | null; side?: DualSide } | null>(null);
+  // The part open here, said to who edits live with this page (D989); one someone else opened first closes.
+  const openHere = inline?.blockId ?? (dialog?.kind === "edit-block" ? dialog.blockId : dialog?.kind === "edit-row" ? (dialog.columnId ?? dialog.rowId) : null);
+  const liveFocus = live?.onFocus;
+  const takenHere = openHere !== null && live?.taken.has(openHere) === true;
+  useEffect(() => {
+    liveFocus?.(openHere);
+  }, [liveFocus, openHere]);
+  if (takenHere) {
+    setDialog(null);
+    setInline(null);
+  }
   /** A saved part by id. */
   const findPart = (id: string) => parts.find((p) => p.id === id);
   /** Puts a saved part on the canvas to edit with every tool (D46, D127); the page comes back with Back or Save. */
@@ -1580,6 +1599,12 @@ export function PageBuilder({
           )}
           {/* Measure, Alt's distances, the arrow keys, choosing several parts and the page's weight in Checks (D977), over the canvas edited. */}
           {/* The clipboard's words (D980) are the panel's, which come when the browser is idle: the tools are drawn with them. */}
+          {/* Who edits what (D989): the others' open parts, and a shield over each they hold. */}
+          {live && live.peers.length > 0 && (
+            <LaterWords load={panelWords} open has="builderPanel">
+              <LiveLayer canvas={canvasRef} peers={live.peers} taken={live.taken} />
+            </LaterWords>
+          )}
           {!translate && !wordsOnly && (toolsWanted || measureOn || weightSlot) && (
             <LaterWords load={panelWords} open has="builderPanel">
             <PrecisionLayer

@@ -991,7 +991,8 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D986 | **A locked layout: a page whose layout is locked is edited in its words and pictures only, by whoever may not lock it** | 2026-12-14 | [text](decisions/D986.md) |
 | D987 | **Editing a page together: the builder shows who else has the page open, and a save over a newer version is refused with the way to loa…** | 2026-12-14 | [text](decisions/D987.md) |
 | D988 | **Locked content's results and the AI manager: what each lock brings in, and edit_page locks a page** | 2026-12-14 | [text](decisions/D988.md) |
-| D989 | **Builder: editing a page together, live** | 2026-12-14 | [text](decisions/D989.md) |
+| D989 | **Editing a page together, live: one shared draft, each person's open part shown and held for them, changes streamed as made** | 2026-12-14 | [text](decisions/D989.md) |
+| D990 | **Free locked pages a month: a reader who allows preference cookies opens a few locked pages of a site each month without** | 2026-12-14 | [text](decisions/D990.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
