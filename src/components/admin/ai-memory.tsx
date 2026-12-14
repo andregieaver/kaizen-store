@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
+import { downloadText } from "@/lib/download-text";
 import type { Memory } from "@/server/assistant-memory";
 
 import { useAdminText } from "./admin-text";
@@ -57,12 +58,7 @@ export function AiMemory({ memories: initial, learning: initialLearning, actions
         updatedAt: m.updatedAt,
       })),
     };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `ai-manager-memory-${file.exportedAt.slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadText(JSON.stringify(file, null, 2), `ai-manager-memory-${file.exportedAt.slice(0, 10)}.json`, "application/json");
   }
 
   async function removeAll() {

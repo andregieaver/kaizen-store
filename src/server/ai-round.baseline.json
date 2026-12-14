@@ -1,200 +1,200 @@
 {
   "manager": {
     "shop|none": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 156791,
       "alwaysSentChars": 36551,
-      "totalChars": 172483
+      "totalChars": 172517
     },
     "shop|orders": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 156791,
       "alwaysSentChars": 36551,
-      "totalChars": 172483
+      "totalChars": 172517
     },
     "shop|products": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 156791,
       "alwaysSentChars": 36551,
-      "totalChars": 172483
+      "totalChars": 172517
     },
     "shop|customers": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 156791,
       "alwaysSentChars": 36551,
-      "totalChars": 172483
+      "totalChars": 172517
     },
     "shop|marketing": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 160229,
       "alwaysSentChars": 36583,
-      "totalChars": 175921
+      "totalChars": 175955
     },
     "shop|analytics": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 153332,
       "alwaysSentChars": 36551,
-      "totalChars": 169024
+      "totalChars": 169058
     },
     "shop|website": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 163011,
       "alwaysSentChars": 36587,
-      "totalChars": 178703
+      "totalChars": 178737
     },
     "shop|bookings": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 156791,
       "alwaysSentChars": 36551,
-      "totalChars": 172483
+      "totalChars": 172517
     },
     "shop|support": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 155745,
       "alwaysSentChars": 36523,
-      "totalChars": 171437
+      "totalChars": 171471
     },
     "shop|projects": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 156791,
       "alwaysSentChars": 36551,
-      "totalChars": 172483
+      "totalChars": 172517
     },
     "shop|settings": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 133014,
       "alwaysSentChars": 36612,
-      "totalChars": 148706
+      "totalChars": 148740
     },
     "shop|billing": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 155221,
       "alwaysSentChars": 36523,
-      "totalChars": 170913
+      "totalChars": 170947
     },
     "shop|staff": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 155983,
       "alwaysSentChars": 36527,
-      "totalChars": 171675
+      "totalChars": 171709
     },
     "shop|books": {
-      "promptChars": 15692,
+      "promptChars": 15726,
       "toolCount": 128,
       "toolChars": 156791,
       "alwaysSentChars": 36551,
-      "totalChars": 172483
+      "totalChars": 172517
     },
     "all|none": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 152698,
       "alwaysSentChars": 36644,
-      "totalChars": 169262
+      "totalChars": 169296
     },
     "all|orders": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 152698,
       "alwaysSentChars": 36644,
-      "totalChars": 169262
+      "totalChars": 169296
     },
     "all|products": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 152698,
       "alwaysSentChars": 36644,
-      "totalChars": 169262
+      "totalChars": 169296
     },
     "all|customers": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 157840,
       "alwaysSentChars": 36642,
-      "totalChars": 174404
+      "totalChars": 174438
     },
     "all|marketing": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 156880,
       "alwaysSentChars": 36643,
-      "totalChars": 173444
+      "totalChars": 173478
     },
     "all|analytics": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 152545,
       "alwaysSentChars": 36611,
-      "totalChars": 169109
+      "totalChars": 169143
     },
     "all|website": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 161684,
       "alwaysSentChars": 36647,
-      "totalChars": 178248
+      "totalChars": 178282
     },
     "all|bookings": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 152322,
       "alwaysSentChars": 36614,
-      "totalChars": 168886
+      "totalChars": 168920
     },
     "all|support": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 151043,
       "alwaysSentChars": 36616,
-      "totalChars": 167607
+      "totalChars": 167641
     },
     "all|projects": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 151893,
       "alwaysSentChars": 36614,
-      "totalChars": 168457
+      "totalChars": 168491
     },
     "all|settings": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 131475,
       "alwaysSentChars": 36673,
-      "totalChars": 148039
+      "totalChars": 148073
     },
     "all|billing": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 151550,
       "alwaysSentChars": 36616,
-      "totalChars": 168114
+      "totalChars": 168148
     },
     "all|staff": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 152312,
       "alwaysSentChars": 36620,
-      "totalChars": 168876
+      "totalChars": 168910
     },
     "all|books": {
-      "promptChars": 16564,
+      "promptChars": 16598,
       "toolCount": 128,
       "toolChars": 152698,
       "alwaysSentChars": 36644,
-      "totalChars": 169262
+      "totalChars": 169296
     }
   },
   "fixed": {
@@ -234,19 +234,19 @@
       "totalChars": 2995
     },
     "autopilot_event": {
-      "promptChars": 17269,
+      "promptChars": 17303,
       "toolCount": 48,
       "toolChars": 33514,
       "alwaysSentChars": 0,
-      "totalChars": 50783,
+      "totalChars": 50817,
       "case": "review"
     },
     "platform": {
-      "promptChars": 7043,
+      "promptChars": 7082,
       "toolCount": 72,
       "toolChars": 66366,
       "alwaysSentChars": 21709,
-      "totalChars": 73409
+      "totalChars": 73448
     }
   },
   "largeTools": {

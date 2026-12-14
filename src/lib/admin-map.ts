@@ -1065,6 +1065,10 @@ const PAGES: readonly MapEntry[] = [
     keywords: ["share theme", "submit theme", "sell theme", "theme designer", "publish my look", "theme update"],
     tasks: ["Share my store's look as a theme", "Send an update of my theme"],
   }),
+  store("design.style-guide", "/settings/design/style-guide", "Style guide", "The store's live theme on one page, drawn in its own look: every colour with its value and CSS variable, how well text reads on each, the fonts, every heading, text, list and button with the sizes the browser draws, the corners, widths and screen sizes, and the hover timing; with the theme's tokens to download for design tools (and its CSS variables one step away).", {
+    keywords: ["style guide", "brand guide", "design tokens", "tokens", "figma", "css variables", "colour palette", "typography", "export theme"],
+    tasks: ["Download my theme's tokens", "See my store's colours and fonts on one page"],
+  }),
   store("close", "/settings/close", "Close store", "Closes the store: stops sales, ends the Kaizena Flow plan at the end of its period, releases its domains and cancels orders waiting for payment, after a fresh sign-in and the store's address typed in. Blocked while paid goods are unsent or subscriptions and subscription boxes run. Nothing is deleted; the owner can reopen for thirty days. For a closed or suspended store the page shows its status and the reopen button.", {
     needs: "owner",
     keywords: ["close store", "delete store", "archive store", "shut down", "stop selling", "reopen store", "suspend"],
@@ -1440,6 +1444,9 @@ const PAGES: readonly MapEntry[] = [
   platform("fonts", "/fonts", "Fonts", "Kaizena Flow's self-hosted fonts."),
   platform("site_themes", "/site-design", "Design", "The themes installed on Kaizena Flow's own site, one live: add a published theme without going live, switch the site to an installed one (only the look changes: colours, fonts, header, footer and CSS) and remove one that is not live.", {
     keywords: ["theme", "look", "switch theme", "design", "kaizena site look"],
+  }),
+  platform("site_themes.style_guide", "/site-design/style-guide", "Style guide", "Kaizena Flow's own site's live theme on one page, drawn in its own look: colours with values and variables, reading contrast, fonts and type, shapes and sizes and hover timing; with its tokens to download.", {
+    keywords: ["style guide", "design tokens", "kaizena site colours", "css variables"],
   }),
   platform("site_themes.theme", "/site-design/[install]", "Customise theme", "One theme installed on Kaizena Flow's own site that is not live: its preview on Kaizena Flow's own pages, what switching to it changes (header, footer, section styles, settings that stay its own, fonts, CSS), its settings and its own CSS. Visitors see nothing of it until the site switches.", {
     keywords: ["preview theme", "try a theme", "what changes", "customise theme", "kaizena site theme"],

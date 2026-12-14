@@ -532,4 +532,5 @@ export const designNb: DesignMessages = {
     update: "Send en oppdatering",
     updateHint: "Fra en butikk der du kan endre nettstedet: åpne Design-innstillingene og velg Del dette utseendet.",
   },
+  styleGuide: { open: "Stilguide" },
 };

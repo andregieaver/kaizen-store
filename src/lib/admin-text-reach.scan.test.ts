@@ -239,9 +239,11 @@ const MEDIAN_BYTES_MAX = 900_000;
  * (D953) the Norwegian keywords whose every word a page's English keywords already hold went too (they never change a score), which made
  * room for Expenses' pages: 1 540 471 bytes. On 11 December (D954) a Norwegian keyword whose every word the page's other keywords already
  * hold went as well (100 of them, the same score), which made room for Money in: 1 539 179 bytes. Then Income's header, still naming Work,
- * was written shorter, which made room for the AI manager's Expenses tools: 1 539 164 bytes.
+ * was written shorter, which made room for the AI manager's Expenses tools: 1 539 164 bytes. On 14 December (D976) the page finder of the
+ * AI manager and of Kaizen's support desk loads the pages' Norwegian words when it is asked (import()), so a store's home no longer reaches
+ * them: 1 475 998 bytes in 22 areas, which made room for the style guide's two pages.
  */
-const LARGEST_MAX = { areas: 23, bytes: 1_539_164 };
+const LARGEST_MAX = { areas: 22, bytes: 1_475_998 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

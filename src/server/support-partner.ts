@@ -264,7 +264,7 @@ async function runTool(
         if (staff.store || !facts.requesterId) return { error: "That tool is not yours to use here." };
         if (name === "my_stores") return { stores: await myStores(facts.requesterId) };
         if (name === "store_status") return (await storeStatus(facts.requesterId, String(args.store ?? ""))) ?? { error: "Not one of the requester's stores." };
-        return { pages: adminPages(String(args.query ?? ""), null) };
+        return { pages: await adminPages(String(args.query ?? ""), null) };
       }
       default: {
         // Only the AI manager's read-only tools this agent's role may use: never a gated or writing tool (`PARTNER_OWNER_TOOLS`).

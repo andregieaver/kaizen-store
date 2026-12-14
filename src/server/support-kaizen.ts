@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import { findPages, pageHref, pageName } from "@/lib/admin-map";
-import { PAGES_WORDS } from "@/lib/admin-words/pages";
 import { effectiveFeatures } from "@/lib/store-features";
 import { KAIZEN_SUPPORT_TOOLS } from "@/lib/support-tools";
 import { CONVERSATION_MESSAGES_MAX, MESSAGE_MAX, REOPEN_HOURS } from "@/lib/support-rules";
@@ -245,8 +244,12 @@ export async function storeStatus(accountId: string, slug: string) {
   };
 }
 
-/** The admin's pages for what the person wants (the AI manager's map), with addresses in the store they asked about. */
-export function adminPages(question: string, storeSlug: string | null) {
+/**
+ * The admin's pages for what the person wants (the AI manager's map), with addresses in the store they asked about. The pages' Norwegian
+ * words come when asked (`import()`), so the admin entries that reach this desk do not carry them (`admin-text-reach.scan.test.ts`).
+ */
+export async function adminPages(question: string, storeSlug: string | null) {
+  const { PAGES_WORDS } = await import("@/lib/admin-words/pages");
   const store = findPages("store", question, PAGES_WORDS.nb).map((page) => ({ page, href: storeSlug ? pageHref(page, {}, storeSlug) : null }));
   return store.map(({ page, href }) => ({ title: pageName(page), what: page.what, ...(page.tasks ? { canDo: page.tasks } : {}), href }));
 }
@@ -275,7 +278,7 @@ export function kaizenToolsFor(account: Account, aboutStore: string | null, chan
         case "find_admin_page": {
           const stores = await myStores(account.id);
           const slug = aboutStore ?? (stores.length === 1 ? stores[0].store : null);
-          const pages = adminPages(String(data.query), slug);
+          const pages = await adminPages(String(data.query), slug);
           const chips: SupportChip[] = pages.flatMap((page) => (page.href ? [{ kind: "page" as const, label: page.title, href: page.href }] : []));
           return {
             result: json({ pages, note: slug ? "Links to these pages are shown under your answer." : "Ask which store it is about to link the pages." }),

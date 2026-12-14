@@ -651,6 +651,10 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     title: "Del dette utseendet som et tema",
     keywords: ["send inn tema", "selg tema", "temadesigner", "publiser utseendet mitt", "temaoppdatering"],
   },
+  "store:design.style-guide": {
+    title: "Stilguide",
+    keywords: ["stilguide", "merkevareguide", "designtokener", "tokener", "figma", "css-variabler", "fargepalett", "typografi", "eksporter tema"],
+  },
   "store:close": {
     title: "Steng butikken",
     keywords: ["steng butikken", "slett butikken", "arkiver butikken", "legg ned", "slutte å selge", "åpne igjen"],
@@ -932,6 +936,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "platform:navigation": { title: "Topptekst og bunntekst", keywords: ["topptekst", "bunntekst", "logo", "ikon", "menyer"] },
   "platform:fonts": { title: "Skrifttyper", keywords: ["skrifttyper", "fonter", "skrift", "typografi"] },
   "platform:site_themes": { title: "Design", keywords: ["bytt tema", "nettstedets utseende"] },
+  "platform:site_themes.style_guide": { title: "Stilguide", keywords: ["stilguide", "designtokener", "nettstedets farger", "css-variabler"] },
   "platform:site_themes.theme": {
     title: "Tilpass tema",
     keywords: ["tilpass tema", "forhåndsvis tema", "prøv et tema", "hva endres", "nettstedets tema"],

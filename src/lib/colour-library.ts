@@ -71,3 +71,8 @@ export function savedFromBackground(
 /** CSS for colours spreading from a point (a radial blur's swatch and its focal-point box, D531); the centre unless given. */
 export const radialGradient = (colors: readonly string[], focus: GradientFocus = { x: 50, y: 50 }): string =>
   `radial-gradient(circle farthest-corner at ${focus.x}% ${focus.y}%, ${colors.join(", ")})`;
+
+/** A gradient's swatch: its colours at its angle, or spreading from its focal point for a radial blur (D531). */
+export const gradientSwatch = (g: { colors: readonly string[]; angle?: number; style?: string; focus?: GradientFocus }) => ({
+  backgroundImage: g.style === "radial" ? radialGradient(g.colors, g.focus) : linearGradient(g.colors, g.angle ?? 90),
+});

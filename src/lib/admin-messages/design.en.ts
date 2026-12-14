@@ -538,6 +538,7 @@ export const designEn = {
     update: "Send an update",
     updateHint: "From a store whose website you may change: open its Design settings and choose Share this look.",
   },
+  styleGuide: { open: "Style guide" },
 };
 
 export type DesignMessages = Widen<typeof designEn>;

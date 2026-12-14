@@ -292,6 +292,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   Publish, a theme's Content tab, a demo store's page at `demoStoreHref()`), and Kaizena Flow's own site's installed themes are
   Website → Design (`SITE_DESIGN`); the old addresses no longer redirect (removed in bloat review step 0.37). Build these links with that module, never
   by hand; no store template is made from the admin any more.
+- **A theme's style guide (D976, `src/lib/style-guide.ts`, `StyleGuideCanvas`)**: Design's *Style guide* (a store's at
+  `/settings/design/style-guide`, Kaizena Flow's at `/admin/platform/site-design/style-guide`) draws the live theme in its own look
+  and downloads its tokens in the Design Tokens Community Group's format (`designTokens()`), the CSS variables one step away
+  (`tokensCss()`). Tokens hold only what the theme says: a value the format cannot hold is left out, never guessed. Specimens are the
+  page's own drawing (`PageArticle`), inert and hidden from screen readers; the values beside them are what the browser draws.
 
 ## Store templates (D175, D177, `docs/store-templates.md`, `src/lib/store-starters.ts`, `src/server/store-starters.ts`,…
 

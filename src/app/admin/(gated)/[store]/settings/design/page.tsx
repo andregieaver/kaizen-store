@@ -103,6 +103,7 @@ export default async function StoreDesignPage({ params, searchParams }: PageProp
             <span className="sm:hidden">{p.lead}</span>
           </>
         }
+        actions={<ButtonLink href={`/admin/${store.slug}/settings/design/style-guide`}>{all.styleGuide.open}</ButtonLink>}
       />
       {designFailed && (
         <p role="alert" className="max-w-3xl rounded-panel border border-line bg-card p-4 text-sm">

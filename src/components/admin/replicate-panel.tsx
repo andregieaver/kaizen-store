@@ -16,6 +16,7 @@ import {
 } from "@/lib/replicate";
 import { reportMarkdown, type ReplicaReport } from "@/lib/replicate-report";
 import { countWords, fillWords } from "@/lib/admin-fill";
+import { downloadText } from "@/lib/download-text";
 import type { WebsiteMessages } from "@/lib/admin-messages/website.en";
 import { useAdminText } from "./admin-text";
 
@@ -476,12 +477,7 @@ function ReportCard({ report }: { report: ReplicaReport }) {
     } catch {
       /* keep the default */
     }
-    const url = URL.createObjectURL(new Blob([markdown()], { type: "text/markdown;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `replicator-report-${host}.md`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadText(markdown(), `replicator-report-${host}.md`, "text/markdown;charset=utf-8");
   };
   const tone = { high: "text-danger-text", medium: "text-warning-text", low: "text-muted" } as const;
   return (

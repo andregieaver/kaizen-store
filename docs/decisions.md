@@ -979,7 +979,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D974 | **Locked content: a lock line, a gate row and an email key on pages and articles** | 2026-12-13 | [text](decisions/D974.md) |
 | D975 | **Comments on the canvas, and a review link a client comments through** | 2026-12-13 | [text](decisions/D975.md) |
 | D976 | **A style guide drawn from the theme, and its tokens to download** | 2026-12-13 | [text](decisions/D976.md) |
-| D977 | **--help** | 2026-12-14 | [text](decisions/D977.md) |
+| D977 | **Builder precision: rulers, distances, aligning many, nudging and a page's weight** | 2026-12-14 | [text](decisions/D977.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

@@ -306,10 +306,10 @@ export type StoreTheme = { base: ThemeTemplate; savedId: string | null; settings
 // ---------------------------------------------------------------------------
 
 export const BUTTON_RADIUS: Record<ButtonCorners, string> = { square: "0", rounded: "0.375rem", pill: "9999px" };
-const CARD_RADIUS: Record<CardCorners, string> = { none: "0", small: "0.25rem", medium: "0.5rem", large: "1rem" };
+export const CARD_RADIUS: Record<CardCorners, string> = { none: "0", small: "0.25rem", medium: "0.5rem", large: "1rem" };
 export const FIELD_RADIUS: Record<FieldCorners, string> = { none: "0", small: "0.375rem", large: "0.75rem" };
-const WIDTH: Record<ContentWidth, string> = { narrow: "56rem", normal: "64rem", wide: "80rem" };
-const ASPECT: Record<CardImage, string> = { square: "1 / 1", portrait: "3 / 4", landscape: "4 / 3" };
+export const WIDTH: Record<ContentWidth, string> = { narrow: "56rem", normal: "64rem", wide: "80rem" };
+export const ASPECT: Record<CardImage, string> = { square: "1 / 1", portrait: "3 / 4", landscape: "4 / 3" };
 
 const paletteVars = (p: Palette, scheme: "light" | "dark") =>
   [

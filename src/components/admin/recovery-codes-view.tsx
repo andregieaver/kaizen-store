@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
 import { formatCodes } from "@/lib/recovery-codes";
+import { downloadText } from "@/lib/download-text";
 import { CARD_CLASS } from "@/components/admin/ui/card";
 
 import { useSignInText } from "./sign-in-text";
@@ -42,12 +43,7 @@ export function RecoveryCodesView({
     }
   };
   const download = () => {
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "kaizen-recovery-codes.txt";
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadText(text, "kaizen-recovery-codes.txt", "text/plain");
     setNote(w.downloaded);
   };
 

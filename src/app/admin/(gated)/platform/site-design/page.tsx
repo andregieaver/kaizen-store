@@ -9,6 +9,7 @@ import { THEME_UPDATE_KEEP_DAYS, listOfferedDesigns, platformThemeUpdates } from
 import { listPlatformInstalls } from "@/server/platform-theme-installs";
 import { adminDate, PLATFORM_TIME_ZONE } from "@/lib/admin-date";
 import { fillWords } from "@/lib/admin-fill";
+import { DESIGN_WORDS } from "@/lib/admin-words/design";
 import { platformSiteWords } from "@/server/platform-site-words";
 
 import {
@@ -36,7 +37,7 @@ export default async function PlatformThemesPage() {
   const installed = new Set(installs.map((install) => install.presetId).filter(Boolean));
   return (
     <>
-      <PageHeader title={d.title} description={d.description} />
+      <PageHeader title={d.title} description={d.description} actions={<ButtonLink href="/admin/platform/site-design/style-guide">{DESIGN_WORDS[lang].styleGuide.open}</ButtonLink>} />
       <Card title={d.installed}>
         <List label={d.installedList}>
           {installs.map((install) => (
