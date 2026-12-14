@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 
+import { EarlyPresses } from "@/components/early-presses";
 import { browserText as t } from "@/lib/browser-text";
 import {
   GIFT_MESSAGE_LINES,
@@ -99,6 +100,7 @@ export function GiftBox({ store, market, lang, initial }: { store: string; marke
 
   return (
     <div role="group" aria-labelledby={`${id}-title`} className="flex flex-col gap-3 rounded-lg border border-border p-4" data-gift-box>
+      <EarlyPresses />
       <div className="flex items-start gap-3">
         <input
           id={`${id}-tick`}

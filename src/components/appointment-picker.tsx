@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState, useTransition, type ReactNode } fr
 
 import { addToCart, type AddToCartState } from "@/app/s/[store]/[market]/(shop)/cart/actions";
 import { appointmentWeekAction } from "@/app/s/[store]/[market]/(shop)/p/actions";
+import { EarlyPresses } from "@/components/early-presses";
 import { addDays, type SlotWeek } from "@/lib/booking-slots";
 import type { ChangeOutcome } from "@/server/booking-changes";
 
@@ -130,6 +131,7 @@ export function AppointmentPicker({
 
   return (
     <div className="flex flex-col gap-4" data-appointment-picker data-kz-private="">
+      <EarlyPresses />
       {variants.length > 1 && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 font-medium">{labels.option}</legend>

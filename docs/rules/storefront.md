@@ -753,6 +753,27 @@ the path, component or table you change, or list the rules with a search for lin
   A crawler that runs no scripts finds stock and add-to-cart at the end of the document in hidden containers, as Googlebot does; only link-preview fetchers get a blocking render (`htmlLimitedBots` in `next.config.ts`, `e2e/crawlers.spec.ts`).
 - `prerenderedShops()` (`src/server/shop.ts`) also returns the markets of Kaizena Flow's own store while its site is served from it (`Store.onSite`, D484), so kaizenaflow.com's pages are built with each deploy (bloat review step 0.3). It reads the store through `getOpenStore()`, never through `house-switch.ts`.
 
+## A box pressed before the page's scripts arrive is kept for them (D991, `EarlyPresses`, `src/lib/early-press.ts`)
+
+- A checkbox or radio pressed before React has its part of the page changes on screen, but React 19 drops the press and, taking the
+  part over, keeps the box as it finds it: a box React follows (the cart's gift box, a picker, a form's tick) then shows a choice its
+  component does not hold, and pressing it again does nothing. A part that draws such a box draws `<EarlyPresses />` beside it
+  (`early-presses.scan.test.ts` fails without it, or without the reason its boxes are drawn after the scripts). It answers in two parts.
+  Its first script (under 600 bytes) is asked for on the server alone and written once per document by Next's writer
+  (`ServerInsertedHTMLContext`; a page prerendered at build is drawn twice with one writer, so it is asked for once per writer),
+  outside React's tree: it is in neither the payload, the browser's scripts nor the ~12.8 kB shell React counts before it moves
+  boundaries out of line. It keeps such a press from React and remembers the box. The replay (`early-press-replay.ts`), loaded only
+  once a press is kept and shared by every part on the page, presses the box again once React hears it, for 60 s at most
+  (`e2e/early-press.spec.ts`, Chromium and WebKit). It presses from the first script's record of the press, not from the page (React
+  may have drawn the part again), and sends nothing to a box React does not have yet: React would take the part over at once, and one
+  whose code is still coming is drawn anew, without the press.
+- It is drawn by the parts, not the store's layout: a document with no such box (the front page, the order page) carries no first
+  script, as the front page's has no room for it (`e2e/performance.spec.ts`). What wakes the replay (634 bytes) is in every store
+  page's first scripts, with the site's form. The admin draws it once in its layout. Kaizena Flow's own site has it where its
+  extension picker is.
+- A form sent without scripts is untouched: the box still changes and is posted. A box in given HTML (`dangerouslySetInnerHTML`) and
+  one made by other code after the page was read are left alone. Never answer a lost early press inside one component.
+
 ## The cart (`src/server/cart.ts`) is per store and market, identified by an httpOnly cookie
 
 - The cart (`src/server/cart.ts`) is per store and market, identified by an httpOnly

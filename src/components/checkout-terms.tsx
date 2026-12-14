@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 
+import { EarlyPresses } from "@/components/early-presses";
 import { sentenceParts, type TermsDisplay, type TermsPage } from "@/lib/checkout-terms";
 
 import { setTicked, termsKey, useTicked } from "./terms-choice";
@@ -44,6 +45,7 @@ export function CheckoutTerms({
   if (display.mode === "checkbox") {
     return (
       <div className="flex items-start gap-3 text-sm" data-terms="checkbox">
+        <EarlyPresses />
         <input
           id={`${id}-tick`}
           type="checkbox"

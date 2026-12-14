@@ -62,7 +62,7 @@ with its processor slowed four times, and a computer.
   `e2e/products-page.spec.ts`). What is typed or pressed before a part's own script runs is otherwise lost: the site's forms
   (`e2e/components.spec.ts`), a booking's changes (`e2e/bookings.spec.ts`), the cart's checkout button with its company and VAT
   fields (`e2e/vat-reverse-charge.spec.ts`), the discount codes, the gift box, the delivery choice and signing in stay in the first
-  scripts. A product page's pickers (a stay's or rental's dates, an appointment's time, a gift card, a request for a quote) are
+  scripts. A box or radio pressed before even those arrive is kept by `EarlyPresses` (`docs/rules/storefront.md`). A product page's pickers (a stay's or rental's dates, an appointment's time, a gift card, a request for a quote) are
   `lazy/product-pickers.tsx` stand-ins: the server draws them and asks for their scripts with the page's, and five runs each of the bookings,
   gift card, quote and filter specs lost no press (bloat review step 0.16). `next/dynamic` (not
   `React.lazy`) is what lets the server ask for a drawn part's script with the page's: with `React.lazy` alone, galleries, tabs
