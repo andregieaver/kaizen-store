@@ -6,7 +6,8 @@ import type { BuilderMessages } from "./admin-messages/builder.en";
  * component's fields, a saved part's and a saved layout's dialogs). They are the areas `builderPanel` and `blocksPanel`, handed when the panel
  * first opens (`LaterWords`, `later-words.tsx`), not with the page; `builder` and `blocks` are the rest, which the canvas, the sidebars and
  * the Theme tab read as the page is drawn. A group the canvas reads stays out of these lists: a part outside the panel that reads one of
- * these groups through `builder` or `blocks` does not compile.
+ * these groups through `builder` or `blocks` does not compile. The sidebar's Layers and Theme tabs, fetched when first opened (D978), are
+ * drawn inside `LaterWords` too, so the groups only they read are here.
  */
 export const BUILDER_PANEL_GROUPS = [
   "productPart",
@@ -24,6 +25,9 @@ export const BUILDER_PANEL_GROUPS = [
   "lock",
   // The checker's findings (wave 1, 1e): the Checks tab and the dialog before publishing with issues, drawn when these words come.
   "issues",
+  // The sidebar's Layers (D978) and the Theme tab's elements, drawn only once their tab is opened.
+  "layers",
+  "elements",
 ] as const satisfies readonly (keyof BuilderMessages)[];
 
 export const BLOCKS_PANEL_GROUPS = [

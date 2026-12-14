@@ -95,6 +95,8 @@ const ZOD_ALLOWED: Record<string, string> = {
   "components/admin/affiliate-settings-form.tsx": "readAffiliateForm: runs affiliateSettingsInput on the referral settings form",
   "components/admin/animation-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/builder-precision.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
+  "components/admin/builder-layers.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
+  "components/admin/builder-theme-panel.tsx": "themeElementsSchema and sectionStylesSchema: checks the Theme tab's elements before the save (D182)",
   "components/admin/app-preview-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/automation/rule-editor.tsx": "orderRuleInput: checks an order rule before the save",
   "components/admin/backdrop-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
@@ -352,6 +354,17 @@ describe("the admin's browser scripts (bloat review step 1.4)", () => {
         .map((statement) => `src/${file}: ${statement}`),
     );
     expect(found, "Import them through import() (./lazy/builder-precision, the dialog's lazy() in shortcut-sheet.tsx): a direct import puts them back in the first scripts.").toEqual([]);
+  });
+
+  it("the builder's Theme and Layers tabs are fetched when first opened, through lazy/builder-panels.tsx (D978)", () => {
+    const LATER = /from "\.\/(builder-layers|builder-theme-panel)"/;
+    const found = DIALOG_IMPORTERS.flatMap((file) =>
+      [...read(join(SRC, file)).matchAll(/^import\s[^;]*;/gm)]
+        .map((match) => match[0])
+        .filter((statement) => !statement.startsWith("import type") && LATER.test(statement))
+        .map((statement) => `src/${file}: ${statement}`),
+    );
+    expect(found, "Import them through ./lazy/builder-panels: a direct import puts them back in the first scripts.").toEqual([]);
   });
 
   it("would notice: a dialog imported directly, and not a type import", () => {

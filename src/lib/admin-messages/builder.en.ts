@@ -257,6 +257,7 @@ export const builderEn = {
   sidebar: {
     buildingBlocks: "Building blocks",
     theme: "Theme",
+    layers: "Layers",
     tabs: { components: "Components", rows: "Rows", saved: "Saved", templates: "Templates", checks: "Checks" },
     componentsHint: "Drag a component into a column. With the keyboard, Enter adds it to the column you last worked in.",
     theProduct: "The product",
@@ -1862,6 +1863,20 @@ export const builderEn = {
     show: "Show",
     unmeasured: { one: "{n} file could not be measured", many: "{n} files could not be measured" },
     measuring: "Measuring…",
+  },
+  /** Layers (D978): the page as a tree in the sidebar, to find, move, name and hide its parts. */
+  layers: {
+    intro: "Every part of the page. Choose one to find it, drag it to move it, double-click its name to rename it.",
+    tree: "The page's parts",
+    column: "Column {n}",
+    hide: "Hide {what} from visitors",
+    show: "Show {what} to visitors",
+    hidden: "Hidden from visitors",
+    some: "Shown to some visitors or at some screen sizes: see its Visibility",
+    rename: "Name for {what}",
+    moved: "Moved {what}.",
+    empty: "No parts yet. Add a row from Building blocks.",
+    keys: "Arrow keys go through the parts, Enter opens one's settings, F2 renames it, Ctrl or ⌘ + ↑ or ↓ moves it one place.",
   },
   /** A saved page layout opened from Saved in the builder (D127). */
   savedLayout: {

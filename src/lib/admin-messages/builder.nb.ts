@@ -286,6 +286,7 @@ export const builderNb: BuilderMessages = {
   sidebar: {
     buildingBlocks: "Byggeklosser",
     theme: "Tema",
+    layers: "Lag",
     tabs: { components: "Komponenter", rows: "Rader", saved: "Lagret", templates: "Maler", checks: "Kontroller" },
     componentsHint: "Dra en komponent inn i en kolonne. Med tastaturet legger Enter den til i kolonnen du sist arbeidet i.",
     theProduct: "Produktet",
@@ -1856,6 +1857,20 @@ export const builderNb: BuilderMessages = {
     show: "Vis",
     unmeasured: { one: "{n} fil kunne ikke måles", many: "{n} filer kunne ikke måles" },
     measuring: "Måler …",
+  },
+  /** Lag (D978): siden som et tre i sidepanelet. */
+  layers: {
+    intro: "Alle delene av siden. Velg en for å finne den, dra den for å flytte den, dobbeltklikk navnet for å gi den nytt navn.",
+    tree: "Sidens deler",
+    column: "Kolonne {n}",
+    hide: "Skjul {what} for besøkende",
+    show: "Vis {what} for besøkende",
+    hidden: "Skjult for besøkende",
+    some: "Vises for noen besøkende eller på noen skjermstørrelser: se Synlighet",
+    rename: "Navn på {what}",
+    moved: "Flyttet {what}.",
+    empty: "Ingen deler ennå. Legg til en rad fra Byggeklosser.",
+    keys: "Piltastene går gjennom delene, Enter åpner innstillingene, F2 gir nytt navn, Ctrl eller ⌘ + ↑ eller ↓ flytter én plass.",
   },
   savedLayout: {
     title: "Lagret sideoppsett",

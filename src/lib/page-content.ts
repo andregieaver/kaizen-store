@@ -188,6 +188,8 @@ export type PartBase = {
   shadowOpacity?: number;
   htmlId?: string;
   className?: string;
+  /** Its name in the builder's Layers (D978): never shown to visitors; without one the builder names it (Row 2, Heading). */
+  layerName?: string;
   /** Entrance, hover and scroll effects (D128, `src/lib/motion.ts`). */
   motion?: PartMotion;
   /**
@@ -3008,6 +3010,9 @@ export function classNameProblem(value: string): string | null {
   return null;
 }
 
+/** The longest name a part can be given in the builder's Layers (D978). */
+export const LAYER_NAME_MAX = 60;
+
 /** Empty text is the same as none. */
 const optionalText = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), schema.optional());
@@ -3037,6 +3042,7 @@ const partBase = {
   local: z.literal(true).optional(),
   ownContent: z.literal(true).optional(),
   fluid,
+  layerName: optionalText(z.string().trim().max(LAYER_NAME_MAX, `A layer's name has at most ${LAYER_NAME_MAX} characters.`)),
   htmlId: optionalText(
     z
       .string()

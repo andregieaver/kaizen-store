@@ -1,15 +1,13 @@
 "use client";
 
-import { ButtonHoverField, HoverTimingFields } from "./hover-fields";
+import { ButtonHoverField } from "./hover-fields";
 import { OPTIONS_FROM } from "@/lib/variant-options";
 import { QUANTITY_PICKERS, isQuantityPicker } from "@/lib/quantity-stepper";
-import { HOVER_DURATION_DEFAULT } from "@/lib/hover-timing";
 import { DEFAULT_BREAKPOINTS, PAGE_CONTAINER, type Breakpoints, type Size } from "@/lib/breakpoints";
 import { breakpointClassCss, canvasHiddenCss, partCss } from "@/lib/part-css";
 import { themeAttributes, themeCss, themeTabValue, withThemeTab, type StoreTheme, type ThemeSettings, type ThemeTabValue } from "@/lib/theme";
 import { ROW_GAP, meetsAbove } from "@/lib/row-join";
-import { THEME_ELEMENT_KEYS, elementAsPart, elementFromPart, sectionStylesSchema, themeElementsSchema, themedRows, type ThemeElementKey } from "@/lib/theme-elements";
-import { SECTION_STYLE_NAME, SECTION_STYLES_MAX, isCoreSectionStyle, sectionStyleChoices } from "@/lib/section-styles";
+import { themedRows } from "@/lib/theme-elements";
 import { columnSlotAt, slotAnchor, type Box, type ColumnSlot, type SlotLine } from "@/lib/column-slot";
 import { inlineKindOf } from "@/lib/inline-edit";
 import { clearAt, setAt, sizeSource, spacingAt, stackAt, valueAt, viewAt } from "@/lib/responsive";
@@ -39,7 +37,6 @@ import type { AdminAreaMessages } from "@/lib/admin-text";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { MenuGlide } from "@/components/menu-glide";
 import { MenuHoverFields } from "./menu-hover-fields";
-import { PixelRange } from "./pixel-range";
 import { DualSplitter, dualBareTemplate, dualRailTemplate, FoldButton, Rail, RailHeader, RailResizer, RailTabsHeader, railTemplate, useDualSplit, useFolded, useRailWidth, type RailSide } from "./builder-rails";
 import { SharingBadge, SharingChoice, SharingSelect } from "./templates-sharing";
 import { TemplatesTab } from "./templates-tab";
@@ -57,7 +54,7 @@ import { rowRoll } from "@/lib/motion-attrs";
 import { isGridRow } from "@/lib/part-styles";
 import { menuHoverStyle } from "@/lib/menu-hover";
 import { findPart as findPagePart } from "@/lib/experiment-parts";
-import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, CONTENT_MAX_MAX, CONTENT_MAX_MIN, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowBackground, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
+import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowBackground, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
 import { DRAWER_PARTS, isDrawerPart, menuLook, ownDrawer, type DrawerPart } from "@/lib/menu-drawer";
 import { applyPageLayout, isBlankPage, type ApplyMode } from "@/lib/page-layout-apply";
 import { hasMotion, type EnterMotion } from "@/lib/motion";
@@ -99,7 +96,7 @@ import {
 import { ScopedCss } from "@/components/custom-css";
 import { MeasureToggle } from "./builder-measure-toggle";
 import { PrecisionLayer } from "./lazy/builder-precision";
-import { HiddenBadge, HiddenPartsToggle, ResponsiveBar, ResponsiveToggle, SizeEditContext, SizeMark, SizeSwitch, VisibilityFields, inheritedClass, useSizeEdit, isResponsiveShortcut, typingIn, useResponsiveMode, type CanvasView, type SizeEdit } from "./responsive-edit";
+import { HiddenBadge, HiddenPartsToggle, ResponsiveBar, ResponsiveToggle, SizeEditContext, SizeMark, VisibilityFields, inheritedClass, useSizeEdit, isResponsiveShortcut, typingIn, useResponsiveMode, type CanvasView, type SizeEdit } from "./responsive-edit";
 import type { PartSharing, TemplateActions, TemplateItem, TemplateSource } from "@/lib/templates";
 import { templatePreviewPath } from "@/lib/template-paths";
 import { partFromRows, partRows } from "@/lib/saved-part-canvas";
@@ -124,12 +121,13 @@ import { InlineMarkupEditor, InlineRichEditor, RichTextEditor, warmEditors } fro
 import { DisplayBadge, DisplayFields, DisplayLegend, ScheduleFields, showPatch, type DisplaySetup } from "./display-fields";
 import { displayLocked, factsOffered, type Show } from "@/lib/visibility";
 import { AnimationFields, InteractionFields, ModalFields, ModalPicker, MotionFields } from "./lazy/builder-fields";
-import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowWidthChoices, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields, GridChoice, GridTrackFields, GridPlaceFields, PictureSizes, AdventFields, ExtensionsFields, warmBuilderFields } from "./lazy/builder-fields";
-import { ThemeRowWidths, ThemeSections, useStyleName, linkKindOf } from "./page-builder-fields-base";
+import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields, GridChoice, GridTrackFields, GridPlaceFields, PictureSizes, AdventFields, ExtensionsFields, warmBuilderFields } from "./lazy/builder-fields";
+import { ThemeRowWidths, ThemeSections, linkKindOf } from "./page-builder-fields-base";
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
 import { BookmarkPlus, ClipboardPaste, Copy, Paintbrush, Trash2 } from "lucide-react";
 import { BlockIcon, Icon, LayoutPreview, WindowPreview } from "./page-builder-icons";
+import { LayersPanel, ThemePanel } from "./lazy/builder-panels";
 
 /**
  * The page builder (D43, D44): a left sidebar with tabs (components, rows,
@@ -1419,6 +1417,7 @@ export function PageBuilder({
             weightSlot={setWeightSlot}
             themePanel={
               themeTab && themeValue && themeSaved ? (
+                <LaterWords load={panelWords} open has="builderPanel">
                 <ThemePanel
                   value={themeValue}
                   saved={themeSaved}
@@ -1427,7 +1426,13 @@ export function PageBuilder({
                   onSave={saveTheme}
                   install={fonts.install}
                 />
+                </LaterWords>
               ) : null
+            }
+            layersPanel={
+              <LaterWords load={panelWords} open has="builderPanel">
+                <LayersPanel rows={rows} onRows={onRows} canvas={canvasRef} open={actions.open} globalName={actions.globalName} readOnly={translate !== null} newId={newId} />
+              </LaterWords>
             }
             templates={templates && { actions: templates, controller, use: templateUse, source, onSource: setSource, onBrowse: () => setBrowsing({ kind: "all" }), onPreview: openPreview, own: templates.previewStore === null }}
             onShared={(id, sharing) => setParts(parts.map((p) => (p.id === id ? { ...p, sharing } : p)))}
@@ -1508,7 +1513,8 @@ export function PageBuilder({
           )}
           {!translate && (
             <div className="flex flex-wrap items-start gap-3 max-sm:hidden">
-              <div className="min-w-0 flex-1">
+              {/* Room for the motion switch and its words: on a narrow canvas the switches wrap under it rather than being drawn over it. */}
+              <div className="min-w-0 flex-1" style={{ minWidth: 220 }}>
                 <MotionPreviewToggle
                   on={motionOn}
                   onChange={(on) => {
@@ -1867,11 +1873,14 @@ function Sidebar({
   checks,
   weightSlot,
   themePanel,
+  layersPanel,
   onShared,
   rowsFull,
   blocksFull,
 }: {
   id: string;
+  /** The Layers tab (D978): the page as a tree, drawn once the tab is first opened. */
+  layersPanel: ReactNode;
   /** The Checks tab (wave 1, 1e), or null. */
   checks: { count: number; panel: ReactNode } | null;
   /** Where the precision tools draw the page's weight, there only while Checks is shown (D977). */
@@ -1933,9 +1942,11 @@ function Sidebar({
   const siteWideParts = STORE_PART_KEYS.filter((part) => !("feature" in STORE_PARTS[part]) && offered(part));
   const noteKeys = notes.filter(offered);
   const pieceGroups = PIECE_GROUPS.map((group) => ({ ...group, pieces: piecesOf(group.route).filter(offered) })).filter((group) => group.pieces.length > 0);
-  // The sidebar shows the building blocks or, where the store has a theme to edit here, the theme (D182).
-  const [mode, setMode] = useState<"blocks" | "theme">("blocks");
-  const showing = themePanel ? mode : "blocks";
+  // The sidebar shows the building blocks, the theme where the store has one to edit here (D182), or the layers (D978); a tab's panel
+  // is drawn from when it is first opened, so its script is fetched then.
+  const [mode, setMode] = useState<"blocks" | "theme" | "layers">("blocks");
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(["blocks"]));
+  const showing = themePanel || mode !== "theme" ? mode : "blocks";
   const tabs = [...TABS, ...(templates ? [TEMPLATES_TAB] : []), ...(checks ? [CHECKS_TAB] : [])];
   const select = (index: number) => {
     const next = tabs[(index + tabs.length) % tabs.length].key;
@@ -1950,29 +1961,32 @@ function Sidebar({
       className={`flex min-w-0 flex-col rounded-lg border border-border bg-background ${STANDALONE}`}
     >
       <div className="border-b border-border px-4 py-1.5">
-        {themePanel ? (
-          <RailTabsHeader
-            side="left"
-            label={fw.leftLabel}
-            controls={panelId}
-            onFold={onFold}
-            tabs={[
-              { key: "blocks", label: sw.buildingBlocks, panel: `${id}-blocks` },
-              { key: "theme", label: sw.theme, panel: `${id}-theme` },
-            ]}
-            value={showing}
-            onChange={setMode}
-          />
-        ) : (
-          <RailHeader side="left" label={fw.leftLabel} controls={panelId} onFold={onFold} />
-        )}
+        <RailTabsHeader
+          side="left"
+          label={fw.leftLabel}
+          controls={panelId}
+          onFold={onFold}
+          tabs={[
+            { key: "blocks", label: sw.buildingBlocks, panel: `${id}-blocks` },
+            ...(themePanel ? [{ key: "theme" as const, label: sw.theme, panel: `${id}-theme` }] : []),
+            { key: "layers", label: sw.layers, panel: `${id}-layers` },
+          ]}
+          value={showing}
+          onChange={(next) => {
+            setMode(next);
+            setOpened((now) => new Set(now).add(next));
+          }}
+        />
       </div>
       {themePanel && (
         <div id={`${id}-theme`} role="tabpanel" hidden={showing !== "theme"} className="flex flex-col gap-4 p-4">
-          {themePanel}
+          {opened.has("theme") && themePanel}
         </div>
       )}
-      <div id={`${id}-blocks`} role={themePanel ? "tabpanel" : undefined} hidden={showing !== "blocks"} className="flex flex-col">
+      <div id={`${id}-layers`} role="tabpanel" hidden={showing !== "layers"} className="flex flex-col p-4">
+        {opened.has("layers") && layersPanel}
+      </div>
+      <div id={`${id}-blocks`} role="tabpanel" hidden={showing !== "blocks"} className="flex flex-col">
       <div role="tablist" aria-label={sw.buildingBlocks} className={`grid border-b border-border ${tabs.length >= 5 ? "grid-cols-5" : tabs.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
         {tabs.map((t, index) => (
           <button
@@ -2946,7 +2960,7 @@ function RowItem({
       {row.gate && <LockLine gate={row.gate} />}
       {!actions.translating && (
       <Tools
-        label={name}
+        label={row.layerName ?? name}
         tag={row.modal ? tw.modal : row.gate ? w.editor.lockStop : locked ? w.editor.lockLocked : undefined}
         motion={hasMotion(row)}
         mark={markOf(row, actions, w)}
@@ -3233,7 +3247,7 @@ function ColumnItem({
         column.link && (
           <Tools
             side="right"
-            label={withoutRow(name, w)}
+            label={column.layerName ?? withoutRow(name, w)}
             onEdit={() => actions.open({ kind: "edit-row", rowId, columnId: column.id })}
             editLabel={tw.translate}
           />
@@ -3241,7 +3255,7 @@ function ColumnItem({
       ) : (
       <Tools
         side="right"
-        label={withoutRow(name, w)}
+        label={column.layerName ?? withoutRow(name, w)}
         motion={hasMotion(column)}
         mark={markOf(column, actions, w)}
         handle={
@@ -3423,7 +3437,7 @@ function BlockItem({
         <Tools label={w.blockNames[block.type]} onEdit={edit} editLabel={tw.translate} />
       ) : (
       <Tools
-        label={w.blockNames[block.type]}
+        label={block.layerName ?? w.blockNames[block.type]}
         motion={hasMotion(block)}
         mark={markOf(block, actions, w)}
         handle={
@@ -6790,388 +6804,3 @@ function ProductStandIn({ block }: { block: ProductBlock }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// The Theme tab (D182)
-// ---------------------------------------------------------------------------
-
-/** The content widths a theme chooses between, in pixels (`theme.ts`' Narrow, Normal and Wide in rem). */
-const PRESET_WIDTHS = { narrow: 896, normal: 1024, wide: 1280 } as const;
-
-const withElement = (value: ThemeTabValue, key: ThemeElementKey, element: ThemeTabValue["elements"][ThemeElementKey], scope = SITE_SCOPE): ThemeTabValue => {
-  const elements = { ...(scope === SITE_SCOPE ? value.elements : (value.sections?.[scope] ?? {})) };
-  if (element) elements[key] = element;
-  else delete elements[key];
-  if (scope === SITE_SCOPE) return { ...value, elements };
-  // A section style's elements (D242): one that says nothing is left out.
-  const sections = { ...(value.sections ?? {}) };
-  if (Object.keys(elements).length > 0) sections[scope] = elements;
-  else delete sections[scope];
-  return { ...value, sections };
-};
-
-/** The Theme tab's elements are the whole site's unless a section style is chosen (D242). */
-const SITE_SCOPE = "";
-
-/**
- * The theme's settings for a store's rows, headings, paragraphs, lists and buttons, and its content width and body
- * background, in the page builder's sidebar beside the building blocks. What is set here is the store's look for all of
- * its pages (a part's own setting wins where it sets one); it is drawn on the canvas at once and kept with Save.
- */
-function ThemePanel({
-  value,
-  saved,
-  settings,
-  onChange,
-  onSave,
-  install,
-}: {
-  value: ThemeTabValue;
-  saved: ThemeTabValue;
-  settings: ThemeSettings;
-  onChange: (value: ThemeTabValue) => void;
-  /** Saves it; the problems that stopped it, or null once saved. */
-  onSave: () => Promise<string[] | null>;
-  install: InstallFont;
-}) {
-  const { size } = useSizeEdit();
-  const [busy, setBusy] = useState(false);
-  const [problems, setProblems] = useState<string[]>([]);
-  const [done, setDone] = useState(false);
-  const dirty = JSON.stringify(value) !== JSON.stringify(saved);
-  const preset = PRESET_WIDTHS[settings.layout.width];
-  const showLight = settings.mode !== "dark" || settings.visitorSwitch;
-  const showDark = settings.mode !== "light" || settings.visitorSwitch;
-
-  const [scope, setScope] = useState(SITE_SCOPE);
-  const [newStyle, setNewStyle] = useState("");
-  const w = useAdminText("builder");
-  const tw = w.theme;
-  const styleName = useStyleName();
-  const styles = sectionStyleChoices(value.sections);
-  const scoped = scope === SITE_SCOPE ? value.elements : (value.sections?.[scope] ?? {});
-  const save = async () => {
-    const checked = themeElementsSchema.safeParse(value.elements);
-    const sections = sectionStylesSchema.safeParse(value.sections ?? {});
-    if (!checked.success || !sections.success) {
-      setProblems([...new Set([...(checked.error?.issues ?? []), ...(sections.error?.issues ?? [])].map((issue) => issue.message))]);
-      setDone(false);
-      return;
-    }
-    setBusy(true);
-    setProblems([]);
-    setDone(false);
-    try {
-      const failed = await onSave();
-      if (failed) setProblems(failed);
-      else setDone(true);
-    } catch {
-      setProblems([tw.couldNotSave]);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const change = (next: ThemeTabValue) => {
-    setDone(false);
-    onChange(next);
-  };
-
-  return (
-    <div className="flex flex-col gap-4" data-theme-panel="">
-      <p className="text-xs text-muted">{tw.intro}</p>
-      <div className="flex items-center gap-1 text-sm">
-        <SizeSwitch label={w.sidebar.theme} />
-        <span className="text-muted">{fillWords(tw.editedAt, { size: w.sizes[size] })}</span>
-      </div>
-
-      <fieldset className="flex flex-col gap-4 rounded-md border border-border p-3">
-        <legend className="px-1 text-sm font-medium">{tw.page}</legend>
-        <ContentWidthField value={value.maxWidth} presetWidth={preset} onChange={(maxWidth) => change({ ...value, maxWidth })} />
-        {showLight && (
-          <ColorField
-            label={settings.mode === "light" || !showDark ? tw.body : tw.bodyLight}
-            value={value.background.light}
-            onChange={(light) => change({ ...value, background: { ...value.background, light } })}
-          />
-        )}
-        {showDark && (
-          <ColorField
-            label={showLight ? tw.bodyDark : tw.body}
-            value={value.background.dark}
-            onChange={(dark) => change({ ...value, background: { ...value.background, dark } })}
-          />
-        )}
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-4 rounded-md border border-border p-3" data-theme-hover="">
-        <legend className="px-1 text-sm font-medium">{tw.hover}</legend>
-        <HoverTimingFields
-          value={value.hover}
-          inherited={fillWords(tw.hoverInherited, { ms: HOVER_DURATION_DEFAULT })}
-          onChange={(timing) => change({ ...value, hover: { ...(value.hover?.button && { button: value.hover.button }), ...timing } })}
-        />
-        <ButtonHoverField
-          value={value.hover?.button}
-          emptyLabel={tw.fade}
-          onChange={(button) => change({ ...value, hover: { ...value.hover, button } })}
-        />
-        <p className="text-xs text-muted">{tw.hoverHint}</p>
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-2 rounded-md border border-border p-3" data-theme-scope="">
-        <legend className="px-1 text-sm font-medium">{tw.elementsFor}</legend>
-        <select
-          aria-label={tw.elementsFor}
-          value={scope}
-          onChange={(event) => setScope(event.target.value)}
-          className="min-h-10 rounded-md border border-border bg-background px-2 text-sm"
-        >
-          <option value={SITE_SCOPE}>{tw.wholeSite}</option>
-          {styles.map((name) => (
-            <option key={name} value={name}>
-              {fillWords(tw.sectionStyle, { name: styleName(name) })}
-              {value.sections?.[name] ? ` ${tw.set}` : ""}
-            </option>
-          ))}
-        </select>
-        <p className="text-xs text-muted">
-          {scope === SITE_SCOPE
-            ? tw.siteScope
-            : `${isCoreSectionStyle(scope) ? tw.coreHints[scope] : tw.ownStyle} ${tw.styleScope}`}
-        </p>
-        {scope === SITE_SCOPE && styles.length < SECTION_STYLES_MAX && (
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-xs">
-              {tw.newStyle}
-              <input
-                value={newStyle}
-                onChange={(event) => setNewStyle(event.target.value.toLowerCase())}
-                placeholder={"banner"}
-                className="min-h-9 w-36 rounded-md border border-border bg-background px-2 text-sm"
-              />
-            </label>
-            <button
-              type="button"
-              disabled={!SECTION_STYLE_NAME.test(newStyle) || styles.includes(newStyle)}
-              onClick={() => {
-                setScope(newStyle);
-                setNewStyle("");
-              }}
-              className="min-h-9 rounded-md border border-border px-3 text-sm disabled:opacity-50"
-            >
-              {tw.addStyle}
-            </button>
-          </div>
-        )}
-      </fieldset>
-
-      <div className="flex flex-col gap-2">
-        {THEME_ELEMENT_KEYS.map((key) => (
-          <ThemeElementSection
-            key={`${scope}:${key}`}
-            elementKey={key}
-            element={scoped[key]}
-            onChange={(element) => change(withElement(value, key, element, scope))}
-            install={install}
-          />
-        ))}
-      </div>
-
-      <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col gap-2 border-t border-border bg-background px-4 py-3">
-        {problems.length > 0 && (
-          <ul role="alert" className="list-disc pl-5 text-sm text-red-700 dark:text-red-400">
-            {problems.map((problem) => (
-              <li key={problem}>{problem}</li>
-            ))}
-          </ul>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={save}
-            disabled={busy || !dirty}
-            aria-busy={busy}
-            className="min-h-10 rounded-md bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
-          >
-            {busy ? w.savedPart.saving : tw.save}
-          </button>
-          <button
-            type="button"
-            onClick={() => change(structuredClone(saved))}
-            disabled={busy || !dirty}
-            className="min-h-10 rounded-md border border-border px-4 text-sm disabled:opacity-50"
-          >
-            {tw.undo}
-          </button>
-          <span role="status" className="text-sm text-muted">
-            {dirty ? tw.notSaved : done ? tw.saved : ""}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** The content's largest width in pixels, for every row that sets none of its own; empty is the theme's Narrow, Normal or Wide. */
-function ContentWidthField({ value, presetWidth, onChange }: { value: number | null; presetWidth: number; onChange: (value: number | null) => void }) {
-  const id = useId();
-  const [text, setText] = useState(value === null ? "" : String(value));
-  const invalid = text !== "" && !(Number(text) >= CONTENT_MAX_MIN && Number(text) <= CONTENT_MAX_MAX);
-  const w = useAdminText("builder");
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {w.row.maxWidth} <span className="font-normal text-muted">({fillWords(w.row.pixelsRange, { min: CONTENT_MAX_MIN, max: CONTENT_MAX_MAX })})</span>
-      </label>
-      <input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={CONTENT_MAX_MIN}
-        max={CONTENT_MAX_MAX}
-        placeholder={String(presetWidth)}
-        value={text}
-        aria-invalid={invalid}
-        aria-describedby={`${id}-hint`}
-        onChange={(event) => {
-          const next = event.target.value;
-          setText(next);
-          const number = Math.round(Number(next));
-          if (next === "") onChange(null);
-          else if (number >= CONTENT_MAX_MIN && number <= CONTENT_MAX_MAX) onChange(number);
-        }}
-        className="min-h-10 w-32 rounded-md border border-border bg-background px-2 text-sm"
-      />
-      <PixelRange
-        value={value ?? presetWidth}
-        min={CONTENT_MAX_MIN}
-        max={CONTENT_MAX_MAX}
-        step={8}
-        label={fillWords(w.row.slider, { what: w.row.maxWidth })}
-        onChange={(next) => {
-          setText(String(next));
-          onChange(next);
-        }}
-        className="max-w-64"
-      />
-      <p id={`${id}-hint`} className="text-xs text-muted">
-        {fillWords(w.theme.widthHint, { n: presetWidth })}
-      </p>
-    </div>
-  );
-}
-
-/** One element of the theme (a row, a heading level, paragraphs, lists or buttons) in a folding section; its fields are made when it is opened. */
-function ThemeElementSection({
-  elementKey,
-  element,
-  onChange,
-  install,
-}: {
-  elementKey: ThemeElementKey;
-  element: ThemeTabValue["elements"][ThemeElementKey];
-  onChange: (element: ThemeTabValue["elements"][ThemeElementKey]) => void;
-  install: InstallFont;
-}) {
-  const [open, setOpen] = useState(false);
-  const w = useAdminText("builder");
-  const { name, hint } = w.elements[elementKey];
-  return (
-    <details onToggle={(event) => setOpen(event.currentTarget.open)} className="rounded-md border border-border" data-theme-element={elementKey}>
-      <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-2 px-3 text-sm font-medium">
-        {name}
-        {element && <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-normal text-muted">{w.theme.setMark}</span>}
-      </summary>
-      {open && (
-        <div className="flex flex-col gap-4 border-t border-border p-3">
-          <p className="text-xs text-muted">{hint}</p>
-          <ThemeElementFields elementKey={elementKey} element={element} onChange={onChange} install={install} />
-          {element && (
-            <button type="button" onClick={() => onChange(undefined)} className="min-h-9 self-start rounded-md border border-border px-3 text-sm">
-              {fillWords(w.theme.clear, { name })}
-            </button>
-          )}
-        </div>
-      )}
-    </details>
-  );
-}
-
-/**
- * An element's fields: the same Typography, spacing, border, corners and shadow as the part it stands for has (a heading's, a
- * row's), each at the screen size being edited, and a row's colour. The element is edited as a part of that kind.
- */
-function ThemeElementFields({
-  elementKey,
-  element,
-  onChange,
-  install,
-}: {
-  elementKey: ThemeElementKey;
-  element: ThemeTabValue["elements"][ThemeElementKey];
-  onChange: (element: ThemeTabValue["elements"][ThemeElementKey]) => void;
-  install: InstallFont;
-}) {
-  const { size } = useSizeEdit();
-  const part = elementAsPart(elementKey, element);
-  const asPart = part as unknown as PartBase;
-  const patch = (changes: Partial<PartBase>) => onChange(elementFromPart({ ...part, ...changes }));
-  const sizedPatch = (changes: Partial<PartBase>) => patch(setAt(asPart, size, changes));
-  const row = elementKey === "row";
-  const heading = elementKey.startsWith("h") && elementKey.length === 2;
-  const background = element?.background;
-  const w = useAdminText("builder");
-  return (
-    <>
-      {row && (
-        <div className="flex flex-col gap-4">
-          <RowWidthChoices
-            width={element?.width ?? "content"}
-            contentWidth={element?.contentWidth ?? "content"}
-            // The theme says only what differs from the default: a row that keeps to the content's width needs nothing said.
-            onWidth={(next) => patch({ width: next === "full" ? "full" : undefined, ...(next === "content" && { contentWidth: undefined }) } as Partial<PartBase>)}
-            onContentWidth={(next) => patch({ contentWidth: next === "full" ? "full" : undefined } as Partial<PartBase>)}
-          />
-          <p className="text-xs text-muted">{w.theme.rowWidths}</p>
-        </div>
-      )}
-      <TypographyFields
-        part={part}
-        familyDefault={heading ? w.dialogs.fonts.heading : w.dialogs.fonts.body}
-        install={install}
-        onChange={(changes) => patch(changes as Partial<PartBase>)}
-      />
-      <SpacingFields
-        value={spacingAt(asPart, size)}
-        defaults={row ? { padding: ROW_PADDING } : undefined}
-        sized={{ part: asPart, onPatch: patch }}
-        onChange={(style) => {
-          const own = style.margin || style.padding ? style : undefined;
-          if (size === "xl") patch({ style: own });
-          else sizedPatch({ style });
-        }}
-      />
-      <FrameFields value={viewAt(asPart, size)} sized={{ part: asPart, onPatch: patch }} onChange={sizedPatch} />
-      {row &&
-        (size === "xl" ? (
-          <div className="flex flex-col gap-4 border-t border-border pt-4">
-            <ColorField
-              label={w.background.colour}
-              value={background?.color}
-              placeholder={w.background.kinds.none}
-              onChange={(color) => patch({ background: { type: "color", color, ...(background?.opacity !== undefined && { opacity: background.opacity }) } } as Partial<PartBase>)}
-              onClear={() => patch({ background: undefined } as Partial<PartBase>)}
-              opacity={
-                background
-                  ? { value: background.opacity, onChange: (opacity) => patch({ background: { ...background, opacity } } as Partial<PartBase>) }
-                  : undefined
-              }
-            />
-          </div>
-        ) : (
-          <div className="border-t border-border pt-4">
-            <BackgroundAtSize key={size} part={asPart as unknown as PageRow} size={size} onChange={sizedPatch} onPatch={patch} />
-          </div>
-        ))}
-    </>
-  );
-}

@@ -13,8 +13,9 @@ import { describe, expect, it } from "vitest";
  */
 
 const ROOT = join(__dirname, "../../..");
+// `builder-theme-panel.tsx` is page-builder.tsx's Theme tab, moved out as it was so the builder fetches it when the tab is opened (D978).
 const DIRS = ["src/app/admin", "src/components/admin"];
-const THEIRS = ["(print)", "packing-slip", "document-page", "pages/drawing.tsx", "account/themes/[presetId]/preview", "replica/", "account/look/", "account/share/", "admin/frame/", "install-preview-view.tsx", "page-builder.tsx", "page-builder-fields.tsx", "page-builder-icons.tsx", "lock-canvas.tsx", "theme-editor.tsx", "style-guide-canvas.tsx", "try/templates/"];
+const THEIRS = ["(print)", "packing-slip", "document-page", "pages/drawing.tsx", "account/themes/[presetId]/preview", "replica/", "account/look/", "account/share/", "admin/frame/", "install-preview-view.tsx", "page-builder.tsx", "builder-theme-panel.tsx", "page-builder-fields.tsx", "page-builder-icons.tsx", "lock-canvas.tsx", "theme-editor.tsx", "style-guide-canvas.tsx", "try/templates/"];
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

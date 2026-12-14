@@ -327,20 +327,20 @@ const builder = (
   );
 
 describe("the builder's sidebars", () => {
-  it("has a Templates tab in a store's builder, in place of Layers", () => {
+  it("has a Templates tab in a store's builder, and the sidebar's Layers tab beside Building blocks (D978)", () => {
     const out = builder(fakeActions().actions);
     expect(out).toMatch(/role="tab"[^>]*>Templates</);
     expect(out).toContain("Browse templates");
-    expect(out).not.toContain("Layers");
+    expect(out).toMatch(/role="tab"[^>]*>Layers</);
     expect(out).not.toContain("Coming soon");
     expect(out).toContain("grid-cols-4");
   });
 
-  it("has no Templates tab on Kaizena Flow's own pages, nor Layers or Coming soon", () => {
+  it("has no Templates tab on Kaizena Flow's own pages, nor Coming soon, and has Layers as a store has (D978)", () => {
     const out = builder(null);
     expect(out).not.toContain("Templates");
     expect(out).not.toContain("Browse templates");
-    expect(out).not.toContain("Layers");
+    expect(out).toMatch(/role="tab"[^>]*>Layers</);
     expect(out).not.toContain("Coming soon");
     expect(out).toMatch(/role="tab"[^>]*>Components</);
     expect(out).toMatch(/role="tab"[^>]*>Saved</);
