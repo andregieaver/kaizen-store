@@ -830,6 +830,12 @@ the path, component or table you change, or list the rules with a search for lin
   Without consent the server answers unknown, and Display's *First visit* holds for nobody: never read a missing cookie as a first visit.
   `known-cookies.ts` takes its lifetime from `CONSENT_DAYS`, not `first-visit.ts`, which the pages' load cannot take (route-load budget).
 
+## The free pages cookie (D990, `src/lib/free-reads.ts`)
+
+- `kaizen_free_{store id|kaizen}` is a preference: `/api/unlock` writes it only while the site's consent cookie allows preferences, it is
+  readable in the browser so withdrawing the choice deletes it, and the site's cookie list declares it (so the banner asks about
+  preferences) only while a published lock has free pages a month (`siteFacts()`'s `freeReads`). Without consent a locked page stays locked.
+
 ## Links say what they may fetch ahead (bloat review step 2.6)
 
 A storefront or site link is a `PolicyLink` with one of three policies (sight: fetched when in view; intent: when the pointer, a touch or focus

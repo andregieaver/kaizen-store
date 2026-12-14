@@ -1,5 +1,5 @@
 {
- "version": "1.80",
+ "version": "1.81",
  "surface": [
   "admin DELETE /categories/{id}",
   "admin DELETE /categories/{id} -> data",

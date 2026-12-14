@@ -139,7 +139,8 @@ export const withoutLock = (rows: readonly PageRow[]): PageRow[] => rows.filter(
 export function withFreeReads(rows: readonly PageRow[], free: number | null): PageRow[] {
   const at = gateIndex(rows);
   if (at < 0) return [...rows];
-  const { free: _old, ...gate } = rows[at].gate!;
+  const gate: RowGate = { ...rows[at].gate! };
+  delete gate.free;
   const kept: RowGate = free ? { ...gate, free: Math.min(LOCK_FREE_MAX, Math.max(1, Math.round(free))) } : gate;
   return rows.map((row, i) => (i === at ? { ...row, gate: kept } : row));
 }

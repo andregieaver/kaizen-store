@@ -1,7 +1,7 @@
 # Locked content (D974)
 
 Written 13 December 2026. The plan for paid and email-gated pages and articles: one feature, *locked content*, with three keys,
-built in phases. Phases 1 to 3 (an email, a plan, buying the page) are built; section 7 says how each differs from this plan.
+built in phases. Phases 1 to 5 (an email, a plan, buying the page, the results, free pages a month) are built; section 7 says how each differs from this plan.
 
 The owner's choices, 13 December 2026:
 
@@ -81,7 +81,8 @@ its email box has its own words (button, note, the newsletter box's sentence, wh
 | 2 | Members: the gate takes plans (any, or the ones picked); *Become a member* → Buy now → back on the page, signed in by the order (`takeCheckoutSignIn()`); access while `accessOf()` says active or ending. Kaizena Flow: owners with a running plan | none expected |
 | 3 | This page: a hidden `pass` product made from the price typed in *Lock*, priced per market through `set_price`, access for good or a number of days, ended by a refund. Stores only: Kaizena Flow sells plans, not content | the product kind |
 | 4 | What each lock brings in, in the Pages and Articles lists and the page's *Who may read it* card; the AI manager locks a page (`lock_content` gated `public`) and reports the counts | none expected |
-| Later | Free articles a month (a counting cookie needs consent), gifting a locked page by link, access for a company (D108), courses | |
+| 5 | Free pages a month (D990): a gate's `free`, counted per reader in a preference cookie, only with consent; the count in `page_unlocks` | `free_reads` |
+| Later | Gifting a locked page by link, access for a company (D108), the reader back on the page after paying, courses | |
 
 ## 5. Kaizena Flow's own site
 
@@ -98,7 +99,9 @@ signed out and with a customer's session: the locked words only in the second). 
 rules in the database) and `src/server/page-pass.int.test.ts` (made hidden and priced per country, who holds it: paid, within its days,
 not refunded in full; a guest's order opened by the code; the pages an order's passes open). Results and the AI manager (D988): `src/lib/lock-results.test.ts` (the line
 in both languages), `src/lib/site-tools.test.ts` (`lock` and `unlock` in `edit_page`) and `src/server/lock-results.int.test.ts` (the 30 days,
-refunds, a lock only in a draft; `edit_page` locking a store's page and making its pass once; `list_pages`).
+refunds, a lock only in a draft; `edit_page` locking a store's page and making its pass once; `list_pages`). Free pages a month (D990): `src/lib/free-reads.test.ts` (the cookie's value, the month,
+what a lock says to a reader), `src/server/free-reads.int.test.ts` (nothing without consent, each page kept and counted once, then refused;
+the site's fact; the results) and `e2e/free-pages.spec.ts` (the lock without consent; one page free, the next locked, the first open again).
 
 ## 7. Built
 
@@ -119,6 +122,10 @@ refunds, a lock only in a draft; `edit_page` locking a store's page and making i
   opened in 30 days", "Pay to read · 12 sold for 588 kr in 30 days") and in its *Who may read it* card; Kaizena Flow's own lists the same,
   with readers who opened. How it differs from the plan above: no `lock_content` tool: `edit_page` takes `lock` and `unlock` on the draft,
   as every edit, and `publish_page` keeps the owner's approval; `list_pages` gives each locked page's counts.
+- **Phase 5** (14 December 2026): see D990. *Let readers open a few locked pages free each month* in *Who may read it* (three, or Lisa's number);
+  a reader who allowed preference cookies reads that many locked pages a month whole, under a line saying how many are left, and then meets
+  the lock with a line saying the month's are read. How it differs from the plan above: the count is a preference cookie on the reader's
+  device, not a server's count, so a reader without consent meets the lock and the gate never asks for consent.
 - **Budgets** (14 December 2026, D974 and D979):
   - The builder's budgets (14 December 2026, after its first push went red): the canvas's lock line and email box stand-in
     (`lock-canvas.tsx`), the box's settings (`unlock-fields.tsx`) and the *Who may read it* fields (`page-reader-fields.tsx`) load where they

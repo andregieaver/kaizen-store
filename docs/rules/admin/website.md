@@ -2053,3 +2053,16 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
 - `edit_page`'s `lock` and `unlock` change the draft with the builder's `withLock()`/`withoutLock()` and ask no approval: publishing is
   `publish_page`'s. A paid lock makes the page's pass once (`savePagePass()`, `products:write`) and never changes a price a page has (it is
   live at once); Kaizena Flow's own pages take email and members only.
+
+## Free pages a month (D990)
+
+- A gate's `free` (1 to 10, with any key) lets a reader without the key open that many of the site's locked pages free in a calendar month
+  (UTC). Set in *Who may read it* (a box that gives three, the number Lisa's), by `withFreeReads()`, and by `edit_page`'s `lock` with `free`;
+  `withLock()` keeps it when the lock changes.
+- The pages opened free are the site's `kaizen_free_{store id|kaizen}` cookie (the month and an eight-digit mark a page): a preference,
+  written by `/api/unlock` (`recordFreeRead()`) only while the consent cookie allows preferences, readable in the browser so a withdrawn
+  choice deletes it. A page never sets it: the locked rows' hole reads it (`freeReadNow()`, after `holdsKey()`) and draws the locked rows
+  under a line and `FreeReadKeeper`, or the gate with a line once the month's are read. Without consent the reader meets the lock.
+- Each page is counted once a reader and month in `page_unlocks.free_reads`, through `countUnlock()` alone; the results line adds
+  "· 12 read free" and `list_pages` `free_30_days`.
+
