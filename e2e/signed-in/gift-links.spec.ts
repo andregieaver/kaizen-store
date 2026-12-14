@@ -81,7 +81,8 @@ test("a gift link made in the builder opens the locked page to a reader, until i
     const tab = await reader.newPage();
     await tab.goto(link);
     await expect(tab).toHaveURL(new RegExp(`/${SLUG}$`));
-    await expect(tab.locator("[data-gift]")).toHaveText("A gift: this page is open to you.");
+    // The test store's pages are in Norwegian (`nb-lock.ts`).
+    await expect(tab.locator("[data-gift]")).toHaveText("En gave: denne siden er åpen for deg.");
     await expect(tab.getByRole("heading", { name: "The bake itself" })).toBeVisible();
 
     // The owner sees it followed once, and stops it.
@@ -94,7 +95,7 @@ test("a gift link made in the builder opens the locked page to a reader, until i
 
     // The reader meets the lock, told the gift has ended.
     await tab.reload();
-    await expect(tab.locator("[data-gift]")).toHaveText("The gift link to this page has ended.");
+    await expect(tab.locator("[data-gift]")).toHaveText("Gavelenken til denne siden er utløpt.");
     await expect(tab.getByRole("heading", { name: "Keep reading, free" })).toBeVisible();
     await expect(tab.getByRole("heading", { name: "The bake itself" })).toHaveCount(0);
   } finally {
