@@ -6,7 +6,7 @@ const path = vi.hoisted(() => ({ current: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => path.current }));
 
 import { ADMIN_PAGES, type AdminArea } from "@/lib/admin-map";
-import { SHELL_WORDS } from "@/lib/admin-words/shell";
+import { SHELL_HANDED_WORDS, SHELL_WORDS } from "@/lib/admin-words/shell";
 import { ACCOUNT_EXTRA, ACCOUNT_ITEMS, OWNER_BASE, ownerAreas, ownerTabs } from "@/lib/owner-nav";
 import { PLATFORM_BASE, platformAreas, platformNavAreas, platformTabs } from "@/lib/platform-nav";
 import { FEATURE_IDS } from "@/lib/store-features";
@@ -321,7 +321,7 @@ describe("a count's spoken words (D873)", () => {
   it("reads a badge in the account's language, never in fixed English", () => {
     path.current = "/admin/p";
     const tabs: NavItem[] = [{ href: "/admin/p/requests", label: "Forespørsler", badge: 3 }];
-    const provided = { lang: "nb", texts: { shell: SHELL_WORDS.nb } } as ComponentProps<typeof AdminTextProvider>;
+    const provided = { lang: "nb", texts: { shell: SHELL_HANDED_WORDS.nb } } as ComponentProps<typeof AdminTextProvider>;
     const nb = html(createElement(AdminTextProvider, provided, createElement(StoreTabs, { items: tabs, label: "Seksjoner" })));
     expect(nb).toContain('<span class="sr-only">3 venter</span>');
     expect(nb).not.toContain("waiting");

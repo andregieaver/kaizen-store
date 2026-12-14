@@ -189,7 +189,8 @@ export type AdminAreaMessages = {
   invoices: InvoicesMessages;
   platformLegal: PlatformLegalMessages;
   setup: SetupMessages;
-  shell: ShellMessages;
+  /** The shell's words but the keyboard shortcuts' list, which its dialog fetches when it opens (`SHELL_HANDED_WORDS`). */
+  shell: Omit<ShellMessages, "shortcuts">;
   signIn: SignInMessages;
   blog: BlogMessages;
   schedules: SchedulesMessages;

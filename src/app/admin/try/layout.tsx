@@ -5,7 +5,7 @@ import { AdminLangSync, AdminTextProvider } from "@/components/admin/admin-text"
 import { requestAdminLang } from "@/server/admin-request-lang";
 import { areaTexts } from "@/lib/admin-area";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
-import { SHELL_WORDS } from "@/lib/admin-words/shell";
+import { SHELL_HANDED_WORDS } from "@/lib/admin-words/shell";
 
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
@@ -25,7 +25,7 @@ export default function TryLayout({ children }: LayoutProps<"/admin/try">) {
 async function Words({ children }: { children: React.ReactNode }) {
   const lang = await requestAdminLang();
   return (
-    <AdminTextProvider lang={lang} texts={areaTexts(lang, { common: COMMON_WORDS, shell: SHELL_WORDS })}>
+    <AdminTextProvider lang={lang} texts={areaTexts(lang, { common: COMMON_WORDS, shell: SHELL_HANDED_WORDS })}>
       <AdminLangSync lang={lang} />
       {children}
     </AdminTextProvider>

@@ -968,7 +968,8 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   area, a place, an alignment), made through `onRows`, so Undo takes it back and nothing new is stored. The tools load at the first sign
   they are wanted (the pointer or the focus on the canvas, Measure, Checks), not at idle, which has no room, and draw over the canvas,
   at the window's foot or in Checks, never beside it: what comes late beside it moves the canvas under a drag begun meanwhile. A part's drawn box is `data-builder-box` and the page `data-builder-page`; a new kind of part
-  keeps them. The shortcut list (`?`) is fetched when first asked for (`shortcut-dialog.tsx`); a new shortcut is a row of `SHORTCUTS`.
+  keeps them. The shortcut list (`?`) is fetched when first asked for, its names with it (`shortcut-dialog.tsx`; the layouts hand
+  `SHELL_HANDED_WORDS`); a new shortcut is a row of `SHORTCUTS`.
 - Layers (D978, `src/lib/builder-layers.ts` pure, `builder-layers.tsx` through `lazy/builder-panels.tsx`): the page as a tree in the
   builder's sidebar. A drop is the canvas's own move (`layerDrop()`), so a new kind of part that holds others (as panels and Columns
   do) is walked in `pageLayers()` and given its rule in `layerSpots()`. A part's `layerName` is the builder's alone: never render it on

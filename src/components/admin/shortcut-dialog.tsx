@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useSyncExternalStore } from "react";
+import { Fragment, use, useEffect, useRef, useSyncExternalStore } from "react";
 
+import type { AdminLang } from "@/lib/admin-lang";
 import { SHORTCUTS, keyLabel, type ShortcutGroup } from "@/lib/shortcut-sheet";
 
 import type { ShortcutWords } from "./shortcut-sheet";
@@ -11,10 +12,24 @@ const onMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userA
 const GROUPS: ShortcutGroup[] = ["everywhere", "builder", "writing"];
 
 /**
+ * The list's words, fetched with it: the layouts hand the shell's words without them (`SHELL_HANDED_WORDS`), so no screen carries them
+ * unasked. One fetch per language, kept for the next press.
+ */
+const fetched: Partial<Record<AdminLang, Promise<ShortcutWords>>> = {};
+function wordsIn(lang: AdminLang): Promise<ShortcutWords> {
+  fetched[lang] ??=
+    lang === "nb"
+      ? import("@/lib/admin-messages/shell.nb").then((m) => m.shellNb.shortcuts)
+      : import("@/lib/admin-messages/shell.en").then((m) => m.shellEn.shortcuts);
+  return fetched[lang];
+}
+
+/**
  * The list of the admin's keyboard shortcuts (PSI UX-07): what `SHORTCUTS` holds, with the keys as this computer has them. Fetched the
  * first time `?` is pressed (`shortcut-sheet.tsx`), so no screen carries it unasked; each press after that (`asked`) opens it again.
  */
-export function ShortcutDialog({ words, asked }: { words: ShortcutWords; asked: number }) {
+export function ShortcutDialog({ lang, asked }: { lang: AdminLang; asked: number }) {
+  const words = use(wordsIn(lang));
   const dialog = useRef<HTMLDialogElement>(null);
   // The keys as this computer has them: ⌘ on a Mac.
   const mac = useSyncExternalStore(noChange, onMac, () => false);
