@@ -981,6 +981,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D976 | **A style guide drawn from the theme, and its tokens to download** | 2026-12-13 | [text](decisions/D976.md) |
 | D977 | **Builder precision: rulers, distances, aligning many, nudging and a page's weight** | 2026-12-14 | [text](decisions/D977.md) |
 | D978 | **Layers: the page as a tree in the builder, to choose, move, name and hide its parts** | 2026-12-14 | [text](decisions/D978.md) |
+| D979 | **Members-only pages: the lock's plan key, for a store's plans and Kaizena Flow's own** | 2026-12-14 | [text](decisions/D979.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
