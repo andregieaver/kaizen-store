@@ -94,9 +94,9 @@ export async function ArticleRoute({ lang, slug }: { lang: PlatformLang; slug: s
   const origin = siteUrl();
   const facts = PLATFORM_LANG_FACTS[lang];
 
-  // `.store-page`: one page, whose picture lets go while a card on it is under the pointer (D973, `pageMoveCss()`).
+  // `kzq`: one page, whose picture lets go while a card on it is under the pointer (D973, `pageMoveCss()`).
   return (
-    <main id="main" className="store-page w-full flex-1 py-10">
+    <main id="main" className="kzq w-full flex-1 py-10">
       <JsonLdScript
         data={articleJsonLd({
           origin,

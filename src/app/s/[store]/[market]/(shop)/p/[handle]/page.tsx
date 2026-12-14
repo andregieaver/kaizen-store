@@ -146,7 +146,7 @@ export default async function ProductPage({ params }: Props) {
   const over = headerOverlays(header?.content.overlay, { front: false, categories: [], tags: [], rows: layout.rows });
 
   return (
-    <div className={`store-page ${pageRoomClass(layout, "pt-8", "pb-8")}`} data-header-overlay={over ? "" : undefined}>
+    <div className={`store-page kzq ${pageRoomClass(layout, "pt-8", "pb-8")}`} data-header-overlay={over ? "" : undefined}>
       {over && <HeaderOverlayMark />}
       {/* The tab remembers this product for the store's recommendations (D139). */}
       {recommendations.enabled && <RecommendTracker productId={product.id} />}

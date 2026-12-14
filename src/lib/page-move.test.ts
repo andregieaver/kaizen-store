@@ -39,7 +39,7 @@ describe("moving between pages (D965)", () => {
     // Only the card under the pointer, a product's card or any tile of a built grid: two pictures of one name would stop the move.
     expect(css).toContain(",:is(.product-card,[data-item-id]):hover img{view-transition-name:kzm;view-transition-class:kzc}");
     // The page's own picture (`kzg`), only while no card on its page is under the pointer; the page left, hidden, is a page of its own.
-    expect(css).toContain(".store-page:not(:has(:is(.product-card,[data-item-id]):hover)) .kzg,");
+    expect(css).toContain(".kzq:not(:has(:is(.product-card,[data-item-id]):hover)) .kzg,");
   });
 
   it("names nothing for less motion, nor anything at all where the theme says None", () => {
@@ -50,8 +50,9 @@ describe("moving between pages (D965)", () => {
   });
 
   it("stays short, as every byte is on every page", () => {
-    // A store's 600 and 620 held when the cards of posts and categories joined (D973: a byte fewer); the site had 460 before it had them.
-    expect(pageMoveCss(undefined).length).toBeLessThanOrEqual(600);
-    expect(pageMoveCss("rise").length).toBeLessThanOrEqual(620);
+    // A store's 600 and 620 held when the cards of posts and categories joined (D973), then 592 and 612 with the page's mark `kzq`; the site
+    // had 460 before it had them.
+    expect(pageMoveCss(undefined).length).toBeLessThanOrEqual(592);
+    expect(pageMoveCss("rise").length).toBeLessThanOrEqual(612);
   });
 });

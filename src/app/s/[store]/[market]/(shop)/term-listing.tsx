@@ -121,14 +121,14 @@ export async function TermProducts({ kind, params, searchParams }: { kind: TermK
   const loaded = await load(kind, params);
   if (!loaded) return missed(kind, params);
   const { store, market, term } = loaded;
-  // The whole page is one `.store-page` (a page built for its role draws its own inside, around the same parts), so its picture lets go
-  // while a card on it is under the pointer (D973, `pageMoveCss()`); `contents` draws no box of its own.
+  // The standard listing is one page (`kzq`, as a page built for its role is), so its picture lets go while a card on it is under the
+  // pointer (D973, `pageMoveCss()`); `contents` draws no box, and it is not `store-page`, which would give it the layout's whole width.
   return (
-    <div className="store-page contents">
-      <RolePage store={store} market={market} role={kind} route={{ part: kind, param: term.slug, query: searchParams }} place={{ term: { id: term.id, kind } }} storePart={termParts}>
+    <RolePage store={store} market={market} role={kind} route={{ part: kind, param: term.slug, query: searchParams }} place={{ term: { id: term.id, kind } }} storePart={termParts}>
+      <div className="kzq contents">
         <TermListing store={store} market={market} kind={kind} slug={term.slug} query={searchParams} />
-      </RolePage>
-    </div>
+      </div>
+    </RolePage>
   );
 }
 

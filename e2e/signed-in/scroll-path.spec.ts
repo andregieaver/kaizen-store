@@ -66,7 +66,10 @@ test("the Motion tab gives a column a scroll path in one press, coming in from t
   const row = page.locator('[data-builder-item="row"]').nth(1);
   // A press before the builder has hydrated opens nothing: press until the panel is open. The panel shows at once and its fields when
   // their script has come (lazy/builder-fields.tsx), which on a busy CI machine took more than a second; the next try's hover then waited
-  // behind the open panel until the test's time ran out (CI run 49144696928). So the retry waits for the panel only.
+  // behind the open panel until the test's time ran out (CI run 49144696928). So the retry waits for the panel only. The row is put in the
+  // middle of the screen first: a scroll between the hover and the press left the row above under the pointer, whose band meets this
+  // row's tools, and it took every press (CI run 49181909412, the bar a button taller).
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await expect(async () => {
     await row.locator('[data-builder-item="block"]').first().hover();
     await row.getByRole("button", { name: "Settings (column 1)" }).click();

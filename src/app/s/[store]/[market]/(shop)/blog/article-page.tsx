@@ -144,7 +144,7 @@ export async function StoreArticle({ params, handle }: { params: ArticleParams; 
 
   return (
     // Spans the window like a store's page (D54); its rows keep to the width themselves.
-    <div className="store-page py-8">
+    <div className="store-page kzq py-8">
       <JsonLdScript
         data={articleJsonLd({
           origin,

@@ -49,7 +49,7 @@ export async function StorePageArticle({
   return (
     <>
       {own && shop && <OwnHeader shop={shop} layout={own} />}
-      <div className={`store-page ${pageRoomClass(content, "pt-8", "pb-8")}`} data-header-overlay={over ? "" : undefined}>
+      <div className={`store-page kzq ${pageRoomClass(content, "pt-8", "pb-8")}`} data-header-overlay={over ? "" : undefined}>
         {over && <HeaderOverlayMark />}
         <PageArticle content={content} place={place} editable={editable} storePart={storePart} />
       </div>

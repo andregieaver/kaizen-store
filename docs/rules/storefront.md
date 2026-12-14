@@ -845,9 +845,9 @@ is in `docs/performance.md` under *What the router fetches ahead*. A listing dra
 - A card's picture moves by the theme's sheet alone (D973): the picture of the hovered product card or built grid's tile and the
   opened page's picture (`kzg`: a gallery's frame, a post's picture, a category's) are named `kzm`. Never name a card's picture in its
   markup (each card's name cost about 140 bytes, over the listing budgets) nor more than one element `kzm` at a time (two of one name
-  stop the whole move): a `kzg` is named only inside a `.store-page` (one per page, around the whole page) with no card under the
-  pointer. A new page a card opens wraps itself in `.store-page` and marks its picture `kzg`; a rule of a sheet of its own put the
-  front page over its budget (D973's first build).
+  stop the whole move): a `kzg` is named only inside a `kzq` (one per page, on the box around the whole page) with no card under the
+  pointer. A new page a card opens marks its box `kzq` and its picture `kzg`; never `store-page` for it, which gives a page the layout's
+  whole width; a rule of a sheet of its own put the front page over its budget (D973's first build).
 - The header, the bottom bar and an open `dialog` keep pictures of class `kzc` above the pages (`!important`, over React's name for the
   cart drawer, which comes in with its slot's template); a new fixed part that must stay above a move joins that rule.
 - The rules (`pageMoveCss()`) end the theme's sheet where the routes have templates (`StoreThemeStyles` with `moves`), never a template's
