@@ -25,7 +25,7 @@ on:
         type: boolean
         default: false
       prebuilt_trial:
-        description: "Build this commit on the runner with vercel build and deploy it prebuilt as a PREVIEW (bloat review step 1.29); production is not touched"
+        description: "Build this commit on the runner with vercel build and deploy it prebuilt to production's environment WITHOUT its domains (bloat review step 1.29); the live site is not touched"
         type: boolean
         default: false
 
@@ -619,39 +619,50 @@ jobs:
         # The deploy is verified (D389): /api/health reports the deployment's commit; a later push's deployment that includes it counts.
         run: node scripts/await-deploy.mjs
 
-  # Manual, preview only (bloat review step 1.29, docs/build-memory.md): the runner's size, then this commit built with `vercel build` and
-  # deployed prebuilt as a preview, whose /api/health goes to the summary (its commit from build-stats.json and the build's peak). Needs the
-  # secrets VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID. `vercel pull` writes the environment's settings into .vercel/: never print it,
-  # upload it or cache it.
+  # Manual (bloat review step 1.29, docs/build-memory.md): the runner's size, then this commit built with `vercel build --prod` and deployed
+  # prebuilt without the domains (`--skip-domain`): kaizenaflow.com and every store's domain stay on the deployment they run, and nothing
+  # serves the new one but its own address, behind Vercel's sign-in. Not a preview: every variable of the project is Production's alone, so a
+  # preview would build and run without a database. `vercel pull` cannot read a Sensitive variable back, so the build reads production's
+  # catalogue through CI's own PRODUCTION_DATABASE_URL (the session pooler) on the pooler's transaction port, as the app connects.
+  # `vercel pull` writes the environment's settings into .vercel/: never print it, upload it or cache it.
   prebuilt-trial:
     if: github.event_name == 'workflow_dispatch' && inputs.prebuilt_trial
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      # Identifiers, not credentials (the team's is in scripts/deploy-fallback.mjs too); a secret of the same name wins.
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID || 'team_ZYCx8tB4iwp6cBCeHKPTAjj8' }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID || 'prj_CEAIg2YFQDdqILnMhUz0gwdmZm2I' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          # Production's functions run Node 24 (the project's setting), so the build does too.
+          node-version: 24
           cache: pnpm
       - run: node scripts/timed.mjs install-trial -- pnpm install --frozen-lockfile
       - name: The runner's cores and memory
         run: |
           { echo '### Runner'; echo '```'; nproc; free -g; cat /sys/fs/cgroup/memory.max 2>/dev/null || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: The preview environment's settings
-        run: node scripts/timed.mjs trial-pull -- pnpm dlx vercel@65 pull --yes --environment=preview --token="$VERCEL_TOKEN"
-      - name: Build this commit as Vercel would
-        run: node scripts/timed.mjs trial-build -- pnpm dlx vercel@65 build --token="$VERCEL_TOKEN"
-      # The recorder prints its own line to stdout, so the URL is written inside the command it times.
-      - name: Deploy the prebuilt output as a preview
-        run: node scripts/timed.mjs trial-deploy -- sh -c 'pnpm dlx vercel@65 deploy --prebuilt --token="$VERCEL_TOKEN" > deployment-url.txt'
-      - name: What the preview reports
+      - name: Production's settings (a Sensitive one comes back empty)
+        run: node scripts/timed.mjs trial-pull -- pnpm dlx vercel@65 pull --yes --environment=production --token="$VERCEL_TOKEN"
+      # A variable already set wins over the pulled file's empty one. The derived address is masked like the secret it comes from.
+      - name: Build this commit as Vercel would, reading production's catalogue
+        env:
+          PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
-          { echo '### Preview /api/health'; echo '```json'; curl -s "$(cat deployment-url.txt)/api/health"; echo; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          DATABASE_URL="${PRODUCTION_DATABASE_URL/:5432\//:6543/}"
+          echo "::add-mask::$DATABASE_URL"
+          export DATABASE_URL
+          node scripts/timed.mjs trial-build -- pnpm dlx vercel@65 build --prod --token="$VERCEL_TOKEN"
+      # The recorder prints its own line to stdout, so the URL is written inside the command it times.
+      - name: Deploy the prebuilt output without the domains
+        run: node scripts/timed.mjs trial-deploy -- sh -c 'pnpm dlx vercel@65 deploy --prebuilt --prod --skip-domain --token="$VERCEL_TOKEN" > deployment-url.txt'
+      - name: Where it is
+        run: |
+          { echo '### The unpromoted deployment'; echo; echo "$(cat deployment-url.txt)"; echo; echo 'Behind Vercel sign-in. Its /api/health reports the commit and the build; nothing serves it on a domain.'; } | tee -a "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v7
         with:
