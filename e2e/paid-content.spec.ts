@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import type postgres from "postgres";
 
 import { storePageRows, testDb } from "./db";
+import { streamed } from "./streamed";
 
 /**
  * A paid page (D981, `docs/locked-content.md`): a page locked past its gate row, opened by buying its pass. A signed-out visitor, and a
@@ -99,6 +100,7 @@ const cookie = (token: string) => ({ name: `account_${storeId}`, value: token, u
 
 test("a signed-out visitor gets the start, the price and the button to pay: the paid words are not in the HTML", async ({ page }) => {
   await page.goto(address);
+  await streamed(page);
   await expect(page.getByText(FREE)).toBeVisible();
   const pay = page.locator("[data-pass-pay]");
   await expect(pay.getByRole("button", { name: /^Betal .*49/ })).toBeVisible();
@@ -121,6 +123,7 @@ test("a customer with a paid order of the page's pass reads the paid rows in the
   expect(text).toContain(LOCKED);
   // The gate is the prerendered page's stand-in while the locked rows are read (D974), so the HTML holds it; once they arrive it is gone.
   await page.goto(address);
+  await streamed(page);
   await expect(page.getByText(LOCKED)).toBeVisible();
   await expect(page.locator("[data-pass-pay]")).toHaveCount(0);
 });

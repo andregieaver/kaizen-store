@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import type postgres from "postgres";
 
 import { storePageRows, testDb } from "./db";
+import { streamed } from "./streamed";
 
 /**
  * Locked content (D974, `docs/locked-content.md`): a page locked past its gate row. A signed-out visitor, and a customer whose email is
@@ -96,6 +97,8 @@ test("a reader opens the lock with their email and the code", async ({ page }) =
   // The store sells in Norway: the box speaks Norwegian.
   const email = `${slug}-reader@example.com`;
   await page.goto(address);
+  // The gate is the page's stand-in while the locked rows' hole is read, and that hole's own gate replaces it: type into the one that stays.
+  await streamed(page);
   await expect(page.getByText(GATE)).toBeVisible();
   await expect(page.getByText(LOCKED)).toHaveCount(0);
   await page.getByLabel("E-posten din").fill(email);
