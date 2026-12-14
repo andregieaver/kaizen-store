@@ -32,6 +32,8 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   // Which cart a form's response went on to pay with (D738 F6c): about a person's response, gone with it.
   form_payments: "record",
   form_view_counts: "record",
+  // How often each locked page was opened (D974): counts, the store's own.
+  page_unlocks: "record",
   // A picture an Admin API caller was sending (D440): its token's, gone a day after.
   api_uploads: "record",
   // A picture sent to a person's own Canva and the design it became (D898): a record of their edits, not the store's site.

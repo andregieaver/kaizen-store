@@ -198,6 +198,7 @@ export const blocksEn = {
     dualButton: "Dual button",
     customField: "Custom fields",
     fieldLoop: "Field loop",
+    unlock: "Email box",
   },
   font: {
     label: "Font",
@@ -256,6 +257,17 @@ export const blocksEn = {
     titleExample: "Open a door every day",
     standInFilled: "{count} of 24 doors filled",
     standInPrices: "{count} with a day price",
+  },
+  unlock: {
+    intro: "Readers type their email here and get a code; with it they read the rest of the page. Empty fields keep the words in each reader's language.",
+    button: "Button",
+    buttonExample: "Read on",
+    note: "Line under the box",
+    noteExample: "We will email you a code. No password.",
+    news: "Offer the newsletter",
+    newsHint: "A box beside it, never ticked for the reader. Reading never depends on it.",
+    newsText: "The newsletter box's words",
+    newsTextExample: "Yes, send me the newsletter",
   },
   countdown: {
     intro: "Counts down to a fixed moment, the same for every visitor, and disappears at zero.",

@@ -423,6 +423,7 @@ export function pageJsonLd({
   image,
   publishedAt,
   store,
+  locked = false,
 }: {
   origin: string;
   url: string;
@@ -432,6 +433,8 @@ export function pageJsonLd({
   publishedAt: string;
   /** For a store's page: its market's front page, the store's address and the market's language. */
   store?: { homeUrl: string; storeUrl: string; locale: string };
+  /** Part of it is locked (D974): search engines are told it is not all free to read, so the teaser they see is not taken for the whole. */
+  locked?: boolean;
 }): JsonLd {
   return {
     "@context": SCHEMA,
@@ -445,6 +448,7 @@ export function pageJsonLd({
     ...(image && { primaryImageOfPage: { "@type": "ImageObject", url: absoluteUrl(image, origin) } }),
     isPartOf: { "@id": store ? websiteNodeId(store.homeUrl) : `${origin}/#website` },
     publisher: { "@id": store ? storeNodeId(store.storeUrl) : `${origin}/#organization` },
+    ...(locked && { isAccessibleForFree: false }),
   };
 }
 
@@ -475,6 +479,7 @@ export function articleJsonLd({
   author,
   locale,
   store,
+  locked = false,
 }: {
   origin: string;
   url: string;
@@ -491,6 +496,8 @@ export function articleJsonLd({
   locale: string;
   /** For a store's article: its market's front page and the store's address. */
   store?: { homeUrl: string; storeUrl: string };
+  /** Part of it is locked (D974): `isAccessibleForFree` is false, as for any article behind a registration wall. */
+  locked?: boolean;
 }): JsonLd {
   const publisher = { "@id": store ? storeNodeId(store.storeUrl) : `${origin}/#organization` };
   return {
@@ -508,5 +515,6 @@ export function articleJsonLd({
     author: author ? personNode(author, origin) : publisher,
     publisher,
     isPartOf: { "@id": store ? websiteNodeId(store.homeUrl) : `${origin}/#website` },
+    ...(locked && { isAccessibleForFree: false }),
   };
 }

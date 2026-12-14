@@ -21,6 +21,7 @@ import { marketOrigin, marketPath, marketUrl, storeBase, storeDomain, storeFileU
 import { agentEndpoint, agentProfileUrl } from "@/lib/shopping-agents";
 import { articlePath, blogOfArticle, blogPath, inBlog } from "@/lib/blogs";
 import { pageExcerpt, parsePageContent } from "@/lib/page-content";
+import { openContent } from "@/lib/content-lock";
 import { pageImageUrls } from "@/lib/page-images";
 import { localizePage } from "@/lib/page-translation";
 import {
@@ -630,7 +631,7 @@ export async function platformSitemap(): Promise<string> {
     ...listed.flatMap(({ page, path }) =>
       inEvery(
         path,
-        `<lastmod>${page.publishedAt}</lastmod>${pageImageUrls(page.content)
+        `<lastmod>${page.publishedAt}</lastmod>${pageImageUrls(openContent(page.content))
           .slice(0, 10)
           .map((url) => `<image:image><image:loc>${xml(absoluteUrl(url, origin))}</image:loc></image:image>`)
           .join("")}`,
@@ -757,7 +758,7 @@ async function storeSitemapUrls(slug: string): Promise<string[] | null> {
         // Only in the countries it is for (D338).
         const versions = versionsOf(store.markets.filter((m) => pageInMarket(page.content, m.code)), `/${page.slug}`);
         // Every picture on the page (D89), its own first, so search engines tie each to the page it is on.
-        const image = pageImageUrls(page.content).slice(0, 10);
+        const image = pageImageUrls(openContent(page.content)).slice(0, 10);
         return versions.map((version) => entry(version.href, versions, { lastmod: page.publishedAt, images: image, xDefault: houseDefault(versions) }));
       }),
     // Its blogs (D57, D341): each one's list in every market while it has an article, and each article open to search engines at its blog's address.
@@ -775,7 +776,7 @@ async function storeSitemapUrls(slug: string): Promise<string[] | null> {
           store.markets.filter((m) => pageInMarket(article.content, m.code)),
           blog ? articlePath(blog, article.slug) : `/blog/${article.slug}`,
         );
-        const image = pageImageUrls(article.content).slice(0, 10);
+        const image = pageImageUrls(openContent(article.content)).slice(0, 10);
         return versions.map((version) => entry(version.href, versions, { lastmod: article.publishedAt, images: image, xDefault: houseDefault(versions) }));
       }),
     // Its content entries' own pages (D326), published and of a type with pages, in every market.

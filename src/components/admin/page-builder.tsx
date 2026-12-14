@@ -29,6 +29,7 @@ import { fieldStyleAttrs } from "@/lib/form-field-style";
 import { FormLookStyle } from "./lazy/form-look";
 import { publicForm } from "@/lib/forms";
 import { PartBackground, blockBox, columnBox, rowBox, rowFrame, rowGrid, rowInnerClass, rowInnerStyle } from "@/components/page-parts";
+import { lockedRowIds } from "@/lib/content-lock";
 import { ColumnDividers, RowWidthHandles } from "./row-resize";
 import { useAdminLang, useAdminText, useHandedText } from "./admin-text";
 import { useBlocksPanelText, useBuilderPanelText } from "./builder-panel-text";
@@ -56,7 +57,7 @@ import { rowRoll } from "@/lib/motion-attrs";
 import { isGridRow } from "@/lib/part-styles";
 import { menuHoverStyle } from "@/lib/menu-hover";
 import { findPart as findPagePart } from "@/lib/experiment-parts";
-import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, CONTENT_MAX_MAX, CONTENT_MAX_MIN, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowBackground, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
+import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, CONTENT_MAX_MAX, CONTENT_MAX_MIN, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowBackground, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type UnlockBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
 import { DRAWER_PARTS, isDrawerPart, menuLook, ownDrawer, type DrawerPart } from "@/lib/menu-drawer";
 import { applyPageLayout, isBlankPage, type ApplyMode } from "@/lib/page-layout-apply";
 import { hasMotion, type EnterMotion } from "@/lib/motion";
@@ -128,7 +129,7 @@ import { ThemeRowWidths, ThemeSections, useStyleName, linkKindOf } from "./page-
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
 import { BookmarkPlus, ClipboardPaste, Copy, Paintbrush, Trash2 } from "lucide-react";
-import { BlockIcon, Icon, LayoutPreview, WindowPreview } from "./page-builder-icons";
+import { BlockIcon, Icon, LayoutPreview, LockIcon, WindowPreview } from "./page-builder-icons";
 
 /**
  * The page builder (D43, D44): a left sidebar with tabs (components, rows,
@@ -2534,6 +2535,8 @@ function Canvas({
   // Two canvases share one drag and drop in a dual page (D412): each one's ids carry its side.
   const p = useContext(DndPrefix);
   const headingId = `${p}content-heading`;
+  // The rows under the page's lock line (D974), which their tags mark.
+  const locked = useMemo(() => lockedRowIds(rows), [rows]);
   // The screen's width a size that scales with it reads (D970, `fluidSize()`): the canvas's, so it slides as the canvas narrows. In
   // pixels, not `1cqi`, which a part inside a container of its own (a story, a pinned or a sideways row) would read as that one's.
   const pageRef = useRef<HTMLDivElement>(null);
@@ -2578,6 +2581,7 @@ function Canvas({
                 key={row.id}
                 row={row}
                 name={fillWords(w.tools.row, { n: index + 1 })}
+                locked={locked.has(row.id)}
                 first={index === 0}
                 meets={meetsAbove(rows[index - 1], row)}
                 line={target?.id === p + row.id && dragging?.kind !== "row" ? (target.after ? "after" : "before") : null}
@@ -2860,6 +2864,7 @@ function withoutRow(name: string, w: BuilderWords): string {
 function RowItem({
   row,
   name,
+  locked = false,
   first,
   meets,
   line,
@@ -2869,6 +2874,8 @@ function RowItem({
 }: {
   row: PageRow;
   name: string;
+  /** Under the page's lock line (D974): only readers who hold a key read it, which its tag says. */
+  locked?: boolean;
   /** The page's first row, which motion treats gently (D128). */
   first: boolean;
   /** It meets the row above it, as on the site (D262): both draw a box, so the room between them is taken back. */
@@ -2925,10 +2932,26 @@ function RowItem({
       // A full-width row reaches the canvas's edges; its band for pointing is then above and below only.
       className={`${frame.className} ${isDragging ? "z-30 bg-background opacity-80 shadow-xl" : ""}`}
     >
+      {/* The page's lock line (D974): above its gate row, where readers without a key stop. */}
+      {row.gate && (
+        <div
+          aria-hidden
+          data-builder-lock-line=""
+          title={w.editor.lockStopHint}
+          className="pointer-events-none absolute inset-x-0 -top-6 z-[1] flex items-center gap-2 text-caption font-medium text-brand"
+        >
+          <span className="h-0 flex-1 border-t-2 border-dashed border-current" />
+          <span className="flex items-center gap-1 rounded-pill border border-current bg-background px-2 py-0.5">
+            <LockIcon small />
+            {w.editor.lockStop}
+          </span>
+          <span className="h-0 flex-1 border-t-2 border-dashed border-current" />
+        </div>
+      )}
       {!actions.translating && (
       <Tools
         label={name}
-        tag={row.modal ? tw.modal : undefined}
+        tag={row.modal ? tw.modal : row.gate ? w.editor.lockStop : locked ? w.editor.lockLocked : undefined}
         motion={hasMotion(row)}
         mark={markOf(row, actions, w)}
         handle={
@@ -2945,7 +2968,8 @@ function RowItem({
         }
         onEdit={() => actions.open({ kind: "edit-row", rowId: row.id, columnId: null })}
         editLabel={tw.settings}
-        onDuplicate={() => actions.onRows((rows) => duplicateRow(rows, row.id, newId))}
+        // A page has one lock line (D974): its gate row is moved, never copied.
+        onDuplicate={row.gate ? undefined : () => actions.onRows((rows) => duplicateRow(rows, row.id, newId))}
         onTest={actions.onTest ? () => actions.onTest!({ kind: "row", id: row.id }) : undefined}
         onDelete={() => (rowHasText(row) ? actions.open({ kind: "delete", what: fillWords(tw.rowAndAll, { what: name.toLowerCase() }), run: remove }) : remove())}
       />
@@ -3483,6 +3507,8 @@ function BlockItem({
           <MenuStandIn block={block} menus={actions.grid.menus} />
         ) : block.type === "search" ? (
           <SearchStandIn block={block} />
+        ) : block.type === "unlock" ? (
+          <UnlockStandIn block={block} />
         ) : block.type === "advent" ? (
           <AdventStandIn block={block} />
         ) : block.type === "spots" ? (
@@ -5949,6 +5975,21 @@ function SearchStandIn({ block }: { block: SearchBlock }) {
     <div className="flex flex-col gap-2">
       <div className="flex min-h-11 items-center rounded-md border border-border bg-background px-3 text-sm text-muted">{shop.searchStore}</div>
       <p className="text-xs text-muted">{block.results === false ? sw.searchBox : sw.searchResults}</p>
+    </div>
+  );
+}
+
+/** A lock's email box on the canvas (D974): the box and its button as readers see them, with what happens next said under it. */
+function UnlockStandIn({ block }: { block: UnlockBlock }) {
+  const sw = useAdminText("builder").standIns;
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-col gap-2" data-unlock-stand-in="">
+      <div className="flex gap-2">
+        <div className="flex min-h-11 flex-1 items-center rounded-md border border-border bg-background px-3 text-sm text-muted">{sw.unlockEmail}</div>
+        <div className="flex min-h-11 items-center rounded-md bg-accent px-5 text-sm font-medium text-accent-foreground">{block.button ?? sw.unlockButton}</div>
+      </div>
+      {block.news !== false && <p className="text-xs text-muted">{block.newsText ?? sw.unlockNews}</p>}
+      <p className="text-xs text-muted">{block.note ?? sw.unlockHow}</p>
     </div>
   );
 }

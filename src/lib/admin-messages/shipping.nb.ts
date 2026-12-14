@@ -564,6 +564,7 @@ export const shippingNb: ShippingMessages = {
     saved: "Lagret.",
     blockedFeature: "Slå av {label} først: den trenger kundekontoer.",
     blockedCompanies: { one: "{n} bedriftskonto handler i butikken din. Fjern den først: den trenger kundekontoer.", many: "{n} bedriftskontoer handler i butikken din. Fjern dem først: de trenger kundekontoer." },
+    blockedLocks: { one: "{n} publisert side er låst: leserne åpner den ved å logge inn. Fjern låsen først.", many: "{n} publiserte sider er låst: leserne åpner dem ved å logge inn. Fjern låsene først." },
   },
   contactFields: {
     title: "Kontaktopplysninger",

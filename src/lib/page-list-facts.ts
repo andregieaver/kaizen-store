@@ -1,3 +1,4 @@
+import { lockOf, openContent, type LockKey } from "./content-lock";
 import { pageExcerpt, type PageContent } from "./page-content";
 import { pageImageUrls } from "./page-images";
 import { remembersClose } from "./page-modal";
@@ -36,6 +37,8 @@ export type ListFacts = {
   aiAssistants: boolean;
   /** It has a modal that opens by itself and remembers being closed (the cookie page lists it, D121). */
   rememberedModal: boolean;
+  /** Its lock's keys (D974), or null: a card says a locked page is free with an email. */
+  lock: LockKey[] | null;
 };
 
 /** The longest start of a page's words any list shows (a grid's card and a blog's feed: 300 characters). */
@@ -75,7 +78,8 @@ export function listFacts(content: PageContent): ListFacts {
     excerpts,
     descriptions,
     thumbnailAlts,
-    images: pageImageUrls(content).slice(0, SITEMAP_IMAGES_MAX),
+    // A locked page lists the pictures above its lock line only (D974).
+    images: pageImageUrls(openContent(content)).slice(0, SITEMAP_IMAGES_MAX),
     categories: [...(content.categories ?? [])].sort(),
     tags: [...(content.tags ?? [])].sort(),
     markets: content.markets ?? null,
@@ -85,6 +89,7 @@ export function listFacts(content: PageContent): ListFacts {
     searchEngines: content.searchEngines ?? true,
     aiAssistants: content.aiAssistants ?? true,
     rememberedModal: content.rows.some((row) => row.modal !== undefined && remembersClose(row.modal)),
+    lock: lockOf(content),
   };
 }
 
@@ -110,6 +115,7 @@ const KEYS: readonly (keyof ListFacts)[] = [
   "searchEngines",
   "aiAssistants",
   "rememberedModal",
+  "lock",
 ];
 
 const ordered = (facts: ListFacts) => JSON.stringify(KEYS.map((key) => facts[key]));

@@ -10010,6 +10010,11 @@ export const pages = commerce.table(
       (): ReturnType<typeof sql> =>
         sql`coalesce(jsonb_path_exists(published, '$.rows[*].modal ? ((@.frequency == "session" || @.frequency == "days" || !exists(@.frequency)) && (@.triggers.exitIntent == true || exists(@.triggers.timer)))'), false)`,
     ),
+    /**
+     * Derived by the database from 'published', never written (D974, bloat review step 2.16): the keys of the published page's lock line
+     * (`["email"]`), or null when nothing is locked. Cards say *Free with email* from it; customer accounts stay on while one is set.
+     */
+    lockKeys: jsonb("lock_keys").generatedAlwaysAs((): ReturnType<typeof sql> => sql`jsonb_path_query_first(published, '$.rows[*].gate.keys')`),
     /** When it was last published; null while it is not public. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
     /** When it was first published, kept when it is published again or taken off: an article's date (D57). */
@@ -10050,6 +10055,27 @@ export const pages = commerce.table(
     check("pages_published_together", sql`(${t.published} is null) = (${t.publishedAt} is null)`),
   ],
 );
+
+/**
+ * How many readers opened a page's lock (D974, `docs/locked-content.md`) each day: a counter only, nothing about who, written only by
+ * `countUnlock()` when a code typed in the page's email box signs a reader in. Kaizena Flow's own pages (`store_id` null) too. Not personal.
+ */
+export const pageUnlocks = commerce.table(
+  "page_unlocks",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id").references(() => stores.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    unlocks: integer("unlocks").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.pageId, t.day] }),
+    index("page_unlocks_store_idx").on(t.storeId, t.day),
+    check("page_unlocks_unlocks", sql`${t.unlocks} >= 0`),
+  ],
+).enableRLS();
 
 /**
  * A page's versions (D305, `src/server/page-versions.ts`): what each save, publish and change on the live site left, kept so a person can

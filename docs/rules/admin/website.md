@@ -146,7 +146,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   owner drops recipients (`withoutRecipients()`, `clone_page_content()`).
 - A published page is read by `publishedPageById()`, addresses and titles by `publishedPageIndex()`; `listPublishedPages()` is only for readers of every document (`pages-list.scan.test.ts`).
 
-## The settings panel (D631, `SettingsTabs` and `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.ts`, `src/lib/settings-summary.ts`, `src/lib/style-copy.ts`)
+## The settings panel (D631, `SettingsTabs`)
+
+Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.ts`, `src/lib/settings-summary.ts`, `src/lib/style-copy.ts`.
 
 - Every row's, column's and component's settings are one structure, built by `partTabs()` and `chrome()` in the builder's `Dialogs`: a trail to the part's row and column (`PanelTrail`), its ⋯ menu (`PartMenu`: Copy style, Paste style, Duplicate, Delete), Save as and Done in the footer, and four tabs: Content (Layout for rows and columns), Design, Motion, Visibility. A new panel goes through `partTabs()`; never add a fifth tab or a field of one tab's question to another.
 - Inside a tab: the few fields most owners need are open at the top; everything else is a `Fold` whose summary says its value
@@ -1981,3 +1983,22 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - Form templates (F4) are `commerce.form_templates`, written only by `src/server/form-templates.ts`: Kaizena Flow's seven starters are
   seeded rows (`starter`), hidden but never deleted; a template holds no recipients, subject, inbox, welcome code or tags; only a store's
   owners share one beyond the store.
+
+## Locked content (D974)
+
+How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `src/server/content-lock.ts`, `content-unlock.ts`, `/api/unlock`.
+
+- A page's lock is its gate row (`PageRow.gate`): one a page, in the flow, Display Always, holding the email box (`unlock`), which stands
+  nowhere else (`lockProblem()`). Pages, articles and their A/B versions only; never a working page (`page-rules.ts`).
+- The site splits the rows at the gate before any row is left out (`splitAtGate()` in `PageArticle`): the locked rows are drawn only in
+  `KeyHole`, a `<Suspense>` hole whose fallback is the gate row, after `holdsKey()`; never in the page's stylesheet, a client prop or a
+  modal of their own. The admin's preview draws every row.
+- What a page says about itself reads `publicRows()`/`openContent()`: the excerpt, cards, feeds, sitemaps' pictures, knowledge and
+  recommendations stop at the lock line. A new reader of a published page's rows for anyone but its owner reads the same.
+- The email key is a proven email: a signed-in customer with `email_verified_at` on a store's page; on Kaizena Flow's own a customer of its
+  house store, or a person signed in to the admin. Opening is signing in (`content-unlock.ts`, loaded by `/api/unlock` alone): the account's
+  code and limits, no cookie of its own. The newsletter box is unticked and its consent goes through `setAccountSubscription()` with the
+  words shown; reading never depends on it.
+- `pages.lock_keys` is derived from `published`; `page_unlocks` is written only by `countUnlock()`. A store's customer accounts cannot be
+  switched off while a published page is locked (`saveAccountsMode()`). Locked cards carry *Free with email*; their structured data says
+  `isAccessibleForFree: false`. The box's and the badge's words are `lockText()`, apart from `t()` as a calendar's (the layout's budget).

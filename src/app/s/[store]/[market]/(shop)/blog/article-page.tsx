@@ -1,3 +1,4 @@
+import { lockOf } from "@/lib/content-lock";
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 
@@ -151,6 +152,7 @@ export async function StoreArticle({ params, handle }: { params: ArticleParams; 
           url: marketUrl(store.slug, market.slug, articlePath(blog, page.slug)),
           title: c.title,
           description: c.seo.description || pageExcerpt(c),
+          locked: lockOf(c) !== null,
           image: c.thumbnail?.url ?? null,
           publishedAt: page.firstPublishedAt,
           modifiedAt: page.publishedAt,

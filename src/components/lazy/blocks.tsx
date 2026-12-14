@@ -66,3 +66,8 @@ export const AbPageGoal = whenIdle(lazyView(dynamic(() => import("../ab/ab-page-
  */
 export const AbMarker = lazyView(dynamic(() => import("../ab/ab-marker").then((m) => m.AbMarker)));
 export const AbAssign = lazyView(dynamic(() => import("../ab/ab-assign").then((m) => m.AbAssign)));
+/**
+ * A lock's email box (D974): drawn by the server and its script preloaded with the page's own, so it is ready as the page wakes up. Its
+ * address box keeps what was typed before (it is read from the box when sent), and without a script it posts nowhere in the address bar.
+ */
+export const UnlockBox = lazyView(dynamic(() => import("../unlock-form").then((m) => m.UnlockForm)));

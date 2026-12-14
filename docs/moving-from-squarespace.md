@@ -214,7 +214,7 @@ suggested theme already wearing them (*This one looks most like your site*). Squ
 |---|---|
 | Gift cards already sold | Spike S4: if the API gives balances and holders, the Shopify plan's 6.4 applies (new codes, frozen until Move, emailed on move day). If not, the checklist says: *Squarespace doesn't share your gift cards. Make a list from Commerce → Gift cards and add them here*, with a small form for code ending, balance and email |
 | Scheduling (Acuity) appointments | *Your bookings stay in Scheduling. Set up Bookings here* (D65), with the services already made as products |
-| Member areas, courses, paid content | Listed. Nothing here yet for paywalled content |
+| Member areas, courses, paid content | Listed. A page or article can be locked so the rest is free with an email (D974, `docs/locked-content.md`); members and paying for one page are its next phases |
 | Email Campaigns' designs | Not copied. The subscribers come over (Decision 1) |
 | Subscribers in Mailchimp or Google Drive | *Your sign-up form sent people to Mailchimp; they were never on Squarespace*, with a pointer to the subscriber import |
 | Squarespace Payments, Stripe or PayPal connections | *Connect payments here*. His Stripe account may be the same Stripe account, but it is connected again, through Stripe Connect |

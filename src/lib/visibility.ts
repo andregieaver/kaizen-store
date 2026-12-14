@@ -1,6 +1,7 @@
 import { conversionFactor, type Rates } from "./currency";
 import { PLATFORM_TIME_ZONE } from "./dates";
 import type { PageBlock, PageColumn, PageRow } from "./page-content";
+import { openRows } from "./content-lock";
 import type { Condition } from "./visibility-schema";
 
 export type { Condition } from "./visibility-schema";
@@ -609,11 +610,12 @@ export const readByAnyone = (part: { visibility?: { show?: Show } }): boolean =>
 
 /**
  * The rows as every visitor sees them: a part that is never shown, or shown only to signed-in or signed-out visitors or by
- * conditions, is left out. What a page says about itself to anyone else (its description,
- * structured data, the chat agent's knowledge) is read from these, so a members' paragraph never leaks into them.
+ * conditions, is left out, and so is everything from a lock's gate row on (D974: the gate's own words are its offer, not what the page
+ * is about). What a page says about itself to anyone else (its description, structured data, cards, the feed, the chat agent's
+ * knowledge) is read from these, so a members' paragraph or a locked row never leaks into them.
  */
 export function publicRows(rows: readonly PageRow[]): PageRow[] {
-  return rows.filter(readByAnyone).map((row) => ({
+  return openRows(rows).filter(readByAnyone).map((row) => ({
     ...row,
     columns: row.columns.filter(readByAnyone).map(publicColumn),
   }));

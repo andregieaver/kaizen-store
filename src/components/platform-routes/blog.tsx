@@ -1,3 +1,4 @@
+import { lockOf } from "@/lib/content-lock";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 
@@ -103,6 +104,7 @@ export async function ArticleRoute({ lang, slug }: { lang: PlatformLang; slug: s
           url: `${origin}${platformPath(lang, `/blog/${page.slug}`)}`,
           title: c.title,
           description: c.seo.description || pageExcerpt(c),
+          locked: lockOf(c) !== null,
           image: c.thumbnail?.url ?? null,
           publishedAt: page.firstPublishedAt,
           modifiedAt: page.publishedAt,

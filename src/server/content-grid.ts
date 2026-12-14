@@ -288,6 +288,8 @@ async function gridPages(
     `,
     readDb(),
   );
+  // A locked page or article (D974) says on its card that the rest is free with an email: a lock's words loaded only then.
+  const freeWithEmail = rows.some((row) => row.locked) ? (await import("@/lib/lock-text")).lockText(language.lang).badge : null;
   const items = (await pageCards(owner, rows, locale, EXCERPT_MAX)).map(
     (card): GridItem => ({
       id: card.id,
@@ -297,6 +299,7 @@ async function gridPages(
       image: card.image,
       price: null,
       ...(dated && { date: card.firstPublishedAt }),
+      ...(card.locked && freeWithEmail && { badge: freeWithEmail }),
     }),
   );
   if (owner && shop && filter.tileFields.length > 0) {

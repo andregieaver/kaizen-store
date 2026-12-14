@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 
-import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type AdventBlock, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type SpotsBlock, type StorePartBlock, type ThemeStoreBlock } from "@/lib/page-content";
+import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type AdventBlock, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type SpotsBlock, type StorePartBlock, type ThemeStoreBlock, type UnlockBlock } from "@/lib/page-content";
+import { splitAtGate, type LockKey } from "@/lib/content-lock";
 import { phoneShare } from "@/lib/column-share";
 import { inlineMarkOf } from "@/lib/inline-edit";
 
@@ -125,38 +126,77 @@ export function PageArticle({
   const content = inAdmin ? withoutBindings(given) : given;
   // A page with a note about the shopper's basket is drawn again when a tile on it adds to the cart (bloat review step 2.4).
   const place = givenPlace.owner && drawsCartNote(pageBlocks(content)) ? { ...givenPlace, redraw: true } : givenPlace;
-  const rows = content.rows.filter((row) => rowShows(row) && !themeRowLeftOut(row, place));
+  const shown = (row: PageRow) => rowShows(row) && !themeRowLeftOut(row, place);
+  // Locked content (D974): the rows are split at the lock line before any is left out for having nothing to show, so an emptied gate row
+  // still locks the rows under it. The admin's preview draws them all; the site draws the locked rows in one hole of their own.
+  const split = inAdmin ? null : splitAtGate(content.rows);
+  const lock = split?.gate?.gate ? { keys: split.gate.gate.keys, gate: shown(split.gate) ? split.gate : null, locked: split.locked.filter(shown) } : null;
+  const rows = (lock ? split!.open : content.rows).filter(shown);
   // Without a main heading in the rows (`mainHeadingIn()`), the title is the page's, for screen readers.
   const hasMainHeading = mainHeadingIn(rows, place.themeSlug);
   // Motion (D128): the first flow row is drawn without waiting for scripts; the runtime is loaded only if something needs it.
-  const first = flowRows(rows)[0];
-  const motion = motionNeeds(rows);
+  const drawn = lock?.gate ? [...rows, lock.gate] : rows;
+  const first = flowRows(drawn)[0];
+  const motion = motionNeeds(lock ? [...drawn, ...lock.locked] : rows);
+  const rowView = (row: PageRow, above: PageRow | undefined) => (
+    <PageRowView
+      key={row.id}
+      styled
+      row={row}
+      // The row drawn above it in the page's flow (a modal's row is not), which it meets when both draw a box (D262).
+      above={above}
+      place={place}
+      renderBlock={renderBlock}
+      storePart={storePart}
+      inAdmin={inAdmin}
+      first={row === first}
+      editable={editable}
+    />
+  );
   return (
     // The page's id, for the signed-in staff's "Edit text" (D192), which finds the headings and texts it may edit inside it.
     <article className="flex flex-col gap-8" {...(motion.any ? { "data-fx-clip": "" } : {})} {...(editable && !inAdmin && place.pageId ? { "data-kz-page": place.pageId } : {})}>
       {/* The page's own CSS (D100), for the whole page. */}
       {!inAdmin && <CustomCss css={content.css} name={`page-${place.pageId ?? "layout"}`} />}
       {!hasMainHeading && !titled && <h1 className="sr-only">{content.title}</h1>}
-      {/* What the rows' settings say at each screen size (D179), one stylesheet for all of them. */}
-      <ArticleStyles rows={rows} place={place} />
-      {rows.map((row, index) => (
-        <PageRowView
-          key={row.id}
-          styled
-          row={row}
-          // The row drawn above it in the page's flow (a modal's row is not), which it meets when both draw a box (D262).
-          above={rowAbove(rows, index)}
+      {/* What the rows' settings say at each screen size (D179), one stylesheet for all of them; a locked row's are drawn with it. */}
+      <ArticleStyles rows={drawn} place={place} />
+      {rows.map((row, index) => rowView(row, rowAbove(rows, index)))}
+      {lock && (
+        <LockedRows
+          keys={lock.keys}
           place={place}
-          renderBlock={renderBlock}
-          storePart={storePart}
-          inAdmin={inAdmin}
-          first={row === first}
-          editable={editable}
+          gate={lock.gate && rowView(lock.gate, rowAbove(drawn, rows.length))}
+          locked={
+            <>
+              <ArticleStyles rows={lock.locked} place={place} />
+              {lock.locked.map((row, index) => rowView(row, rowAbove([...rows, ...lock.locked], rows.length + index)))}
+            </>
+          }
         />
-      ))}
+      )}
       <MotionSupport needs={motion} />
     </article>
   );
+}
+
+/**
+ * A page's locked rows (D974, `docs/locked-content.md`): one `<Suspense>` hole that reads who the visitor is and draws the locked rows to a
+ * holder of the lock's key, the gate row to anyone else. The gate row is also what shows while the hole is read, so the page around stays
+ * prerendered with the gate in place; the locked rows' words, pictures and styles are in no page but a key holder's.
+ */
+function LockedRows({ keys, place, gate, locked }: { keys: LockKey[]; place: GridPlace; gate: ReactNode; locked: ReactNode }) {
+  return (
+    <Suspense fallback={gate}>
+      <KeyHole keys={keys} place={place} gate={gate} locked={locked} />
+    </Suspense>
+  );
+}
+
+/** Who holds a key is read where a page has a lock: its server code is loaded there, not with every page (bloat review step 0.6). */
+async function KeyHole({ keys, place, gate, locked }: { keys: LockKey[]; place: GridPlace; gate: ReactNode; locked: ReactNode }) {
+  const { holdsKey } = await import("@/server/content-lock");
+  return (await holdsKey(place, keys)) ? locked : gate;
 }
 
 /**
@@ -187,6 +227,12 @@ async function AdventPart(props: { block: AdventBlock; place: GridPlace }) {
 async function SpotsPart(props: { block: SpotsBlock; place: GridPlace }) {
   const { SpotsSection } = await import("./spots-section");
   return <SpotsSection {...props} />;
+}
+
+/** A lock's email box (D974): its server code is loaded where one is drawn, as a calendar's. */
+async function UnlockPart(props: { block: UnlockBlock; place: GridPlace; preview: boolean }) {
+  const { UnlockSection } = await import("./unlock-section");
+  return <UnlockSection {...props} />;
 }
 
 /** A theme store part with nothing for the theme the address names (D285), which is left out. */
@@ -404,6 +450,8 @@ function RowMarkup({
                 <SearchSection place={place} results={block.results !== false} />
               ) : block.type === "advent" ? (
                 <AdventPart block={block} place={place} />
+              ) : block.type === "unlock" ? (
+                <UnlockPart block={block} place={place} preview={preview} />
               ) : block.type === "spots" ? (
                 <SpotsPart block={block} place={place} />
               ) : block.type === "plans" ? (

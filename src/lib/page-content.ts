@@ -47,6 +47,7 @@ import { modalDomId, repeatedModalKey, type RowModal } from "./page-modal";
 import { rowModalSchema } from "./page-modal-schema";
 import { upgradeBlock, upgradeColumn, upgradeRow } from "./responsive";
 import { QUANTITY_PICKERS, type QuantityPicker } from "./quantity-stepper";
+import { LOCK_KEYS, lockProblem, UNLOCK_BUTTON_MAX, UNLOCK_NEWS_TEXT_MAX, UNLOCK_NOTE_MAX, type RowGate } from "./content-lock";
 import { displaysProblem, publicRows, type Show } from "./visibility";
 import { showSchema } from "./visibility-schema";
 import { withoutIcons } from "./table-icons";
@@ -970,6 +971,24 @@ export type SearchBlock = PartBase & {
   type: "search";
   /** Show the results as well as the box (on by default); the box alone leads to the search page. */
   results?: boolean;
+};
+
+/**
+ * The email box of a lock's gate row (D974, `docs/locked-content.md`): the visitor types their email, gets the store's sign-in code and
+ * reads on. Stands only in the gate row (`lockProblem()`), which brings it; not in the palette. Its words are the visitor's language's
+ * (`t(lang).lock`) until the owner writes their own.
+ */
+export type UnlockBlock = PartBase & {
+  id: string;
+  type: "unlock";
+  /** The button's words: *Read on* unless written. */
+  button?: string;
+  /** The line under the box, what happens next: *We will email you a code. No password.* unless written. */
+  note?: string;
+  /** Offer a box to tick for the store's newsletter beside the email: on unless `false`. Never ticked, never the price of reading. */
+  news?: false;
+  /** That box's sentence, kept with the consent: the store's usual one unless written. */
+  newsText?: string;
 };
 
 /**
@@ -2274,6 +2293,7 @@ export type PageBlock =
   | SiteBlock
   | MenuBlock
   | SearchBlock
+  | UnlockBlock
   | PlansBlock
   | ExtensionsBlock
   | DomainSearchBlock
@@ -2428,6 +2448,11 @@ export type PageRow = PartBase & {
    * dialog that a link, a class, a timer or exit intent opens.
    */
   modal?: RowModal;
+  /**
+   * The row is the page's lock line (D974, `src/lib/content-lock.ts`): the rows under it are drawn only for a visitor who holds one of
+   * its keys, and this row in their place for anyone else. One a page, in its flow, shown to everyone.
+   */
+  gate?: RowGate;
 };
 
 /** The layouts of a row's lines of columns: its own, then those of the lines under it (D187). */
@@ -2513,6 +2538,9 @@ export function blockOwnContent(block: PageBlock): boolean {
       return Boolean(block.menuId);
     case "search":
     case "storePart":
+      return true;
+    case "unlock":
+      // A lock's email box always shows where it stands (D974): its words are the visitor's language's until written.
       return true;
     case "plans":
       // The platform's plans decide: with none on offer it draws nothing (D142).
@@ -2671,6 +2699,8 @@ export function blockText(block: PageBlock): string {
     case "customField":
     case "fieldLoop":
     case "separator":
+    // A lock's email box says how to read on, not what the page says (D974).
+    case "unlock":
     case "dualButton":
     case "socialLinks":
     // A form's words are questions, not what the page says.
@@ -3502,6 +3532,16 @@ const searchBlock = z.object({
   id: itemId,
   type: z.literal("search"),
   results: z.boolean().optional(),
+  ...partBase,
+});
+
+const unlockBlock = z.object({
+  id: itemId,
+  type: z.literal("unlock"),
+  button: z.string().trim().max(UNLOCK_BUTTON_MAX, `Keep the button's words under ${UNLOCK_BUTTON_MAX} characters.`).optional().transform((v) => v || undefined),
+  note: z.string().trim().max(UNLOCK_NOTE_MAX, `Keep the line under the box under ${UNLOCK_NOTE_MAX} characters.`).optional().transform((v) => v || undefined),
+  news: z.literal(false).optional(),
+  newsText: z.string().trim().max(UNLOCK_NEWS_TEXT_MAX, `Keep the newsletter sentence under ${UNLOCK_NEWS_TEXT_MAX} characters.`).optional().transform((v) => v || undefined),
   ...partBase,
 });
 
@@ -4376,6 +4416,7 @@ const BLOCK_KINDS = [
   siteBlock,
   menuBlock,
   searchBlock,
+  unlockBlock,
   plansBlock,
   extensionsBlock,
   themeStoreBlock,
@@ -4549,6 +4590,7 @@ export const pageRowSchema = z.preprocess(upgradeRow, z
     backgroundHue: backgroundHueSchema,
     backdropBlur,
     modal: rowModalSchema.optional(),
+    gate: z.object({ keys: z.array(z.enum(LOCK_KEYS, "A lock has an unknown key.")).max(10).transform((keys) => [...new Set(keys)]) }).optional(),
     ...partBase,
   })
   .refine((r) => r.columns.length === columnsOfLayouts(rowLayouts(r)), {
@@ -4667,6 +4709,9 @@ export const pageInput = z.preprocess(
       // Who sees a part (D179 phase 4): at most so many checked per request, never on what every buyer must see.
       const display = displaysProblem(page.rows);
       if (display) ctx.addIssue({ code: "custom", message: display });
+      // The lock line (D974): one gate, in the flow, shown to everyone, with its email box, which stands nowhere else.
+      const lock = lockProblem(page.rows);
+      if (lock) ctx.addIssue({ code: "custom", message: lock });
     }),
 );
 

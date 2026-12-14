@@ -1,0 +1,94 @@
+# Locked content (D974)
+
+Written 13 December 2026. The plan for paid and email-gated pages and articles: one feature, *locked content*, with three keys,
+built in phases. Phase 1 (the email key) is built; section 7 says how it differs from this plan.
+
+The owner's choices, 13 December 2026:
+
+1. **One lock, not a paywall and an email gate apart.** A lock line splits a page or article into teaser rows and locked rows; a
+   gate row between them offers the keys the owner picked: an email, a membership (a plan), or buying this one page.
+2. **The email key opens after the code is confirmed.** The reader types their email, gets the store's six-digit sign-in code (D28),
+   types it, and reads on. A real address, the store's own customer, no new login and no new cookie.
+3. **The newsletter is never the price.** Access for an email is the deal; the newsletter is its own unticked box beside it, kept
+   as the reader's own consent with the words shown (GDPR article 7(4): consent is not freely given when a service is made to
+   depend on it). There is no "subscribe to read" setting.
+
+## 1. What Homer sees
+
+- **The owner.** In the builder of a page or an article, *Who may read it* asks one more thing: *Past the lock line*.
+  Phase 1 offers *Anyone who gives their email*. *Add the lock* puts a gate row under the page's second row (or at the end of a
+  shorter page): a heading, a line and the email box, in the site's theme. On the canvas a dashed line sits above it, *Readers stop
+  here*, and the rows under it carry a lock. He drags the gate row like any row to move the line. The same *Lock* button says what
+  the lock does and offers *Remove the lock*.
+- **The reader.** The teaser rows, then the gate row: *Keep reading, free*, an email box and *Read on*. A code arrives by email;
+  typed in the same box, the page draws the rest. On any other device, the same: their email and a code. A store's blog cards say
+  *Free with email* on a locked article.
+
+Lisa's depth: the gate row is a normal row (style, section style, translations, a saved or global row, an A/B test of two gates);
+its email box has its own words (button, note, the newsletter box's sentence, whether the box is offered); Display rules
+(D179) can ask whether the visitor holds a key (`signedIn` on a store already does for the email key).
+
+## 2. Rules
+
+1. **Locked rows never reach a visitor without a key.** They are drawn in one `<Suspense>` hole after the gate row; the hole reads
+   the request's session and draws the locked rows or the gate row, so the page around stays prerendered and a locked row's words,
+   pictures and styles are not in the HTML, the RSC payload or the page's stylesheet for anyone else. The split is made on the
+   page's rows before any row is left out for having nothing to show, so an emptied gate row never opens the lock.
+2. **What a page says about itself stops at the lock line.** `publicRows()` keeps only the rows above the gate row, so the
+   description, Open Graph, structured data, cards, the feed, recommendations, llms.txt and the chat agent's knowledge read the
+   teaser alone; the sitemaps' pictures read `openContent()`. Search engines and AI crawlers have no session: they read the teaser.
+3. **One gate a page**, a row in the page's flow (never a modal), shown to everyone (its own Display is Always), holding at least one
+   email box (`unlock` component), which appears nowhere else. Pages, articles and their A/B variants may have one; headers,
+   footers, product layouts and entry layouts may not (`savePage()`).
+4. **The email key is a confirmed address.** On a store's page: a signed-in customer whose email is proven
+   (`customers.email_verified_at`). On Kaizena Flow's own pages: a customer of Kaizena Flow's own store (D467) with a proven email,
+   signed in on its site, or a person signed in to the admin. Staff previews draw every row.
+5. **Unlocking is signing in.** `/api/unlock` (same site only) finds the gate in the owner's published page, asks
+   `createSignInCode()`/`sendSignInCode()` and then `verifySignInCode()`/`startSession()`, as the account page does; the code's
+   limits (five an hour, five tries, ten minutes) are the account's. A tick on the newsletter box goes through
+   `setAccountSubscription()` with the words shown. Each unlock counts one for the page and the day (`page_unlocks`: no person in
+   it), shown on the Pages and Articles lists.
+6. **Locks need customer accounts.** A store whose accounts are off is told so in *Lock*, and accounts cannot be switched off
+   while a published page is locked (`saveAccountsMode()`, read through the derived column `pages.lock_keys`).
+7. **Prices never live in a page** (phases 2 and 3): a membership is a plan (D912) and one page is a hidden product sold through
+   Buy now (D915), so VAT by country, invoices, refunds and the withdrawal consent are a sale's.
+
+## 3. The model
+
+- `PageRow.gate: { keys: LockKey[] }` marks the gate row; `LOCK_KEYS` is `email` in phase 1 (`members`, `pass` later).
+- `UnlockBlock` (`type: "unlock"`): `button`, `note`, `news` (offer the newsletter box, on unless `false`), `newsText`; its words are
+  in `mapBlockTexts()` for translations. Not in the palette: the gate row brings it.
+- Pure helpers in `src/lib/content-lock.ts`: `splitAtGate()`, `openRows()`, `openContent()`, `lockOf()`, `lockProblem()`,
+  `gateRow()` (the starter), `withLock()` and `withoutLock()` (the builder's edits).
+- `pages.lock_keys`: derived by the database from `published` (bloat review step 2.16), never written: the keys of the published
+  gate, or null. Cards (`pageCards()`, `articleCards()`) and the accounts check read it.
+- `commerce.page_unlocks (page_id, day, unlocks)`: counts only.
+
+## 4. Phases
+
+| Phase | What | Migration |
+|---|---|---|
+| 1 | The email key, stores and Kaizena Flow's own site: lock line, gate row, `unlock` component, the access check, the leaks closed, card badges, `isAccessibleForFree`, unlock counts | `lock_keys`, `page_unlocks` |
+| 2 | Members: the gate takes plans (any, or the ones picked); *Become a member* → Buy now → back on the page, signed in by the order (`takeCheckoutSignIn()`); access while `accessOf()` says active or ending. Kaizena Flow: owners with a running plan | none expected |
+| 3 | This page: a hidden `pass` product made from the price typed in *Lock*, priced per market through `set_price`, access for good or a number of days, ended by a refund. Stores only: Kaizena Flow sells plans, not content | the product kind |
+| Later | Free articles a month (a counting cookie needs consent), gifting a locked page by link, access for a company (D108), courses, AI manager tools (`lock_content` gated `public`, unlocks in reports) | |
+
+## 5. Kaizena Flow's own site
+
+Built in the same change (the owner's rule of 6 November 2026): the platform's pages and articles take the same lock and email key.
+A reader on kaizenaflow.com signs in as a customer of Kaizena Flow's own store (D467), so they are in its customers, segments and
+broadcasts like any store's reader; the code email is that store's. A person signed in to the admin already holds the key.
+
+## 6. Tests
+
+`src/lib/content-lock.test.ts` (the split, open rows, the checks, `publicRows()` and the excerpt stopping at the line, the builder's
+edits), `src/server/content-lock.int.test.ts` (the key for a confirmed customer and not for an unconfirmed one or a guest, the
+unlock steps, the newsletter consent, the counts, the accounts check), `e2e/locked-content.spec.ts` (a locked article read whole,
+signed out and with a customer's session: the locked words only in the second).
+
+## 7. Built
+
+- **Phase 1** (13 December 2026): see D974. How it differs from the plan above: the choice is *Past the lock line* in the page's
+  *Who may read it* settings, not a toolbar button; the canvas tags the rows under the line *Locked* and a gate row cannot be
+  duplicated; the unlock counts are kept from the first day, and the Pages and Articles lists show them as the next step. The builder
+  sandbox (D457) offers the lock too.

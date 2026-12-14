@@ -39,6 +39,8 @@ export function BlockIcon({ type }: { type: BlockType }) {
       return <MenuIcon />;
     case "search":
       return <SearchIcon />;
+    case "unlock":
+      return <LockIcon />;
     case "plans":
       return <PlansIcon />;
     case "extensions":
@@ -448,6 +450,22 @@ function SearchIcon() {
         <circle cx="11" cy="11" r="6" />
         <path d="m20 20-4.5-4.5" />
       </svg>
+    </span>
+  );
+}
+
+/** A lock's email box (D974): a padlock. */
+export function LockIcon({ small = false }: { small?: boolean }) {
+  const svg = (
+    <svg viewBox="0 0 24 24" className={small ? "size-3.5" : "size-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+  if (small) return <span aria-hidden className="inline-flex">{svg}</span>;
+  return (
+    <span aria-hidden className="flex h-9 items-center justify-center rounded-sm bg-foreground/75 text-background">
+      {svg}
     </span>
   );
 }

@@ -8,6 +8,7 @@ import {
   type PageTranslation,
   type PanelItem,
 } from "./page-content";
+import { UNLOCK_BUTTON_MAX, UNLOCK_NEWS_TEXT_MAX, UNLOCK_NOTE_MAX } from "./content-lock";
 
 /**
  * A page's texts in other languages (D55). A page is built once, in its
@@ -111,6 +112,14 @@ export function mapBlockTexts(b: PageBlock, visit: Visit): PageBlock {
         ...(b.placeholder !== undefined && { placeholder: str("placeholder", b.placeholder, 80, "Placeholder") }),
         buttonLabel: str("buttonLabel", b.buttonLabel, 100, "Button text"),
         ctaLabel: str("ctaLabel", b.ctaLabel, 100, "Free name's button"),
+      };
+    case "unlock":
+      // A lock's email box (D974): only the words the owner wrote; unwritten ones are the visitor's language's already (`t(lang).lock`).
+      return {
+        ...b,
+        ...(b.button !== undefined && { button: str("button", b.button, UNLOCK_BUTTON_MAX, "Button text") }),
+        ...(b.note !== undefined && { note: str("note", b.note, UNLOCK_NOTE_MAX, "Line under the box") }),
+        ...(b.newsText !== undefined && { newsText: str("newsText", b.newsText, UNLOCK_NEWS_TEXT_MAX, "Newsletter sentence") }),
       };
     case "plans":
     case "extensions":

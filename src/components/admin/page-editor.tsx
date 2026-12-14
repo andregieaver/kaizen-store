@@ -7,6 +7,7 @@ import { applicableGroups } from "@/components/admin/entity-field-groups";
 import { fieldFileUploader } from "@/components/admin/field-file-upload";
 import { SearchSnippetFields } from "@/components/admin/seo-fields";
 import { EntityFields, HeaderStageFields, TermPicker } from "@/components/admin/lazy/builder-fields";
+import { lockOf, withLock, withoutLock } from "@/lib/content-lock";
 import { changesFrom, EMPTY_DATA, EMPTY_LOOKUPS, withParents, type FieldData } from "@/lib/custom-fields";
 import { shrinkImage } from "@/lib/image-resize";
 import {
@@ -72,6 +73,7 @@ import { CssPanel } from "./css-panel";
 import { useAdminLang, useAdminText } from "./admin-text";
 import { adminDate } from "@/lib/admin-date";
 import { countWords, fillWords } from "@/lib/admin-fill";
+import { CountriesField, PageLockField, useCountryName } from "./page-reader-fields";
 import { PhoneRow, PhoneRows } from "./phone-row";
 import { ADMIN_LANG_FACTS } from "@/lib/admin-lang";
 import type { Upload } from "./image-upload";
@@ -103,14 +105,12 @@ import { useBrowserDraft } from "./use-browser-draft";
 import { ShareButton } from "./share-links";
 import { CommentsButton } from "./page-comments";
 import { TextStylesProvider, useTextStylesState } from "./text-styles";
-import { regionName } from "@/lib/markets";
 
 const input = "min-h-10 w-full rounded-md border border-line bg-card px-3 text-sm font-normal";
 const label = "flex flex-col gap-1 text-sm font-medium";
 const card = "flex flex-col gap-4 rounded-lg border border-line bg-card p-5";
 const small = "min-h-9 rounded-pill border border-edge px-3 text-sm disabled:opacity-40";
 const hint = "text-xs font-normal text-muted";
-
 
 /** A new page starts with one full-width row holding an empty text block. */
 function startingRows(type: PageType, owner: string | null, menus: StandardMenus): PageRow[] {
@@ -1063,7 +1063,11 @@ export function PageEditor({
               onChange={(thumbnail) => change({ thumbnail })}
             />
             </PhoneRow>
-            <PhoneRow title={ew.whoMayRead} sub={content.searchEngines && content.aiAssistants && !content.markets ? pw.everyone : pw.someOff} {...prow}>
+            <PhoneRow
+              title={ew.whoMayRead}
+              sub={lockOf(content) ? ew.lockedSub : content.searchEngines && content.aiAssistants && !content.markets ? pw.everyone : pw.someOff}
+              {...prow}
+            >
             <section aria-labelledby="visibility-heading" className={card}>
               <h2 id="visibility-heading" className="text-title text-ink">
                 {ew.whoMayRead}
@@ -1082,6 +1086,14 @@ export function PageEditor({
               />
               {context.countries && (
                 <CountriesField countries={context.countries} value={content.markets} onChange={(markets) => change({ markets })} />
+              )}
+              {context.lock && (
+                <PageLockField
+                  lock={context.lock}
+                  locked={lockOf(content) !== null}
+                  onLock={() => changeRows((rows) => withLock(rows, ["email"], newId, main.locale))}
+                  onUnlock={() => changeRows(withoutLock)}
+                />
               )}
             </section>
             </PhoneRow>
@@ -1674,16 +1686,6 @@ function ViewNote({ country, language, markets }: { country: string | undefined;
   );
 }
 
-/** A country's name in the admin's language (D338). */
-function useCountryName(): (code: string) => string {
-  const locale = ADMIN_LANG_FACTS[useAdminLang()].locale;
-  return useMemo(() => (code: string) => regionName(code, locale), [locale]);
-}
-
-/**
- * The countries a store's page or article is for (D338): every country, as most pages are, or some, ticked. Homer leaves it; Lisa ticks.
- * Ticking none is not a choice (the page would be nowhere): the last one stays until another is ticked or Every country is chosen.
- */
 /** A page's *Header* (`PageContent.header`), for the special pages: the site's (following it), or one of the site's headers. */
 function PageHeaderField({
   headers,
@@ -1717,51 +1719,6 @@ function PageHeaderField({
         {ew.pageHeaderHint}
       </p>
     </section>
-  );
-}
-
-function CountriesField({ countries, value, onChange }: { countries: readonly string[]; value: string[] | undefined; onChange: (markets: string[] | undefined) => void }) {
-  const ew = useAdminText("builder").editor;
-  const name = useCountryName();
-  const id = useId();
-  const some = value !== undefined && value.length > 0;
-  return (
-    <fieldset className="flex flex-col gap-2" aria-describedby={`${id}-help`}>
-      <legend className="text-sm font-medium">{ew.countries}</legend>
-      <div className="flex flex-wrap gap-4 text-sm">
-        <label className="flex items-center gap-2">
-          <input type="radio" name={`${id}-scope`} checked={!some} onChange={() => onChange(undefined)} className="accent-brand" />
-          {ew.everyCountry}
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="radio" name={`${id}-scope`} checked={some} onChange={() => onChange([countries[0]])} className="accent-brand" />
-          {ew.someCountries}
-        </label>
-      </div>
-      {some && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-page-countries="">
-          {countries.map((code) => {
-            const on = value.includes(code);
-            return (
-              <label key={code} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  // The last country stays ticked: a page for no country would be nowhere.
-                  disabled={on && value.length === 1}
-                  onChange={(event) => onChange(event.target.checked ? [...value, code].sort() : value.filter((c) => c !== code))}
-                  className="accent-brand"
-                />
-                {name(code)}
-              </label>
-            );
-          })}
-        </div>
-      )}
-      <p id={`${id}-help`} className="text-xs text-muted">
-        {ew.countriesHint}
-      </p>
-    </fieldset>
   );
 }
 

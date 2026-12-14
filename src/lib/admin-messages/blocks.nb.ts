@@ -192,6 +192,7 @@ export const blocksNb: BlocksMessages = {
     dualButton: "Doble knapper",
     customField: "Egendefinerte felt",
     fieldLoop: "Feltløkke",
+    unlock: "E-postboks",
   },
   font: {
     label: "Skrift",
@@ -249,6 +250,17 @@ export const blocksNb: BlocksMessages = {
     titleExample: "Åpne en luke hver dag",
     standInFilled: "{count} av 24 luker fylt",
     standInPrices: "{count} med dagspris",
+  },
+  unlock: {
+    intro: "Leserne skriver e-posten sin her og får en kode; med den leser de resten av siden. Tomme felt beholder ordene på hver lesers språk.",
+    button: "Knapp",
+    buttonExample: "Les videre",
+    note: "Linje under boksen",
+    noteExample: "Vi sender deg en kode på e-post. Uten passord.",
+    news: "Tilby nyhetsbrevet",
+    newsHint: "En boks ved siden av, aldri krysset av for leseren. Lesingen avhenger aldri av den.",
+    newsText: "Ordene ved nyhetsbrevboksen",
+    newsTextExample: "Ja, send meg nyhetsbrevet",
   },
   countdown: {
     intro: "Teller ned til et fast tidspunkt, likt for alle besøkende, og forsvinner ved null.",

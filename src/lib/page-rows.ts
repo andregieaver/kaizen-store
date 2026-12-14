@@ -64,6 +64,8 @@ export function newBlock(type: BlockType, id: NewId, part: ProductPart | SitePar
     case "search":
     case "customField":
     case "separator":
+    // A lock's email box (D974): its words are the visitor's language's until written.
+    case "unlock":
       return { id: id(), type };
     case "plans":
     case "extensions":
@@ -912,6 +914,8 @@ export const ON_UNLESS_OFF: ReadonlySet<string> = new Set([
   "included",
   // A spin's "Drag to turn" hint (D964).
   "hint",
+  // A locked page's email box offering the newsletter beside it (D974).
+  "news",
 ]);
 
 /** Merges settings in; one set to undefined or false is taken out, so the page stays as small as it can (`false` stays for the settings that are on unless off). */

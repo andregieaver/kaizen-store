@@ -116,6 +116,8 @@ export async function sandboxPageContext(sandbox: Sandbox, type: SandboxKind): P
     languages: pageLanguages(store.localization.locales),
     ...((type === "page" || type === "article") && store.keptMarkets.length > 1 && { countries: store.keptMarkets.map((m) => m.code) }),
     viewCountry: store.markets[0]?.code,
+    // Its pages and articles can be locked as a store's are (D974); its accounts are not changed from the sandbox.
+    ...((type === "page" || type === "article") && { lock: { accountsOff: store.customerAccounts === "off", accountsHref: null } }),
     reserved: [...reservedPageSlugs(store.id, type), ...(type === "page" ? reservedChoiceSlugs(store.address) : [])],
     parents: parents.map(({ slug, title }) => ({ slug, title })),
     contentTypes: contentTypes.map(({ key, name, fields }) => ({ key, name, fields })),

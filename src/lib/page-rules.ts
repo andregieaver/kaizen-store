@@ -3,6 +3,7 @@ import { pageIssues, refusedIssues } from "@/lib/page-a11y";
 import { productBlocks } from "@/lib/product-layout";
 import { siteLayoutProblem } from "@/lib/site-layout";
 import { displayFactsProblem } from "@/lib/visibility";
+import { lockOf, lockTypeProblem } from "@/lib/content-lock";
 
 /** Whose pages: a store's id, or null for Kaizen's own. */
 type PageOwner = string | null;
@@ -30,9 +31,21 @@ export function pageRulesProblem(owner: PageOwner, kind: PageType, content: Page
     themeStoreProblem(kaizen, type, content) ??
     customFieldProblem(owner, type, content) ??
     storePartProblem(owner, type, content) ??
+    lockPlaceProblem(type, content) ??
     // Who sees a part (D179 phase 4): Kaizen's pages ask only what exists there, a header or footer no address parameters.
     displayFactsProblem(content.rows, owner === null ? "kaizen" : "store", type)
   );
+}
+
+/**
+ * A lock (D974) is for a page or an article: never a header, footer or layout, and never a working page (the cart, the checkout, My
+ * account), whose shop components every buyer must reach.
+ */
+function lockPlaceProblem(type: PageType, content: PageContent): string | null {
+  const problem = lockTypeProblem(content.rows, type);
+  if (problem) return problem;
+  if (lockOf(content) && pageBlocks(content).some((block) => block.type === "storePart")) return "A working page (the cart, the checkout, My account) cannot be locked.";
+  return null;
 }
 
 /** The store's search (D112) is drawn in a store's pages and articles: Kaizen has no store to search, and headers, footers and product layouts have their own components. */

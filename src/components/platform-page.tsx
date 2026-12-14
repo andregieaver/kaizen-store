@@ -1,3 +1,4 @@
+import { lockOf } from "@/lib/content-lock";
 import type { Metadata } from "next";
 
 import { JsonLdScript } from "@/components/json-ld";
@@ -111,6 +112,7 @@ export async function PlatformPageView({
             url: `${origin}${platformPath(lang, url)}`,
             title: c.title,
             description: c.seo.description || pageExcerpt(c),
+            locked: lockOf(c) !== null,
             image: c.thumbnail?.url ?? null,
             publishedAt: page.publishedAt,
           })}

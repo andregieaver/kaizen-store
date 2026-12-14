@@ -38,6 +38,7 @@ export const BLOCK_WORDS: Record<BlockType, string> = {
   beforeAfter: "before and after",
   animation: "animation",
   button: "button",
+  unlock: "email box",
   contentGrid: "grid",
   product: "product part",
   site: "site part",

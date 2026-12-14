@@ -465,6 +465,8 @@ export const TEXT_FIELDS: Record<string, Record<string, TextRole>> = {
   fieldLoop: { heading: "heading", "slot title": "title", "slot text": "excerpt", "slot badge": "badge", "slot link": "button" },
   menu: { "menu links": "text" },
   search: { "search box": "input", results: "text" },
+  // A lock's email box (D974): its button, the line under it and the newsletter box's words, as the component's text.
+  unlock: { button: "text", note: "text", newsText: "text", "the box's own words": "text" },
   site: { "the site's words": "text" },
   storePart: { "the shop's words": "text" },
   // An Instagram feed (D560): its posts' captions and the Follow link.

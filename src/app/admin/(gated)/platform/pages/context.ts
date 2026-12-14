@@ -80,6 +80,8 @@ export async function platformPageContext(type: PageType = "page", author = ""):
     origin: siteUrl(),
     // English and then the site's other languages (D312 P4): the builder's translate mode writes their texts over the page.
     languages: pageLanguages(PLATFORM_PAGE_LOCALES),
+    // Kaizena Flow's own pages and articles may be locked (D974): readers sign in to its own store (D467), whose accounts stay on.
+    ...((type === "page" || type === "article") && { lock: { accountsOff: false, accountsHref: null } }),
     reserved: reservedPageSlugs(null, type),
     // The pages a new or edited page can be nested under (`/projects/project-a`).
     parents: (await listMenuPages(null, "page")).map(({ slug, title }) => ({ slug, title })),

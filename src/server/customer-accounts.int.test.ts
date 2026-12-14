@@ -62,6 +62,20 @@ describe("customer accounts", () => {
     expect((await fx.paidOrder(own, [["DEMO-MUG-WHITE", 1]])).orderId).toBeTruthy();
   });
 
+  it("is not switched off while a published page is locked with the email key (D974)", async () => {
+    const own = await fx.makeStore("acct-lock");
+    const published = JSON.stringify({ rows: [{ id: "g", type: "row", gate: { keys: ["email"] }, columns: [] }] });
+    const [page] = await db().execute<Row>(sql`
+      insert into commerce.pages (store_id, type, slug, draft, published, published_at)
+      values (${own.storeId}::uuid, 'page', ${fx.unique("locked")}, ${published}::jsonb, ${published}::jsonb, now()) returning id
+    `);
+    const refused = await saveAccountsMode(await fx.ownerOf(own), "off", shippingEn.customerAccounts);
+    expect(refused).toEqual({ ok: false, problems: ["1 published page is locked: readers open it by signing in. Remove its lock first."] });
+
+    await db().execute(sql`update commerce.pages set published = null, published_at = null where id = ${String(page.id)}::uuid`);
+    expect(await saveAccountsMode(await fx.ownerOf(own), "off", shippingEn.customerAccounts)).toEqual({ ok: true });
+  });
+
   it("refuses a mode that is not one, and a member without settings:write", async () => {
     const own = await fx.makeStore("acct-bad");
     const owner = await fx.ownerOf(own);

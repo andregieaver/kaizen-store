@@ -53,6 +53,7 @@ export const BLOCKS_PANEL_GROUPS = [
   "spin",
   "dual",
   "countdown",
+  "unlock",
   "items",
   "button",
   "units",

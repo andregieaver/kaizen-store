@@ -134,6 +134,11 @@ export type PageOwnerContext = {
    * Kaizena Flow's own pages and a store with one country.
    */
   countries?: readonly string[];
+  /**
+   * Where a page or article may be locked (D974, `docs/locked-content.md`): absent for a layout, a header or a footer. `accountsOff`: the
+   * store's customer accounts are off, so readers could not open a lock; `accountsHref` is where they are switched on.
+   */
+  lock?: { accountsOff: boolean; accountsHref: string | null };
   /** The country the canvas draws the page as (the store's own, D338), named in the builder's bar; absent for Kaizena Flow's own pages. */
   viewCountry?: string;
   /** Addresses the owner's pages cannot take. */

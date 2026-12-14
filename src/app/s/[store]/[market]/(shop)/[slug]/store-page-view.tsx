@@ -1,3 +1,4 @@
+import { lockOf } from "@/lib/content-lock";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 
@@ -160,6 +161,7 @@ export async function StorePageView({ params, searchParams, variant }: { params:
           url: `${origin}${home}/${page.slug}`,
           title: c.title,
           description: c.seo.description || pageExcerpt(c),
+          locked: lockOf(c) !== null,
           image: c.thumbnail?.url ?? null,
           publishedAt: page.publishedAt,
           store: { homeUrl: `${origin}${home}`, storeUrl: storeFacts(store).url, locale: market.locale },

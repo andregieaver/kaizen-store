@@ -578,6 +578,7 @@ export const shippingEn = {
     saved: "Saved.",
     blockedFeature: "Switch off {label} first: it needs customer accounts.",
     blockedCompanies: { one: "{n} company account buys in your store. Remove it first: it needs customer accounts.", many: "{n} company accounts buy in your store. Remove them first: they need customer accounts." },
+    blockedLocks: { one: "{n} published page is locked: readers open it by signing in. Remove its lock first.", many: "{n} published pages are locked: readers open them by signing in. Remove their locks first." },
   },
   contactFields: {
     title: "Contact details",

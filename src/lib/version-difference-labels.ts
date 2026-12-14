@@ -46,6 +46,7 @@ export const BLOCK_NAMES_EN = {
   site: "Site",
   menu: "Menu",
   search: "Search",
+  unlock: "Email box",
   plans: "Plans",
   extensions: "Extensions",
   domainSearch: "Domain search",

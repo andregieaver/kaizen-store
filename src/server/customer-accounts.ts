@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
+import { z } from "zod";
 
 import { db } from "@/db/client";
 import { countWords, fillWords } from "@/lib/admin-fill";
@@ -13,14 +14,16 @@ import { auditChange } from "./audit";
 import type { Membership } from "./auth";
 import { memberCan } from "./permissions";
 import { storeTag } from "./stores";
+import { col, typedRow } from "./typed-rows";
 
 type Row = Record<string, unknown>;
 type Words = ShippingMessages["customerAccounts"];
 
 /**
  * Customer accounts (wave 10 unit B, D365): the only writer of `stores.customer_accounts`. `settings:write` changes it; accounts cannot be
- * switched off while a feature that needs them is on (subscriptions, the bonus programme, referrals) or a company account buys in the store, and
- * those features cannot be switched on while accounts are off (`setFeature()`). Audited `store.customer_accounts`.
+ * switched off while a feature that needs them is on (subscriptions, the bonus programme, referrals), a company account buys in the store or a
+ * published page is locked (D974), and those features cannot be switched on while accounts are off (`setFeature()`). Audited
+ * `store.customer_accounts`.
  */
 export async function saveAccountsMode(
   member: Membership,
@@ -36,6 +39,13 @@ export async function saveAccountsMode(
     const [companies] = await db().execute<Row>(sql`select count(*)::int as n from commerce.customer_companies where store_id = ${store.id}::uuid`);
     const n = Number(companies?.n ?? 0);
     if (n > 0) problems.push(countWords(n, words.blockedCompanies));
+    // A published page or article locked with the email key (D974) opens by signing in (`pages.lock_keys`, derived from what is published).
+    const locks = await typedRow(
+      z.object({ n: col.int }),
+      sql`select count(*)::int as n from commerce.pages where store_id = ${store.id}::uuid and lock_keys is not null`,
+    );
+    const locked = locks?.n ?? 0;
+    if (locked > 0) problems.push(countWords(locked, words.blockedLocks));
     if (problems.length > 0) return { ok: false, problems };
   }
   const was = await db().transaction(async (tx) => {

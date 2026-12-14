@@ -1790,6 +1790,7 @@
     "src/server/accessibility.ts": 1,
     "src/server/blog-comments.ts": 1,
     "src/server/content-site.ts": 1,
+    "src/server/content-unlock.ts": 1,
     "src/server/design-presets.ts": 3,
     "src/server/dream-factory.ts": 2,
     "src/server/dream-showcase.ts": 1,
@@ -2831,7 +2832,8 @@
     "src/server/site-staging.ts#stagePage",
     "src/server/store-translate.ts#writePage",
     "src/server/theme-preview.ts#layoutPage",
-    "src/server/theme-preview.ts#previewPageContent"
+    "src/server/theme-preview.ts#previewPageContent",
+    "src/server/content-unlock.ts#lockWhere"
   ],
   "directLinks": {
     "src/app/admin/(gated)/(owner)/account/billing/page.tsx": 1,

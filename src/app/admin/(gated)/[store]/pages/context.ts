@@ -4,6 +4,8 @@ import { listContentTypes } from "@/server/content-types";
 import { headerChoices, listMenuPages } from "@/server/pages";
 import "server-only";
 
+import { LOCKABLE_TYPES } from "@/lib/content-lock";
+
 import { themeSwatches } from "@/lib/colour";
 import { breakpointsOf } from "@/lib/breakpoints";
 
@@ -164,6 +166,10 @@ export async function storePageContext(
     // The countries a page or article may be limited to (D338), and the one the canvas draws it as.
     ...((type === "page" || type === "article") && store.keptMarkets.length > 1 && { countries: store.keptMarkets.map((m) => m.code) }),
     viewCountry: store.markets[0]?.code,
+    // A page or article may be locked (D974): readers open it by signing in, so it waits for customer accounts.
+    ...(LOCKABLE_TYPES.includes(variantOf ?? type) && {
+      lock: { accountsOff: store.customerAccounts === "off", accountsHref: `/admin/${store.slug}/settings/checkout` },
+    }),
     // A language or currency the store keeps is a short address of its own (D181), never a page's.
     reserved: [...reservedPageSlugs(store.id, type), ...(type === "page" ? reservedChoiceSlugs(store.address) : [])],
     // The pages a new or edited page can be nested under (`/projects/project-a`).

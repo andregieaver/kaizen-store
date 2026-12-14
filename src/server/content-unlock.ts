@@ -1,0 +1,135 @@
+import "server-only";
+
+import { sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+
+import { db } from "@/db/client";
+import { splitAtGate, unlockBlocks, type LockKey } from "@/lib/content-lock";
+import { PLATFORM_TIME_ZONE } from "@/lib/dates";
+import { t } from "@/lib/i18n";
+import { lockText } from "@/lib/lock-text";
+import type { Market } from "@/lib/markets";
+import { parsePageContent } from "@/lib/page-content";
+import { PLATFORM_LANGS, type PlatformLang } from "@/lib/platform-lang";
+
+import { createSignInCode, startSession, verifySignInCode } from "./customers";
+import { experimentOfPage } from "./experiments-read";
+import { houseStoreId } from "./house-customers";
+import { log } from "./log";
+import { setAccountSubscription } from "./marketing-subscribers";
+import { owned } from "./owned";
+import { marketIn } from "./shop";
+import { sendSignInCode } from "./shopper-emails";
+import { getOpenStore, storeSlugOf, type Store } from "./stores";
+import { typedRow } from "./typed-rows";
+
+/**
+ * Opening a page's lock with the email key (D974, `docs/locked-content.md`): signing in with the store's own code (D28), as My account does,
+ * so nothing is added to who a customer is and there is no new cookie. Loaded by `/api/unlock` alone; who holds a key is `content-lock.ts`.
+ */
+
+/** What the email box sends: the page's owner (a store's id, or null for Kaizena Flow's own), its market or language, and a step. */
+export const unlockRequest = z.object({
+  store: z.uuid().nullable(),
+  market: z.string().max(40).nullable(),
+  /** Kaizena Flow's own pages: the language the page is drawn in. */
+  lang: z.enum(PLATFORM_LANGS).optional(),
+  page: z.uuid(),
+  step: z.enum(["email", "code"]),
+  email: z.email().max(254),
+  code: z.string().max(20).optional(),
+  /** The reader ticked the newsletter box (only where the box offers it). */
+  news: z.boolean().optional(),
+});
+export type UnlockRequest = z.infer<typeof unlockRequest>;
+
+/** The email box's next step: the code was sent, the lock is open, or what went wrong in the reader's words. */
+export type UnlockAnswer = { step: "code"; message: string } | { step: "open" } | { step: "email" | "code"; error: string };
+
+/** The store a lock signs its readers in to, the market its code email is written for, and the reader's language. */
+type SignIn = { store: Store; market: Market; lang: string };
+
+/** A page's lock as published: its keys and its email box's newsletter offer, or null when no page of the owner's that `where` picks is locked. */
+async function lockWhere(owner: string | null, where: SQL): Promise<{ keys: LockKey[]; news: { offered: boolean; text: string | null } } | null> {
+  const row = await typedRow(
+    z.object({ published: z.unknown() }),
+    sql`select published from commerce.pages
+        where ${owned(owner)} and ${where} and published_at is not null and lock_keys is not null limit 1`,
+  );
+  const content = row ? parsePageContent(row.published) : null;
+  const gate = content ? splitAtGate(content.rows).gate : null;
+  const box = gate ? unlockBlocks(gate)[0] : undefined;
+  if (!gate?.gate || !box) return null;
+  return { keys: gate.gate.keys, news: { offered: box.news !== false, text: box.newsText ?? null } };
+}
+
+/** The lock of the page the email box stands on: the page's own, or that of a version of it a running A/B test (D148) draws under its id. */
+async function publishedLock(owner: string | null, pageId: string) {
+  const own = await lockWhere(owner, sql`id = ${pageId}::uuid`);
+  if (own || !owner) return own;
+  const slugs = ((await experimentOfPage(owner, pageId))?.variants ?? []).flatMap((v) => (v.slug ? [v.slug] : []));
+  if (slugs.length === 0) return null;
+  return lockWhere(owner, sql`type = 'variant' and slug in (${sql.join(slugs.map((slug) => sql`${slug}`), sql`, `)})`);
+}
+
+async function signInPlace(request: UnlockRequest): Promise<SignIn | null> {
+  if (request.store) {
+    const slug = await storeSlugOf(request.store);
+    const store = slug ? await getOpenStore(slug) : null;
+    const market = store ? marketIn(store, request.market) : undefined;
+    return store && market ? { store, market, lang: market.lang } : null;
+  }
+  // Kaizena Flow's own pages sign readers in to its own store (D467), whose code email is written in the page's language where it can be.
+  const house = await houseStoreId();
+  const slug = house ? await storeSlugOf(house) : null;
+  const store = slug ? await getOpenStore(slug) : null;
+  if (!store) return null;
+  const lang: PlatformLang = request.lang ?? "en";
+  const market = store.markets.find((m) => m.lang === lang) ?? store.markets[0];
+  return market ? { store, market, lang } : null;
+}
+
+/**
+ * One step of opening a lock with the email key. `email`: a code is emailed (the same answer whatever the address, so it reveals no account),
+ * at most five an hour. `code`: a right code signs the reader in (the customer made on first sign-in, as My account does), keeps the
+ * newsletter consent if they ticked it and the box offers it, and counts one unlock for the page.
+ */
+export async function unlockStep(request: UnlockRequest): Promise<{ status: number; answer: UnlockAnswer }> {
+  const [lock, place] = await Promise.all([publishedLock(request.store, request.page), signInPlace(request)]);
+  const lang = place?.lang ?? request.lang ?? "en";
+  const words = t(lang);
+  if (!lock || !lock.keys.includes("email") || !place) return { status: 404, answer: { step: request.step, error: lockText(lang).failed } };
+  const { store, market } = place;
+  if (request.step === "email") {
+    const code = await createSignInCode(store.id, request.email);
+    if (!code) return { status: 429, answer: { step: "email", error: words.account.tooManyCodes } };
+    await sendSignInCode(store.id, market.code, market.locale, request.email, code);
+    return { status: 200, answer: { step: "code", message: words.account.codeSent(request.email) } };
+  }
+  const code = (request.code ?? "").replace(/\D/g, "");
+  const customerId = code.length === 6 ? await verifySignInCode(store.id, request.email, code) : null;
+  if (!customerId) return { status: 400, answer: { step: "code", error: words.account.wrongCode } };
+  await startSession(store.id, customerId);
+  if (request.news && lock.news.offered) {
+    await setAccountSubscription(store.id, customerId, true, {
+      text: lock.news.text ?? words.news.consent(store.name),
+      locale: market.locale,
+      marketCode: market.code,
+      source: "form",
+    });
+  }
+  await countUnlock(request.page);
+  log("info", "lock.opened", { page: request.page, store: request.store ?? "platform", news: Boolean(request.news && lock.news.offered) });
+  return { status: 200, answer: { step: "open" } };
+}
+
+/** Counts one unlock of a page for today, in its store's time zone (Kaizena Flow's for its own pages): the only writer of `page_unlocks`. */
+async function countUnlock(pageId: string): Promise<void> {
+  await db().execute(sql`
+    insert into commerce.page_unlocks (page_id, store_id, day, unlocks)
+    select p.id, p.store_id, (now() at time zone coalesce(s.time_zone, ${PLATFORM_TIME_ZONE}))::date, 1
+      from commerce.pages p left join commerce.stores s on s.id = p.store_id
+     where p.id = ${pageId}::uuid
+    on conflict (page_id, day) do update set unlocks = commerce.page_unlocks.unlocks + 1
+  `);
+}
