@@ -56,7 +56,7 @@ export async function makeGift(account: Account, storeId: string | null, page: {
     `,
   );
   const { audit } = await import("./auth");
-  await audit(account.id, storeId, "website.page_gift_made", { gift: row!.id, page: page.id, days }, { area: "website", target: { type: page.type, id: page.id } });
+  await audit(account.id, storeId, "page.gift_made", { gift: row!.id, page: page.id, days }, { area: "website", target: { type: page.type, id: page.id } });
   // The site's cookie list names the gift cookie while a gift works (`siteFacts().gifts`).
   refreshTag(cookiesTag(storeId));
   return { ok: true, id: row!.id, token, expiresAt: row!.expires_at };
@@ -72,7 +72,7 @@ export async function stopGift(account: Account, storeId: string | null, pageId:
   `);
   if (rows.length === 0) return false;
   const { audit } = await import("./auth");
-  await audit(account.id, storeId, "website.page_gift_stopped", { gift: giftId, page: pageId }, { area: "website" });
+  await audit(account.id, storeId, "page.gift_stopped", { gift: giftId, page: pageId }, { area: "website" });
   refreshTag(cookiesTag(storeId));
   return true;
 }
