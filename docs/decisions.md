@@ -996,6 +996,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D991 | **Storefront: a box pressed before its part's scripts arrive is kept; the order page's first scripts raised by 1,000** | 2026-12-14 | [text](decisions/D991.md) |
 | D992 | **Gift links for locked pages: the owner gives a locked page by a link that opens it for whoever has it, until it ends or is stopped** | 2026-12-14 | [text](decisions/D992.md) |
 | D993 | **Locked pages for a whole company: the plan or the page its main account holds opens the lock for everyone in the company** | 2026-12-14 | [text](decisions/D993.md) |
+| D994 | **Back on the page after paying: buying from a lock returns the reader to the page, which opens for the browser that paid** | 2026-12-14 | [text](decisions/D994.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
