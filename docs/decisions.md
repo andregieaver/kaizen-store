@@ -993,6 +993,8 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D988 | **Locked content's results and the AI manager: what each lock brings in, and edit_page locks a page** | 2026-12-14 | [text](decisions/D988.md) |
 | D989 | **Editing a page together, live: one shared draft, each person's open part shown and held for them, changes streamed as made** | 2026-12-14 | [text](decisions/D989.md) |
 | D990 | **Free locked pages a month: a reader who allows preference cookies opens a few locked pages of a site each month without its key** | 2026-12-14 | [text](decisions/D990.md) |
+| D991 | **Storefront: a box pressed before its part's scripts arrive is kept; the order page's first scripts raised by 1,000** | 2026-12-14 | [text](decisions/D991.md) |
+| D992 | **Gift links for locked pages: the owner gives a locked page by a link that opens it for whoever has it, until it ends or** | 2026-12-14 | [text](decisions/D992.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
