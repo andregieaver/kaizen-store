@@ -11,7 +11,7 @@ import { z } from "zod";
 import { requirePlatform } from "@/server/auth";
 import type { PageSaveState } from "@/components/admin/page-context";
 import { stopPageJob } from "@/server/page-jobs";
-import { deletePage, getPageForEdit, pageTitles, savePage, unpublishPage } from "@/server/pages";
+import { deletePage, getPageForEdit, pageTitles, platformMayLockLayout, savePage, unpublishPage } from "@/server/pages";
 import { PAGES_TAG } from "@/lib/cache-tags";
 import { tagsAfterPublish } from "@/server/page-refresh";
 import type { DualChoice } from "@/lib/dual-page";
@@ -67,7 +67,8 @@ export async function savePageAction(
     return { status: "error", problems: [(await platformActionWords()).pageUnread] };
   }
   const acknowledgedIssues = Array.isArray(acknowledged) ? acknowledged.filter((a): a is string => typeof a === "string" && a.length <= 120).slice(0, 200) : undefined;
-  const result = await savePage(admin, null, id, json, { publish: publish === true, type, acknowledgedIssues });
+  // The platform's owners lock a page's layout, and change a locked one (D986); its other roles change a locked page's words.
+  const result = await savePage(admin, null, id, json, { publish: publish === true, type, acknowledgedIssues, mayLock: platformMayLockLayout(admin) });
   if (!result.ok) return { status: "error", problems: result.problems, code: result.code, issues: result.issues };
   // Drafts are not on the site; publishing changes pages, menus, sitemap and llms.txt, and so does a global part's change (D98).
   // A publish refreshes the page, and the whole site only when what other pages show of it changed (bloat review step 2.14).

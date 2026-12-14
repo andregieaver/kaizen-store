@@ -50,6 +50,8 @@ export async function workspacePageContext(store: Store, workspace: DesignWorksp
     owner: store.id,
     timeZone: store.timeZone,
     type,
+    // A theme's workspace is the platform owner's own: they lock its pages' layout (D986).
+    mayLockLayout: true,
     defaultAuthor: "",
     adminBase,
     siteBase: storeHref(store.slug, market ? marketPath(store.slug, market.slug) : storeBase(store.slug)),

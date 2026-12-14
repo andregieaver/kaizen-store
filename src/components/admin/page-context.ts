@@ -142,6 +142,11 @@ export type PageOwnerContext = {
    * page's pass; absent on Kaizena Flow's own pages, which sell plans, not pages.
    */
   lock?: { accountsOff: boolean; accountsHref: string | null; pass?: PassContext };
+  /**
+   * Whether the person may lock a page's layout (D986), and change a locked one: a store's `settings:write`, the platform's owners. Absent:
+   * they may not, and a locked page opens in words and pictures only.
+   */
+  mayLockLayout?: boolean;
   /** The country the canvas draws the page as (the store's own, D338), named in the builder's bar; absent for Kaizena Flow's own pages. */
   viewCountry?: string;
   /** Addresses the owner's pages cannot take. */

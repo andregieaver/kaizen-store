@@ -2022,13 +2022,15 @@ How: `docs/locked-content.md`; code: `src/lib/content-lock.ts`, `content-lock-ed
   (`storeMember()`); on Kaizena Flow's own an account on a live store or workspace whose plan is active or trialing (`platformMember()`),
   or the platform's team. `gate.plans` narrows both and is the gate's Plans component's `planIds`. A reader without a plan is signed in
   and told so; a members lock offers no newsletter. Its cards say *For members*.
-- The pass key (D981, stores only) is a page's own hidden product (`products.kind = 'pass'`, one digital variant, skipping the cart), made,
-  priced and changed only by the lock field (`savePagePass()`, `pagePassAction`, `products:write` to save); `saveProduct()`, the
-  product editor and the Admin API leave it out (`EDITABLE_KINDS`), and `OFFERED` leaves it out of every list. A country's price is
-  typed, else the price rule's, else the main price in the same currency, else the page is not sold there. The key is a signed-in
-  customer's paid, fulfilled or closed order of it, within its `download_days` of payment and not refunded in full (`storePass()`); a
-  guest's order is claimed by signing in with its email. The gate's pay box buys it through Buy now (a plain form posted to
-  `/api/unlock`, `buyPass()`) with the withdrawal consent for content supplied at once (`passConsent`); the order page links the pages
-  its passes open (`orderPasses()`). Its cards say *Pay to read*. Not offered on Kaizena Flow's own pages (it sells plans, not content)
-  or the builder sandbox.
+- The pass key (D981, stores only, not the builder sandbox) is a page's own hidden product (`products.kind = 'pass'`, one digital variant,
+  skipping the cart), made, priced and changed only by the lock field (`savePagePass()`, `pagePassAction`, `products:write` to save);
+  `saveProduct()`, the product editor and the Admin API leave it out (`EDITABLE_KINDS`), and `OFFERED` leaves it out of every list. The
+  key is a signed-in customer's paid, fulfilled or closed order of it, within its `download_days` of payment and not refunded in full
+  (`storePass()`); a guest's order is claimed by signing in with its email. The gate's pay box buys it through Buy now (a plain form
+  posted to `/api/unlock`, `buyPass()`) with the withdrawal consent for content supplied at once (`passConsent`); the order page links
+  the pages its passes open (`orderPasses()`). Its cards say *Pay to read*.
 - The lock field's words (`lock`) and the checker's (`issues`) are settings-panel groups: what reads them draws inside `LaterWords`.
+- A locked layout (D986, `src/lib/layout-lock.ts`, `layoutLocked`) is another lock: of who edits, not who reads. Who may not lock it
+  (`mayLock`: a store's `settings:write`, the platform's owners) saves words, pictures and links only; `savePage()` refuses any other
+  change, a lock change or a global's new layout, and the live CSS editor its CSS. What is layout is `layoutOfValue()`: every key but
+  `WORD_KEYS` and `MEDIA_KEYS`; a key a new part says with goes there. The builder (`wordsOnly`, `actions.fixed`) only spares the refusal.

@@ -91,7 +91,9 @@ export async function saveStorePageAction(
   const variantOf = type === "variant" && id !== null ? ((await testOfVersionPage(member.store.id, id))?.targetType ?? null) : null;
   // The ids of the checker's problems the owner chose to publish with (wave 1, 1e); anything but a list of short texts is no acknowledgement.
   const acknowledgedIssues = Array.isArray(acknowledged) ? acknowledged.filter((a): a is string => typeof a === "string" && a.length <= 120).slice(0, 200) : undefined;
-  const result = await savePage(member.account, member.store.id, id, json, { publish: publish === true, type, variantOf, acknowledgedIssues });
+  // Who may change the store's settings may lock a page's layout, and change a locked one (D986).
+  const mayLock = memberCan(member, "settings:write");
+  const result = await savePage(member.account, member.store.id, id, json, { publish: publish === true, type, variantOf, acknowledgedIssues, mayLock });
   if (!result.ok) return { status: "error", problems: result.problems, code: result.code, issues: result.issues };
   // Custom fields (D118) come along with the page's JSON; the page is saved, and its fields are checked against the store's groups.
   const fields = typeof json === "object" && json !== null ? (json as { fields?: unknown }).fields : undefined;

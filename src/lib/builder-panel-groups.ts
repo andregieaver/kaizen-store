@@ -30,6 +30,9 @@ export const BUILDER_PANEL_GROUPS = [
   "elements",
   // The clipboard's words (D980): read by the canvas's keys (drawn inside LaterWords) and the settings panel's menu.
   "clip",
+  // A locked layout (D986): the page settings' switch (`page-editor.tsx`), the note in place of the sidebar and the bar over the canvas,
+  // each drawn inside LaterWords.
+  "layoutLock",
   // Edit together (D982): the chosen parts' bar on the canvas and the banner of the first's settings.
   "together",
   // Snapping (D983): the move handle's hint on the canvas, read by the precision tools inside LaterWords.

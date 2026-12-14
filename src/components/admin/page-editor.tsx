@@ -6,8 +6,11 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useTransit
 import { applicableGroups } from "@/components/admin/entity-field-groups";
 import { fieldFileUploader } from "@/components/admin/field-file-upload";
 import { SearchSnippetFields } from "@/components/admin/seo-fields";
-import { CountriesField, EntityFields, HeaderStageFields, PageLockField, TermPicker } from "@/components/admin/lazy/builder-fields";
+import { CountriesField, EntityFields, PageLockField, TermPicker } from "@/components/admin/lazy/builder-fields";
 import { LaterWords } from "@/components/admin/later-words";
+import { samePageLayout } from "@/lib/layout-lock";
+import { LayoutLockField, LayoutOpenBar } from "./layout-lock-note";
+import { HeaderOverlayFields, LanguageField, PageHeaderField } from "./page-editor-sections";
 import { gateOf, lockKind } from "@/lib/content-lock";
 import { changesFrom, EMPTY_DATA, EMPTY_LOOKUPS, withParents, type FieldData } from "@/lib/custom-fields";
 import { shrinkImage } from "@/lib/image-resize";
@@ -27,7 +30,6 @@ import {
   pageSlugFromTitle,
   pageSlugProblem,
   sitePartsFor,
-  type HeaderOverlay,
   type PageContent,
   type PageRow,
   type PageType,
@@ -112,6 +114,9 @@ const label = "flex flex-col gap-1 text-sm font-medium";
 const card = "flex flex-col gap-4 rounded-lg border border-line bg-card p-5";
 const small = "min-h-9 rounded-pill border border-edge px-3 text-sm disabled:opacity-40";
 const hint = "text-xs font-normal text-muted";
+
+/** Whether a change keeps the page's layout (D986); its lock is left out, which who may lock it sets in the page settings. */
+const keepsLayout = (before: PageContent, after: PageContent) => samePageLayout(before, { ...after, layoutLocked: before.layoutLocked });
 
 /** A new page starts with one full-width row holding an empty text block. */
 function startingRows(type: PageType, owner: string | null, menus: StandardMenus, id: NewId): PageRow[] {
@@ -347,6 +352,10 @@ export function PageEditor({
   );
   const language = context.languages.find((l) => l.locale === locale) ?? main;
   const translating = language.locale !== main.locale;
+  // A locked layout (D986): words and pictures only, until who may change the layout opens every tool for this visit.
+  const [layoutOpen, setLayoutOpen] = useState(false);
+  const layoutLocked = content.layoutLocked === true;
+  const wordsOnly = layoutLocked && !layoutOpen;
 
   /**
    * Changes the page; while translating, the change is made to the page as
@@ -354,8 +363,7 @@ export function PageEditor({
    * language's texts becomes its translation.
    */
   const edit = (update: (page: PageContent) => PageContent, kind = "edit") => {
-    remember(kind);
-    setContent((current) => {
+    const nextOf = (current: PageContent): PageContent => {
       let next: PageContent;
       if (!translating) next = update(current);
       else {
@@ -364,6 +372,16 @@ export function PageEditor({
       }
       // A change to one use of a global reaches the page's other uses of it at once (D98).
       return settleUses(current, next, known.current);
+    };
+    // Words and pictures only (D986): a change to the layout is not made, and the page says why. The server holds every save to it.
+    if (wordsOnly && !keepsLayout(content, nextOf(content))) {
+      setMessage(ew.layoutRefused);
+      return;
+    }
+    remember(kind);
+    setContent((current) => {
+      const next = nextOf(current);
+      return wordsOnly && !keepsLayout(current, next) ? current : next;
     });
     setDirty(true);
     setMessage(null);
@@ -371,6 +389,11 @@ export function PageEditor({
   const change = (next: Partial<PageContent>) => edit((current) => ({ ...current, ...next }));
   // The page's CSS is the same in every language, so it changes the page itself, also while translating.
   const changeCss = (css: string) => {
+    // The page's CSS is layout (D986).
+    if (wordsOnly) {
+      setMessage(ew.layoutRefused);
+      return;
+    }
     remember("css");
     setContent((current) => ({ ...current, css: css || undefined }));
     setDirty(true);
@@ -801,7 +824,17 @@ export function PageEditor({
         onRows={changeRows}
         onPartEditing={setPartEditing}
         translate={translating ? { name: language.name, mainName: main.name, source: content.rows } : null}
-        viewNote={<ViewNote country={context.viewCountry} language={language.name} markets={content.markets} />}
+        wordsOnly={wordsOnly ? { onLayout: context.mayLockLayout ? () => setLayoutOpen(true) : null } : null}
+        viewNote={
+          <>
+            {layoutLocked && layoutOpen && (
+              <LaterWords load={context.panelWords ?? null} open has="builderPanel">
+                <LayoutOpenBar onBack={() => setLayoutOpen(false)} />
+              </LaterWords>
+            )}
+            <ViewNote country={context.viewCountry} language={language.name} markets={content.markets} />
+          </>
+        }
         css={[textStyles.css, siteCss, content.css ?? ""]}
         saved={parts}
         onSaved={updateParts}
@@ -1105,6 +1138,25 @@ export function PageEditor({
               )}
             </section>
             </PhoneRow>
+            {/* A locked layout (D986): who may lock it locks it here; the others see what it means where they edit. */}
+            {context.mayLockLayout && (
+              <PhoneRow title={ew.whoMayEdit} sub={layoutLocked ? ew.layoutLockedSub : ew.layoutFreeSub} {...prow}>
+                <section aria-labelledby="who-may-edit-heading" className={card}>
+                  <h2 id="who-may-edit-heading" className="text-title text-ink">
+                    {ew.whoMayEdit}
+                  </h2>
+                  <LaterWords load={context.panelWords ?? null} open has="builderPanel">
+                    <LayoutLockField
+                      locked={layoutLocked}
+                      onChange={(locked) => {
+                        change({ layoutLocked: locked ? true : undefined });
+                        setLayoutOpen(false);
+                      }}
+                    />
+                  </LaterWords>
+                </section>
+              </PhoneRow>
+            )}
             {context.type === "page" && context.headers && context.headers.choices.length > 0 && (
               <PhoneRow
                 title={ew.pageHeader}
@@ -1402,7 +1454,7 @@ export function PageEditor({
               </button>
             )}
           </p>
-          {!translating && (
+          {!translating && !wordsOnly && (
             <button
               type="button"
               onClick={() => setCoolOpen(true)}
@@ -1444,6 +1496,7 @@ export function PageEditor({
             run={() => actions.motion(JSON.stringify(content.rows))}
             onApply={applyCool}
           />
+          {!wordsOnly && (
           <button
             type="button"
             onClick={() => (dual ? dual.openCss() : setCssOpen((open) => !open))}
@@ -1455,6 +1508,7 @@ export function PageEditor({
             {ew.customCss}
             {(content.css || siteCss.trim()) && <span className="size-2 rounded-full bg-insight-solid" title={ew.hasCss} />}
           </button>
+          )}
           {context.draftOnly ? (
             <div id="editor-bar-more" className={`ml-auto flex flex-wrap items-center gap-3 text-sm ${more}`}>
               <span className="text-muted">{context.draftOnly.note}</span>
@@ -1698,41 +1752,6 @@ function ViewNote({ country, language, markets }: { country: string | undefined;
 }
 
 /** A page's *Header* (`PageContent.header`), for the special pages: the site's (following it), or one of the site's headers. */
-function PageHeaderField({
-  headers,
-  value,
-  onChange,
-}: {
-  headers: NonNullable<PageOwnerContext["headers"]>;
-  value: string | undefined;
-  onChange: (header: string | undefined) => void;
-}) {
-  const ew = useAdminText("builder").editor;
-  const id = useId();
-  const option = "flex items-center gap-3 text-sm font-medium";
-  const radio = "size-4 shrink-0 accent-current";
-  return (
-    <section aria-labelledby={`${id}-heading`} className={card}>
-      <h2 id={`${id}-heading`} className="text-title text-ink">
-        {ew.pageHeader}
-      </h2>
-      <fieldset className="flex flex-col gap-3" aria-describedby={`${id}-hint`}>
-        <legend className="sr-only">{ew.pageHeader}</legend>
-        {[{ id: undefined, title: ew.pageHeaderSite, published: true }, ...headers.choices].map((choice) => (
-          <label key={choice.id ?? ""} className={option}>
-            <input type="radio" name={`${id}-header`} checked={value === choice.id} onChange={() => onChange(choice.id)} className={radio} />
-            {choice.title}
-            {!choice.published && <span className={hint}>{ew.pageHeaderDraft}</span>}
-          </label>
-        ))}
-      </fieldset>
-      <p id={`${id}-hint`} className={hint}>
-        {ew.pageHeaderHint}
-      </p>
-    </section>
-  );
-}
-
 function Switch({
   checked,
   onChange,
@@ -1881,51 +1900,6 @@ function ThumbnailField({
  * Which language is being written (D55): the main one builds the page, and
  * each other one has its own texts over it, with how many are done.
  */
-function LanguageField({
-  languages,
-  value,
-  onChange,
-  progress,
-}: {
-  languages: PageLanguage[];
-  value: string;
-  onChange: (locale: string) => void;
-  progress: (locale: string) => { done: number; of: number };
-}) {
-  const [main, ...others] = languages;
-  const lw = useAdminText("builder").editor.language;
-  return (
-    <section aria-labelledby="language-heading" className={card}>
-      <h2 id="language-heading" className="text-title text-ink">
-        {lw.title}
-      </h2>
-      <div role="radiogroup" aria-labelledby="language-heading" className="flex flex-wrap gap-2">
-        {languages.map((language) => {
-          const done = language === main ? null : progress(language.locale);
-          return (
-            <label
-              key={language.locale}
-              className="relative flex cursor-pointer flex-col rounded-pill border border-edge px-3 py-1.5 text-sm has-checked:border-brand has-checked:bg-inverse has-checked:text-inverse-ink has-focus-visible:outline-2"
-            >
-              <input
-                type="radio"
-                name="page-language"
-                value={language.locale}
-                checked={value === language.locale}
-                onChange={() => onChange(language.locale)}
-                className="sr-only"
-              />
-              <span className="font-medium">{language.name}</span>
-              <span className="text-xs opacity-80">{done ? fillWords(lw.progress, { done: done.done, of: done.of }) : lw.main}</span>
-            </label>
-          );
-        })}
-      </div>
-      <p className={hint}>{fillWords(lw.hint, { main: main.name, others: others.map((l) => l.name).join(", ") })}</p>
-    </section>
-  );
-}
-
 /**
  * Translate with AI (D109): the page's texts go to the store's AI, which
  * writes each language's translation, or brings it up to date. What comes
@@ -2023,75 +1997,6 @@ function TranslateWithAi({
         {result?.ok && <p className="text-muted">{aw.readOver}</p>}
       </div>
       <p className={hint}>{fillWords(aw.hint, { main: main.name })}</p>
-    </section>
-  );
-}
-
-/**
- * Where a header lies over the page (D80): nowhere, every page, the front
- * page (a store's) or pages in chosen page categories and tags; only over
- * pages whose first row has a background. How it looks at the top and when it
- * comes back on scroll (D533, `HeaderStageFields`).
- */
-function HeaderOverlayFields({
-  value,
-  kaizen,
-  terms,
-  onChange,
-  onTerms,
-  create,
-  manageHref,
-}: {
-  value: HeaderOverlay | undefined;
-  kaizen: boolean;
-  terms: Term[];
-  onChange: (overlay: HeaderOverlay | undefined) => void;
-  onTerms: (terms: Term[]) => void;
-  create: PageOwnerContext["actions"]["createTerm"];
-  manageHref: string;
-}) {
-  const id = useId();
-  const ow = useAdminText("builder").editor.overlay;
-  const where = value?.where ?? "none";
-  const choices = [
-    { value: "none", label: ow.none },
-    { value: "everywhere", label: ow.everywhere },
-    ...(kaizen ? [] : [{ value: "front", label: ow.front }]),
-    { value: "terms", label: ow.terms },
-  ] as const;
-  const set = (next: string) =>
-    onChange(
-      next === "none"
-        ? undefined
-        : { ...value, where: next as HeaderOverlay["where"], categories: value?.categories ?? [], tags: value?.tags ?? [] },
-    );
-  return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-3 rounded-panel border border-line bg-card p-4">
-      <h2 id={`${id}-heading`} className="text-title text-ink">
-        {ow.title}
-      </h2>
-      <p className="text-xs text-muted">{ow.intro}</p>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="sr-only">{ow.where}</legend>
-        {choices.map((choice) => (
-          <label key={choice.value} className="flex items-center gap-2 text-sm">
-            <input type="radio" name={`${id}-where`} checked={where === choice.value} onChange={() => set(choice.value)} className="size-4" />
-            {choice.label}
-          </label>
-        ))}
-      </fieldset>
-      {value?.where === "terms" && (
-        <TermPicker
-          terms={terms}
-          value={{ categories: value.categories, tags: value.tags }}
-          onChange={(ids) => onChange({ ...value, ...ids })}
-          onTerms={onTerms}
-          create={create}
-          manageHref={manageHref}
-        />
-      )}
-      {/* How it looks at the top of the page and when it comes back on scroll (D533); each starts as the header row has it. */}
-      {value && <HeaderStageFields value={value} onChange={onChange} />}
     </section>
   );
 }

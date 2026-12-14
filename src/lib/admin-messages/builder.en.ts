@@ -1,6 +1,6 @@
 import type { Widen } from "./common.en";
-import { builderLockEn } from "./builder-lock.en";
 import { builderTextEn } from "./builder-text.en";
+import { builderToolsEn } from "./builder-tools.en";
 import { BLOCK_NAMES_EN, DIFFERENCES_EN } from "../version-difference-labels";
 
 /**
@@ -1335,6 +1335,10 @@ export const builderEn = {
     writtenBy: "Written by",
     readingBar: "Reading bar",
     readingBarHint: "A thin bar at the top of the screen that fills as the article is read.",
+    whoMayEdit: "Who may change it",
+    layoutLockedSub: "Words and pictures only",
+    layoutFreeSub: "Everything",
+    layoutRefused: "The layout is locked: only its words, pictures and links change here.",
     authorHint: "Shown under the title with the date, and told to search engines. Empty shows the store as the author.",
     authorHintKaizen: "Shown under the title with the date, and told to search engines. Empty shows Kaizena Flow as the author.",
     terms: "Categories and tags",
@@ -1792,7 +1796,7 @@ export const builderEn = {
     copyHint: "Up to 5 addresses, separated by commas. They are never shown on the site.",
   },
   ...builderTextEn,
-  ...builderLockEn,
+  ...builderToolsEn,
   /** Comments on the page (D975): the team's in the builder, and a client's through a preview link's review page (`page-comments.tsx`). */
   comments: {
     label: "Comments",
@@ -1867,39 +1871,6 @@ export const builderEn = {
     noDuplicate: "This part cannot be duplicated here",
     deleted: "Deleted. Ctrl or ⌘ + Z brings it back",
     refused: { rows: "The page has all the rows it can hold", columns: "This line has its six columns", panel: "This panel holds no more parts" },
-  },
-  /** Edit together (D982): several chosen parts of one kind edited as one from the first's settings. */
-  together: {
-    button: "Edit together",
-    hint: "Choose two or more parts of one kind, such as three headings, to edit them together.",
-    on: "Editing {n} parts together: each change here is made to all of them. Their words, pictures and links stay their own.",
-    stop: "Edit only this one",
-  },
-  /** The spacing scale (D984): XS to XXL for the space inside a part, above and below it, and between a row's columns. */
-  spaceScale: {
-    none: "None",
-    inside: "Space inside",
-    outside: "Above and below",
-    gap: "Space between columns, by step",
-    pixels: "{n} px",
-  },
-  /** Snapping (D983): a part dragged by its move handle on the canvas, with Measure on. */
-  snap: {
-    move: "Drag to move it. It snaps to the edges and middles of the parts around it: hold Alt to place it freely, Shift to keep it straight, Esc to put it back.",
-  },
-  /** Layers (D978): the page as a tree in the sidebar, to find, move, name and hide its parts. */
-  layers: {
-    intro: "Every part of the page. Choose one to find it, drag it to move it, double-click its name to rename it.",
-    tree: "The page's parts",
-    column: "Column {n}",
-    hide: "Hide {what} from visitors",
-    show: "Show {what} to visitors",
-    hidden: "Hidden from visitors",
-    some: "Shown to some visitors or at some screen sizes: see its Visibility",
-    rename: "Name for {what}",
-    moved: "Moved {what}.",
-    empty: "No parts yet. Add a row from Building blocks.",
-    keys: "Arrow keys go through the parts, Enter opens one's settings, F2 renames it, Ctrl or ⌘ + ↑ or ↓ moves it one place.",
   },
   /** A saved page layout opened from Saved in the builder (D127). */
   savedLayout: {

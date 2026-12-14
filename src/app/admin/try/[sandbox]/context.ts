@@ -97,6 +97,8 @@ export async function sandboxPageContext(sandbox: Sandbox, type: SandboxKind): P
     timeZone: store.timeZone,
     features: store.features,
     type,
+    // The sandbox is the person's own store to try: they lock its pages' layout (D986).
+    mayLockLayout: true,
     defaultAuthor: "",
     blog,
     schedule: null,

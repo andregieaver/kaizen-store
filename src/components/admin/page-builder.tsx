@@ -115,6 +115,8 @@ import { type Upload } from "./image-upload";
 import { AnimatedLogoFields } from "./animation-fields";
 import { type StartVideo } from "./video-upload";
 import { LaterWords, warmLaterWords } from "./later-words";
+import { LayoutLockNote } from "./layout-lock-note";
+import { WordsOnly } from "./words-only";
 import type { PageOwnerContext } from "./page-context";
 import { FloatingPanel as SettingsPanel } from "./floating-panel";
 import { Modal } from "./modal";
@@ -361,6 +363,8 @@ export type Translating = { name: string; mainName: string; source: PageRow[] };
 type Actions = {
   /** Only texts change while translating (D55). */
   translating: boolean;
+  /** Nothing of the layout changes: while translating, or in words and pictures only (D986). Nothing is dragged, added, resized or removed. */
+  fixed: boolean;
   grid: GridContext;
   onRows: Rows;
   open: (dialog: Dialog) => void;
@@ -668,6 +672,7 @@ export function PageBuilder({
   grid,
   fonts,
   translate = null,
+  wordsOnly = null,
   viewNote = null,
   templates = null,
   themeSections = null,
@@ -748,6 +753,11 @@ export function PageBuilder({
   library?: SavedPart[];
   /** Set while the page's texts are translated (D55). */
   translate?: Translating | null;
+  /**
+   * Words and pictures only (D986): the page's layout is locked for this person, or they have not opened every tool. `onLayout` opens
+   * them, for who may change the layout; null for who may not.
+   */
+  wordsOnly?: { onLayout: (() => void) | null } | null;
   /** Whose view the canvas draws (D338: a country and a language), shown over it. */
   viewNote?: ReactNode;
   /** Uploads a picture, shrunk in the browser first; null where uploads are not set up. */
@@ -1314,9 +1324,12 @@ export function PageBuilder({
 
   const actions: Actions = {
     translating: translate !== null,
+    fixed: translate !== null || wordsOnly !== null,
     grid,
     onRows,
     open: (next) => {
+      // Words and pictures only (D986): a component's settings, never a row's or a column's, which are all layout.
+      if (wordsOnly && next.kind !== "edit-block") return;
       setInline(null);
       setDialog(next);
     },
@@ -1384,6 +1397,17 @@ export function PageBuilder({
               hidden={leftFolded}
               header={<FoldButton side="left" label={fw.leftLabel} controls={`${ids}-left`} onFold={() => setLeftFolded(true)} />}
             />
+          ) : wordsOnly ? (
+            // Its words are the settings panel's (D986), asked once the builder is idle.
+            <LaterWords load={panelWords} open has="builderPanel">
+              <LayoutLockNote
+                id={`${ids}-left`}
+                hidden={leftFolded}
+                className={STANDALONE}
+                onLayout={wordsOnly.onLayout}
+                header={<FoldButton side="left" label={fw.leftLabel} controls={`${ids}-left`} onFold={() => setLeftFolded(true)} />}
+              />
+            </LaterWords>
           ) : (
           <Sidebar
             id={`${ids}-left`}
@@ -1556,7 +1580,7 @@ export function PageBuilder({
           )}
           {/* Measure, Alt's distances, the arrow keys, choosing several parts and the page's weight in Checks (D977), over the canvas edited. */}
           {/* The clipboard's words (D980) are the panel's, which come when the browser is idle: the tools are drawn with them. */}
-          {!translate && (toolsWanted || measureOn || weightSlot) && (
+          {!translate && !wordsOnly && (toolsWanted || measureOn || weightSlot) && (
             <LaterWords load={panelWords} open has="builderPanel">
             <PrecisionLayer
               canvas={canvasRef}
@@ -1583,9 +1607,9 @@ export function PageBuilder({
             motionOn ? `motion-${motionRun}` : "plain",
             canvasActions("left"),
             // Where a store can browse templates, an empty page starts from a page layout (D127).
-            templates && !translate ? () => setBrowsing({ kind: "page" }) : null,
+            templates && !translate && !wordsOnly ? () => setBrowsing({ kind: "page" }) : null,
           )}
-          {!translate && (
+          {!translate && !wordsOnly && (
             <button
               type="button"
               aria-expanded={partsOpen}
@@ -1720,6 +1744,7 @@ export function PageBuilder({
 
         {/* The panel's own words come when it first opens (bloat review step 2.27): the page hands only the canvas's. */}
         <LaterWords load={panelWords} open={dialog !== null} has="builderPanel">
+        <WordsOnly value={wordsOnly !== null}>
         <Dialogs
           dialog={dialog}
           rows={rows}
@@ -1743,6 +1768,7 @@ export function PageBuilder({
           sharing={templates !== null && templates.previewStore !== null}
           pageType={pageType}
         />
+        </WordsOnly>
         </LaterWords>
         {templates && (
           <>
@@ -2930,7 +2956,7 @@ function RowItem({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: useContext(DndPrefix) + row.id,
     data: { kind: "row", rowId: row.id } satisfies DragData,
-    disabled: actions.translating,
+    disabled: actions.fixed,
   });
   const remove = () => actions.onRows((rows) => removeRow(rows, row.id));
   const box = rowBox(row, "canvas");
@@ -2940,7 +2966,7 @@ function RowItem({
   const frame = rowFrame(row);
   // Resizing (D182): dragging the row's side edges sets how wide its content may be, the edges between its columns how it is shared.
   const { size } = useSizeEdit();
-  const resizable = !row.modal && !actions.translating;
+  const resizable = !row.modal && !actions.fixed;
   const widthLimited = row.width !== "full" || row.contentWidth !== "full";
   const contentMax = valueAt(row, "contentMax", size) ?? null;
   // The page's own row (the canvas draws it with the theme under it), so only what the person set is written.
@@ -2976,7 +3002,7 @@ function RowItem({
     >
       {/* The page's lock line (D974): above its gate row, where readers without a key stop. */}
       {row.gate && <LockLine gate={row.gate} />}
-      {!actions.translating && (
+      {!actions.fixed && (
       <Tools
         label={row.layerName ?? name}
         tag={row.modal ? tw.modal : row.gate ? w.editor.lockStop : locked ? w.editor.lockLocked : undefined}
@@ -3064,7 +3090,7 @@ function ColumnLinesView({
 }) {
   const { size } = useSizeEdit();
   const grid = rowGrid(holder);
-  const resizable = !holder.modal && !actions.translating;
+  const resizable = !holder.modal && !actions.fixed;
   const sideBySide = !stackAt(holder, size);
   const lines = linesOf(holder);
   const dragColumn = movesColumn(dragging);
@@ -3227,11 +3253,11 @@ function ColumnItem({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver } = useSortable({
     id: `${p}column:${column.id}`,
     data: { kind: "column", columnId: column.id, rowId, line: lineIndex, holdsColumns: column.blocks.some((b) => b.type === "columns") } satisfies DragData,
-    disabled: actions.translating,
+    disabled: actions.fixed,
   });
   const droppingBlock = dragging?.kind === "palette-block" || dragging?.kind === "block";
   // While columns or a row's layout are dragged, a column of the page (never a nested one, nor the one dragged) takes them nested (D294).
-  const nestHere = !nested && !actions.translating && nestsColumns(dragging) && !(dragging?.kind === "column" && dragging.columnId === column.id);
+  const nestHere = !nested && !actions.fixed && nestsColumns(dragging) && !(dragging?.kind === "column" && dragging.columnId === column.id);
   const remove = () => actions.onRows((rows) => removeColumn(rows, column.id));
   const w = useAdminText("builder");
   const tw = w.tools;
@@ -3260,9 +3286,9 @@ function ColumnItem({
         droppingBlock && isOver ? "bg-blue-50 dark:bg-blue-950" : ""
       }`}
     >
-      {actions.translating ? (
-        // Translating, a column has only its link's description to say (D55).
-        column.link && (
+      {actions.fixed ? (
+        // Translating, a column has only its link's description to say (D55); in words and pictures only (D986), nothing of its own.
+        actions.translating && column.link && (
           <Tools
             side="right"
             label={column.layerName ?? withoutRow(name, w)}
@@ -3329,7 +3355,7 @@ function ColumnItem({
           />
         ))}
       </SortableContext>
-      {column.blocks.length === 0 && !actions.translating && (
+      {column.blocks.length === 0 && !actions.fixed && (
         <div
           className={`flex min-h-24 flex-col items-center justify-center gap-1 rounded-md border border-dashed p-3 text-center text-xs text-muted ${
             droppingBlock ? "border-blue-600" : "border-border"
@@ -3402,7 +3428,7 @@ function BlockItem({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: useContext(DndPrefix) + block.id,
     data: { kind: "block", blockId: block.id, columnId } satisfies DragData,
-    disabled: actions.translating,
+    disabled: actions.fixed,
   });
   const remove = () => actions.onRows((rows) => removeBlock(rows, block.id));
   const edit = () => actions.open({ kind: "edit-block", blockId: block.id });
@@ -3451,8 +3477,8 @@ function BlockItem({
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={isDragging ? "opacity-40" : ""}
     >
-      {actions.translating ? (
-        <Tools label={w.blockNames[block.type]} onEdit={edit} editLabel={tw.translate} />
+      {actions.fixed ? (
+        <Tools label={w.blockNames[block.type]} onEdit={edit} editLabel={actions.translating ? tw.translate : tw.edit} />
       ) : (
       <Tools
         label={block.layerName ?? w.blockNames[block.type]}
