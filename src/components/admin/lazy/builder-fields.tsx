@@ -72,9 +72,17 @@ export const CountriesField = lazyView(dynamic(() => import("../page-reader-fiel
 export const PageLockField = lazyView(dynamic(() => import("../page-reader-fields").then((m) => m.PageLockField)));
 
 let warmed: Promise<unknown> | null = null;
-/** Fetches the settings fields' chunk ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
+/**
+ * Fetches the settings fields' shared chunks ahead of a press (once); a failed fetch is forgotten so the press itself asks again.
+ *
+ * Only `page-builder-fields` (14 December 2026, #136): Turbopack gives an `import()` written inside `dynamic()` a loader and chunks of its
+ * own, so a plain `import()` of the same module here fetched a second copy that no press ever used. The built builder showed it: modal,
+ * motion, interaction, grid, picture sizes, advent, extensions, vector, unlock and the page's reader fields each came twice by idle, about
+ * 72 KB of script for nothing (motion-fields 19 KB alone, already inside the fields' shared chunk). `page-builder-fields` stays: its two
+ * large chunks (the fields and the gradient and motion pickers) are the very ones its `dynamic()` presses load.
+ */
 export function warmBuilderFields(): void {
-  warmed ??= Promise.all([import("../page-builder-fields"), import("../modal-fields"), import("../motion-fields"), import("../interaction-fields"), import("../grid-row-fields"), import("../picture-sizes-fields"), import("../advent-fields"), import("../extensions-block-fields"), import("../vector-fields"), import("../unlock-fields"), import("../page-reader-fields")]).catch(() => {
+  warmed ??= import("../page-builder-fields").catch(() => {
     warmed = null;
   });
 }
