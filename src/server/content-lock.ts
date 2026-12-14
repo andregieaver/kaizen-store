@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import type { RowGate } from "@/lib/content-lock";
+import type { PaidOrder } from "@/lib/paid-reads";
 import { normaliseEmail } from "@/lib/email-address";
 
 import type { GridPlace } from "./content-grid";
@@ -26,6 +27,8 @@ import { col, typedRow, typedRows } from "./typed-rows";
  *   (`storePass()`); a guest's order is theirs once they sign in with its email (`claimOrders()`).
  * - A whole company (D993), a store's pages only, with the members or the pass key: a signed-in customer of a company (D108) that is switched on
  *   holds the key its main account holds (`companyKey()`); an employee's own plan or purchase opens it for them alone.
+ * - The browser that paid (D994), a store's pages only: an order in the store's paid cookie, kept by `/api/unlock` when Stripe brought the
+ *   buyer back, holds the pass or started the plan, read as the signed-in keys are (`paidKey()`); no sign-in, as a guest's purchase needs none.
  *
  * Opening a lock is `content-unlock.ts`, loaded by its route alone: this module is read by every locked page.
  */
@@ -39,7 +42,64 @@ export async function holdsKey(place: Pick<GridPlace, "owner">, gate: RowGate): 
   if (gate.keys.includes("email") && (await holdsEmail(place))) return true;
   if (gate.keys.includes("members") && (await holdsPlan(place, gate.plans))) return true;
   if (gate.keys.includes("pass") && gate.pass !== undefined && place.owner !== null && (await holdsPass(place.owner, gate.pass))) return true;
-  return gate.company === true && place.owner !== null && holdsThroughCompany(place.owner, gate);
+  if (gate.company === true && place.owner !== null && (await holdsThroughCompany(place.owner, gate))) return true;
+  return place.owner !== null && (gate.keys.includes("members") || gate.keys.includes("pass")) && holdsPaid(place.owner, gate);
+}
+
+/** The orders this browser paid on a store's pages (D994), from its paid cookie: the database is asked only when the cookie holds one. */
+async function holdsPaid(storeId: string, gate: RowGate): Promise<boolean> {
+  const [{ cookies }, rules] = await Promise.all([import("next/headers"), import("@/lib/paid-reads")]);
+  const paid = rules.paidOrdersOf((await cookies()).get(rules.paidCookieName(storeId))?.value);
+  if (paid.length === 0 || storeId === (await houseStoreIdCached())) return false;
+  return paidKey(storeId, paid, gate);
+}
+
+/**
+ * Whether one of the orders a browser paid (D994: each order's id with its payment's reference, which only the buyer's browser was given)
+ * holds a lock's key: the page's pass, as `storePass()` reads one (paid, within its days, not refunded in full), or a running plan the order
+ * started, as `storeMember()` reads one (of the plans the lock names when it names some).
+ */
+export async function paidKey(storeId: string, paid: readonly PaidOrder[], gate: RowGate): Promise<boolean> {
+  const pass = gate.keys.includes("pass") && gate.pass !== undefined ? gate.pass : null;
+  const members = gate.keys.includes("members");
+  if (paid.length === 0 || (!pass && !members)) return false;
+  const orders = `{${paid.map((p) => p.order).join(",")}}`;
+  const refs = `{${paid.map((p) => `"${p.ref}"`).join(",")}}`;
+  const named = gate.plans?.length ? sql`and p.id = any(${`{${gate.plans.join(",")}}`}::uuid[])` : sql``;
+  const row = await typedRow(
+    z.object({ held: col.bool }),
+    sql`
+      with o as (
+        select o.id, o.store_id, o.created_at, o.total_minor
+        from unnest(${orders}::uuid[], ${refs}::text[]) as paid(order_id, ref)
+        join commerce.orders o on o.store_id = ${storeId}::uuid and o.id = paid.order_id and o.status in ('paid', 'fulfilled', 'closed')
+        where exists (
+          select 1 from commerce.payments pm where pm.store_id = o.store_id and pm.order_id = o.id and pm.provider_reference = paid.ref
+        )
+      )
+      select (
+        ${pass ? sql`exists (
+          select 1 from o
+          join commerce.order_lines l on l.store_id = o.store_id and l.order_id = o.id
+          join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
+          join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
+          where p.id = ${pass}::uuid and p.kind = 'pass'
+            and (p.download_days is null or coalesce(
+              (select min(pm.created_at) from commerce.payments pm where pm.store_id = o.store_id and pm.order_id = o.id and pm.status = 'captured'),
+              o.created_at) > now() - make_interval(days => p.download_days))
+            and ${NOT_REFUNDED}
+        )` : sql`false`}
+        or ${members ? sql`exists (
+          select 1 from o
+          join commerce.subscriptions s on s.store_id = o.store_id and s.first_order_id = o.id and s.status = 'active'
+          join commerce.subscription_lines l on l.store_id = s.store_id and l.subscription_id = s.id
+          join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
+          join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
+          where p.kind = 'plan' ${named}
+        )` : sql`false`}
+      ) as held`,
+  );
+  return row?.held ?? false;
 }
 
 async function holdsThroughCompany(storeId: string, gate: RowGate): Promise<boolean> {

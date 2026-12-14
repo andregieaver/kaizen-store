@@ -128,6 +128,11 @@ export type PaymentSessionOptions = {
   expiresInSeconds?: number;
   /** Where Stripe's hosted page sends a buyer who leaves (the cart for a checkout). */
   cancelUrl?: string;
+  /**
+   * Bought from a page's lock (D994): the page's id. Stripe then sends the buyer back through `/api/unlock`, which opens the page for the
+   * browser that paid and goes on to it (to the order page while the order is not paid yet), instead of to the order page.
+   */
+  backToPage?: string;
   /** The buyer's address, put in Stripe's form already (a draft order's email, which staff typed). */
   customerEmail?: string;
   /**
@@ -234,7 +239,9 @@ export async function openPaymentSession(
   const sellerLine = [store?.legal_name, store?.organisation_number && `Org.nr. ${store.organisation_number}`]
     .filter(Boolean)
     .join(" · ");
-  const returnUrl = `${base}/order/${order.orderId}?session_id={CHECKOUT_SESSION_ID}`;
+  const returnUrl = options.backToPage
+    ? `${storeOrigin(shop.storeSlug) ?? origin}${(await import("@/lib/paid-reads")).paidPath(order.orderId, options.backToPage)}&session_id={CHECKOUT_SESSION_ID}`
+    : `${base}/order/${order.orderId}?session_id={CHECKOUT_SESSION_ID}`;
   // Methods the owner switched off for this country (D291): left out of Stripe's choice, never a list of methods of our own.
   const excluded = await excludedPaymentMethods(shop.storeId, options.allowedCountry ?? shop.market.code, order.orderId);
   // Wallets, Link and Klarna show in Stripe's form only on registered domains.

@@ -9,12 +9,13 @@ import { siteUrl } from "@/lib/site";
 import { choosePlan, readCartId } from "@/server/cart";
 import { resolveSellingShop } from "@/server/shop";
 
-const planInput = z.object({ store: z.string(), market: z.string(), variantId: z.uuid(), sellingPlanId: z.uuid() });
+const planInput = z.object({ store: z.string(), market: z.string(), variantId: z.uuid(), sellingPlanId: z.uuid(), back: z.uuid().optional() });
 
 /**
  * *Choose plan* on a pricing table's card (D912): the plan at the billing period chosen goes in the cart as its one plan (`choosePlan()`), and
  * the shopper goes to the cart, where the subscription's terms are agreed to and checkout starts; or straight to payment where the plan skips the
- * cart (D915), its terms said beside the button that was pressed (`startDirect()`). A plain form, so it works before any script.
+ * cart (D915), its terms said beside the button that was pressed (`startDirect()`). A plain form, so it works before any script. Chosen on a
+ * page's lock (`back`, the page's id, D994), payment returns the shopper to that page.
  * Kept apart from the cart's other actions so a page with a pricing table loads this file alone, and only where a store's plans are drawn.
  */
 export async function choosePlanAction(formData: FormData): Promise<void> {
@@ -23,6 +24,7 @@ export async function choosePlanAction(formData: FormData): Promise<void> {
     market: formData.get("market"),
     variantId: formData.get("variantId"),
     sellingPlanId: formData.get("sellingPlanId"),
+    back: formData.get("back") || undefined,
   });
   if (!parsed.success) redirect("/");
   const shop = await resolveSellingShop(parsed.data.store, parsed.data.market);
@@ -35,7 +37,7 @@ export async function choosePlanAction(formData: FormData): Promise<void> {
     if (handoff && cartId) await (await import("@/server/store-apps")).markCartForApp(shop.store.id, cartId, handoff);
     const header = (await headers()).get("origin");
     const direct = await import("@/server/direct-start");
-    const to = await direct.startDirect(shop.store, shop.market, header ? new URL(header).origin : siteUrl(), direct.shownWith(formData));
+    const to = await direct.startDirect(shop.store, shop.market, header ? new URL(header).origin : siteUrl(), direct.shownWith(formData), parsed.data.back);
     if (to) redirect(to);
   }
   redirect(marketPath(shop.store.slug, shop.market.slug, "/cart"));

@@ -612,6 +612,21 @@
  },
  {
   "category": "necessary",
+  "days": 366,
+  "name": "kaizen_paid_…",
+  "on": "store",
+  "paid": true,
+  "pattern": "^kaizen_paid_[0-9a-f-]{36}$/",
+  "provider": "Kaizena Flow",
+  "purpose": {
+   "en": "Keeps the orders you paid for locked pages in this browser, so those pages open for you without signing in.",
+   "nb": "Tar vare på bestillingene du har betalt for låste sider i denne nettleseren, slik at de sidene er åpne for deg uten å logge inn.",
+   "sv": "Sparar beställningarna du har betalat för låsta sidor i den här webbläsaren, så att de sidorna är öppna för dig utan att logga in.",
+   "da": "Gemmer de ordrer, du har betalt for låste sider i denne browser, så de sider er åbne for dig uden at logge ind."
+  }
+ },
+ {
+  "category": "necessary",
   "days": 365,
   "name": "__stripe_mid, __stripe_sid",
   "on": "both",

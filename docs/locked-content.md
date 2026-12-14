@@ -84,7 +84,8 @@ its email box has its own words (button, note, the newsletter box's sentence, wh
 | 5 | Free pages a month (D990): a gate's `free`, counted per reader in a preference cookie, only with consent; the count in `page_unlocks` | `free_reads` |
 | 6 | Gift links (D992): a link that opens one locked page to whoever follows it, until it ends or is stopped; kept in a necessary cookie | `page_gifts` |
 | 7 | A whole company (D993): a members or paid lock opened to everyone in a company (D108) whose main account holds the plan or bought the page | none |
-| Later | The reader back on the page after paying, courses | |
+| 8 | Back on the page after paying (D994): Stripe returns a buyer from a lock to the page, which opens for the browser that paid (a necessary cookie) | none |
+| Later | Courses | |
 
 ## 5. Kaizena Flow's own site
 
@@ -107,7 +108,10 @@ the site's fact; the results) and `e2e/free-pages.spec.ts` (the lock without con
 `src/server/page-gifts.int.test.ts` (made, followed, counted, stopped, a wrong token; Kaizena Flow's own) and `e2e/gift-links.spec.ts` (a
 link made in the builder opens the page signed out; stopped, the page says so). A whole company (D993): `src/lib/content-lock.test.ts` (the flag's edits and
 checks), `src/lib/site-tools.test.ts` (`edit_page`'s `company`), `src/server/content-lock.int.test.ts` (an employee opens a members page with
-the code; switched off, left or lapsed, nothing) and `src/server/page-pass.int.test.ts` (a page the main account bought).
+the code; switched off, left or lapsed, nothing) and `src/server/page-pass.int.test.ts` (a page the main account bought). Back on the page
+after paying (D994): `src/lib/paid-reads.test.ts` (the cookie's orders, the last five), `src/server/payment-session.int.test.ts` (Stripe's
+return address), `src/server/page-pass.int.test.ts` (the route keeps a paid order and goes on to the page, which opens without signing in; a
+refund closes it; a wrong reference, a page gone, an order not paid yet) and `src/server/content-lock.int.test.ts` (a plan the order started).
 
 ## 7. Built
 
@@ -139,6 +143,9 @@ the code; switched off, left or lapsed, nothing) and `src/server/page-pass.int.t
 - **Phase 7** (14 December 2026): see D993. *Open it to the whole company when its main account has the plan* (or *has bought it*) under a
   members or paid lock, offered while the store's Business feature is on; everyone in a company that is switched on reads when its main
   account holds the key. How it differs from the plan above: no switch for Kaizena Flow's own pages, whose members key is a team's already.
+- **Phase 8** (14 December 2026): see D994. *Pay* and a members lock's *Buy now* bring the buyer back from Stripe to the page, which opens
+  for that browser while the order holds the key. How it differs from the plan above (phase 2's *signed in by the order*): the order is kept
+  in a necessary cookie with its payment's reference, and no account is signed in, since Stripe takes whatever email is typed.
 - **Budgets** (14 December 2026, D974 and D979):
   - The builder's budgets (14 December 2026, after its first push went red): the canvas's lock line and email box stand-in
     (`lock-canvas.tsx`), the box's settings (`unlock-fields.tsx`) and the *Who may read it* fields (`page-reader-fields.tsx`) load where they

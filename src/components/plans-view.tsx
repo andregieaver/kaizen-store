@@ -51,6 +51,8 @@ export type PlanSale = {
    * (`checkoutConsents()`), said under the button and sent with it; the other billing period's link goes by the cart.
    */
   agreed?: { lead: string; byChoice: Record<string, string> };
+  /** On a page's lock (D994): the page's id, so payment brings the shopper back to it. */
+  back?: string;
 };
 
 /**
@@ -95,6 +97,7 @@ export function PlansView({ block, data, lang = "en", sale }: { block: PlansBloc
           <input type="hidden" name="market" value={sale.market} />
           <input type="hidden" name="variantId" value={choice.variantId} />
           <input type="hidden" name="sellingPlanId" value={choice.sellingPlanId} />
+          {sale.back && <input type="hidden" name="back" value={sale.back} />}
           {sentence && <input type="hidden" name="agreed" value={sentence} />}
           <button type="submit" className={className} style={style} data-kz-text="button">
             {content}

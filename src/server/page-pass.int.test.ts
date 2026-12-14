@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,6 +42,7 @@ const { startSession } = await import("./customers");
 const { buyPass, orderPasses, passPriceIn, passProblem, readPagePass, savePagePass } = await import("./page-pass");
 const { OFFERED } = await import("./product-conditions");
 const { getOpenStore } = await import("./stores");
+const { GET } = await import("@/app/api/unlock/route");
 
 type Row = Record<string, unknown>;
 
@@ -283,6 +286,69 @@ describe("a paid lock opened with the code (D981)", () => {
     const order = await passOrder(`receipt-${run}@example.com`, "paid", null);
     const passes = await orderPasses(storeId, order);
     expect(passes.variantIds).toEqual([variantId]);
-    expect(passes.pages).toEqual([{ title: `Guide guide-${run}`, path: `/guide-${run}` }]);
+    expect(passes.pages).toEqual([{ id: pageId, title: `Guide guide-${run}`, path: `/guide-${run}` }]);
+  });
+});
+
+describe("back on the page after paying (D994)", () => {
+  const back = (order: string, ref: string, page = pageId) => GET(new Request(`https://shop.test/api/unlock?paid=${order}&page=${page}&session_id=${ref}`));
+  const lock = () => ({ keys: ["pass" as const], pass: passId });
+
+  /** A guest's order of the pass, its payment's reference the session Stripe returned them with. */
+  async function paidByBrowser(status: "paid" | "pending_payment", provider = "stripe"): Promise<{ order: string; ref: string }> {
+    const email = `browser-${id()}@example.com`;
+    const order = await passOrder(email, "pending_payment", null);
+    const ref = `cs_test_${run}${(ids += 1)}`;
+    await db().execute(sql`
+      insert into commerce.payments (store_id, order_id, provider, provider_reference, amount_minor, currency, status)
+      values (${storeId}::uuid, ${order}::uuid, ${provider}, ${ref}, 4900, 'NOK', ${status === "paid" ? "captured" : "pending"})
+    `);
+    if (status === "paid") await db().execute(sql`update commerce.orders set status = 'paid' where store_id = ${storeId}::uuid and id = ${order}::uuid`);
+    return { order, ref };
+  }
+
+  it("keeps a paid order for the browser Stripe brought back and goes on to the page, which opens for it without signing in", async () => {
+    const paid = await paidByBrowser("paid");
+    expect(await holdsKey({ owner: storeId }, lock())).toBe(false);
+    const answer = await back(paid.order, paid.ref);
+    expect(answer.status).toBe(303);
+    expect(answer.headers.get("Location")).toMatch(new RegExp(`/guide-${run}$`));
+    expect(answer.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(jar.get(`kaizen_paid_${storeId}`)).toBe(`${paid.order}~${paid.ref}`);
+    expect(await holdsKey({ owner: storeId }, lock())).toBe(true);
+    // Another store's page, and a lock that is not the page's pass, stay shut.
+    expect(await holdsKey({ owner: storeId }, { keys: ["pass"], pass: randomUUID() })).toBe(false);
+    expect(await holdsKey({ owner: storeId }, { keys: ["email"] })).toBe(false);
+  });
+
+  it("closes again when the order is refunded in full", async () => {
+    const paid = await paidByBrowser("paid");
+    await back(paid.order, paid.ref);
+    expect(await holdsKey({ owner: storeId }, lock())).toBe(true);
+    await refund(paid.order, 4900);
+    expect(await holdsKey({ owner: storeId }, lock())).toBe(false);
+  });
+
+  it("keeps nothing for a reference that is not the order's, and sends an order not paid yet to its order page", async () => {
+    const paid = await paidByBrowser("paid");
+    expect((await back(paid.order, "cs_test_someoneelse123")).status).toBe(404);
+    expect((await back(randomUUID(), paid.ref)).status).toBe(404);
+    expect(jar.size).toBe(0);
+    // A cookie written by hand with another order's reference opens nothing.
+    jar.set(`kaizen_paid_${storeId}`, `${paid.order}~cs_test_someoneelse123`);
+    expect(await holdsKey({ owner: storeId }, lock())).toBe(false);
+    jar.clear();
+    const waiting = await paidByBrowser("pending_payment", "venue");
+    const answer = await back(waiting.order, waiting.ref);
+    expect(answer.status).toBe(303);
+    expect(answer.headers.get("Location")).toContain(`/order/${waiting.order}?session_id=${waiting.ref}`);
+    expect(jar.size).toBe(0);
+  });
+
+  it("sends a paid order to its order page when the page is gone, and still keeps it", async () => {
+    const paid = await paidByBrowser("paid");
+    const answer = await back(paid.order, paid.ref, randomUUID());
+    expect(answer.headers.get("Location")).toContain(`/order/${paid.order}?session_id=${paid.ref}`);
+    expect(jar.get(`kaizen_paid_${storeId}`)).toBe(`${paid.order}~${paid.ref}`);
   });
 });

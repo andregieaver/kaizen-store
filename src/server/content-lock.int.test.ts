@@ -14,7 +14,8 @@ import { newPageContent, pageInput, type PageRow } from "@/lib/page-content";
  * an unproven account), opening a lock by the store's sign-in code, the newsletter consent kept only when ticked and offered, the counts,
  * the derived `lock_keys` and the published locked pages that keep customer accounts on. A members lock (D979): opened by a code only for a
  * customer holding one of the store's plans, of those the lock names when it names some; on Kaizena Flow's own pages, for an account on a
- * live store with a Kaizena Flow plan. A lock for a whole company (D993): opened for a company's people by its main account's plan.
+ * live store with a Kaizena Flow plan. A lock for a whole company (D993): opened for a company's people by its main account's plan. Back from paying (D994): opened in
+ * the browser that paid for the plan, by the order it keeps.
  */
 
 vi.mock("server-only", () => ({}));
@@ -325,6 +326,45 @@ describe("a members lock for a whole company (D993)", () => {
     await company(`Lapsed ${run}`, lapsedHead, String(row.id));
     await startSession(storeId, String(row.id));
     expect(await holdsKey({ owner: storeId }, gate())).toBe(false);
+  });
+});
+
+describe("a members lock opened in the browser that paid for the plan (D994)", () => {
+  let gold: { id: string; variant: string };
+  let silver: { id: string; variant: string };
+
+  /** The plan's first order, kept in this browser's paid cookie with its payment's reference, as `/api/unlock?paid=` keeps it. */
+  async function paidInBrowser(email: string, status: "active" | "cancelled", reference = `cs_test_${run}${(ids += 1)}`): Promise<void> {
+    await subscriber(email, gold.variant, status);
+    const [order] = await db().execute<Row>(sql`select first_order_id from commerce.subscriptions where store_id = ${storeId}::uuid and email = ${email}`);
+    await db().execute(sql`
+      insert into commerce.payments (store_id, order_id, provider, provider_reference, amount_minor, currency, status)
+      values (${storeId}::uuid, ${String(order.first_order_id)}::uuid, 'stripe', ${reference}, 10000, 'NOK', 'captured')
+    `);
+    jar.set(`kaizen_paid_${storeId}`, `${String(order.first_order_id)}~${reference}`);
+  }
+
+  beforeAll(async () => {
+    gold = await planProduct(`paid-gold-${run}`);
+    silver = await planProduct(`paid-silver-${run}`);
+  });
+
+  it("opens for the plan the order started, without signing in, and only for the plans the lock names", async () => {
+    await paidInBrowser(`paid-member-${run}@example.com`, "active");
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"] })).toBe(true);
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"], plans: [gold.id] })).toBe(true);
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"], plans: [silver.id] })).toBe(false);
+    expect(await holdsKey({ owner: storeId }, { keys: ["email"] })).toBe(false);
+  });
+
+  it("stays shut once the plan has ended, and for a reference that is not the order's payment", async () => {
+    await paidInBrowser(`paid-lapsed-${run}@example.com`, "cancelled");
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"] })).toBe(false);
+    jar.clear();
+    await paidInBrowser(`paid-forged-${run}@example.com`, "active");
+    const [order] = (jar.get(`kaizen_paid_${storeId}`) ?? "").split("~");
+    jar.set(`kaizen_paid_${storeId}`, `${order}~cs_test_notthisone123`);
+    expect(await holdsKey({ owner: storeId }, { keys: ["members"] })).toBe(false);
   });
 });
 

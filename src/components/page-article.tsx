@@ -505,7 +505,7 @@ function RowMarkup({
               ) : block.type === "spots" ? (
                 <SpotsPart block={block} place={place} />
               ) : block.type === "plans" ? (
-                <PlansSection block={block} place={place} />
+                <PlansSection block={block} place={place} back={row.gate ? place.pageId : null} />
               ) : block.type === "extensions" ? (
                 <ExtensionsSection block={block} place={place} />
               ) : block.type === "table" ? (

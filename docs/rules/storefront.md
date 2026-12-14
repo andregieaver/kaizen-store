@@ -851,6 +851,19 @@ the path, component or table you change, or list the rules with a search for lin
   an ended one a line over the gate (`giftEnded`) unless free pages open it. The database is asked only when the cookie holds a token, and
   the site's cookie list declares the cookie while a gift works (`siteFacts()`'s `gifts`).
 
+## Back on the page after paying (D994, `src/lib/paid-reads.ts`, `src/server/paid-return.ts`)
+
+- *Pay* on a paid lock and *Buy now* in a members lock's Plans component start the checkout with the page's id (`backToPage`); Stripe then
+  returns the buyer to `/api/unlock?paid=…&page=…&session_id=…` (`paidPath()`) on the store's host, not to the order page. Only a store's
+  pages: Kaizena Flow sells no pages, and its members are signed in to the admin.
+- `paidReturn()` reads the order with the payment's reference as the order page does. Paid, it is kept in `kaizen_paid_{store id}`
+  (necessary, httpOnly, the order's id and the reference, the last five, 366 days) and the buyer goes on (303, no referrer) to the page in
+  the order's market; not paid yet, or the page gone, to the order page; a reference that does not match, a plain 404. The order page links
+  its pass's pages through the same route.
+- `holdsKey()` asks `paidKey()` last, for a members or pass lock, only when the cookie is there: an order of the store, paid, its payment
+  carrying the kept reference, holding the page's pass (within its days, not refunded in full) or a running plan the lock takes that it
+  started. No account is signed in. The site's cookie list declares the cookie while a published page has such a lock (`siteFacts()`'s `paid`).
+
 ## Links say what they may fetch ahead (bloat review step 2.6)
 
 A storefront or site link is a `PolicyLink` with one of three policies (sight: fetched when in view; intent: when the pointer, a touch or focus

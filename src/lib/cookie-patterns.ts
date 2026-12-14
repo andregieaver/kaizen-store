@@ -217,6 +217,12 @@ export const COOKIE_PATTERNS = [
     category: "necessary",
   },
   {
+    // Back on the page after paying (D994): the orders this browser paid on a store's locked pages, set only when Stripe brings the buyer back.
+    name: "kaizen_paid_…",
+    pattern: /^kaizen_paid_[0-9a-f-]{36}$/,
+    category: "necessary",
+  },
+  {
     name: "__stripe_mid, __stripe_sid",
     pattern: /^__stripe_(mid|sid)$/,
     category: "necessary",

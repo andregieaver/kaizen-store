@@ -38,6 +38,8 @@ export type KnownCookie = {
   freeReads?: boolean;
   /** Set only on sites with a gift link to one of their pages that still works (D992). */
   gifts?: boolean;
+  /** Set only on stores with a published page whose lock a plan or buying the page opens (D994). */
+  paid?: boolean;
   /** Set only on Kaizen's site while its referral program is on (D131). */
   referrals?: boolean;
   /** Set only on a site offered in more than one language: Kaizena Flow's own (D312), a store with Several languages on (D479). */
@@ -607,6 +609,20 @@ const DETAILS: Record<KnownCookieName, Omit<KnownCookie, "name" | "pattern" | "c
       da: "Gemmer de gavelinks, du har fulgt til låste sider her, så de sider er åbne for dig, så længe gaven varer.",
     },
   },
+  "kaizen_paid_…": {
+    // Back on the page after paying (D994): set only when Stripe brings a buyer back to the locked page they paid for; closed to scripts.
+    provider: "Kaizena Flow",
+    // `PAID_COOKIE_DAYS`, not imported here: the cookie list stays out of the pages' load.
+    days: 366,
+    on: "store",
+    paid: true,
+    purpose: {
+      en: "Keeps the orders you paid for locked pages in this browser, so those pages open for you without signing in.",
+      nb: "Tar vare på bestillingene du har betalt for låste sider i denne nettleseren, slik at de sidene er åpne for deg uten å logge inn.",
+      sv: "Sparar beställningarna du har betalat för låsta sidor i den här webbläsaren, så att de sidorna är öppna för dig utan att logga in.",
+      da: "Gemmer de ordrer, du har betalt for låste sider i denne browser, så de sider er åbne for dig uden at logge ind.",
+    },
+  },
   "__stripe_mid, __stripe_sid": {
     provider: "Stripe",
     days: 365,
@@ -728,6 +744,7 @@ export function declaredCookies(
     firstVisit = false,
     freeReads = false,
     gifts = false,
+    paid = false,
     referrals = false,
     affiliate = false,
     recommendations = false,
@@ -736,7 +753,7 @@ export function declaredCookies(
     languages = false,
     touch = false,
     privateStore = false,
-  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; firstVisit?: boolean; freeReads?: boolean; gifts?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
+  }: { buyers?: boolean; chat?: boolean; colorMode?: boolean; modals?: boolean; firstVisit?: boolean; freeReads?: boolean; gifts?: boolean; paid?: boolean; referrals?: boolean; affiliate?: boolean; recommendations?: boolean; experiments?: boolean; recordings?: boolean; languages?: boolean; touch?: boolean; privateStore?: boolean } = {},
 ): KnownCookie[] {
   return KNOWN_COOKIES.filter(
     (cookie) =>
@@ -748,6 +765,7 @@ export function declaredCookies(
       (!cookie.firstVisit || firstVisit) &&
       (!cookie.freeReads || freeReads) &&
       (!cookie.gifts || gifts) &&
+      (!cookie.paid || paid) &&
       (!cookie.affiliate || affiliate) &&
       (!cookie.recommendations || recommendations) &&
       (!cookie.experiments || experiments) &&

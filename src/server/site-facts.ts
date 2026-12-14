@@ -49,6 +49,8 @@ export type SiteFacts = {
   freeReads: boolean;
   /** A gift link to one of the site's pages still works (D992), so a visitor who follows it keeps it in a necessary cookie. */
   gifts: boolean;
+  /** A store's published page is opened by a plan or by buying it (D994), so a buyer brought back to it keeps the order in a necessary cookie. */
+  paid: boolean;
   /** Kaizena Flow's referral program (D131); null for a store. */
   referral: { enabled: boolean; cookieDays: number } | null;
   /** A store's referral or creator link capture (D131, D386); null for Kaizena Flow. */
@@ -73,6 +75,7 @@ const FACTS = z.object({
   first_visit: col.bool,
   free_reads: col.bool,
   gifts: col.bool,
+  paid: col.bool,
   referral: z.object({ enabled: z.boolean().nullable(), cookieDays: z.number().nullable() }).nullable(),
   affiliate_on: col.bool,
   affiliate_days: col.int,
@@ -123,6 +126,7 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
         ${firstVisitAsked(storeId)} as first_visit,
         ${freeReadsOffered(storeId)} as free_reads,
         exists (select 1 from commerce.page_gifts where ${owned(storeId)} and revoked_at is null and expires_at > now()) as gifts,
+        ${store ? sql`exists (select 1 from commerce.pages where ${owned(storeId)} and (lock_keys @> '["pass"]' or lock_keys @> '["members"]'))` : sql`false`} as paid,
         ${store ? sql`null::jsonb` : sql`(select jsonb_build_object('enabled', r.enabled, 'cookieDays', r.cookie_days) from commerce.referral_program() r)`} as referral,
         ${store ? sql`coalesce(commerce.affiliate_program_on(${store}), false)` : sql`false`} as affiliate_on,
         ${store ? sql`coalesce((select cookie_days from commerce.affiliate_settings where store_id = ${store}), 30)` : sql`30`}::int as affiliate_days,
@@ -156,6 +160,7 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
     firstVisit: row.first_visit,
     freeReads: row.free_reads,
     gifts: row.gifts,
+    paid: row.paid,
     referral:
       storeId === null ? { enabled: Boolean(row.referral?.enabled), cookieDays: Number(row.referral?.cookieDays ?? REFERRAL_DEFAULTS.cookieDays) } : null,
     affiliate:

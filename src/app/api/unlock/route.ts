@@ -41,13 +41,39 @@ export async function POST(request: Request) {
 }
 
 /**
+ * Back from paying on a page's lock (D994, `paidPath()`): Stripe returns the buyer here with the payment's reference. A paid order is kept
+ * in the store's paid cookie (necessary: the reader bought the page) and the buyer goes on to the page, which opens for this browser
+ * (`paidKey()`); an order still waiting for its payment goes to its order page. An order the reference does not match is a plain 404.
+ */
+async function paidBack(request: Request, query: URLSearchParams): Promise<Response> {
+  const [{ paidReturn }, rules] = await Promise.all([import("@/server/paid-return"), import("@/lib/paid-reads")]);
+  const back = await paidReturn(query.get("paid"), query.get("page"), query.get("session_id"));
+  if (!back) return fail(404, "This order opens nothing.");
+  if (back.keep) {
+    const jar = await cookies();
+    const name = rules.paidCookieName(back.storeId);
+    jar.set(name, rules.withPaidOrder(jar.get(name)?.value, back.keep), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: rules.PAID_COOKIE_DAYS * 86_400,
+    });
+  }
+  // The payment's reference stays out of the page's referrer.
+  return new Response(null, { status: 303, headers: { Location: new URL(back.to, request.url).toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+}
+
+/**
  * A gift link followed (D992, `giftPath()`): its token is kept in the site's gift cookie (necessary: the reader asked for the page by
  * following it) and the reader is sent on to the page, which opens while the gift is good (`giftNow()`) and says so once it has ended. A
  * token that names nothing is a plain 404, whatever the reason.
  */
 export async function GET(request: Request) {
   await connection();
-  const token = new URL(request.url).searchParams.get("gift");
+  const query = new URL(request.url).searchParams;
+  if (query.has("paid")) return paidBack(request, query);
+  const token = query.get("gift");
   const [gifts, rules] = await Promise.all([import("@/server/page-gifts"), import("@/lib/page-gifts")]);
   const gift = await gifts.giftByToken(token);
   if (!gift || !token) return fail(404, "This gift link opens nothing.");
