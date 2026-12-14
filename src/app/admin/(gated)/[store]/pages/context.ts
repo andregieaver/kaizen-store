@@ -178,6 +178,8 @@ export async function storePageContext(
         ...((type === "page" || type === "article") && !variantOf && !store.house && featureOn(store, "shop") && store.keptMarkets.length > 0 && {
           pass: { markets: store.keptMarkets.map((m) => ({ code: m.code, name: m.name, currency: m.nativeCurrency })), action: typed(pageLockAction) },
         }),
+        // A whole company (D993) while the store sells to companies (its Business feature); never Kaizena Flow's own store, read as the platform.
+        ...(!store.house && featureOn(store, "business") && { companies: true as const }),
         // Gift links (D992): a page or an article, never a version of one in an A/B test (the same action as the pass).
         ...((type === "page" || type === "article") && !variantOf && { gifts: typed(pageLockAction) }),
       },

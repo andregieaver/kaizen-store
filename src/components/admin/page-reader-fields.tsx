@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, useTransition } from "react";
 
 import { LOCK_FREE_MAX, LOCK_FREE_START, lockKind, type LockKey, type PagePass, type RowGate } from "@/lib/content-lock";
-import { withFreeReads, withLock, withoutLock } from "@/lib/content-lock-edits";
+import { withCompany, withFreeReads, withLock, withoutLock } from "@/lib/content-lock-edits";
 import { adminDate } from "@/lib/admin-date";
 import { minorUnitDigits } from "@/lib/money";
 import { GIFT_DAY_CHOICES, GIFT_DEFAULT_DAYS, type PageGiftItem } from "@/lib/page-gifts";
@@ -27,7 +27,8 @@ import type { LockAction, LockRequest, PageOwnerContext, PassContext } from "./p
  * (D979): any of the plans the page's owner sells, or only some, ticked; or, on a store's page while its shop is on, readers who pay for it
  * (D981), at the price typed here (`PassPrice`). Choosing a key puts the gate row on the page, under its second row (its starter changes
  * with the key); choosing everyone takes it away. A store whose customer accounts are off is told so, and a page with no plans to sell offers
- * no members. Its words come with the settings panel's (`builderPanel`): `page-editor.tsx` draws it when they do.
+ * no members. A store that sells to companies may open a members or paid page to a whole company (D993). Its words come with the settings
+ * panel's (`builderPanel`): `page-editor.tsx` draws it when they do.
  */
 export function PageLockField({
   lock,
@@ -82,6 +83,18 @@ export function PageLockField({
       </div>
       {members && !paid && plans && plans.length > 0 && <PlansPicked plans={plans} value={gate!.plans} onChange={(only) => lockWith(["members"], only)} />}
       {paid && lock.pass && <PassPrice pass={lock.pass} productId={kind === "pass" ? (gate!.pass ?? null) : null} title={title} locale={locale} onMade={(made) => lockWith(["pass"], undefined, made)} />}
+      {/* A whole company (D993): offered while the store sells to companies (its Business feature). */}
+      {lock.companies && gate && kind !== "email" && !pricing && (
+        <label className="flex items-center gap-2 text-sm" data-company-lock="">
+          <input
+            type="checkbox"
+            checked={gate.company === true}
+            onChange={(event) => onRows((rows) => withCompany(rows, event.target.checked))}
+            className="accent-brand"
+          />
+          {members ? lw.companyMembers : lw.companyPass}
+        </label>
+      )}
       {gate && !pricing && <FreePages free={gate.free ?? null} onChange={(free) => onRows((rows) => withFreeReads(rows, free))} />}
       {lock.accountsOff && (
         <p className="text-xs text-muted">

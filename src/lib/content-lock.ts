@@ -21,9 +21,10 @@ export const LOCK_PLANS_MAX = 50;
  * A gate row's lock: the keys any one of which opens it. `plans`, with the members key only: the plans whose members read on (a store's plan
  * products' ids, or Kaizena Flow's plans' on its own pages); absent is any plan. `pass`, with the pass key only: the page's pass product's id
  * (made by its lock, `src/server/page-pass.ts`), whose price the gate shows and sells. `free`, with any key (D990): a reader without the key
- * opens the page free while they have opened fewer of the site's locked pages free this month (`src/lib/free-reads.ts`).
+ * opens the page free while they have opened fewer of the site's locked pages free this month (`src/lib/free-reads.ts`). `company`, with the
+ * members or the pass key on a store's page (D993): a customer whose company's main account holds the plan or bought the page reads on too.
  */
-export type RowGate = { keys: LockKey[]; plans?: string[]; pass?: string; free?: number };
+export type RowGate = { keys: LockKey[]; plans?: string[]; pass?: string; free?: number; company?: true };
 
 /**
  * Free pages a month (D990): the most a gate lets a reader open free in a calendar month, and what the builder offers. Counted in a preference

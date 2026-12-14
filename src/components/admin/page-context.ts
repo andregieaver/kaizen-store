@@ -155,6 +155,8 @@ export type PageOwnerContext = {
     accountsOff: boolean;
     accountsHref: string | null;
     pass?: PassContext;
+    /** A store that sells to companies (its Business feature, D108): a members or paid page may open to a whole company (D993). */
+    companies?: true;
     /** Gift links (D992): the page's links that open it to whoever follows them, listed, made and stopped; a page's or an article's, never a variant's. */
     gifts?: LockAction;
     /** The lock on the site and what it brought in over the last 30 days (D988), in the admin's words, for a published locked page. */

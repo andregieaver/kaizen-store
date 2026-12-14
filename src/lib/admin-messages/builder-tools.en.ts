@@ -81,6 +81,8 @@ export const builderToolsEn = {
     notSold: "Not sold there",
     free: "Let readers open a few locked pages free each month",
     freeCount: "Free pages a month",
+    companyMembers: "Open it to the whole company when its main account has the plan",
+    companyPass: "Open it to the whole company when its main account has bought it",
     freeHint: "Counted across your site, for readers who allow preference cookies. Everyone else meets the lock.",
     /** Gift links (D992): a link that opens the page to whoever follows it, until it ends or is stopped. */
     gift: {

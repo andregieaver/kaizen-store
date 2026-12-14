@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { blocksOf, GATE_AFTER_ROWS, gateOf, lockedRowIds, lockOf, lockProblem, lockKind, lockTypeProblem, openContent, openRows, splitAtGate, unlockBlocks } from "./content-lock";
-import { gateHeading, gatePlace, gateRow, withFreeReads, withLock, withoutLock } from "./content-lock-edits";
+import { gateHeading, gatePlace, gateRow, withCompany, withFreeReads, withLock, withoutLock } from "./content-lock-edits";
 import { listFacts } from "./page-list-facts";
 import { pageKnowledgeText } from "./knowledge";
 import { mapTexts } from "./page-translation";
@@ -287,5 +287,34 @@ describe("free pages a month (D990)", () => {
     expect(parsed({ keys: ["email"], free: 11 }).success).toBe(false);
     expect(parsed({ keys: ["email"], free: 0 }).success).toBe(false);
     expect(parsed({ keys: ["email"], free: 2.5 }).success).toBe(false);
+  });
+});
+
+describe("a lock for a whole company (D993)", () => {
+  const gated = (rowsNow: PageRow[]) => rowsNow.find((r) => r.gate)?.gate;
+  const pass = "7a1f3c2e-4b5d-4e6f-8a9b-0c1d2e3f4a5b";
+  const members = withLock(rows, ["members"], id, "en");
+
+  it("is set on a members or a paid gate, never an email one, and taken away", () => {
+    expect(gated(withCompany(members, true))).toEqual({ keys: ["members"], company: true });
+    expect(gated(withCompany(withCompany(members, true), false))).toEqual({ keys: ["members"] });
+    expect(gated(withCompany(withLock(rows, ["pass"], id, "en", undefined, pass), true))).toEqual({ keys: ["pass"], pass, company: true });
+    expect(withCompany(rows, true)).toEqual(rows);
+    expect(withCompany([teaser, second], true)).toEqual([teaser, second]);
+  });
+
+  it("stays while a plan or the page opens the lock, and goes with an email lock", () => {
+    const company = withFreeReads(withCompany(members, true), 2);
+    expect(gated(withLock(company, ["members"], id, "en"))).toEqual({ keys: ["members"], free: 2, company: true });
+    expect(gated(withLock(company, ["pass"], id, "en", undefined, pass))).toEqual({ keys: ["pass"], pass, free: 2, company: true });
+    expect(gated(withLock(company, ["email"], id, "en"))).toEqual({ keys: ["email"], free: 2 });
+  });
+
+  it("is kept by the page's checks with the members or the pass key only", () => {
+    const parsed = (gate: unknown) => pageInput.safeParse(page({ rows: [teaser, { ...gateRow(id, "en"), gate } as PageRow, locked] }));
+    expect(parsed({ keys: ["members"], company: true }).data?.rows[1].gate).toEqual({ keys: ["members"], company: true });
+    expect(parsed({ keys: ["pass"], pass, company: true }).data?.rows[1].gate).toEqual({ keys: ["pass"], pass, company: true });
+    expect(parsed({ keys: ["email"], company: true }).data?.rows[1].gate).toEqual({ keys: ["email"] });
+    expect(parsed({ keys: ["members"], company: false }).success).toBe(false);
   });
 });

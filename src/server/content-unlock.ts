@@ -14,7 +14,7 @@ import type { Market } from "@/lib/markets";
 import { parsePageContent } from "@/lib/page-content";
 import { PLATFORM_LANGS, type PlatformLang } from "@/lib/platform-lang";
 
-import { platformMember, storeMember, storePass } from "./content-lock";
+import { companyKey, platformMember, storeMember, storePass } from "./content-lock";
 import { createSignInCode, startSession, verifySignInCode } from "./customers";
 import { experimentOfPage } from "./experiments-read";
 import { houseStoreId } from "./house-customers";
@@ -143,7 +143,7 @@ export async function unlockStep(request: UnlockRequest): Promise<{ status: numb
 /**
  * Whether the reader the code just signed in holds a lock's members or pass key. Kaizena Flow's own pages (its own store's too, D484) are opened
  * by a Kaizena Flow plan, found by the address the code proved; a store's by one of its plans, or by a paid order of the page's pass (D981),
- * a guest's order among them, as the sign-in claimed it.
+ * a guest's order among them, as the sign-in claimed it, or by what their company's main account holds when the lock lets companies in (D993).
  */
 async function holdsAfterSignIn(gate: RowGate, request: UnlockRequest, store: Store, customerId: string): Promise<boolean> {
   const platform = store.house || !request.store;
@@ -151,7 +151,9 @@ async function holdsAfterSignIn(gate: RowGate, request: UnlockRequest, store: St
     const member = platform ? await platformMember({ email: request.email }, gate.plans) : await storeMember(store.id, customerId, gate.plans);
     if (member) return true;
   }
-  return gate.keys.includes("pass") && gate.pass !== undefined && !platform && storePass(store.id, customerId, gate.pass);
+  if (gate.keys.includes("pass") && gate.pass !== undefined && !platform && (await storePass(store.id, customerId, gate.pass))) return true;
+  // A whole company (D993): what its main account holds opens it for its people.
+  return !platform && companyKey(store.id, customerId, gate);
 }
 
 /**

@@ -2066,4 +2066,8 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
 - Each page is counted once a reader and month in `page_unlocks.free_reads`, through `countUnlock()` alone; the results line adds
   "· 12 read free" and `list_pages` `free_30_days`.
 - A gift link (D992) opens one locked page to whoever follows it: its rule is in `docs/rules/storefront.md`, *Gift links*.
+- A whole company (D993, stores only): a members or paid gate's `company` lets a signed-in customer of a company (D108) that is switched on
+  read when one of its main accounts holds a plan the lock takes or bought the page (`companyKey()`, in `holdsKey()` and the unlock's sign-in).
+  Offered while the store's Business feature is on (`lock.companies`), set by `withCompany()` and `edit_page`'s `company`; `withLock()`
+  keeps it while a plan or the page opens the lock. Kaizena Flow's own pages take none: their members key counts a whole team already.
 

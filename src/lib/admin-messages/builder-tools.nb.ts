@@ -78,6 +78,8 @@ export const builderToolsNb = {
     notSold: "Selges ikke der",
     free: "La lesere åpne noen låste sider gratis hver måned",
     freeCount: "Gratis sider i måneden",
+    companyMembers: "Åpne den for hele bedriften når hovedkontoen har planen",
+    companyPass: "Åpne den for hele bedriften når hovedkontoen har kjøpt den",
     freeHint: "Telles på hele nettstedet, for lesere som tillater informasjonskapsler for preferanser. Alle andre møter låsen.",
     gift: {
       legend: "Gi den bort med en lenke",

@@ -1,7 +1,7 @@
 # Locked content (D974)
 
 Written 13 December 2026. The plan for paid and email-gated pages and articles: one feature, *locked content*, with three keys,
-built in phases. Phases 1 to 5 (an email, a plan, buying the page, the results, free pages a month) are built; section 7 says how each differs from this plan.
+built in phases. Phases 1 to 7 (an email, a plan, buying the page, the results, free pages a month, gift links, a whole company) are built; section 7 says how each differs from this plan.
 
 The owner's choices, 13 December 2026:
 
@@ -83,7 +83,8 @@ its email box has its own words (button, note, the newsletter box's sentence, wh
 | 4 | What each lock brings in, in the Pages and Articles lists and the page's *Who may read it* card; the AI manager locks a page (`lock_content` gated `public`) and reports the counts | none expected |
 | 5 | Free pages a month (D990): a gate's `free`, counted per reader in a preference cookie, only with consent; the count in `page_unlocks` | `free_reads` |
 | 6 | Gift links (D992): a link that opens one locked page to whoever follows it, until it ends or is stopped; kept in a necessary cookie | `page_gifts` |
-| Later | Access for a company (D108), the reader back on the page after paying, courses | |
+| 7 | A whole company (D993): a members or paid lock opened to everyone in a company (D108) whose main account holds the plan or bought the page | none |
+| Later | The reader back on the page after paying, courses | |
 
 ## 5. Kaizena Flow's own site
 
@@ -104,7 +105,9 @@ refunds, a lock only in a draft; `edit_page` locking a store's page and making i
 what a lock says to a reader), `src/server/free-reads.int.test.ts` (nothing without consent, each page kept and counted once, then refused;
 the site's fact; the results) and `e2e/free-pages.spec.ts` (the lock without consent; one page free, the next locked, the first open again). Gift links (D992): `src/lib/page-gifts.test.ts` (the token, the cookie's last five), `src/db/schedules.test.ts` (the table's rules),
 `src/server/page-gifts.int.test.ts` (made, followed, counted, stopped, a wrong token; Kaizena Flow's own) and `e2e/gift-links.spec.ts` (a
-link made in the builder opens the page signed out; stopped, the page says so).
+link made in the builder opens the page signed out; stopped, the page says so). A whole company (D993): `src/lib/content-lock.test.ts` (the flag's edits and
+checks), `src/lib/site-tools.test.ts` (`edit_page`'s `company`), `src/server/content-lock.int.test.ts` (an employee opens a members page with
+the code; switched off, left or lapsed, nothing) and `src/server/page-pass.int.test.ts` (a page the main account bought).
 
 ## 7. Built
 
@@ -133,6 +136,9 @@ link made in the builder opens the page signed out; stopped, the page says so).
   three months or a year) shows the address once; whoever follows it reads the page whole under a line saying it is a gift, until it ends
   or is stopped, and the list says how often each was followed. How it differs from the plan above: the link goes through `/api/unlock` and
   a necessary cookie, not a signed address on the page itself, so the page stays prerendered.
+- **Phase 7** (14 December 2026): see D993. *Open it to the whole company when its main account has the plan* (or *has bought it*) under a
+  members or paid lock, offered while the store's Business feature is on; everyone in a company that is switched on reads when its main
+  account holds the key. How it differs from the plan above: no switch for Kaizena Flow's own pages, whose members key is a team's already.
 - **Budgets** (14 December 2026, D974 and D979):
   - The builder's budgets (14 December 2026, after its first push went red): the canvas's lock line and email box stand-in
     (`lock-canvas.tsx`), the box's settings (`unlock-fields.tsx`) and the *Who may read it* fields (`page-reader-fields.tsx`) load where they

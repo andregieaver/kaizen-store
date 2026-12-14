@@ -4600,13 +4600,16 @@ export const pageRowSchema = z.preprocess(upgradeRow, z
         pass: z.uuid().optional(),
         // Free pages a month (D990), with any key.
         free: z.number().int().min(1).max(LOCK_FREE_MAX, `A lock lets a reader open at most ${LOCK_FREE_MAX} pages a month free.`).optional(),
+        // A whole company (D993), with the members or the pass key.
+        company: z.literal(true).optional(),
       })
       .transform(
-        ({ keys, plans, pass, free }): RowGate => ({
+        ({ keys, plans, pass, free, company }): RowGate => ({
           keys,
           ...(keys.includes("members") && plans?.length ? { plans: [...new Set(plans)] } : {}),
           ...(keys.includes("pass") && pass ? { pass } : {}),
           ...(free ? { free } : {}),
+          ...(company && (keys.includes("members") || keys.includes("pass")) ? { company } : {}),
         }),
       )
       .optional(),

@@ -188,6 +188,21 @@ describe("who holds a page's pass (D981)", () => {
     expect(await holdsKey({ owner: null }, { keys: ["pass"], pass: passId })).toBe(false);
   });
 
+  it("opens a whole company's lock (D993) to its people when its main account bought the page", async () => {
+    const headEmail = `head-${run}@example.com`;
+    const head = await customer(headEmail);
+    const worker = await customer(`worker-${run}@example.com`);
+    const [row] = await db().execute<Row>(sql`insert into commerce.customer_companies (store_id, name) values (${storeId}::uuid, 'Fjord AS') returning id`);
+    await db().execute(sql`update commerce.customers set company_id = ${String(row.id)}::uuid, company_role = 'owner' where store_id = ${storeId}::uuid and id = ${head}::uuid`);
+    await db().execute(sql`update commerce.customers set company_id = ${String(row.id)}::uuid, company_role = 'employee' where store_id = ${storeId}::uuid and id = ${worker}::uuid`);
+    await startSession(storeId, worker);
+    const lock = { keys: ["pass" as const], pass: passId, company: true as const };
+    expect(await holdsKey({ owner: storeId }, lock)).toBe(false);
+    await passOrder(headEmail, "paid", head);
+    expect(await holdsKey({ owner: storeId }, lock)).toBe(true);
+    expect(await holdsKey({ owner: storeId }, { keys: ["pass"], pass: passId })).toBe(false);
+  });
+
   it("ends with a refund of the whole order, not of a part", async () => {
     const email = `refunded-${run}@example.com`;
     const buyer = await customer(email);

@@ -210,6 +210,18 @@ describe("locking a page (D988)", () => {
     expect(() => lock([{ do: "lock", who: "email", free: 11 }])).toThrow(/expected number to be <=10/);
   });
 
+  it("opens a members lock to a whole company, kept through later changes and taken away (D993)", () => {
+    const team = lock([{ do: "lock", who: "members", company: true }]);
+    expect(team.ok && team.content.rows[2].gate).toEqual({ keys: ["members"], company: true });
+    expect(team.ok && team.done[0]).toContain("A company reads on when its main account has the key.");
+    const again = lock([{ do: "lock", who: "members" }], team.ok ? team.content : page());
+    expect(again.ok && again.content.rows[2].gate).toEqual({ keys: ["members"], company: true });
+    const off = lock([{ do: "lock", who: "members", company: false }], team.ok ? team.content : page());
+    expect(off.ok && off.content.rows[2].gate).toEqual({ keys: ["members"] });
+    const email = lock([{ do: "lock", who: "email", company: true }]);
+    expect(email.ok && email.content.rows[2].gate).toEqual({ keys: ["email"] });
+  });
+
   it("sells the page only with its pass, which the server finds or makes first", () => {
     expect(lock([{ do: "lock", who: "pay", price: 49 }])).toMatchObject({ ok: false, problem: expect.stringContaining("price") });
     const paid = lock([{ do: "lock", who: "pay", price: 49 }], page(), "8a5b3c1e-0000-4000-8000-000000000001");
