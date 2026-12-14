@@ -1,5 +1,5 @@
 import type { RichTextDoc } from "./page-content";
-import { richRuns, type TranslateItem } from "./page-translate-ai";
+import { richRuns, type TranslateItem } from "./translate-items";
 import { DESCRIPTION_MAX, TITLE_MAX } from "./seo";
 import type { TermSeoText } from "./term-seo";
 import { LABEL_MAX } from "./navigation";
