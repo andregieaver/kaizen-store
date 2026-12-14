@@ -64,6 +64,26 @@ async function paidOrder(address: string, at: Date): Promise<void> {
 /** The person joins: the event the flow listens for, in the log. */
 const joined = (subscriberId: string) => db().execute(sql`select commerce.queue_integration_event(${storeId}::uuid, 'subscriber.subscribed', ${subscriberId}::uuid)`);
 
+/**
+ * Lets in whoever the store's events bring, once the log's horizon is past them all. The log is read only below the oldest transaction still
+ * running, and this database is every test file's: while another file's transaction is open, an event just queued is held back, and one read
+ * finds nobody to let in (CI, 14 December 2026: "expected undefined to match object { status: 'stopped' }"). As `settled()` in
+ * event-log.int.test.ts: once past an event the horizon stays past it.
+ */
+async function enter(): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      const [row] = await db().execute<Row>(sql`
+        select not exists (
+          select 1 from commerce.events e where e.store_id = ${storeId}::uuid and e.tx >= pg_snapshot_xmin(pg_current_snapshot())::text::bigint
+        ) as past`);
+      expect(row.past).toBe(true);
+    },
+    { timeout: 15_000, interval: 25 },
+  );
+  await fl.enterFlows();
+}
+
 const runOf = async (subscriberId: string) =>
   (await db().execute<Row>(sql`select id, path, status, wake_at from commerce.flow_runs where store_id = ${storeId}::uuid and subscriber_id = ${subscriberId}::uuid`))[0];
 const stepsOf = async (runId: string) =>
@@ -116,7 +136,7 @@ describe("flows (D767)", () => {
     // Inserting the subscriber already logged the event; two more for the same person still make one run.
     await joined(ola);
     await joined(ola);
-    await fl.enterFlows();
+    await enter();
     const runs = await db().execute<Row>(sql`select id from commerce.flow_runs where store_id = ${storeId}::uuid and subscriber_id = ${ola}::uuid`);
     expect(runs).toHaveLength(1);
     const entered = await runOf(ola);
@@ -145,7 +165,7 @@ describe("flows (D767)", () => {
   it("ends a run as a goal reached when the person orders", async () => {
     const kari = await subscriber(`kari-${run}@example.com`);
     await joined(kari);
-    await fl.enterFlows();
+    await enter();
     const now = Date.now();
     await fl.runFlows({ only: storeId, now: new Date(now + 1000) });
     await paidOrder(`kari-${run}@example.com`, new Date(now + 2000));
@@ -156,7 +176,7 @@ describe("flows (D767)", () => {
   it("stops the run of someone who left the list", async () => {
     const nils = await subscriber(`nils-${run}@example.com`);
     await joined(nils);
-    await fl.enterFlows();
+    await enter();
     await db().execute(sql`update commerce.marketing_subscribers set status = 'unsubscribed', unsubscribed_at = now(), unsubscribe_source = 'link' where id = ${nils}::uuid`);
     await fl.runFlows({ only: storeId, now: new Date(Date.now() + 1000) });
     expect(await runOf(nils)).toMatchObject({ status: "stopped" });
@@ -221,7 +241,7 @@ describe("flows (D767)", () => {
     await fl.testFlow(storeId, saved.id);
     expect(await fl.switchFlow(storeId, owner, saved.id, true)).toBe("ok");
     await db().execute(sql`select commerce.queue_integration_event(${storeId}::uuid, 'order.sent', ${String(order.id)}::uuid)`);
-    await fl.enterFlows();
+    await enter();
     const runs = await db().execute<Row>(sql`select subscriber_id from commerce.flow_runs where flow_id = ${saved.id}::uuid`);
     expect(runs.map((r) => String(r.subscriber_id))).toEqual([lise]);
     await fl.switchFlow(storeId, owner, saved.id, false);
@@ -242,7 +262,7 @@ describe("flows (D767)", () => {
     await fl.switchFlow(storeId, owner, saved.id, true);
     const [order] = await db().execute<Row>(sql`select id from commerce.orders where store_id = ${storeId}::uuid and email = ${`picks-tove-${run}@example.com`}`);
     await db().execute(sql`select commerce.queue_integration_event(${storeId}::uuid, 'order.sent', ${String(order.id)}::uuid)`);
-    await fl.enterFlows();
+    await enter();
     const [entered] = await db().execute<Row>(sql`select id from commerce.flow_runs where flow_id = ${saved.id}::uuid and subscriber_id = ${tove}::uuid`);
     const later = Date.now() + 5000;
     await fl.runFlows({ only: storeId, now: new Date(later) });
@@ -301,7 +321,7 @@ describe("flows (D767)", () => {
     await fl.testFlow(storeId, saved.id);
     await fl.switchFlow(storeId, owner, saved.id, true);
     await joined(ida);
-    await fl.enterFlows();
+    await enter();
     const [entered] = await db().execute<Row>(sql`select id from commerce.flow_runs where flow_id = ${saved.id}::uuid and subscriber_id = ${ida}::uuid`);
     const start = Date.now() + 5000;
     await fl.runFlows({ only: storeId, now: new Date(start) });
@@ -367,7 +387,7 @@ describe("flows (D767)", () => {
     await fl.switchFlow(storeId, owner, saved.id, true);
     const person = await subscriber(address);
     await joined(person);
-    await fl.enterFlows();
+    await enter();
     // Earlier tests' sign-ups enter too, so one pass may not reach this person: run until their email is recorded (the real condition).
     for (let pass = 0; pass < 10; pass += 1) {
       await fl.runFlows({ only: storeId, now: new Date() });
@@ -530,7 +550,7 @@ describe("wait until and tags (M2.1)", () => {
     await fl.testFlow(storeId, saved.id);
     expect(await fl.switchFlow(storeId, owner, saved.id, true)).toBe("ok");
     const per = await subscriber(`per-${run}@example.com`);
-    await fl.enterFlows();
+    await enter();
     const entered = await runOf(per);
     const now = Date.now();
     await fl.runFlows({ only: storeId, now: new Date(now + 1000) });
@@ -578,7 +598,7 @@ describe("wait until and tags (M2.1)", () => {
     await db().execute(sql`select commerce.queue_integration_event(${storeId}::uuid, 'order.refunded', ${await orderOf(people.refund)}::uuid)`);
     await db().execute(sql`select commerce.queue_integration_event(${storeId}::uuid, 'return.requested', ${String(made.id)}::uuid)`);
     await db().execute(sql`select commerce.queue_integration_event(${storeId}::uuid, 'conversation.rated', ${String(talk.id)}::uuid)`);
-    await fl.enterFlows();
+    await enter();
     const who = async (flow: string) => (await db().execute<Row>(sql`select subscriber_id from commerce.flow_runs where flow_id = ${flow}::uuid`)).map((r) => String(r.subscriber_id));
     expect(await who(flowIds["order.refunded"])).toEqual([ids.refund]);
     expect(await who(flowIds["return.requested"])).toEqual([ids.back]);
@@ -749,7 +769,7 @@ describe("wait until and tags (M2.1)", () => {
     expect(await fl.switchFlow(storeId, owner, saved.id, true)).toBe("ok");
     await db().execute(sql`select commerce.queue_integration_event(${storeId}::uuid, 'custom.trial_ended', ${ida}::uuid)`);
     await db().execute(sql`select commerce.queue_integration_event(${storeId}::uuid, 'custom.course_finished', ${ida}::uuid)`);
-    await fl.enterFlows();
+    await enter();
     const runs = await db().execute<Row>(sql`select subscriber_id from commerce.flow_runs where flow_id = ${saved.id}::uuid`);
     expect(runs.map((r) => String(r.subscriber_id))).toEqual([ida]);
     expect(await fl.flowReach(storeId, "custom.event", null, null, "course_finished")).toBe(1);
