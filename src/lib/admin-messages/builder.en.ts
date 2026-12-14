@@ -1897,6 +1897,25 @@ export const builderEn = {
     deleted: "Deleted. Ctrl or ⌘ + Z brings it back",
     refused: { rows: "The page has all the rows it can hold", columns: "This line has its six columns", panel: "This panel holds no more parts" },
   },
+  /** Edit together (D982): several chosen parts of one kind edited as one from the first's settings. */
+  together: {
+    button: "Edit together",
+    hint: "Choose two or more parts of one kind, such as three headings, to edit them together.",
+    on: "Editing {n} parts together: each change here is made to all of them. Their words, pictures and links stay their own.",
+    stop: "Edit only this one",
+  },
+  /** The spacing scale (D984): XS to XXL for the space inside a part, above and below it, and between a row's columns. */
+  spaceScale: {
+    none: "None",
+    inside: "Space inside",
+    outside: "Above and below",
+    gap: "Space between columns, by step",
+    pixels: "{n} px",
+  },
+  /** Snapping (D983): a part dragged by its move handle on the canvas, with Measure on. */
+  snap: {
+    move: "Drag to move it. It snaps to the edges and middles of the parts around it: hold Alt to place it freely, Shift to keep it straight, Esc to put it back.",
+  },
   /** Layers (D978): the page as a tree in the sidebar, to find, move, name and hide its parts. */
   layers: {
     intro: "Every part of the page. Choose one to find it, drag it to move it, double-click its name to rename it.",

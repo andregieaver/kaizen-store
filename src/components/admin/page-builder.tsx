@@ -63,6 +63,7 @@ import { PIECE_GROUPS, STORE_NOTE_KEYS, STORE_PART_KEYS, STORE_PARTS, notesForRo
 import { partDrawsWhenOff, partFeature, partFeatureOn } from "@/lib/part-features";
 import { requirementLabel } from "@/lib/feature-labels";
 import { type ColumnSpot, type DroppedColumns, columnsLostTo, copyBlock, copyColumn, copyRow, duplicateBlock, addColumn, duplicateColumn, duplicateRow, canDuplicateColumn, findBlock, findHolder, nestColumn, newColumnsBlock, htmlIds, insertBlock, insertColumn, insertColumnAt, insertRow, moveBlock, linesOf, locateColumn, moveColumnAt, moveRow, newBlock, newRow, removeBlock, removeColumn, removeRow, setLineLayout, setLineShares, toGrid, fromGrid, clearLineShares, partKind, partOf, patchBlock, patchColumn, patchPart, patchRow, setSpacing, updateBlock, type BlockPatch, type Styled } from "@/lib/page-rows";
+import { spreadChange } from "@/lib/edit-together";
 import { fixedPatch, windowRow } from "@/lib/window-row";
 import { blockTextFields, setBlockText } from "@/lib/page-translation";
 import type { ExtensionChoice } from "@/lib/extension-offer";
@@ -125,7 +126,7 @@ import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, Setting
 import { ThemeRowWidths, ThemeSections, linkKindOf } from "./page-builder-fields-base";
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
-import { BookmarkPlus, ClipboardCopy, ClipboardPaste, Copy, Paintbrush, Trash2 } from "lucide-react";
+import { BookmarkPlus, ClipboardCopy, ClipboardPaste, Copy, Paintbrush, SquareStack, Trash2 } from "lucide-react";
 import { BlockIcon, Icon, LayoutPreview, WindowPreview } from "./page-builder-icons";
 import { LayersPanel, ThemePanel } from "./lazy/builder-panels";
 
@@ -838,6 +839,16 @@ export function PageBuilder({
   const [lastColumn, setLastColumn] = useState<string | null>(null);
   // Opened on a part when the address names one (`openPart`): worked out from the rows alone, so the server and the browser draw the same.
   const [dialog, setDialog] = useState<Dialog | null>(() => (openPart && findPagePart(pageRows, openPart) ? displayDialog(pageRows, openPart) : null));
+  // Edit together (D982): the parts chosen on the canvas, edited as one from the first's settings while that very panel stays open
+  // (another panel is another dialog, so it ends there).
+  const [together, setTogether] = useState<{ dialog: Dialog; first: Styled; others: Styled[] } | null>(null);
+  const togetherNow = together && together.dialog === dialog ? together : null;
+  const panelRows: Rows = togetherNow ? (change) => onRows((before) => spreadChange(before, change(before), togetherNow.first, togetherNow.others)) : onRows;
+  const editTogether = (first: Styled, others: Styled[]) => {
+    const next = displayDialog(rows, first.id);
+    setDialog(next);
+    setTogether({ dialog: next, first, others });
+  };
   // The heading or text edited where it stands (D191): one at a time; opening a component's settings ends it.
   const [inline, setInline] = useState<{ blockId: string; point: { x: number; y: number } | null; side?: DualSide } | null>(null);
   /** A saved part by id. */
@@ -1561,6 +1572,7 @@ export function PageBuilder({
               siteFonts={fonts.site}
               clipTo={{ owner: grid.owner, page: grid.pageId, kind: pageType }}
               newId={newId}
+              onTogether={editTogether}
             />
             </LaterWords>
           )}
@@ -1711,7 +1723,8 @@ export function PageBuilder({
         <Dialogs
           dialog={dialog}
           rows={rows}
-          onRows={onRows}
+          onRows={panelRows}
+          together={togetherNow ? { id: togetherNow.first.id, n: togetherNow.others.length + 1, stop: () => setTogether(null) } : null}
           open={setDialog}
           onClose={() => setDialog(null)}
           parts={parts}
@@ -3683,7 +3696,10 @@ function Dialogs({
   translate,
   sharing,
   pageType,
+  together,
 }: {
+  /** Several parts edited together from this part's settings (D982): its id, how many, and the way back to this one alone. */
+  together: { id: string; n: number; stop: () => void } | null;
   /** Switches a use of a global to another variant (D967). */
   onSwitchUse: (id: string, global: GlobalPart) => void;
   grid: GridContext;
@@ -3717,6 +3733,7 @@ function Dialogs({
   const displaySetup = useDisplaySetup(grid, pageType);
   const pw = w.panel;
   const cw = useAdminText("builderPanel").clip;
+  const tw = useAdminText("builderPanel").together;
   const gw = useBuilderPanelText().gridRow;
   // The style last copied (D631), in this browser; what the part's menu last did, said in the footer of that part's panel.
   const [copied, setCopied] = useCopiedStyle();
@@ -3840,7 +3857,7 @@ function Dialogs({
     const change = (motion: PartBase["motion"]) => onRows((current) => patchPart(current, target, { motion }));
     return (
       <>
-        <MotionFields part={kind} motion={part.motion} onChange={change} />
+        <MotionFields part={kind} partId={target.id} motion={part.motion} onChange={change} />
         <InteractionFields
           self={target.id}
           motion={part.motion}
@@ -4179,7 +4196,22 @@ function Dialogs({
       ...(remove ? (["line", remove] as MenuItem[]) : []),
     ];
     return {
-      trail: (<PanelTrail crumbs={trailOf(target)} />),
+      trail: (
+        <>
+          {together?.id === target.id && (
+            <p role="status" className="flex items-start gap-2 text-xs text-ink">
+              <SquareStack aria-hidden className="size-4 shrink-0" />
+              <span className="min-w-0">
+                {fillWords(tw.on, { n: together.n })}{" "}
+                <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={together.stop} className="font-medium underline">
+                  {tw.stop}
+                </button>
+              </span>
+            </p>
+          )}
+          <PanelTrail crumbs={trailOf(target)} />
+        </>
+      ),
       actions: (<PartMenu items={items} />),
       footer: (
         <>

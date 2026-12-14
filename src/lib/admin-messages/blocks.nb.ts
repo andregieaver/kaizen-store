@@ -1224,6 +1224,15 @@ export const blocksNb: BlocksMessages = {
       "gradient.marble": "Blekklinjer rørt til bølger på vann: den første fargen er vannet, de andre blekket.",
     },
   },
+  scrub: {
+    label: "Spol gjennom rullingen",
+    at: "{n} % av veien",
+    play: "Spill gjennom",
+    stop: "Stopp",
+    page: "Slå på Forhåndsvis bevegelse over siden, så flytter delen der seg med.",
+    pageOn: "Delen på siden flytter seg med.",
+    marks: { from: "Starter", to: "Fremme", outFrom: "Begynner å gå", outTo: "Borte" },
+  },
   scrollPath: {
     comesIn: "Kommer inn",
     presetsIn: {

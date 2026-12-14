@@ -16,6 +16,8 @@ import {
   nudgeGridColumn,
   nudgePart,
   rulerMarks,
+  snapMove,
+  straight,
   weightGrade,
 } from "./builder-precision";
 import { pageInput, type PageBlock, type PageColumn, type PageRow } from "./page-content";
@@ -212,5 +214,40 @@ describe("a page's weight", () => {
     expect(fromSrcset(set, 801)).toBe("https://x/a.webp");
     expect(fromSrcset(set, 4000)).toBe("https://x/a.webp");
     expect(fromSrcset("https://x/a.webp", 400)).toBeNull();
+  });
+});
+
+describe("snapping while dragging (D983)", () => {
+  const box = { left: 100, top: 100, width: 200, height: 50 };
+  const other = { left: 0, top: 300, width: 400, height: 100 };
+
+  it("brings an edge or the middle onto another part's within reach, the nearest line winning", () => {
+    // Its left edge 4 px past the other's middle (200): it snaps there.
+    expect(snapMove(box, [other], 104, 0).dx).toBe(100);
+    // Its right edge (300) 3 px short of the other's right (400): 97 becomes 100, the nearer line.
+    expect(snapMove(box, [other], 97, 0).dx).toBe(100);
+    // Nothing within reach: it goes where it is dragged.
+    expect(snapMove(box, [other], 40, 0).dx).toBe(40);
+    // Down too: its bottom (150 + 147) onto the other's top (300).
+    expect(snapMove(box, [other], 0, 147).dy).toBe(150);
+  });
+
+  it("draws the lines it lies on across both parts, and none when dragged freely", () => {
+    const snapped = snapMove(box, [other], 104, 0);
+    expect(snapped.guides).toContainEqual({ axis: "x", at: 200, from: 100, to: 400 });
+    const free = snapMove(box, [other], 104, 0, { free: true });
+    expect(free.dx).toBe(104);
+    expect(free.guides.filter((guide) => guide.axis === "x")).toEqual([]);
+  });
+
+  it("joins the lines two parts give at one place into one guide", () => {
+    const below = { left: 100, top: 500, width: 100, height: 20 };
+    const guides = snapMove(box, [other, below], 0, 0).guides.filter((guide) => guide.axis === "x" && guide.at === 100);
+    expect(guides).toEqual([{ axis: "x", at: 100, from: 100, to: 520 }]);
+  });
+
+  it("keeps a drag straight along the axis it has gone furthest on", () => {
+    expect(straight(30, -8)).toEqual([30, 0]);
+    expect(straight(5, -8)).toEqual([0, -8]);
   });
 });

@@ -18,6 +18,8 @@ import { useAdminText } from "./admin-text";
 import { useBuilderPanelText } from "./builder-panel-text";
 import { fillWords } from "@/lib/admin-fill";
 import { PixelRange } from "./pixel-range";
+import { sharedSpace, withStep } from "@/lib/space-scale";
+import { SpaceSteps } from "./space-steps";
 import { BackgroundMotionFields, GradientFields } from "./gradient-fields";
 import { ROW_LAYOUTS, BACKDROP_BLUR_MAX, BLUR_MAX, BORDER_MAX, BORDER_STYLES, BUTTON_LABEL_MAX, GRID_COLUMNS_MAX, GRID_CONTENT, GRID_ELEMENTS, GRID_GAP_MAX, GRID_LIMIT_MAX, GRID_SORTS, PRICE_SORTS, PRODUCT_SORTS, HEADING_MAX, HTML_ID_MAX, IMAGE_SHAPES, RADIUS_MAX, CONTENT_MAX_MAX, CONTENT_MAX_MIN, COLUMN_SHARE_MAX, STICKY_TOP_MAX, ROW_HEIGHT_VH, SHADOWS, shadowOpacityOf, SPACING_MAX, classNameProblem, htmlIdProblem, isLinkAddress, gridImageShape, DEFAULT_GRID_RECOMMEND, type RowBackground, type BorderStyle, type ButtonBlock, type HeadingBlock, type HeadingLevel, isDualHeading, type Shadow, type ColumnLink, type ContentGridBlock, type GridContent, type GridElement, type GridSort, type GridSource, type ImageShape, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageRow, type Sides, type Spacing, contentSides } from "@/lib/page-content";
 import { type BackgroundMotion } from "@/lib/motion";
@@ -42,10 +44,7 @@ import { ImageUploadButton, type Upload } from "./image-upload";
 import { VideoUploadButton, type StartVideo } from "./video-upload";
 import type { GridContext } from "./page-builder";
 import { ClaimCodesContext, ThemeRowWidths, ThemeSections, useStyleName, linkKindOf, type LinkKind } from "./page-builder-fields-base";
-import { claimCodeOf, claimHref, claimToOf, planClaimHref, planCodeOf } from "@/lib/claim-link";
-import { EmptyState } from "./ui/empty-state";
-import { Select } from "./ui/field";
-import type { ClaimChoices } from "@/server/claim-codes";
+import { ClaimCodeField } from "./claim-code-field";
 
 /**
  * The page builder's settings fields (D43, D179, D182, CODE-06): a row's, column's and component's spacing, background, frame,
@@ -104,8 +103,22 @@ export function SpacingFields({
       {inner}
     </SpacingBox>
   );
+  // A step of the spacing scale (D984) for the space inside (every side) and above and below, from what is drawn now (the
+  // defaults until set); none keeps a default's place with nothing in it.
+  const pick = (kind: SpaceKind, px: number) => {
+    const next = withStep({ ...value, [kind]: sides(kind) }, kind, px);
+    if (!next[kind] && defaults?.[kind]) next[kind] = kind === "padding" ? NO_SIDES : { ...sides(kind), top: 0, bottom: 0 };
+    onChange(next);
+  };
+  const drawn: Spacing = { padding: sides("padding"), margin: sides("margin") };
   // The part in the middle, its space inside around it and its space outside around that: as the page draws them (D631).
-  return box("margin", box("padding", <span aria-hidden className="block min-h-8 w-full rounded bg-card/80" />));
+  return (
+    <div className="flex flex-col gap-3">
+      <SpaceSteps kind="inside" value={sharedSpace(drawn, "padding")} onPick={(px) => pick("padding", px)} />
+      <SpaceSteps kind="outside" value={sharedSpace(drawn, "margin")} onPick={(px) => pick("margin", px)} />
+      {box("margin", box("padding", <span aria-hidden className="block min-h-8 w-full rounded bg-card/80" />))}
+    </div>
+  );
 }
 
 type SpaceKind = "margin" | "padding";
@@ -957,6 +970,7 @@ function RowSizeFields({ row, onChange }: { row: PageRow; onChange: (patch: RowP
         muted={inheritedClass(sizeSource(row, size, "gap"), size)}
         onChange={(gap) => onChange(setAt(row, size, { gap }))}
       />
+      <SpaceSteps kind="gap" value={valueAt(row, "gap", size) ?? 32} onPick={(gap) => onChange(setAt(row, size, { gap }))} />
     </div>
   );
 }
@@ -1625,60 +1639,6 @@ export function ButtonFields({ block, popup, onChange }: { block: ButtonBlock; /
           </span>
         </div>
       )}
-    </div>
-  );
-}
-
-/**
- * The code a button claims (D932, `src/lib/claim-link.ts`): one of the store's codes, written as `/cart/code/{CODE}`, which puts it in the
- * shopper's cart and opens the cart. A store path to open instead (`?to=`, typed under Address) is kept when the code changes. On Kaizena
- * Flow's own site, one of its plans' codes, written as `/sign-up?code={CODE}` (D934).
- */
-function ClaimCodeField({ href, ask, onChange }: { href: string; ask: () => Promise<ClaimChoices>; onChange: (href: string) => void }) {
-  const id = useId();
-  const loading = useAdminText("builder").dual.loading;
-  const [choices, setChoices] = useState<ClaimChoices | null>(null);
-  // Asked once the field has opened: the codes and the field's words (`claimChoicesAction()`), never with the editor's first load, and never
-  // while rendering (an action called then would update the router mid-render).
-  useEffect(() => {
-    let live = true;
-    void ask().then((answer) => {
-      if (live) setChoices(answer);
-    });
-    return () => {
-      live = false;
-    };
-  }, [ask]);
-  if (!choices?.words) return <p className="text-sm text-muted">{choices?.problem ?? loading}</p>;
-  const { codes, words, plan } = choices;
-  // Kaizena Flow's own site (D934): a plan's code, claimed at sign-up; a store's, on the shopper's cart.
-  const chosen = (plan ? planCodeOf(href) : claimCodeOf(href)) ?? "";
-  const to = claimToOf(href) ?? undefined;
-  const write = (code: string) => (code ? (plan ? planClaimHref(code) : claimHref(code, to)) : "");
-  if (codes.length === 0 && !chosen) {
-    return (
-      <EmptyState compact title={words.label}>
-        {words.none}
-      </EmptyState>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {words.label}
-      </label>
-      <Select id={id} full value={chosen} aria-describedby={`${id}-hint`} onChange={(event) => onChange(write(event.target.value))}>
-        <option value="">{words.choose}</option>
-        {chosen && !codes.some((c) => c.code === chosen) && <option value={chosen}>{chosen}</option>}
-        {codes.map((c) => (
-          <option key={c.code} value={c.code}>
-            {c.active ? c.code : fillWords(words.off, { code: c.code })}
-          </option>
-        ))}
-      </Select>
-      <span id={`${id}-hint`} className="text-xs text-muted">
-        {words.hint}
-      </span>
     </div>
   );
 }
