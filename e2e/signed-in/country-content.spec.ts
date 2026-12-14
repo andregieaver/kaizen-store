@@ -62,12 +62,17 @@ test("the builder names the view it draws, and a page limited to Sweden says so"
   await expect(note).toBeVisible({ timeout: 30_000 });
   await expect(note).toContainText(/Norge|Norway/);
   const countries = page.getByRole("group", { name: "Countries" });
-  // The settings are drawn before the builder's scripts take them over: a press before that is undone, so press until it holds.
+  const sweden = countries.getByRole("checkbox", { name: /Sverige|Sweden/ });
+  // The settings are drawn before the builder's scripts take them over. A press before that sets the radio in the page but never
+  // reaches the editor (React 19 keeps it and does not replay it), so the countries' boxes never come, and pressing the set radio
+  // again does nothing (main's run 49291812622). So press until the boxes show, each time from Every country.
   await expect(async () => {
+    await countries.getByRole("radio", { name: "Every country" }).check({ timeout: 2_000 });
     await countries.getByRole("radio", { name: "Only some countries" }).check({ timeout: 2_000 });
+    await expect(sweden).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
   // The store's own country is ticked first; Sweden ticked, Norway taken off.
-  await countries.getByRole("checkbox", { name: /Sverige|Sweden/ }).check();
+  await sweden.check();
   await countries.getByRole("checkbox", { name: /Norge|Norway/ }).uncheck();
   await expect(note).toContainText(/(Sverige|Sweden) only|Bare for (Sverige|Sweden)/);
 });

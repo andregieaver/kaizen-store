@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { storePageWith, testDb } from "./db";
-import { streamed } from "./streamed";
 
 /**
  * A font Kaizena Flow cannot serve only means the fallback font (D59). React holds a streamed `<Suspense>` boundary until the
@@ -44,6 +43,14 @@ function watch(page: Page): string[] {
   return problems;
 }
 
+/**
+ * Every streamed boundary is in place: React moves a finished one's server copy out of its hidden `S:` segment once its
+ * stylesheets have loaded, and leaves it there for good when it gives the boundary up.
+ */
+async function settled(page: Page) {
+  await page.waitForLoadState("load");
+  await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0);
+}
 
 test("a store page whose fonts cannot be served draws once, in the fallback font", async ({ page, request }) => {
   await breakFonts();
@@ -55,7 +62,7 @@ test("a store page whose fonts cannot be served draws once, in the fallback font
   ]);
   const problems = watch(page);
   await page.goto(address);
-  await streamed(page);
+  await settled(page);
 
   await expect(page.locator("main")).toBeVisible();
   for (const [text, font] of [
@@ -118,7 +125,7 @@ test("a design profile's preview whose font cannot be served draws one canvas", 
   const problems = watch(page);
   for (const query of ["&embed=1", ""]) {
     await page.goto(`/admin/account/themes/${preset}/preview?starter=${starter}${query}`);
-    await streamed(page);
+    await settled(page);
     await expect(page.locator("[data-design-preview]")).toHaveCount(1);
     await expect(page.locator("[data-design-preview] main")).toBeVisible();
     await expect(page.locator(`link[rel="stylesheet"][href="/api/fonts/css/${PREVIEW.slug}?v=1"]`)).toHaveCount(1);
