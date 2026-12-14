@@ -14,7 +14,9 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
  *
  * Never while a press is under way: React takes a part over inside a tap's `pointerdown`, and an element moved before the press ends
  * loses its click, which the browser gives to what holds both where the press began and where it ended (the body). Moved at once, the
- * bar lost 4 taps in 40 of `navigation.spec.ts`; the move waits for the press to end (`e2e/early-press.spec.ts` holds one).
+ * bar lost 4 taps in 40 of `navigation.spec.ts`; the move waits for the press to end (`e2e/early-press.spec.ts` holds one). Safari on a
+ * phone marks a held touch `:active` only on a page that listens for touches, and nothing does before React comes, so there a finger
+ * put down before the scripts came and still down as the page takes the bar over is not seen; the press React takes it over inside is.
  */
 export function MovedToBody({ children }: { children: ReactNode }) {
   const placeRef = useRef<HTMLDivElement>(null);

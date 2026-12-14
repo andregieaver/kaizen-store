@@ -5,7 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 // The server actions are not called while drawing.
 vi.mock("@/app/s/[store]/[market]/(shop)/cart/actions", () => ({ addToCart: async () => ({ status: "idle" }) }));
 vi.mock("@/app/s/[store]/[market]/(shop)/deliveries/actions", () => ({ addToDeliveryAction: async () => ({ status: "idle" }) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => "/" }));
+// The dropdown draws `EarlyPresses`, which reads Next's writer for the document's head (none here).
+vi.mock("next/navigation", async () => ({
+  useRouter: () => ({ push: () => {}, refresh: () => {} }),
+  usePathname: () => "/",
+  ServerInsertedHTMLContext: (await import("react")).createContext(null),
+}));
 
 import { VariantPurchase, type OfferedVariant } from "./variant-choice";
 
