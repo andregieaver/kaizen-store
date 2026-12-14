@@ -57,9 +57,12 @@ test("a button shows a part chosen from the page, which is hidden until clicked"
   // A press before the builder has hydrated opens nothing: press until the panel is open. The panel shows at once and its fields when
   // their script has come (lazy/builder-fields.tsx), which on a busy CI machine took more than a second; the next try's hover then waited
   // behind the open panel until the test's time ran out (CI run 49144696928). So the retry waits for the panel only.
+  // The click has its own short limit (CI run 49189129389): when the page moved after the hover, the pointer was no longer over the part, its
+  // tools took no clicks and the row under them did, and a click without a limit waited there for the test's whole time instead of
+  // letting the next try hover again.
   await expect(async () => {
     await button.hover();
-    await button.locator(":scope > [data-builder-tools]").getByRole("button", { name: /^Edit \(/ }).click();
+    await button.locator(":scope > [data-builder-tools]").getByRole("button", { name: /^Edit \(/ }).click({ timeout: 2_000 });
     await expect(page.locator("[data-settings-panel]")).toBeVisible({ timeout: 1000 });
   }).toPass();
   await expect(page.getByRole("tab", { name: "Motion" })).toBeVisible();
