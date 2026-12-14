@@ -131,6 +131,10 @@ Steps of the bloat review write their sentence under a heading of their own belo
   builder's state (`actions.inline`) until the editor calls `onDone`; while an inline editor's chunk is on its way the block draws
   its own view (the `fallback`), never nothing: a block that vanished for a moment took the second press of a double press with it
   (e2e/signed-in/text-styles.spec.ts).
+- An idle warm-up (`warmEditors()`, `warmBuilderDialogs()`, `warmBuilderFields()`) calls the loader its press uses: a part drawn in the
+  browser only is a `drawnInBrowser()` over a loader the warm-up calls too (src/components/lazy/lazy-view.tsx). A plain `import()` of a
+  module that a `dynamic()` also imports fetches a second copy that no press uses (Turbopack compiles them apart, 14 December 2026); it
+  stays only where the chunks it shares with the press are the point (the rich text editor's Tiptap, `page-builder-fields`).
 - The builder's first scripts: /admin/[store]/pages/[pageId] 2,007,139 bytes (scripts/bundle-budget.baseline.json), the editor marker
   (ProseMirror) in no route's first load, and /pages/{page} in e2e/signed-in/admin-scripts.spec.ts at 2,190,000.
 

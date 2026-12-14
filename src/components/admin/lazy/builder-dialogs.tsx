@@ -1,17 +1,35 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useState, type ComponentType } from "react";
+
+import { drawnInBrowser } from "@/components/lazy/lazy-view";
 
 /**
  * The page editor's dialogs, loaded when first opened (bloat review step 2.30, code review FB8): a route loads every client component its
- * modules import, so the builder carried twelve dialogs in its first scripts that most visits never open. Each is a `next/dynamic` stand-in
- * drawn in the browser only (`ssr: false`), and drawn at all only from its first opening (`drawnOnceOpened()`); from then it stays mounted, as
- * before, so a dialog that keeps a draft while closed (the AI change's description, find and replace's words) keeps it, and `<dialog>` gives
- * the focus back on close. `warmBuilderDialogs()` fetches every chunk when the builder is idle after its first paint, so a press finds it there.
- * The `import()` stays inside `dynamic()`. `page-editor.tsx` and `page-builder.tsx` import the dialogs only from here
- * (`admin-bundle.scan.test.ts`).
+ * modules import, so the builder carried twelve dialogs in its first scripts that most visits never open. Each is drawn in the browser only
+ * (`drawnInBrowser()`, nothing in its place while its chunk is on its way), and drawn at all only from its first opening
+ * (`drawnOnceOpened()`); from then it stays mounted, as before, so a dialog that keeps a draft while closed (the AI change's description,
+ * find and replace's words) keeps it, and `<dialog>` gives the focus back on close. `warmBuilderDialogs()` fetches every chunk when the
+ * builder is idle after its first paint, so a press finds it there. `page-editor.tsx` and `page-builder.tsx` import the dialogs only from
+ * here (`admin-bundle.scan.test.ts`).
+ *
+ * One loader per module, called by its dialogs and by the warm-up alike, rather than `next/dynamic` (14 December 2026): Turbopack gives an
+ * `import()` written inside `dynamic()` a loader and chunks of its own, so the warm-up's plain `import()`s fetched ten chunks (39.6 KB) that
+ * no press loaded, and each first press fetched its dialog again (find and replace 3.6 KB, versions 8.4 KB). A dialog is never drawn on the
+ * server, so there is no script for Next to preload by a `dynamic()`.
  */
+const loadDualPageDialogs = () => import("../dual-page-dialogs");
+const loadMakeCool = () => import("../make-cool-dialog");
+const loadAiChange = () => import("../ai-change-dialog");
+const loadFindReplace = () => import("../find-replace-dialog");
+const loadPageVersions = () => import("../page-versions-dialog");
+const loadSaveTemplate = () => import("../save-template-dialog");
+const loadPageIssues = () => import("../page-issues-panel");
+const loadTemplatesModal = () => import("../templates-modal");
+const loadTemplatesApply = () => import("../templates-apply");
+const loadTemplatesPreview = () => import("../templates-preview");
+const loadSavedLayout = () => import("../saved-layout-dialog");
+
 function drawnOnceOpened<P extends object>(View: ComponentType<P>, isOpen: (props: P) => boolean) {
   function OnceOpened(props: P) {
     const open = isOpen(props);
@@ -22,74 +40,69 @@ function drawnOnceOpened<P extends object>(View: ComponentType<P>, isOpen: (prop
   return OnceOpened;
 }
 
-const none = () => null;
-
 export const DualOpenDialog = drawnOnceOpened(
-  dynamic(() => import("../dual-page-dialogs").then((m) => m.DualOpenDialog), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadDualPageDialogs().then((m) => m.DualOpenDialog)),
   (props) => props.open,
 );
 export const DualCreateDialog = drawnOnceOpened(
-  dynamic(() => import("../dual-page-dialogs").then((m) => m.DualCreateDialog), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadDualPageDialogs().then((m) => m.DualCreateDialog)),
   (props) => props.open,
 );
 export const MakeCoolDialog = drawnOnceOpened(
-  dynamic(() => import("../make-cool-dialog").then((m) => m.MakeCoolDialog), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadMakeCool().then((m) => m.MakeCoolDialog)),
   (props) => props.open,
 );
 export const AiChangeDialog = drawnOnceOpened(
-  dynamic(() => import("../ai-change-dialog").then((m) => m.AiChangeDialog), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadAiChange().then((m) => m.AiChangeDialog)),
   (props) => props.open,
 );
 export const FindReplaceDialog = drawnOnceOpened(
-  dynamic(() => import("../find-replace-dialog").then((m) => m.FindReplaceDialog), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadFindReplace().then((m) => m.FindReplaceDialog)),
   (props) => props.open,
 );
 export const PageVersionsDialog = drawnOnceOpened(
-  dynamic(() => import("../page-versions-dialog").then((m) => m.PageVersionsDialog), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadPageVersions().then((m) => m.PageVersionsDialog)),
   (props) => props.open,
 );
 export const SaveTemplateDialog = drawnOnceOpened(
-  dynamic(() => import("../save-template-dialog").then((m) => m.SaveTemplateDialog), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadSaveTemplate().then((m) => m.SaveTemplateDialog)),
   (props) => props.open,
 );
 /** Drawn only while a publish waits on its issues: open whenever it is drawn. */
-export const PublishWithIssuesDialog = dynamic(() => import("../page-issues-panel").then((m) => m.PublishWithIssuesDialog), {
-  ssr: false,
-  loading: none,
-});
+export const PublishWithIssuesDialog = drawnInBrowser(() => loadPageIssues().then((m) => m.PublishWithIssuesDialog));
 export const TemplatesModal = drawnOnceOpened(
-  dynamic(() => import("../templates-modal").then((m) => m.TemplatesModal), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadTemplatesModal().then((m) => m.TemplatesModal)),
   (props) => props.open,
 );
 export const ApplyLayoutDialog = drawnOnceOpened(
-  dynamic(() => import("../templates-apply").then((m) => m.ApplyLayoutDialog), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadTemplatesApply().then((m) => m.ApplyLayoutDialog)),
   (props) => props.pending !== null,
 );
 export const TemplatePreviewDialog = drawnOnceOpened(
-  dynamic(() => import("../templates-preview").then((m) => m.TemplatePreviewDialog), { ssr: false, loading: none }),
+  drawnInBrowser(() => loadTemplatesPreview().then((m) => m.TemplatePreviewDialog)),
   (props) => props.item !== null,
 );
 /** Drawn only while a saved page layout is open: open whenever it is drawn. */
-export const SavedLayoutDialog = dynamic(() => import("../saved-layout-dialog").then((m) => m.SavedLayoutDialog), {
-  ssr: false,
-  loading: none,
-});
+export const SavedLayoutDialog = drawnInBrowser(() => loadSavedLayout().then((m) => m.SavedLayoutDialog));
 
 let warmed: Promise<unknown> | null = null;
-/** Fetches the dialogs' chunks ahead of a press (once); a failed fetch is forgotten so the press itself asks again. */
+/**
+ * Fetches the dialogs' chunks ahead of a press (once), through the loaders the dialogs use, so a press fetches nothing new; a failed fetch
+ * is forgotten so the press itself asks again.
+ */
 export function warmBuilderDialogs(): void {
   warmed ??= Promise.all([
-    import("../dual-page-dialogs"),
-    import("../make-cool-dialog"),
-    import("../ai-change-dialog"),
-    import("../find-replace-dialog"),
-    import("../page-versions-dialog"),
-    import("../save-template-dialog"),
-    import("../page-issues-panel"),
-    import("../templates-modal"),
-    import("../templates-apply"),
-    import("../templates-preview"),
-    import("../saved-layout-dialog"),
+    loadDualPageDialogs(),
+    loadMakeCool(),
+    loadAiChange(),
+    loadFindReplace(),
+    loadPageVersions(),
+    loadSaveTemplate(),
+    loadPageIssues(),
+    loadTemplatesModal(),
+    loadTemplatesApply(),
+    loadTemplatesPreview(),
+    loadSavedLayout(),
   ]).catch(() => {
     warmed = null;
   });
