@@ -16,6 +16,9 @@ describe("the admin's shortcut list (PSI UX-07)", () => {
     expect(keyLabel("mod", true)).toBe("⌘");
     expect(keyLabel("mod", false)).toBe("Ctrl");
     expect(keyLabel("K", true)).toBe("K");
+    // Alt, which shows the precision tools' distances (D977), is ⌥ on a Mac.
+    expect(keyLabel("Alt", true)).toBe("⌥");
+    expect(keyLabel("Alt", false)).toBe("Alt");
     const actions = SHORTCUTS.map((s) => s.action);
     expect(new Set(actions).size).toBe(actions.length);
   });

@@ -96,6 +96,8 @@ import {
   type OwnShare,
 } from "@/lib/global-parts";
 import { ScopedCss } from "@/components/custom-css";
+import { MeasureToggle } from "./builder-measure-toggle";
+import { PrecisionLayer } from "./lazy/builder-precision";
 import { HiddenBadge, HiddenPartsToggle, ResponsiveBar, ResponsiveToggle, SizeEditContext, SizeMark, SizeSwitch, VisibilityFields, inheritedClass, useSizeEdit, isResponsiveShortcut, typingIn, useResponsiveMode, type CanvasView, type SizeEdit } from "./responsive-edit";
 import type { PartSharing, TemplateActions, TemplateItem, TemplateSource } from "@/lib/templates";
 import { templatePreviewPath } from "@/lib/template-paths";
@@ -962,6 +964,9 @@ export function PageBuilder({
   );
   /** Parts hidden at the size shown: faded with an eye, or left out as on the site. */
   const [hideHidden, setHideHidden] = useState(false);
+  /** Rulers, sizes and distances over the canvas (D977), and where the Checks tab shows the page's weight while it is open. */
+  const [measureOn, setMeasureOn] = useState(false);
+  const [weightSlot, setWeightSlot] = useState<HTMLDivElement | null>(null);
   // The parts some visitors do not see (D179 phase 4), for the legend over the canvas.
   const displayed = useMemo(() => displayedParts(rows, w), [rows, w]);
   const toggleResponsive = responsive.toggle;
@@ -985,13 +990,34 @@ export function PageBuilder({
   const shortcutsHere = !dualOn || dualOn.active;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!shortcutsHere || !isResponsiveShortcut(event) || typingIn(event.target)) return;
-      event.preventDefault();
-      toggleResponsive();
+      if (!shortcutsHere || typingIn(event.target)) return;
+      if (isResponsiveShortcut(event)) {
+        event.preventDefault();
+        toggleResponsive();
+      } else if (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === "r" && !document.querySelector("dialog[open]")) {
+        // Shift + R switches Measure (D977), before the precision tools have loaded too.
+        event.preventDefault();
+        setMeasureOn((on) => !on);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleResponsive, shortcutsHere]);
+  // The precision tools load at the first sign they are wanted (D977): the pointer or the focus on the canvas, Measure, or Checks.
+  const [toolsWanted, setToolsWanted] = useState(false);
+  useEffect(() => {
+    if (toolsWanted) return;
+    // On the document, as the canvas's element is drawn again when its screen size changes.
+    const want = (event: Event) => {
+      if (canvasRef.current?.contains(event.target as Node)) setToolsWanted(true);
+    };
+    document.addEventListener("pointerover", want);
+    document.addEventListener("focusin", want);
+    return () => {
+      document.removeEventListener("pointerover", want);
+      document.removeEventListener("focusin", want);
+    };
+  }, [toolsWanted]);
   const motionSign = motionSignature(rows);
   useCanvasMotion(canvasRef, motionOn, motionSign, motionRun);
   // Motion the AI manager just added is shown at once (D128).
@@ -1378,6 +1404,8 @@ export function PageBuilder({
             onOpenSaved={(partId) => setDialog({ kind: "edit-saved", partId })}
             onUseLayout={(part) => placeSaved(part)}
             checks={checks}
+            // The page's weight under the checker's findings (D977), drawn by the precision tools while the tab is shown.
+            weightSlot={setWeightSlot}
             themePanel={
               themeTab && themeValue && themeSaved ? (
                 <ThemePanel
@@ -1482,6 +1510,7 @@ export function PageBuilder({
                 <DisplayLegend parts={displayed} onOpen={(id) => setDialog(displayDialog(rows, id))} />
                 <HiddenPartsToggle hide={hideHidden} onChange={setHideHidden} />
                 <ResponsiveToggle on={responsive.view !== null} onToggle={responsive.toggle} />
+                <MeasureToggle on={measureOn} onChange={setMeasureOn} />
               </div>
             </div>
           )}
@@ -1494,6 +1523,22 @@ export function PageBuilder({
               onHeight={responsive.setHeight}
               onZoom={responsive.setZoom}
               onExit={responsive.exit}
+            />
+          )}
+          {/* Measure, Alt's distances, the arrow keys, choosing several parts and the page's weight in Checks (D977), over the canvas edited. */}
+          {!translate && (toolsWanted || measureOn || weightSlot) && (
+            <PrecisionLayer
+              canvas={canvasRef}
+              rows={rows}
+              onRows={onRows}
+              size={responsive.view?.size ?? "xl"}
+              zoom={responsive.view ? responsive.view.zoom / 100 : 1}
+              breakpoints={breakpoints}
+              measure={measureOn}
+              active={shortcutsHere}
+              dragging={dragging !== null}
+              weightSlot={weightSlot}
+              siteFonts={fonts.site}
             />
           )}
           {drawCanvas(
@@ -1808,6 +1853,7 @@ function Sidebar({
   onUseLayout,
   templates,
   checks,
+  weightSlot,
   themePanel,
   onShared,
   rowsFull,
@@ -1816,6 +1862,8 @@ function Sidebar({
   id: string;
   /** The Checks tab (wave 1, 1e), or null. */
   checks: { count: number; panel: ReactNode } | null;
+  /** Where the precision tools draw the page's weight, there only while Checks is shown (D977). */
+  weightSlot: (element: HTMLDivElement | null) => void;
   /** The Theme tab beside Building blocks (D182): the store's theme settings for rows, text and buttons; null where there is none (Kaizen's own pages). */
   themePanel: ReactNode | null;
   /** Folded away, leaving a rail (D125). */
@@ -2149,6 +2197,7 @@ function Sidebar({
             />
           )}
           {t.key === "checks" && checks && checks.panel}
+          {t.key === "checks" && tab === "checks" && <div ref={weightSlot} />}
           {t.key === "templates" && templates && (
             <TemplatesTab
               controller={templates.controller}
@@ -2509,10 +2558,11 @@ function Canvas({
       <h2 id={headingId} className="sr-only">
         {w.canvas.content}
       </h2>
-      {/* The page's container (D179): the part rules' sizes are its width. */}
+      {/* The page's container (D179): the part rules' sizes are its width. The precision tools draw over it (D977, `data-builder-page`). */}
       <div
         ref={pageRef}
-        className={`${PAGE_CONTAINER} flex flex-col gap-8`}
+        data-builder-page=""
+        className={`${PAGE_CONTAINER} relative flex flex-col gap-8`}
         style={{ containerType: "inline-size", containerName: PAGE_CONTAINER, ...(view && { width: view.width, ...screenWidth(view.width) }) }}
       >
         <SortableContext items={rows.map((r) => p + r.id)} strategy={verticalListSortingStrategy}>
@@ -2902,7 +2952,7 @@ function RowItem({
       <DisplayBadge show={row.visibility?.show} />
       {/* A modal's row stays in the page here (D121): badged, with a preview of the real modal. */}
       {row.modal && <ModalBar row={row} lang={actions.lang} />}
-      <div className={box.className} style={{ ...box.style, ...fx.style }} {...fx.attrs} {...roll.box}>
+      <div data-builder-box="" className={box.className} style={{ ...box.style, ...fx.style }} {...fx.attrs} {...roll.box}>
         {/*
           A background that stays in place while the page scrolls (D184) is pinned to the browser's window on the site. The canvas's page
           is a container (its screen sizes are container queries), which a pinned layer takes as its window, so it would lie at the top of
@@ -3193,7 +3243,7 @@ function ColumnItem({
       <HiddenBadge hideAt={column.visibility?.hideAt} />
       <DisplayBadge show={column.visibility?.show} />
       {/* The column itself, as the site draws it, inside its band for pointing. */}
-      <div className={box.className} style={{ ...box.style, ...fx.style }} {...fx.attrs}>
+      <div data-builder-box="" className={box.className} style={{ ...box.style, ...fx.style }} {...fx.attrs}>
       <PartBackground part={column.id} background={column.background} layers={column.backgroundLayers} hue={column.backgroundHue} stillLayers={!actions.motionPreview} {...canvasBackground(actions.motionPreview, column.backgroundMotion)} />
       {column.link && (
         <span className="pointer-events-none absolute top-0 right-0 z-10 max-w-[80%] -translate-y-full truncate rounded-t bg-foreground/80 px-1.5 py-0.5 text-[11px] text-background">
@@ -3374,6 +3424,7 @@ function BlockItem({
       <HiddenBadge hideAt={block.visibility?.hideAt} />
       <DisplayBadge show={block.visibility?.show} />
       <div
+        data-builder-box=""
         className={box.className || undefined}
         style={{ ...box.style, ...fx.style }}
         {...fx.attrs}

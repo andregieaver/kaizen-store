@@ -94,6 +94,7 @@ const ZOD_ALLOWED: Record<string, string> = {
   "components/admin/advent-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/affiliate-settings-form.tsx": "readAffiliateForm: runs affiliateSettingsInput on the referral settings form",
   "components/admin/animation-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
+  "components/admin/builder-precision.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/app-preview-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/automation/rule-editor.tsx": "orderRuleInput: checks an order rule before the save",
   "components/admin/backdrop-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
@@ -337,6 +338,18 @@ describe("the admin's browser scripts (bloat review step 1.4)", () => {
         .map((statement) => `src/${file}: ${statement}`),
     );
     expect(found, "Import them from ./lazy/builder-fields: a direct import puts the effects' pickers and hints back in the builder's first scripts.").toEqual([]);
+  });
+
+  it("the builder draws its precision tools through lazy/builder-precision.tsx, and every screen fetches the shortcut list on ? (D977)", () => {
+    const LATER = /from "\.\/(builder-precision|shortcut-dialog)"/;
+    const files = [...DIALOG_IMPORTERS, "components/admin/admin-frame.tsx", "components/admin/shortcut-sheet.tsx"];
+    const found = files.flatMap((file) =>
+      [...read(join(SRC, file)).matchAll(/^import\s[^;]*;/gm)]
+        .map((match) => match[0])
+        .filter((statement) => !statement.startsWith("import type") && LATER.test(statement))
+        .map((statement) => `src/${file}: ${statement}`),
+    );
+    expect(found, "Import them through import() (./lazy/builder-precision, the dialog's lazy() in shortcut-sheet.tsx): a direct import puts them back in the first scripts.").toEqual([]);
   });
 
   it("would notice: a dialog imported directly, and not a type import", () => {

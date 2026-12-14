@@ -173,7 +173,8 @@ describe("the builder's toolbar and canvas", () => {
   it("keeps the canvas as wide as it can be outside responsive mode", () => {
     const out = builder();
     expect(out).not.toContain("data-builder-frame");
-    expect(out).toMatch(/class="kz-page flex flex-col gap-8" style="container-type:inline-size;container-name:kz-page"/);
+    // `relative` and `data-builder-page`: the precision tools draw over the page (D977).
+    expect(out).toMatch(/data-builder-page="" class="kz-page relative flex flex-col gap-8" style="container-type:inline-size;container-name:kz-page"/);
   });
 });
 

@@ -960,6 +960,13 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   own `PageEditLink` is. On phones staff's tools are icons behind one pencil at the bottom left (`StaffDock`, 21 November 2026): each
   part hands its tools over with `useStaffDockItems()` and hides its worded buttons below `md`; a new staff tool on the live site does
   the same.
+- The builder's precision tools (D977, `src/lib/builder-precision.ts` pure, `builder-precision.tsx` through
+  `lazy/builder-precision.tsx`): Measure (Shift + R), Alt's distances, the arrow keys, Shift + click to align or space several, and the
+  page's weight in the Checks tab. A move is only a setting the site has at the size edited (a margin the next one gives back, a grid
+  area, a place, an alignment), made through `onRows`, so Undo takes it back and nothing new is stored. The tools load at the first sign
+  they are wanted (the pointer or the focus on the canvas, Measure, Checks), not at idle, which has no room, and draw over the canvas,
+  at the window's foot or in Checks, never beside it: what comes late beside it moves the canvas under a drag begun meanwhile. A part's drawn box is `data-builder-box` and the page `data-builder-page`; a new kind of part
+  keeps them. The shortcut list (`?`) is fetched when first asked for (`shortcut-dialog.tsx`); a new shortcut is a row of `SHORTCUTS`.
 
 ## Dual page (D412, `docs/dual-page.md`, `src/lib/dual-page.ts`, `DualPageEditor`, `DualFrame`)
 
