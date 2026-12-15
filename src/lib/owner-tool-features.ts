@@ -95,6 +95,11 @@ export const TOOL_FEATURES: Partial<Record<OwnerToolName, FeatureRequirement>> =
   projects_overview: "projects",
   add_task: "projects",
   tick_task: "projects",
+  // Courses (D1000): behind the store feature `courses` too.
+  courses_overview: "courses",
+  write_course: "courses",
+  write_lesson: "courses",
+  publish_course: "courses",
   search_merchandising: "shop",
   save_search_synonym: "shop",
   save_search_rule: "shop",
@@ -231,6 +236,11 @@ export const TOOL_EXTENSIONS: Partial<Record<OwnerToolName, ExtensionId>> = {
   projects_overview: "projects",
   add_task: "projects",
   tick_task: "projects",
+  // Courses (D1000).
+  courses_overview: "courses",
+  write_course: "courses",
+  write_lesson: "courses",
+  publish_course: "courses",
 };
 
 /** The extension a tool is part of, or undefined. */

@@ -21,6 +21,13 @@ export const COURSE_LIMITS = {
   minutes: 600,
 } as const;
 
+/**
+ * What the AI manager writes in one call (D1000): a lesson's text as plain text before it is rich text (a long lesson, well under the stored
+ * document's limit), and the lessons a new course is made with (more are added one by one).
+ */
+export const LESSON_TEXT_MAX = 20_000;
+export const COURSE_TOOL_LESSONS_MAX = 30;
+
 /** The longest a bought course stays open (D998): ten years, as a page's pass (`PASS_DAYS_MAX`). */
 export const COURSE_DAYS_MAX = 3650;
 

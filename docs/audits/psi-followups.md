@@ -8,10 +8,12 @@ maturity for the run-up to launch. Point IDs are the audit's. Open items are und
 
 A new deferred item goes here and moves to its dated section when it is ticked.
 
-- [ ] **Advisor (D995)** `20261214213857_bouncy_thanos.sql`: `course_progress_lesson_fk` (store_id, lesson_id) has no covering index
+- [x] **Advisor (D995)** `20261214213857_bouncy_thanos.sql`: `course_progress_lesson_fk` (store_id, lesson_id) has no covering index
       (INFO). The primary key (lesson_id, customer_id) leads with lesson_id, so removing a lesson already finds its rows by it; an index
       on (store_id, lesson_id) would only add the store. The advisors' other findings on the course tables are the commerce schema's RLS
       without policies, by design, and new indexes not used yet. Seen 15 December 2026 after the deploy of `500837f33` (step 1.29).
+      Decided 15 December 2026 (D1000): no index.
+
 - [x] **Advisor (D903)** `20261126005206_projects.sql`: `checklist_folds_section_fk` (store_id, checklist_id, section_id) had no covering
       index (INFO; the advisors' other findings on Projects' tables are the commerce schema's RLS without policies, by design, and new
       indexes not used yet). Done 26 November 2026: `checklist_folds_section_idx` in `20261126032426_checklist_folds_section_idx.sql`.

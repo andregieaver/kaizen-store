@@ -1,0 +1,148 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { closeDb, db } from "@/db/client";
+import { writeCourseInput } from "@/lib/owner-tools";
+
+/**
+ * The AI manager's Courses tools (D1000, `docs/courses.md` C3) against a real database: a draft course written with its lessons, its text
+ * and its gate; a draft's lesson added and changed, a published course's refused; a course put on the site only with a lesson; the overview's
+ * counts, no learner named; a bad video link refused before anything is written. And where a published course is found: the store's
+ * sitemap (its open lessons only), its llms.txt and the site's search.
+ */
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal<typeof import("next/server")>()), connection: async () => {} }));
+vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }));
+vi.mock("@/lib/supabase/mailer", () => ({ emailSignInLink: async () => true }));
+
+const tools = await import("./course-tools");
+const courses = await import("./courses");
+const { indexedCourses, searchCourses } = await import("./course-index");
+const seo = await import("./seo");
+const { newStore } = await import("./inventory-test-support");
+
+type TestStore = Awaited<ReturnType<typeof newStore>>;
+
+const run = Date.now().toString(36);
+let store: TestStore;
+let ctx: Parameters<typeof tools.writeCourseTool>[0];
+
+beforeAll(async () => {
+  store = await newStore("course-tools");
+  // Open to search engines, with Courses on (the extension is every account's until extensions are sold).
+  await db().execute(sql`
+    update commerce.stores set setup_completed_at = now(), features = array_append(features, 'courses') where id = ${store.storeId}::uuid
+  `);
+  ctx = { account: store.member.account, store: store.member.store };
+});
+
+afterAll(async () => {
+  await closeDb();
+});
+
+const write = (input: Record<string, unknown>) => tools.writeCourseTool(ctx, writeCourseInput.parse(input));
+
+describe("the AI manager's Courses tools", () => {
+  it("writes a draft course with its lessons in order, their text and a free preview, and the email gate when asked", async () => {
+    const made = await write({
+      title: `Sourdough at home ${run}`,
+      summary: "Bake a loaf from your own starter.",
+      access: "email",
+      lessons: [
+        { title: "Your starter", text: "## Flour and water\nMix them.\n\nWait a day.", minutes: 6, preview: true },
+        { title: "The first loaf", video: "https://vimeo.com/76979871" },
+        { title: "Shaping" },
+      ],
+    });
+    expect(made.done).toContain("3 lessons (1 with their text)");
+    expect(made.page).toBe(`/admin/${store.slug}/courses/${made.id}`);
+    const course = await courses.getCourse(store.storeId, made.id);
+    expect(course).toMatchObject({ status: "draft", summary: "Bake a loaf from your own starter.", gate: { keys: ["email"] } });
+    expect(course?.lessons.map((l) => l.title)).toEqual(["Your starter", "The first loaf", "Shaping"]);
+    const first = await courses.getLesson(store.storeId, made.id, course!.lessons[0].id);
+    expect(first).toMatchObject({ minutes: 6, preview: true });
+    // The text's heading is a heading, under the lesson's own title.
+    expect(JSON.stringify(first?.body)).toContain('"type":"heading","attrs":{"level":2}');
+    expect(JSON.stringify(first?.body)).toContain("Wait a day.");
+    expect(await courses.getLesson(store.storeId, made.id, course!.lessons[1].id)).toMatchObject({ videoUrl: "https://vimeo.com/76979871", preview: false });
+  });
+
+  it("refuses a video link a lesson cannot show before anything is written", async () => {
+    const before = (await courses.listCourses(store.storeId)).length;
+    await expect(write({ title: `Bad video ${run}`, lessons: [{ title: "One", video: "https://example.com/page" }] })).rejects.toThrow(/not a video link/);
+    expect(await courses.listCourses(store.storeId)).toHaveLength(before);
+  });
+
+  it("adds and changes a draft's lessons, keeping what it was not given, and refuses to change a published course", async () => {
+    const made = await write({ title: `Knife skills ${run}`, lessons: [{ title: "Holding the knife", text: "Pinch the blade.", minutes: 4 }] });
+    const added = await tools.writeLessonTool(ctx, { course: `Knife skills ${run}`, title: "The claw" });
+    expect(added.done).toBe(`Added the lesson "The claw" at the end of "Knife skills ${run}".`);
+    const changed = await tools.writeLessonTool(ctx, { course: made.id, lesson: "holding", title: "Holding it" });
+    expect(changed.done).toContain('Changed the lesson "Holding it"');
+    const course = await courses.getCourse(store.storeId, made.id);
+    expect(course?.lessons.map((l) => l.title)).toEqual(["Holding it", "The claw"]);
+    // The text and minutes it was not given are kept.
+    const kept = await courses.getLesson(store.storeId, made.id, course!.lessons[0].id);
+    expect(kept?.minutes).toBe(4);
+    expect(JSON.stringify(kept?.body)).toContain("Pinch the blade.");
+    await expect(tools.writeLessonTool(ctx, { course: made.id, lesson: "nothing like it", title: "x" })).rejects.toThrow(/No lesson called/);
+    await expect(tools.writeLessonTool(ctx, { course: made.id })).rejects.toThrow(/needs its title/);
+
+    expect((await tools.publishCourseTool(ctx, { course: made.id, publish: true })).done).toContain(`/courses/knife-skills-${run}`);
+    await expect(tools.writeLessonTool(ctx, { course: made.id, title: "Late" })).rejects.toThrow(/is on the site/);
+    expect((await tools.publishCourseTool(ctx, { course: made.id, publish: false })).done).toContain("off the site");
+  });
+
+  it("puts a course on the site only with a lesson, and asks which when a name matches several", async () => {
+    const { id } = await courses.createCourse(store.storeId, store.accountId, `Empty ${run}`).then((r) => {
+      if (!r.ok) throw new Error(r.problem);
+      return r;
+    });
+    await expect(tools.publishCourseTool(ctx, { course: id, publish: true })).rejects.toThrow(/no lessons yet/);
+    await expect(tools.publishCourseTool(ctx, { course: run, publish: true })).rejects.toThrow(/Several courses match/);
+  });
+
+  it("gives the courses and one course's lessons with counts only", async () => {
+    const list = await tools.coursesOverviewTool(ctx, {});
+    expect("courses" in list && list.courses?.find((c) => c.title === `Sourdough at home ${run}`)).toMatchObject({ status: "draft", access: "email", lessons: 3, learners: 0 });
+    const one = await tools.coursesOverviewTool(ctx, { course: `Sourdough at home ${run}` });
+    expect(one).toMatchObject({ status: "draft", access: "email", learners: 0, finished: 0 });
+    expect("lessons" in one && one.lessons.map((l) => [l.number, l.title, l.learners_done])).toEqual([
+      [1, "Your starter", 0],
+      [2, "The first loaf", 0],
+      [3, "Shaping", 0],
+    ]);
+    expect(JSON.stringify(one)).not.toMatch(/@/);
+  });
+});
+
+describe("where a published course is found", () => {
+  it("lists the course and its open lessons in the sitemap, and the course in llms.txt and the site's search", async () => {
+    await tools.publishCourseTool(ctx, { course: `Sourdough at home ${run}`, publish: true });
+    const [sourdough] = (await indexedCourses(store.storeId)).filter((c) => c.title === `Sourdough at home ${run}`);
+    // Behind the email gate: only its free preview is open to every visitor.
+    expect(sourdough.lessons.map((l) => l.slug)).toEqual(["your-starter"]);
+
+    const sitemap = (await seo.storeSitemap(store.slug)) ?? "";
+    expect(sitemap).toContain(`/courses</loc>`);
+    expect(sitemap).toContain(`/courses/sourdough-at-home-${run}</loc>`);
+    expect(sitemap).toContain(`/courses/sourdough-at-home-${run}/your-starter</loc>`);
+    expect(sitemap).not.toContain(`/courses/sourdough-at-home-${run}/shaping</loc>`);
+    // A draft is in no sitemap.
+    expect(sitemap).not.toContain(`/courses/knife-skills-${run}`);
+
+    expect(await seo.storeLlms(store.slug)).toContain(`## Courses\n\n- [Sourdough at home ${run}](`);
+
+    expect((await searchCourses(store.storeId, "sourdough")).map((c) => c.title)).toContain(`Sourdough at home ${run}`);
+    // By a lesson's name, and by a name close to the course's.
+    expect((await searchCourses(store.storeId, "shaping")).map((c) => c.title)).toContain(`Sourdough at home ${run}`);
+    expect((await searchCourses(store.storeId, "sourdogh")).map((c) => c.title)).toContain(`Sourdough at home ${run}`);
+    expect(await searchCourses(store.storeId, "knife")).toEqual([]);
+    expect(await searchCourses(store.storeId, "100%_")).toEqual([]);
+
+    // Courses off: none in the sitemap.
+    await db().execute(sql`update commerce.stores set features = array_remove(features, 'courses') where id = ${store.storeId}::uuid`);
+    expect(await seo.storeSitemap(store.slug)).not.toContain("/courses");
+  });
+});

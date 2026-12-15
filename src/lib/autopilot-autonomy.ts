@@ -40,6 +40,8 @@ export const TOOL_AREAS: Readonly<Record<string, AutonomyArea>> = {
   set_header_footer: "website",
   use_header_footer: "website",
   publish_page: "website",
+  // A course put on the site or taken off (D1000), as a page.
+  publish_course: "website",
   set_page_place: "website",
   save_menu: "website",
   unpublish_page: "website",
