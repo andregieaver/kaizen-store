@@ -92,14 +92,11 @@ export function SiteForm({
   const root = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLParagraphElement>(null);
 
-  // Words typed before React had the form are kept, and the time a person took counts from the page's start (`typed-early.ts`).
   useEffect(() => {
+    // Words typed before React had the form are kept, and the time a person took counts from the page's start (`typed-early.ts`).
     const typed = typedEarly(root.current);
     shown.current = shownAt(typed);
-    if (Object.keys(typed).length > 0) setValues((current) => ({ ...typed, ...current }));
-  }, []);
-
-  useEffect(() => {
+    if (typed) setValues((current) => ({ ...typed, ...current }));
     if (preview || form.type !== "newsletter") return;
     // Back from the confirmation link: the page's address says how it went.
     const params = new URLSearchParams(window.location.search);
@@ -273,6 +270,20 @@ export function SiteForm({
 
 type FieldProps = { m: Messages; set: (key: string, value: string | boolean) => void; labels?: FieldStyle["labels"] };
 
+/**
+ * "(optional)" after a question's label where it need not be answered: one mark for every kind. This and `problemLine` are written once
+ * because the form rides in every store page's first scripts, whose budget is tight (`e2e/performance.spec.ts`).
+ */
+const optional = (field: FormField, m: Messages) => !field.required && <span className="font-normal text-muted"> ({m.form.optional})</span>;
+
+/** What is wrong with a question's answer, under it, named by its `aria-describedby` (`${id}-error`): one line for every kind. */
+const problemLine = (id: string, error: string | undefined) =>
+  error && (
+    <span id={`${id}-error`} className="text-sm font-normal text-red-700 dark:text-red-400">
+      {error}
+    </span>
+  );
+
 function NewsletterFields({
   form,
   m,
@@ -344,11 +355,7 @@ function Field({
   const box = floats ? "kf-box" : "contents";
   const moved = text || field.kind === "date" ? "" : undefined;
   const described = error ? `${id}-error` : undefined;
-  const errorLine = error && (
-    <span id={`${id}-error`} className="text-sm font-normal text-red-700 dark:text-red-400">
-      {error}
-    </span>
-  );
+  const errorLine = problemLine(id, error);
   const helpLine = field.help && <span className="text-sm font-normal text-muted">{field.help}</span>;
   if (field.kind === "checkbox") {
     return (
@@ -366,7 +373,7 @@ function Field({
       <fieldset className="flex flex-col gap-2" data-field={field.id} tabIndex={-1} aria-invalid={error ? true : undefined} aria-describedby={described}>
         <legend className="kf-label text-sm font-medium">
           {label}
-          {!field.required && <span className="font-normal text-muted"> ({m.form.optional})</span>}
+          {optional(field, m)}
         </legend>
         {helpLine}
         {(field.options ?? []).map((option, index) => (
@@ -428,7 +435,7 @@ function Field({
       {!floats && (
         <label htmlFor={id} className={hideLabel ? "sr-only" : "kf-label"}>
           {label}
-          {!field.required && <span className="font-normal text-muted"> ({m.form.optional})</span>}
+          {optional(field, m)}
         </label>
       )}
       <div className={box} data-moved={moved}>
@@ -504,7 +511,7 @@ function FileField({
     <div className="flex flex-col gap-1 text-sm font-medium" data-field={field.id} tabIndex={-1}>
       <span id={`${id}-label`} className="kf-label">
         {label}
-        {!field.required && <span className="font-normal text-muted"> ({m.form.optional})</span>}
+        {optional(field, m)}
       </span>
       {field.help && <span className="text-sm font-normal text-muted">{field.help}</span>}
       <div className="flex flex-wrap items-center gap-2">
@@ -537,11 +544,7 @@ function FileField({
       <span id={`${id}-hint`} className="text-sm font-normal text-muted">
         {m.form.fileHint}
       </span>
-      {error && (
-        <span id={`${id}-error`} className="text-sm font-normal text-red-700 dark:text-red-400">
-          {error}
-        </span>
-      )}
+      {problemLine(id, error)}
     </div>
   );
 }
@@ -571,11 +574,7 @@ function Tick({ name, label, checked, onChange, error }: { name: string; label: 
         />
         <span>{label}</span>
       </label>
-      {error && (
-        <span id={`${id}-error`} className="text-sm text-red-700 dark:text-red-400">
-          {error}
-        </span>
-      )}
+      {problemLine(id, error)}
     </div>
   );
 }

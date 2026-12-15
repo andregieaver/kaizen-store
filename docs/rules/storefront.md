@@ -791,9 +791,10 @@ the path, component or table you change, or list the rules with a search for lin
 - React leaves words typed in a field before it had the form on screen, but the form's state starts from what the server drew, and
   its next drawing (pressing Send) put the fields back to it: the words vanished and the send stopped at "required". A form a visitor
   types in (`site-form.tsx`, `blog-comment-form.tsx`, `quote-request.tsx`) marks each text field `data-field` with its answer's key
-  and, in an effect that runs once, takes `typedEarly(root)` into its state and sets the time it was shown from `shownAt(typed)`:
+  and, in an effect that runs as React takes it over, takes `typedEarly(root)` into its state and sets the time it was shown from `shownAt(typed)`:
   the page's start when something was typed that early, so a visitor who sends at once is not taken for a robot (`elapsed`).
-  `e2e/signed-in/forms.spec.ts` types while the scripts are held, then sends. A new visitor form does the same.
+  `e2e/signed-in/forms.spec.ts` types while the scripts are held, then sends. A new visitor form does the same. Keep it small: the
+  site form is in every store page's first scripts, and the first version broke the order page's budget (main's run 2364).
 
 ## The cart (`src/server/cart.ts`) is per store and market, identified by an httpOnly cookie
 

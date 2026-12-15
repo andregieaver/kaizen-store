@@ -131,8 +131,9 @@ function QuoteForm({
   useEffect(() => {
     const early = typedEarly(root.current);
     shown.current = shownAt(early);
+    if (!early) return;
     const { quantity: typedQuantity, ...typed } = early;
-    if (Object.keys(typed).length > 0) setValues((current) => ({ ...current, ...typed }));
+    setValues((current) => ({ ...current, ...typed }));
     if (typedQuantity !== undefined) setQuantity(typedQuantity);
   }, []);
   // The variant chosen on the page is the one asked about, until the shopper chooses another here.

@@ -41,7 +41,7 @@ export function BlogCommentForm({ store, market, article, lang }: { store: strin
   useEffect(() => {
     const typed = typedEarly(formBox.current);
     shown.current = shownAt(typed);
-    if (Object.keys(typed).length > 0) setDraft((current) => ({ ...current, ...typed }));
+    if (typed) setDraft((current) => ({ ...current, ...typed }));
   }, []);
   useEffect(() => {
     if (state.kind === "done") done.current?.focus();

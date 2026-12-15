@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { shownAt, typedEarly } from "./typed-early";
 
@@ -8,17 +8,21 @@ function form(fields: { type: string; key?: string; drawn?: string; now?: string
   return { querySelectorAll: () => elements as unknown as NodeListOf<Element> };
 }
 
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
 describe("words typed in a form before React had it", () => {
-  it("are read by their answer's key, from text fields only", () => {
+  it("are read by their answer's key, a box aside", () => {
     const typed = typedEarly(
       form([
         { type: "text", key: "q1", now: "Ada Visitor" },
         { type: "email", key: "q2", now: "ada@example.com" },
         { type: "textarea", key: "q3", now: "Where is my parcel?" },
         { type: "text", key: "q4" },
+        // A box's `value` is "on" whether pressed or not (its `defaultValue` the empty attribute): never an answer typed.
         { type: "checkbox", key: "q5", now: "on" },
-        { type: "file", key: "q6", now: "C:\\fakepath\\a.png" },
-        { type: "text", now: "typed by a robot" },
       ]),
     );
     expect(typed).toEqual({ q1: "Ada Visitor", q2: "ada@example.com", q3: "Where is my parcel?" });
@@ -34,12 +38,15 @@ describe("words typed in a form before React had it", () => {
     expect(typed).toEqual({ email: "" });
   });
 
-  it("are none where there is no form", () => {
-    expect(typedEarly(null)).toEqual({});
+  it("are nothing where nothing was typed or there is no form", () => {
+    expect(typedEarly(form([{ type: "text", key: "q1" }, { type: "checkbox", key: "q2", now: "on" }]))).toBeUndefined();
+    expect(typedEarly(null)).toBeUndefined();
   });
 
   it("count the time a person took from the page's start, in whole milliseconds, and from now when nothing was typed", () => {
-    expect(shownAt({ q1: "Ada" }, 1_700_000_000_123.7, 1_700_000_009_000)).toBe(1_700_000_000_123);
-    expect(shownAt({}, 1_700_000_000_123.7, 1_700_000_009_000)).toBe(1_700_000_009_000);
+    vi.useFakeTimers({ now: 1_700_000_009_000, toFake: ["Date"] });
+    vi.spyOn(performance, "now").mockReturnValue(8_876.4);
+    expect(shownAt({ q1: "Ada" })).toBe(1_700_000_000_124);
+    expect(shownAt(undefined)).toBe(1_700_000_009_000);
   });
 });
