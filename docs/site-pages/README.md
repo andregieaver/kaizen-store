@@ -357,5 +357,12 @@ window shows no price: the claims filter refuses one.
 `store.page_saved` entry) in three guarded steps, the last only if the whole draft's md5 was the checked JSON's (`dbb406e8eaa55d6b331bac3dd4e7710b`).
 Its Norwegian says *KI*, as the site's other pages do. **Before publishing:** looked at
 in a local build at desktop and phone width, with the rings filling; the sign-up it leads to ticks Courses. Read aloud, slides and the
-presenter work once the Azure Speech key is in production's settings, so it is published after that. It is linked from nowhere yet: the
-menu's *Sell* column and the footer could point to it (the owner's to approve).
+presenter work once the Azure Speech key is in production's settings, so it is published after that.
+
+**Menu and footer** (the owner's *Yes*, the same day): `chrome.test.ts` puts *Online courses* (*Nettkurs*) after Appointments in the
+*Sell* column of both. The menu row was written in one guarded step, only over the 43 items it held (md5 `b4c4fd102e6b2c7eadacef787744a420`,
+the generator's before the change), now 44 (`b56f8f0f7e3b12315798d1eaddb13e1b`), with the `store.menu_updated` entry the admin writes,
+and the store's cache tag refreshed; the menu leaves the link out until the page is published (D54). The footer's links are text, which
+nothing hides, so its new draft (`abec8805820c92bee8cf17d3fcec6c6b`, a `saved` version and a `store.footer_saved` entry) was saved over
+the published one (`481d7e43aec6408081fe8ff3d6dcbdcc`) and **is published after the page**. `switch-plan.ts` lists the page in
+`AFTER_SWITCH`, so the switch's check counts the footer's link as live.

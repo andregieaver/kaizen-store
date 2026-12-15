@@ -54,6 +54,12 @@ export const PUBLISH: (Row & { type: "page" | "header" | "footer" })[] = [
   { slug: "custom-footer", id: "606825da-0673-46c4-a85b-1e01225b3093", type: "footer" },
 ];
 
+/**
+ * Pages that joined the site map after the switch. The footer's draft links to each, and the owner publishes the footer after the page, so
+ * the switch's check counts them as live. The menu needs no such care: it leaves out a link to a page that is not published (D54).
+ */
+export const AFTER_SWITCH: Row[] = [{ slug: "online-courses", id: "d882ae76-dea2-47af-a437-ee2aec8622b4" }];
+
 /** The theme store's two role pages (`store_id` null, `commerce.platform_page_roles`), published with the rest. */
 export const PUBLISH_PLATFORM: Row[] = [
   { slug: "theme-store", id: "4756504e-5297-4858-a38c-d9267b66e0db" },

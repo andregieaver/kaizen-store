@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import { cssProblem } from "../../src/lib/custom-css";
 import { emptyIndex, validateRedirect } from "../../src/lib/redirects";
 import { DISPLAY, GRAPHITE, INK, PAPER, SEAM, STONE } from "./ink";
-import { HOUSE, MENU_ID, PUBLISH, PUBLISH_PLATFORM, REDIRECTS, TAKE_OFF } from "./switch-plan";
+import { AFTER_SWITCH, HOUSE, MENU_ID, PUBLISH, PUBLISH_PLATFORM, REDIRECTS, TAKE_OFF } from "./switch-plan";
 
 const OUT = path.join(os.tmpdir(), "kaizena-site-pages");
 
@@ -29,7 +29,11 @@ const FILES: Record<string, string> = {
 };
 const fileOf = (slug: string) => path.join(OUT, `${FILES[slug] ?? slug}.page.json`);
 
-const live = new Set([...PUBLISH.filter((p) => p.type === "page").map((p) => (p.slug === "home" ? "/" : `/${p.slug}`)), ...ROUTES]);
+const live = new Set([
+  ...PUBLISH.filter((p) => p.type === "page").map((p) => (p.slug === "home" ? "/" : `/${p.slug}`)),
+  ...AFTER_SWITCH.map((p) => `/${p.slug}`),
+  ...ROUTES,
+]);
 
 const hrefs = (value: unknown): string[] => {
   const out: string[] = [];

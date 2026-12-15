@@ -41,9 +41,10 @@ today is said, checked against the code, and competitor claims that cannot be ve
 | Subscriptions `/selling-subscriptions` | Themes `/themes` | Social media `/social-media` (new) | Customers and CRM `/crm` |
 | Stays and rentals `/selling-bookings` | Integrations `/integrations` | Campaigns and ads `/campaigns` | Deals and contracts `/deals` |
 | Appointments `/selling-appointments` | Custom extensions `/custom-extensions` | Discounts and offers `/discounts` | Projects `/projects` |
-| Drop shipping `/selling-drop-shipping` | | Loyalty and referrals `/bonus-program` | Work and Books `/work` |
-| B2B and wholesale `/b2b-b2c` | | Affiliates `/affiliate-program` | Orders, payments and shipping `/orders-and-shipping` (new) |
-| Selling across Europe `/languages-and-currencies` | | Analytics `/analytics` (new) | |
+| Online courses `/online-courses` (new, shown once published) | | Loyalty and referrals `/bonus-program` | Work and Books `/work` |
+| Drop shipping `/selling-drop-shipping` | | Affiliates `/affiliate-program` | Orders, payments and shipping `/orders-and-shipping` (new) |
+| B2B and wholesale `/b2b-b2c` | | Analytics `/analytics` (new) | |
+| Selling across Europe `/languages-and-currencies` | | | |
 
 Beside the columns, one card: **The AI manager** (`/store-manager`): *It works across every part you have. You decide how far.* Under them,
 one line: *New here? How to get started* (`/get-started-fast`) and *Try the builder, no account needed* (`/admin/try`).
@@ -127,8 +128,8 @@ From 56 rows (47 published, 9 drafts) to 45 pages, 3 of them new (and 4 comparis
 No page of its own for a site map (the owner asked, 9 December): search engines read the XML sitemap the platform writes from the
 published pages (`/sitemap.xml`, both languages), and people find a page through the menu, the links between pages and the footer.
 So the footer lists **every page**, grouped as the menu is, which also gives every page the second way in that WCAG 2.4.5 (*Multiple
-ways*) asks for. **Sell:** Online store, Subscriptions, Stays and rentals, Appointments, Drop shipping, B2B and wholesale, Selling across
-Europe. **Build:** Page builder, Themes, Integrations, Custom extensions, The AI manager. **Grow:** Email marketing, Social media, Campaigns
+ways*) asks for. **Sell:** Online store, Subscriptions, Stays and rentals, Appointments, Online courses, Drop shipping, B2B and wholesale, Selling
+across Europe. **Build:** Page builder, Themes, Integrations, Custom extensions, The AI manager. **Grow:** Email marketing, Social media, Campaigns
 and ads, Discounts and offers, Loyalty and referrals, Affiliates, Analytics. **Run:** Support desk, Customers and CRM, Deals and contracts,
 Projects, Work and Books, Orders, payments and shipping. **Switch:** Get started, Move your store, Move from Shopify, Move from
 WooCommerce, Compare platforms, Flow or Shopify, WooCommerce, Wix, Squarespace. **Company:** About Kaizena Flow, Investors, The 100 Days
@@ -179,4 +180,4 @@ free*; Norwegian beside every English line, as the front page does.
   Canva, and other stores' Meta accounts need Meta's App Review. Until those are in, the page marks posting to the channels *on the way*.
 - An owners' guide on social media in the docs portal, for the page to link to (it links to the AI manager's page meanwhile).
 - Online courses (`/online-courses`): its read aloud, slides and presenter work once the Azure Speech key is in production's settings,
-  so publish it after that. And add it to the menu's *Sell* column and the footer?
+  so publish it after that. Then publish the footer's draft, which links to it (15 December 2026); the menu shows its link by itself.
