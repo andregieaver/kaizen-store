@@ -27,6 +27,7 @@ import { reportSpecSchema } from "./report-catalogue-schema";
 import { ADJUST_REASONS, BACKORDER_DAYS_MAX, BACKORDER_DAYS_MIN, MOVEMENT_REASONS, NOTE_MAX, STOCK_MAX } from "./inventory";
 import { backorderSummary, setStockSummary } from "./stock-tools";
 import { featureSwitchSummaryOf, listFeaturesInput, setFeatureInput } from "./feature-tools";
+import { COURSE_LIMITS, COURSE_TOOL_LESSONS_MAX, LESSON_TEXT_MAX } from "./courses-model";
 import { addThemeInput, listThemesInput, makeThemeLiveInput, tryThemeInput } from "./design-tools";
 import { brandInput } from "./brand-schema";
 import { brandMarksInput } from "./brand-marks";
@@ -112,6 +113,73 @@ export const tickTaskInput = z.object({
   task: z.string().trim().min(1).max(500).describe("The open task: its id as projects_overview gives it, or its title."),
 });
 export type TickTaskInput = z.output<typeof tickTaskInput>;
+
+/**
+ * The Courses tools' inputs (D1000, `docs/courses.md` C3), written here as Projects' are. Their limits are `COURSE_LIMITS`' (the database's
+ * checks hold them as well); a video link is checked on the server as the lesson editor checks it.
+ */
+const courseRef = z.string().trim().min(1).max(200).describe("The course: its id as courses_overview gives it, or its title.");
+const lessonText = z
+  .string()
+  .trim()
+  .min(1)
+  .max(LESSON_TEXT_MAX)
+  .describe('The lesson\'s text in your own words: paragraphs with a blank line between, lines starting "- " or "1. " for a list, "## " or "### " for a heading, **bold**. No links and no HTML.');
+const lessonMinutes = z.number().int().min(1).max(COURSE_LIMITS.minutes).describe("About how many minutes the lesson takes.");
+const lessonVideoLink = z
+  .string()
+  .trim()
+  .min(1)
+  .max(COURSE_LIMITS.url)
+  .describe("A video's link (YouTube, Vimeo or a video file) the owner gave: never make one up.");
+const lessonPreview = z.boolean().describe("Open to every visitor whoever the course is for: a free first lesson.");
+export const coursesOverviewInput = z.object({
+  course: courseRef.optional().describe("One course, for its lessons and how far its learners got. Left out: every course."),
+});
+export type CoursesOverviewInput = z.output<typeof coursesOverviewInput>;
+export const writeCourseInput = z.object({
+  title: z.string().trim().min(1).max(COURSE_LIMITS.title).describe("The course's name."),
+  summary: z.string().trim().min(1).max(COURSE_LIMITS.summary).optional().describe("One or two sentences on what the learner can do after it."),
+  access: z
+    .enum(["anyone", "email"])
+    .default("anyone")
+    .describe("anyone (the default): every lesson open to every visitor; email: free for whoever gives their email and the code it is sent. Members or a price are set on the course's page."),
+  lessons: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(COURSE_LIMITS.lessonTitle).describe("The lesson's name."),
+        text: lessonText.optional(),
+        minutes: lessonMinutes.optional(),
+        video: lessonVideoLink.optional(),
+        preview: lessonPreview.optional(),
+      }),
+    )
+    .min(1)
+    .max(COURSE_TOOL_LESSONS_MAX)
+    .describe(`The lessons in order (at most ${COURSE_TOOL_LESSONS_MAX}; add more with write_lesson). A lesson without text is a title to write later.`),
+});
+export type WriteCourseInput = z.output<typeof writeCourseInput>;
+export const writeLessonInput = z.object({
+  course: courseRef,
+  lesson: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("The lesson to change: its id as courses_overview gives it, or its title. Left out: a new lesson at the end of the course."),
+  title: z.string().trim().min(1).max(COURSE_LIMITS.lessonTitle).optional().describe("The lesson's name: needed for a new lesson."),
+  text: lessonText.optional(),
+  minutes: lessonMinutes.nullable().optional(),
+  video: lessonVideoLink.nullable().optional().describe("A video's link the owner gave (never make one up); null takes the lesson's video away."),
+  preview: lessonPreview.optional(),
+});
+export type WriteLessonInput = z.output<typeof writeLessonInput>;
+export const publishCourseInput = z.object({
+  course: courseRef,
+  publish: z.boolean().default(true).describe("true (the default): put it on the site; false: take it off, a draft again (its learners keep their progress)."),
+});
+export type PublishCourseInput = z.output<typeof publishCourseInput>;
 
 export type GateCategory = "send" | "public" | "spend" | "domain" | "access" | "plan";
 
@@ -1584,6 +1652,28 @@ const ALL_OWNER_TOOLS = [
     "Ticks off one open task named by its id or its title, as ticking it on its list does; when several tasks share the title it lists them to choose from and changes nothing. Changes only the store's own lists: nobody is told.",
     tickTaskInput,
   ),
+  // Courses (D1000, `docs/courses.md` C3): only while the store has the Courses extension and its feature.
+  tool(
+    "courses_overview",
+    "The store's courses: each one's name, draft or on the site, who may take it (anyone, free with email, members or paid), its lessons, its learners (customers with a lesson done) and how many finished. For one course named: its lessons in order (minutes, free preview, video, text) and how many learners did each, so where they stop shows, and how many bought it and have not started. No learner's name or email. Read-only.",
+    coursesOverviewInput,
+  ),
+  tool(
+    "write_course",
+    "Writes a new course as a DRAFT from what the owner asks for (a topic, their notes or a document they gave): its name, summary and lessons in order, each with its text in your own words, its minutes, and a free first lesson if wanted. Nothing is on the site until publish_course. Never put in a price, a product, a person or a fact the owner or a tool did not give; a video link only if the owner gave it. A price or members are set on the course's page.",
+    writeCourseInput,
+  ),
+  tool(
+    "write_lesson",
+    "Adds a lesson at the end of a DRAFT course, or changes one of its lessons (its name, text, minutes, video link or free preview; only what is given changes). A course on the site is not changed here, as its learners would see the change at once: the owner changes it on the lesson's page.",
+    writeLessonInput,
+  ),
+  tool(
+    "publish_course",
+    "Puts a course on the site (listed on the site's courses page, its lessons open to whoever may take it), or takes it off (a draft again; its learners keep their progress). A course needs a lesson first. Needs the owner's approval.",
+    publishCourseInput,
+    "public",
+  ),
   // Questions at checkout (D357, `src/lib/checkout-question-tools.ts`, `src/server/checkout-question-tools.ts`).
   tool(
     "checkout_questions",
@@ -2742,6 +2832,10 @@ export function approvalSummary(name: string, input: Record<string, unknown>): s
     // The category's own name and its rules in words are put in by the server (`categoryApprovalWords()`).
     case "update_category":
       return categoryApprovalSummary(input);
+    case "publish_course":
+      return input.publish === false
+        ? `Take the course ${text("course")} off the site: a draft again, its learners keep their progress.`
+        : `Put the course ${text("course")} on the site, open to whoever may take it.`;
     case "unpublish_page":
       return `Take the ${input.type === "article" ? "article" : "page"} ${text("page")} off the site, keeping its draft.`;
     // The page's own title is put in by the server (`publishApprovalWords()`); these words name it as given.

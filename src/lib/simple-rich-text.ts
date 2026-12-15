@@ -5,10 +5,12 @@ import { EMPTY_DOC, type BlockNode, type InlineNode, type ListItemNode, type Ric
  * a text block, read as paragraphs (a blank line between), lists (lines
  * starting "- " or "1. "), **bold** and [links](/address). A link whose
  * address `allowLink` refuses keeps its words without the link, so the AI
- * links only where the site has a page. Nothing else is read as markup:
- * the words are kept as text, never as HTML.
+ * links only where the site has a page. With `headings` (a course's lesson,
+ * D1000), a line starting "## " or "### " is a heading under the page's own
+ * title (level 2 or 3; "# " is a level 2 as well). Nothing else is read as
+ * markup: the words are kept as text, never as HTML.
  */
-export function textToRichText(text: string, allowLink: (href: string) => boolean = () => false): RichTextDoc {
+export function textToRichText(text: string, allowLink: (href: string) => boolean = () => false, headings = false): RichTextDoc {
   const content: BlockNode[] = [];
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   let paragraph: string[] = [];
@@ -31,6 +33,7 @@ export function textToRichText(text: string, allowLink: (href: string) => boolea
     const line = raw.trim();
     const bullet = line.match(/^[-*•]\s+(.+)$/);
     const numbered = line.match(/^\d{1,2}[.)]\s+(.+)$/);
+    const heading = headings ? line.match(/^(#{1,3})\s+(.+)$/) : null;
     if (!line) {
       flushParagraph();
       flushList();
@@ -40,6 +43,10 @@ export function textToRichText(text: string, allowLink: (href: string) => boolea
       if (list && list.ordered !== ordered) flushList();
       list ??= { ordered, items: [] };
       list.items.push((bullet ?? numbered)![1]);
+    } else if (heading) {
+      flushParagraph();
+      flushList();
+      content.push({ type: "heading", attrs: { level: heading[1].length === 3 ? 3 : 2 }, content: inline(heading[2], allowLink) });
     } else {
       flushList();
       // A heading marker is not the page's heading: its words stay a paragraph.

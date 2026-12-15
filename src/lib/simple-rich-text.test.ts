@@ -32,6 +32,20 @@ describe("the AI's text as rich text", () => {
     expect(cleanRichText(doc)).toEqual({ ok: true, doc });
   });
 
+  it("reads headings only when asked, under the page's own title (D1000)", () => {
+    const text = "## Beans\nRoast date first.\n\n### Storing them\n- Airtight\n# Top";
+    expect(textToRichText(text).content.map((b) => b.type)).toEqual(["paragraph", "paragraph", "bulletList", "paragraph"]);
+    expect(textToRichText(text, undefined, true).content).toEqual([
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Beans" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Roast date first." }] },
+      { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Storing them" }] },
+      { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Airtight" }] }] }] },
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Top" }] },
+    ]);
+    // Four or more marks are not a heading: the words stay a paragraph.
+    expect(textToRichText("#### Deep", undefined, true).content[0].type).toBe("paragraph");
+  });
+
   it("gives an empty document for no words", () => {
     expect(textToRichText("  \n\n ")).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
   });

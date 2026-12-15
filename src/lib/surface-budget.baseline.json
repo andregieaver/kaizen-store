@@ -19,7 +19,7 @@
   },
   "basicLinks": 49,
   "platformLinks": 61,
-  "storeTools": 311,
+  "storeTools": 315,
   "shopOnlyTools": 278,
   "managerTools": 28,
   "featureIds": 16,
@@ -1121,6 +1121,12 @@
       "from": 15,
       "to": 16,
       "decision": "D995"
+    },
+    {
+      "count": "storeTools",
+      "from": 311,
+      "to": 315,
+      "decision": "D1000"
     }
   ]
 }
