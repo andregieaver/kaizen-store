@@ -66,4 +66,12 @@ describe("an AI's reading of reported content (DSA, D411 part 2)", () => {
     expect(parseScreening('{"flag": true}')).toBeNull();
     expect(parseScreening("No.")).toBeNull();
   });
+
+  it("asks a listing's check for one shape, its flag first, and a notice's for the reading alone (the agents' eval, 15 December 2026)", () => {
+    // The check once said its flag shape and then the notice's reading shape last, and Claude answered with the reading alone.
+    for (const system of [TRIAGE_SYSTEM, SCREENING_SYSTEM]) expect(system.match(/Answer with JSON only/g)).toHaveLength(1);
+    expect(SCREENING_SYSTEM).toMatch(/\{"flag": false\}[^{]*\{"flag": true; "category"/);
+    expect(SCREENING_SYSTEM.slice(SCREENING_SYSTEM.indexOf("Answer with JSON only"))).toContain('"draftReason"');
+    expect(TRIAGE_SYSTEM).not.toContain('"flag"');
+  });
 });
