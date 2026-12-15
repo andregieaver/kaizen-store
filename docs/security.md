@@ -251,7 +251,7 @@ on to the consent page `/admin/oauth/authorize` (the admin's gate, never framed)
 | `/api/supply` | a drop-shipping supplier's own system (the supplier API, D553) | a supplier key (`supplierByKey()`: `kzsp_`, only its SHA-256 kept, made and revoked by the owner), budget `supply` per supplier; a key sees only its supplier's open orders, lines and variants |
 | `/api/stripe` | Stripe's webhooks | `constructEvent()` signature (2.8) |
 | `/api/ucp` | shopping agents (D353) | budget; read-only tools, a cart handed to the store's own checkout (2.9); `catalogue.json` is the public tool catalogue (D438) |
-| `/api/unlock` | a reader opening a locked page, or a course (D995), with their email (D974) | `sameSite()`; the lock read from the owner's published page, or the store's published course; the store's sign-in code and its limits (five an hour, five tries, ten minutes); 4 KB a body |
+| `/api/unlock` | a reader opening a locked page, or a course (D995), with their email (D974); buying a page's or a course's pass (D981, D998) and coming back after paying (D994) | `sameSite()`; the lock read from the owner's published page, or the store's published course; the pass sold is the one that lock names, at the market's price; the store's sign-in code and its limits (five an hour, five tries, ten minutes); 4 KB a body; back after paying only with the order's own payment reference |
 | `/api/unsubscribe` | a person leaving a list | the email's own token |
 | `/api/usage` | Vercel's usage drain | the drain's secret, compared in constant time (2.8) |
 | `/api/visit` | a visitor's browser (counted visits, speed, D152, D336) | `sameSite()`; counts only, no person |

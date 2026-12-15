@@ -142,12 +142,15 @@ async function Course({ params }: Pick<Props, "params">) {
  */
 function CourseGate({ store, market, course, w }: { store: Store; market: Market; course: SiteCourse; w: CourseMessages }) {
   if (!course.gate) return null;
-  const members = lockKind(course.gate) === "members";
+  const kind = lockKind(course.gate);
+  const members = kind === "members";
+  // A paid course (D998): its price and *Buy the course* above, and the box signs in a buyer who paid already. Kaizena Flow's own sells none.
+  const paid = kind === "pass" && !store.house;
   const l = lockText(market.lang);
   const words = {
-    lead: members ? l.memberLead : null,
+    lead: members ? l.memberLead : paid ? w.boughtSignIn : null,
     email: l.email,
-    button: members ? l.signIn : w.start,
+    button: members || paid ? l.signIn : w.start,
     note: l.note,
     code: l.code,
     open: l.open,
@@ -158,7 +161,8 @@ function CourseGate({ store, market, course, w }: { store: Store; market: Market
   const { className, style } = buttonLook(undefined);
   return (
     <div className="flex flex-col gap-6 rounded-lg border border-border p-6">
-      <p className="text-lg font-medium">{members ? w.membersLead : w.emailLead}</p>
+      {!paid && <p className="text-lg font-medium">{members ? w.membersLead : w.emailLead}</p>}
+      {paid && course.gate.pass && <CoursePay store={store} market={market} course={course} pass={course.gate.pass} w={w} button={{ className, style }} />}
       {members && (
         <PlansSection block={{ id: `course-${course.id}`, type: "plans", buttonLabel: "", buttonHref: "", ...(course.gate.plans?.length ? { planIds: course.gate.plans } : {}) }} place={{ pageId: null, owner: store.id, market: market.slug }} />
       )}
@@ -166,5 +170,43 @@ function CourseGate({ store, market, course, w }: { store: Store; market: Market
         <UnlockBox words={words} target={{ store: store.id, market: market.slug, course: course.id }} button={{ className, style }} />
       </div>
     </div>
+  );
+}
+
+/**
+ * A paid course's sale (D998): its price in the reader's country and how long it stays theirs, and *Buy the course*, a plain form (it works
+ * before any script) to `/api/unlock` (`buyPass()`), which puts the published course's pass in the cart and goes straight to payment, Stripe
+ * bringing the buyer back to the course. What pressing it agrees to (the course opening at once, so no withdrawal) is said under the button,
+ * as Buy now says it (D915), in the words the cart asks for a course's pass (`passConsent()`).
+ */
+async function CoursePay({ store, market, course, pass, w, button }: {
+  store: Store;
+  market: Market;
+  course: SiteCourse;
+  pass: string;
+  w: CourseMessages;
+  button: ReturnType<typeof buttonLook>;
+}) {
+  const [{ passPriceIn }, { directBuyWords }, { formatMoney }] = await Promise.all([import("@/server/page-pass"), import("@/lib/direct-buy-words"), import("@/lib/money")]);
+  const price = await passPriceIn(store.id, pass, market);
+  if (!price) return <p className="text-lg font-medium">{w.notSold}</p>;
+  const amount = formatMoney(price.minor, price.currency, market.locale, market.priceStyle);
+  const days = price.days === null ? w.buyForGood : fill(w.buyDays, { days: price.days });
+  return (
+    <form method="post" action="/api/unlock" className="flex flex-col items-start gap-3" data-course-pay="">
+      <input type="hidden" name="store" value={store.slug} />
+      <input type="hidden" name="market" value={market.slug} />
+      <input type="hidden" name="course" value={course.id} />
+      <input type="hidden" name="agreed" value={w.buyConsent} />
+      <p className="text-lg font-medium">
+        {fill(w.buyLead, { price: amount })} {days}
+      </p>
+      <button type="submit" className={button.className} style={button.style}>
+        {fill(w.buy, { price: amount })}
+      </button>
+      <p className="text-xs opacity-75">
+        {directBuyWords(market.lang).lead} {w.buyConsent}
+      </p>
+    </form>
   );
 }

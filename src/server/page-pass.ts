@@ -10,6 +10,7 @@ import { articlePath, blogOfArticle } from "@/lib/blogs";
 import type { PagePass, PassInput } from "@/lib/content-lock";
 import { catalogTag } from "@/lib/cache-tags";
 import type { Market } from "@/lib/markets";
+import type { PaidPlace } from "@/lib/paid-reads";
 import { minorUnitDigits } from "@/lib/money";
 
 import { storeBlogs } from "./blogs";
@@ -207,17 +208,22 @@ export async function passPriceIn(
   return row ? { minor: row.minor, currency: market.currency, days: row.days, variantId: row.variant_id } : null;
 }
 
-const BUY_FORM = z.object({ store: z.string().max(100), market: z.string().max(40), page: z.uuid() });
+const BUY_FORM = z.union([
+  z.object({ store: z.string().max(100), market: z.string().max(40), page: z.uuid() }),
+  z.object({ store: z.string().max(100), market: z.string().max(40), course: z.uuid() }),
+]);
 
 /**
- * *Pay* on a paid page's gate (D981), a plain form posted to `/api/unlock`, so it works before any script and adds no server action: the pass
- * the page's published lock sells (never one the form names) goes in the cart, one, and the reader goes straight to payment (`startDirect()`,
- * D915), the consent said beside the button that was pressed; or to the cart, where the basket asks anything more. Returns where to go next.
+ * *Pay* on a paid page's gate (D981), or *Buy the course* on a paid course's (D998), a plain form posted to `/api/unlock`, so it works before
+ * any script and adds no server action: the pass the page's published lock (or the published course's gate) sells, never one the form names,
+ * goes in the cart, one, and the reader goes straight to payment (`startDirect()`, D915), the consent said beside the button that was pressed;
+ * or to the cart, where the basket asks anything more. Returns where to go next.
  */
 export async function buyPass(form: FormData, origin: string): Promise<string> {
-  const parsed = BUY_FORM.safeParse({ store: form.get("store"), market: form.get("market"), page: form.get("page") });
+  const field = (key: string) => form.get(key) ?? undefined;
+  const parsed = BUY_FORM.safeParse({ store: field("store"), market: field("market"), ...(form.has("course") ? { course: field("course") } : { page: field("page") }) });
   if (!parsed.success) return "/";
-  const [{ resolveSellingShop }, { publishedLock }, { changeLine }, direct, { marketPath }] = await Promise.all([
+  const [{ resolveSellingShop }, { courseLock, publishedLock }, { changeLine }, direct, { marketPath }] = await Promise.all([
     import("./shop"),
     import("./content-unlock"),
     import("./cart"),
@@ -227,22 +233,27 @@ export async function buyPass(form: FormData, origin: string): Promise<string> {
   const shop = await resolveSellingShop(parsed.data.store, parsed.data.market);
   if (!shop) return "/";
   const cart = marketPath(shop.store.slug, shop.market.slug, "/cart");
-  const lock = await publishedLock(shop.store.id, parsed.data.page);
+  const data = parsed.data;
+  const place: PaidPlace = "course" in data ? { course: data.course } : { page: data.page };
+  const lock = "course" in place ? await courseLock(shop.store.id, place.course) : await publishedLock(shop.store.id, place.page);
   const passId = lock?.gate.keys.includes("pass") ? lock.gate.pass : undefined;
   const pass = passId ? await passPriceIn(shop.store.id, passId, shop.market) : null;
   if (!pass) return cart;
   const chosen = await changeLine({ storeId: shop.store.id, market: shop.market }, pass.variantId, 1, "set");
   if (chosen.outcome !== "added") return cart;
-  // Paid, Stripe sends the reader back to the page, opened for their browser (D994).
-  return (await direct.startDirect(shop.store, shop.market, origin, direct.shownWith(form), parsed.data.page)) ?? cart;
+  // Paid, Stripe sends the reader back to the page or the course, opened for their browser (D994).
+  return (await direct.startDirect(shop.store, shop.market, origin, direct.shownWith(form), place)) ?? cart;
 }
+
+/** A page or a course an order's pass opens, for its order page: the course's words are loaded only for an order that bought one. */
+export type OrderPass = { id: string; title: string; path: string; course: boolean };
 
 /**
  * An order's passes (D981), for its order page: the variants of its pass lines (no download, so its *Downloads* leaves them out), and the pages
- * they open, for its *Read the page*: each pass's page or article as published, at its address under the order's market. A page whose lock no
- * longer sells that pass is left out.
+ * they open, for its *Read the page*: each pass's page or article as published, at its address under the order's market; and the published
+ * courses whose gate sells one (D998), for *Take the course*. A page or course whose lock no longer sells that pass is left out.
  */
-export async function orderPasses(storeId: string, orderId: string): Promise<{ variantIds: string[]; pages: { id: string; title: string; path: string }[] }> {
+export async function orderPasses(storeId: string, orderId: string): Promise<{ variantIds: string[]; pages: OrderPass[] }> {
   const lines = await typedRows(
     z.object({ variant_id: col.uuid, product_id: col.uuid }),
     sql`select distinct l.variant_id, p.id as product_id
@@ -265,10 +276,17 @@ export async function orderPasses(storeId: string, orderId: string): Promise<{ v
           )
         order by pg.published_title`,
   );
+  const courses = await typedRows(
+    z.object({ id: col.uuid, title: col.text, slug: col.text }),
+    sql`select c.id, c.title, c.slug from commerce.courses c
+        where c.store_id = ${storeId}::uuid and c.status = 'published' and c.gate ->> 'pass' = any(${passes}::text[])
+        order by c.title`,
+  );
   const blogs = rows.some((row) => row.type === "article") ? await storeBlogs(storeId) : [];
-  const pages = rows.map((row) => {
+  const pages = rows.map((row): OrderPass => {
     const blog = row.type === "article" ? blogOfArticle(blogs, { blogId: row.blog_id ?? undefined }) : null;
-    return { id: row.id, title: row.title ?? row.slug, path: row.type === "article" ? (blog ? articlePath(blog, row.slug) : `/blog/${row.slug}`) : `/${row.slug}` };
+    return { id: row.id, title: row.title ?? row.slug, path: row.type === "article" ? (blog ? articlePath(blog, row.slug) : `/blog/${row.slug}`) : `/${row.slug}`, course: false };
   });
-  return { variantIds: lines.map((line) => line.variant_id), pages };
+  const taken = courses.map((row): OrderPass => ({ id: row.id, title: row.title, path: `/courses/${row.slug}`, course: true }));
+  return { variantIds: lines.map((line) => line.variant_id), pages: [...pages, ...taken] };
 }

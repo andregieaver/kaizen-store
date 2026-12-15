@@ -12,6 +12,7 @@ export const enCourse = {
   free: "Free",
   email: "Free with email",
   members: "For members",
+  paid: "Paid",
   lessons: "Lessons",
   start: "Start the course",
   continue: "Continue",
@@ -39,9 +40,20 @@ export const enCourse = {
   openCourse: "Open the course",
   /** My account. */
   yours: "Your courses",
-  yoursCard: "The courses you have started, and where you are in each.",
+  yoursCard: "The courses you have started or bought, and where you are in each.",
   yoursNone: "You have not started a course yet.",
   seeAll: "See the courses",
+  /** A paid course (D998): its price, how long it stays theirs, the button, what pressing it agrees to, and a buyer signing in. */
+  buyLead: "The whole course, every lesson, for {price}.",
+  buyForGood: "Yours to take for good.",
+  buyDays: "Yours to take for {days} days.",
+  buy: "Buy the course, {price}",
+  buyConsent: "I agree that the course opens straight after payment, and understand that I then lose the right of withdrawal.",
+  boughtSignIn: "Already bought it? Sign in with the email you paid with.",
+  notSold: "This course is not for sale in your country.",
+  /** The order page of a course bought: its link, and the email to sign in with. */
+  orderCourse: "Take the course",
+  orderNote: "If the course asks, sign in with {email}.",
 };
 
 export type CourseMessages = typeof enCourse;

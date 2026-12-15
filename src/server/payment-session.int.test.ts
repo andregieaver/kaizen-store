@@ -210,8 +210,11 @@ describe("a session for a placed order (openPaymentSession)", () => {
   it("sends a buyer from a page's lock back through the unlock route (D994), and any other buyer to the order page", async () => {
     const order = await placed(live, [["DEMO-MUG-WHITE", 1]]);
     const page = "4f6c2a1e-9b8d-4c3a-8e7f-1a2b3c4d5e6f";
-    await openPaymentSession(shopOf(live), order, "https://shop.test", "Frakt", { ...(await connected(live)), ui: "hosted", backToPage: page });
+    await openPaymentSession(shopOf(live), order, "https://shop.test", "Frakt", { ...(await connected(live)), ui: "hosted", backTo: { page } });
     expect(lastSession().params.success_url).toBe(`https://shop.test/api/unlock?paid=${order.orderId}&page=${page}&session_id={CHECKOUT_SESSION_ID}`);
+    // A course's buyer (D998) comes back to the course the same way.
+    await openPaymentSession(shopOf(live), order, "https://shop.test", "Frakt", { ...(await connected(live)), ui: "hosted", backTo: { course: page } });
+    expect(lastSession().params.success_url).toBe(`https://shop.test/api/unlock?paid=${order.orderId}&course=${page}&session_id={CHECKOUT_SESSION_ID}`);
     const plain = await placed(live, [["DEMO-MUG-WHITE", 1]]);
     await openPaymentSession(shopOf(live), plain, "https://shop.test", "Frakt", { ...(await connected(live)), ui: "hosted" });
     expect(String(lastSession().params.success_url)).toMatch(new RegExp(`/order/${plain.orderId}\\?session_id=\\{CHECKOUT_SESSION_ID\\}$`));

@@ -37,7 +37,7 @@ export async function choosePlanAction(formData: FormData): Promise<void> {
     if (handoff && cartId) await (await import("@/server/store-apps")).markCartForApp(shop.store.id, cartId, handoff);
     const header = (await headers()).get("origin");
     const direct = await import("@/server/direct-start");
-    const to = await direct.startDirect(shop.store, shop.market, header ? new URL(header).origin : siteUrl(), direct.shownWith(formData), parsed.data.back);
+    const to = await direct.startDirect(shop.store, shop.market, header ? new URL(header).origin : siteUrl(), direct.shownWith(formData), parsed.data.back ? { page: parsed.data.back } : undefined);
     if (to) redirect(to);
   }
   redirect(marketPath(shop.store.slug, shop.market.slug, "/cart"));

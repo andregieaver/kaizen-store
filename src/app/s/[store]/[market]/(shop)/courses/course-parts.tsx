@@ -21,7 +21,8 @@ export async function courseShop(storeSlug: string, marketSlug: string) {
 /** Who may take a course, as its card and page say it: free, free with email, or for members. */
 export function accessWord(gate: RowGate | null, w: CourseMessages): string {
   if (!gate) return w.free;
-  return lockKind(gate) === "members" ? w.members : w.email;
+  const kind = lockKind(gate);
+  return kind === "members" ? w.members : kind === "pass" ? w.paid : w.email;
 }
 
 /** A course's size: its lessons and, where its lessons say, its minutes. */

@@ -17,7 +17,7 @@ export function courseText(lang: string): CourseMessages {
   return texts ? overlayMessages("ui", { course: enCourse }, texts, lang).course : enCourse;
 }
 
-/** A word with its numbers filled in (`{n}`, `{done}`, `{total}`, `{title}`). */
+/** A word with its numbers filled in (`{n}`, `{done}`, `{total}`, `{title}`, a paid course's `{price}` and `{days}`). */
 export function fill(text: string, values: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (all, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : all));
 }

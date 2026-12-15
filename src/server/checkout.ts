@@ -14,6 +14,7 @@ import { formatClock, formatRangeDates, parseRentalPeriod, rangeEndsAt } from "@
 import { formatBookingTime } from "@/lib/booking-slots";
 import { companyRequired, parseProductAudience, parseStoreAudience } from "@/lib/b2b";
 import { CHECKOUT_MINUTES, lineWithdrawal, vatIncluded } from "@/lib/checkout";
+import type { PaidPlace } from "@/lib/paid-reads";
 import { answersByField, cleanAnswers, NO_RULES, todayInZone } from "@/lib/checkout-rules";
 import { quantityProblem, ruleForKind } from "@/lib/quantity-rules";
 import { marketPath, storeOrigin } from "@/lib/paths";
@@ -1557,11 +1558,11 @@ export async function startCheckout(
     payer = null,
     onTerms = false,
     recordTerms,
-    backToPage,
+    backTo,
   }: {
     customerId?: string | null;
-    /** Bought from a page's lock (D994): Stripe sends the buyer back to that page, opened for their browser, rather than to the order page. */
-    backToPage?: string;
+    /** Bought from a page's lock (D994) or a course's (D998): Stripe sends the buyer back to it, opened for their browser, rather than to the order page. */
+    backTo?: PaidPlace;
     /**
      * Bought on the buyer's company's payment terms (D293): nothing is paid now, so no provider is needed; who pays is given as `payer`, with the billing
      * address the invoice needs.
@@ -1760,7 +1761,7 @@ export async function startCheckout(
   const { connection, stripe } = connected;
   // Taken when sent or by staff (D289): the order keeps the capture it is checked out under.
   const captureLater = (await prepareCapture(shop.storeId, order)) !== null;
-  const opened = await openPaymentSession(shop, order, origin, shippingLabel, { connection, ui, stripe, captureLater, allowedCountry: buyerCountry, backToPage });
+  const opened = await openPaymentSession(shop, order, origin, shippingLabel, { connection, ui, stripe, captureLater, allowedCountry: buyerCountry, backTo });
   if (opened.ok) return { ok: true, url: opened.url };
   // The session could not be made: nothing was paid and nothing will be, so the order waiting for it is cancelled and its stock goes back.
   await cancelUnpaidOrder(shop.storeId, order.orderId, opened.problem === "host_payments_off" ? "the host cannot take payments" : "stripe session could not be created");

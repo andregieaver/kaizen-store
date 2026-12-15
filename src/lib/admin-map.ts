@@ -689,8 +689,16 @@ const PAGES: readonly MapEntry[] = [
     extension: "courses",
     feature: "courses",
   }),
-  store("course", "/courses/[courseId]", "Course", "One course: its title and summary, its lessons in order (add, move, free preview), who may take it, and publishing it on the site.", {
-    tasks: ["Add a lesson to a course", "Publish a course", "Choose who may take a course"],
+  store("course", "/courses/[courseId]", "Course", "One course: its title and summary, its lessons in order (add, move, free preview), who may take it (anyone, an email, members or a price), and publishing it on the site.", {
+    tasks: ["Add a lesson to a course", "Publish a course", "Choose who may take a course", "Sell a course"],
+    keywords: ["paid course", "course price", "sell a course"],
+    extension: "courses",
+    feature: "courses",
+  }),
+  // A course's students (D998): who started or bought it, how far each is.
+  store("course.students", "/courses/[courseId]/students", "Students", "A course's students: everyone who started it or bought it, how many lessons each has done, their last lesson and when they bought it.", {
+    tasks: ["See a course's students", "See who bought a course"],
+    keywords: ["learners", "students", "progress", "buyers"],
     extension: "courses",
     feature: "courses",
   }),

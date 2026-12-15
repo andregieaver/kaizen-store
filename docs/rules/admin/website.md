@@ -2079,8 +2079,12 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
   extension (`courses`) and a store feature that needs nothing: shown only while both are on (`coursesOn()`). The permission area
   `courses`; every admin write goes through `courseAction()`, bound per form, never a new exported action.
 - A course is lessons in order under one lock, `courses.gate`, a `RowGate` read by `readGate()` (a row it cannot read stays shut) and opened
-  by `holdsKey()` with the store as owner: anyone, an email, or members with plans. `/api/unlock` takes `course` in place of `page`. A
-  lesson marked as a preview is read by anyone; a locked lesson is `noindex`. Published only with a lesson.
+  by `holdsKey()` with the store as owner: anyone, an email, members with plans, or its own pass (D998). `/api/unlock` takes `course` in
+  place of `page`. A lesson marked as a preview is read by anyone; a locked lesson is `noindex`. Published only with a lesson.
+- A paid course (D998) is a page's pass (D981): `sellCourse()` saves it with `savePagePass()` and sets the gate; a store's only, with the
+  shop and a country, by a member with `products:write`. Buy is `buyPass()` with `course`, back on the course after paying (`paidPath()`,
+  `paidReturn()`); the consent is the cart's (`passConsent()`); the order page and *Your courses* name a bought course.
+- *Students* (`course-students.ts`): learners and buyers (paid, not refunded), 200 shown; who they are only with `customers:read`.
 - A learner is the store's signed-in customer who may read the lesson; *Done* is a form to `/api/courses/done` (same site, a `to` path of
   one leading `/`), refused to a guest and a reader the lock keeps out. A progress row's lesson is in its course (the trigger
   `course_progress_same_course`).

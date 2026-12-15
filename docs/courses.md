@@ -9,18 +9,20 @@ one lock (the pages' lock of `docs/locked-content.md`), each learner's place kep
 - **The owner.** *Courses* in the menu: an empty page that says what a course is, a name box and *Make the course*. The course's page lists
   its lessons, an *Add lesson* box under them, and one button, *Publish*. A lesson is a title, a video link and the text, saved with *Save*.
   A new course is free to anyone and a draft; it is listed on the site once published.
-- **Lisa's depth**, one step away on the course's page: *Who may take it* (anyone, anyone who gives their email, or members with any plan
-  or the plans picked), the address, the summary and picture, each lesson's minutes and whether it is a free preview, the order (up and
-  down) and deleting.
+- **Lisa's depth**, one step away on the course's page: *Who may take it* (anyone, anyone who gives their email, members with any plan
+  or the plans picked, or *Paid*: one price, with the days and other countries' prices under *Customise the sale*), the address, the summary and picture, each lesson's minutes and whether it is a free preview, the order (up and
+  down) and deleting. *Students*, a tab beside *Lessons*, lists who started or bought the course and how far each is.
 - **The learner.** `/courses` lists the published courses with their size and who they are for. A course's page has its summary, a bar
   of their progress, *Start* (then *Continue*, then *Take it again*) and the lessons, each a link where they may read it. Behind a lock the
-  page shows the gate: the email box (a code by email, as a locked page), or the plans and a members' sign-in. A lesson has its video,
+  page shows the gate: the email box (a code by email, as a locked page), the plans and a members' sign-in, or the price and *Buy the
+  course* (straight to payment, then back on the course). A lesson has its video,
   its text, *Done, next lesson* (or *Finish the course*) and the links to the previous and next. *Your courses* on their account lists
-  each course they started, how far they are, and where they stopped.
+  each course they started or bought, how far they are, and where they stopped.
 
 ## 2. Rules
 
-- **One lock for the whole course.** `courses.gate` is a `RowGate` (D974): absent for anyone, `email`, or `members` with plans. It is read
+- **One lock for the whole course.** `courses.gate` is a `RowGate` (D974): absent for anyone, `email`, `members` with plans, or `pass`
+  with the course's own pass (D998: a product of the kind `pass`, made by `savePagePass()`; a store's only, by someone who may change products). It is read
   by `holdsKey()` with the store as the owner, so who reads a locked page reads a course with the same key. `/api/unlock` takes `course`
   (its id) in place of `page`. A lesson marked as a preview is read by anyone; a lesson behind the lock tells search engines not to index it.
 - **Progress is a signed-in customer's.** *Done* is a plain form to `/api/courses/done` (same site, a path to go back to that starts
@@ -49,7 +51,7 @@ course takes its lessons and their progress; deleting a customer takes their pro
 | Step | What | Migration |
 |---|---|---|
 | C1 | The extension (catalogue, price, trial, bundle, plans), the feature and permission area, the tables, the admin (list, course, lesson), the site (`/courses`, a course, a lesson, *Your courses*), free, email and members locks, progress, Kaizena Flow's academy (D995) | `bouncy_thanos`, `courses_extension` |
-| C2 | Paid courses: one course bought on its own (the page pass of D981, a `pass` product for the course); the course's *Students* tab (who started, how far, last seen) | the pass's course |
+| C2 | Paid courses: one course bought on its own (the page pass of D981, a `pass` product for the course); the course's *Students* tab (who started or bought, how far, last lesson) (D998) | none |
 | C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap and the site's search | none expected |
 | C3b | The AI course studio: the AI manager writes a course from a topic or a document, with narration (text to speech), slides and an optional presenter (an avatar video) from a vendor that processes in the EU. Research first: vendors, prices, EU processing, consent for a cloned voice or face, AI Act labelling (article 50) | the studio's jobs |
 | C4 | Courses on its own: a course site for an account without a store (`standalone`, not `store_only`), its sign-up and its landing page on kaizenaflow.com (`/courses`, a draft for the owner) | the catalogue row |
@@ -80,8 +82,10 @@ The server-reference manifest's entries rose from 1,630 to 1,632 for `courseActi
 `src/db/courses.test.ts` (the tables' rules: addresses, sizes, the progress's course, what goes with what; the feature and the area),
 `src/lib/courses.test.ts` (the forms, the gate and access, the video link, progress, the order) and `src/server/courses.int.test.ts` (the
 admin's writes, the site's reads, who may take a course, progress marked and taken back, the unlock with a course, the learner's export
-and a merge).
+and a merge). `src/server/course-sale.int.test.ts` (D998: the course's pass and gate, a buyer's access and a refund, *Your courses* before
+the first lesson, Buy, the cart's consent, the order page, back on the course after paying, and *Students*).
 
 ## 9. Built
 
 - **C1** (14 December 2026): see D995.
+- **C2** (14 December 2026): paid courses and *Students*, see D998. No migration: a course's pass is a product row.

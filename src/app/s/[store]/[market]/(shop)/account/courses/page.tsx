@@ -76,7 +76,7 @@ async function AccountCourses({ params }: { params: Props["params"] }) {
                 </span>
                 {!finished && course.next && (
                   <PolicyLink policy="intent" href={`${coursePath(course.slug)}/${course.next}`} className="button-primary rounded-button inline-flex min-h-11 items-center px-5">
-                    {w.continue}
+                    {course.done === 0 ? w.start : w.continue}
                   </PolicyLink>
                 )}
               </li>
