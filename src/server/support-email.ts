@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 
-import { db } from "@/db/client";
+import { db, readDb } from "@/db/client";
 import { fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, adminLangOf, type AdminLang } from "@/lib/admin-lang";
 import { STAFF_EMAILS_WORDS } from "@/lib/admin-words/staff-emails";
@@ -102,7 +102,9 @@ export async function sendSupportEmails(now: Date = new Date()): Promise<Support
 export async function sendReplyEmails(now: Date = new Date(), limit = 100): Promise<SupportEmailRun> {
   const out: SupportEmailRun = { replies: 0, waiting: 0, failed: 0 };
   const at = sql`${now.toISOString()}::timestamptz`;
-  const rows = await db().execute<Row>(sql`
+  // The three reads of what is due go through `readDb()`: a connect that timed out once (incident d07681a2) is tried again rather than
+  // skipping this minute's emails with an error. Only reads: the sends and their writes are never repeated.
+  const rows = await readDb().execute<Row>(sql`
     select c.id, c.store_id, c.locale, c.market, c.email_sent_seq, c.source, c.reply_key, coalesce(cu.email, ra.email, c.contact_email) as address
     from commerce.support_conversations c
     -- Column to column: both sides may be null (the platform's rows); no parameter to branch on.
@@ -123,7 +125,7 @@ export async function sendReplyEmails(now: Date = new Date(), limit = 100): Prom
     order by c.last_message_at limit ${limit}
   `);
   // Conversations by email (D332) and by a store's email form (D382): the AI's and people's answers, once the newest has settled.
-  const byEmail = await db().execute<Row>(sql`
+  const byEmail = await readDb().execute<Row>(sql`
     select c.id, c.store_id, c.locale, c.market, c.email_sent_seq, c.source, c.contact_email as address, c.reply_key, c.email_subject, c.email_message_id
     from commerce.support_conversations c
     -- Column to column: both sides may be null (the platform's rows); no parameter to branch on.
@@ -315,7 +317,7 @@ async function ensureReplyKey(conversationId: string, known: string | null): Pro
 export async function sendWaitingAlerts(now: Date = new Date(), limit = 100): Promise<SupportEmailRun> {
   const out: SupportEmailRun = { replies: 0, waiting: 0, failed: 0 };
   const at = sql`${now.toISOString()}::timestamptz`;
-  const rows = await db().execute<Row>(sql`
+  const rows = await readDb().execute<Row>(sql`
     select c.id, c.store_id, c.queued_at, st.slug, st.name,
       floor(extract(epoch from (${at} - c.queued_at)) / 60)::int as minutes
     from commerce.support_conversations c
