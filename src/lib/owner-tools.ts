@@ -180,6 +180,11 @@ export const publishCourseInput = z.object({
   publish: z.boolean().default(true).describe("true (the default): put it on the site; false: take it off, a draft again (its learners keep their progress)."),
 });
 export type PublishCourseInput = z.output<typeof publishCourseInput>;
+export const narrateCourseInput = z.object({
+  course: courseRef,
+  voice: z.enum(["woman", "man"]).optional().describe("A woman's or a man's voice in the store's language; left out: the voice the course was last read in, else a woman's."),
+});
+export type NarrateCourseInput = z.output<typeof narrateCourseInput>;
 
 export type GateCategory = "send" | "public" | "spend" | "domain" | "access" | "plan";
 
@@ -1667,6 +1672,11 @@ const ALL_OWNER_TOOLS = [
     "write_lesson",
     "Adds a lesson at the end of a DRAFT course, or changes one of its lessons (its name, text, minutes, video link or free preview; only what is given changes). A course on the site is not changed here, as its learners would see the change at once: the owner changes it on the lesson's page.",
     writeLessonInput,
+  ),
+  tool(
+    "narrate_course",
+    "Reads a DRAFT course's lessons aloud with an AI voice in the store's language (D1001): each lesson with text that has no reading yet, or changed since, is read in the next minutes and plays on its page, where the site says the voice is AI's. A course on the site is read aloud by the owner on its page. Within the store's monthly reading.",
+    narrateCourseInput,
   ),
   tool(
     "publish_course",

@@ -115,6 +115,26 @@ describe("the AI manager's Courses tools", () => {
     ]);
     expect(JSON.stringify(one)).not.toMatch(/@/);
   });
+
+  it("reads a draft's lessons with text aloud in a voice of the store's language, says so per lesson, and leaves a course on the site to the owner", async () => {
+    vi.stubEnv("AZURE_SPEECH_KEY", "test-key");
+    try {
+      const man = await tools.narrateCourseTool(ctx, { course: `Sourdough at home ${run}`, voice: "man" });
+      // Only the first lesson has text; the store's language (Norwegian) is read by its man's voice.
+      expect(man.done).toBe(`1 lesson of "Sourdough at home ${run}" will be read aloud by Finn in the next minutes; each plays on its page, said to be an AI voice.`);
+      const one = await tools.coursesOverviewTool(ctx, { course: `Sourdough at home ${run}` });
+      expect("lessons" in one && one.lessons.map((l) => l.read_aloud)).toEqual(["being read", "no", "no"]);
+      const [row] = await db().execute<{ voice: string }>(sql`select n.voice from commerce.course_narrations n where n.store_id = ${store.storeId}::uuid`);
+      expect(row.voice).toBe("nb-NO-FinnNeural");
+      const knife = await write({ title: `Published voice ${run}`, lessons: [{ title: "One", text: "Words." }] });
+      await tools.publishCourseTool(ctx, { course: knife.id, publish: true });
+      await expect(tools.narrateCourseTool(ctx, { course: knife.id })).rejects.toThrow(/is on the site/);
+      vi.stubEnv("AZURE_SPEECH_KEY", "");
+      await expect(tools.narrateCourseTool(ctx, { course: `Sourdough at home ${run}` })).rejects.toThrow(/not switched on yet/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("where a published course is found", () => {

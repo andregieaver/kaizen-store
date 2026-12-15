@@ -32,3 +32,19 @@ export function adminAuth(): AdminClient {
   const client = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
   return { ok: true, admin: client.auth.admin };
 }
+
+/**
+ * A private Storage bucket through the secret key (the server's alone; no policy lets a browser in), or null when this server has none. The
+ * same client the older buckets each make for themselves (`form-files.ts`, `map-shots.ts`): a new private bucket uses this one.
+ */
+export function secretBucket(name: string): ReturnType<SupabaseClient["storage"]["from"]> | null {
+  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  if (!key || supabaseKeyKind(key) === "publishable") return null;
+  let url: string;
+  try {
+    url = publicEnv().NEXT_PUBLIC_SUPABASE_URL;
+  } catch {
+    return null;
+  }
+  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } }).storage.from(name);
+}

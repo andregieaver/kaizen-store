@@ -280,6 +280,7 @@ erasure that refuses personal fields in files (`removePersonalExports()`, `src/s
 | `MOLLIE_CLIENT_SECRET`, `SLACK_CLIENT_SECRET`, `KAIZEN_LIFE_OAUTH_CLIENT_SECRET` | Vercel | the OAuth apps | the tokens they got are in the database, encrypted |
 | `VERCEL_API_TOKEN`, `VERCEL_DEPLOY_HOOK_URL` | Vercel | domains and deploys of the project (`src/server/vercel.ts`) | |
 | `DOMAIN_CONNECT_PRIVATE_KEY`, `VAPID_PRIVATE_KEY`, `USAGE_DRAIN_SECRET` | Vercel | Domain Connect signatures, push, the drain | |
+| `AZURE_SPEECH_KEY` (D1001) | Vercel | reading text aloud on the platform's Azure Speech resource, at its cost | only lessons' words are sent with it |
 
 No secret is in the repository (PSI SEC-06: HEAD and history scanned; `.env*` ignored except `.env.example`, which holds only public
 values). `sendEmail()` keeps codes out of the log (`secrets`, `src/server/email.ts`). Tokens handed out are kept as hashes only and

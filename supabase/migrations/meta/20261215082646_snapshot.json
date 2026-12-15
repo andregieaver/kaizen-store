@@ -1,6 +1,6 @@
 {
-  "id": "bd2bdd29-1e82-4928-a8c2-36e9ed744168",
-  "prevId": "2f92c562-0d0d-465e-88f9-40202b5536df",
+  "id": "aa41f7d2-2176-47bc-a574-732903f7799a",
+  "prevId": "74e4c432-3e02-4dd3-bab8-4131f1167ce6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -24116,6 +24116,240 @@
         "course_lessons_minutes": {
           "name": "course_lessons_minutes",
           "value": "\"commerce\".\"course_lessons\".\"minutes\" is null or \"commerce\".\"course_lessons\".\"minutes\" between 1 and 600"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "commerce.course_narrations": {
+      "name": "course_narrations",
+      "schema": "commerce",
+      "columns": {
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lesson_id": {
+          "name": "lesson_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voice": {
+          "name": "voice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate": {
+          "name": "rate",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'waiting'"
+        },
+        "problem": {
+          "name": "problem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tries": {
+          "name": "tries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "made_voice": {
+          "name": "made_voice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seconds": {
+          "name": "seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "characters": {
+          "name": "characters",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "made_at": {
+          "name": "made_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asked_by": {
+          "name": "asked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asked_at": {
+          "name": "asked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "course_narrations_work_idx": {
+          "name": "course_narrations_work_idx",
+          "columns": [
+            {
+              "expression": "asked_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"course_narrations\".\"state\" in ('waiting', 'making')",
+          "concurrently": false
+        },
+        "course_narrations_asked_by_idx": {
+          "name": "course_narrations_asked_by_idx",
+          "columns": [
+            {
+              "expression": "asked_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "course_narrations_store_id_stores_id_fk": {
+          "name": "course_narrations_store_id_stores_id_fk",
+          "tableFrom": "course_narrations",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "course_narrations_asked_by_accounts_id_fk": {
+          "name": "course_narrations_asked_by_accounts_id_fk",
+          "tableFrom": "course_narrations",
+          "columnsFrom": [
+            "asked_by"
+          ],
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "course_narrations_lesson_fk": {
+          "name": "course_narrations_lesson_fk",
+          "tableFrom": "course_narrations",
+          "columnsFrom": [
+            "store_id",
+            "lesson_id"
+          ],
+          "tableTo": "course_lessons",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "course_narrations_store_id_lesson_id_pk": {
+          "name": "course_narrations_store_id_lesson_id_pk",
+          "columns": [
+            "store_id",
+            "lesson_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "course_narrations_state": {
+          "name": "course_narrations_state",
+          "value": "\"commerce\".\"course_narrations\".\"state\" in ('waiting', 'making', 'made', 'failed')"
+        },
+        "course_narrations_problem": {
+          "name": "course_narrations_problem",
+          "value": "\"commerce\".\"course_narrations\".\"problem\" is null or \"commerce\".\"course_narrations\".\"problem\" in ('no_text', 'too_long', 'ceiling', 'speech', 'storage')"
+        },
+        "course_narrations_failed": {
+          "name": "course_narrations_failed",
+          "value": "(\"commerce\".\"course_narrations\".\"state\" = 'failed') = (\"commerce\".\"course_narrations\".\"problem\" is not null)"
+        },
+        "course_narrations_voice": {
+          "name": "course_narrations_voice",
+          "value": "\"commerce\".\"course_narrations\".\"voice\" ~ '^[a-z]{2}-[A-Z]{2}-[A-Za-z]{2,40}Neural$' and (\"commerce\".\"course_narrations\".\"made_voice\" is null or \"commerce\".\"course_narrations\".\"made_voice\" ~ '^[a-z]{2}-[A-Z]{2}-[A-Za-z]{2,40}Neural$')"
+        },
+        "course_narrations_rate": {
+          "name": "course_narrations_rate",
+          "value": "\"commerce\".\"course_narrations\".\"rate\" between -50 and 50"
+        },
+        "course_narrations_file": {
+          "name": "course_narrations_file",
+          "value": "(\"commerce\".\"course_narrations\".\"path\" is null) = (\"commerce\".\"course_narrations\".\"made_at\" is null) and coalesce(char_length(\"commerce\".\"course_narrations\".\"path\"), 0) <= 300 and coalesce(char_length(\"commerce\".\"course_narrations\".\"hash\"), 0) <= 64"
+        },
+        "course_narrations_amounts": {
+          "name": "course_narrations_amounts",
+          "value": "\"commerce\".\"course_narrations\".\"tries\" >= 0 and coalesce(\"commerce\".\"course_narrations\".\"seconds\", 0) >= 0 and coalesce(\"commerce\".\"course_narrations\".\"characters\", 0) >= 0"
         }
       },
       "isRLSEnabled": true

@@ -181,6 +181,8 @@ export const DISPATCHER_JOBS = {
   // Interface text added since (D436): once a night from 02:00 Oslo time, the texts the translated languages lack, by the platform's AI,
   // at most 300 a language; the day is claimed and the run kept as `daily.ui-translations`.
   uiTranslations: async () => (await import("@/server/ui-nightly")).runNightlyUiTranslations(),
+  // Course lessons asked to be read aloud (D1001): read by Azure AI Speech in the EU and kept, one by one, taking none after two minutes.
+  courseNarrations: async () => (await import("@/server/course-narration")).makeNarrations({ deadline: Date.now() + 150_000 }),
   // Merges a finished recording's segments into one file: each Storage object is a Postgres row (D656).
   sealRecordings: async () => (await import("@/server/recordings")).sealRecordings({ deadline: Date.now() + 60_000 }),
 } satisfies Record<string, () => Promise<unknown>>;

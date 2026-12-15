@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { LessonInput } from "@/lib/courses";
-import type { CoursesOverviewInput, PublishCourseInput, WriteCourseInput, WriteLessonInput } from "@/lib/owner-tools";
+import type { CoursesOverviewInput, NarrateCourseInput, PublishCourseInput, WriteCourseInput, WriteLessonInput } from "@/lib/owner-tools";
 import { EMPTY_DOC } from "@/lib/rich-text-doc";
 
 import type { Account } from "./auth";
@@ -14,7 +14,8 @@ import { col, typedRows } from "./typed-rows";
 
 /**
  * The AI manager's Courses tools (D1000, `docs/courses.md` C3): the courses and how far their learners got, a new draft course written from
- * what the owner asks for, a draft's lesson added or changed, and a course put on the site or taken off (the owner's yes first). They write
+ * what the owner asks for, a draft's lesson added or changed, a draft read aloud by an AI voice (D1001), and a course put on the site or
+ * taken off (the owner's yes first). They write
  * through the Courses screens' own writers, so a course the manager makes is one the owner opens and changes as any other. No learner's name
  * or email reaches the model: only counts. Courses' modules are loaded where a tool runs (`import()`), as Projects' are, so the many routes
  * that reach the tool list do not carry them.
@@ -102,6 +103,8 @@ export async function coursesOverviewTool(ctx: Ctx, input: CoursesOverviewInput)
   ]);
   const done = new Map(doneByLesson.map((r) => [r.lesson_id, r.done]));
   const summary = courses.find((c) => c.id === course.id);
+  const read = (await (await import("./course-narration")).courseNarration(store.id, course.id, store.localization.locales[0] ?? null)).marks;
+  const READ: Record<string, string> = { made: "yes", waiting: "being read", stale: "read before the lesson changed", failed: "could not be read" };
   return {
     id: course.id,
     title: course.title,
@@ -122,6 +125,7 @@ export async function coursesOverviewTool(ctx: Ctx, input: CoursesOverviewInput)
       preview: l.preview,
       video: l.video,
       text: l.text,
+      read_aloud: READ[read[l.id] ?? ""] ?? "no",
       learners_done: done.get(l.id) ?? 0,
     })),
     page: adminPage(store, course.id),
@@ -215,5 +219,43 @@ export async function publishCourseTool(ctx: Ctx, input: PublishCourseInput) {
   return {
     done: input.publish ? `"${course.title}" is on the site at /courses/${course.slug}.` : `"${course.title}" is off the site, a draft again; its learners keep their progress.`,
     page: adminPage(store, course.id),
+  };
+}
+
+/**
+ * A draft course's lessons read aloud (D1001): those with text that have no reading yet or changed since, in a woman's or a man's voice of
+ * the store's language, else the voice the course was last read in. A course on the site is the owner's to read aloud on its page, where
+ * they hear it first; the reading itself runs after the answer and on the dispatcher.
+ */
+export async function narrateCourseTool(ctx: Ctx, input: NarrateCourseInput) {
+  const { store, account } = ctx;
+  const { listCourses } = await coursesModules();
+  const course = pick(await listCourses(store.id), input.course, "course", "courses_overview");
+  if (course.status === "published") {
+    return fail(`"${course.title}" is on the site, and its learners would hear the reading at once: the owner reads it aloud on the course's page (${adminPage(store, course.id)}).`);
+  }
+  const [narration, { NARRATION_VOICES, defaultNarrationVoice, narrationVoice }] = await Promise.all([import("./course-narration"), import("@/lib/narration")]);
+  const locale = store.localization.locales[0] ?? null;
+  const own = defaultNarrationVoice(locale);
+  const gender = input.voice === "man" ? "male" : "female";
+  const voice = input.voice ? (NARRATION_VOICES.find((v) => v.lang === own.lang && v.gender === gender) ?? own).id : null;
+  const asked = await narration.askCourseNarration(store.id, course.id, { voice, locale, accountId: account.id });
+  if (!asked.ok) {
+    return fail(
+      asked.problem === "off"
+        ? "Reading aloud is not switched on yet: tell the owner it comes once the platform has its voice service."
+        : asked.problem === "ceiling"
+          ? "This month's reading aloud is used up; it opens again on the 1st."
+          : "The course has no lesson with text to read: write the lessons' text first.",
+    );
+  }
+  const page = adminPage(store, course.id);
+  if (asked.asked === 0) return { done: `Every lesson of "${course.title}" with text is read aloud already.`, page };
+  await narration.makeNarrationsSoon();
+  const name = narrationVoice(asked.voice ?? "")?.name ?? "the voice";
+  return {
+    done: `${asked.asked} ${asked.asked === 1 ? "lesson" : "lessons"} of "${course.title}" will be read aloud by ${name} in the next minutes; each plays on its page, said to be an AI voice.`,
+    characters_left_this_month: asked.left,
+    page,
   };
 }

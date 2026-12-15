@@ -31,6 +31,17 @@ export const COURSE_TOOL_LESSONS_MAX = 30;
 /** The longest a bought course stays open (D998): ten years, as a page's pass (`PASS_DAYS_MAX`). */
 export const COURSE_DAYS_MAX = 3650;
 
+/**
+ * A lesson read aloud (D1001): waiting for a run, being made, made (its file kept), or failed with one of `NARRATION_PROBLEMS`. A made
+ * file stays on the site while a new one is made.
+ */
+export const NARRATION_STATES = ["waiting", "making", "made", "failed"] as const;
+export type NarrationState = (typeof NARRATION_STATES)[number];
+export const NARRATION_PROBLEMS = ["no_text", "too_long", "ceiling", "speech", "storage"] as const;
+export type NarrationProblem = (typeof NARRATION_PROBLEMS)[number];
+/** Tries a lesson gets when Azure is busy or down, before it is failed. */
+export const NARRATION_TRIES = 3;
+
 /** A course's and a lesson's address on the site: small letters, digits and dashes, starting with a letter or digit. */
 export const COURSE_SLUG = "^[a-z0-9][a-z0-9-]{0,79}$";
 export const COURSE_SLUG_RE = new RegExp(COURSE_SLUG);

@@ -47,7 +47,7 @@ import { CHANNEL_KEYS } from "../lib/analytics-channels";
 import { CHECKLIST_STATES, LABEL_KINDS, PRIORITIES, PROJECT_COLOURS, PROJECT_HEALTHS, PROJECT_LIMITS, PROJECT_STATUSES, REMINDER_CHANNELS, STATUS_BUCKETS } from "../lib/projects-model";
 import { LIMIT_KEYS } from "../lib/limits";
 import { EXTENSION_IDS, EXTENSION_SOURCES } from "../lib/extensions";
-import { COURSE_LIMITS, COURSE_SLUG, COURSE_STATUSES } from "../lib/courses-model";
+import { COURSE_LIMITS, COURSE_SLUG, COURSE_STATUSES, NARRATION_PROBLEMS, NARRATION_STATES } from "../lib/courses-model";
 import { USAGE_METRIC_IDS } from "../lib/usage-metrics";
 import { AUDIT_AREA_KEYS } from "../lib/audit";
 import { MOVEMENT_REASONS, MOVEMENT_SOURCES } from "../lib/inventory";
@@ -24778,6 +24778,57 @@ export const courseLessons = commerce
       check("course_lessons_video", shortText(t.videoUrl, COURSE_LIMITS.url)),
       check("course_lessons_body", sql`${t.body} is null or (jsonb_typeof(${t.body}) = 'object' and octet_length(${t.body}::text) <= ${checkNumber(COURSE_LIMITS.lessonBody)})`),
       check("course_lessons_minutes", sql`${t.minutes} is null or ${t.minutes} between 1 and ${checkNumber(COURSE_LIMITS.minutes)}`),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A lesson read aloud by an AI voice (D1001, `docs/courses.md` C3b.1): the voice and pace asked for, where the work stands, and the file
+ * made (in the private bucket `course-audio`, served by a signed address to a reader the lesson lets in). `hash` is of the words, voice and
+ * pace the file was read from, so a lesson changed since shows as out of date. Deleting the lesson deletes it (its file by the writer).
+ */
+export const courseNarrations = commerce
+  .table(
+    "course_narrations",
+    {
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      lessonId: uuid("lesson_id").notNull(),
+      /** The voice asked for (`NARRATION_VOICES`, Azure's name). */
+      voice: text("voice").notNull(),
+      /** The pace asked for, in percent slower or faster (`NARRATION_RATES`). */
+      rate: integer("rate").notNull().default(0),
+      /** `NARRATION_STATES`. */
+      state: text("state").notNull().default("waiting"),
+      /** Why it failed (`NARRATION_PROBLEMS`); null otherwise. */
+      problem: text("problem"),
+      /** Runs that found Azure busy or down; failed at `NARRATION_TRIES`. */
+      tries: integer("tries").notNull().default(0),
+      /** The file on the site: its path in `course-audio`; null until one is made. */
+      path: text("path"),
+      /** Of the file: the voice it was read in, what it was read from, how long it plays and how many characters were read. */
+      madeVoice: text("made_voice"),
+      hash: text("hash"),
+      seconds: integer("seconds"),
+      characters: integer("characters"),
+      madeAt: timestamp("made_at", { withTimezone: true }),
+      askedBy: uuid("asked_by").references(() => accounts.id, { onDelete: "set null" }),
+      askedAt: timestamp("asked_at", { withTimezone: true }).notNull().defaultNow(),
+      /** When a run took it: a run that stopped midway leaves it to be taken again after ten minutes. */
+      claimedAt: timestamp("claimed_at", { withTimezone: true }),
+      updatedAt: updatedAt(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.storeId, t.lessonId] }),
+      foreignKey({ name: "course_narrations_lesson_fk", columns: [t.storeId, t.lessonId], foreignColumns: [courseLessons.storeId, courseLessons.id] }).onDelete("cascade"),
+      index("course_narrations_work_idx").on(t.askedAt).where(sql`${t.state} in ('waiting', 'making')`),
+      index("course_narrations_asked_by_idx").on(t.askedBy),
+      check("course_narrations_state", sql`${t.state} in (${wordList(NARRATION_STATES)})`),
+      check("course_narrations_problem", sql`${t.problem} is null or ${t.problem} in (${wordList(NARRATION_PROBLEMS)})`),
+      check("course_narrations_failed", sql`(${t.state} = 'failed') = (${t.problem} is not null)`),
+      check("course_narrations_voice", sql`${t.voice} ~ '^[a-z]{2}-[A-Z]{2}-[A-Za-z]{2,40}Neural$' and (${t.madeVoice} is null or ${t.madeVoice} ~ '^[a-z]{2}-[A-Z]{2}-[A-Za-z]{2,40}Neural$')`),
+      check("course_narrations_rate", sql`${t.rate} between -50 and 50`),
+      check("course_narrations_file", sql`(${t.path} is null) = (${t.madeAt} is null) and coalesce(char_length(${t.path}), 0) <= 300 and coalesce(char_length(${t.hash}), 0) <= 64`),
+      check("course_narrations_amounts", sql`${t.tries} >= 0 and coalesce(${t.seconds}, 0) >= 0 and coalesce(${t.characters}, 0) >= 0`),
     ],
   )
   .enableRLS();

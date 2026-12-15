@@ -28,7 +28,8 @@ export type MadePicture = { url: string; thumbnailUrl: string; width: number; he
  * file's XMP so any reader can tell (AI Act Art. 50(2), `docs/ai-act.md`); a picture from elsewhere (a copied website's) gets none.
  */
 export type AiSource = "made" | "edited";
-const SOURCE_TYPE: Record<AiSource, string> = {
+/** The same words mark the narrations' ID3 tag (`src/lib/mp3-id3.ts`, D1001). */
+export const AI_SOURCE_TYPE: Record<AiSource, string> = {
   made: "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
   edited: "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia",
 };
@@ -38,7 +39,7 @@ export function aiSourceXmp(source: AiSource): string {
   return (
     '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
     '<rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/">' +
-    `<Iptc4xmpExt:DigitalSourceType>${SOURCE_TYPE[source]}</Iptc4xmpExt:DigitalSourceType>` +
+    `<Iptc4xmpExt:DigitalSourceType>${AI_SOURCE_TYPE[source]}</Iptc4xmpExt:DigitalSourceType>` +
     "</rdf:Description></rdf:RDF></x:xmpmeta>"
   );
 }
