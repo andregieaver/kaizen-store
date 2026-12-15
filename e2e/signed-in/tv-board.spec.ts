@@ -44,7 +44,7 @@ test("a TV shows a code, the owner connects it in a look, and the TV shows the s
   const stage = tv.screen.locator("[data-tv-stage]");
   await expect(stage).toHaveClass(/tv-stadium/, { timeout: 20_000 });
   await expect(tv.screen.locator(".tv-name")).not.toBeEmpty();
-  await expect(tv.screen.getByText("Campaigns today")).toBeVisible();
+  await expect(tv.screen.locator(".tv-title").filter({ hasText: "Campaigns today" })).toBeVisible();
   await expect(tv.screen.locator(".tv-code")).toHaveCount(0);
 
   // Lisa changes the look; the TV follows at its next reading.
@@ -81,6 +81,6 @@ test.describe("a Read-only member", () => {
     await expect(page.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
     const [board] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Open the board here" }).click()]);
     await expect(board.locator("[data-tv-stage]")).toHaveClass(/tv-ink/, { timeout: 20_000 });
-    await expect(board.getByText("Campaigns today")).toBeVisible();
+    await expect(board.locator(".tv-title").filter({ hasText: "Campaigns today" })).toBeVisible();
   });
 });
