@@ -153,7 +153,7 @@ import { draftContractTool, listContractsTool, preflightRemindSigner, remindCont
 import { changeFormTool, formResponsesTool, listFormsTool, makeFormTool, placeFormTool } from "./form-tools";
 import { crmTodayTool, customerTimelineTool, getDealTool, listDealsTool, listLeadsTool, logActivityTool, makeDealFromLeadTool, moveDealTool } from "./crm-tools";
 import { addTaskTool, projectsOverviewTool, tickTaskTool } from "./projects-tools";
-import { coursesOverviewTool, publishCourseTool, writeCourseTool, writeLessonTool } from "./course-tools";
+import { courseSlidesTool, coursesOverviewTool, narrateCourseTool, publishCourseTool, writeCourseTool, writeLessonTool } from "./course-tools";
 import { blogCommentsTool, listBlogsTool, moderateBlogCommentTool, preflightModerateTool, preflightScheduleTool, scheduleArticleTool } from "./blog-tools";
 import { listScheduledChangesTool, preflightSiteScheduleTool, scheduleSiteChangeTool } from "./schedule-tools";
 import { checkoutQuestionsTool, preflightCheckoutQuestion, saveCheckoutQuestionTool } from "./checkout-question-tools";
@@ -2485,6 +2485,8 @@ const handlersOf = (): Record<OwnerToolName, Handler> => (handlers ??= {
   courses_overview: coursesOverviewTool,
   write_course: writeCourseTool,
   write_lesson: writeLessonTool,
+  narrate_course: narrateCourseTool,
+  course_slides: courseSlidesTool,
   publish_course: publishCourseTool,
   customer_timeline: customerTimelineTool,
   draft_contract: draftContractTool,

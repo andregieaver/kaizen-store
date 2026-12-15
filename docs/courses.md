@@ -53,7 +53,7 @@ course takes its lessons and their progress; deleting a customer takes their pro
 | C1 | The extension (catalogue, price, trial, bundle, plans), the feature and permission area, the tables, the admin (list, course, lesson), the site (`/courses`, a course, a lesson, *Your courses*), free, email and members locks, progress, Kaizena Flow's academy (D995) | `bouncy_thanos`, `courses_extension` |
 | C2 | Paid courses: one course bought on its own (the page pass of D981, a `pass` product for the course); the course's *Students* tab (who started or bought, how far, last lesson) (D998) | none |
 | C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap, llms.txt and the site's search (D1000) | none |
-| C3b | The AI course studio: the AI manager writes a course from a topic or a document, with narration (text to speech), slides and an optional presenter (an avatar video) from a vendor that processes in the EU. Research first: vendors, prices, EU processing, consent for a cloned voice or face, AI Act labelling (article 50): done, section 10 | the studio's jobs |
+| C3b | The AI course studio: the AI manager writes a course from a topic or a document, with narration (text to speech), slides and an optional presenter (an avatar video) from a vendor that processes in the EU. Research first: vendors, prices, EU processing, consent for a cloned voice or face, AI Act labelling (article 50): section 10. C3b.1: lessons read aloud (D1001); C3b.2 slides (D1002); C3b.3 a presenter | `course_narrations`, `course_audio_bucket` |
 | C4 | Courses on its own: a course site for an account without a store (`standalone`, not `store_only`), its sign-up and its landing page on kaizenaflow.com (`/courses`, a draft for the owner) | the catalogue row |
 | Later | Sections, lessons released over time (drip), quizzes, certificates | |
 
@@ -77,7 +77,9 @@ words for *Courses* and *Projects* moved into their own areas. The surface budge
 feature and the three tables (D995's idle cost). The AI manager's rounds grew by the extension's and the feature's name in its enums.
 The server-reference manifest's entries rose from 1,630 to 1,632 for `courseAction()`: main stood at the 4 % room's edge (1,696). C3
 (D1000): the store tools' surface rose from 311 to 315; every round's `load_tools` grew by 28 characters, and the four tools' 5,273 are
-sent only in a round that loads them.
+sent only in a round that loads them. C3b.1 (D1001): the store tools' surface rose by `narrate_course`, the dispatcher's by its
+`courseNarrations` job (an idle run is one statement), and the tables by `course_narrations`. C3b.2 (D1002): the store tools' surface
+rose by `course_slides`; no table, job or bucket.
 
 ## 8. Tests
 
@@ -89,6 +91,12 @@ the first lesson, Buy, the cart's consent, the order page, back on the course af
 `src/server/course-tools.int.test.ts` (D1000: a draft written with its lessons, text and gate; a bad video link refused before anything
 is written; a draft's lessons added and changed, a published course's refused; publishing only with a lesson; the overview's counts, no
 learner named; the sitemap's open lessons only, llms.txt and the search). `src/lib/simple-rich-text.test.ts` (a lesson's headings).
+C3b.1 (D1001): `src/lib/narration.test.ts` (the words read, the pieces, the SSML, the voices), `src/lib/mp3-id3.test.ts` (the AI mark in
+the file's tag, the audio untouched), `src/server/course-narration.int.test.ts` (read, kept, marked and counted; not read twice; out of
+date and read again; Azure busy and refusing; the month's characters; no key; files removed with the lesson and course) and
+`narrate_course` in `course-tools.int.test.ts`. C3b.2 (D1002): `src/lib/slides.test.ts` (the parts and the reading's lines alike, the
+points, the outline both ways and its limits, what is read back, when the slides turn with the reading), the columns' checks in
+`src/db/courses.test.ts`, the part marks in `course-narration.int.test.ts` and `course_slides` in `course-tools.int.test.ts`.
 
 ## 9. Built
 
@@ -96,6 +104,10 @@ learner named; the sitemap's open lessons only, llms.txt and the search). `src/l
 - **C2** (14 December 2026): paid courses and *Students*, see D998. No migration: a course's pass is a product row.
 - **C3** (15 December 2026): the AI manager's `courses_overview`, `write_course`, `write_lesson` and `publish_course`; courses in the
   sitemap, llms.txt and the site's search, see D1000. No migration.
+- **C3b.1** (15 December 2026): lessons read aloud by an AI voice, on the lesson's and the course's admin pages, the site's lesson page and
+  the AI manager's `narrate_course`, see D1001. It works once the owner's Azure Speech key is in production's settings.
+- **C3b.2** (15 December 2026): lessons as slides in the store's theme, turning with the reading aloud, switched on per course, the
+  owner's own outline under Customise and the AI manager's `course_slides`, see D1002.
 
 ## 10. The studio (C3b): what the research found
 

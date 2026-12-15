@@ -99,3 +99,50 @@ describe("courses (D995)", () => {
     await db.query("insert into commerce.store_roles (store_id, name, permissions) values ($1, 'Teacher', array['courses:read', 'courses:write'])", [shop]);
   });
 });
+
+describe("lessons read aloud (D1001)", () => {
+  const ask = "insert into commerce.course_narrations (store_id, lesson_id, voice) values ($1, $2, $3)";
+  it("keeps one narration a lesson, in the lesson's store, with a stock neural voice, a sane pace and a problem only when it failed", async () => {
+    const c = await course(shop, "spoken");
+    const l = await lesson(shop, c, "first");
+    await rejects(ask, [other, l, "nb-NO-PernilleNeural"], /course_narrations_lesson_fk/);
+    await rejects(ask, [shop, l, "Pernille"], /course_narrations_voice/);
+    await rejects(ask, [shop, l, "nb-NO-Pernille Neural"], /course_narrations_voice/);
+    await rejects("insert into commerce.course_narrations (store_id, lesson_id, voice, rate) values ($1, $2, 'nb-NO-FinnNeural', 60)", [shop, l], /course_narrations_rate/);
+    await rejects("insert into commerce.course_narrations (store_id, lesson_id, voice, state) values ($1, $2, 'nb-NO-FinnNeural', 'failed')", [shop, l], /course_narrations_failed/);
+    await rejects("insert into commerce.course_narrations (store_id, lesson_id, voice, problem) values ($1, $2, 'nb-NO-FinnNeural', 'speech')", [shop, l], /course_narrations_failed/);
+    await rejects("insert into commerce.course_narrations (store_id, lesson_id, voice, state, problem) values ($1, $2, 'nb-NO-FinnNeural', 'failed', 'busy')", [shop, l], /course_narrations_problem/);
+    await rejects("insert into commerce.course_narrations (store_id, lesson_id, voice, path) values ($1, $2, 'nb-NO-FinnNeural', 'a.mp3')", [shop, l], /course_narrations_file/);
+    await db.query(ask, [shop, l, "nb-NO-PernilleNeural"]);
+    await rejects(ask, [shop, l, "nb-NO-FinnNeural"], /course_narrations_store_id_lesson_id_pk/);
+    const row = await one<{ state: string; rate: number; tries: number }>("select state, rate, tries from commerce.course_narrations where lesson_id = $1", [l]);
+    expect(row).toEqual({ state: "waiting", rate: 0, tries: 0 });
+  });
+
+  it("goes with its lesson and with its course", async () => {
+    const c = await course(shop, "gone");
+    const [a, b] = [await lesson(shop, c, "a"), await lesson(shop, c, "b", 1)];
+    for (const l of [a, b]) await db.query(ask, [shop, l, "en-GB-SoniaNeural"]);
+    await db.query("delete from commerce.course_lessons where id = $1", [a]);
+    expect((await one<{ n: number }>("select count(*)::int as n from commerce.course_narrations where lesson_id = any($1)", [[a, b]])).n).toBe(1);
+    await db.query("delete from commerce.courses where id = $1", [c]);
+    expect((await one<{ n: number }>("select count(*)::int as n from commerce.course_narrations where lesson_id = $1", [b])).n).toBe(0);
+  });
+});
+
+describe("lessons as slides (D1002)", () => {
+  it("keeps the course's switch off until the owner turns it on, a lesson's own slides as a bounded list and the narration's part marks as a short list", async () => {
+    const c = await course(shop, "slides");
+    expect((await one<{ slides: boolean }>("select slides from commerce.courses where id = $1", [c])).slides).toBe(false);
+    const l = await lesson(shop, c, "first");
+    const set = "update commerce.course_lessons set slides = $2::jsonb where id = $1";
+    await rejects(set, [l, JSON.stringify({ title: "One" })], /course_lessons_slides/);
+    await rejects(set, [l, JSON.stringify([{ title: "x".repeat(61_000), points: [] }])], /course_lessons_slides/);
+    await db.query(set, [l, JSON.stringify([{ title: "One", points: ["A"] }])]);
+    await db.query(set, [l, null]);
+    const mark = "insert into commerce.course_narrations (store_id, lesson_id, voice, marks) values ($1, $2, 'nb-NO-FinnNeural', $3::jsonb)";
+    await rejects(mark, [shop, l, JSON.stringify({ 0: 0 })], /course_narrations_marks/);
+    await rejects(mark, [shop, l, JSON.stringify(Array.from({ length: 101 }, (_, i) => i))], /course_narrations_marks/);
+    await db.query(mark, [shop, l, JSON.stringify([0, 1.5, 3.25])]);
+  });
+});

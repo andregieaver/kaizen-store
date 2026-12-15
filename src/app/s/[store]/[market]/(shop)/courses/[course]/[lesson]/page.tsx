@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { RichText } from "@/components/rich-text";
+import { SlideDeck } from "@/components/slide-deck";
 import { EmbeddedVideo, UploadedVideo } from "@/components/video-view";
 import { fill } from "@/lib/course-text";
 import { lessonAfter, lessonBefore, lessonVideo } from "@/lib/courses";
+import { slidesFromText, slideTimes } from "@/lib/slides";
 import { marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
 import { embedUrl } from "@/lib/video-embed";
@@ -34,7 +36,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * A lesson of a course (D995, `docs/courses.md`): its video above its text, for a reader who may take the course (or anyone, a free
- * preview). A signed-in learner's one button marks it done and goes on to the next lesson (`/api/courses/done`, a plain form); everyone has
+ * preview), and the lesson read aloud by an AI voice where the owner made one (D1001), said as AI's under the player (AI Act Art. 50); where the
+ * course shows slides (D1002), the lesson's slides above its video with the player under them, turning with the voice. A signed-in learner's one button marks it done and goes on to the next lesson (`/api/courses/done`, a plain form); everyone has
  * the lesson before and after. A reader who may not take the course yet is sent to the course, where its gate is.
  */
 export default async function LessonPage({ params }: Props) {
@@ -70,12 +73,19 @@ async function Lesson({ params }: Pick<Props, "params">) {
       </div>
     );
   }
-  const [body, { learner, done }] = await Promise.all([siteLessonBody(store.id, course.id, lesson.id), learnerProgress(store.id, course)]);
+  const [body, { learner, done }, narration] = await Promise.all([
+    siteLessonBody(store.id, course.id, lesson.id),
+    learnerProgress(store.id, course),
+    import("@/server/course-narration").then((m) => m.siteNarration(store.id, lesson.id)),
+  ]);
   if (!body) notFound();
   const video = lessonVideo(body.videoUrl);
   const before = lessonBefore(course.lessonList, lesson.id);
   const after = lessonAfter(course.lessonList, lesson.id);
   const finished = done.has(lesson.id);
+  // The lesson's slides where the course shows them (D1002): its own, else made from its headings and lists; turning with the reading where
+  // the reading's parts are as many.
+  const slides = course.slides ? (body.slides ?? slidesFromText(lesson.title, body.body)) : null;
   // Where Done leads: the next lesson, or the course after the last (where the learner sees it finished).
   const onward = after ? lessonPath(after.slug) : coursePath;
   return (
@@ -87,6 +97,20 @@ async function Lesson({ params }: Pick<Props, "params">) {
         <p className="text-sm text-muted">{fill(w.lessonOf, { n: index + 1, total: course.lessonList.length })}</p>
         <h1 className="text-3xl font-heading tracking-tight">{lesson.title}</h1>
       </div>
+      {slides && (
+        <SlideDeck
+          slides={slides}
+          times={slideTimes(slides, narration?.marks ?? null)}
+          audio={narration?.url ?? null}
+          words={{ slides: w.slides, previous: w.previousSlide, next: w.nextSlide, slideOf: w.slideOf, listen: w.listen, aiVoice: w.aiVoice }}
+        />
+      )}
+      {!slides && narration && (
+        <figure className="flex flex-col gap-1" data-narration>
+          <audio controls preload="none" src={narration.url} className="w-full" aria-label={w.listen} />
+          <figcaption className="text-sm text-muted">{w.aiVoice}</figcaption>
+        </figure>
+      )}
       {video && (
         <div className="aspect-video w-full">
           {video.kind === "file" ? (

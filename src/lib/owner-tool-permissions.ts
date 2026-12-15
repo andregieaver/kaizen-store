@@ -33,6 +33,8 @@ export const TOOL_PERMISSIONS: Record<OwnerToolName, PermissionKey> = {
   courses_overview: "courses:read",
   write_course: "courses:write",
   write_lesson: "courses:write",
+  narrate_course: "courses:write",
+  course_slides: "courses:write",
   publish_course: "courses:write",
   // Work (PSI AGT-01): Work's screens ask the Settings area's keys (D122).
   work_overview: "settings:read",

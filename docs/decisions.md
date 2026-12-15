@@ -1004,6 +1004,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D999 | **Production's build is made in CI and deployed prebuilt (bloat review step 1.29)** | 2026-12-15 | [text](decisions/D999.md) |
 | D1000 | **Courses by the AI manager: its tools list, write and publish them; courses in the sitemap, llms.txt and the site's search** | 2026-12-15 | [text](decisions/D1000.md) |
 | D1001 | **Course lessons read aloud by an AI voice (Azure AI Speech, North Europe), marked as AI audio** | 2026-12-15 | [text](decisions/D1001.md) |
+| D1002 | **Course lessons as slides drawn in the store's theme, turning with the reading aloud** | 2026-12-15 | [text](decisions/D1002.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

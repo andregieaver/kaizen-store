@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { publicEnv, sendcloudPartnerId, serverEnv } from "./env";
+import { publicEnv, sendcloudPartnerId, serverEnv, speechEnv } from "./env";
 
 describe("publicEnv", () => {
   it("returns the Supabase settings when both are present", () => {
@@ -45,5 +45,21 @@ describe("sendcloudPartnerId (D483)", () => {
     expect(sendcloudPartnerId({ SENDCLOUD_PARTNER_ID: " " })).toBeNull();
     expect(sendcloudPartnerId({ SENDCLOUD_PARTNER_ID: " 0F0F0F0F-0000-4000-8000-000000000000 " })).toBe("0F0F0F0F-0000-4000-8000-000000000000");
     expect(() => sendcloudPartnerId({ SENDCLOUD_PARTNER_ID: "flow" })).toThrow(/partner UUID/);
+  });
+});
+
+describe("speechEnv (D1001)", () => {
+  it("is null without a key, and reads lessons aloud in the EU region given (North Europe unless set)", () => {
+    expect(speechEnv({})).toBeNull();
+    expect(speechEnv({ AZURE_SPEECH_KEY: " " })).toBeNull();
+    expect(speechEnv({ AZURE_SPEECH_KEY: "k" })).toEqual({ key: "k", region: "northeurope", url: "https://northeurope.tts.speech.microsoft.com/cognitiveservices/v1" });
+    expect(speechEnv({ AZURE_SPEECH_KEY: "k", AZURE_SPEECH_REGION: "SwedenCentral" })?.url).toBe("https://swedencentral.tts.speech.microsoft.com/cognitiveservices/v1");
+  });
+
+  it("refuses a region outside the EU and the EEA, and a stand-in anywhere but this machine", () => {
+    expect(() => speechEnv({ AZURE_SPEECH_KEY: "k", AZURE_SPEECH_REGION: "eastus" })).toThrow(/AZURE_SPEECH_REGION/);
+    expect(speechEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "http://127.0.0.1:3914/speak" })?.url).toBe("http://127.0.0.1:3914/speak");
+    expect(() => speechEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "https://speech.example.com/" })).toThrow(/this machine/);
+    expect(() => speechEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "http://10.0.0.1/" })).toThrow(/this machine/);
   });
 });

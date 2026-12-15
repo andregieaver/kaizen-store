@@ -178,9 +178,9 @@
     "all|courses": {
       "promptChars": 16616,
       "toolCount": 128,
-      "toolChars": 154565,
+      "toolChars": 154768,
       "alwaysSentChars": 36664,
-      "totalChars": 171181
+      "totalChars": 171384
     },
     "all|settings": {
       "promptChars": 16616,
@@ -344,6 +344,7 @@
     "contact_kaizen_support": 979,
     "copy_ad": 685,
     "count_segment": 6654,
+    "course_slides": 1293,
     "courses_overview": 697,
     "create_campaign": 3424,
     "create_discount": 1236,
@@ -490,6 +491,7 @@
     "market_price_rules": 532,
     "moderate_blog_comment": 880,
     "move_deal": 1047,
+    "narrate_course": 797,
     "notification_settings": 990,
     "open_admin_page": 690,
     "open_store": 560,

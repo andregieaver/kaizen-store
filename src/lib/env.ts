@@ -39,6 +39,34 @@ export function autopilotWakeEnv(
   return { token, triggerId };
 }
 
+/** The Azure regions narrations may be made in (D1001): the EU's and the EEA's, so the lessons' words are processed there (D10). */
+export const SPEECH_REGIONS = ["northeurope", "westeurope", "swedencentral", "germanywestcentral", "francecentral", "italynorth", "polandcentral", "spaincentral", "norwayeast"] as const;
+
+/**
+ * Azure AI Speech, for lessons read aloud (D1001, `docs/courses.md` C3b.1): the resource's key and its region, one of `SPEECH_REGIONS`.
+ * Null without a key: lessons are then not read aloud, and the admin says so. `SPEECH_TEST_URL` points the calls at a stand-in, and only
+ * at one on this machine (`127.0.0.1` or `localhost`), so no setting can send a lesson anywhere else.
+ */
+export function speechEnv(
+  source: Record<string, string | undefined> = {
+    AZURE_SPEECH_KEY: process.env.AZURE_SPEECH_KEY,
+    AZURE_SPEECH_REGION: process.env.AZURE_SPEECH_REGION,
+    SPEECH_TEST_URL: process.env.SPEECH_TEST_URL,
+  },
+): { key: string; region: string; url: string } | null {
+  const key = source.AZURE_SPEECH_KEY?.trim();
+  if (!key) return null;
+  const region = (source.AZURE_SPEECH_REGION?.trim() || "northeurope").toLowerCase();
+  if (!(SPEECH_REGIONS as readonly string[]).includes(region)) throw new Error(`AZURE_SPEECH_REGION must be one of ${SPEECH_REGIONS.join(", ")}.`);
+  const test = source.SPEECH_TEST_URL?.trim();
+  if (test) {
+    const url = new URL(test);
+    if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname)) throw new Error("SPEECH_TEST_URL must be a stand-in on this machine.");
+    return { key, region, url: url.toString() };
+  }
+  return { key, region, url: `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1` };
+}
+
 /**
  * Vercel's log drain for usage (D314, `docs/capacity.md` step 1.4): the secret it signs with and the sampling rate it was made with
  * (1 unless set, between 0 and 1). Null without a secret: the drain route is then off.

@@ -8,6 +8,7 @@ import { db } from "@/db/client";
 import type { RowGate } from "@/lib/content-lock";
 import { courseMinutes, progressOf, readGate, readLessonBody, type CourseProgress } from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
+import { readSlides, type Slide } from "@/lib/slides";
 
 import { holdsKey, NOT_REFUNDED } from "./content-lock";
 import { getCustomer } from "./customers";
@@ -34,9 +35,11 @@ export type SiteCourseCard = {
 
 export type SiteLesson = { id: string; slug: string; title: string; minutes: number | null; preview: boolean };
 
-export type SiteCourse = SiteCourseCard & { lessonList: SiteLesson[] };
+/** A course with its lessons, and whether each shows its slides (D1002). */
+export type SiteCourse = SiteCourseCard & { lessonList: SiteLesson[]; slides: boolean };
 
-export type SiteLessonBody = { body: RichTextDoc; videoUrl: string | null };
+/** A lesson's text, video and own slides (null: made from its headings and lists). */
+export type SiteLessonBody = { body: RichTextDoc; videoUrl: string | null; slides: Slide[] | null };
 
 /** The store's published courses, in the owner's order. */
 export async function siteCourses(storeId: string): Promise<SiteCourseCard[]> {
@@ -59,8 +62,8 @@ export async function siteCourses(storeId: string): Promise<SiteCourseCard[]> {
 export async function siteCourse(storeId: string, slug: string): Promise<SiteCourse | null> {
   await connection();
   const course = await typedRow(
-    z.object({ id: col.uuid, slug: col.text, title: col.text, summary: col.textOrNull, image_url: col.textOrNull, gate: z.unknown() }),
-    sql`select c.id, c.slug, c.title, c.summary, c.image_url, c.gate from commerce.courses c
+    z.object({ id: col.uuid, slug: col.text, title: col.text, summary: col.textOrNull, image_url: col.textOrNull, gate: z.unknown(), slides: col.bool }),
+    sql`select c.id, c.slug, c.title, c.summary, c.image_url, c.gate, c.slides from commerce.courses c
          where c.store_id = ${storeId}::uuid and c.slug = ${slug} and c.status = 'published'`,
   );
   if (!course) return null;
@@ -79,17 +82,18 @@ export async function siteCourse(storeId: string, slug: string): Promise<SiteCou
     lessons: lessonList.length,
     minutes: courseMinutes(lessonList),
     lessonList,
+    slides: course.slides,
   };
 }
 
 /** A lesson's text and video, read only for a reader the page lets in (`mayRead()`). */
 export async function siteLessonBody(storeId: string, courseId: string, lessonId: string): Promise<SiteLessonBody | null> {
   const row = await typedRow(
-    z.object({ body: z.unknown(), video_url: col.textOrNull }),
-    sql`select l.body, l.video_url from commerce.course_lessons l
+    z.object({ body: z.unknown(), video_url: col.textOrNull, slides: z.unknown() }),
+    sql`select l.body, l.video_url, l.slides from commerce.course_lessons l
          where l.store_id = ${storeId}::uuid and l.course_id = ${courseId}::uuid and l.id = ${lessonId}::uuid`,
   );
-  return row ? { body: readLessonBody(row.body), videoUrl: row.video_url } : null;
+  return row ? { body: readLessonBody(row.body), videoUrl: row.video_url, slides: readSlides(row.slides) } : null;
 }
 
 /** Whether this request's reader may take the course: anyone where it has no gate, else a holder of one of its keys. */

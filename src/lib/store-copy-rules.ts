@@ -566,6 +566,7 @@ export const COPY_RULES: Record<string, CopyRule> = {
   courses: never("A store's courses (D995) are not copied yet: a copy starts without them, and the owner can make them again or ask for them in a later step (docs/courses.md)."),
   course_lessons: never("A course's lessons (D995), with the courses."),
   course_progress: never("Each learner's lessons done (D995): the original's customers' own progress."),
+  course_narrations: never("Lessons read aloud (D1001): files of the original's lessons, which are not copied either."),
   checklist_item_comments: never("The team's comments on a task (D903 P4.4): their own words, with the lists."),
   checklist_reminders: never("Reminders on tasks and lists (D903 P4.3): with the lists, and to people of the original's team."),
   checklist_item_time: never("Which Income time entry a task logged (D904 P8.3d): with the lists and Income's time, neither copied."),

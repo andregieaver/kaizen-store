@@ -19,6 +19,8 @@ export const COURSE_LIMITS = {
   lessons: 200,
   /** A lesson's minutes, as the owner gives them. */
   minutes: 600,
+  /** A lesson's own slides as stored (JSON): 30 slides of a 120-character title and six 200-character points fit well under it. */
+  slides: 60_000,
 } as const;
 
 /**
@@ -30,6 +32,20 @@ export const COURSE_TOOL_LESSONS_MAX = 30;
 
 /** The longest a bought course stays open (D998): ten years, as a page's pass (`PASS_DAYS_MAX`). */
 export const COURSE_DAYS_MAX = 3650;
+
+/**
+ * A lesson read aloud (D1001): waiting for a run, being made, made (its file kept), or failed with one of `NARRATION_PROBLEMS`. A made
+ * file stays on the site while a new one is made.
+ */
+export const NARRATION_STATES = ["waiting", "making", "made", "failed"] as const;
+export type NarrationState = (typeof NARRATION_STATES)[number];
+export const NARRATION_PROBLEMS = ["no_text", "too_long", "ceiling", "speech", "storage"] as const;
+export type NarrationProblem = (typeof NARRATION_PROBLEMS)[number];
+/** Tries a lesson gets when Azure is busy or down, before it is failed. */
+export const NARRATION_TRIES = 3;
+
+/** A lesson's slides (D1002, `src/lib/slides.ts`): at most 30, each a title and up to six points. */
+export const SLIDE_LIMITS = { slides: 30, title: 120, points: 6, point: 200 } as const;
 
 /** A course's and a lesson's address on the site: small letters, digits and dashes, starting with a letter or digit. */
 export const COURSE_SLUG = "^[a-z0-9][a-z0-9-]{0,79}$";

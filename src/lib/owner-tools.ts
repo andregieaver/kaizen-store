@@ -27,7 +27,7 @@ import { reportSpecSchema } from "./report-catalogue-schema";
 import { ADJUST_REASONS, BACKORDER_DAYS_MAX, BACKORDER_DAYS_MIN, MOVEMENT_REASONS, NOTE_MAX, STOCK_MAX } from "./inventory";
 import { backorderSummary, setStockSummary } from "./stock-tools";
 import { featureSwitchSummaryOf, listFeaturesInput, setFeatureInput } from "./feature-tools";
-import { COURSE_LIMITS, COURSE_TOOL_LESSONS_MAX, LESSON_TEXT_MAX } from "./courses-model";
+import { COURSE_LIMITS, COURSE_TOOL_LESSONS_MAX, LESSON_TEXT_MAX, SLIDE_LIMITS } from "./courses-model";
 import { addThemeInput, listThemesInput, makeThemeLiveInput, tryThemeInput } from "./design-tools";
 import { brandInput } from "./brand-schema";
 import { brandMarksInput } from "./brand-marks";
@@ -180,6 +180,28 @@ export const publishCourseInput = z.object({
   publish: z.boolean().default(true).describe("true (the default): put it on the site; false: take it off, a draft again (its learners keep their progress)."),
 });
 export type PublishCourseInput = z.output<typeof publishCourseInput>;
+export const narrateCourseInput = z.object({
+  course: courseRef,
+  voice: z.enum(["woman", "man"]).optional().describe("A woman's or a man's voice in the store's language; left out: the voice the course was last read in, else a woman's."),
+});
+export type NarrateCourseInput = z.output<typeof narrateCourseInput>;
+const toolSlide = z.object({
+  title: z.string().trim().min(1).max(SLIDE_LIMITS.title),
+  points: z.array(z.string().trim().min(1).max(SLIDE_LIMITS.point)).max(SLIDE_LIMITS.points).default([]),
+});
+export const courseSlidesInput = z.object({
+  course: courseRef,
+  show: z.boolean().default(true).describe("true (the default) shows every lesson's slides; false hides them."),
+  lesson: z.string().trim().min(1).max(200).optional().describe("A lesson to give its own slides: its id as courses_overview gives it, or its title."),
+  slides: z
+    .array(toolSlide)
+    .min(1)
+    .max(SLIDE_LIMITS.slides)
+    .nullable()
+    .optional()
+    .describe("That lesson's own slides, each a title and up to six short points from its text; one for its title and each heading keeps them turning with its reading. null: made from its text again."),
+});
+export type CourseSlidesInput = z.output<typeof courseSlidesInput>;
 
 export type GateCategory = "send" | "public" | "spend" | "domain" | "access" | "plan";
 
@@ -1667,6 +1689,16 @@ const ALL_OWNER_TOOLS = [
     "write_lesson",
     "Adds a lesson at the end of a DRAFT course, or changes one of its lessons (its name, text, minutes, video link or free preview; only what is given changes). A course on the site is not changed here, as its learners would see the change at once: the owner changes it on the lesson's page.",
     writeLessonInput,
+  ),
+  tool(
+    "narrate_course",
+    "Reads a DRAFT course's lessons aloud with an AI voice in the store's language (D1001): each lesson with text that has no reading yet, or changed since, is read in the next minutes and plays on its page, where the site says the voice is AI's. A course on the site is read aloud by the owner on its page. Within the store's monthly reading.",
+    narrateCourseInput,
+  ),
+  tool(
+    "course_slides",
+    "Shows a DRAFT course's lessons as slides above their text, or hides them: one for each lesson's title and heading, turning with its reading aloud. Or gives one lesson its own slides. A course on the site is the owner's to change.",
+    courseSlidesInput,
   ),
   tool(
     "publish_course",

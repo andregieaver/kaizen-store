@@ -46,4 +46,10 @@ export const daCourse: CourseMessages = {
   notSold: "Dette kursus sælges ikke i dit land.",
   orderCourse: "Tag kurset",
   orderNote: "Hvis kurset spørger, så log ind med {email}.",
+  listen: "Lyt til lektionen",
+  aiVoice: "Læst op af en AI-stemme.",
+  slides: "Slides",
+  previousSlide: "Forrige",
+  nextSlide: "Næste",
+  slideOf: "Slide {n} af {total}",
 };

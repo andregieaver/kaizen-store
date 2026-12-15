@@ -54,6 +54,14 @@ export const enCourse = {
   /** The order page of a course bought: its link, and the email to sign in with. */
   orderCourse: "Take the course",
   orderNote: "If the course asks, sign in with {email}.",
+  /** A lesson read aloud (D1001): the player's name, and the line that says an AI voice reads it (AI Act Art. 50). */
+  listen: "Listen to the lesson",
+  aiVoice: "Read aloud by an AI voice.",
+  /** A lesson's slides (D1002): the deck's name, its buttons and where the learner is. */
+  slides: "Slides",
+  previousSlide: "Previous",
+  nextSlide: "Next",
+  slideOf: "Slide {n} of {total}",
 };
 
 export type CourseMessages = typeof enCourse;
