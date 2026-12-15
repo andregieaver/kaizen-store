@@ -16,6 +16,11 @@ Every change to a published contract gets a version here, newest first: the Admi
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
 
+## 1.92 — 2026-12-15
+
+Shorter descriptions (D1018) for the MCP tools `write_lesson`, `narrate_course`, `present_course`, `course_slides` and `course_quiz` and
+for some of their inputs; what each tool takes and answers is unchanged. Nothing was renamed or removed.
+
 ## 1.91 — 2026-12-15
 
 Lesson quizzes (D1018). A new MCP tool `course_quiz` gives a lesson of a draft course a quiz at its end: the `questions` given (each a

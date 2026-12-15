@@ -119,6 +119,7 @@ export type TickTaskInput = z.output<typeof tickTaskInput>;
  * checks hold them as well); a video link is checked on the server as the lesson editor checks it.
  */
 const courseRef = z.string().trim().min(1).max(200).describe("The course: its id as courses_overview gives it, or its title.");
+const lessonRef = z.string().trim().min(1).max(200).describe("The lesson: its id as courses_overview gives it, or its title.");
 const lessonText = z
   .string()
   .trim()
@@ -175,20 +176,14 @@ export const writeCourseInput = z.object({
 export type WriteCourseInput = z.output<typeof writeCourseInput>;
 export const writeLessonInput = z.object({
   course: courseRef,
-  lesson: z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
-    .optional()
-    .describe("The lesson to change: its id as courses_overview gives it, or its title. Left out: a new lesson at the end of the course."),
+  lesson: lessonRef.optional().describe("The lesson to change, by its id or title; left out: a new one at the end."),
   title: z.string().trim().min(1).max(COURSE_LIMITS.lessonTitle).optional().describe("The lesson's name: needed for a new lesson."),
   text: lessonText.optional(),
   minutes: lessonMinutes.nullable().optional(),
   video: lessonVideoLink.nullable().optional().describe("A video's link the owner gave (never make one up); null takes the lesson's video away."),
   preview: lessonPreview.optional(),
   section: lessonSection.optional().describe("New lessons only: a heading (such as Week 1) for a section starting just before it."),
-  opensAfterDays: lessonOpens.nullable().optional().describe("Days after the learner starts the course that this lesson opens (7 is a week later); null opens it at once."),
+  opensAfterDays: lessonOpens.nullable().optional().describe("Days after the learner's start that it opens (7: a week); null: at once."),
 });
 export type WriteLessonInput = z.output<typeof writeLessonInput>;
 export const publishCourseInput = z.object({
@@ -214,33 +209,33 @@ const toolSlide = z.object({
 export const courseSlidesInput = z.object({
   course: courseRef,
   show: z.boolean().default(true).describe("true (the default) shows every lesson's slides; false hides them."),
-  lesson: z.string().trim().min(1).max(200).optional().describe("A lesson to give its own slides: its id as courses_overview gives it, or its title."),
+  lesson: lessonRef.optional().describe("A lesson to give its own slides, by its id or title."),
   slides: z
     .array(toolSlide)
     .min(1)
     .max(SLIDE_LIMITS.slides)
     .nullable()
     .optional()
-    .describe("That lesson's own slides, each a title and up to six short points from its text; one for its title and each heading keeps them turning with its reading. null: made from its text again."),
+    .describe("That lesson's slides, a title and up to six short points each; one per heading turns with its reading. null: made again."),
 });
 export type CourseSlidesInput = z.output<typeof courseSlidesInput>;
 const toolQuestion = z.object({
   question: z.string().trim().min(1).max(QUIZ_LIMITS.question),
   choices: z.array(z.string().trim().min(1).max(QUIZ_LIMITS.choice)).min(2).max(QUIZ_LIMITS.choices),
-  right: z.number().int().min(0).max(QUIZ_LIMITS.choices - 1).describe("The right choice's number, counted from 0."),
+  right: z.number().int().min(0).max(QUIZ_LIMITS.choices - 1).describe("The right choice, from 0."),
 });
 export const courseQuizInput = z.object({
   course: courseRef,
-  lesson: z.string().trim().min(1).max(200).describe("The lesson: its id as courses_overview gives it, or its title."),
+  lesson: lessonRef,
   questions: z
     .array(toolQuestion)
     .min(1)
     .max(QUIZ_LIMITS.questions)
     .optional()
-    .describe("Questions added at the quiz's end, each on what the lesson's text teaches, one choice right. Left out: three are written from the lesson's text."),
-  remove: z.boolean().default(false).describe("true removes the quiz first (with its learners' results); with questions, they are the new quiz."),
-  mustPass: z.boolean().optional().describe("true: a learner passes it before the lesson is done; false: practice (the default)."),
-  passPercent: z.number().int().min(1).max(100).optional().describe("The share right that passes, in percent; 60 if not given."),
+    .describe("Added at the end, each on the lesson's text, one choice right. Left out: three written from its text."),
+  remove: z.boolean().default(false).describe("true: removes the quiz and its results first."),
+  mustPass: z.boolean().optional().describe("true: passed before the lesson is done; false: practice."),
+  passPercent: z.number().int().min(1).max(100).optional().describe("Percent right that passes (60)."),
 });
 export type CourseQuizInput = z.output<typeof courseQuizInput>;
 
@@ -1728,28 +1723,28 @@ const ALL_OWNER_TOOLS = [
   ),
   tool(
     "write_lesson",
-    "Adds a lesson at the end of a DRAFT course, or changes one of its lessons (its name, text, minutes, video link or free preview; only what is given changes). A course on the site is not changed here, as its learners would see the change at once: the owner changes it on the lesson's page.",
+    "Adds a lesson at the end of a DRAFT course, or changes one (only what is given changes). A course on the site is changed by the owner on the lesson's page, as its learners would see it at once.",
     writeLessonInput,
   ),
   tool(
     "narrate_course",
-    "Reads a DRAFT course's lessons aloud with an AI voice in the store's language (D1001): each lesson with text that has no reading yet, or changed since, is read in the next minutes and plays on its page, where the site says the voice is AI's. A course on the site is read aloud by the owner on its page. Within the store's monthly reading.",
+    "Reads a DRAFT course's lessons aloud with an AI voice in the store's language (D1001): each lesson with text not read yet, or changed since, within minutes; the site says the voice is AI's. A course on the site is read by the owner on its page. Within the store's monthly reading.",
     narrateCourseInput,
   ),
   tool(
     "present_course",
-    "Has a stock AI presenter present a DRAFT course's lessons on video, on their slides (D1004): each lesson with text not yet presented, or changed since, is made in the next minutes in the store's language, and the site says the presenter and voice are AI. Paid by the platform within the store's 20 minutes a month; a lesson can be at most 10 minutes. A course on the site is presented by the owner on its page. Needs the owner's approval: it spends the month's minutes.",
+    "Has a stock AI presenter present a DRAFT course's lessons on video, on their slides (D1004): each lesson with text not presented yet, or changed since, within minutes, in the store's language; the site says it is AI. Within the store's 20 minutes a month, at most 10 a lesson. A course on the site is presented by the owner on its page. Needs the owner's approval: it spends the month's minutes.",
     presentCourseInput,
     "spend",
   ),
   tool(
     "course_slides",
-    "Shows a DRAFT course's lessons as slides above their text, or hides them: one for each lesson's title and heading, turning with its reading aloud. Or gives one lesson its own slides. A course on the site is the owner's to change.",
+    "Shows or hides a DRAFT course's slides above each lesson's text (one per title and heading, turning with its reading), or gives one lesson its own. A course on the site is the owner's to change.",
     courseSlidesInput,
   ),
   tool(
     "course_quiz",
-    "Gives a lesson of a DRAFT course a quiz at its end (D1018): questions with one right choice, checked on the server. Adds the questions given, or with none, three written from the lesson's own text. Practice unless mustPass. A course on the site is the owner's to change.",
+    "Gives a DRAFT course's lesson a quiz at its end (D1018), checked on the server: the questions given, or three written from its text. A course on the site is the owner's to change.",
     courseQuizInput,
   ),
   tool(

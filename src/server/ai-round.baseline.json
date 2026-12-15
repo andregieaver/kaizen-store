@@ -178,9 +178,9 @@
     "all|courses": {
       "promptChars": 17518,
       "toolCount": 128,
-      "toolChars": 157281,
+      "toolChars": 156587,
       "alwaysSentChars": 36665,
-      "totalChars": 174799
+      "totalChars": 174105
     },
     "all|settings": {
       "promptChars": 17518,
@@ -344,8 +344,8 @@
     "contact_kaizen_support": 979,
     "copy_ad": 685,
     "count_segment": 6654,
-    "course_quiz": 1687,
-    "course_slides": 1293,
+    "course_quiz": 1432,
+    "course_slides": 1163,
     "courses_overview": 697,
     "create_campaign": 3424,
     "create_discount": 1236,
@@ -492,7 +492,7 @@
     "market_price_rules": 532,
     "moderate_blog_comment": 880,
     "move_deal": 1047,
-    "narrate_course": 797,
+    "narrate_course": 739,
     "notification_settings": 990,
     "open_admin_page": 690,
     "open_store": 560,
@@ -579,7 +579,7 @@
     "platform/use_header_footer": 731,
     "platform/use_skill": 346,
     "post_to_slack": 539,
-    "present_course": 1260,
+    "present_course": 1186,
     "preview_exchange": 954,
     "preview_order_change": 2063,
     "price_display": 776,
@@ -724,7 +724,7 @@
     "write_cart_reminder": 1991,
     "write_course": 2411,
     "write_email_automation": 2290,
-    "write_lesson": 2179,
+    "write_lesson": 2002,
     "write_product_texts": 1848,
     "write_social_posts": 1122
   },
