@@ -196,7 +196,7 @@ commit as the fix.
 | 2.35 | Answer a store's own domain without a deployment | SF-13 | L | strong | 2.20, 1.8, 1.29 | Open | |
 | 2.36 | Send the AI manager a lean default round | AI-1, AI-9, AI-11, FT-4, AI-6, GAP-ai-s1, GAP-ai-2 | M | strong | 1.19, 0.5, 0.11 | Open | |
 | 2.37 | Slim the tool schemas, so no first round is over 56,000 characters | AI-8 | M | strong | 1.19, 2.36 | Open | |
-| 2.38 | Use cached input | AI-3 | M | strong | 1.19, 2.36, 2.37 | Open | |
+| 2.38 | Use cached input | AI-3 | M | strong | 1.19, 2.36, 2.37 | Done | 15 Dec, 739c924d, incident 14b1764e: Claude's tool rounds mark the instructions and the request for the cache; single calls mark nothing. Cached input is still priced at the full rate in usage costs. |
 | 2.39 | Give small jobs a quick model | AI-7, GAP-ai-s4 | M | strong | 1.19, 2.38 | Open | |
 | 2.40 | Keep one file per decision, with a generated index | DC-2, AS-8 | M | cheap | 0.41, 1.1 | Done | 19 Nov, f8e36043, D790: 779 decisions one file each, every one word for word; index 83 KB (was 1.67 MB). |
 | 2.41 | Retire the frozen Migration versions list and the order to add to it | DC-10 | S | cheap | 2.40, 2.1, 1.1, 0.43 | Done | 19 Nov, 3fcc3d4e, D791: the ledger is the record; the Migration versions list is frozen. |
