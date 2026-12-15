@@ -310,6 +310,8 @@ starts empty, and the build draws only the template store's and Kaizena Flow's o
 (`warmFrontPages()`), so the first shopper meets the edge's copy; the job's log counts the pages it met cold.
 First run, CI run 2375 (ce2975dc): 14 front pages warmed, 10 of them met cold by the job; requested from outside half a minute later,
 all six checked (dev, dev-store-2, human-web, kaizenalife.com twice, kaizenalabs.com) answered `HIT` with an `age` of 36 s, the job's own request.
+The rest of each store's pages followed (D1013): the deploy job now also warms every address of each open store's sitemap after the
+front pages, the stores taking turns, at most 1000 pages and six minutes; 563 addresses over five stores on 15 December.
 
 ## First scripts per route (PSI PERF-11, 30 October 2026)
 

@@ -5,35 +5,41 @@ import { z } from "zod";
 
 import { challengeOn, readChallenge, utcDay } from "@/lib/autopilot-challenge";
 import { marketHome, marketOrigin, marketPath } from "@/lib/paths";
+import { sitemapLocs, warmOrder } from "@/lib/warm-pages";
 
+import { storeSitemapEntries } from "./seo";
 import { getStore } from "./stores";
 import { col, typedRows } from "./typed-rows";
 
 /**
  * The challenge stores' pages a deploy's smoke requests (`docs/100-day-challenge.md` F5, `/api/health/smoke`, `scripts/await-deploy.mjs`), and
- * the store front pages it warms. A module of its own so the public route reaches nothing of the AI (`public-model-paths.scan.test.ts`).
+ * the store pages it warms. A module of its own so the public route reaches nothing of the AI (`public-model-paths.scan.test.ts`).
  */
 
-/** The most front pages a deploy warms; the job requests them a few at a time. */
-export const WARM_PAGES_MAX = 150;
+/** The most pages a deploy warms; the job requests them a few at a time, within a time limit of its own. */
+export const WARM_PAGES_MAX = 1000;
 
 /**
- * The front page of every market of every open, public store, on the market's own origin, that a deploy warms (D1010): only the template
- * store and Kaizena Flow's own are built with the deployment (`prerenderedShops()`); every other store's pages render in Dublin for the first
- * visitor after each deploy, so the deploy job, not a visitor, meets that first render. A private store is left out: its visitors see a landing
- * page that is never cached (the rule of `privateGate()`'s facts).
+ * The pages of every open, public store that a deploy warms, each on its market's own origin: only the template store and Kaizena Flow's own
+ * are built with the deployment (`prerenderedShops()`); every other store's pages render in Dublin for the first visitor after each deploy,
+ * so the deploy job, not a visitor, meets that first render. The front page of every market first (D1010), then every page of the store's
+ * sitemap (D1013: products, categories and tags, pages, blogs and articles, courses, content entries, in every language), the stores taking
+ * turns (`warmOrder()`), at most `WARM_PAGES_MAX`. A private store is left out: its visitors see a landing page that is never cached (the rule
+ * of `privateGate()`'s facts); a store closed to search engines has no sitemap, so only its front pages.
  */
-export async function warmFrontPages(): Promise<string[]> {
+export async function warmStorePages(): Promise<string[]> {
   const rows = await typedRows(
     z.object({ slug: col.text }),
     sql`select s.slug from commerce.stores s where commerce.store_is_active(s.id) and not (s.private_mode and not (s.is_template or s.starter or s.workspace)) order by s.slug`,
   );
-  const pages: string[] = [];
+  const fronts: string[] = [];
+  const perStore: string[][] = [];
   for (const row of rows) {
     const store = await getStore(row.slug);
-    for (const market of store?.markets ?? []) pages.push(`${marketOrigin(row.slug, market.slug)}${marketHome(row.slug, market.slug)}`);
+    for (const market of store?.markets ?? []) fronts.push(`${marketOrigin(row.slug, market.slug)}${marketHome(row.slug, market.slug)}`);
+    perStore.push(sitemapLocs((await storeSitemapEntries(row.slug)) ?? []));
   }
-  return pages.slice(0, WARM_PAGES_MAX);
+  return warmOrder(fronts, perStore, WARM_PAGES_MAX);
 }
 
 /** The pages of every store with challenge mode on that a deploy's smoke requests: its main market's front page and its cart. */

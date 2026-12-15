@@ -651,7 +651,7 @@ export async function platformSitemap(): Promise<string> {
 async function platformSitemapFromStore(slug: string): Promise<string> {
   const { themeStoreCards } = await import("./theme-store");
   const origin = siteUrl();
-  const [langs, themes, store] = await Promise.all([getPlatformLangs(), themeStoreCards(), storeSitemapUrls(slug)]);
+  const [langs, themes, store] = await Promise.all([getPlatformLangs(), themeStoreCards(), storeSitemapEntries(slug)]);
   const inEvery = (path: string) => {
     const alternates = languageAlternates(path, langs);
     const links = alternates
@@ -671,13 +671,16 @@ async function platformSitemapFromStore(slug: string): Promise<string> {
  * Null when the store is not open to search engines.
  */
 export async function storeSitemap(slug: string): Promise<string | null> {
-  const urls = await storeSitemapUrls(slug);
+  const urls = await storeSitemapEntries(slug);
   if (!urls) return null;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join("\n")}\n</urlset>\n`;
 }
 
-/** The `<url>` entries of a store's sitemap (`storeSitemap()`), or null when the store is not open to search engines. */
-async function storeSitemapUrls(slug: string): Promise<string[] | null> {
+/**
+ * The `<url>` entries of a store's sitemap (`storeSitemap()`), or null when the store is not open to search engines. Also the pages a deploy
+ * warms (D1013, `warmStorePages()`).
+ */
+export async function storeSitemapEntries(slug: string): Promise<string[] | null> {
   const store = (await listPublicStores()).find((s) => s.slug === slug && s.indexable);
   if (!store) return null;
   // Addresses without the country while the store sells in one (D181), as its pages' own links are; read first, so the store's origin is as

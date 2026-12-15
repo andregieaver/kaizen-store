@@ -759,10 +759,12 @@ the path, component or table you change, or list the rules with a search for lin
   A crawler that runs no scripts finds stock and add-to-cart at the end of the document in hidden containers, as Googlebot does; only link-preview fetchers get a blocking render (`htmlLimitedBots` in `next.config.ts`, `e2e/crawlers.spec.ts`).
 - `prerenderedShops()` (`src/server/shop.ts`) also returns the markets of Kaizena Flow's own store while its site is served from it (`Store.onSite`, D484), so kaizenaflow.com's pages are built with each deploy (bloat review step 0.3). It reads the store through `getOpenStore()`, never through `house-switch.ts`.
 - Every other store's pages render on their first visit after a deploy. The deploy job meets that first visit for each open,
-  public store's market front pages (D1010): `warmFrontPages()` (`src/server/challenge-smoke.ts`) lists them on each market's own
-  origin through `/api/health/smoke`, private stores left out by the rule `privateGate()`'s facts use, at most `WARM_PAGES_MAX`;
-  `scripts/await-deploy.mjs` requests them after its smoke and never fails on them. A new kind of store page that visitors land on
-  first (not the front page) is added there, not prerendered per store, which would multiply the build by every store's markets.
+  public store (D1010, D1013): `warmStorePages()` (`src/server/challenge-smoke.ts`) lists its market front pages, then every page of
+  its sitemap (`storeSitemapEntries()`), the stores taking turns (`warmOrder()`, `src/lib/warm-pages.ts`), on each market's own origin
+  through `/api/health/smoke`, private stores left out by the rule `privateGate()`'s facts use, at most `WARM_PAGES_MAX`;
+  `scripts/await-deploy.mjs` requests them after its smoke, `WARM_AT_ONCE` at a time for at most `WARM_SECONDS`, and never fails on
+  them. A new kind of store page reaches it by being in the sitemap; never prerender pages per store, which would multiply the build by
+  every store's markets.
 
 ## A box pressed before the page's scripts arrive is kept for them (D991, D996, `EarlyPresses`, `src/lib/early-press.ts`)
 
