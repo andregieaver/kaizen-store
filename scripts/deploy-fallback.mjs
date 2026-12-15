@@ -8,21 +8,18 @@
  *   - a newer run's deploying job (`pending` or `release`, past its own wait) is going: wait, however long it takes (up to `GRACE_SECONDS`
  *     past the wait), as it is about to put out code that includes this commit;
  *   - a newer run is still going: wait (it may deploy), until `FALLBACK_WAIT_SECONDS`;
- *   - every newer run has finished, or the wait is over, and production still lacks this commit: deploy THIS commit through Vercel's API
- *     (`gitSource` with its sha; the deploy hook would build the head of main, the newer code that failed), then wait for it to be live.
+ *   - every newer run has finished, or the wait is over, and production still lacks this commit: this run builds THIS commit and deploys
+ *     it prebuilt in its next steps (bloat review step 1.29; until then it asked Vercel's API to build it, on the machine that ran out of
+ *     memory), then waits for it to be live.
  * D793: until 19 November 2026 the wait running out failed the job (runs 44492850303 and 44506837136), leaving production's code behind
  * migrations already applied while pushes kept coming, as a run takes about 30 minutes and a newer one was always going. A release has
  * passed every check and applied its files, so its code goes out rather than wait for newer runs without end.
- * Without `VERCEL_TOKEN` it fails the job, saying what to do, so the gap is never silent.
  *
  *   GITHUB_SHA, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_RUN_ID  from Actions
  *   PRODUCTION_URL          the site (default https://kaizenaflow.com)
- *   VERCEL_TOKEN            a Vercel token able to create deployments (a secret; optional)
- *   VERCEL_PROJECT          default kaizen-store
- *   VERCEL_TEAM_ID          default team_ZYCx8tB4iwp6cBCeHKPTAjj8
  *   FALLBACK_WAIT_SECONDS   how long to wait for newer runs (default 2400)
  *   GRACE_SECONDS           how much longer to wait while a newer run is deploying (default 600)
- *   GITHUB_OUTPUT           `deployed=true` is appended when this run deployed its commit
+ *   GITHUB_OUTPUT           `build=true` is appended when this run is to build and deploy its own commit
  *
  * Prints only commits, run numbers and statuses.
  */
@@ -65,12 +62,6 @@ export function isDeploying(jobs) {
       j.status !== "completed" &&
       !(j.steps ?? []).some((s) => s.status === "in_progress" && String(s.name).startsWith(FALLBACK_STEP)),
   );
-}
-
-/** Vercel's create-deployment body for one commit of the GitHub repository, to production. Pure. */
-export function deploymentBody({ project, repository, sha }) {
-  const [org, repo] = repository.split("/");
-  return { name: project, project, target: "production", gitSource: { type: "github", org, repo, ref: "main", sha } };
 }
 
 async function json(url, init = {}) {
@@ -141,25 +132,9 @@ async function main() {
   // A last look: a newer run may have put this commit out while the newer runs were read.
   if ((await isLive()).live) return;
 
-  const vercelToken = process.env.VERCEL_TOKEN;
-  if (!vercelToken) {
-    console.error(`::error::No newer run deployed ${sha.slice(0, 8)}, which passed its checks. Add the secret VERCEL_TOKEN so CI deploys this commit itself, or run the CI workflow with redeploy once main passes.`);
-    process.exit(1);
-  }
-  const project = process.env.VERCEL_PROJECT || "kaizen-store";
-  const team = process.env.VERCEL_TEAM_ID || "team_ZYCx8tB4iwp6cBCeHKPTAjj8";
-  const made = await json(`https://api.vercel.com/v13/deployments?teamId=${encodeURIComponent(team)}&forceNew=1&skipAutoDetectionConfirmation=1`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${vercelToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify(deploymentBody({ project, repository, sha })),
-  });
-  if (!made.ok) {
-    console.error(`::error::Vercel refused the deployment of ${sha.slice(0, 8)} (${made.status}: ${made.body?.error?.message ?? "no message"}).`);
-    process.exit(1);
-  }
-  console.log(`Asked Vercel to deploy ${sha.slice(0, 8)} to production (deployment ${made.body?.id ?? "?"}).`);
-  // The next step waits until production runs it and checks its pages (`await-deploy.mjs`), as after the hook.
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "deployed=true\n");
+  console.log(`No newer run deployed ${sha.slice(0, 8)}, which passed its checks: this run builds it and deploys it.`);
+  // The next steps build this commit, deploy it prebuilt and wait until production runs it (`await-deploy.mjs`), as on the usual path.
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "build=true\n");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

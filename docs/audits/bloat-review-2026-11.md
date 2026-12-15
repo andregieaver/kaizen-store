@@ -153,7 +153,7 @@ commit as the fix.
 | 1.26 | Let no job swallow its own failure | GAP-scheduled-s2 | M | review | 1.22, 1.10, 0.31 | Done | 20 Nov (D843): 99 silent catches in 58 jobs report (jobReport()), 4 normal states named; 7 routes' work in trackedWork(). No job failing an hour after the deploy (D843). |
 | 1.27 | Hold by name what a store page's first scripts may hold | GAP-page-model-s4, GAP-text-s3 | S | cheap | 0.16 | Done | 17 Nov (da36c66c; D716): first scripts held by name per page; browser words held at 34,360 B (owner's rule, 0.43). |
 | 1.28 | Count handed against named words at every hand-down site, without a browser | GAP-text-s4 | M | cheap |  | Done | 17 Nov (9d9ad9b5; D717): 229 hand-down sites counted; 12.7 MB handed, 3.9 MB named; 63 hand an area nothing reads. |
-| 1.29 | Only if the free switches are not enough: build in CI and deploy the prebuilt output |  | M | strong | 1.21, 0.38, 1.20 | In progress | 18 Nov, efe24bc8, D773: manual prebuilt preview job; commit 2 waits for the trial, secrets and a deploy design. |
+| 1.29 | Only if the free switches are not enough: build in CI and deploy the prebuilt output |  | M | strong | 1.21, 0.38, 1.20 | Done | 15 Dec, 197ea785 and commit 2, D999: pending and release build on the runner (63.6% of it, 185 s) and deploy prebuilt with an order guard. |
 
 **Phase 2: Load on demand**
 
@@ -169,7 +169,7 @@ commit as the fix.
 | 2.8 | Bound what a real listing fetches ahead, and decide partial prefetching by trial | PF-13, PL-5, PF-9 | M | review | 2.6, 0.14, 1.3 | Done | D842, 20 Nov: first 6 tiles on sight, rest on intent; 48 products 15 router requests (47), bound 20. Prod: none on scroll. Rule stands. |
 | 2.9 | Let each working route load its own parts | SC-2, BN-9, GAP-shopper-browser-s3 | M | review | 0.16, 2.2, 1.2, 1.3 | Done | D863, live 20 Nov: listings 729,906 to 621,749 B; account, wishlist, order, cookies, checkout under 670,000; cart 678,956 (its forms), held at 705,000. |
 | 2.10 | Let a recommending grid bring its own words | BN-16 | M | strong | 1.27, 2.7 | Done | D849, live 20 Nov: scripts after recommendations answer 649,561 to 98,341 B (held 140,000), no zod or page model. Prod: no store has it on yet. |
-| 2.11 | Give the storefront a stylesheet of its own | SC-5, CS-1, BN-12, GAP-styles-s5 | M | review | 1.21, 1.23, 1.3, 0.35, 0.34, 0.12 | Open | 14 Dec, D997: tried, reverted: Vercel's build was killed for memory. Commit 1 (rules in _styles/base.css, admin/builder.css) stays. Needs 1.29. |
+| 2.11 | Give the storefront a stylesheet of its own | SC-5, CS-1, BN-12, GAP-styles-s5 | M | review | 1.21, 1.23, 1.3, 0.35, 0.34, 0.12 | Open | 14 Dec, D997: tried, reverted: Vercel's build was killed for memory. Commit 1 stays. Needs 1.29 (Done 15 Dec): revert 8455aaf0. |
 | 2.12 | Draw a listing's grid once and read its list once | PL-6, PM-8 | M | review | 2.10, 2.2 | Done | D861, live 20 Nov: /products 128,622 to 97,856 B, each tile once per copy; 0 list queries unfiltered. |
 | 2.13 | Ask the database for stock only on a product view | SD-2, GAP-server-s5 | M | review | 1.11, 1.12, 0.22 | Done | 19 Nov, 4cc84650, D779: product page 12 to 1 statements; buy facts one cached read. |
 | 2.14 | Let a publish make only its own page stale | PM-15, PM-16, GAP-page-model-2, GAP-page-model-s3 | M | strong | 0.24, 1.11, 0.28, 1.9 | In progress | D866, live 20 Nov: a body publish refreshes its own page; list facts or a date grid, the site. Prod: refresh counts. |

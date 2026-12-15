@@ -115,6 +115,8 @@ A new deferred item goes here and moves to its dated section when it is ticked.
   job red beside it within about five minutes; a push with a migration still waits for every check. The choice is the owner's: gate
   direct deploys on `static` (a deploy then waits about five minutes) or keep them ungated and accept that window (REL-03, CODE-07).
   Corrected 30 October 2026 (PSI re-score item 8).
+  15 December 2026 (bloat review step 1.29, D999): the deployed build is now the run's own commit, built on GitHub's runner after the
+  gate's type check, not a build of the head on Vercel's machine; a push without a migration still deploys before the full checks.
 
 ## Done (2026-10-24)
 

@@ -35,7 +35,7 @@ What held the memory, measured without the cap:
   from 7.6 to 7.8 GB without it); `enablePrerenderSourceMaps: false` gained nothing (7.9 GB) and is not set. `serverSourceMaps` was already in
   `next.config.ts` (step 1.20), so commit 2 of step 1.21 adds no switch to it.
 
-Stage 2 is needed.
+Stage 2 is needed, and done (D999, 15 December 2026).
 Peak with the switches: 6.8 GB; step 1.29 builds in CI and deploys the prebuilt output.
 
 - `pnpm build` is `scripts/next-build.mjs`: `next build` with a 7 GB heap everywhere except Vercel.
@@ -50,11 +50,11 @@ Peak with the switches: 6.8 GB; step 1.29 builds in CI and deploys the prebuilt 
 ## Watch
 
 - No paid build machine, plan or add-on is used, now or later (the owner, bloat review step 1.21). If the build needs room: the two
-  source-map switches below, then the build in CI deployed prebuilt (step 1.29).
+  source-map switches below, then the build in CI deployed prebuilt (step 1.29, D999: since 15 December 2026, every production build).
 - **A type error can now reach production** without failing the deploy, when a push has no migration (those deploy before the checks finish). CI's `static` job still goes red.
 - **The margin was about 0.8 GB on 28 October** (about 1 to 1.7 GB since D709, below). If the build grows past it:
   - cut what the compile holds;
-  - or build in CI and deploy the built output (bloat review step 1.29, the free way).
+  - or build in CI and deploy the built output (bloat review step 1.29, the free way: done, D999; the runner has 15.3 GB).
 - **Vercel environment variables:** a `NODE_OPTIONS` set there overrides none of this, but a large heap set there would let the compile hold more.
 - **11 November 2026: the margin was crossed once.** Vercel's build of `f5c1ec8` (D555) was killed for memory while collecting page data
   with one worker; the same commit built when the deploy hook was asked again a few minutes later. On 17 November it happened twice
@@ -83,23 +83,38 @@ wait for the deploy (`scripts/await-deploy.mjs`) prints the build's line against
 
 The repository is public (GitHub's API, 18 November 2026), so Actions minutes on GitHub's standard runners are not metered. `vercel build`
 sets `VERCEL` on a GitHub runner too, so `next.config.ts` keys the memory limits on `TIGHT_MACHINE` (Vercel's own machine: `VERCEL` without
-`GITHUB_ACTIONS`): the Turbopack cache and the one worker stay there only. The type check stays off and the source maps stay off for every
-Vercel deployment, wherever it is built, so what production runs and logs does not change. `scripts/next-build.mjs` keeps its 7 GB heap on a
-runner.
+`GITHUB_ACTIONS`): the one worker stays there only, and a runner uses two. The type check, the Turbopack build cache and the source maps
+stay off for every Vercel deployment, wherever it is built, so what production runs and logs does not change. `scripts/next-build.mjs`
+keeps its 7 GB heap on a runner.
 
-The manual job `prebuilt-trial` (*Actions, CI, Run workflow*, `prebuilt_trial` on) prints the runner's cores and memory, builds the commit
-with `vercel build --prod` on Node 24 (production's) and deploys it prebuilt with `--skip-domain`: a production deployment that no domain
-serves, behind Vercel's sign-in, until someone promotes it. It is not a preview, as first planned (14 December 2026): every one of the
-project's variables is Production's alone, so a preview would build and run without a database. `vercel pull` cannot read a Sensitive
-variable back (`DATABASE_URL` is one), so the build reads production's catalogue through CI's own `PRODUCTION_DATABASE_URL` on the
-pooler's transaction port, as the app connects. `VERCEL_TOKEN` was already a secret (D741's fallback); the team's and project's ids are
-written in the job, a secret of the same name winning. The deployment's pages are opened signed in to Vercel: nothing creates a
-protection-bypass secret. It passes when its `/api/health` reports the run's commit (from `build-stats.json`), `build.peakKb` is at
-most 75% of `build.machineKb`, and the front page, `/s/demo/no` and `/admin/sign-in` answer 200, styled.
+Since 15 December 2026 (D999) the `pending` and `release` jobs build every production deployment this way: `vercel pull
+--environment=production`, `vercel build --prod` on Node 24 (production's), `vercel deploy --prebuilt --prod --skip-domain
+--archive=tgz`, then `vercel promote` once the order guard still says deploy (`docs/ci-migrations.md`). Every one of the project's
+variables is Production's alone, and `vercel pull` cannot read a Sensitive variable back (`DATABASE_URL` is one), so the build reads
+production's catalogue through CI's own `PRODUCTION_DATABASE_URL` on the pooler's transaction port, as the app connects.
+`NEXT_ENABLE_ADAPTER=1` has Next's adapter write the output, as on Vercel's machine. The build's line and `/api/health`'s `build` now
+report the runner: read the peak in the `pending` or `release` job's log.
+
+**The trials (14 and 15 December 2026)**, each an unpromoted production deployment of the commit, opened signed in to Vercel. The
+runner has 4 cores and 16,077,528 or 16,366,632 kB (MemTotal; no cgroup limit), with 2 GB of swap; "peak" is the machine's used
+memory.
+
+| Trial | Setup | Build | Peak | Result |
+| --- | --- | --- | --- | --- |
+| 1 (`601df9f0`) | three workers, build cache | 244 s | 11.8 GB | upload refused: 49,752 files, the API takes 15,000 |
+| 2 (`4aedcb8d`) | two workers, one archive | 228 s | 11.4 GB | refused: 4,170 routes, a deployment may hold 2,048 |
+| 3 (`59563a66`) | Next's adapter | 189 s | 12,210,572 kB, 75.9% | pages and health right; over the 75% line |
+| 4 (`ee0ffa0f`) | a 4 GB heap | 255 s | 12,185,264 kB, 74.4% | the heap gained 25 MB; under only on a larger runner |
+| 5 (`197ea785`) | no Turbopack build cache | 185 s | 10,405,192 kB, 63.6% | passed: health, the commit, three pages 200 and styled |
+
+The cache held about 1.7 GB on the runner, as on Vercel's machine (1.4 GB in the compile), and a runner starts without it and
+throws it away: a Vercel build is made without it wherever it runs. The heap is the workflow's 7 GB again: the memory is
+Turbopack's, outside Node's heap. Static pages take 57 to 68 s with two workers, against several minutes with Vercel's one.
 
 On 14 December 2026 Vercel's own build of `8c34f2adc` was killed for memory 854 s in, generating static pages (1,796 of 1,994, one
 worker, "peak memory 7.9 GB (cgroup)"), after pages of `/account/sign/[token]` and `/account/stock/[token]` took more than 60 s;
-production stayed on `8455aaf05`. The day's earlier builds passed at 7.8 GB.
+production stayed on `8455aaf05`. The day's earlier builds passed at 7.8 GB. On 15 December the hook's builds of `4aedcb8d7` (999 s, 7.8 GB) and
+`59563a66c` (240 s, 7.9 GB) were killed the same way.
 
 ## Measured again, 17 November 2026 (D709)
 
@@ -127,8 +142,8 @@ logs (`log.ts`'s `errorStack`) were, and stay, positions in the built chunks. Of
 **The margin is about 1.0 to 1.7 GB** against 8 GB (peaks of 6.3 to 7.0 GB). At the rate the code grew over these three weeks the
 compile gains about 0.5 GB a week, so this buys **two to three weeks, not a lasting answer.** There is no other large, safe cut left
 in the configuration: what remains is the compile of the code itself. The owner has ruled out a paid build machine, so the lasting
-answer is bloat review step 1.29's free way: build in CI and deploy the built output. After it, the one-worker and no-source-map
-settings can stay or go, and this note should say which.
+answer is bloat review step 1.29's free way: build in CI and deploy the built output. After it (D999), the one worker stays on Vercel's
+machine only (the manual redeploy), and the no-source-map settings stay for every Vercel deployment.
 
 ## Measured again, 18 November 2026 (bloat review step 1.20)
 

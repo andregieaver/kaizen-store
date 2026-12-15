@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deploymentBody, fallbackDecision, isDeploying, newerThan } from "../../scripts/deploy-fallback.mjs";
+import { fallbackDecision, isDeploying, newerThan } from "../../scripts/deploy-fallback.mjs";
 
 /** A run that left its deploy to a newer run (D710) makes sure it happens (D741). */
 describe("fallbackDecision", () => {
@@ -60,16 +60,5 @@ describe("isDeploying", () => {
     expect(isDeploying([{ name: "pending", status: "in_progress", steps: [{ name: "A newer run was to deploy, so make sure production gets this commit", status: "in_progress" }] }])).toBe(false);
     expect(isDeploying([{ name: "pending", status: "completed" }, { name: "e2e", status: "in_progress" }])).toBe(false);
     expect(isDeploying([])).toBe(false);
-  });
-});
-
-describe("deploymentBody", () => {
-  it("deploys exactly this commit of the repository to production, never the head of main", () => {
-    expect(deploymentBody({ project: "kaizen-store", repository: "andregieaver/kaizen-store", sha: "abc123" })).toEqual({
-      name: "kaizen-store",
-      project: "kaizen-store",
-      target: "production",
-      gitSource: { type: "github", org: "andregieaver", repo: "kaizen-store", ref: "main", sha: "abc123" },
-    });
   });
 });

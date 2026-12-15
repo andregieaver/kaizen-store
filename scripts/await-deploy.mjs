@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Waits for production to run the pushed commit (wave 11 unit J, D389; PSI 2026-10-28's first finding: production was 56 commits behind
- * while CI was green). After CI asks Vercel's deploy hook for a deployment, this reads `/api/health` (its `commit` is the deployment's
- * `VERCEL_GIT_COMMIT_SHA`) until production reports the commit, or a later one that includes it (another push deployed after this one),
+ * while CI was green). After CI deploys a commit (its own build, D999's prebuilt deploy, or Vercel's deploy hook), this reads
+ * `/api/health` (its `commit` is the deployment's commit) until production reports the commit, or a later one that includes it (another push deployed after this one),
  * and fails the job, saying what production reports, when it does not within the time.
  *
  *   PRODUCTION_URL      the site's address (default https://kaizenaflow.com)
@@ -35,6 +35,17 @@ export function deployVerdict(expected, reported, includes) {
   if (!reported || typeof reported !== "string") return "waiting";
   if (reported === expected) return "live";
   return includes(expected, reported) ? "live" : "waiting";
+}
+
+/**
+ * The order guard (bloat review step 1.29): whether a build of `expected` made in CI should be deployed now. `skip` when production already
+ * runs it or a later commit that includes it, so an older build never lands on a newer one; `deploy` otherwise, and when production's
+ * commit could not be read (a deploy that turns out unneeded is harmless; one held back is not).
+ */
+export function shouldDeploy(expected, reported, includes) {
+  if (!reported || typeof reported !== "string") return "deploy";
+  if (reported === expected) return "skip";
+  return includes(expected, reported) ? "skip" : "deploy";
 }
 
 /** Whole seconds from `pushedAt` (an ISO timestamp, or a time in ms) to `now` (ms); null when `pushedAt` is not a time or lies after `now`. */
@@ -179,6 +190,23 @@ async function reportedHealth(url) {
   }
 }
 
+/**
+ * `--should-deploy`: reads production's health once and prints the order guard's word first (`deploy`, or `skip: ...` saying what production
+ * runs), and writes `go=<word>` to $GITHUB_OUTPUT. It always exits 0: the word decides.
+ */
+async function orderGuard(url, expected) {
+  const { commit } = await reportedHealth(url);
+  const word = shouldDeploy(expected, commit, includesWith(process.cwd()));
+  console.log(
+    word === "deploy"
+      ? `deploy: production reports ${commit ?? "nothing (no answer)"}, which does not include ${expected}`
+      : commit === expected
+        ? `skip: production already runs ${expected}`
+        : `skip: production already runs ${commit}, which includes ${expected}`,
+  );
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `go=${word}\n`);
+}
+
 async function main() {
   const jobStarted = Date.now();
   const url = (process.env.PRODUCTION_URL || "https://kaizenaflow.com").replace(/\/+$/, "");
@@ -187,6 +215,7 @@ async function main() {
     console.error("No commit to wait for: set EXPECTED_COMMIT or GITHUB_SHA.");
     process.exit(1);
   }
+  if (process.argv.includes("--should-deploy")) return orderGuard(url, expected);
   const waitSeconds = Number(process.env.DEPLOY_WAIT_SECONDS || 1200);
   const includes = includesWith(process.cwd());
   const until = Date.now() + waitSeconds * 1000;
@@ -250,7 +279,7 @@ async function main() {
   }
   console.error(
     `Production did not report ${expected} within ${Math.round(waitSeconds / 60)} minutes; it reports ${last ?? "nothing (no answer)"}. ` +
-      "The deploy hook was asked: look at the deployment in Vercel.",
+      "A deployment was asked for: look at the job's deploy step and the deployment in Vercel.",
   );
   process.exit(1);
 }
