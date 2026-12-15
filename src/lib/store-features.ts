@@ -26,6 +26,7 @@ export const FEATURE_IDS = [
   "reviews",
   "sales",
   "projects",
+  "courses",
 ] as const;
 
 export type FeatureId = (typeof FEATURE_IDS)[number];
@@ -194,6 +195,17 @@ export const STORE_FEATURES: readonly StoreFeature[] = [
     offWords: "Projects and Checklists leave the admin. Every project, list and item is kept for when you switch it on again.",
     needs: [],
     setupPath: "/projects",
+  },
+  {
+    // Courses (D995, `docs/courses.md`): lessons in order on the store's site, free, for an email or for members; a website without the
+    // shop teaches too, so it needs nothing. The paid extension Courses goes with it (`coursesOn()`).
+    id: "courses",
+    group: "customers",
+    label: "Courses",
+    words: "Teach on your site: courses of lessons, free, for an email or for members.",
+    offWords: "Courses leave the site and the admin. Every course and learner's progress is kept.",
+    needs: [],
+    setupPath: "/courses",
   },
 ];
 
@@ -382,6 +394,9 @@ export type FeatureFacts = {
   /** Projects and checklists (D903): how many the store keeps, and the open items in them. */
   projectsKept: number;
   openTasks: number;
+  /** Courses (D995): how many the store keeps, and those published on its site. */
+  coursesKept: number;
+  publishedCourses: number;
 };
 
 export const NO_FACTS: FeatureFacts = {
@@ -424,6 +439,8 @@ export const NO_FACTS: FeatureFacts = {
   openDeals: 0,
   projectsKept: 0,
   openTasks: 0,
+  coursesKept: 0,
+  publishedCourses: 0,
 };
 
 /** Whether there is data for a feature (the Features page's "In use"). */
@@ -459,5 +476,7 @@ export function featureInUse(id: FeatureId, f: FeatureFacts): boolean {
       return f.deals > 0;
     case "projects":
       return f.projectsKept > 0;
+    case "courses":
+      return f.coursesKept > 0;
   }
 }

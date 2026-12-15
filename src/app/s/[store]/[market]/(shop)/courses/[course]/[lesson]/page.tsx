@@ -1,0 +1,151 @@
+import type { Metadata } from "next";
+import { PolicyLink } from "@/components/policy-link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { RichText } from "@/components/rich-text";
+import { EmbeddedVideo, UploadedVideo } from "@/components/video-view";
+import { fill } from "@/lib/course-text";
+import { lessonAfter, lessonBefore, lessonVideo } from "@/lib/courses";
+import { marketPath } from "@/lib/paths";
+import { featureOn } from "@/lib/store-features";
+import { embedUrl } from "@/lib/video-embed";
+import { learnerProgress, mayRead, siteCourse, siteLessonBody } from "@/server/course-site";
+import { resolveShop } from "@/server/shop";
+import { pageShopOrMoved } from "@/server/shop-page";
+
+import { courseShop } from "../../course-parts";
+
+type Props = PageProps<"/s/[store]/[market]/courses/[course]/[lesson]">;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { store: storeSlug, market: marketSlug, course: courseSlug, lesson: lessonSlug } = await params;
+  const shop = await resolveShop(storeSlug, marketSlug);
+  const course = shop && featureOn(shop.store, "courses") ? await siteCourse(shop.store.id, courseSlug) : null;
+  const lesson = course?.lessonList.find((l) => l.slug === lessonSlug);
+  if (!shop || !course || !lesson) return {};
+  return {
+    title: `${lesson.title} · ${course.title}`,
+    alternates: { canonical: marketPath(shop.store.slug, shop.market.slug, `/courses/${course.slug}/${lesson.slug}`) },
+    // A lesson behind the course's gate shows search engines nothing of itself: only its free previews are for them.
+    ...(course.gate && !lesson.preview && { robots: { index: false } }),
+  };
+}
+
+/**
+ * A lesson of a course (D995, `docs/courses.md`): its video above its text, for a reader who may take the course (or anyone, a free
+ * preview). A signed-in learner's one button marks it done and goes on to the next lesson (`/api/courses/done`, a plain form); everyone has
+ * the lesson before and after. A reader who may not take the course yet is sent to the course, where its gate is.
+ */
+export default async function LessonPage({ params }: Props) {
+  const shop = await pageShopOrMoved("/courses");
+  if (!featureOn(shop.store, "courses")) notFound();
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-10">
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-surface" />}>
+        <Lesson params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Lesson({ params }: Pick<Props, "params">) {
+  const { store: storeSlug, market: marketSlug, course: courseSlug, lesson: lessonSlug } = await params;
+  const shop = await courseShop(storeSlug, marketSlug);
+  const course = shop ? await siteCourse(shop.store.id, courseSlug) : null;
+  const index = course ? course.lessonList.findIndex((l) => l.slug === lessonSlug) : -1;
+  if (!shop || !course || index < 0) notFound();
+  const { store, market, w } = shop;
+  const lesson = course.lessonList[index];
+  const coursePath = marketPath(store.slug, market.slug, `/courses/${course.slug}`);
+  const lessonPath = (slug: string) => `${coursePath}/${slug}`;
+  if (!(await mayRead(store.id, course, lesson))) {
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <h1 className="text-3xl font-heading tracking-tight">{lesson.title}</h1>
+        <p>{fill(w.locked, { title: course.title })}</p>
+        <PolicyLink policy="intent" href={coursePath} className="button-primary rounded-button inline-flex min-h-11 items-center px-6">
+          {w.openCourse}
+        </PolicyLink>
+      </div>
+    );
+  }
+  const [body, { learner, done }] = await Promise.all([siteLessonBody(store.id, course.id, lesson.id), learnerProgress(store.id, course)]);
+  if (!body) notFound();
+  const video = lessonVideo(body.videoUrl);
+  const before = lessonBefore(course.lessonList, lesson.id);
+  const after = lessonAfter(course.lessonList, lesson.id);
+  const finished = done.has(lesson.id);
+  // Where Done leads: the next lesson, or the course after the last (where the learner sees it finished).
+  const onward = after ? lessonPath(after.slug) : coursePath;
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <PolicyLink policy="intent" href={coursePath} className="text-sm underline">
+          ← {course.title}
+        </PolicyLink>
+        <p className="text-sm text-muted">{fill(w.lessonOf, { n: index + 1, total: course.lessonList.length })}</p>
+        <h1 className="text-3xl font-heading tracking-tight">{lesson.title}</h1>
+      </div>
+      {video && (
+        <div className="aspect-video w-full">
+          {video.kind === "file" ? (
+            <UploadedVideo src={video.url} poster={undefined} title={lesson.title} controls autoplay={false} loop={false} style={{}} />
+          ) : (
+            <EmbeddedVideo source={video.kind} player={embedUrl(video.kind, video.link) ?? ""} poster={undefined} title={lesson.title} style={{}} />
+          )}
+        </div>
+      )}
+      <RichText doc={body.body} />
+      <div className="flex flex-col gap-4 border-t border-border pt-6">
+        {learner ? (
+          <form method="post" action="/api/courses/done" className="flex flex-wrap items-center gap-3">
+            <input type="hidden" name="store" value={store.slug} />
+            <input type="hidden" name="market" value={market.slug} />
+            <input type="hidden" name="course" value={course.slug} />
+            <input type="hidden" name="lesson" value={lesson.id} />
+            {finished ? (
+              <>
+                <span className="font-medium">✓ {w.done}</span>
+                <input type="hidden" name="done" value="0" />
+                <input type="hidden" name="to" value={lessonPath(lesson.slug)} />
+                <button type="submit" className="text-sm underline">
+                  {w.notDone}
+                </button>
+              </>
+            ) : (
+              <>
+                <input type="hidden" name="done" value="1" />
+                <input type="hidden" name="to" value={onward} />
+                <button type="submit" className="button-primary rounded-button min-h-11 px-6">
+                  {after ? w.doneNext : w.finish}
+                </button>
+              </>
+            )}
+          </form>
+        ) : (
+          <p className="text-sm text-muted">
+            {w.signInToKeep}{" "}
+            <PolicyLink policy="intent" href={marketPath(store.slug, market.slug, "/account")} className="underline">
+              {w.signIn}
+            </PolicyLink>
+          </p>
+        )}
+        <nav className="flex justify-between gap-4 text-sm" aria-label={w.lessons}>
+          {before ? (
+            <PolicyLink policy="intent" href={lessonPath(before.slug)} className="underline">
+              ← {w.previous}: {before.title}
+            </PolicyLink>
+          ) : (
+            <span />
+          )}
+          {after && (
+            <PolicyLink policy="intent" href={lessonPath(after.slug)} className="text-right underline">
+              {w.next}: {after.title} →
+            </PolicyLink>
+          )}
+        </nav>
+      </div>
+    </>
+  );
+}

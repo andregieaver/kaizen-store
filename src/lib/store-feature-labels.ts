@@ -91,6 +91,10 @@ export const FEATURE_SETTINGS_EN = {
       words: "Plan the team's work: checklists, and projects with a board, statuses, who does what and when it is due.",
       offWords: "Projects and Checklists leave the admin. Every project, list and item is kept for when you switch it on again.",
     },
+    courses: {
+      words: "Teach on your site: courses of lessons, free, for an email or for members.",
+      offWords: "Courses leave the site and the admin. Every course and learner's progress is kept.",
+    },
   },
   /** What stops a feature being switched off (`featureBlockers()`). */
   blockers: {
@@ -172,6 +176,10 @@ export const FEATURE_SETTINGS_EN = {
     openTasks: {
       one: "{n} task is still open. It is kept, and is there again when you switch Projects on.",
       many: "{n} tasks are still open. They are kept, and are there again when you switch Projects on.",
+    },
+    publishedCourses: {
+      one: "{n} published course leaves the site; it is kept with its learners' progress.",
+      many: "{n} published courses leave the site; they are kept with their learners' progress.",
     },
     asleep: {
       one: "{labels} needs it, so it stops too. Its own switch is kept for when you switch it on again.",

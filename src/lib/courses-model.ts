@@ -1,0 +1,53 @@
+/**
+ * Courses (D995, `docs/courses.md`): the words and limits the database's checks and the code share. Imports nothing: `src/db/schema.ts`
+ * reads this file, and drizzle-kit loads it without the app's path aliases.
+ */
+
+/** A course is a draft until it is published on the store's site; published, it can be taken back to a draft. */
+export const COURSE_STATUSES = ["draft", "published"] as const;
+export type CourseStatus = (typeof COURSE_STATUSES)[number];
+
+/** The longest each text may be, in characters. */
+export const COURSE_LIMITS = {
+  title: 120,
+  summary: 600,
+  lessonTitle: 120,
+  /** A lesson's text as stored (its rich-text document's JSON). */
+  lessonBody: 200_000,
+  url: 2_000,
+  /** The most lessons a course holds. */
+  lessons: 200,
+  /** A lesson's minutes, as the owner gives them. */
+  minutes: 600,
+} as const;
+
+/** A course's and a lesson's address on the site: small letters, digits and dashes, starting with a letter or digit. */
+export const COURSE_SLUG = "^[a-z0-9][a-z0-9-]{0,79}$";
+export const COURSE_SLUG_RE = new RegExp(COURSE_SLUG);
+
+/** An address made from a title: small letters and digits joined by dashes, Norwegian and other letters written plainly. */
+export function courseSlugOf(title: string): string {
+  const plain = title
+    .toLowerCase()
+    .replace(/æ/g, "ae")
+    .replace(/ø/g, "o")
+    .replace(/å/g, "a")
+    .replace(/ß/g, "ss")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+  return plain || "course";
+}
+
+/** The first address of `base`, `base-2`, `base-3`… that `taken` does not hold, kept within the address's length. */
+export function freeSlug(base: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const suffix = `-${n}`;
+    const slug = `${base.slice(0, 80 - suffix.length).replace(/-+$/g, "")}${suffix}`;
+    if (!taken.has(slug)) return slug;
+  }
+}

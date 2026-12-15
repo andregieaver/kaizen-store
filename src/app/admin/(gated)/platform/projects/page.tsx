@@ -4,7 +4,7 @@ import { connection } from "next/server";
 
 import { EmptyState, PageHeader } from "@/components/admin/ui";
 import { adminLangOf } from "@/lib/admin-lang";
-import { PLATFORM_WORDS } from "@/lib/admin-words/platform";
+import { PROJECTS_WORDS } from "@/lib/admin-words/projects";
 import { HOUSE_SLUG } from "@/lib/house-routing";
 import { passMembership, requirePlatformReader } from "@/server/auth";
 import { memberCan } from "@/server/permissions";
@@ -22,7 +22,7 @@ export default async function PlatformProjectsPage() {
   const account = await requirePlatformReader();
   const member = await passMembership(HOUSE_SLUG, account.id);
   if (member && memberCan(member, "projects:read")) redirect(`/admin/${HOUSE_SLUG}/projects`);
-  const w = PLATFORM_WORDS[adminLangOf(account.adminLocale)].projects;
+  const w = PROJECTS_WORDS[adminLangOf(account.adminLocale)].projects;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={w.title} />

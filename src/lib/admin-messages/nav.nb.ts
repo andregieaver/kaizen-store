@@ -236,6 +236,11 @@ export const NAV_NB: Record<string, string> = {
   "Each project and where its tasks stand, as a list or a board.": "Hvert prosjekt og hvor oppgavene står, som liste eller tavle.",
   Checklists: "Sjekklister",
   "Lists to tick off, plain or with statuses, people and dates.": "Lister å krysse av, enkle eller med statuser, personer og datoer.",
+  // Store: Courses (D995)
+  Courses: "Kurs",
+  "Courses of lessons on your site.": "Kurs med leksjoner på nettstedet.",
+  "Each course, its lessons and who may take it.":
+    "Hvert kurs, leksjonene og hvem som kan ta det.",
   // Store: Support
   Support: "Kundestøtte",
   "Conversations with the store's customers: the inbox, and the chat assistant that answers them first.":
@@ -483,6 +488,7 @@ export const NAV_NB: Record<string, string> = {
   "Admin use": "Bruk av adminen",
   "Where owners find the admin hard.": "Hvor eierne synes adminen er vanskelig.",
   "Kaizena Flow's own projects and checklists, in its store.": "Kaizena Flows egne prosjekter og sjekklister, i butikken.",
+  "Kaizena Flow's own courses and lessons, in its store.": "Kaizena Flows egne kurs og leksjoner, i butikken.",
   "Every error and warning the platform meets and every improvement suggested: what needs you, what is being fixed and what was fixed.":
     "Alle feil og advarsler plattformen møter og alle forbedringer som foreslås: det som trenger deg, det som rettes og det som er rettet.",
   "Content notices": "Meldinger om innhold",

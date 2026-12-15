@@ -2073,3 +2073,19 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
   Offered while the store's Business feature is on (`lock.companies`), set by `withCompany()` and `edit_page`'s `company`; `withLock()`
   keeps it while a plan or the page opens the lock. Kaizena Flow's own pages take none: their members key counts a whole team already.
 
+## Courses (D995)
+
+- `docs/courses.md`; `src/lib/courses.ts`, `src/server/courses.ts` (the admin), `src/server/course-site.ts` (the site). A paid
+  extension (`courses`) and a store feature that needs nothing: shown only while both are on (`coursesOn()`). The permission area
+  `courses`; every admin write goes through `courseAction()`, bound per form, never a new exported action.
+- A course is lessons in order under one lock, `courses.gate`, a `RowGate` read by `readGate()` (a row it cannot read stays shut) and opened
+  by `holdsKey()` with the store as owner: anyone, an email, or members with plans. `/api/unlock` takes `course` in place of `page`. A
+  lesson marked as a preview is read by anyone; a locked lesson is `noindex`. Published only with a lesson.
+- A learner is the store's signed-in customer who may read the lesson; *Done* is a form to `/api/courses/done` (same site, a `to` path of
+  one leading `/`), refused to a guest and a reader the lock keeps out. A progress row's lesson is in its course (the trigger
+  `course_progress_same_course`).
+- `courses` is a reserved page address (`reserved-slugs.ts`, `MARKET_ROUTES`, `RESERVED_PAGE_SEGMENTS`). The site's words are
+  `ui:course.*` (`courseText()`), loaded only on the course routes and, for a store with Courses, its account page.
+- Progress is the shopper's personal data (`course_progress` in the register, section *courses*): exported, erased with the account, moved
+  in a merge; courses and lessons are exported with the store and never copied to another.
+- Kaizena Flow's academy is its own store's courses (`kaizenaflow.com/courses`); the platform's *Courses* sends its team there.

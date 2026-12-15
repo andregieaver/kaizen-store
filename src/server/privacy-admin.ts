@@ -42,6 +42,7 @@ export const SECTION_LABELS: Record<(typeof EXPORT_SECTIONS)[number], string> = 
   support: "support conversations",
   reviews: "product reviews",
   comments: "blog comments",
+  courses: "lessons done",
   marketing: "subscriber records",
 };
 

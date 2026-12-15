@@ -48,6 +48,7 @@ export const commonNb: CommonMessages = {
       deals: "Avtaler og kontrakter",
       social: "Sosiale medier-assistent",
       projects: "Prosjekter",
+      courses: "Kurs",
     },
   },
   features: {
@@ -67,6 +68,7 @@ export const commonNb: CommonMessages = {
       reviews: "Produktomtaler",
       sales: "Avtaler",
       projects: "Prosjekter",
+      courses: "Kurs",
     },
     need: {
       shop: "nettbutikken",

@@ -35,11 +35,11 @@ const sizeOf = async (extension: string, position = 0) =>
   (await one<{ id: string }>("select id from commerce.extension_sizes where extension_id = $1 and position = $2", [extension, position])).id;
 
 describe("the extension catalogue (D748 E2)", () => {
-  it("has the seven extensions in code's order, A/B testing and the social media manager only with a store and the other five also on their own", async () => {
+  it("has the eight extensions in code's order, A/B testing, the social media manager and Courses only with a store and the other five also on their own", async () => {
     const found = await rows<{ id: string; standalone: boolean; store_only: boolean }>("select id, standalone, store_only from commerce.extensions order by position");
     expect(found.map((e) => e.id)).toEqual([...EXTENSION_IDS]);
     expect(found.filter((e) => e.standalone).map((e) => e.id)).toEqual(["support_desk", "email_automation", "work", "deals", "projects"]);
-    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social"]);
+    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social", "courses"]);
     // A workspace (D748 E7) is never offered one: the code's list is the catalogue's.
     expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual([...STORE_ONLY_EXTENSIONS]);
   });
@@ -53,6 +53,7 @@ describe("the extension catalogue (D748 E2)", () => {
     const eurMonth = prices.filter((p) => p.currency === "EUR" && p.interval === "month").map((p) => [p.extension_id, p.amount_minor]);
     expect(eurMonth).toEqual([
       ["ab_testing", 2900],
+      ["courses", 2900],
       ["deals", 3500],
       ["email_automation", 2500],
       ["email_automation", 5900],
@@ -84,7 +85,7 @@ describe("the extension catalogue (D748 E2)", () => {
     );
     expect(bundles).toEqual([
       { name: "Customers", members: ["deals", "email_automation", "support_desk"], eur: 8500 },
-      { name: "Everything", members: ["ab_testing", "deals", "email_automation", "projects", "social", "support_desk", "work"], eur: 11900 },
+      { name: "Everything", members: ["ab_testing", "courses", "deals", "email_automation", "projects", "social", "support_desk", "work"], eur: 11900 },
     ]);
   });
 
@@ -109,6 +110,25 @@ describe("the extension catalogue (D748 E2)", () => {
       { currency: "EUR", amount: 400 },
       { currency: "NOK", amount: 4000 },
     ]);
+  });
+
+  // Its grants to Advanced and Plus are written where plans of those names are offered (production), as Projects' are.
+  it("sells Courses (D995) unlimited for €29 and €19 founding, nothing beyond", async () => {
+    expect(await one("select allowances, label from commerce.extension_sizes where extension_id = 'courses' and position = 0")).toEqual({ allowances: {}, label: "Unlimited courses" });
+    const prices = await rows<{ currency: string; interval: string; amount: number; founding: number }>(
+      `select p.currency, p.interval, p.amount_minor::int as amount, p.founding_minor::int as founding
+         from commerce.extension_prices p join commerce.extension_sizes s on s.id = p.size_id
+        where s.extension_id = 'courses' and p.active order by p.currency, p.interval`,
+    );
+    expect(prices).toEqual([
+      { currency: "EUR", interval: "month", amount: 2900, founding: 1900 },
+      { currency: "EUR", interval: "year", amount: 29000, founding: 19000 },
+      { currency: "NOK", interval: "month", amount: 29000, founding: 19000 },
+      { currency: "NOK", interval: "year", amount: 290000, founding: 190000 },
+    ]);
+    expect(await rows("select unit from commerce.extension_extra_prices where extension_id = 'courses'")).toEqual([]);
+    // Until step C4 it is no product on its own: the database refuses selling it alone while it needs a store.
+    await expect(db.query("update commerce.extensions set standalone = true where id = 'courses'")).rejects.toThrow(/extensions_standalone_needs_no_store/);
   });
 
   it("refuses an unknown extension, a store-only one sold on its own, and a second price on offer", async () => {

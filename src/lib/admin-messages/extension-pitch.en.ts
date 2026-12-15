@@ -12,6 +12,7 @@ export const extensionPitchEn = {
   deals: "Follow every deal from the first lead to the signed contract.",
   social: "Posts and pictures for every channel, written in your brand, and an adviser that says what to post next from your figures.",
   projects: "The team's projects and checklists: who does what, by when.",
+  courses: "Courses of lessons on your site, each learner's place kept.",
 };
 
 export type ExtensionPitchMessages = Widen<typeof extensionPitchEn>;
