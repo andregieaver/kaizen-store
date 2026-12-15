@@ -96,8 +96,9 @@ const nextConfig: NextConfig = {
     // And without the server bundle's source maps (`serverSourceMaps`, step 1.20): under an 8 GB cap the build peaked at 7.6 to 7.8 GB with
     // them and 6.8 GB without, on 18 November 2026 (docs/build-memory.md). `enablePrerenderSourceMaps: false` gained nothing and is not set.
     // The cache and the one worker only save memory, so they follow the machine that builds (`TIGHT_MACHINE`, step 1.29); the source maps
-    // stay off for every Vercel deployment, wherever it is built, so what production runs and logs is the same as before.
-    ...(TIGHT_MACHINE ? { turbopackFileSystemCacheForBuild: false, cpus: 1 } : {}),
+    // stay off for every Vercel deployment, wherever it is built, so what production runs and logs is the same as before. On a GitHub
+    // runner (4 cores, 16 GB) three workers peaked at 11.8 GB, over three quarters of it (14 December 2026); two keep it under.
+    ...(TIGHT_MACHINE ? { turbopackFileSystemCacheForBuild: false, cpus: 1 } : ON_VERCEL ? { cpus: 2 } : {}),
     ...(ON_VERCEL ? { turbopackSourceMaps: false, turbopackInputSourceMaps: false, serverSourceMaps: false } : {}),
     // Market pages each have their own root layout, so the 404 page is global.
     globalNotFound: true,

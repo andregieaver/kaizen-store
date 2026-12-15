@@ -88,9 +88,18 @@ Vercel deployment, wherever it is built, so what production runs and logs does n
 runner.
 
 The manual job `prebuilt-trial` (*Actions, CI, Run workflow*, `prebuilt_trial` on) prints the runner's cores and memory, builds the commit
-with `vercel build` and deploys it prebuilt as a preview, and puts the preview's `/api/health` in the summary. It needs the secrets
-`VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. It passes when that answer reports the run's commit (from `build-stats.json`) and
-`build.peakKb` is at most 75% of `build.machineKb`. Not run yet (18 November 2026): the runner's figures and the result go here.
+with `vercel build --prod` on Node 24 (production's) and deploys it prebuilt with `--skip-domain`: a production deployment that no domain
+serves, behind Vercel's sign-in, until someone promotes it. It is not a preview, as first planned (14 December 2026): every one of the
+project's variables is Production's alone, so a preview would build and run without a database. `vercel pull` cannot read a Sensitive
+variable back (`DATABASE_URL` is one), so the build reads production's catalogue through CI's own `PRODUCTION_DATABASE_URL` on the
+pooler's transaction port, as the app connects. `VERCEL_TOKEN` was already a secret (D741's fallback); the team's and project's ids are
+written in the job, a secret of the same name winning. The deployment's pages are opened signed in to Vercel: nothing creates a
+protection-bypass secret. It passes when its `/api/health` reports the run's commit (from `build-stats.json`), `build.peakKb` is at
+most 75% of `build.machineKb`, and the front page, `/s/demo/no` and `/admin/sign-in` answer 200, styled.
+
+On 14 December 2026 Vercel's own build of `8c34f2adc` was killed for memory 854 s in, generating static pages (1,796 of 1,994, one
+worker, "peak memory 7.9 GB (cgroup)"), after pages of `/account/sign/[token]` and `/account/stock/[token]` took more than 60 s;
+production stayed on `8455aaf05`. The day's earlier builds passed at 7.8 GB.
 
 ## Measured again, 17 November 2026 (D709)
 
