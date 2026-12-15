@@ -91,12 +91,12 @@ own, or none. Access requests and Support show the number waiting. Settings' six
 | Themes | `palette` | `/admin/platform/themes` | none |
 | Stores | `shopping-bag` | `/admin/platform/stores` | none |
 | Customers | `users` | `/admin/platform/customers` | none |
-| Plans | `credit-card` | `/admin/platform/plans` | 9 pages, 4 in Basic |
+| Plans | `credit-card` | `/admin/platform/plans` | 10 pages, 4 in Basic |
 | Access requests | `bell` | `/admin/platform/requests` | none |
 | Support | `chat` | `/admin/platform/support` | 7 pages, 3 in Basic |
 | Settings | `cog` | `/admin/platform/settings`, its own page | 31 pages in 6 groups, 12 in Basic |
 
-61 pages in 4 sidebars, 25 of them in Basic.
+62 pages in 4 sidebars, 25 of them in Basic.
 
 <!-- nav:generated:end platform-tabs -->
 
@@ -290,7 +290,7 @@ Opens `/admin/platform/website`, its own page. Also inside it: `/admin/platform/
 
 ### Platform › Plans
 
-Opens `/admin/platform/plans`. 9 pages, 4 in Basic.
+Opens `/admin/platform/plans`. 10 pages, 4 in Basic.
 
 | Group | Page | Address | View |
 | --- | --- | --- | --- |
@@ -300,6 +300,7 @@ Opens `/admin/platform/plans`. 9 pages, 4 in Basic.
 |  | Extensions | `/admin/platform/plans/extensions` | Advanced |
 |  | Accounts | `/admin/platform/plans/accounts` | Basic |
 |  | Plan analytics | `/admin/platform/plans/analytics` | Basic |
+|  | TV board | `/admin/platform/plans/tv` | Advanced |
 |  | Reminders | `/admin/platform/plan-reminders` | Advanced |
 |  | Discounts | `/admin/platform/discounts` | Basic |
 |  | Referrals | `/admin/platform/referrals` | Advanced |

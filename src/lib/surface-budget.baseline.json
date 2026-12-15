@@ -18,7 +18,7 @@
     "settings": 36
   },
   "basicLinks": 49,
-  "platformLinks": 61,
+  "platformLinks": 62,
   "storeTools": 318,
   "shopOnlyTools": 278,
   "managerTools": 28,
@@ -1181,6 +1181,12 @@
       "from": 620,
       "to": 621,
       "decision": "D1015"
+    },
+    {
+      "count": "platformLinks",
+      "from": 61,
+      "to": 62,
+      "decision": "D1017"
     }
   ]
 }

@@ -3,24 +3,22 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { addDays, addYears, daysBetween, startOfMonth, startOfWeek, todayIn } from "@/lib/analytics-period";
+import { addDays, todayIn } from "@/lib/analytics-period";
 import { mainCurrency } from "@/lib/markets";
 import {
   attributeOrder,
   CARRIER_DAYS,
   COUNTDOWN_DAYS,
-  dayGoal,
   FEED_SIZE,
-  LIST_MONTHS,
   listCurve,
   rankRace,
   RECENT_MINUTES,
   TV_REFRESH_MS,
   type BoardFigures,
   type FeedEvent,
-  type PeriodCard,
   type RaceRow,
 } from "@/lib/tv-board";
+import { boardPeriods, historyStart, listMonths } from "@/lib/tv-periods";
 
 import { ACTIVE_MINUTES } from "./analytics-live";
 import { monthTargetMinor } from "./analytics-insights";
@@ -71,10 +69,7 @@ async function readBoard(store: Store, now: Date): Promise<BoardFigures> {
     readList(store, today),
     readCountdown(store, now),
   ]);
-  const minorOn = (day: string) => (day === today ? sales.minor : (history.days.get(day) ?? 0));
-  const daysOfMonth = daysBetween(startOfMonth(today), startOfMonth(addDays(startOfMonth(today), 32)));
-  const monthStart = startOfMonth(today);
-  const monthBeforeToday = Array.from({ length: daysBetween(monthStart, today) }, (_, i) => history.days.get(addDays(monthStart, i)) ?? 0).reduce((a, b) => a + b, 0);
+  const periods = boardPeriods({ today, todayMinor: sales.minor, days: history.days, targetMinor: history.target });
   return {
     at: now.toISOString(),
     today,
@@ -86,11 +81,8 @@ async function readBoard(store: Store, now: Date): Promise<BoardFigures> {
     funnel: funnel ? { browsing: funnel.browsing + funnel.order, product: funnel.product, cart: funnel.cart, checkout: funnel.checkout } : null,
     boughtRecently: sales.recent,
     day: { minor: sales.minor, orders: sales.orders, lastWeekMinor: sales.lastWeekMinor, hours: sales.hours },
-    week: card(today, startOfWeek(today), 7, (d) => addDays(d, 1), (d) => addDays(d, -364), minorOn, history.days),
-    month: card(today, monthStart, daysOfMonth, (d) => addDays(d, 1), (d) => addYears(d, -1), minorOn, history.days),
-    year: yearCard(today, minorOn, history.days),
+    ...periods,
     unconverted: history.unconverted + sales.unconverted,
-    dayGoalMinor: dayGoal({ targetMinor: history.target, monthBeforeTodayMinor: monthBeforeToday, daysLeft: daysOfMonth - daysBetween(monthStart, today) }),
     pipeline,
     feed,
     list: { subscribers: list.subscribers, today: list.today, months: listCurve(list.subscribers, history.listNet) },
@@ -98,46 +90,6 @@ async function readBoard(store: Store, now: Date): Promise<BoardFigures> {
     countdown,
   };
 }
-
-/** A week's or a month's card: a bar per day from `first`, each against the day `back()` gives; the sums are of the days so far. */
-function card(
-  today: string,
-  first: string,
-  length: number,
-  next: (day: string) => string,
-  back: (day: string) => string,
-  minorOn: (day: string) => number,
-  history: Map<string, number>,
-): PeriodCard {
-  const days: string[] = [];
-  for (let day = first, i = 0; i < length; i++, day = next(day)) days.push(day);
-  const bars = days.map((d) => (d <= today ? minorOn(d) : 0));
-  const lastYearBars = days.map((d) => history.get(back(d)) ?? 0);
-  const elapsed = days.filter((d) => d <= today).length;
-  return { minor: sum(bars), lastYearMinor: sum(lastYearBars.slice(0, elapsed)), bars, lastYearBars, elapsed };
-}
-
-/** The year's card: a bar per month; this year so far against last year to the same date. */
-function yearCard(today: string, minorOn: (day: string) => number, history: Map<string, number>): PeriodCard {
-  const year = Number(today.slice(0, 4));
-  const bars = new Array<number>(12).fill(0);
-  const lastYearBars = new Array<number>(12).fill(0);
-  let lastYearSoFar = 0;
-  const lastYearToday = addYears(today, -1);
-  for (const [day, minor] of history) {
-    const y = Number(day.slice(0, 4));
-    const m = Number(day.slice(5, 7)) - 1;
-    if (y === year) bars[m] += minor;
-    else if (y === year - 1) {
-      lastYearBars[m] += minor;
-      if (day <= lastYearToday) lastYearSoFar += minor;
-    }
-  }
-  bars[Number(today.slice(5, 7)) - 1] += minorOn(today);
-  return { minor: sum(bars), lastYearMinor: lastYearSoFar, bars, lastYearBars, elapsed: Number(today.slice(5, 7)) };
-}
-
-const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
 // ---------------------------------------------------------------------------
 // The reads
@@ -150,11 +102,8 @@ const MONTH_NET = z.object({ month: col.text, net: col.minor });
 
 /** Every day's sales from the first of January last year (or the same week last year, when earlier) to yesterday, the month's target and the list's months. */
 async function readHistory(store: Store, today: string): Promise<History> {
-  const lastYear = `${Number(today.slice(0, 4)) - 1}-01-01`;
-  const sameWeek = addDays(startOfWeek(today), -364);
-  const from = sameWeek < lastYear ? sameWeek : lastYear;
-  const months = lastMonths(today);
-  const [rows, target, net] = await Promise.all([
+  const from = historyStart(today);
+  const [rows, target, listNet] = await Promise.all([
     setBased(sql`
       select ${dayOf(store, SOLD_AT)}::text as day, o.currency::text as currency, count(*) as orders, coalesce(sum(${REVENUE}), 0) as revenue
       from commerce.orders o ${VOUCHER}
@@ -162,16 +111,7 @@ async function readHistory(store: Store, today: string): Promise<History> {
       group by 1, 2
     `).then((r) => checkedRows(DAY_SUM, r)),
     monthTargetMinor(store, today),
-    typedRows(
-      MONTH_NET,
-      sql`
-        select to_char(${dayOf(store, sql`e.created_at`)}, 'YYYY-MM') as month,
-          count(*) filter (where e.kind = 'subscribed') - count(*) filter (where e.kind = 'unsubscribed') as net
-        from commerce.marketing_consent_events e
-        where e.store_id = ${store.id}::uuid and e.created_at >= ${dayStart(store, `${months[0]}-01`)}
-        group by 1
-      `,
-    ),
+    readListMonths(store, today),
   ]);
   const days = new Map<string, number>();
   let unconverted = 0;
@@ -181,15 +121,27 @@ async function readHistory(store: Store, today: string): Promise<History> {
     if (minor === null) unconverted += row.orders;
     else days.set(day, (days.get(day) ?? 0) + minor);
   }
-  const byMonth = new Map(net.map((r) => [r.month, r.net]));
-  return { days, unconverted, target, listNet: months.map((m) => byMonth.get(m) ?? 0) };
+  return { days, unconverted, target, listNet };
 }
 
-/** The last `LIST_MONTHS` months as `YYYY-MM`, oldest first, this month last. */
-function lastMonths(today: string): string[] {
-  const months: string[] = [];
-  for (let month = startOfMonth(today); months.length < LIST_MONTHS; month = startOfMonth(addDays(month, -1))) months.unshift(month.slice(0, 7));
-  return months;
+/** Whose email list a board draws: a store's, or Kaizena Flow's house store's (D1017). */
+export type ListOwner = { id: string; timeZone: string };
+
+/** The list's joins less its leaves in each of the last `LIST_MONTHS` months (`listMonths()`), oldest first, by its owner's days. */
+export async function readListMonths(owner: ListOwner, today: string): Promise<number[]> {
+  const months = listMonths(today);
+  const net = await typedRows(
+    MONTH_NET,
+    sql`
+      select to_char(e.created_at at time zone ${owner.timeZone}, 'YYYY-MM') as month,
+        count(*) filter (where e.kind = 'subscribed') - count(*) filter (where e.kind = 'unsubscribed') as net
+      from commerce.marketing_consent_events e
+      where e.store_id = ${owner.id}::uuid and e.created_at >= (${`${months[0]}-01`}::date)::timestamp at time zone ${owner.timeZone}
+      group by 1
+    `,
+  );
+  const byMonth = new Map(net.map((r) => [r.month, r.net]));
+  return months.map((m) => byMonth.get(m) ?? 0);
 }
 
 const HOUR_SUM = z.object({ span: col.text, hour: col.int, currency: col.currency, orders: col.minor, revenue: col.minor, recent: col.minor });
@@ -425,14 +377,15 @@ async function readFeed(store: Store, today: string): Promise<FeedEvent[]> {
 
 const LIST = z.object({ subscribers: col.minor, today: col.minor });
 
-async function readList(store: Store, today: string): Promise<{ subscribers: number; today: number }> {
+/** The list now, and who joined it today, by its owner's day. */
+export async function readList(owner: ListOwner, today: string): Promise<{ subscribers: number; today: number }> {
   const [row] = await typedRows(
     LIST,
     sql`
       select
-        (select count(*) from commerce.marketing_subscribers m where m.store_id = ${store.id}::uuid and m.status = 'subscribed') as subscribers,
+        (select count(*) from commerce.marketing_subscribers m where m.store_id = ${owner.id}::uuid and m.status = 'subscribed') as subscribers,
         (select count(*) from commerce.marketing_consent_events e
-          where e.store_id = ${store.id}::uuid and e.kind = 'subscribed' and e.created_at >= ${dayStart(store, today)}) as today
+          where e.store_id = ${owner.id}::uuid and e.kind = 'subscribed' and e.created_at >= (${today}::date)::timestamp at time zone ${owner.timeZone}) as today
     `,
   );
   return { subscribers: row?.subscribers ?? 0, today: row?.today ?? 0 };

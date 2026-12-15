@@ -4,25 +4,17 @@ import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { PLATFORM_TIME_ZONE } from "@/lib/admin-date";
-import { addDays, addYears, daysBetween, startOfMonth, startOfWeek, todayIn } from "@/lib/analytics-period";
+import { addDays, startOfMonth, todayIn } from "@/lib/analytics-period";
 import { storeZoneOf } from "@/lib/dates";
-import {
-  dayGoal,
-  FEED_SIZE,
-  LIST_MONTHS,
-  listCurve,
-  rankChannels,
-  TV_REFRESH_MS,
-  type PeriodCard,
-  type PlatformFeedEvent,
-  type PlatformFigures,
-} from "@/lib/tv-board";
+import { FEED_SIZE, LIST_MONTHS, listCurve, rankChannels, TV_REFRESH_MS, type PlatformFeedEvent, type PlatformFigures } from "@/lib/tv-board";
+import { boardPeriods, historyStart } from "@/lib/tv-periods";
 
 import { ACTIVE_MINUTES } from "./analytics-live";
 import { platformTargets } from "./platform-briefing";
 import { mainCurrency } from "./platform-channels";
 import { planAnalytics } from "./plan-analytics";
 import { remembered } from "./short-memory";
+import { readList, readListMonths } from "./tv-board";
 import { col, typedRow, typedRows } from "./typed-rows";
 
 /**
@@ -58,13 +50,9 @@ async function readPlatformBoard(now: Date): Promise<PlatformFigures> {
     readSteps(today, now, house),
     remembered(`tv:platform:plans:${currency}`, () => readPlans(today, currency), PLANS_MS),
     readFeed(today, house),
-    readList(today, house),
+    house ? readList(house, today) : Promise.resolve({ subscribers: 0, today: 0 }),
     readRace(today),
   ]);
-  const minorOn = (day: string) => (day === today ? sales.minor : (history.days.get(day) ?? 0));
-  const monthStart = startOfMonth(today);
-  const daysOfMonth = daysBetween(monthStart, startOfMonth(addDays(monthStart, 32)));
-  const monthBeforeToday = Array.from({ length: daysBetween(monthStart, today) }, (_, i) => history.days.get(addDays(monthStart, i)) ?? 0).reduce((a, b) => a + b, 0);
   return {
     kind: "platform",
     at: now.toISOString(),
@@ -75,48 +63,14 @@ async function readPlatformBoard(now: Date): Promise<PlatformFigures> {
     visitorsNow: steps.visitorsNow,
     steps: steps.steps,
     day: { minor: sales.minor, payments: sales.payments, lastWeekMinor: sales.lastWeekMinor, hours: sales.hours },
-    week: card(today, startOfWeek(today), 7, (d) => addDays(d, -364), minorOn, history.days),
-    month: card(today, monthStart, daysOfMonth, (d) => addYears(d, -1), minorOn, history.days),
-    year: yearCard(today, minorOn, history.days),
+    ...boardPeriods({ today, todayMinor: sales.minor, days: history.days, targetMinor: history.target }),
     unconverted: history.unconverted + sales.unconverted,
-    dayGoalMinor: dayGoal({ targetMinor: history.target, monthBeforeTodayMinor: monthBeforeToday, daysLeft: daysOfMonth - daysBetween(monthStart, today) }),
     plans,
     feed,
     list: { subscribers: list.subscribers, today: list.today, months: listCurve(list.subscribers, history.listNet) },
     race,
   };
 }
-
-/** A week's or a month's card: a bar per day from `first`, each against the day `back()` gives; the sums are of the days so far. */
-function card(today: string, first: string, length: number, back: (day: string) => string, minorOn: (day: string) => number, history: Map<string, number>): PeriodCard {
-  const days = Array.from({ length }, (_, i) => addDays(first, i));
-  const bars = days.map((d) => (d <= today ? minorOn(d) : 0));
-  const lastYearBars = days.map((d) => history.get(back(d)) ?? 0);
-  const elapsed = days.filter((d) => d <= today).length;
-  return { minor: sum(bars), lastYearMinor: sum(lastYearBars.slice(0, elapsed)), bars, lastYearBars, elapsed };
-}
-
-/** The year's card: a bar per month, this year so far against last year to the same date. */
-function yearCard(today: string, minorOn: (day: string) => number, history: Map<string, number>): PeriodCard {
-  const year = Number(today.slice(0, 4));
-  const bars = new Array<number>(12).fill(0);
-  const lastYearBars = new Array<number>(12).fill(0);
-  let lastYearSoFar = 0;
-  const lastYearToday = addYears(today, -1);
-  for (const [day, minor] of history) {
-    const y = Number(day.slice(0, 4));
-    const m = Number(day.slice(5, 7)) - 1;
-    if (y === year) bars[m] += minor;
-    else if (y === year - 1) {
-      lastYearBars[m] += minor;
-      if (day <= lastYearToday) lastYearSoFar += minor;
-    }
-  }
-  bars[Number(today.slice(5, 7)) - 1] += minorOn(today);
-  return { minor: sum(bars), lastYearMinor: lastYearSoFar, bars, lastYearBars, elapsed: Number(today.slice(5, 7)) };
-}
-
-const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
 // ---------------------------------------------------------------------------
 // The reads
@@ -137,11 +91,8 @@ const DAY_SUM = z.object({ day: col.text, currency: col.currency, payments: col.
 
 /** Every day's sales from the first of January last year (or the same week last year, when earlier) to yesterday, the month's target and the list's months. */
 async function readHistory(today: string, currency: string, house: House): Promise<History> {
-  const lastYear = `${Number(today.slice(0, 4)) - 1}-01-01`;
-  const sameWeek = addDays(startOfWeek(today), -364);
-  const from = sameWeek < lastYear ? sameWeek : lastYear;
-  const months = lastMonths(today);
-  const [rows, targets, net] = await Promise.all([
+  const from = historyStart(today);
+  const [rows, targets, listNet] = await Promise.all([
     typedRows(
       DAY_SUM,
       sql`
@@ -152,18 +103,7 @@ async function readHistory(today: string, currency: string, house: House): Promi
       `,
     ),
     platformTargets(startOfMonth(today)),
-    house
-      ? typedRows(
-          z.object({ month: col.text, net: col.minor }),
-          sql`
-            select to_char(e.created_at at time zone ${house.timeZone}, 'YYYY-MM') as month,
-              count(*) filter (where e.kind = 'subscribed') - count(*) filter (where e.kind = 'unsubscribed') as net
-            from commerce.marketing_consent_events e
-            where e.store_id = ${house.id}::uuid and e.created_at >= (${`${months[0]}-01`}::date)::timestamp at time zone ${house.timeZone}
-            group by 1
-          `,
-        )
-      : Promise.resolve([]),
+    house ? readListMonths(house, today) : Promise.resolve(new Array<number>(LIST_MONTHS).fill(0)),
   ]);
   const days = new Map<string, number>();
   let unconverted = 0;
@@ -172,15 +112,7 @@ async function readHistory(today: string, currency: string, house: House): Promi
     else days.set(row.day.slice(0, 10), (days.get(row.day.slice(0, 10)) ?? 0) + row.net);
   }
   const target = targets.find((t) => t.metric === "sales" && t.currency === currency)?.targetValue ?? null;
-  const byMonth = new Map(net.map((r) => [r.month, r.net]));
-  return { days, unconverted, target, listNet: months.map((m) => byMonth.get(m) ?? 0) };
-}
-
-/** The last `LIST_MONTHS` months as `YYYY-MM`, oldest first, this month last. */
-function lastMonths(today: string): string[] {
-  const months: string[] = [];
-  for (let month = startOfMonth(today); months.length < LIST_MONTHS; month = startOfMonth(addDays(month, -1))) months.unshift(month.slice(0, 7));
-  return months;
+  return { days, unconverted, target, listNet };
 }
 
 const HOUR_SUM = z.object({ span: col.text, hour: col.int, currency: col.currency, payments: col.minor, net: col.minor });
@@ -354,21 +286,6 @@ async function readFeed(today: string, house: House): Promise<PlatformFeedEvent[
       }
       return event;
     });
-}
-
-/** Kaizena Flow's list: the house store's subscribers, and who joined today. */
-async function readList(today: string, house: House): Promise<{ subscribers: number; today: number }> {
-  if (!house) return { subscribers: 0, today: 0 };
-  const row = await typedRow(
-    z.object({ subscribers: col.minor, today: col.minor }),
-    sql`
-      select
-        (select count(*) from commerce.marketing_subscribers m where m.store_id = ${house.id}::uuid and m.status = 'subscribed') as subscribers,
-        (select count(*) from commerce.marketing_consent_events e
-          where e.store_id = ${house.id}::uuid and e.kind = 'subscribed' and e.created_at >= ${startOf(today)}) as today
-    `,
-  );
-  return { subscribers: row?.subscribers ?? 0, today: row?.today ?? 0 };
 }
 
 /** Today's sign-ups by the channel (and campaign) of their first touch (D522); a sign-up without one is `unknown`. */

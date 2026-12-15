@@ -1,8 +1,8 @@
-import { changePercent, type PlatformFeedEvent, type PlatformFigures, type TvLang, type TvTheme } from "@/lib/tv-board";
+import type { PlatformFeedEvent, PlatformFigures, TvLang } from "@/lib/tv-board";
 import { countTv, fillTv, type TvWords } from "@/lib/tv-words";
 
-import { BoardHead, Delta, FeedLine, Flow, GoalRing, Hours, ListPanel, Odometer, Party, partyText, PeriodPanel, RacePanel, TickerRun, type TvParty } from "./tv-board";
-import { countryName, dateText, formatAmount, formatCount, weekdayOf } from "./tv-format";
+import { BoardStage, FeedLine, FeedPanel, Flow, ListPanel, Odometer, RacePanel, StageBoxes, TickerRun, TitledPanel, type BoardProps, type BoxStage } from "./tv-board";
+import { countryName, dateText, formatAmount, formatCount } from "./tv-format";
 
 /**
  * Kaizena Flow's own TV board (D1017): the platform's day on the same 1920 × 1080 stage and in the same five looks as a store's (D1014), drawn
@@ -10,21 +10,10 @@ import { countryName, dateText, formatAmount, formatCount, weekdayOf } from "./t
  * plans, the race today's sign-ups by channel. Never a person or a store's name.
  */
 
-export type PlatformBoardProps = {
-  figures: PlatformFigures;
-  theme: TvTheme;
-  lang: TvLang;
-  words: TvWords;
-  now: number;
-  fresh: ReadonlySet<string>;
-  party: TvParty | null;
-  banner?: string | null;
-};
-
-export function PlatformBoard({ figures, theme, lang, words: w, now, fresh, party, banner }: PlatformBoardProps) {
+export function PlatformBoard({ figures, theme, lang, words: w, now, fresh, party, banner }: BoardProps<PlatformFigures>) {
   const p = w.platform;
   const money = (minor: number) => formatAmount(minor, figures.currency, lang);
-  const dayChange = changePercent(figures.day.minor, figures.day.lastWeekMinor);
+  const sales = { label: p.salesToday, count: countTv(p.payments, figures.day.payments, { n: formatCount(figures.day.payments, lang) }), unconverted: countTv(p.unconverted, figures.unconverted) };
   const steps = figures.steps;
   const top = figures.race[0];
   const facts: [string, string][] = [
@@ -39,32 +28,7 @@ export function PlatformBoard({ figures, theme, lang, words: w, now, fresh, part
     ...(top ? ([[p.race, channelName(top.channel, top.campaign, w)]] as [string, string][]) : []),
   ];
   return (
-    <div className={`tv-stage tv-${theme} tv-platform`} data-tv-stage="">
-      {theme === "mission" ? <div className="tv-scan" aria-hidden="true" /> : null}
-      <BoardHead name={p.name} headline={dateText(now, figures.timeZone, lang)} hot={false} now={now} timeZone={figures.timeZone} lang={lang} words={w} />
-
-      <section className="tv-hero">
-        <div className="tv-panel tv-today">
-          <div className="tv-today-main">
-            <div className="tv-today-top">
-              <span className="tv-label">{p.salesToday}</span>
-              {dayChange !== null ? <Delta percent={dayChange} text={fillTv(w.againstLastWeek, { day: weekdayOf(figures.today, lang) })} /> : null}
-            </div>
-            <Odometer className="tv-big tv-num" minor={figures.day.minor} currency={figures.currency} lang={lang} />
-            <div className="tv-facts">
-              <span>
-                <b>{countTv(p.payments, figures.day.payments, { n: formatCount(figures.day.payments, lang) })}</b>
-              </span>
-              {figures.dayGoalMinor !== null ? <span>{fillTv(w.goal, { amount: money(figures.dayGoalMinor) })}</span> : null}
-              {figures.unconverted > 0 ? <span>{countTv(p.unconverted, figures.unconverted)}</span> : null}
-            </div>
-          </div>
-          {figures.dayGoalMinor !== null ? <GoalRing minor={figures.day.minor} goal={figures.dayGoalMinor} words={w} /> : <Hours hours={figures.day.hours} now={now} timeZone={figures.timeZone} />}
-        </div>
-        <PeriodPanel label={w.week} card={figures.week} words={w} lang={lang} currency={figures.currency} gap={6} />
-        <PeriodPanel label={w.month} card={figures.month} words={w} lang={lang} currency={figures.currency} gap={2} />
-        <PeriodPanel label={w.year} card={figures.year} words={w} lang={lang} currency={figures.currency} gap={4} short />
-      </section>
+    <BoardStage theme={theme} className="tv-platform" figures={figures} head={{ name: p.name, headline: dateText(now, figures.timeZone, lang), hot: false }} sales={sales} now={now} lang={lang} words={w} party={party} banner={banner}>
 
       <section className="tv-middle">
         <Flow
@@ -82,18 +46,12 @@ export function PlatformBoard({ figures, theme, lang, words: w, now, fresh, part
           lang={lang}
         />
         <PlansPanel figures={figures} words={w} lang={lang} />
-        <div className="tv-panel">
-          <div className="tv-panel-head">
-            <span className="tv-title">{w.feed}</span>
-          </div>
-          <div className="tv-feed">
-            {figures.feed.length === 0 ? <div className="tv-quiet">{p.feedQuiet}</div> : null}
-            {figures.feed.slice(0, 6).map((event) => {
-              const line = feedLine(event, w, lang);
-              return <FeedLine key={event.id} kind={event.kind} title={line.title} sub={line.sub} at={event.at} fresh={fresh.has(event.id)} now={now} lang={lang} />;
-            })}
-          </div>
-        </div>
+        <FeedPanel title={w.feed} quiet={p.feedQuiet}>
+          {figures.feed.slice(0, 6).map((event) => {
+            const line = feedLine(event, w, lang);
+            return <FeedLine key={event.id} kind={event.kind} title={line.title} sub={line.sub} at={event.at} fresh={fresh.has(event.id)} now={now} lang={lang} />;
+          })}
+        </FeedPanel>
       </section>
 
       <section className="tv-bottom">
@@ -114,10 +72,7 @@ export function PlatformBoard({ figures, theme, lang, words: w, now, fresh, part
       </section>
 
       <TickerRun facts={facts} />
-
-      {party ? <Party text={partyText(party, w, money)} amount={party.kind === "milestone"} /> : null}
-      {banner ? <div className="tv-banner">{banner}</div> : null}
-    </div>
+    </BoardStage>
   );
 }
 
@@ -130,23 +85,15 @@ function channelName(channel: string, campaign: string, w: TvWords): string {
 function PlansPanel({ figures, words: w, lang }: { figures: PlatformFigures; words: TvWords; lang: TvLang }) {
   const p = w.platform;
   const plans = figures.plans;
-  const stages = [
+  const stages: BoxStage[] = [
     { key: "trialing", n: plans.trialing, label: p.stages.trialing },
     { key: "paying", n: plans.paying, label: p.stages.paying, done: true },
-    { key: "late", n: plans.late, label: p.stages.late },
+    { key: "late", n: plans.late, label: p.stages.late, bad: plans.late > 0 },
     { key: "cancelling", n: plans.cancelling, label: p.stages.cancelling },
   ];
   const moved = plans.movedMinor;
   return (
-    <div className="tv-panel tv-plans">
-      <div className="tv-panel-head">
-        <span className="tv-title">{p.plans}</span>
-        {plans.late > 0 ? (
-          <span className="tv-chip-warn tv-num">{countTv(p.late, plans.late, { n: formatCount(plans.late, lang) })}</span>
-        ) : (
-          <span className="tv-chip-good">{p.allPaid}</span>
-        )}
-      </div>
+    <TitledPanel title={p.plans} className="tv-plans" warn={plans.late > 0 ? countTv(p.late, plans.late, { n: formatCount(plans.late, lang) }) : null} good={p.allPaid}>
       <div className="tv-plans-mrr">
         <Odometer className="tv-mid tv-num" minor={plans.mrrMinor} currency={figures.currency} lang={lang} />
         <span className="tv-small">{p.mrr}</span>
@@ -156,25 +103,9 @@ function PlansPanel({ figures, words: w, lang }: { figures: PlatformFigures; wor
           </span>
         ) : null}
       </div>
-      <div className="tv-steps" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12, height: 88 }}>
-        {stages.map((stage) => (
-          <div key={stage.key} className="tv-step">
-            <span className={`tv-step-n tv-num${stage.done ? " tv-good" : ""}${stage.key === "late" && stage.n > 0 ? " tv-bad" : ""}`}>{formatCount(stage.n, lang)}</span>
-            <span className="tv-step-label">{stage.label}</span>
-          </div>
-        ))}
-      </div>
-      <div className="tv-stack" aria-hidden="true">
-        {stages.map((stage) => (
-          <div key={stage.key} className={`tv-boxes${stage.done ? " tv-done" : ""}`}>
-            {Array.from({ length: Math.min(stage.n, 45) }, (_, i) => (
-              <span key={i} />
-            ))}
-          </div>
-        ))}
-      </div>
+      <StageBoxes stages={stages} lang={lang} height={88} />
       <div className="tv-small tv-num">{plans.trialsEnding > 0 ? countTv(p.trialsEnding, plans.trialsEnding, { n: formatCount(plans.trialsEnding, lang) }) : " "}</div>
-    </div>
+    </TitledPanel>
   );
 }
 

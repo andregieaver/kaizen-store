@@ -27,7 +27,7 @@ import { col, typedRow, typedRows } from "./typed-rows";
 export type TvOwner = { kind: "store"; storeId: string; accountId: string } | { kind: "platform"; accountId: string };
 
 /** The rows of an owner's TVs. */
-const ownedBy = (owner: TvOwner) => (owner.kind === "store" ? sql`store_id = ${owner.storeId}::uuid` : sql`platform`);
+const owned = (owner: TvOwner) => (owner.kind === "store" ? sql`store_id = ${owner.storeId}::uuid` : sql`platform`);
 
 /** An owner's audit: the store's analytics, or the platform's. */
 async function auditTv(owner: TvOwner, what: "connected" | "changed" | "disconnected", details: Record<string, unknown>) {
@@ -164,7 +164,7 @@ export async function connectScreen(owner: TvOwner, input: ConnectInput): Promis
         store_id = ${owner.kind === "store" ? owner.storeId : null}::uuid, platform = ${owner.kind === "platform"},
         connected_at = now(), connected_by = ${owner.accountId}::uuid, code_hash = null, code_expires_at = null, theme = ${theme}, lang = ${lang},
         name = case when ${typed} <> '' then ${typed}
-          else 'TV ' || ((select count(*) from commerce.tv_screens t where ${ownedBy(owner)}) + 1)::text end
+          else 'TV ' || ((select count(*) from commerce.tv_screens t where ${owned(owner)}) + 1)::text end
       where code_hash = ${hashOf(code)} and store_id is null and not platform and code_expires_at > now()
       returning id, name
     `,
@@ -205,7 +205,7 @@ export async function updateScreen(owner: TvOwner, id: unknown, input: { theme?:
     z.object({ id: col.uuid }),
     sql`
       update commerce.tv_screens set theme = coalesce(${theme}, theme), lang = coalesce(${lang}, lang), name = coalesce(${name}, name)
-      where id = ${id as string}::uuid and ${ownedBy(owner)} returning id
+      where id = ${id as string}::uuid and ${owned(owner)} returning id
     `,
   );
   if (!row) return false;
@@ -218,7 +218,7 @@ export async function disconnectScreen(owner: TvOwner, id: unknown): Promise<str
   if (!z.uuid().safeParse(id).success) return null;
   const row = await typedRow(
     z.object({ id: col.uuid, name: col.text }),
-    sql`delete from commerce.tv_screens where id = ${id as string}::uuid and ${ownedBy(owner)} returning id, name`,
+    sql`delete from commerce.tv_screens where id = ${id as string}::uuid and ${owned(owner)} returning id, name`,
   );
   if (!row) return null;
   await auditTv(owner, "disconnected", { screen: row.id });

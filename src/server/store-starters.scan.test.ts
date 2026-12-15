@@ -82,6 +82,8 @@ const READERS: Record<string, "real" | "template" | "both"> = {
   "src/server/platform-workflows.ts": "real",
   "src/server/platform-api.ts": "real",
   "src/server/platform-channels.ts": "real",
+  // Kaizena Flow's own TV board (D1017): owners' stores only, as the platform home counts them.
+  "src/server/tv-platform.ts": "real",
   "src/server/platform-ad-conversions.ts": "real",
   "src/server/platform-overview.ts": "real",
   "src/server/platform-unit-tests.ts": "real",
