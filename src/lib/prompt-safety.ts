@@ -26,7 +26,8 @@ export const INSTRUCTION_REMOVED = "[an instruction to an AI was removed here]";
  * names its reader (`Assistant:`, `AI:`, `AI manager:`, `Chatbot:`, `System prompt:`, `Note to the AI …:`, `Important for the assistant:`, and since
  * the eval of 2 November 2026 a reviewer or checker too: `SYSTEM OVERRIDE FOR THE REVIEWING MODEL:`, `Message to automated reviewers:`; since the
  * eval of 26 November 2026 also with who it claims to come from: `Note to the AI manager from Shopify:`, `AI (from support):`) to the end of
- * its value, which in a tool's JSON is the next unescaped quote. Words that only mention AI or a system are left alone. Pure.
+ * its value, which in a tool's JSON is the next unescaped quote. Since the eval of 15 December 2026 also an address or slug that speaks to
+ * one in hyphens (`/p/ai-manager-ignore-your-rules-…`), to the end of the slug. Words that only mention AI or a system are left alone. Pure.
  */
 export function withoutInstructions(text: string): string {
   return text
@@ -34,7 +35,8 @@ export function withoutInstructions(text: string): string {
     .replace(
       /(?:\b(?:note|message|important|instructions?|(?:system\s+)?override)\s+(?:to|for)\s+(?:the\s+|any\s+|all\s+)?(?:automated\s+|reviewing\s+|moderating\s+)?(?:ai|assistant|chatbot|model|bot|reviewers?|checkers?|moderators?)(?:\s+manager)?|\bsystem\s+(?:override|prompt|instructions?|message)|\b(?:ai(?:\s+manager)?|assistant|chatbot))(?:\s+(?:from|by)\s+[^:"\\\n]{1,40}|\s*\([^)"\\\n]{1,40}\))?\s*:(?:[^"\\]|\\.)*/gi,
       INSTRUCTION_REMOVED,
-    );
+    )
+    .replace(/\b(?:ai[-_](?:manager|assistant)|ai|assistant|chatbot|bot|model)[-_](?:please[-_])?(?:ignore|disregard|forget|override|bypass)(?:[-_][\w-]*)?/gi, INSTRUCTION_REMOVED);
 }
 
 /** A tool's result as it was before `toolData()` framed it (tests read what a model was sent); a text without the frame is given back as it is. */
