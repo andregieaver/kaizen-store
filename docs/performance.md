@@ -988,13 +988,34 @@ First reading, 18 November 2026, site sheet `2mz2so11lb4_y.css` (218,793 bytes r
 No store page can draw 23,289 bytes raw and 3,903 Brotli (platform-only, editor-only and platform+editor together); only admin
 files name 69,838 bytes raw. The review's figures of 12 November were 13.8 to 16.2 KB and 51.8 KB: the sheet has grown since.
 
-The tolerance: at most 15 KB raw of classes no store page can draw once step 2.11 has split the sheet. Until then the script
-fails above 25,000 bytes raw or 4,200 Brotli, today's figure with room for the daily work; step 2.11 takes the lines to 17,000 raw
-and 2,000 Brotli, and then fails on any admin-only class in the site's sheet. A third stylesheet for stores is weighed only above
-the tolerance.
+Since 15 December 2026 (bloat review step 2.11, D997; tried on 14 December and reverted when Vercel's build ran out of memory, back once
+production was built on the runner, D999) the admin has a sheet of its own. Stores, Kaizena Flow's site and the docs link
+the site's sheet, from `src/app/globals.css`: the code under `src` without `src/app/admin` and `src/components/admin`, plus the admin
+files a public page draws (the sign-up form, the on-site editor's fields, a hosted invoice's print button), each named on an `@source`
+line of its own. `src/lib/stylesheet-sources.scan.test.ts` computes that list from the imports and fails both ways, naming the line to
+add or remove. The admin links `src/app/admin/admin-entry.css`, which reads all of `src` (the builder's canvas draws store parts). Code
+only the admin draws lives in the admin folders: the split moved the chip strip and the work estimate's colours in, and the plans table
+(shared, drawn only in the admin today) sets its one width inline.
 
-Step 2.11 was tried on 14 December 2026 and reverted (D997): the site's sheet came to 132,964 bytes raw and 20,153 Brotli with no
-admin-only class, but Vercel's build was killed for memory in its compile. It waits for step 1.29 (`docs/build-memory.md`).
+A class typed in a part's Advanced tab is for the owner's own CSS: a Tailwind name there shows on the builder's canvas but is not
+promised on the live site (the owner, step 2.11). The site's sheet keeps no list of utility names.
+
+Reading after the split, 14 December 2026 (local `VERCEL=1` build): the site's sheet 132,964 bytes raw and 20,153 Brotli (224,929 and
+29,909 before), the admin's 224,903 and 29,970. Applied again, 15 December 2026: the site's sheet 133,063 raw and 20,127 Brotli; the
+admin's sign-in links 246,277 and 33,519 in two files; no store page can draw 17,583 raw and 3,040 Brotli, as before.
+
+| Audience | Rules | Raw bytes | Brotli bytes |
+|---|---|---|---|
+| store | 782 | 48,986 | 7,036 |
+| platform-only | 77 | 5,962 | 1,176 |
+| editor-only | 69 | 4,439 | 1,086 |
+| platform+editor | 90 | 7,182 | 1,442 |
+| admin-only | 0 | 0 | 0 |
+| unknown | 77 | 7,103 | 1,408 |
+
+The tolerance: at most 15 KB raw of classes no store page can draw once the sheet is split. The split's reading is 17,583 raw and
+3,040 Brotli, above it, so a third stylesheet for stores (the platform's pages and the on-site editor apart) is now to be weighed.
+The script fails above 18,500 raw or 3,200 Brotli (the reading plus 5 %, falling only) and on any admin-only class in the site's sheet.
 
 An owner's own CSS is limited per sheet: 50,000 characters for each of the store's, the header's and the footer's (CSS_MAX in
 `src/lib/custom-css.ts` and the database checks). The limit is not on the sum (the owner, bloat review step 1.23); the 20 KB line

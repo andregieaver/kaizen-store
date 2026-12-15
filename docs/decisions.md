@@ -999,7 +999,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D994 | **Back on the page after paying: buying from a lock returns the reader to the page, which opens for the browser that paid** | 2026-12-14 | [text](decisions/D994.md) |
 | D995 | **Courses, a paid extension: courses of lessons in order on a store's site, under one lock, each learner's place kept on their account** | 2026-12-14 | [text](decisions/D995.md) |
 | D996 | **Storefront: a dropdown tapped before its part's scripts arrive opens once they have** | 2026-12-14 | [text](decisions/D996.md) |
-| D997 | **Stylesheet: a sheet of the site's own, without the admin's classes, tried and reverted (Vercel's build ran out of memory)** | 2026-12-14 | [text](decisions/D997.md) |
+| D997 | **Stylesheet: stores, Kaizena Flow's site and the docs link a sheet without the admin's classes; the admin has its own** | 2026-12-14 | [text](decisions/D997.md) |
 | D998 | **Paid courses and Students: a course bought on its own through the page pass, and each course's learners and buyers** | 2026-12-14 | [text](decisions/D998.md) |
 | D999 | **Production's build is made in CI and deployed prebuilt (bloat review step 1.29)** | 2026-12-15 | [text](decisions/D999.md) |
 | D1000 | **Courses by the AI manager: courses listed, written and published by its tools; courses in the sitemap and the site's sea** | 2026-12-15 | [text](decisions/D1000.md) |

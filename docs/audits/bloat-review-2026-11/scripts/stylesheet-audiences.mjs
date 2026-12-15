@@ -15,9 +15,10 @@ import { reach, sourceFiles } from "../../../../scripts/lib/import-walk.mjs";
  * The lines: classes no store page can draw (platform-only, editor-only, platform+editor), raw and Brotli bytes. The brief's lines were 17,000
  * and 2,000; on 18 November the build read 23,289 raw and 3,903 Brotli (the sheet grew from 183 KB to 219 KB with the admin's redesign), so
  * the lines hold today's figure with room for the daily work (the owner's rule from step 0.43: an exceeded ceiling holds today's figure plus
- * room, and only falls). Step 2.11 splits the sheet and takes the lines back to 17,000 and 2,000.
+ * room, and only falls). Step 2.11 split the sheet on 14 December 2026 (D997): the site's sheet read 17,583 raw and 3,040 Brotli, above the
+ * brief's lines (the platform's pages and the on-site editor have grown), so the lines hold that figure plus 5 %, and only fall.
  */
-export const LINES = { noStoreRaw: 25_000, noStoreBrotli: 4_200 };
+export const LINES = { noStoreRaw: 18_500, noStoreBrotli: 3_200 };
 
 /** The audience of a class from the audiences of the files that name it; 'unknown' when no file does. */
 export function classAudience(set) {

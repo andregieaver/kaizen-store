@@ -39,7 +39,10 @@ Stage 2 is needed, and done (D999, 15 December 2026).
 Peak with the switches: 6.8 GB; step 1.29 builds in CI and deploys the prebuilt output.
 
 - `pnpm build` is `scripts/next-build.mjs`: `next build` with a 7 GB heap everywhere except Vercel.
-- `src/app/globals.css` points Tailwind at the code under `src`: without `src/data`, tests (`*.test.ts`, `*.test.tsx`, `src/test`), the interface texts (`src/lib/messages`, `src/lib/admin-messages`) and `src/db`, and without any SQL.
+- Tailwind reads the code under `src`, never data: without `src/data`, tests (`*.test.ts`, `*.test.tsx`, `src/test`), the interface texts (`src/lib/messages`, `src/lib/admin-messages`), `src/db`, the JSON and text files, and without any SQL.
+  It has two entries since 15 December 2026 (bloat review step 2.11, D997): `src/app/globals.css`, the site's, which also leaves out
+  `src/app/admin` and `src/components/admin` but the admin files a public page draws, one line each; and `src/app/admin/admin-entry.css`,
+  the admin's, which reads it all. Both read the files once more each build: measured below.
   - The CSS lost 37 selectors, all of them words in docs, e2e selectors or numbers in the taxonomy's JSON. No class the app uses was lost.
   - Narrowed on 16 November 2026 (bloat review step 0.35). Measured on 12 November 2026: the SQL and the message files added no
     class, and the tests added ten that nothing draws (order-1038, order-1042, col-1, row-1, row-2, m-1, sepia, block-1, md:mr-0,
@@ -172,21 +175,22 @@ gained 0.8 to 1.0 GB over (a) alone and 0.4 to 0.6 GB with the other switch, mor
 keep their source maps. The name `turbopackSourceMaps` (already off since D709) is the Turbopack one in this Next version's config type, `serverSourceMaps` is the
 generic one beside it.
 
-## Two Tailwind entries, 14 December 2026 (bloat review step 2.11, reverted)
+## Two Tailwind entries, 14 December 2026 (bloat review step 2.11)
 
-A second Tailwind entry for the admin (the site's sheet without the admin's classes, D997) built locally with no measurable cost: two
-`VERCEL=1` builds of each commit on one machine (4 cores, 15 GB, no cap, the seeded database), the peak being the highest sum of
-resident memory over the build's processes, sampled every half second.
+Two `VERCEL=1` builds of each commit of step 2.11 on the same machine (4 cores, 15 GB, no cap, the seeded database), one at a time. "Peak"
+is the highest sum of resident memory over the build's processes, sampled every half second; the `Build:` line's own figure (the machine's
+used memory) read 8.2 to 8.9 GB.
 
 | Setup | Peaks of two builds | Seconds |
 | --- | --- | --- |
 | One Tailwind entry (commit 1: the rules moved, the sheet unchanged) | 8,127 and 8,765 MB | 188 and 182 |
-| Two Tailwind entries (commit 2) | 8,284 and 8,350 MB | 184 and 191 |
+| Two Tailwind entries (commit 2: the site's and the admin's) | 8,284 and 8,350 MB | 184 and 191 |
 
-On Vercel the same commit was killed for memory in its compile, 104 s in (`06cc1f7`, "Build: 104 s, peak memory 7.8 GB (cgroup)"),
-where the builds before it had passed the compile and reached page data. Commit 2 was reverted the same evening; commit 1 stays. A
-local build without a cap does not show the margin Vercel's 8 GB machine has left: the split waits for the build to leave that
-machine (step 1.29).
+The second entry adds nothing two builds can tell apart: the median went from 8,446 to 8,317 MB, inside the 640 MB between two builds of one commit.
+
+On Vercel the same commit was killed for memory in its compile, 104 s in (`06cc1f7`, "Build: 104 s, peak memory 7.8 GB (cgroup)"), and
+the second entry was reverted that evening (`8455aaf05`). It went back on 15 December 2026, once production was built on the runner
+(step 1.29, D999): a local `VERCEL=1` build of it took 184 s with a peak of 9.0 GB (the machine's used memory).
 
 ## The type check in CI, 26 November 2026
 

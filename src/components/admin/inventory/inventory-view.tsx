@@ -1,4 +1,4 @@
-import { CHIP_ITEM, CHIP_STRIP } from "@/lib/chip-strip";
+import { CHIP_ITEM, CHIP_STRIP } from "@/components/admin/chip-strip";
 import Link from "next/link";
 
 import { field, hint } from "@/components/admin/data/ui";
