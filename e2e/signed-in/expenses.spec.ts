@@ -4,7 +4,8 @@ import { E2E_STORE, OWNER, READER } from "./accounts";
 
 /**
  * Expenses (D953) as an owner uses them: the owner's level lists each store, an expense added by hand is changed and counted in its
- * category on the overview and is offered again under Same as before (D1009), its category gets a budget by the month, a regular expense joins the forecast, is ended and deleted (D956),
+ * category on the overview and is offered again under Same as before (D1009), its category gets a budget by the month (and Expenses says
+ * what is left of it, D1011), a regular expense joins the forecast, is ended and deleted (D956),
  * and the expense is removed again so a run leaves the month as it found it. A Read-only member of the store finds no Expenses.
  */
 const base = `/admin/account/expenses/s/${E2E_STORE}`;
@@ -80,6 +81,11 @@ test.describe("an owner", () => {
     }
     await expect(page.getByText("Budget saved.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("listitem").filter({ hasText: "Office supplies" })).toBeVisible({ timeout: 30_000 });
+    // The budget month by month, and in Expenses what is left of it (D1011): the category's budget against the expense.
+    await expect(page.getByRole("heading", { name: "Month by month" })).toBeVisible();
+    await page.goto(`${base}/list`);
+    const left = page.locator("section").filter({ has: page.getByRole("heading", { name: "Left of the budget" }) });
+    await expect(left.getByRole("row").filter({ hasText: "Office supplies" })).toContainText("500.00", { timeout: 30_000 });
 
     // A regular expense: listed with its next day, ended, and deleted as one typed wrong (D956).
     await page.goto(`${base}/regular`);

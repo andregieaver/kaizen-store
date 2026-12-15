@@ -1049,6 +1049,14 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - *Same as before* is only `quickPayees()`: the payees of expenses added by hand (never the bank's, never *Not an expense*), most often
   first, each filling in last time's category and currency in the browser; the amount is always written anew.
 
+## The budget by its items, month by month, and what is left (D1011, `src/lib/budget-left.ts`)
+
+- The budget page shows what each item adds up to and the categories month by month (`budgetByMonth()`, from `expense_budgets` alone).
+- *Left of the budget* in Expenses is only `budgetLeft()`: each budgeted category's budget for the period against what was spent (never
+  the forecast, never *Not an expense*), its items' against the expenses that count on them (`itemOfExpense()`: the item of the expense's
+  category whose name who was paid carries as whole words, the longest when two match), the rest *Other*; a month's view adds the year's
+  total from the year's view. Nothing is stored for it.
+
 ## Money left, bills and heads-ups (D954, `src/lib/money-left.ts`, `src/lib/expense-heads-ups.ts`, `src/lib/platform-costs.ts`)
 
 - Money left is only `moneyIn()` and `moneyLeftOf()`: the period's bank lines paid in (the store's currency), less what Expenses

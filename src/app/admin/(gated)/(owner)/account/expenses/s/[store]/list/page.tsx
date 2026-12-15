@@ -2,16 +2,19 @@ import type { Metadata } from "next";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { field, hint, label } from "@/components/admin/data/ui";
+import { BudgetLeftCard } from "@/components/admin/expenses/budget-left-card";
 import { CategorySelect, CurrencySelect, PeriodSwitch, sortName } from "@/components/admin/expenses/parts";
 import { SameAsBefore } from "@/components/admin/expenses/same-as-before";
 import { Card, EmptyState, PageHeader } from "@/components/admin/ui";
 import { fillWords } from "@/lib/admin-fill";
+import { budgetLeft } from "@/lib/budget-left";
 import { expensesBase, receiptHref } from "@/lib/expense-paths";
 import { currenciesUsed, currencyChoices, quickPayees, rateText } from "@/lib/expense-currency";
 import { isExpenseSort, periodEnd, periodStart, sumOf, type Paid } from "@/lib/expenses";
 import { formatMoney, minorUnitDigits } from "@/lib/money";
 import { formatStoreDay } from "@/lib/return-time";
 import { receiptsOf } from "@/server/expense-receipts";
+import { expenseBudgetItems } from "@/server/expenses";
 
 import { periodArgs, storeExpenses } from "../../../store-view";
 import { addExpenseAction, editExpenseAction, removeExpenseAction } from "../actions";
@@ -50,6 +53,14 @@ export default async function ExpensesListPage({ params, searchParams }: PagePro
     view.regulars.map((r) => r.cost),
     view.own,
   );
+  // What is left of the budget (D1011): the period's, a category from the overview alone; for a month also the year's, from the year's view.
+  const items = await expenseBudgetItems(member.store.id, period.year);
+  const left = budgetLeft(view.expenses, view.budgets, items, period);
+  const leftShown = only ? left.categories.filter((c) => c.category === only) : left.categories;
+  const yearLeft =
+    period.month === null || only
+      ? null
+      : budgetLeft((await storeExpenses(store, undefined, String(period.year))).view.expenses, view.budgets, items, { year: period.year, month: null }).total;
   const receiptOf = (e: (typeof shown)[number]): string | null => {
     const receipt = (e.by === "own" ? places.byExpense.get(e.id) : undefined) ?? (e.bankLineId ? places.byLine.get(e.bankLineId) : undefined);
     return receipt ? receiptHref(slug, receipt.id) : null;
@@ -59,6 +70,17 @@ export default async function ExpensesListPage({ params, searchParams }: PagePro
     <div className="flex flex-col gap-6">
       <PageHeader title={only ? sortName(only, w) : l.title} description={l.description} />
       <PeriodSwitch href={`${base}/list`} period={period} today={today} locale={locale} words={w.period} />
+
+      {(left.categories.length > 0 || !only) && (
+        <BudgetLeftCard
+          categories={leftShown}
+          total={only ? (leftShown[0] ?? left.total) : left.total}
+          year={yearLeft}
+          money={money}
+          words={w}
+          budgetHref={`${base}/budget?year=${period.year}`}
+        />
+      )}
 
       <details id="add" className="rounded-card bg-card p-5 dark:border dark:border-line">
         <summary className="cursor-pointer text-body-strong text-ink">{l.add}</summary>
