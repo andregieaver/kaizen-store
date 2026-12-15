@@ -1007,6 +1007,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1002 | **Course lessons as slides drawn in the store's theme, turning with the reading aloud** | 2026-12-15 | [text](decisions/D1002.md) |
 | D1003 | **Storefront: words typed in a form before its scripts come are kept and sent** | 2026-12-15 | [text](decisions/D1003.md) |
 | D1004 | **Course lessons presented by a stock AI presenter, turning the slides (C3b.3)** | 2026-12-15 | [text](decisions/D1004.md) |
+| D1005 | **A workspace's course site: courses without a store (C4.1)** | 2026-12-15 | [text](decisions/D1005.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
