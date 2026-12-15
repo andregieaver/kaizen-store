@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import type { QuotesMessages } from "@/lib/messages/en-quotes";
 import { checkQuoteRequest, DEFAULT_QUOTE_FIELDS, type FieldNeed, type QuoteField, type QuoteFields, type QuoteProblems } from "@/lib/quotes";
+import { shownAt, typedEarly } from "@/lib/typed-early";
 
 import { Dropdown } from "./dropdown";
 import { onVariantSelected } from "./variant-selected";
@@ -126,8 +127,13 @@ function QuoteForm({
   const done = useRef<HTMLParagraphElement>(null);
   const productId = source.kind === "product" ? source.productId : null;
 
+  // Words typed before React had the form are kept, and the time a person took counts from the page's start (`typed-early.ts`).
   useEffect(() => {
-    shown.current = Date.now();
+    const early = typedEarly(root.current);
+    shown.current = shownAt(early);
+    const { quantity: typedQuantity, ...typed } = early;
+    if (Object.keys(typed).length > 0) setValues((current) => ({ ...current, ...typed }));
+    if (typedQuantity !== undefined) setQuantity(typedQuantity);
   }, []);
   // The variant chosen on the page is the one asked about, until the shopper chooses another here.
   useEffect(() => (productId ? onVariantSelected(productId, setVariant) : undefined), [productId]);
@@ -218,7 +224,7 @@ function QuoteForm({
             )}
             <label className={`${labelClass} w-28`}>
               {labels.quantity}
-              <input type="number" inputMode="numeric" min={1} max={9999} value={quantity} onChange={(e) => setQuantity(e.target.value)} className={input} />
+              <input type="number" inputMode="numeric" min={1} max={9999} data-field="quantity" value={quantity} onChange={(e) => setQuantity(e.target.value)} className={input} />
             </label>
             {problemText("lines") && <span className="w-full text-sm text-red-700 dark:text-red-400">{problemText("lines")}</span>}
           </div>

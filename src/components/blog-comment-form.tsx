@@ -13,6 +13,7 @@ import {
   type CommentDraft,
   type CommentProblems,
 } from "@/lib/blog-comments";
+import { shownAt, typedEarly } from "@/lib/typed-early";
 
 const input = "min-h-11 w-full rounded-md border border-border bg-background px-3 text-base";
 const labelClass = "flex flex-col gap-1 text-sm font-medium";
@@ -34,9 +35,13 @@ export function BlogCommentForm({ store, market, article, lang }: { store: strin
   const shown = useRef(0);
   const website = useRef<HTMLInputElement>(null);
   const done = useRef<HTMLParagraphElement>(null);
+  const formBox = useRef<HTMLFormElement>(null);
 
+  // Words typed before React had the form are kept, and the time a person took counts from the page's start (`typed-early.ts`).
   useEffect(() => {
-    shown.current = Date.now();
+    const typed = typedEarly(formBox.current);
+    shown.current = shownAt(typed);
+    if (Object.keys(typed).length > 0) setDraft((current) => ({ ...current, ...typed }));
   }, []);
   useEffect(() => {
     if (state.kind === "done") done.current?.focus();
@@ -99,7 +104,7 @@ export function BlogCommentForm({ store, market, article, lang }: { store: strin
   };
   const sending = state.kind === "sending";
   return (
-    <form noValidate onSubmit={submit} data-kz-private="" className="flex flex-col gap-4" aria-labelledby={`${id}-heading`}>
+    <form ref={formBox} noValidate onSubmit={submit} data-kz-private="" className="flex flex-col gap-4" aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`} className="text-lg font-heading">
         {m.write}
       </h3>
@@ -115,6 +120,7 @@ export function BlogCommentForm({ store, market, article, lang }: { store: strin
           {m.name}
           <input
             id={`${id}-name`}
+            data-field="name"
             value={draft.name}
             maxLength={COMMENT_NAME_MAX}
             autoComplete="name"
@@ -134,6 +140,7 @@ export function BlogCommentForm({ store, market, article, lang }: { store: strin
           {m.email}
           <input
             id={`${id}-email`}
+            data-field="email"
             type="email"
             value={draft.email}
             maxLength={COMMENT_EMAIL_MAX}
@@ -157,6 +164,7 @@ export function BlogCommentForm({ store, market, article, lang }: { store: strin
         {m.body}
         <textarea
           id={`${id}-body`}
+          data-field="body"
           value={draft.body}
           maxLength={COMMENT_BODY_MAX}
           rows={5}

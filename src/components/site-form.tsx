@@ -21,6 +21,7 @@ import type { BrowserMessages as Messages } from "@/lib/browser-text";
 import type { FormField } from "@/lib/page-content";
 import type { FieldLookAttrs, FieldStyle } from "@/lib/form-field-style";
 import { daysAfter, todayInZone } from "@/lib/questions";
+import { shownAt, typedEarly } from "@/lib/typed-early";
 
 import { Dropdown } from "./dropdown";
 import { Inline } from "./inline-text";
@@ -91,8 +92,14 @@ export function SiteForm({
   const root = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLParagraphElement>(null);
 
+  // Words typed before React had the form are kept, and the time a person took counts from the page's start (`typed-early.ts`).
   useEffect(() => {
-    shown.current = Date.now();
+    const typed = typedEarly(root.current);
+    shown.current = shownAt(typed);
+    if (Object.keys(typed).length > 0) setValues((current) => ({ ...typed, ...current }));
+  }, []);
+
+  useEffect(() => {
     if (preview || form.type !== "newsletter") return;
     // Back from the confirmation link: the page's address says how it went.
     const params = new URLSearchParams(window.location.search);

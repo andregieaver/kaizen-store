@@ -786,6 +786,15 @@ the path, component or table you change, or list the rules with a search for lin
 - A form sent without scripts is untouched: the box still changes and is posted. A box in given HTML (`dangerouslySetInnerHTML`) and
   one made by other code after the page was read are left alone. Never answer a lost early press inside one component.
 
+## Words typed before the page's scripts arrive are kept and sent (D1003, `src/lib/typed-early.ts`)
+
+- React leaves words typed in a field before it had the form on screen, but the form's state starts from what the server drew, and
+  its next drawing (pressing Send) put the fields back to it: the words vanished and the send stopped at "required". A form a visitor
+  types in (`site-form.tsx`, `blog-comment-form.tsx`, `quote-request.tsx`) marks each text field `data-field` with its answer's key
+  and, in an effect that runs once, takes `typedEarly(root)` into its state and sets the time it was shown from `shownAt(typed)`:
+  the page's start when something was typed that early, so a visitor who sends at once is not taken for a robot (`elapsed`).
+  `e2e/signed-in/forms.spec.ts` types while the scripts are held, then sends. A new visitor form does the same.
+
 ## The cart (`src/server/cart.ts`) is per store and market, identified by an httpOnly cookie
 
 - The cart (`src/server/cart.ts`) is per store and market, identified by an httpOnly

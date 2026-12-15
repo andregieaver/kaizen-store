@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { newPageContent, pageInput } from "../../src/lib/page-content";
 import { testDb } from "../db";
@@ -95,9 +95,14 @@ test("a page shows the form, a visitor sends it, and the owner reads the respons
   await p.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(p.locator("[data-editor-bar]").getByRole("status")).toContainText(/Published/);
 
+  // The visitor starts typing before the page's scripts have come, as on a slow phone: what they typed is kept and sent
+  // (`src/lib/typed-early.ts`). It used to be put back to empty at the send, which then stopped at the empty field (main's run 2328).
   const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const site = await visitor.newPage();
-  await site.goto(`/s/${E2E_STORE}/${slug}`);
+  const held: Route[] = [];
+  let holding = true;
+  await site.route("**/_next/static/chunks/**/*.js", (route) => (holding ? void held.push(route) : route.continue()));
+  await site.goto(`/s/${E2E_STORE}/${slug}`, { waitUntil: "commit" });
   const form = site.locator("form").filter({ has: site.getByRole("textbox", { name: /order number/i }) });
   await expect(form).toBeVisible();
   await shoot(site, "7-site");
@@ -105,6 +110,13 @@ test("a page shows the form, a visitor sends it, and the owner reads the respons
   await form.getByRole("textbox").nth(1).fill("ada.visitor@example.com");
   await form.getByRole("textbox").nth(2).fill("Where is my parcel?");
   await form.getByRole("textbox", { name: /order number/i }).fill("1042");
+  holding = false;
+  for (const route of held.splice(0)) await route.continue();
+  // Sent once React has the form (a press before then is the browser's own sending, which this test is not about).
+  await site.waitForFunction(() => {
+    const button = document.querySelector("form button[type=submit]");
+    return Boolean(button && Object.keys(button).some((key) => key.startsWith("__reactProps$")));
+  });
   // People take a few seconds: a form sent at once is taken for a robot's.
   await site.waitForTimeout(2200);
   await form.getByRole("button").click();
