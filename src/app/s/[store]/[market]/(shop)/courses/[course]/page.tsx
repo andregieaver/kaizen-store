@@ -187,9 +187,16 @@ async function CoursePay({ store, market, course, pass, w, button }: {
   w: CourseMessages;
   button: ReturnType<typeof buttonLook>;
 }) {
-  const [{ passPriceIn }, { directBuyWords }, { formatMoney }] = await Promise.all([import("@/server/page-pass"), import("@/lib/direct-buy-words"), import("@/lib/money")]);
-  const price = await passPriceIn(store.id, pass, market);
+  const [{ passPriceIn }, { directBuyWords }, { formatMoney }, { buyFacts, paymentsOnOf }] = await Promise.all([
+    import("@/server/page-pass"),
+    import("@/lib/direct-buy-words"),
+    import("@/lib/money"),
+    import("@/server/buy-facts"),
+  ]);
+  const [price, facts] = await Promise.all([passPriceIn(store.id, pass, market), buyFacts(store.id, market.code)]);
   if (!price) return <p className="text-lg font-medium">{w.notSold}</p>;
+  // Payments off (D1008): a workspace's course site has no cart to say so, so the course says it in place of the button.
+  if (!paymentsOnOf(facts)) return <p className="text-lg font-medium">{w.buyLater}</p>;
   const amount = formatMoney(price.minor, price.currency, market.locale, market.priceStyle);
   const days = price.days === null ? w.buyForGood : fill(w.buyDays, { days: price.days });
   return (

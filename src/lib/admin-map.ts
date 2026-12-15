@@ -695,6 +695,13 @@ const PAGES: readonly MapEntry[] = [
     extension: "courses",
     feature: "courses",
   }),
+  // Course sales (D1008): each order that bought a course, and a refund of the whole order.
+  store("course.sales", "/courses/sales", "Course sales", "Every course bought, the latest first: the buyer, the price, what was paid back and whether it was a test sale, with a Refund button that pays the whole order back and ends the buyer's access.", {
+    tasks: ["See who bought a course", "Refund a course"],
+    keywords: ["sales", "refund", "buyers", "revenue", "paid courses"],
+    extension: "courses",
+    feature: "courses",
+  }),
   // A course's students (D998): who started or bought it, how far each is.
   store("course.students", "/courses/[courseId]/students", "Students", "A course's students: everyone who started it or bought it, how many lessons each has done, their last lesson and when they bought it.", {
     tasks: ["See a course's students", "See who bought a course"],

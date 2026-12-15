@@ -473,6 +473,17 @@ describe("a standalone account's workspace (D748 E7)", () => {
     expect(sections(desk).map((s) => s.key)).toEqual(["customers", "support", "settings"]);
   });
 
+  it("that teaches offers its courses and Payments, and no other page of the shop (D1008)", () => {
+    const teaching = storeSections({ features: ["sales", "courses"], workspace: true, extensionFacts: null }, (path) => canOpenPath(owner, path, true));
+    const all = teaching.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.path)));
+    expect(all).toEqual(expect.arrayContaining(["/courses", "/settings/payments"]));
+    for (const gone of ["/orders", "/products", "/settings/shipping", "/settings/checkout", "/settings/orders"]) expect(all, gone).not.toContain(gone);
+    // A store's Payments stays behind its shop: a website that teaches has none.
+    const website = storeSections({ features: ["courses"] }).flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.path)));
+    expect(website).toContain("/courses");
+    expect(website).not.toContain("/settings/payments");
+  });
+
   it("opens none of the areas it does not serve, nor the setup wizard, whatever the role holds", () => {
     for (const path of ["/orders", "/products", "/pages", "/bookings", "/setup", "/setup/details"]) expect(canOpenPath(owner, path, true), path).toBe(false);
     for (const path of ["/support", "/deals", "/broadcasts", "/settings/company", "/staff", "/assistant"]) expect(canOpenPath(owner, path, true), path).toBe(true);
