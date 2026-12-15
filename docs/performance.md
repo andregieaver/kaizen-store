@@ -308,6 +308,8 @@ deploy. Store pages are cached for hours and days and refreshed in the backgroun
 starts empty, and the build draws only the template store's and Kaizena Flow's own. Store refreshes are not the cause (7 days of
 `cache_events_daily`: 16 by jobs, 2 by actions). The deploy job now requests every open, public store's market front pages after its smoke
 (`warmFrontPages()`), so the first shopper meets the edge's copy; the job's log counts the pages it met cold.
+First run, CI run 2375 (ce2975dc): 14 front pages warmed, 10 of them met cold by the job; requested from outside half a minute later,
+all six checked (dev, dev-store-2, human-web, kaizenalife.com twice, kaizenalabs.com) answered `HIT` with an `age` of 36 s, the job's own request.
 
 ## First scripts per route (PSI PERF-11, 30 October 2026)
 
