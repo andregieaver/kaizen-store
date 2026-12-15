@@ -729,6 +729,12 @@ transaction, as the checkout pays them (the payment row, then `complete_order_pa
 statements is its own transaction), and measures the second from `pg_stat_xact_user_functions`: 1.44 to 1.88 ms, of which the gift card
 issue 0.67 to 0.98. Over 1.5 ms, so the ceiling held is today's worst plus a half (2.82, rounded up to 2.9) rather than the plan's 2 ms.
 
+It takes that measure in three rounds, each on a connection of its own, and holds the fastest to the ceiling (15 December 2026, #147). A busy
+machine slows every function of a round at once: CI run 2336 read 3.02 ms with each function about twice its usual time (the gift card issue
+1.44), as had run 2143 (#93). A slower function slows every round. Locally (Postgres 16) the rounds read 1.33 to 2.44 ms, the fastest of
+each run 1.33 to 1.66; with every core kept busy, one run's rounds read 1.80, 5.19 and 4.05; with 1.5 ms of sleep added to the gift card
+issue, every round failed (3.69 to 3.90).
+
 None of these functions returns early on the store's switch, and none may: with a feature off they still have work for a store that had
 it on (cards already sold are still spent and refunded, D178's gift card words; credits held come back on a cancel, as bonus is never
 blocked from switching off; an attributed order is rewarded when due, the comment in `affiliate_order_paid()`; creators have no switch;

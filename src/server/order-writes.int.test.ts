@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { sql } from "drizzle-orm";
+import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
@@ -221,6 +222,13 @@ const OPTIONAL_TRIGGERS: Record<string, string> = {
  */
 const OPTIONAL_MS = 2.9;
 
+/**
+ * Case 5's rounds, each the same measure on a connection of its own; the fastest is held to the ceiling. A busy machine slows every function
+ * of a round at once (CI run 2336, #147: 3.02 ms, each function about twice its usual time, the gift card issue 1.44), which a slower
+ * function cannot do to every round: it raises them all.
+ */
+const OPTIONAL_ROUNDS = 3;
+
 const sumMs = (times: { ms: number }[]) => times.reduce((sum, t) => sum + t.ms, 0);
 const round = (ms: number) => Math.round(ms * 1000) / 1000;
 
@@ -354,43 +362,55 @@ describe("a placed order's ceilings", () => {
       if (!result.ok) throw new Error(result.problem);
       return result.order.orderId;
     };
-    const [first, second] = [await placed(), await placed()];
     // These functions run when an order is paid (placing it runs none of them: case 3's list). A fresh connection compiles each function
     // and plans its statements on its first call: a cold start of the connection, not a cost of each order (4.2 to 6.2 ms measured on a fresh
-    // connection against 1.4 to 1.9 on a warm one, 19 November 2026). So both orders are paid on one connection, in one transaction, as the
-    // checkout pays them (the payment row, then complete_order_payment()): the first not measured, the second measured, read from
-    // pg_stat_xact_user_functions, which counts this transaction's calls. The checkout sends each statement as a transaction of its own, so
-    // the deferred triggers (the gift card issue) run at its end: constraints are set immediate here to run them at the same point.
+    // connection against 1.4 to 1.9 on a warm one, 19 November 2026). So each round pays two orders on a connection of its own, in one
+    // transaction, as the checkout pays them (the payment row, then complete_order_payment()): the first not measured, the second measured,
+    // read from pg_stat_xact_user_functions, which counts this transaction's calls. The checkout sends each statement as a transaction of its
+    // own, so the deferred triggers (the gift card issue) run at its end: constraints are set immediate here to run them at the same point.
     type Times = Record<string, FunctionTime>;
-    const { before, after } = await side().begin(async (tx) => {
-      await tx`set local track_functions = 'all'`;
-      await tx`set constraints all immediate`;
-      const pay = async (orderId: string) => {
-        const reference = `cs_${orderId}`;
-        await tx`
-          insert into commerce.payments (store_id, order_id, provider, provider_reference, provider_account, amount_minor, currency, status)
-          select store_id, id, 'stripe', ${reference}, ${shop.stripeAccount}, total_minor, currency, 'captured' from commerce.orders where id = ${orderId}::uuid
-        `;
-        const [row] = await tx`
-          select commerce.complete_order_payment(o.id, ${reference}) as completed from commerce.orders o
-          where o.store_id = ${shop.storeId}::uuid and o.id = ${orderId}::uuid
-        `;
-        expect(row?.completed).toBe(true);
-      };
-      const times = async (): Promise<Times> => {
-        const rows = await tx`select funcname, calls, total_time from pg_stat_xact_user_functions where schemaname = 'commerce'`;
-        return Object.fromEntries(rows.map((r) => [String(r.funcname), { calls: Number(r.calls), ms: Number(r.total_time) }]));
-      };
-      await pay(first);
-      const was = await times();
-      await pay(second);
-      return { before: was, after: await times() };
-    });
-    const optional = Object.keys(OPTIONAL_TRIGGERS)
-      .filter((name) => (after[name]?.calls ?? 0) > (before[name]?.calls ?? 0))
-      .map((name) => [name, round((after[name]?.ms ?? 0) - (before[name]?.ms ?? 0))] as const);
-    const ms = sumMs(optional.map(([, t]) => ({ ms: t })));
-    expect(optional.length, "the optional features' trigger functions ran on the paid order").toBeGreaterThan(0);
-    expect(ms, `optional features' triggers took ${round(ms)} ms of a paid order (${JSON.stringify(Object.fromEntries(optional))}), ceiling ${OPTIONAL_MS} ms: ${NEVER_RAISE}`).toBeLessThan(OPTIONAL_MS);
+    const measured = async (first: string, second: string) => {
+      const connection = postgres(process.env.DATABASE_URL ?? "", { max: 1, onnotice: () => {} });
+      try {
+        const { before, after } = await connection.begin(async (tx) => {
+          await tx`set local track_functions = 'all'`;
+          await tx`set constraints all immediate`;
+          const pay = async (orderId: string) => {
+            const reference = `cs_${orderId}`;
+            await tx`
+              insert into commerce.payments (store_id, order_id, provider, provider_reference, provider_account, amount_minor, currency, status)
+              select store_id, id, 'stripe', ${reference}, ${shop.stripeAccount}, total_minor, currency, 'captured' from commerce.orders where id = ${orderId}::uuid
+            `;
+            const [row] = await tx`
+              select commerce.complete_order_payment(o.id, ${reference}) as completed from commerce.orders o
+              where o.store_id = ${shop.storeId}::uuid and o.id = ${orderId}::uuid
+            `;
+            expect(row?.completed).toBe(true);
+          };
+          const times = async (): Promise<Times> => {
+            const rows = await tx`select funcname, calls, total_time from pg_stat_xact_user_functions where schemaname = 'commerce'`;
+            return Object.fromEntries(rows.map((r) => [String(r.funcname), { calls: Number(r.calls), ms: Number(r.total_time) }]));
+          };
+          await pay(first);
+          const was = await times();
+          await pay(second);
+          return { before: was, after: await times() };
+        });
+        const optional = Object.keys(OPTIONAL_TRIGGERS)
+          .filter((name) => (after[name]?.calls ?? 0) > (before[name]?.calls ?? 0))
+          .map((name) => [name, round((after[name]?.ms ?? 0) - (before[name]?.ms ?? 0))] as const);
+        return { optional, ms: round(sumMs(optional.map(([, t]) => ({ ms: t })))) };
+      } finally {
+        await connection.end();
+      }
+    };
+    const rounds: Awaited<ReturnType<typeof measured>>[] = [];
+    for (let n = 0; n < OPTIONAL_ROUNDS; n++) rounds.push(await measured(await placed(), await placed()));
+    for (const { optional } of rounds) expect(optional.length, "the optional features' trigger functions ran on the paid order").toBeGreaterThan(0);
+    const fastest = rounds.reduce((best, each) => (each.ms < best.ms ? each : best));
+    expect(
+      fastest.ms,
+      `optional features' triggers took ${fastest.ms} ms of a paid order at the fastest of ${OPTIONAL_ROUNDS} rounds (${rounds.map((r) => r.ms).join(", ")} ms; ${JSON.stringify(Object.fromEntries(fastest.optional))}), ceiling ${OPTIONAL_MS} ms: ${NEVER_RAISE}`,
+    ).toBeLessThan(OPTIONAL_MS);
   }, 300_000);
 });
