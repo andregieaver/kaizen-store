@@ -1011,6 +1011,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1006 | **Storefront: a Send pressed before a form's scripts come is kept and sent once they have, never put in the address** | 2026-12-15 | [text](decisions/D1006.md) |
 | D1007 | **kaizenaflow.com faster than its rivals: site fonts no longer preloaded; load entrances counted at first paint** | 2026-12-15 | [text](decisions/D1007.md) |
 | D1008 | **Selling courses from a workspace's course site: payments, Stripe's page and Course sales with refunds (C4.2)** | 2026-12-15 | [text](decisions/D1008.md) |
+| D1009 | **Expenses in another currency, converted at the ECB rate of the day, and Same as before** | 2026-12-15 | [text](decisions/D1009.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
