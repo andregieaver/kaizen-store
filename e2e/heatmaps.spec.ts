@@ -53,15 +53,28 @@ const open = async (page: Page) => {
   await page.waitForTimeout(1500);
 };
 
+/**
+ * Hides the tab, as a visitor who switches to another does: the view's summary is sent from a page that stays, so it arrives and
+ * `page.on("request")` sees it. Headless Chromium cannot hide a tab itself, loses some beacons sent while its page is replaced or closed,
+ * and never reports one sent then (`.claude/rules/e2e.md`), so a test that left the page could neither count on its summary nor see one
+ * sent by mistake.
+ */
+const hide = (page: Page) =>
+  page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { get: () => "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
 test("a view's summary and a dead click reach the day's totals", async ({ page }) => {
   await allow(page, "statistics+heat", "010");
   await open(page);
   await page.getByRole("heading", { name: "Nothing happens when you press this" }).click();
-  // The verdict comes 2.5 s after the click.
-  await page.waitForTimeout(3200);
-  // Closing the tab sends its summary. (Headless Chromium does not deliver a beacon sent while it navigates to another page, as
-  // `performance.spec.ts` says; a browser sends on either.)
-  await page.close();
+  // The verdict comes on the click watch's first tick (every 250 ms) 2.5 s after the click: waited for by the page's own clock, whose
+  // timers run in order, so a busy page that runs its ticks late runs this one later still.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 3000)));
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/signals/heat") && r.method() === "POST");
+  await hide(page);
+  await sent;
   await expect.poll(async () => (await rows("page_heat_days")).length, { timeout: 10_000 }).toBe(1);
   const [day] = await rows("page_heat_days");
   expect(day).toMatchObject({ page: "/no/side", views: 1, dead_views: 1 });
@@ -77,7 +90,7 @@ test("sends nothing without consent that named heatmaps", async ({ page }) => {
     if (r.url().endsWith("/api/signals/heat")) heat.push(r.url());
   });
   await open(page);
-  await page.goto("about:blank");
+  await hide(page);
   await page.waitForTimeout(500);
   expect(heat).toEqual([]);
 });
@@ -92,7 +105,7 @@ test("sends nothing under Global Privacy Control, or on the cart", async ({ brow
     if (r.url().includes("/api/signals/")) heat.push(r.url());
   });
   await open(page);
-  await page.goto("about:blank");
+  await hide(page);
   await page.waitForTimeout(500);
   expect(heat).toEqual([]);
   await context.close();
@@ -106,7 +119,7 @@ test("sends nothing under Global Privacy Control, or on the cart", async ({ brow
   await shopper.goto(`/s/${slug}/cart`);
   await shopper.waitForLoadState("networkidle");
   await shopper.waitForTimeout(1500);
-  await shopper.goto("about:blank");
+  await hide(shopper);
   await shopper.waitForTimeout(500);
   expect(onCart).toEqual([]);
   await shopper.close();
@@ -124,10 +137,7 @@ test("a visitor who withdraws statistics sends nothing more, not even the view's
     document.cookie = `${name}=1.11111111-1111-4111-8111-111111111111.statistics+heat.000; Path=/`;
     window.dispatchEvent(new Event("kaizen:consent-changed"));
   }, `consent_${storeId}`);
-  await page.evaluate(() => {
-    Object.defineProperty(document, "visibilityState", { get: () => "hidden", configurable: true });
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+  await hide(page);
   await page.waitForTimeout(500);
   expect(heat).toEqual([]);
 });
