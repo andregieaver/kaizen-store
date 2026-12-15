@@ -7,10 +7,12 @@ import { z } from "zod";
 import type { FormState } from "@/components/admin/action-form";
 import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
 import { fillWords } from "@/lib/admin-fill";
+import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { COURSES_WORDS } from "@/lib/admin-words/courses";
 import { parseAccessForm, parseCourseForm, parseCourseSale, parseLessonForm, type CourseProblem } from "@/lib/courses";
 import { featureOffText } from "@/lib/feature-labels";
+import { formatMoney } from "@/lib/money";
 import { parseSlidesOutline } from "@/lib/slides";
 import { featureOn } from "@/lib/store-features";
 import {
@@ -30,7 +32,7 @@ import {
   type CourseResult,
 } from "@/server/courses";
 import type { Membership } from "@/server/auth";
-import { memberCan } from "@/server/permissions";
+import { canSeeCourseSales, courseSaleOff, refundCourseSale } from "@/server/course-selling";
 import { storeAction } from "@/server/store-action";
 
 /**
@@ -69,6 +71,7 @@ const OPS = [
   "lesson.presenter.place",
   "lesson.slides",
   "lesson.slides.reset",
+  "sale.refund",
 ] as const;
 type Op = (typeof OPS)[number];
 
@@ -94,15 +97,15 @@ const answer = (w: CoursesMessages, result: CourseResult): FormState => (result.
 
 /**
  * A paid course (D998): its pass made or changed with the prices and days typed (`savePagePass()`, D981: a hidden product of the kind
- * `pass`, so VAT, the invoice, refunds and the withdrawal consent are a sale's), then the course's gate set to it. A store's only, with the
- * shop and a country to sell in, by someone who may change products (the price is a product's).
+ * `pass`, so VAT, the invoice, refunds and the withdrawal consent are a sale's), then the course's gate set to it. A store's with the shop
+ * and a country to sell in, by someone who may change products (the price is a product's); or a workspace's course site (D1008), which has
+ * no products of its own, by someone who may change its courses.
  */
 async function sellCourse(member: Membership, w: CoursesMessages, courseId: string, form: FormData): Promise<FormState> {
   const { store } = member;
-  if (store.house) return refused(w.course.saleOff.house);
-  const main = store.keptMarkets[0];
-  if (!featureOn(store, "shop") || !main) return refused(w.course.saleOff.shop);
-  if (!memberCan(member, "products:write")) return refused(w.course.saleOff.rights);
+  const off = courseSaleOff(member);
+  if (off) return refused(w.course.saleOff[off]);
+  const main = store.keptMarkets[0]!;
   const parsed = parseCourseSale(form, store.keptMarkets.map((market) => ({ code: market.code, currency: market.nativeCurrency })));
   if (!parsed.ok) return refused(w.problems[parsed.problem], parsed.problem === "days" ? "days" : `price.${main.code}`);
   const course = await getCourse(store.id, courseId);
@@ -156,6 +159,18 @@ async function placePresenter(member: Membership, w: CoursesMessages, where: { l
   return (await placePresenter(member.store.id, where, field(form, "place"))) > 0 ? { status: "ok", messages: [] } : refused(w.presenter.problems.invalid);
 }
 
+/**
+ * *Refund* on Course sales (D1008): the whole order paid back, which ends the pass. A store's sale needs the orders' key too; an order that
+ * holds more than passes is refunded on its own page.
+ */
+async function refundSale(member: Membership, w: CoursesMessages, lang: AdminLang, orderId: string): Promise<FormState> {
+  if (!canSeeCourseSales(member, true)) return refused(w.sales.problems.rights);
+  if (!isUuid(orderId)) return refused(w.sales.problems.gone);
+  const refunded = await refundCourseSale(member.store.id, orderId, member.account.id);
+  if (!refunded.ok) return refused(w.sales.problems[refunded.problem]);
+  return { status: "ok", messages: [fillWords(w.sales.done, { amount: formatMoney(refunded.amountMinor, refunded.currency, ADMIN_LANG_FACTS[lang].locale, { decimals: "hide_whole" }) })] };
+}
+
 export async function courseAction(store: string, raw: string, _state: FormState, form: FormData): Promise<FormState> {
   const op: Op | null = (OPS as readonly string[]).includes(raw) ? (raw as Op) : null;
   const moved = await storeAction(
@@ -169,6 +184,7 @@ export async function courseAction(store: string, raw: string, _state: FormState
       const course = field(form, "course");
       const lesson = field(form, "lesson");
       // A stale or altered form names no course or lesson of this store: refused as one, not left to the database's cast.
+      if (op === "sale.refund") return refundSale(member, w, lang, field(form, "order"));
       if (op !== "create" && !isUuid(course)) return refused(w.problems.not_found);
       if (op.startsWith("lesson.") && op !== "lesson.add" && !isUuid(lesson)) return refused(w.problems.not_found);
       switch (op) {

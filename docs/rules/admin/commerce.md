@@ -1393,6 +1393,20 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   them), sent with the press (`agreed`), and checked against the basket: a sentence the basket asks and the button did not say shows the cart.
   A new consent the cart asks goes in `checkoutConsents()`, so both say it alike.
 
+## Course sales and a workspace's paid courses (D1008, `src/server/course-selling.ts`, `docs/courses.md` 11)
+
+- **Who sells**: `courseSaleOff()`: a store with its shop, a country and `products:write`; a workspace with Courses' own key, as it has no
+  products. Kaizena Flow's academy sells plans. Course sales opens for `canSeeCourseSales()`: Courses' keys in a workspace, the orders'
+  keys too in a store, as its sales are its orders.
+- **A workspace sells passes only**: the database takes a workspace's order while its Courses feature is on (`course_site_orders`), and
+  `offeredTo()` offers it nothing but passes: the cart is the gate, no trigger on order lines. Its cart is never seen: Buy keeps the one pass in it
+  (`keepOnlyLine()`), pays on Stripe's own page (`startCheckout()` with `leaveTo`, whatever the checkout's look) and comes back to the
+  course when the buyer leaves or payment cannot start. Its checkout, cart and product pages stay a 404.
+- **Payments**: a workspace that teaches has *Settings → Payments* without Mollie and the wallets; `notOpenYet()` never holds a workspace.
+  A course says it cannot be bought yet while payments are off, in a store too.
+- **A refund** from Course sales is the whole of what is left of an order that holds only passes (`refundCourseSale()`: `refundOrder()`,
+  then `sendRefunded()`); it ends the pass. A store's order that holds goods too is refunded on its order's page.
+
 ## Subscription boxes (D102, named so in every text shoppers and staff read; `src/lib/standing-orders.ts`, `src/server/standing-orders.ts`,…
 
 - Subscription boxes (D102, named so in every text shoppers and staff read; `src/lib/standing-orders.ts`, `src/server/standing-orders.ts`,

@@ -40,9 +40,11 @@ export const PLAN_OFFERED = sql`(commerce.feature_on(p.store_id, 'shop')
 /**
  * `OFFERED` for a known buyer (D321 C.3): the same conditions, with a product an exclusive list reaches offered when one of the buyer's own lists
  * is that list (`commerce.buyer_sees()`); a guest (null) sees what `OFFERED` offers. Only for reads made per request (the cart, checkout, the
- * buyer's catalogue), never in a cached one.
+ * buyer's catalogue), never in a cached one. A workspace has no shop, and its course site sells its courses' passes alone (D1008), as the
+ * database holds (`order_lines_workspace_passes`).
  */
-export const offeredTo = (customerId: string | null): SQL => sql`(commerce.feature_on(p.store_id, 'shop')
+export const offeredTo = (customerId: string | null): SQL => sql`((commerce.feature_on(p.store_id, 'shop')
+    or (p.kind = 'pass' and commerce.feature_on(p.store_id, 'courses') and exists (select 1 from commerce.stores ws where ws.id = p.store_id and ws.workspace)))
   and (p.audience = 'all' or commerce.product_offered(p.store_id, p.audience))
   and ((p.kind = 'goods' and not p.subscription_only) or commerce.kind_offered(p.store_id, p.kind, p.subscription_only))
   and commerce.buyer_sees(p.store_id, ${customerId}::uuid, p.id))`;

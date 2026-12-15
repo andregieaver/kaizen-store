@@ -25,6 +25,7 @@ import { storePlansData } from "@/lib/store-plans";
 import type { Membership } from "@/server/auth";
 import { avatarOn } from "@/server/avatar";
 import { courseNarration } from "@/server/course-narration";
+import { courseSaleOff, salePaymentMode } from "@/server/course-selling";
 import { coursePresenter, presenterSecondsThisMonth } from "@/server/course-presenter";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { getPublicPlans } from "@/server/public-plans";
@@ -45,16 +46,19 @@ const startingPrice = (currency: string) => (["NOK", "SEK", "DKK"].includes(curr
 async function saleView(member: Membership, gate: RowGate | null, w: CoursesMessages, lang: AdminLang): Promise<CourseSaleView> {
   const { store } = member;
   const main = store.keptMarkets[0];
-  // A workspace's course site (D1005) sells from step C4.2: until then its courses are free or for an email.
-  const off = store.house ? "house" : store.workspace ? "workspace" : !featureOn(store, "shop") || !main ? "shop" : !memberCan(member, "products:write") ? "rights" : null;
-  if (off || !main) return { off: off ?? "shop", markets: [], prices: {}, days: null };
+  // A workspace's course site sells too (D1008), on its own Payments.
+  const off = courseSaleOff(member);
+  const site = store.workspace;
+  if (off || !main) return { off: off ?? "shop", site, payments: { mode: null, href: null }, markets: [], prices: {}, days: null };
   const pass = await import("@/server/page-pass");
-  const [current, ruled] = await Promise.all([gate?.pass ? pass.readPagePass(store.id, gate.pass) : null, pass.ruledMarkets(store.id)]);
+  const [current, ruled, mode] = await Promise.all([gate?.pass ? pass.readPagePass(store.id, gate.pass) : null, pass.ruledMarkets(store.id), salePaymentMode(store.id, main.code)]);
   const locale = ADMIN_LANG_FACTS[lang].locale;
   const currencyOf = (code: string) => store.keptMarkets.find((market) => market.code === code)?.nativeCurrency ?? main.nativeCurrency;
   const typed = Object.entries(current?.prices ?? {}).filter(([, price]) => !price.derived);
   return {
     off: null,
+    site,
+    payments: { mode, href: memberCan(member, "owner") ? `/admin/${store.slug}/settings/payments` : null },
     markets: store.keptMarkets.map((market) => ({
       code: market.code,
       name: regionName(market.code, locale),

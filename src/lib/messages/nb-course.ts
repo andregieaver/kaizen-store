@@ -44,6 +44,7 @@ export const nbCourse: CourseMessages = {
   buyConsent: "Jeg samtykker i at kurset åpner seg straks etter betaling, og forstår at angreretten da faller bort.",
   boughtSignIn: "Allerede kjøpt? Logg inn med e-posten du betalte med.",
   notSold: "Dette kurset selges ikke i landet ditt.",
+  buyLater: "Dette kurset kan ikke kjøpes akkurat nå.",
   orderCourse: "Ta kurset",
   orderNote: "Hvis kurset spør, logg inn med {email}.",
   listen: "Lytt til leksjonen",

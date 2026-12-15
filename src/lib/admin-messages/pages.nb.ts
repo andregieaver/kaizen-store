@@ -350,6 +350,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:courses": { title: "Kurs", keywords: ["kurs", "nettkurs", "leksjoner", "akademi", "undervisning"] },
   "store:course": { title: "Kurs", keywords: ["leksjoner", "publisere", "tilgang", "forhåndsvisning", "betalt kurs", "kurspris", "selge kurs"] },
   "store:course.students": { title: "Deltakere", keywords: ["deltakere", "elever", "fremdrift", "kjøpere"] },
+  "store:course.sales": { title: "Kurssalg", keywords: ["salg", "refusjon", "kjøpere", "inntekter", "betalte kurs"] },
   "store:course.lesson": { title: "Leksjon", keywords: ["leksjon", "video", "tekst", "minutter"] },
   "store:deliveries": {
     title: "Abonnementskasser",

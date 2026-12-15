@@ -44,6 +44,7 @@ export const daCourse: CourseMessages = {
   buyConsent: "Jeg giver samtykke til, at kurset åbner straks efter betalingen, og er indforstået med, at fortrydelsesretten dermed bortfalder.",
   boughtSignIn: "Allerede købt? Log ind med den e-mail, du betalte med.",
   notSold: "Dette kursus sælges ikke i dit land.",
+  buyLater: "Dette kursus kan ikke købes lige nu.",
   orderCourse: "Tag kurset",
   orderNote: "Hvis kurset spørger, så log ind med {email}.",
   listen: "Lyt til lektionen",

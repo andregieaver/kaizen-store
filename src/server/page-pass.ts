@@ -223,26 +223,40 @@ export async function buyPass(form: FormData, origin: string): Promise<string> {
   const field = (key: string) => form.get(key) ?? undefined;
   const parsed = BUY_FORM.safeParse({ store: field("store"), market: field("market"), ...(form.has("course") ? { course: field("course") } : { page: field("page") }) });
   if (!parsed.success) return "/";
-  const [{ resolveSellingShop }, { courseLock, publishedLock }, { changeLine }, direct, { marketPath }] = await Promise.all([
+  const [{ resolveCoursePassShop, resolveSellingShop }, { courseLock, publishedLock }, { changeLine, keepOnlyLine }, direct, { marketPath, storeOrigin }] = await Promise.all([
     import("./shop"),
     import("./content-unlock"),
     import("./cart"),
     import("./direct-start"),
     import("@/lib/paths"),
   ]);
-  const shop = await resolveSellingShop(parsed.data.store, parsed.data.market);
-  if (!shop) return "/";
-  const cart = marketPath(shop.store.slug, shop.market.slug, "/cart");
   const data = parsed.data;
   const place: PaidPlace = "course" in data ? { course: data.course } : { page: data.page };
+  // A course's pass is bought from a workspace's course site too (D1008), which has no cart: what payment cannot start for goes back to the
+  // course, and its buyer pays on Stripe's own page.
+  const shop = "course" in place ? await resolveCoursePassShop(data.store, data.market) : await resolveSellingShop(data.store, data.market);
+  if (!shop) return "/";
+  const course = shop.store.workspace && "course" in place ? await coursePath(shop.store.id, place.course) : null;
+  const cart = marketPath(shop.store.slug, shop.market.slug, course ?? "/cart");
+  const leaveTo = course ? `${storeOrigin(shop.store.slug) ?? origin}${cart}` : undefined;
   const lock = "course" in place ? await courseLock(shop.store.id, place.course) : await publishedLock(shop.store.id, place.page);
   const passId = lock?.gate.keys.includes("pass") ? lock.gate.pass : undefined;
   const pass = passId ? await passPriceIn(shop.store.id, passId, shop.market) : null;
   if (!pass) return cart;
+  if (course) await keepOnlyLine({ storeId: shop.store.id, market: shop.market }, pass.variantId);
   const chosen = await changeLine({ storeId: shop.store.id, market: shop.market }, pass.variantId, 1, "set");
   if (chosen.outcome !== "added") return cart;
   // Paid, Stripe sends the reader back to the page or the course, opened for their browser (D994).
-  return (await direct.startDirect(shop.store, shop.market, origin, direct.shownWith(form), place)) ?? cart;
+  return (await direct.startDirect(shop.store, shop.market, origin, direct.shownWith(form), place, leaveTo)) ?? cart;
+}
+
+/** A published course's address after the market (`/courses/{slug}`), else its list's. */
+async function coursePath(storeId: string, courseId: string): Promise<string> {
+  const row = await typedRow(
+    z.object({ slug: col.text }),
+    sql`select slug from commerce.courses where store_id = ${storeId}::uuid and id = ${courseId}::uuid and status = 'published'`,
+  );
+  return row ? `/courses/${row.slug}` : "/courses";
 }
 
 /** A page or a course an order's pass opens, for its order page: the course's words are loaded only for an order that bought one. */

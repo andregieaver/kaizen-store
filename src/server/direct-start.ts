@@ -23,9 +23,17 @@ import type { Store } from "./stores";
  * `shown` is what the button said, and a basket asking anything it did not say (another renewal price, a download added earlier, a booked
  * service) is shown the cart. The payment page shows the store's terms as for any checkout. Loaded with import() by the actions that press it, so a
  * page that only draws the button loads none of the order writer. `backTo`: bought from a page's lock (D994) or a course's (D998), so payment
- * returns the buyer to it, opened for their browser.
+ * returns the buyer to it, opened for their browser. `leaveTo`: paid on Stripe's own page, a buyer who leaves it sent to this address (a
+ * workspace's course site, D1008, which has no cart or checkout page).
  */
-export async function startDirect(store: Store, market: Market, origin: string, shown: readonly string[], backTo?: PaidPlace): Promise<string | null> {
+export async function startDirect(
+  store: Store,
+  market: Market,
+  origin: string,
+  shown: readonly string[],
+  backTo?: PaidPlace,
+  leaveTo?: string,
+): Promise<string | null> {
   const cartShop = { storeId: store.id, market };
   const cartId = await readCartId(cartShop);
   if (!cartId || !(await cartSkips(store.id, cartId))) return null;
@@ -46,7 +54,7 @@ export async function startDirect(store: Store, market: Market, origin: string, 
     origin,
     m.shipping,
     { digital: asked.digital !== undefined, subscription: asked.subscription !== undefined, service: asked.service !== undefined },
-    { customerId, backTo },
+    { customerId, backTo, leaveTo },
   );
   return started.ok ? started.url : null;
 }

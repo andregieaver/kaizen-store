@@ -42,8 +42,8 @@ export default async function PaymentSettingsPage({
   params,
 }: PageProps<"/admin/[store]/settings/payments">) {
   const current = await requireOwnerRole((await params).store);
-  // Part of the online shop (D178 step 5): hidden while it is off, the store being a website.
-  const shopOff = requireFeature(current, "shop");
+  // Part of the online shop (D178 step 5): hidden while it is off, the store being a website. A workspace sells its courses (D1008).
+  const shopOff = requireFeature(current, current.store.workspace ? "courses" : "shop");
   if (shopOff) return shopOff;
   const { account, store } = current;
   const lang = adminLangOf(account.adminLocale);
@@ -76,9 +76,9 @@ export default async function PaymentSettingsPage({
   const methodMode = stripe.enabled ? stripe.activeMode : modes.includes("live") && accounts.live ? "live" : "test";
   const methods = { choices, states: await methodStates(store.id, methodMode) };
   // Wallets on each web address (D373), on the same account: what was last read from Stripe, and when.
-  const wallets = { hosts: walletHosts(store.slug), read: await walletDomains(store.id, methodMode) };
+  const wallets = store.workspace ? null : { hosts: walletHosts(store.slug), read: await walletDomains(store.id, methodMode) };
   // Mollie (D292): offered once Kaizena Flow's Mollie app is set up; its methods are read for the mode the store is in, in its main currency.
-  const mollieOn = mollieAppOn();
+  const mollieOn = !store.workspace && mollieAppOn();
   const [mollie, mollieChosen] = mollieOn ? await Promise.all([mollieConnection(store.id), chosenCheckoutProviders(store.id)]) : [null, {}];
   const mollieMethods = mollie ? await mollieMethodStates(store.id, stripe.activeMode, mainCurrency(store)) : null;
 
@@ -250,7 +250,8 @@ export default async function PaymentSettingsPage({
         />
       )}
 
-      {modes.length > 0 && (
+      {/* A workspace's learners pay on Stripe's own page (D1008): no wallets on its addresses, and no Mollie. */}
+      {modes.length > 0 && wallets && (
         <WalletsCard
           hosts={wallets.hosts}
           domains={wallets.read?.domains ?? null}
@@ -265,6 +266,7 @@ export default async function PaymentSettingsPage({
         />
       )}
 
+      {!store.workspace && (
       <MollieCard
         connection={mollie}
         appOn={mollieOn}
@@ -278,6 +280,7 @@ export default async function PaymentSettingsPage({
         activateAction={activateMollieMethodAction.bind(null, store.slug)}
         words={w.mollie}
       />
+      )}
 
       <details className={`px-6 py-4 ${CARD_CLASS}`}>
         <summary className="cursor-pointer text-body text-ink">

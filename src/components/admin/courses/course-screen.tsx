@@ -19,6 +19,12 @@ export async function openCourse(member: Membership, courseId: string): Promise<
   return { course, lang, w: COURSES_WORDS[lang] };
 }
 
+/** Courses' two views (D1008): the courses and their sales, each an address of its own. */
+export const coursesViews = (base: string, w: CoursesMessages) => [
+  { key: "courses", label: w.sales.coursesTab, href: base },
+  { key: "sales", label: w.sales.tab, href: `${base}/sales` },
+];
+
 /** A course's two views (D998): its lessons and its students, each an address of its own (`ViewSwitch`, as Projects'). */
 export const courseViews = (base: string, w: CoursesMessages) => [
   { key: "lessons", label: w.students.lessonsTab, href: base },
