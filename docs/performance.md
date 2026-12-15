@@ -284,7 +284,7 @@ hop), as kaizenaflow.com's is.
 | First byte, slow 4G lab (median of 5, alternating) | 180 ms | 179 ms |
 | The edge's first request (`PRERENDER`, then `HIT`) | 515 ms once, from Dublin's copy | always warm |
 | HTTP/3 | not offered by Vercel | yes, announced in DNS (`HTTPS` record `alpn=h3,h2`), so a first visit uses it |
-| DNS | Hostinger (`dns-parking.com`), A record TTL 60 s | Cloudflare, TTL 14 s |
+| DNS | Hostinger (`dns-parking.com`), TTL 3600 s since 15 December (was 60 s), both of Vercel's addresses | Cloudflare, TTL 14 s |
 | Back and forward (bfcache) | restored (first byte 0) | restored |
 
 The page's own part of the first byte is less than half of Shopify's. What Shopify keeps is one round trip on a first visit: over
@@ -292,7 +292,11 @@ HTTP/3 a connection takes one round trip, over TCP and TLS 1.3 two. On a phone a
 the 40 ms the server wait gives back; on a fixed line at 10 to 20 ms kaizenaflow.com is ahead. No code change closes it: Vercel's edge
 does not speak HTTP/3. A CDN in front of Vercel would (Vercel advises against it: two caches to empty on a deploy, its firewall and
 analytics seeing the CDN's addresses, and another vendor that must keep data in the EU), and Vercel's name servers or a longer TTL
-than 60 s at Hostinger would make a fresh DNS lookup rarer. Both are the owner's to decide.
+than 60 s at Hostinger would make a fresh DNS lookup rarer. The owner chose DNS alone (15 December): at Hostinger, `@` and `themes`
+A records and the `www` CNAME went from 60 s (300 s for `www`) to 3600 s, and `@` gained Vercel's second recommended address
+(`216.150.16.1` beside `216.150.1.1`). Read back through Cloudflare's and Google's resolvers; Vercel's domain check names both
+addresses and no misconfiguration. A visitor's resolver now asks Hostinger once an hour instead of once a minute; an address change
+by Vercel would take up to an hour to reach everyone.
 Lab: `scratchpad/lab` scripts of 15 December, the bfcache check with Playwright's `--disable-back-forward-cache` left out.
 
 ## First scripts per route (PSI PERF-11, 30 October 2026)
