@@ -10,6 +10,15 @@ import type {
 import type { shopifyMoveTool as ShopifyMoveTool } from "./shopify-move-tool";
 import type { addExpenseTool as AddExpenseTool, expensesOverviewTool as ExpensesOverviewTool, listExpensesTool as ListExpensesTool } from "./expense-tools";
 import type { listRivalsTool as ListRivalsTool, marketCheckTool as MarketCheckTool, readRivalOfferTool as ReadRivalOfferTool } from "./market-check-tool";
+import type {
+  courseSlidesTool as CourseSlidesTool,
+  coursesOverviewTool as CoursesOverviewTool,
+  narrateCourseTool as NarrateCourseTool,
+  presentCourseTool as PresentCourseTool,
+  publishCourseTool as PublishCourseTool,
+  writeCourseTool as WriteCourseTool,
+  writeLessonTool as WriteLessonTool,
+} from "./course-tools";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
@@ -153,7 +162,6 @@ import { draftContractTool, listContractsTool, preflightRemindSigner, remindCont
 import { changeFormTool, formResponsesTool, listFormsTool, makeFormTool, placeFormTool } from "./form-tools";
 import { crmTodayTool, customerTimelineTool, getDealTool, listDealsTool, listLeadsTool, logActivityTool, makeDealFromLeadTool, moveDealTool } from "./crm-tools";
 import { addTaskTool, projectsOverviewTool, tickTaskTool } from "./projects-tools";
-import { courseSlidesTool, coursesOverviewTool, narrateCourseTool, presentCourseTool, publishCourseTool, writeCourseTool, writeLessonTool } from "./course-tools";
 import { blogCommentsTool, listBlogsTool, moderateBlogCommentTool, preflightModerateTool, preflightScheduleTool, scheduleArticleTool } from "./blog-tools";
 import { listScheduledChangesTool, preflightSiteScheduleTool, scheduleSiteChangeTool } from "./schedule-tools";
 import { checkoutQuestionsTool, preflightCheckoutQuestion, saveCheckoutQuestionTool } from "./checkout-question-tools";
@@ -2482,13 +2490,14 @@ const handlersOf = (): Record<OwnerToolName, Handler> => (handlers ??= {
   projects_overview: projectsOverviewTool,
   add_task: addTaskTool,
   tick_task: tickTaskTool,
-  courses_overview: coursesOverviewTool,
-  write_course: writeCourseTool,
-  write_lesson: writeLessonTool,
-  narrate_course: narrateCourseTool,
-  present_course: presentCourseTool,
-  course_slides: courseSlidesTool,
-  publish_course: publishCourseTool,
+  // Courses' tools are loaded where one runs (D1004): every admin route reaches this map, few of them teach.
+  courses_overview: async (...args: Parameters<typeof CoursesOverviewTool>) => (await import("./course-tools")).coursesOverviewTool(...args),
+  write_course: async (...args: Parameters<typeof WriteCourseTool>) => (await import("./course-tools")).writeCourseTool(...args),
+  write_lesson: async (...args: Parameters<typeof WriteLessonTool>) => (await import("./course-tools")).writeLessonTool(...args),
+  narrate_course: async (...args: Parameters<typeof NarrateCourseTool>) => (await import("./course-tools")).narrateCourseTool(...args),
+  present_course: async (...args: Parameters<typeof PresentCourseTool>) => (await import("./course-tools")).presentCourseTool(...args),
+  course_slides: async (...args: Parameters<typeof CourseSlidesTool>) => (await import("./course-tools")).courseSlidesTool(...args),
+  publish_course: async (...args: Parameters<typeof PublishCourseTool>) => (await import("./course-tools")).publishCourseTool(...args),
   customer_timeline: customerTimelineTool,
   draft_contract: draftContractTool,
   remind_contract_signer: remindContractSignerTool,

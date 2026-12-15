@@ -20,8 +20,8 @@ import { col, typedRows } from "./typed-rows";
  * (D1004, the owner's yes first) or shown as slides (D1002), and a course put on the site or
  * taken off (the owner's yes first). They write
  * through the Courses screens' own writers, so a course the manager makes is one the owner opens and changes as any other. No learner's name
- * or email reaches the model: only counts. Courses' modules are loaded where a tool runs (`import()`), as Projects' are, so the many routes
- * that reach the tool list do not carry them.
+ * or email reaches the model: only counts. This module and Courses' own are loaded where a tool runs (`import()`; the tool map's handlers,
+ * D1004), so the many routes that reach the tool list do not carry them.
  */
 
 const coursesModules = async () => ({ ...(await import("./courses")), ...(await import("./course-students")) });
