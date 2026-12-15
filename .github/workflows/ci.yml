@@ -657,9 +657,10 @@ jobs:
           echo "::add-mask::$DATABASE_URL"
           export DATABASE_URL
           node scripts/timed.mjs trial-build -- pnpm dlx vercel@65 build --prod --token="$VERCEL_TOKEN"
-      # The recorder prints its own line to stdout, so the URL is written inside the command it times.
+      # The recorder prints its own line to stdout, so the URL is written inside the command it times. One archive: the API takes at most
+      # 15,000 files a deployment, and the output has about 50,000.
       - name: Deploy the prebuilt output without the domains
-        run: node scripts/timed.mjs trial-deploy -- sh -c 'pnpm dlx vercel@65 deploy --prebuilt --prod --skip-domain --token="$VERCEL_TOKEN" > deployment-url.txt'
+        run: node scripts/timed.mjs trial-deploy -- sh -c 'pnpm dlx vercel@65 deploy --prebuilt --prod --skip-domain --archive=tgz --token="$VERCEL_TOKEN" > deployment-url.txt'
       - name: Where it is
         run: |
           { echo '### The unpromoted deployment'; echo; echo "$(cat deployment-url.txt)"; echo; echo 'Behind Vercel sign-in. Its /api/health reports the commit and the build; nothing serves it on a domain.'; } | tee -a "$GITHUB_STEP_SUMMARY"
