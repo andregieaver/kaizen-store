@@ -1014,6 +1014,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1009 | **Expenses in another currency, converted at the ECB rate of the day, and Same as before** | 2026-12-15 | [text](decisions/D1009.md) |
 | D1010 | **Store domains skip the Dublin render after a deploy: the deploy job warms every open store's front pages** | 2026-12-15 | [text](decisions/D1010.md) |
 | D1011 | **The budget built from its items, month by month, and what is left of it in Expenses** | 2026-12-15 | [text](decisions/D1011.md) |
+| D1012 | **The AI manager answers in formatted text, with charts, diagrams and figure tiles drawn from its tools' figures** | 2026-12-15 | [text](decisions/D1012.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
