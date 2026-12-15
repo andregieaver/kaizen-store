@@ -40,6 +40,8 @@ const SELL = { name: two("Sell", "Selg"), links: [
   page("selling-subscriptions", "Subscriptions", "Abonnementer"),
   page("selling-bookings", "Stays and rentals", "Opphold og utleie"),
   page("selling-appointments", "Appointments", "Timeavtaler"),
+  // Since 15 December 2026, the owner's ask (C4.3). The menu leaves a page link out until the page is published (linkExists, D54).
+  page("online-courses", "Online courses", "Nettkurs"),
   page("selling-drop-shipping", "Drop shipping", "Direktelevering"),
   page("b2b-b2c", "B2B and wholesale", "B2B og engros"),
   page("languages-and-currencies", "Selling across Europe", "Salg i hele Europa"),
