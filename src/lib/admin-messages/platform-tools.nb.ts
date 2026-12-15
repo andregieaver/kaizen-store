@@ -27,7 +27,7 @@ export const platformToolsNb: PlatformToolsMessages = {
     webSearchSaved: "Lagret.",
     webSearchNone: "Ikke satt opp: KI-ens undersøkelsesverktøy sier det og gjør ingenting.",
     speed: "Nettstedshastighet",
-    speedText: "Måler hvor raske butikkenes nettsteder og konkurrentenes nettsteder er for sine besøkende, hver måned, fra Googles Chrome UX Report (Analyse → Markeder). Gratis: 150 oppslag i minuttet for et Google Cloud-prosjekt. Bare nettstedets adresse sendes.",
+    speedText: "Måler hvor raske butikkenes nettsteder og konkurrentenes nettsteder er for sine besøkende, hver måned og så snart en konkurrent legges til, fra Googles Chrome UX Report (Analyse → Markeder). Gratis: 150 oppslag i minuttet for et Google Cloud-prosjekt. Bare nettstedets adresse sendes.",
     speedKey: "API-nøkkel for Chrome UX Report",
     speedKeySaved: "Lagret nøkkel: {hint}. La feltet stå tomt for å beholde den.",
     speedGetKey: "Slik skaffer du en nøkkel",

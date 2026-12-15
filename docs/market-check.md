@@ -260,7 +260,9 @@ pages (their terms, and most are behind a sign-in), anything behind a sign-in, a
   75th percentile over 28 days of Largest Contentful Paint, Interaction to Next Paint and Cumulative Layout Shift as Chrome's users met
   them, and the last day covered. Only a site's address is sent. A site with too few Chrome visitors has no record and says so.
 - **When.** The five-minute dispatcher's `rivalWatch` reads one store a run whose sites were not tried within `SPEED_CHECK_DAYS` (30), a
-  store never read first; a site the report could not be asked about is tried again a day later. `commerce.site_speeds`, one row a site,
+  store never read first; a store with a rival not yet read is due at once and goes first, so a rival added is read within five minutes
+  (every site asked gets a row, so a store is not due again; one already holding `SPEED_SITES_MAX` sites waits for its month); a site the
+  report could not be asked about is tried again a day later. `commerce.site_speeds`, one row a site,
   written only by `src/server/site-speed.ts`; a site no longer the store's or a rival's is dropped at the next reading. No AI.
 - **Rated by code.** Google's thresholds (`speedRating()`): LCP good to 2.5 s, poor over 4 s; INP good to 200 ms, poor over 500 ms; CLS good
   to 0.1, poor over 0.25. A rival rated good where the store is rated poor, from readings within `SPEED_FRESH_DAYS` (45), is a weakness

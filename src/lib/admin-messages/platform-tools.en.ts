@@ -28,7 +28,7 @@ export const platformToolsEn = {
     webSearchSaved: "Saved.",
     webSearchNone: "Not set up: the AI's research tools say so and do nothing.",
     speed: "Site speed",
-    speedText: "Measures how fast each store's site and its rivals' sites are for their visitors, monthly, from Google's Chrome UX Report (Analytics → Markets). Free: 150 lookups a minute for a Google Cloud project. Only a site's address is sent.",
+    speedText: "Measures how fast each store's site and its rivals' sites are for their visitors, monthly and as soon as a rival is added, from Google's Chrome UX Report (Analytics → Markets). Free: 150 lookups a minute for a Google Cloud project. Only a site's address is sent.",
     speedKey: "Chrome UX Report API key",
     speedKeySaved: "Saved key: {hint}. Leave empty to keep it.",
     speedGetKey: "How to get a key",

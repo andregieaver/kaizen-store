@@ -30,7 +30,7 @@ import { col, typedRow, typedRows } from "./typed-rows";
  * How fast a store's own site and its rivals' sites are for their visitors (D905, market check M5c, `docs/market-check.md` 7.4), the only
  * writer of `commerce.site_speeds` and `commerce.speed_settings`. The platform's Chrome UX Report key is set by a platform admin on
  * Platform → AI (free: 150 lookups a minute a Google Cloud project); the five-minute dispatcher's `rivalWatch` reads a store's sites
- * monthly, one store a run, sending only each site's address. No AI.
+ * monthly, one store a run, and a rival added on the next run, sending only each site's address. No AI.
  */
 
 // The key ---------------------------------------------------------------------------------------------------------------------------
@@ -161,8 +161,9 @@ export type SpeedWatchRun = { stores: number; measured: number; none: number; fa
 
 /**
  * The watcher's part for speed: with the platform's key set, a store whose sites were not tried within `SPEED_CHECK_DAYS` (one never
- * measured first), `SPEED_STORES_PER_RUN` a run, for every open store, Kaizena Flow's own too. The store's first site is marked tried
- * before it is read, so the next run takes another store. No AI.
+ * measured first), `SPEED_STORES_PER_RUN` a run, for every open store, Kaizena Flow's own too. A store with a rival not yet read is due
+ * at once and goes first, so a rival added is read on the next run: every site a reading asks gets a row, whatever the answer, and a
+ * store already holding `SPEED_SITES_MAX` sites waits for its month, so no store is due again and again. No AI.
  */
 export async function watchSiteSpeeds(deps: SpeedDeps = {}): Promise<SpeedWatchRun> {
   const run: SpeedWatchRun = { stores: 0, measured: 0, none: 0, failed: 0 };
@@ -172,12 +173,19 @@ export async function watchSiteSpeeds(deps: SpeedDeps = {}): Promise<SpeedWatchR
   const due = await typedRows(
     z.object({ id: col.uuid, slug: col.text }),
     sql`
-      select s.id, s.slug from commerce.stores s
-      where commerce.store_is_active(s.id)
-        and not exists (
-          select 1 from commerce.site_speeds x where x.store_id = s.id and x.tried_at > ${at}::timestamptz - make_interval(days => ${SPEED_CHECK_DAYS})
-        )
-      order by (select max(x.tried_at) from commerce.site_speeds x where x.store_id = s.id) nulls first, s.created_at
+      with open_stores as (
+        select s.id, s.slug, s.created_at,
+          (select max(x.tried_at) from commerce.site_speeds x where x.store_id = s.id) as last_tried,
+          exists (
+            select 1 from commerce.market_rivals r
+            where r.store_id = s.id and not exists (select 1 from commerce.site_speeds x where x.store_id = s.id and x.site = r.host)
+          ) and (select count(*) from commerce.site_speeds x where x.store_id = s.id) < ${SPEED_SITES_MAX} as new_rival
+        from commerce.stores s
+        where commerce.store_is_active(s.id)
+      )
+      select id, slug from open_stores
+      where new_rival or last_tried is null or last_tried <= ${at}::timestamptz - make_interval(days => ${SPEED_CHECK_DAYS})
+      order by new_rival desc, last_tried nulls first, created_at
       limit ${SPEED_STORES_PER_RUN}
     `,
   );
