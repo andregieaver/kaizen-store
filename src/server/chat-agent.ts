@@ -37,6 +37,7 @@ import { queryVector } from "./query-vector";
 import { recommendForChat } from "./recommend";
 import { budgetVisitor } from "./request-budget";
 import { searchProducts } from "./search";
+import { col, typedRow } from "./typed-rows";
 import { pickupFacts } from "./pickup-facts";
 import { getShippingFacts } from "./seo";
 import type { Store } from "./stores";
@@ -106,7 +107,8 @@ export async function getChatAgentForEdit(storeId: string | null): Promise<ChatA
 export type ChatWidgetProfile = {
   name: string;
   occupation: string;
-  avatar: ChatAgent["avatar"];
+  /** The agent's picture, with the media library's small copy (480 px) when it has one: the widget shows it at most 48 px wide. */
+  avatar: (NonNullable<ChatAgent["avatar"]> & { small: string | null }) | null;
   avatarStyle: ChatAgent["avatarStyle"];
   greeting: Record<string, string>;
   voice: boolean;
@@ -131,6 +133,12 @@ async function cachedDeskSettings(storeId: string | null) {
   return row ? settingsOf(row) : null;
 }
 
+/** The media library's small copy of a picture, by its address (unique), or null for a picture from elsewhere. */
+async function smallCopy(storeId: string | null, url: string): Promise<string | null> {
+  const row = await typedRow(z.object({ thumbnail_url: col.text.nullable() }), sql`select thumbnail_url from commerce.media where url = ${url} and ${owned(storeId)}`, readDb());
+  return row?.thumbnail_url ?? null;
+}
+
 /**
  * The widget for a site's pages, or null when there is no chat: with support off, while its agent is off or it has no text model
  * (as before); with the AI first or people only, always (D216, step 5), the AI answering first only where it can. Cached with the
@@ -146,10 +154,11 @@ export async function chatWidgetFor(storeId: string | null): Promise<ChatWidgetP
   const ai = agent !== null && Boolean(connection?.textModel) && mode !== "people" && (mode === "ai_first" || agent.enabled);
   if (mode === "off" && !ai) return null;
   const people = mode === "people";
+  const picture = people ? null : (agent?.avatar ?? null);
   return {
     name: people ? "" : (agent?.name ?? ""),
     occupation: people ? "" : (agent?.occupation ?? ""),
-    avatar: people ? null : (agent?.avatar ?? null),
+    avatar: picture && { ...picture, small: await smallCopy(storeId, picture.url) },
     avatarStyle: people ? null : (agent?.avatarStyle ?? null),
     greeting: people ? {} : (agent?.greeting ?? {}),
     voice: ai && agent!.voice && canSpeak(connection!),

@@ -24,6 +24,15 @@ describe("motion.css", () => {
     expect(globals.indexOf('@import "./motion.css"')).toBeGreaterThan(globals.indexOf('@import "tailwindcss"'));
   });
 
+  it("never starts an entrance that plays as the page loads at nothing, so the first row is the page's largest paint at once", () => {
+    // Chrome counts an element for LCP only once it is painted visible: a heading fading in from 0 was counted 1.1 s late.
+    expect(css).toMatch(/\[data-fx-trigger="load"\],\s*\[data-fx-trigger="load"\] \[data-fx-enter\] \{\s*--fx-o-floor: 0\.01;/);
+    for (const name of ["fx-in", "fx-pop", "fx-clip"]) {
+      const rule = css.slice(css.indexOf(`@keyframes ${name} {`));
+      expect(rule.slice(0, rule.indexOf("}"))).toContain("opacity: max(var(--fx-o0), var(--fx-o-floor, 0));");
+    }
+  });
+
   it("is imported by the admin's entry too, after Tailwind", () => {
     expect(adminEntry.indexOf('@import "../motion.css"')).toBeGreaterThan(adminEntry.indexOf('@import "tailwindcss"'));
   });

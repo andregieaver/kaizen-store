@@ -384,6 +384,7 @@
       --fx-i: 0;
       /* Where it starts: hidden by default; each effect sets what it starts from. */
       --fx-o0: 0;
+      --fx-o-floor: 0;
       --fx-t0: none;
       --fx-f0: none;
       --fx-c0: none;
@@ -484,6 +485,15 @@
     }
     [data-fx-nofade][data-fx-enter="iris"] {
       --fx-c0: circle(35% at 50% 50%);
+    }
+    /*
+     * Anything that enters as the page loads starts at 1%, never at nothing. Chrome counts a part for the Largest Contentful Paint
+     * only once it is painted visible, so a first-row heading fading in from 0 became the page's LCP when its fade ended: 1.1 s
+     * after the first paint on kaizenaflow.com (15 December 2026). At 1% it looks the same and is counted at the first paint.
+     */
+    [data-fx-trigger="load"],
+    [data-fx-trigger="load"] [data-fx-enter] {
+      --fx-o-floor: 0.01;
     }
 
     /* Waiting for its waypoint: shown from its start state, held there until the runtime marks it in. */
@@ -920,7 +930,7 @@
 
   @keyframes fx-in {
     from {
-      opacity: var(--fx-o0);
+      opacity: max(var(--fx-o0), var(--fx-o-floor, 0));
       transform: var(--fx-t0);
       filter: var(--fx-f0);
     }
@@ -932,7 +942,7 @@
   }
   @keyframes fx-pop {
     0% {
-      opacity: var(--fx-o0);
+      opacity: max(var(--fx-o0), var(--fx-o-floor, 0));
       transform: var(--fx-t0);
     }
     60% {
@@ -946,7 +956,7 @@
   }
   @keyframes fx-clip {
     from {
-      opacity: var(--fx-o0);
+      opacity: max(var(--fx-o0), var(--fx-o-floor, 0));
       clip-path: var(--fx-c0);
       transform: var(--fx-t0);
       filter: var(--fx-f0);

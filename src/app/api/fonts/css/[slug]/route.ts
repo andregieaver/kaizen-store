@@ -12,7 +12,13 @@ const NONE = "/* Not installed: the fallback font shows. */\n";
  */
 const stylesheet = (css: string, cacheControl: string) =>
   new Response(css, {
-    headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": cacheControl, "Access-Control-Allow-Origin": "*" },
+    headers: {
+      "Content-Type": "text/css; charset=utf-8",
+      "Cache-Control": cacheControl,
+      // Named for Vercel's CDN too: with s-maxage alone it answered BYPASS (15 December 2026).
+      ...(cacheControl.includes("s-maxage") ? { "Vercel-CDN-Cache-Control": cacheControl.replace(/,?\s*max-age=\d+/, "").replace("s-maxage", "max-age") } : {}),
+      "Access-Control-Allow-Origin": "*",
+    },
   });
 
 /**

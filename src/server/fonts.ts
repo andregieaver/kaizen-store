@@ -169,6 +169,19 @@ export async function fontCss(slug: string): Promise<string | null> {
 }
 
 /**
+ * An installed family's stylesheet as a site's pages draw it in their head (`FontStyles`), or null. Kept for hours even when there is
+ * none, as `fontPreloadFile()` is: it is read while a store's pages are prerendered, which may not use a cache shorter than five minutes.
+ * `installFont()` refreshes its tag, so a family installed later is drawn at once.
+ */
+export async function fontStylesheet(slug: string): Promise<string | null> {
+  "use cache";
+  cacheTag(fontTag(slug));
+  cacheLife("hours");
+  const row = await typedRow(z.object({ css: col.text }), sql`select css from commerce.fonts where slug = ${slug}`, readDb());
+  return row?.css.trim() ? row.css : null;
+}
+
+/**
  * The file a site preloads for an installed family (`latinUprightFile()`, `FontPreloads`), or null. Kept for hours even when there is
  * none: it is read while a store's pages are prerendered, which may not use a cache shorter than five minutes (`fontCss()` keeps a miss
  * for seconds, which made a store's pages fail to prerender with a family not yet installed). `installFont()` refreshes its tag.

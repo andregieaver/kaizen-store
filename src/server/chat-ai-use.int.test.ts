@@ -48,3 +48,19 @@ describe("what the chat's notice says an AI does with the customer's messages (D
     expect((await chatWidgetFor(store.storeId))?.aiUse).toEqual({ tone: false, summaries: false });
   });
 });
+
+describe("the chat's picture on a site's pages", () => {
+  it("is the media library's small copy when the picture is the store's own, the upload itself otherwise", async () => {
+    await settings("ai_first", false, false);
+    const url = `https://example.test/chat-ai-use-${store.storeId}.png`;
+    const avatar = (address: string) =>
+      db().execute(sql`update commerce.chat_agents set avatar = ${JSON.stringify({ url: address, width: 1000, height: 1000 })}::jsonb where store_id = ${store.storeId}::uuid`);
+    await db().execute(sql`
+      insert into commerce.media (store_id, kind, url, thumbnail_url, bucket, path, file_name, content_type, size_bytes, width, height)
+      values (${store.storeId}::uuid, 'image', ${url}, ${url.replace(".png", "-480.webp")}, 'media', 'chat.png', 'chat.png', 'image/png', 1, 1000, 1000)`);
+    await avatar(url);
+    expect((await chatWidgetFor(store.storeId))?.avatar).toEqual({ url, width: 1000, height: 1000, small: url.replace(".png", "-480.webp") });
+    await avatar("https://elsewhere.test/face.png");
+    expect((await chatWidgetFor(store.storeId))?.avatar?.small).toBeNull();
+  });
+});

@@ -6,7 +6,7 @@ import { STORE_THEME_SELECTOR, themeCss, type StoreTheme } from "@/lib/theme";
 import { breakpointsOf, type Breakpoints } from "@/lib/breakpoints";
 import { breakpointClassCss } from "@/lib/part-css";
 
-import { FontLinks } from "./font-links";
+import { FontStyles } from "./font-styles";
 import { FontPreloads } from "./font-preloads";
 import { BreakpointSheet } from "./part-styles";
 
@@ -38,7 +38,7 @@ export function StoreThemeStyles({
   return (
     <>
       <FontPreloads families={siteFontFamilies(store.fonts)} />
-      <FontLinks families={siteFontFamilies(store.fonts)} />
+      <FontStyles families={siteFontFamilies(store.fonts)} />
       <BreakpointSheet breakpoints={breakpointsOf(store.theme.settings)} />
       {/* Rows on Kaizena Flow's own pages are drawn at the default sizes (owner null), so its layouts pass the defaults and keep
           that sheet if the theme's sizes ever differ. Store layouts pass nothing. */}

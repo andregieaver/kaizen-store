@@ -101,7 +101,8 @@ export type ChatWidgetProps = {
   agent: {
     name: string;
     occupation: string;
-    avatar: { url: string; width: number; height: number } | null;
+    /** The picture, and its small copy (`small`, 480 px) that the widget shows at its 48 px or less. */
+    avatar: { url: string; width: number; height: number; small?: string | null } | null;
     /** How the picture is framed (D233): fill, border and shadow; null or left out is the standard look. */
     avatarStyle?: AvatarStyle | null;
     voice: boolean;
@@ -621,7 +622,7 @@ export function ChatWidget({ site, signInHref, locale, agent, deskName, privacyH
   const avatar = (size: string) =>
     agent.avatar ? (
       // eslint-disable-next-line @next/next/no-img-element -- the owner's uploaded picture, already small
-      <img src={agent.avatar.url} alt="" width={agent.avatar.width} height={agent.avatar.height} style={frame} data-chat-avatar="" className={`${size} box-border shrink-0 rounded-full object-cover`} />
+      <img src={agent.avatar.small ?? agent.avatar.url} alt="" width={agent.avatar.width} height={agent.avatar.height} style={frame} data-chat-avatar="" className={`${size} box-border shrink-0 rounded-full object-cover`} />
     ) : (
       <span
         aria-hidden

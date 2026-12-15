@@ -468,6 +468,9 @@ jobs:
         if: steps.status.outputs.pending == 'false' && vars.DEPLOY_VIA_CI == 'true' && steps.changed.outputs.deploy != 'false' && (steps.newer.outputs.newer != 'true' || steps.fallback.outputs.build == 'true')
         env:
           NEXT_ENABLE_ADAPTER: "1"
+          # The site's own address for what is prerendered here (canonical and hreflang links, structured data): Vercel's machine set
+          # VERCEL_PROJECT_PRODUCTION_URL, a runner does not, and the first builds here wrote http://localhost:3000 (15 December 2026).
+          SITE_URL: ${{ vars.PRODUCTION_URL || 'https://kaizenaflow.com' }}
         run: |
           DATABASE_URL="${DATABASE_URL/:5432\//:6543/}"
           echo "::add-mask::$DATABASE_URL"
@@ -586,6 +589,9 @@ jobs:
         if: vars.DEPLOY_VIA_CI == 'true' && (steps.newer.outputs.newer != 'true' || steps.fallback.outputs.build == 'true')
         env:
           NEXT_ENABLE_ADAPTER: "1"
+          # The site's own address for what is prerendered here (canonical and hreflang links, structured data): Vercel's machine set
+          # VERCEL_PROJECT_PRODUCTION_URL, a runner does not, and the first builds here wrote http://localhost:3000 (15 December 2026).
+          SITE_URL: ${{ vars.PRODUCTION_URL || 'https://kaizenaflow.com' }}
         run: |
           DATABASE_URL="${DATABASE_URL/:5432\//:6543/}"
           echo "::add-mask::$DATABASE_URL"

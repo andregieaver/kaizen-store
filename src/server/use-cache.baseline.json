@@ -244,6 +244,12 @@
       "fontTag(slug)"
     ]
   },
+  "src/server/fonts.ts#fontStylesheet": {
+    "life": "\"hours\"",
+    "tags": [
+      "fontTag(slug)"
+    ]
+  },
   "src/server/fonts.ts#fontPreloadFile": {
     "life": "\"hours\"",
     "tags": [

@@ -26,7 +26,7 @@ import { CustomFieldSection } from "./custom-field-section";
 import { FieldLoopSection } from "./field-loop-section";
 import { MenuSection } from "./menu-section";
 import { MotionSupport } from "./motion-support";
-import { FontLinks } from "./font-links";
+import { FontStyles } from "./font-styles";
 import { FormSection } from "./form-section";
 import { GoogleReviewsSection } from "./google-reviews-section";
 import { InstagramSection } from "./instagram-section";
@@ -464,7 +464,7 @@ function RowMarkup({
     return (
       <VisiblePart key={column.id} show={column.visibility?.show} place={place} preview={preview}>
       <div id={col.id} className={col.className} style={{ ...col.style, ...colFx.style }} {...colFx.attrs}>
-        <FontLinks families={partFonts(column)} />
+        <FontStyles families={partFonts(column)} />
         <PartBackground part={column.id} background={column.background} motion={column.backgroundMotion} layers={column.backgroundLayers} hue={column.backgroundHue} firstRow={first} eager={eager} />
         <ColumnLinkCover column={column} />
         {column.blocks.filter(blockShowsUnbound).map((block, blockIndex) => {
@@ -487,7 +487,7 @@ function RowMarkup({
           return (
             <VisiblePart key={block.id} show={block.visibility?.show} place={place} preview={preview}>
             <div id={b.id} className={b.className || undefined} style={{ ...b.style, ...fx.style }} {...fx.attrs} {...(mark && { "data-kz-edit": mark, "data-kz-block": block.id })} data-kz-pin={pin}>
-              <FontLinks families={blockFonts(block)} />
+              <FontStyles families={blockFonts(block)} />
               {own !== undefined ? (
                 own
               ) : block.type === "columns" ? (
@@ -568,7 +568,7 @@ function RowMarkup({
       {...roll.outer.attrs}
     >
       <div id={box.id} className={box.className} style={{ ...box.style, ...rowFx.style }} {...rowFx.attrs} {...roll.box} data-row="" data-kz-pin={preview && place.pins ? row.id : undefined}>
-        <FontLinks families={partFonts(row)} />
+        <FontStyles families={partFonts(row)} />
         {/* Its picture, video or gradient in a box of no layout of its own, so a header's stage can set it aside (D533, globals.css). */}
         <div data-row-bg="" className="contents">
           <PartBackground part={row.id} background={row.background} motion={row.backgroundMotion} layers={row.backgroundLayers} hue={row.backgroundHue} firstRow={first} eager={eager} fixed={row.backgroundFixed} steady={row.backgroundSteady} align={row.backgroundAlign} />
@@ -594,7 +594,7 @@ function answerParts(blocks: PageBlock[]): ReactNode {
     const b = blockBox(child, "site");
     return (
       <div key={child.id} id={b.id} className={b.className || undefined} style={b.style}>
-        <FontLinks families={blockFonts(child)} />
+        <FontStyles families={blockFonts(child)} />
         <PageBlockView block={child} />
       </div>
     );
