@@ -128,12 +128,12 @@ const MAKE = (): Item[] => [
     name: L("Read aloud, with slides", "Lest opp, med lysbilder"),
     line: L(
       "An AI voice reads a lesson aloud and its points turn into slides. An AI presenter can present it too, and learners are told it is AI.",
-      "En AI-stemme leser leksjonen høyt, og hovedpunktene blir lysbilder. En AI-presentatør kan også presentere den, og elevene får vite at det er AI.",
+      "En KI-stemme leser leksjonen høyt, og hovedpunktene blir lysbilder. En KI-presentatør kan også presentere den, og elevene får vite at det er KI.",
     ),
   },
   {
     icon: "sparkles",
-    name: L("Written with the AI manager", "Skrevet med AI-sjefen"),
+    name: L("Written with the AI manager", "Skrevet med KI-sjefen"),
     line: L(
       "Tell it what the course is about. It writes the course and its lessons, and you read them before they go live.",
       "Fortell hva kurset handler om. Den skriver kurset og leksjonene, og du leser dem før de publiseres.",

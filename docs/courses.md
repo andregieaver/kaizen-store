@@ -126,7 +126,7 @@ refusing and failing; ten minutes a lesson, twenty a month; no key or no avatar 
 - **C4.2** (15 December 2026): paid courses on a workspace's course site, its Payments, Stripe's own page, and *Course sales* with a
   refund of the whole order (a store's too), see D1008. Migration `course_site_orders`: a workspace with Courses takes orders.
 - **C4.3** (15 December 2026): the product page `/online-courses` on kaizenaflow.com in ink (`docs/site-pages/online-courses.test.ts`),
-  to be saved as a draft for the owner to publish once the Azure Speech key is in production; its main action, `/sign-up/extensions?with=courses`,
+  saved as a draft (`d882ae76`) for the owner to publish once the Azure Speech key is in production; its main action, `/sign-up/extensions?with=courses`,
   ticks Courses. No migration.
 
 ## 10. The studio (C3b): what the research found

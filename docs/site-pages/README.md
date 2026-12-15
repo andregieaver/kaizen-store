@@ -15,7 +15,7 @@ the platform's rows (`store_id` null, `commerce.platform_page_roles`), edited at
 | Sell | `/selling-subscriptions` | `selling-subscriptions.test.ts` | `ea9e6279-b3fd-4c58-ab60-d3216dc28279` |
 | Sell | `/selling-bookings` | `selling-bookings.test.ts` | `1be8ba8f-2cc3-484f-94f4-3ba433ae4da4` |
 | Sell | `/selling-appointments` | `selling-appointments.test.ts` | `48814ad0-1a1f-4849-abde-f0c41efed9ac` |
-| Sell | `/online-courses` | `online-courses.test.ts` | not saved yet (new) |
+| Sell | `/online-courses` | `online-courses.test.ts` | `d882ae76-dea2-47af-a437-ee2aec8622b4` (new) |
 | Sell | `/selling-drop-shipping` | `selling-drop-shipping.test.ts` | `0d5d488f-bc63-4dc4-8704-b022ece35c4d` |
 | Sell | `/b2b-b2c` | `b2b-b2c.test.ts` | `3e6af650-057e-4542-9eeb-7766f467fd70` |
 | Sell | `/languages-and-currencies` | `languages-and-currencies.test.ts` | `77b0e9f4-f8f8-42bb-b787-634ce8a18c3d` |
@@ -353,8 +353,9 @@ value). Every line is built (its sources are beside each row in the generator); 
 site's own domain and look, the sitemap and search (a store's site), sections, drip, quizzes and certificates, and prices. A sale in the
 window shows no price: the claims filter refuses one.
 
-**To be saved**, once C4.2 is live, as a new draft of Kaizena Flow's own store (`published` null, a `saved` version, a `store.page_saved`
-entry) in three guarded steps, the last only if the whole draft's md5 is the checked JSON's (`6c869af54a8d8f16db3385c84b965e10`). **Before publishing:** looked at
+**Saved**, once C4.2 was live (fb191ad), as a new draft of Kaizena Flow's own store (`published` null, a `saved` version, a
+`store.page_saved` entry) in three guarded steps, the last only if the whole draft's md5 was the checked JSON's (`dbb406e8eaa55d6b331bac3dd4e7710b`).
+Its Norwegian says *KI*, as the site's other pages do. **Before publishing:** looked at
 in a local build at desktop and phone width, with the rings filling; the sign-up it leads to ticks Courses. Read aloud, slides and the
 presenter work once the Azure Speech key is in production's settings, so it is published after that. It is linked from nowhere yet: the
 menu's *Sell* column and the footer could point to it (the owner's to approve).
