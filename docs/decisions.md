@@ -1001,6 +1001,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D996 | **Storefront: a dropdown tapped before its part's scripts arrive opens once they have** | 2026-12-14 | [text](decisions/D996.md) |
 | D997 | **Stylesheet: a sheet of the site's own, without the admin's classes, tried and reverted (Vercel's build ran out of memory)** | 2026-12-14 | [text](decisions/D997.md) |
 | D998 | **Paid courses and Students: a course bought on its own through the page pass, and each course's learners and buyers** | 2026-12-14 | [text](decisions/D998.md) |
+| D999 | **Production's build is made in CI and deployed prebuilt (bloat review step 1.29)** | 2026-12-15 | [text](decisions/D999.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
