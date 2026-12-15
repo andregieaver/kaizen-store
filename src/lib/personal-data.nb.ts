@@ -123,6 +123,7 @@ export const PERSONAL_DATA_REASONS_NB: Readonly<Record<string, string>> = {
   discount_code_items:
     "Koden til en bonusbelønning en kunde løste inn (D401): eksporteres med bonusopplysningene; når kontoen slettes, brytes koblingen (fremmednøkkelen setter den til null), og koden og bruken av den forblir butikkens.",
   course_progress: "Hvilke leksjoner i butikkens kurs en innlogget deltaker har merket som ferdige, og når (D995): eksporteres, og slettes med kontoen (og med kurset eller leksjonen).",
+  course_starts: "Når en innlogget deltaker startet et kurs, marked og språk for e-postene om nye leksjoner, om de er på, og nøkkelen i stopp-lenken (D1016): eksporteres, og slettes med kontoen (og med kurset).",
   bonus_entries: "Posteringene slettes med kontoen: bonuskreditten går tapt (personen får vite det før de bekrefter).",
   bonus_allocations: "Hvilken kreditt som betalte for hva; slettes med posteringene.",
   affiliates: "Vervekoden og oppføringen for den slettes med kontoen.",

@@ -24836,6 +24836,12 @@ export const courseLessons = commerce
       preview: boolean("preview").notNull().default(false),
       /** The lesson's own slides (D1002, `Slide[]`, checked in code); null: made from its headings and lists. */
       slides: jsonb("slides"),
+      /**
+       * When it opens (D1016): this many days after each learner's start (`course_starts`), or on this day for everyone (a calendar day in the
+       * store's own time); neither, right away. A free preview is open to everyone whatever these say.
+       */
+      openDays: integer("open_days"),
+      openOn: date("open_on"),
       position: integer("position").notNull().default(0),
       createdAt: createdAt(),
       updatedAt: updatedAt(),
@@ -24851,6 +24857,8 @@ export const courseLessons = commerce
       check("course_lessons_body", sql`${t.body} is null or (jsonb_typeof(${t.body}) = 'object' and octet_length(${t.body}::text) <= ${checkNumber(COURSE_LIMITS.lessonBody)})`),
       check("course_lessons_minutes", sql`${t.minutes} is null or ${t.minutes} between 1 and ${checkNumber(COURSE_LIMITS.minutes)}`),
       check("course_lessons_slides", sql`${t.slides} is null or (jsonb_typeof(${t.slides}) = 'array' and octet_length(${t.slides}::text) <= ${checkNumber(COURSE_LIMITS.slides)})`),
+      check("course_lessons_open_days", sql`${t.openDays} is null or ${t.openDays} between 1 and ${checkNumber(COURSE_LIMITS.openDays)}`),
+      check("course_lessons_opens_once", sql`${t.openDays} is null or ${t.openOn} is null`),
     ],
   )
   .enableRLS();
@@ -25030,6 +25038,44 @@ export const courseProgress = commerce
       foreignKey({ name: "course_progress_customer_fk", columns: [t.storeId, t.customerId], foreignColumns: [customers.storeId, customers.id] }).onDelete("cascade"),
       index("course_progress_learner_idx").on(t.storeId, t.customerId, t.courseId),
       index("course_progress_course_idx").on(t.storeId, t.courseId, t.doneAt),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * When a learner (the store's customer) started a course (D1016, `docs/courses.md` C5.2): they pressed Start, or marked a first lesson done.
+ * A lesson that opens days after the start counts them from the day of `started_at` in the store's own time. `market_code` and `locale` are
+ * where they started, so the email the morning a lesson opens is in their language and links to their market; `emails` is false once they
+ * stopped those emails (on the course's page, or by `token` from an email's link, signed out); `emailed_on` is the last day one went, so a
+ * day sends one. Written only by `src/server/course-site.ts` and `src/server/course-openings.ts`. Deleting the course or the customer
+ * deletes it.
+ */
+export const courseStarts = commerce
+  .table(
+    "course_starts",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      courseId: uuid("course_id").notNull(),
+      customerId: uuid("customer_id").notNull(),
+      startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+      marketCode: text("market_code").notNull(),
+      locale: text("locale").notNull(),
+      emails: boolean("emails").notNull().default(true),
+      emailedOn: date("emailed_on"),
+      /** The email's stop link: 32 random bytes, base64url, as the cart reminders' are (made in code). */
+      token: text("token").notNull(),
+    },
+    (t) => [
+      unique("course_starts_learner_key").on(t.courseId, t.customerId),
+      unique("course_starts_token_key").on(t.token),
+      foreignKey({ name: "course_starts_course_fk", columns: [t.storeId, t.courseId], foreignColumns: [courses.storeId, courses.id] }).onDelete("cascade"),
+      foreignKey({ name: "course_starts_customer_fk", columns: [t.storeId, t.customerId], foreignColumns: [customers.storeId, customers.id] }).onDelete("cascade"),
+      index("course_starts_customer_idx").on(t.storeId, t.customerId),
+      index("course_starts_course_idx").on(t.storeId, t.courseId, t.startedAt),
+      check("course_starts_market", sql`char_length(${t.marketCode}) between 1 and 16`),
+      check("course_starts_locale", sql`char_length(${t.locale}) between 2 and 35`),
+      check("course_starts_token", sql`${t.token} ~ '^[A-Za-z0-9_-]{43}$'`),
     ],
   )
   .enableRLS();

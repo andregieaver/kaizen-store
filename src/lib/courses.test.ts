@@ -2,24 +2,31 @@ import { describe, expect, it } from "vitest";
 
 import {
   accessOfGate,
+  calendarDay,
+  countsDays,
   COURSE_LIMITS,
   courseItems,
   courseMinutes,
   courseOutline,
   courseSlugOf,
+  dayAfter,
   freeSlug,
   gateOfAccess,
   lessonAfter,
   lessonBefore,
+  lessonOpen,
   lessonReturn,
   lessonSections,
   lessonVideo,
   movedOrder,
+  openingColumns,
+  openingOf,
   orderWithSection,
   parseAccessForm,
   parseCourseForm,
   parseCourseSale,
   parseLessonForm,
+  parseOpening,
   progressOf,
   readGate,
   readLessonBody,
@@ -243,5 +250,63 @@ describe("course sections (D1015)", () => {
   it("limits a section's heading and how many a course holds", () => {
     expect(COURSE_LIMITS.sectionTitle).toBe(120);
     expect(COURSE_LIMITS.sections).toBe(50);
+  });
+});
+
+describe("lessons that open over time (D1016)", () => {
+  it("reads a calendar day and counts days on from one, across months and years", () => {
+    expect(calendarDay("2026-12-15")).toBe("2026-12-15");
+    expect(calendarDay("2026-02-30")).toBeNull();
+    expect(calendarDay("2026-12-15T10:00")).toBeNull();
+    expect(calendarDay("1999-01-01")).toBeNull();
+    expect(calendarDay("")).toBeNull();
+    expect(dayAfter("2026-12-15", 7)).toBe("2026-12-22");
+    expect(dayAfter("2026-12-28", 7)).toBe("2027-01-04");
+    expect(dayAfter("2028-02-28", 1)).toBe("2028-02-29");
+  });
+
+  it("keeps an opening in two columns and reads it back, a bad row as open at once", () => {
+    expect(openingColumns({ days: 7 })).toEqual({ openDays: 7, openOn: null });
+    expect(openingColumns({ on: "2027-01-04" })).toEqual({ openDays: null, openOn: "2027-01-04" });
+    expect(openingColumns(null)).toEqual({ openDays: null, openOn: null });
+    expect(openingOf({ openDays: 7, openOn: null })).toEqual({ days: 7 });
+    expect(openingOf({ openDays: null, openOn: "2027-01-04" })).toEqual({ on: "2027-01-04" });
+    expect(openingOf({ openDays: null, openOn: null })).toBeNull();
+    expect(openingOf({ openDays: 0, openOn: null })).toBeNull();
+    expect(openingOf({ openDays: 366, openOn: "nonsense" })).toBeNull();
+  });
+
+  it("reads When it opens from a form; a form without it keeps the lesson's", () => {
+    expect(parseOpening(form({}))).toEqual({ ok: true, opening: undefined });
+    expect(parseOpening(form({ opens: "now", openDays: "7" }))).toEqual({ ok: true, opening: null });
+    expect(parseOpening(form({ opens: "days", openDays: "7" }))).toEqual({ ok: true, opening: { days: 7 } });
+    expect(parseOpening(form({ opens: "date", openOn: "2027-01-04" }))).toEqual({ ok: true, opening: { on: "2027-01-04" } });
+    const bad: Record<string, string>[] = [{ opens: "days", openDays: "0" }, { opens: "days", openDays: "366" }, { opens: "days", openDays: "1.5" }, { opens: "date", openOn: "2027-13-01" }, { opens: "soon" }];
+    for (const fields of bad) {
+      expect(parseOpening(form(fields))).toEqual({ ok: false, problem: "opening" });
+    }
+    const lesson = parseLessonForm(form({ title: "Week two", opens: "days", openDays: "14" }));
+    expect(lesson.ok && lesson.input.opening).toEqual({ days: 14 });
+    const kept = parseLessonForm(form({ title: "Week two" }));
+    expect(kept.ok && "opening" in kept.input).toBe(false);
+  });
+
+  it("opens a lesson by the learner's start or by its date; a preview is always open", () => {
+    const days = { preview: false, opening: { days: 7 } };
+    expect(lessonOpen(days, null, "2026-12-15")).toEqual({ open: false, on: null, days: 7 });
+    expect(lessonOpen(days, "2026-12-15", "2026-12-21")).toEqual({ open: false, on: "2026-12-22", days: null });
+    expect(lessonOpen(days, "2026-12-15", "2026-12-22")).toEqual({ open: true });
+    const dated = { preview: false, opening: { on: "2027-01-04" } };
+    expect(lessonOpen(dated, null, "2027-01-03")).toEqual({ open: false, on: "2027-01-04", days: null });
+    expect(lessonOpen(dated, null, "2027-01-04")).toEqual({ open: true });
+    expect(lessonOpen({ preview: true, opening: { days: 7 } }, null, "2026-12-15")).toEqual({ open: true });
+    expect(lessonOpen({ preview: false, opening: null }, null, "2026-12-15")).toEqual({ open: true });
+  });
+
+  it("asks for Start only when a lesson counts days from it", () => {
+    expect(countsDays([{ preview: false, opening: null }, { preview: false, opening: { on: "2027-01-04" } }])).toBe(false);
+    expect(countsDays([{ preview: true, opening: { days: 7 } }])).toBe(false);
+    expect(countsDays([{ preview: false, opening: null }, { preview: false, opening: { days: 7 } }])).toBe(true);
+    expect(COURSE_LIMITS.openDays).toBe(365);
   });
 });

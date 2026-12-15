@@ -92,7 +92,7 @@ export function lessonVideo(url: string | null | undefined): LessonVideo | null 
 }
 
 /** The problems a form can have, by key: the screen says each in its own words. */
-export type CourseProblem = "title" | "summary" | "image" | "slug" | "video" | "minutes" | "body" | "plans" | "price" | "days";
+export type CourseProblem = "title" | "summary" | "image" | "slug" | "video" | "minutes" | "body" | "plans" | "price" | "days" | "opening";
 
 const text = (form: FormData, key: string) => {
   const value = form.get(key);
@@ -126,8 +126,87 @@ export function parseAccessForm(form: FormData): { ok: true; access: CourseAcces
   return { ok: true, access, gate: gateOfAccess(access, access === "members" ? plans : []) };
 }
 
-/** A lesson as the owner writes it. */
-export type LessonInput = { title: string; videoUrl: string | null; minutes: number | null; preview: boolean; body: RichTextDoc; slug: string | null };
+/** A lesson as the owner writes it; `opening` left out keeps when it opens (D1016). */
+export type LessonInput = { title: string; videoUrl: string | null; minutes: number | null; preview: boolean; body: RichTextDoc; slug: string | null; opening?: LessonOpening };
+
+/**
+ * When a lesson opens (D1016, `docs/courses.md` C5.2): this many days after each learner's start, or on a calendar day for everyone (in the
+ * store's own time); null, right away.
+ */
+export type LessonOpening = { days: number } | { on: string } | null;
+
+/** The choices of the form's *When it opens*: right away, days after the learner starts, or on a date. */
+export const OPENING_CHOICES = ["now", "days", "date"] as const;
+
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** A calendar day as `YYYY-MM-DD` that is a real day (this century or the next), or null. */
+export function calendarDay(value: string): string | null {
+  const match = DAY_RE.exec(value);
+  if (!match) return null;
+  const [, y, m, d] = match.map(Number);
+  const at = new Date(Date.UTC(y, m - 1, d));
+  return y >= 2000 && y < 2200 && at.getUTCMonth() === m - 1 && at.getUTCDate() === d ? value : null;
+}
+
+/** A day so many days after another (`YYYY-MM-DD`, counted in calendar days). */
+export function dayAfter(day: string, days: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** A lesson's opening from its stored columns: days win where a bad row holds both (the table refuses that). */
+export function openingOf(row: { openDays: number | null; openOn: string | null }): LessonOpening {
+  if (row.openDays !== null && Number.isInteger(row.openDays) && row.openDays >= 1 && row.openDays <= COURSE_LIMITS.openDays) return { days: row.openDays };
+  const on = row.openOn ? calendarDay(row.openOn) : null;
+  return on ? { on } : null;
+}
+
+/** A lesson's opening as its two columns. */
+export function openingColumns(opening: LessonOpening): { openDays: number | null; openOn: string | null } {
+  return { openDays: opening && "days" in opening ? opening.days : null, openOn: opening && "on" in opening ? opening.on : null };
+}
+
+/**
+ * *When it opens* read from a form (the lesson's, or a section's for all its lessons): `opens` is `now`, `days` (with `openDays`, 1 to 365)
+ * or `date` (with `openOn`, a calendar day). A form without `opens` says nothing (undefined), so it keeps what the lesson had.
+ */
+export function parseOpening(form: FormData): { ok: true; opening: LessonOpening | undefined } | { ok: false; problem: CourseProblem } {
+  const choice = text(form, "opens");
+  if (!choice) return { ok: true, opening: undefined };
+  if (choice === "now") return { ok: true, opening: null };
+  if (choice === "days") {
+    const raw = text(form, "openDays");
+    const days = /^[0-9]{1,3}$/.test(raw) ? Number(raw) : NaN;
+    return days >= 1 && days <= COURSE_LIMITS.openDays ? { ok: true, opening: { days } } : { ok: false, problem: "opening" };
+  }
+  if (choice === "date") {
+    const on = calendarDay(text(form, "openOn"));
+    return on ? { ok: true, opening: { on } } : { ok: false, problem: "opening" };
+  }
+  return { ok: false, problem: "opening" };
+}
+
+/**
+ * Whether a lesson is open to one reader today (D1016): a free preview and a lesson without an opening always; one on a date from that day;
+ * one counted in days from the day the learner started plus those days. Closed, it says the day it opens (`on`), or, for a reader who has not
+ * started, the days it waits after they do (`days`). `start` and `today` are calendar days in the store's own time.
+ */
+export type LessonOpen = { open: true } | { open: false; on: string | null; days: number | null };
+
+export function lessonOpen(lesson: { preview: boolean; opening: LessonOpening }, start: string | null, today: string): LessonOpen {
+  const { opening } = lesson;
+  if (lesson.preview || !opening) return { open: true };
+  if ("on" in opening) return today >= opening.on ? { open: true } : { open: false, on: opening.on, days: null };
+  if (!start) return { open: false, on: null, days: opening.days };
+  const on = dayAfter(start, opening.days);
+  return today >= on ? { open: true } : { open: false, on, days: null };
+}
+
+/** Whether any lesson of a course waits for the learner's start (D1016): then Start is pressed, so the days can be counted. */
+export function countsDays(lessons: readonly { preview: boolean; opening: LessonOpening }[]): boolean {
+  return lessons.some((lesson) => !lesson.preview && lesson.opening !== null && "days" in lesson.opening);
+}
 
 export function parseLessonForm(form: FormData): { ok: true; input: LessonInput } | { ok: false; problem: CourseProblem } {
   const title = text(form, "title");
@@ -153,7 +232,12 @@ export function parseLessonForm(form: FormData): { ok: true; input: LessonInput 
     if (!clean.ok) return { ok: false, problem: "body" };
     body = clean.doc;
   }
-  return { ok: true, input: { title, videoUrl: videoUrl || null, minutes, preview: form.get("preview") === "on", body, slug: slug || null } };
+  const opening = parseOpening(form);
+  if (!opening.ok) return opening;
+  return {
+    ok: true,
+    input: { title, videoUrl: videoUrl || null, minutes, preview: form.get("preview") === "on", body, slug: slug || null, ...(opening.opening !== undefined && { opening: opening.opening }) },
+  };
 }
 
 /** A stored lesson text read back: the editor's document, or an empty one for anything else. */

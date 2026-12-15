@@ -11,6 +11,8 @@ export const DISPATCHER_JOBS = {
   carts: async () => (await import("@/server/cart-reminders")).sendDueCartReminders(),
   plans: async () => (await import("@/server/plan-reminders")).sendDuePlanReminders(),
   bookings: async () => (await import("@/server/shopper-emails")).sendDueBookingReminders(),
+  // Courses' lessons that open over time (D1016): from seven in each store's time, one email a learner a day about that day's lessons.
+  courseOpenings: async () => (await import("@/server/course-openings")).sendCourseOpenings(),
   calendars: async () => (await import("@/server/calendar-sync")).syncDueFeeds(),
   commissions: async () => (await import("@/server/host-payments")).payHostCommissions(),
   // An AI reads the notices still waiting and checks new and changed listings (D411 part 2); a person decides every one.

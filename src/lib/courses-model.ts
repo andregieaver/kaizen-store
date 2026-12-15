@@ -24,7 +24,12 @@ export const COURSE_LIMITS = {
   /** A section's heading (D1015), and the most sections a course holds. */
   sectionTitle: 120,
   sections: 50,
+  /** The most days after a learner's start a lesson may open (D1016): a year. */
+  openDays: 365,
 } as const;
+
+/** The hour of the morning, in the store's own time, from which the email about lessons opening that day goes (D1016). */
+export const COURSE_OPENING_HOUR = 7;
 
 /**
  * What the AI manager writes in one call (D1000): a lesson's text as plain text before it is rich text (a long lesson, well under the stored

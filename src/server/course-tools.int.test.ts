@@ -115,6 +115,22 @@ describe("the AI manager's Courses tools", () => {
     ]);
   });
 
+  it("writes lessons that open days after a learner starts, and changes or clears that (D1016)", async () => {
+    const made = await write({
+      title: `Drip ${run}`,
+      lessons: [{ title: "Day one" }, { title: "A week in", opensAfterDays: 7 }],
+    });
+    expect(made.done).toContain("1 of them opening days after a learner starts");
+    await tools.writeLessonTool(ctx, { course: made.id, title: "Two weeks in", opensAfterDays: 14 });
+    await tools.writeLessonTool(ctx, { course: made.id, lesson: "A week in", opensAfterDays: null });
+    const one = await tools.coursesOverviewTool(ctx, { course: made.id });
+    expect("lessons" in one && one.lessons.map((l) => [l.title, l.opens])).toEqual([
+      ["Day one", "at once"],
+      ["A week in", "at once"],
+      ["Two weeks in", "14 days after the learner starts"],
+    ]);
+  });
+
   it("puts a course on the site only with a lesson, and asks which when a name matches several", async () => {
     const { id } = await courses.createCourse(store.storeId, store.accountId, `Empty ${run}`).then((r) => {
       if (!r.ok) throw new Error(r.problem);

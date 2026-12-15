@@ -4,32 +4,46 @@ import { z } from "zod";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
 
-/** The Done form on a lesson (D995): the store and market by their addresses, the course by its, the lesson, and where to go after. */
-const doneForm = z.object({
+const place = {
   store: z.string().min(1).max(80),
   market: z.string().min(1).max(40),
   course: z.string().min(1).max(80),
-  lesson: z.uuid(),
-  done: z.enum(["1", "0"]),
   // A path on the site itself: never another host (`//`, `/\`).
   to: z.string().max(400).regex(/^\/(?![/\\])/),
-});
+};
 
 /**
- * A lesson marked done, or not done, by its learner (D995, `docs/courses.md`): the store's signed-in customer, from the lesson's own page
- * (a plain form, so it works before any script). The progress is saved (`markLesson()`) and the learner goes on to the next lesson, or back
- * to the course after the last; one who may not mark it (signed out, or a course they may not take) goes back to the lesson's course.
+ * The forms on a course's pages (D995, D1016), each a plain form: the store and market by their addresses, the course by its, and where to
+ * go after. `done` (the default, sent without `kind`) marks a lesson done or not done; `start` is *Start the course*; `emails` switches the
+ * email the morning a lesson opens off or on for the signed-in learner, or off by a stop link's `token`, signed in or not.
+ */
+const courseForm = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("done"), ...place, lesson: z.uuid(), done: z.enum(["1", "0"]) }),
+  z.object({ kind: z.literal("start"), ...place }),
+  z.object({ kind: z.literal("emails"), ...place, on: z.enum(["1", "0"]), token: z.string().max(64).optional() }),
+]);
+
+/**
+ * A learner's press on a course's pages (D995, D1016, `docs/courses.md`): the store's signed-in customer, from the course's own site (so it
+ * works before any script). A lesson marked done is saved (`markLesson()`) and the learner goes on to the next lesson, or back to the course
+ * after the last; Start writes their start (`startCourse()`) and opens the first lesson; the emails' switch is saved. One who may not
+ * (signed out, a course they may not take, a lesson not open yet) goes where the form said, and the page there says why.
  */
 export async function POST(request: Request) {
   await connection();
   if (!sameSite(request)) return fail(403, "Lessons are marked from their own site only.");
-  const parsed = doneForm.safeParse(Object.fromEntries(await request.formData()));
+  const raw = Object.fromEntries(await request.formData());
+  const parsed = courseForm.safeParse({ kind: "done", ...raw });
   if (!parsed.success) return fail(400, "The form could not be read.");
-  const { store: storeSlug, market: marketSlug, course, lesson, done, to } = parsed.data;
-  const [{ resolveCourseShop }, { coursesOn }, { markLesson }] = await Promise.all([import("@/server/shop"), import("@/lib/extensions"), import("@/server/course-site")]);
-  const shop = await resolveCourseShop(storeSlug, marketSlug);
+  const form = parsed.data;
+  const [{ resolveCourseShop }, { coursesOn }, site] = await Promise.all([import("@/server/shop"), import("@/lib/extensions"), import("@/server/course-site")]);
+  const shop = await resolveCourseShop(form.store, form.market);
   if (!shop || !coursesOn(shop.store)) return fail(404, "There is no such course.");
-  await markLesson(shop.store.id, course, lesson, done === "1");
+  const where = { marketCode: shop.market.code, locale: shop.market.locale };
+  if (form.kind === "done") await site.markLesson(shop.store, form.course, form.lesson, form.done === "1", where);
+  else if (form.kind === "start") await site.startCourse(shop.store, form.course, where);
+  else if (form.token) await site.stopCourseEmails(form.token, shop.store.id);
+  else await site.setCourseEmails(shop.store, form.course, form.on === "1");
   const { lessonReturn } = await import("@/lib/courses");
-  return new Response(null, { status: 303, headers: { Location: `${new URL(request.url).origin}${lessonReturn(to)}`, "Cache-Control": "no-store" } });
+  return new Response(null, { status: 303, headers: { Location: `${new URL(request.url).origin}${lessonReturn(form.to)}`, "Cache-Control": "no-store" } });
 }

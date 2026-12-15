@@ -7,7 +7,8 @@ import { RichText } from "@/components/rich-text";
 import { LessonPresenter, SlideDeck } from "@/components/slide-deck";
 import { EmbeddedVideo, UploadedVideo } from "@/components/video-view";
 import { fill } from "@/lib/course-text";
-import { lessonAfter, lessonBefore, lessonVideo } from "@/lib/courses";
+import { lessonAfter, lessonBefore, lessonOpen, lessonVideo } from "@/lib/courses";
+import { calendarDate } from "@/lib/dates";
 import { slidesFromText, slideTimes } from "@/lib/slides";
 import { marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
@@ -39,7 +40,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * preview), and the lesson read aloud by an AI voice where the owner made one (D1001), said as AI's under the player (AI Act Art. 50); where the
  * course shows slides (D1002), the lesson's slides above its video with the player under them, turning with the voice; a lesson presented
  * by a stock AI presenter (D1004) shows the presenter on its slides (or alone) in place of the reading. A signed-in learner's one button marks it done and goes on to the next lesson (`/api/courses/done`, a plain form); everyone has
- * the lesson before and after. A reader who may not take the course yet is sent to the course, where its gate is.
+ * the lesson before and after. A reader who may not take the course yet is sent to the course, where its gate is; a lesson not open to them
+ * yet (D1016) says when it opens, and its words and media are not read.
  */
 export default async function LessonPage({ params }: Props) {
   const shop = await pageCourseShopOrMoved("/courses");
@@ -74,9 +76,25 @@ async function Lesson({ params }: Pick<Props, "params">) {
       </div>
     );
   }
-  const [body, { learner, done }, narration, presenter] = await Promise.all([
+  const { learner, done, start, today } = await learnerProgress(store, course);
+  const state = lessonOpen(lesson, start, today);
+  if (!state.open) {
+    return (
+      <div className="flex flex-col items-start gap-4" data-lesson-closed>
+        <p className="text-sm text-muted">
+          {lesson.section && <>{lesson.section.title} · </>}
+          {fill(w.lessonOf, { n: index + 1, total: course.lessonList.length })}
+        </p>
+        <h1 className="text-3xl font-heading tracking-tight">🔒 {lesson.title}</h1>
+        <p>{state.on ? fill(w.notOpen, { date: calendarDate(state.on, "long", market.locale) }) : fill(w.notOpenAfter, { n: state.days ?? 0 })}</p>
+        <PolicyLink policy="intent" href={coursePath} className="button-primary rounded-button inline-flex min-h-11 items-center px-6">
+          {w.openCourse}
+        </PolicyLink>
+      </div>
+    );
+  }
+  const [body, narration, presenter] = await Promise.all([
     siteLessonBody(store.id, course.id, lesson.id),
-    learnerProgress(store.id, course),
     import("@/server/course-narration").then((m) => m.siteNarration(store.id, lesson.id)),
     import("@/server/course-presenter").then((m) => m.sitePresenter(store.id, lesson.id)),
   ]);

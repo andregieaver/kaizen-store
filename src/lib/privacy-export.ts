@@ -325,6 +325,8 @@ export type SupportRow = {
 export type CommentExportRow = { article: string; name: string; email: string | null; body: string; status: string; postedAt: Ts };
 /** A lesson of the store's courses the person marked done (D995): the course, the lesson and when. */
 export type CourseExportRow = { course: string; lesson: string; doneAt: Ts };
+/** A course the person started (D1016): when, and whether the store emails them the morning a lesson opens. */
+export type CourseStartExportRow = { course: string; startedAt: Ts; emails: boolean };
 
 export type ReviewExportRow = {
   product: string;
@@ -384,6 +386,8 @@ export type ExportInput = {
   comments?: CommentExportRow[];
   /** The lessons the person marked done in the store's courses (D995); absent is none. */
   courses?: CourseExportRow[];
+  /** The courses the person started (D1016), in the courses section; absent is none. */
+  courseStarts?: CourseStartExportRow[];
   /** Staff's tags on the person (D296); absent is none. */
   customerTags?: string[];
   /** Staff's notes on the person (D366): the words and when, never who wrote them; absent is none. */
@@ -802,7 +806,7 @@ export function countsOf(input: ExportInput): ExportCounts {
     support: (input.support ?? []).length,
     reviews: (input.reviews ?? []).length,
     comments: (input.comments ?? []).length,
-    courses: (input.courses ?? []).length,
+    courses: (input.courses ?? []).length + (input.courseStarts ?? []).length,
     marketing: (input.marketing ?? []).length + ((input.customerTags ?? []).length > 0 ? 1 : 0) + (input.customerNotes ?? []).length + (input.customerDeals ?? []).length + (input.customerContracts ?? []).length + (input.customerActivities ?? []).length + (input.broadcasts ?? []).length + (input.emailClicks ?? []).length + (input.flowRuns ?? []).length + (input.topicChoices ?? []).length + (input.automations ?? []).length + (input.stockRequests ?? []).length + (input.productViews ?? []).length + (input.signupCodes ?? []).length + (input.smsNumbers ?? []).length,
   };
 }
@@ -870,7 +874,10 @@ export function shapeExport(input: ExportInput): ExportFile {
     },
     customFields: input.customFields.map((f) => ({ entity: f.entity, reference: text(f.reference), group: f.group, label: f.label, value: text(f.value), locale: text(f.locale) })),
     comments: (input.comments ?? []).map((c) => ({ article: c.article, name: c.name, email: text(c.email), body: c.body, status: c.status, postedAt: iso(c.postedAt) })),
-    courses: (input.courses ?? []).map((c) => ({ course: c.course, lesson: c.lesson, doneAt: iso(c.doneAt) })),
+    courses: [
+      ...(input.courseStarts ?? []).map((c) => ({ kind: "start", course: c.course, startedAt: iso(c.startedAt), emails: c.emails })),
+      ...(input.courses ?? []).map((c) => ({ kind: "lesson", course: c.course, lesson: c.lesson, doneAt: iso(c.doneAt) })),
+    ],
     reviews: (input.reviews ?? []).map((r) => ({
       product: r.product,
       rating: r.rating,

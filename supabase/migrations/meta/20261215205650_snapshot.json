@@ -1,6 +1,6 @@
 {
-  "id": "24b4ba43-cd9d-46e2-b3c9-e7dae49af9f8",
-  "prevId": "f88b0a90-af1f-4d7a-986e-3fff4170ab05",
+  "id": "8ab44be2-89aa-4c35-96ee-18da8ce82051",
+  "prevId": "24b4ba43-cd9d-46e2-b3c9-e7dae49af9f8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -23999,6 +23999,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "open_days": {
+          "name": "open_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "open_on": {
+          "name": "open_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "position": {
           "name": "position",
           "type": "integer",
@@ -24126,6 +24138,14 @@
         "course_lessons_slides": {
           "name": "course_lessons_slides",
           "value": "\"commerce\".\"course_lessons\".\"slides\" is null or (jsonb_typeof(\"commerce\".\"course_lessons\".\"slides\") = 'array' and octet_length(\"commerce\".\"course_lessons\".\"slides\"::text) <= 60000)"
+        },
+        "course_lessons_open_days": {
+          "name": "course_lessons_open_days",
+          "value": "\"commerce\".\"course_lessons\".\"open_days\" is null or \"commerce\".\"course_lessons\".\"open_days\" between 1 and 365"
+        },
+        "course_lessons_opens_once": {
+          "name": "course_lessons_opens_once",
+          "value": "\"commerce\".\"course_lessons\".\"open_days\" is null or \"commerce\".\"course_lessons\".\"open_on\" is null"
         }
       },
       "isRLSEnabled": true
@@ -24988,6 +25008,207 @@
         "course_sections_title": {
           "name": "course_sections_title",
           "value": "\"commerce\".\"course_sections\".\"title\" = btrim(\"commerce\".\"course_sections\".\"title\") and char_length(\"commerce\".\"course_sections\".\"title\") between 1 and 120"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "commerce.course_starts": {
+      "name": "course_starts",
+      "schema": "commerce",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "market_code": {
+          "name": "market_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "emails": {
+          "name": "emails",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "emailed_on": {
+          "name": "emailed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "course_starts_customer_idx": {
+          "name": "course_starts_customer_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "course_starts_course_idx": {
+          "name": "course_starts_course_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "course_starts_store_id_stores_id_fk": {
+          "name": "course_starts_store_id_stores_id_fk",
+          "tableFrom": "course_starts",
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "course_starts_course_fk": {
+          "name": "course_starts_course_fk",
+          "tableFrom": "course_starts",
+          "tableTo": "courses",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id",
+            "course_id"
+          ],
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "course_starts_customer_fk": {
+          "name": "course_starts_customer_fk",
+          "tableFrom": "course_starts",
+          "tableTo": "customers",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id",
+            "customer_id"
+          ],
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "course_starts_learner_key": {
+          "name": "course_starts_learner_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "course_id",
+            "customer_id"
+          ]
+        },
+        "course_starts_token_key": {
+          "name": "course_starts_token_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "course_starts_market": {
+          "name": "course_starts_market",
+          "value": "char_length(\"commerce\".\"course_starts\".\"market_code\") between 1 and 16"
+        },
+        "course_starts_locale": {
+          "name": "course_starts_locale",
+          "value": "char_length(\"commerce\".\"course_starts\".\"locale\") between 2 and 35"
+        },
+        "course_starts_token": {
+          "name": "course_starts_token",
+          "value": "\"commerce\".\"course_starts\".\"token\" ~ '^[A-Za-z0-9_-]{43}$'"
         }
       },
       "isRLSEnabled": true

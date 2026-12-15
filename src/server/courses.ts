@@ -11,7 +11,10 @@ import {
   courseItems,
   courseSlugOf,
   freeSlug,
+  lessonSections,
   movedOrder,
+  openingColumns,
+  openingOf,
   orderWithSection,
   readGate,
   readLessonBody,
@@ -19,6 +22,7 @@ import {
   type CourseInput,
   type CourseStatus,
   type LessonInput,
+  type LessonOpening,
 } from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 import { readSlides, type Slide } from "@/lib/slides";
@@ -48,7 +52,18 @@ export type CourseSummary = {
   updatedAt: string;
 };
 
-export type LessonSummary = { id: string; slug: string; title: string; minutes: number | null; preview: boolean; position: number; video: boolean; text: boolean };
+export type LessonSummary = {
+  id: string;
+  slug: string;
+  title: string;
+  minutes: number | null;
+  preview: boolean;
+  position: number;
+  video: boolean;
+  text: boolean;
+  /** When it opens (D1016): days after each learner's start, on a date, or right away (null). */
+  opening: LessonOpening;
+};
 
 /** A section of a course (D1015): its heading and its place in the course's one order with the lessons. */
 export type SectionSummary = { id: string; title: string; position: number };
@@ -83,6 +98,8 @@ export type LessonDetail = {
   position: number;
   /** Its own slides (D1002), or null: made from its headings and lists. */
   slides: Slide[] | null;
+  /** When it opens (D1016). */
+  opening: LessonOpening;
 };
 
 const status = z.enum(["draft", "published"]);
@@ -185,16 +202,27 @@ export async function getCourse(storeId: string, courseId: string): Promise<Cour
 
 async function courseLessons(storeId: string, courseId: string): Promise<LessonSummary[]> {
   const rows = await typedRows(
-    z.object({ id: col.uuid, slug: col.text, title: col.text, minutes: col.int.nullable(), preview: col.bool, position: col.int, video: col.bool, text: col.bool }),
+    z.object({
+      id: col.uuid,
+      slug: col.text,
+      title: col.text,
+      minutes: col.int.nullable(),
+      preview: col.bool,
+      position: col.int,
+      video: col.bool,
+      text: col.bool,
+      open_days: col.int.nullable(),
+      open_on: col.textOrNull,
+    }),
     sql`
-      select l.id, l.slug, l.title, l.minutes, l.preview, l.position, l.video_url is not null as video,
+      select l.id, l.slug, l.title, l.minutes, l.preview, l.position, l.video_url is not null as video, l.open_days, l.open_on::text,
              coalesce(jsonb_path_exists(l.body, '$.** ? (@.type == "text")'), false) as text
         from commerce.course_lessons l
        where l.store_id = ${storeId}::uuid and l.course_id = ${courseId}::uuid
        order by l.position, l.created_at
     `,
   );
-  return rows;
+  return rows.map(({ open_days, open_on, ...row }) => ({ ...row, opening: openingOf({ openDays: open_days, openOn: open_on }) }));
 }
 
 /** A course's sections (D1015) in order. */
@@ -221,9 +249,11 @@ export async function getLesson(storeId: string, courseId: string, lessonId: str
       preview: col.bool,
       position: col.int,
       slides: z.unknown(),
+      open_days: col.int.nullable(),
+      open_on: col.textOrNull,
     }),
     sql`
-      select l.id, l.course_id, l.slug, l.title, l.body, l.video_url, l.minutes, l.preview, l.position, l.slides
+      select l.id, l.course_id, l.slug, l.title, l.body, l.video_url, l.minutes, l.preview, l.position, l.slides, l.open_days, l.open_on::text
         from commerce.course_lessons l
        where l.store_id = ${storeId}::uuid and l.course_id = ${courseId}::uuid and l.id = ${lessonId}::uuid
     `,
@@ -240,6 +270,7 @@ export async function getLesson(storeId: string, courseId: string, lessonId: str
         preview: row.preview,
         position: row.position,
         slides: readSlides(row.slides),
+        opening: openingOf({ openDays: row.open_days, openOn: row.open_on }),
       }
     : null;
 }
@@ -396,13 +427,16 @@ export async function addLesson(storeId: string, courseId: string, title: string
 /** A lesson's title, video, minutes, free preview, text and address. */
 export async function updateLesson(storeId: string, courseId: string, lessonId: string, input: LessonInput): Promise<CourseResult> {
   if (input.slug && (await takenSlugs(storeId, courseId, lessonId)).has(input.slug)) return { ok: false, problem: "taken" };
+  // When it opens (D1016) changes only where the input says it; a write without it keeps the lesson's.
+  const opens = input.opening === undefined ? null : openingColumns(input.opening);
+  const opening = opens ? sql`, open_days = ${opens.openDays}, open_on = ${opens.openOn}::date` : sql``;
   return guard(async (): Promise<CourseResult<object>> => {
     const done = await typedRow(
       z.object({ id: col.uuid }),
       sql`
         update commerce.course_lessons
            set title = ${input.title}, video_url = ${input.videoUrl}, minutes = ${input.minutes}, preview = ${input.preview},
-               body = ${JSON.stringify(input.body)}::jsonb, slug = coalesce(${input.slug}, slug), updated_at = now()
+               body = ${JSON.stringify(input.body)}::jsonb, slug = coalesce(${input.slug}, slug), updated_at = now()${opening}
          where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${lessonId}::uuid
         returning id
       `,
@@ -502,6 +536,25 @@ export async function renameSection(storeId: string, courseId: string, sectionId
     await touch(storeId, courseId);
     return { ok: true };
   });
+}
+
+/**
+ * When every lesson under a section opens (D1016): one choice for them all, written on each lesson, so a lesson says for itself when it opens
+ * (one moved into the section later keeps its own). Answers how many lessons it set.
+ */
+export async function setSectionOpening(storeId: string, courseId: string, sectionId: string, opening: LessonOpening): Promise<CourseResult<{ lessons: number }>> {
+  const [sections, lessons] = await Promise.all([courseSections(storeId, courseId), courseLessons(storeId, courseId)]);
+  if (!sections.some((section) => section.id === sectionId)) return { ok: false, problem: "not_found" };
+  const under = lessonSections(sections, lessons);
+  const ids = lessons.filter((lesson) => under.get(lesson.id) === sectionId).map((lesson) => lesson.id);
+  if (ids.length === 0) return { ok: true, lessons: 0 };
+  const { openDays, openOn } = openingColumns(opening);
+  await db().execute(sql`
+    update commerce.course_lessons set open_days = ${openDays}, open_on = ${openOn}::date, updated_at = now()
+     where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = any(${`{${ids.join(",")}}`}::uuid[])
+  `);
+  await touch(storeId, courseId);
+  return { ok: true, lessons: ids.length };
 }
 
 /** A section's heading taken away: its lessons stay where they are, under the section before it (or none). */

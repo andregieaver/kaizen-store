@@ -8,10 +8,12 @@ import { buttonLook } from "@/components/button-look";
 import { PlansSection } from "@/components/plans-section";
 import { lockKind } from "@/lib/content-lock";
 import { fill } from "@/lib/course-text";
+import { countsDays, lessonOpen, type LessonOpen } from "@/lib/courses";
+import { calendarDate } from "@/lib/dates";
 import { lockText } from "@/lib/lock-text";
 import { marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
-import { learnerProgress, mayTake, siteCourse, type SiteCourse, type SiteLesson } from "@/server/course-site";
+import { courseStopOf, learnerProgress, mayTake, siteCourse, type SiteCourse, type SiteLesson } from "@/server/course-site";
 import type { Market } from "@/lib/markets";
 import type { Store } from "@/server/stores";
 import type { CourseMessages } from "@/lib/messages/en-course";
@@ -37,30 +39,49 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * A course on a store's site (D995, `docs/courses.md`): what it is, its lessons in order, and one clear button: start, continue where the
  * learner left off, or go through it again. A course with a gate the reader does not hold yet shows its email box (free with email) or the
- * plans that open it and a members' sign-in, in the words of a locked page's (D974, D979); its free previews stay open to everyone.
+ * plans that open it and a members' sign-in, in the words of a locked page's (D974, D979); its free previews stay open to everyone. Lessons
+ * that open over time (D1016) say when; where one waits days after the learner starts, a signed-in learner presses Start (a plain form), and
+ * one who started can stop the email the morning a lesson opens. An email's stop link (`?stop=`) asks before it stops them, signed in or not.
  */
-export default async function CoursePage({ params }: Props) {
+export default async function CoursePage({ params, searchParams }: Props) {
   const shop = await pageCourseShopOrMoved("/courses");
   if (!featureOn(shop.store, "courses")) notFound();
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 py-10">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-surface" />}>
-        <Course params={params} />
+        <Course params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Course({ params }: Pick<Props, "params">) {
+async function Course({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { store: storeSlug, market: marketSlug, course: slug } = await params;
   const shop = await courseShop(storeSlug, marketSlug);
   const course = shop ? await siteCourse(shop.store.id, slug) : null;
   if (!shop || !course) notFound();
   const { store, market, w } = shop;
-  const [open, { learner, done, progress }] = await Promise.all([mayTake(store.id, course.gate), learnerProgress(store.id, course)]);
-  const lessonPath = (lessonSlug: string) => marketPath(store.slug, market.slug, `/courses/${course.slug}/${lessonSlug}`);
-  const next = course.lessonList.find((l) => l.id === progress.next) ?? course.lessonList[0];
-  const action = progress.finished ? w.again : progress.done > 0 ? w.continue : w.start;
+  const query = await searchParams;
+  const stopToken = typeof query.stop === "string" ? query.stop : null;
+  const [open, { learner, done, progress, start, emails, today }, stop] = await Promise.all([
+    mayTake(store.id, course.gate),
+    learnerProgress(store, course),
+    stopToken ? courseStopOf(store.id, course.id, stopToken) : null,
+  ]);
+  const coursePath = marketPath(store.slug, market.slug, `/courses/${course.slug}`);
+  const lessonPath = (lessonSlug: string) => `${coursePath}/${lessonSlug}`;
+  const opens = new Map(course.lessonList.map((lesson) => [lesson.id, lessonOpen(lesson, start, today)]));
+  const isOpen = (lesson: SiteLesson) => opens.get(lesson.id)?.open !== false;
+  // Where Continue goes: the first lesson not done that is open; none open yet, the day the next one opens is said instead.
+  const waiting = course.lessonList.find((l) => !done.has(l.id));
+  const next = progress.finished ? course.lessonList[0] : course.lessonList.find((l) => !done.has(l.id) && isOpen(l));
+  const action = progress.finished ? w.again : progress.done > 0 || start !== null ? w.continue : w.start;
+  const timed = countsDays(course.lessonList);
+  const timedAny = timed || course.lessonList.some((l) => !l.preview && l.opening !== null);
+  // A signed-in learner of a course whose lessons wait for their start presses Start, which counts the days from today.
+  const pressStart = open && learner !== null && start === null && timed && progress.done === 0;
+  const when = (state: LessonOpen | undefined) => (state && !state.open ? openingWords(state, w, market.locale) : null);
+  const form = { store: store.slug, market: market.slug, course: course.slug };
   return (
     <>
       <div className="flex flex-col gap-4">
@@ -79,12 +100,25 @@ async function Course({ params }: Pick<Props, "params">) {
       </div>
       {learner && progress.done > 0 && <ProgressBar done={progress.done} total={progress.total} w={w} />}
       {progress.finished && <p className="font-medium">{w.finished}</p>}
+      {stopToken && <StopBox form={form} token={stopToken} stop={stop} stopped={query.stopped === "1"} title={course.title} coursePath={coursePath} w={w} />}
       {open ? (
-        next && (
+        (next || waiting) && (
           <div className="flex flex-col items-start gap-2">
-            <PolicyLink policy="intent" href={lessonPath(next.slug)} className="button-primary rounded-button inline-flex min-h-11 items-center px-6">
-              {action}
-            </PolicyLink>
+            {pressStart && next ? (
+              <form method="post" action="/api/courses/done" className="flex flex-col items-start gap-2" data-course-start>
+                <CourseFormFields form={form} kind="start" to={lessonPath(next.slug)} />
+                <button type="submit" className="button-primary rounded-button min-h-11 px-6">
+                  {w.start}
+                </button>
+                <p className="text-sm text-muted">{w.startNote}</p>
+              </form>
+            ) : next ? (
+              <PolicyLink policy="intent" href={lessonPath(next.slug)} className="button-primary rounded-button inline-flex min-h-11 items-center px-6">
+                {action}
+              </PolicyLink>
+            ) : (
+              waiting && <p className="font-medium">{fill(w.nextOpens, { date: when(opens.get(waiting.id)) ?? "" })}</p>
+            )}
             {!learner && (
               <p className="text-sm text-muted">
                 {w.signInToKeep}{" "}
@@ -92,6 +126,16 @@ async function Course({ params }: Pick<Props, "params">) {
                   {w.signIn}
                 </PolicyLink>
               </p>
+            )}
+            {learner && start && timedAny && (
+              <form method="post" action="/api/courses/done" className="flex flex-wrap items-center gap-x-3 text-sm text-muted" data-course-emails={emails ? "on" : "off"}>
+                <CourseFormFields form={form} kind="emails" to={coursePath} />
+                <input type="hidden" name="on" value={emails ? "0" : "1"} />
+                <span>{emails ? w.emailsOn : w.emailsOff}</span>
+                <button type="submit" className="min-h-11 underline">
+                  {emails ? w.emailsStop : w.emailsStart}
+                </button>
+              </form>
             )}
           </div>
         )
@@ -108,7 +152,8 @@ async function Course({ params }: Pick<Props, "params">) {
             <ol start={part.from + 1} className="divide-y divide-border rounded-lg border border-border">
               {part.lessons.map((lesson, at) => {
                 const index = part.from + at;
-                const readable = open || lesson.preview;
+                const state = opens.get(lesson.id);
+                const readable = (open || lesson.preview) && isOpen(lesson);
                 const finished = done.has(lesson.id);
                 return (
                   <li key={lesson.id} className="flex items-center gap-3 p-4">
@@ -116,7 +161,7 @@ async function Course({ params }: Pick<Props, "params">) {
                       className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm ${finished ? "bg-foreground text-background" : "border border-border"}`}
                       aria-hidden="true"
                     >
-                      {finished ? "✓" : index + 1}
+                      {finished ? "✓" : readable || !open ? index + 1 : "🔒"}
                     </span>
                     <span className="min-w-0 flex-1">
                       {readable ? (
@@ -128,7 +173,7 @@ async function Course({ params }: Pick<Props, "params">) {
                       )}
                       {finished && <span className="sr-only"> ({w.done})</span>}
                       <span className="block text-sm text-muted">
-                        {[lesson.minutes ? fill(w.minutes, { n: lesson.minutes }) : null, !open && lesson.preview ? w.preview : null].filter(Boolean).join(" · ")}
+                        {[lesson.minutes ? fill(w.minutes, { n: lesson.minutes }) : null, !open && lesson.preview ? w.preview : null, when(state)].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                   </li>
@@ -139,6 +184,59 @@ async function Course({ params }: Pick<Props, "params">) {
         ))}
       </section>
     </>
+  );
+}
+
+/** The fields every form on a course's page sends (`/api/courses/done`): the store, market and course by their addresses, what it does and where to go after. */
+function CourseFormFields({ form, kind, to }: { form: { store: string; market: string; course: string }; kind: "start" | "emails"; to: string }) {
+  return (
+    <>
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="store" value={form.store} />
+      <input type="hidden" name="market" value={form.market} />
+      <input type="hidden" name="course" value={form.course} />
+      <input type="hidden" name="to" value={to} />
+    </>
+  );
+}
+
+/** When a closed lesson opens, in the reader's words (D1016): its day, or for a reader who has not started, the days after they do. */
+function openingWords(state: Extract<LessonOpen, { open: false }>, w: CourseMessages, locale: string): string {
+  if (state.on) return fill(w.opensOn, { date: calendarDate(state.on, "dayMonth", locale) });
+  return state.days === 1 ? w.opensAfterOne : fill(w.opensAfter, { n: state.days ?? 0 });
+}
+
+/**
+ * The box an email's stop link opens (D1016): it asks before it stops the emails about the course's new lessons (a mail scanner that only
+ * opens the link changes nothing), then says it is done. A link that names no learner of this course shows nothing.
+ */
+function StopBox(props: {
+  form: { store: string; market: string; course: string };
+  token: string;
+  stop: { emails: boolean } | null;
+  stopped: boolean;
+  title: string;
+  coursePath: string;
+  w: CourseMessages;
+}) {
+  const { form, token, stop, stopped, title, coursePath, w } = props;
+  if (!stop) return null;
+  if (stopped || !stop.emails)
+    return (
+      <p role="status" className="rounded-lg border border-border p-4" data-course-stop="done">
+        {fill(w.stopped, { title })}
+      </p>
+    );
+  return (
+    <form method="post" action="/api/courses/done" className="flex flex-col items-start gap-3 rounded-lg border border-border p-4" data-course-stop="ask">
+      <CourseFormFields form={form} kind="emails" to={`${coursePath}?stop=${encodeURIComponent(token)}&stopped=1`} />
+      <input type="hidden" name="on" value="0" />
+      <input type="hidden" name="token" value={token} />
+      <p>{fill(w.stopAsk, { title })}</p>
+      <button type="submit" className="button-primary rounded-button min-h-11 px-6">
+        {w.stopButton}
+      </button>
+    </form>
   );
 }
 

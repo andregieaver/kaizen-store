@@ -6,7 +6,10 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import type { RowGate } from "@/lib/content-lock";
-import { courseMinutes, lessonSections, progressOf, readGate, readLessonBody, type CourseProgress } from "@/lib/courses";
+import { randomBytes } from "node:crypto";
+
+import { zonedDate } from "@/lib/booking-slots";
+import { courseMinutes, lessonOpen, lessonSections, openingOf, progressOf, readGate, readLessonBody, type CourseProgress, type LessonOpening } from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 import { readSlides, type Slide } from "@/lib/slides";
 
@@ -33,8 +36,8 @@ export type SiteCourseCard = {
   minutes: number | null;
 };
 
-/** A lesson as the site lists it, with the section it is under (D1015), or none. */
-export type SiteLesson = { id: string; slug: string; title: string; minutes: number | null; preview: boolean; section: SiteSection | null };
+/** A lesson as the site lists it, with the section it is under (D1015), or none, and when it opens (D1016). */
+export type SiteLesson = { id: string; slug: string; title: string; minutes: number | null; preview: boolean; section: SiteSection | null; opening: LessonOpening };
 
 /** A section of a course (D1015): its heading. */
 export type SiteSection = { id: string; title: string };
@@ -73,8 +76,8 @@ export async function siteCourse(storeId: string, slug: string): Promise<SiteCou
   if (!course) return null;
   const [lessons, sections] = await Promise.all([
     typedRows(
-      z.object({ id: col.uuid, slug: col.text, title: col.text, minutes: col.int.nullable(), preview: col.bool, position: col.int }),
-      sql`select l.id, l.slug, l.title, l.minutes, l.preview, l.position from commerce.course_lessons l
+      z.object({ id: col.uuid, slug: col.text, title: col.text, minutes: col.int.nullable(), preview: col.bool, position: col.int, open_days: col.int.nullable(), open_on: col.textOrNull }),
+      sql`select l.id, l.slug, l.title, l.minutes, l.preview, l.position, l.open_days, l.open_on::text from commerce.course_lessons l
            where l.store_id = ${storeId}::uuid and l.course_id = ${course.id}::uuid order by l.position, l.created_at`,
     ),
     typedRows(
@@ -92,6 +95,7 @@ export async function siteCourse(storeId: string, slug: string): Promise<SiteCou
     minutes: lesson.minutes,
     preview: lesson.preview,
     section: headings.get(under.get(lesson.id) ?? "") ?? null,
+    opening: openingOf({ openDays: lesson.open_days, openOn: lesson.open_on }),
   }));
   return {
     id: course.id,
@@ -128,30 +132,120 @@ export async function mayRead(storeId: string, course: Pick<SiteCourse, "gate">,
   return lesson.preview || mayTake(storeId, course.gate);
 }
 
-/** The signed-in learner of this request (the store's customer) and the lessons of a course they have done; no learner, nothing done. */
-export async function learnerProgress(storeId: string, course: Pick<SiteCourse, "id" | "lessonList">): Promise<{ learner: string | null; done: Set<string>; progress: CourseProgress }> {
+/** Today in the store's own time, as a calendar day (D1016): lessons open by the store's day. */
+export function storeToday(store: { timeZone: string }, now = Date.now()): string {
+  return zonedDate(now, store.timeZone);
+}
+
+/**
+ * Where this request's learner stands in a course (D995, D1016): the store's signed-in customer (none: nothing done, not started), the
+ * lessons they have done, the day they started (in the store's own time) and whether the email the morning a lesson opens goes to them;
+ * with today, so a page tells which lessons are open (`lessonOpen()`).
+ */
+export type LearnerState = {
+  learner: string | null;
+  done: Set<string>;
+  progress: CourseProgress;
+  start: string | null;
+  emails: boolean;
+  today: string;
+};
+
+export async function learnerProgress(store: { id: string; timeZone: string }, course: Pick<SiteCourse, "id" | "lessonList">): Promise<LearnerState> {
   await connection();
-  const customer = await getCustomer(storeId);
-  if (!customer) return { learner: null, done: new Set(), progress: progressOf(course.lessonList, new Set()) };
-  const rows = await typedRows(
-    z.object({ lesson_id: col.uuid }),
-    sql`select p.lesson_id from commerce.course_progress p
-         where p.store_id = ${storeId}::uuid and p.course_id = ${course.id}::uuid and p.customer_id = ${customer.id}::uuid`,
-  );
+  const today = storeToday(store);
+  const customer = await getCustomer(store.id);
+  if (!customer) return { learner: null, done: new Set(), progress: progressOf(course.lessonList, new Set()), start: null, emails: false, today };
+  const [rows, start] = await Promise.all([
+    typedRows(
+      z.object({ lesson_id: col.uuid }),
+      sql`select p.lesson_id from commerce.course_progress p
+           where p.store_id = ${store.id}::uuid and p.course_id = ${course.id}::uuid and p.customer_id = ${customer.id}::uuid`,
+    ),
+    typedRow(
+      z.object({ day: col.text, emails: col.bool }),
+      sql`select (s.started_at at time zone ${store.timeZone})::date::text as day, s.emails from commerce.course_starts s
+           where s.store_id = ${store.id}::uuid and s.course_id = ${course.id}::uuid and s.customer_id = ${customer.id}::uuid`,
+    ),
+  ]);
   const done = new Set(rows.map((r) => r.lesson_id));
-  return { learner: customer.id, done, progress: progressOf(course.lessonList, done) };
+  return { learner: customer.id, done, progress: progressOf(course.lessonList, done), start: start?.day ?? null, emails: start?.emails ?? false, today };
+}
+
+/** Where a learner started a course (D1016): the market and language of the page, for the email the morning a lesson opens. */
+export type StartPlace = { marketCode: string; locale: string };
+
+/** A learner's start written once (D1016): the first press of Start or the first lesson done; a later one keeps the first. */
+async function writeStart(storeId: string, courseId: string, customerId: string, place: StartPlace): Promise<void> {
+  await db().execute(sql`
+    insert into commerce.course_starts (store_id, course_id, customer_id, market_code, locale, token)
+    values (${storeId}::uuid, ${courseId}::uuid, ${customerId}::uuid, ${place.marketCode}, ${place.locale}, ${randomBytes(32).toString("base64url")})
+    on conflict (course_id, customer_id) do nothing
+  `);
+}
+
+/**
+ * *Start the course* pressed (D1016): the store's signed-in customer, in a published course they may take, starts it today, so a lesson that
+ * opens days after the start counts from now. Answers the course for its first lesson's address, or null when they cannot start it.
+ */
+export async function startCourse(store: { id: string }, courseSlug: string, place: StartPlace): Promise<{ course: SiteCourse } | null> {
+  const [course, customer] = await Promise.all([siteCourse(store.id, courseSlug), getCustomer(store.id)]);
+  if (!course || !customer || !(await mayTake(store.id, course.gate))) return null;
+  await writeStart(store.id, course.id, customer.id, place);
+  log("info", "course.started", { storeId: store.id, courseId: course.id });
+  return { course };
+}
+
+/** The email the morning a lesson opens switched off or on again by the signed-in learner, on the course's page (D1016). */
+export async function setCourseEmails(store: { id: string }, courseSlug: string, on: boolean): Promise<boolean> {
+  const [course, customer] = await Promise.all([siteCourse(store.id, courseSlug), getCustomer(store.id)]);
+  if (!course || !customer) return false;
+  const row = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`update commerce.course_starts set emails = ${on}
+         where store_id = ${store.id}::uuid and course_id = ${course.id}::uuid and customer_id = ${customer.id}::uuid returning id`,
+  );
+  return row !== null;
+}
+
+/**
+ * The emails about a course's lessons stopped by the link in one (D1016), signed in or not: the link's token names the learner's start. A
+ * plain form posts it (a mail scanner that only opens the link changes nothing), and a mail app's one-click unsubscribe does too.
+ */
+export async function stopCourseEmails(token: string, storeId?: string): Promise<{ storeId: string } | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const row = await typedRow(
+    z.object({ store_id: col.uuid }),
+    sql`update commerce.course_starts set emails = false
+         where token = ${token} ${storeId ? sql`and store_id = ${storeId}::uuid` : sql``} returning store_id`,
+  );
+  return row ? { storeId: row.store_id } : null;
+}
+
+/** Whether a stop link's token is a learner's start of this course, and whether its emails still go (the course's page asks first). */
+export async function courseStopOf(storeId: string, courseId: string, token: string): Promise<{ emails: boolean } | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  return typedRow(
+    z.object({ emails: col.bool }),
+    sql`select s.emails from commerce.course_starts s where s.store_id = ${storeId}::uuid and s.course_id = ${courseId}::uuid and s.token = ${token}`,
+  );
 }
 
 /**
  * A lesson marked done (or not done) by its learner: the store's signed-in customer, in a published course they may take (a free preview
  * counts too). Answers the course as the site shows it, for the next lesson's address, or null when the lesson cannot be marked by them.
  */
-export async function markLesson(storeId: string, courseSlug: string, lessonId: string, done: boolean): Promise<{ course: SiteCourse; learner: string } | null> {
+export async function markLesson(store: { id: string; timeZone: string }, courseSlug: string, lessonId: string, done: boolean, place: StartPlace): Promise<{ course: SiteCourse; learner: string } | null> {
+  const storeId = store.id;
   const [course, customer] = await Promise.all([siteCourse(storeId, courseSlug), getCustomer(storeId)]);
   const lesson = course?.lessonList.find((l) => l.id === lessonId);
   if (!course || !lesson || !customer) return null;
   if (!(await mayRead(storeId, course, lesson))) return null;
   if (done) {
+    // A lesson not open to them yet (D1016) is not marked; the first lesson marked done starts the course.
+    const { start, today } = await learnerProgress(store, course);
+    if (!lessonOpen(lesson, start, today).open) return null;
+    if (!start) await writeStart(storeId, course.id, customer.id, place);
     await db().execute(sql`
       insert into commerce.course_progress (store_id, course_id, lesson_id, customer_id)
       values (${storeId}::uuid, ${course.id}::uuid, ${lesson.id}::uuid, ${customer.id}::uuid)
