@@ -12,7 +12,7 @@ import { analyticsContext } from "@/server/analytics-context";
 import { memberCan } from "@/server/permissions";
 import { listScreens } from "@/server/tv-screens";
 
-import { connectTvAction, disconnectTvAction, updateTvAction } from "./actions";
+import { tvScreenAction } from "./actions";
 
 export const metadata: Metadata = { title: "TV board" };
 
@@ -62,7 +62,8 @@ export default async function AnalyticsTvPage({ params, searchParams }: PageProp
 
       {canChange && (
         <Card title={t.connectTitle}>
-          <ActionForm action={connectTvAction.bind(null, slug)} className="flex flex-col gap-5">
+          <ActionForm action={tvScreenAction.bind(null, slug)} className="flex flex-col gap-5">
+            <input type="hidden" name="intent" value="connect" />
             <p className="max-w-2xl text-sm text-muted">{t.connectLead}</p>
             <Field label={t.code} required>
               {(control) => (
@@ -116,7 +117,8 @@ export default async function AnalyticsTvPage({ params, searchParams }: PageProp
                     <ButtonLink kind="quiet" size="dense" href={`?tv=${screen.id}#tv-form`}>
                       {t.change}
                     </ButtonLink>
-                    <ActionForm action={disconnectTvAction.bind(null, slug)}>
+                    <ActionForm action={tvScreenAction.bind(null, slug)}>
+                      <input type="hidden" name="intent" value="disconnect" />
                       <input type="hidden" name="id" value={screen.id} />
                       <SubmitButton variant="secondary">{t.disconnect}</SubmitButton>
                     </ActionForm>
@@ -131,7 +133,8 @@ export default async function AnalyticsTvPage({ params, searchParams }: PageProp
       {canChange && editing && (
         <div id="tv-form">
           <Card title={editing.name}>
-            <ActionForm key={editing.id} action={updateTvAction.bind(null, slug)} className="flex flex-col gap-5">
+            <ActionForm key={editing.id} action={tvScreenAction.bind(null, slug)} className="flex flex-col gap-5">
+              <input type="hidden" name="intent" value="change" />
               <input type="hidden" name="id" value={editing.id} />
               <TvLookPicker name="theme" legend={t.look} chosen={editing.theme} looks={t.looks} idPrefix={`tv-${editing.id}`} />
               <Field label={t.name} hint={t.nameHelp}>

@@ -22,8 +22,19 @@ async function lookFonts(theme: FormDataEntryValue | null): Promise<void> {
   if (isTvTheme(theme)) await installFonts(TV_FONTS[theme]);
 }
 
+/**
+ * One action for the page's three forms, told apart by their hidden `intent` (connect, change, disconnect): each exported server function is
+ * an entry of the server-reference manifest, which `scripts/route-budget.mjs` holds, so the page adds one, not three.
+ */
+export async function tvScreenAction(storeSlug: string, _state: FormState, form: FormData): Promise<FormState> {
+  const intent = form.get("intent");
+  if (intent === "change") return changeTv(storeSlug, form);
+  if (intent === "disconnect") return disconnectTv(storeSlug, form);
+  return connectTv(storeSlug, form);
+}
+
 /** A TV showing a code becomes the store's, in the look picked. */
-export async function connectTvAction(storeSlug: string, _state: FormState, form: FormData): Promise<FormState> {
+function connectTv(storeSlug: string, form: FormData): Promise<FormState> {
   return storeAction({ store: storeSlug, key: "analytics:write", action: "analytics.tv_connect", answer: (message) => formRefusal(message) }, async (member, lang) => {
     const w = TV_BOARD_WORDS[lang];
     if (!(await takeBudget(member.store.id, "tv_connect", member.account.id))) return formRefusal(w.tooMany);
@@ -37,7 +48,7 @@ export async function connectTvAction(storeSlug: string, _state: FormState, form
 }
 
 /** A connected TV's look, language or name. */
-export async function updateTvAction(storeSlug: string, _state: FormState, form: FormData): Promise<FormState> {
+function changeTv(storeSlug: string, form: FormData): Promise<FormState> {
   return storeAction({ store: storeSlug, key: "analytics:write", action: "analytics.tv_change", answer: (message) => formRefusal(message) }, async (member, lang) => {
     const w = TV_BOARD_WORDS[lang];
     await lookFonts(form.get("theme"));
@@ -49,7 +60,7 @@ export async function updateTvAction(storeSlug: string, _state: FormState, form:
 }
 
 /** A TV is let go: it shows a new code. */
-export async function disconnectTvAction(storeSlug: string, _state: FormState, form: FormData): Promise<FormState> {
+function disconnectTv(storeSlug: string, form: FormData): Promise<FormState> {
   return storeAction({ store: storeSlug, key: "analytics:write", action: "analytics.tv_disconnect", answer: (message) => formRefusal(message) }, async (member, lang) => {
     const w = TV_BOARD_WORDS[lang];
     const name = await disconnectScreen(member, form.get("id"));
