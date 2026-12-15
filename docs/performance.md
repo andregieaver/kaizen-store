@@ -299,6 +299,16 @@ addresses and no misconfiguration. A visitor's resolver now asks Hostinger once 
 by Vercel would take up to an hour to reach everyone.
 Lab: `scratchpad/lab` scripts of 15 December, the bfcache check with Playwright's `--disable-back-forward-cache` left out.
 
+### Store domains after a deploy (D1010, 15 December 2026)
+
+A store's own domain is answered like kaizenaflow.com: a cached page at the nearest edge in about 30 ms (kaizenalabs.com,
+demo.kaizenstore.site and the delta host alike, in the browser's timing), whatever `x-vercel-id` names. Only a page the edge lacks goes to
+Dublin to be drawn: test-store's front page `MISS` in 1.41 s, then `HIT` in 0.34 s, measured with curl from a US edge about an hour after a
+deploy. Store pages are cached for hours and days and refreshed in the background, so the cold page is the deploy's: each deployment
+starts empty, and the build draws only the template store's and Kaizena Flow's own. Store refreshes are not the cause (7 days of
+`cache_events_daily`: 16 by jobs, 2 by actions). The deploy job now requests every open, public store's market front pages after its smoke
+(`warmFrontPages()`), so the first shopper meets the edge's copy; the job's log counts the pages it met cold.
+
 ## First scripts per route (PSI PERF-11, 30 October 2026)
 
 Every route a visitor or a person signing in meets first has its own first-scripts budget in `e2e/performance.spec.ts`

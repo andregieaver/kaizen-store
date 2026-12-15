@@ -11,6 +11,8 @@ import {
   SMOKE_CHECKS,
   smokePages,
   smokeProblems,
+  warmLine,
+  warmPagesFrom,
 } from "../../scripts/await-deploy.mjs";
 
 /** CI's wait for production to run a pushed commit (D389): the commit itself, or a later deployment that includes it, is live. */
@@ -77,6 +79,23 @@ describe("the challenge stores' pages (F5)", () => {
     expect(challengePagesFrom({ status: "ok" })).toEqual([]);
     expect(challengePagesFrom(null)).toEqual([]);
     expect(challengePagesFrom({ pages: Array.from({ length: 50 }, (_, i) => `https://s.example/${i}`) })).toHaveLength(40);
+  });
+});
+
+/** Last, every open store's front pages, so no visitor meets their first render after a deploy (D1010). */
+describe("the store front pages a deploy warms", () => {
+  it("takes full https addresses once, leaves out those the smoke requested, and none from an answer of another shape", () => {
+    const body = { warm: ["https://a.example/", "https://a.example/", "/s/b/no", 4, "https://kaizenaflow.com/", "https://b.example/en"] };
+    expect(warmPagesFrom(body, ["https://kaizenaflow.com/"])).toEqual(["https://a.example/", "https://b.example/en"]);
+    expect(warmPagesFrom({ pages: ["https://a.example/"] })).toEqual([]);
+    expect(warmPagesFrom(null)).toEqual([]);
+    expect(warmPagesFrom({ warm: Array.from({ length: 200 }, (_, i) => `https://s.example/${i}`) })).toHaveLength(150);
+  });
+
+  it("says how many were warmed and met cold, and names a page that did not answer 200 without failing", () => {
+    const page = (vercel: string | null, status: number | null = 200) => ({ address: "https://a.example/", status, bytes: 1, cache: { vercel, next: null } });
+    expect(warmLine([page("MISS"), page("HIT")])).toBe("Warmed 2 store front pages: 1 rendered for the first time by this job.");
+    expect(warmLine([page("MISS", 404)])).toBe("Warmed 1 store front page: 1 rendered for the first time by this job, 1 not 200 (not a failure: a store's own state).");
   });
 });
 

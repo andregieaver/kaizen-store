@@ -89,6 +89,8 @@ const READERS: Record<string, "real" | "template" | "both"> = {
   // Private mode (D339): a template or demo store is never private.
   "src/server/private-mode.ts": "real",
   "src/server/store-facts.ts": "real",
+  // The front pages a deploy warms (D1010) leave out private stores by the same rule.
+  "src/server/challenge-smoke.ts": "real",
   "src/app/admin/(gated)/[store]/settings/private/page.tsx": "real",
   "src/server/referrals.ts": "real",
   "src/server/seo.ts": "real",
@@ -214,6 +216,7 @@ const SANDBOX_KEPT: Record<string, string> = {
   "src/server/cookie-scans.ts": "Scans stores that finished setting up, which a sandbox never does.",
   "src/server/private-mode.ts": "A sandbox is private as a real store may be; the database keeps it so (`stores.sandbox_private`).",
   "src/server/store-facts.ts": "Reads a private store's version: a sandbox is private as a real store may be.",
+  "src/server/challenge-smoke.ts": "A sandbox is always private, so the front pages a deploy warms leave it out by the private rule.",
   "src/server/seo.ts": "A sandbox is private and never finishes setting up, so it is never indexable.",
   "src/server/setup-tools.ts": "The AI manager's setup tools, never offered in a sandbox.",
   "src/server/page-looks.ts": "The AI manager's eyes, never offered in a sandbox.",

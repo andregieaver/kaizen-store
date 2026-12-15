@@ -17,7 +17,9 @@
  * with 401. A route whose module cannot load answers 500 to everyone on Vercel, where every function starts fresh, while a local server
  * that served other pages first loads it in another order and works (D440: the Admin API's import cycle); this is where that shows.
  * Then `SMOKE_PAGES` are requested, one after the other and each twice, and each must answer 200: the job, not a visitor, pays the
- * first draw of these pages, and the log shows each one's status, bytes and cache headers.
+ * first draw of these pages, and the log shows each one's status, bytes and cache headers. Last, the front page of every market of every
+ * open, public store production names (`/api/health/smoke`'s `warm`, D1010) is requested once, four at a time, so no visitor meets its first
+ * render in Dublin; these are logged and never fail the job.
  *
  * Once production runs it, the build's own figures from the same answer (`build`: seconds, peak memory, the machine's, the ten builds
  * before; bloat review step 1.21) are printed against their ceiling, and go to $GITHUB_STEP_SUMMARY. This does not fail the job yet.
@@ -126,14 +128,44 @@ export function challengePagesFrom(body) {
   return pages.filter((page) => typeof page === "string" && page.startsWith("https://")).slice(0, 40);
 }
 
-/** Asks production for the challenge stores' pages; none when it cannot answer. */
-async function challengePages(url) {
+/**
+ * The store front pages production names to warm (`/api/health/smoke`'s `warm`, D1010): only full https:// addresses, each once, at most 150,
+ * leaving out those the smoke requests anyway; none when the answer is not that shape (an older deploy without the list).
+ */
+export function warmPagesFrom(body, smoked = []) {
+  const pages = body && typeof body === "object" && Array.isArray(body.warm) ? body.warm : [];
+  const seen = new Set(smoked);
+  const out = [];
+  for (const page of pages) {
+    if (typeof page !== "string" || !page.startsWith("https://") || seen.has(page)) continue;
+    seen.add(page);
+    out.push(page);
+  }
+  return out.slice(0, 150);
+}
+
+/** Asks production for the challenge stores' pages and the front pages to warm; none when it cannot answer. */
+async function productionLists(url) {
   try {
     const response = await fetch(`${url}/api/health/smoke`, { headers: { "Cache-Control": "no-store" }, signal: AbortSignal.timeout(15_000) });
-    return response.ok ? challengePagesFrom(await response.json()) : [];
+    return response.ok ? await response.json() : null;
   } catch {
-    return [];
+    return null;
   }
+}
+
+/** The line the log gets once the front pages are warmed: how many, how many the deploy met cold and how many answered otherwise than 200. */
+export function warmLine(results) {
+  const cold = results.filter((r) => r.cache.vercel === "MISS").length;
+  const failed = results.filter((r) => r.status !== 200).length;
+  return `Warmed ${results.length} store front page${results.length === 1 ? "" : "s"}: ${cold} rendered for the first time by this job${failed > 0 ? `, ${failed} not 200 (not a failure: a store's own state)` : ""}.`;
+}
+
+/** Requests the pages to warm, four at a time (a store front page renders in about a second when cold). */
+async function warmResults(url, pages) {
+  const results = [];
+  for (let i = 0; i < pages.length; i += 4) results.push(...(await pageResults(url, pages.slice(i, i + 4), true)));
+  return results;
 }
 
 /** The page requests whose status was not 200, as `GET address: status (expected 200)` lines; empty when all answered 200. */
@@ -146,8 +178,12 @@ export function pageLine(result) {
   return `GET ${result.address}: ${result.status}, ${result.bytes} bytes, x-vercel-cache ${result.cache.vercel ?? "none"}, x-nextjs-cache ${result.cache.next ?? "none"}`;
 }
 
-/** Requests each page in turn (not at once, so the first request starts the proxy and the page function alone). No cookie, no token. */
-async function pageResults(url, pages) {
+/**
+ * Requests each page in turn (not at once, so the first request starts the proxy and the page function alone), or all at once with
+ * `together`. No cookie, no token.
+ */
+async function pageResults(url, pages, together = false) {
+  if (together) return (await Promise.all(pages.map((page) => pageResults(url, [page])))).flat();
   const results = [];
   for (const address of pages) {
     try {
@@ -257,7 +293,8 @@ async function main() {
       }
       console.log(`Each route for outsiders refuses a call without a token (${SMOKE_CHECKS.length}).`);
       // The challenge stores' own pages too (F5): a deploy that breaks a contestant's store fails here, as Kaizena Flow's own would.
-      const challenge = await challengePages(url);
+      const lists = await productionLists(url);
+      const challenge = challengePagesFrom(lists);
       if (challenge.length > 0) console.log(`Challenge stores' pages: ${challenge.length}.`);
       const pages = [...smokePages(process.env.SMOKE_PAGES), ...challenge];
       let results = await pageResults(url, pages);
@@ -273,6 +310,14 @@ async function main() {
       }
       console.log("Second request:");
       for (const result of await pageResults(url, pages)) console.log(pageLine(result));
+      // Every open store's front pages (D1010): only the template store and Kaizena Flow's own are built with the deployment, so without this
+      // each other store's first visitor after the deploy waits for its page to render in Dublin. Logged, never failing the job.
+      const warm = warmPagesFrom(lists, pages.map((page) => (page.startsWith("/") ? `${url}${page}` : page)));
+      if (warm.length > 0) {
+        const warmed = await warmResults(url, warm);
+        for (const result of warmed) console.log(pageLine(result));
+        console.log(warmLine(warmed));
+      }
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 15_000));

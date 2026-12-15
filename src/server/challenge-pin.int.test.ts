@@ -8,7 +8,7 @@ vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
 const { closeDb, db } = await import("@/db/client");
 const { challengeFor, saveChallenge } = await import("./autopilot-settings");
 const { currentVersions, pinChallenge, watchChallengeVersions } = await import("./challenge-pin");
-const { challengeSmokePages } = await import("./challenge-smoke");
+const { challengeSmokePages, warmFrontPages } = await import("./challenge-smoke");
 const { makeAccount, makeStore } = await import("./trust-fixtures");
 
 /**
@@ -59,5 +59,16 @@ describe("pinning a challenge store's AI (F5)", () => {
     const pages = await challengeSmokePages();
     expect(pages.filter((p) => p.includes(store.slug))).toHaveLength(2);
     expect(pages.find((p) => p.includes(store.slug) && p.endsWith("/cart"))).toMatch(/^https?:\/\//);
+  });
+});
+
+describe("the front pages a deploy warms (D1010)", () => {
+  it("names an open store's front pages once it is public, and none while it is private", async () => {
+    await db().execute(sql`update commerce.stores set private_mode = true where id = ${store.id}::uuid`);
+    expect((await warmFrontPages()).filter((p) => p.includes(store.slug))).toEqual([]);
+    await db().execute(sql`update commerce.stores set private_mode = false where id = ${store.id}::uuid`);
+    const pages = (await warmFrontPages()).filter((p) => p.includes(store.slug));
+    expect(pages.length).toBeGreaterThan(0);
+    for (const page of pages) expect(page).toMatch(/^https?:\/\//);
   });
 });
