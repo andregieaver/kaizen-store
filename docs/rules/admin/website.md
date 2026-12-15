@@ -2093,4 +2093,10 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
   `ui:course.*` (`courseText()`), loaded only on the course routes and, for a store with Courses, its account page.
 - Progress is the shopper's personal data (`course_progress` in the register, section *courses*): exported, erased with the account, moved
   in a merge; courses and lessons are exported with the store and never copied to another.
+- A lesson read aloud (D1001, `course-narration.ts`, `course_narrations`): asked for by its page, the course's button or `narrate_course`
+  (all through `askNarration()`), read by Azure AI Speech in the EU (`speech.ts`, `AZURE_SPEECH_KEY`) after the answer and by the
+  dispatcher, kept in the private bucket `course-audio` and played to a reader the lesson lets in by a signed address, under the line *Read
+  aloud by an AI voice.* Every file is marked as AI's in its ID3 tag (`withAiId3()`); a file whose words, voice and pace are unchanged is
+  never read again; a store reads at most `NARRATION_CHARACTERS_A_MONTH` a month, counted from `ai_usage`. Deleting a lesson or course
+  removes its files (`courses.ts`).
 - Kaizena Flow's academy is its own store's courses (`kaizenaflow.com/courses`); the platform's *Courses* sends its team there.

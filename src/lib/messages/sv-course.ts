@@ -46,4 +46,6 @@ export const svCourse: CourseMessages = {
   notSold: "Den här kursen säljs inte i ditt land.",
   orderCourse: "Gå kursen",
   orderNote: "Om kursen frågar, logga in med {email}.",
+  listen: "Lyssna på lektionen",
+  aiVoice: "Uppläst av en AI-röst.",
 };

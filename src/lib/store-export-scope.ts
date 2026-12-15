@@ -62,6 +62,8 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   company_locations: "people",
   content_screened: "record",
   cookie_scans: "record",
+  // A lesson read aloud (D1001): the reading's state and its file in a private bucket, made again from the lesson in a new store.
+  course_narrations: "record",
   creator_payouts: "record",
   css_versions: "record",
   custom_apps: "secret",

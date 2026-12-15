@@ -1,5 +1,5 @@
 {
- "version": "1.84",
+ "version": "1.85",
  "surface": [
   "admin DELETE /categories/{id}",
   "admin DELETE /categories/{id} -> data",
@@ -2971,6 +2971,9 @@
   "mcp move_deal",
   "mcp move_deal <- deal (required)",
   "mcp move_deal <- store (required)",
+  "mcp narrate_course",
+  "mcp narrate_course <- course (required)",
+  "mcp narrate_course <- store (required)",
   "mcp notification_settings",
   "mcp notification_settings <- store (required)",
   "mcp open_store",

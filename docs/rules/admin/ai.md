@@ -261,6 +261,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   refusal. A lesson's text is plain text made into the lesson's document by `textToRichText(…, headings)` in code; the model never writes a
   price or a paid gate (a paid course is the owner's choice on its page). A course or lesson is named by its id or name; several matches are
   listed and nothing changes. New tools change `toolsVersion()`: the eval is recorded again (D391).
+- **Reading a course aloud (D1001)**: `narrate_course` (`courses:write`, no gate: a draft's lessons, nothing on the site) asks for a draft's
+  lessons with text that are not read or changed since, in a woman's or a man's stock voice of the store's language; a published course is
+  refused (the owner reads it on its page, where they hear it first). It writes through `askCourseNarration()` (`src/server/course-narration.ts`),
+  the course page's own button, so the voice list, the month's characters and *no key* are the same. `courses_overview` says per lesson
+  whether it is read aloud. The model never chooses a voice by name nor writes what is read: the lesson's own words are.
 
 ## The AI manager's CRM tools (ecosystem plan E2.5, D713, `src/lib/crm-tools.ts`, `src/server/crm-tools.ts`)
 

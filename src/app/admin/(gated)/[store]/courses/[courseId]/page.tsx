@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { ButtonForm, CourseAccessForm, CourseDetailsForm, DeleteForm, NameForm, PreviewSwitch, type CourseSaleView } from "@/components/admin/courses/course-forms";
 import { courseViews, openCourse } from "@/components/admin/courses/course-screen";
+import { CourseNarrationCard, lessonNarrationMark } from "@/components/admin/courses/narration-cards";
 import { requireExtension } from "@/components/admin/extension-off";
 import { requireFeature } from "@/components/admin/feature-off";
 import { ViewSwitch } from "@/components/admin/projects/parts";
@@ -20,8 +21,10 @@ import { formatPriceInput } from "@/lib/product-input";
 import { featureOn } from "@/lib/store-features";
 import { storePlansData } from "@/lib/store-plans";
 import type { Membership } from "@/server/auth";
+import { courseNarration } from "@/server/course-narration";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { getPublicPlans } from "@/server/public-plans";
+import { speechOn } from "@/server/speech";
 import { getStorePlans } from "@/server/store-plans";
 
 import { courseAction } from "../actions";
@@ -64,7 +67,7 @@ async function saleView(member: Membership, gate: RowGate | null, w: CoursesMess
 
 /**
  * A course (D995, `docs/courses.md`): Homer adds its lessons by name, opens each to write it, and presses Publish; the list says which lesson
- * has a video, text and a free preview, and moves one up or down. Lisa opens who may take it (anyone, free with an email, members of some
+ * has a video, text, a free preview and a reading aloud (D1001), and moves one up or down; one button reads the course's lessons aloud. Lisa opens who may take it (anyone, free with an email, members of some
  * plans), the course's words, picture and address, and deleting it.
  */
 export default async function CoursePage({ params }: PageProps<"/admin/[store]/courses/[courseId]">) {
@@ -88,6 +91,8 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
       ? planChoices(storePlansData((await getStorePlans(store.id, market)).plans))
       : null;
   const sale = canChange ? await saleView(member, course.gate, w, lang) : null;
+  const storeLocale = store.localization.locales[0] ?? null;
+  const narration = await courseNarration(store.id, course.id, storeLocale);
 
   return (
     <div className="flex flex-col gap-6">
@@ -127,7 +132,12 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
           ) : (
             <ol className="flex flex-col divide-y divide-line">
               {course.lessons.map((lesson, index) => {
-                const facts = [lesson.video ? w.course.video : null, lesson.text ? w.course.text : null, lesson.minutes ? fillWords(w.minutes, { n: lesson.minutes }) : null].filter(Boolean);
+                const facts = [
+                  lesson.video ? w.course.video : null,
+                  lesson.text ? w.course.text : null,
+                  lessonNarrationMark(w.narration, narration.marks[lesson.id]),
+                  lesson.minutes ? fillWords(w.minutes, { n: lesson.minutes }) : null,
+                ].filter(Boolean);
                 const extra = { ...ids, lesson: lesson.id };
                 return (
                   <li key={lesson.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -157,6 +167,8 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
           )}
         </div>
       </Card>
+
+      {canChange && <CourseNarrationCard lang={lang} storeLocale={storeLocale} w={w.narration} narration={narration} on={speechOn()} act={act} ids={ids} />}
 
       {canChange && sale && (
         <>

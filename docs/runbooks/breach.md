@@ -75,6 +75,7 @@ still works. Every secret is listed in `docs/security.md` section 4.
 | `MOLLIE_CLIENT_SECRET`, `SLACK_CLIENT_SECRET`, `KAIZEN_LIFE_OAUTH_CLIENT_SECRET` | the app's page at Mollie, Slack, Kaizen Life's Supabase | Vercel | new connections; tokens already given are in the database |
 | `VERCEL_API_TOKEN`, `VERCEL_DEPLOY_HOOK_URL` | Vercel → account tokens; project → Git → Deploy Hooks | Vercel; GitHub secret `VERCEL_DEPLOY_HOOK_URL` | domains (`src/server/vercel.ts`), deploys from CI |
 | `USAGE_DRAIN_SECRET`, `DOMAIN_CONNECT_PRIVATE_KEY`, `VAPID_PRIVATE_KEY` | the drain's settings; a new key pair | Vercel | usage counts; Domain Connect; a new VAPID pair ends every device's push subscription |
+| `AZURE_SPEECH_KEY` (D1001) | Azure portal → the Speech resource → Keys and Endpoint (regenerate the key in use) | Vercel | lessons are not read aloud until set again; check `ai_usage` (`course_narration`) and the resource's cost after the leak |
 | An AI or search provider key (Kaizena Flow's) | the provider's console | Platform → AI (`/admin/platform/ai`), kept encrypted in `ai_providers`, `search_settings` | no AI until saved again; check `ai_usage` for spend after the leak |
 | A store's own keys (carrier, AI, Mollie, ad tokens, webhook endpoint, custom app) | the store's owner | the store's own settings pages | it is the store's secret: tell the owner (section 7) |
 

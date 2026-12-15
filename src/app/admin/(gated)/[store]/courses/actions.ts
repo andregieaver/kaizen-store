@@ -38,7 +38,24 @@ import { storeAction } from "@/server/store-action";
 
 type Moved = FormState | { to: string };
 
-const OPS = ["create", "save", "access", "publish", "unpublish", "delete", "lesson.add", "lesson.save", "lesson.preview", "lesson.up", "lesson.down", "lesson.delete"] as const;
+const OPS = [
+  "create",
+  "save",
+  "access",
+  "publish",
+  "unpublish",
+  "delete",
+  "narrate",
+  "narrate.all",
+  "lesson.add",
+  "lesson.save",
+  "lesson.preview",
+  "lesson.up",
+  "lesson.down",
+  "lesson.delete",
+  "lesson.narrate",
+  "lesson.narration.remove",
+] as const;
 type Op = (typeof OPS)[number];
 
 const isUuid = (value: string) => z.uuid().safeParse(value).success;
@@ -81,6 +98,23 @@ async function sellCourse(member: Membership, w: CoursesMessages, courseId: stri
   const saved = await savePagePass(store, input, member.account);
   if (!saved.ok) return refused(w.problems.price, `price.${main.code}`);
   return answer(w, await setCourseGate(store.id, courseId, { keys: ["pass"], pass: saved.pass.productId }));
+}
+
+/**
+ * A lesson or a course asked to be read aloud (D1001) in the voice and pace the form sends (Customise), else the course's own: the first
+ * lessons are read right after the answer, the rest by the dispatcher every five minutes.
+ */
+async function narrate(member: Membership, w: CoursesMessages, courseId: string, lessonId: string | null, form: FormData, all: boolean): Promise<FormState> {
+  const narration = await import("@/server/course-narration");
+  const voice = field(form, "voice") || null;
+  const rate = Number(field(form, "rate") || 0);
+  const locale = member.store.localization.locales[0] ?? null;
+  const asked = lessonId
+    ? await narration.askNarration(member.store.id, [lessonId], voice ?? (await narration.lessonNarration(member.store.id, lessonId, locale)).voice, rate, member.account.id)
+    : await narration.askCourseNarration(member.store.id, courseId, { voice, rate, all, locale, accountId: member.account.id });
+  if (!asked.ok) return refused(w.narration.problems[asked.problem]);
+  if (asked.asked > 0) await narration.makeNarrationsSoon();
+  return { status: "ok", messages: [] };
 }
 
 export async function courseAction(store: string, raw: string, _state: FormState, form: FormData): Promise<FormState> {
@@ -139,6 +173,15 @@ export async function courseAction(store: string, raw: string, _state: FormState
         case "lesson.delete": {
           const gone = await deleteLesson(storeId, course, lesson);
           return gone.ok ? { to: `${base}/${course}` } : answer(w, gone);
+        }
+        case "narrate":
+        case "narrate.all":
+          return narrate(member, w, course, null, form, op === "narrate.all");
+        case "lesson.narrate":
+          return narrate(member, w, course, lesson, form, false);
+        case "lesson.narration.remove": {
+          const { removeNarration } = await import("@/server/course-narration");
+          return (await removeNarration(storeId, lesson)) ? { status: "ok", messages: [] } : refused(w.problems.not_found);
         }
       }
     },

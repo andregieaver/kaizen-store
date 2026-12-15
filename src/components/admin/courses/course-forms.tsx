@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ActionForm, SubmitButton, type FormState } from "@/components/admin/action-form";
 import { RichTextEditor } from "@/components/admin/lazy/editors";
 import { ConfirmButton } from "@/components/admin/ui/confirm-button";
-import { Field, TextArea, TextInput } from "@/components/admin/ui/field";
+import { Field, Select, TextArea, TextInput } from "@/components/admin/ui/field";
 import { fillWords } from "@/lib/admin-fill";
 import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
 import type { CourseAccess } from "@/lib/courses";
@@ -62,6 +62,71 @@ export function PreviewSwitch({ action, on, words, ids }: { action: Action; on: 
         <span aria-hidden className={`inline-block size-4 rounded border ${on ? "border-accent bg-accent" : "border-line"}`} />
         {words.course.preview}
       </button>
+    </ActionForm>
+  );
+}
+
+/** A voice as the list offers it: Azure's name and the words shown (its name, language and whether a woman or a man). */
+export type VoiceChoice = { id: string; label: string };
+
+/**
+ * Reading a lesson or a whole course aloud (D1001): Homer's one button reads it in the store's language's voice at its own pace; Lisa opens
+ * Customise for another voice or pace, sent with the same button.
+ */
+export function NarrationForm({
+  action,
+  ids,
+  submit,
+  primary,
+  voices,
+  voice,
+  rate,
+  rates,
+  words,
+}: {
+  action: Action;
+  ids?: Ids;
+  submit: string;
+  primary: boolean;
+  voices: VoiceChoice[];
+  voice: string;
+  rate: number;
+  rates: { value: number; label: string }[];
+  words: { customise: string; voice: string; rate: string };
+}) {
+  return (
+    <ActionForm action={action} className="flex flex-col gap-3">
+      <Hidden ids={ids} />
+      <div>
+        <SubmitButton variant={primary ? "primary" : "secondary"}>{submit}</SubmitButton>
+      </div>
+      <details>
+        <summary className="cursor-pointer text-sm text-ink-2">{words.customise}</summary>
+        <div className="flex flex-wrap gap-4 pt-3">
+          <Field label={words.voice} className="min-w-60">
+            {(control) => (
+              <Select {...control} name="voice" defaultValue={voice}>
+                {voices.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={words.rate}>
+            {(control) => (
+              <Select {...control} name="rate" defaultValue={String(rate)}>
+                {rates.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+      </details>
     </ActionForm>
   );
 }

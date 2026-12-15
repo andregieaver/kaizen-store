@@ -178,9 +178,9 @@
     "all|courses": {
       "promptChars": 16616,
       "toolCount": 128,
-      "toolChars": 154565,
+      "toolChars": 153910,
       "alwaysSentChars": 36664,
-      "totalChars": 171181
+      "totalChars": 170526
     },
     "all|settings": {
       "promptChars": 16616,
@@ -490,6 +490,7 @@
     "market_price_rules": 532,
     "moderate_blog_comment": 880,
     "move_deal": 1047,
+    "narrate_course": 797,
     "notification_settings": 990,
     "open_admin_page": 690,
     "open_store": 560,
