@@ -14,6 +14,7 @@ export const AUDIT_AREA_LABELS: Record<AuditArea, string> = {
   bookings: "Bookings",
   support: "Support",
   projects: "Projects",
+  courses: "Courses",
   settings: "Settings",
   billing: "Billing",
   staff: "Team",

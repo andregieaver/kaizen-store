@@ -95,6 +95,10 @@ export const settingsNb: SettingsMessages = {
         words: "Planlegg teamets arbeid: sjekklister, og prosjekter med tavle, statuser, hvem som gjør hva og når det skal være ferdig.",
         offWords: "Prosjekter og Sjekklister forsvinner fra administrasjonen. Alle prosjekter, lister og oppgaver beholdes til du slår den på igjen.",
       },
+      courses: {
+        words: "Undervis på nettstedet: kurs med leksjoner, gratis, mot e-post eller for medlemmer.",
+        offWords: "Kurs forsvinner fra nettstedet og administrasjonen. Alle kurs og deltakernes framdrift beholdes.",
+      },
     },
     blockers: {
       paidUnshipped: { one: "{n} betalt bestilling har varer som ennå skal sendes. Send eller refunder den først.", many: "{n} betalte bestillinger har varer som ennå skal sendes. Send eller refunder dem først." },
@@ -180,6 +184,10 @@ export const settingsNb: SettingsMessages = {
       openTasks: {
         one: "{n} oppgave er fortsatt åpen. Den beholdes, og er der igjen når du slår på Prosjekter.",
         many: "{n} oppgaver er fortsatt åpne. De beholdes, og er der igjen når du slår på Prosjekter.",
+      },
+      publishedCourses: {
+        one: "{n} publisert kurs forsvinner fra nettstedet; det beholdes med deltakernes framdrift.",
+        many: "{n} publiserte kurs forsvinner fra nettstedet; de beholdes med deltakernes framdrift.",
       },
       asleep: {
         one: "{labels} trenger den, så den stopper også. Bryteren beholdes til du slår den på igjen.",

@@ -64,7 +64,7 @@ export type StoreGroup = { heading: string; items: StoreItem[] };
 
 export type StoreSection = {
   /** The section's name in the menu, and the area of its page of cards (`hub`), which is the section's own page; its items name their own. */
-  key: "orders" | "products" | "customers" | "marketing" | "analytics" | "website" | "bookings" | "support" | "projects" | "settings";
+  key: "orders" | "products" | "customers" | "marketing" | "analytics" | "website" | "bookings" | "support" | "projects" | "courses" | "settings";
   label: string;
   icon: NavIconName;
   /** The tab's address after the store's: the section's main page, or its hub. */
@@ -370,6 +370,24 @@ export const STORE_SECTIONS: StoreSection[] = [
           // Statuses (`/projects/statuses`) is Lisa's page, one press from Projects: under its address, so in this section and area.
           item("/projects", "Projects", "Each project and where its tasks stand, as a list or a board.", { area: "projects", extension: "projects", feature: "projects", icon: "folder-kanban", basic: true, workspace: true }),
           item("/checklists", "Checklists", "Lists to tick off, plain or with statuses, people and dates.", { area: "projects", extension: "projects", feature: "projects", icon: "list-checks", basic: true, workspace: true }),
+        ],
+      },
+    ],
+  },
+  {
+    // Courses (D995, docs/courses.md): the paid extension Courses, taken on the store's site; a website without the shop teaches too.
+    key: "courses",
+    label: "Courses",
+    icon: "cap",
+    start: "/courses",
+    hub: false,
+    feature: "courses",
+    intro: "Courses of lessons on your site.",
+    groups: [
+      {
+        heading: "Courses",
+        items: [
+          item("/courses", "Courses", "Each course, its lessons and who may take it.", { area: "courses", extension: "courses", feature: "courses", icon: "book-open", basic: true }),
         ],
       },
     ],

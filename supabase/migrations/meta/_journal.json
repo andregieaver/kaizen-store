@@ -2108,6 +2108,20 @@
       "when": 1797270596527,
       "tag": "20261214174956_page_gifts_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1797284337515,
+      "tag": "20261214213857_bouncy_thanos",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1797284361109,
+      "tag": "20261214213921_courses_extension",
+      "breakpoints": true
     }
   ]
 }

@@ -47,6 +47,7 @@ import type { AnimationMessages } from "./admin-messages/animation.en";
 import type { HeatmapsMessages } from "./admin-messages/heatmaps.en";
 import type { SocialMessages } from "./admin-messages/social.en";
 import type { ProjectsMessages } from "./admin-messages/projects.en";
+import type { CoursesMessages } from "./admin-messages/courses.en";
 import type { RecordingsMessages } from "./admin-messages/recordings.en";
 import type { CompaniesMessages } from "./admin-messages/companies.en";
 import type { MarketCheckMessages } from "./admin-messages/market-check.en";
@@ -146,6 +147,7 @@ export type AdminAreaMessages = {
   heatmaps: HeatmapsMessages;
   social: SocialMessages;
   projects: ProjectsMessages;
+  courses: CoursesMessages;
   recordings: RecordingsMessages;
   companies: CompaniesMessages;
   marketCheck: MarketCheckMessages;
@@ -260,7 +262,7 @@ export type AdminArea = keyof AdminAreaMessages;
  * (`useAdminText()` in `admin-text.tsx`) leaves them out, so they are not in every admin screen's first scripts (PSI PERF-01,
  * `admin-catalogues.scan.test.ts`), and a client part cannot ask for one.
  */
-export const SERVER_AREAS = ["carriers", "sandbox", "fiken", "inriver", "deals", "screens", "storeParts", "backdrops", "consentLook", "console", "business", "books", "expenses", "heatmaps", "recordings", "companies", "marketCheck", "registerFacts", "privacyOfficer", "flows", "automatic", "houseAutopilot", "leadScore", "flowSplits", "sendAllowance", "kit", "guide", "social", "projects", "extensionPitch", "projectSources", "phoneApp", "styleGuide"] as const;
+export const SERVER_AREAS = ["carriers", "sandbox", "fiken", "inriver", "deals", "screens", "storeParts", "backdrops", "consentLook", "console", "business", "books", "expenses", "heatmaps", "recordings", "companies", "marketCheck", "registerFacts", "privacyOfficer", "flows", "automatic", "houseAutopilot", "leadScore", "flowSplits", "sendAllowance", "kit", "guide", "social", "projects", "courses", "extensionPitch", "projectSources", "phoneApp", "styleGuide"] as const;
 
 /** An area a client part may read with `useAdminText()`. */
 export type ClientArea = Exclude<AdminArea, (typeof SERVER_AREAS)[number]>;

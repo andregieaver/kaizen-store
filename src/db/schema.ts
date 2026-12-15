@@ -47,6 +47,7 @@ import { CHANNEL_KEYS } from "../lib/analytics-channels";
 import { CHECKLIST_STATES, LABEL_KINDS, PRIORITIES, PROJECT_COLOURS, PROJECT_HEALTHS, PROJECT_LIMITS, PROJECT_STATUSES, REMINDER_CHANNELS, STATUS_BUCKETS } from "../lib/projects-model";
 import { LIMIT_KEYS } from "../lib/limits";
 import { EXTENSION_IDS, EXTENSION_SOURCES } from "../lib/extensions";
+import { COURSE_LIMITS, COURSE_SLUG, COURSE_STATUSES } from "../lib/courses-model";
 import { USAGE_METRIC_IDS } from "../lib/usage-metrics";
 import { AUDIT_AREA_KEYS } from "../lib/audit";
 import { MOVEMENT_REASONS, MOVEMENT_SOURCES } from "../lib/inventory";
@@ -1001,7 +1002,7 @@ export const stores = commerce.table(
     check("stores_modules", sql`${t.modules} <@ array['work']::text[]`),
     check(
       "stores_features",
-      sql`${t.features} <@ array['shop', 'subscriptions', 'boxes', 'appointments', 'bookings', 'countries', 'languages', 'currencies', 'business', 'bonus', 'referrals', 'gift_cards', 'reviews', 'sales', 'projects']::text[]`,
+      sql`${t.features} <@ array['shop', 'subscriptions', 'boxes', 'appointments', 'bookings', 'countries', 'languages', 'currencies', 'business', 'bonus', 'referrals', 'gift_cards', 'reviews', 'sales', 'projects', 'courses']::text[]`,
     ),
     check("stores_booking_reminder_hours", sql`${t.bookingReminderHours} between 0 and 168`),
     check("stores_custom_css", sql`length(${t.customCss}) <= 50000`),
@@ -24694,3 +24695,111 @@ export const privacyOfficers = commerce.table(
     check("privacy_officers_sizes", sql`coalesce(char_length(${t.name}), 0) <= 200 and coalesce(char_length(${t.email}), 0) <= 254 and coalesce(char_length(${t.phone}), 0) <= 40 and coalesce(char_length(${t.firm}), 0) <= 200`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Courses (D995, docs/courses.md): the paid extension Courses
+// ---------------------------------------------------------------------------
+//
+// A store's courses, their lessons in order and each learner's progress. A learner is a customer of the store, signed in on its site with
+// its email code; Kaizena Flow's own courses are its own store's (D466), as its projects are. Who may take a course is its gate, the same
+// keys a locked page's gate row holds (`RowGate`, `src/lib/content-lock.ts`), checked in code; null is anyone. Every table has row-level
+// security on with no policy.
+
+/** A course: its address and words on the site, whether it is published, and who may take it. */
+export const courses = commerce
+  .table(
+    "courses",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      /** Its address on the site, `/courses/{slug}`. */
+      slug: text("slug").notNull(),
+      title: text("title").notNull(),
+      /** What the learner gets, on its card and at the top of its page. */
+      summary: text("summary"),
+      /** Its picture: an address of the store's media. */
+      imageUrl: text("image_url"),
+      /** `draft` or `published` (`COURSE_STATUSES`). */
+      status: text("status").notNull().default("draft"),
+      /** Who may take it (`RowGate`): the email, members or pass key; null is anyone. */
+      gate: jsonb("gate"),
+      sortOrder: integer("sort_order").notNull().default(0),
+      publishedAt: timestamp("published_at", { withTimezone: true }),
+      createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+      createdAt: createdAt(),
+      updatedAt: updatedAt(),
+    },
+    (t) => [
+      unique("courses_store_id_key").on(t.storeId, t.id),
+      unique("courses_slug_key").on(t.storeId, t.slug),
+      index("courses_order_idx").on(t.storeId, t.status, t.sortOrder),
+      index("courses_created_by_idx").on(t.createdBy),
+      check("courses_title", trimmedText(t.title, COURSE_LIMITS.title)),
+      check("courses_summary", shortText(t.summary, COURSE_LIMITS.summary)),
+      check("courses_image", shortText(t.imageUrl, COURSE_LIMITS.url)),
+      check("courses_slug", sql`${t.slug} ~ ${sql.raw(`'${COURSE_SLUG}'`)}`),
+      check("courses_status", sql`${t.status} in (${wordList(COURSE_STATUSES)})`),
+      check("courses_gate", sql`${t.gate} is null or jsonb_typeof(${t.gate}) = 'object'`),
+      check("courses_published", sql`${t.status} = 'draft' or ${t.publishedAt} is not null`),
+    ],
+  )
+  .enableRLS();
+
+/** A course's lesson, in its place: its text (a rich-text document, as a page's text block holds), a video, and whether anyone may preview it. */
+export const courseLessons = commerce
+  .table(
+    "course_lessons",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      courseId: uuid("course_id").notNull(),
+      /** Its address in the course, `/courses/{course}/{slug}`. */
+      slug: text("slug").notNull(),
+      title: text("title").notNull(),
+      /** Its text: a rich-text document (`RichTextDoc`), checked in code and drawn as elements, never as HTML. */
+      body: jsonb("body"),
+      /** A video above the text: a YouTube or Vimeo address, or a video file's. */
+      videoUrl: text("video_url"),
+      /** How long it takes, in minutes, as the owner says. */
+      minutes: integer("minutes"),
+      /** A free preview: anyone may read it, whoever the course is for. */
+      preview: boolean("preview").notNull().default(false),
+      position: integer("position").notNull().default(0),
+      createdAt: createdAt(),
+      updatedAt: updatedAt(),
+    },
+    (t) => [
+      unique("course_lessons_store_id_key").on(t.storeId, t.id),
+      foreignKey({ name: "course_lessons_course_fk", columns: [t.storeId, t.courseId], foreignColumns: [courses.storeId, courses.id] }).onDelete("cascade"),
+      unique("course_lessons_slug_key").on(t.courseId, t.slug),
+      index("course_lessons_order_idx").on(t.storeId, t.courseId, t.position),
+      check("course_lessons_title", trimmedText(t.title, COURSE_LIMITS.lessonTitle)),
+      check("course_lessons_slug", sql`${t.slug} ~ ${sql.raw(`'${COURSE_SLUG}'`)}`),
+      check("course_lessons_video", shortText(t.videoUrl, COURSE_LIMITS.url)),
+      check("course_lessons_body", sql`${t.body} is null or (jsonb_typeof(${t.body}) = 'object' and octet_length(${t.body}::text) <= ${checkNumber(COURSE_LIMITS.lessonBody)})`),
+      check("course_lessons_minutes", sql`${t.minutes} is null or ${t.minutes} between 1 and ${checkNumber(COURSE_LIMITS.minutes)}`),
+    ],
+  )
+  .enableRLS();
+
+/** A lesson a learner (the store's customer) has done, and when. Deleting the lesson, the course or the customer deletes it. */
+export const courseProgress = commerce
+  .table(
+    "course_progress",
+    {
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      courseId: uuid("course_id").notNull(),
+      lessonId: uuid("lesson_id").notNull(),
+      customerId: uuid("customer_id").notNull(),
+      doneAt: timestamp("done_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.lessonId, t.customerId] }),
+      foreignKey({ name: "course_progress_course_fk", columns: [t.storeId, t.courseId], foreignColumns: [courses.storeId, courses.id] }).onDelete("cascade"),
+      foreignKey({ name: "course_progress_lesson_fk", columns: [t.storeId, t.lessonId], foreignColumns: [courseLessons.storeId, courseLessons.id] }).onDelete("cascade"),
+      foreignKey({ name: "course_progress_customer_fk", columns: [t.storeId, t.customerId], foreignColumns: [customers.storeId, customers.id] }).onDelete("cascade"),
+      index("course_progress_learner_idx").on(t.storeId, t.customerId, t.courseId),
+      index("course_progress_course_idx").on(t.storeId, t.courseId, t.doneAt),
+    ],
+  )
+  .enableRLS();

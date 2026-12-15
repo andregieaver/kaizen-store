@@ -22,6 +22,7 @@ export const FEATURE_COMMON_EN = {
     reviews: "Product reviews",
     sales: "Deals",
     projects: "Projects",
+    courses: "Courses",
   },
   /** A feature that another needs, in a sentence: "needs the online shop". */
   need: {

@@ -3,7 +3,7 @@
   "minuteRoutes": 9,
   "pages": 629,
   "routeHandlers": 330,
-  "storeLinks": 123,
+  "storeLinks": 124,
   "storeLinksBySection": {
     "orders": 7,
     "products": 6,
@@ -14,15 +14,16 @@
     "bookings": 5,
     "support": 7,
     "projects": 2,
+    "courses": 1,
     "settings": 36
   },
-  "basicLinks": 48,
-  "platformLinks": 60,
+  "basicLinks": 49,
+  "platformLinks": 61,
   "storeTools": 311,
   "shopOnlyTools": 278,
   "managerTools": 28,
-  "featureIds": 15,
-  "tables": 614,
+  "featureIds": 16,
+  "tables": 617,
   "platformTables": 32,
   "hot": {
     "orders": {
@@ -1090,6 +1091,36 @@
       "from": 613,
       "to": 614,
       "decision": "D992"
+    },
+    {
+      "count": "tables",
+      "from": 614,
+      "to": 617,
+      "decision": "D995"
+    },
+    {
+      "count": "storeLinks",
+      "from": 123,
+      "to": 124,
+      "decision": "D995"
+    },
+    {
+      "count": "basicLinks",
+      "from": 48,
+      "to": 49,
+      "decision": "D995"
+    },
+    {
+      "count": "platformLinks",
+      "from": 60,
+      "to": 61,
+      "decision": "D995"
+    },
+    {
+      "count": "featureIds",
+      "from": 15,
+      "to": 16,
+      "decision": "D995"
     }
   ]
 }
