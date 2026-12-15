@@ -5,7 +5,6 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import type { CSSProperties } from "react";
-import { z } from "zod";
 
 import { db, readDb } from "@/db/client";
 import { catalogFont, fontClass, fontSlug, fontStack, FONT_SUBSETS, installedStyles, siteFontFamilies, type CatalogFont, type CatalogRow } from "@/lib/fonts";
@@ -16,7 +15,6 @@ import { audit, type Account } from "./auth";
 import { log } from "./log";
 import { refreshTag } from "./refresh";
 import { refreshStoreById } from "./stores";
-import { col, typedRow } from "./typed-rows";
 
 /**
  * Google Fonts, self-hosted (D59): the first time a site uses a family,
@@ -135,7 +133,6 @@ export async function installFont(
     log("error", "fonts.install_failed", { family }, error);
     return { ok: false, problem: `${family} could not be fetched from Google Fonts. Try again in a moment.` };
   }
-  // The pages of sites that use it draw its rules (`fontStylesheet()`, kept for hours while it was missing).
   refreshTag(fontTag(fontSlug(family)));
   return { ok: true };
 }
@@ -166,20 +163,6 @@ export async function fontCss(slug: string): Promise<string | null> {
   }
   cacheLife("days");
   return css;
-}
-
-/**
- * An installed family's stylesheet as a site's pages draw it in their head (`FontStyles`), or null. Kept for hours even when there is
- * none: it is read while a store's pages are prerendered, which may not use a cache shorter than five minutes (`fontCss()` keeps a miss
- * for seconds, which made a store's pages fail to prerender with a family not yet installed). `installFont()` refreshes its tag, so a
- * family installed later is drawn at once.
- */
-export async function fontStylesheet(slug: string): Promise<string | null> {
-  "use cache";
-  cacheTag(fontTag(slug));
-  cacheLife("hours");
-  const row = await typedRow(z.object({ css: col.text }), sql`select css from commerce.fonts where slug = ${slug}`, readDb());
-  return row?.css.trim() ? row.css : null;
 }
 
 /** A font file by its name, or null. */
