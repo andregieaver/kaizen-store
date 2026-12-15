@@ -382,6 +382,28 @@ finds the visit row. Nothing new is stored about the person, no cookie is set an
 A period with no tied search says so (*not counted for this period*) and why, never a zero. An erasure deletes the searches of the
 visits the person's carts were made in.
 
+## TV board (D1014, `boardFigures()` in `src/server/tv-board.ts`, `/tv`)
+
+A store's day on a TV, read every 5 seconds (one read per store, however many TVs). Amounts are in the main currency as Revenue counts
+them (`periodTotals()`: without VAT and vouchers, gift-card-only orders left out); an order in a currency with no rate is left out and
+counted, as on Live.
+
+| Figure | Definition |
+|---|---|
+| Sales today | Paid orders (`PAID`) of the store's day, by `SOLD_AT`. Against the same weekday a week before, up to the same time. |
+| The day's goal | What is left of the month's `net_sales` target (D152) spread evenly over the days left, today's included; 0 once reached; none without a target. Approximate: the target is net of refunds, the board counts sales. |
+| Week, month, year | So far against the same days a year before: the week 364 days back (the weekdays match), the month and year by the calendar. |
+| The buying steps | Visitors whose `last_seen` is in the last 5 minutes, by `visits.last_kind`: looking around (other pages, and an order's page), on a product, in the cart, at checkout. Only while visits are counted. No category step: visits keep no category kind. |
+| Bought | Paid orders in the last 30 minutes. |
+| To pack | The Orders list's To send (`TO_SEND_SQL`), copies and archived orders left out. |
+| With the carrier, out for delivery, need a look | Orders placed in the last 90 days not yet delivered: a parcel sent in the last 14 days with no newer phase; out for delivery or ready to collect; a carrier problem, a failed attempt or a hold. |
+| Delivered today | `delivered_at` in the store's day. |
+| The feed | Orders, parcels sent, deliveries and new subscribers of the day, newest first, at most 12: the amount, the country and the count of items. Never a name, email, address or city. |
+| The email list | Subscribed now and joined today (consent events); its size at each of the last 12 months' ends, drawn back from now by each month's joins less leaves. |
+| The campaign race | Each paid order of the day once: the message before it (D761), else its visit's `utm_campaign` (lowercased), else the first sales campaign that reduced it. Top 6 by sales, with their orders. |
+| Countdown | The active sales campaign that ends first within 7 days. |
+| Celebrations | When the day's sales pass 100, 200, 500, 1,000 ... in the main currency, and when they reach the day's goal; never on the board's first reading. |
+
 ## Staff-made orders and the AI manager's order tools (D173, wave 3)
 
 The definitions of **Staff-made order**, **Custom item**, **Custom price** and **Drafts waiting for payment** are in the table above. Where they are implemented, once each:

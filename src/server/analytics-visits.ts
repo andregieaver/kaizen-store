@@ -124,7 +124,7 @@ const clip = (value: string, max: number) => (value.length > max ? value.slice(0
  * store's own page (`fromStoresOwnPage()`), so a store named in the body is the store of the page. The first page view of a
  * visitor's day makes a row and counts against the address's and the store's limits for new rows; the rest add to it. Writes
  * at most two statements' worth, in one: the day's row for the visitor (the first page view of the day makes it and decides
- * its channel) and, on a product page, the product's counter. A visitor past `PAGE_VIEW_CAP` page views in a day is not
+ * its channel, and keeps the kind of page it saw last for the TV board, D1014) and, on a product page, the product's counter. A visitor past `PAGE_VIEW_CAP` page views in a day is not
  * counted further. These limits bound a script's effect; they do not make a count tamper-proof.
  */
 export async function recordVisit({ headers: h, body, now = new Date() }: { headers: Headers; body: unknown; now?: Date }): Promise<VisitOutcome> {
@@ -188,15 +188,17 @@ export async function recordVisit({ headers: h, body, now = new Date() }: { head
     ),
     up as (
       insert into commerce.visits as v
-        (store_id, day, visitor, market_code, device, channel, source, campaign, content, landing_path, page_views, product_views, checkout_at, first_seen, last_seen)
+        (store_id, day, visitor, market_code, device, channel, source, campaign, content, landing_path, page_views, product_views, checkout_at, first_seen, last_seen, last_kind)
       values (
         ${store.id}::uuid, ${day}::date, ${visitor}, ${place.market}::char(2),
         ${deviceOf(userAgent)}, ${channel.channel}, ${clip(channel.source, 100)}, ${clip(channel.campaign, 100)}, ${cleanContent(input.utm_content)}, ${clip(place.landing, 300)},
-        1, (select count(*)::int from prod), case when ${place.kind === "checkout"}::boolean then ${at}::timestamptz end, ${at}::timestamptz, ${at}::timestamptz
+        1, (select count(*)::int from prod), case when ${place.kind === "checkout"}::boolean then ${at}::timestamptz end, ${at}::timestamptz, ${at}::timestamptz,
+        ${place.kind}
       )
       on conflict (store_id, day, visitor) do update set
         page_views = v.page_views + 1,
         last_seen = ${at}::timestamptz,
+        last_kind = ${place.kind},
         product_views = v.product_views + (select count(*)::int from prod),
         checkout_at = coalesce(v.checkout_at, case when ${place.kind === "checkout"}::boolean then ${at}::timestamptz end)
       where v.page_views < ${PAGE_VIEW_CAP}

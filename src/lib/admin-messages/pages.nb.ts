@@ -534,6 +534,10 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     title: "Akkurat nå",
     keywords: ["sanntid", "akkurat nå", "besøkende nå", "på nett nå", "handlekurver", "kasser"],
   },
+  "store:analytics.tv": {
+    title: "TV-tavle",
+    keywords: ["tv-tavle", "storskjerm", "kontorskjerm", "resultattavle"],
+  },
   "store:analytics.speed": {
     title: "Hastighet",
     keywords: ["hastighet", "fart", "ytelse", "sidehastighet", "treg", "lastetid"],

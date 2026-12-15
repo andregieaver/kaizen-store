@@ -62,6 +62,11 @@ const PREORDER_WAITING = sql`exists (select 1 from commerce.order_lines l where 
 /** A physical line with units to send now: not a pre-order waiting for its release date. */
 const READY_TO_SEND = sql`exists (select 1 from commerce.order_lines l where l.store_id = o.store_id and l.order_id = o.id and l.delivery = 'physical'
   and (l.preorder_until is null or l.preorder_until <= current_date) and commerce.line_to_send(l.id) > 0)`;
+/**
+ * An order with a parcel to pack now (the list's *To send*, and the TV board's *To pack*, D1014): paid or held to be charged when sent, with
+ * physical goods to ship, not only pre-orders before their release date. The list adds that it is not copied history and not archived.
+ */
+export const TO_SEND_SQL = sql`(${SENDABLE} and ${PHYSICAL_SQL} and o.delivery_method = 'ship' and (not ${PREORDER_WAITING} or ${READY_TO_SEND}))`;
 /** An unfinished checkout: waiting for payment, or cancelled and never paid. Never copied history. */
 const UNFINISHED = sql`(o.copied_from is null and (o.status = 'pending_payment' or (o.status = 'cancelled' and not ${WAS_PAID})))`;
 
@@ -123,7 +128,7 @@ function shipCondition(filter: OrderListParams["ship"][number]): SQL {
     // Parcels only (D237): an order collected at the store's place or taken out by its own driver is handed over, never sent.
     // An order whose only units still to send are pre-orders before their release date (D396) waits under Pre-orders, not here.
     case "to_send":
-      return sql`(${SENDABLE} and ${PHYSICAL_SQL} and o.delivery_method = 'ship' and (not ${PREORDER_WAITING} or ${READY_TO_SEND}))`;
+      return TO_SEND_SQL;
     case "preorder":
       return sql`(${SENDABLE} and ${PREORDER_WAITING})`;
     // D237: paid pickup orders not collected yet (*To hand over*), and paid local deliveries not delivered yet (*Local deliveries*).

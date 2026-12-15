@@ -46,6 +46,8 @@ export const PLATFORM_ROUTES: readonly string[] = [
   "supply",
   "support",
   "themes",
+  // The TV board (D1014).
+  "tv",
   "unsubscribe",
 ];
 

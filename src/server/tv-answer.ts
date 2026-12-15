@@ -1,0 +1,46 @@
+import "server-only";
+
+import { adminLangOf } from "@/lib/admin-lang";
+import { requirementMet } from "@/lib/store-features";
+import { isTvTheme, type BoardFigures, type TvLang, type TvTheme } from "@/lib/tv-board";
+
+import { checkPermission } from "./permissions";
+import { getStore, storeSlugOf, type Store } from "./stores";
+import { boardFigures } from "./tv-board";
+import { screenOf } from "./tv-screens";
+
+/**
+ * What `/api/tv/board` answers (D1014): the board, for a TV by its cookie or for a signed-in member who may read the store's analytics
+ * (`?store=`, the owner's own screen, no pairing); otherwise what the TV should do next. Nothing in an answer names a person.
+ */
+export type TvAnswer =
+  | { state: "new" }
+  | { state: "waiting"; expiresAt: string | null }
+  | { state: "board"; theme: TvTheme; lang: TvLang; figures: BoardFigures }
+  | { state: "off" }
+  | { state: "signed_out" };
+
+export type TvReply = { answer: TvAnswer; status: number; renew: boolean };
+
+/** The board of a store whose shop is on (the board is about orders); a closed store or one without a shop shows nothing. */
+async function boardOf(store: Store | null, theme: TvTheme, lang: TvLang): Promise<TvAnswer> {
+  if (!store || store.status === "closed" || !requirementMet(store, "shop")) return { state: "off" };
+  return { state: "board", theme, lang, figures: await boardFigures(store) };
+}
+
+export async function tvAnswer(input: { secret: unknown; store: string | null; theme: unknown }): Promise<TvReply> {
+  if (input.store) {
+    const member = await checkPermission(input.store, "analytics:read");
+    if (!member) return { answer: { state: "signed_out" }, status: 401, renew: false };
+    const theme = isTvTheme(input.theme) ? input.theme : "ink";
+    return { answer: await boardOf(member.store, theme, adminLangOf(member.account.adminLocale)), status: 200, renew: false };
+  }
+  const screen = await screenOf(input.secret);
+  if (!screen) return { answer: { state: "new" }, status: 200, renew: false };
+  if (!screen.storeId) {
+    const ended = screen.codeExpiresAt === null || Date.parse(screen.codeExpiresAt) <= Date.now();
+    return { answer: ended ? { state: "new" } : { state: "waiting", expiresAt: screen.codeExpiresAt }, status: 200, renew: false };
+  }
+  const slug = await storeSlugOf(screen.storeId);
+  return { answer: await boardOf(slug ? await getStore(slug) : null, screen.theme, screen.lang), status: 200, renew: screen.renew };
+}
