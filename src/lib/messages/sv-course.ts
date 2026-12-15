@@ -44,6 +44,7 @@ export const svCourse: CourseMessages = {
   buyConsent: "Jag samtycker till att kursen öppnas direkt efter betalningen och förstår att ångerrätten då upphör.",
   boughtSignIn: "Redan köpt? Logga in med e-posten du betalade med.",
   notSold: "Den här kursen säljs inte i ditt land.",
+  buyLater: "Den här kursen kan inte köpas just nu.",
   orderCourse: "Gå kursen",
   orderNote: "Om kursen frågar, logga in med {email}.",
   listen: "Lyssna på lektionen",

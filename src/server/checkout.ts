@@ -1465,9 +1465,10 @@ export async function confirmOnTerms(storeId: string, order: Pick<PlacedOrder, "
  * The mode a store's checkout is in when its provider there is Mollie (D292), else null: payments switched on (the store's `payment_providers` row, D15),
  * and Mollie chosen for that mode and connected.
  */
-/** A store still private with its setup not completed (D369): not open for live payments. */
+/** A store still private with its setup not completed (D369): not open for live payments. A workspace is never this. */
 async function notOpenYet(storeId: string): Promise<boolean> {
-  const row = await typedRow(CLOSED_ROW, sql`select private_mode and setup_completed_at is null as closed from commerce.stores where id = ${storeId}::uuid`);
+  // A workspace (D748 E7) is private in its row and has no setup to complete: its owner switches live payments on for its course site (D1008).
+  const row = await typedRow(CLOSED_ROW, sql`select private_mode and setup_completed_at is null and not workspace as closed from commerce.stores where id = ${storeId}::uuid`);
   return Boolean(row?.closed);
 }
 
@@ -1559,10 +1560,16 @@ export async function startCheckout(
     onTerms = false,
     recordTerms,
     backTo,
+    leaveTo,
   }: {
     customerId?: string | null;
     /** Bought from a page's lock (D994) or a course's (D998): Stripe sends the buyer back to it, opened for their browser, rather than to the order page. */
     backTo?: PaidPlace;
+    /**
+     * Paid on Stripe's own page, whatever the platform's checkout look, and a buyer who leaves it sent here (an address), not to the cart: a
+     * workspace's course site, which has no cart or checkout page (D1008).
+     */
+    leaveTo?: string;
     /**
      * Bought on the buyer's company's payment terms (D293): nothing is paid now, so no provider is needed; who pays is given as `payer`, with the billing
      * address the invoice needs.
@@ -1588,7 +1595,7 @@ export async function startCheckout(
   // A store not opened yet (wave 10 unit F, D369: still private, its setup not completed) takes no live payment, whoever has its password; its owner
   // tries checkout in test mode. `completeSetup()` opens it.
   if ((mollieMode ?? connected?.connection.mode) === "live" && (await notOpenYet(shop.storeId))) return { ok: false, problem: "not_open" };
-  const ui = await getCheckoutUi();
+  const ui = leaveTo ? "hosted" : await getCheckoutUi();
   // Mollie's page asks for no address: who pays is checked before the order is placed, for what the basket needs. On terms (D293) no provider's page asks
   // anything, and a business's invoice needs its full address (Art. 226 point 5): asked always.
   let cleanedPayer: PayerDetails | null = null;
@@ -1761,7 +1768,7 @@ export async function startCheckout(
   const { connection, stripe } = connected;
   // Taken when sent or by staff (D289): the order keeps the capture it is checked out under.
   const captureLater = (await prepareCapture(shop.storeId, order)) !== null;
-  const opened = await openPaymentSession(shop, order, origin, shippingLabel, { connection, ui, stripe, captureLater, allowedCountry: buyerCountry, backTo });
+  const opened = await openPaymentSession(shop, order, origin, shippingLabel, { connection, ui, stripe, captureLater, allowedCountry: buyerCountry, backTo, cancelUrl: leaveTo });
   if (opened.ok) return { ok: true, url: opened.url };
   // The session could not be made: nothing was paid and nothing will be, so the order waiting for it is cancelled and its stock goes back.
   await cancelUnpaidOrder(shop.storeId, order.orderId, opened.problem === "host_payments_off" ? "the host cannot take payments" : "stripe session could not be created");

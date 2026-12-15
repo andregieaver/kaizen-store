@@ -66,6 +66,7 @@ Draft: an unpublished page in the house store, made again in ink. Design only: t
 | Subscriptions | `/selling-subscriptions` | Rewrite | Boxes, selling plans, skip and pause, access to your own app. Touch: a box timeline: the list fills, the cutoff runs down, it becomes an order. |
 | Stays and rentals | `/selling-bookings` | Rewrite; renamed | Nights, seasons, cleaning fees, the calendar shared with Airbnb. Touch: a month calendar for one cabin, seasons tinting the nights. |
 | Appointments | `/selling-appointments` | Rewrite; shares one payments block with stays | Staff, services, deposits, classes. Touch: a salon's day in two columns, a slot held while the customer pays, then booked. |
+| Online courses | `/online-courses` | New, draft (15 December 2026, C4.3) | Courses sold on their own, on a course site with no store: lessons, a free preview, free, for an email or paid on Stripe, learners' progress, *Students* and *Course sales*, read aloud, the AI manager. Touch: three students' rings filling to how far each has come. Leads to `/sign-up/extensions?with=courses`. |
 | Drop shipping | `/selling-drop-shipping` | Rewrite as built, short | What works today (suppliers, packing slips, tracking) and the AI manager's part, which is built (`list_supplier_orders`, `answer_supplier_order`). Touch: one order's journey from shop to supplier to a *Shipped* email. |
 | B2B and wholesale | `/b2b-b2c` | Rewrite; renamed | Price lists, VAT-free business prices, pay by invoice. Touch: a Private and Business switch that flips the page's prices and *Pay now* to *Pay in 30 days*. |
 | Selling across Europe | `/languages-and-currencies` | Rewrite, halved; renamed | Markets, languages, currencies, VAT with OSS and IOSS, EU rules, data in Dublin. Touch: one product card that changes language, price, VAT line and payment marks by country. |
@@ -177,3 +178,5 @@ free*; Norwegian beside every English line, as the front page does.
 - Social posting (Social media): the platform has Facebook's app keys but none for Instagram's own login, Pinterest, TikTok, LinkedIn or
   Canva, and other stores' Meta accounts need Meta's App Review. Until those are in, the page marks posting to the channels *on the way*.
 - An owners' guide on social media in the docs portal, for the page to link to (it links to the AI manager's page meanwhile).
+- Online courses (`/online-courses`): its read aloud, slides and presenter work once the Azure Speech key is in production's settings,
+  so publish it after that. And add it to the menu's *Sell* column and the footer?

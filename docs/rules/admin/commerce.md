@@ -1046,8 +1046,18 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   the cross rate and the ECB day are kept on the row (`paid_minor`, `paid_currency`, `paid_rate`, `rate_on`: all four or none, check
   `expenses_paid`). A day the daily job has not kept is asked of the ECB within the store's allowance (`takeEcbSlot()`) and stored as the job
   stores it, append-only. A day to come has no rate and is refused. The rate is the ECB's, not the bank's: the screen says so.
+- The AI manager's `add_expense` takes the same `currency` and converts only through `inStoreCurrency()`; the amounts and rate it reports are
+  `formatMoney()`'s and the row's, never the model's.
 - *Same as before* is only `quickPayees()`: the payees of expenses added by hand (never the bank's, never *Not an expense*), most often
   first, each filling in last time's category and currency in the browser; the amount is always written anew.
+
+## The budget by its items, month by month, and what is left (D1011, `src/lib/budget-left.ts`)
+
+- The budget page shows what each item adds up to and the categories month by month (`budgetByMonth()`, from `expense_budgets` alone).
+- *Left of the budget* in Expenses is only `budgetLeft()`: each budgeted category's budget for the period against what was spent (never
+  the forecast, never *Not an expense*), its items' against the expenses that count on them (`itemOfExpense()`: the item of the expense's
+  category whose name who was paid carries as whole words, the longest when two match), the rest *Other*; a month's view adds the year's
+  total from the year's view. Nothing is stored for it.
 
 ## Money left, bills and heads-ups (D954, `src/lib/money-left.ts`, `src/lib/expense-heads-ups.ts`, `src/lib/platform-costs.ts`)
 
@@ -1384,6 +1394,20 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   renewals at their price, trial and commitment) is said beside the button in the cart's own words (`checkoutConsents()`, the one writer of
   them), sent with the press (`agreed`), and checked against the basket: a sentence the basket asks and the button did not say shows the cart.
   A new consent the cart asks goes in `checkoutConsents()`, so both say it alike.
+
+## Course sales and a workspace's paid courses (D1008, `src/server/course-selling.ts`, `docs/courses.md` 11)
+
+- **Who sells**: `courseSaleOff()`: a store with its shop, a country and `products:write`; a workspace with Courses' own key, as it has no
+  products. Kaizena Flow's academy sells plans. Course sales opens for `canSeeCourseSales()`: Courses' keys in a workspace, the orders'
+  keys too in a store, as its sales are its orders.
+- **A workspace sells passes only**: the database takes a workspace's order while its Courses feature is on (`course_site_orders`), and
+  `offeredTo()` offers it nothing but passes: the cart is the gate, no trigger on order lines. Its cart is never seen: Buy keeps the one pass in it
+  (`keepOnlyLine()`), pays on Stripe's own page (`startCheckout()` with `leaveTo`, whatever the checkout's look) and comes back to the
+  course when the buyer leaves or payment cannot start. Its checkout, cart and product pages stay a 404.
+- **Payments**: a workspace that teaches has *Settings → Payments* without Mollie and the wallets; `notOpenYet()` never holds a workspace.
+  A course says it cannot be bought yet while payments are off, in a store too.
+- **A refund** from Course sales is the whole of what is left of an order that holds only passes (`refundCourseSale()`: `refundOrder()`,
+  then `sendRefunded()`); it ends the pass. A store's order that holds goods too is refunded on its order's page.
 
 ## Subscription boxes (D102, named so in every text shoppers and staff read; `src/lib/standing-orders.ts`, `src/server/standing-orders.ts`,…
 

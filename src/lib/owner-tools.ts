@@ -2377,7 +2377,7 @@ const ALL_OWNER_TOOLS = [
   ),
   tool(
     "add_expense",
-    "Adds an expense the owner names and the bank's statements do not show (cash, a receipt, a private card), in the currency of the store's expenses, on today's date unless given. It counts at once; the owner removes it under Expenses → Expenses. A payment the bank shows is sorted under Expenses → To sort, never added again.",
+    "Adds an expense the owner names and the bank's statements do not show (cash, a receipt, a private card), in the store's currency or another, on today's date unless given. It counts at once; the owner removes it under Expenses → Expenses. A payment the bank shows is sorted under Expenses → To sort, never added again.",
     addExpenseInput,
   ),
   // Order changes and exchanges (PSI AGT-01): the order editor's and the exchange builder's own functions.

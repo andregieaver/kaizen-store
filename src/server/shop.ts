@@ -151,6 +151,19 @@ export async function resolveFeatureShop(
 export const resolveSellingShop = (storeSlug: string, marketParam: string): Promise<Shop | null> => resolveFeatureShop(storeSlug, marketParam, "shop");
 
 /**
+ * Where a course's pass is bought (D1008, `docs/courses.md` C4.2): a store's shop, or a workspace's course site while the account teaches
+ * (read at the request: buying is a post, never prerendered). A workspace sells nothing else: its cart and checkout pages stay a 404.
+ */
+export async function resolveCoursePassShop(storeSlug: string, marketParam: string): Promise<Shop | null> {
+  const selling = await resolveSellingShop(storeSlug, marketParam);
+  if (selling) return selling;
+  const teaching = await resolveCourseShop(storeSlug, marketParam);
+  if (!teaching?.store.workspace) return null;
+  const { coursesOn } = await import("@/lib/extensions");
+  return coursesOn(teaching.store) ? teaching : null;
+}
+
+/**
  * What a page of the online shop (a product, All products, a category or tag, the cart, checkout, wishlists, search) calls once it has its
  * shop (D178 step 5): while the shop is off, the store's 404, or a manual redirect's target where one names the address (D168's rule: a
  * lookup only where the request would be a 404). Returns while the shop is on. Called before a page's `<Suspense>`, so the 404 is the

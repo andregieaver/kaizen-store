@@ -17,9 +17,9 @@
  * with 401. A route whose module cannot load answers 500 to everyone on Vercel, where every function starts fresh, while a local server
  * that served other pages first loads it in another order and works (D440: the Admin API's import cycle); this is where that shows.
  * Then `SMOKE_PAGES` are requested, one after the other and each twice, and each must answer 200: the job, not a visitor, pays the
- * first draw of these pages, and the log shows each one's status, bytes and cache headers. Last, the front page of every market of every
- * open, public store production names (`/api/health/smoke`'s `warm`, D1010) is requested once, four at a time, so no visitor meets its first
- * render in Dublin; these are logged and never fail the job.
+ * first draw of these pages, and the log shows each one's status, bytes and cache headers. Last, every open, public store's pages production
+ * names (`/api/health/smoke`'s `warm`: front pages D1010, then each store's sitemap D1013) are requested once, `WARM_AT_ONCE` at a time for at
+ * most `WARM_SECONDS`, so no visitor meets their first render in Dublin; these are logged and never fail the job.
  *
  * Once production runs it, the build's own figures from the same answer (`build`: seconds, peak memory, the machine's, the ten builds
  * before; bloat review step 1.21) are printed against their ceiling, and go to $GITHUB_STEP_SUMMARY. This does not fail the job yet.
@@ -129,8 +129,9 @@ export function challengePagesFrom(body) {
 }
 
 /**
- * The store front pages production names to warm (`/api/health/smoke`'s `warm`, D1010): only full https:// addresses, each once, at most 150,
- * leaving out those the smoke requests anyway; none when the answer is not that shape (an older deploy without the list).
+ * The store pages production names to warm (`/api/health/smoke`'s `warm`: front pages D1010, then each store's sitemap D1013): only full
+ * https:// addresses, each once, at most 1000, leaving out those the smoke requests anyway; none when the answer is not that shape (an older
+ * deploy without the list).
  */
 export function warmPagesFrom(body, smoked = []) {
   const pages = body && typeof body === "object" && Array.isArray(body.warm) ? body.warm : [];
@@ -141,31 +142,67 @@ export function warmPagesFrom(body, smoked = []) {
     seen.add(page);
     out.push(page);
   }
-  return out.slice(0, 150);
+  return out.slice(0, 1000);
 }
 
-/** Asks production for the challenge stores' pages and the front pages to warm; none when it cannot answer. */
-async function productionLists(url) {
+/** Asks production for the challenge stores' pages and the store pages to warm; none when it cannot answer. */
+async function productionListsOnce(url) {
   try {
-    const response = await fetch(`${url}/api/health/smoke`, { headers: { "Cache-Control": "no-store" }, signal: AbortSignal.timeout(15_000) });
+    // Longer than the other reads: the list reads every open store's sitemap.
+    const response = await fetch(`${url}/api/health/smoke`, { headers: { "Cache-Control": "no-store" }, signal: AbortSignal.timeout(60_000) });
     return response.ok ? await response.json() : null;
   } catch {
     return null;
   }
 }
 
-/** The line the log gets once the front pages are warmed: how many, how many the deploy met cold and how many answered otherwise than 200. */
-export function warmLine(results) {
-  const cold = results.filter((r) => r.cache.vercel === "MISS").length;
-  const failed = results.filter((r) => r.status !== 200).length;
-  return `Warmed ${results.length} store front page${results.length === 1 ? "" : "s"}: ${cold} rendered for the first time by this job${failed > 0 ? `, ${failed} not 200 (not a failure: a store's own state)` : ""}.`;
+/**
+ * Whether production's lists came from the commit that is live (`commit` the same, or a later one that includes it): just after a deploy an
+ * older deployment may still answer for a few seconds (D1013: run 2378 warmed the 14 front pages of the deployment before). An answer that
+ * names no commit (an older deployment without it) is not trusted.
+ */
+export function listsFromLive(body, live, includes) {
+  const commit = body && typeof body === "object" && typeof body.commit === "string" ? body.commit : null;
+  return deployVerdict(live, commit, includes) === "live";
 }
 
-/** Requests the pages to warm, four at a time (a store front page renders in about a second when cold). */
+/** Reads production's lists until they come from the live commit, five times at most, 10 s apart; the last answer otherwise. */
+async function productionLists(url, live, includes) {
+  let body = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 10_000));
+    body = await productionListsOnce(url);
+    if (listsFromLive(body, live, includes)) return body;
+  }
+  console.log("Production's lists did not come from the live commit in time; using its last answer.");
+  return body;
+}
+
+/**
+ * The line the log gets once the store pages are warmed: how many, how many the deploy met cold, how many answered otherwise than 200, and
+ * how many the time limit left (`left`).
+ */
+export function warmLine(results, left = 0) {
+  const cold = results.filter((r) => r.cache.vercel === "MISS").length;
+  const failed = results.filter((r) => r.status !== 200).length;
+  return (
+    `Warmed ${results.length} store page${results.length === 1 ? "" : "s"}: ${cold} rendered for the first time by this job` +
+    `${failed > 0 ? `, ${failed} not 200 (not a failure: a store's own state)` : ""}` +
+    `${left > 0 ? `; ${left} left for their first visitor, the time limit reached` : ""}.`
+  );
+}
+
+/** How many store pages the job requests at once, and for how long at most (a cold store page renders in about a second). */
+export const WARM_AT_ONCE = 6;
+export const WARM_SECONDS = 360;
+
+/** Requests the pages to warm, `WARM_AT_ONCE` at a time, until they are done or `WARM_SECONDS` have passed; says how many were left. */
 async function warmResults(url, pages) {
+  const until = Date.now() + WARM_SECONDS * 1000;
   const results = [];
-  for (let i = 0; i < pages.length; i += 4) results.push(...(await pageResults(url, pages.slice(i, i + 4), true)));
-  return results;
+  let i = 0;
+  for (; i < pages.length && Date.now() < until; i += WARM_AT_ONCE) results.push(...(await pageResults(url, pages.slice(i, i + WARM_AT_ONCE), true)));
+  return { results, left: Math.max(0, pages.length - i) };
 }
 
 /** The page requests whose status was not 200, as `GET address: status (expected 200)` lines; empty when all answered 200. */
@@ -293,7 +330,7 @@ async function main() {
       }
       console.log(`Each route for outsiders refuses a call without a token (${SMOKE_CHECKS.length}).`);
       // The challenge stores' own pages too (F5): a deploy that breaks a contestant's store fails here, as Kaizena Flow's own would.
-      const lists = await productionLists(url);
+      const lists = await productionLists(url, last, includes);
       const challenge = challengePagesFrom(lists);
       if (challenge.length > 0) console.log(`Challenge stores' pages: ${challenge.length}.`);
       const pages = [...smokePages(process.env.SMOKE_PAGES), ...challenge];
@@ -310,13 +347,21 @@ async function main() {
       }
       console.log("Second request:");
       for (const result of await pageResults(url, pages)) console.log(pageLine(result));
-      // Every open store's front pages (D1010): only the template store and Kaizena Flow's own are built with the deployment, so without this
-      // each other store's first visitor after the deploy waits for its page to render in Dublin. Logged, never failing the job.
+      // Every open store's pages (D1010 its front pages, D1013 its sitemap): only the template store and Kaizena Flow's own are built with the
+      // deployment, so without this each other store's first visitor after the deploy waits for the page to render in Dublin. Logged, never
+      // failing the job; the full list only for the pages met cold or not 200, as the rest say nothing.
       const warm = warmPagesFrom(lists, pages.map((page) => (page.startsWith("/") ? `${url}${page}` : page)));
       if (warm.length > 0) {
-        const warmed = await warmResults(url, warm);
-        for (const result of warmed) console.log(pageLine(result));
-        console.log(warmLine(warmed));
+        const { results: warmed, left } = await warmResults(url, warm);
+        for (const result of warmed) if (result.status !== 200 || result.cache.vercel === "MISS") console.log(pageLine(result));
+        console.log(warmLine(warmed, left));
+        if (process.env.GITHUB_STEP_SUMMARY) {
+          try {
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${warmLine(warmed, left)}\n`);
+          } catch {
+            // A convenience: the deploy check never fails for it.
+          }
+        }
       }
       return;
     }

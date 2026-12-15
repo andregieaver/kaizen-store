@@ -98,3 +98,36 @@ describe("commerce.make_workspace() (D748 E7)", () => {
     await expect(db.query("select commerce.make_workspace($1, 'Solo', 'Norway', 'NOK', 'nb-NO')", [person])).rejects.toThrow(/needs a country, a currency and a language/);
   });
 });
+
+describe("a workspace's course site sells its courses (D1008)", () => {
+  const order = (storeId: string, number: string) =>
+    one<{ id: string }>(
+      `insert into commerce.orders (store_id, number, market_code, currency, locale, email, subtotal_minor, shipping_minor, discount_minor, tax_minor, total_minor,
+         billing_address, shipping_address)
+       values ($1, $2, 'NO', 'NOK', 'nb-NO', 'learner@example.com', 49000, 0, 0, 9800, 49000, '{}', '{}') returning id`,
+      [storeId, number],
+    );
+  const product = async (storeId: string, handle: string, kind: string) => {
+    const made = await one<{ id: string }>(
+      "insert into commerce.products (store_id, handle, tax_code, kind, delivery) values ($1, $2, 'txcd_10000000', $3, 'digital') returning id",
+      [storeId, handle, kind],
+    );
+    return (await one<{ id: string }>("insert into commerce.product_variants (store_id, product_id, sku) values ($1, $2, $3) returning id", [storeId, made.id, handle])).id;
+  };
+  const line = (storeId: string, orderId: string, variantId: string | null) =>
+    db.query(
+      `insert into commerce.order_lines (store_id, order_id, variant_id, unit_price_minor, total_minor, tax_minor, tax_rate, quantity, sku, title, tax_code, delivery)
+       values ($1, $2, $3, 49000, 49000, 9800, 0.25, 1, 'PASS', 'The course', 'txcd_10000000', 'digital')`,
+      [storeId, orderId, variantId],
+    );
+
+  it("takes an order while Courses is on; a website still sells nothing", async () => {
+    const { id } = await make(await account());
+    const placed = await order(id, "W-1");
+    await line(id, placed.id, await product(id, "course-pass", "pass"));
+    await db.query("update commerce.stores set features = array_remove(features, 'courses') where id = $1", [id]);
+    await expect(order(id, "W-2")).rejects.toThrow(/orders.shop_off/);
+    const website = await one<{ id: string }>("insert into commerce.stores (slug, name, country, features) values ('website-no-shop', 'Website', 'NO', '{courses}') returning id");
+    await expect(order(website.id, "S-1")).rejects.toThrow(/orders.shop_off|orders.store_not_open/);
+  });
+});

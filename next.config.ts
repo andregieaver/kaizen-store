@@ -59,6 +59,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     // The build writes this file when it ends (scripts/next-build.mjs: seconds, peak memory, the ten builds before) and the health route reads it.
     "/api/health": ["./build-stats.json"],
+    // The deploy's lists say which commit answers them (D1013): the job re-reads until it is its own.
+    "/api/health/smoke": ["./build-stats.json"],
     // The drafts under Legal reviews are read from the repository at run time (D892, `src/server/legal-reviews.ts`).
     "/admin/legal/[review]": ["./docs/outreach-rules.md", "./docs/dpia-admin-use.md"],
     // Playwright also reads browsers.json and package.json at run time. The globs name

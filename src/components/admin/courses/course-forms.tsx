@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ActionForm, SubmitButton, type FormState } from "@/components/admin/action-form";
 import { RichTextEditor } from "@/components/admin/lazy/editors";
 import { ConfirmButton } from "@/components/admin/ui/confirm-button";
+import { AdminLink } from "@/components/admin/ui/link";
 import { Field, Select, TextArea, TextInput } from "@/components/admin/ui/field";
 import { fillWords } from "@/lib/admin-fill";
 import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
@@ -322,7 +323,11 @@ export function CourseDetailsForm({ action, words, course, ids }: { action: Acti
  * (the main one first) with each one's name and, for the others, what an empty price means, the typed prices and the days.
  */
 export type CourseSaleView = {
-  off: "shop" | "rights" | "house" | "workspace" | null;
+  off: "shop" | "rights" | "house" | null;
+  /** A workspace's course site (D1005), which sells no plans. */
+  site: boolean;
+  /** Where the store's payments stand (D1008): live, in test mode or off; and where they are set up, for an owner. */
+  payments: { mode: "live" | "test" | null; href: string | null };
   markets: { code: string; name: string; currency: string; empty: string }[];
   prices: Record<string, string>;
   days: number | null;
@@ -358,7 +363,7 @@ export function CourseAccessForm({
   const shut = (option: CourseAccess) => option !== access && ((option === "members" && !plans?.length) || (option === "pass" && sale.off !== null));
   const note = (option: CourseAccess) =>
     option === "members" && !plans?.length
-      ? sale.off === "workspace"
+      ? sale.site
         ? w.noPlansSite
         : w.noPlans
       : option === "pass" && sale.off
@@ -423,6 +428,19 @@ export function CourseAccessForm({
       {choice === "pass" && sale.off === null && main && (
         <div className="flex flex-col gap-3" data-course-sale="">
           {priceField(main, true)}
+          {sale.payments.mode !== "live" && (
+            <p className="text-sm text-muted">
+              {sale.payments.mode === "test" ? w.paymentsTest : w.paymentsOff}
+              {sale.payments.href && (
+                <>
+                  {" "}
+                  <AdminLink href={sale.payments.href} className="font-medium text-ink underline underline-offset-4">
+                    {w.paymentsLink}
+                  </AdminLink>
+                </>
+              )}
+            </p>
+          )}
           <details className="flex flex-col gap-3">
             <summary className="cursor-pointer text-sm font-medium">{w.sale}</summary>
             <div className="flex flex-col gap-4 pt-3">

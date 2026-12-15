@@ -318,6 +318,20 @@ describe("The AI manager's Expenses tools (D954)", () => {
     const added = await tools.addExpenseTool(ctx, { amount: "349", category: "meals", payee: "Lunch at Peppes" });
     expect(added.done).toMatch(/^Added .*349.* to Meals( and entertainment)?.*: Lunch at Peppes, paid \d{4}-\d{2}-\d{2}\. It counts in Expenses now\.$/);
     await expect(tools.addExpenseTool(ctx, { amount: "abc", category: "meals", payee: "Lunch" })).rejects.toThrow(/the amount/);
+    // In another currency (D1009): converted at the ECB rate of its day, which is said; one without a rate is refused.
+    await db().execute(sql`insert into commerce.ecb_reference_rates (rate_date, currency, rate) values ('2023-03-03', 'USD', 1.0615), ('2023-03-03', 'NOK', 11.0145) on conflict do nothing`);
+    const [usd, nok] = await Promise.all(
+      ["USD", "NOK"].map(async (c) => String((await db().execute<Row>(sql`select rate::text as rate from commerce.ecb_reference_rates where rate_date = '2023-03-03' and currency = ${c}`))[0].rate)),
+    );
+    const { convertPaid } = await import("@/lib/expense-currency");
+    const want = convertPaid(2_000, { rateOn: "2023-03-03", paidPerEur: usd.replace(/0+$/, ""), bookPerEur: nok.replace(/0+$/, "") }, { paid: 2, book: 2 });
+    const abroad = await tools.addExpenseTool(ctx, { amount: "20", currency: "usd", category: "software", payee: "Vercel", date: "2023-03-04" });
+    expect(abroad.done).toMatch(/^Added .*20.* \(.* at the ECB rate of 2023-03-03, .* NOK per USD\) to Software/);
+    const [row] = await db().execute<Row>(sql`select amount_minor, paid_minor, paid_currency, rate_on::text as rate_on from commerce.expenses where store_id = ${member.store.id}::uuid and payee = 'Vercel'`);
+    expect(row).toMatchObject({ paid_currency: "USD", rate_on: "2023-03-03" });
+    expect(Number(row.amount_minor)).toBe(want.amountMinor);
+    expect(Number(row.paid_minor)).toBe(2_000);
+    await expect(tools.addExpenseTool(ctx, { amount: "20", currency: "XYZ", category: "software", payee: "x" })).rejects.toThrow(/the currency \(one of/);
     // Someone who is not the store's owner adds nothing.
     const stranger = { ...ctx, account: { ...ctx.account, id: "00000000-0000-4000-8000-000000000000" } };
     await expect(tools.addExpenseTool(stranger, { amount: "10", category: "meals", payee: "Coffee" })).rejects.toThrow(/Only an owner/);
@@ -339,7 +353,8 @@ describe("The AI manager's Expenses tools (D954)", () => {
     expect((await tools.expensesOverviewTool(ctx, { period: String(year) })).period).toBe(`the year ${year}`);
 
     const actions = (await db().execute<Row>(sql`select action from commerce.audit_log where store_id = ${member.store.id}::uuid and action = 'expenses.expense_added'`)).length;
-    expect(actions).toBe(1);
+    // Lunch, and the expense paid in dollars.
+    expect(actions).toBe(2);
   });
 });
 

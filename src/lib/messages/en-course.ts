@@ -51,6 +51,8 @@ export const enCourse = {
   buyConsent: "I agree that the course opens straight after payment, and understand that I then lose the right of withdrawal.",
   boughtSignIn: "Already bought it? Sign in with the email you paid with.",
   notSold: "This course is not for sale in your country.",
+  /** Payments are off where the course is sold (D1008): no button that would go nowhere. */
+  buyLater: "This course cannot be bought just yet.",
   /** The order page of a course bought: its link, and the email to sign in with. */
   orderCourse: "Take the course",
   orderNote: "If the course asks, sign in with {email}.",

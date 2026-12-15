@@ -54,7 +54,7 @@ course takes its lessons and their progress; deleting a customer takes their pro
 | C2 | Paid courses: one course bought on its own (the page pass of D981, a `pass` product for the course); the course's *Students* tab (who started or bought, how far, last lesson) (D998) | none |
 | C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap, llms.txt and the site's search (D1000) | none |
 | C3b | The AI course studio: the AI manager writes a course, with narration, slides and an optional presenter from a vendor that processes in the EU. Research (vendors, prices, EU processing, consent, AI Act article 50): section 10. C3b.1 lessons read aloud (D1001); C3b.2 slides (D1002); C3b.3 a stock presenter (D1004) | `course_narrations`, `course_audio_bucket`, `course_presenters`, `course_video_bucket` |
-| C4 | Courses on its own (section 11). C4.1 a workspace's course site: the extension standalone, every workspace with the feature, its learners signed in, a new workspace named from its business (D1005); C4.2 selling courses from it (payments in the workspace, a checkout for course passes only, Course sales); C4.3 the product page on kaizenaflow.com (`/online-courses`, a draft for the owner) and sign-up `?with=courses` | `courses_workspace_site` |
+| C4 | Courses on its own (section 11). C4.1 a workspace's course site: the extension standalone, every workspace with the feature, its learners signed in, a new workspace named from its business (D1005); C4.2 selling courses from it (payments in the workspace, a checkout for course passes only, Course sales); C4.3 the product page on kaizenaflow.com (`/online-courses`, a draft for the owner) and sign-up `?with=courses` | `courses_workspace_site`, `course_site_orders` |
 | Later | Sections, lessons released over time (drip), quizzes, certificates | |
 
 ## 5. Kaizena Flow's own academy
@@ -123,6 +123,11 @@ refusing and failing; ten minutes a lesson, twenty a month; no key or no avatar 
   (`course-files.ts`, `making-parts.tsx`); the AI manager's course tools load where one runs (`import()`).
 - **C4.1** (15 December 2026): a workspace's course site, free and email courses, its learners' accounts, a new workspace named from
   its business, and the short links of a workspace's emails served again, see D1005 and section 11.
+- **C4.2** (15 December 2026): paid courses on a workspace's course site, its Payments, Stripe's own page, and *Course sales* with a
+  refund of the whole order (a store's too), see D1008. Migration `course_site_orders`: a workspace with Courses takes orders.
+- **C4.3** (15 December 2026): the product page `/online-courses` on kaizenaflow.com in ink (`docs/site-pages/online-courses.test.ts`),
+  saved as a draft (`d882ae76`) for the owner to publish once the Azure Speech key is in production; its main action, `/sign-up/extensions?with=courses`,
+  ticks Courses. No migration.
 
 ## 10. The studio (C3b): what the research found
 
@@ -164,5 +169,7 @@ An account that buys Courses without a store teaches from its workspace (D748 E7
   short addresses its emails' links use (they were a 404 before).
 - A workspace made from a sign-up takes a free address from its business's name (`freeSlug()`, `commerce.name_workspace()` in the
   statement that makes it). One made before keeps its `ws-` address: its links are out in emails.
-- Until C4.2 a workspace's courses are free or for an email: *Paid* says selling comes next, and *Members* needs plans a workspace has not.
+- Since C4.2 (D1008) a workspace sells its courses: Courses' key sets the price, *Settings → Payments* (no Mollie, no wallets) connects
+  Stripe, learners pay on Stripe's own page and come back to the course, and *Course sales* lists and refunds each sale. The database
+  takes a workspace's orders, and its cart offers only passes. *Members* still needs plans, which a workspace does not sell.
 - Left for later: members-only courses in a workspace, the site's own domain and look, and moving its courses into a store opened later.

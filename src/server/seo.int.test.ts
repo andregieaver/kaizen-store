@@ -89,6 +89,14 @@ describe("a store's search settings", () => {
     expect((await seo.sitemapIndex())).toContain(`/s/${slug}/store-sitemap.xml`);
   });
 
+  it("has a deploy warm its sitemap's pages after its front pages (D1013)", async () => {
+    const { warmStorePages } = await import("./challenge-smoke");
+    const pages = (await warmStorePages([slug])).filter((page) => page.includes(`/s/${slug}/`) || page.endsWith(`/s/${slug}`));
+    const product = pages.findIndex((page) => page.includes(`/s/${slug}/no/p/`));
+    expect(product).toBeGreaterThan(0);
+    expect(pages.slice(0, product).some((page) => /\/no\/?$/.test(page))).toBe(true);
+  });
+
   it("copies the template's pages and front page, and lists the pages in the sitemap, llms.txt and robots.txt (D53-D56)", async () => {
     const pages = await db().execute<Row>(sql`
       select p.slug, p.id = s.front_page_id as front, p.id = s.products_page_id as products, p.published -> 'translations' as translations

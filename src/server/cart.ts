@@ -871,6 +871,18 @@ export async function choosePlan(shop: Shop, variantId: string, sellingPlanId: s
   return changeLine(shop, variantId, 1, "set", sellingPlanId);
 }
 
+/**
+ * Every other line out of the cart (D1008): a workspace's course site has no cart page, so a pass left there by a payment not finished never
+ * rides along with the course bought next.
+ */
+export async function keepOnlyLine(shop: Shop, variantId: string): Promise<void> {
+  const cartId = await readCartId(shop);
+  if (!cartId) return;
+  await db().execute(sql`
+    delete from commerce.cart_lines where store_id = ${shop.storeId}::uuid and cart_id = ${cartId}::uuid and variant_id <> ${variantId}::uuid
+  `);
+}
+
 /** Whether the cart holds a subscription that renews on another schedule than this option. */
 async function otherRhythm(tx: Tx, cartId: string, sellingPlanId: string): Promise<boolean> {
   const rows = await typedRows(

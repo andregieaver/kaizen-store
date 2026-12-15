@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { field, hint, label } from "@/components/admin/data/ui";
+import { DataTable } from "@/components/admin/analytics/data-table";
 import { PeriodSwitch } from "@/components/admin/expenses/parts";
 import { Card, EmptyState, PageHeader, Select } from "@/components/admin/ui";
 import { fillWords } from "@/lib/admin-fill";
 import { expensesBase } from "@/lib/expense-paths";
-import { EXPENSE_CATEGORIES, sumOf, type BudgetItem, type ExpenseBudget, type ExpenseCategory } from "@/lib/expenses";
+import { budgetByMonth } from "@/lib/budget-left";
+import { EXPENSE_CATEGORIES, itemMonths, sumOf, type BudgetItem, type ExpenseBudget, type ExpenseCategory } from "@/lib/expenses";
 import { formatMoney, minorUnitDigits } from "@/lib/money";
 import { expenseBudgetItems } from "@/server/expenses";
 
@@ -29,6 +31,8 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
   const money = (minor: number) => formatMoney(minor, view.currency, locale);
   const digits = minorUnitDigits(view.currency);
   const plain = (minor: number) => (minor / 10 ** digits).toFixed(digits);
+  /** A table's figure: whole units of the currency, grouped as the locale groups them, no symbol (the card says the currency). */
+  const whole = (minor: number) => Math.round(minor / 10 ** digits).toLocaleString(locale);
   const b = w.budget;
   const budgets = view.budgets;
   const missing = EXPENSE_CATEGORIES.filter((c) => !budgets.some((x) => x.category === c));
@@ -36,12 +40,14 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
   const even = (x: ExpenseBudget) => x.months.every((m) => m === x.months[0]);
   const items = await expenseBudgetItems(member.store.id, period.year);
   const monthName = (m: number) => new Date(Date.UTC(2026, m - 1, 1)).toLocaleDateString(locale, { month: "long", timeZone: "UTC" });
-  const itemLine = (i: BudgetItem) =>
-    i.every === "month"
-      ? fillWords(b.itemMonth, { amount: money(i.amountMinor) })
-      : i.paidMonth
-        ? fillWords(b.itemYearIn, { amount: money(i.amountMinor), month: monthName(i.paidMonth) })
-        : fillWords(b.itemYear, { amount: money(i.amountMinor) });
+  // What an item adds up to (D1011): a month's and the year's, or a year's paid in one month.
+  const itemLine = (i: BudgetItem) => {
+    const yearOf = sumOf(itemMonths(i));
+    return i.every === "year" && i.paidMonth
+      ? fillWords(b.itemYearIn, { amount: money(i.amountMinor), month: monthName(i.paidMonth) })
+      : fillWords(b.itemAdds, { month: money(Math.round(yearOf / 12)), year: money(yearOf) });
+  };
+  const grid = budgetByMonth(budgets);
   /** An item's fields, empty to add one to `category` or filled to change it. */
   const itemFields = (category: ExpenseCategory, item?: BudgetItem) => (
     <>
@@ -186,10 +192,36 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
           </ul>
           <p className="mt-4 flex justify-between border-t border-line pt-3 text-body-strong">
             <span>{b.total}</span>
-            <span className="tabular-nums">
-              {money(Math.round(yearMinor / 12))} · {fillWords(b.yearTotal, { amount: money(yearMinor) })}
-            </span>
+            <span className="tabular-nums">{fillWords(b.itemAdds, { month: money(Math.round(yearMinor / 12)), year: money(yearMinor) })}</span>
           </p>
+        </Card>
+      )}
+
+      {grid.rows.length > 0 && (
+        <Card title={b.byMonth} description={`${b.byMonthHelp} (${view.currency})`}>
+          <DataTable
+            caption={b.byMonth}
+            rows={grid.rows}
+            rowKey={(row) => row.category}
+            columns={[
+              { key: "category", label: w.list.category, cell: (row) => w.categories[row.category] },
+              ...b.months.map((name, i) => ({ key: `m${i + 1}`, label: name, align: "right" as const, cell: (row: (typeof grid.rows)[number]) => whole(row.months[i]) })),
+              { key: "year", label: b.year, align: "right" as const, cell: (row) => <strong className="font-medium text-ink">{whole(row.yearMinor)}</strong> },
+            ]}
+            footer={
+              <tr>
+                <th scope="row" className="px-1 py-1.5 text-left">
+                  {b.total}
+                </th>
+                {grid.months.map((m, i) => (
+                  <td key={i} className="px-1 py-1.5 text-right tabular-nums">
+                    {whole(m)}
+                  </td>
+                ))}
+                <td className="px-1 py-1.5 text-right tabular-nums">{whole(grid.yearMinor)}</td>
+              </tr>
+            }
+          />
         </Card>
       )}
 

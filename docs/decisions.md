@@ -1015,6 +1015,8 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1010 | **Store domains skip the Dublin render after a deploy: the deploy job warms every open store's front pages** | 2026-12-15 | [text](decisions/D1010.md) |
 | D1011 | **The budget built from its items, month by month, and what is left of it in Expenses** | 2026-12-15 | [text](decisions/D1011.md) |
 | D1012 | **The AI manager answers in formatted text, with charts, diagrams and figure tiles drawn from its tools' figures** | 2026-12-15 | [text](decisions/D1012.md) |
+| D1013 | **Store domains skip the Dublin render for every page after a deploy: the deploy job warms each open store's sitemap** | 2026-12-15 | [text](decisions/D1013.md) |
+| D1014 | **The TV board: a store's day live on a screen, paired by a code** | 2026-12-15 | [text](decisions/D1014.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

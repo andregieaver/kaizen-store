@@ -9,7 +9,7 @@ import type { NavIconName } from "@/components/admin/nav-icons";
 
 import { advancedIn } from "./admin-view";
 import type { Area } from "./permission-keys";
-import { requirementMet, type FeatureRequirement, type FeatureSource } from "./store-features";
+import { isFeatureId, requirementMet, type FeatureRequirement, type FeatureSource } from "./store-features";
 
 /**
  * What the navigation is filtered by: the store's features (D178), as kept (`store.features`); a page or section behind a feature is offered
@@ -417,7 +417,8 @@ export const STORE_SECTIONS: StoreSection[] = [
       {
         heading: "Selling",
         items: [
-          item("/settings/payments", "Payments", "Take payments through Stripe, and the methods shoppers can use.", { area: "settings", feature: "shop", icon: "credit-card", basic: true }),
+          // A workspace that teaches takes its learners' payments here (D1008).
+          item("/settings/payments", "Payments", "Take payments through Stripe, and the methods shoppers can use.", { area: "settings", feature: "shop", icon: "credit-card", basic: true, workspace: "courses" }),
           item("/settings/shipping", "Shipping", "Flat rates, shipping methods with zones and profiles, pickup at your places, local delivery and carriers.", { area: "settings", feature: "shop", icon: "truck", basic: true }),
           // Named apart from the sections they set (ecosystem plan E3.7, D718).
           item("/settings/products", "Product settings", "What product tiles in your grids show: how many are left, and a quantity chooser with Add to cart.", { area: "settings", feature: "shop", icon: "package" }),
@@ -489,7 +490,11 @@ export function storeSections(flags: StoreFlags, canOpen?: CanOpen): StoreSectio
   );
   const ours = (part: { extension?: ExtensionId; workspace?: true | ExtensionId }) =>
     !workspace || part.extension !== undefined || part.workspace === true || (part.workspace !== undefined && working.has(part.workspace));
-  const on = (part: { feature?: FeatureRequirement; extension?: ExtensionId }) => requirementMet(flags, part.feature) && (!part.extension || working.has(part.extension));
+  // A workspace's page marked for one of its extensions stands behind that extension (and its feature, where it has one), not the store
+  // feature it needs in a store (D1008: Payments, for a workspace that teaches).
+  const marked = (id: true | ExtensionId | undefined) => workspace && typeof id === "string" && working.has(id) && (!isFeatureId(id) || requirementMet(flags, id));
+  const on = (part: { feature?: FeatureRequirement; extension?: ExtensionId; workspace?: true | ExtensionId }) =>
+    (requirementMet(flags, part.feature) || marked(part.workspace)) && (!part.extension || working.has(part.extension));
   const house = !Array.isArray(flags) && (flags as { house?: boolean }).house === true;
   const open = (path: string) => !canOpen || canOpen(path);
   return STORE_SECTIONS.filter((s) => on(s))

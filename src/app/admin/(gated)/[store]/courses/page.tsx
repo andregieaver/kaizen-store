@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 
 import { NameForm } from "@/components/admin/courses/course-forms";
+import { coursesViews } from "@/components/admin/courses/course-screen";
 import { requireExtension } from "@/components/admin/extension-off";
 import { requireFeature } from "@/components/admin/feature-off";
 import { CreateButton } from "@/components/admin/projects/create-button";
+import { ViewSwitch } from "@/components/admin/projects/parts";
 import { AdminLink, Chip, EmptyState, PageHeader } from "@/components/admin/ui";
 import { countWords } from "@/lib/admin-fill";
 import { adminLangOf } from "@/lib/admin-lang";
@@ -12,6 +14,7 @@ import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { COURSES_WORDS } from "@/lib/admin-words/courses";
 import { COURSE_LIMITS } from "@/lib/courses-model";
 import { marketUrl, staffStoreHref } from "@/lib/paths";
+import { canSeeCourseSales } from "@/server/course-selling";
 import { listCourses, type CourseSummary } from "@/server/courses";
 import { memberCan, requirePermission } from "@/server/permissions";
 
@@ -40,6 +43,7 @@ export default async function CoursesPage({ params }: PageProps<"/admin/[store]/
   // Where learners find the published courses (D1005): the store's site, or the course site a workspace has of its own.
   const market = store.markets[0];
   const site = market ? marketUrl(store.slug, market.slug, "/courses") : null;
+  const sales = !store.house && canSeeCourseSales(member);
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,6 +63,8 @@ export default async function CoursesPage({ params }: PageProps<"/admin/[store]/
           ) : undefined
         }
       />
+      {/* Course sales (D1008), for who may see them where courses are sold. */}
+      {sales && <ViewSwitch label={w.sales.tabs} views={coursesViews(base, w)} current="courses" />}
       {site && (
         <p className="text-body text-muted">
           {w.site}{" "}

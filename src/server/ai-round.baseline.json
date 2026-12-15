@@ -80,9 +80,9 @@
     "shop|settings": {
       "promptChars": 16590,
       "toolCount": 128,
-      "toolChars": 133053,
+      "toolChars": 133202,
       "alwaysSentChars": 36632,
-      "totalChars": 149643
+      "totalChars": 149792
     },
     "shop|billing": {
       "promptChars": 16590,
@@ -106,109 +106,109 @@
       "totalChars": 173401
     },
     "all|none": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 152746,
       "alwaysSentChars": 36692,
-      "totalChars": 170226
+      "totalChars": 170264
     },
     "all|orders": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 152746,
       "alwaysSentChars": 36692,
-      "totalChars": 170226
+      "totalChars": 170264
     },
     "all|products": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 152746,
       "alwaysSentChars": 36692,
-      "totalChars": 170226
+      "totalChars": 170264
     },
     "all|customers": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 157888,
       "alwaysSentChars": 36690,
-      "totalChars": 175368
+      "totalChars": 175406
     },
     "all|marketing": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 156928,
       "alwaysSentChars": 36691,
-      "totalChars": 174408
+      "totalChars": 174446
     },
     "all|analytics": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 152593,
       "alwaysSentChars": 36659,
-      "totalChars": 170073
+      "totalChars": 170111
     },
     "all|website": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 162701,
       "alwaysSentChars": 36695,
-      "totalChars": 180181
+      "totalChars": 180219
     },
     "all|bookings": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 152370,
       "alwaysSentChars": 36662,
-      "totalChars": 169850
+      "totalChars": 169888
     },
     "all|support": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 151091,
       "alwaysSentChars": 36664,
-      "totalChars": 168571
+      "totalChars": 168609
     },
     "all|projects": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 151941,
       "alwaysSentChars": 36662,
-      "totalChars": 169421
+      "totalChars": 169459
     },
     "all|courses": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 155313,
       "alwaysSentChars": 36665,
-      "totalChars": 172793
+      "totalChars": 172831
     },
     "all|settings": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
-      "toolChars": 131542,
+      "toolChars": 131691,
       "alwaysSentChars": 36721,
-      "totalChars": 149022
+      "totalChars": 149209
     },
     "all|billing": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 151598,
       "alwaysSentChars": 36664,
-      "totalChars": 169078
+      "totalChars": 169116
     },
     "all|staff": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 152360,
       "alwaysSentChars": 36668,
-      "totalChars": 169840
+      "totalChars": 169878
     },
     "all|books": {
-      "promptChars": 17480,
+      "promptChars": 17518,
       "toolCount": 128,
       "toolChars": 152746,
       "alwaysSentChars": 36692,
-      "totalChars": 170226
+      "totalChars": 170264
     }
   },
   "fixed": {
@@ -248,11 +248,11 @@
       "totalChars": 2995
     },
     "autopilot_event": {
-      "promptChars": 18185,
+      "promptChars": 18223,
       "toolCount": 48,
       "toolChars": 33554,
       "alwaysSentChars": 0,
-      "totalChars": 51739,
+      "totalChars": 51777,
       "case": "review"
     },
     "platform": {
@@ -291,7 +291,7 @@
     "update_product": 11939
   },
   "tools": {
-    "add_expense": 1322,
+    "add_expense": 1471,
     "add_order_note": 409,
     "add_recommendation_rule": 1114,
     "add_redirect": 1229,
