@@ -133,6 +133,7 @@ export async function coursesOverviewTool(ctx: Ctx, input: CoursesOverviewInput)
       number: index + 1,
       title: l.title,
       section: headings.get(under.get(l.id) ?? "") ?? null,
+      opens: !l.opening || l.preview ? "at once" : "days" in l.opening ? `${l.opening.days} days after the learner starts` : `on ${l.opening.on}`,
       minutes: l.minutes,
       preview: l.preview,
       video: l.video,
@@ -168,7 +169,7 @@ export async function writeCourseTool(ctx: Ctx, input: WriteCourseInput) {
     }
     const added = await addLesson(store.id, courseId, lesson.title);
     if (!added.ok) return fail(`${problemWords(added.problem)} The draft course was made with ${index} lessons: ${adminPage(store, courseId)}.`);
-    if (lesson.text || lesson.minutes || videos[index] || lesson.preview) {
+    if (lesson.text || lesson.minutes || videos[index] || lesson.preview || lesson.opensAfterDays) {
       const body: LessonInput = {
         title: lesson.title,
         videoUrl: videos[index],
@@ -176,6 +177,7 @@ export async function writeCourseTool(ctx: Ctx, input: WriteCourseInput) {
         preview: lesson.preview ?? false,
         body: lesson.text ? lessonDoc(lesson.text) : EMPTY_DOC,
         slug: null,
+        ...(lesson.opensAfterDays ? { opening: { days: lesson.opensAfterDays } } : {}),
       };
       const saved = await updateLesson(store.id, courseId, added.id, body);
       if (!saved.ok) return fail(`${problemWords(saved.problem)} The draft course was made up to lesson ${index + 1}: ${adminPage(store, courseId)}.`);
@@ -183,8 +185,9 @@ export async function writeCourseTool(ctx: Ctx, input: WriteCourseInput) {
   }
   const written = input.lessons.filter((l) => l.text).length;
   const sections = input.lessons.filter((l) => l.section).length;
+  const timed = input.lessons.filter((l) => l.opensAfterDays).length;
   return {
-    done: `Made the draft course "${input.title}" with ${input.lessons.length} lessons (${written} with their text)${sections > 0 ? ` in ${sections} sections` : ""}. It is not on the site: the owner reads it, then publish_course.`,
+    done: `Made the draft course "${input.title}" with ${input.lessons.length} lessons (${written} with their text)${sections > 0 ? ` in ${sections} sections` : ""}${timed > 0 ? `, ${timed} of them opening days after a learner starts` : ""}. It is not on the site: the owner reads it, then publish_course.`,
     id: courseId,
     page: adminPage(store, courseId),
   };
@@ -225,6 +228,7 @@ export async function writeLessonTool(ctx: Ctx, input: WriteLessonInput) {
     preview: input.preview ?? current.preview,
     body: input.text ? lessonDoc(input.text) : current.body,
     slug: null,
+    ...(input.opensAfterDays === undefined ? {} : { opening: input.opensAfterDays === null ? null : { days: input.opensAfterDays } }),
   });
   if (!saved.ok) return fail(problemWords(saved.problem));
   return {

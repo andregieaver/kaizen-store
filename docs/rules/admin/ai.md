@@ -289,6 +289,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - **Sections (D1015)**: `write_course`'s lessons and a new lesson in `write_lesson` take `section`, a heading put just before that lesson
   through `addSection()` (at the end, so the lessons after are under it); a lesson already there is moved into a section by the owner on
   the course's page. `courses_overview` names each lesson's section.
+- **Lessons that open over time (D1016)**: `write_course`'s lessons and `write_lesson` take `opensAfterDays` (null opens it at once), written
+  as the lesson form's opening; a date is the owner's, on the lesson's page. `courses_overview` says when each lesson opens.
 
 ## The AI manager's CRM tools (ecosystem plan E2.5, D713, `src/lib/crm-tools.ts`, `src/server/crm-tools.ts`)
 

@@ -9,7 +9,7 @@ import { AdminLink } from "@/components/admin/ui/link";
 import { Field, Select, TextArea, TextInput } from "@/components/admin/ui/field";
 import { fillWords } from "@/lib/admin-fill";
 import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
-import type { CourseAccess } from "@/lib/courses";
+import type { CourseAccess, LessonOpening } from "@/lib/courses";
 import { COURSE_DAYS_MAX, COURSE_LIMITS } from "@/lib/courses-model";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 
@@ -72,20 +72,86 @@ export function SectionForm({ action, ids, words, lessons }: { action: Action; i
   );
 }
 
-/** A section's heading renamed, behind one small button on its row. */
+/**
+ * A section's heading renamed, and when all its lessons open (D1016), behind one small button on its row. The opening's first choice keeps
+ * each lesson's own, so saving a new name changes nothing else.
+ */
 export function SectionRenameForm({ action, ids, words, title }: { action: Action; ids?: Ids; words: W; title: string }) {
   const w = words.course;
   return (
     <details className="group">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-pill px-3 text-sm text-ink-2 hover:bg-sunken">{w.rename}</summary>
-      <ActionForm action={action} className="flex flex-wrap items-end gap-3 pt-2">
+      <summary aria-label={fillWords(w.changeSection, { title })} className="inline-flex min-h-11 cursor-pointer items-center rounded-pill px-3 text-sm text-ink-2 hover:bg-sunken">
+        {w.change}
+      </summary>
+      <ActionForm action={action} className="flex flex-col gap-4 pt-2">
         <Hidden ids={ids} />
-        <Field label={fillWords(w.renameSection, { title })} required className="min-w-60 flex-1">
+        <Field label={fillWords(w.renameSection, { title })} required className="min-w-60">
           {(control) => <TextInput {...control} name="title" defaultValue={title} maxLength={COURSE_LIMITS.sectionTitle} full />}
         </Field>
-        <SubmitButton>{w.save}</SubmitButton>
+        <OpeningFields words={words} legend={w.sectionOpens} help={w.sectionOpensHelp} opening={undefined} keep={w.sectionOpensKeep} />
+        <div>
+          <SubmitButton>{w.save}</SubmitButton>
+        </div>
       </ActionForm>
     </details>
+  );
+}
+
+/**
+ * *When it opens* (D1016): right away (Homer's default), some days after the learner starts, or on a date for everyone. A section's form
+ * starts on `keep`, which sends no choice. The days and the date are fields of their own, read only with their choice.
+ */
+function OpeningFields({ words, legend, help, opening, keep }: { words: W; legend: string; help: string; opening: LessonOpening | undefined; keep?: string }) {
+  const w = words.lesson;
+  const first = opening === undefined ? "" : opening === null ? "now" : "days" in opening ? "days" : "date";
+  const [choice, setChoice] = useState(first);
+  const options: { value: string; label: string }[] = [
+    ...(keep ? [{ value: "", label: keep }] : []),
+    { value: "now", label: w.opensNow },
+    { value: "days", label: w.opensDays },
+    { value: "date", label: w.opensDate },
+  ];
+  return (
+    <fieldset className="flex flex-col gap-2" data-opening>
+      <legend className="text-sm font-medium">{legend}</legend>
+      <p className="text-xs text-muted">{help}</p>
+      <div className="flex flex-wrap gap-x-5">
+        {options.map((option) => (
+          <label key={option.value} className="flex min-h-11 items-center gap-2">
+            <input
+              type="radio"
+              name="opens"
+              value={option.value}
+              checked={choice === option.value}
+              onChange={() => setChoice(option.value)}
+              className="size-4 accent-accent"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+      {choice === "days" && (
+        <Field label={w.opensDaysField} className="w-48">
+          {(control) => (
+            <TextInput
+              {...control}
+              name="openDays"
+              type="number"
+              min={1}
+              max={COURSE_LIMITS.openDays}
+              inputMode="numeric"
+              defaultValue={opening && "days" in opening ? opening.days : 7}
+              full
+            />
+          )}
+        </Field>
+      )}
+      {choice === "date" && (
+        <Field label={w.opensDateField} className="w-56">
+          {(control) => <TextInput {...control} name="openOn" type="date" defaultValue={opening && "on" in opening ? opening.on : ""} full />}
+        </Field>
+      )}
+    </fieldset>
   );
 }
 
@@ -525,7 +591,7 @@ export function LessonForm({
   ids?: Ids;
   action: Action;
   words: W;
-  lesson: { title: string; videoUrl: string | null; minutes: number | null; preview: boolean; body: RichTextDoc; slug: string };
+  lesson: { title: string; videoUrl: string | null; minutes: number | null; preview: boolean; body: RichTextDoc; slug: string; opening: LessonOpening };
   courseSlug: string;
 }) {
   const w = words.lesson;
@@ -556,6 +622,7 @@ export function LessonForm({
           </span>
         </label>
       </div>
+      <OpeningFields words={words} legend={w.opens} help={w.opensHelp} opening={lesson.opening} />
       <details className="rounded-md border border-line p-3">
         <summary className="cursor-pointer text-sm font-medium">{words.course.details}</summary>
         <div className="pt-3">

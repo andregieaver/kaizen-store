@@ -43,7 +43,7 @@ export default async function CourseStudentsPage({ params }: PageProps<"/admin/[
             <List label={s.tab}>
               {students.map((student) => {
                 const finished = lessons > 0 && student.done >= lessons;
-                const since = [student.firstAt, student.boughtAt].filter((at): at is string => at !== null).sort()[0];
+                const since = [student.firstAt, student.boughtAt, student.startedAt].filter((at): at is string => at !== null).sort()[0];
                 return (
                   <ListRow key={student.customerId}>
                     <RowLead
@@ -52,7 +52,7 @@ export default async function CourseStudentsPage({ params }: PageProps<"/admin/[
                       sub={since ? fillWords(s.since, { date: date(since) }) : undefined}
                     />
                     <RowFact sub={student.lastLesson && student.lastAt ? fillWords(s.last, { lesson: student.lastLesson, date: date(student.lastAt) }) : undefined}>
-                      {student.done === 0 ? s.notStarted : fillWords(s.progress, { done: student.done, total: lessons })}
+                      {student.done === 0 ? (student.startedAt ? s.startedNone : s.notStarted) : fillWords(s.progress, { done: student.done, total: lessons })}
                     </RowFact>
                     <span className="flex shrink-0 flex-wrap gap-2">
                       {finished && (

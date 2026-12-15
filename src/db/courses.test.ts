@@ -117,6 +117,41 @@ describe("course sections (D1015)", () => {
   });
 });
 
+describe("lessons that open over time (D1016)", () => {
+  it("opens a lesson some days after the start or on a date, never both, and within a year", async () => {
+    const own = await course(shop, "timed");
+    const later = await lesson(shop, own, "week-2");
+    await db.query("update commerce.course_lessons set open_days = 7 where id = $1", [later]);
+    await db.query("update commerce.course_lessons set open_days = null, open_on = '2027-01-04' where id = $1", [later]);
+    await rejects("update commerce.course_lessons set open_days = 7 where id = $1", [later], /course_lessons_opens_once/);
+    await rejects("update commerce.course_lessons set open_days = 0, open_on = null where id = $1", [later], /course_lessons_open_days/);
+    await rejects("update commerce.course_lessons set open_days = 366, open_on = null where id = $1", [later], /course_lessons_open_days/);
+  });
+
+  it("keeps one start a learner and course, in the course's store, with a stop token of the right shape, and lets it go with the course or the customer", async () => {
+    const own = await course(shop, "started");
+    const learner = await customer(shop, "starter@example.com");
+    const elsewhere = await customer(other, "starter@example.com");
+    const token = "a".repeat(43);
+    const add = (storeId: string, customerId: string, value: string, locale = "nb-NO") =>
+      db.query("insert into commerce.course_starts (store_id, course_id, customer_id, token, market_code, locale) values ($1, $2, $3, $4, 'NO', $5)", [storeId, own, customerId, value, locale]);
+    await add(shop, learner, token);
+    const row = await one<{ emails: boolean; emailed_on: string | null }>("select emails, emailed_on from commerce.course_starts where customer_id = $1", [learner]);
+    expect(row).toEqual({ emails: true, emailed_on: null });
+    await expect(add(shop, learner, "b".repeat(43))).rejects.toThrow(/course_starts_learner_key/);
+    await expect(add(other, elsewhere, "c".repeat(43))).rejects.toThrow(/course_starts_course_fk/);
+    const second = await customer(shop, "second@example.com");
+    await expect(add(shop, second, token)).rejects.toThrow(/course_starts_token_key/);
+    await expect(add(shop, second, "short")).rejects.toThrow(/course_starts_token/);
+    await expect(add(shop, second, "d".repeat(43), "x")).rejects.toThrow(/course_starts_locale/);
+    await db.query("delete from commerce.customers where id = $1", [learner]);
+    expect(await one("select count(*)::int as n from commerce.course_starts where course_id = $1", [own])).toEqual({ n: 0 });
+    await add(shop, second, "e".repeat(43));
+    await db.query("delete from commerce.courses where id = $1", [own]);
+    expect(await one("select count(*)::int as n from commerce.course_starts where customer_id = $1", [second])).toEqual({ n: 0 });
+  });
+});
+
 describe("lessons read aloud (D1001)", () => {
   const ask = "insert into commerce.course_narrations (store_id, lesson_id, voice) values ($1, $2, $3)";
   it("keeps one narration a lesson, in the lesson's store, with a stock neural voice, a sane pace and a problem only when it failed", async () => {

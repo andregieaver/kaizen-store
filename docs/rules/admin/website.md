@@ -2082,30 +2082,29 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
 - A course is lessons in order under one lock, `courses.gate`, a `RowGate` read by `readGate()` (a row it cannot read stays shut) and opened
   by `holdsKey()` with the store as owner: anyone, an email, members with plans, or its own pass (D998). `/api/unlock` takes `course` in
   place of `page`. A lesson marked as a preview is read by anyone; a locked lesson is `noindex`. Published only with a lesson.
-- A paid course (D998) is a page's pass (D981): `sellCourse()` saves it with `savePagePass()` and sets the gate; a store's only, with the
-  shop and a country, by a member with `products:write`. Buy is `buyPass()` with `course`, back on the course after paying (`paidPath()`,
-  `paidReturn()`); the consent is the cart's (`passConsent()`); the order page and *Your courses* name a bought course.
+- A paid course (D998) is a page's pass (D981): `sellCourse()` saves it with `savePagePass()` and sets the gate, by a member with
+  `products:write`. Buy is `buyPass()` with `course`, back on the course after paying (`paidReturn()`); the consent is `passConsent()`;
+  the order page and *Your courses* name a bought course.
 - *Students* (`course-students.ts`): learners and buyers (paid, not refunded), 200 shown; who they are only with `customers:read`.
 - A learner is the store's signed-in customer who may read the lesson; *Done* is a form to `/api/courses/done` (same site, a `to` path of
   one leading `/`), refused to a guest and a reader the lock keeps out. A progress row's lesson is in its course (the trigger
   `course_progress_same_course`).
 - `courses` is a reserved page address (`reserved-slugs.ts`, `MARKET_ROUTES`, `RESERVED_PAGE_SEGMENTS`). The site's words are
-  `ui:course.*` (`courseText()`), loaded only on the course routes and, for a store with Courses, its account page.
-- Progress is the shopper's personal data (`course_progress` in the register, section *courses*): exported, erased with the account, moved
-  in a merge; courses and lessons are exported with the store and never copied to another.
+  `ui:course.*` (`courseText()`), loaded only on the course routes and the account page.
+- Progress and starts are the shopper's personal data (register section *courses*): exported, erased with the account, moved in a merge;
+  courses, lessons and sections are exported with the store and never copied to another.
 - A lesson read aloud (D1001, `course-narration.ts`, `course_narrations`): asked for only through `askNarration()`, read by Azure AI
-  Speech in the EU (`speech.ts`, `AZURE_SPEECH_KEY`), kept in the private bucket `course-audio` and
-  played to a reader the lesson lets in by a signed address, under the line *Read aloud by an AI voice.* Every file is marked as AI's in
-  its ID3 tag (`withAiId3()`); a store reads at most `NARRATION_CHARACTERS_A_MONTH` a month, counted from `ai_usage`. Its files go
-  with the lesson (`courses.ts`).
-- A lesson's slides (D1002, `src/lib/slides.ts`, `slide-deck.tsx`): shown only where the course's `slides` is on; the lesson's own
-  (`course_lessons.slides`) or else made from its title, headings and lists at each read, never stored. The
-  reading is asked for part by part at the same parts and keeps each part's second (`course_narrations.marks`); the deck turns with the
-  voice only when the slides are as many as the marks.
+  Speech in the EU (`speech.ts`), kept in the private bucket `course-audio`, played by a signed address under *Read aloud by an AI
+  voice.*, marked as AI's in its ID3 tag (`withAiId3()`); at most `NARRATION_CHARACTERS_A_MONTH` a store a month (`ai_usage`).
+- Slides (D1002, `slides.ts`, `slide-deck.tsx`): only where the course's `slides` is on; the lesson's own or made from its text at each
+  read, never stored. The reading keeps each part's second (`course_narrations.marks`); the deck turns with it when they are as many.
 - A lesson presented (D1004, `course-presenter.ts`, `course_presenters`): asked for only through `askPresenter()`, within
   `PRESENTER_SECONDS_A_MONTH` (used plus held); kept in the private bucket `course-video` only with its XMP mark read back; the site always
   says *Presented by an AI avatar and voice.* in place of the reading's player; its videos go with the lesson.
 - Sections (D1015): headings among the lessons in one order; a lesson is under the one above.
+- Opening over time (D1016): a lesson's `open_days`, counted in the store's days from the learner's `course_starts` row (Start or a first
+  lesson done, never buying), or `open_on`; `lessonOpen()` decides. A closed lesson serves no text, reading or presenter and is not
+  marked. The email the morning one opens is the job `courseOpenings`; its token also stops at `/api/unsubscribe`.
 - Kaizena Flow's academy is its own store's courses (`kaizenaflow.com/courses`); the platform's *Courses* sends its team there.
 - A workspace's course site (D1005, `docs/courses.md` 11): a learner's pages ask `resolveCourseShop()`/`getCourseSiteStore()` (a workspace
   with the feature, read without the time; `coursesOn()` at the request); every other storefront route keeps `resolveShop()`. Its front

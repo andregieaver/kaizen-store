@@ -139,6 +139,12 @@ const lessonSection = z
   .min(1)
   .max(COURSE_LIMITS.sectionTitle)
   .describe("A heading (such as Week 1) for a new section starting just before this lesson.");
+const lessonOpens = z
+  .number()
+  .int()
+  .min(1)
+  .max(COURSE_LIMITS.openDays)
+  .describe("Days after the learner starts the course that this lesson opens (D1016): 7 is a week later. Left out: open at once.");
 export const coursesOverviewInput = z.object({
   course: courseRef.optional().describe("One course, for its lessons and how far its learners got. Left out: every course."),
 });
@@ -159,6 +165,7 @@ export const writeCourseInput = z.object({
         video: lessonVideoLink.optional(),
         preview: lessonPreview.optional(),
         section: lessonSection.optional(),
+        opensAfterDays: lessonOpens.optional(),
       }),
     )
     .min(1)
@@ -181,6 +188,7 @@ export const writeLessonInput = z.object({
   video: lessonVideoLink.nullable().optional().describe("A video's link the owner gave (never make one up); null takes the lesson's video away."),
   preview: lessonPreview.optional(),
   section: lessonSection.optional().describe("New lessons only: a heading (such as Week 1) for a section starting just before it."),
+  opensAfterDays: lessonOpens.nullable().optional().describe("Days after the learner starts the course that this lesson opens (7 is a week later); null opens it at once."),
 });
 export type WriteLessonInput = z.output<typeof writeLessonInput>;
 export const publishCourseInput = z.object({

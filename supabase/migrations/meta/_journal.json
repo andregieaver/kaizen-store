@@ -2203,8 +2203,15 @@
     {
       "idx": 314,
       "version": "7",
-      "when": 1797369723021,
-      "tag": "20261215212202_regular_firelord",
+      "when": 1797368211025,
+      "tag": "20261215205650_course_openings",
+      "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1797372957784,
+      "tag": "20261215221557_green_alex_wilder",
       "breakpoints": true
     }
   ]

@@ -20,6 +20,7 @@ import {
   type BonusSource,
   type CartRow,
   type CourseExportRow,
+  type CourseStartExportRow,
   type DraftExportRow,
   type CompanySource,
   type ConsentRow,
@@ -121,6 +122,7 @@ async function countRows(s: PrivacySubject): Promise<number> {
       (select count(*) from commerce.abandoned_checkouts where store_id = ${store}::uuid and (lower(email) = any(${addresses}) or cart_id = any(${carts}))) +
       (select count(*) from commerce.blog_comments where store_id = ${store}::uuid and lower(email) = any(${addresses})) +
       (select count(*) from commerce.course_progress where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
+      (select count(*) from commerce.course_starts where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       ${s.orderIds.length}::bigint + ${s.subscriptionIds.length}::bigint as n
   `);
   return num(row?.n);
@@ -1005,6 +1007,22 @@ async function loadCourses(s: PrivacySubject): Promise<CourseExportRow[]> {
   return rows.map((r) => ({ course: r.course, lesson: r.lesson, doneAt: r.done_at }));
 }
 
+/** The courses the person started (D1016): the course's title, when, and whether the store emails them as lessons open; oldest first. */
+async function loadCourseStarts(s: PrivacySubject): Promise<CourseStartExportRow[]> {
+  if (!s.customerId) return [];
+  const rows = await typedRows(
+    z.object({ course: col.text, started_at: col.timestamp, emails: col.bool }),
+    sql`
+      select c.title as course, t.started_at, t.emails
+        from commerce.course_starts t
+        join commerce.courses c on c.store_id = t.store_id and c.id = t.course_id
+       where t.store_id = ${s.storeId}::uuid and t.customer_id = ${s.customerId}::uuid
+       order by t.started_at
+    `,
+  );
+  return rows.map((r) => ({ course: r.course, startedAt: r.started_at, emails: r.emails }));
+}
+
 /** The person's topic choices (D882): the topic's name in the store's main language, in or out, from where, the words and when. */
 async function loadTopicChoices(s: PrivacySubject): Promise<{ topic: string; optedIn: boolean; source: string; words: string; at: string }[]> {
   const rows = await typedRows(
@@ -1253,7 +1271,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     loadForms(s),
     loadCompany(s),
   ]);
-  const [consents, customFields, support, marketing, customerTags, customerNotes, customerDeals, customerContracts, customerActivities, broadcasts, automations, stockRequests, reviews, savedAddresses, signupCodes, comments, smsNumbers, productViews, emailClicks, flowRuns, topicChoices, courses] = await Promise.all([
+  const [consents, customFields, support, marketing, customerTags, customerNotes, customerDeals, customerContracts, customerActivities, broadcasts, automations, stockRequests, reviews, savedAddresses, signupCodes, comments, smsNumbers, productViews, emailClicks, flowRuns, topicChoices, courses, courseStarts] = await Promise.all([
     loadConsents(s, orders),
     loadCustomFields(s, orders, store.mainLocale),
     loadSupport(s),
@@ -1277,6 +1295,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     flowRunsOf(s.storeId, s.addresses, s.customerId),
     loadTopicChoices(s),
     loadCourses(s),
+    loadCourseStarts(s),
   ]);
   const today = now.toISOString().slice(0, 10);
   return {
@@ -1326,6 +1345,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     reviews,
     comments,
     courses,
+    courseStarts,
   };
 }
 

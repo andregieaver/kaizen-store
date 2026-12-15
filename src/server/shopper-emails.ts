@@ -1298,6 +1298,80 @@ export function sendBookingReminder(storeId: string, bookingId: string) {
   }));
 }
 
+/**
+ * The email the morning a course's lessons open (D1016, `docs/courses.md` C5.2): to a learner who started the course and keeps its emails,
+ * in the market and language they started in, naming the lessons that open today (`today`, the store's day) with a button to the first. Its
+ * foot says why it came and links to stop them, which a mail app's one-click unsubscribe does too. Once a learner a day: the job writes
+ * `emailed_on` before it sends, and the key stops a second.
+ */
+export async function sendCourseOpening(storeId: string, startId: string, today: string): Promise<SendOutcome | null> {
+  const row = await typedRow(
+    z.object({
+      email: col.text,
+      market_code: col.text,
+      locale: col.text,
+      token: col.text,
+      title: col.text,
+      slug: col.text,
+      lessons: z.array(z.object({ title: z.string(), slug: z.string() })),
+      features: z.array(z.string()),
+      extension_facts: z.unknown(),
+    }),
+    sql`
+      select cu.email, s.market_code, s.locale, s.token, c.title, c.slug, st.features, commerce.store_extension_facts(st.id) as extension_facts,
+             coalesce((select jsonb_agg(jsonb_build_object('title', l.title, 'slug', l.slug) order by l.position, l.created_at)
+                         from commerce.course_lessons l
+                        where l.store_id = s.store_id and l.course_id = s.course_id and not l.preview
+                          and (l.open_on = ${today}::date
+                               or (l.open_days is not null and (s.started_at at time zone st.time_zone)::date + l.open_days = ${today}::date))), '[]'::jsonb) as lessons
+        from commerce.course_starts s
+        join commerce.stores st on st.id = s.store_id
+        join commerce.courses c on c.store_id = s.store_id and c.id = s.course_id and c.status = 'published'
+        join commerce.customers cu on cu.store_id = s.store_id and cu.id = s.customer_id
+       where s.store_id = ${storeId}::uuid and s.id = ${startId}::uuid and s.emails
+    `,
+  );
+  if (!row || !row.email || row.lessons.length === 0) return null;
+  // Loaded here, so the many routes that send other emails do not load the course's words (bloat review 1.8).
+  const [{ courseText, fill }, { coursesOn }] = await Promise.all([import("@/lib/course-text"), import("@/lib/extensions")]);
+  // Courses switched off, or the extension ended, sends nothing (`coursesOn()`, as the site's pages ask).
+  if (!coursesOn({ features: row.features, extensionFacts: row.extension_facts })) return null;
+  const ctx = await context(storeId, row.market_code, row.locale);
+  if (!ctx) return null;
+  const { store, market, text } = ctx;
+  const w = courseText(ctx.lang);
+  const courseUrl = marketUrl(store.slug, market.slug, `/courses/${row.slug}`);
+  const lessonUrl = (slug: string) => `${courseUrl}/${slug}`;
+  const [first] = row.lessons;
+  const many = row.lessons.length > 1;
+  const subject = many ? fill(w.openingManySubject, { n: row.lessons.length, course: row.title }) : fill(w.openingSubject, { title: first.title });
+  const intro = many ? fill(w.openingManyIntro, { course: row.title }) : fill(w.openingIntro, { title: first.title, course: row.title });
+  const email = renderEmail({
+    subject,
+    preview: intro,
+    lang: ctx.lang,
+    footer: footer(store, text),
+    blocks: [
+      { type: "heading", text: many ? w.openingManyHeading : w.openingHeading },
+      { type: "paragraph", text: intro },
+      ...(many ? [{ type: "links" as const, items: row.lessons.map((lesson) => ({ text: lesson.title, url: lessonUrl(lesson.slug) })) }] : []),
+      { type: "button", text: w.openingButton, url: lessonUrl(first.slug) },
+      { type: "paragraph", text: fill(w.openingWhy, { course: row.title }) },
+      { type: "link", text: w.emailsStop, url: `${courseUrl}?stop=${row.token}` },
+    ],
+  });
+  return sendEmail({
+    storeId,
+    kind: "course.opening",
+    to: row.email,
+    email,
+    fromName: store.name,
+    replyTo: store.details.contactEmail,
+    idempotencyKey: `course-opening:${startId}:${today}`,
+    headers: { "List-Unsubscribe": `<${siteUrl()}/api/unsubscribe/${row.token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  });
+}
+
 /** The shopper moved their appointment (D66): the new time, replacing the event in their calendar. */
 export function sendBookingMoved(storeId: string, bookingId: string) {
   return bookingEmail(storeId, bookingId, "booking.moved", ({ when, text, store }) => ({

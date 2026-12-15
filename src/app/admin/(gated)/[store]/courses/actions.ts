@@ -10,7 +10,7 @@ import { fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { COURSES_WORDS } from "@/lib/admin-words/courses";
-import { parseAccessForm, parseCourseForm, parseCourseSale, parseLessonForm, type CourseProblem } from "@/lib/courses";
+import { parseAccessForm, parseCourseForm, parseCourseSale, parseLessonForm, parseOpening, type CourseProblem } from "@/lib/courses";
 import { featureOffText } from "@/lib/feature-labels";
 import { formatMoney } from "@/lib/money";
 import { parseSlidesOutline } from "@/lib/slides";
@@ -31,6 +31,7 @@ import {
   setCourseSlides,
   setLessonPreview,
   setLessonSlides,
+  setSectionOpening,
   updateCourse,
   updateLesson,
   type CourseResult,
@@ -96,7 +97,7 @@ const refused = (message: string, field?: string): FormState => ({ status: "erro
 
 /** A form's problem, said under its field where it has one. */
 function formProblem(w: CoursesMessages, problem: CourseProblem): FormState {
-  const fieldOf: Partial<Record<CourseProblem, string>> = { title: "title", summary: "summary", image: "imageUrl", slug: "slug", video: "videoUrl", minutes: "minutes", plans: "plan" };
+  const fieldOf: Partial<Record<CourseProblem, string>> = { title: "title", summary: "summary", image: "imageUrl", slug: "slug", video: "videoUrl", minutes: "minutes", plans: "plan", opening: "openDays" };
   const message = w.problems[problem];
   const at = fieldOf[problem];
   return { status: "error", messages: [message], ...(at ? { fields: { [at]: message } } : {}) };
@@ -279,8 +280,12 @@ export async function courseAction(store: string, raw: string, _state: FormState
           return made.ok || made.problem !== "invalid" ? answer(w, made) : formProblem(w, "title");
         }
         case "section.rename": {
+          // The name, and when every lesson under the section opens where the form chose one (D1016).
+          const opening = parseOpening(form);
+          if (!opening.ok) return formProblem(w, opening.problem);
           const renamed = await renameSection(storeId, course, section, field(form, "title"));
-          return renamed.ok || renamed.problem !== "invalid" ? answer(w, renamed) : formProblem(w, "title");
+          if (!renamed.ok) return renamed.problem !== "invalid" ? answer(w, renamed) : formProblem(w, "title");
+          return opening.opening === undefined ? answer(w, renamed) : answer(w, await setSectionOpening(storeId, course, section, opening.opening));
         }
         case "section.up":
         case "section.down":

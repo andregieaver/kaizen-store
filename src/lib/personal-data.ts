@@ -216,6 +216,7 @@ export const PERSONAL_DATA: PersonalEntry[] = [
   entry("email_opt_outs", "shopper", via("email", "email"), ["email"], "consents", "keep", "A suppression record: kept so the store does not email the person again (their own wish); erasing it would undo it."),
   entry("blog_comments", "shopper", via("email", "email"), ["name", "email", "body"], "comments", "delete", "A comment the person wrote on an article (D341): the name they chose, the email they gave (never shown) and their words, found by their proven addresses; exported, and deleted on erasure. Refused and spam comments are deleted 30 days after they were posted.", { until: "blog_comments" }),
   entry("course_progress", "shopper", via("customer", "customer_id"), ["customer_id", "lesson_id", "done_at"], "courses", "delete", "Which lessons of a store's courses a signed-in learner marked done, and when (D995): exported, and deleted with the account (and with the course or lesson it is of)."),
+  entry("course_starts", "shopper", via("customer", "customer_id"), ["customer_id", "started_at", "market_code", "locale", "emails", "emailed_on", "token"], "courses", "delete", "When a signed-in learner started a course, the market and language its opening emails are written in, whether they are on and the stop link's token (D1016): exported, and deleted with the account (and with the course)."),
   entry("form_responses", "shopper", via("email", "contact_email"), ["answers", "contact_email", "path", "files"], "forms", "delete", "What the person sent with a store's form (D705): its answers as labelled for the owner and the files sent with it (D738, kept in the private form-files bucket and removed by the daily sweep once the row goes), found by the email address they gave (never tied to a customer by it); exported and deleted on erasure, and deleted after the form's own months (1 to 36).", { until: "form_responses" }),
   entry("form_submissions", "shopper", via("email", "email", "visitor"), ["email", "visitor", "payload"], "forms", "delete", "Sign-ups and messages sent by this address are deleted.", { also: ["consents"], until: "form_submissions" }),
   entry("consents", "pseudonymous", via("visitor", "visitor"), ["visitor", "choices"], null, "none", "Cookie consent is kept under a random browser id and cannot be tied to a person; said in the file's notIncluded.", { until: "consents" }),
@@ -651,6 +652,8 @@ export const EMAIL_KINDS: Record<string, EmailClass> = {
   "delivery.card_failed": "shopper",
   "store.message": "shopper",
   "cart_reminder": "shopper",
+  /** The email the morning a course's lesson opens (D1016), to the learner who started it. */
+  "course.opening": "shopper",
   "cart_reminder.test": "staff",
   "privacy.erased": "shopper",
   "privacy.extended": "shopper",

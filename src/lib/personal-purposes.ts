@@ -251,6 +251,7 @@ export const PURPOSE_OF: Readonly<Record<string, PurposeKey>> = {
   customer_addresses: "account",
   // A learner's progress through a store's courses (D995): kept for them while they have an account.
   course_progress: "account",
+  course_starts: "account",
   signup_incentives: "marketing",
   customer_notes: "support",
   deals: "sales",

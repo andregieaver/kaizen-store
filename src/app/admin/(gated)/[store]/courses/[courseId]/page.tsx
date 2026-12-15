@@ -19,6 +19,7 @@ import { requireExtension } from "@/components/admin/extension-off";
 import { requireFeature } from "@/components/admin/feature-off";
 import { ViewSwitch } from "@/components/admin/projects/parts";
 import { AdminLink, ButtonLink, Card, Chip, PageHeader } from "@/components/admin/ui";
+import { adminDay } from "@/lib/admin-date";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
@@ -193,6 +194,12 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
                   lesson.text ? w.course.text : null,
                   lessonPresenterMark(w.presenter, presenter.marks[lesson.id]) ?? lessonNarrationMark(w.narration, narration.marks[lesson.id]),
                   lesson.minutes ? fillWords(w.minutes, { n: lesson.minutes }) : null,
+                  // When it opens (D1016); a free preview is open whatever it says.
+                  lesson.preview || !lesson.opening
+                    ? null
+                    : "days" in lesson.opening
+                      ? fillWords(w.course.opensAfter, { n: lesson.opening.days })
+                      : fillWords(w.course.opensOn, { date: adminDay(lesson.opening.on, "day", lang) }),
                 ].filter(Boolean);
                 const extra = { ...ids, lesson: lesson.id };
                 return (

@@ -74,6 +74,11 @@ async function customer(email: string): Promise<string> {
   return String(row.id);
 }
 
+/** The store as the site's pages pass it (its time zone counts a lesson's days, D1016), and where a learner started. */
+const here = () => ({ id: store.storeId, timeZone: "Europe/Oslo" });
+const WHERE = { marketCode: "NO", locale: "nb-NO" };
+const mark = (slug: string, lesson: string, done: boolean) => site.markLesson(here(), slug, lesson, done, WHERE);
+
 const ok = <T extends { ok: boolean }>(result: T): Extract<T, { ok: true }> => {
   if (!result.ok) throw new Error(JSON.stringify(result));
   return result as Extract<T, { ok: true }>;
@@ -228,37 +233,37 @@ describe("courses on the site", () => {
   it("keeps a learner's place, refuses a guest and a reader the lock keeps out, and lists their courses on their account", async () => {
     const members = await course(`Members ${run}`, { keys: ["members"] });
     const free = await course(`Free ${run}`, null);
-    expect(await site.markLesson(store.storeId, free.slug, free.lessons[0], true)).toBeNull(); // a guest
+    expect(await mark(free.slug, free.lessons[0], true)).toBeNull(); // a guest
 
     const learner = await customer(`place-${run}@example.com`);
     await startSession(store.storeId, learner);
-    const marked = await site.markLesson(store.storeId, free.slug, free.lessons[0], true);
+    const marked = await mark(free.slug, free.lessons[0], true);
     expect(marked?.learner).toBe(learner);
-    expect(await site.markLesson(store.storeId, free.slug, free.lessons[0], true)).not.toBeNull(); // twice is once
-    await site.markLesson(store.storeId, free.slug, free.lessons[2], true);
+    expect(await mark(free.slug, free.lessons[0], true)).not.toBeNull(); // twice is once
+    await mark(free.slug, free.lessons[2], true);
     const freeCourse = (await site.siteCourse(store.storeId, free.slug))!;
-    expect((await site.learnerProgress(store.storeId, freeCourse)).progress).toEqual({ done: 2, total: 3, percent: 67, next: free.lessons[1], finished: false });
+    expect((await site.learnerProgress(here(), freeCourse)).progress).toEqual({ done: 2, total: 3, percent: 67, next: free.lessons[1], finished: false });
 
     // A members course: its free preview may be marked, the rest not, for a customer with no plan.
-    expect(await site.markLesson(store.storeId, members.slug, members.lessons[0], true)).not.toBeNull();
-    expect(await site.markLesson(store.storeId, members.slug, members.lessons[1], true)).toBeNull();
+    expect(await mark(members.slug, members.lessons[0], true)).not.toBeNull();
+    expect(await mark(members.slug, members.lessons[1], true)).toBeNull();
     // A lesson of another course is not in this one.
-    expect(await site.markLesson(store.storeId, free.slug, members.lessons[1], true)).toBeNull();
+    expect(await mark(free.slug, members.lessons[1], true)).toBeNull();
 
     const mine = await site.learnerCourses(store.storeId, learner);
     expect(mine.find((c) => c.slug === free.slug)).toMatchObject({ done: 2, total: 3, next: (await courses.getLesson(store.storeId, free.id, free.lessons[1]))!.slug });
     expect(mine.find((c) => c.slug === members.slug)).toMatchObject({ done: 1, total: 3 });
 
-    await site.markLesson(store.storeId, free.slug, free.lessons[2], false);
-    expect((await site.learnerProgress(store.storeId, freeCourse)).progress.done).toBe(1);
+    await mark(free.slug, free.lessons[2], false);
+    expect((await site.learnerProgress(here(), freeCourse)).progress.done).toBe(1);
 
     // A course taken back to a draft leaves their list, and cannot be marked.
     ok(await courses.publishCourse(store.storeId, members.id, false));
     expect((await site.learnerCourses(store.storeId, learner)).map((c) => c.slug)).not.toContain(members.slug);
-    expect(await site.markLesson(store.storeId, members.slug, members.lessons[0], true)).toBeNull();
+    expect(await mark(members.slug, members.lessons[0], true)).toBeNull();
   });
 
-  it("puts a learner's lessons in their export, and moves them to the kept account in a merge", async () => {
+  it("puts a learner's lessons and starts in their export, and moves them to the kept account in a merge", async () => {
     const taken = await course(`Taken ${run}`, null);
     const keep = await customer(`keep-${run}@example.com`);
     const remove = await customer(`remove-${run}@example.com`);
@@ -268,7 +273,7 @@ describe("courses on the site", () => {
     ] as const) {
       jar.clear();
       await startSession(store.storeId, who);
-      for (const lesson of lessons) await site.markLesson(store.storeId, taken.slug, lesson, true);
+      for (const lesson of lessons) await mark(taken.slug, lesson, true);
     }
     expect((await mergeCustomers(store.member, keep, remove)).ok).toBe(true);
     const kept = await db().execute<Row>(sql`
@@ -280,5 +285,9 @@ describe("courses on the site", () => {
     const exported = await gatherExport(subject!, "en", new Date());
     expect(exported?.courses).toHaveLength(2);
     expect(exported?.courses?.[0]).toMatchObject({ course: `Taken ${run}` });
+    // Both had started the course (D1016): the kept account keeps its own start, the removed one's goes with it.
+    expect(exported?.courseStarts).toEqual([expect.objectContaining({ course: `Taken ${run}`, emails: true })]);
+    const starts = await db().execute<Row>(sql`select customer_id from commerce.course_starts where store_id = ${store.storeId}::uuid and course_id = ${taken.id}::uuid`);
+    expect(starts.map((r) => String(r.customer_id))).toEqual([keep]);
   });
 });
