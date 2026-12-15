@@ -241,10 +241,17 @@ Lighthouse as PageSpeed runs it (`pnpm perf`): a phone 61 (largest paint 6.5 s, 
 - **The heading faded in from nothing.** The first row's heading (the page's largest paint) entered with `blur-up` on load, from opacity
   0 over 1.1 s; Chrome counts an element only once it is painted visible, so the largest paint came when the fade ended. Load entrances
   now start at 1% (`--fx-o-floor`, `motion.css`): the same look, counted at the first paint. Measured: largest paint = first paint.
-- **Two stylesheets of fonts held the first paint**, each a request to `/api/fonts/css/…`, a function the CDN did not keep
-  (`x-vercel-cache: BYPASS` despite `s-maxage`), as were the font files themselves, read from the database each time. A site's pages
-  now carry the rules in their head (`FontStyles`, `fontStylesheet()`, kept for hours), the files stay preloaded (`FontPreloads`), and
-  both routes name `Vercel-CDN-Cache-Control`.
+- **Two stylesheets of fonts held the first paint**, each a request to `/api/fonts/css/…`, a function the CDN does not keep
+  (`x-vercel-cache: BYPASS` despite `s-maxage`, as for every dynamic route on production today: `/api/fonts/preview/…` too, while the
+  prerendered `/api/fonts/catalog` is a HIT; on 15 November a font file's second request was a HIT; `Vercel-CDN-Cache-Control` did
+  not change it). A site's pages now carry the rules in their head (`FontStyles`, `fontStylesheet()`, kept for hours).
+- **The font preloads took the stylesheet's bandwidth** (D1007). Preloaded in the `Link` header (D211, when a font was found only
+  through its stylesheet), the two files (69 KB) started before the site's stylesheet and shared slow 4G with it; every face swaps, so
+  no font holds the first paint, and the stylesheet does. Now named in the head, a file is fetched once text is laid out, and the
+  preloads are gone (`FontPreloads`, `fontPreloadFile()`, `latinUprightFile()`). Fair lab, five alternating runs, first byte to first
+  paint: 1.15 s preloaded, 0.65 s without; layout shift 0 and 0.002. The site's stylesheet inlined (Next's `experimental.inlineCss`)
+  gave 0.54 s, 0.11 s more, but it is global (the admin's sheet in every admin document) and repeats the styles in the RSC payload: not
+  taken.
 - **The site's own address was `http://localhost:3000`** in every page built since production was built in CI (D999): canonical and
   hreflang links, structured data, robots.txt's sitemap and the sitemap index. A runner has no `VERCEL_PROJECT_PRODUCTION_URL`; the
   build steps now set `SITE_URL`.
