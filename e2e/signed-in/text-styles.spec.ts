@@ -64,16 +64,35 @@ async function selectWord(page: Page, root: string, word: string) {
   );
 }
 
+/**
+ * Selects a word of the heading being edited and opens the *Style* menu once the editor holds it as its selection. The editor takes the
+ * focus a frame after it is drawn and puts its caret where the press was (Tiptap's `focus`), and ProseMirror checks the selection again
+ * 20 ms after a focus: words selected before either has run lose to the caret, the menu says to select words first, and *New style…*
+ * opens a dialog that saves without applying (CI runs 2310 to 2347, *Save and apply* never there). So the test waits for the focus, and
+ * selects again until the menu no longer asks for words.
+ */
+async function selectWordForStyle(page: Page, root: string, word: string) {
+  await expect(page.locator(root).getByRole("textbox")).toBeFocused();
+  const opener = page.getByRole("button", { name: "Text style for the selected words" });
+  const menu = page.getByRole("menu", { name: "Text style for the selected words" });
+  await expect(async () => {
+    if (await menu.isVisible()) await opener.click();
+    await selectWord(page, root, word);
+    await opener.click();
+    await expect(menu).toBeVisible({ timeout: 1000 });
+    await expect(menu.getByText("Select the words to style first.")).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  return menu;
+}
+
 test("a word of a heading takes a new style from the Style menu, shown on the canvas at once", async ({ page }) => {
   await page.goto(`/admin/${E2E_STORE}/pages/${pageId}`);
   await expect(page.locator("[data-editor-bar]")).toBeVisible();
   await page.locator('[data-builder-item="block"] h2', { hasText: "My awesome heading" }).click();
   const editor = page.locator('[data-inline-editing="heading"]');
   await expect(editor).toBeVisible();
-  await selectWord(page, '[data-inline-editing="heading"]', "awesome");
-
-  await page.getByRole("button", { name: "Text style for the selected words" }).click();
-  await page.getByRole("menuitem", { name: "New style…" }).click();
+  const menu = await selectWordForStyle(page, '[data-inline-editing="heading"]', "awesome");
+  await menu.getByRole("menuitem", { name: "New style…" }).click();
   const dialog = page.getByRole("dialog", { name: "New text style" });
   await expect(dialog).toBeVisible();
   // Start from scratch opens an empty editor for the style's own CSS; a look from the gallery takes over again.
