@@ -178,9 +178,9 @@
     "all|courses": {
       "promptChars": 16616,
       "toolCount": 128,
-      "toolChars": 154768,
-      "alwaysSentChars": 36664,
-      "totalChars": 171384
+      "toolChars": 155313,
+      "alwaysSentChars": 36665,
+      "totalChars": 171929
     },
     "all|settings": {
       "promptChars": 16616,
@@ -578,6 +578,7 @@
     "platform/use_header_footer": 731,
     "platform/use_skill": 346,
     "post_to_slack": 539,
+    "present_course": 1260,
     "preview_exchange": 954,
     "preview_order_change": 2063,
     "price_display": 776,

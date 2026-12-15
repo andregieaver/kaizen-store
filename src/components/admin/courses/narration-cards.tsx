@@ -1,12 +1,11 @@
 import { NarrationForm, ButtonForm, type VoiceChoice } from "@/components/admin/courses/course-forms";
-import { RefreshWhile } from "@/components/admin/refresh-while";
+import { CourseMakingHead, type LessonMakingProps, LessonMakingState } from "@/components/admin/courses/making-parts";
 import { Card } from "@/components/admin/ui";
 import { adminDate } from "@/lib/admin-date";
 import { fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
 import { clockOf, defaultNarrationVoice, NARRATION_RATES, NARRATION_VOICES, narrationVoice, type NarrationRate } from "@/lib/narration";
-import type { Membership } from "@/server/auth";
 import type { CourseNarration, LessonNarration } from "@/server/course-narration";
 
 /**
@@ -43,17 +42,7 @@ export function LessonNarrationCard({
   left,
   act,
   ids,
-}: {
-  member: Membership;
-  lang: AdminLang;
-  w: W;
-  narration: LessonNarration;
-  hasText: boolean;
-  on: boolean;
-  left: number;
-  act: (op: string) => Action;
-  ids: Record<string, string>;
-}) {
+}: LessonMakingProps<Action> & { w: W; narration: LessonNarration }) {
   const busy = narration.state === "waiting" || narration.state === "making";
   const storeLocale = member.store.localization.locales[0] ?? null;
   const form = (submit: string, primary: boolean) => (
@@ -88,28 +77,17 @@ export function LessonNarrationCard({
             </p>
           </div>
         )}
-        {busy && (
-          <>
-            <p className="text-body text-ink-2" role="status">
-              {w.waiting}
-            </p>
-            <RefreshWhile seconds={5} />
-          </>
-        )}
-        {narration.state === "failed" && narration.problem && <p className="text-body text-danger">{w.failed[narration.problem]}</p>}
-        {narration.stale && !busy && <p className="text-body text-ink-2">{w.stale}</p>}
-        {!on ? (
-          <p className="text-body text-muted">{w.off}</p>
-        ) : !hasText ? (
-          <p className="text-body text-muted">{w.noText}</p>
-        ) : (
-          !busy && (
-            <>
-              {form(narration.state === null ? w.make : w.again, narration.state === null || narration.stale || narration.state === "failed")}
-              <p className="text-xs text-muted">{fillWords(w.left, { n: left.toLocaleString(ADMIN_LANG_FACTS[lang].locale) })}</p>
-            </>
-          )
-        )}
+        <LessonMakingState
+          busy={busy}
+          waiting={w.waiting}
+          failed={narration.state === "failed" && narration.problem ? w.failed[narration.problem] : null}
+          stale={narration.stale ? w.stale : null}
+          refresh={5}
+          blocked={!on ? w.off : !hasText ? w.noText : null}
+        >
+          {form(narration.state === null ? w.make : w.again, narration.state === null || narration.stale || narration.state === "failed")}
+          <p className="text-xs text-muted">{fillWords(w.left, { n: left.toLocaleString(ADMIN_LANG_FACTS[lang].locale) })}</p>
+        </LessonMakingState>
         {narration.url && !busy && (
           <div>
             <ButtonForm action={act("lesson.narration.remove")} ids={ids} label={w.remove} />
@@ -140,19 +118,10 @@ export function CourseNarrationCard({
 }) {
   if (narration.lessons === 0) return null;
   const rest = narration.lessons - narration.made - narration.waiting;
-  const facts = [
-    fillWords(w.courseState, { made: narration.made, lessons: narration.lessons }),
-    narration.waiting > 0 ? fillWords(w.courseWaiting, { n: narration.waiting }) : null,
-    narration.stale > 0 ? fillWords(w.courseStale, { n: narration.stale }) : null,
-    narration.failed > 0 ? fillWords(w.courseFailed, { n: narration.failed }) : null,
-  ].filter(Boolean);
   return (
     <Card>
       <div className="flex flex-col gap-3 p-5" data-course-narration>
-        <h2 className="text-title">{w.course}</h2>
-        <p className="text-sm text-muted">{w.courseIntro}</p>
-        {narration.made + narration.waiting + narration.stale + narration.failed > 0 && <p className="text-body text-ink-2">{facts.join(" ")}</p>}
-        {narration.waiting > 0 && <RefreshWhile seconds={5} />}
+        <CourseMakingHead counts={narration} w={w} refresh={5} />
         {!on ? (
           <p className="text-body text-muted">{w.off}</p>
         ) : rest > 0 ? (

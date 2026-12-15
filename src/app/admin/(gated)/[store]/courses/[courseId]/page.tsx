@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ButtonForm, CourseAccessForm, CourseDetailsForm, DeleteForm, NameForm, PreviewSwitch, type CourseSaleView } from "@/components/admin/courses/course-forms";
 import { courseViews, openCourse } from "@/components/admin/courses/course-screen";
 import { CourseNarrationCard, lessonNarrationMark } from "@/components/admin/courses/narration-cards";
+import { CoursePresenterCard, lessonPresenterMark } from "@/components/admin/courses/presenter-cards";
 import { CourseSlidesCard } from "@/components/admin/courses/slide-cards";
 import { requireExtension } from "@/components/admin/extension-off";
 import { requireFeature } from "@/components/admin/feature-off";
@@ -22,7 +23,9 @@ import { formatPriceInput } from "@/lib/product-input";
 import { featureOn } from "@/lib/store-features";
 import { storePlansData } from "@/lib/store-plans";
 import type { Membership } from "@/server/auth";
+import { avatarOn } from "@/server/avatar";
 import { courseNarration } from "@/server/course-narration";
+import { coursePresenter, presenterSecondsThisMonth } from "@/server/course-presenter";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { getPublicPlans } from "@/server/public-plans";
 import { speechOn } from "@/server/speech";
@@ -94,7 +97,11 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
       : null;
   const sale = canChange ? await saleView(member, course.gate, w, lang) : null;
   const storeLocale = store.localization.locales[0] ?? null;
-  const narration = await courseNarration(store.id, course.id, storeLocale);
+  const [narration, presenter, month] = await Promise.all([
+    courseNarration(store.id, course.id, storeLocale),
+    coursePresenter(store.id, course.id, storeLocale),
+    canChange ? presenterSecondsThisMonth(store.id) : null,
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -137,7 +144,7 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
                 const facts = [
                   lesson.video ? w.course.video : null,
                   lesson.text ? w.course.text : null,
-                  lessonNarrationMark(w.narration, narration.marks[lesson.id]),
+                  lessonPresenterMark(w.presenter, presenter.marks[lesson.id]) ?? lessonNarrationMark(w.narration, narration.marks[lesson.id]),
                   lesson.minutes ? fillWords(w.minutes, { n: lesson.minutes }) : null,
                 ].filter(Boolean);
                 const extra = { ...ids, lesson: lesson.id };
@@ -171,6 +178,10 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
       </Card>
 
       {canChange && <CourseNarrationCard lang={lang} storeLocale={storeLocale} w={w.narration} narration={narration} on={speechOn()} act={act} ids={ids} />}
+
+      {canChange && month && (
+        <CoursePresenterCard lang={lang} storeLocale={storeLocale} w={w.presenter} nw={w.narration} presenter={presenter} on={avatarOn()} left={month.left} act={act} ids={ids} />
+      )}
 
       {canChange && course.lessons.length > 0 && <CourseSlidesCard w={w.slides} on={course.slides} act={act} ids={ids} />}
 

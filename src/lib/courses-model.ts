@@ -44,6 +44,21 @@ export type NarrationProblem = (typeof NARRATION_PROBLEMS)[number];
 /** Tries a lesson gets when Azure is busy or down, before it is failed. */
 export const NARRATION_TRIES = 3;
 
+/**
+ * A lesson presented by a stock AI presenter (D1004, `src/lib/presenter.ts`): waiting to be sent, being made (sent to Azure once `job` is
+ * set), made (its video kept), or failed with one of `PRESENTER_PROBLEMS`. A made video stays on the site while a new one is made.
+ */
+export const PRESENTER_STATES = ["waiting", "making", "made", "failed"] as const;
+export type PresenterState = (typeof PRESENTER_STATES)[number];
+export const PRESENTER_PROBLEMS = ["no_text", "too_long", "ceiling", "avatar", "storage", "too_big"] as const;
+export type PresenterProblem = (typeof PRESENTER_PROBLEMS)[number];
+/** Azure's names of the stock presenters on offer (`PRESENTERS` has their poses). */
+export const PRESENTER_IDS = ["lisa", "harry", "lori", "max", "meg"] as const;
+export type PresenterId = (typeof PRESENTER_IDS)[number];
+/** Where the presenter is on the lesson's page: in a round frame in the slide's corner, or beside the slides. */
+export const PRESENTER_PLACES = ["corner", "beside"] as const;
+export type PresenterPlace = (typeof PRESENTER_PLACES)[number];
+
 /** A lesson's slides (D1002, `src/lib/slides.ts`): at most 30, each a title and up to six points. */
 export const SLIDE_LIMITS = { slides: 30, title: 120, points: 6, point: 200 } as const;
 

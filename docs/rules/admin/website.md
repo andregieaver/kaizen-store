@@ -2103,4 +2103,8 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
   (`course_lessons.slides`, the outline under Customise) or else made from its title, headings and lists at each read, never stored. The
   reading is asked for part by part at the same parts and keeps each part's second (`course_narrations.marks`); the deck turns with the
   voice only when the slides are as many as the marks. Slides are drawn as text in the theme's classes, never as pictures.
+- A lesson presented (D1004, `course-presenter.ts`, `course_presenters`): asked for only through `askPresenter()`, within
+  `PRESENTER_SECONDS_A_MONTH` (used plus held); kept in the private bucket `course-video` only with its XMP mark read back; the site always
+  says *Presented by an AI avatar and voice.* in place of the reading's player. Deleting a lesson or course removes its videos. Its
+  bucket and cards share the reading's parts (`course-files.ts`, `making-parts.tsx`).
 - Kaizena Flow's academy is its own store's courses (`kaizenaflow.com/courses`); the platform's *Courses* sends its team there.

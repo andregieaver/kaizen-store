@@ -47,7 +47,17 @@ import { CHANNEL_KEYS } from "../lib/analytics-channels";
 import { CHECKLIST_STATES, LABEL_KINDS, PRIORITIES, PROJECT_COLOURS, PROJECT_HEALTHS, PROJECT_LIMITS, PROJECT_STATUSES, REMINDER_CHANNELS, STATUS_BUCKETS } from "../lib/projects-model";
 import { LIMIT_KEYS } from "../lib/limits";
 import { EXTENSION_IDS, EXTENSION_SOURCES } from "../lib/extensions";
-import { COURSE_LIMITS, COURSE_SLUG, COURSE_STATUSES, NARRATION_PROBLEMS, NARRATION_STATES } from "../lib/courses-model";
+import {
+  COURSE_LIMITS,
+  COURSE_SLUG,
+  COURSE_STATUSES,
+  NARRATION_PROBLEMS,
+  NARRATION_STATES,
+  PRESENTER_IDS,
+  PRESENTER_PLACES,
+  PRESENTER_PROBLEMS,
+  PRESENTER_STATES,
+} from "../lib/courses-model";
 import { USAGE_METRIC_IDS } from "../lib/usage-metrics";
 import { AUDIT_AREA_KEYS } from "../lib/audit";
 import { MOVEMENT_REASONS, MOVEMENT_SOURCES } from "../lib/inventory";
@@ -24837,6 +24847,82 @@ export const courseNarrations = commerce
       check("course_narrations_file", sql`(${t.path} is null) = (${t.madeAt} is null) and coalesce(char_length(${t.path}), 0) <= 300 and coalesce(char_length(${t.hash}), 0) <= 64`),
       check("course_narrations_amounts", sql`${t.tries} >= 0 and coalesce(${t.seconds}, 0) >= 0 and coalesce(${t.characters}, 0) >= 0`),
       check("course_narrations_marks", sql`${t.marks} is null or (jsonb_typeof(${t.marks}) = 'array' and jsonb_array_length(${t.marks}) <= 100)`),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A lesson presented by a stock AI presenter (D1004, `docs/courses.md` C3b.3): the presenter, pose, voice, pace and place asked for, the
+ * job at Azure while it is made, and the video kept in the private bucket `course-video` with its captions and the second each slide turns
+ * at. One row a lesson; deleting the lesson deletes it (its file is removed by the code that deletes).
+ */
+export const coursePresenters = commerce
+  .table(
+    "course_presenters",
+    {
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      lessonId: uuid("lesson_id").notNull(),
+      /** The presenter asked for (`PRESENTER_IDS`, Azure's name) and their pose (Azure's style). */
+      presenter: text("presenter").notNull(),
+      pose: text("pose").notNull(),
+      /** The voice and pace asked for (`NARRATION_VOICES`, `NARRATION_RATES`). */
+      voice: text("voice").notNull(),
+      rate: integer("rate").notNull().default(0),
+      /** Where the presenter is on the lesson's page (`PRESENTER_PLACES`). */
+      place: text("place").notNull().default("corner"),
+      /** `PRESENTER_STATES`. */
+      state: text("state").notNull().default("waiting"),
+      /** Why it failed (`PRESENTER_PROBLEMS`); null otherwise. */
+      problem: text("problem"),
+      /** Runs that found Azure busy or down, or a video it failed to make; failed at `PRESENTER_TRIES`. */
+      tries: integer("tries").notNull().default(0),
+      /** The seconds of video foreseen when it was asked for: held against the month's minutes until Azure says how long it was. */
+      estimate: integer("estimate").notNull().default(0),
+      /** Azure's job while the video is made (our id for it), when it was sent and when it was last asked about. */
+      job: text("job"),
+      sentAt: timestamp("sent_at", { withTimezone: true }),
+      checkedAt: timestamp("checked_at", { withTimezone: true }),
+      /** The video on the site: its path in `course-video`; null until one is made. */
+      path: text("path"),
+      /** Of the video: who presented it in which voice, what it was made from, how long it plays, its size and when it was made. */
+      madePresenter: text("made_presenter"),
+      madeVoice: text("made_voice"),
+      hash: text("hash"),
+      seconds: integer("seconds"),
+      bytes: integer("bytes"),
+      madeAt: timestamp("made_at", { withTimezone: true }),
+      /** Its captions (`[start, end, text]`, from the video's own subtitles) and the second each part of the lesson begins at (a slide turns). */
+      cues: jsonb("cues"),
+      marks: jsonb("marks"),
+      askedBy: uuid("asked_by").references(() => accounts.id, { onDelete: "set null" }),
+      askedAt: timestamp("asked_at", { withTimezone: true }).notNull().defaultNow(),
+      /** When a run took it to send or to ask about: a run that stopped midway leaves it to be taken again after ten minutes. */
+      claimedAt: timestamp("claimed_at", { withTimezone: true }),
+      updatedAt: updatedAt(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.storeId, t.lessonId] }),
+      foreignKey({ name: "course_presenters_lesson_fk", columns: [t.storeId, t.lessonId], foreignColumns: [courseLessons.storeId, courseLessons.id] }).onDelete("cascade"),
+      index("course_presenters_work_idx").on(t.askedAt).where(sql`${t.state} in ('waiting', 'making')`),
+      index("course_presenters_asked_by_idx").on(t.askedBy),
+      check("course_presenters_state", sql`${t.state} in (${wordList(PRESENTER_STATES)})`),
+      check("course_presenters_problem", sql`${t.problem} is null or ${t.problem} in (${wordList(PRESENTER_PROBLEMS)})`),
+      check("course_presenters_failed", sql`(${t.state} = 'failed') = (${t.problem} is not null)`),
+      check(
+        "course_presenters_presenter",
+        sql`${t.presenter} in (${wordList(PRESENTER_IDS)}) and (${t.madePresenter} is null or ${t.madePresenter} in (${wordList(PRESENTER_IDS)})) and ${t.pose} ~ '^[a-z][a-z-]{1,39}$'`,
+      ),
+      check("course_presenters_voice", sql`${t.voice} ~ '^[a-z]{2}-[A-Z]{2}-[A-Za-z]{2,40}Neural$' and (${t.madeVoice} is null or ${t.madeVoice} ~ '^[a-z]{2}-[A-Z]{2}-[A-Za-z]{2,40}Neural$')`),
+      check("course_presenters_rate", sql`${t.rate} between -50 and 50`),
+      check("course_presenters_place", sql`${t.place} in (${wordList(PRESENTER_PLACES)})`),
+      check("course_presenters_job", sql`coalesce(char_length(${t.job}), 0) <= 64 and (${t.job} is null or ${t.sentAt} is not null)`),
+      check("course_presenters_file", sql`(${t.path} is null) = (${t.madeAt} is null) and coalesce(char_length(${t.path}), 0) <= 300 and coalesce(char_length(${t.hash}), 0) <= 64`),
+      check(
+        "course_presenters_amounts",
+        sql`${t.tries} >= 0 and ${t.estimate} between 0 and 3600 and coalesce(${t.seconds}, 0) >= 0 and coalesce(${t.bytes}, 0) >= 0`,
+      ),
+      check("course_presenters_cues", sql`${t.cues} is null or (jsonb_typeof(${t.cues}) = 'array' and octet_length(${t.cues}::text) <= 300000)`),
+      check("course_presenters_marks", sql`${t.marks} is null or (jsonb_typeof(${t.marks}) = 'array' and jsonb_array_length(${t.marks}) <= 100)`),
     ],
   )
   .enableRLS();

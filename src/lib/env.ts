@@ -67,6 +67,27 @@ export function speechEnv(
   return { key, region, url: `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1` };
 }
 
+/** The speech regions that make batch avatar video (D1004): an EU resource elsewhere reads lessons aloud but presents none. */
+export const AVATAR_REGIONS = ["northeurope", "westeurope", "swedencentral", "francecentral", "italynorth"] as const;
+
+/**
+ * Azure AI Speech's batch avatar API, for lessons presented by a stock AI presenter (D1004, `docs/courses.md` C3b.3): the same key and
+ * region as `speechEnv`, and the address its video jobs are made at. Null without a key, or in a region that makes no avatar video. A
+ * `SPEECH_TEST_URL` stand-in on this machine answers these calls too.
+ */
+export function avatarEnv(
+  source: Record<string, string | undefined> = {
+    AZURE_SPEECH_KEY: process.env.AZURE_SPEECH_KEY,
+    AZURE_SPEECH_REGION: process.env.AZURE_SPEECH_REGION,
+    SPEECH_TEST_URL: process.env.SPEECH_TEST_URL,
+  },
+): { key: string; region: string; base: string } | null {
+  const speech = speechEnv(source);
+  if (!speech || !(AVATAR_REGIONS as readonly string[]).includes(speech.region)) return null;
+  const test = source.SPEECH_TEST_URL?.trim();
+  return { key: speech.key, region: speech.region, base: test ? new URL(test).origin : `https://${speech.region}.api.cognitive.microsoft.com` };
+}
+
 /**
  * Vercel's log drain for usage (D314, `docs/capacity.md` step 1.4): the secret it signs with and the sampling rate it was made with
  * (1 unless set, between 0 and 1). Null without a secret: the drain route is then off.

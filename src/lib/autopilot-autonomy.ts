@@ -146,6 +146,8 @@ export const NEVER_AUTOMATIC: ReadonlySet<string> = new Set([
   "save_producer_registration",
   // A visitor's comment is shown only once a person has read it (D341): never automatic.
   "moderate_blog_comment",
+  // A course presented on video spends the store's month of presenter minutes (D1004): the owner always says yes.
+  "present_course",
   "invite_staff",
   "change_staff_role",
   "remove_staff",

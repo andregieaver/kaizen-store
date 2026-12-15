@@ -52,4 +52,10 @@ export const daCourse: CourseMessages = {
   previousSlide: "Forrige",
   nextSlide: "Næste",
   slideOf: "Slide {n} af {total}",
+  presenter: "Lektionens præsentator",
+  aiPresenter: "Præsenteret af en AI-avatar og AI-stemme.",
+  play: "Afspil",
+  pause: "Pause",
+  captions: "Undertekster",
+  seek: "Hvor i lektionen",
 };

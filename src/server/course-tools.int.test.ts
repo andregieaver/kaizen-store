@@ -136,6 +136,31 @@ describe("the AI manager's Courses tools", () => {
     }
   });
 
+  it("presents a draft's lessons with text by a stock AI presenter in the store's language, says so per lesson, and leaves a course on the site to the owner (D1004)", async () => {
+    vi.stubEnv("AZURE_SPEECH_KEY", "test-key");
+    try {
+      // Waits for the owner's yes, and the autopilot never presents on its own.
+      const { OWNER_TOOLS_BY_NAME, presentCourseInput } = await import("@/lib/owner-tools");
+      expect(OWNER_TOOLS_BY_NAME.present_course.gate).toBe("spend");
+      const made = await tools.presentCourseTool(ctx, presentCourseInput.parse({ course: `Sourdough at home ${run}`, presenter: "max" }));
+      expect(made.done).toMatch(new RegExp(`^1 lesson of "Sourdough at home ${run}" will be presented by Max \\(about 1 min of video\\) in the next minutes`));
+      expect(made).toMatchObject({ minutes_left_this_month: expect.any(Number) });
+      const one = await tools.coursesOverviewTool(ctx, { course: `Sourdough at home ${run}` });
+      expect("lessons" in one && one.lessons.map((l) => l.presented)).toEqual(["being made", "no", "no"]);
+      const [row] = await db().execute<{ presenter: string; voice: string }>(sql`select p.presenter, p.voice from commerce.course_presenters p where p.store_id = ${store.storeId}::uuid`);
+      expect(row).toEqual({ presenter: "max", voice: "nb-NO-FinnNeural" });
+      // Asked again while it is made: nothing more is spent.
+      expect((await tools.presentCourseTool(ctx, presentCourseInput.parse({ course: `Sourdough at home ${run}` }))).done).toMatch(/presented already, or being made/);
+      await expect(tools.presentCourseTool(ctx, presentCourseInput.parse({ course: `Published voice ${run}` }))).rejects.toThrow(/is on the site/);
+      vi.stubEnv("AZURE_SPEECH_KEY", "");
+      await expect(tools.presentCourseTool(ctx, presentCourseInput.parse({ course: `Sourdough at home ${run}` }))).rejects.toThrow(/not switched on yet/);
+    } finally {
+      vi.unstubAllEnvs();
+      // A run works every store's queue: this test's video is not to be made by another's.
+      await db().execute(sql`delete from commerce.course_presenters where store_id = ${store.storeId}::uuid`);
+    }
+  });
+
   it("shows a draft's lessons as slides, gives a lesson its own and makes them from its text again, and leaves a course on the site to the owner (D1002)", async () => {
     const slides = (input: Record<string, unknown>) => tools.courseSlidesTool(ctx, courseSlidesInput.parse({ course: `Sourdough at home ${run}`, ...input }));
     const shown = await slides({});

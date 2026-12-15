@@ -146,3 +146,50 @@ describe("lessons as slides (D1002)", () => {
     await db.query(mark, [shop, l, JSON.stringify([0, 1.5, 3.25])]);
   });
 });
+
+describe("lessons presented (D1004)", () => {
+  const ask = "insert into commerce.course_presenters (store_id, lesson_id, presenter, pose, voice) values ($1, $2, $3, $4, $5)";
+  const into = (columns: string, values: string) => `insert into commerce.course_presenters (store_id, lesson_id, presenter, pose, voice, ${columns}) values ($1, $2, 'lisa', 'casual-sitting', 'en-GB-SoniaNeural', ${values})`;
+
+  it("keeps one presenter a lesson, in the lesson's store: a stock presenter and pose, a neural voice, a place on the slides, and a problem only when it failed", async () => {
+    const c = await course(shop, "presented");
+    const l = await lesson(shop, c, "first");
+    await rejects(ask, [other, l, "lisa", "casual-sitting", "en-GB-SoniaNeural"], /course_presenters_lesson_fk/);
+    await rejects(ask, [shop, l, "jeff", "business", "en-GB-SoniaNeural"], /course_presenters_presenter/);
+    await rejects(ask, [shop, l, "lisa", "Casual Sitting", "en-GB-SoniaNeural"], /course_presenters_presenter/);
+    await rejects(ask, [shop, l, "lisa", "casual-sitting", "Sonia"], /course_presenters_voice/);
+    await rejects(into("rate", "60"), [shop, l], /course_presenters_rate/);
+    await rejects(into("place", "'top'"), [shop, l], /course_presenters_place/);
+    await rejects(into("state", "'failed'"), [shop, l], /course_presenters_failed/);
+    await rejects(into("state, problem", "'failed', 'busy'"), [shop, l], /course_presenters_problem/);
+    await rejects(into("path", "'a.mp4'"), [shop, l], /course_presenters_file/);
+    // An Azure job's id is short, and only on a lesson sent.
+    await rejects(into("job", "'kf-1'"), [shop, l], /course_presenters_job/);
+    await rejects(into("job, sent_at", `'${"x".repeat(65)}', now()`), [shop, l], /course_presenters_job/);
+    // What a video is foreseen to take is held to an hour; captions and slide marks are bounded lists.
+    await rejects(into("estimate", "4000"), [shop, l], /course_presenters_amounts/);
+    await rejects(into("cues", `'{"a": 1}'::jsonb`), [shop, l], /course_presenters_cues/);
+    await rejects(into("marks", `'${JSON.stringify(Array.from({ length: 101 }, (_, i) => i))}'::jsonb`), [shop, l], /course_presenters_marks/);
+    await db.query(ask, [shop, l, "harry", "business", "nb-NO-FinnNeural"]);
+    await rejects(ask, [shop, l, "meg", "formal", "nb-NO-FinnNeural"], /course_presenters_store_id_lesson_id_pk/);
+    const row = await one<Row>("select state, rate, tries, place, estimate from commerce.course_presenters where lesson_id = $1", [l]);
+    expect(row).toEqual({ state: "waiting", rate: 0, tries: 0, place: "corner", estimate: 0 });
+  });
+
+  it("goes with its lesson and with its course, and the work queue's index is the one a run reads", async () => {
+    const c = await course(shop, "presented-gone");
+    const [a, b] = [await lesson(shop, c, "a"), await lesson(shop, c, "b", 1)];
+    for (const l of [a, b]) await db.query(ask, [shop, l, "max", "formal", "en-GB-RyanNeural"]);
+    await db.query("delete from commerce.course_lessons where id = $1", [a]);
+    expect((await one<{ n: number }>("select count(*)::int as n from commerce.course_presenters where lesson_id = any($1)", [[a, b]])).n).toBe(1);
+    await db.query("delete from commerce.courses where id = $1", [c]);
+    expect((await one<{ n: number }>("select count(*)::int as n from commerce.course_presenters where lesson_id = $1", [b])).n).toBe(0);
+    const index = await one<{ def: string }>("select pg_get_indexdef('commerce.course_presenters_work_idx'::regclass) as def");
+    expect(index.def).toMatch(/WHERE \(state = ANY \(ARRAY\['waiting'::text, 'making'::text\]\)\)/);
+  });
+
+  it("prices a minute of presenter video, so the usage pages count its cost", async () => {
+    const price = await one<Row>("select per_audio_minute::float as minute from commerce.ai_model_prices where provider = 'azure-avatar' and model = 'standard'");
+    expect(price).toEqual({ minute: 1.9 });
+  });
+});

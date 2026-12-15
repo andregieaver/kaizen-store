@@ -1,5 +1,5 @@
 {
- "version": "1.86",
+ "version": "1.87",
  "surface": [
   "admin DELETE /categories/{id}",
   "admin DELETE /categories/{id} -> data",
@@ -3007,6 +3007,9 @@
   "mcp post_to_slack",
   "mcp post_to_slack <- message (required)",
   "mcp post_to_slack <- store (required)",
+  "mcp present_course",
+  "mcp present_course <- course (required)",
+  "mcp present_course <- store (required)",
   "mcp preview_exchange",
   "mcp preview_exchange <- replacements (required)",
   "mcp preview_exchange <- replacements[].quantity (required)",

@@ -27,7 +27,7 @@ import { reportSpecSchema } from "./report-catalogue-schema";
 import { ADJUST_REASONS, BACKORDER_DAYS_MAX, BACKORDER_DAYS_MIN, MOVEMENT_REASONS, NOTE_MAX, STOCK_MAX } from "./inventory";
 import { backorderSummary, setStockSummary } from "./stock-tools";
 import { featureSwitchSummaryOf, listFeaturesInput, setFeatureInput } from "./feature-tools";
-import { COURSE_LIMITS, COURSE_TOOL_LESSONS_MAX, LESSON_TEXT_MAX, SLIDE_LIMITS } from "./courses-model";
+import { COURSE_LIMITS, COURSE_TOOL_LESSONS_MAX, LESSON_TEXT_MAX, PRESENTER_IDS, PRESENTER_PLACES, SLIDE_LIMITS } from "./courses-model";
 import { addThemeInput, listThemesInput, makeThemeLiveInput, tryThemeInput } from "./design-tools";
 import { brandInput } from "./brand-schema";
 import { brandMarksInput } from "./brand-marks";
@@ -185,6 +185,12 @@ export const narrateCourseInput = z.object({
   voice: z.enum(["woman", "man"]).optional().describe("A woman's or a man's voice in the store's language; left out: the voice the course was last read in, else a woman's."),
 });
 export type NarrateCourseInput = z.output<typeof narrateCourseInput>;
+export const presentCourseInput = z.object({
+  course: courseRef,
+  presenter: z.enum(PRESENTER_IDS).optional().describe("The stock AI presenter (Lisa, Harry, Lori, Max or Meg); left out: the one the course was last presented by, else Lisa."),
+  place: z.enum(PRESENTER_PLACES).optional().describe("corner (the default): in a circle on the slide; beside: next to the slides."),
+});
+export type PresentCourseInput = z.output<typeof presentCourseInput>;
 const toolSlide = z.object({
   title: z.string().trim().min(1).max(SLIDE_LIMITS.title),
   points: z.array(z.string().trim().min(1).max(SLIDE_LIMITS.point)).max(SLIDE_LIMITS.points).default([]),
@@ -1696,6 +1702,12 @@ const ALL_OWNER_TOOLS = [
     narrateCourseInput,
   ),
   tool(
+    "present_course",
+    "Has a stock AI presenter present a DRAFT course's lessons on video, on their slides (D1004): each lesson with text not yet presented, or changed since, is made in the next minutes in the store's language, and the site says the presenter and voice are AI. Paid by the platform within the store's 20 minutes a month; a lesson can be at most 10 minutes. A course on the site is presented by the owner on its page. Needs the owner's approval: it spends the month's minutes.",
+    presentCourseInput,
+    "spend",
+  ),
+  tool(
     "course_slides",
     "Shows a DRAFT course's lessons as slides above their text, or hides them: one for each lesson's title and heading, turning with its reading aloud. Or gives one lesson its own slides. A course on the site is the owner's to change.",
     courseSlidesInput,
@@ -2864,6 +2876,8 @@ export function approvalSummary(name: string, input: Record<string, unknown>): s
     // The category's own name and its rules in words are put in by the server (`categoryApprovalWords()`).
     case "update_category":
       return categoryApprovalSummary(input);
+    case "present_course":
+      return `Have ${input.presenter ? String(input.presenter).replace(/^./, (c) => c.toUpperCase()) : "the course's presenter"} present the lessons of the course ${text("course")} not yet presented, as AI videos on their slides: this spends some of the store's 20 minutes of presenter video this month.`;
     case "publish_course":
       return input.publish === false
         ? `Take the course ${text("course")} off the site: a draft again, its learners keep their progress.`

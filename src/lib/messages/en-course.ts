@@ -62,6 +62,13 @@ export const enCourse = {
   previousSlide: "Previous",
   nextSlide: "Next",
   slideOf: "Slide {n} of {total}",
+  /** A lesson presented by a stock AI presenter (D1004): its player's buttons, and the line that says an AI avatar and voice present it (AI Act Art. 50). */
+  presenter: "The lesson's presenter",
+  aiPresenter: "Presented by an AI avatar and voice.",
+  play: "Play",
+  pause: "Pause",
+  captions: "Captions",
+  seek: "Where in the lesson",
 };
 
 export type CourseMessages = typeof enCourse;

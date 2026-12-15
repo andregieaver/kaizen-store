@@ -27,9 +27,9 @@ import { lessonPartLines, readMarks } from "@/lib/slides";
 
 import { AI_SOURCE_TYPE, aiSourceXmp } from "./ai-pictures";
 import { recordUsage } from "./ai-usage";
+import { courseBucket, type CourseFiles, SIGNED_SECONDS } from "./course-files";
 import { log } from "./log";
 import { SpeechError, speakSsml, speechOn } from "./speech";
-import { secretBucket } from "./supabase-admin";
 import { col, typedRow, typedRows } from "./typed-rows";
 
 /**
@@ -43,45 +43,17 @@ import { col, typedRow, typedRows } from "./typed-rows";
 
 export const NARRATION_BUCKET = "course-audio";
 const FEATURE = "course_narration";
-/** How long a signed address plays: an hour in the admin, six on the site (a reader who stays on a lesson). */
-const ADMIN_SECONDS = 3600;
-const SITE_SECONDS = 6 * 3600;
 
-export type NarrationFiles = {
-  upload(path: string, bytes: Uint8Array): Promise<boolean>;
-  remove(paths: string[]): Promise<boolean>;
-  signedUrl(path: string, seconds: number): Promise<string | null>;
-};
+export type NarrationFiles = CourseFiles;
+const bucket = courseBucket(NARRATION_BUCKET, "audio/mpeg", "narration");
 
-let stand: NarrationFiles | null | undefined;
 /** Tests only: a stand-in for the bucket, or `undefined` for the real one again. */
 export function standInNarrationFiles(files: NarrationFiles | null | undefined): void {
-  stand = files;
+  bucket.standIn(files);
 }
 
 /** The bucket behind the secret key, or null when this server has none. */
-export function narrationFiles(): NarrationFiles | null {
-  if (stand !== undefined) return stand;
-  const bucket = secretBucket(NARRATION_BUCKET);
-  if (!bucket) return null;
-  return {
-    async upload(path, bytes) {
-      const { error } = await bucket.upload(path, bytes, { contentType: "audio/mpeg", cacheControl: "3600", upsert: true });
-      if (error) log("error", "narration.store_failed", {}, error);
-      return !error;
-    },
-    async remove(paths) {
-      if (paths.length === 0) return true;
-      const { error } = await bucket.remove(paths);
-      if (error) log("error", "narration.remove_failed", {}, error);
-      return !error;
-    },
-    async signedUrl(path, seconds) {
-      const { data, error } = await bucket.createSignedUrl(path, seconds);
-      return error || !data ? null : data.signedUrl;
-    },
-  };
-}
+export const narrationFiles = bucket.files;
 
 /** What a file is read from: the words, the voice and the pace. */
 const hashOf = (script: string, voice: string, rate: number) => createHash("sha256").update(`${voice}\n${rate}\n${script}`).digest("hex");
@@ -158,7 +130,7 @@ export async function lessonNarration(storeId: string, lessonId: string, locale:
     seconds: row.seconds,
     madeAt: row.made_at,
     stale: staleOf(row),
-    url: files && row.path ? await files.signedUrl(row.path, ADMIN_SECONDS) : null,
+    url: files && row.path ? await files.signedUrl(row.path, SIGNED_SECONDS.admin) : null,
     marks: row.path ? readMarks(row.marks) : null,
   };
 }
@@ -288,10 +260,7 @@ export async function removeNarration(storeId: string, lessonId: string): Promis
 }
 
 /** Files of lessons or courses being deleted (their rows go with the lesson). */
-export async function forgetNarrationFiles(paths: readonly string[]): Promise<void> {
-  const files = narrationFiles();
-  if (files && paths.length > 0) await files.remove([...paths]);
-}
+export const forgetNarrationFiles = bucket.forget;
 
 // ---------------------------------------------------------------------------
 // Making
@@ -469,6 +438,6 @@ export async function siteNarration(storeId: string, lessonId: string): Promise<
          where n.store_id = ${storeId}::uuid and n.lesson_id = ${lessonId}::uuid and n.path is not null`,
   );
   const files = row ? narrationFiles() : null;
-  const url = row && files ? await files.signedUrl(row.path, SITE_SECONDS) : null;
+  const url = row && files ? await files.signedUrl(row.path, SIGNED_SECONDS.site) : null;
   return row && url ? { url, seconds: row.seconds, marks: readMarks(row.marks) } : null;
 }

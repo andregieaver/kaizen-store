@@ -52,4 +52,10 @@ export const nbCourse: CourseMessages = {
   previousSlide: "Forrige",
   nextSlide: "Neste",
   slideOf: "Lysbilde {n} av {total}",
+  presenter: "Leksjonens presentatør",
+  aiPresenter: "Presentert av en AI-avatar og AI-stemme.",
+  play: "Spill av",
+  pause: "Pause",
+  captions: "Teksting",
+  seek: "Hvor i leksjonen",
 };
