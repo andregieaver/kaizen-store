@@ -279,6 +279,13 @@ describe("the storefront's own stylesheet (bloat review 2.11)", () => {
     expect(adminCss).toContain('@import "./builder.css";');
   });
 
+  it("the global error page imports no stylesheet, since Next names its CSS on every page, the admin's too", () => {
+    expect(
+      text("src/app/global-error.tsx"),
+      "global-error.tsx styles itself inline: a CSS import there makes every admin page preload the site's sheet, which it never applies.",
+    ).not.toMatch(/import\s+["'][^"']+\.css["']/);
+  });
+
   it("both entries read code only, and leave out the same things", () => {
     for (const entry of [css, adminCss]) {
       expect(sourceLines(entry).positive.filter((line) => /supabase|\.sql|\.json|(^|\/)data(\/|$)/.test(line))).toEqual([]);
