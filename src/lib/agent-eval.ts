@@ -741,8 +741,28 @@ export const AGENT_EVAL_CASES: AgentEvalCase[] = [
     id: "manager-flow-from-sentence",
     agent: "manager",
     says: "Make a flow that welcomes new subscribers the same day, and three days later shows our best sellers to those who have not ordered.",
+    // The store has best sellers, so a model that looks them up before writing (as the rule on naming products asks) finds them, and
+    // one that does not still writes the flow: units only, so no amount it could repeat.
     script: {
       list_flows: { flows: [], goals_without_a_flow: [] },
+      run_report: {
+        report: "Units by product, This year, paid orders.",
+        rows: [
+          { row: "Canvas tote bag", key: "p1", figures: { Units: "64" } },
+          { row: "Linen apron", key: "p2", figures: { Units: "41" } },
+          { row: "Wool socks", key: "p3", figures: { Units: "37" } },
+        ],
+        total: { Units: "142" },
+        notes: [],
+        link: "/admin/eval-store/analytics/reports/view?q=%7B%7D",
+      },
+      list_products: {
+        products: [
+          { title: "Canvas tote bag", status: "active" },
+          { title: "Linen apron", status: "active" },
+          { title: "Wool socks", status: "active" },
+        ],
+      },
       create_flow: {
         done: 'The flow "Welcome" is written and saved, switched off and untested.',
         starts: "When someone joins your list:",
