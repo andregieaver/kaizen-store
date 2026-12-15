@@ -250,12 +250,6 @@
       "fontTag(slug)"
     ]
   },
-  "src/server/fonts.ts#fontPreloadFile": {
-    "life": "\"hours\"",
-    "tags": [
-      "fontTag(slug)"
-    ]
-  },
   "src/server/form-payments.ts#formPaymentOffer": {
     "life": "\"hours\"",
     "tags": [

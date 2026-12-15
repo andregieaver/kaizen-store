@@ -7,7 +7,6 @@ import { breakpointsOf, type Breakpoints } from "@/lib/breakpoints";
 import { breakpointClassCss } from "@/lib/part-css";
 
 import { FontStyles } from "./font-styles";
-import { FontPreloads } from "./font-preloads";
 import { BreakpointSheet } from "./part-styles";
 
 /** A short name for a stylesheet's text, so a changed theme is a new stylesheet to React. */
@@ -19,7 +18,7 @@ function hash(text: string): string {
 
 /**
  * A store's look in the head of each of its pages (D60): its fonts from
- * Kaizen's copies (D59), their files preloaded (`FontPreloads`), and its theme's colours and sizes. The `<html>`
+ * Kaizen's copies (D59), their rules in the page's head (`FontStyles`, D1007), and its theme's colours and sizes. The `<html>`
  * carries the theme's choices (`themeAttributes`). Its screen sizes' breakpoint
  * classes (D179) serve what is drawn outside a page's rows: the standard header,
  * the listing, the gallery. On the routes whose pages give way smoothly (`moves`: a store's or Kaizena Flow's site's), the theme's
@@ -37,7 +36,6 @@ export function StoreThemeStyles({
   const css = themeCss(store.theme.settings, STORE_THEME_SELECTOR) + (moves ? pageMoveCss(store.theme.settings.pageMove) : "");
   return (
     <>
-      <FontPreloads families={siteFontFamilies(store.fonts)} />
       <FontStyles families={siteFontFamilies(store.fonts)} />
       <BreakpointSheet breakpoints={breakpointsOf(store.theme.settings)} />
       {/* Rows on Kaizena Flow's own pages are drawn at the default sizes (owner null), so its layouts pass the defaults and keep

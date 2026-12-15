@@ -650,8 +650,8 @@ for (const [path, budget] of Object.entries(SPEED_BUDGETS)) {
  * product's page, the products listing and the about page (a built page). For each: the document, its payload and `<main>`
  * (`documentOf()`), the characters inside `<style>` elements, and `identicalRows`, the rows (`[data-row]`) in `<main>` whose outer HTML
  * equals another's (held at the count measured). For the home also: each linked stylesheet by its address's pattern (raw bytes; a new one
- * fails), the font files a phone loads from a cold cache (at most 2 files and 80,000 bytes, each preloaded: React names the preload in the
- * response's `Link` header, `FontPreloads`), the pictures a 3x phone draws (none from a file more than 1.5 times as wide as its box; their
+ * fails), the font files a phone loads from a cold cache (at most 2 files and 80,000 bytes, each named in the document itself: the site's
+ * font rules are in its head, `FontStyles`, D1007, so no file is found only through another stylesheet), the pictures a 3x phone draws (none from a file more than 1.5 times as wide as its box; their
  * transferred bytes), and the router requests after load, read to the footer (the count plus 2). Orbit's home as stored is held too.
  * Measured on the build of 18 November 2026 (four runs): the home 216,550 / 154,157 / 22,855, style text 17,224; the product page 177,126
  * / 124,513 / 10,533 and 11,376; the listing 192,183 / 136,556 / 10,444 and 11,373; the about page 153,134 / 112,645 / 4,833 and 12,709;
@@ -826,21 +826,18 @@ test.describe("a store on a launch theme (Orbit)", () => {
       }
       const files = await Promise.all(fonts);
       const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
-      // Preloaded in the HTML's head or in the response's Link header, where React names a preload it can send early.
+      // Named in the document itself (D1007): its font rules are in the head, so a file is never found only through another stylesheet.
       const html = (await response?.text()) ?? "";
-      const preloads = [
-        ...[...html.matchAll(/<link\b[^>]*>/g)].map((m) => m[0]).filter((tag) => /\srel="preload"/i.test(tag) && /\sas="font"/i.test(tag)).map((tag) => /\shref="([^"]+)"/.exec(tag)?.[1] ?? ""),
-        ...[...((await response?.headerValue("link")) ?? "").matchAll(/<([^>]+)>;[^,]*rel=preload;[^,]*as="?font"?/g)].map((m) => m[1]),
-      ].map((href) => new URL(href, base).pathname);
+      const named = [...html.matchAll(/url\((\/api\/fonts\/files\/[0-9a-f]{32}\.woff2)\)/g)].map((m) => m[1]);
       if (MEASURE) {
         console.log(`[themed] home fontFiles ${files.length}`);
         console.log(`[themed] home fontBytes ${bytes}`);
         return;
       }
-      const text = `${addresses.home} fonts: ${JSON.stringify(files)}; preloaded: ${preloads.join(", ")}`;
+      const text = `${addresses.home} fonts: ${JSON.stringify(files)}; named in the document: ${[...new Set(named)].join(", ")}`;
       expect(files.length, text).toBeLessThanOrEqual(THEMED_HOME.fontFiles);
       expect(bytes, text).toBeLessThanOrEqual(THEMED_HOME.fontBytes);
-      expect(files.filter((file) => !preloads.includes(file.url)).map((file) => file.url), text).toEqual([]);
+      expect(files.filter((file) => !named.includes(file.url)).map((file) => file.url), text).toEqual([]);
     } finally {
       await context.close();
     }

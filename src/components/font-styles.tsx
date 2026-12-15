@@ -4,8 +4,9 @@ import { fontStylesheet } from "@/server/fonts";
 /**
  * The self-hosted fonts (D59) a site's page uses, written into its head instead of linked: a linked stylesheet held the first paint
  * for a request of its own (two on kaizenaflow.com, 15 December 2026, from a function the CDN did not keep). Each family's rules are
- * a few hundred bytes compressed and kept for hours (`fontStylesheet()`); its upright Latin file is preloaded (`FontPreloads`). A
- * family it cannot read is linked as before (`FontLinks`). React puts each in the head once, by its address, however many blocks
+ * a few hundred bytes compressed and kept for hours (`fontStylesheet()`). The files are not preloaded (D1007): every face swaps, so
+ * none holds the first paint, and on slow 4G a preload took the site's stylesheet's bandwidth (first paint 0.57 s later in the lab).
+ * Named in the head, a file is fetched as soon as text is laid out. A family it cannot read is linked as before (`FontLinks`). React puts each in the head once, by its address, however many blocks
  * ask; client components (the builder) keep `FontLinks`.
  */
 export function FontStyles({ families }: { families: (string | undefined | null)[] }) {
