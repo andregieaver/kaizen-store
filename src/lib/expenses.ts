@@ -66,7 +66,12 @@ export type OwnExpense = {
   payee: string;
   note: string | null;
   bankLineId: string | null;
+  /** Added by hand in another currency (D1009): what was paid, and the ECB cross rate it was converted at. */
+  paid?: Paid | null;
 };
+
+/** What an expense added by hand in another currency was paid (D1009): minor units of `currency`, at `rate` store currency a unit, of the ECB day `rateOn`. */
+export type Paid = { minor: number; currency: string; rate: string; rateOn: string };
 
 /** How a payment came to be what it is. */
 export type SortedBy = "own" | "rule" | "regular";
@@ -86,6 +91,8 @@ export type Expense = {
   regularId: string | null;
   /** It paid a supplier's bill the books hold (D954): such a payment is in the forecast as that bill, so not in the usual spending. */
   paidBill?: boolean;
+  /** Added by hand in another currency (D1009). */
+  paid?: Paid | null;
 };
 
 /** Words a bank puts before or after the other party's name, never the name itself. */
@@ -171,7 +178,7 @@ export function sortPayments(
   const taken = new Set(input.own.flatMap((e) => (e.bankLineId ? [e.bankLineId] : [])));
   const expenses: Expense[] = input.own
     .filter((e) => e.currency === currency)
-    .map((e) => ({ id: e.id, day: e.day, amountMinor: e.amountMinor, category: e.category, payee: e.payee, note: e.note, bankLineId: e.bankLineId, by: "own", regularId: null }));
+    .map((e) => ({ id: e.id, day: e.day, amountMinor: e.amountMinor, category: e.category, payee: e.payee, note: e.note, bankLineId: e.bankLineId, by: "own", regularId: null, paid: e.paid ?? null }));
   const unsorted: BankOut[] = [];
   for (const line of input.lines) {
     if (line.amountMinor >= 0 || line.currency !== currency || taken.has(line.id)) continue;

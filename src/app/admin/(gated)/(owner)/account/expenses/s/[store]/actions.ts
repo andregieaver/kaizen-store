@@ -2,10 +2,15 @@
 
 import type { FormState } from "@/components/admin/action-form";
 import { countWords, fillWords } from "@/lib/admin-fill";
+import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { todayIn } from "@/lib/analytics-period";
+import { rateText } from "@/lib/expense-currency";
 import { budgetInputOf, budgetItemInputOf, expenseInputOf, regularInputOf, sortInputOf } from "@/lib/expenses-form";
 import { isExpenseSort } from "@/lib/expenses";
+import { formatMoney } from "@/lib/money";
+import { formatStoreDay } from "@/lib/return-time";
 import { parseMoneyText } from "@/lib/work-calc";
+import type { Membership } from "@/server/auth";
 import {
   acceptSuggestions,
   addExpense,
@@ -23,6 +28,7 @@ import {
   sortGroup,
   sortLine,
   tieToExpense,
+  type ExpenseInput,
   type ExpenseResult,
 } from "@/server/expenses";
 import { suggestExpenseCategories } from "@/server/expense-suggestions";
@@ -123,14 +129,39 @@ export async function tieAction(slug: string, lineId: string, expenseId: string)
   });
 }
 
+/** An expense in the store's currency: one paid in another converted at the ECB rate of its day (D1009). Loaded only when needed. */
+async function priced_(member: Membership, input: ExpenseInput, paidIn: string, currency: string) {
+  if (paidIn === currency) return { ok: true as const, input: { ...input, paid: null } };
+  const { inStoreCurrency } = await import("@/server/expense-rates");
+  return inStoreCurrency(member.store.id, input, paidIn, currency, { today: todayIn(new Date(), member.store.timeZone) });
+}
+
+/** Why an amount in another currency could not be converted. */
+const rateProblem = (problem: "currency" | "future" | "unavailable" | "limit", w: Words): string =>
+  problem === "currency" ? w.problems.rate_currency : problem === "future" ? w.problems.rate_future : problem === "limit" ? w.problems.rate_limit : w.problems.rate_unavailable;
+
+/** The line a saved expense answers with; one converted says what it came to and at which rate. */
+function savedWords(said: string, input: ExpenseInput, currency: string, w: Words, member: Membership): string {
+  if (!input.paid) return said;
+  const locale = ADMIN_LANG_FACTS[adminLangOf(member.account.adminLocale)].locale;
+  return `${said} ${fillWords(w.list.converted, {
+    paid: formatMoney(input.paid.minor, input.paid.currency, locale),
+    amount: formatMoney(input.amountMinor, currency, locale),
+    rate: rateText(input.paid.rate, locale),
+    day: formatStoreDay(input.paid.rateOn, locale),
+  })}`;
+}
+
 /** Adds an expense by hand. */
 export async function addExpenseAction(slug: string, _state: FormState, formData: FormData): Promise<FormState> {
   return asOwner(slug, "expenses.add_expense", async (member, w) => {
     const currency = await expenseCurrency(member.store);
     const parsed = expenseInputOf(fields(formData), currency, parseMoneyText);
     if (!parsed.ok) return refused(parsed.problems.map((p) => w.problems[p]));
-    await addExpense(member, parsed.input, currency);
-    return done(w.list.saved);
+    const priced = await priced_(member, parsed.input, parsed.paidIn, currency);
+    if (!priced.ok) return refused([rateProblem(priced.problem, w)]);
+    await addExpense(member, priced.input, currency);
+    return done(savedWords(w.list.saved, priced.input, currency, w, member));
   });
 }
 
@@ -151,8 +182,10 @@ export async function editExpenseAction(
       const currency = await expenseCurrency(member.store);
       const parsed = expenseInputOf(raw, currency, parseMoneyText);
       if (!parsed.ok) return refused(parsed.problems.map((p) => w.problems[p]));
-      const result = await changeExpense(member, ref.ownId, parsed.input, currency);
-      return result.ok ? done(w.list.changed) : refused([problemOf(result, w)]);
+      const priced = await priced_(member, parsed.input, parsed.paidIn, currency);
+      if (!priced.ok) return refused([rateProblem(priced.problem, w)]);
+      const result = await changeExpense(member, ref.ownId, priced.input, currency);
+      return result.ok ? done(savedWords(w.list.changed, priced.input, currency, w, member)) : refused([problemOf(result, w)]);
     }
     const parsed = sortInputOf(raw);
     if (!parsed.ok) return refused(parsed.problems.map((p) => w.problems[p]));

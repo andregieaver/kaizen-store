@@ -1037,6 +1037,18 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   in integer minor units; the model never states an amount.
 - Expenses never post to the books; every write is audited (`expenses.*`). The words are the `expenses` catalogue.
 
+## Expenses in another currency and Same as before (D1009, `src/lib/expense-currency.ts`, `src/server/expense-rates.ts`)
+
+- An expense added by hand may be paid in another currency (`PAID_CURRENCIES`: one `money.ts` counts in that is the euro or has an ECB
+  rate). Its amount stays the store currency's, converted only by `inStoreCurrency()`: the ECB reference rates of D161
+  (`commerce.ecb_reference_rates`) of the expense's day or the last day before it they were published, at most `RATE_DAYS_BACK` back, both
+  currencies from one ECB day (`crossRateOf()`), the maths only in `convertPaid()` (BigInt, one rounding half up). What was paid, its currency,
+  the cross rate and the ECB day are kept on the row (`paid_minor`, `paid_currency`, `paid_rate`, `rate_on`: all four or none, check
+  `expenses_paid`). A day the daily job has not kept is asked of the ECB within the store's allowance (`takeEcbSlot()`) and stored as the job
+  stores it, append-only. A day to come has no rate and is refused. The rate is the ECB's, not the bank's: the screen says so.
+- *Same as before* is only `quickPayees()`: the payees of expenses added by hand (never the bank's, never *Not an expense*), most often
+  first, each filling in last time's category and currency in the browser; the amount is always written anew.
+
 ## Money left, bills and heads-ups (D954, `src/lib/money-left.ts`, `src/lib/expense-heads-ups.ts`, `src/lib/platform-costs.ts`)
 
 - Money left is only `moneyIn()` and `moneyLeftOf()`: the period's bank lines paid in (the store's currency), less what Expenses

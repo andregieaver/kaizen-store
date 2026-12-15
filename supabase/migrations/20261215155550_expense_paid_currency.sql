@@ -1,0 +1,5 @@
+ALTER TABLE "commerce"."expenses" ADD COLUMN "paid_minor" bigint;--> statement-breakpoint
+ALTER TABLE "commerce"."expenses" ADD COLUMN "paid_currency" char(3);--> statement-breakpoint
+ALTER TABLE "commerce"."expenses" ADD COLUMN "paid_rate" numeric(24, 10);--> statement-breakpoint
+ALTER TABLE "commerce"."expenses" ADD COLUMN "rate_on" date;--> statement-breakpoint
+ALTER TABLE "commerce"."expenses" ADD CONSTRAINT "expenses_paid" CHECK (("commerce"."expenses"."paid_minor" is null and "commerce"."expenses"."paid_currency" is null and "commerce"."expenses"."paid_rate" is null and "commerce"."expenses"."rate_on" is null) or ("commerce"."expenses"."paid_minor" is not null and "commerce"."expenses"."paid_currency" is not null and "commerce"."expenses"."paid_rate" is not null and "commerce"."expenses"."rate_on" is not null and "commerce"."expenses"."paid_minor" > 0 and "commerce"."expenses"."paid_currency" ~ '^[A-Z]{3}$' and "commerce"."expenses"."paid_currency" <> "commerce"."expenses"."currency" and "commerce"."expenses"."paid_rate" > 0));

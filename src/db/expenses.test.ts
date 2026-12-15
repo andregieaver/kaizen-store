@@ -84,6 +84,30 @@ describe("an expense", () => {
   });
 });
 
+describe("an expense paid in another currency (D1009)", () => {
+  const paid = (minor: unknown, currency: unknown, rate: unknown, on: unknown) =>
+    db.query<{ id: string }>(
+      `insert into commerce.expenses (store_id, spent_on, amount_minor, currency, category, payee, paid_minor, paid_currency, paid_rate, rate_on)
+       values ($1, '2026-12-14', 21345, 'NOK', 'software', 'Vercel', $2, $3, $4, $5) returning id`,
+      [store, minor, currency, rate, on],
+    );
+
+  it("keeps what was paid, its currency and the rate, all four or none", async () => {
+    const { rows } = await paid(2_000, "USD", "10.6725", "2026-12-14");
+    expect(await scalar("select paid_rate::text from commerce.expenses where id = $1", [rows[0].id])).toBe("10.6725000000");
+    expect((await paid(null, null, null, null)).rows).toHaveLength(1);
+    await expect(paid(2_000, "USD", null, "2026-12-14")).rejects.toThrow(/expenses_paid/);
+    await expect(paid(2_000, null, "10.6", "2026-12-14")).rejects.toThrow(/expenses_paid/);
+  });
+
+  it("is in another currency than the store's, above nought, at a rate above nought", async () => {
+    await expect(paid(2_000, "NOK", "1", "2026-12-14")).rejects.toThrow(/expenses_paid/);
+    await expect(paid(0, "USD", "10.6", "2026-12-14")).rejects.toThrow(/expenses_paid/);
+    await expect(paid(2_000, "usd", "10.6", "2026-12-14")).rejects.toThrow(/expenses_paid/);
+    await expect(paid(2_000, "USD", "0", "2026-12-14")).rejects.toThrow(/expenses_paid/);
+  });
+});
+
 describe("a rule", () => {
   it("is three to 60 lower-case characters of words, once a store, the owner's or the AI's", async () => {
     await db.query("insert into commerce.expense_rules (store_id, match_text, category) values ($1, 'viken fiber', 'phone')", [store]);

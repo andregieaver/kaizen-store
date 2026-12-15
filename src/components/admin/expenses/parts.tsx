@@ -77,5 +77,18 @@ export function CategorySelect({
   );
 }
 
+/** The currency an expense was paid in (D1009): the store's first, as `currencyChoices()` orders them. */
+export function CurrencySelect({ choices, value, label, className }: { choices: readonly string[]; value: string; label: string; className?: string }) {
+  return (
+    <Select name="currency" defaultValue={value} aria-label={label} className={className}>
+      {choices.map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
 /** A category's name, or *Not an expense*. */
 export const sortName = (sort: ExpenseSort, words: Pick<ExpensesMessages, "categories" | "notExpense">): string => (sort === NOT_EXPENSE ? words.notExpense : words.categories[sort]);

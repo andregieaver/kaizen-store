@@ -23899,7 +23899,9 @@ export const ledgerBudgets = commerce.table(
 /**
  * An expense of the owner's own (D953, `src/lib/expenses.ts`): one added by hand (paid in cash, or from an account Books does not have), or a
  * bank line sorted one by one (`bank_line_id`, its amount, day and payee the line's), which stands over any rule. What left the bank, VAT
- * included, in minor units; `not_expense` marks a payment that is no expense. Nothing in it is posted; gone with its bank line.
+ * included, in minor units; `not_expense` marks a payment that is no expense. Nothing in it is posted; gone with its bank line. One added
+ * by hand in another currency (D1009) keeps what was paid (`paid_minor`, `paid_currency`) and the ECB cross rate it was converted at
+ * (`paid_rate`, store currency per unit paid, of the ECB day `rate_on`); the amount stays the store currency's.
  */
 export const expenses = commerce.table(
   "expenses",
@@ -23913,6 +23915,10 @@ export const expenses = commerce.table(
     payee: text("payee").notNull(),
     note: text("note"),
     bankLineId: uuid("bank_line_id"),
+    paidMinor: bigint("paid_minor", { mode: "number" }),
+    paidCurrency: char("paid_currency", { length: 3 }),
+    paidRate: numeric("paid_rate", { precision: 24, scale: 10 }),
+    rateOn: date("rate_on"),
     createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -23927,6 +23933,10 @@ export const expenses = commerce.table(
     check("expenses_category", sql`${t.category} ~ '^[a-z_]{2,30}$'`),
     check("expenses_payee", sql`char_length(trim(${t.payee})) between 1 and 80`),
     check("expenses_note", sql`${t.note} is null or char_length(${t.note}) between 1 and 500`),
+    check(
+      "expenses_paid",
+      sql`(${t.paidMinor} is null and ${t.paidCurrency} is null and ${t.paidRate} is null and ${t.rateOn} is null) or (${t.paidMinor} is not null and ${t.paidCurrency} is not null and ${t.paidRate} is not null and ${t.rateOn} is not null and ${t.paidMinor} > 0 and ${t.paidCurrency} ~ '^[A-Z]{3}$' and ${t.paidCurrency} <> ${t.currency} and ${t.paidRate} > 0)`,
+    ),
   ],
 ).enableRLS();
 

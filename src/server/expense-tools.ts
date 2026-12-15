@@ -135,7 +135,7 @@ export async function addExpenseTool(ctx: Ctx, input: AddExpenseInput) {
   const day = input.date ?? todayIn(new Date(), ctx.store.timeZone);
   const parsed = expenseInputOf({ day, amount: input.amount, category: input.category, payee: input.payee, note: input.note ?? "" }, currency, parseMoneyText);
   if (!parsed.ok) {
-    const what = { day: "the day (YYYY-MM-DD)", amount: `the amount (more than nought, in ${currency})`, category: "the category", payee: "who was paid (1 to 80 characters)", note: "the note (at most 500 characters)" };
+    const what = { day: "the day (YYYY-MM-DD)", amount: `the amount (more than nought, in ${currency})`, category: "the category", payee: "who was paid (1 to 80 characters)", note: "the note (at most 500 characters)", currency: "the currency" };
     throw new OwnerToolError(`The expense could not be added: check ${parsed.problems.map((p) => what[p]).join(", ")}.`);
   }
   await addExpense(member, parsed.input, currency);

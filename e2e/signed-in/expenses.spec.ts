@@ -4,7 +4,7 @@ import { E2E_STORE, OWNER, READER } from "./accounts";
 
 /**
  * Expenses (D953) as an owner uses them: the owner's level lists each store, an expense added by hand is changed and counted in its
- * category on the overview, its category gets a budget by the month, a regular expense joins the forecast, is ended and deleted (D956),
+ * category on the overview and is offered again under Same as before (D1009), its category gets a budget by the month, a regular expense joins the forecast, is ended and deleted (D956),
  * and the expense is removed again so a run leaves the month as it found it. A Read-only member of the store finds no Expenses.
  */
 const base = `/admin/account/expenses/s/${E2E_STORE}`;
@@ -39,6 +39,20 @@ test.describe("an owner", () => {
     const row = page.getByRole("listitem").filter({ hasText: payee });
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row.getByText(/Added by you/)).toBeVisible();
+    // Same as before (D1009): the payee added by hand is a button that fills the form in again, the amount left to write.
+    const again = add.getByRole("button", { name: new RegExp(payee) });
+    await expect(again).toBeVisible({ timeout: 30_000 });
+    // The store's currency is listed first, and was last time's.
+    const storeCurrency = (await add.getByLabel("Currency").locator("option").first().getAttribute("value")) ?? "";
+    await add.getByLabel("Amount").fill("1");
+    await add.getByLabel("Paid to").fill("");
+    await add.getByLabel("Currency").selectOption(storeCurrency === "GBP" ? "USD" : "GBP");
+    await again.click();
+    await expect(add.getByLabel("Paid to")).toHaveValue(payee);
+    await expect(add.getByLabel("Category")).toHaveValue("office");
+    await expect(add.getByLabel("Currency")).toHaveValue(storeCurrency);
+    await expect(add.getByLabel("Amount")).toHaveValue("");
+    await expect(add.getByLabel("Amount")).toBeFocused();
     // Typed wrong: the row opens on its form and the amount is changed.
     await openRow(row);
     await row.getByLabel("Amount").fill("259");

@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { field, hint, label } from "@/components/admin/data/ui";
-import { CategorySelect, PeriodSwitch, sortName } from "@/components/admin/expenses/parts";
+import { CategorySelect, CurrencySelect, PeriodSwitch, sortName } from "@/components/admin/expenses/parts";
+import { SameAsBefore } from "@/components/admin/expenses/same-as-before";
 import { Card, EmptyState, PageHeader } from "@/components/admin/ui";
+import { fillWords } from "@/lib/admin-fill";
 import { expensesBase, receiptHref } from "@/lib/expense-paths";
-import { isExpenseSort, periodEnd, periodStart, sumOf } from "@/lib/expenses";
+import { currenciesUsed, currencyChoices, quickPayees, rateText } from "@/lib/expense-currency";
+import { isExpenseSort, periodEnd, periodStart, sumOf, type Paid } from "@/lib/expenses";
 import { formatMoney, minorUnitDigits } from "@/lib/money";
 import { formatStoreDay } from "@/lib/return-time";
 import { receiptsOf } from "@/server/expense-receipts";
@@ -27,9 +30,17 @@ export default async function ExpensesListPage({ params, searchParams }: PagePro
   const slug = member.store.slug;
   const base = expensesBase(slug);
   const money = (minor: number) => formatMoney(minor, view.currency, locale);
-  const digits = minorUnitDigits(view.currency);
-  const plain = (minor: number) => (minor / 10 ** digits).toFixed(digits);
+  const plain = (minor: number, currency = view.currency) => (minor / 10 ** minorUnitDigits(currency)).toFixed(minorUnitDigits(currency));
   const l = w.list;
+  // Another currency (D1009): the store's first, then those used before; *Same as before* from the payees added by hand.
+  const currencies = currencyChoices(view.currency, currenciesUsed(view.own));
+  const again = quickPayees(view.own).map((q) => ({
+    payee: q.payee,
+    category: q.category,
+    currency: q.currency,
+    last: fillWords(l.last, { amount: formatMoney(q.lastMinor, q.currency, locale) }),
+  }));
+  const paidAs = (paid: Paid) => fillWords(l.paidAs, { paid: formatMoney(paid.minor, paid.currency, locale), rate: rateText(paid.rate, locale) });
   const only = typeof query.category === "string" && isExpenseSort(query.category) ? query.category : null;
   const shown = view.expenses.filter((e) => e.day >= periodStart(period) && e.day <= periodEnd(period) && (only === null || e.category === only));
   const counted = shown.filter((e) => e.category !== "not_expense");
@@ -53,11 +64,19 @@ export default async function ExpensesListPage({ params, searchParams }: PagePro
         <summary className="cursor-pointer text-body-strong text-ink">{l.add}</summary>
         <p className="mt-1 text-sm text-muted">{l.addHelp}</p>
         <ActionForm action={addExpenseAction.bind(null, slug)} className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1">
-            <span className={label}>{l.amount}</span>
-            <input name="amount" required inputMode="decimal" autoComplete="off" className={field} />
-            <span className={hint}>{l.amountHelp}</span>
-          </label>
+          <SameAsBefore items={again} title={l.again} help={l.againHelp} />
+          <div className="flex flex-col gap-1">
+            <label htmlFor="expense-amount" className={label}>
+              {l.amount}
+            </label>
+            <span className="flex gap-2">
+              <input id="expense-amount" name="amount" required inputMode="decimal" autoComplete="off" className={`${field} min-w-0 flex-1`} />
+              <CurrencySelect choices={currencies} value={view.currency} label={l.currency} className="w-24" />
+            </span>
+            <span className={hint}>
+              {l.amountHelp} {l.foreignHelp}
+            </span>
+          </div>
           <label className="flex flex-col gap-1">
             <span className={label}>{l.payee}</span>
             <input name="payee" required maxLength={80} className={field} />
@@ -98,6 +117,7 @@ export default async function ExpensesListPage({ params, searchParams }: PagePro
                         <span className="text-body-strong text-ink [overflow-wrap:anywhere]">{e.payee}</span>
                         <span className="text-caption text-muted">
                           {formatStoreDay(e.day, locale)} · {sortName(e.category, w)} · {source}
+                          {e.paid ? ` · ${paidAs(e.paid)}` : ""}
                           {e.note ? ` · ${e.note}` : ""}
                           {receipt ? ` · ${l.receipt}` : ""}
                         </span>
@@ -117,10 +137,23 @@ export default async function ExpensesListPage({ params, searchParams }: PagePro
                       <ActionForm action={editExpenseAction.bind(null, slug, ref)} className="grid gap-3 sm:grid-cols-2">
                         {typed && (
                           <>
-                            <label className="flex flex-col gap-1">
-                              <span className={label}>{l.amount}</span>
-                              <input name="amount" required inputMode="decimal" autoComplete="off" defaultValue={plain(e.amountMinor)} className={field} />
-                            </label>
+                            <div className="flex flex-col gap-1">
+                              <label htmlFor={`amount-${e.id}`} className={label}>
+                                {l.amount}
+                              </label>
+                              <span className="flex gap-2">
+                                <input
+                                  id={`amount-${e.id}`}
+                                  name="amount"
+                                  required
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  defaultValue={e.paid ? plain(e.paid.minor, e.paid.currency) : plain(e.amountMinor)}
+                                  className={`${field} min-w-0 flex-1`}
+                                />
+                                <CurrencySelect choices={currencies} value={e.paid?.currency ?? view.currency} label={l.currency} className="w-24" />
+                              </span>
+                            </div>
                             <label className="flex flex-col gap-1">
                               <span className={label}>{l.payee}</span>
                               <input name="payee" required maxLength={80} defaultValue={e.payee} className={field} />

@@ -8,6 +8,7 @@ describe("an expense added by hand (D953)", () => {
     expect(expenseInputOf({ day: "2026-12-02", amount: "249,50", category: "office", payee: " Clas Ohlson ", note: "" }, "NOK", parseMoneyText)).toEqual({
       ok: true,
       input: { day: "2026-12-02", amountMinor: 24_950, category: "office", payee: "Clas Ohlson", note: null },
+      paidIn: "NOK",
     });
     expect(expenseInputOf({ day: "2026-12-02", amount: "10", category: "not_expense", payee: "Me", note: "Savings" }, "NOK", parseMoneyText)).toMatchObject({
       ok: true,
@@ -21,6 +22,23 @@ describe("an expense added by hand (D953)", () => {
       problems: ["day", "amount", "category", "payee", "note"],
     });
     expect(expenseInputOf({}, "NOK", parseMoneyText)).toMatchObject({ ok: false });
+  });
+});
+
+describe("an expense paid in another currency (D1009)", () => {
+  it("is in the currency chosen, read with that currency's decimals, the store's when none is chosen", () => {
+    expect(expenseInputOf({ day: "2026-12-14", amount: "20", currency: "usd", category: "software", payee: "Vercel" }, "NOK", parseMoneyText)).toMatchObject({
+      ok: true,
+      input: { amountMinor: 2_000 },
+      paidIn: "USD",
+    });
+    expect(expenseInputOf({ day: "2026-12-14", amount: "15,50", currency: "EUR", category: "software", payee: "x" }, "NOK", parseMoneyText)).toMatchObject({ input: { amountMinor: 1_550 }, paidIn: "EUR" });
+    expect(expenseInputOf({ day: "2026-12-14", amount: "20", currency: "", category: "software", payee: "x" }, "NOK", parseMoneyText)).toMatchObject({ paidIn: "NOK" });
+  });
+
+  it("is refused in a currency without a rate", () => {
+    expect(expenseInputOf({ day: "2026-12-14", amount: "20", currency: "XYZ", category: "software", payee: "x" }, "NOK", parseMoneyText)).toEqual({ ok: false, problems: ["currency"] });
+    expect(expenseInputOf({ day: "2026-12-14", amount: "20", currency: "JPY", category: "software", payee: "x" }, "NOK", parseMoneyText)).toEqual({ ok: false, problems: ["currency"] });
   });
 });
 

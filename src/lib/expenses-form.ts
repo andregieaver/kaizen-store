@@ -1,4 +1,5 @@
 import { isExpenseCategory, isExpenseSort, spreadYear, type BudgetItem, type ExpenseCategory, type ExpenseSort, type Months } from "./expenses";
+import { isPaidCurrency } from "./expense-currency";
 import { isPurchaseVatRate } from "./purchases";
 import { plainWords, RECURRING_EVERY, type RecurringEvery } from "./recurring-costs";
 
@@ -13,18 +14,26 @@ type Raw = Record<string, unknown>;
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 
-export type ExpenseFormProblem = "day" | "amount" | "category" | "payee" | "note";
+export type ExpenseFormProblem = "day" | "amount" | "category" | "payee" | "note" | "currency";
 
-/** An expense added by hand: a day, an amount above nought in the store's currency, a category (or no expense), who was paid, a note. */
+/**
+ * An expense added by hand: a day, an amount above nought, a category (or no expense), who was paid, a note. The amount is in the currency
+ * chosen (`currency` of the form, D1009), the store's when none is: `paidIn` says which, and the caller converts one in another currency.
+ */
 export function expenseInputOf(
   raw: Raw,
   currency: string,
   parse: Parse,
-): { ok: true; input: { day: string; amountMinor: number; category: ExpenseSort; payee: string; note: string | null } } | { ok: false; problems: ExpenseFormProblem[] } {
+):
+  | { ok: true; input: { day: string; amountMinor: number; category: ExpenseSort; payee: string; note: string | null }; paidIn: string }
+  | { ok: false; problems: ExpenseFormProblem[] } {
   const problems: ExpenseFormProblem[] = [];
   const day = text(raw.day);
   if (!isDay(day)) problems.push("day");
-  const amountMinor = parse(text(raw.amount), currency);
+  const chosen = text(raw.currency).toUpperCase() || currency;
+  const paidIn = isPaidCurrency(chosen, currency) ? chosen : null;
+  if (paidIn === null) problems.push("currency");
+  const amountMinor = parse(text(raw.amount), paidIn ?? currency);
   if (amountMinor === null || amountMinor <= 0) problems.push("amount");
   const category = raw.category;
   if (!isExpenseSort(category)) problems.push("category");
@@ -33,7 +42,7 @@ export function expenseInputOf(
   const note = text(raw.note);
   if (note.length > 500) problems.push("note");
   if (problems.length > 0) return { ok: false, problems };
-  return { ok: true, input: { day, amountMinor: amountMinor!, category: category as ExpenseSort, payee, note: note || null } };
+  return { ok: true, input: { day, amountMinor: amountMinor!, category: category as ExpenseSort, payee, note: note || null }, paidIn: paidIn! };
 }
 
 /** A payment from the bank changed (D956): its category and a note; the amount, day and who was paid stay the bank's. */

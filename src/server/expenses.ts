@@ -30,6 +30,7 @@ import {
   type ExpenseSort,
   type Forecast,
   type OwnExpense,
+  type Paid,
   type Period,
   type Regular,
   type SortGroup,
@@ -137,18 +138,42 @@ const OWN = z.object({
   payee: col.text,
   note: col.textOrNull,
   bank_line_id: z.uuid().nullable(),
+  paid_minor: col.minor.nullable(),
+  paid_currency: col.currency.nullable(),
+  paid_rate: col.textOrNull,
+  rate_on: col.textOrNull,
 });
 
-/** The owner's own expenses between two days: added by hand, or bank lines sorted one by one. */
+/** Postgres gives `10.6500000000`; a rate is shown without trailing zeros. */
+const plainRate = (rate: string): string => (rate.includes(".") ? rate.replace(/0+$/, "").replace(/\.$/, "") : rate);
+
+/** The owner's own expenses between two days: added by hand, or bank lines sorted one by one; one paid in another currency says so (D1009). */
 async function ownExpenses(storeId: string, from: string, to: string): Promise<OwnExpense[]> {
   const rows = await typedRows(
     OWN,
-    sql`select id, spent_on::text as day, amount_minor, currency, category, payee, note, bank_line_id from commerce.expenses
+    sql`select id, spent_on::text as day, amount_minor, currency, category, payee, note, bank_line_id,
+               paid_minor, paid_currency, paid_rate::text as paid_rate, rate_on::text as rate_on
+          from commerce.expenses
          where ${owned(storeId)} and spent_on between ${from}::date and ${to}::date`,
   );
   return rows.flatMap((r) =>
     isExpenseSort(r.category)
-      ? [{ id: r.id, day: r.day, amountMinor: r.amount_minor, currency: r.currency, category: r.category, payee: r.payee, note: r.note, bankLineId: r.bank_line_id }]
+      ? [
+          {
+            id: r.id,
+            day: r.day,
+            amountMinor: r.amount_minor,
+            currency: r.currency,
+            category: r.category,
+            payee: r.payee,
+            note: r.note,
+            bankLineId: r.bank_line_id,
+            paid:
+              r.paid_minor !== null && r.paid_currency && r.paid_rate && r.rate_on
+                ? { minor: r.paid_minor, currency: r.paid_currency, rate: plainRate(r.paid_rate), rateOn: r.rate_on }
+                : null,
+          },
+        ]
       : [],
   );
 }
@@ -385,17 +410,28 @@ export async function markNotIncome(member: Membership, lineId: string, notIncom
   return { ok: true, count: 1 };
 }
 
-/** An expense as the form sent it, checked. */
-export type ExpenseInput = { day: string; amountMinor: number; category: ExpenseSort; payee: string; note: string | null };
+/** An expense as the form sent it, checked; one paid in another currency carries what was paid and the rate (D1009). */
+export type ExpenseInput = { day: string; amountMinor: number; category: ExpenseSort; payee: string; note: string | null; paid?: Paid | null };
 
-/** Adds an expense by hand, in the store's currency. Audited. */
+/** The paid columns of an expense: all four, or all null. */
+const paidValues = (paid: Paid | null | undefined) =>
+  paid
+    ? sql`${paid.minor}, ${paid.currency}, ${paid.rate}::numeric, ${paid.rateOn}::date`
+    : sql`null, null, null, null`;
+
+/** Adds an expense by hand, in the store's currency (one paid in another keeps what was paid, D1009). Audited. */
 export async function addExpense(member: Membership, input: ExpenseInput, currency: string): Promise<{ ok: true; id: string }> {
   const id = randomUUID();
   await db().execute(sql`
-    insert into commerce.expenses (id, store_id, spent_on, amount_minor, currency, category, payee, note, created_by)
+    insert into commerce.expenses (id, store_id, spent_on, amount_minor, currency, category, payee, note, created_by, paid_minor, paid_currency, paid_rate, rate_on)
     values (${id}::uuid, ${member.store.id}::uuid, ${input.day}::date, ${input.amountMinor}, ${currency}, ${input.category}, ${input.payee}, ${input.note},
-            ${member.account.id}::uuid)`);
-  await audit(member.account.id, member.store.id, "expenses.expense_added", { expenseId: id, category: input.category, amountMinor: input.amountMinor });
+            ${member.account.id}::uuid, ${paidValues(input.paid)})`);
+  await audit(member.account.id, member.store.id, "expenses.expense_added", {
+    expenseId: id,
+    category: input.category,
+    amountMinor: input.amountMinor,
+    ...(input.paid ? { paidCurrency: input.paid.currency, paidMinor: input.paid.minor, rate: input.paid.rate, rateOn: input.paid.rateOn } : {}),
+  });
   return { ok: true, id };
 }
 
@@ -422,12 +458,17 @@ export async function changeExpense(member: Membership, id: string, input: Expen
     z.object({ id: col.uuid }),
     sql`update commerce.expenses
            set spent_on = ${input.day}::date, amount_minor = ${input.amountMinor}, currency = ${currency}, category = ${input.category},
-               payee = ${input.payee}, note = ${input.note}, updated_at = now()
+               payee = ${input.payee}, note = ${input.note}, (paid_minor, paid_currency, paid_rate, rate_on) = (${paidValues(input.paid)}), updated_at = now()
          where ${owned(member.store.id)} and id = ${id}::uuid and bank_line_id is null
      returning id`,
   );
   if (!changed) return { ok: false, problem: "not_found" };
-  await audit(member.account.id, member.store.id, "expenses.expense_changed", { expenseId: id, category: input.category, amountMinor: input.amountMinor });
+  await audit(member.account.id, member.store.id, "expenses.expense_changed", {
+    expenseId: id,
+    category: input.category,
+    amountMinor: input.amountMinor,
+    ...(input.paid ? { paidCurrency: input.paid.currency, paidMinor: input.paid.minor, rate: input.paid.rate, rateOn: input.paid.rateOn } : {}),
+  });
   return { ok: true };
 }
 

@@ -88,6 +88,20 @@ export async function storeEcbRates(deps: { fetch?: EcbFetch } = {}): Promise<St
   }
 }
 
+/**
+ * Keeps rates fetched for another reader (an expense in another currency, D1009) as the daily job keeps them: append-only, a stored day never
+ * replaced. A failure is logged and never throws: the rate fetched is still used where it was asked for.
+ */
+export async function keepEcbRates(rates: readonly EcbRate[]): Promise<void> {
+  if (rates.length === 0) return;
+  try {
+    const values = sql.join(rates.map((r) => sql`(${r.date}::date, ${r.currency}, ${r.rate}::numeric)`), sql`, `);
+    await db().execute(sql`insert into commerce.ecb_reference_rates (rate_date, currency, rate) values ${values} on conflict (rate_date, currency) do nothing`);
+  } catch (error) {
+    log("error", "ecb.keep_failed", { count: rates.length }, error);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // One day, on request (the owner's)
 // ---------------------------------------------------------------------------
