@@ -27,7 +27,10 @@ export type StoreFacts = {
   slug: string;
   mainMarket: string;
   address: StoreAddress | null;
-  /** The store's `private_version` while it is private (D339), else null: a store template or demo store never is. */
+  /**
+   * The store's `private_version` while it is private (D339), else null: a store template or demo store never is, nor a workspace, whose
+   * pages are its course site and what its emails link to (D1005), each of which refuses what is not its own.
+   */
   privateVersion: number | null;
   /** The store's own apps that keep paths on its domains (D922): a request under one goes to the app's address. */
   apps: { origin: string; paths: string[] }[];
@@ -37,7 +40,7 @@ export type StoreFacts = {
 export const FACTS_MS = 10_000;
 
 /**
- * The one statement both few-second reads of an open store run (`storeFactsOf()` for the proxy, `visitStoreOf()` for the visit beacons):
+ * The one statement both few-second reads of an open store, or a workspace (D748 E7), run (`storeFactsOf()` for the proxy, `visitStoreOf()` for the visit beacons):
  * the columns `localized()` needs as `getStore()` selects them, the private-mode version, and what the beacons read (visit counting,
  * company recognition (D890), the store's zone, never null in the table, and whether its pages are Kaizena Flow's own site, D484).
  */
@@ -45,7 +48,7 @@ const factsStatement = (slug: string) => sql`
   select s.id, s.slug, s.features, s.locales, s.house, s.language_rule, s.currency_follows_language, s.language_currencies, s.front_door,
     s.visit_counting, s.company_recognition, s.time_zone,
     (s.house and coalesce((select p.site_from_store from commerce.platform_settings p), false)) as on_site,
-    case when s.private_mode and not (s.is_template or s.starter) then s.private_version end as private_version,
+    case when s.private_mode and not (s.is_template or s.starter or s.workspace) then s.private_version end as private_version,
     (select coalesce(json_agg(json_build_object('currency', c.currency, 'rate', c.rate, 'roundTo', c.round_to) order by c.position, c.currency), '[]')
        from commerce.store_currencies c where c.store_id = s.id) as currencies,
     (select coalesce(json_agg(json_build_object('code', m.code, 'currency', m.currency, 'defaultLocale', m.default_locale)
@@ -56,12 +59,13 @@ const factsStatement = (slug: string) => sql`
        from commerce.markets a where a.store_id = s.id) as all_markets,
     (select coalesce(json_agg(json_build_object('origin', x.app_url, 'paths', x.app_paths) order by x.created_at), '[]')
        from commerce.store_apps x where x.store_id = s.id and cardinality(x.app_paths) > 0) as apps
-  from commerce.stores s where s.slug = ${slug} and s.status = 'active' and not s.workspace
+  from commerce.stores s where s.slug = ${slug} and s.status = 'active'
 `;
 
 /**
  * What the proxy needs of a store: its id, its main market's address and the shape of its addresses (D181), read as `getStore()` reads them
- * (`localized()`); null for a store that is not open or has no market. Remembered for a few seconds (the proxy does not use `'use cache'`), so a
+ * (`localized()`); null for a store that is not open or has no market. A workspace's are read too (D1005): the short addresses its emails
+ * and its course site link to are served from its market as a store's are. Remembered for a few seconds (the proxy does not use `'use cache'`), so a
  * visitor's request reads the database at most once per store and instance in `FACTS_MS`.
  */
 export async function storeFactsOf(slug: string): Promise<StoreFacts> {

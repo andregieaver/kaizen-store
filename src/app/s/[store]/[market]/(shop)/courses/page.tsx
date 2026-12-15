@@ -7,8 +7,8 @@ import { courseText } from "@/lib/course-text";
 import { marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
 import { siteCourses } from "@/server/course-site";
-import { resolveShop } from "@/server/shop";
-import { pageShopOrMoved } from "@/server/shop-page";
+import { resolveCourseShop } from "@/server/shop";
+import { pageCourseShopOrMoved } from "@/server/shop-page";
 
 import { accessWord, courseShop, sizeWords } from "./course-parts";
 
@@ -16,7 +16,7 @@ type Props = PageProps<"/s/[store]/[market]/courses">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { store: storeSlug, market: marketSlug } = await params;
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop || !featureOn(shop.store, "courses")) return {};
   return { title: courseText(shop.market.lang).title, alternates: { canonical: marketPath(shop.store.slug, shop.market.slug, "/courses") } };
 }
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function CoursesPage({ params }: Props) {
   // A country, language or currency the store no longer offers moves to one it does before the boundary, as a 308 (D178).
-  const shop = await pageShopOrMoved("/courses");
+  const shop = await pageCourseShopOrMoved("/courses");
   if (!featureOn(shop.store, "courses")) notFound();
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 py-10">

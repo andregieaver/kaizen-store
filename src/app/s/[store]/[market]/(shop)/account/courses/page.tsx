@@ -10,8 +10,8 @@ import { t } from "@/lib/i18n";
 import { marketPath } from "@/lib/paths";
 import { learnerCourses } from "@/server/course-site";
 import { getCustomer } from "@/server/customers";
-import { resolveShop } from "@/server/shop";
-import { pageShopOrMoved } from "@/server/shop-page";
+import { resolveCourseShop } from "@/server/shop";
+import { pageCourseShopOrMoved } from "@/server/shop-page";
 
 type Props = PageProps<"/s/[store]/[market]/account/courses">;
 
@@ -24,7 +24,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
  */
 export default async function AccountCoursesPage({ params }: Props) {
   // A country, language or currency the store no longer offers moves to one it does before the boundary, as a 308 (D178).
-  await pageShopOrMoved("/account/courses");
+  await pageCourseShopOrMoved("/account/courses");
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-surface" />}>
@@ -36,7 +36,7 @@ export default async function AccountCoursesPage({ params }: Props) {
 
 async function AccountCourses({ params }: { params: Props["params"] }) {
   const { store: storeSlug, market: marketSlug } = await params;
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) notFound();
   // Customer accounts off (D365): the account's own pages are not there.
   if (!accountsShown(shop.store)) notFound();

@@ -54,7 +54,7 @@ course takes its lessons and their progress; deleting a customer takes their pro
 | C2 | Paid courses: one course bought on its own (the page pass of D981, a `pass` product for the course); the course's *Students* tab (who started or bought, how far, last lesson) (D998) | none |
 | C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap, llms.txt and the site's search (D1000) | none |
 | C3b | The AI course studio: the AI manager writes a course, with narration, slides and an optional presenter from a vendor that processes in the EU. Research (vendors, prices, EU processing, consent, AI Act article 50): section 10. C3b.1 lessons read aloud (D1001); C3b.2 slides (D1002); C3b.3 a stock presenter (D1004) | `course_narrations`, `course_audio_bucket`, `course_presenters`, `course_video_bucket` |
-| C4 | Courses on its own: a course site for an account without a store (`standalone`, not `store_only`), its sign-up and its landing page on kaizenaflow.com (`/courses`, a draft for the owner) | the catalogue row |
+| C4 | Courses on its own (section 11). C4.1 a workspace's course site: the extension standalone, every workspace with the feature, its learners signed in, a new workspace named from its business (D1005); C4.2 selling courses from it (payments in the workspace, a checkout for course passes only, Course sales); C4.3 the product page on kaizenaflow.com (`/online-courses`, a draft for the owner) and sign-up `?with=courses` | `courses_workspace_site` |
 | Later | Sections, lessons released over time (drip), quizzes, certificates | |
 
 ## 5. Kaizena Flow's own academy
@@ -112,12 +112,17 @@ refusing and failing; ten minutes a lesson, twenty a month; no key or no avatar 
 - **C3** (15 December 2026): the AI manager's `courses_overview`, `write_course`, `write_lesson` and `publish_course`; courses in the
   sitemap, llms.txt and the site's search, see D1000. No migration.
 - **C3b.1** (15 December 2026): lessons read aloud by an AI voice, on the lesson's and the course's admin pages, the site's lesson page and
-  the AI manager's `narrate_course`, see D1001. It works once the owner's Azure Speech key is in production's settings.
+  the AI manager's `narrate_course`, see D1001. It works once the owner's Azure Speech key is in production's settings. A file whose
+  words, voice and pace are unchanged is never read again.
 - **C3b.2** (15 December 2026): lessons as slides in the store's theme, turning with the reading aloud, switched on per course, the
-  owner's own outline under Customise and the AI manager's `course_slides`, see D1002.
+  owner's own outline under Customise and the AI manager's `course_slides`, see D1002. Slides are drawn as text in the theme's classes,
+  never as pictures.
 - **C3b.3** (15 December 2026): lessons presented by a stock AI presenter in a circle on the slides (or beside them), turning them by
   the video's captions, within 20 minutes a store a month; the AI manager's `present_course` with the owner's yes, see D1004. It works
-  once the owner's Azure Speech resource is in an avatar region (North Europe is).
+  once the owner's Azure Speech resource is in an avatar region (North Europe is). Its bucket and admin cards share the reading's parts
+  (`course-files.ts`, `making-parts.tsx`); the AI manager's course tools load where one runs (`import()`).
+- **C4.1** (15 December 2026): a workspace's course site, free and email courses, its learners' accounts, a new workspace named from
+  its business, and the short links of a workspace's emails served again, see D1005 and section 11.
 
 ## 10. The studio (C3b): what the research found
 
@@ -144,3 +149,20 @@ session's). Every vendor must process in the EU or the EEA, as the platform's ru
   approval and a recorded consent. Not in C3b: stock voices and presenters first.
 - **Open before building:** an Azure Speech resource and its key in production's settings (the owner's), whether the presenter is a
   deepfake for counsel, and whether Kaizena Flow signs the code of practice.
+
+## 11. Courses without a store (C4)
+
+An account that buys Courses without a store teaches from its workspace (D748 E7), which has no website and no shop. Since C4.1 (D1005):
+
+- Courses is `standalone` and no longer `store_only`; every workspace has the `courses` feature, as it has Projects, so its course site
+  opens once the account has the extension (`coursesOn()`). The workspace's admin has *Courses* (the area `courses` is one a workspace
+  serves) and a card on its Home.
+- The course site is the store's course pages, served for a workspace that teaches (`getCourseSiteStore()`, `resolveCourseShop()`): the
+  courses, a course, a lesson, *Done*, signing in, *My account* with *Your courses* and *Privacy*, and the email gate's code. Everything
+  that sells or shows a website still asks `getOpenStore()`/`resolveShop()`, so a workspace has no front page (it opens on `/courses`),
+  products, cart or checkout. It is never private: the proxy reads a workspace's facts with no private version, which also serves the
+  short addresses its emails' links use (they were a 404 before).
+- A workspace made from a sign-up takes a free address from its business's name (`freeSlug()`, `commerce.name_workspace()` in the
+  statement that makes it). One made before keeps its `ws-` address: its links are out in emails.
+- Until C4.2 a workspace's courses are free or for an email: *Paid* says selling comes next, and *Members* needs plans a workspace has not.
+- Left for later: members-only courses in a workspace, the site's own domain and look, and moving its courses into a store opened later.

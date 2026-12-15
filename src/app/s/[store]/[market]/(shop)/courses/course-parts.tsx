@@ -4,7 +4,7 @@ import { lockKind, type RowGate } from "@/lib/content-lock";
 import { courseText, fill } from "@/lib/course-text";
 import { coursesOn } from "@/lib/extensions";
 import type { CourseMessages } from "@/lib/messages/en-course";
-import { resolveShop } from "@/server/shop";
+import { resolveCourseShop } from "@/server/shop";
 
 /**
  * The parts a store's course pages share (D995, `docs/courses.md`): the shop with courses on, read per request (a reader's access and
@@ -12,7 +12,7 @@ import { resolveShop } from "@/server/shop";
  */
 export async function courseShop(storeSlug: string, marketSlug: string) {
   await connection();
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   // Courses on (the feature, and the account's Courses extension): else the course pages are not there.
   if (!shop || !coursesOn(shop.store)) return null;
   return { ...shop, w: courseText(shop.market.lang) };

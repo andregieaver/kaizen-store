@@ -51,10 +51,10 @@ export const isGrantable = (value: unknown): value is AreaPermission => (GRANTAB
 
 /**
  * The areas a standalone account's workspace (D748 E7) serves: the people (customers, deals and leads), email automation, the sales figures, projects and checklists (D903),
- * support, a few settings, the team, the plan and the books. Orders, products, the website, bookings and courses (taken on a store's site, D995) are not there: their pages and
+ * support, courses on its course site (D1005), a few settings, the team, the plan and the books. Orders, products, the website and bookings are not there: their pages and
  * actions answer as for a key the member lacks (`memberCan()`, `canOpenPath()`), whatever the role holds.
  */
-const WORKSPACE_AREAS: readonly string[] = ["customers", "marketing", "analytics", "support", "projects", "settings", "billing", "staff", "books"];
+const WORKSPACE_AREAS: readonly string[] = ["customers", "marketing", "analytics", "support", "projects", "courses", "settings", "billing", "staff", "books"];
 
 /** Whether a key works in a workspace: the owner's, or one of `WORKSPACE_AREAS`. */
 export const allowedInWorkspace = (key: PermissionKey): boolean => key === "owner" || WORKSPACE_AREAS.includes(key.split(":")[0]);

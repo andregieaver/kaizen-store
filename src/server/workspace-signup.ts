@@ -18,10 +18,15 @@ import { col, typedRow } from "./typed-rows";
 /** Approves a request without a store into a workspace (an admin's approval, or the person's own confirmation: `admin` null). */
 export async function approveWorkspaceRequest(admin: Account | null, requestId: string): Promise<{ ok: true; storeId: string; email: string } | { ok: false; problems: string[] }> {
   try {
+    // A workspace made now takes a free address from its business's name, as a store does (D1005): its course site, and the pages its
+    // emails link to, are read by people. Named in the statement that makes it (`commerce.name_workspace()`); one already made keeps its own.
+    const asked = await typedRow(z.object({ store_name: col.textOrNull }), sql`select store_name from commerce.access_requests where id = ${requestId}::uuid`);
+    const name = asked?.store_name?.trim();
+    const slug = name ? await (await import("./self-signup")).freeSlug(name) : null;
     const row = await typedRow(
       z.object({ store_id: col.uuid, email: col.text }),
       sql`
-        select commerce.approve_workspace_request(${requestId}::uuid, ${admin?.id ?? null}::uuid) as store_id,
+        select commerce.name_workspace(commerce.approve_workspace_request(${requestId}::uuid, ${admin?.id ?? null}::uuid), ${slug}) as store_id,
                (select email from commerce.access_requests where id = ${requestId}::uuid) as email
       `,
     );

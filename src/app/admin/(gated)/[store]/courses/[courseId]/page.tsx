@@ -45,7 +45,8 @@ const startingPrice = (currency: string) => (["NOK", "SEK", "DKK"].includes(curr
 async function saleView(member: Membership, gate: RowGate | null, w: CoursesMessages, lang: AdminLang): Promise<CourseSaleView> {
   const { store } = member;
   const main = store.keptMarkets[0];
-  const off = store.house ? "house" : !featureOn(store, "shop") || !main ? "shop" : !memberCan(member, "products:write") ? "rights" : null;
+  // A workspace's course site (D1005) sells from step C4.2: until then its courses are free or for an email.
+  const off = store.house ? "house" : store.workspace ? "workspace" : !featureOn(store, "shop") || !main ? "shop" : !memberCan(member, "products:write") ? "rights" : null;
   if (off || !main) return { off: off ?? "shop", markets: [], prices: {}, days: null };
   const pass = await import("@/server/page-pass");
   const [current, ruled] = await Promise.all([gate?.pass ? pass.readPagePass(store.id, gate.pass) : null, pass.ruledMarkets(store.id)]);

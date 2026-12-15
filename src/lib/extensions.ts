@@ -82,11 +82,11 @@ export const EXTENSION_NAMES: Record<ExtensionId, string> = {
 export const isExtensionId = (value: unknown): value is ExtensionId => (EXTENSION_IDS as readonly unknown[]).includes(value);
 
 /**
- * The extensions that need a store's site (A/B testing tries two versions of its pages; the social media manager writes from its products and figures;
- * Courses (D995) are taken on the site, until step C4 gives an account without a store a course site of its own): never offered in a standalone account's workspace
- * (D748 E7). The catalogue's `extensions.store_only` says the same and the platform admin cannot change it (`src/db/extensions.test.ts`).
+ * The extensions that need a store's site (A/B testing tries two versions of its pages; the social media manager writes from its products and figures):
+ * never offered in a standalone account's workspace (D748 E7). Courses (D995) were until a workspace got a course site of its own (D1005). The
+ * catalogue's `extensions.store_only` says the same and the platform admin cannot change it (`src/db/extensions.test.ts`).
  */
-export const STORE_ONLY_EXTENSIONS: readonly ExtensionId[] = ["ab_testing", "social", "courses"];
+export const STORE_ONLY_EXTENSIONS: readonly ExtensionId[] = ["ab_testing", "social"];
 
 /** The extensions a workspace can have, in the catalogue's order. */
 export const WORKSPACE_EXTENSIONS: readonly ExtensionId[] = EXTENSION_IDS.filter((id) => !STORE_ONLY_EXTENSIONS.includes(id));

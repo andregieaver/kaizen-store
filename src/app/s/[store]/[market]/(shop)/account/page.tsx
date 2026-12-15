@@ -4,8 +4,8 @@ import { Suspense } from "react";
 
 import { RolePage } from "@/components/role-page";
 import { accountsShown } from "@/lib/customer-accounts";
-import { resolveShop } from "@/server/shop";
-import { pageShopOrMoved } from "@/server/shop-page";
+import { resolveCourseShop } from "@/server/shop";
+import { pageCourseShopOrMoved } from "@/server/shop-page";
 import { getCustomer } from "@/server/customers";
 
 import { accountParts } from "./account-parts";
@@ -24,7 +24,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
  */
 export default async function AccountPage({ params, searchParams }: Props) {
   // A country, language or currency the store no longer offers moves to one it does before the boundary, as a 308 (D178).
-  await pageShopOrMoved("/account");
+  await pageCourseShopOrMoved("/account");
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-surface" />}>
       <AccountRoute params={params} searchParams={searchParams} />
@@ -34,7 +34,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
 
 async function AccountRoute({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { store: storeSlug, market: marketSlug } = await params;
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) notFound();
   // Customer accounts off (D365): the account's own pages are not there.
   if (!accountsShown(shop.store)) notFound();

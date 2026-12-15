@@ -9,7 +9,7 @@ import { shopperPrivacyText } from "@/lib/privacy-text";
 import { confirmFreshWithCode, confirmFreshWithPassword, getCustomer, startFreshSignIn } from "@/server/customers";
 import { shopperErase } from "@/server/privacy-shopper";
 import { sendSignInCode } from "@/server/shopper-emails";
-import { resolveShop } from "@/server/shop";
+import { resolveCourseShop } from "@/server/shop";
 
 /**
  * The shopper's own data (wave 1, 1g, D162): confirming it is them again, and deleting the account. The account is always the one signed in
@@ -21,7 +21,7 @@ import { resolveShop } from "@/server/shop";
 export type StepUpNext = "privacy" | "confirm";
 
 async function signedIn(storeSlug: string, marketSlug: string) {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   const customer = shop ? await getCustomer(shop.store.id) : null;
   return shop && customer ? { shop, customer, text: shopperPrivacyText(shop.market.lang), account: t(shop.market.lang).account } : null;
 }

@@ -23,7 +23,7 @@ import { setAccountSubscription } from "./marketing-subscribers";
 import { owned } from "./owned";
 import { marketIn } from "./shop";
 import { sendSignInCode } from "./shopper-emails";
-import { getOpenStore, storeSlugOf, type Store } from "./stores";
+import { getCourseSiteStore, getOpenStore, storeSlugOf, type Store } from "./stores";
 import { typedRow } from "./typed-rows";
 
 /**
@@ -104,7 +104,8 @@ export async function courseLock(owner: string | null, courseId: string): Promis
 async function signInPlace(request: UnlockRequest): Promise<SignIn | null> {
   if (request.store) {
     const slug = await storeSlugOf(request.store);
-    const store = slug ? await getOpenStore(slug) : null;
+    // A workspace's course site (D1005) signs its learners in too.
+    const store = slug ? await getCourseSiteStore(slug) : null;
     const market = store ? marketIn(store, request.market) : undefined;
     return store && market ? { store, market, lang: market.lang } : null;
   }

@@ -54,11 +54,26 @@ describe("commerce.make_workspace() (D748 E7)", () => {
       [id],
     );
     expect(store).toMatchObject({ workspace: true, private_mode: true, owner: person, active: true, market: "NOK" });
-    // E7 part three: Deals' and Projects' store features (D904) and Work switched on, never the online shop.
-    expect(store).toMatchObject({ features: ["projects", "sales"], modules: ["work"] });
+    // E7 part three: Deals' and Projects' store features (D904), Courses' (its course site, D1005) and Work switched on, never the online shop.
+    expect(store).toMatchObject({ features: ["courses", "projects", "sales"], modules: ["work"] });
     expect(store.slug).toMatch(/^ws-[0-9a-f]{12}$/);
     const own = await one<{ organisation_id: string }>("select organisation_id from commerce.organisation_members where account_id = $1 and role = 'owner'", [person]);
     expect(store.organisation).toBe(own.organisation_id);
+  });
+
+  it("is named from its business only in the statement that made it, never after, and keeps its own address when the name is taken (D1005)", async () => {
+    const named = await one<{ id: string }>("select commerce.name_workspace(commerce.make_workspace($1, 'Yoga desk', 'NO', 'NOK', 'nb-NO'), 'yoga-with-anna') as id", [await account()]);
+    expect((await one<{ slug: string }>("select slug from commerce.stores where id = $1", [named.id])).slug).toBe("yoga-with-anna");
+    // Already made (another statement here, so the made address stays): its links are out in emails.
+    const person = await account();
+    const { id } = await make(person);
+    await db.query("select commerce.name_workspace($1, 'late-name')", [id]);
+    // A name taken, or one a store may not have, keeps the made address.
+    const taken = await one<{ id: string }>("select commerce.name_workspace(commerce.make_workspace($1, 'Taken', 'NO', 'NOK', 'nb-NO'), 'yoga-with-anna') as id", [await account()]);
+    const reserved = await one<{ id: string }>("select commerce.name_workspace(commerce.make_workspace($1, 'Admin', 'NO', 'NOK', 'nb-NO'), 'admin') as id", [await account()]);
+    const { rows } = await db.query<{ slug: string }>("select slug from commerce.stores where id = any($1::uuid[])", [[id, taken.id, reserved.id]]);
+    expect(rows).toHaveLength(3);
+    for (const { slug } of rows) expect(slug).toMatch(/^ws-[0-9a-f]{12}$/);
   });
 
   it("keeps one workspace per account: asking again gives the same one", async () => {

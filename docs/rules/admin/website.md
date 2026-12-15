@@ -2093,18 +2093,19 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
   `ui:course.*` (`courseText()`), loaded only on the course routes and, for a store with Courses, its account page.
 - Progress is the shopper's personal data (`course_progress` in the register, section *courses*): exported, erased with the account, moved
   in a merge; courses and lessons are exported with the store and never copied to another.
-- A lesson read aloud (D1001, `course-narration.ts`, `course_narrations`): asked for by its page, the course's button or `narrate_course`
-  (all through `askNarration()`), read by Azure AI Speech in the EU (`speech.ts`, `AZURE_SPEECH_KEY`) after the answer and by the
-  dispatcher, kept in the private bucket `course-audio` and played to a reader the lesson lets in by a signed address, under the line *Read
-  aloud by an AI voice.* Every file is marked as AI's in its ID3 tag (`withAiId3()`); a file whose words, voice and pace are unchanged is
-  never read again; a store reads at most `NARRATION_CHARACTERS_A_MONTH` a month, counted from `ai_usage`. Deleting a lesson or course
-  removes its files (`courses.ts`).
+- A lesson read aloud (D1001, `course-narration.ts`, `course_narrations`): asked for only through `askNarration()`, read by Azure AI
+  Speech in the EU (`speech.ts`, `AZURE_SPEECH_KEY`) after the answer and by the dispatcher, kept in the private bucket `course-audio` and
+  played to a reader the lesson lets in by a signed address, under the line *Read aloud by an AI voice.* Every file is marked as AI's in
+  its ID3 tag (`withAiId3()`); a store reads at most `NARRATION_CHARACTERS_A_MONTH` a month, counted from `ai_usage`. Deleting a lesson or
+  course removes its files (`courses.ts`).
 - A lesson's slides (D1002, `src/lib/slides.ts`, `slide-deck.tsx`): shown only where the course's `slides` is on; the lesson's own
-  (`course_lessons.slides`, the outline under Customise) or else made from its title, headings and lists at each read, never stored. The
+  (`course_lessons.slides`, under Customise) or else made from its title, headings and lists at each read, never stored. The
   reading is asked for part by part at the same parts and keeps each part's second (`course_narrations.marks`); the deck turns with the
-  voice only when the slides are as many as the marks. Slides are drawn as text in the theme's classes, never as pictures.
+  voice only when the slides are as many as the marks.
 - A lesson presented (D1004, `course-presenter.ts`, `course_presenters`): asked for only through `askPresenter()`, within
   `PRESENTER_SECONDS_A_MONTH` (used plus held); kept in the private bucket `course-video` only with its XMP mark read back; the site always
-  says *Presented by an AI avatar and voice.* in place of the reading's player. Deleting a lesson or course removes its videos. Its
-  bucket and cards share the reading's parts (`course-files.ts`, `making-parts.tsx`).
+  says *Presented by an AI avatar and voice.* in place of the reading's player. Deleting a lesson or course removes its videos.
 - Kaizena Flow's academy is its own store's courses (`kaizenaflow.com/courses`); the platform's *Courses* sends its team there.
+- A workspace's course site (D1005, `docs/courses.md` 11): a learner's pages ask `resolveCourseShop()`/`getCourseSiteStore()` (a workspace
+  with the feature, read without the time; `coursesOn()` at the request); every other storefront route keeps `resolveShop()`. Its front
+  page opens its courses; its facts reach the proxy without a private version.

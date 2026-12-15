@@ -35,11 +35,11 @@ const sizeOf = async (extension: string, position = 0) =>
   (await one<{ id: string }>("select id from commerce.extension_sizes where extension_id = $1 and position = $2", [extension, position])).id;
 
 describe("the extension catalogue (D748 E2)", () => {
-  it("has the eight extensions in code's order, A/B testing, the social media manager and Courses only with a store and the other five also on their own", async () => {
+  it("has the eight extensions in code's order, A/B testing and the social media manager only with a store and the other six, Courses (D1005) among them, also on their own", async () => {
     const found = await rows<{ id: string; standalone: boolean; store_only: boolean }>("select id, standalone, store_only from commerce.extensions order by position");
     expect(found.map((e) => e.id)).toEqual([...EXTENSION_IDS]);
-    expect(found.filter((e) => e.standalone).map((e) => e.id)).toEqual(["support_desk", "email_automation", "work", "deals", "projects"]);
-    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social", "courses"]);
+    expect(found.filter((e) => e.standalone).map((e) => e.id)).toEqual(["support_desk", "email_automation", "work", "deals", "projects", "courses"]);
+    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social"]);
     // A workspace (D748 E7) is never offered one: the code's list is the catalogue's.
     expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual([...STORE_ONLY_EXTENSIONS]);
   });
@@ -127,8 +127,8 @@ describe("the extension catalogue (D748 E2)", () => {
       { currency: "NOK", interval: "year", amount: 290000, founding: 190000 },
     ]);
     expect(await rows("select unit from commerce.extension_extra_prices where extension_id = 'courses'")).toEqual([]);
-    // Until step C4 it is no product on its own: the database refuses selling it alone while it needs a store.
-    await expect(db.query("update commerce.extensions set standalone = true where id = 'courses'")).rejects.toThrow(/extensions_standalone_needs_no_store/);
+    // Since step C4.1 (D1005) it is a product on its own: an account without a store teaches from its workspace's course site.
+    expect(await one("select standalone, store_only from commerce.extensions where id = 'courses'")).toEqual({ standalone: true, store_only: false });
   });
 
   it("refuses an unknown extension, a store-only one sold on its own, and a second price on offer", async () => {

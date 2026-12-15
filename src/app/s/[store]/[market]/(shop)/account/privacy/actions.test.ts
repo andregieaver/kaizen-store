@@ -5,7 +5,7 @@ const redirect = vi.fn((to: string) => {
   throw new Error(`REDIRECT ${to}`);
 });
 vi.mock("next/navigation", () => ({ redirect: (to: string) => redirect(to) }));
-const resolveShop = vi.fn();
+const resolveCourseShop = vi.fn();
 const customers = {
   getCustomer: vi.fn(),
   startFreshSignIn: vi.fn(),
@@ -14,7 +14,7 @@ const customers = {
 };
 const shopperErase = vi.fn();
 const sendSignInCode = vi.fn();
-vi.mock("@/server/shop", () => ({ resolveShop: (...a: unknown[]) => resolveShop(...a) }));
+vi.mock("@/server/shop", () => ({ resolveCourseShop: (...a: unknown[]) => resolveCourseShop(...a) }));
 vi.mock("@/server/customers", () => ({
   getCustomer: (...a: unknown[]) => customers.getCustomer(...a),
   startFreshSignIn: (...a: unknown[]) => customers.startFreshSignIn(...a),
@@ -37,7 +37,7 @@ const to = async (run: Promise<unknown>) => run.then(() => null, (error: Error) 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resolveShop.mockResolvedValue({ store: { id: "s1", slug: "demo" }, market: { slug: "no", code: "NO", locale: "nb-NO", lang: "nb" } });
+  resolveCourseShop.mockResolvedValue({ store: { id: "s1", slug: "demo" }, market: { slug: "no", code: "NO", locale: "nb-NO", lang: "nb" } });
   customers.getCustomer.mockResolvedValue({ id: "c1", email: "kari@example.com", hasPassword: true });
   customers.startFreshSignIn.mockResolvedValue({ code: "123456", email: "kari@example.com" });
 });

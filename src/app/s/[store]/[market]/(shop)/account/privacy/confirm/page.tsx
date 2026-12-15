@@ -13,8 +13,8 @@ import { formatPrivacyDay, privacyLanguage, shopperPrivacyText } from "@/lib/pri
 import { shopperBonus } from "@/server/bonus";
 import { getCustomer } from "@/server/customers";
 import { shopperErasurePlan, shopperPrivacyState } from "@/server/privacy-shopper";
-import { resolveShop } from "@/server/shop";
-import { pageShopOrMoved } from "@/server/shop-page";
+import { resolveCourseShop } from "@/server/shop";
+import { pageCourseShopOrMoved } from "@/server/shop-page";
 
 import { confirmStepUpAction, deleteAccountAction, requestStepUpCodeAction } from "../actions";
 
@@ -29,7 +29,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
  */
 export default async function DeleteAccountPage({ params, searchParams }: Props) {
   // A country, language or currency the store no longer offers moves to one it does before the boundary, as a 308 (D178).
-  await pageShopOrMoved("/account/privacy/confirm");
+  await pageCourseShopOrMoved("/account/privacy/confirm");
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8">
       <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-surface" />}>
@@ -52,7 +52,7 @@ async function DeleteAccount({ params, searchParams }: Pick<Props, "params" | "s
   // The shopper's session and the clock are per request: not part of the prerendered page.
   await connection();
   const { store: storeSlug, market: marketSlug } = await params;
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) notFound();
   const { store, market } = shop;
   const base = marketPath(store.slug, market.slug);

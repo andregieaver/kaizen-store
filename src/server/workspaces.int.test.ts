@@ -22,6 +22,8 @@ const platform = await import("./platform");
 const ownerLevel = await import("./owner-level");
 const shop = await import("./shop");
 const widgets = await import("./support-widgets");
+const redirects = await import("./redirect-resolve");
+const paths = await import("@/lib/paths");
 
 const run = Date.now().toString(36);
 let owner: Account;
@@ -60,11 +62,29 @@ describe("a workspace is no store (D748 E7)", () => {
     expect(await stores.getServingStore(slug)).toMatchObject({ workspace: true });
   });
 
+  it("serves its course site while its account has Courses, never as private, and moves its short addresses as a store's (D1005)", async () => {
+    const store = (await stores.getStore(slug))!;
+    const market = store.markets[0].slug;
+    // Before extensions are sold every account has Courses, and every workspace has the feature.
+    expect(await stores.getCourseSiteStore(slug)).toMatchObject({ slug, workspace: true });
+    expect(await shop.resolveCourseShop(slug, market)).toMatchObject({ store: { slug }, market: { slug: market } });
+    // The links its emails and its course site make have no country (one market), and the proxy serves them from it.
+    const link = paths.marketPath(slug, market, "/courses");
+    expect(link).toBe(`/s/${slug}/courses`);
+    expect(await redirects.storeRequestAnswer(link, "", null, true)).toEqual({ rewrite: `/s/${slug}/${market}/courses` });
+    expect(await redirects.privateGate(link, null)).toBeNull();
+    // Courses off for the account: no course site, and still no storefront.
+    await db().execute(sql`update commerce.stores set features = array_remove(features, 'courses') where slug = ${slug}`);
+    expect(await stores.getCourseSiteStore(slug)).toBeNull();
+    expect(await shop.resolveCourseShop(slug, market)).toBeNull();
+    await db().execute(sql`update commerce.stores set features = array_append(features, 'courses') where slug = ${slug}`);
+  });
+
   it("refuses its owner the areas it does not serve, as a key they lack (E7 part three)", async () => {
     const store = (await stores.getStore(slug))!;
     const member = { role: "owner" as const, kind: "staff" as const, permissions: null, store };
     for (const key of ["orders:read", "products:write", "website:read", "bookings:read"] as const) expect(permissions.memberCan(member, key), key).toBe(false);
-    for (const key of ["owner", "customers:write", "marketing:write", "support:read", "settings:write", "staff:write", "books:read"] as const) {
+    for (const key of ["owner", "customers:write", "marketing:write", "support:read", "courses:write", "settings:write", "staff:write", "books:read"] as const) {
       expect(permissions.memberCan(member, key), key).toBe(true);
     }
   });

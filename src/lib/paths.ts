@@ -226,9 +226,10 @@ export function storeHref(storeSlug: string, path: string): string {
 /**
  * The store as someone on its staff opens it from the admin (D941): the page asked for (its front door when none is), or, while the
  * store is private (D339, as a store is until it opens), *Preview the store*, which lets the member in first and lands on the front door.
+ * A workspace's pages (its course site, D1005) are never private, whatever its row says.
  */
-export function staffStoreHref(store: { slug: string; privateMode: boolean }, page?: string): string {
-  if (store.privateMode) return `/api/private/preview?store=${encodeURIComponent(store.slug)}`;
+export function staffStoreHref(store: { slug: string; privateMode: boolean; workspace?: boolean }, page?: string): string {
+  if (store.privateMode && !store.workspace) return `/api/private/preview?store=${encodeURIComponent(store.slug)}`;
   return page ?? storeHref(store.slug, storeBase(store.slug));
 }
 

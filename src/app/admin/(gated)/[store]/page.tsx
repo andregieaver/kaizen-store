@@ -71,7 +71,7 @@ export default async function AdminOverview({ params, searchParams }: Props) {
   const kept = (await searchParams)[KEEP_PARAM];
   if (kept !== undefined) redirect(keptPageFor(current, kept) ?? `/admin/${store.slug}`);
   // A standalone account's workspace (D748 E7) has no store to set up: its Home is its extensions, the AI manager and Add to your account.
-  if (store.workspace) return <WorkspaceHome store={store} owner={memberCan(current, "owner")} words={HOME_WORDS[adminLangOf(account.adminLocale)].workspace} now={new Date()} />;
+  if (store.workspace) return <WorkspaceHome store={store} owner={memberCan(current, "owner")} words={HOME_WORDS[adminLangOf(account.adminLocale)].workspace} names={COMMON_WORDS[adminLangOf(account.adminLocale)].extensions.names} now={new Date()} />;
   const owner = memberCan(current, "owner");
   // A store its owner has not opened yet (D937): Home is the way to opening it, and the wizard is one press from here, so *Leave setup*
   // leads somewhere. A store template (D175) is never opened.

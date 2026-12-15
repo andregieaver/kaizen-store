@@ -55,9 +55,11 @@ describe("a sign-up for extensions (D748 E7)", () => {
     expect(result).toMatchObject({ ok: true, workspace: true, email });
     if (!result.ok) return;
     const [store] = await db().execute<Row>(sql`
-      select s.workspace, s.name, (select k.currency from commerce.markets k where k.store_id = s.id and k.active) as currency
+      select s.workspace, s.name, s.slug, (select k.currency from commerce.markets k where k.store_id = s.id and k.active) as currency
         from commerce.stores s where s.id = ${result.storeId}::uuid`);
-    expect(store).toEqual({ workspace: true, name: "Solo desk", currency: "NOK" });
+    expect(store).toMatchObject({ workspace: true, name: "Solo desk", currency: "NOK" });
+    // Named from its business, as a store is (D1005): its course site's address and its emails' links are read by people.
+    expect(String(store.slug)).toMatch(/^solo-desk(-[0-9a-z]+)?$/);
     const trials = await db().execute<Row>(sql`
       select e.extension_id, e.source from commerce.organisation_extensions e
         join commerce.stores s on s.organisation_id = e.organisation_id where s.id = ${result.storeId}::uuid order by e.extension_id`);

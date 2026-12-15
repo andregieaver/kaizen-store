@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AbMarker } from "@/components/lazy/blocks";
@@ -18,7 +19,7 @@ import { LISTING_LIMIT } from "@/server/listing";
 import { publishedPageById } from "@/server/page-reads";
 import { placePageForVisitor } from "@/server/role-pages";
 import { storeFacts, storeShareImage, storeShareTags } from "@/server/seo";
-import { marketMoved, resolveShop } from "@/server/shop";
+import { marketMoved, resolveCourseShop, resolveShop } from "@/server/shop";
 
 type Props = PageProps<"/s/[store]/[market]">;
 
@@ -60,8 +61,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function MarketHome({ params, searchParams }: Props) {
   const loaded = await load(params);
-  // A country, language or currency the store no longer offers moves to one it does (D178).
-  if (!loaded) return marketMoved((await params).store, (await params).market);
+  if (!loaded) {
+    const { store: storeSlug, market: marketSlug } = await params;
+    // A workspace's course site (D1005) has no front page of its own: it opens on its courses, which ask at the request whether the
+    // account still teaches (the time is not read in this shell).
+    const teaching = await resolveCourseShop(storeSlug, marketSlug);
+    if (teaching) redirect(marketPath(teaching.store.slug, teaching.market.slug, "/courses"));
+    // A country, language or currency the store no longer offers moves to one it does (D178).
+    return marketMoved(storeSlug, marketSlug);
+  }
   const { store, market, frontPage, test, version } = loaded;
   const m = t(market.lang);
   // A website (D178 step 5: the online shop off) lists no products: its front page is the page chosen for it, else its name.

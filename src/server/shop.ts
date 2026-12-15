@@ -11,7 +11,7 @@ import { featureOn, requirementMet, type FeatureRequirement } from "@/lib/store-
 
 import { log } from "./log";
 import { locationIn, missOrRedirect } from "./redirect-resolve";
-import { getOpenStore, getServingStore, templateStoreSlug, type Store } from "./stores";
+import { getCourseSiteStore, getOpenStore, getServingStore, templateStoreSlug, type Store } from "./stores";
 
 /**
  * A market the store offers as a place names it: a country's code (its own view) or a market address such as `no-en-eur` (the view a
@@ -66,6 +66,18 @@ export async function resolveAfterSaleShop(storeSlug: string, marketParam: strin
   return store && market ? { store, market, ab } : null;
 }
 
+/**
+ * The shop of a course site (D1005): an open store's, as `resolveShop()` gives it, or a workspace's (D748 E7, `getCourseSiteStore()`). A
+ * workspace has no shop, so only the pages a learner uses ask this: the courses and their lessons, signing in, My account and its courses
+ * and privacy. Everything that sells or shows the store's site asks `resolveShop()`.
+ */
+export async function resolveCourseShop(storeSlug: string, marketParam: string): Promise<Shop | null> {
+  const { market: marketSlug, versions: ab } = splitSiteVersions(marketParam);
+  const store = await getCourseSiteStore(storeSlug);
+  const market = store ? findMarket(store.markets, marketSlug, marketChoices(store.localization)) : null;
+  return store && market ? { store, market, ab } : null;
+}
+
 /** Whether the store offers this country now (D178): one of its markets, while Several countries is on or as its own country. */
 export const countryOffered = (store: Pick<Store, "markets">, code: string): boolean => store.markets.some((m) => m.code === code);
 
@@ -87,6 +99,11 @@ export async function marketMoved(storeSlug: string, marketParam: string, path =
  */
 export async function shopOrMoved(storeSlug: string, marketParam: string, path = "/"): Promise<Shop> {
   return (await resolveShop(storeSlug, marketParam)) ?? marketMoved(storeSlug, marketParam, path);
+}
+
+/** The same for a page of a course site (D1005, `resolveCourseShop()`): a workspace that teaches has the page too. */
+export async function courseShopOrMoved(storeSlug: string, marketParam: string, path = "/"): Promise<Shop> {
+  return (await resolveCourseShop(storeSlug, marketParam)) ?? marketMoved(storeSlug, marketParam, path);
 }
 
 /**

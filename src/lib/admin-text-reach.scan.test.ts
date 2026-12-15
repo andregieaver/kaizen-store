@@ -243,9 +243,10 @@ const MEDIAN_BYTES_MAX = 900_000;
  * AI manager and of Kaizen's support desk loads the pages' Norwegian words when it is asked (import()), so a store's home no longer reaches
  * them: 1 475 998 bytes in 22 areas, which made room for the style guide's two pages. On 14 December (D995) the platform's entries for
  * Projects and Courses, which open Kaizena Flow's own store, read their words from those areas, not the platform's, which made room for
- * the name of Courses: 1 475 459 bytes.
+ * the name of Courses: 1 475 459 bytes. On 15 December (D1005) a workspace's Home took its cards' names from the common words' extension
+ * names, not a copy of its own, which made room for Courses' card: 1 475 226 bytes.
  */
-const LARGEST_MAX = { areas: 22, bytes: 1_475_459 };
+const LARGEST_MAX = { areas: 22, bytes: 1_475_226 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

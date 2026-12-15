@@ -15,8 +15,8 @@ import { learnerProgress, mayTake, siteCourse, type SiteCourse } from "@/server/
 import type { Market } from "@/lib/markets";
 import type { Store } from "@/server/stores";
 import type { CourseMessages } from "@/lib/messages/en-course";
-import { resolveShop } from "@/server/shop";
-import { pageShopOrMoved } from "@/server/shop-page";
+import { resolveCourseShop } from "@/server/shop";
+import { pageCourseShopOrMoved } from "@/server/shop-page";
 
 import { accessWord, courseShop, ProgressBar, sizeWords } from "../course-parts";
 
@@ -24,7 +24,7 @@ type Props = PageProps<"/s/[store]/[market]/courses/[course]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { store: storeSlug, market: marketSlug, course: slug } = await params;
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   const course = shop && featureOn(shop.store, "courses") ? await siteCourse(shop.store.id, slug) : null;
   if (!shop || !course) return {};
   return {
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * plans that open it and a members' sign-in, in the words of a locked page's (D974, D979); its free previews stay open to everyone.
  */
 export default async function CoursePage({ params }: Props) {
-  const shop = await pageShopOrMoved("/courses");
+  const shop = await pageCourseShopOrMoved("/courses");
   if (!featureOn(shop.store, "courses")) notFound();
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 py-10">

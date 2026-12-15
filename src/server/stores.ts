@@ -431,6 +431,18 @@ export async function getServingStore(slug: string): Promise<Store | null> {
   return store?.status === "active" ? store : null;
 }
 
+/**
+ * A store whose course site is open (D1005): an open store, or a workspace (D748 E7) with the Courses feature (every workspace has it), whose
+ * course site is the one place it is seen. Only the pages a learner uses ask this (`resolveCourseShop()`, the email gate's sign-in); a
+ * storefront asks `getOpenStore()`. Read without the time, as a page's shell is drawn before its request: the courses themselves still need
+ * the account's extension, asked where the request is known (`coursesOn()` in `courseShop()` and the routes), so a learner keeps their
+ * account and its privacy pages after the account stops teaching.
+ */
+export async function getCourseSiteStore(slug: string): Promise<Store | null> {
+  const store = await getServingStore(slug);
+  return store && (!store.workspace || featureOn(store, "courses")) ? store : null;
+}
+
 /** The template store's slug: the demo shown to visitors, prerendered at build. */
 export async function templateStoreSlug(): Promise<string | null> {
   "use cache";

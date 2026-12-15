@@ -13,8 +13,8 @@ import { marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
 import { embedUrl } from "@/lib/video-embed";
 import { learnerProgress, mayRead, siteCourse, siteLessonBody } from "@/server/course-site";
-import { resolveShop } from "@/server/shop";
-import { pageShopOrMoved } from "@/server/shop-page";
+import { resolveCourseShop } from "@/server/shop";
+import { pageCourseShopOrMoved } from "@/server/shop-page";
 
 import { courseShop } from "../../course-parts";
 
@@ -22,7 +22,7 @@ type Props = PageProps<"/s/[store]/[market]/courses/[course]/[lesson]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { store: storeSlug, market: marketSlug, course: courseSlug, lesson: lessonSlug } = await params;
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   const course = shop && featureOn(shop.store, "courses") ? await siteCourse(shop.store.id, courseSlug) : null;
   const lesson = course?.lessonList.find((l) => l.slug === lessonSlug);
   if (!shop || !course || !lesson) return {};
@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * the lesson before and after. A reader who may not take the course yet is sent to the course, where its gate is.
  */
 export default async function LessonPage({ params }: Props) {
-  const shop = await pageShopOrMoved("/courses");
+  const shop = await pageCourseShopOrMoved("/courses");
   if (!featureOn(shop.store, "courses")) notFound();
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-10">

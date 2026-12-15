@@ -59,7 +59,7 @@ deliver, invoice an order and report its VAT stays.
 | **Work** | Clients, assignments, tasks, time and timers, Work invoices and credit notes (`work_*`), **the ledger and the books**: ledger (`ledger_*`), the VAT return (D496), SAF-T (D497), bank statements (D486), subscriptions (D503), receipts by email (D504), budget (D505), year-end (D506), accountants (D512), the threshold watch (D514), Peppol e-invoices for Work (D463) | Invoices and credit notes for shop orders (D159), the shop's VAT, OSS and IOSS reports (D161) | Yes |
 | **Deals and contracts** | Deals and pipelines (`deal_*`, D464), contracts (`contract_*`, D695), activities (D468), the leads inbox (D475), email on the timeline (D476), sales reports (D520), moving in from Pipedrive (D477), the AI manager's CRM and contract tools | Customers, their orders, addresses, accounts, customer groups, company accounts and B2B (D108, D321), quotes and price on request (D431), the customer's timeline (D462) showing commerce events | Yes |
 | **Projects** (D904, `docs/projects.md` P8) | Projects, checklists, their tasks, statuses, labels and comments (`projects`, `project_*`, `checklist*`) | — | Yes |
-| **Courses** (D995, `docs/courses.md`) | Courses, their lessons and each learner's progress (`courses`, `course_lessons`, `course_progress`) | The pages' locks and their keys (D974, D979), customers and their accounts | No, until C4: it needs a site to teach on |
+| **Courses** (D995, `docs/courses.md`) | Courses, their lessons and each learner's progress (`courses`, `course_lessons`, `course_progress`) | The pages' locks and their keys (D974, D979), customers and their accounts | Yes: a workspace teaches from a course site of its own (D1005, `docs/courses.md` 11) |
 | **Social media manager** (D870 S1.6) | Social posts and their pictures (`social_posts`), the adviser and its weekly review (`social_advice`, `social_reviews`), the Facebook Page and the posts' figures (`facebook_pages`, `social_post_insights`), and the AI manager's social tools | The Instagram feed on a store's pages (D560) and tagged links' visits in analytics | No: it writes from a store's products, pages and figures |
 
 The store features (D178) stay as they are, **under** the entitlement: an extension decides whether a switch exists at all; the
@@ -486,6 +486,11 @@ has no way in for contacts (they come from a site's forms, checkout, My account 
 either email automation is not offered on its own until a contacts import exists, or that import is built first. **The owner chose the
 first (20 November 2026):** email automation is no longer sold on its own (`extensions.standalone` false, still in plans, bundles and for
 store owners), Add to your account offers an account without a store only what is sold on its own, and `STANDALONE_SIGNUP_OPEN` is on.
+
+**Courses without a store (15 December 2026, D1005, `docs/courses.md` 11).** Courses is sold on its own: a workspace has the feature and a
+course site of its own (`getCourseSiteStore()`, `resolveCourseShop()`: its courses and its learners' account pages, never a storefront).
+The proxy now reads a workspace's facts (never as private), so the short links its emails make open again. A workspace made from a
+sign-up is named from its business (`commerce.name_workspace()`).
 
 **E7 as built, part four (20 November 2026).** The four product pages, `/support-desk`, `/email-automation`, `/work` and `/deals`, made by
 one generator each (`docs/site-pages/support-desk.test.ts`, `email-automation.test.ts`, `work.test.ts`, `deals.test.ts`; in ink since 9 December 2026), each claim built and its source in the

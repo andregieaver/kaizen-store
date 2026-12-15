@@ -16,6 +16,8 @@ export const coursesEn = {
   elsewhere: "Kaizena Flow's courses are in its own store",
   notMember: "You are not on that store's team yet. Its owner adds you under Team, and Courses opens here.",
   empty: { title: "No courses yet", text: "Give your first course a name. You add its lessons next." },
+  /** Where the published courses are (D1005): a store's site, or a workspace's course site of its own. */
+  site: "Your courses are at",
   status: { draft: "Draft", published: "Published" },
   access: { anyone: "Anyone", email: "Free with email", members: "Members", pass: "Paid" },
   lessons: { one: "{n} lesson", many: "{n} lessons" },
@@ -73,10 +75,13 @@ export const coursesEn = {
       shop: "Selling a course needs the online shop and a country to sell in.",
       rights: "Only someone who may change products sets a course's price.",
       house: "Kaizena Flow's own courses are free or for members.",
+      workspace: "Selling a course from your course site comes in the next update. Free, and free with an email, work now.",
     },
     plans: "Which plans",
     plansHelp: "None ticked: any of your plans.",
     noPlans: "Members needs plans to sell: switch on Subscriptions and make a plan first.",
+    /** A workspace's course site (D1005) sells no plans. */
+    noPlansSite: "Members needs plans, which a course site does not sell.",
     previewNote: "A lesson marked Free preview is open to everyone, whoever the course is for.",
     deleteTitle: "Delete the course",
     deleteWords: "The course, its lessons and every learner's progress in it are deleted. This cannot be undone.",

@@ -1,5 +1,6 @@
 import { AdminLink, PageHeader } from "@/components/admin/ui";
 import { CARD_CLASS } from "@/components/admin/ui/card";
+import type { CommonMessages } from "@/lib/admin-messages/common.en";
 import type { HomeMessages } from "@/lib/admin-messages/home.en";
 import { storeExtensionsOn, WORKSPACE_EXTENSIONS } from "@/lib/extensions";
 import { workBase } from "@/lib/work-paths";
@@ -10,6 +11,8 @@ type Props = {
   /** The account's owner: they get Add to your account and the AI manager. */
   owner: boolean;
   words: HomeMessages["workspace"];
+  /** Each extension's name, from the common words every admin page has (`CommonMessages["extensions"]["names"]`). */
+  names: CommonMessages["extensions"]["names"];
   now: Date;
 };
 
@@ -20,7 +23,7 @@ const tile = `${CARD_CLASS} flex min-h-32 flex-col gap-2 p-5 hover:bg-sunken foc
  * its first page (Work at the account's level, D123), the AI manager, and Add to your account. Nothing of a store: no setup, sales or orders.
  * When nothing runs (every trial ended), one line leads to Extensions to choose what to keep.
  */
-export function WorkspaceHome({ store, owner, words: w, now }: Props) {
+export function WorkspaceHome({ store, owner, words: w, names, now }: Props) {
   const base = `/admin/${store.slug}`;
   const on = storeExtensionsOn(store, now).filter((id) => WORKSPACE_EXTENSIONS.includes(id)) as (keyof typeof WORKSPACE_STARTS)[];
   const href = (id: keyof typeof WORKSPACE_STARTS) => (id === "work" ? workBase(store.slug) : `${base}${WORKSPACE_STARTS[id]}`);
@@ -39,8 +42,8 @@ export function WorkspaceHome({ store, owner, words: w, now }: Props) {
         {on.map((id) => (
           <li key={id}>
             <AdminLink href={href(id)} className={tile}>
-              <span className="text-title text-ink">{w.extensions[id].title}</span>
-              <span className="text-body text-muted">{w.extensions[id].text}</span>
+              <span className="text-title text-ink">{names[id]}</span>
+              <span className="text-body text-muted">{w.extensions[id]}</span>
               <span className="mt-auto text-body-strong">{w.open} →</span>
             </AdminLink>
           </li>

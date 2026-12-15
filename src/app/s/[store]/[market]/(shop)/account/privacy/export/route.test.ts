@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const resolveShop = vi.fn();
+const resolveCourseShop = vi.fn();
 const shopperExport = vi.fn();
-vi.mock("@/server/shop", () => ({ resolveShop: (...a: unknown[]) => resolveShop(...a) }));
+vi.mock("@/server/shop", () => ({ resolveCourseShop: (...a: unknown[]) => resolveCourseShop(...a) }));
 vi.mock("@/server/privacy-shopper", () => ({ shopperExport: (...a: unknown[]) => shopperExport(...a) }));
 
 import { POST } from "./route";
@@ -17,7 +17,7 @@ const file = { schema: "kaizen.customer-export", version: 1, subject: { kind: "a
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resolveShop.mockResolvedValue({ store: { id: "s1", slug: "demo" }, market: { slug: "no" } });
+  resolveCourseShop.mockResolvedValue({ store: { id: "s1", slug: "demo" }, market: { slug: "no" } });
   shopperExport.mockResolvedValue({ ok: true, file, fileName: "demo-my-data-2026-10-04.json", counts: {}, requestId: null });
 });
 
@@ -41,7 +41,7 @@ describe("the shopper's own data route (D162)", () => {
   });
 
   it("is a 404 for a shop that does not exist", async () => {
-    resolveShop.mockResolvedValueOnce(null);
+    resolveCourseShop.mockResolvedValueOnce(null);
     expect((await call()).status).toBe(404);
     expect(shopperExport).not.toHaveBeenCalled();
   });

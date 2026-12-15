@@ -2,7 +2,7 @@ import { marketPath } from "@/lib/paths";
 import { serialiseExport } from "@/lib/privacy-export";
 import { sameSite } from "@/lib/same-site";
 import { shopperExport } from "@/server/privacy-shopper";
-import { resolveShop } from "@/server/shop";
+import { resolveCourseShop } from "@/server/shop";
 
 /**
  * The shopper's own data as one JSON file (wave 1, 1g, D162, `docs/wave-1g-gdpr.md` 2.2 and 2.4). A POST from the "Your data" page only: the
@@ -15,7 +15,7 @@ const HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
 export async function POST(request: Request, { params }: RouteContext<"/s/[store]/[market]/account/privacy/export">) {
   const { store: storeSlug, market: marketSlug } = await params;
   if (!sameSite(request)) return new Response("Forbidden", { status: 403, headers: HEADERS });
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) return new Response("Not found", { status: 404, headers: HEADERS });
   const base = marketPath(shop.store.slug, shop.market.slug);
   const back = (problem: string) => new Response(null, { status: 303, headers: { ...HEADERS, Location: `${base}/account/privacy?problem=${problem}` } });

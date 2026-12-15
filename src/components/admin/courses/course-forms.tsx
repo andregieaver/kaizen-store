@@ -322,7 +322,7 @@ export function CourseDetailsForm({ action, words, course, ids }: { action: Acti
  * (the main one first) with each one's name and, for the others, what an empty price means, the typed prices and the days.
  */
 export type CourseSaleView = {
-  off: "shop" | "rights" | "house" | null;
+  off: "shop" | "rights" | "house" | "workspace" | null;
   markets: { code: string; name: string; currency: string; empty: string }[];
   prices: Record<string, string>;
   days: number | null;
@@ -357,7 +357,13 @@ export function CourseAccessForm({
   // choice, which would make the course free.
   const shut = (option: CourseAccess) => option !== access && ((option === "members" && !plans?.length) || (option === "pass" && sale.off !== null));
   const note = (option: CourseAccess) =>
-    option === "members" && !plans?.length ? w.noPlans : option === "pass" && sale.off ? w.saleOff[sale.off] : w.accessWords[option];
+    option === "members" && !plans?.length
+      ? sale.off === "workspace"
+        ? w.noPlansSite
+        : w.noPlans
+      : option === "pass" && sale.off
+        ? w.saleOff[sale.off]
+        : w.accessWords[option];
   const [main, ...others] = sale.markets;
   const priceField = (market: CourseSaleView["markets"][number], first: boolean) => (
     <Field

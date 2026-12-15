@@ -11,6 +11,7 @@ import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { COURSES_WORDS } from "@/lib/admin-words/courses";
 import { COURSE_LIMITS } from "@/lib/courses-model";
+import { marketUrl, staffStoreHref } from "@/lib/paths";
 import { listCourses, type CourseSummary } from "@/server/courses";
 import { memberCan, requirePermission } from "@/server/permissions";
 
@@ -36,6 +37,9 @@ export default async function CoursesPage({ params }: PageProps<"/admin/[store]/
   const canChange = memberCan(member, "courses:write");
   const make = courseAction.bind(null, store.slug, "create");
   const base = `/admin/${store.slug}/courses`;
+  // Where learners find the published courses (D1005): the store's site, or the course site a workspace has of its own.
+  const market = store.markets[0];
+  const site = market ? marketUrl(store.slug, market.slug, "/courses") : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -55,6 +59,14 @@ export default async function CoursesPage({ params }: PageProps<"/admin/[store]/
           ) : undefined
         }
       />
+      {site && (
+        <p className="text-body text-muted">
+          {w.site}{" "}
+          <a href={staffStoreHref(store, site)} target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-4">
+            {site.replace(/^https?:\/\//, "")}
+          </a>
+        </p>
+      )}
       {courses.length === 0 ? (
         <EmptyState
           title={w.empty.title}

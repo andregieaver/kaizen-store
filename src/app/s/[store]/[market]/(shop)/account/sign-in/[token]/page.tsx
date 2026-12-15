@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { t } from "@/lib/i18n";
 import { marketPath } from "@/lib/paths";
 import { previewSignInLink } from "@/server/companies";
-import { marketMoved, resolveShop } from "@/server/shop";
+import { marketMoved, resolveCourseShop } from "@/server/shop";
 
 import { signInWithLinkAction } from "./actions";
 
@@ -29,7 +29,7 @@ export default function SignInLinkPage({ params }: Props) {
 
 async function SignInLink({ params }: { params: Props["params"] }) {
   const { store: storeSlug, market: marketSlug, token } = await params;
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   // A country, language or currency the store no longer offers moves to one it does (D178): the token is in the address, so after the boundary.
   if (!shop) return marketMoved(storeSlug, marketSlug, `/account/sign-in/${token}`);
   const { store, market } = shop;

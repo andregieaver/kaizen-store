@@ -2157,6 +2157,13 @@
       "when": 1797337097888,
       "tag": "20261215121817_course_video_bucket",
       "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1797343072652,
+      "tag": "20261215135752_courses_workspace_site",
+      "breakpoints": true
     }
   ]
 }

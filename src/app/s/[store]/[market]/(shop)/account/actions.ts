@@ -34,7 +34,7 @@ import { setAccountSubscription } from "@/server/marketing-subscribers";
 import { setAccountSms } from "@/server/sms";
 import { getShopperOrder } from "@/server/orders";
 import { sendPasswordResetCode, sendSignInCode, sendWelcome } from "@/server/shopper-emails";
-import { resolveSellingShop, resolveShop } from "@/server/shop";
+import { resolveCourseShop, resolveSellingShop } from "@/server/shop";
 
 export type SignInState = {
   step: "email" | "code" | "password";
@@ -70,7 +70,7 @@ export async function requestCodeAction(
   _previous: SignInState,
   form: FormData,
 ): Promise<SignInState> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   const m = t(shop?.market.lang ?? "en").account;
   const address = email.safeParse(String(form.get("email") ?? "").trim());
   if (!shop || !address.success) return { step: "email", email: "", message: null, error: true };
@@ -86,7 +86,7 @@ export async function verifyCodeAction(
   previous: SignInState,
   form: FormData,
 ): Promise<SignInState> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) return { ...previous, error: true, message: null };
   const code = String(form.get("code") ?? "").replace(/\D/g, "");
   const customerId = code.length === 6 ? await verifySignInCode(shop.store.id, previous.email, code) : null;
@@ -103,7 +103,7 @@ export async function passwordSignInAction(
   _previous: SignInState,
   form: FormData,
 ): Promise<SignInState> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   const address = String(form.get("email") ?? "").trim();
   if (!shop) return { step: "password", email: address, message: null, error: true };
   const m = t(shop.market.lang).account;
@@ -116,13 +116,13 @@ export async function passwordSignInAction(
 }
 
 export async function signOutAction(storeSlug: string, marketSlug: string): Promise<void> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (shop) await endSession(shop.store.id);
   redirect(marketPath(storeSlug, marketSlug, "/account"));
 }
 
 async function signedIn(storeSlug: string, marketSlug: string) {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   const customer = shop ? await getCustomer(shop.store.id) : null;
   return shop && customer ? { shop, customer, m: t(shop.market.lang).account } : null;
 }
@@ -246,7 +246,7 @@ export async function requestResetAction(
   _previous: ResetState,
   form: FormData,
 ): Promise<ResetState> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   const typed = String(form.get("email") ?? "").trim();
   if (!shop) return { step: "email", email: typed, message: null, error: true };
   const m = t(shop.market.lang).account;
@@ -265,7 +265,7 @@ export async function resetPasswordAction(
   previous: ResetState,
   form: FormData,
 ): Promise<ResetState> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) return { ...previous, error: true, message: null };
   const m = t(shop.market.lang).account;
   const password = String(form.get("password") ?? "");
@@ -319,7 +319,7 @@ export async function checkoutSignInAction(
  * link), off takes it back at once. The signed-in customer only; the store's own words, never the browser's.
  */
 export async function newsAction(storeSlug: string, marketSlug: string, on: boolean): Promise<void> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) return;
   const customer = await getCustomer(shop.store.id);
   if (!customer) return;
@@ -336,7 +336,7 @@ export async function newsAction(storeSlug: string, marketSlug: string, on: bool
  * the store cannot text comes back to the page as `?sms=number`, so it says so; works without a script.
  */
 export async function smsAction(storeSlug: string, marketSlug: string, on: boolean, form: FormData): Promise<void> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) return;
   const customer = await getCustomer(shop.store.id);
   if (!customer) return;
@@ -357,7 +357,7 @@ export async function smsAction(storeSlug: string, marketSlug: string, on: boole
 
 /** The signed-in customer spends credits on a reward (D401) and gets their code; the page lists it under Your codes. */
 export async function redeemRewardAction(storeSlug: string, marketSlug: string, rewardId: string): Promise<void> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) return;
   const customer = await getCustomer(shop.store.id);
   if (!customer) return;
@@ -367,7 +367,7 @@ export async function redeemRewardAction(storeSlug: string, marketSlug: string, 
 
 /** The signed-in customer's birthday as month and day (D401), or none when both are left empty. */
 export async function birthdayAction(storeSlug: string, marketSlug: string, form: FormData): Promise<void> {
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop) return;
   const customer = await getCustomer(shop.store.id);
   if (!customer) return;

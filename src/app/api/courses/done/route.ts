@@ -26,8 +26,8 @@ export async function POST(request: Request) {
   const parsed = doneForm.safeParse(Object.fromEntries(await request.formData()));
   if (!parsed.success) return fail(400, "The form could not be read.");
   const { store: storeSlug, market: marketSlug, course, lesson, done, to } = parsed.data;
-  const [{ resolveShop }, { coursesOn }, { markLesson }] = await Promise.all([import("@/server/shop"), import("@/lib/extensions"), import("@/server/course-site")]);
-  const shop = await resolveShop(storeSlug, marketSlug);
+  const [{ resolveCourseShop }, { coursesOn }, { markLesson }] = await Promise.all([import("@/server/shop"), import("@/lib/extensions"), import("@/server/course-site")]);
+  const shop = await resolveCourseShop(storeSlug, marketSlug);
   if (!shop || !coursesOn(shop.store)) return fail(404, "There is no such course.");
   await markLesson(shop.store.id, course, lesson, done === "1");
   const { lessonReturn } = await import("@/lib/courses");
