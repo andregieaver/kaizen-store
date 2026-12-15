@@ -24,6 +24,7 @@ const customersEn = () => import("@/lib/admin-messages/customers.en").then((m) =
 const platformEn = () => import("@/lib/admin-messages/platform.en").then((m) => m.platformEn);
 const supportEn = () => import("@/lib/admin-messages/support.en").then((m) => m.supportEn);
 const assistantEn = () => import("@/lib/admin-messages/assistant.en").then((m) => m.assistantEn);
+const answerEn = () => import("@/lib/admin-messages/answer.en").then((m) => m.answerEn);
 const analyticsEn = () => import("@/lib/admin-messages/analytics.en").then((m) => m.analyticsEn);
 const reportsEn = () => import("@/lib/admin-messages/reports.en").then((m) => m.reportsEn);
 const settingsEn = () => import("@/lib/admin-messages/settings.en").then((m) => m.settingsEn);
@@ -55,6 +56,7 @@ const LATER: { [A in LaterArea]: () => Promise<AdminAreaMessages[A]> } = {
   support: supportEn,
   work: () => import("@/lib/admin-messages/work.en").then((m) => m.workEn),
   assistant: assistantEn,
+  assistantAnswer: answerEn,
   staffEmails: () => import("@/lib/admin-messages/staff-emails.en").then((m) => m.staffEmailsEn),
   analytics: analyticsEn,
   finance: () => import("@/lib/admin-messages/finance.en").then((m) => m.financeEn),

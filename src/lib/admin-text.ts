@@ -67,6 +67,7 @@ import type { CustomReportsMessages } from "./admin-messages/custom-reports.en";
 import type { SupportMessages } from "./admin-messages/support.en";
 import type { WorkMessages } from "./admin-messages/work.en";
 import type { AssistantMessages } from "./admin-messages/assistant.en";
+import type { AnswerMessages } from "./admin-messages/answer.en";
 import type { StaffEmailsMessages } from "./admin-messages/staff-emails.en";
 import type { PlatformMessages } from "./admin-messages/platform.en";
 import type { PlatformSiteMessages } from "./admin-messages/platform-site.en";
@@ -119,6 +120,8 @@ export type AdminAreaMessages = {
   support: SupportMessages;
   work: WorkMessages;
   assistant: AssistantMessages;
+  /** The pictures of the AI manager's answers (D1012), handed with the chat's start call beside `assistant`. */
+  assistantAnswer: AnswerMessages;
   staffEmails: StaffEmailsMessages;
   analytics: AnalyticsMessages;
   finance: FinanceMessages;

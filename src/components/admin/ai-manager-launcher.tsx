@@ -11,6 +11,7 @@ import type { AdminAreaMessages } from "@/lib/admin-text";
 import type { ConversationSummary } from "@/server/owner-assistant";
 
 import type { Abilities, AiManagerActions, AiManagerChat } from "./ai-manager";
+import { loadChat } from "./lazy/ai-manager-chat";
 import { MicIcon } from "./mic-icon";
 import { unlockVoiceAudio } from "./voice-mode";
 import { AdminTextScope, useAdminText } from "./admin-text";
@@ -23,26 +24,6 @@ import { NoticeBadge, NoticeList, useNoticeCount } from "./ai-notices";
  * before the panel is opened; the button and the notices read their own few (`assistantBar`, bloat review step 2.27).
  */
 export type AiManagerStart = () => Promise<{ abilities: Abilities; conversations: ConversationSummary[]; texts: Pick<AdminAreaMessages, "assistant"> }>;
-
-type ChatComponent = typeof AiManagerChat;
-
-/**
- * The chat itself (`ai-manager.tsx`, with the admin map it names the page from), fetched when the panel is first opened, beside the
- * start call rather than after it. The launcher is on every admin screen and the chat is drawn only after a click, so no screen loads it
- * first: 0.51 to 0.76 MB of each screen's first scripts (`e2e/signed-in/admin-scripts.spec.ts`, D444). A failed fetch is forgotten, so
- * the next opening tries again; meanwhile the panel offers the AI manager's own page, a whole page load.
- */
-let chatModule: Promise<ChatComponent> | null = null;
-function loadChat(): Promise<ChatComponent> {
-  chatModule ??= import("./ai-manager").then(
-    (module) => module.AiManagerChat,
-    (error: unknown) => {
-      chatModule = null;
-      throw error;
-    },
-  );
-  return chatModule;
-}
 
 function Spark({ className }: { className?: string }) {
   return (
@@ -82,7 +63,7 @@ export function AiManagerLauncher({
   const w = useAdminText("assistantBar");
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState<Awaited<ReturnType<AiManagerStart>> | null>(null);
-  const [Chat, setChat] = useState<ChatComponent | null>(null);
+  const [Chat, setChat] = useState<typeof AiManagerChat | null>(null);
   const [chatFailed, setChatFailed] = useState(false);
   /** Counts the microphone's clicks: each asks the panel to start voice mode. */
   const [talk, setTalk] = useState(0);

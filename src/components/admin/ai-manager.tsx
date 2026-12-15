@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { AI_COMPOSER_ATTRIBUTE } from "@/lib/ai-composer";
 import { ASK_AI_MANAGER_EVENT, askFrom, type AskDetail } from "@/lib/alert-ask";
@@ -13,6 +13,8 @@ import type { UndoChangeResult } from "@/server/assistant-undo";
 import { fillWords } from "@/lib/admin-fill";
 
 import { useAdminText } from "./admin-text";
+import { LinkedText } from "./linked-text";
+import { AnswerText, PlainAnswer } from "./lazy/answer-text";
 import { MicIcon } from "./mic-icon";
 
 import { SkillForm, type SaveSkill } from "./ai-skills";
@@ -38,36 +40,13 @@ export type AiManagerActions = {
   pageHere?: (pathname: string) => Promise<string | null>;
 };
 
+/** An answer that draws a picture takes the bubble's whole width, so the picture is not squeezed to its words. */
+const DRAWS = /```(?:chart|stats|diagram|mermaid)/i;
+
 const button = "inline-flex min-h-10 items-center justify-center rounded-md px-4 text-sm font-medium disabled:opacity-50";
 const primary = `${button} bg-brand text-brand-ink`;
 const secondary = `${button} border border-edge hover:bg-sunken`;
 const chip = "rounded-full border border-edge px-3 py-1.5 text-left text-sm hover:bg-sunken";
-
-/** Text with the admin's own paths and web addresses as links; the rest stays text, never HTML. */
-function Linked({ text, onOpen }: { text: string; onOpen?: () => void }) {
-  const parts: ReactNode[] = [];
-  const pattern = /(\/admin\/[A-Za-z0-9/_-]+|https:\/\/[^\s)]+)/g;
-  let at = 0;
-  for (const match of text.matchAll(pattern)) {
-    const index = match.index ?? 0;
-    if (index > at) parts.push(text.slice(at, index));
-    const href = match[0].replace(/[.,;:]+$/, "");
-    parts.push(
-      href.startsWith("/") ? (
-        <Link key={index} href={href} className="underline" onClick={onOpen}>
-          {href}
-        </Link>
-      ) : (
-        <a key={index} href={href} target="_blank" rel="noopener noreferrer" className="underline">
-          {href}
-        </a>
-      ),
-    );
-    at = index + href.length;
-  }
-  parts.push(text.slice(at));
-  return <>{parts}</>;
-}
 
 /**
  * The AI manager's conversation (D94, D103): the site's AI working for the
@@ -511,9 +490,13 @@ export function AiManagerChat({
               </div>
             </div>
           )}
-          <p className="sr-only" aria-live="polite" aria-atomic="true">
-            {announced.text}
-          </p>
+          <div className="sr-only" aria-live="polite" aria-atomic="true">
+            {announced.text ? (
+              <Suspense fallback={null}>
+                <PlainAnswer text={announced.text} />
+              </Suspense>
+            ) : null}
+          </div>
           {thread}
           {streaming && <Bubble message={{ id: "streaming", role: "assistant", content: streaming, tools: [], feedback: null, createdAt: "" }} />}
           {/* The call as it is said; kept in the conversation when it ends. */}
@@ -754,13 +737,23 @@ function Bubble({
         <div className="max-w-[46rem] rounded-lg border border-line bg-card px-3 py-2 text-sm" role="group" aria-label={w.fromLife} data-life-report>
           <p className="text-eyebrow text-muted uppercase">{w.fromLife}</p>
           <div className="mt-1 whitespace-pre-wrap wrap-anywhere">
-            <Linked text={lifeReport} onOpen={onOpen} />
+            <LinkedText text={lifeReport} onOpen={onOpen} />
           </div>
         </div>
+      ) : mine ? (
+        <p className="max-w-[46rem] whitespace-pre-wrap wrap-anywhere rounded-lg bg-brand px-3 py-2 text-sm text-brand-ink">{message.content}</p>
       ) : (
-        <p className={`max-w-[46rem] whitespace-pre-wrap wrap-anywhere rounded-lg px-3 py-2 text-sm ${mine ? "bg-brand text-brand-ink" : "bg-sunken"}`}>
-          {mine ? message.content : <Linked text={message.content} onOpen={onOpen} />}
-        </p>
+        <div className={`max-w-[46rem] rounded-lg bg-sunken px-3 py-2 text-sm leading-6 ${DRAWS.test(message.content) ? "w-full" : ""}`}>
+          <Suspense
+            fallback={
+              <p className="whitespace-pre-wrap wrap-anywhere">
+                <LinkedText text={message.content} onOpen={onOpen} />
+              </p>
+            }
+          >
+            <AnswerText text={message.content} onOpen={onOpen} streaming={message.id === "streaming"} />
+          </Suspense>
+        </div>
       )}
       {handedToLife && (
         <p className="rounded-pill border border-line px-3 py-1 text-xs text-muted" data-handed-to-life>

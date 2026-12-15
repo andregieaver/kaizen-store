@@ -25,6 +25,7 @@ import { keyAllowedWhenNotOpen, ownerMayReopen } from "@/lib/store-closure";
 import { storeNav } from "@/lib/store-nav";
 import { STARTING_CONTENT_HREF, demoStoreHref } from "@/lib/theme-admin-paths";
 import { areaTexts } from "@/lib/admin-area";
+import { ANSWER_WORDS } from "@/lib/admin-words/answer";
 import { ASSISTANT_BAR_WORDS } from "@/lib/admin-words/assistant-bar";
 import { SHELL_WORDS } from "@/lib/admin-words/shell";
 import { storeShellReads } from "@/server/admin-screens";
@@ -147,7 +148,7 @@ export default async function StoreAdminLayout({ children, params }: LayoutProps
             <PageFinder find={findStorePagesAction.bind(null, store.slug)} words={{ ...w.finder, placeholder: w.finder.placeholderRecords, hint: w.finder.hintRecords }} />
             {/* The AI manager (D103), from every page of the store's admin, for owners. */}
             {isOwner && open && (
-              <AdminTextScope texts={areaTexts(lang, { assistantBar: ASSISTANT_BAR_WORDS })}>
+              <AdminTextScope texts={areaTexts(lang, { assistantBar: ASSISTANT_BAR_WORDS, assistantAnswer: ANSWER_WORDS })}>
                 <AiManagerLauncher
                   area="store"
                   noticePlace={store.id}

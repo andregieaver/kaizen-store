@@ -45,7 +45,8 @@ export type Block =
   | { type: "heading"; depth: 2 | 3 | 4; id: string; children: Inline[] }
   | { type: "paragraph"; children: Inline[] }
   | { type: "list"; ordered: boolean; start: number; items: Block[][] }
-  | { type: "code"; lang: string | null; value: string; tokens: CodeToken[] }
+  /** `open`: its closing fence has not come (an answer still being written, or a fence left open). */
+  | { type: "code"; lang: string | null; value: string; tokens: CodeToken[]; open?: true }
   | { type: "table"; align: TableAlign[]; head: Inline[][]; rows: Inline[][][] }
   | { type: "callout"; tone: CalloutTone; children: Block[] }
   | { type: "quote"; children: Block[] }
@@ -67,7 +68,11 @@ export type MarkdownDoc = {
 
 type Line = { text: string; line: number };
 
+/** How a text is read: `breaks` makes every line's end in a paragraph a line break, as a chat's answer means it (the AI manager, D1012). */
+export type MarkdownOptions = { breaks?: boolean };
+
 type Ctx = {
+  breaks: boolean;
   problems: MarkdownProblem[];
   headings: DocHeading[];
   links: { href: DocHref; line: number }[];
@@ -76,8 +81,8 @@ type Ctx = {
 };
 
 /** The article's body read into blocks; `firstLine` is the file's line of its first line, for the problems. */
-export function parseMarkdown(body: string, firstLine = 1): MarkdownDoc {
-  const ctx: Ctx = { problems: [], headings: [], links: [], images: [], ids: new Map() };
+export function parseMarkdown(body: string, firstLine = 1, options: MarkdownOptions = {}): MarkdownDoc {
+  const ctx: Ctx = { breaks: options.breaks === true, problems: [], headings: [], links: [], images: [], ids: new Map() };
   const lines = body
     .replace(/\r\n?/g, "\n")
     .split("\n")
@@ -144,7 +149,7 @@ function parseBlocks(lines: Line[], ctx: Ctx): Block[] {
       const lang = rawLang ? rawLang.toLowerCase() : null;
       if (lang && !knownCodeLanguage(lang)) ctx.problems.push({ line, message: `The code language ${JSON.stringify(rawLang)} is not one the docs know (bash, json, js, ts, python, php, http, yaml, text).` });
       const value = body.join("\n");
-      blocks.push({ type: "code", lang, value, tokens: highlightCode(value, lang) });
+      blocks.push({ type: "code", lang, value, tokens: highlightCode(value, lang), ...(closed ? {} : { open: true as const }) });
       continue;
     }
 
@@ -248,9 +253,9 @@ function inlineLines(lines: Line[], ctx: Ctx): Inline[] {
   lines.forEach((entry, i) => {
     const last = i === lines.length - 1;
     // The line's own trailing spaces are already gone (`parseMarkdown()`).
-    const hard = !last && /\\$/.test(entry.text);
+    const hard = !last && (ctx.breaks || /\\$/.test(entry.text));
     starts.push({ at: joined.length, line: entry.line });
-    joined += (hard ? entry.text.slice(0, -1) : entry.text).trim();
+    joined += (hard && /\\$/.test(entry.text) ? entry.text.slice(0, -1) : entry.text).trim();
     if (!last) joined += hard ? HARD_BREAK : " ";
   });
   const lineAt = (offset: number) => {
