@@ -16,6 +16,7 @@ import { AiMemory } from "./ai-memory";
 import { AiSkills } from "./ai-skills";
 import type { RemoveSkill, SaveSkill } from "@/lib/saved-skills";
 import { areaTexts } from "@/lib/admin-area";
+import { ANSWER_WORDS } from "@/lib/admin-words/answer";
 import { ASSISTANT_WORDS } from "@/lib/admin-words/assistant";
 
 /**
@@ -61,7 +62,7 @@ export async function AiManagerPage({
   const saved = skills ? await listSkills({ accountId, storeId }) : [];
   const tabClass = (on: boolean) => `rounded-md px-3 py-1.5 text-sm ${on ? "bg-sunken font-medium" : "text-muted hover:bg-sunken"}`;
   return (
-    <AdminTextScope texts={areaTexts(lang, { assistant: ASSISTANT_WORDS })}>
+    <AdminTextScope texts={areaTexts(lang, { assistant: ASSISTANT_WORDS, assistantAnswer: ANSWER_WORDS })}>
     <div className="flex flex-col gap-4">
       <PageHeader
         title={w.name}

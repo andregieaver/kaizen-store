@@ -16,6 +16,24 @@ const MAX_PIECE = 280;
  * what is left to wait for. With `final`, everything left is ready.
  */
 export function takeSentences(buffer: string, final = false): { ready: string[]; rest: string } {
+  // A fenced block (code, or a chart or diagram the chat draws, D1012) is never said: what comes before it is ready, the block waits for
+  // its closing fence and is then dropped, so its lines are not read out one by one as they arrive.
+  const ready: string[] = [];
+  let rest = buffer;
+  for (;;) {
+    const fence = rest.indexOf("```");
+    if (fence === -1) break;
+    ready.push(...plainSentences(rest.slice(0, fence), true).ready);
+    const close = rest.indexOf("```", fence + 3);
+    if (close === -1) return { ready: ready.filter(Boolean), rest: final ? "" : rest.slice(fence) };
+    const lineEnd = rest.indexOf("\n", close + 3);
+    rest = lineEnd === -1 ? rest.slice(close + 3).replace(/^`+/, "") : rest.slice(lineEnd + 1);
+  }
+  const plain = plainSentences(rest, final);
+  return { ready: [...ready, ...plain.ready].filter(Boolean), rest: plain.rest };
+}
+
+function plainSentences(buffer: string, final: boolean): { ready: string[]; rest: string } {
   const ready: string[] = [];
   let rest = buffer;
   for (;;) {
@@ -55,7 +73,7 @@ function sentenceEnd(text: string): number {
  */
 export function speakable(text: string): string {
   return text
-    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/```[\s\S]*?(?:```|$)/g, " ")
     .replace(/\[([^\]]+)\]\((?:[^)]+)\)/g, "$1")
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/(?:^|\s)\/admin\/\S*/g, " ")

@@ -54,3 +54,17 @@ describe("voice mode's text (D104)", () => {
     expect(readLiveTurns("nope")).toEqual([]);
   });
 });
+
+describe("a picture in a spoken answer (D1012)", () => {
+  it("says the words before a fenced block and never its lines, waiting for the fence to close", () => {
+    const opening = takeSentences('Here is how the week went for the store:\n```chart\n{"type":"bar",\n"labels":["Mon"]');
+    expect(opening).toEqual({ ready: ["Here is how the week went for the store:"], rest: '```chart\n{"type":"bar",\n"labels":["Mon"]' });
+    const closed = takeSentences(`${opening.rest},"series":[]}\n\`\`\`\nSales rose on Tuesday, mostly from the newsletter.`, true);
+    expect(closed).toEqual({ ready: ["Sales rose on Tuesday, mostly from the newsletter."], rest: "" });
+  });
+
+  it("drops a block left open at the end", () => {
+    expect(takeSentences("```stats\n[1,2", true)).toEqual({ ready: [], rest: "" });
+    expect(speakable('Look:\n```chart\n{"a":1}')).not.toMatch(/chart|a\b|\{/);
+  });
+});

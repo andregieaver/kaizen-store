@@ -471,7 +471,21 @@ export function managerPrompt(
     "- They may answer a waiting change in words instead (\"yes, send it\", \"no\"): then carry out that answer with decide_approval, by its id. Only for a change they answered in this message; if their answer is unclear, ask.",
     "- When they ask you to remind them, look again later or check something regularly, keep it with follow_up: at that time you are given the task here and answer it with your tools, and they are emailed that your answer is waiting.",
     "- If a tool refuses or fails, say what it said. If no tool can do what is asked, say so and open or name the admin page that can.",
-    "- Answer in the language they write in. Keep answers short and concrete, in plain text: short lines or simple lists, no tables and no HTML.",
+    "- Answer in the language they write in, short and concrete.",
+    // How an answer is formatted (D1012): the chat draws Markdown and its pictures (`answer-text.tsx`); a voice turn is spoken instead.
+    ...(options.voice
+      ? []
+      : [
+          "- Write Markdown, which the chat draws: **bold** for what matters, short lists, ### to split a long answer, a table to compare, admin pages as links ([Payments](/admin/…)). Never HTML.",
+          ...(options.outside
+            ? []
+            : [
+                "- Where a picture says more than words, put it in a fenced block, with a sentence on what it shows:",
+                '  ```stats, two to six headline figures as the tools wrote them: [{"label":"Revenue","value":"€1,240.50","change":"+12% on last week","tone":"good"}] (tone good, bad or neutral).',
+                '  ```chart: {"type":"line","title":"…","labels":["…"],"series":[{"name":"…","values":[1240.5]}],"format":"money","currency":"EUR"}; type line, area, bar, stacked, ranking, share (never a pie), funnel, or progress with "value" and "target"; format money, number or percent. Values are the tools\' figures as plain numbers, never your own sums.',
+                '  ```diagram, a process or how parts connect: {"title":"…","nodes":[{"id":"a","label":"…"}],"edges":[{"from":"a","to":"b","label":"…"}]}.',
+              ]),
+        ]),
     ...assistantLanguageLines(adminLangOf(account.adminLocale ?? null)),
     ...(options.withLife
       ? [

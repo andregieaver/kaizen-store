@@ -91,6 +91,16 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   the server for the page's name through the `pageHere` action (`pageHereAction`, `pagePlatformHereAction`).
   `e2e/signed-in/ai-manager-panel.spec.ts` holds the scripts fetched on first opening to 130,000 bytes (bloat review step 0.11).
 
+## How the AI manager's answer is drawn (D1012, `answer-text.tsx`, `answer-visuals.tsx`, `src/lib/answer-text.ts`, `src/lib/answer-visuals.ts`)
+
+- The chat draws an answer's Markdown with the docs' parser (`parseAnswer()`, a tree React draws, never HTML) and its pictures from fenced
+  blocks (```` ```chart ````, ```` ```stats ````, ```` ```diagram ````, a Mermaid flowchart), each read by `visualOf()`, which never throws. The prompt says
+  how to write them in a typed turn only, and that a chart's figures are the tools' as plain numbers; code works out only scales, shares and
+  the boxes' places. Colours are the analytics charts' tokens; every chart has a name, tooltips and a *Data table*.
+- The renderer is `lazy()` (`lazy/answer-text.tsx`) and its words an area of their own (`assistantAnswer`), handed by the two layouts beside
+  `assistantBar` and by the AI manager's page, so the panel's first scripts do not carry it. The launcher loads the chat from `lazy/ai-manager-chat.ts`. Spoken answers skip fenced blocks (`takeSentences()`); the live region says `answerPlainText()`.
+- A new kind of picture is a case of `Visual` with its reader, its drawing, its words in `visualText()`, a test and a line in the prompt.
+
 ## What an answer changed (code review step 2.16, FA7; `src/lib/change-link.ts`, `src/server/assistant-undo.ts`)
 
 - Under an answer the chat names the tools it used in the words shown while they ran (`TOOL_WORDS`, the account's language), never raw

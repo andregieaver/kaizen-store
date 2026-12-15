@@ -16,6 +16,7 @@ import { LEVEL_LAYOUTS } from "@/lib/admin-layouts";
 import { platformRoleOf } from "@/lib/platform-access";
 import { PLATFORM_BASE, platformNav } from "@/lib/platform-nav";
 import { areaTexts } from "@/lib/admin-area";
+import { ANSWER_WORDS } from "@/lib/admin-words/answer";
 import { ASSISTANT_BAR_WORDS } from "@/lib/admin-words/assistant-bar";
 import { PLATFORM_FINDER_WORDS } from "@/lib/admin-words/platform-finder";
 import { SHELL_WORDS } from "@/lib/admin-words/shell";
@@ -82,7 +83,7 @@ export default async function PlatformLayout({ children }: LayoutProps<"/admin/p
           <PageFinder find={findPlatformPagesAction} words={w.finder} more={finderMore} />
           {/* The AI manager can do anything on the platform, so it is the owners' (D510). */}
           {account.platformAdmin && (
-          <AdminTextScope texts={areaTexts(lang, { assistantBar: ASSISTANT_BAR_WORDS })}>
+          <AdminTextScope texts={areaTexts(lang, { assistantBar: ASSISTANT_BAR_WORDS, assistantAnswer: ANSWER_WORDS })}>
             <AiManagerLauncher
               area="platform"
               base={`${base}/assistant`}

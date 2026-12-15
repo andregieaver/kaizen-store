@@ -1,6 +1,7 @@
 import type { AdminLang } from "@/lib/admin-lang";
 import type { AdminArea, AdminAreaMessages } from "@/lib/admin-text";
 import { ANALYTICS_WORDS } from "@/lib/admin-words/analytics";
+import { ANSWER_WORDS } from "@/lib/admin-words/answer";
 import { ANALYTICS_EXPORT_WORDS } from "@/lib/admin-words/analytics-export";
 import { ANIMATION_WORDS } from "@/lib/admin-words/animation";
 import { ASSISTANT_WORDS } from "@/lib/admin-words/assistant";
@@ -154,6 +155,7 @@ export const ALL_AREA_WORDS: { [A in AdminArea]: Record<AdminLang, AdminAreaMess
   support: SUPPORT_WORDS,
   work: WORK_WORDS,
   assistant: ASSISTANT_WORDS,
+  assistantAnswer: ANSWER_WORDS,
   staffEmails: STAFF_EMAILS_WORDS,
   analytics: ANALYTICS_WORDS,
   finance: FINANCE_WORDS,
