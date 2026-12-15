@@ -52,7 +52,7 @@ course takes its lessons and their progress; deleting a customer takes their pro
 |---|---|---|
 | C1 | The extension (catalogue, price, trial, bundle, plans), the feature and permission area, the tables, the admin (list, course, lesson), the site (`/courses`, a course, a lesson, *Your courses*), free, email and members locks, progress, Kaizena Flow's academy (D995) | `bouncy_thanos`, `courses_extension` |
 | C2 | Paid courses: one course bought on its own (the page pass of D981, a `pass` product for the course); the course's *Students* tab (who started or bought, how far, last lesson) (D998) | none |
-| C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap and the site's search | none expected |
+| C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap, llms.txt and the site's search (D1000) | none |
 | C3b | The AI course studio: the AI manager writes a course from a topic or a document, with narration (text to speech), slides and an optional presenter (an avatar video) from a vendor that processes in the EU. Research first: vendors, prices, EU processing, consent for a cloned voice or face, AI Act labelling (article 50) | the studio's jobs |
 | C4 | Courses on its own: a course site for an account without a store (`standalone`, not `store_only`), its sign-up and its landing page on kaizenaflow.com (`/courses`, a draft for the owner) | the catalogue row |
 | Later | Sections, lessons released over time (drip), quizzes, certificates | |
@@ -75,7 +75,9 @@ The menu's budget (`MENU_CHARS`) rose to 14,750 for the new section (14,711 meas
 first and refused: Settings' address must not cover `/settings/design`. The admin's words the store's home reaches fell: the platform's
 words for *Courses* and *Projects* moved into their own areas. The surface budget rose by the section's link, the platform's link, the
 feature and the three tables (D995's idle cost). The AI manager's rounds grew by the extension's and the feature's name in its enums.
-The server-reference manifest's entries rose from 1,630 to 1,632 for `courseAction()`: main stood at the 4 % room's edge (1,696).
+The server-reference manifest's entries rose from 1,630 to 1,632 for `courseAction()`: main stood at the 4 % room's edge (1,696). C3
+(D1000): the store tools' surface rose from 311 to 315; every round's `load_tools` grew by 28 characters, and the four tools' 5,273 are
+sent only in a round that loads them.
 
 ## 8. Tests
 
@@ -84,8 +86,13 @@ The server-reference manifest's entries rose from 1,630 to 1,632 for `courseActi
 admin's writes, the site's reads, who may take a course, progress marked and taken back, the unlock with a course, the learner's export
 and a merge). `src/server/course-sale.int.test.ts` (D998: the course's pass and gate, a buyer's access and a refund, *Your courses* before
 the first lesson, Buy, the cart's consent, the order page, back on the course after paying, and *Students*).
+`src/server/course-tools.int.test.ts` (D1000: a draft written with its lessons, text and gate; a bad video link refused before anything
+is written; a draft's lessons added and changed, a published course's refused; publishing only with a lesson; the overview's counts, no
+learner named; the sitemap's open lessons only, llms.txt and the search). `src/lib/simple-rich-text.test.ts` (a lesson's headings).
 
 ## 9. Built
 
 - **C1** (14 December 2026): see D995.
 - **C2** (14 December 2026): paid courses and *Students*, see D998. No migration: a course's pass is a product row.
+- **C3** (15 December 2026): the AI manager's `courses_overview`, `write_course`, `write_lesson` and `publish_course`; courses in the
+  sitemap, llms.txt and the site's search, see D1000. No migration.

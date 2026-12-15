@@ -29,6 +29,11 @@ export const TOOL_PERMISSIONS: Record<OwnerToolName, PermissionKey> = {
   projects_overview: "projects:read",
   add_task: "projects:write",
   tick_task: "projects:write",
+  // Courses (D1000): reading them as the Courses page does, writing and publishing them as it does.
+  courses_overview: "courses:read",
+  write_course: "courses:write",
+  write_lesson: "courses:write",
+  publish_course: "courses:write",
   // Work (PSI AGT-01): Work's screens ask the Settings area's keys (D122).
   work_overview: "settings:read",
   list_work_clients: "settings:read",
