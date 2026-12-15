@@ -35,10 +35,14 @@ async function setView(view: "basic" | "advanced") {
   }
 }
 
-async function storedView(): Promise<string> {
+/**
+ * The view kept on the account. A press switches the page at once and saves in the background, so a test waits for this before it opens
+ * another page (drawn from the account) or ends (a save landing after `afterEach` would leave the view changed for the other specs).
+ */
+async function storedView(email: string = OWNER.email): Promise<string> {
   const sql = testDb();
   try {
-    const [row] = await sql`select admin_view from commerce.accounts where lower(email) = ${OWNER.email}`;
+    const [row] = await sql`select admin_view from commerce.accounts where lower(email) = ${email}`;
     return String(row.admin_view);
   } finally {
     await sql.end();
@@ -152,6 +156,7 @@ test.describe("Kaizena Flow's admin", () => {
     await more.click();
     await expect(sidebar.getByRole("link", { name: "Duty rates" })).toBeVisible();
     await expect(more).toHaveCount(0);
+    await expect.poll(() => storedView(ADMIN.email)).toBe("advanced");
   });
 
   test("the platform's Settings hub shows every setting in its six groups, in either view", async ({ page }) => {
@@ -167,7 +172,9 @@ test.describe("Kaizena Flow's admin", () => {
     await (await viewSwitch(page)).getByRole("button", { name: "Advanced" }).click();
     await expect(main.getByRole("region", { name: "Money and tax" }).getByRole("link", { name: /Duty rates/ })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "More" })).toHaveCount(0);
-    // A page inside Settings has its sidebar, which follows the view.
+    // A page inside Settings has its sidebar, which follows the view: once it is kept, as the page is drawn from the account (CI run
+    // 2354 opened it while the save was on its way and found Basic).
+    await expect.poll(() => storedView(ADMIN.email)).toBe("advanced");
     await page.goto("/admin/platform/team");
     await expect(page.getByRole("navigation", { name: "More" }).getByRole("link", { name: "Duty rates" })).toBeVisible();
   });
