@@ -111,6 +111,12 @@ The cache held about 1.7 GB on the runner, as on Vercel's machine (1.4 GB in the
 throws it away: a Vercel build is made without it wherever it runs. The heap is the workflow's 7 GB again: the memory is
 Turbopack's, outside Node's heap. Static pages take 57 to 68 s with two workers, against several minutes with Vercel's one.
 
+**The first production build on the runner** was `500837f33` (run 49437783914's `release`, 15 December 2026): 215 s, 10,355,384 of
+16,366,632 kB (63.3%), 2,023 pages in 65 s, uploaded in 129 s and promoted in 5 s; the push took 1,806 s to go live, the full
+checks included, as it brought two migrations. Its build line reads "ceiling 8.6 GB": the median rule still holds the ten builds of
+Vercel's machine (about 8.2 GB), so a runner build reads over it until the history holds runner builds. The rule is left as it is
+(step 1.29); the 75% line is 11.5 to 11.7 GB on the runner.
+
 On 14 December 2026 Vercel's own build of `8c34f2adc` was killed for memory 854 s in, generating static pages (1,796 of 1,994, one
 worker, "peak memory 7.9 GB (cgroup)"), after pages of `/account/sign/[token]` and `/account/stock/[token]` took more than 60 s;
 production stayed on `8455aaf05`. The day's earlier builds passed at 7.8 GB. On 15 December the hook's builds of `4aedcb8d7` (999 s, 7.8 GB) and

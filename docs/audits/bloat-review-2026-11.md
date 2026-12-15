@@ -153,7 +153,7 @@ commit as the fix.
 | 1.26 | Let no job swallow its own failure | GAP-scheduled-s2 | M | review | 1.22, 1.10, 0.31 | Done | 20 Nov (D843): 99 silent catches in 58 jobs report (jobReport()), 4 normal states named; 7 routes' work in trackedWork(). No job failing an hour after the deploy (D843). |
 | 1.27 | Hold by name what a store page's first scripts may hold | GAP-page-model-s4, GAP-text-s3 | S | cheap | 0.16 | Done | 17 Nov (da36c66c; D716): first scripts held by name per page; browser words held at 34,360 B (owner's rule, 0.43). |
 | 1.28 | Count handed against named words at every hand-down site, without a browser | GAP-text-s4 | M | cheap |  | Done | 17 Nov (9d9ad9b5; D717): 229 hand-down sites counted; 12.7 MB handed, 3.9 MB named; 63 hand an area nothing reads. |
-| 1.29 | Only if the free switches are not enough: build in CI and deploy the prebuilt output |  | M | strong | 1.21, 0.38, 1.20 | Done | 15 Dec, 197ea785 and commit 2, D999: pending and release build on the runner (63.6% of it, 185 s) and deploy prebuilt with an order guard. |
+| 1.29 | Only if the free switches are not enough: build in CI and deploy the prebuilt output |  | M | strong | 1.21, 0.38, 1.20 | Done | 15 Dec, 197ea785, 0612ecee, D999: pending and release build on the runner (63.3% of it, 215 s) and deploy prebuilt with an order guard. |
 
 **Phase 2: Load on demand**
 
