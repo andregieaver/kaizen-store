@@ -271,6 +271,30 @@ Lighthouse as PageSpeed runs it (`pnpm perf`): a phone 61 (largest paint 6.5 s, 
 - **The chat's picture was the full upload** (1079 × 1170, 57 KB) for a button 48 px wide. The widget now draws the media library's
   480 px copy (`ChatWidgetProfile.avatar.small`), 23 KB.
 
+### Its first byte against Shopify's (15 December 2026)
+
+Measured where this sandbox's proxy does not touch the request (it adds credentials to every request to kaizenaflow.com, which costs
+about 600 ms on the first and makes the CDN bypass its cache): `kaizen-store-delta.vercel.app`, the same deployment and the same route
+as the platform's own host. Its front page is answered at the nearest edge with no function on the way (`x-vercel-id: cle1::…`, one
+hop), as kaizenaflow.com's is.
+
+| | kaizenaflow.com (Vercel) | shopify.com (Cloudflare) |
+|---|---|---|
+| Server wait, a cached page (unthrottled, 5 loads) | 25 to 33 ms | 62 to 84 ms |
+| First byte, slow 4G lab (median of 5, alternating) | 180 ms | 179 ms |
+| The edge's first request (`PRERENDER`, then `HIT`) | 515 ms once, from Dublin's copy | always warm |
+| HTTP/3 | not offered by Vercel | yes, announced in DNS (`HTTPS` record `alpn=h3,h2`), so a first visit uses it |
+| DNS | Hostinger (`dns-parking.com`), A record TTL 60 s | Cloudflare, TTL 14 s |
+| Back and forward (bfcache) | restored (first byte 0) | restored |
+
+The page's own part of the first byte is less than half of Shopify's. What Shopify keeps is one round trip on a first visit: over
+HTTP/3 a connection takes one round trip, over TCP and TLS 1.3 two. On a phone at 50 to 100 ms a round trip that is worth more than
+the 40 ms the server wait gives back; on a fixed line at 10 to 20 ms kaizenaflow.com is ahead. No code change closes it: Vercel's edge
+does not speak HTTP/3. A CDN in front of Vercel would (Vercel advises against it: two caches to empty on a deploy, its firewall and
+analytics seeing the CDN's addresses, and another vendor that must keep data in the EU), and Vercel's name servers or a longer TTL
+than 60 s at Hostinger would make a fresh DNS lookup rarer. Both are the owner's to decide.
+Lab: `scratchpad/lab` scripts of 15 December, the bfcache check with Playwright's `--disable-back-forward-cache` left out.
+
 ## First scripts per route (PSI PERF-11, 30 October 2026)
 
 Every route a visitor or a person signing in meets first has its own first-scripts budget in `e2e/performance.spec.ts`
