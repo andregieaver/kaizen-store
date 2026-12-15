@@ -194,6 +194,7 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
                   lesson.text ? w.course.text : null,
                   lessonPresenterMark(w.presenter, presenter.marks[lesson.id]) ?? lessonNarrationMark(w.narration, narration.marks[lesson.id]),
                   lesson.minutes ? fillWords(w.minutes, { n: lesson.minutes }) : null,
+                  lesson.quiz > 0 ? fillWords(w.course.quizMark, { n: lesson.quiz }) : null,
                   // When it opens (D1016); a free preview is open whatever it says.
                   lesson.preview || !lesson.opening
                     ? null

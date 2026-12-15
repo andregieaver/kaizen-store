@@ -2082,17 +2082,15 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
 - A course is lessons in order under one lock, `courses.gate`, a `RowGate` read by `readGate()` (a row it cannot read stays shut) and opened
   by `holdsKey()` with the store as owner: anyone, an email, members with plans, or its own pass (D998). `/api/unlock` takes `course` in
   place of `page`. A lesson marked as a preview is read by anyone; a locked lesson is `noindex`. Published only with a lesson.
-- A paid course (D998) is a page's pass (D981): `sellCourse()` saves it with `savePagePass()` and sets the gate, by a member with
-  `products:write`. Buy is `buyPass()` with `course`, back on the course after paying (`paidReturn()`); the consent is `passConsent()`;
-  the order page and *Your courses* name a bought course.
+- A paid course (D998) is a page's pass (D981), saved by `sellCourse()` (`products:write`); bought with `buyPass()`, back after paying
+  (`paidReturn()`), consent `passConsent()`.
 - *Students* (`course-students.ts`): learners and buyers (paid, not refunded), 200 shown; who they are only with `customers:read`.
 - A learner is the store's signed-in customer who may read the lesson; *Done* is a form to `/api/courses/done` (same site, a `to` path of
   one leading `/`), refused to a guest and a reader the lock keeps out. A progress row's lesson is in its course (the trigger
   `course_progress_same_course`).
-- `courses` is a reserved page address (`reserved-slugs.ts`, `MARKET_ROUTES`, `RESERVED_PAGE_SEGMENTS`). The site's words are
-  `ui:course.*` (`courseText()`), loaded only on the course routes and the account page.
-- Progress and starts are the shopper's personal data (register section *courses*): exported, erased with the account, moved in a merge;
-  courses, lessons and sections are exported with the store and never copied to another.
+- `courses` is a reserved page address (`reserved-slugs.ts`). Site words: `ui:course.*` (`courseText()`), only on course routes.
+- Progress, starts and quiz results are the shopper's personal data (section *courses*): exported, erased, moved in a merge; courses,
+  lessons and sections leave with the store's export, never copied to another.
 - A lesson read aloud (D1001, `course-narration.ts`, `course_narrations`): asked for only through `askNarration()`, read by Azure AI
   Speech in the EU (`speech.ts`), kept in the private bucket `course-audio`, played by a signed address under *Read aloud by an AI
   voice.*, marked as AI's in its ID3 tag (`withAiId3()`); at most `NARRATION_CHARACTERS_A_MONTH` a store a month (`ai_usage`).
@@ -2105,7 +2103,9 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
 - Opening over time (D1016): a lesson's `open_days`, counted in the store's days from the learner's `course_starts` row (Start or a first
   lesson done, never buying), or `open_on`; `lessonOpen()` decides. A closed lesson serves no text, reading or presenter and is not
   marked. The email the morning one opens is the job `courseOpenings`; its token also stops at `/api/unsubscribe`.
-- Kaizena Flow's academy is its own store's courses (`kaizenaflow.com/courses`); the platform's *Courses* sends its team there.
+- Quizzes (D1018, `course-quiz.ts`): the page draws `quizAsked()`, never the right choices; `takeQuiz()` checks the plain form and keeps the
+  best try (`course_quiz_results`); `mustPass` holds *Done* back in `markLesson()`. The AI writes in `course-quiz-writer.ts`.
+- Kaizena Flow's academy is its own store's courses; the platform's *Courses* sends its team there.
 - A workspace's course site (D1005, `docs/courses.md` 11): a learner's pages ask `resolveCourseShop()`/`getCourseSiteStore()` (a workspace
   with the feature, read without the time; `coursesOn()` at the request); every other storefront route keeps `resolveShop()`. Its front
   page opens its courses; its facts reach the proxy without a private version.

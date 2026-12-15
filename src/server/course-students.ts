@@ -27,6 +27,8 @@ export type CourseStudent = {
   boughtAt: string | null;
   /** When they started (D1016): pressed Start or marked a first lesson done. */
   startedAt: string | null;
+  /** The course's quizzes they passed (D1018), of those its lessons have now. */
+  quizzes: number;
 };
 
 const STUDENT = z.object({
@@ -38,6 +40,7 @@ const STUDENT = z.object({
   last_lesson: col.textOrNull,
   bought_at: col.timestampOrNull,
   started_at: col.timestampOrNull,
+  quizzes: col.int,
 });
 
 /** A course's students, the latest first (`STUDENTS_SHOWN` at most), and how many there are in all. */
@@ -82,7 +85,10 @@ export async function courseStudents(
                  (select l.title from commerce.course_progress cp
                     join commerce.course_lessons l on l.store_id = cp.store_id and l.id = cp.lesson_id
                     where cp.store_id = ${storeId}::uuid and cp.customer_id = x.customer_id and cp.course_id = ${course.id}::uuid
-                    order by cp.done_at desc limit 1) as last_lesson
+                    order by cp.done_at desc limit 1) as last_lesson,
+                 (select count(*)::int from commerce.course_quiz_results r
+                    join commerce.course_lessons l on l.store_id = r.store_id and l.id = r.lesson_id and l.quiz is not null
+                    where r.store_id = ${storeId}::uuid and r.customer_id = x.customer_id and r.course_id = ${course.id}::uuid and r.passed) as quizzes
           from people x
           join commerce.customers cu on cu.store_id = ${storeId}::uuid and cu.id = x.customer_id
           order by greatest(x.last_at, x.bought_at, x.started_at) desc nulls last, x.customer_id
@@ -100,6 +106,7 @@ export async function courseStudents(
       lastLesson: row.last_lesson,
       boughtAt: row.bought_at,
       startedAt: row.started_at,
+      quizzes: row.quizzes,
     })),
     total: count?.total ?? 0,
   };

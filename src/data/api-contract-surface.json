@@ -1,5 +1,5 @@
 {
- "version": "1.90",
+ "version": "1.91",
  "surface": [
   "admin DELETE /categories/{id}",
   "admin DELETE /categories/{id} -> data",
@@ -2629,6 +2629,10 @@
   "mcp count_segment <- rules.conditions (required)",
   "mcp count_segment <- rules.match (required)",
   "mcp count_segment <- store (required)",
+  "mcp course_quiz",
+  "mcp course_quiz <- course (required)",
+  "mcp course_quiz <- lesson (required)",
+  "mcp course_quiz <- store (required)",
   "mcp course_slides",
   "mcp course_slides <- course (required)",
   "mcp course_slides <- store (required)",

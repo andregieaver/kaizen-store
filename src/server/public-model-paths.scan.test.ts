@@ -64,6 +64,10 @@ const PUBLIC_MODEL_PATHS: Record<string, Row> = {
       "A notice's AI reading after the report budget (budgetRoom(): 5 an hour a visitor, refused past it and FAIL_CLOSED; 30 an hour the whole site, past which the notice is kept quietly, read later by the dispatcher); triageWaitingReports() and screenListings() run from the dispatcher.",
     enforcedBy: 'budgetRoom(null, "report" (app/(platform)/report/actions.ts)',
   },
+  "server/course-quiz-writer.ts": {
+    ceiling: `Signed-in owners: the lesson's Quiz card (storeAction, courses:write) and the AI manager's course_quiz in ${OWNER_TURN}. Reached from sign-up through dream-factory -> owner-tools -> course-tools by import, never run for a visitor; a learner's answers reach only course-quiz.ts, which calls no model.`,
+    enforcedBy: "storeAction (app/admin/(gated)/[store]/courses/actions.ts)",
+  },
   "server/docs-guide.ts": {
     ceiling:
       "Before the platform's model is asked: the docs_guide budget (10 a minute a reader, 600 the whole site, FAIL_CLOSED) and takeChatTurn() under guide: (30 a reader per ten minutes, the guide's daily limit).",

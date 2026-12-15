@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { LessonInput } from "@/lib/courses";
-import type { CourseSlidesInput, CoursesOverviewInput, NarrateCourseInput, PresentCourseInput, PublishCourseInput, WriteCourseInput, WriteLessonInput } from "@/lib/owner-tools";
+import type { CourseQuizInput, CourseSlidesInput, CoursesOverviewInput, NarrateCourseInput, PresentCourseInput, PublishCourseInput, WriteCourseInput, WriteLessonInput } from "@/lib/owner-tools";
 import { EMPTY_DOC } from "@/lib/rich-text-doc";
 
 import type { Account } from "./auth";
@@ -17,7 +17,7 @@ import { col, typedRows } from "./typed-rows";
 /**
  * The AI manager's Courses tools (D1000, `docs/courses.md` C3): the courses and how far their learners got, a new draft course written from
  * what the owner asks for, a draft's lesson added or changed, a draft read aloud by an AI voice (D1001), presented by a stock AI presenter
- * (D1004, the owner's yes first) or shown as slides (D1002), and a course put on the site or
+ * (D1004, the owner's yes first) or shown as slides (D1002), a draft lesson's quiz (D1018), and a course put on the site or
  * taken off (the owner's yes first). They write
  * through the Courses screens' own writers, so a course the manager makes is one the owner opens and changes as any other. No learner's name
  * or email reaches the model: only counts. This module and Courses' own are loaded where a tool runs (`import()`; the tool map's handlers,
@@ -140,6 +140,7 @@ export async function coursesOverviewTool(ctx: Ctx, input: CoursesOverviewInput)
       text: l.text,
       read_aloud: READ[read[l.id] ?? ""] ?? "no",
       presented: SHOWN[shown[l.id] ?? ""] ?? "no",
+      quiz: l.quiz > 0 ? `${l.quiz} questions` : "none",
       learners_done: done.get(l.id) ?? 0,
     })),
     page: adminPage(store, course.id),
@@ -365,5 +366,64 @@ export async function courseSlidesTool(ctx: Ctx, input: CourseSlidesInput) {
       : `No lesson of "${course.title}" shows slides now.`,
     lessons: counts.map((c) => ({ title: c.title, slides: c.slides, made_from: c.own ? "its own slides" : "its headings and lists" })),
     page: adminPage(store, course.id, lesson?.id),
+  };
+}
+
+const QUIZ_WRITING: Record<string, string> = {
+  not_found: "That lesson is not there any more.",
+  no_text: "The lesson has no text to write questions from: write it with write_lesson first, or give the questions.",
+  full: "The quiz already holds 10 questions.",
+  no_ai: "The store has no AI text model to write questions with (Settings, AI): give the questions yourself.",
+  failed: "No usable questions came back: give the questions yourself, or try again.",
+  too_many: "A quiz holds at most 10 questions.",
+};
+
+/**
+ * A draft lesson's quiz (D1018) through the quiz card's own writers: the questions given added at its end (each checked as the card checks
+ * it), or three written from the lesson's text by the store's AI; removed first where asked; whether passing it is a step, and the pass mark.
+ * Answers the quiz as it stands, with which choice is right (the owner's to read; never shown to learners).
+ */
+export async function courseQuizTool(ctx: Ctx, input: CourseQuizInput) {
+  const { store, account } = ctx;
+  const { listCourses, getCourse, getLesson } = await coursesModules();
+  const found = pick(await listCourses(store.id), input.course, "course", "courses_overview");
+  if (found.status === "published") {
+    return fail(`"${found.title}" is on the site, and its learners would see the change at once: the owner changes its quizzes on the lesson's page (${adminPage(store, found.id)}).`);
+  }
+  const course = await getCourse(store.id, found.id);
+  if (!course) return fail(problemWords("not_found"));
+  const lesson = pick(course.lessons, input.lesson, "lesson", "courses_overview with the course");
+  const [quiz, { quizQuestion }] = await Promise.all([import("./course-quiz"), import("@/lib/course-quiz")]);
+  if (input.remove) await quiz.removeQuiz(store.id, course.id, lesson.id);
+  let added = 0;
+  if (input.questions) {
+    for (const given of input.questions) {
+      const question = quizQuestion(given.question, given.choices, given.right);
+      if (!question) return fail(`"${given.question.slice(0, 80)}": its right choice (counted from 0) must be one of its ${given.choices.length} choices.`);
+      const saved = await quiz.saveQuestion(store.id, course.id, lesson.id, null, question);
+      if (!saved.ok) return fail(`${QUIZ_WRITING[saved.problem]}${added > 0 ? ` ${added} were added first.` : ""}`);
+      added++;
+    }
+  } else if (!input.remove) {
+    const { writeQuizQuestions } = await import("./course-quiz-writer");
+    const written = await writeQuizQuestions(store.id, course.id, lesson.id, account.id);
+    if (!written.ok) return fail(QUIZ_WRITING[written.problem]);
+    added = written.added;
+  }
+  const before = (await getLesson(store.id, course.id, lesson.id))?.quiz;
+  if (before && (input.mustPass !== undefined || input.passPercent !== undefined)) {
+    await quiz.setQuizRules(store.id, course.id, lesson.id, { mustPass: input.mustPass ?? before.mustPass, passPercent: input.passPercent ?? before.passPercent });
+  }
+  const now = (await getLesson(store.id, course.id, lesson.id))?.quiz ?? null;
+  return {
+    done: now
+      ? `"${lesson.title}" ends with a quiz of ${now.questions.length} questions${added > 0 ? ` (${added} added)` : ""}: ${now.mustPass ? `learners must get ${now.passPercent}% right to mark it done` : "practice"}.`
+      : `"${lesson.title}" has no quiz now.`,
+    quiz: now && {
+      questions: now.questions.map((q) => ({ question: q.text, choices: q.choices, right: q.right })),
+      must_pass: now.mustPass,
+      pass_percent: now.passPercent,
+    },
+    page: adminPage(store, course.id, lesson.id),
   };
 }

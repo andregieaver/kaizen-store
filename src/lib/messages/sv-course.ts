@@ -81,4 +81,18 @@ export const svCourse: CourseMessages = {
   openingManyIntro: "De här lektionerna i {course} öppnar i dag:",
   openingButton: "Öppna lektionen",
   openingWhy: "Du får det här mejlet för att du har börjat {course}.",
+  /** En lektions quiz (D1018). */
+  quiz: "Kolla vad du har lärt dig",
+  quizLead: "Välj ett svar på varje fråga.",
+  quizCheck: "Kolla mina svar",
+  quizAgain: "Försök igen",
+  quizRight: "Rätt",
+  quizWrong: "Inte rätt",
+  quizScore: "{right} av {total} rätt.",
+  quizPassed: "Du klarade det.",
+  quizNeed: "Du behöver {need} rätt för att klara det.",
+  quizPassedBefore: "Du har klarat det här quizet.",
+  quizStep: "Klara quizet för att markera lektionen som klar.",
+  quizKeep: "Logga in för att spara ditt resultat.",
+  quizBadge: "Quiz",
 };

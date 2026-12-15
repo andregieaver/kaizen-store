@@ -26,6 +26,7 @@ import {
 } from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 import { readSlides, type Slide } from "@/lib/slides";
+import { readQuiz, type Quiz } from "@/lib/course-quiz";
 
 import { log } from "./log";
 import { col, typedRow, typedRows } from "./typed-rows";
@@ -63,6 +64,8 @@ export type LessonSummary = {
   text: boolean;
   /** When it opens (D1016): days after each learner's start, on a date, or right away (null). */
   opening: LessonOpening;
+  /** Its quiz's questions (D1018): 0, no quiz. */
+  quiz: number;
 };
 
 /** A section of a course (D1015): its heading and its place in the course's one order with the lessons. */
@@ -100,6 +103,8 @@ export type LessonDetail = {
   slides: Slide[] | null;
   /** When it opens (D1016). */
   opening: LessonOpening;
+  /** Its quiz (D1018), or none. */
+  quiz: Quiz | null;
 };
 
 const status = z.enum(["draft", "published"]);
@@ -213,10 +218,12 @@ async function courseLessons(storeId: string, courseId: string): Promise<LessonS
       text: col.bool,
       open_days: col.int.nullable(),
       open_on: col.textOrNull,
+      quiz: col.int,
     }),
     sql`
       select l.id, l.slug, l.title, l.minutes, l.preview, l.position, l.video_url is not null as video, l.open_days, l.open_on::text,
-             coalesce(jsonb_path_exists(l.body, '$.** ? (@.type == "text")'), false) as text
+             coalesce(jsonb_path_exists(l.body, '$.** ? (@.type == "text")'), false) as text,
+             case when jsonb_typeof(l.quiz -> 'questions') = 'array' then jsonb_array_length(l.quiz -> 'questions') else 0 end as quiz
         from commerce.course_lessons l
        where l.store_id = ${storeId}::uuid and l.course_id = ${courseId}::uuid
        order by l.position, l.created_at
@@ -251,9 +258,10 @@ export async function getLesson(storeId: string, courseId: string, lessonId: str
       slides: z.unknown(),
       open_days: col.int.nullable(),
       open_on: col.textOrNull,
+      quiz: z.unknown(),
     }),
     sql`
-      select l.id, l.course_id, l.slug, l.title, l.body, l.video_url, l.minutes, l.preview, l.position, l.slides, l.open_days, l.open_on::text
+      select l.id, l.course_id, l.slug, l.title, l.body, l.video_url, l.minutes, l.preview, l.position, l.slides, l.open_days, l.open_on::text, l.quiz
         from commerce.course_lessons l
        where l.store_id = ${storeId}::uuid and l.course_id = ${courseId}::uuid and l.id = ${lessonId}::uuid
     `,
@@ -271,6 +279,7 @@ export async function getLesson(storeId: string, courseId: string, lessonId: str
         position: row.position,
         slides: readSlides(row.slides),
         opening: openingOf({ openDays: row.open_days, openOn: row.open_on }),
+        quiz: readQuiz(row.quiz),
       }
     : null;
 }

@@ -13,6 +13,7 @@ import { COURSES_WORDS } from "@/lib/admin-words/courses";
 import { parseAccessForm, parseCourseForm, parseCourseSale, parseLessonForm, parseOpening, type CourseProblem } from "@/lib/courses";
 import { featureOffText } from "@/lib/feature-labels";
 import { formatMoney } from "@/lib/money";
+import { parseQuestionForm, parseQuizRules } from "@/lib/course-quiz";
 import { parseSlidesOutline } from "@/lib/slides";
 import { featureOn } from "@/lib/store-features";
 import {
@@ -76,6 +77,11 @@ const OPS = [
   "lesson.presenter.place",
   "lesson.slides",
   "lesson.slides.reset",
+  "lesson.quiz.question",
+  "lesson.quiz.remove-question",
+  "lesson.quiz.write",
+  "lesson.quiz.rules",
+  "lesson.quiz.delete",
   "section.add",
   "section.rename",
   "section.up",
@@ -167,6 +173,42 @@ async function present(member: Membership, w: CoursesMessages, courseId: string,
 async function placePresenter(member: Membership, w: CoursesMessages, where: { lessonId: string } | { courseId: string }, form: FormData): Promise<FormState> {
   const { placePresenter } = await import("@/server/course-presenter");
   return (await placePresenter(member.store.id, where, field(form, "place"))) > 0 ? { status: "ok", messages: [] } : refused(w.presenter.problems.invalid);
+}
+
+/**
+ * A lesson's quiz changed (D1018): a question saved (`at`, its number from 0; none, a new one) or removed, the AI's questions written, the
+ * rules under Customise, or the quiz removed. Answers in the quiz card's words.
+ */
+async function changeQuiz(member: Membership, w: CoursesMessages, op: Op, courseId: string, lessonId: string, form: FormData): Promise<FormState> {
+  const quiz = await import("@/server/course-quiz");
+  const storeId = member.store.id;
+  const done = (result: { ok: true } | { ok: false; problem: keyof CoursesMessages["quiz"]["problems"] }): FormState =>
+    result.ok ? { status: "ok", messages: [] } : refused(w.quiz.problems[result.problem]);
+  const rawAt = field(form, "at");
+  if (rawAt && !/^[0-9]$/.test(rawAt)) return refused(w.quiz.problems.not_found);
+  const at = rawAt ? Number(rawAt) : null;
+  switch (op) {
+    case "lesson.quiz.question": {
+      const parsed = parseQuestionForm(form);
+      if (!parsed.ok) return refused(w.quiz.problems[parsed.problem], parsed.problem === "question" ? "text" : undefined);
+      return done(await quiz.saveQuestion(storeId, courseId, lessonId, at, parsed.question));
+    }
+    case "lesson.quiz.remove-question":
+      return at === null ? refused(w.quiz.problems.not_found) : done(await quiz.removeQuestion(storeId, courseId, lessonId, at));
+    case "lesson.quiz.write": {
+      const { writeQuizQuestions } = await import("@/server/course-quiz-writer");
+      const written = await writeQuizQuestions(storeId, courseId, lessonId, member.account.id);
+      if (!written.ok) return done(written);
+      return { status: "ok", messages: [fillWords(written.added === 1 ? w.quiz.written.one : w.quiz.written.many, { n: written.added })] };
+    }
+    case "lesson.quiz.rules": {
+      const parsed = parseQuizRules(form);
+      if (!parsed.ok) return refused(w.quiz.problems[parsed.problem], "passPercent");
+      return done(await quiz.setQuizRules(storeId, courseId, lessonId, { mustPass: parsed.mustPass, passPercent: parsed.passPercent }));
+    }
+    default:
+      return done(await quiz.removeQuiz(storeId, courseId, lessonId));
+  }
 }
 
 /**
@@ -273,6 +315,12 @@ export async function courseAction(store: string, raw: string, _state: FormState
         }
         case "lesson.slides.reset":
           return answer(w, await setLessonSlides(storeId, course, lesson, null));
+        case "lesson.quiz.question":
+        case "lesson.quiz.remove-question":
+        case "lesson.quiz.write":
+        case "lesson.quiz.rules":
+        case "lesson.quiz.delete":
+          return changeQuiz(member, w, op, course, lesson, form);
         case "section.add": {
           const before = field(form, "before");
           if (before && !isUuid(before)) return refused(w.problems.not_found);

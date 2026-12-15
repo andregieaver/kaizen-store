@@ -68,6 +68,7 @@ export const AI_FEATURES = {
   ai_test: "Settings tests",
   course_narration: "Course lessons read aloud",
   course_presenter: "Course lessons presented",
+  course_quiz: "Course quiz questions",
   other: "Other",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;
@@ -123,6 +124,7 @@ export const AI_WORK_OF: Record<AiFeature, AiWork | null> = {
   ai_test: null,
   course_narration: null,
   course_presenter: null,
+  course_quiz: "background",
   other: null,
 };
 

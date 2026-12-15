@@ -81,4 +81,18 @@ export const daCourse: CourseMessages = {
   openingManyIntro: "Disse lektioner i {course} åbner i dag:",
   openingButton: "Åbn lektionen",
   openingWhy: "Du får denne e-mail, fordi du har startet {course}.",
+  /** En lektions quiz (D1018). */
+  quiz: "Tjek hvad du har lært",
+  quizLead: "Vælg ét svar til hvert spørgsmål.",
+  quizCheck: "Tjek mine svar",
+  quizAgain: "Prøv igen",
+  quizRight: "Rigtigt",
+  quizWrong: "Ikke rigtigt",
+  quizScore: "{right} af {total} rigtige.",
+  quizPassed: "Du bestod.",
+  quizNeed: "Du skal have {need} rigtige for at bestå.",
+  quizPassedBefore: "Du har bestået denne quiz.",
+  quizStep: "Bestå quizzen for at markere lektionen som færdig.",
+  quizKeep: "Log ind for at gemme dit resultat.",
+  quizBadge: "Quiz",
 };

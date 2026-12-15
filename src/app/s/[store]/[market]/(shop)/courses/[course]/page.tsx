@@ -173,7 +173,9 @@ async function Course({ params, searchParams }: Pick<Props, "params" | "searchPa
                       )}
                       {finished && <span className="sr-only"> ({w.done})</span>}
                       <span className="block text-sm text-muted">
-                        {[lesson.minutes ? fill(w.minutes, { n: lesson.minutes }) : null, !open && lesson.preview ? w.preview : null, when(state)].filter(Boolean).join(" · ")}
+                        {[lesson.minutes ? fill(w.minutes, { n: lesson.minutes }) : null, lesson.quiz ? w.quizBadge : null, !open && lesson.preview ? w.preview : null, when(state)]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </span>
                   </li>

@@ -12,6 +12,7 @@ import { zonedDate } from "@/lib/booking-slots";
 import { courseMinutes, lessonOpen, lessonSections, openingOf, progressOf, readGate, readLessonBody, type CourseProgress, type LessonOpening } from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 import { readSlides, type Slide } from "@/lib/slides";
+import { readQuiz, type Quiz } from "@/lib/course-quiz";
 
 import { holdsKey, NOT_REFUNDED } from "./content-lock";
 import { getCustomer } from "./customers";
@@ -36,8 +37,20 @@ export type SiteCourseCard = {
   minutes: number | null;
 };
 
-/** A lesson as the site lists it, with the section it is under (D1015), or none, and when it opens (D1016). */
-export type SiteLesson = { id: string; slug: string; title: string; minutes: number | null; preview: boolean; section: SiteSection | null; opening: LessonOpening };
+/**
+ * A lesson as the site lists it, with the section it is under (D1015), or none, when it opens (D1016) and whether it ends with a quiz
+ * (D1018): `practice`, or `step` where passing it comes before the lesson is done.
+ */
+export type SiteLesson = {
+  id: string;
+  slug: string;
+  title: string;
+  minutes: number | null;
+  preview: boolean;
+  section: SiteSection | null;
+  opening: LessonOpening;
+  quiz: "practice" | "step" | null;
+};
 
 /** A section of a course (D1015): its heading. */
 export type SiteSection = { id: string; title: string };
@@ -45,8 +58,11 @@ export type SiteSection = { id: string; title: string };
 /** A course with its lessons, and whether each shows its slides (D1002). */
 export type SiteCourse = SiteCourseCard & { lessonList: SiteLesson[]; slides: boolean };
 
-/** A lesson's text, video and own slides (null: made from its headings and lists). */
-export type SiteLessonBody = { body: RichTextDoc; videoUrl: string | null; slides: Slide[] | null };
+/**
+ * A lesson's text, video, own slides (null: made from its headings and lists) and quiz (D1018). The quiz holds the right choices: the page
+ * draws it with `quizAsked()` and never hands it to a client component.
+ */
+export type SiteLessonBody = { body: RichTextDoc; videoUrl: string | null; slides: Slide[] | null; quiz: Quiz | null };
 
 /** The store's published courses, in the owner's order. */
 export async function siteCourses(storeId: string): Promise<SiteCourseCard[]> {
@@ -76,8 +92,20 @@ export async function siteCourse(storeId: string, slug: string): Promise<SiteCou
   if (!course) return null;
   const [lessons, sections] = await Promise.all([
     typedRows(
-      z.object({ id: col.uuid, slug: col.text, title: col.text, minutes: col.int.nullable(), preview: col.bool, position: col.int, open_days: col.int.nullable(), open_on: col.textOrNull }),
-      sql`select l.id, l.slug, l.title, l.minutes, l.preview, l.position, l.open_days, l.open_on::text from commerce.course_lessons l
+      z.object({
+        id: col.uuid,
+        slug: col.text,
+        title: col.text,
+        minutes: col.int.nullable(),
+        preview: col.bool,
+        position: col.int,
+        open_days: col.int.nullable(),
+        open_on: col.textOrNull,
+        quiz: z.enum(["practice", "step"]).nullable(),
+      }),
+      sql`select l.id, l.slug, l.title, l.minutes, l.preview, l.position, l.open_days, l.open_on::text,
+                 case when l.quiz is null then null when l.quiz -> 'mustPass' = 'true'::jsonb then 'step' else 'practice' end as quiz
+            from commerce.course_lessons l
            where l.store_id = ${storeId}::uuid and l.course_id = ${course.id}::uuid order by l.position, l.created_at`,
     ),
     typedRows(
@@ -96,6 +124,7 @@ export async function siteCourse(storeId: string, slug: string): Promise<SiteCou
     preview: lesson.preview,
     section: headings.get(under.get(lesson.id) ?? "") ?? null,
     opening: openingOf({ openDays: lesson.open_days, openOn: lesson.open_on }),
+    quiz: lesson.quiz,
   }));
   return {
     id: course.id,
@@ -114,11 +143,11 @@ export async function siteCourse(storeId: string, slug: string): Promise<SiteCou
 /** A lesson's text and video, read only for a reader the page lets in (`mayRead()`). */
 export async function siteLessonBody(storeId: string, courseId: string, lessonId: string): Promise<SiteLessonBody | null> {
   const row = await typedRow(
-    z.object({ body: z.unknown(), video_url: col.textOrNull, slides: z.unknown() }),
-    sql`select l.body, l.video_url, l.slides from commerce.course_lessons l
+    z.object({ body: z.unknown(), video_url: col.textOrNull, slides: z.unknown(), quiz: z.unknown() }),
+    sql`select l.body, l.video_url, l.slides, l.quiz from commerce.course_lessons l
          where l.store_id = ${storeId}::uuid and l.course_id = ${courseId}::uuid and l.id = ${lessonId}::uuid`,
   );
-  return row ? { body: readLessonBody(row.body), videoUrl: row.video_url, slides: readSlides(row.slides) } : null;
+  return row ? { body: readLessonBody(row.body), videoUrl: row.video_url, slides: readSlides(row.slides), quiz: readQuiz(row.quiz) } : null;
 }
 
 /** Whether this request's reader may take the course: anyone where it has no gate, else a holder of one of its keys. */
@@ -139,12 +168,13 @@ export function storeToday(store: { timeZone: string }, now = Date.now()): strin
 
 /**
  * Where this request's learner stands in a course (D995, D1016): the store's signed-in customer (none: nothing done, not started), the
- * lessons they have done, the day they started (in the store's own time) and whether the email the morning a lesson opens goes to them;
- * with today, so a page tells which lessons are open (`lessonOpen()`).
+ * lessons they have done and those whose quiz they passed (D1018), the day they started (in the store's own time) and whether the email the
+ * morning a lesson opens goes to them; with today, so a page tells which lessons are open (`lessonOpen()`).
  */
 export type LearnerState = {
   learner: string | null;
   done: Set<string>;
+  passed: Set<string>;
   progress: CourseProgress;
   start: string | null;
   emails: boolean;
@@ -155,12 +185,15 @@ export async function learnerProgress(store: { id: string; timeZone: string }, c
   await connection();
   const today = storeToday(store);
   const customer = await getCustomer(store.id);
-  if (!customer) return { learner: null, done: new Set(), progress: progressOf(course.lessonList, new Set()), start: null, emails: false, today };
+  if (!customer) return { learner: null, done: new Set(), passed: new Set(), progress: progressOf(course.lessonList, new Set()), start: null, emails: false, today };
   const [rows, start] = await Promise.all([
     typedRows(
-      z.object({ lesson_id: col.uuid }),
-      sql`select p.lesson_id from commerce.course_progress p
-           where p.store_id = ${store.id}::uuid and p.course_id = ${course.id}::uuid and p.customer_id = ${customer.id}::uuid`,
+      z.object({ lesson_id: col.uuid, kind: z.enum(["done", "passed"]) }),
+      sql`select p.lesson_id, 'done' as kind from commerce.course_progress p
+           where p.store_id = ${store.id}::uuid and p.course_id = ${course.id}::uuid and p.customer_id = ${customer.id}::uuid
+          union all
+          select r.lesson_id, 'passed' from commerce.course_quiz_results r
+           where r.store_id = ${store.id}::uuid and r.course_id = ${course.id}::uuid and r.customer_id = ${customer.id}::uuid and r.passed`,
     ),
     typedRow(
       z.object({ day: col.text, emails: col.bool }),
@@ -168,8 +201,9 @@ export async function learnerProgress(store: { id: string; timeZone: string }, c
            where s.store_id = ${store.id}::uuid and s.course_id = ${course.id}::uuid and s.customer_id = ${customer.id}::uuid`,
     ),
   ]);
-  const done = new Set(rows.map((r) => r.lesson_id));
-  return { learner: customer.id, done, progress: progressOf(course.lessonList, done), start: start?.day ?? null, emails: start?.emails ?? false, today };
+  const done = new Set(rows.filter((r) => r.kind === "done").map((r) => r.lesson_id));
+  const passed = new Set(rows.filter((r) => r.kind === "passed").map((r) => r.lesson_id));
+  return { learner: customer.id, done, passed, progress: progressOf(course.lessonList, done), start: start?.day ?? null, emails: start?.emails ?? false, today };
 }
 
 /** Where a learner started a course (D1016): the market and language of the page, for the email the morning a lesson opens. */
@@ -242,9 +276,11 @@ export async function markLesson(store: { id: string; timeZone: string }, course
   if (!course || !lesson || !customer) return null;
   if (!(await mayRead(storeId, course, lesson))) return null;
   if (done) {
-    // A lesson not open to them yet (D1016) is not marked; the first lesson marked done starts the course.
-    const { start, today } = await learnerProgress(store, course);
+    // A lesson not open to them yet (D1016) is not marked, nor one whose quiz must be passed first (D1018); the first lesson marked done
+    // starts the course.
+    const { start, today, passed } = await learnerProgress(store, course);
     if (!lessonOpen(lesson, start, today).open) return null;
+    if (lesson.quiz === "step" && !passed.has(lesson.id)) return null;
     if (!start) await writeStart(storeId, course.id, customer.id, place);
     await db().execute(sql`
       insert into commerce.course_progress (store_id, course_id, lesson_id, customer_id)

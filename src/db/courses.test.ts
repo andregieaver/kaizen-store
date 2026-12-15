@@ -152,6 +152,45 @@ describe("lessons that open over time (D1016)", () => {
   });
 });
 
+describe("a lesson's quiz (D1018)", () => {
+  it("keeps a quiz as an object of a bounded size", async () => {
+    const own = await course(shop, "quizzed");
+    const l = await lesson(shop, own, "first");
+    await db.query("update commerce.course_lessons set quiz = $2 where id = $1", [l, JSON.stringify({ questions: [{ text: "Q", choices: ["A", "B"], right: 0 }], mustPass: false, passPercent: 60 })]);
+    await rejects("update commerce.course_lessons set quiz = '[]' where id = $1", [l], /course_lessons_quiz/);
+    await rejects("update commerce.course_lessons set quiz = $2 where id = $1", [l, JSON.stringify({ questions: "x".repeat(20_001) })], /course_lessons_quiz/);
+  });
+
+  it("keeps one result a learner and lesson, in the lesson's store, its counts sane and passed with when, and lets it go with the lesson or the customer", async () => {
+    const own = await course(shop, "results");
+    const l = await lesson(shop, own, "first");
+    const learner = await customer(shop, "quizzer@example.com");
+    const elsewhere = await customer(other, "quizzer@example.com");
+    const add = (storeId: string, customerId: string, right: number, total: number, passed = false, tries = 1) =>
+      db.query(
+        `insert into commerce.course_quiz_results (store_id, course_id, lesson_id, customer_id, best_right, total, passed, passed_at, tries)
+         values ($1, $2, $3, $4, $5, $6, $7, case when $7 then now() end, $8)`,
+        [storeId, own, l, customerId, right, total, passed, tries],
+      );
+    await add(shop, learner, 3, 5, true);
+    expect(await one("select tries, passed from commerce.course_quiz_results where customer_id = $1", [learner])).toEqual({ tries: 1, passed: true });
+    await expect(add(shop, learner, 1, 5)).rejects.toThrow(/course_quiz_results_store_id_lesson_id_customer_id_pk/);
+    await expect(add(other, elsewhere, 1, 5)).rejects.toThrow(/course_quiz_results_(course|lesson)_fk/);
+    const second = await customer(shop, "second-quizzer@example.com");
+    await expect(add(shop, second, 6, 5)).rejects.toThrow(/course_quiz_results_counts/);
+    await expect(add(shop, second, 0, 0)).rejects.toThrow(/course_quiz_results_counts/);
+    await expect(add(shop, second, 1, 5, false, 0)).rejects.toThrow(/course_quiz_results_counts/);
+    await expect(
+      db.query("insert into commerce.course_quiz_results (store_id, course_id, lesson_id, customer_id, best_right, total, passed) values ($1, $2, $3, $4, 5, 5, true)", [shop, own, l, second]),
+    ).rejects.toThrow(/course_quiz_results_passed/);
+    await db.query("delete from commerce.customers where id = $1", [learner]);
+    expect(await one("select count(*)::int as n from commerce.course_quiz_results where lesson_id = $1", [l])).toEqual({ n: 0 });
+    await add(shop, second, 1, 5);
+    await db.query("delete from commerce.course_lessons where id = $1", [l]);
+    expect(await one("select count(*)::int as n from commerce.course_quiz_results where customer_id = $1", [second])).toEqual({ n: 0 });
+  });
+});
+
 describe("lessons read aloud (D1001)", () => {
   const ask = "insert into commerce.course_narrations (store_id, lesson_id, voice) values ($1, $2, $3)";
   it("keeps one narration a lesson, in the lesson's store, with a stock neural voice, a sane pace and a problem only when it failed", async () => {

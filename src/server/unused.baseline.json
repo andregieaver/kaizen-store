@@ -144,6 +144,7 @@
     "src/db/schema.ts#courseNarrations",
     "src/db/schema.ts#coursePresenters",
     "src/db/schema.ts#courseProgress",
+    "src/db/schema.ts#courseQuizResults",
     "src/db/schema.ts#courseSections",
     "src/db/schema.ts#courseStarts",
     "src/db/schema.ts#creatorAttributions",

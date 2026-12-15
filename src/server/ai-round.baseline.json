@@ -178,9 +178,9 @@
     "all|courses": {
       "promptChars": 17518,
       "toolCount": 128,
-      "toolChars": 156164,
+      "toolChars": 157281,
       "alwaysSentChars": 36665,
-      "totalChars": 173682
+      "totalChars": 174799
     },
     "all|settings": {
       "promptChars": 17518,
@@ -344,6 +344,7 @@
     "contact_kaizen_support": 979,
     "copy_ad": 685,
     "count_segment": 6654,
+    "course_quiz": 1687,
     "course_slides": 1293,
     "courses_overview": 697,
     "create_campaign": 3424,

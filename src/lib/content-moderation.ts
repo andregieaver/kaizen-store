@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { REPORT_CATEGORIES, type ReportCategory } from "./content-reports";
+import { jsonIn } from "./json-in";
 import { toolData, UNTRUSTED_TEXT } from "./prompt-safety";
 
 /**
@@ -83,18 +84,6 @@ function listingText(listing: Listing): string {
   return [`Title: ${clip(listing.title, 300)}`, `Description: ${clip(plainText(listing.description))}`, listing.safety ? `Safety information: ${clip(plainText(listing.safety), 1000)}` : ""]
     .filter(Boolean)
     .join("\n");
-}
-
-/** The first JSON object in a model's answer (bare, or in a fenced block). */
-function jsonIn(text: string): unknown {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return null;
-  }
 }
 
 /** The model's reading of a notice, checked; null for anything else, so the notice simply waits for a person. */

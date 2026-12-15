@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, db } from "@/db/client";
-import { courseSlidesInput, writeCourseInput } from "@/lib/owner-tools";
+import { courseQuizInput, courseSlidesInput, writeCourseInput } from "@/lib/owner-tools";
 
 /**
  * The AI manager's Courses tools (D1000, `docs/courses.md` C3) against a real database: a draft course written with its lessons, its text
@@ -129,6 +129,28 @@ describe("the AI manager's Courses tools", () => {
       ["A week in", "at once"],
       ["Two weeks in", "14 days after the learner starts"],
     ]);
+  });
+
+  it("gives a draft lesson a quiz of the questions given, its rules, and removes it; a published course's is refused (D1018)", async () => {
+    const made = await write({ title: `Quizzed ${run}`, lessons: [{ title: "Water", text: "Brew with water at 92 to 96 degrees, poured slowly in circles over the bed." }, { title: "Grind" }] });
+    const quiz = (input: Record<string, unknown>) => tools.courseQuizTool(ctx, courseQuizInput.parse({ course: made.id, lesson: "Water", ...input }));
+    const given = await quiz({
+      questions: [
+        { question: "How hot?", choices: ["80", "94"], right: 1 },
+        { question: "Boiling?", choices: ["Yes", "No"], right: 1 },
+      ],
+      mustPass: true,
+    });
+    expect(given.done).toContain("a quiz of 2 questions (2 added): learners must get 60% right");
+    expect(given.quiz).toMatchObject({ must_pass: true, pass_percent: 60, questions: [{ question: "How hot?", right: 1 }, { question: "Boiling?" }] });
+    await expect(quiz({ questions: [{ question: "Bad?", choices: ["A", "B"], right: 4 }] })).rejects.toThrow(/must be one of its 2 choices/);
+    const one = await tools.coursesOverviewTool(ctx, { course: made.id });
+    expect("lessons" in one && one.lessons.map((l) => l.quiz)).toEqual(["2 questions", "none"]);
+    // Without questions and without the store's AI model: told to give them.
+    await expect(quiz({})).rejects.toThrow(/no AI text model/);
+    expect((await quiz({ remove: true })).done).toContain("has no quiz now");
+    await tools.publishCourseTool(ctx, { course: made.id, publish: true });
+    await expect(quiz({ questions: [{ question: "Late?", choices: ["A", "B"], right: 0 }] })).rejects.toThrow(/is on the site/);
   });
 
   it("puts a course on the site only with a lesson, and asks which when a name matches several", async () => {

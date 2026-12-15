@@ -11,6 +11,7 @@ import type { shopifyMoveTool as ShopifyMoveTool } from "./shopify-move-tool";
 import type { addExpenseTool as AddExpenseTool, expensesOverviewTool as ExpensesOverviewTool, listExpensesTool as ListExpensesTool } from "./expense-tools";
 import type { listRivalsTool as ListRivalsTool, marketCheckTool as MarketCheckTool, readRivalOfferTool as ReadRivalOfferTool } from "./market-check-tool";
 import type {
+  courseQuizTool as CourseQuizTool,
   courseSlidesTool as CourseSlidesTool,
   coursesOverviewTool as CoursesOverviewTool,
   narrateCourseTool as NarrateCourseTool,
@@ -2497,6 +2498,7 @@ const handlersOf = (): Record<OwnerToolName, Handler> => (handlers ??= {
   narrate_course: async (...args: Parameters<typeof NarrateCourseTool>) => (await import("./course-tools")).narrateCourseTool(...args),
   present_course: async (...args: Parameters<typeof PresentCourseTool>) => (await import("./course-tools")).presentCourseTool(...args),
   course_slides: async (...args: Parameters<typeof CourseSlidesTool>) => (await import("./course-tools")).courseSlidesTool(...args),
+  course_quiz: async (...args: Parameters<typeof CourseQuizTool>) => (await import("./course-tools")).courseQuizTool(...args),
   publish_course: async (...args: Parameters<typeof PublishCourseTool>) => (await import("./course-tools")).publishCourseTool(...args),
   customer_timeline: customerTimelineTool,
   draft_contract: draftContractTool,

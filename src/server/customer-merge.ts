@@ -170,6 +170,12 @@ export async function mergeCustomers(member: Membership, keep: string, remove: s
        where t.store_id = ${storeId}::uuid and t.customer_id = ${remove}::uuid
          and not exists (select 1 from commerce.course_starts k where k.course_id = t.course_id and k.customer_id = ${keep}::uuid)
     `);
+    // A quiz's result (D1018): the kept account keeps its own; the removed one's moves only for a quiz the kept has not tried.
+    await tx.execute(sql`
+      update commerce.course_quiz_results r set customer_id = ${keep}::uuid
+       where r.store_id = ${storeId}::uuid and r.customer_id = ${remove}::uuid
+         and not exists (select 1 from commerce.course_quiz_results k where k.store_id = r.store_id and k.lesson_id = r.lesson_id and k.customer_id = ${keep}::uuid)
+    `);
     await tx.execute(sql`update commerce.support_conversations set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     await tx.execute(sql`update commerce.work_clients set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     // A code for named customers (a jsonb array of ids) names the kept one in the removed one's place, once.

@@ -27,7 +27,7 @@ import { reportSpecSchema } from "./report-catalogue-schema";
 import { ADJUST_REASONS, BACKORDER_DAYS_MAX, BACKORDER_DAYS_MIN, MOVEMENT_REASONS, NOTE_MAX, STOCK_MAX } from "./inventory";
 import { backorderSummary, setStockSummary } from "./stock-tools";
 import { featureSwitchSummaryOf, listFeaturesInput, setFeatureInput } from "./feature-tools";
-import { COURSE_LIMITS, COURSE_TOOL_LESSONS_MAX, LESSON_TEXT_MAX, PRESENTER_IDS, PRESENTER_PLACES, SLIDE_LIMITS } from "./courses-model";
+import { COURSE_LIMITS, COURSE_TOOL_LESSONS_MAX, LESSON_TEXT_MAX, PRESENTER_IDS, PRESENTER_PLACES, QUIZ_LIMITS, SLIDE_LIMITS } from "./courses-model";
 import { addThemeInput, listThemesInput, makeThemeLiveInput, tryThemeInput } from "./design-tools";
 import { brandInput } from "./brand-schema";
 import { brandMarksInput } from "./brand-marks";
@@ -224,6 +224,25 @@ export const courseSlidesInput = z.object({
     .describe("That lesson's own slides, each a title and up to six short points from its text; one for its title and each heading keeps them turning with its reading. null: made from its text again."),
 });
 export type CourseSlidesInput = z.output<typeof courseSlidesInput>;
+const toolQuestion = z.object({
+  question: z.string().trim().min(1).max(QUIZ_LIMITS.question),
+  choices: z.array(z.string().trim().min(1).max(QUIZ_LIMITS.choice)).min(2).max(QUIZ_LIMITS.choices),
+  right: z.number().int().min(0).max(QUIZ_LIMITS.choices - 1).describe("The right choice's number, counted from 0."),
+});
+export const courseQuizInput = z.object({
+  course: courseRef,
+  lesson: z.string().trim().min(1).max(200).describe("The lesson: its id as courses_overview gives it, or its title."),
+  questions: z
+    .array(toolQuestion)
+    .min(1)
+    .max(QUIZ_LIMITS.questions)
+    .optional()
+    .describe("Questions added at the quiz's end, each on what the lesson's text teaches, one choice right. Left out: three are written from the lesson's text."),
+  remove: z.boolean().default(false).describe("true removes the quiz first (with its learners' results); with questions, they are the new quiz."),
+  mustPass: z.boolean().optional().describe("true: a learner passes it before the lesson is done; false: practice (the default)."),
+  passPercent: z.number().int().min(1).max(100).optional().describe("The share right that passes, in percent; 60 if not given."),
+});
+export type CourseQuizInput = z.output<typeof courseQuizInput>;
 
 export type GateCategory = "send" | "public" | "spend" | "domain" | "access" | "plan";
 
@@ -1727,6 +1746,11 @@ const ALL_OWNER_TOOLS = [
     "course_slides",
     "Shows a DRAFT course's lessons as slides above their text, or hides them: one for each lesson's title and heading, turning with its reading aloud. Or gives one lesson its own slides. A course on the site is the owner's to change.",
     courseSlidesInput,
+  ),
+  tool(
+    "course_quiz",
+    "Gives a lesson of a DRAFT course a quiz at its end (D1018): questions with one right choice, checked on the server. Adds the questions given, or with none, three written from the lesson's own text. Practice unless mustPass. A course on the site is the owner's to change.",
+    courseQuizInput,
   ),
   tool(
     "publish_course",

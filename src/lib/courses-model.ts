@@ -26,6 +26,8 @@ export const COURSE_LIMITS = {
   sections: 50,
   /** The most days after a learner's start a lesson may open (D1016): a year. */
   openDays: 365,
+  /** A lesson's quiz as stored (D1018, JSON): ten questions of 300 characters with six 200-character choices each fit under it. */
+  quiz: 20_000,
 } as const;
 
 /** The hour of the morning, in the store's own time, from which the email about lessons opening that day goes (D1016). */
@@ -66,6 +68,12 @@ export type PresenterId = (typeof PRESENTER_IDS)[number];
 /** Where the presenter is on the lesson's page: in a round frame in the slide's corner, or beside the slides. */
 export const PRESENTER_PLACES = ["corner", "beside"] as const;
 export type PresenterPlace = (typeof PRESENTER_PLACES)[number];
+
+/**
+ * A lesson's quiz (D1018, `src/lib/course-quiz.ts`): at most ten questions, each with two to six choices, the share of right answers that
+ * passes unless the owner sets another, and how many questions the AI writes at once.
+ */
+export const QUIZ_LIMITS = { questions: 10, question: 300, choices: 6, choice: 200, passPercent: 60, written: 3 } as const;
 
 /** A lesson's slides (D1002, `src/lib/slides.ts`): at most 30, each a title and up to six points. */
 export const SLIDE_LIMITS = { slides: 30, title: 120, points: 6, point: 200 } as const;

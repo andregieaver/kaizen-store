@@ -27,6 +27,8 @@ export default async function CourseStudentsPage({ params }: PageProps<"/admin/[
   const seeCustomers = memberCan(member, "customers:read");
   const { students, total } = await courseStudents(store.id, { id: course.id, pass: course.gate?.pass ?? null }, seeCustomers);
   const lessons = course.lessons.length;
+  // The lessons that end with a quiz (D1018): a column of how many each student passed, where there are any.
+  const quizzes = course.lessons.filter((lesson) => lesson.quiz > 0).length;
   const date = (iso: string) => adminDate(store, iso, "day", lang);
   const base = `/admin/${store.slug}/courses`;
 
@@ -54,6 +56,7 @@ export default async function CourseStudentsPage({ params }: PageProps<"/admin/[
                     <RowFact sub={student.lastLesson && student.lastAt ? fillWords(s.last, { lesson: student.lastLesson, date: date(student.lastAt) }) : undefined}>
                       {student.done === 0 ? (student.startedAt ? s.startedNone : s.notStarted) : fillWords(s.progress, { done: student.done, total: lessons })}
                     </RowFact>
+                    {quizzes > 0 && <RowFact>{fillWords(s.quizzes, { passed: student.quizzes, total: quizzes })}</RowFact>}
                     <span className="flex shrink-0 flex-wrap gap-2">
                       {finished && (
                         <Chip signal="positive" dot>

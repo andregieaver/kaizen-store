@@ -94,6 +94,20 @@ export const enCourse = {
   openingManyIntro: "These lessons in {course} open today:",
   openingButton: "Open the lesson",
   openingWhy: "You get this email because you started {course}.",
+  /** A lesson's quiz (D1018): its heading and lead, the button, each answer's mark, the result, a quiz to pass before Done, and the course list's marker. */
+  quiz: "Check what you learnt",
+  quizLead: "Choose one answer to each question.",
+  quizCheck: "Check my answers",
+  quizAgain: "Try again",
+  quizRight: "Right",
+  quizWrong: "Not right",
+  quizScore: "{right} of {total} right.",
+  quizPassed: "You passed.",
+  quizNeed: "You need {need} right to pass.",
+  quizPassedBefore: "You have passed this quiz.",
+  quizStep: "Pass the quiz to mark this lesson done.",
+  quizKeep: "Sign in to keep your result.",
+  quizBadge: "Quiz",
 };
 
 export type CourseMessages = typeof enCourse;

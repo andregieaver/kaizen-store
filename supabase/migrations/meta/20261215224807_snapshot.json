@@ -1,6 +1,6 @@
 {
-  "id": "7d7e1ce6-552e-4aa5-8d23-5a957705519c",
-  "prevId": "8ab44be2-89aa-4c35-96ee-18da8ce82051",
+  "id": "a3b0dcb0-3191-4d59-9dd3-e0bce93e294b",
+  "prevId": "7d7e1ce6-552e-4aa5-8d23-5a957705519c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -24011,6 +24011,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "quiz": {
+          "name": "quiz",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "position": {
           "name": "position",
           "type": "integer",
@@ -24146,6 +24152,10 @@
         "course_lessons_opens_once": {
           "name": "course_lessons_opens_once",
           "value": "\"commerce\".\"course_lessons\".\"open_days\" is null or \"commerce\".\"course_lessons\".\"open_on\" is null"
+        },
+        "course_lessons_quiz": {
+          "name": "course_lessons_quiz",
+          "value": "\"commerce\".\"course_lessons\".\"quiz\" is null or (jsonb_typeof(\"commerce\".\"course_lessons\".\"quiz\") = 'object' and octet_length(\"commerce\".\"course_lessons\".\"quiz\"::text) <= 20000)"
         }
       },
       "isRLSEnabled": true
@@ -24878,6 +24888,219 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "commerce.course_quiz_results": {
+      "name": "course_quiz_results",
+      "schema": "commerce",
+      "columns": {
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lesson_id": {
+          "name": "lesson_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "best_right": {
+          "name": "best_right",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total": {
+          "name": "total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "passed": {
+          "name": "passed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "tries": {
+          "name": "tries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "first_at": {
+          "name": "first_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_at": {
+          "name": "last_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "passed_at": {
+          "name": "passed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "course_quiz_results_learner_idx": {
+          "name": "course_quiz_results_learner_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "course_quiz_results_course_idx": {
+          "name": "course_quiz_results_course_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "course_quiz_results_store_id_stores_id_fk": {
+          "name": "course_quiz_results_store_id_stores_id_fk",
+          "tableFrom": "course_quiz_results",
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "course_quiz_results_course_fk": {
+          "name": "course_quiz_results_course_fk",
+          "tableFrom": "course_quiz_results",
+          "tableTo": "courses",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id",
+            "course_id"
+          ],
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "course_quiz_results_lesson_fk": {
+          "name": "course_quiz_results_lesson_fk",
+          "tableFrom": "course_quiz_results",
+          "tableTo": "course_lessons",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id",
+            "lesson_id"
+          ],
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "course_quiz_results_customer_fk": {
+          "name": "course_quiz_results_customer_fk",
+          "tableFrom": "course_quiz_results",
+          "tableTo": "customers",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id",
+            "customer_id"
+          ],
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "course_quiz_results_store_id_lesson_id_customer_id_pk": {
+          "name": "course_quiz_results_store_id_lesson_id_customer_id_pk",
+          "columns": [
+            "store_id",
+            "lesson_id",
+            "customer_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "course_quiz_results_counts": {
+          "name": "course_quiz_results_counts",
+          "value": "\"commerce\".\"course_quiz_results\".\"total\" between 1 and 100 and \"commerce\".\"course_quiz_results\".\"best_right\" between 0 and \"commerce\".\"course_quiz_results\".\"total\" and \"commerce\".\"course_quiz_results\".\"tries\" >= 1"
+        },
+        "course_quiz_results_passed": {
+          "name": "course_quiz_results_passed",
+          "value": "\"commerce\".\"course_quiz_results\".\"passed\" = (\"commerce\".\"course_quiz_results\".\"passed_at\" is not null)"
+        }
+      },
       "isRLSEnabled": true
     },
     "commerce.course_sections": {

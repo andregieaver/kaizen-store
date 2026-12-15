@@ -40,13 +40,14 @@ one lock (the pages' lock of `docs/locked-content.md`), each learner's place kep
 | Table | What |
 |---|---|
 | `courses` | A store's course: title, address, summary, picture, `gate`, draft or published (`published_at`), order |
-| `course_lessons` | A lesson of a course: title, address, video link, rich text (`body`), minutes, preview, position, when it opens (`open_days` or `open_on`, C5.2) |
+| `course_lessons` | A lesson of a course: title, address, video link, rich text (`body`), minutes, preview, position, when it opens (`open_days` or `open_on`, C5.2), its quiz (`quiz`, C5.3) |
 | `course_progress` | A lesson a customer marked done, and when: one row per lesson and customer |
 | `course_sections` | A heading over the lessons that follow it (C5.1), placed in the course's one order with them |
 | `course_starts` | A learner's start of a course (C5.2): when, the market and language of its emails, whether they go, the day one last went, the stop link's token |
+| `course_quiz_results` | A learner's result in a lesson's quiz (C5.3): their best try, whether they passed and when, how many tries; never their answers |
 
 Every row carries `store_id`, with foreign keys on `(store_id, id)`, so a course, a lesson and a progress row stay in one store. Deleting a
-course takes its lessons and their progress; deleting a customer takes their progress and starts.
+course takes its lessons and their progress; deleting a customer takes their progress, starts and quiz results.
 
 ## 4. Steps
 
@@ -57,7 +58,7 @@ course takes its lessons and their progress; deleting a customer takes their pro
 | C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap, llms.txt and the site's search (D1000) | none |
 | C3b | The AI course studio: the AI manager writes a course, with narration, slides and an optional presenter from a vendor that processes in the EU. Research (vendors, prices, EU processing, consent, AI Act article 50): section 10. C3b.1 lessons read aloud (D1001); C3b.2 slides (D1002); C3b.3 a stock presenter (D1004) | `course_narrations`, `course_audio_bucket`, `course_presenters`, `course_video_bucket` |
 | C4 | Courses on its own (section 11). C4.1 a workspace's course site: the extension standalone, every workspace with the feature, its learners signed in, a new workspace named from its business (D1005); C4.2 selling courses from it (payments in the workspace, a checkout for course passes only, Course sales); C4.3 the product page on kaizenaflow.com (`/online-courses`, a draft for the owner) and sign-up `?with=courses` | `courses_workspace_site`, `course_site_orders` |
-| C5 | What a course is made of (the owner, 15 December 2026). C5.1 sections: headings in the course's one order with its lessons (D1015); C5.2 lessons that open over time, counted from the learner's start or on a date, with an email the morning one opens (D1016); C5.3 quizzes at a lesson's end, checked on the server, practice unless the owner makes them a step; C5.4 a certificate on finishing, printed or saved as PDF, with a link the learner gives | `course_sections`, `course_openings` |
+| C5 | What a course is made of (the owner, 15 December 2026). C5.1 sections: headings in the course's one order with its lessons (D1015); C5.2 lessons that open over time, counted from the learner's start or on a date, with an email the morning one opens (D1016); C5.3 quizzes at a lesson's end, checked on the server (D1018); C5.4 a certificate on finishing, printed or saved as PDF, with a link the learner gives | `course_sections`, `course_openings`, `course_quizzes` |
 
 ## 5. Kaizena Flow's own academy
 
@@ -112,6 +113,9 @@ C5.2 (D1016): days, dates and when a lesson opens in `src/lib/courses.test.ts`, 
 `src/db/courses.test.ts`, `src/server/course-openings.int.test.ts` (a lesson closed until its day and refused; Start once; a section's
 choice; the email once a day from seven, its stop link and the learner's switch; nothing for a draft or with courses off; *Students*),
 starts in the export and a merge in `courses.int.test.ts`, and `opensAfterDays` in `course-tools.int.test.ts`.
+C5.3 (D1018): reading, checking and the forms in `src/lib/course-quiz.test.ts`, the column's and results' checks in `src/db/courses.test.ts`,
+`src/server/course-quiz.int.test.ts` (the owner's questions and rules; the AI's whole, new and shuffled ones; a guest's try kept nowhere,
+a learner's best kept and passed for good; Done held back; *Students*; a merge and the export) and `course_quiz` in `course-tools.int.test.ts`.
 
 ## 9. Built
 
@@ -141,6 +145,9 @@ starts in the export and a merge in `courses.int.test.ts`, and `opensAfterDays` 
 - **C5.2** (15 December 2026): lessons that open days after the learner starts (Start pressed or a first lesson done, not buying) or on
   a date, in the store's calendar days; a section's choice for all its lessons; the email the morning one opens (`courseOpenings`, from
   07:00 store time) with its stop link; the AI manager's `opensAfterDays`, see D1016. Migration `course_openings`.
+- **C5.3** (15 December 2026): a quiz at a lesson's end, checked on the server in a plain form (the right choices never in the page),
+  practice or a step before Done, its questions written by the store's AI from the lesson and changed one by one; *Students*' quizzes
+  passed; the AI manager's `course_quiz`, see D1018. Migration `course_quizzes`.
 
 ## 10. The studio (C3b): what the research found
 

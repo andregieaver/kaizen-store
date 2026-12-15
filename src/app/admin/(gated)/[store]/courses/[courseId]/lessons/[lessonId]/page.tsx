@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { DeleteForm, LessonForm } from "@/components/admin/courses/course-forms";
 import { LessonNarrationCard } from "@/components/admin/courses/narration-cards";
 import { LessonPresenterCard } from "@/components/admin/courses/presenter-cards";
+import { LessonQuizCard } from "@/components/admin/courses/quiz-cards";
 import { LessonSlidesCard } from "@/components/admin/courses/slide-cards";
 import { requireExtension } from "@/components/admin/extension-off";
 import { requireFeature } from "@/components/admin/feature-off";
@@ -28,7 +29,7 @@ export const metadata: Metadata = { title: "Lesson" };
 /**
  * A lesson of a course (D995, `docs/courses.md`): its title, a video above the text, its text in the pages' editor, its minutes and whether
  * anyone may preview it, saved with one button; under it, the lesson read aloud by an AI voice (D1001), presented on video by a stock AI
- * presenter (D1004) and its slides (D1002); its address and deleting it are one step away.
+ * presenter (D1004), its slides (D1002) and its quiz (D1018); its address and deleting it are one step away.
  */
 export default async function LessonPage({ params }: PageProps<"/admin/[store]/courses/[courseId]/lessons/[lessonId]">) {
   const { store: slug, courseId, lessonId } = await params;
@@ -101,6 +102,7 @@ export default async function LessonPage({ params }: PageProps<"/admin/[store]/c
           ids={ids}
         />
       )}
+      {canChange && <LessonQuizCard w={w.quiz} quiz={lesson.quiz} act={act} ids={ids} confirm={COMMON_WORDS[lang].form.delete} />}
       {canChange && (
         <details className="rounded-card bg-card p-5 dark:border dark:border-line">
           <summary className="cursor-pointer text-title">{w.lesson.deleteTitle}</summary>

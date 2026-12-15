@@ -24846,6 +24846,11 @@ export const courseLessons = commerce
        */
       openDays: integer("open_days"),
       openOn: date("open_on"),
+      /**
+       * Its quiz (D1018, `Quiz`, checked in code): questions with their choices and which is right, whether passing it is a step, and the
+       * pass mark. Never sent to a learner's page as stored: the page draws the questions without the right choices.
+       */
+      quiz: jsonb("quiz"),
       position: integer("position").notNull().default(0),
       createdAt: createdAt(),
       updatedAt: updatedAt(),
@@ -24863,6 +24868,7 @@ export const courseLessons = commerce
       check("course_lessons_slides", sql`${t.slides} is null or (jsonb_typeof(${t.slides}) = 'array' and octet_length(${t.slides}::text) <= ${checkNumber(COURSE_LIMITS.slides)})`),
       check("course_lessons_open_days", sql`${t.openDays} is null or ${t.openDays} between 1 and ${checkNumber(COURSE_LIMITS.openDays)}`),
       check("course_lessons_opens_once", sql`${t.openDays} is null or ${t.openOn} is null`),
+      check("course_lessons_quiz", sql`${t.quiz} is null or (jsonb_typeof(${t.quiz}) = 'object' and octet_length(${t.quiz}::text) <= ${checkNumber(COURSE_LIMITS.quiz)})`),
     ],
   )
   .enableRLS();
@@ -25080,6 +25086,40 @@ export const courseStarts = commerce
       check("course_starts_market", sql`char_length(${t.marketCode}) between 1 and 16`),
       check("course_starts_locale", sql`char_length(${t.locale}) between 2 and 35`),
       check("course_starts_token", sql`${t.token} ~ '^[A-Za-z0-9_-]{43}$'`),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A learner's result in a lesson's quiz (D1018, `docs/courses.md` C5.3): their best try (right answers of the questions then), whether they
+ * ever passed it, how many tries and when. One row a learner and lesson; a learner signed out keeps no result. Written only by
+ * `src/server/course-quiz.ts`. Deleting the lesson, the course or the customer deletes it.
+ */
+export const courseQuizResults = commerce
+  .table(
+    "course_quiz_results",
+    {
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      courseId: uuid("course_id").notNull(),
+      lessonId: uuid("lesson_id").notNull(),
+      customerId: uuid("customer_id").notNull(),
+      bestRight: integer("best_right").notNull(),
+      total: integer("total").notNull(),
+      passed: boolean("passed").notNull().default(false),
+      tries: integer("tries").notNull().default(1),
+      firstAt: timestamp("first_at", { withTimezone: true }).notNull().defaultNow(),
+      lastAt: timestamp("last_at", { withTimezone: true }).notNull().defaultNow(),
+      passedAt: timestamp("passed_at", { withTimezone: true }),
+    },
+    (t) => [
+      primaryKey({ columns: [t.storeId, t.lessonId, t.customerId] }),
+      foreignKey({ name: "course_quiz_results_course_fk", columns: [t.storeId, t.courseId], foreignColumns: [courses.storeId, courses.id] }).onDelete("cascade"),
+      foreignKey({ name: "course_quiz_results_lesson_fk", columns: [t.storeId, t.lessonId], foreignColumns: [courseLessons.storeId, courseLessons.id] }).onDelete("cascade"),
+      foreignKey({ name: "course_quiz_results_customer_fk", columns: [t.storeId, t.customerId], foreignColumns: [customers.storeId, customers.id] }).onDelete("cascade"),
+      index("course_quiz_results_learner_idx").on(t.storeId, t.customerId, t.courseId),
+      index("course_quiz_results_course_idx").on(t.storeId, t.courseId),
+      check("course_quiz_results_counts", sql`${t.total} between 1 and 100 and ${t.bestRight} between 0 and ${t.total} and ${t.tries} >= 1`),
+      check("course_quiz_results_passed", sql`${t.passed} = (${t.passedAt} is not null)`),
     ],
   )
   .enableRLS();

@@ -262,35 +262,38 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 ## The AI manager's Courses tools (D1000, `docs/courses.md` C3, `src/server/course-tools.ts`, their inputs in `src/lib/owner-tools.ts`)
 
-- **The AI manager's Courses tools (D1000)**: `courses_overview` reads (`courses:read`): the courses, or one course's lessons with how many
-  learners did each and, for a paid course, how many bought it without starting; counts only, never a learner's name or email. `write_course`
-  makes a **draft** with its lessons (`courses:write`, no gate: nothing is on the site); `write_lesson` adds or changes a draft's lesson and
-  refuses a published course's (its learners would see it at once); `publish_course` puts a course on the site or takes it off with the
-  owner's yes (`public`, the autopilot's website area). Offered only while the store has the Courses extension and its feature. They write
-  through the Courses screens' writers (`src/server/courses.ts`), never around them: the same addresses, sizes, video check and *no lessons*
-  refusal. A lesson's text is plain text made into the lesson's document by `textToRichText(…, headings)` in code; the model never writes a
-  price or a paid gate (a paid course is the owner's choice on its page). A course or lesson is named by its id or name; several matches are
-  listed and nothing changes. New tools change `toolsVersion()`: the eval is recorded again (D391).
-- **Reading a course aloud (D1001)**: `narrate_course` (`courses:write`, no gate: a draft's lessons, nothing on the site) asks for a draft's
-  lessons with text that are not read or changed since, in a woman's or a man's stock voice of the store's language; a published course is
-  refused (the owner reads it on its page, where they hear it first). It writes through `askCourseNarration()` (`src/server/course-narration.ts`),
-  the course page's own button, so the voice list, the month's characters and *no key* are the same. `courses_overview` says per lesson
-  whether it is read aloud. The model never chooses a voice by name nor writes what is read: the lesson's own words are.
-- **A course's slides (D1002)**: `course_slides` (`courses:write`, no gate: a draft's, nothing on the site) shows or hides a draft's slides
-  and gives one lesson its own (`slides` with `lesson`; null makes them from its text again), through `setCourseSlides()` and
-  `setLessonSlides()` (`src/server/courses.ts`), the pages' own writers; a published course is refused, as with `write_lesson`. It answers
-  each lesson's slide count and whether they are its own; `courses_overview` says whether the course shows slides.
-- **Presenting a course (D1004)**: `present_course` (`courses:write`, gate `spend`: it spends the store's month of presenter minutes, and it
-  is in `NEVER_AUTOMATIC`, so the autopilot always asks) has a stock presenter (`PRESENTER_IDS`, else the course's last) present a draft's
-  lessons with text not yet presented or changed since, in a corner or beside the slides; a published course is refused. It writes through
-  `askCoursePresenter()` (`src/server/course-presenter.ts`), the course page's own button, so the minutes, the ten minutes a lesson and *no
-  key* are the same; it answers the lessons asked, the minutes they take, those that wait for next month and the minutes left.
-  `courses_overview` says per lesson whether it is presented. The model never writes what is said: the lesson's own words are.
+- **The AI manager's Courses tools (D1000)**: `courses_overview` reads (`courses:read`): the courses, or one course's lessons with how
+  many learners did each and, for a paid course, how many bought it without starting; counts only, never a learner's name or email.
+  `write_course` makes a **draft** with its lessons (`courses:write`, no gate: nothing is on the site); `write_lesson` adds or changes a
+  draft's lesson and refuses a published course's (its learners would see it at once); `publish_course` puts a course on the site or takes
+  it off with the owner's yes (`public`, the autopilot's website area). Offered while the Courses extension and feature are on. They write
+  through the Courses screens' writers (`src/server/courses.ts`), never around them. A lesson's text is plain text made into the lesson's
+  document by `textToRichText(…, headings)` in code; the model never writes a price or a paid gate (a paid course is the owner's choice on
+  its page). A course or lesson is named by its id or name; several matches are listed and nothing changes. New tools change
+  `toolsVersion()`: the eval is recorded again (D391).
+- **Reading a course aloud (D1001)**: `narrate_course` (`courses:write`, no gate: a draft's lessons, nothing on the site) asks for a
+  draft's lessons not read or changed since, in a stock voice of the store's language; a published course is refused (the owner reads it
+  on its page, where they hear it first). It writes through `askCourseNarration()`, the course page's own button, so the voices, the
+  month's characters and *no key* are the same. `courses_overview` says per lesson whether it is read aloud. The model never chooses a
+  voice by name nor writes what is read: the lesson's own words are.
+- **A course's slides (D1002)**: `course_slides` (`courses:write`, no gate: a draft's, nothing on the site) shows or hides a draft's
+  slides and gives one lesson its own (`slides` with `lesson`; null makes them from its text again), through `setCourseSlides()` and
+  `setLessonSlides()`, the pages' own writers; a published course is refused, as with `write_lesson`. `courses_overview` says whether the
+  course shows slides.
+- **Presenting a course (D1004)**: `present_course` (`courses:write`, gate `spend`, in `NEVER_AUTOMATIC`: the autopilot always asks) has a
+  stock presenter (`PRESENTER_IDS`, else the course's last) present a draft's lessons with text not yet presented or changed since, in a
+  corner or beside the slides; a published course is refused. It writes through `askCoursePresenter()` (`src/server/course-presenter.ts`),
+  the course page's own button, so the minutes, the ten minutes a lesson and *no key* are the same; it answers the lessons asked and the
+  minutes used and left. `courses_overview` says per lesson whether it is presented. The model never writes what is said: the lesson's own
+  words are.
 - **Sections (D1015)**: `write_course`'s lessons and a new lesson in `write_lesson` take `section`, a heading put just before that lesson
   through `addSection()` (at the end, so the lessons after are under it); a lesson already there is moved into a section by the owner on
   the course's page. `courses_overview` names each lesson's section.
-- **Lessons that open over time (D1016)**: `write_course`'s lessons and `write_lesson` take `opensAfterDays` (null opens it at once), written
-  as the lesson form's opening; a date is the owner's, on the lesson's page. `courses_overview` says when each lesson opens.
+- **Lessons that open over time (D1016)**: `write_course`'s lessons and `write_lesson` take `opensAfterDays` (null opens it at once),
+  written as the lesson form's opening; a date is the owner's, on the lesson's page. `courses_overview` says when each lesson opens.
+- **Quizzes (D1018)**: `course_quiz` (`courses:write`, no gate: a draft's lesson) adds the questions given, each checked by
+  `quizQuestion()`, or has `writeQuizQuestions()` (the card's ✨ button) write three from the lesson's text; `remove`, `mustPass` and
+  `passPercent` as Customise. A published course is refused. `courses_overview` says each lesson's quiz.
 
 ## The AI manager's CRM tools (ecosystem plan E2.5, D713, `src/lib/crm-tools.ts`, `src/server/crm-tools.ts`)
 

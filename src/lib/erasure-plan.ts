@@ -120,6 +120,7 @@ export const TABLE_LABELS: Record<string, string> = {
   blog_comments: "Blog comments",
   course_progress: "Lessons done",
   course_starts: "Courses started",
+  course_quiz_results: "Quiz results",
   support_conversations: "Support conversations",
   support_messages: "Support messages",
   unanswered_questions: "Questions kept for the chat assistant",

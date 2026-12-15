@@ -102,6 +102,7 @@ export const TOOL_FEATURES: Partial<Record<OwnerToolName, FeatureRequirement>> =
   narrate_course: "courses",
   present_course: "courses",
   course_slides: "courses",
+  course_quiz: "courses",
   publish_course: "courses",
   search_merchandising: "shop",
   save_search_synonym: "shop",
@@ -245,6 +246,7 @@ export const TOOL_EXTENSIONS: Partial<Record<OwnerToolName, ExtensionId>> = {
   write_lesson: "courses",
   narrate_course: "courses",
   course_slides: "courses",
+  course_quiz: "courses",
   publish_course: "courses",
   present_course: "courses",
 };

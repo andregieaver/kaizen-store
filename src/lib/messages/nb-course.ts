@@ -81,4 +81,18 @@ export const nbCourse: CourseMessages = {
   openingManyIntro: "Disse leksjonene i {course} åpner i dag:",
   openingButton: "Åpne leksjonen",
   openingWhy: "Du får denne e-posten fordi du har startet {course}.",
+  /** En leksjons quiz (D1018). */
+  quiz: "Sjekk hva du har lært",
+  quizLead: "Velg ett svar på hvert spørsmål.",
+  quizCheck: "Sjekk svarene mine",
+  quizAgain: "Prøv igjen",
+  quizRight: "Riktig",
+  quizWrong: "Ikke riktig",
+  quizScore: "{right} av {total} riktige.",
+  quizPassed: "Du besto.",
+  quizNeed: "Du trenger {need} riktige for å bestå.",
+  quizPassedBefore: "Du har bestått denne quizen.",
+  quizStep: "Bestå quizen for å merke leksjonen som ferdig.",
+  quizKeep: "Logg inn for å ta vare på resultatet.",
+  quizBadge: "Quiz",
 };

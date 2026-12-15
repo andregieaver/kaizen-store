@@ -7,6 +7,7 @@ import { RichText } from "@/components/rich-text";
 import { LessonPresenter, SlideDeck } from "@/components/slide-deck";
 import { EmbeddedVideo, UploadedVideo } from "@/components/video-view";
 import { fill } from "@/lib/course-text";
+import { gradeQuiz, readAnswersParam } from "@/lib/course-quiz";
 import { lessonAfter, lessonBefore, lessonOpen, lessonVideo } from "@/lib/courses";
 import { calendarDate } from "@/lib/dates";
 import { slidesFromText, slideTimes } from "@/lib/slides";
@@ -18,6 +19,7 @@ import { resolveCourseShop } from "@/server/shop";
 import { pageCourseShopOrMoved } from "@/server/shop-page";
 
 import { courseShop } from "../../course-parts";
+import { LessonQuiz } from "./lesson-quiz";
 
 type Props = PageProps<"/s/[store]/[market]/courses/[course]/[lesson]">;
 
@@ -41,21 +43,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * course shows slides (D1002), the lesson's slides above its video with the player under them, turning with the voice; a lesson presented
  * by a stock AI presenter (D1004) shows the presenter on its slides (or alone) in place of the reading. A signed-in learner's one button marks it done and goes on to the next lesson (`/api/courses/done`, a plain form); everyone has
  * the lesson before and after. A reader who may not take the course yet is sent to the course, where its gate is; a lesson not open to them
- * yet (D1016) says when it opens, and its words and media are not read.
+ * yet (D1016) says when it opens, and its words and media are not read. A lesson's quiz (D1018) is under its text; where passing it is a
+ * step, Done waits until the learner passed it.
  */
-export default async function LessonPage({ params }: Props) {
+export default async function LessonPage({ params, searchParams }: Props) {
   const shop = await pageCourseShopOrMoved("/courses");
   if (!featureOn(shop.store, "courses")) notFound();
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-10">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-surface" />}>
-        <Lesson params={params} />
+        <Lesson params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Lesson({ params }: Pick<Props, "params">) {
+async function Lesson({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { store: storeSlug, market: marketSlug, course: courseSlug, lesson: lessonSlug } = await params;
   const shop = await courseShop(storeSlug, marketSlug);
   const course = shop ? await siteCourse(shop.store.id, courseSlug) : null;
@@ -76,7 +79,7 @@ async function Lesson({ params }: Pick<Props, "params">) {
       </div>
     );
   }
-  const { learner, done, start, today } = await learnerProgress(store, course);
+  const { learner, done, passed, start, today } = await learnerProgress(store, course);
   const state = lessonOpen(lesson, start, today);
   if (!state.open) {
     return (
@@ -110,6 +113,11 @@ async function Lesson({ params }: Pick<Props, "params">) {
   const presenterWords = { presenter: w.presenter, aiPresenter: w.aiPresenter, play: w.play, pause: w.pause, captions: w.captions, seek: w.seek };
   // Where Done leads: the next lesson, or the course after the last (where the learner sees it finished).
   const onward = after ? lessonPath(after.slug) : coursePath;
+  // The quiz's answers the learner just sent (D1018), checked again here to mark them; a quiz to pass holds Done back until it is passed.
+  const answers = body.quiz ? readAnswersParam((await searchParams).a) : null;
+  const grade = body.quiz && answers ? gradeQuiz(body.quiz, answers) : null;
+  const waits = body.quiz?.mustPass === true && !passed.has(lesson.id) && !finished;
+  const here = { store: store.slug, market: market.slug, course: course.slug, lesson: lesson.id, to: lessonPath(lesson.slug) };
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -149,8 +157,16 @@ async function Lesson({ params }: Pick<Props, "params">) {
         </div>
       )}
       <RichText doc={body.body} />
+      {body.quiz && <LessonQuiz quiz={body.quiz} answers={answers} grade={grade} passedBefore={passed.has(lesson.id)} signedIn={learner !== null} form={here} w={w} />}
       <div className="flex flex-col gap-4 border-t border-border pt-6">
-        {learner ? (
+        {learner && waits ? (
+          <p className="font-medium" data-quiz-step>
+            {w.quizStep}{" "}
+            <a href="#quiz" className="underline">
+              {w.quiz}
+            </a>
+          </p>
+        ) : learner ? (
           <form method="post" action="/api/courses/done" className="flex flex-wrap items-center gap-3">
             <input type="hidden" name="store" value={store.slug} />
             <input type="hidden" name="market" value={market.slug} />

@@ -14,6 +14,7 @@ import { AiError, aiFor, completeText } from "./ai";
 import { platformCan, type Account } from "./auth";
 import { themeContentOf } from "./store-starters";
 import { UNTRUSTED_TEXT } from "@/lib/prompt-safety";
+import { jsonIn } from "@/lib/json-in";
 
 /**
  * *Suggest words* for a theme's highlights (`docs/theme-showcase-phase-2.md` step 2): Kaizena Flow's text model writes a title and a line
@@ -34,18 +35,6 @@ const SYSTEM = [
   `Each caption is a title of at most ${HIGHLIGHT_WORDS_MAX.title} characters and a line of at most ${HIGHLIGHT_WORDS_MAX.text} characters, in plain British English, no emoji.`,
   'Answer with JSON only: {"devices":{"title":"…","text":"…"},"collage":{"title":"…","text":"…"},"closeup":{"title":"…","text":"…"}}.',
 ].join(" ");
-
-/** The JSON object in a model's answer (it may wrap it in words or a code fence), or null. */
-function jsonIn(text: string): unknown {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Superlatives and promises a theme's words never make, beyond the claims filter's own (which is about products: green claims, urgency,
