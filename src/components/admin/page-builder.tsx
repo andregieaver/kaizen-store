@@ -617,7 +617,7 @@ export function DualFrame({
           role="group"
           aria-label={w.dual.frame}
           data-dual-page=""
-          className="grid items-start gap-6 max-lg:grid-cols-[minmax(0,1fr)] lg:h-(--builder-h) lg:grid-cols-(--builder-cols) lg:items-stretch lg:gap-x-0"
+          className="grid items-start gap-6 max-lg:grid-cols-[minmax(0,1fr)] lg:h-[var(--builder-h,calc(100dvh_-_11.5rem))] lg:grid-cols-(--builder-cols) lg:items-stretch lg:gap-x-0"
           style={
             {
               "--builder-cols": bare
@@ -1712,7 +1712,7 @@ export function PageBuilder({
     ) : (
         <div
           ref={columnsRef}
-          className="grid items-start gap-6 max-lg:grid-cols-[minmax(0,1fr)] lg:h-(--builder-h) lg:grid-cols-(--builder-cols) lg:items-stretch lg:gap-x-0"
+          className="grid items-start gap-6 max-lg:grid-cols-[minmax(0,1fr)] lg:h-[var(--builder-h,calc(100dvh_-_11.5rem))] lg:grid-cols-(--builder-cols) lg:items-stretch lg:gap-x-0"
           style={{ "--builder-cols": railTemplate({ folded: leftFolded, width: leftWidth }, { folded: rightFolded, width: rightWidth }) } as CSSProperties}
         >
           {leftPanel}
@@ -2745,7 +2745,11 @@ function measureRails(columns: HTMLElement | null, panelId: string, side: RailSi
 /**
  * Fits the builder's columns between where they start and the editor's bar at the foot of the screen (`data-editor-bar`), as
  * `--builder-h`, so each column scrolls on its own and nothing lies behind the header or the bar. Measured from the top of the
- * document, again when the window or the bar changes size.
+ * document, again when the window or the bar changes size. Until it is measured the grids take the screen less 11.5rem (their
+ * class: a saved page's columns start 100 px down, a new one's 72, above a bar 69 px tall, 97 where it wraps), so the server's page
+ * already scrolls in its columns. Drawn at its full height instead, the page scrolled as a whole until the measure came, then jumped
+ * back to the top of the canvas's column: a person who scrolled while it loaded lost their place, and a press aimed then landed on
+ * another row (`page-builder-fit.spec.ts`).
  */
 function useStandaloneColumns(ref: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
