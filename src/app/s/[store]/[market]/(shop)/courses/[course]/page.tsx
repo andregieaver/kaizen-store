@@ -11,7 +11,7 @@ import { fill } from "@/lib/course-text";
 import { lockText } from "@/lib/lock-text";
 import { marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
-import { learnerProgress, mayTake, siteCourse, type SiteCourse } from "@/server/course-site";
+import { learnerProgress, mayTake, siteCourse, type SiteCourse, type SiteLesson } from "@/server/course-site";
 import type { Market } from "@/lib/markets";
 import type { Store } from "@/server/stores";
 import type { CourseMessages } from "@/lib/messages/en-course";
@@ -102,38 +102,58 @@ async function Course({ params }: Pick<Props, "params">) {
         <h2 id="lessons" className="text-xl font-heading">
           {w.lessons}
         </h2>
-        <ol className="divide-y divide-border rounded-lg border border-border">
-          {course.lessonList.map((lesson, index) => {
-            const readable = open || lesson.preview;
-            const finished = done.has(lesson.id);
-            return (
-              <li key={lesson.id} className="flex items-center gap-3 p-4">
-                <span
-                  className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm ${finished ? "bg-foreground text-background" : "border border-border"}`}
-                  aria-hidden="true"
-                >
-                  {finished ? "✓" : index + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  {readable ? (
-                    <PolicyLink policy="intent" href={lessonPath(lesson.slug)} className="font-medium hover:underline">
-                      {lesson.title}
-                    </PolicyLink>
-                  ) : (
-                    <span className="font-medium">{lesson.title}</span>
-                  )}
-                  {finished && <span className="sr-only"> ({w.done})</span>}
-                  <span className="block text-sm text-muted">
-                    {[lesson.minutes ? fill(w.minutes, { n: lesson.minutes }) : null, !open && lesson.preview ? w.preview : null].filter(Boolean).join(" · ")}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        {parts(course.lessonList).map((part) => (
+          <div key={part.section?.id ?? "start"} className="flex flex-col gap-2">
+            {part.section && <h3 className="pt-2 text-base font-heading">{part.section.title}</h3>}
+            <ol start={part.from + 1} className="divide-y divide-border rounded-lg border border-border">
+              {part.lessons.map((lesson, at) => {
+                const index = part.from + at;
+                const readable = open || lesson.preview;
+                const finished = done.has(lesson.id);
+                return (
+                  <li key={lesson.id} className="flex items-center gap-3 p-4">
+                    <span
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm ${finished ? "bg-foreground text-background" : "border border-border"}`}
+                      aria-hidden="true"
+                    >
+                      {finished ? "✓" : index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      {readable ? (
+                        <PolicyLink policy="intent" href={lessonPath(lesson.slug)} className="font-medium hover:underline">
+                          {lesson.title}
+                        </PolicyLink>
+                      ) : (
+                        <span className="font-medium">{lesson.title}</span>
+                      )}
+                      {finished && <span className="sr-only"> ({w.done})</span>}
+                      <span className="block text-sm text-muted">
+                        {[lesson.minutes ? fill(w.minutes, { n: lesson.minutes }) : null, !open && lesson.preview ? w.preview : null].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        ))}
       </section>
     </>
   );
+}
+
+/**
+ * A course's lessons in its sections (D1015): each run of lessons under one heading, with the number of the lessons before it, so the
+ * numbers go on across the sections. Lessons before any section have no heading; a section without lessons is not shown.
+ */
+function parts(lessons: readonly SiteLesson[]): { section: SiteLesson["section"]; from: number; lessons: SiteLesson[] }[] {
+  const runs: { section: SiteLesson["section"]; from: number; lessons: SiteLesson[] }[] = [];
+  lessons.forEach((lesson, index) => {
+    const last = runs.at(-1);
+    if (last && last.section?.id === lesson.section?.id) last.lessons.push(lesson);
+    else runs.push({ section: lesson.section, from: index, lessons: [lesson] });
+  });
+  return runs;
 }
 
 /**

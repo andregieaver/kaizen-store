@@ -5,7 +5,21 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import type { RowGate } from "@/lib/content-lock";
-import { accessOfGate, COURSE_LIMITS, courseSlugOf, freeSlug, readGate, readLessonBody, type CourseAccess, type CourseInput, type CourseStatus, type LessonInput } from "@/lib/courses";
+import {
+  accessOfGate,
+  COURSE_LIMITS,
+  courseItems,
+  courseSlugOf,
+  freeSlug,
+  movedOrder,
+  orderWithSection,
+  readGate,
+  readLessonBody,
+  type CourseAccess,
+  type CourseInput,
+  type CourseStatus,
+  type LessonInput,
+} from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 import { readSlides, type Slide } from "@/lib/slides";
 
@@ -19,7 +33,7 @@ import { col, typedRow, typedRows } from "./typed-rows";
  */
 
 /** What a writer answers: success (with the row made) or one problem the screen words. */
-export type CourseProblemKey = "not_found" | "invalid" | "taken" | "no_lessons" | "too_many";
+export type CourseProblemKey = "not_found" | "invalid" | "taken" | "no_lessons" | "too_many" | "too_many_sections";
 export type CourseResult<T extends object = object> = ({ ok: true } & T) | { ok: false; problem: CourseProblemKey };
 
 export type CourseSummary = {
@@ -36,6 +50,9 @@ export type CourseSummary = {
 
 export type LessonSummary = { id: string; slug: string; title: string; minutes: number | null; preview: boolean; position: number; video: boolean; text: boolean };
 
+/** A section of a course (D1015): its heading and its place in the course's one order with the lessons. */
+export type SectionSummary = { id: string; title: string; position: number };
+
 export type CourseDetail = {
   id: string;
   slug: string;
@@ -48,6 +65,8 @@ export type CourseDetail = {
   slides: boolean;
   publishedAt: string | null;
   lessons: LessonSummary[];
+  /** Its sections (D1015) in order; a lesson is under the one above it (`courseOutline()`). */
+  sections: SectionSummary[];
   learners: number;
   finished: number;
 };
@@ -119,7 +138,7 @@ export async function listCourses(storeId: string): Promise<CourseSummary[]> {
 /** A course with its lessons in order, or null when the store has none of this id. */
 export async function getCourse(storeId: string, courseId: string): Promise<CourseDetail | null> {
   if (!z.uuid().safeParse(courseId).success) return null;
-  const [course, lessons] = await Promise.all([
+  const [course, lessons, sections] = await Promise.all([
     typedRow(
       z.object({
         id: col.uuid,
@@ -144,6 +163,7 @@ export async function getCourse(storeId: string, courseId: string): Promise<Cour
       `,
     ),
     courseLessons(storeId, courseId),
+    courseSections(storeId, courseId),
   ]);
   if (!course) return null;
   return {
@@ -157,6 +177,7 @@ export async function getCourse(storeId: string, courseId: string): Promise<Cour
     slides: course.slides,
     publishedAt: course.published_at,
     lessons,
+    sections,
     learners: course.learners,
     finished: course.finished,
   };
@@ -174,6 +195,15 @@ async function courseLessons(storeId: string, courseId: string): Promise<LessonS
     `,
   );
   return rows;
+}
+
+/** A course's sections (D1015) in order. */
+export async function courseSections(storeId: string, courseId: string): Promise<SectionSummary[]> {
+  return typedRows(
+    z.object({ id: col.uuid, title: col.text, position: col.int }),
+    sql`select s.id, s.title, s.position from commerce.course_sections s
+         where s.store_id = ${storeId}::uuid and s.course_id = ${courseId}::uuid order by s.position, s.created_at`,
+  );
 }
 
 /** A lesson of a course, or null when the store's course has none of this id. */
@@ -230,7 +260,7 @@ async function guard<T extends object>(run: () => Promise<CourseResult<T>>): Pro
     for (let e: unknown = error, depth = 0; e && typeof e === "object" && depth < 6; e = (e as { cause?: unknown }).cause, depth++) {
       const { code, constraint } = e as { code?: unknown; constraint?: unknown };
       if (code === "23505" && typeof constraint === "string" && /^course(s|_lessons)_slug_key$/.test(constraint)) return { ok: false, problem: "taken" };
-      if (code === "23514" && typeof constraint === "string" && /^course(s|_lessons)_/.test(constraint)) return { ok: false, problem: "invalid" };
+      if (code === "23514" && typeof constraint === "string" && /^course(s|_lessons|_sections)_/.test(constraint)) return { ok: false, problem: "invalid" };
     }
     throw error;
   }
@@ -353,8 +383,7 @@ export async function addLesson(storeId: string, courseId: string, title: string
       z.object({ id: col.uuid }),
       sql`
         insert into commerce.course_lessons (store_id, course_id, slug, title, position)
-        values (${storeId}::uuid, ${courseId}::uuid, ${slug}, ${clean},
-          (select coalesce(max(position) + 1, 0) from commerce.course_lessons where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid))
+        values (${storeId}::uuid, ${courseId}::uuid, ${slug}, ${clean}, ${endOf(storeId, courseId)})
         returning id
       `,
     );
@@ -394,20 +423,94 @@ export async function setLessonPreview(storeId: string, courseId: string, lesson
   return done ? { ok: true } : { ok: false, problem: "not_found" };
 }
 
-/** A lesson moved one place up or down the course: the positions are written again 0, 1, 2… in the new order. */
+/**
+ * A lesson moved one place up or down the course, past a section's heading into that section (D1015); or a section moved with its lessons
+ * past the section before or after. The course's sections and lessons are then given the places 0, 1, 2… of the new order.
+ */
 export async function moveLesson(storeId: string, courseId: string, lessonId: string, by: -1 | 1): Promise<CourseResult> {
-  const lessons = await courseLessons(storeId, courseId);
-  const at = lessons.findIndex((l) => l.id === lessonId);
-  if (at < 0) return { ok: false, problem: "not_found" };
-  const to = at + by;
-  if (to < 0 || to >= lessons.length) return { ok: true };
-  const order = lessons.map((l) => l.id);
-  [order[at], order[to]] = [order[to], order[at]];
+  return move(storeId, courseId, lessonId, "lesson", by);
+}
+
+export async function moveSection(storeId: string, courseId: string, sectionId: string, by: -1 | 1): Promise<CourseResult> {
+  return move(storeId, courseId, sectionId, "section", by);
+}
+
+async function move(storeId: string, courseId: string, id: string, kind: "lesson" | "section", by: -1 | 1): Promise<CourseResult> {
+  const items = courseItems(await courseSections(storeId, courseId), await courseLessons(storeId, courseId));
+  if (!items.some((item) => item.id === id && item.kind === kind)) return { ok: false, problem: "not_found" };
+  const order = movedOrder(items, id, by);
+  if (!order) return { ok: true };
+  await placeAll(storeId, courseId, items, order);
+  return { ok: true };
+}
+
+/** The course's sections and lessons given the places 0, 1, 2… of `order` (their ids), in one transaction. */
+async function placeAll(storeId: string, courseId: string, items: readonly { kind: "section" | "lesson"; id: string }[], order: readonly string[]): Promise<void> {
+  const kinds = new Map(items.map((item) => [item.id, item.kind]));
   await db().transaction(async (tx) => {
     for (const [position, id] of order.entries()) {
-      await tx.execute(sql`update commerce.course_lessons set position = ${position} where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${id}::uuid`);
+      const table = kinds.get(id) === "section" ? sql`commerce.course_sections` : sql`commerce.course_lessons`;
+      await tx.execute(sql`update ${table} set position = ${position} where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${id}::uuid`);
     }
   });
+  await touch(storeId, courseId);
+}
+
+/** The place after the course's last lesson and section: where a new one goes. */
+const endOf = (storeId: string, courseId: string) => sql`(select coalesce(max(position) + 1, 0) from (
+    select position from commerce.course_lessons where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid
+    union all
+    select position from commerce.course_sections where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid) places)`;
+
+/**
+ * A new section (D1015): a heading put before a lesson of the course (the lessons from there to the next section are then under it), or at
+ * the end, for the lessons added after it.
+ */
+export async function addSection(storeId: string, courseId: string, title: string, before: string | null): Promise<CourseResult<{ id: string }>> {
+  const clean = title.trim();
+  if (clean.length < 1 || clean.length > COURSE_LIMITS.sectionTitle) return { ok: false, problem: "invalid" };
+  const [sections, lessons] = await Promise.all([courseSections(storeId, courseId), courseLessons(storeId, courseId)]);
+  const course = await typedRow(z.object({ id: col.uuid }), sql`select id from commerce.courses where store_id = ${storeId}::uuid and id = ${courseId}::uuid`);
+  if (!course) return { ok: false, problem: "not_found" };
+  if (sections.length >= COURSE_LIMITS.sections) return { ok: false, problem: "too_many_sections" };
+  if (before && !lessons.some((l) => l.id === before)) return { ok: false, problem: "not_found" };
+  return guard(async (): Promise<CourseResult<{ id: string }>> => {
+    const made = await typedRow(
+      z.object({ id: col.uuid }),
+      sql`insert into commerce.course_sections (store_id, course_id, title, position)
+          values (${storeId}::uuid, ${courseId}::uuid, ${clean}, ${endOf(storeId, courseId)}) returning id`,
+    );
+    if (!made) return { ok: false, problem: "invalid" };
+    const items = courseItems(sections, lessons);
+    if (before) await placeAll(storeId, courseId, [...items, { kind: "section", id: made.id }], orderWithSection(items, made.id, before));
+    else await touch(storeId, courseId);
+    return { ok: true, id: made.id };
+  });
+}
+
+/** A section's heading changed. */
+export async function renameSection(storeId: string, courseId: string, sectionId: string, title: string): Promise<CourseResult> {
+  const clean = title.trim();
+  if (clean.length < 1 || clean.length > COURSE_LIMITS.sectionTitle) return { ok: false, problem: "invalid" };
+  return guard(async (): Promise<CourseResult<object>> => {
+    const done = await typedRow(
+      z.object({ id: col.uuid }),
+      sql`update commerce.course_sections set title = ${clean}, updated_at = now()
+           where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${sectionId}::uuid returning id`,
+    );
+    if (!done) return { ok: false, problem: "not_found" };
+    await touch(storeId, courseId);
+    return { ok: true };
+  });
+}
+
+/** A section's heading taken away: its lessons stay where they are, under the section before it (or none). */
+export async function deleteSection(storeId: string, courseId: string, sectionId: string): Promise<CourseResult> {
+  const done = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`delete from commerce.course_sections where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${sectionId}::uuid returning id`,
+  );
+  if (!done) return { ok: false, problem: "not_found" };
   await touch(storeId, courseId);
   return { ok: true };
 }

@@ -30,16 +30,15 @@ type Ctx = { account: Account; store: Store };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const problemWords = (problem: string): string =>
-  problem === "not_found"
-    ? "That course or lesson is not there any more."
-    : problem === "no_lessons"
-      ? "The course has no lessons yet: write one with write_lesson first."
-      : problem === "too_many"
-        ? "The course has as many lessons as a course may hold."
-        : problem === "taken"
-          ? "That address is taken by another course or lesson."
-          : "That was refused: check the names and texts.";
+const PROBLEM_WORDS: Record<string, string> = {
+  not_found: "That course or lesson is not there any more.",
+  no_lessons: "The course has no lessons yet: write one with write_lesson first.",
+  too_many: "The course has as many lessons as a course may hold.",
+  too_many_sections: "The course has as many sections as a course may hold (50).",
+  taken: "That address is taken by another course or lesson.",
+};
+
+const problemWords = (problem: string): string => PROBLEM_WORDS[problem] ?? "That was refused: check the names and texts.";
 
 /** One of several named by an id or a name: the exact name first, then a part of it; several are listed and nothing is chosen. */
 function pick<T extends { id: string; title: string }>(rows: readonly T[], ref: string, what: string, listedBy: string): T {
@@ -111,6 +110,9 @@ export async function coursesOverviewTool(ctx: Ctx, input: CoursesOverviewInput)
     import("./course-narration").then(async (m) => (await m.courseNarration(store.id, course.id, locale)).marks),
     import("./course-presenter").then(async (m) => (await m.coursePresenter(store.id, course.id, locale)).marks),
   ]);
+  // Which section each lesson is under (D1015), by its heading.
+  const under = (await import("@/lib/courses")).lessonSections(course.sections, course.lessons);
+  const headings = new Map(course.sections.map((section) => [section.id, section.title]));
   const READ: Record<string, string> = { made: "yes", waiting: "being read", stale: "read before the lesson changed", failed: "could not be read" };
   const SHOWN: Record<string, string> = { made: "yes", waiting: "being made", stale: "made before the lesson changed", failed: "could not be made" };
   return {
@@ -130,6 +132,7 @@ export async function coursesOverviewTool(ctx: Ctx, input: CoursesOverviewInput)
       id: l.id,
       number: index + 1,
       title: l.title,
+      section: headings.get(under.get(l.id) ?? "") ?? null,
       minutes: l.minutes,
       preview: l.preview,
       video: l.video,
@@ -148,7 +151,7 @@ export async function writeCourseTool(ctx: Ctx, input: WriteCourseInput) {
   // Every video link is checked before anything is written, so a refused one leaves no half-made course.
   const { videoOf, lessonDoc } = await lessonWriting();
   const videos = input.lessons.map((lesson) => videoOf(lesson.video));
-  const { createCourse, updateCourse, setCourseGate, addLesson, updateLesson } = await coursesModules();
+  const { createCourse, updateCourse, setCourseGate, addLesson, addSection, updateLesson } = await coursesModules();
   const made = await createCourse(store.id, account.id, input.title);
   if (!made.ok) return fail(problemWords(made.problem));
   const courseId = made.id;
@@ -158,6 +161,11 @@ export async function writeCourseTool(ctx: Ctx, input: WriteCourseInput) {
   }
   if (input.access === "email") await setCourseGate(store.id, courseId, { keys: ["email"] });
   for (const [index, lesson] of input.lessons.entries()) {
+    // A section's heading goes before its first lesson (D1015): made at the end, so the lessons added after are under it.
+    if (lesson.section) {
+      const section = await addSection(store.id, courseId, lesson.section, null);
+      if (!section.ok) return fail(`${problemWords(section.problem)} The draft course was made with ${index} lessons: ${adminPage(store, courseId)}.`);
+    }
     const added = await addLesson(store.id, courseId, lesson.title);
     if (!added.ok) return fail(`${problemWords(added.problem)} The draft course was made with ${index} lessons: ${adminPage(store, courseId)}.`);
     if (lesson.text || lesson.minutes || videos[index] || lesson.preview) {
@@ -174,8 +182,9 @@ export async function writeCourseTool(ctx: Ctx, input: WriteCourseInput) {
     }
   }
   const written = input.lessons.filter((l) => l.text).length;
+  const sections = input.lessons.filter((l) => l.section).length;
   return {
-    done: `Made the draft course "${input.title}" with ${input.lessons.length} lessons (${written} with their text). It is not on the site: the owner reads it, then publish_course.`,
+    done: `Made the draft course "${input.title}" with ${input.lessons.length} lessons (${written} with their text)${sections > 0 ? ` in ${sections} sections` : ""}. It is not on the site: the owner reads it, then publish_course.`,
     id: courseId,
     page: adminPage(store, courseId),
   };
@@ -184,7 +193,7 @@ export async function writeCourseTool(ctx: Ctx, input: WriteCourseInput) {
 /** A lesson added at the end of a draft course, or one of its lessons changed: only what is given changes. */
 export async function writeLessonTool(ctx: Ctx, input: WriteLessonInput) {
   const { store } = ctx;
-  const { listCourses, getCourse, getLesson, addLesson, updateLesson } = await coursesModules();
+  const { listCourses, getCourse, getLesson, addLesson, addSection, updateLesson } = await coursesModules();
   const ref = pick(await listCourses(store.id), input.course, "course", "courses_overview");
   const course = await getCourse(store.id, ref.id);
   if (!course) return fail(problemWords("not_found"));
@@ -195,9 +204,14 @@ export async function writeLessonTool(ctx: Ctx, input: WriteLessonInput) {
   const video = input.video === undefined ? undefined : videoOf(input.video);
   let lessonId: string;
   if (input.lesson) {
+    if (input.section) return fail("A section is started only before a new lesson: the owner moves a lesson into a section on the course's page.");
     lessonId = pick(course.lessons, input.lesson, "lesson", "courses_overview with the course").id;
   } else {
     if (!input.title) return fail("A new lesson needs its title.");
+    if (input.section) {
+      const section = await addSection(store.id, course.id, input.section, null);
+      if (!section.ok) return fail(problemWords(section.problem));
+    }
     const added = await addLesson(store.id, course.id, input.title);
     if (!added.ok) return fail(problemWords(added.problem));
     lessonId = added.id;

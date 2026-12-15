@@ -98,7 +98,10 @@ async function Lesson({ params }: Pick<Props, "params">) {
         <PolicyLink policy="intent" href={coursePath} className="text-sm underline">
           ← {course.title}
         </PolicyLink>
-        <p className="text-sm text-muted">{fill(w.lessonOf, { n: index + 1, total: course.lessonList.length })}</p>
+        <p className="text-sm text-muted">
+          {lesson.section && <>{lesson.section.title} · </>}
+          {fill(w.lessonOf, { n: index + 1, total: course.lessonList.length })}
+        </p>
         <h1 className="text-3xl font-heading tracking-tight">{lesson.title}</h1>
       </div>
       {slides && (

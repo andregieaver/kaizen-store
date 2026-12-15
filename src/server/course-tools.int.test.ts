@@ -94,6 +94,27 @@ describe("the AI manager's Courses tools", () => {
     expect((await tools.publishCourseTool(ctx, { course: made.id, publish: false })).done).toContain("off the site");
   });
 
+  it("writes a course in sections, starts one before a new lesson, and names each lesson's section (D1015)", async () => {
+    const made = await write({
+      title: `Yoga weeks ${run}`,
+      lessons: [
+        { title: "Why breathe", section: "Week 1: Breathing" },
+        { title: "Box breathing" },
+        { title: "Mountain and tree", section: "Week 2: Standing" },
+      ],
+    });
+    expect(made.done).toContain("in 2 sections");
+    await tools.writeLessonTool(ctx, { course: made.id, title: "Warrior", section: "Week 3: Balance" });
+    await expect(tools.writeLessonTool(ctx, { course: made.id, lesson: "Warrior", section: "Week 4" })).rejects.toThrow(/only before a new lesson/);
+    const one = await tools.coursesOverviewTool(ctx, { course: made.id });
+    expect("lessons" in one && one.lessons.map((l) => [l.title, l.section])).toEqual([
+      ["Why breathe", "Week 1: Breathing"],
+      ["Box breathing", "Week 1: Breathing"],
+      ["Mountain and tree", "Week 2: Standing"],
+      ["Warrior", "Week 3: Balance"],
+    ]);
+  });
+
   it("puts a course on the site only with a lesson, and asks which when a name matches several", async () => {
     const { id } = await courses.createCourse(store.storeId, store.accountId, `Empty ${run}`).then((r) => {
       if (!r.ok) throw new Error(r.problem);

@@ -2192,6 +2192,13 @@
       "when": 1797360806535,
       "tag": "20261215185326_tv_board_validate",
       "breakpoints": true
+    },
+    {
+      "idx": 313,
+      "version": "7",
+      "when": 1797366739772,
+      "tag": "20261215203219_course_sections",
+      "breakpoints": true
     }
   ]
 }

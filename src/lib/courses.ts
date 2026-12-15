@@ -185,6 +185,75 @@ export function lessonBefore<T extends { id: string }>(lessons: readonly T[], id
   return at > 0 ? lessons[at - 1] : null;
 }
 
+/**
+ * A course's one order (D1015): its sections and lessons by their place, a section before a lesson at the same place. The arrays come in
+ * their own order (lessons by place, then made first), which a tie keeps.
+ */
+export type CourseItem<S, L> = { kind: "section"; id: string; row: S } | { kind: "lesson"; id: string; row: L };
+
+export function courseItems<S extends { id: string; position: number }, L extends { id: string; position: number }>(sections: readonly S[], lessons: readonly L[]): CourseItem<S, L>[] {
+  const items: CourseItem<S, L>[] = [
+    ...sections.map((row) => ({ kind: "section" as const, id: row.id, row })),
+    ...lessons.map((row) => ({ kind: "lesson" as const, id: row.id, row })),
+  ];
+  // A stable sort: sections were put first, so one at a lesson's place stays before it.
+  return items.sort((a, b) => a.row.position - b.row.position);
+}
+
+/** The lessons under each section in the course's order: lessons before any section first (under null), then each section, empty or not. */
+export type CoursePart<S, L> = { section: S | null; lessons: L[] };
+
+export function courseOutline<S extends { id: string; position: number }, L extends { id: string; position: number }>(sections: readonly S[], lessons: readonly L[]): CoursePart<S, L>[] {
+  const parts: CoursePart<S, L>[] = [{ section: null, lessons: [] }];
+  for (const item of courseItems(sections, lessons)) {
+    if (item.kind === "section") parts.push({ section: item.row, lessons: [] });
+    else parts[parts.length - 1].lessons.push(item.row);
+  }
+  return parts[0].lessons.length > 0 ? parts : parts.slice(1);
+}
+
+/** Which section each lesson is under (its id), or none: the section above it in the course's order. */
+export function lessonSections(sections: readonly { id: string; position: number }[], lessons: readonly { id: string; position: number }[]): Map<string, string | null> {
+  return new Map(courseOutline(sections, lessons).flatMap((part) => part.lessons.map((l) => [l.id, part.section?.id ?? null] as const)));
+}
+
+/**
+ * The course's order after a move (D1015), as the ids of its sections and lessons, or null when it cannot move that way. A lesson moves one
+ * place, past a heading into the section next to it. A section moves with its lessons, past the section before or after with theirs; it
+ * never moves above the lessons that have no section, which would put them under it.
+ */
+export function movedOrder(items: readonly { kind: "section" | "lesson"; id: string }[], id: string, by: -1 | 1): string[] | null {
+  const at = items.findIndex((item) => item.id === id);
+  if (at < 0) return null;
+  const ids = items.map((item) => item.id);
+  if (items[at].kind === "lesson") {
+    const to = at + by;
+    if (to < 0 || to >= items.length) return null;
+    [ids[at], ids[to]] = [ids[to], ids[at]];
+    return ids;
+  }
+  const nextSection = (from: number) => {
+    const found = items.findIndex((item, index) => index >= from && item.kind === "section");
+    return found < 0 ? items.length : found;
+  };
+  const end = nextSection(at + 1);
+  if (by === -1) {
+    const before = items.findLastIndex((item, index) => index < at && item.kind === "section");
+    if (before < 0) return null;
+    return [...ids.slice(0, before), ...ids.slice(at, end), ...ids.slice(before, at), ...ids.slice(end)];
+  }
+  if (end >= items.length) return null;
+  const after = nextSection(end + 1);
+  return [...ids.slice(0, at), ...ids.slice(end, after), ...ids.slice(at, end), ...ids.slice(after)];
+}
+
+/** The course's order with a new section (by its id) put before a lesson, or at the end when none is named or the lesson is not there. */
+export function orderWithSection(items: readonly { id: string }[], sectionId: string, before: string | null): string[] {
+  const ids = items.map((item) => item.id);
+  const at = before ? ids.indexOf(before) : -1;
+  return at < 0 ? [...ids, sectionId] : [...ids.slice(0, at), sectionId, ...ids.slice(at)];
+}
+
 /** A course's lessons' minutes added up, or null when none says how long it takes. */
 export function courseMinutes(lessons: readonly { minutes: number | null }[]): number | null {
   const known = lessons.flatMap((l) => (l.minutes ? [l.minutes] : []));

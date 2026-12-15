@@ -142,6 +142,7 @@ export const STORE_EXPORT_TABLES = [
   // learner's progress is theirs and leaves through the privacy export.
   "courses",
   "course_lessons",
+  "course_sections",
 ] as const;
 
 /** A column that could open a door, never written to the file (the support inbox's channel and email-address keys among them). */

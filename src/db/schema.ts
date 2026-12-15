@@ -24985,6 +24985,33 @@ export const coursePresenters = commerce
   )
   .enableRLS();
 
+/**
+ * A section of a course (D1015, `docs/courses.md` C5.1): a heading over the lessons that follow it, up to the next section. Its `position` is in
+ * the course's one order with its lessons' (a section before a lesson at the same place), so moving a lesson past a heading moves it into
+ * that section, and the lessons' own order, the learners' progress and their next lesson are as without sections. Deleting the course
+ * deletes it; deleting a section leaves its lessons, under the section before.
+ */
+export const courseSections = commerce
+  .table(
+    "course_sections",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      courseId: uuid("course_id").notNull(),
+      title: text("title").notNull(),
+      position: integer("position").notNull().default(0),
+      createdAt: createdAt(),
+      updatedAt: updatedAt(),
+    },
+    (t) => [
+      unique("course_sections_store_id_key").on(t.storeId, t.id),
+      foreignKey({ name: "course_sections_course_fk", columns: [t.storeId, t.courseId], foreignColumns: [courses.storeId, courses.id] }).onDelete("cascade"),
+      index("course_sections_order_idx").on(t.storeId, t.courseId, t.position),
+      check("course_sections_title", trimmedText(t.title, COURSE_LIMITS.sectionTitle)),
+    ],
+  )
+  .enableRLS();
+
 /** A lesson a learner (the store's customer) has done, and when. Deleting the lesson, the course or the customer deletes it. */
 export const courseProgress = commerce
   .table(

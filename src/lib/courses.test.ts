@@ -3,14 +3,19 @@ import { describe, expect, it } from "vitest";
 import {
   accessOfGate,
   COURSE_LIMITS,
+  courseItems,
   courseMinutes,
+  courseOutline,
   courseSlugOf,
   freeSlug,
   gateOfAccess,
   lessonAfter,
   lessonBefore,
   lessonReturn,
+  lessonSections,
   lessonVideo,
+  movedOrder,
+  orderWithSection,
   parseAccessForm,
   parseCourseForm,
   parseCourseSale,
@@ -172,5 +177,71 @@ describe("courses (D995)", () => {
     // A path a browser folds into two slashes stays on the site.
     expect(lessonReturn("/.//evil.example")).toBe("/evil.example");
     expect(lessonReturn("/a/..//evil.example")).toBe("/evil.example");
+  });
+});
+
+describe("course sections (D1015)", () => {
+  // Intro, then Week 1 (a, b), then Week 2 (c), then an empty Week 3.
+  const sections = [
+    { id: "w1", position: 1 },
+    { id: "w2", position: 4 },
+    { id: "w3", position: 6 },
+  ];
+  const lessons = [
+    { id: "intro", position: 0 },
+    { id: "a", position: 2 },
+    { id: "b", position: 3 },
+    { id: "c", position: 5 },
+  ];
+  const order = () => courseItems(sections, lessons).map((item) => item.id);
+
+  it("puts sections and lessons in one order, a section before a lesson at the same place", () => {
+    expect(order()).toEqual(["intro", "w1", "a", "b", "w2", "c", "w3"]);
+    // Every lesson at place 0 (as before sections) keeps its own order, under a section at 0.
+    expect(courseItems([{ id: "s", position: 0 }], [{ id: "x", position: 0 }, { id: "y", position: 0 }]).map((i) => i.id)).toEqual(["s", "x", "y"]);
+  });
+
+  it("groups the lessons under their sections, the lessons before any section first", () => {
+    const outline = courseOutline(sections, lessons).map((part) => [part.section?.id ?? null, part.lessons.map((l) => l.id)]);
+    expect(outline).toEqual([
+      [null, ["intro"]],
+      ["w1", ["a", "b"]],
+      ["w2", ["c"]],
+      ["w3", []],
+    ]);
+    // No lesson before the first section: no headless part.
+    expect(courseOutline([{ id: "s", position: 0 }], [{ id: "x", position: 1 }]).map((p) => p.section?.id)).toEqual(["s"]);
+    // No sections: one part with every lesson, as a course was before.
+    expect(courseOutline([], lessons)).toEqual([{ section: null, lessons }]);
+    expect(Object.fromEntries(lessonSections(sections, lessons))).toEqual({ intro: null, a: "w1", b: "w1", c: "w2" });
+  });
+
+  it("moves a lesson one place, past a heading into the next section", () => {
+    const items = courseItems(sections, lessons);
+    expect(movedOrder(items, "a", -1)).toEqual(["intro", "a", "w1", "b", "w2", "c", "w3"]);
+    expect(movedOrder(items, "b", 1)).toEqual(["intro", "w1", "a", "w2", "b", "c", "w3"]);
+    expect(movedOrder(items, "intro", -1)).toBeNull();
+    expect(movedOrder(items, "missing", 1)).toBeNull();
+  });
+
+  it("moves a section with its lessons past another section's, never above the lessons without one", () => {
+    const items = courseItems(sections, lessons);
+    expect(movedOrder(items, "w2", -1)).toEqual(["intro", "w2", "c", "w1", "a", "b", "w3"]);
+    expect(movedOrder(items, "w1", 1)).toEqual(["intro", "w2", "c", "w1", "a", "b", "w3"]);
+    expect(movedOrder(items, "w2", 1)).toEqual(["intro", "w1", "a", "b", "w3", "w2", "c"]);
+    expect(movedOrder(items, "w1", -1)).toBeNull();
+    expect(movedOrder(items, "w3", 1)).toBeNull();
+  });
+
+  it("puts a new section before a lesson, or at the end", () => {
+    const items = courseItems(sections, lessons);
+    expect(orderWithSection(items, "new", "c")).toEqual(["intro", "w1", "a", "b", "w2", "new", "c", "w3"]);
+    expect(orderWithSection(items, "new", null)).toEqual([...order(), "new"]);
+    expect(orderWithSection(items, "new", "gone")).toEqual([...order(), "new"]);
+  });
+
+  it("limits a section's heading and how many a course holds", () => {
+    expect(COURSE_LIMITS.sectionTitle).toBe(120);
+    expect(COURSE_LIMITS.sections).toBe(50);
   });
 });

@@ -42,6 +42,7 @@ one lock (the pages' lock of `docs/locked-content.md`), each learner's place kep
 | `courses` | A store's course: title, address, summary, picture, `gate`, draft or published (`published_at`), order |
 | `course_lessons` | A lesson of a course: title, address, video link, rich text (`body`), minutes, preview, position |
 | `course_progress` | A lesson a customer marked done, and when: one row per lesson and customer |
+| `course_sections` | A heading over the lessons that follow it (C5.1), placed in the course's one order with them |
 
 Every row carries `store_id`, with foreign keys on `(store_id, id)`, so a course, a lesson and a progress row stay in one store. Deleting a
 course takes its lessons and their progress; deleting a customer takes their progress.
@@ -55,7 +56,7 @@ course takes its lessons and their progress; deleting a customer takes their pro
 | C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap, llms.txt and the site's search (D1000) | none |
 | C3b | The AI course studio: the AI manager writes a course, with narration, slides and an optional presenter from a vendor that processes in the EU. Research (vendors, prices, EU processing, consent, AI Act article 50): section 10. C3b.1 lessons read aloud (D1001); C3b.2 slides (D1002); C3b.3 a stock presenter (D1004) | `course_narrations`, `course_audio_bucket`, `course_presenters`, `course_video_bucket` |
 | C4 | Courses on its own (section 11). C4.1 a workspace's course site: the extension standalone, every workspace with the feature, its learners signed in, a new workspace named from its business (D1005); C4.2 selling courses from it (payments in the workspace, a checkout for course passes only, Course sales); C4.3 the product page on kaizenaflow.com (`/online-courses`, a draft for the owner) and sign-up `?with=courses` | `courses_workspace_site`, `course_site_orders` |
-| Later | Sections, lessons released over time (drip), quizzes, certificates | |
+| C5 | What a course is made of (the owner, 15 December 2026). C5.1 sections: headings in the course's one order with its lessons (D1015); C5.2 lessons that open over time, counted from the learner's start or on a date, with an email the morning one opens; C5.3 quizzes at a lesson's end, checked on the server, practice unless the owner makes them a step; C5.4 a certificate on finishing, printed or saved as PDF, with a link the learner gives | `course_sections` |
 
 ## 5. Kaizena Flow's own academy
 
@@ -103,7 +104,9 @@ appended with every byte before it the video's own), `src/lib/presenter.test.ts`
 captions, where the parts begin), the table's checks in `src/db/courses.test.ts`, `src/server/course-presenter.int.test.ts` (sent once,
 asked after, made, marked, kept and counted; not made twice; the place without a new video; out of date and made again; Azure busy,
 refusing and failing; ten minutes a lesson, twenty a month; no key or no avatar region; files removed with the lesson and course) and
-`present_course` in `course-tools.int.test.ts`.
+`present_course` in `course-tools.int.test.ts`. C5.1 (D1015): the one order, the outline and the moves in `src/lib/courses.test.ts`, the
+table's checks in `src/db/courses.test.ts`, sections added, moved, renamed and removed and the site's lessons with their section in
+`courses.int.test.ts`, and sections written by `write_course` and `write_lesson` in `course-tools.int.test.ts`.
 
 ## 9. Built
 
@@ -128,6 +131,8 @@ refusing and failing; ten minutes a lesson, twenty a month; no key or no avatar 
 - **C4.3** (15 December 2026): the product page `/online-courses` on kaizenaflow.com in ink (`docs/site-pages/online-courses.test.ts`),
   saved as a draft (`d882ae76`) for the owner to publish once the Azure Speech key is in production; its main action, `/sign-up/extensions?with=courses`,
   ticks Courses. No migration.
+- **C5.1** (15 December 2026): sections, headings among a course's lessons in its one order (`course_sections`); on the course's
+  page, the site's course and lesson pages and the AI manager's `write_course`, `write_lesson` and `courses_overview`, see D1015.
 
 ## 10. The studio (C3b): what the research found
 

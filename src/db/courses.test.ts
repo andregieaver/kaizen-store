@@ -100,6 +100,23 @@ describe("courses (D995)", () => {
   });
 });
 
+describe("course sections (D1015)", () => {
+  it("keeps a section in its course's store with a trimmed heading, and lets it go with the course; its lessons stay when it goes", async () => {
+    const own = await course(shop, "sections");
+    const first = await lesson(shop, own, "first", 1);
+    const section = await id("insert into commerce.course_sections (store_id, course_id, title, position) values ($1, $2, 'Week 1', 0) returning id", [shop, own]);
+    await rejects("insert into commerce.course_sections (store_id, course_id, title) values ($1, $2, 'Elsewhere')", [other, own], /course_sections_course_fk/);
+    await rejects("insert into commerce.course_sections (store_id, course_id, title) values ($1, $2, ' Week 2')", [shop, own], /course_sections_title/);
+    await rejects("insert into commerce.course_sections (store_id, course_id, title) values ($1, $2, '')", [shop, own], /course_sections_title/);
+    await rejects("insert into commerce.course_sections (store_id, course_id, title) values ($1, $2, $3)", [shop, own, "x".repeat(121)], /course_sections_title/);
+    await db.query("delete from commerce.course_sections where id = $1", [section]);
+    expect(await one("select count(*)::int as n from commerce.course_lessons where id = $1", [first])).toEqual({ n: 1 });
+    await id("insert into commerce.course_sections (store_id, course_id, title) values ($1, $2, 'Week 1') returning id", [shop, own]);
+    await db.query("delete from commerce.courses where id = $1", [own]);
+    expect(await one("select count(*)::int as n from commerce.course_sections where course_id = $1", [own])).toEqual({ n: 0 });
+  });
+});
+
 describe("lessons read aloud (D1001)", () => {
   const ask = "insert into commerce.course_narrations (store_id, lesson_id, voice) values ($1, $2, $3)";
   it("keeps one narration a lesson, in the lesson's store, with a stock neural voice, a sane pace and a problem only when it failed", async () => {

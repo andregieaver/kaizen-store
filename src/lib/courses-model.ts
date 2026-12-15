@@ -21,6 +21,9 @@ export const COURSE_LIMITS = {
   minutes: 600,
   /** A lesson's own slides as stored (JSON): 30 slides of a 120-character title and six 200-character points fit well under it. */
   slides: 60_000,
+  /** A section's heading (D1015), and the most sections a course holds. */
+  sectionTitle: 120,
+  sections: 50,
 } as const;
 
 /**

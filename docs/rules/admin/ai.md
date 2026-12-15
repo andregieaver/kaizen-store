@@ -286,6 +286,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `askCoursePresenter()` (`src/server/course-presenter.ts`), the course page's own button, so the minutes, the ten minutes a lesson and *no
   key* are the same; it answers the lessons asked, the minutes they take, those that wait for next month and the minutes left.
   `courses_overview` says per lesson whether it is presented. The model never writes what is said: the lesson's own words are.
+- **Sections (D1015)**: `write_course`'s lessons and a new lesson in `write_lesson` take `section`, a heading put just before that lesson
+  through `addSection()` (at the end, so the lessons after are under it); a lesson already there is moved into a section by the owner on
+  the course's page. `courses_overview` names each lesson's section.
 
 ## The AI manager's CRM tools (ecosystem plan E2.5, D713, `src/lib/crm-tools.ts`, `src/server/crm-tools.ts`)
 

@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import type { RowGate } from "@/lib/content-lock";
-import { courseMinutes, progressOf, readGate, readLessonBody, type CourseProgress } from "@/lib/courses";
+import { courseMinutes, lessonSections, progressOf, readGate, readLessonBody, type CourseProgress } from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 import { readSlides, type Slide } from "@/lib/slides";
 
@@ -33,7 +33,11 @@ export type SiteCourseCard = {
   minutes: number | null;
 };
 
-export type SiteLesson = { id: string; slug: string; title: string; minutes: number | null; preview: boolean };
+/** A lesson as the site lists it, with the section it is under (D1015), or none. */
+export type SiteLesson = { id: string; slug: string; title: string; minutes: number | null; preview: boolean; section: SiteSection | null };
+
+/** A section of a course (D1015): its heading. */
+export type SiteSection = { id: string; title: string };
 
 /** A course with its lessons, and whether each shows its slides (D1002). */
 export type SiteCourse = SiteCourseCard & { lessonList: SiteLesson[]; slides: boolean };
@@ -67,11 +71,28 @@ export async function siteCourse(storeId: string, slug: string): Promise<SiteCou
          where c.store_id = ${storeId}::uuid and c.slug = ${slug} and c.status = 'published'`,
   );
   if (!course) return null;
-  const lessonList = await typedRows(
-    z.object({ id: col.uuid, slug: col.text, title: col.text, minutes: col.int.nullable(), preview: col.bool }),
-    sql`select l.id, l.slug, l.title, l.minutes, l.preview from commerce.course_lessons l
-         where l.store_id = ${storeId}::uuid and l.course_id = ${course.id}::uuid order by l.position, l.created_at`,
-  );
+  const [lessons, sections] = await Promise.all([
+    typedRows(
+      z.object({ id: col.uuid, slug: col.text, title: col.text, minutes: col.int.nullable(), preview: col.bool, position: col.int }),
+      sql`select l.id, l.slug, l.title, l.minutes, l.preview, l.position from commerce.course_lessons l
+           where l.store_id = ${storeId}::uuid and l.course_id = ${course.id}::uuid order by l.position, l.created_at`,
+    ),
+    typedRows(
+      z.object({ id: col.uuid, title: col.text, position: col.int }),
+      sql`select s.id, s.title, s.position from commerce.course_sections s
+           where s.store_id = ${storeId}::uuid and s.course_id = ${course.id}::uuid order by s.position, s.created_at`,
+    ),
+  ]);
+  const under = lessonSections(sections, lessons);
+  const headings = new Map(sections.map((section) => [section.id, { id: section.id, title: section.title }]));
+  const lessonList: SiteLesson[] = lessons.map((lesson) => ({
+    id: lesson.id,
+    slug: lesson.slug,
+    title: lesson.title,
+    minutes: lesson.minutes,
+    preview: lesson.preview,
+    section: headings.get(under.get(lesson.id) ?? "") ?? null,
+  }));
   return {
     id: course.id,
     slug: course.slug,

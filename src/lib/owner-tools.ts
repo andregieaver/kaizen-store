@@ -133,6 +133,12 @@ const lessonVideoLink = z
   .max(COURSE_LIMITS.url)
   .describe("A video's link (YouTube, Vimeo or a video file) the owner gave: never make one up.");
 const lessonPreview = z.boolean().describe("Open to every visitor whoever the course is for: a free first lesson.");
+const lessonSection = z
+  .string()
+  .trim()
+  .min(1)
+  .max(COURSE_LIMITS.sectionTitle)
+  .describe("A heading (such as Week 1) for a new section starting just before this lesson.");
 export const coursesOverviewInput = z.object({
   course: courseRef.optional().describe("One course, for its lessons and how far its learners got. Left out: every course."),
 });
@@ -152,6 +158,7 @@ export const writeCourseInput = z.object({
         minutes: lessonMinutes.optional(),
         video: lessonVideoLink.optional(),
         preview: lessonPreview.optional(),
+        section: lessonSection.optional(),
       }),
     )
     .min(1)
@@ -173,6 +180,7 @@ export const writeLessonInput = z.object({
   minutes: lessonMinutes.nullable().optional(),
   video: lessonVideoLink.nullable().optional().describe("A video's link the owner gave (never make one up); null takes the lesson's video away."),
   preview: lessonPreview.optional(),
+  section: lessonSection.optional().describe("New lessons only: a heading (such as Week 1) for a section starting just before it."),
 });
 export type WriteLessonInput = z.output<typeof writeLessonInput>;
 export const publishCourseInput = z.object({

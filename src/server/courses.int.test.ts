@@ -135,6 +135,58 @@ describe("the owner's courses", () => {
   });
 });
 
+describe("course sections (D1015)", () => {
+  it("puts sections among the lessons, moves lessons into them and sections with theirs, and shows them on the site", async () => {
+    const shown = await course(`Weeks ${run}`, null);
+    const [welcome, middle, end] = shown.lessons;
+    const order = async () => {
+      const detail = (await courses.getCourse(store.storeId, shown.id))!;
+      const { courseItems } = await import("@/lib/courses");
+      return courseItems(detail.sections, detail.lessons).map((item) => (item.kind === "section" ? `§${item.row.title}` : item.id));
+    };
+
+    // At the end, the lessons added next are under it; before a lesson, it starts there.
+    const two = ok(await courses.addSection(store.storeId, shown.id, "Week 2", null));
+    const late = ok(await courses.addLesson(store.storeId, shown.id, "Later"));
+    const one = ok(await courses.addSection(store.storeId, shown.id, " Week 1 ", middle));
+    expect(await order()).toEqual([welcome, "§Week 1", middle, end, "§Week 2", late.id]);
+    expect(await courses.addSection(store.storeId, shown.id, "", null)).toEqual({ ok: false, problem: "invalid" });
+    expect(await courses.addSection(store.storeId, shown.id, "Lost", randomUUID())).toEqual({ ok: false, problem: "not_found" });
+    expect(await courses.addSection(other.storeId, shown.id, "Theirs", null)).toEqual({ ok: false, problem: "not_found" });
+
+    // A lesson moves past a heading into the next section; a section moves with its lessons, never above the lessons with none.
+    ok(await courses.moveLesson(store.storeId, shown.id, end, 1));
+    expect(await order()).toEqual([welcome, "§Week 1", middle, "§Week 2", end, late.id]);
+    ok(await courses.moveSection(store.storeId, shown.id, two.id, -1));
+    expect(await order()).toEqual([welcome, "§Week 2", end, late.id, "§Week 1", middle]);
+    ok(await courses.moveSection(store.storeId, shown.id, two.id, -1));
+    expect(await order()).toEqual([welcome, "§Week 2", end, late.id, "§Week 1", middle]);
+    ok(await courses.moveSection(store.storeId, shown.id, two.id, 1));
+    expect(await order()).toEqual([welcome, "§Week 1", middle, "§Week 2", end, late.id]);
+    expect(await courses.moveSection(store.storeId, shown.id, middle, 1)).toEqual({ ok: false, problem: "not_found" });
+
+    // The site: the lessons in the one order, each with the section it is under.
+    const onSite = (await site.siteCourse(store.storeId, shown.slug))!;
+    expect(onSite.lessonList.map((l) => [l.id, l.section?.title ?? null])).toEqual([
+      [welcome, null],
+      [middle, "Week 1"],
+      [end, "Week 2"],
+      [late.id, "Week 2"],
+    ]);
+
+    ok(await courses.renameSection(store.storeId, shown.id, one.id, "First week"));
+    expect(await courses.renameSection(store.storeId, shown.id, one.id, " ")).toEqual({ ok: false, problem: "invalid" });
+    expect(await courses.renameSection(other.storeId, shown.id, one.id, "Theirs")).toEqual({ ok: false, problem: "not_found" });
+    // Removing a heading keeps its lessons, under the section before it.
+    ok(await courses.deleteSection(store.storeId, shown.id, two.id));
+    expect(await order()).toEqual([welcome, "§First week", middle, end, late.id]);
+    expect((await site.siteCourse(store.storeId, shown.slug))!.lessonList.map((l) => l.section?.title ?? null)).toEqual([null, "First week", "First week", "First week"]);
+    // A new lesson goes after the last section and lesson.
+    const last = ok(await courses.addLesson(store.storeId, shown.id, "Last"));
+    expect((await order()).at(-1)).toBe(last.id);
+  });
+});
+
 describe("courses on the site", () => {
   it("lists only published courses, and a course's lessons in order", async () => {
     const shown = await course(`Shown ${run}`, null);

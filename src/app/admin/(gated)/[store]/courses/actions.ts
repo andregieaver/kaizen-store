@@ -17,12 +17,16 @@ import { parseSlidesOutline } from "@/lib/slides";
 import { featureOn } from "@/lib/store-features";
 import {
   addLesson,
+  addSection,
   createCourse,
   deleteCourse,
   deleteLesson,
+  deleteSection,
   getCourse,
   moveLesson,
+  moveSection,
   publishCourse,
+  renameSection,
   setCourseGate,
   setCourseSlides,
   setLessonPreview,
@@ -71,6 +75,11 @@ const OPS = [
   "lesson.presenter.place",
   "lesson.slides",
   "lesson.slides.reset",
+  "section.add",
+  "section.rename",
+  "section.up",
+  "section.down",
+  "section.delete",
   "sale.refund",
 ] as const;
 type Op = (typeof OPS)[number];
@@ -187,6 +196,8 @@ export async function courseAction(store: string, raw: string, _state: FormState
       if (op === "sale.refund") return refundSale(member, w, lang, field(form, "order"));
       if (op !== "create" && !isUuid(course)) return refused(w.problems.not_found);
       if (op.startsWith("lesson.") && op !== "lesson.add" && !isUuid(lesson)) return refused(w.problems.not_found);
+      const section = field(form, "section");
+      if (op.startsWith("section.") && op !== "section.add" && !isUuid(section)) return refused(w.problems.not_found);
       switch (op) {
         case "create": {
           const made = await createCourse(storeId, member.account.id, field(form, "title"));
@@ -261,6 +272,21 @@ export async function courseAction(store: string, raw: string, _state: FormState
         }
         case "lesson.slides.reset":
           return answer(w, await setLessonSlides(storeId, course, lesson, null));
+        case "section.add": {
+          const before = field(form, "before");
+          if (before && !isUuid(before)) return refused(w.problems.not_found);
+          const made = await addSection(storeId, course, field(form, "title"), before || null);
+          return made.ok || made.problem !== "invalid" ? answer(w, made) : formProblem(w, "title");
+        }
+        case "section.rename": {
+          const renamed = await renameSection(storeId, course, section, field(form, "title"));
+          return renamed.ok || renamed.problem !== "invalid" ? answer(w, renamed) : formProblem(w, "title");
+        }
+        case "section.up":
+        case "section.down":
+          return answer(w, await moveSection(storeId, course, section, op === "section.up" ? -1 : 1));
+        case "section.delete":
+          return answer(w, await deleteSection(storeId, course, section));
       }
     },
   );

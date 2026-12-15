@@ -569,6 +569,7 @@ export const NOT_PERSONAL: Record<string, string> = {
   projects: "A store's projects (D903): names, descriptions, status, health, next action and target date, written by staff about the store's own work, and the staff account that made one; never a shopper's data.",
   project_statuses: "A project's stages (D903): names, colours and order, the store's own words.",
   course_lessons: "A store's lessons (D995): their titles, text and video addresses, written by staff to teach; never a shopper's data.",
+  course_sections: "A course's sections (D1015): headings over its lessons and their order, written by staff; never a shopper's data.",
   checklist_statuses: "A checklist's statuses (D903): names, colours and order, the store's own words.",
   project_labels: "A store's categories and tags for tasks (D903 P4.6): names, colours and order, the store's own words.",
   checklist_item_comments: "The team's comments on a task (D903 P4.4): staff writing about the store's own work. " + OWN,

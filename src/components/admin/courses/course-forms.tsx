@@ -41,6 +41,54 @@ export function NameForm({ action, label, placeholder, submit, max, ids }: { act
   );
 }
 
+/**
+ * A new section (D1015): its name and where it goes, after the last lesson (Homer's default: the lessons added next are under it) or
+ * before a lesson, which starts the section there.
+ */
+export function SectionForm({ action, ids, words, lessons }: { action: Action; ids?: Ids; words: W; lessons: { id: string; title: string }[] }) {
+  const w = words.course;
+  return (
+    <ActionForm action={action} className="flex flex-wrap items-end gap-3">
+      <Hidden ids={ids} />
+      <Field label={w.sectionName} required className="min-w-60 flex-1">
+        {(control) => <TextInput {...control} name="title" maxLength={COURSE_LIMITS.sectionTitle} placeholder={w.sectionPlaceholder} full />}
+      </Field>
+      {lessons.length > 0 && (
+        <Field label={w.sectionWhere} className="min-w-48">
+          {(control) => (
+            <Select {...control} name="before" defaultValue="">
+              <option value="">{w.sectionAtEnd}</option>
+              {lessons.map((lesson) => (
+                <option key={lesson.id} value={lesson.id}>
+                  {fillWords(w.sectionBefore, { title: lesson.title })}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      )}
+      <SubmitButton variant="secondary">{w.addSection}</SubmitButton>
+    </ActionForm>
+  );
+}
+
+/** A section's heading renamed, behind one small button on its row. */
+export function SectionRenameForm({ action, ids, words, title }: { action: Action; ids?: Ids; words: W; title: string }) {
+  const w = words.course;
+  return (
+    <details className="group">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-pill px-3 text-sm text-ink-2 hover:bg-sunken">{w.rename}</summary>
+      <ActionForm action={action} className="flex flex-wrap items-end gap-3 pt-2">
+        <Hidden ids={ids} />
+        <Field label={fillWords(w.renameSection, { title })} required className="min-w-60 flex-1">
+          {(control) => <TextInput {...control} name="title" defaultValue={title} maxLength={COURSE_LIMITS.sectionTitle} full />}
+        </Field>
+        <SubmitButton>{w.save}</SubmitButton>
+      </ActionForm>
+    </details>
+  );
+}
+
 /** A single button that does one thing (publish, take off the site, move a lesson, its free preview). */
 export function ButtonForm({ action, label, variant = "secondary", ids, aria }: { action: Action; label: string; variant?: "primary" | "secondary"; ids?: Ids; aria?: string }) {
   return (

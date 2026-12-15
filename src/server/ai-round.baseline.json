@@ -178,9 +178,9 @@
     "all|courses": {
       "promptChars": 17518,
       "toolCount": 128,
-      "toolChars": 155313,
+      "toolChars": 155624,
       "alwaysSentChars": 36665,
-      "totalChars": 172831
+      "totalChars": 173142
     },
     "all|settings": {
       "promptChars": 17518,
@@ -721,9 +721,9 @@
     "wishlist_insights": 224,
     "work_overview": 354,
     "write_cart_reminder": 1991,
-    "write_course": 2064,
+    "write_course": 2217,
     "write_email_automation": 2290,
-    "write_lesson": 1675,
+    "write_lesson": 1833,
     "write_product_texts": 1848,
     "write_social_posts": 1122
   },
