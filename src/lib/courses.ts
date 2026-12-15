@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { LOCK_PLANS_MAX, type RowGate } from "./content-lock";
-import { COURSE_LIMITS, COURSE_SLUG_RE } from "./courses-model";
+import { COURSE_DAYS_MAX, COURSE_LIMITS, COURSE_SLUG_RE } from "./courses-model";
+import { parsePrice } from "./product-input";
 import { cleanRichText, EMPTY_DOC, type RichTextDoc } from "./rich-text-doc";
 import { vimeoId, youtubeId, type EmbedSource } from "./video-embed";
 
@@ -10,27 +11,51 @@ import { vimeoId, youtubeId, type EmbedSource } from "./video-embed";
  * lesson's video, and a learner's progress. Pure: the server reads and writes them (`src/server/courses.ts`, `src/server/course-site.ts`).
  */
 
-export { COURSE_LIMITS, COURSE_STATUSES, courseSlugOf, freeSlug, type CourseStatus } from "./courses-model";
+export { COURSE_DAYS_MAX, COURSE_LIMITS, COURSE_STATUSES, courseSlugOf, freeSlug, type CourseStatus } from "./courses-model";
 
 /**
- * Who may take a course, as the owner chooses it: anyone, anyone who gives an email (the email key, D974), or members of the store's plans
- * (the members key, D979; on Kaizena Flow's own courses its own plans). It is kept as a locked page's gate (`RowGate`), so the same keys open
- * it (`holdsKey()`). Selling a course on its own (the pass key, D981) is step C2.
+ * Who may take a course, as the owner chooses it: anyone, anyone who gives an email (the email key, D974), members of the store's plans
+ * (the members key, D979; on Kaizena Flow's own courses its own plans), or those who buy it (the pass key of D981, its own pass product,
+ * D998; a store's only, never Kaizena Flow's own). It is kept as a locked page's gate (`RowGate`), so the same keys open it (`holdsKey()`).
  */
-export const COURSE_ACCESS = ["anyone", "email", "members"] as const;
+export const COURSE_ACCESS = ["anyone", "email", "members", "pass"] as const;
 export type CourseAccess = (typeof COURSE_ACCESS)[number];
 
-/** The gate a course keeps for who may take it: none for anyone. */
-export function gateOfAccess(access: CourseAccess, plans: readonly string[] = []): RowGate | null {
+/** The gate a course keeps for who may take it: none for anyone; a paid course names its pass (without one it stays shut). */
+export function gateOfAccess(access: CourseAccess, plans: readonly string[] = [], pass?: string): RowGate | null {
   if (access === "email") return { keys: ["email"] };
   if (access === "members") return plans.length > 0 ? { keys: ["members"], plans: [...plans] } : { keys: ["members"] };
+  if (access === "pass") return pass ? { keys: ["pass"], pass } : { keys: ["pass"] };
   return null;
 }
 
 /** Who may take a course with this gate, as the owner chose it. */
 export function accessOfGate(gate: RowGate | null): CourseAccess {
   if (!gate) return "anyone";
+  if (gate.keys.includes("pass")) return "pass";
   return gate.keys.includes("email") ? "email" : gate.keys.includes("members") ? "members" : "anyone";
+}
+
+/** A paid course's sale as its form gives it: a price in minor units for each country typed (null where left empty) and its days. */
+export type CourseSale = { prices: Record<string, number | null>; days: number | null };
+
+/**
+ * A paid course's sale read from its form (D998): `price.<code>` for each country the store keeps prices in (the first is the main one, which
+ * must have a price) and `days` (empty is for good). The pass writer (`savePagePass()`) checks the limits again.
+ */
+export function parseCourseSale(form: FormData, markets: readonly { code: string; currency: string }[]): { ok: true; sale: CourseSale } | { ok: false; problem: "price" | "days" } {
+  const prices: Record<string, number | null> = {};
+  for (const [index, market] of markets.entries()) {
+    const raw = text(form, `price.${market.code}`);
+    const minor = raw ? parsePrice(raw, market.currency) : null;
+    if ((raw && (minor === null || minor <= 0)) || (index === 0 && minor === null)) return { ok: false, problem: "price" };
+    prices[market.code] = minor;
+  }
+  if (markets.length === 0) return { ok: false, problem: "price" };
+  const rawDays = text(form, "days");
+  if (!rawDays) return { ok: true, sale: { prices, days: null } };
+  const days = /^[0-9]{1,4}$/.test(rawDays) ? Number(rawDays) : NaN;
+  return Number.isInteger(days) && days >= 1 && days <= COURSE_DAYS_MAX ? { ok: true, sale: { prices, days } } : { ok: false, problem: "days" };
 }
 
 const storedGate = z.object({
@@ -67,7 +92,7 @@ export function lessonVideo(url: string | null | undefined): LessonVideo | null 
 }
 
 /** The problems a form can have, by key: the screen says each in its own words. */
-export type CourseProblem = "title" | "summary" | "image" | "slug" | "video" | "minutes" | "body" | "plans";
+export type CourseProblem = "title" | "summary" | "image" | "slug" | "video" | "minutes" | "body" | "plans" | "price" | "days";
 
 const text = (form: FormData, key: string) => {
   const value = form.get(key);
@@ -89,13 +114,16 @@ export function parseCourseForm(form: FormData): { ok: true; input: CourseInput 
   return { ok: true, input: { title, summary: summary || null, imageUrl: imageUrl || null, slug: slug || null } };
 }
 
-/** Who may take a course as the form says it: the choice, and for members the plans named (none is any plan). */
-export function parseAccessForm(form: FormData): { ok: true; gate: RowGate | null } | { ok: false; problem: CourseProblem } {
+/**
+ * Who may take a course as the form says it: the choice, and for members the plans named (none is any plan). A paid course's gate needs its
+ * pass, which the server makes from the sale first (`parseCourseSale()`): its gate here names none.
+ */
+export function parseAccessForm(form: FormData): { ok: true; access: CourseAccess; gate: RowGate | null } | { ok: false; problem: CourseProblem } {
   const raw = text(form, "access");
   const access: CourseAccess = (COURSE_ACCESS as readonly string[]).includes(raw) ? (raw as CourseAccess) : "anyone";
   const plans = [...new Set(form.getAll("plan").filter((v): v is string => typeof v === "string" && v.length > 0))];
   if (plans.length > LOCK_PLANS_MAX || plans.some((p) => p.length > 80)) return { ok: false, problem: "plans" };
-  return { ok: true, gate: gateOfAccess(access, access === "members" ? plans : []) };
+  return { ok: true, access, gate: gateOfAccess(access, access === "members" ? plans : []) };
 }
 
 /** A lesson as the owner writes it. */

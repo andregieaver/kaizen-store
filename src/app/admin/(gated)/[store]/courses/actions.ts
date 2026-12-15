@@ -8,7 +8,7 @@ import type { FormState } from "@/components/admin/action-form";
 import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { COURSES_WORDS } from "@/lib/admin-words/courses";
-import { parseAccessForm, parseCourseForm, parseLessonForm, type CourseProblem } from "@/lib/courses";
+import { parseAccessForm, parseCourseForm, parseCourseSale, parseLessonForm, type CourseProblem } from "@/lib/courses";
 import { featureOffText } from "@/lib/feature-labels";
 import { featureOn } from "@/lib/store-features";
 import {
@@ -16,6 +16,7 @@ import {
   createCourse,
   deleteCourse,
   deleteLesson,
+  getCourse,
   moveLesson,
   publishCourse,
   setCourseGate,
@@ -24,6 +25,8 @@ import {
   updateLesson,
   type CourseResult,
 } from "@/server/courses";
+import type { Membership } from "@/server/auth";
+import { memberCan } from "@/server/permissions";
 import { storeAction } from "@/server/store-action";
 
 /**
@@ -58,6 +61,28 @@ function formProblem(w: CoursesMessages, problem: CourseProblem): FormState {
 
 const answer = (w: CoursesMessages, result: CourseResult): FormState => (result.ok ? { status: "ok", messages: [] } : refused(w.problems[result.problem]));
 
+/**
+ * A paid course (D998): its pass made or changed with the prices and days typed (`savePagePass()`, D981: a hidden product of the kind
+ * `pass`, so VAT, the invoice, refunds and the withdrawal consent are a sale's), then the course's gate set to it. A store's only, with the
+ * shop and a country to sell in, by someone who may change products (the price is a product's).
+ */
+async function sellCourse(member: Membership, w: CoursesMessages, courseId: string, form: FormData): Promise<FormState> {
+  const { store } = member;
+  if (store.house) return refused(w.course.saleOff.house);
+  const main = store.keptMarkets[0];
+  if (!featureOn(store, "shop") || !main) return refused(w.course.saleOff.shop);
+  if (!memberCan(member, "products:write")) return refused(w.course.saleOff.rights);
+  const parsed = parseCourseSale(form, store.keptMarkets.map((market) => ({ code: market.code, currency: market.nativeCurrency })));
+  if (!parsed.ok) return refused(w.problems[parsed.problem], parsed.problem === "days" ? "days" : `price.${main.code}`);
+  const course = await getCourse(store.id, courseId);
+  if (!course) return refused(w.problems.not_found);
+  const { savePagePass } = await import("@/server/page-pass");
+  const input = { productId: course.gate?.pass ?? null, title: course.title, locale: store.localization.locales[0] ?? main.locale, ...parsed.sale };
+  const saved = await savePagePass(store, input, member.account);
+  if (!saved.ok) return refused(w.problems.price, `price.${main.code}`);
+  return answer(w, await setCourseGate(store.id, courseId, { keys: ["pass"], pass: saved.pass.productId }));
+}
+
 export async function courseAction(store: string, raw: string, _state: FormState, form: FormData): Promise<FormState> {
   const op: Op | null = (OPS as readonly string[]).includes(raw) ? (raw as Op) : null;
   const moved = await storeAction(
@@ -86,7 +111,8 @@ export async function courseAction(store: string, raw: string, _state: FormState
         }
         case "access": {
           const parsed = parseAccessForm(form);
-          return parsed.ok ? answer(w, await setCourseGate(storeId, course, parsed.gate)) : formProblem(w, parsed.problem);
+          if (!parsed.ok) return formProblem(w, parsed.problem);
+          return parsed.access === "pass" ? sellCourse(member, w, course, form) : answer(w, await setCourseGate(storeId, course, parsed.gate));
         }
         case "publish":
         case "unpublish":

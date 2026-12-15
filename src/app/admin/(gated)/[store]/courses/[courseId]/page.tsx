@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
-import { ButtonForm, CourseAccessForm, CourseDetailsForm, DeleteForm, NameForm, PreviewSwitch } from "@/components/admin/courses/course-forms";
+import { ButtonForm, CourseAccessForm, CourseDetailsForm, DeleteForm, NameForm, PreviewSwitch, type CourseSaleView } from "@/components/admin/courses/course-forms";
+import { courseViews, openCourse } from "@/components/admin/courses/course-screen";
 import { requireExtension } from "@/components/admin/extension-off";
 import { requireFeature } from "@/components/admin/feature-off";
+import { ViewSwitch } from "@/components/admin/projects/parts";
 import { AdminLink, ButtonLink, Card, Chip, PageHeader } from "@/components/admin/ui";
 import { countWords, fillWords } from "@/lib/admin-fill";
-import { adminLangOf } from "@/lib/admin-lang";
+import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
+import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
-import { COURSES_WORDS } from "@/lib/admin-words/courses";
+import type { RowGate } from "@/lib/content-lock";
 import { accessOfGate } from "@/lib/courses";
 import { COURSE_LIMITS } from "@/lib/courses-model";
+import { regionName } from "@/lib/markets";
 import { marketPath, staffStoreHref, storeHref } from "@/lib/paths";
 import { planChoices } from "@/lib/plan-offer";
+import { formatPriceInput } from "@/lib/product-input";
 import { featureOn } from "@/lib/store-features";
 import { storePlansData } from "@/lib/store-plans";
-import { getCourse } from "@/server/courses";
+import type { Membership } from "@/server/auth";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { getPublicPlans } from "@/server/public-plans";
 import { getStorePlans } from "@/server/store-plans";
@@ -23,6 +27,40 @@ import { getStorePlans } from "@/server/store-plans";
 import { courseAction } from "../actions";
 
 export const metadata: Metadata = { title: "Course" };
+
+/** The price a paid course starts at before the owner types one: a round course's price in the main currency. */
+const startingPrice = (currency: string) => (["NOK", "SEK", "DKK"].includes(currency) ? "490" : "49");
+
+/**
+ * A paid course's sale as its form shows it (D998): why it cannot be sold, or the store's countries with the pass's typed prices (a new one
+ * starts at a round price in the main country) and its days. The pass is read only where it can be sold.
+ */
+async function saleView(member: Membership, gate: RowGate | null, w: CoursesMessages, lang: AdminLang): Promise<CourseSaleView> {
+  const { store } = member;
+  const main = store.keptMarkets[0];
+  const off = store.house ? "house" : !featureOn(store, "shop") || !main ? "shop" : !memberCan(member, "products:write") ? "rights" : null;
+  if (off || !main) return { off: off ?? "shop", markets: [], prices: {}, days: null };
+  const pass = await import("@/server/page-pass");
+  const [current, ruled] = await Promise.all([gate?.pass ? pass.readPagePass(store.id, gate.pass) : null, pass.ruledMarkets(store.id)]);
+  const locale = ADMIN_LANG_FACTS[lang].locale;
+  const currencyOf = (code: string) => store.keptMarkets.find((market) => market.code === code)?.nativeCurrency ?? main.nativeCurrency;
+  const typed = Object.entries(current?.prices ?? {}).filter(([, price]) => !price.derived);
+  return {
+    off: null,
+    markets: store.keptMarkets.map((market) => ({
+      code: market.code,
+      name: regionName(market.code, locale),
+      currency: market.nativeCurrency,
+      empty: ruled.includes(market.code)
+        ? w.course.byRule
+        : market.nativeCurrency === main.nativeCurrency
+          ? fillWords(w.course.sameAs, { country: regionName(main.code, locale) })
+          : w.course.notSold,
+    })),
+    prices: current ? Object.fromEntries(typed.map(([code, price]) => [code, formatPriceInput(price.minor, currencyOf(code))])) : { [main.code]: startingPrice(main.nativeCurrency) },
+    days: current?.days ?? null,
+  };
+}
 
 /**
  * A course (D995, `docs/courses.md`): Homer adds its lessons by name, opens each to write it, and presses Publish; the list says which lesson
@@ -32,15 +70,10 @@ export const metadata: Metadata = { title: "Course" };
 export default async function CoursePage({ params }: PageProps<"/admin/[store]/courses/[courseId]">) {
   const { store: slug, courseId } = await params;
   const member = await requirePermission(slug, "courses:read");
-  const notInAccount = requireExtension(member, "courses");
-  if (notInAccount) return notInAccount;
-  const off = requireFeature(member, "courses");
+  const off = requireExtension(member, "courses") ?? requireFeature(member, "courses");
   if (off) return off;
+  const { course, lang, w } = await openCourse(member, courseId);
   const { store } = member;
-  const course = await getCourse(store.id, courseId);
-  if (!course) notFound();
-  const lang = adminLangOf(member.account.adminLocale);
-  const w = COURSES_WORDS[lang];
   const canChange = memberCan(member, "courses:write");
   const act = (op: string) => courseAction.bind(null, store.slug, op);
   const ids = { course: course.id };
@@ -54,6 +87,7 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
     : featureOn(store, "subscriptions") && market
       ? planChoices(storePlansData((await getStorePlans(store.id, market)).plans))
       : null;
+  const sale = canChange ? await saleView(member, course.gate, w, lang) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -82,6 +116,7 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
           </div>
         }
       />
+      <ViewSwitch label={w.students.tabs} views={courseViews(`${base}/${course.id}`, w)} current="lessons" />
       <p className="text-body text-ink-2">{course.status === "published" ? w.course.published : course.lessons.length === 0 ? w.course.publishNeedsLesson : w.course.draft}</p>
 
       <Card>
@@ -123,14 +158,14 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
         </div>
       </Card>
 
-      {canChange && (
+      {canChange && sale && (
         <>
           <details className="rounded-card bg-card p-5 dark:border dark:border-line">
             <summary className="cursor-pointer text-title">
               {w.course.accessTitle}: <span className="text-ink-2">{w.access[access]}</span>
             </summary>
             <div className="pt-4">
-              <CourseAccessForm action={act("access")} ids={ids} words={w} access={access} chosenPlans={course.gate?.plans ?? []} plans={plans} />
+              <CourseAccessForm action={act("access")} ids={ids} words={w} access={access} chosenPlans={course.gate?.plans ?? []} plans={plans} sale={sale} />
             </div>
           </details>
           <details className="rounded-card bg-card p-5 dark:border dark:border-line">

@@ -64,6 +64,8 @@ async function loadOrderView(store: Store, market: Market, orderId: string, quer
   const passes =
     delivered.length > 0 ? await import("@/server/page-pass").then((pass) => pass.orderPasses(store.id, order.id)) : { variantIds: [], pages: [] };
   const digital = delivered.some((line) => !passes.variantIds.includes(line.variantId!));
+  // A course bought (D998) is linked in its own words, loaded only for an order that bought one.
+  const courseWords = passes.pages.some((pass) => pass.course) ? (await import("@/lib/course-text")).courseText(market.lang) : null;
   const [downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, app] = await Promise.all([
     digital && paid ? getOrderDownloads(store.id, order.id) : [],
     order.subscriptionId ? getSubscriptionForOrder(store.id, order.id) : null,
@@ -89,7 +91,7 @@ async function loadOrderView(store: Store, market: Market, orderId: string, quer
       ? await getCheckoutInfo(store.id, order.marketCode).then((info) => info.paymentsOn && info.provider === "stripe")
       : false;
   const payFailed = (await query).pay === "failed";
-  return { store, market, order, sessionId, m, money, digital, paid, passes: passes.pages, downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, termsPay, payFailed, app };
+  return { store, market, order, sessionId, m, money, digital, paid, passes: passes.pages, courseWords, downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, termsPay, payFailed, app };
 }
 
 const FRAME = "rounded-lg border border-border p-4";
@@ -445,29 +447,37 @@ function filesBlock({ store, market, order, m, digital, paid, downloads }: Order
 }
 
 /**
- * The pages the order's passes open (D981), once it is paid: each a link to read it, through `/api/unlock` (D994), which opens it for this
- * browser, as the order page's own key proves it paid. On another device the reader signs in on the page with the order's email (the sign-in
- * makes the order theirs, `claimOrders()`). A plain link: a route is never fetched ahead.
+ * The pages and courses the order's passes open (D981, D998), once it is paid: each a link to read or take it, through `/api/unlock` (D994),
+ * which opens it for this browser, as the order page's own key proves it paid. On another device the reader signs in on the page or the course
+ * with the order's email (the sign-in makes the order theirs, `claimOrders()`). A plain link: a route is never fetched ahead.
  */
-function passesBlock({ market, order, paid, passes, sessionId }: OrderView) {
+function passesBlock({ market, order, paid, passes, courseWords, sessionId }: OrderView) {
   if (!paid || passes.length === 0) return null;
   const w = lockText(market.lang);
-  return (
-    <section aria-labelledby="passes-heading">
-      <h2 id="passes-heading" className="mb-2 font-medium">
-        {w.readPage}
+  const pages = passes.filter((pass) => !pass.course);
+  const courses = passes.filter((pass) => pass.course);
+  const list = (items: typeof passes, heading: string, note: string, id: string) => (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="mb-2 font-medium">
+        {heading}
       </h2>
       <ul className="flex flex-col gap-2">
-        {passes.map((page) => (
-          <li key={page.path}>
-            <a href={`${paidPath(order.id, page.id)}&session_id=${encodeURIComponent(sessionId)}`} className="underline underline-offset-2">
-              {page.title}
+        {items.map((pass) => (
+          <li key={pass.path}>
+            <a href={`${paidPath(order.id, pass.course ? { course: pass.id } : { page: pass.id })}&session_id=${encodeURIComponent(sessionId)}`} className="underline underline-offset-2">
+              {pass.title}
             </a>
           </li>
         ))}
       </ul>
-      {order.email && <p className="mt-2 text-sm text-muted">{w.readPageNote.replace("{email}", order.email)}</p>}
+      {order.email && <p className="mt-2 text-sm text-muted">{note.replace("{email}", order.email)}</p>}
     </section>
+  );
+  return (
+    <>
+      {pages.length > 0 && list(pages, w.readPage, w.readPageNote, "passes-heading")}
+      {courses.length > 0 && courseWords && list(courses, courseWords.orderCourse, courseWords.orderNote, "courses-heading")}
+    </>
   );
 }
 

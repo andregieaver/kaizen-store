@@ -9,7 +9,7 @@ import type { RowGate } from "@/lib/content-lock";
 import { courseMinutes, progressOf, readGate, readLessonBody, type CourseProgress } from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 
-import { holdsKey } from "./content-lock";
+import { holdsKey, NOT_REFUNDED } from "./content-lock";
 import { getCustomer } from "./customers";
 import { log } from "./log";
 import { col, typedRow, typedRows } from "./typed-rows";
@@ -141,20 +141,47 @@ export async function markLesson(storeId: string, courseSlug: string, lessonId: 
 
 export type LearnerCourse = { slug: string; title: string; done: number; total: number; next: string | null; lastAt: string };
 
-/** The courses a customer has started on the store's site (My account), the latest first: where they stand and the lesson to take next. */
+/**
+ * The courses a customer has started on the store's site (My account), and the paid ones they bought and may still take (D998: paid, not
+ * refunded, within its days), the latest first: where they stand and the lesson to take next.
+ */
 export async function learnerCourses(storeId: string, customerId: string): Promise<LearnerCourse[]> {
   const rows = await typedRows(
     z.object({ id: col.uuid, slug: col.text, title: col.text, last_at: col.timestamp, lessons: z.array(z.object({ id: z.string(), slug: z.string() })), done: z.array(z.string()) }),
     sql`
-      select c.id, c.slug, c.title, max(p.done_at) as last_at,
+      with started as (
+        select p.course_id, max(p.done_at) as last_at, array_agg(p.lesson_id::text) as done
+          from commerce.course_progress p
+         where p.store_id = ${storeId}::uuid and p.customer_id = ${customerId}::uuid
+         group by p.course_id
+      ),
+      bought as (
+        select c.id as course_id, (
+                 select min(o.created_at) from commerce.orders o
+                   join commerce.order_lines l on l.store_id = o.store_id and l.order_id = o.id
+                   join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
+                   join commerce.products p on p.store_id = v.store_id and p.id = v.product_id and p.kind = 'pass'
+                  where o.store_id = c.store_id and o.customer_id = ${customerId}::uuid and o.status in ('paid', 'fulfilled', 'closed')
+                    and p.id::text = c.gate ->> 'pass'
+                    and (p.download_days is null or coalesce(
+                      (select min(pm.created_at) from commerce.payments pm where pm.store_id = o.store_id and pm.order_id = o.id and pm.status = 'captured'),
+                      o.created_at) > now() - make_interval(days => p.download_days))
+                    and ${NOT_REFUNDED}
+               ) as at
+          from commerce.courses c
+         where c.store_id = ${storeId}::uuid and c.status = 'published' and c.gate ? 'pass'
+      ),
+      mine as (
+        select coalesce(s.course_id, b.course_id) as course_id, coalesce(s.last_at, b.at) as last_at, coalesce(s.done, '{}') as done
+          from started s full join (select * from bought where at is not null) b on b.course_id = s.course_id
+      )
+      select c.id, c.slug, c.title, m.last_at,
              coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'slug', l.slug) order by l.position, l.created_at)
                          from commerce.course_lessons l where l.store_id = c.store_id and l.course_id = c.id), '[]'::jsonb) as lessons,
-             array_agg(p.lesson_id::text) as done
-        from commerce.course_progress p
-        join commerce.courses c on c.store_id = p.store_id and c.id = p.course_id and c.status = 'published'
-       where p.store_id = ${storeId}::uuid and p.customer_id = ${customerId}::uuid
-       group by c.id
-       order by max(p.done_at) desc
+             m.done
+        from mine m
+        join commerce.courses c on c.store_id = ${storeId}::uuid and c.id = m.course_id and c.status = 'published'
+       order by m.last_at desc
     `,
   );
   return rows.map((r) => {

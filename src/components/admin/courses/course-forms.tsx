@@ -9,7 +9,7 @@ import { Field, TextArea, TextInput } from "@/components/admin/ui/field";
 import { fillWords } from "@/lib/admin-fill";
 import type { CoursesMessages } from "@/lib/admin-messages/courses.en";
 import type { CourseAccess } from "@/lib/courses";
-import { COURSE_LIMITS } from "@/lib/courses-model";
+import { COURSE_DAYS_MAX, COURSE_LIMITS } from "@/lib/courses-model";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 
 /**
@@ -103,13 +103,28 @@ export function CourseDetailsForm({ action, words, course, ids }: { action: Acti
   );
 }
 
-/** Who may take a course: anyone, free with an email, or members of the store's plans (some or any). */
+/**
+ * A paid course's sale as its form shows it (D998): why it cannot be sold here (null when it can), the countries the store keeps prices in
+ * (the main one first) with each one's name and, for the others, what an empty price means, the typed prices and the days.
+ */
+export type CourseSaleView = {
+  off: "shop" | "rights" | "house" | null;
+  markets: { code: string; name: string; currency: string; empty: string }[];
+  prices: Record<string, string>;
+  days: number | null;
+};
+
+/**
+ * Who may take a course: anyone, free with an email, members of the store's plans (some or any), or those who buy it (D998): Homer types one
+ * price; the days and other countries' prices wait under Customise the sale.
+ */
 export function CourseAccessForm({
   action,
   words,
   access,
   chosenPlans,
   plans,
+  sale,
   ids,
 }: {
   ids?: Ids;
@@ -119,10 +134,37 @@ export function CourseAccessForm({
   chosenPlans: readonly string[];
   /** The store's plans (Kaizena Flow's own on its own store), or null where it sells none. */
   plans: { id: string; name: string }[] | null;
+  sale: CourseSaleView;
 }) {
   const w = words.course;
   const [choice, setChoice] = useState<CourseAccess>(access);
-  const options: CourseAccess[] = ["anyone", "email", "members"];
+  const options: CourseAccess[] = ["anyone", "email", "members", "pass"];
+  // The course's own choice is never disabled, even where it can no longer be offered (no plans, no sale): a disabled radio sends no
+  // choice, which would make the course free.
+  const shut = (option: CourseAccess) => option !== access && ((option === "members" && !plans?.length) || (option === "pass" && sale.off !== null));
+  const note = (option: CourseAccess) =>
+    option === "members" && !plans?.length ? w.noPlans : option === "pass" && sale.off ? w.saleOff[sale.off] : w.accessWords[option];
+  const [main, ...others] = sale.markets;
+  const priceField = (market: CourseSaleView["markets"][number], first: boolean) => (
+    <Field
+      key={market.code}
+      label={first ? fillWords(w.price, { country: market.name, currency: market.currency }) : `${market.name} (${market.currency})`}
+      hint={first ? w.priceHelp : undefined}
+      required={first}
+    >
+      {(control) => (
+        <TextInput
+          {...control}
+          name={`price.${market.code}`}
+          inputMode="decimal"
+          defaultValue={sale.prices[market.code] ?? ""}
+          placeholder={first ? undefined : market.empty}
+          maxLength={12}
+          className="w-40"
+        />
+      )}
+    </Field>
+  );
   return (
     <ActionForm action={action} className="flex flex-col gap-4">
       <Hidden ids={ids} />
@@ -136,12 +178,12 @@ export function CourseAccessForm({
               value={option}
               checked={choice === option}
               onChange={() => setChoice(option)}
-              disabled={option === "members" && !plans?.length}
+              disabled={shut(option)}
               className="mt-1 size-4 accent-accent"
             />
             <span className="flex flex-col gap-0.5">
               <span className="text-body-strong">{words.access[option]}</span>
-              <span className="text-sm text-muted">{option === "members" && !plans?.length ? w.noPlans : w.accessWords[option]}</span>
+              <span className="text-sm text-muted">{note(option)}</span>
             </span>
           </label>
         ))}
@@ -157,6 +199,26 @@ export function CourseAccessForm({
             </label>
           ))}
         </fieldset>
+      )}
+      {choice === "pass" && sale.off === null && main && (
+        <div className="flex flex-col gap-3" data-course-sale="">
+          {priceField(main, true)}
+          <details className="flex flex-col gap-3">
+            <summary className="cursor-pointer text-sm font-medium">{w.sale}</summary>
+            <div className="flex flex-col gap-4 pt-3">
+              <Field label={w.days} hint={w.daysHelp}>
+                {(control) => <TextInput {...control} name="days" type="number" min={1} max={COURSE_DAYS_MAX} defaultValue={sale.days ?? ""} className="w-32" />}
+              </Field>
+              {others.length > 0 && (
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="text-sm font-medium">{w.otherPrices}</legend>
+                  <p className="text-xs text-muted">{w.otherPricesHelp}</p>
+                  {others.map((market) => priceField(market, false))}
+                </fieldset>
+              )}
+            </div>
+          </details>
+        </div>
       )}
       <p className="text-sm text-muted">{w.previewNote}</p>
       <div>

@@ -15,14 +15,17 @@ import { col, typedRow } from "./typed-rows";
  *
  * The order is the browser's when its payment's reference is the one Stripe returned with (`getShopperOrder()`, as the order page checks
  * it, asking Stripe about a payment still waiting). Paid, it is kept and the buyer goes on to the page, at its address under the order's
- * market; a page the store no longer has, or one in a store that is closed, sends them to the order page instead. Not paid yet (a payment
+ * market (a course bought from its gate, D998: to the course); a page or course the store no longer has, or one in a store that is closed,
+ * sends them to the order page instead. Not paid yet (a payment
  * still being confirmed), it is not kept and they go to the order page, which says what it waits for. Anything else answers nothing.
  */
 export type PaidReturn = { storeId: string; keep: PaidOrder | null; to: string };
 
-export async function paidReturn(orderId: unknown, pageId: unknown, ref: unknown): Promise<PaidReturn | null> {
+export async function paidReturn(orderId: unknown, place: { page?: unknown; course?: unknown }, ref: unknown): Promise<PaidReturn | null> {
   const paid = { order: typeof orderId === "string" ? orderId.toLowerCase() : "", ref: typeof ref === "string" ? ref : "" };
-  if (!isPaidOrder(paid) || !z.uuid().safeParse(pageId).success) return null;
+  const courseId = place.course ?? null;
+  const pageId = courseId === null ? (place.page ?? null) : null;
+  if (!isPaidOrder(paid) || !z.uuid().safeParse(courseId ?? pageId).success) return null;
   const order = await typedRow(
     z.object({ store_id: col.uuid, store_slug: col.text, market_code: col.text }),
     sql`select o.store_id, s.slug as store_slug, o.market_code from commerce.orders o
@@ -39,6 +42,13 @@ export async function paidReturn(orderId: unknown, pageId: unknown, ref: unknown
   const orderPage = marketUrl(store.slug, market.slug, `/order/${paid.order}?session_id=${encodeURIComponent(paid.ref)}`);
   const done = view.status === "paid" || view.status === "fulfilled" || view.status === "closed";
   if (!done) return { storeId: store.id, keep: null, to: orderPage };
+  if (courseId !== null) {
+    const course = await typedRow(
+      z.object({ slug: col.text }),
+      sql`select slug from commerce.courses where store_id = ${store.id}::uuid and id = ${String(courseId)}::uuid and status = 'published'`,
+    );
+    return { storeId: store.id, keep: paid, to: course ? marketUrl(store.slug, market.slug, `/courses/${course.slug}`) : orderPage };
+  }
   const page = await typedRow(
     z.object({ slug: col.text, type: z.enum(["page", "article"]), blog: col.textOrNull }),
     sql`select p.slug, p.type, b.handle as blog from commerce.pages p

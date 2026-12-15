@@ -21,6 +21,9 @@ export const COURSE_LIMITS = {
   minutes: 600,
 } as const;
 
+/** The longest a bought course stays open (D998): ten years, as a page's pass (`PASS_DAYS_MAX`). */
+export const COURSE_DAYS_MAX = 3650;
+
 /** A course's and a lesson's address on the site: small letters, digits and dashes, starting with a letter or digit. */
 export const COURSE_SLUG = "^[a-z0-9][a-z0-9-]{0,79}$";
 export const COURSE_SLUG_RE = new RegExp(COURSE_SLUG);

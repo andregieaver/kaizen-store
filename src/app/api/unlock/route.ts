@@ -41,13 +41,13 @@ export async function POST(request: Request) {
 }
 
 /**
- * Back from paying on a page's lock (D994, `paidPath()`): Stripe returns the buyer here with the payment's reference. A paid order is kept
+ * Back from paying on a page's lock (D994, `paidPath()`) or a course's (D998): Stripe returns the buyer here with the payment's reference. A paid order is kept
  * in the store's paid cookie (necessary: the reader bought the page) and the buyer goes on to the page, which opens for this browser
  * (`paidKey()`); an order still waiting for its payment goes to its order page. An order the reference does not match is a plain 404.
  */
 async function paidBack(request: Request, query: URLSearchParams): Promise<Response> {
   const [{ paidReturn }, rules] = await Promise.all([import("@/server/paid-return"), import("@/lib/paid-reads")]);
-  const back = await paidReturn(query.get("paid"), query.get("page"), query.get("session_id"));
+  const back = await paidReturn(query.get("paid"), { page: query.get("page"), course: query.get("course") }, query.get("session_id"));
   if (!back) return fail(404, "This order opens nothing.");
   if (back.keep) {
     const jar = await cookies();

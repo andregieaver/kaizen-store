@@ -90,7 +90,7 @@ export async function publishedLock(owner: string | null, pageId: string) {
  * A published course's gate (D995, `docs/courses.md`), as its email box opens it: the store's course (Kaizena Flow's own are its own store's),
  * null when it is not published or anyone may take it. Its box offers no newsletter: a course's learners are asked nothing more.
  */
-async function courseLock(owner: string | null, courseId: string): Promise<{ gate: RowGate; news: { offered: boolean; text: string | null } } | null> {
+export async function courseLock(owner: string | null, courseId: string): Promise<{ gate: RowGate; news: { offered: boolean; text: string | null } } | null> {
   if (!owner) return null;
   const row = await typedRow(
     z.object({ gate: z.unknown() }),

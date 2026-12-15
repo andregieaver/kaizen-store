@@ -32,6 +32,7 @@ describe("the paid cookie (D994)", () => {
   });
 
   it("brings the buyer back through the unlock route, which Stripe adds the reference to", () => {
-    expect(paidPath(order(1), order(2))).toBe(`/api/unlock?paid=${order(1)}&page=${order(2)}`);
+    expect(paidPath(order(1), { page: order(2) })).toBe(`/api/unlock?paid=${order(1)}&page=${order(2)}`);
+    expect(paidPath(order(1), { course: order(3) })).toBe(`/api/unlock?paid=${order(1)}&course=${order(3)}`);
   });
 });

@@ -13,6 +13,7 @@ import {
   lessonVideo,
   parseAccessForm,
   parseCourseForm,
+  parseCourseSale,
   parseLessonForm,
   progressOf,
   readGate,
@@ -47,6 +48,39 @@ describe("courses (D995)", () => {
     expect(accessOfGate({ keys: ["members"], plans: ["gold"] })).toBe("members");
   });
 
+  it("keeps a paid course as a gate with its pass, and reads it back as paid (D998)", () => {
+    const pass = "7d3b7a2e-0c6e-4f0a-9d7b-2a1c3e4f5a6b";
+    expect(gateOfAccess("pass", [], pass)).toEqual({ keys: ["pass"], pass });
+    expect(gateOfAccess("pass")).toEqual({ keys: ["pass"] });
+    expect(accessOfGate({ keys: ["pass"], pass })).toBe("pass");
+    expect(readGate({ keys: ["pass"], pass })).toEqual({ keys: ["pass"], pass });
+    expect(readGate({ keys: ["pass"], pass: "not-a-uuid" })).toEqual({ keys: ["email"] });
+  });
+
+  it("reads a paid course's sale: the main price is needed, others may be empty, days for good or 1 to 3650 (D998)", () => {
+    const markets = [
+      { code: "NO", currency: "NOK" },
+      { code: "SE", currency: "SEK" },
+      { code: "DK", currency: "DKK" },
+    ];
+    expect(parseCourseSale(form({ "price.NO": "490", "price.SE": "", days: "" }), markets)).toEqual({
+      ok: true,
+      sale: { prices: { NO: 49000, SE: null, DK: null }, days: null },
+    });
+    expect(parseCourseSale(form({ "price.NO": "1 290,50", "price.SE": "399", "price.DK": "69,5", days: "365" }), markets)).toEqual({
+      ok: true,
+      sale: { prices: { NO: 129050, SE: 39900, DK: 6950 }, days: 365 },
+    });
+    expect(parseCourseSale(form({ "price.NO": "" }), markets)).toEqual({ ok: false, problem: "price" });
+    expect(parseCourseSale(form({ "price.NO": "0" }), markets)).toEqual({ ok: false, problem: "price" });
+    expect(parseCourseSale(form({ "price.NO": "490", "price.SE": "abc" }), markets)).toEqual({ ok: false, problem: "price" });
+    expect(parseCourseSale(form({ "price.NO": "490", "price.DK": "-5" }), markets)).toEqual({ ok: false, problem: "price" });
+    expect(parseCourseSale(form({ "price.NO": "490", days: "0" }), markets)).toEqual({ ok: false, problem: "days" });
+    expect(parseCourseSale(form({ "price.NO": "490", days: "3651" }), markets)).toEqual({ ok: false, problem: "days" });
+    expect(parseCourseSale(form({ "price.NO": "490", days: "2.5" }), markets)).toEqual({ ok: false, problem: "days" });
+    expect(parseCourseSale(form({ "price.NO": "490" }), [])).toEqual({ ok: false, problem: "price" });
+  });
+
   it("reads a stored gate, and a row it cannot read stays shut", () => {
     expect(readGate(null)).toBeNull();
     expect(readGate({ keys: ["members"], plans: ["gold"] })).toEqual({ keys: ["members"], plans: ["gold"] });
@@ -55,13 +89,16 @@ describe("courses (D995)", () => {
   });
 
   it("reads who may take a course from the form, plans only for members", () => {
-    expect(parseAccessForm(form({ access: "anyone", plan: "gold" }))).toEqual({ ok: true, gate: null });
-    expect(parseAccessForm(form({ access: "email", plan: "gold" }))).toEqual({ ok: true, gate: { keys: ["email"] } });
+    expect(parseAccessForm(form({ access: "anyone", plan: "gold" }))).toEqual({ ok: true, access: "anyone", gate: null });
+    expect(parseAccessForm(form({ access: "email", plan: "gold" }))).toEqual({ ok: true, access: "email", gate: { keys: ["email"] } });
     expect(parseAccessForm(form({ access: "members", plan: ["gold", "gold", "silver"] }))).toEqual({
       ok: true,
+      access: "members",
       gate: { keys: ["members"], plans: ["gold", "silver"] },
     });
-    expect(parseAccessForm(form({ access: "something" }))).toEqual({ ok: true, gate: null });
+    expect(parseAccessForm(form({ access: "something" }))).toEqual({ ok: true, access: "anyone", gate: null });
+    // A paid course's gate names its pass, which the server makes first: from the form alone it stays shut.
+    expect(parseAccessForm(form({ access: "pass", plan: "gold" }))).toEqual({ ok: true, access: "pass", gate: { keys: ["pass"] } });
     expect(parseAccessForm(form({ access: "members", plan: "x".repeat(81) }))).toEqual({ ok: false, problem: "plans" });
   });
 

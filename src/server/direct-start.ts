@@ -3,8 +3,8 @@ import "server-only";
 import { cartView } from "@/app/s/[store]/[market]/(shop)/cart/cart-view";
 import { agreedAll, checkoutConsents } from "@/lib/checkout-consents";
 import { t } from "@/lib/i18n";
-import { lockText } from "@/lib/lock-text";
 import type { Market } from "@/lib/markets";
+import type { PaidPlace } from "@/lib/paid-reads";
 
 import { readCartId } from "./cart";
 import { startCheckout } from "./checkout";
@@ -22,10 +22,10 @@ import type { Store } from "./stores";
  * said beside the button (`checkoutConsents()`, the cart's own words), so pressing it is the agreement (the owner's choice, 27 November 2026):
  * `shown` is what the button said, and a basket asking anything it did not say (another renewal price, a download added earlier, a booked
  * service) is shown the cart. The payment page shows the store's terms as for any checkout. Loaded with import() by the actions that press it, so a
- * page that only draws the button loads none of the order writer. `backToPage`: bought from a page's lock (D994), so payment returns the buyer to
- * that page, opened for their browser.
+ * page that only draws the button loads none of the order writer. `backTo`: bought from a page's lock (D994) or a course's (D998), so payment
+ * returns the buyer to it, opened for their browser.
  */
-export async function startDirect(store: Store, market: Market, origin: string, shown: readonly string[], backToPage?: string): Promise<string | null> {
+export async function startDirect(store: Store, market: Market, origin: string, shown: readonly string[], backTo?: PaidPlace): Promise<string | null> {
   const cartShop = { storeId: store.id, market };
   const cartId = await readCartId(cartShop);
   if (!cartId || !(await cartSkips(store.id, cartId))) return null;
@@ -36,8 +36,7 @@ export async function startDirect(store: Store, market: Market, origin: string, 
   if (summary.blocked || !summary.checkout.paymentsOn || summary.checkout.provider === "mollie") return null;
   if (summary.nothingDue || summary.giftCards.coverAll || summary.atVenueOnly) return null;
   if (view.mustSignInFirst || view.companyNeeded || view.onTerms || view.companyBuy || view.questions.fields.length > 0) return null;
-  const pages = summary.digitalPages ? lockText(market.lang).passConsent : null;
-  const asked = checkoutConsents(m, { digital: summary.digital, service: summary.serviceRequest, plan: summary.plan, renewal: summary.renewal, pages }, view.money);
+  const asked = checkoutConsents(m, { digital: summary.digital, service: summary.serviceRequest, plan: summary.plan, renewal: summary.renewal, pages: view.pagesConsent }, view.money);
   if (!agreedAll(asked, shown)) return null;
   const customerId = (await getCustomer(store.id))?.id ?? null;
   if (!(await deliveryReady(cartShop, cartId, customerId)).ok) return null;
@@ -47,7 +46,7 @@ export async function startDirect(store: Store, market: Market, origin: string, 
     origin,
     m.shipping,
     { digital: asked.digital !== undefined, subscription: asked.subscription !== undefined, service: asked.service !== undefined },
-    { customerId, backToPage },
+    { customerId, backTo },
   );
   return started.ok ? started.url : null;
 }
