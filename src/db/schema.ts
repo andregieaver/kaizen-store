@@ -9493,8 +9493,10 @@ export const tvScreens = commerce.table(
   "tv_screens",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** The store the TV shows, from Connect; null while it waits for its code to be typed. */
+    /** The store the TV shows, from Connect; null while it waits for its code to be typed, and for Kaizena Flow's own board. */
     storeId: uuid("store_id").references(() => stores.id, { onDelete: "cascade" }),
+    /** The TV shows Kaizena Flow's own board of plans and sign-ups (D1017), connected from the platform admin; never with a store. */
+    platform: boolean("platform").notNull().default(false),
     secretHash: text("secret_hash").notNull(),
     /** The code the TV shows while it waits, as its SHA-256; null once connected. */
     codeHash: text("code_hash"),
@@ -9516,8 +9518,10 @@ export const tvScreens = commerce.table(
     index("tv_screens_connected_by_idx").on(t.connectedBy),
     index("tv_screens_created_idx").on(t.createdAt),
     check("tv_screens_secret", sql`${t.secretHash} ~ '^[0-9a-f]{64}$'`),
-    check("tv_screens_code", sql`${t.codeHash} is null or (${t.codeHash} ~ '^[0-9a-f]{64}$' and ${t.storeId} is null and ${t.codeExpiresAt} is not null)`),
-    check("tv_screens_connected", sql`(${t.storeId} is null) = (${t.connectedAt} is null)`),
+    check("tv_screens_code", sql`${t.codeHash} is null or (${t.codeHash} ~ '^[0-9a-f]{64}$' and ${t.storeId} is null and not ${t.platform} and ${t.codeExpiresAt} is not null)`),
+    // Connected means a store's or the platform's (D1017), never both; a TV still waiting has neither.
+    check("tv_screens_connected", sql`(${t.storeId} is null and not ${t.platform}) = (${t.connectedAt} is null)`),
+    check("tv_screens_one_board", sql`not (${t.platform} and ${t.storeId} is not null)`),
     check("tv_screens_theme", sql`${t.theme} in ('ink', 'mission', 'stadium', 'daylight', 'friday')`),
     check("tv_screens_lang", sql`${t.lang} in ('en', 'nb')`),
     check("tv_screens_name", sql`char_length(${t.name}) <= 60`),

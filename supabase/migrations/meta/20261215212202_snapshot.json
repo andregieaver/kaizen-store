@@ -1,6 +1,6 @@
 {
-  "id": "24b4ba43-cd9d-46e2-b3c9-e7dae49af9f8",
-  "prevId": "f88b0a90-af1f-4d7a-986e-3fff4170ab05",
+  "id": "30c9a53a-cefa-4dc4-a318-a4c37867c7c0",
+  "prevId": "24b4ba43-cd9d-46e2-b3c9-e7dae49af9f8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -110709,6 +110709,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "platform": {
+          "name": "platform",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "secret_hash": {
           "name": "secret_hash",
           "type": "text",
@@ -110891,11 +110898,15 @@
         },
         "tv_screens_code": {
           "name": "tv_screens_code",
-          "value": "\"commerce\".\"tv_screens\".\"code_hash\" is null or (\"commerce\".\"tv_screens\".\"code_hash\" ~ '^[0-9a-f]{64}$' and \"commerce\".\"tv_screens\".\"store_id\" is null and \"commerce\".\"tv_screens\".\"code_expires_at\" is not null)"
+          "value": "\"commerce\".\"tv_screens\".\"code_hash\" is null or (\"commerce\".\"tv_screens\".\"code_hash\" ~ '^[0-9a-f]{64}$' and \"commerce\".\"tv_screens\".\"store_id\" is null and not \"commerce\".\"tv_screens\".\"platform\" and \"commerce\".\"tv_screens\".\"code_expires_at\" is not null)"
         },
         "tv_screens_connected": {
           "name": "tv_screens_connected",
-          "value": "(\"commerce\".\"tv_screens\".\"store_id\" is null) = (\"commerce\".\"tv_screens\".\"connected_at\" is null)"
+          "value": "(\"commerce\".\"tv_screens\".\"store_id\" is null and not \"commerce\".\"tv_screens\".\"platform\") = (\"commerce\".\"tv_screens\".\"connected_at\" is null)"
+        },
+        "tv_screens_one_board": {
+          "name": "tv_screens_one_board",
+          "value": "not (\"commerce\".\"tv_screens\".\"platform\" and \"commerce\".\"tv_screens\".\"store_id\" is not null)"
         },
         "tv_screens_theme": {
           "name": "tv_screens_theme",

@@ -116,6 +116,7 @@ export const PLATFORM_SECTIONS: PlatformSection[] = [
           item("/plans/extensions", "Extensions", "The paid extensions: their sizes and prices, the bundles, and what each plan includes.", "blocks", "plans"),
           item("/plans/accounts", "Accounts", "Each account's billing, and the move of accounts billed store by store to one plan.", "users", "plans", { basic: true }),
           item("/plans/analytics", "Plan analytics", "What the stores' plans earn every month, how that moved, and how many who ask for a store end up paying.", "chart-column", "plans", { basic: true }),
+          item("/plans/tv", "TV board", "Kaizena Flow's day on a TV in the office: plan sales against the goal, the way from a visit to a paying store, sign-ups by channel, live.", "monitor", "plans"),
           item("/plan-reminders", "Reminders", "Emails to owners who left a plan checkout.", "bell", "plans"),
           item("/discounts", "Discounts", "Discount codes for stores' plans.", "ticket", "plans", { basic: true }),
           item("/referrals", "Referrals", "Kaizena Flow's referral program: commission, referrers, referred stores.", "share", "plans"),

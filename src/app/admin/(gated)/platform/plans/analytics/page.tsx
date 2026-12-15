@@ -1,9 +1,10 @@
+import { Tv } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
 import { Stat, StatGrid } from "@/components/admin/overview-parts";
 import { PhoneRow, PhoneRows } from "@/components/admin/phone-row";
-import { Card, EmptyState, List, ListRow, PageHeader, RowFact, RowLead } from "@/components/admin/ui";
+import { ButtonLink, Card, EmptyState, List, ListRow, PageHeader, RowFact, RowLead } from "@/components/admin/ui";
 import { ShareBar } from "@/components/admin/ui/bars";
 import { adminDate, PLATFORM_TIME_ZONE } from "@/lib/admin-date";
 import { countWords, fillWords } from "@/lib/admin-fill";
@@ -30,6 +31,7 @@ import { FINANCE_WORDS } from "@/lib/admin-words/finance";
 import { MARKETING_WORDS } from "@/lib/admin-words/marketing";
 import { PLATFORM_WORDS } from "@/lib/admin-words/platform";
 import { REPORTS_WORDS } from "@/lib/admin-words/reports";
+import { TV_BOARD_WORDS } from "@/lib/admin-words/tv-board";
 
 import { postBooksAction, readSalesAction, removePlatformSpendAction, savePlatformSpendAction, setBooksStoreAction, setBriefingAction, setTargetAction } from "./actions";
 
@@ -232,6 +234,11 @@ export default async function PlanAnalyticsPage({ searchParams }: PageProps<"/ad
             <span className="sm:hidden">{w.phoneLead}</span>
             <span className="max-sm:hidden">{w.description}</span>
           </>
+        }
+        actions={
+          <ButtonLink href="/admin/platform/plans/tv" icon={<Tv aria-hidden className="size-4" />}>
+            {TV_BOARD_WORDS[lang].showOnTv}
+          </ButtonLink>
         }
       />
 

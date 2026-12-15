@@ -898,6 +898,10 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     title: "Abonnementsanalyse",
     keywords: ["månedlige inntekter", "frafall", "trakt", "konvertering", "prøveperioder", "salg", "utbetalinger", "regnskap"],
   },
+  "platform:plan-tv": {
+    title: "TV-tavle",
+    keywords: ["tv-tavle", "storskjerm", "kontorskjerm", "resultattavle", "månedlige inntekter"],
+  },
   "platform:plan-payout": { title: "Utbetaling", keywords: ["utbetaling", "stripe", "gebyrer", "salg", "avstemming"] },
   "platform:team": { title: "Team", keywords: ["plattformteam", "plattformadministratorer", "ansatte", "operatører", "legg til administrator", "fjern administrator"] },
   "platform:discounts": { title: "Rabatter", keywords: ["rabatter", "rabattkoder", "rabattkode", "kupong"] },

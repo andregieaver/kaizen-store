@@ -10,12 +10,14 @@ import {
   listCurve,
   milestoneAt,
   normaliseTvCode,
+  rankChannels,
   rankRace,
   RACE_SIZE,
   showTvCode,
   TV_CODE,
   TV_CODE_ALPHABET,
   tvCodeFrom,
+  type ChannelRaceRow,
   type RaceRow,
 } from "./tv-board";
 
@@ -129,5 +131,20 @@ describe("the board's comparisons and the list", () => {
   it("draws the list's size at each month's end back from the size now", () => {
     expect(listCurve(100, [5, 10, 20])).toEqual([70, 80, 100]);
     expect(listCurve(3, [10, -2, 5])).toEqual([0, 0, 3]);
+  });
+});
+
+describe("Kaizena Flow's race of sign-ups by channel (D1017)", () => {
+  const row = (channel: string, campaign: string, signUps: number): ChannelRaceRow => ({ key: `${channel}:${campaign}`, channel, campaign, signUps });
+
+  it("ranks by today's sign-ups, leaves out a channel with none, and settles a tie by channel then campaign so the order holds still", () => {
+    const ranked = rankChannels([row("referral", "", 3), row("paid_social", "black-week", 9), row("direct", "", 0), row("email", "b", 3), row("email", "a", 3)]);
+    expect(ranked.map((r) => r.key)).toEqual(["paid_social:black-week", "email:a", "email:b", "referral:"]);
+  });
+
+  it("shows at most the race's size", () => {
+    const many = Array.from({ length: 10 }, (_, i) => row(`c${i}`, "", i + 1));
+    expect(rankChannels(many)).toHaveLength(RACE_SIZE);
+    expect(rankChannels(many)[0].channel).toBe("c9");
   });
 });

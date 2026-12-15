@@ -21,6 +21,14 @@ import {
  * (`src/app/tv/tv.css`); numbers roll on an odometer, the funnel flows, parcels ride the belt and the race reorders itself.
  */
 
+export type TvParty = { kind: "milestone"; minor: number } | { kind: "goal" } | { kind: "paying" };
+
+/** What a celebration says. */
+export function partyText(party: TvParty, w: TvWords, money: (minor: number) => string): string {
+  if (party.kind === "milestone") return fillTv(w.milestone, { amount: money(party.minor) });
+  return party.kind === "goal" ? w.goalParty : w.platform.payingParty;
+}
+
 export type BoardProps = {
   figures: BoardFigures;
   theme: TvTheme;
@@ -30,8 +38,8 @@ export type BoardProps = {
   now: number;
   /** Feed rows that arrived since the last reading, to slide in. */
   fresh: ReadonlySet<string>;
-  /** A celebration to show: a milestone's amount or the day's goal. */
-  party: { kind: "milestone"; minor: number } | { kind: "goal" } | null;
+  /** A celebration to show: a milestone's amount, the day's goal, or (Kaizena Flow's board) a store that started paying. */
+  party: TvParty | null;
   /** Something to say over the board (the network is gone). */
   banner?: string | null;
 };
@@ -47,20 +55,7 @@ export function TvBoard({ figures, theme, lang, words: w, now, fresh, party, ban
   return (
     <div className={`tv-stage tv-${theme}`} data-tv-stage="">
       {theme === "mission" ? <div className="tv-scan" aria-hidden="true" /> : null}
-      <header className="tv-head">
-        <div className="tv-brand">
-          <div className="tv-mark" aria-hidden="true">
-            {figures.storeName.trim().charAt(0).toUpperCase() || "K"}
-          </div>
-          <div className="tv-name">{figures.storeName}</div>
-        </div>
-        <div className={`tv-headline tv-num${figures.countdown ? " tv-hot" : ""}`}>{headline}</div>
-        <div className="tv-live">
-          <span className="tv-dot" aria-hidden="true" />
-          <span className="tv-live-word">{w.live}</span>
-          <span className="tv-clock tv-num">{clockText(now, figures.timeZone, lang)}</span>
-        </div>
-      </header>
+      <BoardHead name={figures.storeName} headline={headline} hot={figures.countdown !== null} now={now} timeZone={figures.timeZone} lang={lang} words={w} />
 
       <section className="tv-hero">
         <div className="tv-panel tv-today">
@@ -102,19 +97,39 @@ export function TvBoard({ figures, theme, lang, words: w, now, fresh, party, ban
       </section>
 
       <section className="tv-bottom">
-        <EmailList figures={figures} words={w} lang={lang} />
+        <ListPanel list={figures.list} today={figures.today} words={w} lang={lang} />
         <Race rows={figures.race} words={w} lang={lang} currency={figures.currency} />
       </section>
 
       <Ticker figures={figures} words={w} lang={lang} />
 
-      {party ? <Party party={party} words={w} money={money} /> : null}
+      {party ? <Party text={partyText(party, w, money)} amount={party.kind === "milestone"} /> : null}
       {banner ? <div className="tv-banner">{banner}</div> : null}
     </div>
   );
 }
 
-function Delta({ percent, text }: { percent: number; text?: string }) {
+/** The board's top line: the name, a headline (the date, or a sale's countdown) and the live clock. */
+export function BoardHead({ name, headline, hot, now, timeZone, lang, words: w }: { name: string; headline: string; hot: boolean; now: number; timeZone: string; lang: TvLang; words: TvWords }) {
+  return (
+    <header className="tv-head">
+      <div className="tv-brand">
+        <div className="tv-mark" aria-hidden="true">
+          {name.trim().charAt(0).toUpperCase() || "K"}
+        </div>
+        <div className="tv-name">{name}</div>
+      </div>
+      <div className={`tv-headline tv-num${hot ? " tv-hot" : ""}`}>{headline}</div>
+      <div className="tv-live">
+        <span className="tv-dot" aria-hidden="true" />
+        <span className="tv-live-word">{w.live}</span>
+        <span className="tv-clock tv-num">{clockText(now, timeZone, lang)}</span>
+      </div>
+    </header>
+  );
+}
+
+export function Delta({ percent, text }: { percent: number; text?: string }) {
   return (
     <span className={`tv-delta tv-num ${percent >= 0 ? "tv-good" : "tv-bad"}`}>
       {percent >= 0 ? "▲" : "▼"} {Math.abs(percent)} %{text ? ` ${text}` : ""}
@@ -145,7 +160,7 @@ export function Odometer({ minor, currency, lang, className, count }: { minor: n
   );
 }
 
-function GoalRing({ minor, goal, words: w }: { minor: number; goal: number; words: TvWords }) {
+export function GoalRing({ minor, goal, words: w }: { minor: number; goal: number; words: TvWords }) {
   const share = goal > 0 ? Math.min(1, minor / goal) : 1;
   const length = 2 * Math.PI * 64;
   return (
@@ -163,7 +178,7 @@ function GoalRing({ minor, goal, words: w }: { minor: number; goal: number; word
 }
 
 /** Sales per hour today, when the store set no target: the hour now in the hot colour. */
-function Hours({ hours, now, timeZone }: { hours: number[]; now: number; timeZone: string }) {
+export function Hours({ hours, now, timeZone }: { hours: number[]; now: number; timeZone: string }) {
   const max = Math.max(1, ...hours);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone }).format(now)) % 24;
   return (
@@ -175,7 +190,7 @@ function Hours({ hours, now, timeZone }: { hours: number[]; now: number; timeZon
   );
 }
 
-function PeriodPanel({ label, card, words: w, lang, currency, gap, short }: { label: string; card: PeriodCard; words: TvWords; lang: TvLang; currency: string; gap: number; short?: boolean }) {
+export function PeriodPanel({ label, card, words: w, lang, currency, gap, short }: { label: string; card: PeriodCard; words: TvWords; lang: TvLang; currency: string; gap: number; short?: boolean }) {
   const change = changePercent(card.minor, card.lastYearMinor);
   const max = Math.max(1, ...card.bars, ...card.lastYearBars) * 1.05;
   return (
@@ -201,7 +216,7 @@ function PeriodPanel({ label, card, words: w, lang, currency, gap, short }: { la
 }
 
 /** Seeded so the dots keep their places from one reading to the next. */
-function seeded(seed: number) {
+export function seeded(seed: number) {
   let s = seed;
   return () => {
     s = (s * 9301 + 49297) % 233280;
@@ -213,20 +228,41 @@ const GATES = [140, 280, 420];
 
 function Funnel({ figures, words: w, lang }: { figures: BoardFigures; words: TvWords; lang: TvLang }) {
   const f = figures.funnel;
-  const steps = f
-    ? [
-        { n: f.browsing, label: w.steps.browsing },
-        { n: f.product, label: w.steps.product },
-        { n: f.cart, label: w.steps.cart },
-        { n: f.checkout, label: w.steps.checkout },
-        { n: figures.boughtRecently, label: w.steps.bought, hot: true },
-      ]
-    : [];
+  return (
+    <Flow
+      title={w.funnel}
+      headline={figures.visitorsNow !== null ? countTv(w.visitorsNow, figures.visitorsNow, { n: formatCount(figures.visitorsNow, lang) }) : null}
+      steps={
+        f
+          ? [
+              { n: f.browsing, label: w.steps.browsing },
+              { n: f.product, label: w.steps.product },
+              { n: f.cart, label: w.steps.cart },
+              { n: f.checkout, label: w.steps.checkout },
+              { n: figures.boughtRecently, label: w.steps.bought, hot: true },
+            ]
+          : null
+      }
+      off={w.countingOff}
+      rates
+      lang={lang}
+    />
+  );
+}
+
+export type FlowStep = { n: number | null; label: string; hot?: boolean };
+
+/**
+ * Five steps people flow through, as dots that drift right and drop out at each gate, in proportion to the people at each step; with `rates`,
+ * the share that went on at each gate. Without steps, `off` says why. A step not counted (null) shows a dash and no dots.
+ */
+export function Flow({ title, headline, steps, off, rates, lang }: { title: string; headline: string | null; steps: FlowStep[] | null; off: string; rates: boolean; lang: TvLang }) {
   // Dots in proportion to the people at each step (at least one where there is anyone), so the flow looks like the shop.
-  const total = steps.reduce((a, s) => a + s.n, 0);
+  const counts = (steps ?? []).map((s) => s.n ?? 0);
+  const total = counts.reduce((a, n) => a + n, 0);
   const random = seeded(11);
-  const dots = steps.flatMap((step, i) => {
-    const count = step.n === 0 ? 0 : Math.max(1, Math.round((step.n / Math.max(1, total)) * 42));
+  const dots = counts.flatMap((n, i) => {
+    const count = n === 0 ? 0 : Math.max(1, Math.round((n / Math.max(1, total)) * 42));
     return Array.from({ length: Math.min(count, 18) }, (_, j) => ({
       key: `${i}-${j}`,
       lane: Math.floor(random() * 8),
@@ -235,22 +271,26 @@ function Funnel({ figures, words: w, lang }: { figures: BoardFigures; words: TvW
       delay: (-random() * 11).toFixed(2),
     }));
   });
-  const beyond = (k: number) => steps.slice(k).reduce((a, s) => a + s.n, 0);
+  const beyond = (k: number) => counts.slice(k).reduce((a, n) => a + n, 0);
   return (
     <div className="tv-panel">
       <div className="tv-panel-head">
-        <span className="tv-title">{w.funnel}</span>
-        {figures.visitorsNow !== null ? <span className="tv-small tv-num">{countTv(w.visitorsNow, figures.visitorsNow, { n: formatCount(figures.visitorsNow, lang) })}</span> : null}
+        <span className="tv-title">{title}</span>
+        {headline !== null ? <span className="tv-small tv-num">{headline}</span> : null}
       </div>
-      {f ? (
+      {steps ? (
         <>
           <div className="tv-steps" style={{ width: 700, gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
-            {steps.map((step) => (
-              <div key={step.label} className="tv-step">
-                <span className={`tv-step-n tv-num${step.hot ? " tv-good" : ""}`}>{formatCount(step.n, lang)}</span>
-                <span className="tv-step-label">{step.label}</span>
-              </div>
-            ))}
+            {steps.map((step) => {
+              const text = step.n === null ? "–" : formatCount(step.n, lang);
+              return (
+                <div key={step.label} className="tv-step">
+                  {/* A column is 140 px: a count of five characters or more is set smaller, so a busy day's 12,480 never runs into the next. */}
+                  <span className={`tv-step-n tv-num${step.hot ? " tv-good" : ""}${text.length >= 5 ? " tv-step-wide" : ""}`}>{text}</span>
+                  <span className="tv-step-label">{step.label}</span>
+                </div>
+              );
+            })}
           </div>
           <div className="tv-flow" aria-hidden="true">
             <svg width="700" height="140" viewBox="0 0 700 140">
@@ -265,19 +305,21 @@ function Funnel({ figures, words: w, lang }: { figures: BoardFigures; words: TvW
               />
             ))}
           </div>
-          <div className="tv-rates tv-num" aria-hidden="true">
-            {GATES.map((x, i) => {
-              const from = beyond(i);
-              return from > 0 ? (
-                <span key={x} style={{ left: x }}>
-                  {Math.round((beyond(i + 1) / from) * 100)} %
-                </span>
-              ) : null;
-            })}
-          </div>
+          {rates ? (
+            <div className="tv-rates tv-num" aria-hidden="true">
+              {GATES.map((x, i) => {
+                const from = beyond(i);
+                return from > 0 ? (
+                  <span key={x} style={{ left: x }}>
+                    {Math.round((beyond(i + 1) / from) * 100)} %
+                  </span>
+                ) : null;
+              })}
+            </div>
+          ) : null}
         </>
       ) : (
-        <div className="tv-off">{w.countingOff}</div>
+        <div className="tv-off">{off}</div>
       )}
     </div>
   );
@@ -330,7 +372,34 @@ function Pipeline({ figures, words: w, lang }: { figures: BoardFigures; words: T
   );
 }
 
-const ICONS: Record<FeedEvent["kind"], React.ReactNode> = {
+/** The feed's icons, by the kind of thing that happened (a store's and the platform's). */
+export const FEED_ICONS: Record<string, React.ReactNode> = {
+  signup: (
+    <>
+      <circle cx="10" cy="8" r="4" />
+      <path d="M3 21a7 7 0 0 1 14 0" />
+      <path d="M19 8v6 M16 11h6" />
+    </>
+  ),
+  opened: (
+    <>
+      <path d="M4 10l2-6h12l2 6" />
+      <path d="M4 10h16v10H4z" />
+      <path d="M10 20v-5h4v5" />
+    </>
+  ),
+  paid: (
+    <>
+      <rect x="2" y="6" width="20" height="13" rx="2" />
+      <path d="M2 10h20 M6 15h4" />
+    </>
+  ),
+  plan: (
+    <>
+      <path d="M4 18l6-6 4 4 6-8" />
+      <path d="M15 8h5v5" />
+    </>
+  ),
   order: (
     <>
       <path d="M6 8h12l-1 12H7L6 8z" />
@@ -379,24 +448,30 @@ function FeedRow({ event, fresh, now, lang, words: w, currency }: { event: FeedE
       title = w.feedSubscribed;
       break;
   }
+  return <FeedLine kind={event.kind} title={title} sub={sub} at={event.at} fresh={fresh} now={now} lang={lang} />;
+}
+
+/** One line of the feed: an icon for its kind, what happened, a detail and how long ago, sliding in when it is new. */
+export function FeedLine({ kind, title, sub, at, fresh, now, lang }: { kind: string; title: string; sub: string; at: string; fresh: boolean; now: number; lang: TvLang }) {
   return (
     <div className={`tv-feed-row${fresh ? " tv-fresh" : ""}`}>
-      <span className={`tv-feed-icon tv-${event.kind}`} aria-hidden="true">
+      <span className={`tv-feed-icon tv-${kind}`} aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          {ICONS[event.kind]}
+          {FEED_ICONS[kind]}
         </svg>
       </span>
       <div className="tv-feed-text">
         <b>{title}</b>
         {sub ? <span>{sub}</span> : null}
       </div>
-      <span className="tv-feed-ago tv-num">{agoText(event.at, now, lang)}</span>
+      <span className="tv-feed-ago tv-num">{agoText(at, now, lang)}</span>
     </div>
   );
 }
 
-function EmailList({ figures, words: w, lang }: { figures: BoardFigures; words: TvWords; lang: TvLang }) {
-  const months = figures.list.months;
+/** The email list: its size rolling up, who joined today, and its size at each of the last twelve months' ends. */
+export function ListPanel({ list, today, words: w, lang }: { list: BoardFigures["list"]; today: string; words: TvWords; lang: TvLang }) {
+  const months = list.months;
   const max = Math.max(1, ...months) * 1.05;
   const min = Math.min(...months);
   const floor = Math.max(0, min - (max - min) * 0.4);
@@ -407,10 +482,10 @@ function EmailList({ figures, words: w, lang }: { figures: BoardFigures; words: 
     <div className="tv-panel tv-list">
       <div className="tv-list-side">
         <span className="tv-title">{w.list}</span>
-        <Odometer className="tv-mid tv-num" minor={0} currency="EUR" lang={lang} count={figures.list.subscribers} />
+        <Odometer className="tv-mid tv-num" minor={0} currency="EUR" lang={lang} count={list.subscribers} />
         <span className="tv-small">{w.subscribers}</span>
         <span className="tv-good tv-num" style={{ fontSize: 24, fontWeight: 700 }}>
-          {fillTv(w.joinedToday, { n: formatCount(figures.list.today, lang) })}
+          {fillTv(w.joinedToday, { n: formatCount(list.today, lang) })}
         </span>
       </div>
       <div className="tv-list-chart">
@@ -421,16 +496,16 @@ function EmailList({ figures, words: w, lang }: { figures: BoardFigures; words: 
             <path className="tv-curve-line" d={line} vectorEffect="non-scaling-stroke" />
           </svg>
           <span className="tv-curve-dot" style={{ top: lastY - 7 }} />
-          {figures.list.today > 0
+          {list.today > 0
             ? [0, 1, 2].map((i) => (
-                <span key={`${figures.list.subscribers}-${i}`} className="tv-bubble" style={{ right: 6 + i * 16, top: lastY - 30, animationDelay: `${i * 0.6}s` }}>
+                <span key={`${list.subscribers}-${i}`} className="tv-bubble" style={{ right: 6 + i * 16, top: lastY - 30, animationDelay: `${i * 0.6}s` }}>
                   +1
                 </span>
               ))
             : null}
         </div>
         <div className="tv-months">
-          {lastMonthNames(figures.today, lang).map((name, i) => (
+          {lastMonthNames(today, lang).map((name, i) => (
             <span key={i}>{name}</span>
           ))}
         </div>
@@ -440,29 +515,47 @@ function EmailList({ figures, words: w, lang }: { figures: BoardFigures; words: 
 }
 
 function Race({ rows, words: w, lang, currency }: { rows: RaceRow[]; words: TvWords; lang: TvLang; currency: string }) {
-  const max = Math.max(1, ...rows.map((r) => r.minor));
-  // Rows keep their place in the DOM (by key) and move by `top`, so a campaign overtaking another slides past it.
+  return (
+    <RacePanel
+      title={w.race}
+      quiet={w.raceQuiet}
+      rows={rows.map((row) => ({
+        key: row.key,
+        kind: w.kinds[row.kind],
+        name: row.kind === "automation" ? (w.automations[row.label] ?? w.kinds.automation) : row.label || w.unnamed,
+        value: row.minor,
+        valueText: formatAmount(row.minor, currency, lang),
+        sub: countTv(w.orders, row.orders, { n: formatCount(row.orders, lang) }),
+      }))}
+    />
+  );
+}
+
+export type RaceLine = { key: string; kind: string; name: string; value: number; valueText: string; sub: string };
+
+/** A race of up to six rows, longest bar first; rows keep their place in the DOM (by key) and move by `top`, so one overtaking another slides past it. */
+export function RacePanel({ title, quiet, rows }: { title: string; quiet: string; rows: RaceLine[] }) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
   const ordered = [...rows].sort((a, b) => a.key.localeCompare(b.key));
   return (
     <div className="tv-panel">
       <div className="tv-panel-head">
-        <span className="tv-title">{w.race}</span>
+        <span className="tv-title">{title}</span>
       </div>
       <div className="tv-race">
-        {rows.length === 0 ? <div className="tv-quiet">{w.raceQuiet}</div> : null}
+        {rows.length === 0 ? <div className="tv-quiet">{quiet}</div> : null}
         {ordered.map((row) => {
           const rank = rows.indexOf(row);
-          const label = row.kind === "automation" ? (w.automations[row.label] ?? w.kinds.automation) : row.label || w.unnamed;
           return (
             <div key={row.key} className="tv-race-row" style={{ top: rank * 26 }}>
               <span className="tv-race-rank tv-num">{rank + 1}</span>
-              <span className="tv-race-kind">{w.kinds[row.kind]}</span>
-              <span className="tv-race-name">{label}</span>
+              <span className="tv-race-kind">{row.kind}</span>
+              <span className="tv-race-name">{row.name}</span>
               <div className="tv-race-track">
-                <div className={`tv-race-fill${rank === 0 ? " tv-lead" : ""}`} style={{ width: `${((row.minor / max) * 100).toFixed(1)}%` }} />
+                <div className={`tv-race-fill${rank === 0 ? " tv-lead" : ""}`} style={{ width: `${((row.value / max) * 100).toFixed(1)}%` }} />
               </div>
-              <span className="tv-race-money tv-num">{formatAmount(row.minor, currency, lang)}</span>
-              <span className="tv-race-orders tv-num">{countTv(w.orders, row.orders, { n: formatCount(row.orders, lang) })}</span>
+              <span className="tv-race-money tv-num">{row.valueText}</span>
+              <span className="tv-race-orders tv-num">{row.sub}</span>
             </div>
           );
         })}
@@ -471,7 +564,7 @@ function Race({ rows, words: w, lang, currency }: { rows: RaceRow[]; words: TvWo
   );
 }
 
-/** The running line at the bottom: the day's facts, twice over so the loop never shows a seam. */
+/** The running line at the bottom: the day's facts. */
 function Ticker({ figures, words: w, lang }: { figures: BoardFigures; words: TvWords; lang: TvLang }) {
   const money = (minor: number) => formatAmount(minor, figures.currency, lang);
   const best = figures.day.hours.reduce((at, v, i, all) => (v > all[at] ? i : at), 0);
@@ -485,6 +578,11 @@ function Ticker({ figures, words: w, lang }: { figures: BoardFigures; words: TvW
     [w.stages.deliveredToday, formatCount(figures.pipeline.deliveredToday, lang)],
     ...(figures.race[0] ? ([[w.race, `${figures.race[0].kind === "automation" ? (w.automations[figures.race[0].label] ?? w.kinds.automation) : figures.race[0].label || w.unnamed}`]] as [string, string][]) : []),
   ];
+  return <TickerRun facts={facts} />;
+}
+
+/** The running line at the bottom: facts, twice over so the loop never shows a seam. */
+export function TickerRun({ facts }: { facts: [string, string][] }) {
   const run = [...facts, ...facts];
   return (
     <div className="tv-ticker" aria-hidden="true">
@@ -512,7 +610,8 @@ const CONFETTI = (() => {
   }));
 })();
 
-function Party({ party, words: w, money }: { party: NonNullable<BoardProps["party"]>; words: TvWords; money: (minor: number) => string }) {
+/** Confetti over the board, and what is celebrated. */
+export function Party({ text, amount }: { text: string; amount: boolean }) {
   return (
     <div className="tv-party" role="status">
       {CONFETTI.map((c, i) => (
@@ -524,11 +623,7 @@ function Party({ party, words: w, money }: { party: NonNullable<BoardProps["part
         />
       ))}
       <div className="tv-party-card">
-        {party.kind === "milestone" ? (
-          <div className="tv-party-amount tv-num">{fillTv(w.milestone, { amount: money(party.minor) })}</div>
-        ) : (
-          <div className="tv-party-amount">{w.goalParty}</div>
-        )}
+        <div className={`tv-party-amount${amount ? " tv-num" : ""}`}>{text}</div>
       </div>
     </div>
   );

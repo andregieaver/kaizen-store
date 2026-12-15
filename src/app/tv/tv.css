@@ -181,3 +181,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   .tv-stage *, .tv-stage *::before, .tv-stage *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .tv-particle, .tv-belt svg, .tv-confetti, .tv-scan { display: none; }
 }
+/* Kaizena Flow's own board (D1017): its plans panel, recurring revenue over the stores on a plan. */
+.tv-plans-mrr { display: flex; align-items: flex-end; gap: 14px; height: calc(var(--k) * 62px); flex: none; }
+.tv-plans-mrr .tv-small { padding-bottom: 8px; }
+.tv-plans-mrr .tv-delta { padding-bottom: 8px; }
+.tv-mid .tv-currency { font-size: .45em; margin: 0 .3em .3em; color: var(--muted); text-shadow: none; }
+.tv-step-n.tv-step-wide { font-size: calc(var(--k) * 38px); }
+.tv-race-kind:empty { visibility: hidden; }

@@ -14,7 +14,7 @@ Read page by page on 6 November 2026: every page in a store's sections (`src/lib
 
 ## Missing or partial on the platform, and it applies
 
-6 rows (the TV board, D1014; read again 9 November 2026, after the site switch, D484; Kaizena Flow's money in the books and its payouts, D508, D509; the team's roles, D510; the home's figures, targets and briefing, D513; its own endpoints and *Add to Slack*, D515; workflows on its events, D516; its own API, D518; its owners by the month they joined and by channel, D522; sign-ups and first paid plans as ad conversions, D523; timed plan prices, D524;
+5 rows (the TV board, D1014, built for both by D1017; read again 9 November 2026, after the site switch, D484; Kaizena Flow's money in the books and its payouts, D508, D509; the team's roles, D510; the home's figures, targets and briefing, D513; its own endpoints and *Add to Slack*, D515; workflows on its events, D516; its own API, D518; its owners by the month they joined and by channel, D522; sign-ups and first paid plans as ad conversions, D523; timed plan prices, D524;
 Kaizena Flow's own site's alerts on the home and in the briefing, D757).
 
 ### Website
@@ -32,7 +32,6 @@ and a button on its site claims a plan's code through sign-up (D934; see *Built 
 | Store page | Kaizena Flow today | Comes by |
 |---|---|---|
 | Reports | None | Console, C2 (later) |
-| TV board (D1014) | Kaizena Flow's store shows its site's visitors, its list and its campaigns on a TV like any store; its sales are plans through Stripe, not orders, so the board's sales, goal, orders and race stay empty for it | Console: the platform's board of plan sales and sign-ups (next of D1014) |
 
 ### Customers
 
@@ -71,6 +70,7 @@ Nothing left: the platform home shows this month's revenue and sales, what needs
 | Editing a page together (D987): who else has the page open, and a save over a newer version refused with the way to load it or save over it | Website → any page in the builder | Kaizena Flow's own pages in the builder (`/admin/platform/pages`) |
 | Editing a page together, live (D989): faces, each person's open part outlined and held for them, changes streamed as made, undo of one's own | Website → any page in the builder | Kaizena Flow's own pages in the builder (`/admin/platform/pages`) |
 | Comments on a page (D975): the team's in the page builder, a client's through the page's preview link | Website → the page builder, *Share* | Kaizena Flow's page builder: the team's; a client's on its store's pages (D484), as its own pages (no store) have no preview links yet |
+| A day live on a TV, paired by the code it shows, in five looks (D1014, D1017) | Analytics › Live › *Show on a TV*: the store's sales, buying steps, orders, list and campaigns | Plans › Plan analytics › *Show on a TV*: plan sales against the month's sales target, the way from a visit to a paying store, the plans, the house list and sign-ups by channel |
 | Canva in the media library: *Edit in Canva*, *Import from Canva* (D898; a person's own Canva, used in every library they work in) | Website → Media, Integrations → Canva | Website → Media, Account → Connected apps |
 | *Edit in Canva* on picture fields (D898 C2): the page builder's, and a product's photos (Kaizena Flow sells plans: no product editor) | The page builder, Products → a product | Kaizena Flow's page builder |
 | *Send to my store* from Figma (D898 F1, F2): a frame as a draft page, its pictures in the library | Account → Connect Figma, then the page builder | Kaizena Flow's site is its house store's: its owner connects the plugin to that store |

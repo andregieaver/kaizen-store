@@ -418,6 +418,9 @@ export const NAV_NB: Record<string, string> = {
   Editor: "Redigering",
   "Plan features": "Funksjoner i planene",
   "Plan analytics": "Abonnementsanalyse",
+  "TV board": "TV-tavle",
+  "Kaizena Flow's day on a TV in the office: plan sales against the goal, the way from a visit to a paying store, sign-ups by channel, live.":
+    "Kaizena Flows dag på en TV på kontoret: abonnementssalg mot målet, veien fra et besøk til en butikk som betaler, registreringer per kanal, direkte.",
   Extensions: "Utvidelser",
   "The paid extensions: their sizes and prices, the bundles, and what each plan includes.":
     "De betalte utvidelsene: størrelsene og prisene, pakkene, og hva hvert abonnement gir.",

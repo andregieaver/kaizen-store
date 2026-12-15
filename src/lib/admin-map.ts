@@ -1427,6 +1427,9 @@ const PAGES: readonly MapEntry[] = [
   platform("plan-analytics", "/plans/analytics", "Plan analytics", "What the stores' plans earn every month in live and test payments, how that moved (started, upgraded, downgraded, paused, resumed, cancelled), the way from an application to a paying store, and each plan's stores; what Kaizena Flow sold by month with its VAT, its own Stripe payouts, and the books that hold its money.", {
     keywords: ["mrr", "monthly recurring revenue", "churn", "revenue", "funnel", "conversion", "trials", "sales", "vat", "payouts", "books"],
   }),
+  platform("plan-tv", "/plans/tv", "TV board", "Kaizena Flow's own day on a TV in the office, live and animated (D1017): today's plan sales against the day's goal, this week, month and year against last year, the way from a visit to the site to a store that pays, the plans (every month's income, on trial, paying, payment late, ending), sign-ups, opened stores and payments as they happen, the house store's email list and today's sign-ups racing by channel. A TV is connected with the code it shows, in one of five looks; the board shows figures only, never a store or a person.", {
+    keywords: ["tv", "tv board", "dashboard", "big screen", "wall screen", "office screen", "black friday", "live board", "kiosk", "mrr"],
+  }),
   platform("plan-payout", "/plans/analytics/payouts/[payoutId]", "Payout", "One of Kaizena Flow's own Stripe payouts: what it carried line by line, the sale and store each line was for, Stripe's fees, and whether it adds up."),
   platform("discounts", "/discounts", "Discounts", "Discount codes for stores' plans."),
   platform("discount", "/discounts/[discountId]", "Discount", "One plan discount code."),
@@ -1811,6 +1814,8 @@ const NOT_YET_IN_PROMPT: ReadonlySet<string> = new Set<string>([
   "store:checklist.settings",
   // The TV board (D1014): kept out of the prompt for the push that carries its migration; named in the next, and the eval recorded.
   "store:analytics.tv",
+  // Kaizena Flow's own TV board (D1017): kept out of the prompt for the push that carries its migration; named in the next, and the eval recorded.
+  "platform:plan-tv",
 ]);
 
 /** The map as the AI reads it: every page without params, by the menu's sections, each by the menu's word (D881). */

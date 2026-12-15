@@ -39,4 +39,10 @@ export const tvBoardNb: TvBoardMessages = {
   disconnect: "Koble fra",
   disconnected: "{name} er koblet fra. Den viser en ny kode.",
   privacy: "Tavlen viser bare tall: aldri en kundes navn, e-post eller adresse. Alle som ser TV-en, ser salget ditt.",
+  platform: {
+    back: "Abonnementsanalyse",
+    description: "Kaizena Flows dag på en TV på kontoret: abonnementssalg mot målet, veien fra et besøk til en butikk som betaler, abonnementene, e-postlisten og registreringene per kanal, alt direkte.",
+    phoneLead: "Kaizena Flows dag, direkte på en TV.",
+    privacy: "Tavlen viser bare tall: aldri navnet på en butikk eller en person. Alle som ser TV-en, ser Kaizena Flows salg.",
+  },
 };

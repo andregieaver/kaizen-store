@@ -42,6 +42,13 @@ export const tvBoardEn = {
   disconnect: "Disconnect",
   disconnected: "{name} is disconnected. It shows a new code.",
   privacy: "The board shows figures only: never a customer's name, email or address. Anyone who can see the TV can see your sales.",
+  /** Platform › Plans › TV board (D1017): Kaizena Flow's own board, of plan sales and sign-ups. */
+  platform: {
+    back: "Plan analytics",
+    description: "Kaizena Flow's day on a TV in the office: plan sales against the goal, the way from a visit to a paying store, the plans, the email list and the sign-ups by channel, all live.",
+    phoneLead: "Kaizena Flow's day, live on a TV.",
+    privacy: "The board shows figures only: never a store's or a person's name. Anyone who can see the TV can see Kaizena Flow's sales.",
+  },
 };
 
 export type TvBoardMessages = Widen<typeof tvBoardEn>;

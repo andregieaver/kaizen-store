@@ -2,21 +2,24 @@ import "server-only";
 
 import { adminLangOf } from "@/lib/admin-lang";
 import { requirementMet } from "@/lib/store-features";
-import { isTvTheme, type BoardFigures, type TvLang, type TvTheme } from "@/lib/tv-board";
+import { isTvTheme, type BoardFigures, type PlatformFigures, type TvLang, type TvTheme } from "@/lib/tv-board";
 
+import { getAccount, platformCan } from "./auth";
 import { checkPermission } from "./permissions";
 import { getStore, storeSlugOf, type Store } from "./stores";
 import { boardFigures } from "./tv-board";
+import { platformBoardFigures } from "./tv-platform";
 import { screenOf } from "./tv-screens";
 
 /**
  * What `/api/tv/board` answers (D1014): the board, for a TV by its cookie or for a signed-in member who may read the store's analytics
- * (`?store=`, the owner's own screen, no pairing); otherwise what the TV should do next. Nothing in an answer names a person.
+ * (`?store=`, the owner's own screen, no pairing); otherwise what the TV should do next. Kaizena Flow's own board (D1017) is the answer for a
+ * TV connected to the platform, or for someone on the platform's team (`?platform`). Nothing in an answer names a person.
  */
 export type TvAnswer =
   | { state: "new" }
   | { state: "waiting"; expiresAt: string | null }
-  | { state: "board"; theme: TvTheme; lang: TvLang; figures: BoardFigures }
+  | { state: "board"; theme: TvTheme; lang: TvLang; figures: BoardFigures | PlatformFigures }
   | { state: "off" }
   | { state: "signed_out" };
 
@@ -28,7 +31,14 @@ async function boardOf(store: Store | null, theme: TvTheme, lang: TvLang): Promi
   return { state: "board", theme, lang, figures: await boardFigures(store) };
 }
 
-export async function tvAnswer(input: { secret: unknown; store: string | null; theme: unknown }): Promise<TvReply> {
+export async function tvAnswer(input: { secret: unknown; store: string | null; platform?: boolean; theme: unknown }): Promise<TvReply> {
+  if (input.platform) {
+    // Every role on the platform's team reads Plans (D510); anyone else is as signed out.
+    const account = await getAccount();
+    if (!platformCan(account, "plans", "read") || !account) return { answer: { state: "signed_out" }, status: 401, renew: false };
+    const theme = isTvTheme(input.theme) ? input.theme : "ink";
+    return { answer: { state: "board", theme, lang: adminLangOf(account.adminLocale), figures: await platformBoardFigures() }, status: 200, renew: false };
+  }
   if (input.store) {
     const member = await checkPermission(input.store, "analytics:read");
     if (!member) return { answer: { state: "signed_out" }, status: 401, renew: false };
@@ -37,6 +47,7 @@ export async function tvAnswer(input: { secret: unknown; store: string | null; t
   }
   const screen = await screenOf(input.secret);
   if (!screen) return { answer: { state: "new" }, status: 200, renew: false };
+  if (screen.platform) return { answer: { state: "board", theme: screen.theme, lang: screen.lang, figures: await platformBoardFigures() }, status: 200, renew: screen.renew };
   if (!screen.storeId) {
     const ended = screen.codeExpiresAt === null || Date.parse(screen.codeExpiresAt) <= Date.now();
     return { answer: ended ? { state: "new" } : { state: "waiting", expiresAt: screen.codeExpiresAt }, status: 200, renew: false };

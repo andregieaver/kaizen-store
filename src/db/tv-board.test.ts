@@ -6,7 +6,7 @@ import { createTestDatabase } from "./testing";
 /**
  * The TV board's rules on a real schema (D1014): a TV keeps its secret and its code only as SHA-256 hashes, holds a code only while it waits
  * for one to be typed, is a store's from Connect on, and shows one of the five looks in English or Norwegian; it goes with its store, and the
- * person who connected it may leave. A visit keeps the kind of page it saw last, one of the kinds `landingKind()` gives.
+ * person who connected it may leave. Kaizena Flow's own board (D1017) is a TV connected to the platform instead of a store. A visit keeps the kind of page it saw last, one of the kinds `landingKind()` gives.
  */
 
 let db: PGlite;
@@ -14,6 +14,8 @@ let store: string;
 let person: string;
 
 const hex = (c: string) => c.repeat(64);
+/** A hash of two hex digits repeated, once the sixteen single digits are taken. */
+const pair = (cc: string) => cc.repeat(32);
 
 beforeAll(async () => {
   db = await createTestDatabase();
@@ -77,6 +79,22 @@ describe("TV screens (D1014)", () => {
       `select confdeltype as del from pg_constraint where conname = 'tv_screens_store_id_stores_id_fk' and conrelid = 'commerce.tv_screens'::regclass`,
     );
     expect(rule.del).toBe("c");
+  });
+});
+
+describe("Kaizena Flow's own board (D1017)", () => {
+  it("is the platform's from Connect on, never a store's as well, and holds no code once connected", async () => {
+    await db.query(`insert into commerce.tv_screens (secret_hash, platform, connected_at, connected_by) values ($1, true, now(), $2)`, [pair("a1"), person]);
+    // The platform's without being connected, or connected to both boards, or still holding a code: refused.
+    await fails(`insert into commerce.tv_screens (secret_hash, platform) values ($1, true)`, [pair("a2")]);
+    await fails(`insert into commerce.tv_screens (secret_hash, platform, store_id, connected_at) values ($1, true, $2, now())`, [pair("a3"), store]);
+    await fails(
+      `insert into commerce.tv_screens (secret_hash, platform, connected_at, code_hash, code_expires_at) values ($1, true, now(), $2, now())`,
+      [pair("a4"), pair("a5")],
+    );
+    // A TV waiting for its code is neither's.
+    await waiting(pair("a6"), pair("a7"));
+    expect((await one<{ platform: boolean }>("select platform from commerce.tv_screens where secret_hash = $1", [pair("a6")])).platform).toBe(false);
   });
 });
 

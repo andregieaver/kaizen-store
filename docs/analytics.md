@@ -404,6 +404,24 @@ counted, as on Live.
 | Countdown | The active sales campaign that ends first within 7 days. |
 | Celebrations | When the day's sales pass 100, 200, 500, 1,000 ... in the main currency, and when they reach the day's goal; never on the board's first reading. |
 
+### Kaizena Flow's own board (D1017, `platformBoardFigures()` in `src/server/tv-platform.ts`, `/tv?platform=1`)
+
+The platform's day, by Oslo's day, read every 5 seconds (one read for every TV and team member). Amounts are `platform_sales` of the live
+mode before VAT (plans, themes, domains), in the currency Kaizena Flow was paid most in (`mainCurrency()`); a payment in another is left out
+and counted. The stores are owners' stores as the platform home counts them: no template, starter, sandbox, workspace or the house.
+
+| Figure | Definition |
+|---|---|
+| Sales today | Live paid invoices of Oslo's day, by `paid_at`, net. Against the same weekday a week before, up to the same time. |
+| The day's goal | What is left of the month's `sales` target (`platform_targets`, D513) in that currency, spread over the days left, today's included; none without one. |
+| Week, month, year | As a store's board: the week 364 days back, the month and year by the calendar. |
+| Today, from a visit to a plan | Each step on its own, not a funnel of the same people: visits to Kaizena Flow's site today (the house store's, only while it counts them); requests for a store today (`access_requests`); owners' stores made today; owners' stores set up today (`setup_completed_at`); owners' stores whose live plan started today (`plan_moves` `started`). On the site now: the house store's visitors in the last 5 minutes. |
+| Plans | Plan analytics' live figures (`planAnalytics()`): the recurring revenue in the board's currency, on trial, paying, payment late, ending. Moved this month: the sum of live `plan_moves` changes to it since the 1st. Trials ending: live trials ending within 3 days. |
+| The feed | Today's requests, stores set up, live payments (plan, theme, domain), plan starts and changes, and the house list's joins, newest first, at most 12: a country, an amount, a plan's name. Never a person or a store. |
+| The email list | The house store's list, as a store's board draws its own. |
+| Sign-ups by channel | Today's requests by their first touch (`first_channel`, D522, and `first_campaign`); without one, Unknown. Top 6. |
+| Celebrations | A store's board's, and a party each time a store starts paying. |
+
 ## Staff-made orders and the AI manager's order tools (D173, wave 3)
 
 The definitions of **Staff-made order**, **Custom item**, **Custom price** and **Drafts waiting for payment** are in the table above. Where they are implemented, once each:

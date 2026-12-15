@@ -634,6 +634,16 @@ under *What the router fetches ahead*.
   `commerce.platform_marketing_spend` is written only by `savePlatformSpend()` and `removePlatformSpend()`, for the plans area (D510). Never a
   demo store, a template, a sandbox or Kaizena Flow's own.
 
+## Kaizena Flow's own TV board (D1017, `docs/analytics.md` TV board, `src/server/tv-platform.ts`, `/admin/platform/plans/tv`)
+
+- **Kaizena Flow's own TV board (D1017, `docs/analytics.md` TV board, `src/server/tv-platform.ts`, `/admin/platform/plans/tv`)**: the board's
+  figures are only `platformBoardFigures()`, one read for the platform remembered `TV_REFRESH_MS`, live payments only, by Oslo's day, its
+  definitions those of `docs/analytics.md`. Nothing on it names a person or a store: amounts, counts, countries, plans and channels only. A
+  TV of the platform is a `tv_screens` row with `platform` and no store (checks `tv_screens_one_board`, `tv_screens_connected`), connected,
+  changed and disconnected only through `connectScreen()`, `updateScreen()` and `disconnectScreen()` with a platform owner, for the plans
+  area's `write` (an owner or the finance role), each try a `tv_connect` with no store; audited `platform.tv_*`. A team member's own view
+  (`?platform=1`) needs the plans area's `read` and writes no row.
+
 ## Kaizena Flow's sign-ups and paid plans as ad conversions (C2, D523, `src/lib/platform-ad-conversions.ts`, `src/server/platform-ad-conversions.ts`)
 
 - **Kaizena Flow's sign-ups and paid plans as ad conversions (C2, D523, `src/lib/platform-ad-conversions.ts`, `src/server/platform-ad-conversions.ts`)**:

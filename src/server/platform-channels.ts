@@ -30,7 +30,7 @@ export function signupFirstTouch(cookieValue: string | undefined): FirstTouch | 
 }
 
 /** The currency Kaizena Flow was paid most in (live plans), for the figures that need one; the platform's own when nothing was paid. */
-async function mainCurrency(): Promise<string> {
+export async function mainCurrency(): Promise<string> {
   const [row] = await typedRows(
     z.object({ currency: col.currency }),
     sql`select currency from commerce.platform_sales where mode = 'live' group by currency order by sum(net_minor) desc limit 1`,

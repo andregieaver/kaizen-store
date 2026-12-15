@@ -242,3 +242,61 @@ export function listCurve(now: number, netByMonth: readonly number[]): number[] 
   }
   return curve;
 }
+
+// ---------------------------------------------------------------------------
+// Kaizena Flow's own board (D1017)
+// ---------------------------------------------------------------------------
+
+/** What happened last on the platform today. Never a person or a store's name: a sign-up is its country, a payment its amount and kind. */
+export type PlatformFeedEvent = {
+  id: string;
+  kind: "signup" | "opened" | "paid" | "plan" | "subscribed";
+  at: string;
+  country?: string | null;
+  /** A payment: its amount before VAT, in its own currency, and what it paid for. */
+  minor?: number;
+  currency?: string;
+  sale?: "plan" | "theme" | "domain" | "other";
+  /** A change of plan, and the plan's name (Kaizena Flow's own product). */
+  move?: "started" | "upgraded" | "downgraded" | "cancelled";
+  plan?: string;
+};
+
+/** Today's sign-ups from one channel (and campaign, when it had one), each counted once by its first touch (D522). */
+export type ChannelRaceRow = { key: string; channel: string; campaign: string; signUps: number };
+
+export type PlatformFigures = {
+  kind: "platform";
+  at: string;
+  /** Oslo's day the figures are for, and its time zone. */
+  today: string;
+  timeZone: string;
+  /** The currency Kaizena Flow was paid most in: the sums are in it, payments in another are left out and counted. */
+  currency: string;
+  /** Whether Kaizena Flow's site counts visits; without it the visitor figures are null. */
+  counting: boolean;
+  visitorsNow: number | null;
+  /** Today's way from a visit to a paying store, each step counted on its own today. */
+  steps: { visitors: number | null; signedUp: number; storeMade: number; opened: number; startedPaying: number };
+  day: { minor: number; payments: number; lastWeekMinor: number; hours: number[] };
+  week: PeriodCard;
+  month: PeriodCard;
+  year: PeriodCard;
+  unconverted: number;
+  /** What today must sell to keep the month's sales target (Plans › Plan analytics), or null without one. */
+  dayGoalMinor: number | null;
+  plans: { mrrMinor: number; movedMinor: number; trialing: number; paying: number; late: number; cancelling: number; trialsEnding: number };
+  feed: PlatformFeedEvent[];
+  list: BoardFigures["list"];
+  race: ChannelRaceRow[];
+};
+
+export const isPlatformFigures = (figures: BoardFigures | PlatformFigures): figures is PlatformFigures => (figures as PlatformFigures).kind === "platform";
+
+/** The channel race: most sign-ups first (ties by channel, then campaign, so it never jumps for no reason), cut to `RACE_SIZE`. */
+export function rankChannels(rows: readonly ChannelRaceRow[]): ChannelRaceRow[] {
+  return [...rows]
+    .filter((row) => row.signUps > 0)
+    .sort((a, b) => b.signUps - a.signUps || a.channel.localeCompare(b.channel) || a.campaign.localeCompare(b.campaign))
+    .slice(0, RACE_SIZE);
+}
