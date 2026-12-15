@@ -649,9 +649,12 @@ jobs:
       - name: Production's settings (a Sensitive one comes back empty)
         run: node scripts/timed.mjs trial-pull -- pnpm dlx vercel@65 pull --yes --environment=production --token="$VERCEL_TOKEN"
       # A variable already set wins over the pulled file's empty one. The derived address is masked like the secret it comes from.
+      # NEXT_ENABLE_ADAPTER: the output is written by Next's own adapter, as on Vercel's machine; the CLI's older path wrote 4,170 routes,
+      # and a deployment may hold 2,048.
       - name: Build this commit as Vercel would, reading production's catalogue
         env:
           PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          NEXT_ENABLE_ADAPTER: "1"
         run: |
           DATABASE_URL="${PRODUCTION_DATABASE_URL/:5432\//:6543/}"
           echo "::add-mask::$DATABASE_URL"
