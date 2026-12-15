@@ -184,6 +184,8 @@ const PATHS = {
       <path d="M8 7v7M12 7v3M16 7v9" />
     </>
   ),
+  // Courses (D995): a graduation cap.
+  cap: <path d="M2 9.5 12 5l10 4.5-10 4.5L2 9.5ZM6 11.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.5M22 9.5V15" />,
   // Support (D216): a speech bubble.
   chat: <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8 10h8M8 13h5" />,
 } as const;

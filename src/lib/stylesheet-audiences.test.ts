@@ -19,11 +19,11 @@ describe("classAudience", () => {
 });
 
 describe("overLine", () => {
-  it("fails above 25,000 bytes raw or 4,200 Brotli, and on the admin's share only once the sheet is split", () => {
-    expect(overLine({ noStoreRaw: 24000, noStoreBrotli: 4100, adminOnlyRaw: 50000 }, false)).toBeNull();
-    expect(typeof overLine({ noStoreRaw: 25001, noStoreBrotli: 4100, adminOnlyRaw: 0 }, false)).toBe("string");
-    expect(typeof overLine({ noStoreRaw: 24000, noStoreBrotli: 4201, adminOnlyRaw: 0 }, false)).toBe("string");
-    expect(overLine({ noStoreRaw: 25000, noStoreBrotli: 4200, adminOnlyRaw: 0 }, true)).toBeNull();
+  it("fails above 18,500 bytes raw or 3,200 Brotli, and on the admin's share only once the sheet is split", () => {
+    expect(overLine({ noStoreRaw: 18000, noStoreBrotli: 3100, adminOnlyRaw: 50000 }, false)).toBeNull();
+    expect(typeof overLine({ noStoreRaw: 18501, noStoreBrotli: 3100, adminOnlyRaw: 0 }, false)).toBe("string");
+    expect(typeof overLine({ noStoreRaw: 18000, noStoreBrotli: 3201, adminOnlyRaw: 0 }, false)).toBe("string");
+    expect(overLine({ noStoreRaw: 18500, noStoreBrotli: 3200, adminOnlyRaw: 0 }, true)).toBeNull();
     expect(overLine({ noStoreRaw: 0, noStoreBrotli: 0, adminOnlyRaw: 1 }, true)).toMatch(/admin/);
   });
 });

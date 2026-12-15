@@ -498,7 +498,13 @@ the path, component or table you change, or list the rules with a search for lin
   (`src/server/ai-anthropic.ts`, loaded with `import()` by `ai.ts` only for a
   call to it): the same functions, answers and errors, its thinking given room
   above the caller's limit (`THINKING_ROOM`); it makes no embeddings, voice,
-  pictures or live voice, and the form's check refuses those with it.
+  pictures or live voice, and the form's check refuses those with it. A round
+  with tools (`chatWithTools()`, `streamWithTools()`) marks its instructions and
+  the request for Anthropic's input cache (`cache: true`, bloat review 2.38), so
+  the next round reads them back; a single call marks nothing (a cache write
+  costs more and would never be read). OpenAI-compatible providers cache a
+  repeated start of a request by themselves: keep a round's instructions and
+  tools the same from round to round, nothing that changes put before them.
   Search by meaning, the voice and each type of text work may come from their
   own provider and model (D959, `ai_providers.routes`): get them through
   `aiFor(storeId, { feature })`, which picks the route from `AI_WORK_OF`, and

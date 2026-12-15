@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { buildLines, challengePagesFrom, deployVerdict, pageLine, pageProblems, secondsSince, SMOKE_CHECKS, smokePages, smokeProblems } from "../../scripts/await-deploy.mjs";
+import {
+  buildLines,
+  challengePagesFrom,
+  deployVerdict,
+  pageLine,
+  pageProblems,
+  secondsSince,
+  shouldDeploy,
+  SMOKE_CHECKS,
+  smokePages,
+  smokeProblems,
+} from "../../scripts/await-deploy.mjs";
 
 /** CI's wait for production to run a pushed commit (D389): the commit itself, or a later deployment that includes it, is live. */
 describe("deployVerdict", () => {
@@ -16,6 +27,29 @@ describe("deployVerdict", () => {
     expect(deployVerdict("mine", "earlier", includes)).toBe("waiting");
     expect(deployVerdict("mine", "elsewhere", includes)).toBe("waiting");
     expect(deployVerdict("mine", null, includes)).toBe("waiting");
+  });
+});
+
+/** The order guard (step 1.29): CI deploys its own build only when production does not already run it or a later commit that includes it. */
+describe("shouldDeploy", () => {
+  const history: Record<string, string[]> = { later: ["mine", "earlier"], mine: ["earlier"] };
+  const includes = (commit: string, later: string) => (history[later] ?? []).includes(commit);
+
+  it("deploys when production's commit could not be read", () => {
+    expect(shouldDeploy("mine", null, includes)).toBe("deploy");
+  });
+
+  it("skips when production runs the commit already", () => {
+    expect(shouldDeploy("mine", "mine", includes)).toBe("skip");
+  });
+
+  it("skips when production runs a newer commit that includes it, so an older build never lands on a newer one", () => {
+    expect(shouldDeploy("mine", "later", includes)).toBe("skip");
+  });
+
+  it("deploys when production runs an older commit, or one that does not include it", () => {
+    expect(shouldDeploy("mine", "earlier", includes)).toBe("deploy");
+    expect(shouldDeploy("mine", "elsewhere", includes)).toBe("deploy");
   });
 });
 

@@ -47,8 +47,12 @@ export function withPaidOrder(value: string | undefined, paid: PaidOrder): strin
     .join(".");
 }
 
+/** What a buyer bought from a lock and goes back to after paying: a page (D994), or a course (D998). */
+export type PaidPlace = { page: string } | { course: string };
+
 /**
- * The path that brings a buyer back to the page they bought from (Stripe adds `&session_id=…`, the payment's reference): the unlock route,
- * which keeps the order in the paid cookie and goes on to the page, on the store's own host.
+ * The path that brings a buyer back to the page or course they bought from (Stripe adds `&session_id=…`, the payment's reference): the
+ * unlock route, which keeps the order in the paid cookie and goes on to it, on the store's own host.
  */
-export const paidPath = (orderId: string, pageId: string): string => `/api/unlock?paid=${orderId}&page=${pageId}`;
+export const paidPath = (orderId: string, place: PaidPlace): string =>
+  `/api/unlock?paid=${orderId}&${"course" in place ? `course=${place.course}` : `page=${place.page}`}`;

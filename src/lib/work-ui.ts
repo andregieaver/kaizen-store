@@ -17,7 +17,8 @@ import type { WorkMessages } from "./admin-messages/work.en";
  * What the Work screens do with what is typed and what is shown (docs/work.md
  * 5.2, 7.2 WP5/WP6): the forms' fields as text become the input the shared
  * schemas of `work-input.ts` check, the messages under the fields, the
- * estimate bar's colours, moving a task with the keyboard, and the filters of
+ * estimate bar's stage (its colours are the admin's own,
+ * `components/admin/work/stage-styles.ts`), moving a task with the keyboard, and the filters of
  * the Time page read from its address. Pure, so the forms, the pages and the
  * tests agree; the money and time arithmetic stays in `work-calc.ts` and
  * `work-time.ts`.
@@ -266,13 +267,6 @@ export function progressView(
   const percent = Math.floor((loggedMinutes * 100 * 2 + estimatedMinutes) / (2 * estimatedMinutes));
   return { stage, fill: Math.max(0, Math.min(100, percent)), percent, remaining, label: remainingLabel(remaining, words) };
 }
-
-/** The bar's colour and the label's, per stage. Colours carry no meaning alone: the label always says it too. */
-export const STAGE_STYLES: Record<EstimateStage, { bar: string; text: string; name: string }> = {
-  ok: { bar: "bg-positive-solid", text: "text-muted", name: "On track" },
-  near: { bar: "bg-warning-solid", text: "text-warning-text", name: "Nearly used up" },
-  over: { bar: "bg-danger-solid", text: "text-danger-text", name: "Over the estimate" },
-};
 
 // --- The Time page's filters --------------------------------------------------------------------------
 

@@ -44,6 +44,7 @@ import { docsHost, docsUrl } from "@/lib/docs-host";
 import { themeStoreAlternates, themeStoreUrl, themesHost, themesOrigin } from "@/lib/theme-host";
 import type { ShippingFacts, StoreFacts } from "@/lib/structured-data";
 import { featureOn, normaliseFeatures } from "@/lib/store-features";
+import { coursesOn } from "@/lib/extensions";
 import type { TermSeo } from "@/lib/term-seo";
 import { parseTermSeo } from "@/lib/term-seo-schema";
 
@@ -681,16 +682,19 @@ async function storeSitemapUrls(slug: string): Promise<string[] | null> {
   if (!store) return null;
   // Addresses without the country while the store sells in one (D181), as its pages' own links are; read first, so the store's origin is as
   // it was read (Kaizena Flow's own host for its own store while its site is served from it, D484).
-  const address = (await getOpenStore(slug))?.address ?? null;
+  const open = await getOpenStore(slug);
+  const address = open?.address ?? null;
   const origin = storeSiteUrl(store.slug);
   // A website (D178 step 5: the online shop off) lists no products, categories or tags.
-  const [products, terms, pages, articles, entries, blogs] = await Promise.all([
+  const [products, terms, pages, articles, entries, blogs, courses] = await Promise.all([
     store.selling ? listIndexedProducts(store.id) : Promise.resolve([]),
     store.selling ? listIndexedTerms(store.id) : Promise.resolve([]),
     listPublishedPages(store.id),
     listPublishedPages(store.id, "article"),
     listIndexedEntries(store.id),
     storeBlogs(store.id),
+    // Courses (D1000) while the store has them on (the feature and the account's extension).
+    open && coursesOn(open) ? import("./course-index").then((m) => m.indexedCourses(store.id)) : Promise.resolve([]),
   ]);
   // The pages chosen to stand at another blog's address (D341) are there, not at their own.
   const blogPageIds = blogs.flatMap((blog) => (blog.listingPageId ? [blog.listingPageId] : []));
@@ -779,6 +783,19 @@ async function storeSitemapUrls(slug: string): Promise<string[] | null> {
         const image = pageImageUrls(openContent(article.content)).slice(0, 10);
         return versions.map((version) => entry(version.href, versions, { lastmod: article.publishedAt, images: image, xDefault: houseDefault(versions) }));
       }),
+    // Its courses (D1000): the courses page while one is published, each course's page, and its lessons open to every visitor, in every market.
+    ...(courses.length > 0 ? versionsOf(store.markets, "/courses") : []).map((version, _, versions) => entry(version.href, versions, { xDefault: houseDefault(versions) })),
+    ...courses.flatMap((course) => {
+      const versions = versionsOf(store.markets, `/courses/${course.slug}`);
+      const lessons = course.lessons.flatMap((lesson) => {
+        const lessonVersions = versionsOf(store.markets, `/courses/${course.slug}/${lesson.slug}`);
+        return lessonVersions.map((version) => entry(version.href, lessonVersions, { lastmod: lesson.updatedAt, xDefault: houseDefault(lessonVersions) }));
+      });
+      return [
+        ...versions.map((version) => entry(version.href, versions, { lastmod: course.updatedAt, images: course.image ? [course.image] : [], xDefault: houseDefault(versions) })),
+        ...lessons,
+      ];
+    }),
     // Its content entries' own pages (D326), published and of a type with pages, in every market.
     ...entries.filter((item) => !pages.some((page) => page.slug === item.path)).flatMap((item) => {
       const versions = versionsOf(store.markets, `/${item.path}`);
@@ -868,12 +885,14 @@ export async function storeLlms(slug: string): Promise<string | null> {
   const home = (code: string) => marketUrl(store.slug, code.toLowerCase());
   // A website (D178 step 5: the online shop off) sells nothing: who it is, its pages and blog, and no products, prices or terms of sale.
   const selling = featureOn(store, "shop");
-  const [products, indexed, shipping, pages, articles] = await Promise.all([
+  const [products, indexed, shipping, pages, articles, courses] = await Promise.all([
     selling ? listProducts(store.id, market) : Promise.resolve([]),
     selling ? listIndexedProducts(store.id) : Promise.resolve([]),
     selling ? Promise.all(store.markets.map((mk) => getShippingFacts(store.id, mk))) : Promise.resolve([]),
     listPublishedPages(store.id),
     listPublishedPages(store.id, "article"),
+    // Its published courses (D1000) while it has them on.
+    coursesOn(store) ? import("./course-index").then((m) => m.indexedCourses(store.id)) : Promise.resolve([]),
   ]);
   const blogs = await storeBlogs(store.id);
   const byHandle = new Map(indexed.map((p) => [p.handle, p]));
@@ -953,6 +972,11 @@ export async function storeLlms(slug: string): Promise<string | null> {
             const blog = blogOfArticle(blogs, article.content);
             return { title: c.title, url: `${home(market.code)}${blog ? articlePath(blog, article.slug) : `/blog/${article.slug}`}`, note: c.seo.description || pageExcerpt(c, 200) };
           }),
+      },
+      {
+        // Its courses (D1000), in the owner's order: each course's page, which says who may take it.
+        heading: "Courses",
+        links: courses.map((course) => ({ title: course.title, url: `${home(market.code)}/courses/${course.slug}`, note: course.summary ? summarize(course.summary, 200) : "" })),
       },
       {
         heading: "Optional",

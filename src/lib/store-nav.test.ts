@@ -66,7 +66,7 @@ describe("the store admin's sections (D147)", () => {
 
   it("gives a page of cards a sidebar that leads to the same pages, and marks only itself on its tab", () => {
     const tabs = storeTabs("/admin/s", ALL);
-    expect(tabs.map((t) => t.label)).toEqual(["Home", "Orders", "Products", "Customers", "Marketing", "Analytics", "Website", "Bookings", "Support", "Projects", "Settings"]);
+    expect(tabs.map((t) => t.label)).toEqual(["Home", "Orders", "Products", "Customers", "Marketing", "Analytics", "Website", "Bookings", "Support", "Projects", "Courses", "Settings"]);
     expect(tabs[0]).toMatchObject({ href: "/admin/s", exact: true, icon: "home" });
     const settings = tabs.find((t) => t.label === "Settings")!;
     expect(settings).toMatchObject({ href: "/admin/s/settings", exact: true, section: "settings" });
@@ -396,8 +396,9 @@ describe("the menu's cost (bloat review step 0.17)", () => {
   // The menu of a store with everything on, as JSON, at the base `/admin/s` (docs/rules/budgets.md): 14,263 characters on 25 November 2026,
   // once a sidebar stopped sending addresses another of its own covers (D900; 15,085 before, with Markets), 14,757 on 19 November, 17,307
   // before each section's tab stopped repeating its sidebar's addresses (bloat review step 2.28, whose brief gave 14,000 for the menu of 12
-  // November, six pages smaller). Lowered, never raised: a new page adds about 120.
-  const MENU_CHARS = 14_500;
+  // November, six pages smaller). Lowered, never raised: a new page adds about 120. The one rise: a new section of its own, with its
+  // decision, by what it costs (Courses, D995, a paid product as Projects is: its tab, its sidebar and its page, 221, 14,711 on 14 December 2026).
+  const MENU_CHARS = 14_750;
 
   it("sends each address once as a prefix: the menu of a store with everything on stays under its figure (bloat review step 2.28)", () => {
     const base = "/admin/s";

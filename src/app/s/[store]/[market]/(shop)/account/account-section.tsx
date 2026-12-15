@@ -38,6 +38,7 @@ import { accountSms } from "@/server/sms";
 
 import { avatarAction, newsAction, smsAction } from "./actions";
 import { featureOn } from "@/lib/store-features";
+import { coursesOn } from "@/lib/extensions";
 
 /**
  * My account (D28): signing in, then the customer's account in four tabs (D480): the overview (recent orders, what runs now and what
@@ -94,6 +95,9 @@ async function Account({ store, market, query }: { store: Store; market: Market;
   const avatarColours = "bg-accent text-accent-foreground";
   const shopOn = featureOn(store, "shop");
 
+  // Courses' words (D995) are loaded where the store has courses only: every other account page keeps them out.
+  const courseWords = coursesOn(store) ? (await import("@/lib/course-text")).courseText(market.lang) : null;
+
   // What else the customer has here, each a card on the overview: only what this store and this customer have.
   const shortcuts = [
     // A company account is part of selling to businesses (D178): its card is there only while that is on.
@@ -112,6 +116,8 @@ async function Account({ store, market, query }: { store: Store; market: Market;
     bonus.enabled && <BonusCard key="bonus" bonus={bonus} m={m} locale={market.locale} base={base} decimals={market.priceStyle?.decimals} />,
     referrals.on && <ReferralCard key="referrals" enabled m={m} base={base} />,
     creators && <Shortcut key="creator" href={`${base}/account/creator`} title={m.creator.title} text={m.creator.card} />,
+    // Courses (D995): the courses the customer has started, while the store has courses on.
+    courseWords && <Shortcut key="courses" href={`${base}/account/courses`} title={courseWords.yours} text={courseWords.yoursCard} />,
   ].filter(Boolean);
 
   const orderRows = (shown: CustomerOrder[]) => (

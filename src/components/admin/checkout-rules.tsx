@@ -780,8 +780,13 @@ function FieldEditor({
 export const QUESTIONS_ID = "checkout-questions";
 const OPEN_QUESTION = "kaizen:open-checkout-question";
 
-/** Opens a question in the list below, or a new one (`"new"`): the preview's links ask this, so a second press works too. */
+/**
+ * Opens a question in the list below, or a new one (`"new"`): the preview's links ask this, so a second press works too. The address
+ * takes the question's hash as well (without a hashchange), so a press made before the list's script has started is not lost: the list
+ * reads the hash when it starts (incident 3448b84a: the preview was ready first and its press went to no one).
+ */
 export function openCheckoutQuestion(target: string): void {
+  window.history.replaceState(window.history.state, "", `#question-${target}`);
   window.dispatchEvent(new CustomEvent(OPEN_QUESTION, { detail: target }));
 }
 

@@ -66,7 +66,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 1.5 | Bound every query and webhook route | FD9 | S | Done | 11 Nov 2026, D567; see Notes below |
 | 1.6 | Safe indexes on hot tables | FD4 | M | Done | 11 Nov 2026, D569; see Notes below |
 | 1.7 | Squash to a baseline | FD3 | M | Done | 11 Nov 2026, D572; see Notes below |
-| 1.8 | Give the build room, and deploy what was checked | FH10 | M | Open | CI's browser builds no longer type-check (bloat step 0.38, 16 Nov 2026, commit 1 of that step); the type check stays in static and the gate. Bloat 1.20: serverSourceMaps off, -0.8 GB at the 8 GB cap. |
+| 1.8 | Give the build room, and deploy what was checked | FH10 | M | Open | Browser builds skip the type check (bloat 0.38); static and the gate keep it. 1.20: serverSourceMaps off. 1.29 (15 Dec, D999): the deployed build is the gate's commit, built on the runner. CI still builds 3 times. |
 | 1.9 | Test what gets owners paid | FH9 | M | Done | 19 Nov 2026, da190c63, 372c047e, 7f0eb225, D794: `connect.int.test.ts` (47 tests) and `cron-auth.test.ts`; the untested money modules listed in D794 |
 | 1.10 | Make the written rules cheap to read | FH4, FH5 | M | Done | 19 Nov: CLAUDE.md by bloat step 2.1 (7742afff, 10,102 bytes); decisions split by bloat step 2.40 (779 files, none over 500 characters a line). |
 | 1.11 | Pull the drop rules out of the builder | FB7 | M | Done | 11 Dec 2026, incident 7a0aff87: `dropOutcome()`, `columnSpot()`, `dragTarget()` in `src/lib/builder-drop.ts`, 23 unit tests |
@@ -970,3 +970,4 @@ scale. `statement_timeout` on a role behind the transaction pooler (FD9) needs a
 - 19 November 2026: bloat review step 2.20: the proxy's readers are leaf files beside their features' writers; step 3.13's note gains the rule that a feature's reads and writes become two files when it gets its folder.
 - 19 November 2026: bloat review step 2.21: page reads live in `src/server/page-reads.ts`, apart from the writers in `pages.ts`, and the content types' reads in `content-types-read.ts`; steps 3.13 and 3.14 say so in their notes.
 - 20 November 2026: bloat review step 2.14: pages have their own cache tag, `page:{id}`; step 3.10's note says so.
+- 15 December 2026: bloat review step 1.29 (D999): production is built on the runner and deployed prebuilt, so the deployed build is the run's own commit, the one the gate type-checked; row 1.8 stays Open while CI builds the app three times.

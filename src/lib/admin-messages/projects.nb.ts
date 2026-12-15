@@ -94,6 +94,8 @@ export const projectsNb: ProjectsMessages = {
 
   projects: {
     title: "Prosjekter",
+    elsewhere: "Kaizena Flows prosjekter og sjekklister ligger i sin egen butikk",
+    notMember: "Du er ikke med i den butikkens team ennå. Eieren legger deg til under Team, og Prosjekter åpnes her.",
     leadNone: "Ingen prosjekter ennå.",
     leadActive: { one: "{n} aktivt prosjekt", many: "{n} aktive prosjekter" },
     newProject: "Nytt prosjekt",

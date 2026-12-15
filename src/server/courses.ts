@@ -1,0 +1,377 @@
+import "server-only";
+
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { db } from "@/db/client";
+import type { RowGate } from "@/lib/content-lock";
+import { accessOfGate, COURSE_LIMITS, courseSlugOf, freeSlug, readGate, readLessonBody, type CourseAccess, type CourseInput, type CourseStatus, type LessonInput } from "@/lib/courses";
+import type { RichTextDoc } from "@/lib/rich-text-doc";
+
+import { log } from "./log";
+import { col, typedRow, typedRows } from "./typed-rows";
+
+/**
+ * Courses in the admin (D995, `docs/courses.md`): a store's courses with their lessons, learners and who finished, and every change the
+ * Courses screens make. The action checks the member may (`courses:write`), that the account has the extension and that the feature is on;
+ * here every statement names the store, so another store's course is not found. Kaizena Flow's own courses are its own store's (D466).
+ */
+
+/** What a writer answers: success (with the row made) or one problem the screen words. */
+export type CourseProblemKey = "not_found" | "invalid" | "taken" | "no_lessons" | "too_many";
+export type CourseResult<T extends object = object> = ({ ok: true } & T) | { ok: false; problem: CourseProblemKey };
+
+export type CourseSummary = {
+  id: string;
+  slug: string;
+  title: string;
+  status: CourseStatus;
+  access: CourseAccess;
+  lessons: number;
+  learners: number;
+  finished: number;
+  updatedAt: string;
+};
+
+export type LessonSummary = { id: string; slug: string; title: string; minutes: number | null; preview: boolean; position: number; video: boolean; text: boolean };
+
+export type CourseDetail = {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  imageUrl: string | null;
+  status: CourseStatus;
+  gate: RowGate | null;
+  publishedAt: string | null;
+  lessons: LessonSummary[];
+  learners: number;
+  finished: number;
+};
+
+export type LessonDetail = {
+  id: string;
+  courseId: string;
+  slug: string;
+  title: string;
+  body: RichTextDoc;
+  videoUrl: string | null;
+  minutes: number | null;
+  preview: boolean;
+  position: number;
+};
+
+const status = z.enum(["draft", "published"]);
+
+/** Each course's learners (customers with a lesson done) and those who did every lesson. */
+const learnersSql = (storeId: string) => sql`
+  learners as (
+    select p.course_id, p.customer_id, count(*)::int as done
+      from commerce.course_progress p
+     where p.store_id = ${storeId}::uuid
+     group by p.course_id, p.customer_id
+  ),
+  sizes as (select l.course_id, count(*)::int as n from commerce.course_lessons l where l.store_id = ${storeId}::uuid group by l.course_id)`;
+
+/** The store's courses, published first, then in the owner's order and newest first. */
+export async function listCourses(storeId: string): Promise<CourseSummary[]> {
+  const rows = await typedRows(
+    z.object({
+      id: col.uuid,
+      slug: col.text,
+      title: col.text,
+      status,
+      gate: z.unknown(),
+      updated_at: col.timestamp,
+      lessons: col.int,
+      learners: col.int,
+      finished: col.int,
+    }),
+    sql`
+      with ${learnersSql(storeId)}
+      select c.id, c.slug, c.title, c.status, c.gate, c.updated_at, coalesce(s.n, 0) as lessons,
+             (select count(*)::int from learners x where x.course_id = c.id) as learners,
+             (select count(*)::int from learners x where x.course_id = c.id and coalesce(s.n, 0) > 0 and x.done >= s.n) as finished
+        from commerce.courses c
+        left join sizes s on s.course_id = c.id
+       where c.store_id = ${storeId}::uuid
+       order by c.status = 'published' desc, c.sort_order, c.created_at desc
+    `,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    title: r.title,
+    status: r.status,
+    access: accessOfGate(readGate(r.gate)),
+    lessons: r.lessons,
+    learners: r.learners,
+    finished: r.finished,
+    updatedAt: r.updated_at,
+  }));
+}
+
+/** A course with its lessons in order, or null when the store has none of this id. */
+export async function getCourse(storeId: string, courseId: string): Promise<CourseDetail | null> {
+  if (!z.uuid().safeParse(courseId).success) return null;
+  const [course, lessons] = await Promise.all([
+    typedRow(
+      z.object({
+        id: col.uuid,
+        slug: col.text,
+        title: col.text,
+        summary: col.textOrNull,
+        image_url: col.textOrNull,
+        status,
+        gate: z.unknown(),
+        published_at: col.timestampOrNull,
+        learners: col.int,
+        finished: col.int,
+      }),
+      sql`
+        with ${learnersSql(storeId)}
+        select c.id, c.slug, c.title, c.summary, c.image_url, c.status, c.gate, c.published_at,
+               (select count(*)::int from learners x where x.course_id = c.id) as learners,
+               (select count(*)::int from learners x join sizes s on s.course_id = x.course_id where x.course_id = c.id and x.done >= s.n) as finished
+          from commerce.courses c
+         where c.store_id = ${storeId}::uuid and c.id = ${courseId}::uuid
+      `,
+    ),
+    courseLessons(storeId, courseId),
+  ]);
+  if (!course) return null;
+  return {
+    id: course.id,
+    slug: course.slug,
+    title: course.title,
+    summary: course.summary,
+    imageUrl: course.image_url,
+    status: course.status,
+    gate: readGate(course.gate),
+    publishedAt: course.published_at,
+    lessons,
+    learners: course.learners,
+    finished: course.finished,
+  };
+}
+
+async function courseLessons(storeId: string, courseId: string): Promise<LessonSummary[]> {
+  const rows = await typedRows(
+    z.object({ id: col.uuid, slug: col.text, title: col.text, minutes: col.int.nullable(), preview: col.bool, position: col.int, video: col.bool, text: col.bool }),
+    sql`
+      select l.id, l.slug, l.title, l.minutes, l.preview, l.position, l.video_url is not null as video,
+             coalesce(jsonb_path_exists(l.body, '$.** ? (@.type == "text")'), false) as text
+        from commerce.course_lessons l
+       where l.store_id = ${storeId}::uuid and l.course_id = ${courseId}::uuid
+       order by l.position, l.created_at
+    `,
+  );
+  return rows;
+}
+
+/** A lesson of a course, or null when the store's course has none of this id. */
+export async function getLesson(storeId: string, courseId: string, lessonId: string): Promise<LessonDetail | null> {
+  if (!z.uuid().safeParse(courseId).success || !z.uuid().safeParse(lessonId).success) return null;
+  const row = await typedRow(
+    z.object({ id: col.uuid, course_id: col.uuid, slug: col.text, title: col.text, body: z.unknown(), video_url: col.textOrNull, minutes: col.int.nullable(), preview: col.bool, position: col.int }),
+    sql`
+      select l.id, l.course_id, l.slug, l.title, l.body, l.video_url, l.minutes, l.preview, l.position
+        from commerce.course_lessons l
+       where l.store_id = ${storeId}::uuid and l.course_id = ${courseId}::uuid and l.id = ${lessonId}::uuid
+    `,
+  );
+  return row
+    ? { id: row.id, courseId: row.course_id, slug: row.slug, title: row.title, body: readLessonBody(row.body), videoUrl: row.video_url, minutes: row.minutes, preview: row.preview, position: row.position }
+    : null;
+}
+
+/** The addresses the store's courses (or a course's lessons) already have, but `except`'s own. */
+async function takenSlugs(storeId: string, courseId: string | null, except: string | null = null): Promise<Set<string>> {
+  const rows = courseId
+    ? await typedRows(z.object({ slug: col.text }), sql`select slug from commerce.course_lessons where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id is distinct from ${except}::uuid`)
+    : await typedRows(z.object({ slug: col.text }), sql`select slug from commerce.courses where store_id = ${storeId}::uuid and id is distinct from ${except}::uuid`);
+  return new Set(rows.map((r) => r.slug));
+}
+
+/** A unique-key refusal (another row took the address meanwhile) as `taken`; anything else goes on as the bug it is. */
+async function guard<T extends object>(run: () => Promise<CourseResult<T>>): Promise<CourseResult<T>> {
+  try {
+    return await run();
+  } catch (error) {
+    for (let e: unknown = error, depth = 0; e && typeof e === "object" && depth < 6; e = (e as { cause?: unknown }).cause, depth++) {
+      const { code, constraint } = e as { code?: unknown; constraint?: unknown };
+      if (code === "23505" && typeof constraint === "string" && /^course(s|_lessons)_slug_key$/.test(constraint)) return { ok: false, problem: "taken" };
+      if (code === "23514" && typeof constraint === "string" && /^course(s|_lessons)_/.test(constraint)) return { ok: false, problem: "invalid" };
+    }
+    throw error;
+  }
+}
+
+/** A new course, a draft for anyone, at an address made from its title. */
+export async function createCourse(storeId: string, accountId: string, title: string): Promise<CourseResult<{ id: string }>> {
+  const clean = title.trim();
+  if (clean.length < 1 || clean.length > COURSE_LIMITS.title) return { ok: false, problem: "invalid" };
+  const slug = freeSlug(courseSlugOf(clean), await takenSlugs(storeId, null));
+  return guard(async (): Promise<CourseResult<{ id: string }>> => {
+    const made = await typedRow(
+      z.object({ id: col.uuid }),
+      sql`
+        insert into commerce.courses (store_id, slug, title, sort_order, created_by)
+        values (${storeId}::uuid, ${slug}, ${clean}, (select coalesce(max(sort_order) + 1, 0) from commerce.courses where store_id = ${storeId}::uuid), ${accountId}::uuid)
+        returning id
+      `,
+    );
+    if (!made) return { ok: false, problem: "invalid" };
+    log("info", "course.created", { storeId, courseId: made.id });
+    return { ok: true, id: made.id };
+  });
+}
+
+/** A course's words and address. An address another course has is refused; none given keeps its own. */
+export async function updateCourse(storeId: string, courseId: string, input: CourseInput): Promise<CourseResult> {
+  if (input.slug && (await takenSlugs(storeId, null, courseId)).has(input.slug)) return { ok: false, problem: "taken" };
+  return guard(async (): Promise<CourseResult<object>> => {
+    const done = await typedRow(
+      z.object({ id: col.uuid }),
+      sql`
+        update commerce.courses
+           set title = ${input.title}, summary = ${input.summary}, image_url = ${input.imageUrl}, slug = coalesce(${input.slug}, slug), updated_at = now()
+         where store_id = ${storeId}::uuid and id = ${courseId}::uuid
+        returning id
+      `,
+    );
+    return done ? { ok: true } : { ok: false, problem: "not_found" };
+  });
+}
+
+/** Who may take a course: its gate (null is anyone). */
+export async function setCourseGate(storeId: string, courseId: string, gate: RowGate | null): Promise<CourseResult> {
+  const done = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`
+      update commerce.courses set gate = ${gate ? JSON.stringify(gate) : null}::jsonb, updated_at = now()
+       where store_id = ${storeId}::uuid and id = ${courseId}::uuid
+      returning id
+    `,
+  );
+  return done ? { ok: true } : { ok: false, problem: "not_found" };
+}
+
+/** A course published on the site (it needs a lesson), or taken back to a draft; a published course keeps when it was first published. */
+export async function publishCourse(storeId: string, courseId: string, publish: boolean): Promise<CourseResult> {
+  if (publish) {
+    const course = await getCourse(storeId, courseId);
+    if (!course) return { ok: false, problem: "not_found" };
+    if (course.lessons.length === 0) return { ok: false, problem: "no_lessons" };
+  }
+  const done = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`
+      update commerce.courses
+         set status = ${publish ? "published" : "draft"}, published_at = ${publish ? sql`coalesce(published_at, now())` : sql`published_at`}, updated_at = now()
+       where store_id = ${storeId}::uuid and id = ${courseId}::uuid
+      returning id
+    `,
+  );
+  if (done) log("info", publish ? "course.published" : "course.unpublished", { storeId, courseId });
+  return done ? { ok: true } : { ok: false, problem: "not_found" };
+}
+
+/** A course deleted, with its lessons and every learner's progress in it. */
+export async function deleteCourse(storeId: string, courseId: string): Promise<CourseResult> {
+  const done = await typedRow(z.object({ id: col.uuid }), sql`delete from commerce.courses where store_id = ${storeId}::uuid and id = ${courseId}::uuid returning id`);
+  if (done) log("info", "course.deleted", { storeId, courseId });
+  return done ? { ok: true } : { ok: false, problem: "not_found" };
+}
+
+/** A new lesson at the end of the course, at an address made from its title. */
+export async function addLesson(storeId: string, courseId: string, title: string): Promise<CourseResult<{ id: string }>> {
+  const clean = title.trim();
+  if (clean.length < 1 || clean.length > COURSE_LIMITS.lessonTitle) return { ok: false, problem: "invalid" };
+  const course = await typedRow(
+    z.object({ lessons: col.int }),
+    sql`select (select count(*)::int from commerce.course_lessons l where l.store_id = c.store_id and l.course_id = c.id) as lessons
+          from commerce.courses c where c.store_id = ${storeId}::uuid and c.id = ${courseId}::uuid`,
+  );
+  if (!course) return { ok: false, problem: "not_found" };
+  if (course.lessons >= COURSE_LIMITS.lessons) return { ok: false, problem: "too_many" };
+  const slug = freeSlug(courseSlugOf(clean), await takenSlugs(storeId, courseId));
+  return guard(async (): Promise<CourseResult<{ id: string }>> => {
+    const made = await typedRow(
+      z.object({ id: col.uuid }),
+      sql`
+        insert into commerce.course_lessons (store_id, course_id, slug, title, position)
+        values (${storeId}::uuid, ${courseId}::uuid, ${slug}, ${clean},
+          (select coalesce(max(position) + 1, 0) from commerce.course_lessons where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid))
+        returning id
+      `,
+    );
+    if (!made) return { ok: false, problem: "invalid" };
+    await touch(storeId, courseId);
+    return { ok: true, id: made.id };
+  });
+}
+
+/** A lesson's title, video, minutes, free preview, text and address. */
+export async function updateLesson(storeId: string, courseId: string, lessonId: string, input: LessonInput): Promise<CourseResult> {
+  if (input.slug && (await takenSlugs(storeId, courseId, lessonId)).has(input.slug)) return { ok: false, problem: "taken" };
+  return guard(async (): Promise<CourseResult<object>> => {
+    const done = await typedRow(
+      z.object({ id: col.uuid }),
+      sql`
+        update commerce.course_lessons
+           set title = ${input.title}, video_url = ${input.videoUrl}, minutes = ${input.minutes}, preview = ${input.preview},
+               body = ${JSON.stringify(input.body)}::jsonb, slug = coalesce(${input.slug}, slug), updated_at = now()
+         where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${lessonId}::uuid
+        returning id
+      `,
+    );
+    if (!done) return { ok: false, problem: "not_found" };
+    await touch(storeId, courseId);
+    return { ok: true };
+  });
+}
+
+/** A lesson's free preview switched on or off from the course's list. */
+export async function setLessonPreview(storeId: string, courseId: string, lessonId: string, preview: boolean): Promise<CourseResult> {
+  const done = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`update commerce.course_lessons set preview = ${preview}, updated_at = now()
+         where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${lessonId}::uuid returning id`,
+  );
+  return done ? { ok: true } : { ok: false, problem: "not_found" };
+}
+
+/** A lesson moved one place up or down the course: the positions are written again 0, 1, 2… in the new order. */
+export async function moveLesson(storeId: string, courseId: string, lessonId: string, by: -1 | 1): Promise<CourseResult> {
+  const lessons = await courseLessons(storeId, courseId);
+  const at = lessons.findIndex((l) => l.id === lessonId);
+  if (at < 0) return { ok: false, problem: "not_found" };
+  const to = at + by;
+  if (to < 0 || to >= lessons.length) return { ok: true };
+  const order = lessons.map((l) => l.id);
+  [order[at], order[to]] = [order[to], order[at]];
+  await db().transaction(async (tx) => {
+    for (const [position, id] of order.entries()) {
+      await tx.execute(sql`update commerce.course_lessons set position = ${position} where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${id}::uuid`);
+    }
+  });
+  await touch(storeId, courseId);
+  return { ok: true };
+}
+
+/** A lesson deleted, with every learner's progress in it. */
+export async function deleteLesson(storeId: string, courseId: string, lessonId: string): Promise<CourseResult> {
+  const done = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`delete from commerce.course_lessons where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${lessonId}::uuid returning id`,
+  );
+  if (!done) return { ok: false, problem: "not_found" };
+  await touch(storeId, courseId);
+  return { ok: true };
+}
+
+/** The course was changed now. */
+async function touch(storeId: string, courseId: string): Promise<void> {
+  await db().execute(sql`update commerce.courses set updated_at = now() where store_id = ${storeId}::uuid and id = ${courseId}::uuid`);
+}

@@ -74,12 +74,12 @@ An index written by hand is checked against the table's other indexes by `src/db
 A push to `main` takes one of two paths, chosen by reading production's ledger (the `pending` job runs
 `db-migrate.mjs --status` on the checked-out commit):
 
-- **No pending migration** (most pushes): the `pending` job calls the Vercel hook itself, right after reading
-  the ledger, about two minutes after the push. The checks run beside it and report on the commit (GitHub emails a failure), but do not
+- **No pending migration** (most pushes): the `pending` job builds the commit and deploys it itself, right after reading
+  the ledger and passing the quick gate (about fifteen minutes after the push, the build included). The checks run beside it and report on the commit (GitHub emails a failure), but do not
   hold it back; run lint, typecheck and the tests before pushing, as the workflow in CLAUDE.md says.
 - **A pending migration** (the push adds a file in `supabase/migrations`, or an earlier one never
   got applied): `release` waits for the `static`, `integration` and `e2e` jobs (side by side, about ten
-  minutes once a runner is free), applies the files and then asks for the deploy, all in the GitHub
+  minutes once a runner is free), applies the files and then builds the commit and deploys it, all in the GitHub
   environment `production`. A failed check
   or migration deploys nothing, so new code never meets the old schema.
 
@@ -132,13 +132,18 @@ pull-request previews are unaffected), and so is its build of the agents' workin
 from 2026-11-05): the
 build prerenders from the database, and the preview environment has no `DATABASE_URL`, so every such build
 failed (2026-10-23). Production gets new code from the `pending` and `release` jobs in
-`ci.yml`, which call a Vercel deploy hook (paths above). The jobs are off until the repository variable
-`DEPLOY_VIA_CI` is `true`; the secret `VERCEL_DEPLOY_HOOK_URL` is the hook (Vercel → project → Settings →
-Git → Deploy Hooks, branch `main`). `AUTO_MIGRATE` and `DEPLOY_VIA_CI` are repository *variables*, not secrets
-(the *Variables* tab: the workflow reads `vars.…`, and a secret of the same name is invisible to it).
-*Actions → CI → Run workflow → redeploy* deploys the head of main by hand (to test the hook, or after a
-failed deploy). A hook builds the head of `main` at the moment it is called, so two quick pushes make
-two builds of the newest commit.
+`ci.yml` (paths above), which build the run's own commit on GitHub's runner and deploy it prebuilt (bloat review step 1.29,
+D999): `vercel pull --environment=production`, `vercel build --prod` on Node 24 (production's), the order guard (below), then
+`vercel deploy --prebuilt --prod --skip-domain` and `vercel promote`. Vercel's own 8 GB build machine ran out of memory building it
+(`docs/build-memory.md`); the runner has more, its minutes are free on a public repository, and no paid machine, plan or add-on is
+used. `vercel pull` cannot read a Sensitive variable back, so the build reads production's catalogue through
+`PRODUCTION_DATABASE_URL` on the pooler's transaction port, as the app connects (the derived address is masked in the log). The jobs
+need the secret `VERCEL_TOKEN` (a Vercel token for the team); the team's and the project's ids are written in the workflow, and a
+secret `VERCEL_ORG_ID` or `VERCEL_PROJECT_ID` wins. Nothing `vercel pull` writes into `.vercel/` is printed, uploaded or cached.
+The jobs are off until the repository variable `DEPLOY_VIA_CI` is `true`. `AUTO_MIGRATE` and `DEPLOY_VIA_CI` are repository
+*variables*, not secrets (the *Variables* tab: the workflow reads `vars.…`, and a secret of the same name is invisible to it).
+*Actions → CI → Run workflow → redeploy* deploys the head of main by hand through the deploy hook, built on Vercel's machine: the
+way back (the secret `VERCEL_DEPLOY_HOOK_URL`, Vercel → project → Settings → Git → Deploy Hooks, branch `main`).
 
 **The quick gate (D526).** A push without a migration no longer deploys the moment it lands. The `pending` job first runs
 `pnpm lint`, `pnpm typecheck` and `pnpm test:smoke` (the unit tests of money, cart, checkout, discounts and VAT), in the same
@@ -147,34 +152,38 @@ check (D378), so this is the only type check between a push and production. A fa
 production stays on the commit it has. The full checks (`static`, `integration`, `e2e`, `hosts`, `signed-in`) still run beside
 the deploy and report after it. A push with a migration waits for every one of them, `hosts` and `signed-in` included.
 
-**A push of tests alone is not deployed (bloat review step 0.38).** After the gate and the head check, `pending` runs
+**A push of tests alone is not deployed (bloat review step 0.38).** After the gate, `pending` runs
 `scripts/deploy-needed.mjs`, which reads the commit production reports at `/api/health`, lists the files that differ between it
 and the pushed commit, and decides `deploy=false` only when there is at least one and every one is a test: `*.test.ts(x)`,
 `*.spec.ts`, `e2e/`, `e2e-live/`, `test/` or `src/test/` (Vitest's setup files, which no deployed module imports). Scripts, the
 workflow, `package.json`, configs, `supabase/` and `content/` are never tests. Any doubt means deploy: production's commit unknown,
-the files not listable, or the same commit. The deploy and the wait steps are then skipped, and the next code push deploys the
+the files not listable, or the same commit. The build, the deploy and the wait steps are then skipped, and the next code push deploys the
 tests-only commit with it. Because it compares with what production runs, a tests-only push after a failed deploy still deploys.
 A push with a migration always deploys through `release`, which this does not touch.
 
-**The head is checked before every deploy (D530).** The hook builds the head of `main`, which may be newer than the commit whose
-run calls it. Just before the call, `pending` and `release` fetch the head and read the ledger against its migration files; a
-head with a migration production has not had is not deployed by this run, and waits for its own run's `release`.
+**The order guard replaced the head check (D530, step 1.29).** The hook built the head of `main`, which could be newer than the run's
+commit and bring a migration production had not had, so each run read the ledger against the head's files before calling it. A run
+now builds its own commit, whose migrations are applied, so that check is gone. What can still go wrong is the order: an older run's
+build landing after a newer one's (incident 9e03f80f: f90a1427 over e8d19233, 1 December 2026). Before deploying,
+`scripts/await-deploy.mjs --should-deploy` reads production's `/api/health`: when it already runs this commit, or a later one that
+includes it, the run deploys nothing (`skip`); otherwise, and when the answer cannot be read, `deploy`. The build is deployed without
+the domains, the guard is read again, and only then `vercel promote` gives it the domains, so a newer deployment can land first only
+within the promote's seconds. A deployment the second guard holds back stays unpromoted, serving nothing.
 
 **A stale run leaves the deploy to the newer one (D710).** When several pushes land within minutes, every run that reached the
-hook built the same head (three builds of `61dcec1` on 17 November 2026). After the head check, `scripts/newer-push.mjs` compares
-the run's commit with the head: when the head is newer and the files between include one that starts a CI run (anything but
-`*.md` and `docs/**`, with `content/**` back in, as the push trigger's paths), the run skips the hook and the wait. The newer
-run deploys the head, which includes this commit, and its wait verifies it. A newer commit of words only (a decision claimed
+hook built the same head (three builds of `61dcec1` on 17 November 2026); each run would now build its own. `scripts/newer-push.mjs`
+compares the run's commit with the head: when the head is newer and the files between include one that starts a CI run (anything
+but `*.md` and `docs/**`, with `content/**` back in, as the push trigger's paths), the run skips the build, the deploy and the wait.
+The newer run deploys its commit, which includes this one, and its wait verifies it. A newer commit of words only (a decision claimed
 by `claim-decision.mjs`) starts no run, so the run deploys as before; so does any doubt. If the newer run's gate fails, neither
 commit is deployed and production stays where it was (before, the stale run deployed that unchecked head).
 
 **A run that left its deploy makes sure it happens (D741).** On 17 November 2026 run 1544 passed, applied its migrations and left
-the deploy to 1545, whose gate failed: production stayed hours behind and nothing said so. Now a run that defers (to a newer run, or to the head's
-own release because the head brings a migration, as run 1551 did) runs `scripts/deploy-fallback.mjs`: it waits while newer push runs go on, and is done once `/api/health` reports this commit or a later
-one that includes it. When every newer run has finished and production still lacks the commit, it deploys THIS commit (which
-passed every check, and whose migrations are applied) through Vercel's API with its sha (the hook would build the failing head),
-then `await-deploy.mjs` verifies it. It needs the repository secret `VERCEL_TOKEN` (a Vercel token for the team that may create
-deployments); without it the job fails red saying so. Once it has waited 40 minutes (30 in `release`) it deploys this commit even
+the deploy to 1545, whose gate failed: production stayed hours behind and nothing said so. Now a run that defers to a newer run (until step 1.29
+also to the head's own release when the head brought a migration, as run 1551 did) runs `scripts/deploy-fallback.mjs`: it waits while newer push runs go on, and is done once `/api/health` reports this commit or a later
+one that includes it. When every newer run has finished and production still lacks the commit, it says `build=true` and the run
+builds THIS commit (which passed every check, and whose migrations are applied) and deploys it as above (until step 1.29 it asked
+Vercel's API to build it), then `await-deploy.mjs` verifies it. Once it has waited 40 minutes (30 in `release`) it deploys this commit even
 while newer runs go on (D793: runs take about 30 minutes, so with pushes every few minutes a newer run was always going and the wait
 ran out, leaving production's code behind migrations already applied), unless a newer run's `pending` or `release` job is deploying
 right then: that one it waits for, ten minutes more at most.

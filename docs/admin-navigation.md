@@ -87,7 +87,7 @@ own, or none. Access requests and Support show the number waiting. Settings' six
 | Tab | Icon | Opens | Sidebar |
 | --- | --- | --- | --- |
 | Home | `home` | `/admin/platform`; also `/admin/platform/assistant` | none |
-| Website | `monitor` | `/admin/platform/website`, its own page | 13 pages, 6 in Basic |
+| Website | `monitor` | `/admin/platform/website`, its own page | 14 pages, 6 in Basic |
 | Themes | `palette` | `/admin/platform/themes` | none |
 | Stores | `shopping-bag` | `/admin/platform/stores` | none |
 | Customers | `users` | `/admin/platform/customers` | none |
@@ -96,7 +96,7 @@ own, or none. Access requests and Support show the number waiting. Settings' six
 | Support | `chat` | `/admin/platform/support` | 7 pages, 3 in Basic |
 | Settings | `cog` | `/admin/platform/settings`, its own page | 31 pages in 6 groups, 12 in Basic |
 
-60 pages in 4 sidebars, 25 of them in Basic.
+61 pages in 4 sidebars, 25 of them in Basic.
 
 <!-- nav:generated:end platform-tabs -->
 
@@ -185,9 +185,10 @@ page that needs a feature (D178) or a paid extension (D748) is in the menu only 
 | Bookings | `calendar` | `/admin/{store}/bookings` | 5 pages, 4 in Basic | Appointments or Stays and rentals |
 | Support | `chat` | `/admin/{store}/support` | 7 pages, 3 in Basic |  |
 | Projects | `kanban` | `/admin/{store}/projects` | 2 pages, 2 in Basic | Projects |
+| Courses | `cap` | `/admin/{store}/courses` | 1 page, 1 in Basic | Courses |
 | Settings | `cog` | `/admin/{store}/settings`, its own page | 36 pages in 5 groups, 12 in Basic |  |
 
-123 pages in 10 sections, 48 of them in Basic.
+124 pages in 11 sections, 49 of them in Basic.
 
 <!-- nav:generated:end store-tabs -->
 
@@ -268,12 +269,13 @@ level a page or tab may be only for some people. A section's own needs are its p
 
 ### Platform › Website
 
-Opens `/admin/platform/website`, its own page. Also inside it: `/admin/platform/docs`. 13 pages, 6 in Basic.
+Opens `/admin/platform/website`, its own page. Also inside it: `/admin/platform/docs`. 14 pages, 6 in Basic.
 
 | Group | Page | Address | View |
 | --- | --- | --- | --- |
 | Website | Pages | `/admin/platform/pages` | Basic |
 |  | Blog | `/admin/platform/articles` | Basic |
+|  | Courses | `/admin/platform/courses` | Advanced |
 |  | Content | `/admin/platform/content` | Advanced |
 |  | Media | `/admin/platform/media` | Basic |
 |  | Templates | `/admin/platform/templates` | Advanced |
@@ -533,6 +535,14 @@ Opens `/admin/{store}/projects`. Needs: Projects. 2 pages, 2 in Basic.
 | --- | --- | --- | --- | --- |
 | Projects | Projects | `/admin/{store}/projects` | Basic | Projects; the Projects extension |
 |  | Checklists | `/admin/{store}/checklists` | Basic | Projects; the Projects extension |
+
+### Store › Courses
+
+Opens `/admin/{store}/courses`. Needs: Courses. 1 page, 1 in Basic.
+
+| Group | Page | Address | View | Needs |
+| --- | --- | --- | --- | --- |
+| Courses | Courses | `/admin/{store}/courses` | Basic | Courses; the Courses extension |
 
 ### Store › Settings
 

@@ -155,7 +155,8 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   while closed (`settings-summary.ts`), and Advanced is the last fold (Content: Take from field and the anchor; Design: classes).
   Design is always its own look, then the text fold (named for what it styles), Spacing, Border and shadow, Advanced; Motion is
   the effects, then the entrance's Timing; Visibility is a sentence of what it comes to (`VisibilitySentence`), the screens, who
-  sees it, *When*, and a row's popup.
+  sees it, *When*, and a row's popup. A class from Advanced is for the owner's own CSS: a Tailwind name is not promised on the live site, whose
+  sheet reads no admin code (bloat review step 2.11).
 - The panel remembers, for as long as the builder is open, the tab last chosen, how far each kind of part's tab was scrolled and which folds are open (`SettingsMemoryProvider`, `useRememberedTab()`, `useRememberedScroll()`); a component just added opens on Content (`fresh`).
 - Copy style takes a part's Design settings (`styleKeys()`: every part's spacing, frame, typography and classes, plus its kind's
   own, such as a button's look or a row's section style and background) and their values at the smaller sizes, never its content,
@@ -2073,3 +2074,23 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
   Offered while the store's Business feature is on (`lock.companies`), set by `withCompany()` and `edit_page`'s `company`; `withLock()`
   keeps it while a plan or the page opens the lock. Kaizena Flow's own pages take none: their members key counts a whole team already.
 
+## Courses (D995)
+
+- `docs/courses.md`; `src/lib/courses.ts`, `src/server/courses.ts` (the admin), `src/server/course-site.ts` (the site). A paid
+  extension (`courses`) and a store feature that needs nothing: shown only while both are on (`coursesOn()`). The permission area
+  `courses`; every admin write goes through `courseAction()`, bound per form, never a new exported action.
+- A course is lessons in order under one lock, `courses.gate`, a `RowGate` read by `readGate()` (a row it cannot read stays shut) and opened
+  by `holdsKey()` with the store as owner: anyone, an email, members with plans, or its own pass (D998). `/api/unlock` takes `course` in
+  place of `page`. A lesson marked as a preview is read by anyone; a locked lesson is `noindex`. Published only with a lesson.
+- A paid course (D998) is a page's pass (D981): `sellCourse()` saves it with `savePagePass()` and sets the gate; a store's only, with the
+  shop and a country, by a member with `products:write`. Buy is `buyPass()` with `course`, back on the course after paying (`paidPath()`,
+  `paidReturn()`); the consent is the cart's (`passConsent()`); the order page and *Your courses* name a bought course.
+- *Students* (`course-students.ts`): learners and buyers (paid, not refunded), 200 shown; who they are only with `customers:read`.
+- A learner is the store's signed-in customer who may read the lesson; *Done* is a form to `/api/courses/done` (same site, a `to` path of
+  one leading `/`), refused to a guest and a reader the lock keeps out. A progress row's lesson is in its course (the trigger
+  `course_progress_same_course`).
+- `courses` is a reserved page address (`reserved-slugs.ts`, `MARKET_ROUTES`, `RESERVED_PAGE_SEGMENTS`). The site's words are
+  `ui:course.*` (`courseText()`), loaded only on the course routes and, for a store with Courses, its account page.
+- Progress is the shopper's personal data (`course_progress` in the register, section *courses*): exported, erased with the account, moved
+  in a merge; courses and lessons are exported with the store and never copied to another.
+- Kaizena Flow's academy is its own store's courses (`kaizenaflow.com/courses`); the platform's *Courses* sends its team there.

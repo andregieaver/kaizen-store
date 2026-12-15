@@ -682,6 +682,31 @@ const PAGES: readonly MapEntry[] = [
     extension: "projects",
     feature: "projects",
   }),
+  // Courses (D995, docs/courses.md): the paid extension Courses, taken on the store's site.
+  store("courses", "/courses", "Courses", "The store's courses: each with its lessons, who may take it, whether it is published, and how many learners have started and finished it.", {
+    keywords: ["courses", "course", "lessons", "online course", "academy", "teach", "e-learning", "kurs", "leksjoner"],
+    tasks: ["Make a course", "See who takes a course"],
+    extension: "courses",
+    feature: "courses",
+  }),
+  store("course", "/courses/[courseId]", "Course", "One course: its title and summary, its lessons in order (add, move, free preview), who may take it (anyone, an email, members or a price), and publishing it on the site.", {
+    tasks: ["Add a lesson to a course", "Publish a course", "Choose who may take a course", "Sell a course"],
+    keywords: ["paid course", "course price", "sell a course"],
+    extension: "courses",
+    feature: "courses",
+  }),
+  // A course's students (D998): who started or bought it, how far each is.
+  store("course.students", "/courses/[courseId]/students", "Students", "A course's students: everyone who started it or bought it, how many lessons each has done, their last lesson and when they bought it.", {
+    tasks: ["See a course's students", "See who bought a course"],
+    keywords: ["learners", "students", "progress", "buyers"],
+    extension: "courses",
+    feature: "courses",
+  }),
+  store("course.lesson", "/courses/[courseId]/lessons/[lessonId]", "Lesson", "One lesson of a course: its title, a video, its text, how many minutes it takes, and whether anyone may preview it.", {
+    tasks: ["Write a lesson", "Add a video to a lesson"],
+    extension: "courses",
+    feature: "courses",
+  }),
   store("deliveries", "/deliveries", "Subscription boxes", "Delivery days, the round being packed and shoppers' subscription box lists.", {
     feature: "boxes",
     tasks: ["Add a delivery day", "Send and charge this round's orders"],
@@ -1463,6 +1488,9 @@ const PAGES: readonly MapEntry[] = [
   platform("incident", "/incidents/[id]", "Incident", "One entry of the incident log: its facts, evidence and history, and the decisions it allows."),
   platform("admin_use", "/admin-use", "Admin use", "How store owners who said yes use the admin (D895): the screens where they struggle most over the last 30 days, and recordings with every word hidden, each viewing logged.", {
     keywords: ["heatmap", "recording", "owners", "struggle", "admin use"],
+  }),
+  platform("courses", "/courses", "Courses", "Kaizena Flow's own academy: its courses and lessons live in its store, as its projects do, and this opens them there for someone on that store's team.", {
+    keywords: ["courses", "lessons", "academy", "learning", "kurs"],
   }),
   platform("projects", "/projects", "Projects", "Kaizena Flow's own projects and checklists: they live in its store, as its customers and deals do, and this opens them there for someone on that store's team.", {
     keywords: ["projects", "checklists", "tasks", "team work", "prosjekter"],

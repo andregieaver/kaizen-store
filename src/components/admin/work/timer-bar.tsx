@@ -6,7 +6,8 @@ import { timerElapsedMs } from "@/lib/work-timer-ui";
 import { alertMessage } from "@/lib/work-timer-ui";
 import { formatTimerClock } from "@/lib/work-time";
 import { workBase } from "@/lib/work-paths";
-import { STAGE_STYLES, remainingLabel, stageOf } from "@/lib/work-ui";
+import { remainingLabel, stageOf } from "@/lib/work-ui";
+import { STAGE_STYLES } from "./stage-styles";
 
 import { fillWords } from "@/lib/admin-fill";
 

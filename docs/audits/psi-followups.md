@@ -8,6 +8,12 @@ maturity for the run-up to launch. Point IDs are the audit's. Open items are und
 
 A new deferred item goes here and moves to its dated section when it is ticked.
 
+- [x] **Advisor (D995)** `20261214213857_bouncy_thanos.sql`: `course_progress_lesson_fk` (store_id, lesson_id) has no covering index
+      (INFO). The primary key (lesson_id, customer_id) leads with lesson_id, so removing a lesson already finds its rows by it; an index
+      on (store_id, lesson_id) would only add the store. The advisors' other findings on the course tables are the commerce schema's RLS
+      without policies, by design, and new indexes not used yet. Seen 15 December 2026 after the deploy of `500837f33` (step 1.29).
+      Decided 15 December 2026 (D1000): no index.
+
 - [x] **Advisor (D903)** `20261126005206_projects.sql`: `checklist_folds_section_fk` (store_id, checklist_id, section_id) had no covering
       index (INFO; the advisors' other findings on Projects' tables are the commerce schema's RLS without policies, by design, and new
       indexes not used yet). Done 26 November 2026: `checklist_folds_section_idx` in `20261126032426_checklist_folds_section_idx.sql`.
@@ -115,6 +121,8 @@ A new deferred item goes here and moves to its dated section when it is ticked.
   job red beside it within about five minutes; a push with a migration still waits for every check. The choice is the owner's: gate
   direct deploys on `static` (a deploy then waits about five minutes) or keep them ungated and accept that window (REL-03, CODE-07).
   Corrected 30 October 2026 (PSI re-score item 8).
+  15 December 2026 (bloat review step 1.29, D999): the deployed build is now the run's own commit, built on GitHub's runner after the
+  gate's type check, not a build of the head on Vercel's machine; a push without a migration still deploys before the full checks.
 
 ## Done (2026-10-24)
 

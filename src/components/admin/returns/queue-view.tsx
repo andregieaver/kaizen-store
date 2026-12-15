@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { CHIP_ITEM, CHIP_STRIP } from "@/lib/chip-strip";
+import { CHIP_ITEM, CHIP_STRIP } from "@/components/admin/chip-strip";
 import { formatMoney } from "@/lib/money";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import type { ReturnsMessages } from "@/lib/admin-messages/returns.en";

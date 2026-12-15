@@ -51,6 +51,10 @@ and **Delete**. Deleting anything with text asks first.
 
 The wrench opens the part's settings in four tabs: **General**, **Style**, **Motion** and **Advanced**.
 
+A class you type under **Advanced** is for your own CSS (**Custom CSS** in the bar at the foot): write the rule there and it shows on
+the canvas and on your site. A class name from the builder's own toolkit may show on the canvas and not on your live site, so do not
+rely on one.
+
 ### Edit words where they stand
 
 Press a heading or a text once on the canvas and type: it looks as it will on your site. **Escape** puts the words back, and pressing

@@ -974,7 +974,7 @@ async function chatWithToolsOnce(
 ): Promise<Metered<{ content: string | null; toolCalls: ToolCall[] }>> {
   const limit = options.maxTokens ?? CHAT_TOOLS_MAX_TOKENS;
   if (connection.provider === "anthropic") {
-    const answer = await (await claude()).askClaude(connection, framed(messages), tools, { maxTokens: limit, timeoutMs: options.timeoutMs ?? 30_000 });
+    const answer = await (await claude()).askClaude(connection, framed(messages), tools, { maxTokens: limit, timeoutMs: options.timeoutMs ?? 30_000, cache: true });
     return claudeStep(answer, messages, tools);
   }
   const json = await post(
@@ -1064,6 +1064,7 @@ async function streamWithToolsOnce(
       timeoutMs: options.timeoutMs ?? 60_000,
       signal: options.signal,
       onText,
+      cache: true,
     });
     return claudeStep(answer, messages, tools);
   }

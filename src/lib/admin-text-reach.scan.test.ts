@@ -241,9 +241,11 @@ const MEDIAN_BYTES_MAX = 900_000;
  * hold went as well (100 of them, the same score), which made room for Money in: 1 539 179 bytes. Then Income's header, still naming Work,
  * was written shorter, which made room for the AI manager's Expenses tools: 1 539 164 bytes. On 14 December (D976) the page finder of the
  * AI manager and of Kaizen's support desk loads the pages' Norwegian words when it is asked (import()), so a store's home no longer reaches
- * them: 1 475 998 bytes in 22 areas, which made room for the style guide's two pages.
+ * them: 1 475 998 bytes in 22 areas, which made room for the style guide's two pages. On 14 December (D995) the platform's entries for
+ * Projects and Courses, which open Kaizena Flow's own store, read their words from those areas, not the platform's, which made room for
+ * the name of Courses: 1 475 459 bytes.
  */
-const LARGEST_MAX = { areas: 22, bytes: 1_475_998 };
+const LARGEST_MAX = { areas: 22, bytes: 1_475_459 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

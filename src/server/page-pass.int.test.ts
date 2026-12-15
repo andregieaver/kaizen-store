@@ -286,7 +286,7 @@ describe("a paid lock opened with the code (D981)", () => {
     const order = await passOrder(`receipt-${run}@example.com`, "paid", null);
     const passes = await orderPasses(storeId, order);
     expect(passes.variantIds).toEqual([variantId]);
-    expect(passes.pages).toEqual([{ id: pageId, title: `Guide guide-${run}`, path: `/guide-${run}` }]);
+    expect(passes.pages).toEqual([{ id: pageId, title: `Guide guide-${run}`, path: `/guide-${run}`, course: false }]);
   });
 });
 

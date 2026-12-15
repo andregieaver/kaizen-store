@@ -16,7 +16,7 @@ import { Card, CARD_CLASS, EmptyState, PageHeader } from "@/components/admin/ui"
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { EMAIL_SHOWS, emailCounts, emailsShown, emailWeek, isEmailShow } from "@/lib/email-log";
 import Link from "next/link";
-import { CHIP_ITEM, CHIP_STRIP } from "@/lib/chip-strip";
+import { CHIP_ITEM, CHIP_STRIP } from "@/components/admin/chip-strip";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { NOTIFICATIONS_WORDS } from "@/lib/admin-words/notifications";
 import { PLATFORM_WORDS } from "@/lib/admin-words/platform";

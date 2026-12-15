@@ -8,13 +8,26 @@ areas: [api, webhooks, mcp]
 features: []
 plans: []
 order: 1000
-checked: 2026-12-14
-sources: [D993, D990, D988, D954, D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
+checked: 2026-12-15
+sources: [D1000, D995, D993, D990, D988, D954, D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
 ---
 
 Every change to a published contract gets a version here, newest first: the Admin API (`/api/admin/v1/openapi.json`), the storefront API
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
+
+## 1.84 — 2026-12-15
+
+Courses by the AI manager (D1000). Four tools join the MCP catalogue while a store has the Courses extension and feature:
+`courses_overview` (the courses, or one course's lessons with how many learners did each; counts only), `write_course` (a draft course
+with up to 30 lessons and their text), `write_lesson` (a draft's lesson added or changed) and `publish_course` (on the site or off it, with
+the owner's approval). Nothing was renamed or removed.
+
+## 1.83 — 2026-12-14
+
+Courses (D995). The paid extension `courses` joins the extension tools (`extension_offers`, `start_extension_trial`), and the store
+feature `courses` joins `set_feature`: a store's courses of lessons on its site, free, for an email or for members. Nothing was renamed or
+removed.
 
 ## 1.82 — 2026-12-14
 

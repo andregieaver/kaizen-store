@@ -73,6 +73,8 @@ export async function cartSummary(
   const digital = cart.lines.some((line) => line.delivery === "digital" && line.giftCard === null);
   // Every digital line a page's pass (D981): the consent speaks of the page opening, not of a download.
   const digitalPages = digital && cart.lines.every((line) => line.delivery !== "digital" || line.giftCard !== null || line.pass);
+  // The passes' variants, for the consent's words: a course's pass (D998) opens the course, not a page.
+  const passVariants = digitalPages ? cart.lines.filter((line) => line.pass).map((line) => line.variantId) : [];
   // A booked service inside the 14 days (D407) asks the shopper's express request, as `placeOrder()` does.
   const serviceRequest = needsServiceRequest(
     cart.lines.map((line) => ({ delivery: line.delivery, startsAt: line.booking?.startsAt ?? null, withdrawalExclusion: line.withdrawalExclusion })),
@@ -330,6 +332,7 @@ export async function cartSummary(
     ships,
     digital,
     digitalPages,
+    passVariants,
     serviceRequest,
     basket,
     shipping,

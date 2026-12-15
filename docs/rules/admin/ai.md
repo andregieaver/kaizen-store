@@ -250,6 +250,18 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   nothing changes). Task titles reach the model, so a title written in advance by *Make a task* carries a number the system made and never a
   name a customer typed. New tools change `toolsVersion()`: the eval is recorded again (D391).
 
+## The AI manager's Courses tools (D1000, `docs/courses.md` C3, `src/server/course-tools.ts`, their inputs in `src/lib/owner-tools.ts`)
+
+- **The AI manager's Courses tools (D1000)**: `courses_overview` reads (`courses:read`): the courses, or one course's lessons with how many
+  learners did each and, for a paid course, how many bought it without starting; counts only, never a learner's name or email. `write_course`
+  makes a **draft** with its lessons (`courses:write`, no gate: nothing is on the site); `write_lesson` adds or changes a draft's lesson and
+  refuses a published course's (its learners would see it at once); `publish_course` puts a course on the site or takes it off with the
+  owner's yes (`public`, the autopilot's website area). Offered only while the store has the Courses extension and its feature. They write
+  through the Courses screens' writers (`src/server/courses.ts`), never around them: the same addresses, sizes, video check and *no lessons*
+  refusal. A lesson's text is plain text made into the lesson's document by `textToRichText(…, headings)` in code; the model never writes a
+  price or a paid gate (a paid course is the owner's choice on its page). A course or lesson is named by its id or name; several matches are
+  listed and nothing changes. New tools change `toolsVersion()`: the eval is recorded again (D391).
+
 ## The AI manager's CRM tools (ecosystem plan E2.5, D713, `src/lib/crm-tools.ts`, `src/server/crm-tools.ts`)
 
 - **The AI manager's CRM tools (ecosystem plan E2.5, D713, `src/lib/crm-tools.ts`, `src/server/crm-tools.ts`)**: deals, leads, activities

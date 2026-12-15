@@ -347,6 +347,10 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:checklists": { title: "Sjekklister", keywords: ["huskeliste", "rutine", "åpningsrutine", "oppgaver"] },
   "store:checklist": { title: "Sjekkliste", keywords: ["oppgaver", "krysse av", "seksjoner", "deloppgaver"] },
   "store:checklist.settings": { title: "Tilpass sjekkliste", keywords: ["sjekkliste", "avansert liste", "rutine", "statuser", "felter"] },
+  "store:courses": { title: "Kurs", keywords: ["kurs", "nettkurs", "leksjoner", "akademi", "undervisning"] },
+  "store:course": { title: "Kurs", keywords: ["leksjoner", "publisere", "tilgang", "forhåndsvisning", "betalt kurs", "kurspris", "selge kurs"] },
+  "store:course.students": { title: "Deltakere", keywords: ["deltakere", "elever", "fremdrift", "kjøpere"] },
+  "store:course.lesson": { title: "Leksjon", keywords: ["leksjon", "video", "tekst", "minutter"] },
   "store:deliveries": {
     title: "Abonnementskasser",
     keywords: ["abonnementskasse", "fast bestilling", "ukentlig levering", "matkasse", "leveringsdager"],
@@ -955,6 +959,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "platform:incidents": { title: "Hendelser", keywords: ["feil"] },
   "platform:incident": { title: "Hendelse", keywords: ["feil"] },
   "platform:admin_use": { title: "Bruk av adminen", keywords: ["varmekart"] },
+  "platform:courses": { title: "Kurs", keywords: ["leksjoner", "akademi"] },
   "platform:projects": { title: "Prosjekter", keywords: ["sjekklister"] },
   "platform:status": { title: "Statusside", keywords: ["hendelse", "nedetid", "oppetid", "driftsavbrudd", "vedlikehold"] },
   "platform:challenges": {

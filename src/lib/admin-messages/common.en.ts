@@ -51,6 +51,7 @@ export const commonEn = {
       deals: "Deals and contracts",
       social: "Social media manager",
       projects: "Projects",
+      courses: "Courses",
     },
   },
   features: { ...FEATURE_COMMON_EN },

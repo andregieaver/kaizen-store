@@ -8,6 +8,7 @@ import { CHECKOUT_MINUTES, stripeLocale } from "@/lib/checkout";
 import { formatMoney } from "@/lib/money";
 import { marketPath, storeOrigin } from "@/lib/paths";
 import { customsText } from "@/lib/customs-text";
+import type { PaidPlace } from "@/lib/paid-reads";
 import { t } from "@/lib/i18n";
 import { saleFee, type PaymentModeName } from "@/lib/stripe-account";
 import type { PlanInterval } from "@/lib/subscriptions";
@@ -129,10 +130,11 @@ export type PaymentSessionOptions = {
   /** Where Stripe's hosted page sends a buyer who leaves (the cart for a checkout). */
   cancelUrl?: string;
   /**
-   * Bought from a page's lock (D994): the page's id. Stripe then sends the buyer back through `/api/unlock`, which opens the page for the
-   * browser that paid and goes on to it (to the order page while the order is not paid yet), instead of to the order page.
+   * Bought from a page's lock (D994) or a course's (D998): the page or the course. Stripe then sends the buyer back through `/api/unlock`,
+   * which opens it for the browser that paid and goes on to it (to the order page while the order is not paid yet), instead of to the
+   * order page.
    */
-  backToPage?: string;
+  backTo?: PaidPlace;
   /** The buyer's address, put in Stripe's form already (a draft order's email, which staff typed). */
   customerEmail?: string;
   /**
@@ -239,8 +241,8 @@ export async function openPaymentSession(
   const sellerLine = [store?.legal_name, store?.organisation_number && `Org.nr. ${store.organisation_number}`]
     .filter(Boolean)
     .join(" · ");
-  const returnUrl = options.backToPage
-    ? `${storeOrigin(shop.storeSlug) ?? origin}${(await import("@/lib/paid-reads")).paidPath(order.orderId, options.backToPage)}&session_id={CHECKOUT_SESSION_ID}`
+  const returnUrl = options.backTo
+    ? `${storeOrigin(shop.storeSlug) ?? origin}${(await import("@/lib/paid-reads")).paidPath(order.orderId, options.backTo)}&session_id={CHECKOUT_SESSION_ID}`
     : `${base}/order/${order.orderId}?session_id={CHECKOUT_SESSION_ID}`;
   // Methods the owner switched off for this country (D291): left out of Stripe's choice, never a list of methods of our own.
   const excluded = await excludedPaymentMethods(shop.storeId, options.allowedCountry ?? shop.market.code, order.orderId);

@@ -75,6 +75,8 @@ export const PLATFORM_SECTIONS: PlatformSection[] = [
         items: [
           item("/pages", "Pages", "Kaizena Flow's own pages, built in the page builder: draft, publish, and choose the front page, blog page and 404 page.", "files", "website", { basic: true }),
           item("/articles", "Blog", "Kaizena Flow's blog: articles, their categories and tags.", "newspaper", "website", { basic: true }),
+          // Kaizena Flow's own academy (D995): its courses live in its store, as its projects do; this opens them there.
+          item("/courses", "Courses", "Kaizena Flow's own courses and lessons, in its store.", "book-open", "website"),
           item("/content", "Content", "Kaizena Flow's own kinds of content: entries listed on its pages, each with a page if you like.", "library", "website"),
           item("/media", "Media", "Pictures and videos for Kaizena Flow's pages, searchable, with alt texts.", "image", "website", { basic: true }),
           item("/templates", "Templates", "The marketplace's templates, store owners' and Kaizena Flow's own: hide one from every store's list, or show it again.", "layout-template", "website"),

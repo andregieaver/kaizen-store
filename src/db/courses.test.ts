@@ -1,0 +1,101 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { createTestDatabase } from "./testing";
+
+/**
+ * Courses (D995, docs/courses.md): the rules the database holds, run against real Postgres (PGlite) with every migration applied. Every row is
+ * its store's; a course's and a lesson's address is its own within the store and the course; a published course says when; a lesson's text is
+ * a document of a bounded size; a learner's progress is in the lesson's own course and goes with the lesson, the course or the customer; the
+ * feature needs nothing.
+ */
+
+let db: PGlite;
+let shop: string;
+let other: string;
+
+type Row = Record<string, unknown>;
+
+async function one<T = Row>(sql: string, params: unknown[] = []): Promise<T> {
+  const { rows } = await db.query<T>(sql, params);
+  return rows[0];
+}
+const rejects = (sql: string, params: unknown[], pattern: RegExp) => expect(db.query(sql, params)).rejects.toThrow(pattern);
+const id = async (sql: string, params: unknown[]) => (await one<{ id: string }>(sql, params)).id;
+
+const course = (storeId: string, slug: string, extra = "") =>
+  id(`insert into commerce.courses (store_id, slug, title${extra ? ", status, published_at" : ""}) values ($1, $2, $2${extra ? ", 'published', now()" : ""}) returning id`, [
+    storeId,
+    slug,
+  ]);
+const lesson = (storeId: string, courseId: string, slug: string, position = 0) =>
+  id("insert into commerce.course_lessons (store_id, course_id, slug, title, position) values ($1, $2, $3, $3, $4) returning id", [storeId, courseId, slug, position]);
+const customer = (storeId: string, email: string) => id("insert into commerce.customers (store_id, email) values ($1, $2) returning id", [storeId, email]);
+
+beforeAll(async () => {
+  db = await createTestDatabase();
+  shop = await id("insert into commerce.stores (slug, name, country) values ('course-shop', 'Course shop', 'NO') returning id", []);
+  other = await id("insert into commerce.stores (slug, name, country) values ('course-other', 'Other', 'NO') returning id", []);
+});
+
+afterAll(async () => {
+  await db.close();
+});
+
+describe("courses (D995)", () => {
+  it("keeps a course's address its own in the store, in the site's shape, and a published one says when", async () => {
+    await course(shop, "baking");
+    await rejects("insert into commerce.courses (store_id, slug, title) values ($1, 'baking', 'Again')", [shop], /courses_slug_key/);
+    await course(other, "baking");
+    await rejects("insert into commerce.courses (store_id, slug, title) values ($1, 'Baking Bread', 'Bread')", [shop], /courses_slug/);
+    await rejects("insert into commerce.courses (store_id, slug, title) values ($1, 'bread', ' Bread')", [shop], /courses_title/);
+    await rejects("insert into commerce.courses (store_id, slug, title, status) values ($1, 'bread', 'Bread', 'published')", [shop], /courses_published/);
+    await rejects("insert into commerce.courses (store_id, slug, title, status, published_at) values ($1, 'bread', 'Bread', 'live', now())", [shop], /courses_status/);
+    await rejects("insert into commerce.courses (store_id, slug, title, gate) values ($1, 'bread', 'Bread', '[\"email\"]')", [shop], /courses_gate/);
+    const gated = await one<{ gate: unknown }>(
+      `insert into commerce.courses (store_id, slug, title, gate) values ($1, 'bread', 'Bread', '{"keys": ["email"]}') returning gate`,
+      [shop],
+    );
+    expect(gated.gate).toEqual({ keys: ["email"] });
+  });
+
+  it("keeps a lesson in its course's store, with its own address in the course, a document of a bounded size and sensible minutes", async () => {
+    const own = await course(shop, "pastry");
+    await lesson(shop, own, "dough");
+    await rejects("insert into commerce.course_lessons (store_id, course_id, slug, title) values ($1, $2, 'dough', 'Again')", [shop, own], /course_lessons_slug_key/);
+    await rejects("insert into commerce.course_lessons (store_id, course_id, slug, title) values ($1, $2, 'other', 'Other')", [other, own], /course_lessons_course_fk/);
+    await rejects("insert into commerce.course_lessons (store_id, course_id, slug, title, body) values ($1, $2, 'list', 'List', '[]')", [shop, own], /course_lessons_body/);
+    const huge = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x".repeat(200_001) }] }] });
+    await rejects("insert into commerce.course_lessons (store_id, course_id, slug, title, body) values ($1, $2, 'huge', 'Huge', $3)", [shop, own, huge], /course_lessons_body/);
+    await rejects("insert into commerce.course_lessons (store_id, course_id, slug, title, minutes) values ($1, $2, 'none', 'None', 0)", [shop, own], /course_lessons_minutes/);
+  });
+
+  it("keeps a learner's progress in the lesson's own course, once a lesson, and lets it go with the lesson, the course or the customer", async () => {
+    const one_ = await course(shop, "sourdough", "published");
+    const two = await course(shop, "focaccia", "published");
+    const [first, second] = [await lesson(shop, one_, "starter", 0), await lesson(shop, one_, "proof", 1)];
+    const elsewhere = await lesson(shop, two, "oil");
+    const learner = await customer(shop, "learner@example.com");
+    const progress = "insert into commerce.course_progress (store_id, course_id, lesson_id, customer_id) values ($1, $2, $3, $4)";
+    await db.query(progress, [shop, one_, first, learner]);
+    await db.query(progress, [shop, one_, second, learner]);
+    await rejects(progress, [shop, one_, first, learner], /course_progress_lesson_id_customer_id_pk/);
+    await rejects(progress, [shop, one_, elsewhere, learner], /the lesson is not in this course/);
+    const stranger = await customer(other, "stranger@example.com");
+    await rejects(progress, [shop, two, elsewhere, stranger], /course_progress_customer_fk/);
+    const count = async () => Number((await one<{ n: number }>("select count(*)::int as n from commerce.course_progress where customer_id = $1", [learner])).n);
+    await db.query("delete from commerce.course_lessons where id = $1", [second]);
+    expect(await count()).toBe(1);
+    await db.query("delete from commerce.courses where id = $1", [one_]);
+    expect(await count()).toBe(0);
+    await db.query(progress, [shop, two, elsewhere, learner]);
+    await db.query("delete from commerce.customers where id = $1", [learner]);
+    expect(await count()).toBe(0);
+  });
+
+  it("is a store feature that needs nothing, and a known area of the team's roles", async () => {
+    expect(await one("select commerce.feature_needs('courses') as needs")).toEqual({ needs: [] });
+    await db.query("update commerce.stores set features = array_append(features, 'courses') where id = $1", [shop]);
+    await db.query("insert into commerce.store_roles (store_id, name, permissions) values ($1, 'Teacher', array['courses:read', 'courses:write'])", [shop]);
+  });
+});

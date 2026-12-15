@@ -37,6 +37,7 @@ export const RESERVED_PAGE_SEGMENTS: readonly string[] = [
   "category",
   "checkout",
   "cookies",
+  "courses",
   "deliveries",
   "download",
   "from-app",

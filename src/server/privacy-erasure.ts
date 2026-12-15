@@ -118,6 +118,7 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
         (select count(*) from commerce.wishlist_items i join commerce.wishlists w on w.store_id = i.store_id and w.id = i.wishlist_id
            where w.store_id = ${sid}::uuid and w.customer_id = ${cid}::uuid)::int as wishlist_items,
         (select count(*) from commerce.wishlist_cart_adds where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as wishlist_cart_adds,
+        (select count(*) from commerce.course_progress where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_progress,
         (select count(*) from commerce.carts where store_id = ${sid}::uuid and id = any(${cartIds})
            and (customer_id is not null or company_name is not null or organisation_number is not null or vat_number is not null
                 or vat_check_id is not null or affiliate_code is not null or is_gift or delivery_postal_code is not null or delivery_note is not null))::int as carts,
@@ -211,6 +212,7 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
       wishlists: n(c.wishlists),
       wishlist_items: n(c.wishlist_items),
       wishlist_cart_adds: n(c.wishlist_cart_adds),
+      course_progress: n(c.course_progress),
       carts: n(c.carts),
       draft_orders: n(c.draft_orders),
       delivery_quotes: n(c.delivery_quotes),

@@ -156,6 +156,9 @@ export function featureWarnings(
     case "projects":
       add(f.openTasks, t.openTasks);
       break;
+    case "courses":
+      add(f.publishedCourses, t.publishedCourses);
+      break;
   }
   if (asleep.length > 0) {
     const labels = asleep.map((dep) => w.c.labels[dep]);

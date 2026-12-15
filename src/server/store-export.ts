@@ -138,6 +138,10 @@ export const STORE_EXPORT_TABLES = [
   "checklist_subtasks",
   "project_labels",
   "checklist_item_tags",
+  // Its courses and their lessons (D995): the store's own teaching; who made one is left out as every column naming a person is, and each
+  // learner's progress is theirs and leaves through the privacy export.
+  "courses",
+  "course_lessons",
 ] as const;
 
 /** A column that could open a door, never written to the file (the support inbox's channel and email-address keys among them). */

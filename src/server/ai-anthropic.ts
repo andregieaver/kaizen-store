@@ -37,6 +37,14 @@ export const THINKING_ROOM = 8_000;
 /** How hard Claude thinks: what the caller asks, else medium, enough for a round of tools and quicker than some models' own high. */
 export type ClaudeEffort = "low" | "medium";
 
+/**
+ * Cached input (bloat review step 2.38): a round with tools marks its instructions (with the tools before them) and, through the
+ * request's own mark, everything sent so far, so the next round of the turn, and the next turn within five minutes, reads them from
+ * Anthropic's cache at a tenth of the price or less and starts sooner. Writing costs a quarter more once, so a single call (`complete()`)
+ * marks nothing: it would pay that and never read it back. A prefix below the model's minimum is simply not cached.
+ */
+const CACHED = { type: "ephemeral" } as const;
+
 /** Models that refused an effort (Claude Haiku 4.5 and older take none), so later calls leave it out (per server instance). */
 const noEffort = new Set<string>();
 
@@ -247,7 +255,15 @@ export async function askClaude(
   connection: ClaudeConnection,
   messages: (ChatMessage | ToolChatMessage)[],
   tools: ToolDefinition[],
-  options: { maxTokens: number; timeoutMs: number; effort?: ClaudeEffort; signal?: AbortSignal; onText?: (delta: string) => void },
+  options: {
+    maxTokens: number;
+    timeoutMs: number;
+    effort?: ClaudeEffort;
+    signal?: AbortSignal;
+    onText?: (delta: string) => void;
+    /** The call is one round of several over the same instructions and tools (a conversation with tools): see `CACHED`. */
+    cache?: boolean;
+  },
 ): Promise<ClaudeAnswer> {
   const model = connection.textModel;
   if (!model) throw new AiError("No text model is set.");
@@ -256,7 +272,8 @@ export async function askClaude(
     model,
     max_tokens: options.maxTokens + THINKING_ROOM,
     messages: turns,
-    ...(system && { system }),
+    ...(system && { system: options.cache ? [{ type: "text", text: system, cache_control: CACHED }] : system }),
+    ...(options.cache && { cache_control: CACHED }),
     ...(tools.length > 0 && { tools: tools.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters })) }),
     ...(options.onText && { stream: true }),
   };
