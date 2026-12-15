@@ -85,10 +85,14 @@ describe("site speed (D905 M5c)", () => {
   });
 
   it("measures a store's own site and its rivals' monthly, a rival by its www twin when the bare host has none", async () => {
-    // Only this store is due: every other open store was measured now.
+    // Only this store is due: every other open store, and each of its rivals, was measured now.
     await db().execute(sql`
       insert into commerce.site_speeds (store_id, site, own, tried_at)
       select s.id, 'elsewhere.example', true, now() from commerce.stores s where s.id <> ${store.id}::uuid
+      on conflict (store_id, site) do update set tried_at = now()`);
+    await db().execute(sql`
+      insert into commerce.site_speeds (store_id, site, own, tried_at)
+      select distinct r.store_id, r.host, false, now() from commerce.market_rivals r where r.store_id <> ${store.id}::uuid
       on conflict (store_id, site) do update set tried_at = now()`);
     expect(await speed.watchSiteSpeeds({ fetch: report })).toEqual({ stores: 1, measured: 2, none: 1, failed: 0 });
     expect(asked.every((a) => a.url === "https://chromeuxreport.googleapis.com/v1/records:queryRecord?key=AIzaKey1234")).toBe(true);
@@ -107,6 +111,18 @@ describe("site speed (D905 M5c)", () => {
     ]);
     // Measured now: nothing is due for a month.
     expect((await speed.watchSiteSpeeds({ fetch: report })).stores).toBe(0);
+  });
+
+  it("reads a rival added since on the next run, ahead of the month, and then waits again", async () => {
+    await addRival({ account, store }, { market: "NO", name: "Bjørk", address: "bjork.no" });
+    asked.length = 0;
+    expect(await speed.watchSiteSpeeds({ fetch: report })).toEqual({ stores: 1, measured: 2, none: 2, failed: 0 });
+    expect(asked.map((a) => a.target.url ?? a.target.origin)).toContain("https://bjork.no");
+    expect((await speed.listSiteSpeeds(store.id)).find((s) => s.rivalName === "Bjørk")?.problem).toBe("none");
+    // Every site has its row now: nothing is due until the month is out.
+    expect((await speed.watchSiteSpeeds({ fetch: report })).stores).toBe(0);
+    await db().execute(sql`delete from commerce.market_rivals where store_id = ${store.id}::uuid and host = 'bjork.no'`);
+    await db().execute(sql`delete from commerce.site_speeds where store_id = ${store.id}::uuid and site = 'bjork.no'`);
   });
 
   it("finds a rival good where the store is poor, in the market check", async () => {
