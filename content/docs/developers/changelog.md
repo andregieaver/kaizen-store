@@ -9,12 +9,19 @@ features: []
 plans: []
 order: 1000
 checked: 2026-12-15
-sources: [D1004, D1002, D1001, D1000, D995, D993, D990, D988, D954, D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
+sources: [D1009, D1004, D1002, D1001, D1000, D995, D993, D990, D988, D954, D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
 ---
 
 Every change to a published contract gets a version here, newest first: the Admin API (`/api/admin/v1/openapi.json`), the storefront API
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
+
+## 1.88 — 2026-12-15
+
+Expenses in another currency (D1009). The MCP tool `add_expense` gains an optional `currency` (an ISO code such as `USD` or `EUR`): the
+amount is then in that currency and is converted to the store's at the European Central Bank's reference rate of its day (or the last day
+before it the ECB published), and the answer says what was paid, what it came to, the ECB day and the rate. Left out, the amount is in the
+store's currency as before. Nothing was renamed or removed.
 
 ## 1.87 — 2026-12-15
 
