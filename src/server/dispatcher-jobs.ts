@@ -183,6 +183,8 @@ export const DISPATCHER_JOBS = {
   uiTranslations: async () => (await import("@/server/ui-nightly")).runNightlyUiTranslations(),
   // Course lessons asked to be read aloud (D1001): read by Azure AI Speech in the EU and kept, one by one, taking none after two minutes.
   courseNarrations: async () => (await import("@/server/course-narration")).makeNarrations({ deadline: Date.now() + 150_000 }),
+  // Course lessons asked to be presented (D1004): sent to Azure's avatar service in the EU, and the videos made since fetched and kept.
+  coursePresenters: async () => (await import("@/server/course-presenter")).runPresenters({ deadline: Date.now() + 150_000 }),
   // Merges a finished recording's segments into one file: each Storage object is a Postgres row (D656).
   sealRecordings: async () => (await import("@/server/recordings")).sealRecordings({ deadline: Date.now() + 60_000 }),
 } satisfies Record<string, () => Promise<unknown>>;

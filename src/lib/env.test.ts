@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { publicEnv, sendcloudPartnerId, serverEnv, speechEnv } from "./env";
+import { avatarEnv, publicEnv, sendcloudPartnerId, serverEnv, speechEnv } from "./env";
 
 describe("publicEnv", () => {
   it("returns the Supabase settings when both are present", () => {
@@ -61,5 +61,16 @@ describe("speechEnv (D1001)", () => {
     expect(speechEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "http://127.0.0.1:3914/speak" })?.url).toBe("http://127.0.0.1:3914/speak");
     expect(() => speechEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "https://speech.example.com/" })).toThrow(/this machine/);
     expect(() => speechEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "http://10.0.0.1/" })).toThrow(/this machine/);
+  });
+});
+
+describe("avatarEnv (D1004)", () => {
+  it("makes presenter video with the speech key, only in a region that makes it, and at the stand-in on this machine", () => {
+    expect(avatarEnv({})).toBeNull();
+    expect(avatarEnv({ AZURE_SPEECH_KEY: "k" })).toEqual({ key: "k", region: "northeurope", base: "https://northeurope.api.cognitive.microsoft.com" });
+    expect(avatarEnv({ AZURE_SPEECH_KEY: "k", AZURE_SPEECH_REGION: "westeurope" })?.base).toBe("https://westeurope.api.cognitive.microsoft.com");
+    expect(avatarEnv({ AZURE_SPEECH_KEY: "k", AZURE_SPEECH_REGION: "norwayeast" })).toBeNull();
+    expect(avatarEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "http://127.0.0.1:3914/speak" })?.base).toBe("http://127.0.0.1:3914");
+    expect(() => avatarEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "https://avatar.example.com/" })).toThrow(/this machine/);
   });
 });

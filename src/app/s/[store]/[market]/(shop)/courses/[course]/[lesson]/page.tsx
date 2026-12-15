@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { RichText } from "@/components/rich-text";
-import { SlideDeck } from "@/components/slide-deck";
+import { LessonPresenter, SlideDeck } from "@/components/slide-deck";
 import { EmbeddedVideo, UploadedVideo } from "@/components/video-view";
 import { fill } from "@/lib/course-text";
 import { lessonAfter, lessonBefore, lessonVideo } from "@/lib/courses";
@@ -37,7 +37,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * A lesson of a course (D995, `docs/courses.md`): its video above its text, for a reader who may take the course (or anyone, a free
  * preview), and the lesson read aloud by an AI voice where the owner made one (D1001), said as AI's under the player (AI Act Art. 50); where the
- * course shows slides (D1002), the lesson's slides above its video with the player under them, turning with the voice. A signed-in learner's one button marks it done and goes on to the next lesson (`/api/courses/done`, a plain form); everyone has
+ * course shows slides (D1002), the lesson's slides above its video with the player under them, turning with the voice; a lesson presented
+ * by a stock AI presenter (D1004) shows the presenter on its slides (or alone) in place of the reading. A signed-in learner's one button marks it done and goes on to the next lesson (`/api/courses/done`, a plain form); everyone has
  * the lesson before and after. A reader who may not take the course yet is sent to the course, where its gate is.
  */
 export default async function LessonPage({ params }: Props) {
@@ -73,10 +74,11 @@ async function Lesson({ params }: Pick<Props, "params">) {
       </div>
     );
   }
-  const [body, { learner, done }, narration] = await Promise.all([
+  const [body, { learner, done }, narration, presenter] = await Promise.all([
     siteLessonBody(store.id, course.id, lesson.id),
     learnerProgress(store.id, course),
     import("@/server/course-narration").then((m) => m.siteNarration(store.id, lesson.id)),
+    import("@/server/course-presenter").then((m) => m.sitePresenter(store.id, lesson.id)),
   ]);
   if (!body) notFound();
   const video = lessonVideo(body.videoUrl);
@@ -86,6 +88,8 @@ async function Lesson({ params }: Pick<Props, "params">) {
   // The lesson's slides where the course shows them (D1002): its own, else made from its headings and lists; turning with the reading where
   // the reading's parts are as many.
   const slides = course.slides ? (body.slides ?? slidesFromText(lesson.title, body.body)) : null;
+  // A lesson presented (D1004) shows its presenter in place of the reading, turning the slides at the captions' marks.
+  const presenterWords = { presenter: w.presenter, aiPresenter: w.aiPresenter, play: w.play, pause: w.pause, captions: w.captions, seek: w.seek };
   // Where Done leads: the next lesson, or the course after the last (where the learner sees it finished).
   const onward = after ? lessonPath(after.slug) : coursePath;
   return (
@@ -100,12 +104,15 @@ async function Lesson({ params }: Pick<Props, "params">) {
       {slides && (
         <SlideDeck
           slides={slides}
-          times={slideTimes(slides, narration?.marks ?? null)}
+          times={slideTimes(slides, presenter ? presenter.marks : (narration?.marks ?? null))}
           audio={narration?.url ?? null}
+          presenter={presenter}
           words={{ slides: w.slides, previous: w.previousSlide, next: w.nextSlide, slideOf: w.slideOf, listen: w.listen, aiVoice: w.aiVoice }}
+          presenterWords={presenterWords}
         />
       )}
-      {!slides && narration && (
+      {!slides && presenter && <LessonPresenter presenter={presenter} words={presenterWords} />}
+      {!slides && !presenter && narration && (
         <figure className="flex flex-col gap-1" data-narration>
           <audio controls preload="none" src={narration.url} className="w-full" aria-label={w.listen} />
           <figcaption className="text-sm text-muted">{w.aiVoice}</figcaption>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { DeleteForm, LessonForm } from "@/components/admin/courses/course-forms";
 import { LessonNarrationCard } from "@/components/admin/courses/narration-cards";
+import { LessonPresenterCard } from "@/components/admin/courses/presenter-cards";
 import { LessonSlidesCard } from "@/components/admin/courses/slide-cards";
 import { requireExtension } from "@/components/admin/extension-off";
 import { requireFeature } from "@/components/admin/feature-off";
@@ -13,7 +14,9 @@ import { COURSES_WORDS } from "@/lib/admin-words/courses";
 import { NARRATION_CHARACTERS_A_MONTH } from "@/lib/narration";
 import { richTextPlain } from "@/lib/rich-text-doc";
 import { slidesFromText } from "@/lib/slides";
+import { avatarOn } from "@/server/avatar";
 import { lessonNarration, narrationCharactersThisMonth } from "@/server/course-narration";
+import { lessonPresenter, presenterSecondsThisMonth } from "@/server/course-presenter";
 import { getCourse, getLesson } from "@/server/courses";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { speechOn } from "@/server/speech";
@@ -24,8 +27,8 @@ export const metadata: Metadata = { title: "Lesson" };
 
 /**
  * A lesson of a course (D995, `docs/courses.md`): its title, a video above the text, its text in the pages' editor, its minutes and whether
- * anyone may preview it, saved with one button; under it, the lesson read aloud by an AI voice (D1001) and its slides (D1002); its address
- * and deleting it are one step away.
+ * anyone may preview it, saved with one button; under it, the lesson read aloud by an AI voice (D1001), presented on video by a stock AI
+ * presenter (D1004) and its slides (D1002); its address and deleting it are one step away.
  */
 export default async function LessonPage({ params }: PageProps<"/admin/[store]/courses/[courseId]/lessons/[lessonId]">) {
   const { store: slug, courseId, lessonId } = await params;
@@ -42,7 +45,10 @@ export default async function LessonPage({ params }: PageProps<"/admin/[store]/c
   const canChange = memberCan(member, "courses:write");
   const ids = { course: course.id, lesson: lesson.id };
   const act = (op: string) => courseAction.bind(null, store.slug, op);
-  const [narration, used] = canChange ? await Promise.all([lessonNarration(store.id, lesson.id, store.localization.locales[0] ?? null), narrationCharactersThisMonth(store.id)]) : [null, 0];
+  const locale = store.localization.locales[0] ?? null;
+  const [narration, used, presenter, month] = canChange
+    ? await Promise.all([lessonNarration(store.id, lesson.id, locale), narrationCharactersThisMonth(store.id), lessonPresenter(store.id, lesson.id, locale), presenterSecondsThisMonth(store.id)])
+    : [null, 0, null, null];
   return (
     <div className="flex flex-col gap-6">
       <PageHeader back={{ href: `/admin/${store.slug}/courses/${course.id}`, label: course.title }} title={lesson.title} />
@@ -66,6 +72,20 @@ export default async function LessonPage({ params }: PageProps<"/admin/[store]/c
           hasText={richTextPlain(lesson.body).length > 0}
           on={speechOn()}
           left={Math.max(0, NARRATION_CHARACTERS_A_MONTH - used)}
+          act={act}
+          ids={ids}
+        />
+      )}
+      {presenter && month && (
+        <LessonPresenterCard
+          member={member}
+          lang={lang}
+          w={w.presenter}
+          nw={w.narration}
+          presenter={presenter}
+          hasText={richTextPlain(lesson.body).length > 0}
+          on={avatarOn()}
+          left={month.left}
           act={act}
           ids={ids}
         />

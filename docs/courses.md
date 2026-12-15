@@ -53,7 +53,7 @@ course takes its lessons and their progress; deleting a customer takes their pro
 | C1 | The extension (catalogue, price, trial, bundle, plans), the feature and permission area, the tables, the admin (list, course, lesson), the site (`/courses`, a course, a lesson, *Your courses*), free, email and members locks, progress, Kaizena Flow's academy (D995) | `bouncy_thanos`, `courses_extension` |
 | C2 | Paid courses: one course bought on its own (the page pass of D981, a `pass` product for the course); the course's *Students* tab (who started or bought, how far, last lesson) (D998) | none |
 | C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap, llms.txt and the site's search (D1000) | none |
-| C3b | The AI course studio: the AI manager writes a course from a topic or a document, with narration (text to speech), slides and an optional presenter (an avatar video) from a vendor that processes in the EU. Research first: vendors, prices, EU processing, consent for a cloned voice or face, AI Act labelling (article 50): section 10. C3b.1: lessons read aloud (D1001); C3b.2 slides (D1002); C3b.3 a presenter | `course_narrations`, `course_audio_bucket` |
+| C3b | The AI course studio: the AI manager writes a course, with narration, slides and an optional presenter from a vendor that processes in the EU. Research (vendors, prices, EU processing, consent, AI Act article 50): section 10. C3b.1 lessons read aloud (D1001); C3b.2 slides (D1002); C3b.3 a stock presenter (D1004) | `course_narrations`, `course_audio_bucket`, `course_presenters`, `course_video_bucket` |
 | C4 | Courses on its own: a course site for an account without a store (`standalone`, not `store_only`), its sign-up and its landing page on kaizenaflow.com (`/courses`, a draft for the owner) | the catalogue row |
 | Later | Sections, lessons released over time (drip), quizzes, certificates | |
 
@@ -79,7 +79,8 @@ The server-reference manifest's entries rose from 1,630 to 1,632 for `courseActi
 (D1000): the store tools' surface rose from 311 to 315; every round's `load_tools` grew by 28 characters, and the four tools' 5,273 are
 sent only in a round that loads them. C3b.1 (D1001): the store tools' surface rose by `narrate_course`, the dispatcher's by its
 `courseNarrations` job (an idle run is one statement), and the tables by `course_narrations`. C3b.2 (D1002): the store tools' surface
-rose by `course_slides`; no table, job or bucket.
+rose by `course_slides`; no table, job or bucket. C3b.3 (D1004): the store tools' surface rose by `present_course`, the dispatcher's by
+its `coursePresenters` job (an idle run is two statements), and the tables by `course_presenters`.
 
 ## 8. Tests
 
@@ -97,6 +98,12 @@ date and read again; Azure busy and refusing; the month's characters; no key; fi
 `narrate_course` in `course-tools.int.test.ts`. C3b.2 (D1002): `src/lib/slides.test.ts` (the parts and the reading's lines alike, the
 points, the outline both ways and its limits, what is read back, when the slides turn with the reading), the columns' checks in
 `src/db/courses.test.ts`, the part marks in `course-narration.int.test.ts` and `course_slides` in `course-tools.int.test.ts`.
+C3b.3 (D1004): `src/lib/mp4-box.test.ts` (captions read from a real ffmpeg file and hand-made `tx3g` and `wvtt` tracks, the AI mark
+appended with every byte before it the video's own), `src/lib/presenter.test.ts` (presenters, poses and voices, the foreseen length, the
+captions, where the parts begin), the table's checks in `src/db/courses.test.ts`, `src/server/course-presenter.int.test.ts` (sent once,
+asked after, made, marked, kept and counted; not made twice; the place without a new video; out of date and made again; Azure busy,
+refusing and failing; ten minutes a lesson, twenty a month; no key or no avatar region; files removed with the lesson and course) and
+`present_course` in `course-tools.int.test.ts`.
 
 ## 9. Built
 
@@ -108,6 +115,9 @@ points, the outline both ways and its limits, what is read back, when the slides
   the AI manager's `narrate_course`, see D1001. It works once the owner's Azure Speech key is in production's settings.
 - **C3b.2** (15 December 2026): lessons as slides in the store's theme, turning with the reading aloud, switched on per course, the
   owner's own outline under Customise and the AI manager's `course_slides`, see D1002.
+- **C3b.3** (15 December 2026): lessons presented by a stock AI presenter in a circle on the slides (or beside them), turning them by
+  the video's captions, within 20 minutes a store a month; the AI manager's `present_course` with the owner's yes, see D1004. It works
+  once the owner's Azure Speech resource is in an avatar region (North Europe is).
 
 ## 10. The studio (C3b): what the research found
 
@@ -118,6 +128,8 @@ session's). Every vendor must process in the EU or the EEA, as the platform's ru
   region, is pay as you go with no plan, and has Norwegian, Swedish, Danish, German and English voices (its HD voices in West Europe or
   Sweden Central, also EU). Its avatar (a stock presenter) runs in North Europe too. A course of about 6,000 words and 10 minutes of
   presenter costs about $11 (neural voice $15 per million characters, standard avatar $1 a minute), about $15 with the HD voice and avatar.
+  C3b.3 found the batch avatar's price higher: about EUR 1.74 a minute quoted for West Europe (December 2026), so the price row says $1.9
+  a minute until Azure's calculator for North Europe is read; 20 minutes a store a month is about $38 at most.
 - **Not chosen.** HeyGen and D-ID (US hosting), Synthesia (Irish storage, US processing for video and voice), Colossyan (EU only on
   Enterprise, its terms allow processing outside the EEA). ElevenLabs keeps EU processing for Enterprise with zero retention; Mistral's
   Voxtral TTS is EU-native but in preview, without Swedish or Danish: both are worth a blind test of the Norwegian voice later.

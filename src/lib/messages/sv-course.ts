@@ -52,4 +52,10 @@ export const svCourse: CourseMessages = {
   previousSlide: "Föregående",
   nextSlide: "Nästa",
   slideOf: "Bild {n} av {total}",
+  presenter: "Lektionens presentatör",
+  aiPresenter: "Presenterad av en AI-avatar och AI-röst.",
+  play: "Spela upp",
+  pause: "Pausa",
+  captions: "Undertexter",
+  seek: "Var i lektionen",
 };

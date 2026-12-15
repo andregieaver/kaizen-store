@@ -2143,6 +2143,20 @@
       "when": 1797328220704,
       "tag": "20261215095020_course_slides",
       "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1797337085721,
+      "tag": "20261215121805_course_presenters",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1797337097888,
+      "tag": "20261215121817_course_video_bucket",
+      "breakpoints": true
     }
   ]
 }

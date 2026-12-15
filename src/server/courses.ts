@@ -412,7 +412,7 @@ export async function moveLesson(storeId: string, courseId: string, lessonId: st
   return { ok: true };
 }
 
-/** A lesson deleted, with every learner's progress in it and its reading aloud (the file too, D1001). */
+/** A lesson deleted, with every learner's progress in it, its reading aloud (the file too, D1001) and its presenter's video (D1004). */
 export async function deleteLesson(storeId: string, courseId: string, lessonId: string): Promise<CourseResult> {
   const files = await narrationPaths(storeId, sql`l.course_id = ${courseId}::uuid and l.id = ${lessonId}::uuid`);
   const done = await typedRow(
@@ -425,18 +425,25 @@ export async function deleteLesson(storeId: string, courseId: string, lessonId: 
   return { ok: true };
 }
 
-/** The files of the lessons `where` picks that were read aloud (D1001): their rows go with the lessons, the files are removed after. */
-async function narrationPaths(storeId: string, where: SQL): Promise<string[]> {
+/**
+ * The files of the lessons `where` picks that were read aloud (D1001) or presented (D1004): their rows go with the lessons, the files are
+ * removed after.
+ */
+async function narrationPaths(storeId: string, where: SQL): Promise<{ audio: string[]; video: string[] }> {
   const rows = await typedRows(
-    z.object({ path: col.text }),
-    sql`select n.path from commerce.course_narrations n join commerce.course_lessons l on l.store_id = n.store_id and l.id = n.lesson_id
-         where n.store_id = ${storeId}::uuid and n.path is not null and ${where}`,
+    z.object({ kind: z.enum(["audio", "video"]), path: col.text }),
+    sql`select 'audio' as kind, n.path from commerce.course_narrations n join commerce.course_lessons l on l.store_id = n.store_id and l.id = n.lesson_id
+         where n.store_id = ${storeId}::uuid and n.path is not null and ${where}
+        union all
+        select 'video' as kind, p.path from commerce.course_presenters p join commerce.course_lessons l on l.store_id = p.store_id and l.id = p.lesson_id
+         where p.store_id = ${storeId}::uuid and p.path is not null and ${where}`,
   );
-  return rows.map((r) => r.path);
+  return { audio: rows.filter((r) => r.kind === "audio").map((r) => r.path), video: rows.filter((r) => r.kind === "video").map((r) => r.path) };
 }
 
-async function forgetFiles(paths: string[]): Promise<void> {
-  if (paths.length > 0) await (await import("./course-narration")).forgetNarrationFiles(paths);
+async function forgetFiles(paths: { audio: string[]; video: string[] }): Promise<void> {
+  if (paths.audio.length > 0) await (await import("./course-narration")).forgetNarrationFiles(paths.audio);
+  if (paths.video.length > 0) await (await import("./course-presenter")).forgetPresenterFiles(paths.video);
 }
 
 /** The course was changed now. */

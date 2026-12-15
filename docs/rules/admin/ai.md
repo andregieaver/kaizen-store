@@ -270,6 +270,12 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   and gives one lesson its own (`slides` with `lesson`; null makes them from its text again), through `setCourseSlides()` and
   `setLessonSlides()` (`src/server/courses.ts`), the pages' own writers; a published course is refused, as with `write_lesson`. It answers
   each lesson's slide count and whether they are its own; `courses_overview` says whether the course shows slides.
+- **Presenting a course (D1004)**: `present_course` (`courses:write`, gate `spend`: it spends the store's month of presenter minutes, and it
+  is in `NEVER_AUTOMATIC`, so the autopilot always asks) has a stock presenter (`PRESENTER_IDS`, else the course's last) present a draft's
+  lessons with text not yet presented or changed since, in a corner or beside the slides; a published course is refused. It writes through
+  `askCoursePresenter()` (`src/server/course-presenter.ts`), the course page's own button, so the minutes, the ten minutes a lesson and *no
+  key* are the same; it answers the lessons asked, the minutes they take, those that wait for next month and the minutes left.
+  `courses_overview` says per lesson whether it is presented. The model never writes what is said: the lesson's own words are.
 
 ## The AI manager's CRM tools (ecosystem plan E2.5, D713, `src/lib/crm-tools.ts`, `src/server/crm-tools.ts`)
 

@@ -131,6 +131,140 @@ export function NarrationForm({
   );
 }
 
+/** A presenter as the list offers it: Azure's name for them and their poses, each with the words shown. */
+export type PresenterChoiceView = { id: string; name: string; poses: { id: string; label: string }[] };
+
+/**
+ * Presenting a lesson or a whole course (D1004): Homer's one button has the first presenter say it in the store's language, in a circle
+ * on the slides; Lisa opens Customise for another presenter, their look, the voice, the pace and where they stand, sent with the same
+ * button. The voice left as the presenter's own follows the presenter chosen.
+ */
+export function PresenterForm({
+  action,
+  ids,
+  submit,
+  primary,
+  presenters,
+  presenter,
+  pose,
+  voices,
+  voice,
+  rate,
+  rates,
+  places,
+  place,
+  words,
+}: {
+  action: Action;
+  ids?: Ids;
+  submit: string;
+  primary: boolean;
+  presenters: PresenterChoiceView[];
+  presenter: string;
+  pose: string;
+  voices: VoiceChoice[];
+  /** The voice chosen, or "" for the presenter's own. */
+  voice: string;
+  rate: number;
+  rates: { value: number; label: string }[];
+  places: { value: string; label: string }[];
+  place: string;
+  words: { customise: string; presenter: string; pose: string; voice: string; ownVoice: string; rate: string; place: string };
+}) {
+  const [chosen, setChosen] = useState(presenter);
+  const poses = presenters.find((p) => p.id === chosen)?.poses ?? [];
+  return (
+    <ActionForm action={action} className="flex flex-col gap-3">
+      <Hidden ids={ids} />
+      <div>
+        <SubmitButton variant={primary ? "primary" : "secondary"}>{submit}</SubmitButton>
+      </div>
+      <details>
+        <summary className="cursor-pointer text-sm text-ink-2">{words.customise}</summary>
+        <div className="flex flex-wrap gap-4 pt-3">
+          <Field label={words.presenter}>
+            {(control) => (
+              <Select {...control} name="presenter" value={chosen} onChange={(event) => setChosen(event.currentTarget.value)}>
+                {presenters.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={words.pose}>
+            {(control) => (
+              <Select {...control} key={chosen} name="pose" defaultValue={chosen === presenter ? pose : poses[0]?.id}>
+                {poses.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={words.voice} className="min-w-60">
+            {(control) => (
+              <Select {...control} name="voice" defaultValue={voice}>
+                <option value="">{words.ownVoice}</option>
+                {voices.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={words.rate}>
+            {(control) => (
+              <Select {...control} name="rate" defaultValue={String(rate)}>
+                {rates.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={words.place}>
+            {(control) => (
+              <Select {...control} name="place" defaultValue={place}>
+                {places.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+      </details>
+    </ActionForm>
+  );
+}
+
+/** Where a made video's presenter stands on the slides (D1004), changed without making the video again. */
+export function PresenterPlaceForm({ action, ids, places, place, words }: { action: Action; ids?: Ids; places: { value: string; label: string }[]; place: string; words: { place: string; placeSave: string } }) {
+  return (
+    <ActionForm action={action} className="flex flex-wrap items-end gap-3">
+      <Hidden ids={ids} />
+      <Field label={words.place}>
+        {(control) => (
+          <Select {...control} name="place" defaultValue={place}>
+            {places.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <SubmitButton variant="secondary">{words.placeSave}</SubmitButton>
+    </ActionForm>
+  );
+}
+
 /** A lesson's own slides as an outline (D1002): Lisa's, under Customise on the lesson's slide card. */
 export function SlidesForm({ action, ids, outline, words }: { action: Action; ids?: Ids; outline: string; words: { outline: string; outlineHelp: string; save: string } }) {
   return (
