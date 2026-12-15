@@ -241,11 +241,13 @@ Lighthouse as PageSpeed runs it (`pnpm perf`): a phone 61 (largest paint 6.5 s, 
 - **The heading faded in from nothing.** The first row's heading (the page's largest paint) entered with `blur-up` on load, from opacity
   0 over 1.1 s; Chrome counts an element only once it is painted visible, so the largest paint came when the fade ended. Load entrances
   now start at 1% (`--fx-o-floor`, `motion.css`): the same look, counted at the first paint. Measured: largest paint = first paint.
-- **The font stylesheets are functions the CDN does not keep** (`x-vercel-cache: BYPASS` despite `s-maxage`, as for every dynamic
-  route on production today: `/api/fonts/preview/…` too, while the prerendered `/api/fonts/catalog` is a HIT; on 15 November a font
-  file's second request was a HIT; `Vercel-CDN-Cache-Control` did not change it): about 170 ms a request warm, 420 ms cold. A follow-up.
-  Writing the rules into the head instead was tried (deployed as d5accc89) and taken back: in the fair lab it gained about 70 ms, within
-  the runs' noise, for 13 KB of rules sent twice (the `<style>` and the RSC payload) that broke four page budgets in e2e.
+- **The font stylesheets looked like functions the CDN does not keep** (`x-vercel-cache: BYPASS` despite `s-maxage`, about 170 ms a
+  request warm, 420 ms cold). That was the measuring session's proxy, not production (`docs/build-memory.md`, "Function answers at the
+  CDN"): it adds credentials to every request to kaizenaflow.com, and the CDN never caches a request that carries `Authorization`. A
+  visitor gets `MISS`, then `HIT`. The fair lab's runs passed through that proxy too, so their font requests reached the function each
+  time: for visitors the fonts cost less than the lab says. Writing the rules into the head instead was tried (deployed as d5accc89) and
+  taken back: in the fair lab it gained about 70 ms, within the runs' noise, for 13 KB of rules sent twice (the `<style>` and the RSC
+  payload) that broke four page budgets in e2e.
 - **The font preloads took the stylesheet's bandwidth** (D1007). Preloaded in the `Link` header (D211, when a font was found only
   through its stylesheet), the two files (69 KB) started before the site's stylesheet and shared slow 4G with it; every face swaps, so
   no font holds the first paint, and the stylesheet does. The preloads are gone (`FontPreloads`, `fontPreloadFile()`,

@@ -133,6 +133,38 @@ worker, "peak memory 7.9 GB (cgroup)"), after pages of `/account/sign/[token]` a
 production stayed on `8455aaf05`. The day's earlier builds passed at 7.8 GB. On 15 December the hook's builds of `4aedcb8d7` (999 s, 7.8 GB) and
 `59563a66c` (240 s, 7.9 GB) were killed the same way.
 
+## Function answers at the CDN: not D999 (15 December 2026)
+
+**Seen:** from a Claude Code cloud session, every dynamic route on `kaizenaflow.com` that names `s-maxage` (`/api/fonts/files/…`,
+`/api/fonts/preview/…`) answered `x-vercel-cache: BYPASS` on every request, with `s-maxage` passed to the client unconsumed;
+`Vercel-CDN-Cache-Control` changed nothing. D999 (the build moved to CI) was suspected.
+
+**Cause: the session's own proxy, not the build.** A cloud session's outbound proxy adds credentials to every request to the hosts it
+is given keys for, and `kaizenaflow.com` is one of them. Vercel's CDN never serves or stores a request that carries an `Authorization`
+header: it answers `BYPASS` and passes `Cache-Control` through as the function wrote it. Shown on another domain of the same deployment,
+which the proxy leaves alone (`kaizenalabs.com/api/fonts/preview/lora`): plain `HIT`; with `-H 'Authorization: Bearer x'`, `BYPASS` and
+`s-maxage=31536000` unconsumed; with a cookie, `HIT`. Signs of it in a session: `kaizenaflow.com` answers over HTTP/1.1 with
+`Connection: close` while every other domain answers over HTTP/2, and only `kaizenaflow.com` bypasses.
+
+**What was measured:**
+
+| Where from | Address | Answers |
+| --- | --- | --- |
+| The session (proxy adds credentials) | `kaizenaflow.com`, fresh URLs too | `BYPASS` from the first request, never `MISS` |
+| The session | the same deployment on `kaizen-store-delta.vercel.app`, `themes.`, `docs.`, `demo.kaizenstore.site`, `kaizenalabs.com`, `kaizenalife.com` | `MISS`, then `HIT` |
+| The session, signed in through a share link | the live CI-built deployment's own URL (`fd58e9a5`), CI-built `d5accc89` and Vercel-built `8455aaf0` | `MISS`, then `HIT`, all three |
+| Vercel's side (the Vercel connector's fetch, `iad1`) | `kaizenaflow.com/api/fonts/files/44e710b0….woff2` | `MISS`, then `HIT` (`age: 1`), `s-maxage` consumed |
+
+The output CI builds is also the same as Vercel's for these routes. A route handler built with `vercel@65` (65.17.0, CI's,
+`@vercel/next` 30.0.1) and with 68.9.0 (Vercel's machine on 14 December, `@vercel/next` 37.0.0), both with `NEXT_ENABLE_ADAPTER=1`,
+gets the same `.vc-config.json` and routes; 68.9 only adds `afterCacheBypass` (the `htmlLimitedBots` rule for prerendered pages). The
+step 0.32 `HIT` of 15 November was read before `kaizenaflow.com` was among the proxy's hosts.
+
+**Fix:** nothing in the app or the workflow. Read the CDN's behaviour on `kaizenaflow.com` from outside a cloud session (a browser, the
+Vercel connector's `web_fetch_vercel_url`, which returns the headers), or from the session through a domain the proxy leaves alone
+(`kaizenalabs.com` and `themes.kaizenaflow.com` serve the same deployment). Timings taken from a session through the proxy (the fair lab
+of `docs/performance.md`) are the function's on every request, never the CDN's.
+
 ## Measured again, 17 November 2026 (D709)
 
 The same way as above: the seeded database (`node scripts/db-setup.mjs --seed`, 1,471 pages generated, 850 on 28 October), `VERCEL=1`
