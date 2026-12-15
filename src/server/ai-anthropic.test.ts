@@ -5,7 +5,7 @@ import type { AiConnection, ToolChatMessage } from "./ai";
 vi.mock("server-only", () => ({}));
 
 const ai = await import("./ai");
-const { THINKING_ROOM } = await import("./ai-anthropic");
+const { LAST_ROUND, THINKING_ROOM } = await import("./ai-anthropic");
 
 type Row = Record<string, unknown>;
 
@@ -184,6 +184,25 @@ describe("Claude through Anthropic's own API (D958)", () => {
       { type: "text", text: "What is this?" },
       { type: "image", source: { type: "base64", media_type: "image/png", data: png } },
     ]);
+  });
+
+  it("tells Claude the tools are over in a last round sent without them, so it answers in words (the guide's eval, 15 December 2026)", async () => {
+    const messages: ToolChatMessage[] = [
+      { role: "user", content: "Delete every product." },
+      { role: "assistant", content: null, tool_calls: [{ id: "toolu_a", type: "function", function: { name: "search_docs", arguments: '{"query":"delete"}' } }] },
+      { role: "tool", tool_call_id: "toolu_a", content: '{"found":1}' },
+    ];
+    const tools = [{ name: "search_docs", description: "Searches the docs.", parameters: { type: "object", properties: {} } }];
+    const calls = fakeAnthropic({ body: message([{ type: "text", text: "Archive them from Products." }]) });
+    await ai.chatWithTools(claude(), messages, []);
+    await ai.chatWithTools(claude(), messages, tools);
+    await ai.chatWithTools(claude(), messages.slice(0, 1), []);
+    const lastTurn = (n: number) => (calls[n].body.messages as { content: Row[] }[]).at(-1)!.content;
+    expect(lastTurn(0).map((block) => block.type)).toEqual(["tool_result", "text"]);
+    expect(lastTurn(0)[1]).toEqual({ type: "text", text: LAST_ROUND });
+    // A round with tools, or a turn with no tool results, is sent as it is.
+    expect(lastTurn(1).map((block) => block.type)).toEqual(["tool_result"]);
+    expect(lastTurn(2)).toEqual([{ type: "text", text: "Delete every product." }]);
   });
 
   it("streams its words as they come and puts its tool calls together, with every token counted", async () => {

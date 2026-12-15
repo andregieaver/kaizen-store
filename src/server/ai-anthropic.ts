@@ -134,6 +134,19 @@ export function toClaude(messages: (ChatMessage | ToolChatMessage)[]): { system:
   return { system: system.length > 0 ? system.join("\n\n") : null, messages: turns };
 }
 
+/** What a round sent without tools after tool calls says, so Claude answers in words rather than with nothing. */
+export const LAST_ROUND = "(No more tools in this turn: answer now, in words, with what the tools gave.)";
+
+/**
+ * Every agent's last round is sent without tools, so the model answers with what it has (the AI manager, the guide, the chat, the eval).
+ * Claude, given its own tool calls and their results but no tools and no word, can end with an empty answer (the guide in the agents'
+ * eval, 15 December 2026): a turn that ends with tool results is told the tools are over.
+ */
+export function closeToolRounds(turns: Turn[]): void {
+  const last = turns.at(-1);
+  if (last?.role === "user" && last.content.some((block) => block.type === "tool_result")) last.content.push({ type: "text", text: LAST_ROUND });
+}
+
 /** Claude's answer in `ai.ts`'s terms; a refusal, or an answer cut off before it ends, is an `AiError` as any failed call. */
 export function fromClaude(message: ClaudeMessage): ClaudeAnswer {
   let text = "";
@@ -268,6 +281,7 @@ export async function askClaude(
   const model = connection.textModel;
   if (!model) throw new AiError("No text model is set.");
   const { system, messages: turns } = toClaude(messages);
+  if (tools.length === 0) closeToolRounds(turns);
   const params = {
     model,
     max_tokens: options.maxTokens + THINKING_ROOM,
