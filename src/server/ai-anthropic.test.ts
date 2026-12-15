@@ -112,6 +112,8 @@ describe("Claude through Anthropic's own API (D958)", () => {
       messages: [{ role: "user", content: [{ type: "text", text: "Reply with OK." }] }],
       output_config: { effort: "medium" },
     });
+    // A single call is never read back: it marks nothing, so it pays no cache write.
+    expect(calls[0].body).not.toHaveProperty("cache_control");
     expect(calls[0].body).not.toHaveProperty("temperature");
     expect(calls[0].body).not.toHaveProperty("thinking");
   });
@@ -154,7 +156,9 @@ describe("Claude through Anthropic's own API (D958)", () => {
       toolCalls: [{ id: "toolu_2", type: "function", function: { name: "search_products", arguments: '{"query":"blue mug"}' } }],
     });
     const sent = calls[0].body;
-    expect(sent.system).toBe("You help in a shop.");
+    // A round with tools marks its instructions and the whole request for Anthropic's cache, so the next round reads them (step 2.38).
+    expect(sent.system).toEqual([{ type: "text", text: "You help in a shop.", cache_control: { type: "ephemeral" } }]);
+    expect(sent.cache_control).toEqual({ type: "ephemeral" });
     expect(sent.tools).toEqual([{ name: "search_products", description: "Searches the shop.", input_schema: tools[0].parameters }]);
     expect(sent).not.toHaveProperty("tool_choice");
     const turns = sent.messages as { role: string; content: Row[] }[];
@@ -183,7 +187,7 @@ describe("Claude through Anthropic's own API (D958)", () => {
   });
 
   it("streams its words as they come and puts its tool calls together, with every token counted", async () => {
-    fakeAnthropic({
+    const streamed = fakeAnthropic({
       stream: true,
       body: sse([
         { type: "message_start", message: { ...message([], "end_turn"), content: [], stop_reason: null, usage: { input_tokens: 50, output_tokens: 1, cache_read_input_tokens: 30, cache_creation_input_tokens: 0 } } },
@@ -211,6 +215,9 @@ describe("Claude through Anthropic's own API (D958)", () => {
     });
     // All input counts, the cached part within it.
     expect(used).toEqual({ inputTokens: 80, outputTokens: 25, cachedInputTokens: 30 });
+    // A streamed round is marked for the cache as well; with no system message there is no instruction block to mark.
+    expect(streamed[0].body.cache_control).toEqual({ type: "ephemeral" });
+    expect(streamed[0].body).not.toHaveProperty("system");
   });
 
   it("fails a stream that Anthropic breaks off, and never runs a tool call cut off at the limit", async () => {
