@@ -91,7 +91,7 @@ describe("a store's search settings", () => {
 
   it("has a deploy warm its sitemap's pages after its front pages (D1013)", async () => {
     const { warmStorePages } = await import("./challenge-smoke");
-    const pages = (await warmStorePages()).filter((page) => page.includes(`/s/${slug}/`) || page.endsWith(`/s/${slug}`));
+    const pages = (await warmStorePages([slug])).filter((page) => page.includes(`/s/${slug}/`) || page.endsWith(`/s/${slug}`));
     const product = pages.findIndex((page) => page.includes(`/s/${slug}/no/p/`));
     expect(product).toBeGreaterThan(0);
     expect(pages.slice(0, product).some((page) => /\/no\/?$/.test(page))).toBe(true);

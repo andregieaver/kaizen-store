@@ -65,9 +65,9 @@ describe("pinning a challenge store's AI (F5)", () => {
 describe("the front pages a deploy warms (D1010)", () => {
   it("names an open store's front pages once it is public, and none while it is private", async () => {
     await db().execute(sql`update commerce.stores set private_mode = true where id = ${store.id}::uuid`);
-    expect((await warmStorePages()).filter((p) => p.includes(store.slug))).toEqual([]);
+    expect((await warmStorePages([store.slug])).filter((p) => p.includes(store.slug))).toEqual([]);
     await db().execute(sql`update commerce.stores set private_mode = false where id = ${store.id}::uuid`);
-    const pages = (await warmStorePages()).filter((p) => p.includes(store.slug));
+    const pages = (await warmStorePages([store.slug])).filter((p) => p.includes(store.slug));
     expect(pages.length).toBeGreaterThan(0);
     for (const page of pages) expect(page).toMatch(/^https?:\/\//);
   });

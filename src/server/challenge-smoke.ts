@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { challengeOn, readChallenge, utcDay } from "@/lib/autopilot-challenge";
+import { pooled } from "@/lib/job-pool";
 import { marketHome, marketOrigin, marketPath } from "@/lib/paths";
 import { sitemapLocs, warmOrder } from "@/lib/warm-pages";
 
@@ -25,21 +26,30 @@ export const WARM_PAGES_MAX = 1000;
  * so the deploy job, not a visitor, meets that first render. The front page of every market first (D1010), then every page of the store's
  * sitemap (D1013: products, categories and tags, pages, blogs and articles, courses, content entries, in every language), the stores taking
  * turns (`warmOrder()`), at most `WARM_PAGES_MAX`. A private store is left out: its visitors see a landing page that is never cached (the rule
- * of `privateGate()`'s facts); a store closed to search engines has no sitemap, so only its front pages.
+ * of `privateGate()`'s facts); a store closed to search engines has no sitemap, so only its front pages. The stores are read four at a time
+ * (`pooled()`), as their number grows; `only` names the stores to read (a test's own, among the many of a shared database).
  */
-export async function warmStorePages(): Promise<string[]> {
+export async function warmStorePages(only?: readonly string[]): Promise<string[]> {
+  const scope = only ? sql` and s.slug = any(${`{${only.join(",")}}`}::text[])` : sql``;
   const rows = await typedRows(
     z.object({ slug: col.text }),
-    sql`select s.slug from commerce.stores s where commerce.store_is_active(s.id) and not (s.private_mode and not (s.is_template or s.starter or s.workspace)) order by s.slug`,
+    sql`select s.slug from commerce.stores s where commerce.store_is_active(s.id) and not (s.private_mode and not (s.is_template or s.starter or s.workspace))${scope} order by s.slug`,
   );
-  const fronts: string[] = [];
-  const perStore: string[][] = [];
-  for (const row of rows) {
-    const store = await getStore(row.slug);
-    for (const market of store?.markets ?? []) fronts.push(`${marketOrigin(row.slug, market.slug)}${marketHome(row.slug, market.slug)}`);
-    perStore.push(sitemapLocs((await storeSitemapEntries(row.slug)) ?? []));
-  }
-  return warmOrder(fronts, perStore, WARM_PAGES_MAX);
+  const read = await pooled(
+    rows.map((row) => async () => {
+      const [store, entries] = await Promise.all([getStore(row.slug), storeSitemapEntries(row.slug)]);
+      return {
+        fronts: (store?.markets ?? []).map((market) => `${marketOrigin(row.slug, market.slug)}${marketHome(row.slug, market.slug)}`),
+        pages: sitemapLocs(entries ?? []),
+      };
+    }),
+    { lanes: 4, laneMs: 10_000 },
+  );
+  return warmOrder(
+    read.flatMap((store) => store.fronts),
+    read.map((store) => store.pages),
+    WARM_PAGES_MAX,
+  );
 }
 
 /** The pages of every store with challenge mode on that a deploy's smoke requests: its main market's front page and its cart. */
