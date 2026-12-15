@@ -1046,6 +1046,12 @@ export function PageBuilder({
   const [toolsWanted, setToolsWanted] = useState(false);
   useEffect(() => {
     if (toolsWanted) return;
+    // The canvas is drawn before its scripts come: a part given the focus by then (Tab, or a press) sends no focus event once they are
+    // here, as it holds the focus already, so a canvas that holds it brings the tools at once.
+    if (canvasRef.current?.contains(document.activeElement)) {
+      setToolsWanted(true);
+      return;
+    }
     // On the document, as the canvas's element is drawn again when its screen size changes.
     const want = (event: Event) => {
       if (canvasRef.current?.contains(event.target as Node)) setToolsWanted(true);

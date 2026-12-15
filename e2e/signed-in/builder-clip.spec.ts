@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { testDb } from "../db";
 import { ADMIN, E2E_STORE, OWNER } from "./accounts";
+import { focusForTools } from "./builder-tools";
 
 /**
  * The builder's clipboard (D980): Ctrl or ⌘ + C, X and V copy, cut and paste the part with the focus after another, on this page or any
@@ -68,12 +69,7 @@ const focusedId = (page: Page) => page.evaluate(() => (document.activeElement as
 /** Opens the builder with the focus on a part, once the canvas's tools (and the clipboard's keys) are drawn. */
 async function openWithFocus(page: Page, id: string) {
   await page.goto(`/admin/${E2E_STORE}/pages/${pageId}`);
-  await expect(block(page, id)).toBeVisible();
-  await expect(async () => {
-    await block(page, id).focus();
-    await expect(page.locator("[data-builder-measure]")).toBeAttached({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-  await block(page, id).focus();
+  await focusForTools(page, block(page, id));
 }
 
 async function savedDraft(): Promise<{ rows: { id: string; columns: { blocks: { id: string }[] }[] }[] }> {
@@ -172,14 +168,8 @@ test.describe("Kaizena Flow's page builder", () => {
     // The page's own rows: the site's header and footer drawn around the canvas have rows of their own.
     const rows = page.locator('[data-builder-page] [data-builder-item="row"]');
     const first = rows.first();
-    await expect(first).toBeVisible();
+    await focusForTools(page, first);
     const count = await rows.count();
-    await expect(async () => {
-      await first.focus();
-      await expect(page.locator("[data-builder-measure]")).toBeAttached({ timeout: 2_000 });
-    }).toPass({ timeout: 30_000 });
-    await first.focus();
-    await expect(first).toBeFocused();
     await page.keyboard.press("Control+c");
     await expect(said(page, /^Copied/)).toBeVisible();
     await page.keyboard.press("Control+v");

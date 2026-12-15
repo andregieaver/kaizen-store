@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { testDb } from "../db";
 import { E2E_STORE, OWNER } from "./accounts";
+import { focusForTools } from "./builder-tools";
 
 /**
  * Edit together (D982): parts of one kind chosen with Shift + click open the first's settings with "Edit together", and each change
@@ -60,11 +61,7 @@ const tag = (page: Page, id: string) => block(page, id).locator("h1, h2, h3, h4,
 /** Opens the builder once the canvas's tools (Shift + click among them) are drawn. */
 async function openBuilder(page: Page) {
   await page.goto(`/admin/${E2E_STORE}/pages/${pageId}`);
-  await expect(block(page, "head-a")).toBeVisible();
-  await expect(async () => {
-    await block(page, "head-a").focus();
-    await expect(page.locator("[data-builder-measure]")).toBeAttached({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
+  await focusForTools(page, block(page, "head-a"));
 }
 
 test("three headings chosen are edited together, and their words stay their own", async ({ page }) => {
