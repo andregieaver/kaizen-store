@@ -3,7 +3,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { creditOf, creditOrders, ORDER_AFTER_DAYS, type OrderCredit } from "@/lib/order-credit";
+import { creditOf, creditOrders, latestByOrder, ORDER_AFTER_DAYS, type CreditPair, type OrderCredit } from "@/lib/order-credit";
 
 import { PAID } from "./analytics-sql";
 import { col, typedRows } from "./typed-rows";
@@ -33,6 +33,16 @@ const at = (v: Instant): SQL => (v instanceof Date ? sql`${v.toISOString()}::tim
 
 /** The credit per sender for the paid orders a store's customers placed from `from` (inclusive) to `to` (inclusive). */
 export async function orderCredit(storeId: string, from: Instant, to: Instant): Promise<Map<string, OrderCredit>> {
+  return creditOrders(await creditPairs(storeId, from, to));
+}
+
+/** The message each of those orders is credited to, by order id (the TV board's race, D1014): the same rule, order by order. */
+export async function orderMessages(storeId: string, from: Instant, to: Instant): Promise<Map<string, string>> {
+  return new Map([...latestByOrder(await creditPairs(storeId, from, to))].map(([orderId, pair]) => [orderId, pair.key]));
+}
+
+/** Every message and later paid order of the same person within the window: the candidates `creditOrders()` chooses from. */
+async function creditPairs(storeId: string, from: Instant, to: Instant): Promise<CreditPair[]> {
   // Messages before the period's first order's window cannot be credited: each sender reads from there on.
   const since = sql`(${at(from)} - make_interval(days => ${ORDER_AFTER_DAYS}))`;
   const until = at(to);
@@ -72,9 +82,7 @@ export async function orderCredit(storeId: string, from: Instant, to: Instant): 
          and x.sent_at < o.placed_at and x.sent_at >= o.placed_at - make_interval(days => ${ORDER_AFTER_DAYS})
     `,
   );
-  return creditOrders(
-    rows.map((r) => ({ key: r.key, sentAt: r.sent_at, orderId: r.order_id, placedAt: r.placed_at, currency: r.currency, totalMinor: r.total_minor })),
-  );
+  return rows.map((r) => ({ key: r.key, sentAt: r.sent_at, orderId: r.order_id, placedAt: r.placed_at, currency: r.currency, totalMinor: r.total_minor }));
 }
 
 /**

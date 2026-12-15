@@ -119,6 +119,12 @@ export const BUDGETS = {
   // A client's comments through a page's preview link (D975): each is a stored row the team reads, so a person's steady review from one
   // address and a ceiling for the store, beside the cap of comments per link (`REVIEW_COMMENTS_PER_LINK`).
   review_comment: { window: "hour", visitor: 60, store: 600 },
+  // A TV asking for a pairing code (D1014): each makes or renews a row that waits ten minutes, so a few an hour from one address (an office
+  // with several TVs) and a ceiling for the whole site, under no store. A failed count refuses.
+  tv_start: { window: "hour", visitor: 60, store: 6000 },
+  // A member typing a TV's code (D1014): the visitor is the member's account, so a code cannot be guessed by trying many; the whole site's
+  // ceiling under no store. A failed count refuses.
+  tv_connect: { window: "hour", visitor: 20, store: 2000 },
 } as const satisfies Record<string, { window: BudgetWindow; visitor: number; store: number }>;
 
 export type BudgetEndpoint = keyof typeof BUDGETS;
@@ -129,7 +135,7 @@ export type BudgetEndpoint = keyof typeof BUDGETS;
  * unmetered (D443: each search may embed its words; D444: each message to the guide asks its text model), nor the sandbox a way to copy
  * stores or call the AI unmetered (D457), nor a change of email a way to send links to any address (D836).
  */
-export const FAIL_CLOSED: ReadonlySet<BudgetEndpoint> = new Set<BudgetEndpoint>(["unlock", "report", "oauth_register", "oauth_fetch", "docs_search", "docs_guide", "sandbox", "sandbox_ai", "rec", "email_change", "plugin_sign_in"]);
+export const FAIL_CLOSED: ReadonlySet<BudgetEndpoint> = new Set<BudgetEndpoint>(["unlock", "report", "oauth_register", "oauth_fetch", "docs_search", "docs_guide", "sandbox", "sandbox_ai", "rec", "email_change", "plugin_sign_in", "tv_start", "tv_connect"]);
 
 /** The bucket names of an endpoint, for the store and a visitor. */
 export function budgetBuckets(endpoint: BudgetEndpoint, visitor: string): { store: string; visitor: string } {

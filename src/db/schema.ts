@@ -9483,6 +9483,48 @@ export const apiTokens = commerce.table(
 );
 
 /**
+ * A TV that shows a store's day on the TV board (D1014, `src/server/tv-screens.ts`, its only writer). The TV opens `/tv`, which makes a row
+ * with a secret only the TV's cookie holds (kept here as its SHA-256) and shows a short code (kept as its SHA-256, for ten minutes); a member
+ * who may change the store's analytics types the code in the admin and the row becomes the store's, with its name, look and language. The
+ * board then answers the cookie with the store's figures, which hold no person's data. Disconnect deletes the row; a TV left waiting is
+ * deleted after a day.
+ */
+export const tvScreens = commerce.table(
+  "tv_screens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The store the TV shows, from Connect; null while it waits for its code to be typed. */
+    storeId: uuid("store_id").references(() => stores.id, { onDelete: "cascade" }),
+    secretHash: text("secret_hash").notNull(),
+    /** The code the TV shows while it waits, as its SHA-256; null once connected. */
+    codeHash: text("code_hash"),
+    codeExpiresAt: timestamp("code_expires_at", { withTimezone: true }),
+    name: text("name").notNull().default(""),
+    /** One of `TV_THEMES` (`src/lib/tv-board.ts`). */
+    theme: text("theme").notNull().default("ink"),
+    lang: text("lang").notNull().default("en"),
+    connectedBy: uuid("connected_by").references(() => accounts.id, { onDelete: "set null" }),
+    connectedAt: timestamp("connected_at", { withTimezone: true }),
+    /** When the TV last asked for the board, written at most once a minute. */
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("tv_screens_secret_idx").on(t.secretHash),
+    uniqueIndex("tv_screens_code_idx").on(t.codeHash),
+    index("tv_screens_store_idx").on(t.storeId),
+    index("tv_screens_connected_by_idx").on(t.connectedBy),
+    index("tv_screens_created_idx").on(t.createdAt),
+    check("tv_screens_secret", sql`${t.secretHash} ~ '^[0-9a-f]{64}$'`),
+    check("tv_screens_code", sql`${t.codeHash} is null or (${t.codeHash} ~ '^[0-9a-f]{64}$' and ${t.storeId} is null and ${t.codeExpiresAt} is not null)`),
+    check("tv_screens_connected", sql`(${t.storeId} is null) = (${t.connectedAt} is null)`),
+    check("tv_screens_theme", sql`${t.theme} in ('ink', 'mission', 'stadium', 'daylight', 'friday')`),
+    check("tv_screens_lang", sql`${t.lang} in ('en', 'nb')`),
+    check("tv_screens_name", sql`char_length(${t.name}) <= 60`),
+  ],
+).enableRLS();
+
+/**
  * A sign-in from an app inside a design tool (D898 F1, `src/server/plugin-sign-in.ts`, its only writer): a Figma plugin cannot take a redirect,
  * so it asks for one here, shows its `code`, and opens the owner's admin, where the owner checks the code and presses Connect; the plugin
  * asks (with the secret only it holds, kept as its SHA-256) until it is given the token made for it, once. Ten minutes, then gone.
@@ -16264,6 +16306,11 @@ export const visits = commerce.table(
      */
     errorAt: timestamp("error_at", { withTimezone: true }),
     /**
+     * What kind of page the visitor saw last (D1014, `landingKind()`): `product`, `cart`, `checkout`, `order` or `other`, so the TV board
+     * can show how many are at each step of buying right now. Null on rows written before it was kept.
+     */
+    lastKind: text("last_kind"),
+    /**
      * The visitor's first visit in the last 30 days (D303 I3), only for one who allowed statistics cookies: its channel, source,
      * campaign and day, from the first-party `kaizen_touch_{store}` cookie (`recordTouch()`); null without consent.
      */
@@ -16281,6 +16328,7 @@ export const visits = commerce.table(
     check("visits_counts", sql`${t.pageViews} >= 0 and ${t.productViews} >= 0`),
     check("visits_first_channel", sql`${t.firstChannel} is null or ${t.firstChannel} in (${channelList})`),
     check("visits_first_lengths", sql`length(${t.firstSource}) <= 100 and length(${t.firstCampaign}) <= 100`),
+    check("visits_last_kind", sql`${t.lastKind} is null or ${t.lastKind} in ('product', 'cart', 'checkout', 'order', 'other')`),
   ],
 );
 

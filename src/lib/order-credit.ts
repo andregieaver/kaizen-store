@@ -22,11 +22,8 @@ function follows(sentAt: string, placedAt: string): boolean {
   return Number.isFinite(gap) && gap > 0 && gap <= ORDER_AFTER_DAYS * DAY_MS;
 }
 
-/**
- * Each order credited once, to the latest message before it (ties go to the smaller key, so the answer never depends on the rows' order),
- * then summed per key: orders and totals per currency.
- */
-export function creditOrders(pairs: readonly CreditPair[]): Map<string, OrderCredit> {
+/** The message each order is credited to (the TV board's race, D1014): the latest before it, ties to the smaller key, by order id. */
+export function latestByOrder(pairs: readonly CreditPair[]): Map<string, CreditPair> {
   const latest = new Map<string, CreditPair>();
   for (const pair of pairs) {
     if (!follows(pair.sentAt, pair.placedAt)) continue;
@@ -34,8 +31,16 @@ export function creditOrders(pairs: readonly CreditPair[]): Map<string, OrderCre
     const later = !held || Date.parse(pair.sentAt) > Date.parse(held.sentAt) || (pair.sentAt === held.sentAt && pair.key < held.key);
     if (later) latest.set(pair.orderId, pair);
   }
+  return latest;
+}
+
+/**
+ * Each order credited once, to the latest message before it (ties go to the smaller key, so the answer never depends on the rows' order),
+ * then summed per key: orders and totals per currency.
+ */
+export function creditOrders(pairs: readonly CreditPair[]): Map<string, OrderCredit> {
   const credit = new Map<string, OrderCredit>();
-  for (const pair of latest.values()) {
+  for (const pair of latestByOrder(pairs).values()) {
     const entry = credit.get(pair.key) ?? { orders: 0, minor: {} };
     entry.orders += 1;
     entry.minor[pair.currency] = (entry.minor[pair.currency] ?? 0) + pair.totalMinor;

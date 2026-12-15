@@ -1,0 +1,535 @@
+import { changePercent, type BoardFigures, type FeedEvent, type PeriodCard, type RaceRow, type TvLang, type TvTheme } from "@/lib/tv-board";
+import { countTv, fillTv, type TvWords } from "@/lib/tv-words";
+
+import {
+  agoText,
+  amountParts,
+  clockText,
+  countdownText,
+  countryName,
+  dateText,
+  formatAmount,
+  formatCount,
+  formatShort,
+  lastMonthNames,
+  weekdayOf,
+} from "./tv-format";
+
+/**
+ * The TV board (D1014): a store's day on one 1920 × 1080 stage, drawn from `BoardFigures` alone, in one of five looks. Presentational: the
+ * screen (`TvScreen`) reads the figures, keeps the clock and says which feed rows are new and when to celebrate. Everything moves in CSS
+ * (`src/app/tv/tv.css`); numbers roll on an odometer, the funnel flows, parcels ride the belt and the race reorders itself.
+ */
+
+export type BoardProps = {
+  figures: BoardFigures;
+  theme: TvTheme;
+  lang: TvLang;
+  words: TvWords;
+  /** The client's clock (ms), for the header, the countdown and how long ago. */
+  now: number;
+  /** Feed rows that arrived since the last reading, to slide in. */
+  fresh: ReadonlySet<string>;
+  /** A celebration to show: a milestone's amount or the day's goal. */
+  party: { kind: "milestone"; minor: number } | { kind: "goal" } | null;
+  /** Something to say over the board (the network is gone). */
+  banner?: string | null;
+};
+
+export function TvBoard({ figures, theme, lang, words: w, now, fresh, party, banner }: BoardProps) {
+  const money = (minor: number) => formatAmount(minor, figures.currency, lang);
+  // The same weekday a week ago: today's own weekday.
+  const lastWeekDay = weekdayOf(figures.today, lang);
+  const dayChange = changePercent(figures.day.minor, figures.day.lastWeekMinor);
+  const headline = figures.countdown
+    ? `${fillTv(w.endsIn, { name: figures.countdown.name })} ${countdownText(figures.countdown.endsAt, now, lang)}`
+    : dateText(now, figures.timeZone, lang);
+  return (
+    <div className={`tv-stage tv-${theme}`} data-tv-stage="">
+      {theme === "mission" ? <div className="tv-scan" aria-hidden="true" /> : null}
+      <header className="tv-head">
+        <div className="tv-brand">
+          <div className="tv-mark" aria-hidden="true">
+            {figures.storeName.trim().charAt(0).toUpperCase() || "K"}
+          </div>
+          <div className="tv-name">{figures.storeName}</div>
+        </div>
+        <div className={`tv-headline tv-num${figures.countdown ? " tv-hot" : ""}`}>{headline}</div>
+        <div className="tv-live">
+          <span className="tv-dot" aria-hidden="true" />
+          <span className="tv-live-word">{w.live}</span>
+          <span className="tv-clock tv-num">{clockText(now, figures.timeZone, lang)}</span>
+        </div>
+      </header>
+
+      <section className="tv-hero">
+        <div className="tv-panel tv-today">
+          <div className="tv-today-main">
+            <div className="tv-today-top">
+              <span className="tv-label">{w.salesToday}</span>
+              {dayChange !== null ? <Delta percent={dayChange} text={fillTv(w.againstLastWeek, { day: lastWeekDay })} /> : null}
+            </div>
+            <Odometer className="tv-big tv-num" minor={figures.day.minor} currency={figures.currency} lang={lang} />
+            <div className="tv-facts">
+              <span>
+                <b>{countTv(w.orders, figures.day.orders, { n: formatCount(figures.day.orders, lang) })}</b>
+              </span>
+              {figures.dayGoalMinor !== null ? <span>{fillTv(w.goal, { amount: money(figures.dayGoalMinor) })}</span> : null}
+              {figures.unconverted > 0 ? <span>{countTv(w.unconverted, figures.unconverted)}</span> : null}
+            </div>
+          </div>
+          {figures.dayGoalMinor !== null ? <GoalRing minor={figures.day.minor} goal={figures.dayGoalMinor} words={w} /> : <Hours hours={figures.day.hours} now={now} timeZone={figures.timeZone} />}
+        </div>
+        <PeriodPanel label={w.week} card={figures.week} words={w} lang={lang} currency={figures.currency} gap={6} />
+        <PeriodPanel label={w.month} card={figures.month} words={w} lang={lang} currency={figures.currency} gap={2} />
+        <PeriodPanel label={w.year} card={figures.year} words={w} lang={lang} currency={figures.currency} gap={4} short />
+      </section>
+
+      <section className="tv-middle">
+        <Funnel figures={figures} words={w} lang={lang} />
+        <Pipeline figures={figures} words={w} lang={lang} />
+        <div className="tv-panel">
+          <div className="tv-panel-head">
+            <span className="tv-title">{w.feed}</span>
+          </div>
+          <div className="tv-feed">
+            {figures.feed.length === 0 ? <div className="tv-quiet">{w.feedQuiet}</div> : null}
+            {figures.feed.slice(0, 6).map((event) => (
+              <FeedRow key={event.id} event={event} fresh={fresh.has(event.id)} now={now} lang={lang} words={w} currency={figures.currency} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="tv-bottom">
+        <EmailList figures={figures} words={w} lang={lang} />
+        <Race rows={figures.race} words={w} lang={lang} currency={figures.currency} />
+      </section>
+
+      <Ticker figures={figures} words={w} lang={lang} />
+
+      {party ? <Party party={party} words={w} money={money} /> : null}
+      {banner ? <div className="tv-banner">{banner}</div> : null}
+    </div>
+  );
+}
+
+function Delta({ percent, text }: { percent: number; text?: string }) {
+  return (
+    <span className={`tv-delta tv-num ${percent >= 0 ? "tv-good" : "tv-bad"}`}>
+      {percent >= 0 ? "▲" : "▼"} {Math.abs(percent)} %{text ? ` ${text}` : ""}
+    </span>
+  );
+}
+
+/** A number that rolls to its value: each digit a column of 0 to 9 that slides into place. */
+export function Odometer({ minor, currency, lang, className, count }: { minor: number; currency: string; lang: TvLang; className: string; count?: number }) {
+  const parts = count === undefined ? amountParts(minor, currency, lang) : { number: formatCount(count, lang), sign: "", signFirst: false };
+  const sign = parts.sign ? <span className="tv-currency">{parts.sign}</span> : null;
+  return (
+    <div className={className} aria-label={count === undefined ? formatAmount(minor, currency, lang) : formatCount(count, lang)}>
+      {parts.signFirst ? sign : null}
+      <span className="tv-odo" aria-hidden="true">
+        {[...parts.number].map((ch, i, all) =>
+          /\d/.test(ch) ? (
+            <span key={all.length - i} className="tv-digit">
+              <span style={{ transform: `translateY(-${Number(ch) * 1.1}em)` }}>{"0\n1\n2\n3\n4\n5\n6\n7\n8\n9"}</span>
+            </span>
+          ) : (
+            <span key={`g${all.length - i}`} className="tv-gap" />
+          ),
+        )}
+      </span>
+      {parts.signFirst ? null : sign}
+    </div>
+  );
+}
+
+function GoalRing({ minor, goal, words: w }: { minor: number; goal: number; words: TvWords }) {
+  const share = goal > 0 ? Math.min(1, minor / goal) : 1;
+  const length = 2 * Math.PI * 64;
+  return (
+    <div className={`tv-ring${share >= 1 ? " tv-ring-done" : ""}`}>
+      <div className="tv-ring-box">
+        <svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true">
+          <circle cx="75" cy="75" r="64" className="tv-ring-track" />
+          <circle cx="75" cy="75" r="64" className="tv-ring-fill" transform="rotate(-90 75 75)" strokeDasharray={`${(share * length).toFixed(1)} ${length.toFixed(1)}`} />
+        </svg>
+        <div className="tv-ring-pct tv-num">{goal > 0 ? Math.round((minor / goal) * 100) : 100}%</div>
+      </div>
+      <span className="tv-small">{share >= 1 ? w.goalReached : ""}</span>
+    </div>
+  );
+}
+
+/** Sales per hour today, when the store set no target: the hour now in the hot colour. */
+function Hours({ hours, now, timeZone }: { hours: number[]; now: number; timeZone: string }) {
+  const max = Math.max(1, ...hours);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone }).format(now)) % 24;
+  return (
+    <div className="tv-hours" aria-hidden="true">
+      {hours.map((minor, i) => (
+        <span key={i} className={i === hour ? "tv-now" : undefined} style={{ height: `${Math.max(1.5, (minor / max) * 100)}%`, opacity: i > hour ? 0.25 : 1 }} />
+      ))}
+    </div>
+  );
+}
+
+function PeriodPanel({ label, card, words: w, lang, currency, gap, short }: { label: string; card: PeriodCard; words: TvWords; lang: TvLang; currency: string; gap: number; short?: boolean }) {
+  const change = changePercent(card.minor, card.lastYearMinor);
+  const max = Math.max(1, ...card.bars, ...card.lastYearBars) * 1.05;
+  return (
+    <div className="tv-panel tv-period">
+      <div className="tv-panel-head">
+        <span className="tv-label">{label}</span>
+        {change !== null ? <Delta percent={change} /> : <span className="tv-small">{w.noLastYear}</span>}
+      </div>
+      <div className="tv-card-value tv-num">{short ? formatShort(card.minor, currency, lang) : formatAmount(card.minor, currency, lang)}</div>
+      {card.lastYearMinor > 0 ? (
+        <div className="tv-card-then tv-num">{fillTv(w.lastYearWas, { amount: short ? formatShort(card.lastYearMinor, currency, lang) : formatAmount(card.lastYearMinor, currency, lang) })}</div>
+      ) : null}
+      <div className="tv-bars" style={{ gap: `${gap}px` }} aria-hidden="true">
+        {card.bars.map((minor, i) => (
+          <div key={i} className="tv-bar">
+            <div className="tv-bar-then" style={{ height: `${((card.lastYearBars[i] ?? 0) / max) * 100}%` }} />
+            <div className={`tv-bar-now${i === card.elapsed - 1 ? " tv-now" : ""}`} style={{ height: `${(minor / max) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Seeded so the dots keep their places from one reading to the next. */
+function seeded(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+}
+
+const GATES = [140, 280, 420];
+
+function Funnel({ figures, words: w, lang }: { figures: BoardFigures; words: TvWords; lang: TvLang }) {
+  const f = figures.funnel;
+  const steps = f
+    ? [
+        { n: f.browsing, label: w.steps.browsing },
+        { n: f.product, label: w.steps.product },
+        { n: f.cart, label: w.steps.cart },
+        { n: f.checkout, label: w.steps.checkout },
+        { n: figures.boughtRecently, label: w.steps.bought, hot: true },
+      ]
+    : [];
+  // Dots in proportion to the people at each step (at least one where there is anyone), so the flow looks like the shop.
+  const total = steps.reduce((a, s) => a + s.n, 0);
+  const random = seeded(11);
+  const dots = steps.flatMap((step, i) => {
+    const count = step.n === 0 ? 0 : Math.max(1, Math.round((step.n / Math.max(1, total)) * 42));
+    return Array.from({ length: Math.min(count, 18) }, (_, j) => ({
+      key: `${i}-${j}`,
+      lane: Math.floor(random() * 8),
+      stage: i + 1,
+      duration: (8 + random() * 3).toFixed(2),
+      delay: (-random() * 11).toFixed(2),
+    }));
+  });
+  const beyond = (k: number) => steps.slice(k).reduce((a, s) => a + s.n, 0);
+  return (
+    <div className="tv-panel">
+      <div className="tv-panel-head">
+        <span className="tv-title">{w.funnel}</span>
+        {figures.visitorsNow !== null ? <span className="tv-small tv-num">{countTv(w.visitorsNow, figures.visitorsNow, { n: formatCount(figures.visitorsNow, lang) })}</span> : null}
+      </div>
+      {f ? (
+        <>
+          <div className="tv-steps" style={{ width: 700, gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
+            {steps.map((step) => (
+              <div key={step.label} className="tv-step">
+                <span className={`tv-step-n tv-num${step.hot ? " tv-good" : ""}`}>{formatCount(step.n, lang)}</span>
+                <span className="tv-step-label">{step.label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="tv-flow" aria-hidden="true">
+            <svg width="700" height="140" viewBox="0 0 700 140">
+              <path className="tv-flow-shape" d="M0 4 L140 16 L280 32 L420 46 L560 56 L700 62 L700 78 L560 84 L420 94 L280 108 L140 124 L0 136 Z" />
+              <path className="tv-flow-gates" d="M140 0 V140 M280 0 V140 M420 0 V140 M560 0 V140" />
+            </svg>
+            {dots.map((dot) => (
+              <span
+                key={dot.key}
+                className={`tv-particle tv-y${dot.lane}${dot.stage === 5 ? " tv-buyer" : ""}`}
+                style={{ animation: `tvF${dot.stage} ${dot.duration}s linear ${dot.delay}s infinite` }}
+              />
+            ))}
+          </div>
+          <div className="tv-rates tv-num" aria-hidden="true">
+            {GATES.map((x, i) => {
+              const from = beyond(i);
+              return from > 0 ? (
+                <span key={x} style={{ left: x }}>
+                  {Math.round((beyond(i + 1) / from) * 100)} %
+                </span>
+              ) : null;
+            })}
+          </div>
+        </>
+      ) : (
+        <div className="tv-off">{w.countingOff}</div>
+      )}
+    </div>
+  );
+}
+
+function Pipeline({ figures, words: w, lang }: { figures: BoardFigures; words: TvWords; lang: TvLang }) {
+  const p = figures.pipeline;
+  const stages = [
+    { n: p.toPack, label: w.stages.toPack },
+    { n: p.withCarrier, label: w.stages.withCarrier },
+    { n: p.outForDelivery, label: w.stages.outForDelivery },
+    { n: p.deliveredToday, label: w.stages.deliveredToday, done: true },
+  ];
+  const parcels = Math.min(7, Math.max(p.withCarrier > 0 ? 2 : 0, Math.ceil(p.withCarrier / 6)));
+  return (
+    <div className="tv-panel">
+      <div className="tv-panel-head">
+        <span className="tv-title">{w.pipeline}</span>
+        {p.needLook > 0 ? (
+          <span className="tv-chip-warn tv-num">{countTv(w.needLook, p.needLook, { n: formatCount(p.needLook, lang) })}</span>
+        ) : (
+          <span className="tv-chip-good">{w.allOnTrack}</span>
+        )}
+      </div>
+      <div className="tv-steps" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12 }}>
+        {stages.map((stage) => (
+          <div key={stage.label} className="tv-step">
+            <span className={`tv-step-n tv-num${stage.done ? " tv-good" : ""}`}>{formatCount(stage.n, lang)}</span>
+            <span className="tv-step-label">{stage.label}</span>
+          </div>
+        ))}
+      </div>
+      <div className="tv-stack" aria-hidden="true">
+        {stages.map((stage) => (
+          <div key={stage.label} className={`tv-boxes${stage.done ? " tv-done" : ""}`}>
+            {Array.from({ length: Math.min(stage.n, 45) }, (_, i) => (
+              <span key={i} />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="tv-belt" aria-hidden="true">
+        {Array.from({ length: parcels }, (_, i) => (
+          <svg key={i} width="32" height="32" viewBox="0 0 24 24" style={{ animationDelay: `${(-i * 2).toFixed(1)}s` }}>
+            <path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10" />
+          </svg>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const ICONS: Record<FeedEvent["kind"], React.ReactNode> = {
+  order: (
+    <>
+      <path d="M6 8h12l-1 12H7L6 8z" />
+      <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+    </>
+  ),
+  subscribed: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
+    </>
+  ),
+  sent: (
+    <>
+      <path d="M3 6h11v10H3z" />
+      <path d="M14 10h4l3 3v3h-7" />
+      <circle cx="7" cy="18" r="2" />
+      <circle cx="17" cy="18" r="2" />
+    </>
+  ),
+  delivered: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12.5l2.5 2.5L16 9.5" />
+    </>
+  ),
+};
+
+function FeedRow({ event, fresh, now, lang, words: w, currency }: { event: FeedEvent; fresh: boolean; now: number; lang: TvLang; words: TvWords; currency: string }) {
+  let title: string;
+  let sub = "";
+  switch (event.kind) {
+    case "order":
+      title = event.country ? fillTv(w.feedOrder, { country: countryName(event.country, lang) }) : w.feedOrderHere;
+      sub = [event.items ? countTv(w.items, event.items, { n: formatCount(event.items, lang) }) : null, event.title ?? null, event.minor !== undefined ? formatAmount(event.minor, currency, lang) : null]
+        .filter(Boolean)
+        .join(" · ");
+      break;
+    case "sent":
+      title = w.feedSent;
+      break;
+    case "delivered":
+      title = w.feedDelivered;
+      break;
+    case "subscribed":
+      title = w.feedSubscribed;
+      break;
+  }
+  return (
+    <div className={`tv-feed-row${fresh ? " tv-fresh" : ""}`}>
+      <span className={`tv-feed-icon tv-${event.kind}`} aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {ICONS[event.kind]}
+        </svg>
+      </span>
+      <div className="tv-feed-text">
+        <b>{title}</b>
+        {sub ? <span>{sub}</span> : null}
+      </div>
+      <span className="tv-feed-ago tv-num">{agoText(event.at, now, lang)}</span>
+    </div>
+  );
+}
+
+function EmailList({ figures, words: w, lang }: { figures: BoardFigures; words: TvWords; lang: TvLang }) {
+  const months = figures.list.months;
+  const max = Math.max(1, ...months) * 1.05;
+  const min = Math.min(...months);
+  const floor = Math.max(0, min - (max - min) * 0.4);
+  const points = months.map((v, i) => [Math.round((i * 560) / Math.max(1, months.length - 1)), Math.round(126 - ((v - floor) / Math.max(1, max - floor)) * 120)] as const);
+  const line = `M${points.map(([x, y]) => `${x} ${y}`).join(" L")}`;
+  const lastY = points.length > 0 ? points[points.length - 1][1] : 126;
+  return (
+    <div className="tv-panel tv-list">
+      <div className="tv-list-side">
+        <span className="tv-title">{w.list}</span>
+        <Odometer className="tv-mid tv-num" minor={0} currency="EUR" lang={lang} count={figures.list.subscribers} />
+        <span className="tv-small">{w.subscribers}</span>
+        <span className="tv-good tv-num" style={{ fontSize: 24, fontWeight: 700 }}>
+          {fillTv(w.joinedToday, { n: formatCount(figures.list.today, lang) })}
+        </span>
+      </div>
+      <div className="tv-list-chart">
+        <div className="tv-small">{w.lastMonths}</div>
+        <div className="tv-curve" aria-hidden="true">
+          <svg width="100%" height="130" viewBox="0 0 560 130" preserveAspectRatio="none">
+            <path className="tv-curve-area" d={`${line} L560 130 L0 130 Z`} />
+            <path className="tv-curve-line" d={line} vectorEffect="non-scaling-stroke" />
+          </svg>
+          <span className="tv-curve-dot" style={{ top: lastY - 7 }} />
+          {figures.list.today > 0
+            ? [0, 1, 2].map((i) => (
+                <span key={`${figures.list.subscribers}-${i}`} className="tv-bubble" style={{ right: 6 + i * 16, top: lastY - 30, animationDelay: `${i * 0.6}s` }}>
+                  +1
+                </span>
+              ))
+            : null}
+        </div>
+        <div className="tv-months">
+          {lastMonthNames(figures.today, lang).map((name, i) => (
+            <span key={i}>{name}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Race({ rows, words: w, lang, currency }: { rows: RaceRow[]; words: TvWords; lang: TvLang; currency: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.minor));
+  // Rows keep their place in the DOM (by key) and move by `top`, so a campaign overtaking another slides past it.
+  const ordered = [...rows].sort((a, b) => a.key.localeCompare(b.key));
+  return (
+    <div className="tv-panel">
+      <div className="tv-panel-head">
+        <span className="tv-title">{w.race}</span>
+      </div>
+      <div className="tv-race">
+        {rows.length === 0 ? <div className="tv-quiet">{w.raceQuiet}</div> : null}
+        {ordered.map((row) => {
+          const rank = rows.indexOf(row);
+          const label = row.kind === "automation" ? (w.automations[row.label] ?? w.kinds.automation) : row.label || w.unnamed;
+          return (
+            <div key={row.key} className="tv-race-row" style={{ top: rank * 26 }}>
+              <span className="tv-race-rank tv-num">{rank + 1}</span>
+              <span className="tv-race-kind">{w.kinds[row.kind]}</span>
+              <span className="tv-race-name">{label}</span>
+              <div className="tv-race-track">
+                <div className={`tv-race-fill${rank === 0 ? " tv-lead" : ""}`} style={{ width: `${((row.minor / max) * 100).toFixed(1)}%` }} />
+              </div>
+              <span className="tv-race-money tv-num">{formatAmount(row.minor, currency, lang)}</span>
+              <span className="tv-race-orders tv-num">{countTv(w.orders, row.orders, { n: formatCount(row.orders, lang) })}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The running line at the bottom: the day's facts, twice over so the loop never shows a seam. */
+function Ticker({ figures, words: w, lang }: { figures: BoardFigures; words: TvWords; lang: TvLang }) {
+  const money = (minor: number) => formatAmount(minor, figures.currency, lang);
+  const best = figures.day.hours.reduce((at, v, i, all) => (v > all[at] ? i : at), 0);
+  const facts: [string, string][] = [
+    [w.salesToday, money(figures.day.minor)],
+    [w.week, money(figures.week.minor)],
+    [w.month, money(figures.month.minor)],
+    [w.year, money(figures.year.minor)],
+    ...(figures.day.minor > 0 ? ([[`${String(best).padStart(2, "0")}:00`, money(figures.day.hours[best])]] as [string, string][]) : []),
+    [w.list, `${formatCount(figures.list.subscribers, lang)} ${w.subscribers}`],
+    [w.stages.deliveredToday, formatCount(figures.pipeline.deliveredToday, lang)],
+    ...(figures.race[0] ? ([[w.race, `${figures.race[0].kind === "automation" ? (w.automations[figures.race[0].label] ?? w.kinds.automation) : figures.race[0].label || w.unnamed}`]] as [string, string][]) : []),
+  ];
+  const run = [...facts, ...facts];
+  return (
+    <div className="tv-ticker" aria-hidden="true">
+      <div className="tv-ticker-run tv-num">
+        {run.map(([k, v], i) => (
+          <span key={i}>
+            <b>{k}</b>
+            {v}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const CONFETTI = (() => {
+  const random = seeded(7);
+  return Array.from({ length: 56 }, (_, i) => ({
+    x: (random() * 100).toFixed(1),
+    w: 8 + Math.round(random() * 8),
+    h: 12 + Math.round(random() * 10),
+    d: (3 + random() * 3).toFixed(2),
+    delay: (-random() * 6).toFixed(2),
+    c: ["var(--accent)", "var(--hot)", "var(--good)", "var(--text)"][i % 4],
+  }));
+})();
+
+function Party({ party, words: w, money }: { party: NonNullable<BoardProps["party"]>; words: TvWords; money: (minor: number) => string }) {
+  return (
+    <div className="tv-party" role="status">
+      {CONFETTI.map((c, i) => (
+        <span
+          key={i}
+          className="tv-confetti"
+          aria-hidden="true"
+          style={{ left: `${c.x}%`, width: c.w, height: c.h, background: c.c, animationDuration: `${c.d}s`, animationDelay: `${c.delay}s` }}
+        />
+      ))}
+      <div className="tv-party-card">
+        {party.kind === "milestone" ? (
+          <div className="tv-party-amount tv-num">{fillTv(w.milestone, { amount: money(party.minor) })}</div>
+        ) : (
+          <div className="tv-party-amount">{w.goalParty}</div>
+        )}
+      </div>
+    </div>
+  );
+}

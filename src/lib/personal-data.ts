@@ -340,6 +340,8 @@ export const PERSONAL_DATA: PersonalEntry[] = [
 
 /** Tables the detectors matched (by a column name such as `name`, `note` or `content`, or a foreign key) that hold no person's data, and why. */
 export const NOT_PERSONAL: Record<string, string> = {
+  tv_screens:
+    "A TV that shows a store's board (D1014): hashes of its secret and its waiting code, its name, look and language, when it was seen, and the account that connected it (an id); the board itself shows no person.",
   extensions: "Kaizena Flow's paid extensions (D748): their names and lines are Kaizena Flow's words, and the account that last saved one (an id); no person's data.",
   extension_bundles: "Kaizena Flow's bundles of extensions (D748): their names and lines are Kaizena Flow's words, and the account that last saved one (an id); no person's data.",
   docs_index:

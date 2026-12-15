@@ -120,6 +120,16 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   orders placed after the search from a cart of the same visit, each once); the thresholds of *Found, but rarely opened* are
   `src/lib/analytics-search.ts`.
 
+## The TV board (D1014, `docs/analytics.md` TV board, `src/server/tv-board.ts`, `src/server/tv-screens.ts`, `/tv`, `/admin/{store}/analytics/tv`)
+
+- **The TV board (D1014)**: the board's figures are only `boardFigures()`, one read per store remembered `TV_REFRESH_MS`, its
+  definitions those of `docs/analytics.md` (To pack is `TO_SEND_SQL`, the race credits an order once by `attributeOrder()` after
+  `orderMessages()`). Nothing on it names a person: amounts, counts, countries and campaign names only, as anyone in the room sees it. A
+  TV is known only by hashes (`commerce.tv_screens`): its secret lives in an httpOnly cookie scoped to `/api/tv`, its code for 10 minutes;
+  `connectScreen()` needs `analytics:write` and a `tv_connect` try, `startScreen()` a `tv_start` one, both fail closed. `tvAnswer()`
+  decides what a TV shows; a member's own view (`?store=`) needs `analytics:read` and writes no row. The page `/tv` is its own root
+  (`src/app/tv/layout.tsx`), moves only in CSS (`src/app/tv/tv.css`, reduced motion stops it) and polls, never a socket.
+
 ## Targets, alert emails and the briefing (wave 8 unit D, D348, `docs/analytics.md` Alerts, targets, forecast)
 
 - **Targets, alert emails and the briefing (wave 8 unit D, D348, `docs/analytics.md` Alerts, targets, forecast)**: a target is a metric of

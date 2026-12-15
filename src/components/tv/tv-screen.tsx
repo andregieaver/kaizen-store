@@ -1,0 +1,212 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { fontCssHref } from "@/lib/fonts";
+import { crossedMilestone, TV_FONTS, TV_REFRESH_MS, type BoardFigures, type TvLang, type TvTheme } from "@/lib/tv-board";
+import { TV_WORDS } from "@/lib/tv-words";
+
+import { TvBoard, type BoardProps } from "./tv-board";
+import { digitsOf } from "./tv-format";
+import { TvPairing } from "./tv-pairing";
+
+/**
+ * The TV's whole page (D1014): asks `/api/tv/board` every `TV_REFRESH_MS` and draws what it answers: the code to type while the TV waits
+ * (asking `/api/tv/start` for one), the board once connected, or a word when there is nothing to show. With `?store=` it is a signed-in
+ * member's own screen, no pairing. It never stops trying: a lost network shows a line and is asked again with a growing pause, so a TV
+ * comes back by itself after a power cut. The stage is 1920 × 1080, scaled to fit; a press anywhere asks for full screen, and the screen is
+ * kept awake where the browser allows it.
+ */
+
+type Shown =
+  | { kind: "loading" }
+  | { kind: "pair"; code: string | null; expiresAt: string | null }
+  | { kind: "board"; figures: BoardFigures; theme: TvTheme; lang: TvLang }
+  | { kind: "off" }
+  | { kind: "signed_out" };
+
+const PARTY_MS = 8_000;
+const WAITING_MS = 3_000;
+
+function browserLang(): TvLang {
+  const tag = typeof navigator === "undefined" ? "en" : navigator.language.toLowerCase();
+  return tag.startsWith("nb") || tag.startsWith("no") || tag.startsWith("nn") ? "nb" : "en";
+}
+
+export function TvScreen() {
+  const [shown, setShown] = useState<Shown>({ kind: "loading" });
+  // The clock starts once the page is in the browser: the page itself is drawn ahead of time, with nothing on its stage yet.
+  const [now, setNow] = useState(0);
+  const [offline, setOffline] = useState(false);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  const [party, setParty] = useState<BoardProps["party"]>(null);
+  const [scale, setScale] = useState(1);
+  const last = useRef<BoardFigures | null>(null);
+  const code = useRef<{ code: string; expiresAt: string } | null>(null);
+  const failures = useRef(0);
+
+  const query = useCallback(() => {
+    const params = new URLSearchParams(window.location.search);
+    const store = params.get("store");
+    if (!store) return "";
+    const out = new URLSearchParams({ store });
+    const theme = params.get("theme");
+    if (theme) out.set("theme", theme);
+    return `?${out.toString()}`;
+  }, []);
+
+  const celebrate = useCallback((before: BoardFigures | null, after: BoardFigures) => {
+    if (!before || before.today !== after.today) return;
+    const ids = new Set(before.feed.map((e) => e.id));
+    setFresh(new Set(after.feed.filter((e) => !ids.has(e.id)).map((e) => e.id)));
+    const goal = after.dayGoalMinor;
+    if (goal !== null && goal > 0 && before.day.minor < goal && after.day.minor >= goal) {
+      setParty({ kind: "goal" });
+      return;
+    }
+    const digits = digitsOf(after.currency);
+    const passed = crossedMilestone(before.day.minor, after.day.minor, digits);
+    if (passed !== null) setParty({ kind: "milestone", minor: passed * 10 ** digits });
+  }, []);
+
+  // The loop: one request at a time, the next after the answer.
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const later = (ms: number) => {
+      if (!stopped) timer = setTimeout(run, ms);
+    };
+    const start = async () => {
+      const res = await fetch("/api/tv/start", { method: "POST", cache: "no-store", credentials: "same-origin" });
+      if (res.status === 429) return null;
+      const body = (await res.json()) as { state: string; code?: string; expiresAt?: string };
+      if (body.state === "waiting" && body.code && body.expiresAt) {
+        code.current = { code: body.code, expiresAt: body.expiresAt };
+        return code.current;
+      }
+      return null;
+    };
+    async function run() {
+      try {
+        const res = await fetch(`/api/tv/board${query()}`, { cache: "no-store", credentials: "same-origin" });
+        const answer = (await res.json()) as { state: string; theme?: TvTheme; lang?: TvLang; figures?: BoardFigures; expiresAt?: string | null };
+        failures.current = 0;
+        setOffline(false);
+        if (answer.state === "board" && answer.figures && answer.theme && answer.lang) {
+          code.current = null;
+          celebrate(last.current, answer.figures);
+          last.current = answer.figures;
+          setShown({ kind: "board", figures: answer.figures, theme: answer.theme, lang: answer.lang });
+          later(TV_REFRESH_MS);
+          return;
+        }
+        if (answer.state === "off") {
+          setShown({ kind: "off" });
+          later(60_000);
+          return;
+        }
+        if (answer.state === "signed_out") {
+          setShown({ kind: "signed_out" });
+          return;
+        }
+        // Waiting for a code to be typed: a code this page holds and has not ended is shown; else a new one is asked for.
+        const held = code.current;
+        const usable = held && answer.state === "waiting" && Date.parse(held.expiresAt) - Date.now() > 5_000 ? held : await start();
+        setShown({ kind: "pair", code: usable?.code ?? null, expiresAt: usable?.expiresAt ?? null });
+        later(usable ? WAITING_MS : 60_000);
+      } catch {
+        failures.current += 1;
+        setOffline(true);
+        later(Math.min(30_000, 2_000 * 2 ** Math.min(4, failures.current)));
+      }
+    }
+    void run();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [celebrate, query]);
+
+  // The clock, once a second.
+  useEffect(() => {
+    const read = () => setNow(Date.now());
+    const first = setTimeout(read, 0);
+    const tick = setInterval(read, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(tick);
+    };
+  }, []);
+
+  // A celebration lasts a few seconds.
+  useEffect(() => {
+    if (!party) return;
+    const done = setTimeout(() => setParty(null), PARTY_MS);
+    return () => clearTimeout(done);
+  }, [party]);
+
+  // The stage fits the screen, whatever its size.
+  useEffect(() => {
+    const fit = () => setScale(Math.min(window.innerWidth / 1920, window.innerHeight / 1080));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+
+  // Keep the screen awake while the board shows (where the browser can), and take the lock again when the page is shown again.
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const wake = async () => {
+      try {
+        const nav = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } };
+        if (document.visibilityState === "visible" && nav.wakeLock) lock = await nav.wakeLock.request("screen");
+      } catch {
+        lock = null;
+      }
+    };
+    void wake();
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      document.removeEventListener("visibilitychange", wake);
+      void lock?.release().catch(() => undefined);
+    };
+  }, []);
+
+  const fullScreen = () => {
+    if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+
+  const lang = shown.kind === "board" ? shown.lang : browserLang();
+  const words = TV_WORDS[lang];
+  const theme = shown.kind === "board" ? shown.theme : "ink";
+  let stage: React.ReactNode;
+  switch (shown.kind) {
+    case "board":
+      stage = <TvBoard figures={shown.figures} theme={shown.theme} lang={shown.lang} words={words} now={now} fresh={fresh} party={party} banner={offline ? words.offline : null} />;
+      break;
+    case "pair":
+      stage = <TvPairing code={shown.code} expiresAt={shown.expiresAt} now={now} lang={lang} words={words} notice={offline ? words.offline : null} />;
+      break;
+    case "loading":
+      stage = <div className="tv-stage tv-ink" data-tv-stage="" />;
+      break;
+    case "off":
+    case "signed_out":
+      stage = (
+        <div className="tv-stage tv-ink tv-pair" data-tv-stage="">
+          <div className="tv-pair-foot">{shown.kind === "off" ? words.off : words.signedOut}</div>
+        </div>
+      );
+      break;
+  }
+  return (
+    <div className={`tv-fit tv-${theme}`} onClick={fullScreen}>
+      {/* The look's typefaces asked for again under an address of their own: a look given to its first TV is installed as it connects,
+          after the page asked for every look's at its start. */}
+      {shown.kind === "board"
+        ? TV_FONTS[shown.theme].map((family) => <link key={family} rel="stylesheet" href={`${fontCssHref(family)}&look=${shown.theme}`} precedence="fonts" />)
+        : null}
+      <div style={{ flex: "none", width: 1920, height: 1080, transform: `scale(${scale})` }}>{stage}</div>
+    </div>
+  );
+}

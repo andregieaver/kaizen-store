@@ -945,6 +945,11 @@ const PAGES: readonly MapEntry[] = [
     tasks: ["See who is in the store now", "See today's sales so far"],
     feature: "shop",
   }),
+  store("analytics.tv", "/analytics/tv", "TV board", "The store's day on a TV in the office or the shop, live and animated: today's sales against the day's goal, this week, month and year against last year, visitors in each buying step now, orders on their way to delivery, new orders and parcels as they happen, the email list's growth and the campaigns racing on today's sales. A TV is connected with the code it shows, in one of five looks; the board shows figures only, never a customer.", {
+    keywords: ["tv", "tv board", "dashboard", "big screen", "wall screen", "office screen", "black friday", "leaderboard", "live board", "kiosk"],
+    tasks: ["Show the store's sales on a TV", "Connect a TV to the store", "Watch Black Friday live"],
+    feature: "shop",
+  }),
   store("analytics.speed", "/analytics/speed", "Speed", "How fast the store's pages load for its visitors, measured in their browsers while visits are counted: Largest Contentful Paint, Interaction to Next Paint, Cumulative Layout Shift and Time to First Byte at the 75th percentile over 28 days, for the front page, product, category, list and other pages on phones and computers, rated as Google does, with what to fix and what cannot be measured.", {
     keywords: ["speed", "performance", "page speed", "core web vitals", "lcp", "inp", "cls", "ttfb", "slow", "lighthouse", "pagespeed"],
     tasks: ["See how fast the store's pages load", "Find out why a page is slow"],
@@ -1804,6 +1809,8 @@ const NOT_YET_IN_PROMPT: ReadonlySet<string> = new Set<string>([
   "store:checklists",
   "store:checklist",
   "store:checklist.settings",
+  // The TV board (D1014): kept out of the prompt for the push that carries its migration; named in the next, and the eval recorded.
+  "store:analytics.tv",
 ]);
 
 /** The map as the AI reads it: every page without params, by the menu's sections, each by the menu's word (D881). */

@@ -14,7 +14,7 @@ Read page by page on 6 November 2026: every page in a store's sections (`src/lib
 
 ## Missing or partial on the platform, and it applies
 
-5 rows (read again 9 November 2026, after the site switch, D484; Kaizena Flow's money in the books and its payouts, D508, D509; the team's roles, D510; the home's figures, targets and briefing, D513; its own endpoints and *Add to Slack*, D515; workflows on its events, D516; its own API, D518; its owners by the month they joined and by channel, D522; sign-ups and first paid plans as ad conversions, D523; timed plan prices, D524;
+6 rows (the TV board, D1014; read again 9 November 2026, after the site switch, D484; Kaizena Flow's money in the books and its payouts, D508, D509; the team's roles, D510; the home's figures, targets and briefing, D513; its own endpoints and *Add to Slack*, D515; workflows on its events, D516; its own API, D518; its owners by the month they joined and by channel, D522; sign-ups and first paid plans as ad conversions, D523; timed plan prices, D524;
 Kaizena Flow's own site's alerts on the home and in the briefing, D757).
 
 ### Website
@@ -32,6 +32,7 @@ and a button on its site claims a plan's code through sign-up (D934; see *Built 
 | Store page | Kaizena Flow today | Comes by |
 |---|---|---|
 | Reports | None | Console, C2 (later) |
+| TV board (D1014) | Kaizena Flow's store shows its site's visitors, its list and its campaigns on a TV like any store; its sales are plans through Stripe, not orders, so the board's sales, goal, orders and race stay empty for it | Console: the platform's board of plan sales and sign-ups (next of D1014) |
 
 ### Customers
 

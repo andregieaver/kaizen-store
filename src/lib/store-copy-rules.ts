@@ -391,6 +391,7 @@ export const COPY_RULES: Record<string, CopyRule> = {
   linkedin_accounts: never("Holds the LinkedIn member's tokens (D870 S3.6); a copy connects its own."),
   instagram_accounts: never("Holds the Instagram account's token (D560); a copy connects its own account."),
   plugin_sign_ins: never("A design tool's app signing in to the original (D898 F1): ten minutes long, and its token is the original's."),
+  tv_screens: never("The original's TVs (D1014): a TV shows the store it was paired to; a copy pairs its own."),
     design_edits: never("Which of the original's pictures a person sent to their own Canva (D898): about their designs, not the store's settings."),
   shipping_carriers: never("Holds the original's agreements and API keys with its carriers."),
   tripletex_connections: never("The original's connection to its Tripletex company (D453): a token, and one company belongs to one store."),
