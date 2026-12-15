@@ -1019,6 +1019,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1014 | **The TV board: a store's day live on a screen, paired by a code** | 2026-12-15 | [text](decisions/D1014.md) |
 | D1015 | **Course sections: headings in a course's one order with its lessons (C5.1)** | 2026-12-15 | [text](decisions/D1015.md) |
 | D1016 | **Courses C5.2: lessons that open over time, from the learner's start or on a date, with an email the morning one opens** | 2026-12-15 | [text](decisions/D1016.md) |
+| D1017 | **The platform's TV board: Kaizena Flow's day of plans and sign-ups on a screen** | 2026-12-15 | [text](decisions/D1017.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
