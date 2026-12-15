@@ -235,6 +235,16 @@ rewrites the page and passes every other request to production, so every byte cr
 | vev.design | 1.32 s | 6.62 s | 1.37 s |
 | shopware.com, squarespace.com, webflow.com | 2.1 to 5.4 s | 10 to 18 s | 3.2 to 7.3 s |
 | kaizenaflow.com, before | 1.90 s | 3.08 s | 0.55 s |
+| kaizenaflow.com, after (fd58e9a5) | 1.53 s | 1.53 s | 0.32 s |
+
+After, five rounds alternating the sites (the median): shopify.com's largest paint 1.00 s, wix.com 1.64 s, woocommerce.com 1.74 s,
+vev.design 6.20 s. From the first byte to the largest paint, which takes the network's wait off every site: kaizenaflow.com 0.71 s
+(2.52 s before), shopify.com 0.81 s, wix.com 1.46 s, woocommerce.com 1.47 s, vev.design 5.73 s. End to end Shopify still leads, by its
+first byte: this sandbox's proxy carries credentials for kaizenaflow.com and so intercepts that one host (HTTP/1.1 to the browser,
+about 100 ms of waiting a request against nextjs.org's 27 ms on the same Vercel edge, about 600 ms for the first), a handicap no rival
+pays and visitors do not have. Vercel's `kaizen-store-delta.vercel.app` draws another page, so it cannot stand in, and PageSpeed
+Insights' shared daily quota was spent. The Chrome UX Report gives visitors' own figures once the site has enough of them (Site speed,
+`src/server/site-speed.ts`).
 
 Lighthouse as PageSpeed runs it (`pnpm perf`): a phone 61 (largest paint 6.5 s, blocking 470 ms), a computer 88. What held it:
 
