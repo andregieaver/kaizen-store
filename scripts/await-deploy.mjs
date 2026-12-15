@@ -145,8 +145,8 @@ export function warmPagesFrom(body, smoked = []) {
   return out.slice(0, 1000);
 }
 
-/** Asks production for the challenge stores' pages and the front pages to warm; none when it cannot answer. */
-async function productionLists(url) {
+/** Asks production for the challenge stores' pages and the store pages to warm; none when it cannot answer. */
+async function productionListsOnce(url) {
   try {
     // Longer than the other reads: the list reads every open store's sitemap.
     const response = await fetch(`${url}/api/health/smoke`, { headers: { "Cache-Control": "no-store" }, signal: AbortSignal.timeout(60_000) });
@@ -154,6 +154,28 @@ async function productionLists(url) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether production's lists came from the commit that is live (`commit` the same, or a later one that includes it): just after a deploy an
+ * older deployment may still answer for a few seconds (D1013: run 2378 warmed the 14 front pages of the deployment before). An answer that
+ * names no commit (an older deployment without it) is not trusted.
+ */
+export function listsFromLive(body, live, includes) {
+  const commit = body && typeof body === "object" && typeof body.commit === "string" ? body.commit : null;
+  return deployVerdict(live, commit, includes) === "live";
+}
+
+/** Reads production's lists until they come from the live commit, five times at most, 10 s apart; the last answer otherwise. */
+async function productionLists(url, live, includes) {
+  let body = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 10_000));
+    body = await productionListsOnce(url);
+    if (listsFromLive(body, live, includes)) return body;
+  }
+  console.log("Production's lists did not come from the live commit in time; using its last answer.");
+  return body;
 }
 
 /**
@@ -308,7 +330,7 @@ async function main() {
       }
       console.log(`Each route for outsiders refuses a call without a token (${SMOKE_CHECKS.length}).`);
       // The challenge stores' own pages too (F5): a deploy that breaks a contestant's store fails here, as Kaizena Flow's own would.
-      const lists = await productionLists(url);
+      const lists = await productionLists(url, last, includes);
       const challenge = challengePagesFrom(lists);
       if (challenge.length > 0) console.log(`Challenge stores' pages: ${challenge.length}.`);
       const pages = [...smokePages(process.env.SMOKE_PAGES), ...challenge];

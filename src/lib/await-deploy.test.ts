@@ -4,6 +4,7 @@ import {
   buildLines,
   challengePagesFrom,
   deployVerdict,
+  listsFromLive,
   pageLine,
   pageProblems,
   secondsSince,
@@ -83,7 +84,16 @@ describe("the challenge stores' pages (F5)", () => {
 });
 
 /** Last, every open store's front pages and sitemap, so no visitor meets their first render after a deploy (D1010, D1013). */
-describe("the store front pages a deploy warms", () => {
+describe("the store pages a deploy warms", () => {
+  it("trusts production's lists only from the live commit or a later one, never from an answer without a commit", () => {
+    const includes = (commit: string, later: string) => commit === "a" && later === "b";
+    expect(listsFromLive({ commit: "a", warm: [] }, "a", includes)).toBe(true);
+    expect(listsFromLive({ commit: "b", warm: [] }, "a", includes)).toBe(true);
+    expect(listsFromLive({ commit: "old", warm: [] }, "a", includes)).toBe(false);
+    expect(listsFromLive({ warm: [] }, "a", includes)).toBe(false);
+    expect(listsFromLive(null, "a", includes)).toBe(false);
+  });
+
   it("takes full https addresses once, leaves out those the smoke requested, and none from an answer of another shape", () => {
     const body = { warm: ["https://a.example/", "https://a.example/", "/s/b/no", 4, "https://kaizenaflow.com/", "https://b.example/en"] };
     expect(warmPagesFrom(body, ["https://kaizenaflow.com/"])).toEqual(["https://a.example/", "https://b.example/en"]);
