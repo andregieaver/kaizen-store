@@ -72,6 +72,9 @@ export const shellNb: ShellMessages = {
     body: "Noe gikk galt hos oss. Ingenting du skrev inn gikk tapt. Prøv igjen, og si fra til Kaizena Flow hvis det skjer igjen{reference}.",
     reference: " (referanse {digest})",
     retry: "Prøv igjen",
+    updatedTitle: "Kaizena Flow ble nettopp oppdatert",
+    updatedBody: "Denne siden ble åpnet før oppdateringen, så det du nettopp gjorde ble ikke lagret. Last inn siden på nytt og gjør det igjen.",
+    reload: "Last inn siden på nytt",
   },
   shortcuts: {
     title: "Hurtigtaster",

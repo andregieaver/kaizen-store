@@ -98,6 +98,14 @@ production's catalogue through CI's own `PRODUCTION_DATABASE_URL` on the pooler'
 `NEXT_ENABLE_ADAPTER=1` has Next's adapter write the output, as on Vercel's machine. The build's line and `/api/health`'s `build` now
 report the runner: read the peak in the `pending` or `release` job's log.
 
+**Server action names across deploys.** Next names every server action with a hash salted by its encryption key, which it keeps in
+`.next/cache` unless `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` is set. A runner starts without that cache, so each build drew a new key and
+renamed every action: a page opened before a deploy answered its next save with 409 ("Server Action … was not found on the server")
+and the admin's error page (seen 15 December 2026 saving the Chrome UX Report key). The key is a Production variable on Vercel,
+**not Sensitive** (`vercel pull` cannot read a Sensitive one back, and the build needs it), so CI's builds and Vercel's own (the
+deploy hook) name actions alike. Since then an action keeps its name until its file or export changes. Where one is still missed, the
+admin's `error.tsx` says Kaizena Flow was updated and reloads the page (`unstable_isUnrecognizedActionError`).
+
 **The trials (14 and 15 December 2026)**, each an unpromoted production deployment of the commit, opened signed in to Vercel. The
 runner has 4 cores and 16,077,528 or 16,366,632 kB (MemTotal; no cgroup limit), with 2 GB of swap; "peak" is the machine's used
 memory.

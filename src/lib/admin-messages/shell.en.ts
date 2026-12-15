@@ -85,6 +85,9 @@ export const shellEn = {
     body: "Something went wrong on our side. Nothing you entered was lost. Try again, and if it keeps happening, tell Kaizena Flow{reference}.",
     reference: " (reference {digest})",
     retry: "Try again",
+    updatedTitle: "Kaizena Flow was just updated",
+    updatedBody: "This page was opened before the update, so what you just did was not saved. Reload the page and do it again.",
+    reload: "Reload the page",
   },
   shortcuts: {
     title: "Keyboard shortcuts",
