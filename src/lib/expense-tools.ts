@@ -24,7 +24,14 @@ export const listExpensesInput = z.object({
 export type ListExpensesInput = z.output<typeof listExpensesInput>;
 
 export const addExpenseInput = z.object({
-  amount: z.string().trim().min(1).max(20).describe("What was paid, VAT included, as written: 349 or 1 250,00. In the currency of the store's expenses."),
+  amount: z.string().trim().min(1).max(20).describe("What was paid, VAT included, as written: 349 or 1 250,00. In `currency` if given, else the store's."),
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/)
+    .optional()
+    .describe("Paid in another currency: its code (USD, EUR), converted at the ECB rate of its day."),
   category: z.enum(EXPENSE_CATEGORIES).describe("Its category: meals for lunch or dinner out, travel, office, software, equipment, other when none fits."),
   payee: z.string().trim().min(1).max(80).describe("Who was paid, or what it was: Lunch at Peppes."),
   date: z
@@ -36,9 +43,10 @@ export const addExpenseInput = z.object({
 });
 export type AddExpenseInput = z.output<typeof addExpenseInput>;
 
-/** What a proposed expense's card says (D439): its amount, who was paid, its category and day. */
+/** What a proposed expense's card says (D439): its amount (and currency, when given), who was paid, its category and day. */
 export function addExpenseSummary(input: Record<string, unknown>): string {
   const text = (key: string) => String(input[key] ?? "").trim();
   const category = text("category").replace(/_/g, " ") || "a category";
-  return `Add an expense of ${text("amount") || "an amount"} to ${category}: "${text("payee").slice(0, 80)}", ${text("date") ? `paid ${text("date")}` : "paid today"}. It counts in Expenses at once.`;
+  const currency = text("currency").toUpperCase().slice(0, 3);
+  return `Add an expense of ${text("amount") || "an amount"}${currency ? ` ${currency}` : ""} to ${category}: "${text("payee").slice(0, 80)}", ${text("date") ? `paid ${text("date")}` : "paid today"}. It counts in Expenses at once.`;
 }

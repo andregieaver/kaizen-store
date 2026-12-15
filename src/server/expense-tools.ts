@@ -5,6 +5,7 @@ import { todayIn } from "@/lib/analytics-period";
 import { dearerRegulars } from "@/lib/expense-heads-ups";
 import { expensesBase, periodQuery } from "@/lib/expense-paths";
 import type { AddExpenseInput, ExpensesOverviewInput, ListExpensesInput } from "@/lib/expense-tools";
+import { PAID_CURRENCIES } from "@/lib/expense-currency";
 import { expenseInputOf } from "@/lib/expenses-form";
 import { NOT_EXPENSE, periodEnd, periodStart, standingOf, type ExpenseCategory, type ExpenseSort, type Period } from "@/lib/expenses";
 import { formatMoney } from "@/lib/money";
@@ -24,6 +25,14 @@ import type { Store } from "./stores";
  */
 
 type Ctx = { account: Account; store: Store };
+
+/** Why an amount in another currency was not converted, for the model to tell the owner. */
+const RATE_PROBLEMS: Record<"currency" | "future" | "unavailable" | "limit", (store: string) => string> = {
+  currency: (store) => `there is no exchange rate for that currency; give the amount in ${store}.`,
+  future: () => "there is no exchange rate for a day still to come; give today or an earlier day.",
+  unavailable: (store) => `the exchange rate of that day could not be found just now; try again, or give the amount in ${store}.`,
+  limit: (store) => `too many exchange rates were looked up in the last hour; try later, or give the amount in ${store}.`,
+};
 
 const LIST_MAX = 50;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -133,15 +142,35 @@ export async function addExpenseTool(ctx: Ctx, input: AddExpenseInput) {
   if (!member || !memberCan(member, "owner")) throw new OwnerToolError("Only an owner of the store keeps its Expenses.");
   const currency = await expenseCurrency(ctx.store);
   const day = input.date ?? todayIn(new Date(), ctx.store.timeZone);
-  const parsed = expenseInputOf({ day, amount: input.amount, category: input.category, payee: input.payee, note: input.note ?? "" }, currency, parseMoneyText);
+  const parsed = expenseInputOf(
+    { day, amount: input.amount, currency: input.currency ?? "", category: input.category, payee: input.payee, note: input.note ?? "" },
+    currency,
+    parseMoneyText,
+  );
   if (!parsed.ok) {
-    const what = { day: "the day (YYYY-MM-DD)", amount: `the amount (more than nought, in ${currency})`, category: "the category", payee: "who was paid (1 to 80 characters)", note: "the note (at most 500 characters)", currency: "the currency" };
+    const what = {
+      day: "the day (YYYY-MM-DD)",
+      amount: `the amount (more than nought, in ${input.currency ?? currency})`,
+      category: "the category",
+      payee: "who was paid (1 to 80 characters)",
+      note: "the note (at most 500 characters)",
+      currency: `the currency (one of ${PAID_CURRENCIES.join(", ")}, or ${currency})`,
+    };
     throw new OwnerToolError(`The expense could not be added: check ${parsed.problems.map((p) => what[p]).join(", ")}.`);
   }
-  await addExpense(member, parsed.input, currency);
-  const amount = formatMoney(parsed.input.amountMinor, currency, localeOf(ctx));
+  // Another currency (D1009): converted as the form converts it, at the ECB rate of its day.
+  const { inStoreCurrency } = await import("./expense-rates");
+  const priced = await inStoreCurrency(member.store.id, parsed.input, parsed.paidIn, currency, { today: todayIn(new Date(), ctx.store.timeZone) });
+  if (!priced.ok) throw new OwnerToolError(`The expense could not be added: ${RATE_PROBLEMS[priced.problem](currency)}`);
+  await addExpense(member, priced.input, currency);
+  const locale = localeOf(ctx);
+  const amount = formatMoney(priced.input.amountMinor, currency, locale);
+  const paid = priced.input.paid;
+  const said = paid
+    ? `${formatMoney(paid.minor, paid.currency, locale)} (${amount} at the ECB rate of ${paid.rateOn}, ${paid.rate} ${currency} per ${paid.currency})`
+    : amount;
   return {
-    done: `Added ${amount} to ${NAMES[input.category]}: ${parsed.input.payee}, paid ${day}. It counts in Expenses now.`,
+    done: `Added ${said} to ${NAMES[input.category]}: ${priced.input.payee}, paid ${day}. It counts in Expenses now.`,
     link: `${expensesBase(ctx.store.slug)}/list?${periodQuery(periodOf(day.slice(0, 7), day))}`,
   };
 }

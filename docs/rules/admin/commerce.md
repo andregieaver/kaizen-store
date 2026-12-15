@@ -1046,6 +1046,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   the cross rate and the ECB day are kept on the row (`paid_minor`, `paid_currency`, `paid_rate`, `rate_on`: all four or none, check
   `expenses_paid`). A day the daily job has not kept is asked of the ECB within the store's allowance (`takeEcbSlot()`) and stored as the job
   stores it, append-only. A day to come has no rate and is refused. The rate is the ECB's, not the bank's: the screen says so.
+- The AI manager's `add_expense` takes the same `currency` and converts only through `inStoreCurrency()`; the amounts and rate it reports are
+  `formatMoney()`'s and the row's, never the model's.
 - *Same as before* is only `quickPayees()`: the payees of expenses added by hand (never the bank's, never *Not an expense*), most often
   first, each filling in last time's category and currency in the browser; the amount is always written anew.
 
