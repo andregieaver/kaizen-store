@@ -24,4 +24,7 @@ there when it switches a store feature another spec relies on.
 
 CI runs Playwright's own headless shell, not the full Chrome a sandbox points `PLAYWRIGHT_CHROMIUM_PATH` at: to chase a flake only CI
 shows, point it at the headless shell (`/opt/pw-browsers/chromium_headless_shell` in the cloud sandbox). That shell loses about one
-beacon in ten sent while its page is replaced (`page.goto`); a test that waits for a beacon leaves by the page's own link or closes the tab.
+beacon in ten sent while its page is replaced (`page.goto`); a test that waits for a beacon leaves by the page's own link, or hides the
+tab (`hide()` in `e2e/heatmaps.spec.ts`: headless Chromium cannot hide one itself). Playwright never reports a request sent while its page
+goes away (`page.on("request")` and CDP miss it), so a test that asserts nothing was sent hides the tab or follows a link, never leaves by
+`page.goto` or `close()`: otherwise it passes whatever the page sends.
