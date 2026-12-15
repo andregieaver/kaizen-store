@@ -1002,7 +1002,8 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D997 | **Stylesheet: stores, Kaizena Flow's site and the docs link a sheet without the admin's classes; the admin has its own** | 2026-12-14 | [text](decisions/D997.md) |
 | D998 | **Paid courses and Students: a course bought on its own through the page pass, and each course's learners and buyers** | 2026-12-14 | [text](decisions/D998.md) |
 | D999 | **Production's build is made in CI and deployed prebuilt (bloat review step 1.29)** | 2026-12-15 | [text](decisions/D999.md) |
-| D1000 | **Courses by the AI manager: courses listed, written and published by its tools; courses in the sitemap and the site's sea** | 2026-12-15 | [text](decisions/D1000.md) |
+| D1000 | **Courses by the AI manager: its tools list, write and publish them; courses in the sitemap, llms.txt and the site's search** | 2026-12-15 | [text](decisions/D1000.md) |
+| D1001 | **Course lessons read aloud by an AI voice (Azure AI Speech, North Europe), marked as AI audio** | 2026-12-15 | [text](decisions/D1001.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

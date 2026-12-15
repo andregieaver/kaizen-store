@@ -17,9 +17,11 @@ import { encodeAddress } from "@/lib/redirect-path";
 import type { SearchFilters } from "@/lib/query-understanding";
 import { normalizeQuery } from "@/lib/search";
 import { searchRedirect } from "@/lib/search-rules";
+import { coursesOn } from "@/lib/extensions";
 import { featureOn } from "@/lib/store-features";
 import { byName, type Term } from "@/lib/taxonomy";
 import { visitKeyOf } from "@/server/analytics-visits";
+import type { FoundCourse } from "@/server/course-index";
 import { storeAndMarket, type GridPlace } from "@/server/content-grid";
 import { understandQuery } from "@/server/query-understanding";
 import { queryVector } from "@/server/query-vector";
@@ -102,13 +104,19 @@ async function Search({ place, results }: { place: GridPlace; results: boolean }
       )
     : null;
   const products = found?.products ?? [];
+  // The store's courses (D1000) the words find, above its products: by their words alone, on the first page of results only.
+  const courses = query && page === 1 && coursesOn(store) ? await (await import("@/server/course-index")).searchCourses(store.id, typed || query) : [];
+  // Their words load only when one is found, as a course's own pages load them (`courseText()`).
+  const coursesShown = courses.length > 0 ? await foundCourses(courses, market.lang) : null;
   // The search's id goes into its result links, so opening one is recorded against it.
   const searchId = crypto.randomUUID();
   // The day's visit (D347), keyed while the request's headers can still be read: `after()` cannot read them.
   const visit = found ? visitKeyOf(store, await headers()) : null;
-  if (found) after(() => logSearch(where, query, products.length, found, { id: searchId, experimentId: experiment?.id ?? null, arm }, visit));
-  const terms = query && (products.length === 0 || found?.filters) ? await siteTerms(store.id, "product") : [];
-  const categories = products.length === 0 ? terms.filter((term) => term.kind === "category" && !term.parentId).sort(byName) : [];
+  // A course found is a result: a search that finds one is not counted among those that found nothing.
+  const shown = products.length + courses.length;
+  if (found) after(() => logSearch(where, query, shown, found, { id: searchId, experimentId: experiment?.id ?? null, arm }, visit));
+  const terms = query && (shown === 0 || found?.filters) ? await siteTerms(store.id, "product") : [];
+  const categories = shown === 0 ? terms.filter((term) => term.kind === "category" && !term.parentId).sort(byName) : [];
   const understood = found?.filters ? describeFilters(found.filters, terms, m, market) : [];
   // The tab remembers the search for the store's recommendations (D139).
   const remember = query ? (await getRecommendSettings(store.id)).enabled : false;
@@ -118,9 +126,10 @@ async function Search({ place, results }: { place: GridPlace; results: boolean }
       {remember && <RecommendTracker query={typed} />}
       {query && toolCategories(store.tracking).length > 0 && <TrackOnView event={{ kind: "search", words: typed }} />}
       <SearchBox store={store.slug} market={market.slug} base={base} defaultValue={typed} autoFocus={!query} labels={labels} />
+      {coursesShown && <FoundCourses found={coursesShown} base={base} />}
       {!query ? (
         <p className="text-muted">{m.search.start}</p>
-      ) : products.length === 0 ? (
+      ) : products.length === 0 && courses.length > 0 ? null : products.length === 0 ? (
         <div className="flex flex-col gap-3" role="status">
           <p>{m.search.none(typed)}</p>
           {understood.length > 0 && <Understood parts={understood} exactHref={exactHref(path, typed)} m={m} typed={typed} />}
@@ -152,6 +161,35 @@ async function Search({ place, results }: { place: GridPlace; results: boolean }
         </>
       )}
     </div>
+  );
+}
+
+/** The courses a search found (D1000), in the market's language: the block's heading and each course's lesson count. */
+async function foundCourses(courses: FoundCourse[], lang: string) {
+  const { courseText, fill } = await import("@/lib/course-text");
+  const w = courseText(lang);
+  return { heading: w.title, courses: courses.map((course) => ({ ...course, count: fill(course.lessons === 1 ? w.lessonOne : w.lessonMany, { n: course.lessons }) })) };
+}
+
+/** The courses a search found: each a link to its page, with its lesson count, above the products. */
+function FoundCourses({ found, base }: { found: Awaited<ReturnType<typeof foundCourses>>; base: string }) {
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="kz-found-courses">
+      <h2 id="kz-found-courses" className="text-xl font-heading tracking-tight">
+        {found.heading}
+      </h2>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {found.courses.map((course) => (
+          <li key={course.slug}>
+            <PolicyLink policy="intent" href={`${base}/courses/${course.slug}`} className="flex h-full flex-col gap-1 rounded-lg border border-border p-4 hover:bg-surface">
+              <span className="font-medium">{course.title}</span>
+              {course.summary && <span className="line-clamp-2 text-sm text-muted">{course.summary}</span>}
+              <span className="text-sm text-muted">{course.count}</span>
+            </PolicyLink>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
