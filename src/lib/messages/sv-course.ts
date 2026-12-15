@@ -48,4 +48,8 @@ export const svCourse: CourseMessages = {
   orderNote: "Om kursen frågar, logga in med {email}.",
   listen: "Lyssna på lektionen",
   aiVoice: "Uppläst av en AI-röst.",
+  slides: "Bilder",
+  previousSlide: "Föregående",
+  nextSlide: "Nästa",
+  slideOf: "Bild {n} av {total}",
 };

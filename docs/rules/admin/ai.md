@@ -266,6 +266,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   refused (the owner reads it on its page, where they hear it first). It writes through `askCourseNarration()` (`src/server/course-narration.ts`),
   the course page's own button, so the voice list, the month's characters and *no key* are the same. `courses_overview` says per lesson
   whether it is read aloud. The model never chooses a voice by name nor writes what is read: the lesson's own words are.
+- **A course's slides (D1002)**: `course_slides` (`courses:write`, no gate: a draft's, nothing on the site) shows or hides a draft's slides
+  and gives one lesson its own (`slides` with `lesson`; null makes them from its text again), through `setCourseSlides()` and
+  `setLessonSlides()` (`src/server/courses.ts`), the pages' own writers; a published course is refused, as with `write_lesson`. It answers
+  each lesson's slide count and whether they are its own; `courses_overview` says whether the course shows slides.
 
 ## The AI manager's CRM tools (ecosystem plan E2.5, D713, `src/lib/crm-tools.ts`, `src/server/crm-tools.ts`)
 

@@ -10,6 +10,7 @@ import { COMMON_WORDS } from "@/lib/admin-words/common";
 import { COURSES_WORDS } from "@/lib/admin-words/courses";
 import { parseAccessForm, parseCourseForm, parseCourseSale, parseLessonForm, type CourseProblem } from "@/lib/courses";
 import { featureOffText } from "@/lib/feature-labels";
+import { parseSlidesOutline } from "@/lib/slides";
 import { featureOn } from "@/lib/store-features";
 import {
   addLesson,
@@ -20,7 +21,9 @@ import {
   moveLesson,
   publishCourse,
   setCourseGate,
+  setCourseSlides,
   setLessonPreview,
+  setLessonSlides,
   updateCourse,
   updateLesson,
   type CourseResult,
@@ -47,6 +50,8 @@ const OPS = [
   "delete",
   "narrate",
   "narrate.all",
+  "slides.show",
+  "slides.hide",
   "lesson.add",
   "lesson.save",
   "lesson.preview",
@@ -55,6 +60,8 @@ const OPS = [
   "lesson.delete",
   "lesson.narrate",
   "lesson.narration.remove",
+  "lesson.slides",
+  "lesson.slides.reset",
 ] as const;
 type Op = (typeof OPS)[number];
 
@@ -183,6 +190,16 @@ export async function courseAction(store: string, raw: string, _state: FormState
           const { removeNarration } = await import("@/server/course-narration");
           return (await removeNarration(storeId, lesson)) ? { status: "ok", messages: [] } : refused(w.problems.not_found);
         }
+        case "slides.show":
+        case "slides.hide":
+          return answer(w, await setCourseSlides(storeId, course, op === "slides.show"));
+        case "lesson.slides": {
+          const parsed = parseSlidesOutline(field(form, "outline"));
+          if (!parsed.ok) return refused(w.slides.problems[parsed.problem], "outline");
+          return answer(w, await setLessonSlides(storeId, course, lesson, parsed.slides));
+        }
+        case "lesson.slides.reset":
+          return answer(w, await setLessonSlides(storeId, course, lesson, null));
       }
     },
   );

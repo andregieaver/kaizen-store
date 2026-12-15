@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ButtonForm, CourseAccessForm, CourseDetailsForm, DeleteForm, NameForm, PreviewSwitch, type CourseSaleView } from "@/components/admin/courses/course-forms";
 import { courseViews, openCourse } from "@/components/admin/courses/course-screen";
 import { CourseNarrationCard, lessonNarrationMark } from "@/components/admin/courses/narration-cards";
+import { CourseSlidesCard } from "@/components/admin/courses/slide-cards";
 import { requireExtension } from "@/components/admin/extension-off";
 import { requireFeature } from "@/components/admin/feature-off";
 import { ViewSwitch } from "@/components/admin/projects/parts";
@@ -67,7 +68,8 @@ async function saleView(member: Membership, gate: RowGate | null, w: CoursesMess
 
 /**
  * A course (D995, `docs/courses.md`): Homer adds its lessons by name, opens each to write it, and presses Publish; the list says which lesson
- * has a video, text, a free preview and a reading aloud (D1001), and moves one up or down; one button reads the course's lessons aloud. Lisa opens who may take it (anyone, free with an email, members of some
+ * has a video, text, a free preview and a reading aloud (D1001), and moves one up or down; one button reads the course's lessons aloud, and
+ * one shows them as slides (D1002). Lisa opens who may take it (anyone, free with an email, members of some
  * plans), the course's words, picture and address, and deleting it.
  */
 export default async function CoursePage({ params }: PageProps<"/admin/[store]/courses/[courseId]">) {
@@ -169,6 +171,8 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
       </Card>
 
       {canChange && <CourseNarrationCard lang={lang} storeLocale={storeLocale} w={w.narration} narration={narration} on={speechOn()} act={act} ids={ids} />}
+
+      {canChange && course.lessons.length > 0 && <CourseSlidesCard w={w.slides} on={course.slides} act={act} ids={ids} />}
 
       {canChange && sale && (
         <>

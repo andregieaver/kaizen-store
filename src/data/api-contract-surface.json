@@ -1,5 +1,5 @@
 {
- "version": "1.85",
+ "version": "1.86",
  "surface": [
   "admin DELETE /categories/{id}",
   "admin DELETE /categories/{id} -> data",
@@ -2629,6 +2629,9 @@
   "mcp count_segment <- rules.conditions (required)",
   "mcp count_segment <- rules.match (required)",
   "mcp count_segment <- store (required)",
+  "mcp course_slides",
+  "mcp course_slides <- course (required)",
+  "mcp course_slides <- store (required)",
   "mcp courses_overview",
   "mcp courses_overview <- store (required)",
   "mcp create_campaign",

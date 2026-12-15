@@ -129,3 +129,20 @@ describe("lessons read aloud (D1001)", () => {
     expect((await one<{ n: number }>("select count(*)::int as n from commerce.course_narrations where lesson_id = $1", [b])).n).toBe(0);
   });
 });
+
+describe("lessons as slides (D1002)", () => {
+  it("keeps the course's switch off until the owner turns it on, a lesson's own slides as a bounded list and the narration's part marks as a short list", async () => {
+    const c = await course(shop, "slides");
+    expect((await one<{ slides: boolean }>("select slides from commerce.courses where id = $1", [c])).slides).toBe(false);
+    const l = await lesson(shop, c, "first");
+    const set = "update commerce.course_lessons set slides = $2::jsonb where id = $1";
+    await rejects(set, [l, JSON.stringify({ title: "One" })], /course_lessons_slides/);
+    await rejects(set, [l, JSON.stringify([{ title: "x".repeat(61_000), points: [] }])], /course_lessons_slides/);
+    await db.query(set, [l, JSON.stringify([{ title: "One", points: ["A"] }])]);
+    await db.query(set, [l, null]);
+    const mark = "insert into commerce.course_narrations (store_id, lesson_id, voice, marks) values ($1, $2, 'nb-NO-FinnNeural', $3::jsonb)";
+    await rejects(mark, [shop, l, JSON.stringify({ 0: 0 })], /course_narrations_marks/);
+    await rejects(mark, [shop, l, JSON.stringify(Array.from({ length: 101 }, (_, i) => i))], /course_narrations_marks/);
+    await db.query(mark, [shop, l, JSON.stringify([0, 1.5, 3.25])]);
+  });
+});

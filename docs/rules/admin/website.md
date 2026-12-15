@@ -2099,4 +2099,8 @@ How: `docs/locked-content.md` §7; code: `src/server/lock-results.ts`, `src/lib/
   aloud by an AI voice.* Every file is marked as AI's in its ID3 tag (`withAiId3()`); a file whose words, voice and pace are unchanged is
   never read again; a store reads at most `NARRATION_CHARACTERS_A_MONTH` a month, counted from `ai_usage`. Deleting a lesson or course
   removes its files (`courses.ts`).
+- A lesson's slides (D1002, `src/lib/slides.ts`, `slide-deck.tsx`): shown only where the course's `slides` is on; the lesson's own
+  (`course_lessons.slides`, the outline under Customise) or else made from its title, headings and lists at each read, never stored. The
+  reading is asked for part by part at the same parts and keeps each part's second (`course_narrations.marks`); the deck turns with the
+  voice only when the slides are as many as the marks. Slides are drawn as text in the theme's classes, never as pictures.
 - Kaizena Flow's academy is its own store's courses (`kaizenaflow.com/courses`); the platform's *Courses* sends its team there.

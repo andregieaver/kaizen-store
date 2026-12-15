@@ -131,6 +131,21 @@ export function NarrationForm({
   );
 }
 
+/** A lesson's own slides as an outline (D1002): Lisa's, under Customise on the lesson's slide card. */
+export function SlidesForm({ action, ids, outline, words }: { action: Action; ids?: Ids; outline: string; words: { outline: string; outlineHelp: string; save: string } }) {
+  return (
+    <ActionForm action={action} className="flex flex-col gap-3">
+      <Hidden ids={ids} />
+      <Field label={words.outline} hint={words.outlineHelp}>
+        {(control) => <TextArea {...control} name="outline" defaultValue={outline} rows={14} full className="font-mono text-sm" />}
+      </Field>
+      <div>
+        <SubmitButton variant="secondary">{words.save}</SubmitButton>
+      </div>
+    </ActionForm>
+  );
+}
+
 /** Deleting a course or a lesson, asked first. */
 export function DeleteForm({ action, question, label, confirm, ids }: { action: Action; question: string; label: string; confirm: string; ids?: Ids }) {
   return (

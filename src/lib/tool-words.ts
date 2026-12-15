@@ -136,6 +136,7 @@ export const TOOL_WORDS: Record<string, string> = {
   write_course: "Writing the course",
   write_lesson: "Writing the lesson",
   narrate_course: "Reading the course aloud",
+  course_slides: "Making the course's slides",
   publish_course: "Preparing to publish the course",
   customer_timeline: "Reading the customer's timeline",
   list_blogs: "Looking at the blogs",

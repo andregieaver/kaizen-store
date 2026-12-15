@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, db } from "@/db/client";
-import { writeCourseInput } from "@/lib/owner-tools";
+import { courseSlidesInput, writeCourseInput } from "@/lib/owner-tools";
 
 /**
  * The AI manager's Courses tools (D1000, `docs/courses.md` C3) against a real database: a draft course written with its lessons, its text
@@ -134,6 +134,34 @@ describe("the AI manager's Courses tools", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it("shows a draft's lessons as slides, gives a lesson its own and makes them from its text again, and leaves a course on the site to the owner (D1002)", async () => {
+    const slides = (input: Record<string, unknown>) => tools.courseSlidesTool(ctx, courseSlidesInput.parse({ course: `Sourdough at home ${run}`, ...input }));
+    const shown = await slides({});
+    expect(shown.done).toBe(`Every lesson of "Sourdough at home ${run}" shows its slides above its text.`);
+    // The first lesson's title, then its heading; the others have only their titles.
+    expect(shown.lessons).toEqual([
+      { title: "Your starter", slides: 2, made_from: "its headings and lists" },
+      { title: "The first loaf", slides: 1, made_from: "its headings and lists" },
+      { title: "Shaping", slides: 1, made_from: "its headings and lists" },
+    ]);
+    const own = await slides({ lesson: "Shaping", slides: [{ title: "Shaping", points: ["Fold", "Tension"] }, { title: "Proofing" }] });
+    expect(own.done).toBe(`Every lesson of "Sourdough at home ${run}" shows its slides above its text; "Shaping" has its own slides.`);
+    expect(own.lessons[2]).toEqual({ title: "Shaping", slides: 2, made_from: "its own slides" });
+    const course = await courses.getCourse(store.storeId, (await courses.listCourses(store.storeId)).find((c) => c.title === `Sourdough at home ${run}`)!.id);
+    expect(course?.slides).toBe(true);
+    const shaping = await courses.getLesson(store.storeId, course!.id, course!.lessons[2].id);
+    expect(shaping?.slides).toEqual([
+      { title: "Shaping", points: ["Fold", "Tension"] },
+      { title: "Proofing", points: [] },
+    ]);
+    const overview = await tools.coursesOverviewTool(ctx, { course: course!.id });
+    expect("slides" in overview && overview.slides).toBe("shown above each lesson");
+    expect((await slides({ lesson: "Shaping", slides: null })).lessons[2]).toEqual({ title: "Shaping", slides: 1, made_from: "its headings and lists" });
+    await expect(slides({ slides: [{ title: "Lost" }] })).rejects.toThrow(/Name the lesson/);
+    expect((await slides({ show: false })).done).toBe(`No lesson of "Sourdough at home ${run}" shows slides now.`);
+    await expect(tools.courseSlidesTool(ctx, courseSlidesInput.parse({ course: `Published voice ${run}` }))).rejects.toThrow(/is on the site/);
   });
 });
 

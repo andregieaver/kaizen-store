@@ -62,6 +62,8 @@ const make = () => narration.makeNarrations({ deadline: Date.now() + 60_000, fet
 
 beforeAll(async () => {
   store = await newStore("narration");
+  // A run works every store's queue: what another test left waiting (`narrate_course` in `course-tools.int.test.ts`) is not this test's.
+  await db().execute(sql`delete from commerce.course_narrations where state = 'waiting' and store_id <> ${store.storeId}::uuid`);
   await db().execute(sql`update commerce.stores set features = array_append(features, 'courses') where id = ${store.storeId}::uuid`);
   const course = await courses.createCourse(store.storeId, store.member.account.id, "Kaffe 101");
   if (!course.ok) throw new Error(course.problem);
@@ -101,8 +103,30 @@ describe("lessons read aloud", () => {
     expect(await narration.narrationCharactersThisMonth(store.storeId)).toBe("Bønnene\nArabica & robusta. Lys brenning er fruktig.".length);
     const shown = await narration.lessonNarration(store.storeId, lessons[0], "nb-NO");
     expect(shown).toMatchObject({ state: "made", voice: "nb-NO-FinnNeural", rate: -10, stale: false, url: `https://files.test/${r.path}?token=t` });
-    expect(await narration.siteNarration(store.storeId, lessons[0])).toEqual({ url: `https://files.test/${r.path}?token=t`, seconds: 1 });
+    expect(await narration.siteNarration(store.storeId, lessons[0])).toEqual({ url: `https://files.test/${r.path}?token=t`, seconds: 1, marks: [0] });
     expect(await narration.siteNarration(store.storeId, lessons[1])).toBeNull();
+  });
+
+  it("reads a lesson part by part, its title and then each heading, and keeps the second each part begins at for its slides (D1002)", async () => {
+    const parted = await lesson("Bryggingen", "Vann på 94 grader.");
+    const body = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Vann på 94 grader." }] },
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Presskanne" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Fire minutter." }] },
+        { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Filter" }] },
+        { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Skyll filteret." }] }] }] },
+      ],
+    };
+    await db().execute(sql`update commerce.course_lessons set body = ${JSON.stringify(body)}::jsonb where id = ${parted}::uuid`);
+    expect(await narration.askNarration(store.storeId, [parted], "nb-NO-PernilleNeural", 0, null)).toMatchObject({ ok: true, asked: 1 });
+    // Each answer is 1,200 bytes, a tenth of a second: the parts begin at 0, 0.1 and 0.2 seconds.
+    expect(await make()).toEqual({ made: 1, failed: 0, later: 0 });
+    expect(asked.map((ssml) => ssml.match(/rate="\+0%">([^<]+)/)?.[1])).toEqual(["Bryggingen", "Presskanne", "Filter"]);
+    expect((await narration.lessonNarration(store.storeId, parted, "nb-NO")).marks).toEqual([0, 0.1, 0.2]);
+    expect((await narration.siteNarration(store.storeId, parted))?.marks).toEqual([0, 0.1, 0.2]);
+    await courses.deleteLesson(store.storeId, courseId, parted);
   });
 
   it("does not read a lesson again that has not changed, and asks the course's button only for what needs reading", async () => {

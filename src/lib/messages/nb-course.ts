@@ -48,4 +48,8 @@ export const nbCourse: CourseMessages = {
   orderNote: "Hvis kurset spør, logg inn med {email}.",
   listen: "Lytt til leksjonen",
   aiVoice: "Lest opp av en AI-stemme.",
+  slides: "Lysbilder",
+  previousSlide: "Forrige",
+  nextSlide: "Neste",
+  slideOf: "Lysbilde {n} av {total}",
 };

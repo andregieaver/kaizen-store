@@ -16,6 +16,12 @@ Every change to a published contract gets a version here, newest first: the Admi
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
 
+## 1.86 — 2026-12-15
+
+Lessons as slides (D1002). One tool joins the MCP catalogue while a store has the Courses extension and feature: `course_slides` (a draft
+course's lessons shown as slides above their text, or hidden, and one lesson's own slides). `courses_overview` for one course gains
+`slides`. Nothing was renamed or removed.
+
 ## 1.85 — 2026-12-15
 
 Lessons read aloud (D1001). One tool joins the MCP catalogue while a store has the Courses extension and feature: `narrate_course` (a

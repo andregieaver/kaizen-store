@@ -24723,6 +24723,8 @@ export const courses = commerce
       status: text("status").notNull().default("draft"),
       /** Who may take it (`RowGate`): the email, members or pass key; null is anyone. */
       gate: jsonb("gate"),
+      /** Whether each lesson shows its slides above its text (D1002): its own, else made from its headings and lists. */
+      slides: boolean("slides").notNull().default(false),
       sortOrder: integer("sort_order").notNull().default(0),
       publishedAt: timestamp("published_at", { withTimezone: true }),
       createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
@@ -24764,6 +24766,8 @@ export const courseLessons = commerce
       minutes: integer("minutes"),
       /** A free preview: anyone may read it, whoever the course is for. */
       preview: boolean("preview").notNull().default(false),
+      /** The lesson's own slides (D1002, `Slide[]`, checked in code); null: made from its headings and lists. */
+      slides: jsonb("slides"),
       position: integer("position").notNull().default(0),
       createdAt: createdAt(),
       updatedAt: updatedAt(),
@@ -24778,6 +24782,7 @@ export const courseLessons = commerce
       check("course_lessons_video", shortText(t.videoUrl, COURSE_LIMITS.url)),
       check("course_lessons_body", sql`${t.body} is null or (jsonb_typeof(${t.body}) = 'object' and octet_length(${t.body}::text) <= ${checkNumber(COURSE_LIMITS.lessonBody)})`),
       check("course_lessons_minutes", sql`${t.minutes} is null or ${t.minutes} between 1 and ${checkNumber(COURSE_LIMITS.minutes)}`),
+      check("course_lessons_slides", sql`${t.slides} is null or (jsonb_typeof(${t.slides}) = 'array' and octet_length(${t.slides}::text) <= ${checkNumber(COURSE_LIMITS.slides)})`),
     ],
   )
   .enableRLS();
@@ -24811,6 +24816,8 @@ export const courseNarrations = commerce
       seconds: integer("seconds"),
       characters: integer("characters"),
       madeAt: timestamp("made_at", { withTimezone: true }),
+      /** The seconds each part of the lesson begins at in the file (D1002): a slide turns there. Null for a file read before. */
+      marks: jsonb("marks"),
       askedBy: uuid("asked_by").references(() => accounts.id, { onDelete: "set null" }),
       askedAt: timestamp("asked_at", { withTimezone: true }).notNull().defaultNow(),
       /** When a run took it: a run that stopped midway leaves it to be taken again after ten minutes. */
@@ -24829,6 +24836,7 @@ export const courseNarrations = commerce
       check("course_narrations_rate", sql`${t.rate} between -50 and 50`),
       check("course_narrations_file", sql`(${t.path} is null) = (${t.madeAt} is null) and coalesce(char_length(${t.path}), 0) <= 300 and coalesce(char_length(${t.hash}), 0) <= 64`),
       check("course_narrations_amounts", sql`${t.tries} >= 0 and coalesce(${t.seconds}, 0) >= 0 and coalesce(${t.characters}, 0) >= 0`),
+      check("course_narrations_marks", sql`${t.marks} is null or (jsonb_typeof(${t.marks}) = 'array' and jsonb_array_length(${t.marks}) <= 100)`),
     ],
   )
   .enableRLS();

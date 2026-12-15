@@ -1,0 +1,5 @@
+ALTER TABLE "commerce"."course_lessons" ADD COLUMN "slides" jsonb;--> statement-breakpoint
+ALTER TABLE "commerce"."course_narrations" ADD COLUMN "marks" jsonb;--> statement-breakpoint
+ALTER TABLE "commerce"."courses" ADD COLUMN "slides" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."course_lessons" ADD CONSTRAINT "course_lessons_slides" CHECK ("commerce"."course_lessons"."slides" is null or (jsonb_typeof("commerce"."course_lessons"."slides") = 'array' and octet_length("commerce"."course_lessons"."slides"::text) <= 60000));--> statement-breakpoint
+ALTER TABLE "commerce"."course_narrations" ADD CONSTRAINT "course_narrations_marks" CHECK ("commerce"."course_narrations"."marks" is null or (jsonb_typeof("commerce"."course_narrations"."marks") = 'array' and jsonb_array_length("commerce"."course_narrations"."marks") <= 100));

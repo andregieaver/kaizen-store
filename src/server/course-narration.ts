@@ -8,11 +8,12 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { readLessonBody } from "@/lib/courses";
 import { NARRATION_PROBLEMS, NARRATION_STATES, NARRATION_TRIES, type NarrationProblem, type NarrationState } from "@/lib/courses-model";
-import { aiAudioMarks, joinMp3, withAiId3 } from "@/lib/mp3-id3";
+import { aiAudioMarks, joinMp3, withAiId3, withoutId3 } from "@/lib/mp3-id3";
 import {
   defaultNarrationVoice,
   isNarrationRate,
   isNarrationVoice,
+  NARRATION_BYTES_A_SECOND,
   NARRATION_CHARACTERS_A_MONTH,
   NARRATION_TEXT_MAX,
   narrationPieces,
@@ -22,6 +23,7 @@ import {
   type NarrationRate,
 } from "@/lib/narration";
 import { richTextPlain } from "@/lib/rich-text-doc";
+import { lessonPartLines, readMarks } from "@/lib/slides";
 
 import { AI_SOURCE_TYPE, aiSourceXmp } from "./ai-pictures";
 import { recordUsage } from "./ai-usage";
@@ -111,6 +113,8 @@ export type LessonNarration = {
   madeAt: string | null;
   stale: boolean;
   url: string | null;
+  /** The seconds each part of the lesson begins at in the file (D1002), or null for a file read before parts were kept. */
+  marks: number[] | null;
 };
 
 const NARRATION_ROW = z.object({
@@ -124,6 +128,7 @@ const NARRATION_ROW = z.object({
   hash: col.textOrNull,
   seconds: col.int.nullable(),
   made_at: col.timestampOrNull,
+  marks: z.unknown(),
   title: col.text,
   body: z.unknown(),
 });
@@ -137,12 +142,12 @@ const staleOf = (row: Pick<NarrationRow, "path" | "hash" | "voice" | "rate" | "t
 export async function lessonNarration(storeId: string, lessonId: string, locale: string | null): Promise<LessonNarration> {
   const row = await typedRow(
     NARRATION_ROW,
-    sql`select n.lesson_id, n.voice, n.rate, n.state, n.problem, n.path, n.made_voice, n.hash, n.seconds, n.made_at, l.title, l.body
+    sql`select n.lesson_id, n.voice, n.rate, n.state, n.problem, n.path, n.made_voice, n.hash, n.seconds, n.made_at, n.marks, l.title, l.body
           from commerce.course_narrations n
           join commerce.course_lessons l on l.store_id = n.store_id and l.id = n.lesson_id
          where n.store_id = ${storeId}::uuid and n.lesson_id = ${lessonId}::uuid`,
   );
-  if (!row) return { state: null, problem: null, voice: defaultNarrationVoice(locale).id, rate: 0, madeVoice: null, seconds: null, madeAt: null, stale: false, url: null };
+  if (!row) return { state: null, problem: null, voice: defaultNarrationVoice(locale).id, rate: 0, madeVoice: null, seconds: null, madeAt: null, stale: false, url: null, marks: null };
   const files = row.path ? narrationFiles() : null;
   return {
     state: row.state,
@@ -154,6 +159,7 @@ export async function lessonNarration(storeId: string, lessonId: string, locale:
     madeAt: row.made_at,
     stale: staleOf(row),
     url: files && row.path ? await files.signedUrl(row.path, ADMIN_SECONDS) : null,
+    marks: row.path ? readMarks(row.marks) : null,
   };
 }
 
@@ -354,13 +360,22 @@ async function makeOne(job: Claimed, deps: NarrationDeps): Promise<"made" | "sam
   if (!files) return failed(job, "storage");
 
   const usage = { storeId: job.store_id, feature: FEATURE, accountId: job.asked_by } as const;
-  const pieces = narrationPieces(script);
+  // Read part by part (the lesson's title, then each heading, D1002), so the seconds each part begins at are known: a slide turns there.
+  const parts = lessonPartLines(lesson.title, body).map((lines) => narrationPieces(lines.join("\n")));
+  const pieces = parts.flat();
   const audio: Uint8Array[] = [];
+  const marks: number[] = [];
+  let bytes = 0;
   let spoken = 0;
   try {
-    for (const piece of pieces) {
-      audio.push(await speakSsml(narrationSsml(piece, job.voice, rate), { fetch: deps.fetch }));
-      spoken += piece.length;
+    for (const part of parts) {
+      marks.push(Math.round((bytes / NARRATION_BYTES_A_SECOND) * 100) / 100);
+      for (const piece of part) {
+        const said = await speakSsml(narrationSsml(piece, job.voice, rate), { fetch: deps.fetch });
+        audio.push(said);
+        bytes += withoutId3(said).length;
+        spoken += piece.length;
+      }
     }
   } catch (error) {
     if (!(error instanceof SpeechError)) throw error;
@@ -392,7 +407,8 @@ async function makeOne(job: Claimed, deps: NarrationDeps): Promise<"made" | "sam
   const kept = await typedRow(
     z.object({ lesson_id: col.uuid }),
     sql`update commerce.course_narrations
-           set ${done}, path = ${path}, made_voice = voice, hash = ${hash}, seconds = ${seconds}, characters = ${spoken}, made_at = now()
+           set ${done}, path = ${path}, made_voice = voice, hash = ${hash}, seconds = ${seconds}, characters = ${spoken}, made_at = now(),
+               marks = ${JSON.stringify(marks)}::jsonb
          where store_id = ${job.store_id}::uuid and lesson_id = ${job.lesson_id}::uuid and state = 'making'
         returning lesson_id`,
   );
@@ -446,13 +462,13 @@ export async function makeNarrationsSoon(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 /** A lesson's file for a reader the lesson lets in: a signed address and its length; null without one. */
-export async function siteNarration(storeId: string, lessonId: string): Promise<{ url: string; seconds: number | null } | null> {
+export async function siteNarration(storeId: string, lessonId: string): Promise<{ url: string; seconds: number | null; marks: number[] | null } | null> {
   const row = await typedRow(
-    z.object({ path: col.text, seconds: col.int.nullable() }),
-    sql`select n.path, n.seconds from commerce.course_narrations n
+    z.object({ path: col.text, seconds: col.int.nullable(), marks: z.unknown() }),
+    sql`select n.path, n.seconds, n.marks from commerce.course_narrations n
          where n.store_id = ${storeId}::uuid and n.lesson_id = ${lessonId}::uuid and n.path is not null`,
   );
   const files = row ? narrationFiles() : null;
   const url = row && files ? await files.signedUrl(row.path, SITE_SECONDS) : null;
-  return row && url ? { url, seconds: row.seconds } : null;
+  return row && url ? { url, seconds: row.seconds, marks: readMarks(row.marks) } : null;
 }

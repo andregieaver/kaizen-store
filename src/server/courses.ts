@@ -7,6 +7,7 @@ import { db } from "@/db/client";
 import type { RowGate } from "@/lib/content-lock";
 import { accessOfGate, COURSE_LIMITS, courseSlugOf, freeSlug, readGate, readLessonBody, type CourseAccess, type CourseInput, type CourseStatus, type LessonInput } from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
+import { readSlides, type Slide } from "@/lib/slides";
 
 import { log } from "./log";
 import { col, typedRow, typedRows } from "./typed-rows";
@@ -43,6 +44,8 @@ export type CourseDetail = {
   imageUrl: string | null;
   status: CourseStatus;
   gate: RowGate | null;
+  /** Whether each lesson shows its slides on the site (D1002). */
+  slides: boolean;
   publishedAt: string | null;
   lessons: LessonSummary[];
   learners: number;
@@ -59,6 +62,8 @@ export type LessonDetail = {
   minutes: number | null;
   preview: boolean;
   position: number;
+  /** Its own slides (D1002), or null: made from its headings and lists. */
+  slides: Slide[] | null;
 };
 
 const status = z.enum(["draft", "published"]);
@@ -124,13 +129,14 @@ export async function getCourse(storeId: string, courseId: string): Promise<Cour
         image_url: col.textOrNull,
         status,
         gate: z.unknown(),
+        slides: col.bool,
         published_at: col.timestampOrNull,
         learners: col.int,
         finished: col.int,
       }),
       sql`
         with ${learnersSql(storeId)}
-        select c.id, c.slug, c.title, c.summary, c.image_url, c.status, c.gate, c.published_at,
+        select c.id, c.slug, c.title, c.summary, c.image_url, c.status, c.gate, c.slides, c.published_at,
                (select count(*)::int from learners x where x.course_id = c.id) as learners,
                (select count(*)::int from learners x join sizes s on s.course_id = x.course_id where x.course_id = c.id and x.done >= s.n) as finished
           from commerce.courses c
@@ -148,6 +154,7 @@ export async function getCourse(storeId: string, courseId: string): Promise<Cour
     imageUrl: course.image_url,
     status: course.status,
     gate: readGate(course.gate),
+    slides: course.slides,
     publishedAt: course.published_at,
     lessons,
     learners: course.learners,
@@ -173,15 +180,37 @@ async function courseLessons(storeId: string, courseId: string): Promise<LessonS
 export async function getLesson(storeId: string, courseId: string, lessonId: string): Promise<LessonDetail | null> {
   if (!z.uuid().safeParse(courseId).success || !z.uuid().safeParse(lessonId).success) return null;
   const row = await typedRow(
-    z.object({ id: col.uuid, course_id: col.uuid, slug: col.text, title: col.text, body: z.unknown(), video_url: col.textOrNull, minutes: col.int.nullable(), preview: col.bool, position: col.int }),
+    z.object({
+      id: col.uuid,
+      course_id: col.uuid,
+      slug: col.text,
+      title: col.text,
+      body: z.unknown(),
+      video_url: col.textOrNull,
+      minutes: col.int.nullable(),
+      preview: col.bool,
+      position: col.int,
+      slides: z.unknown(),
+    }),
     sql`
-      select l.id, l.course_id, l.slug, l.title, l.body, l.video_url, l.minutes, l.preview, l.position
+      select l.id, l.course_id, l.slug, l.title, l.body, l.video_url, l.minutes, l.preview, l.position, l.slides
         from commerce.course_lessons l
        where l.store_id = ${storeId}::uuid and l.course_id = ${courseId}::uuid and l.id = ${lessonId}::uuid
     `,
   );
   return row
-    ? { id: row.id, courseId: row.course_id, slug: row.slug, title: row.title, body: readLessonBody(row.body), videoUrl: row.video_url, minutes: row.minutes, preview: row.preview, position: row.position }
+    ? {
+        id: row.id,
+        courseId: row.course_id,
+        slug: row.slug,
+        title: row.title,
+        body: readLessonBody(row.body),
+        videoUrl: row.video_url,
+        minutes: row.minutes,
+        preview: row.preview,
+        position: row.position,
+        slides: readSlides(row.slides),
+      }
     : null;
 }
 
@@ -255,6 +284,27 @@ export async function setCourseGate(storeId: string, courseId: string, gate: Row
     `,
   );
   return done ? { ok: true } : { ok: false, problem: "not_found" };
+}
+
+/** Whether each lesson of the course shows its slides on the site (D1002). */
+export async function setCourseSlides(storeId: string, courseId: string, on: boolean): Promise<CourseResult> {
+  const done = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`update commerce.courses set slides = ${on}, updated_at = now() where store_id = ${storeId}::uuid and id = ${courseId}::uuid returning id`,
+  );
+  return done ? { ok: true } : { ok: false, problem: "not_found" };
+}
+
+/** A lesson's own slides (D1002), or null: made from its headings and lists again. */
+export async function setLessonSlides(storeId: string, courseId: string, lessonId: string, slides: readonly Slide[] | null): Promise<CourseResult> {
+  const done = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`update commerce.course_lessons set slides = ${slides ? JSON.stringify(slides) : null}::jsonb, updated_at = now()
+         where store_id = ${storeId}::uuid and course_id = ${courseId}::uuid and id = ${lessonId}::uuid returning id`,
+  );
+  if (!done) return { ok: false, problem: "not_found" };
+  await touch(storeId, courseId);
+  return { ok: true };
 }
 
 /** A course published on the site (it needs a lesson), or taken back to a draft; a published course keeps when it was first published. */

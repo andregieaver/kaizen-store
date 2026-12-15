@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { LessonInput } from "@/lib/courses";
-import type { CoursesOverviewInput, NarrateCourseInput, PublishCourseInput, WriteCourseInput, WriteLessonInput } from "@/lib/owner-tools";
+import type { CourseSlidesInput, CoursesOverviewInput, NarrateCourseInput, PublishCourseInput, WriteCourseInput, WriteLessonInput } from "@/lib/owner-tools";
 import { EMPTY_DOC } from "@/lib/rich-text-doc";
 
 import type { Account } from "./auth";
@@ -14,7 +14,7 @@ import { col, typedRows } from "./typed-rows";
 
 /**
  * The AI manager's Courses tools (D1000, `docs/courses.md` C3): the courses and how far their learners got, a new draft course written from
- * what the owner asks for, a draft's lesson added or changed, a draft read aloud by an AI voice (D1001), and a course put on the site or
+ * what the owner asks for, a draft's lesson added or changed, a draft read aloud by an AI voice (D1001) or shown as slides (D1002), and a course put on the site or
  * taken off (the owner's yes first). They write
  * through the Courses screens' own writers, so a course the manager makes is one the owner opens and changes as any other. No learner's name
  * or email reaches the model: only counts. Courses' modules are loaded where a tool runs (`import()`), as Projects' are, so the many routes
@@ -111,6 +111,7 @@ export async function coursesOverviewTool(ctx: Ctx, input: CoursesOverviewInput)
     status: course.status === "published" ? "on the site" : "draft",
     access: summary?.access === "pass" ? "paid" : (summary?.access ?? "anyone"),
     address: `/courses/${course.slug}`,
+    slides: course.slides ? "shown above each lesson" : "off",
     learners: course.learners,
     finished: course.finished,
     ...(students && {
@@ -257,5 +258,42 @@ export async function narrateCourseTool(ctx: Ctx, input: NarrateCourseInput) {
     done: `${asked.asked} ${asked.asked === 1 ? "lesson" : "lessons"} of "${course.title}" will be read aloud by ${name} in the next minutes; each plays on its page, said to be an AI voice.`,
     characters_left_this_month: asked.left,
     page,
+  };
+}
+
+/** A draft course's lessons shown as slides, or not (D1002), and one lesson's own slides, through the Courses screens' writers. */
+export async function courseSlidesTool(ctx: Ctx, input: CourseSlidesInput) {
+  const { store } = ctx;
+  const { listCourses, getCourse, setCourseSlides, setLessonSlides } = await coursesModules();
+  const found = pick(await listCourses(store.id), input.course, "course", "courses_overview");
+  if (found.status === "published") {
+    return fail(`"${found.title}" is on the site, and its learners would see the change at once: the owner changes its slides on the course's page (${adminPage(store, found.id)}).`);
+  }
+  const course = await getCourse(store.id, found.id);
+  if (!course) return fail(problemWords("not_found"));
+  if (input.slides !== undefined && !input.lesson) return fail("Name the lesson the slides are for (lesson), as courses_overview gives it.");
+  const lesson = input.lesson ? pick(course.lessons, input.lesson, "lesson", "courses_overview with the course") : null;
+  const shown = await setCourseSlides(store.id, course.id, input.show);
+  if (!shown.ok) return fail(problemWords(shown.problem));
+  if (lesson && input.slides !== undefined) {
+    const saved = await setLessonSlides(store.id, course.id, lesson.id, input.slides);
+    if (!saved.ok) return fail(problemWords(saved.problem));
+  }
+  const [{ readSlides, slidesFromText }, { readLessonBody }] = await Promise.all([import("@/lib/slides"), import("@/lib/courses")]);
+  const rows = await typedRows(
+    z.object({ title: col.text, body: z.unknown(), slides: z.unknown() }),
+    sql`select l.title, l.body, l.slides from commerce.course_lessons l
+         where l.store_id = ${store.id}::uuid and l.course_id = ${course.id}::uuid order by l.position, l.created_at`,
+  );
+  const counts = rows.map((r) => {
+    const own = readSlides(r.slides);
+    return { title: r.title, slides: (own ?? slidesFromText(r.title, readLessonBody(r.body))).length, own: own !== null };
+  });
+  return {
+    done: input.show
+      ? `Every lesson of "${course.title}" shows its slides above its text${lesson && input.slides !== undefined ? `; "${lesson.title}" ${input.slides ? "has its own slides" : "makes its slides from its text again"}` : ""}.`
+      : `No lesson of "${course.title}" shows slides now.`,
+    lessons: counts.map((c) => ({ title: c.title, slides: c.slides, made_from: c.own ? "its own slides" : "its headings and lists" })),
+    page: adminPage(store, course.id, lesson?.id),
   };
 }
