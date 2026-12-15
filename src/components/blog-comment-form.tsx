@@ -14,6 +14,7 @@ import {
   type CommentProblems,
 } from "@/lib/blog-comments";
 import { shownAt, typedEarly } from "@/lib/typed-early";
+import { EarlyPresses } from "@/components/early-presses";
 
 const input = "min-h-11 w-full rounded-md border border-border bg-background px-3 text-base";
 const labelClass = "flex flex-col gap-1 text-sm font-medium";
@@ -105,6 +106,7 @@ export function BlogCommentForm({ store, market, article, lang }: { store: strin
   const sending = state.kind === "sending";
   return (
     <form ref={formBox} noValidate onSubmit={submit} data-kz-private="" className="flex flex-col gap-4" aria-labelledby={`${id}-heading`}>
+      <EarlyPresses />
       <h3 id={`${id}-heading`} className="text-lg font-heading">
         {m.write}
       </h3>

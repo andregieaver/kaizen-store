@@ -263,7 +263,8 @@ under *What the router fetches ahead*.
 - An early press is kept (D991, `EarlyPresses`, the first thing in `<body>`; on a store, each part with a box draws it:
   `docs/rules/storefront.md`): a checkbox or radio pressed before React has its part changes in the page but React 19 never hears
   it, so a small first script keeps such a press from React and the replay presses the box again once React can take it
-  (`e2e/signed-in/early-press.spec.ts`). An admin screen's box needs nothing of its own for this; never answer a lost early press in
+  (`e2e/signed-in/early-press.spec.ts`). A form sent that early (`onSubmit`, no `action` or `method`) is kept too and sent once React
+  has it, never by the browser with its answers in the address (D1006). An admin screen's box needs nothing of its own for this; never answer a lost early press in
   one component.
 
 ## `/admin` lists the account's stores; `/admin/{store}/…` is one store

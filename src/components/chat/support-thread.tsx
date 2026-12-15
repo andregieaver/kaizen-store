@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { lastSeqOf, mergeMessages, pollDelay, type ConversationRef, type VisitorMessage, type VisitorReply, type VisitorState } from "@/lib/support-visitor";
 
 import { actionLine, type ActionLabels } from "./confirm-card";
+import { EarlyPresses } from "@/components/early-presses";
 
 /** The thread's words, in the conversation's language. */
 export type SupportThreadLabels = {
@@ -133,6 +134,7 @@ export function SupportThread({
         className="flex flex-col gap-2"
         aria-busy={busy || undefined}
       >
+        <EarlyPresses />
         <textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

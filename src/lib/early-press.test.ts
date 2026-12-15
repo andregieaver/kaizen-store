@@ -13,7 +13,18 @@ const { EARLY_PRESS_KEEP_MS } = replay;
  */
 
 type Listener = (event: Ev) => void;
-type Ev = { type: string; target: Box | Combo; isTrusted: boolean; stopped: boolean; stopImmediatePropagation(): void; stopPropagation(): void };
+type Ev = {
+  type: string;
+  target: Box | Combo | Form;
+  isTrusted: boolean;
+  stopped: boolean;
+  defaultPrevented: boolean;
+  /** For a form sent: the button that sent it (none for Enter in a field). */
+  submitter: Button | null;
+  stopImmediatePropagation(): void;
+  stopPropagation(): void;
+  preventDefault(): void;
+};
 
 class Part {
   /** Whether React has taken this part over (its boxes have React's keys). */
@@ -207,17 +218,129 @@ class Combo {
   }
 }
 
-function makeEvent(type: string, isTrusted = false): Ev {
+/**
+ * A form the server drew, whose sending is the page's scripts' job (`onSubmit`, no `action`): sent before React has it, the browser
+ * sends it itself (asks for the page again, every answer in its address). Its fields hold the words typed in them; React, once it has
+ * the form, draws each field with what its state holds (empty, until the form takes in what was typed: `typedEarly()`).
+ */
+class Form {
+  readonly tagName = "FORM";
+  readonly nodeType = 1;
+  isConnected = true;
+  readonly parentNode: { nodeType: number; parentNode: null; [key: string]: unknown } = { nodeType: 1, parentNode: null };
+  readonly elements: (Field | Button)[] = [];
+  /** Every send the browser made itself, by the button pressed. */
+  browserSent: (Button | null)[] = [];
+  /** Every send React handed to the form's `onSubmit`, by the button pressed. */
+  heard: (Button | null)[] = [];
+  private taken = false;
+  private listeners: Listener[] = [];
+
+  constructor(
+    readonly part: Part,
+    readonly attributes: string[] = [],
+  ) {
+    part.page.forms.push(this);
+  }
+
+  hasAttribute(name: string) {
+    return this.attributes.includes(name);
+  }
+
+  field(typed: string, type = "text") {
+    const field = new Field(type, typed);
+    this.elements.push(field);
+    return field;
+  }
+
+  button() {
+    const button = new Button(this);
+    this.elements.push(button);
+    return button;
+  }
+
+  /** React takes the form's part over; for HTML given as is, only the element around it is React's. */
+  take() {
+    if (this.part.given) {
+      this.parentNode["__reactProps$x"] = { dangerouslySetInnerHTML: { __html: "" } };
+      return;
+    }
+    this.taken = true;
+    Object.assign(this, { __reactFiber$x: {}, __reactProps$x: { onSubmit: () => {} } });
+    for (const field of this.elements) if (field instanceof Field) field.drawn("");
+  }
+
+  addEventListener(type: string, listener: Listener) {
+    if (type === "auxclick") this.listeners.push(listener);
+  }
+
+  removeEventListener(type: string, listener: Listener) {
+    this.listeners = this.listeners.filter((each) => each !== listener);
+  }
+
+  /** The window's listeners first, then React's on the document (its `onSubmit`, which sends from the page), then the browser's own send. */
+  dispatchEvent(event: Ev) {
+    event.target = this;
+    this.part.page.toWindow(event);
+    if (!event.stopped && this.taken && !this.part.waiting) {
+      if (event.type === "submit") {
+        this.heard.push(event.submitter);
+        event.preventDefault();
+      }
+      for (const listener of this.listeners) listener(event);
+    }
+    if (event.type === "submit" && !event.defaultPrevented) this.browserSent.push(event.submitter);
+    return true;
+  }
+
+  /** A person sends it: by a button, or Enter in a field. */
+  send(by: Button | null = null) {
+    this.dispatchEvent(makeEvent("submit", true, by));
+  }
+
+  /** `requestSubmit()` from code: a button named must be one of the form's. */
+  requestSubmit(by: Button | null = null) {
+    if (by && !this.elements.includes(by)) throw new TypeError("not a button of this form");
+    this.dispatchEvent(makeEvent("submit", false, by));
+  }
+}
+
+/** A field of a form: the words in it, and once React has it, what React draws it with (`value`). */
+class Field {
+  constructor(
+    readonly type: string,
+    public value: string,
+  ) {}
+
+  /** React draws the field with this value: what the form's state holds. */
+  drawn(value: string) {
+    Object.assign(this, { __reactProps$x: { value } });
+  }
+}
+
+/** A form's Send. */
+class Button {
+  readonly type = "submit";
+  isConnected = true;
+  constructor(public form: Form | null) {}
+}
+
+function makeEvent(type: string, isTrusted = false, submitter: Button | null = null): Ev {
   return {
     type,
     target: undefined as unknown as Box,
     isTrusted,
     stopped: false,
+    defaultPrevented: false,
+    submitter,
     stopImmediatePropagation() {
       this.stopped = true;
     },
     stopPropagation() {
       this.stopped = true;
+    },
+    preventDefault() {
+      this.defaultPrevented = true;
     },
   };
 }
@@ -225,6 +348,7 @@ function makeEvent(type: string, isTrusted = false): Ev {
 class Page {
   boxes: Box[] = [];
   combos: Combo[] = [];
+  forms: Form[] = [];
   /** Whether React's listeners are on the document yet (its scripts have run). */
   listening = false;
   /** Whether React takes a waiting part over at once when an event comes for it (its code is there). */
@@ -234,7 +358,7 @@ class Page {
   readonly window: Record<string, unknown> = {};
   readonly document = {
     addEventListener: (type: string, listener: () => void) => type === "DOMContentLoaded" && this.loaded.push(listener),
-    querySelectorAll: () => [...this.boxes, ...this.combos],
+    querySelectorAll: () => [...this.boxes, ...this.combos, ...this.forms],
     getElementsByName: (name: string) => this.boxes.filter((box) => box.name === name),
   };
   windowListeners: { type: string; listener: Listener }[] = [];
@@ -284,7 +408,7 @@ class Page {
 
   take(part: Part) {
     part.owned = true;
-    for (const box of [...this.boxes, ...this.combos]) if (box.part === part) box.take();
+    for (const box of [...this.boxes, ...this.combos, ...this.forms]) if (box.part === part) box.take();
   }
 
   /** React draws a part it has again: each box it controls is set to what it holds (`updateInput`), through its record. */
@@ -600,5 +724,112 @@ describe("the two parts", () => {
       }),
     ).not.toThrow();
     expect(loads).toBe(0);
+  });
+});
+
+describe("a form sent before React has it (D1006)", () => {
+  it("is not sent by the browser, and is sent once React has it and draws the words typed in it", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const form = new Form(part);
+    const name = form.field("");
+    const email = form.field("", "email");
+    const send = form.button();
+    page.read();
+    name.value = "Ada Visitor";
+    email.value = "ada@example.com";
+    form.send(send);
+    // Not the browser's own sending: no page asked for again with the answers in its address.
+    expect(form.browserSent).toEqual([]);
+    page.scriptsArrive();
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(500);
+    // React has the form but draws its fields empty: its state has not taken the words in yet, and a send now would find nothing.
+    expect(form.heard).toEqual([]);
+    name.drawn("Ada Visitor");
+    email.drawn("ada@example.com");
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(form.heard).toEqual([send]);
+    expect(form.browserSent).toEqual([]);
+  });
+
+  it("is sent once, however often it was sent before, by the last button pressed or as Enter in a field", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const form = new Form(part);
+    form.field("");
+    const send = form.button();
+    page.read();
+    form.send(send);
+    form.send(send);
+    form.send();
+    page.scriptsArrive();
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(form.heard).toEqual([null]);
+    expect(form.browserSent).toEqual([]);
+  });
+
+  it("by a button that is no longer the form's, is sent as Enter in a field is", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const form = new Form(part);
+    const send = form.button();
+    page.read();
+    form.send(send);
+    send.isConnected = false;
+    page.scriptsArrive();
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(form.heard).toEqual([null]);
+  });
+
+  it("goes as the browser sends it when it has an action or a method (a server action, a search, a dialog's)", () => {
+    const page = new Page();
+    const part = new Part(page);
+    const action = new Form(part, ["action"]);
+    const search = new Form(part, ["method"]);
+    page.read();
+    action.send();
+    search.send();
+    expect([action.browserSent, search.browserSent]).toEqual([[null], [null]]);
+    expect(page.window.__kaizenEarlyPresses).toEqual([]);
+  });
+
+  it("in HTML React gives as it is, goes as the browser would have sent it once the page around it is React's", async () => {
+    const page = new Page();
+    const part = new Part(page, true);
+    const form = new Form(part);
+    page.read();
+    form.send();
+    expect(form.browserSent).toEqual([]);
+    page.scriptsArrive();
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(form.browserSent).toEqual([null]);
+    expect(form.heard).toEqual([]);
+  });
+
+  it("whose words React never takes in is let go unsent after its minute: sent, its answers would not be the ones on screen", async () => {
+    const page = new Page();
+    const part = new Part(page);
+    const form = new Form(part);
+    const name = form.field("");
+    page.read();
+    name.value = "Ada Visitor";
+    form.send();
+    page.scriptsArrive();
+    page.take(part);
+    await vi.advanceTimersByTimeAsync(EARLY_PRESS_KEEP_MS + 2_000);
+    expect([form.heard, form.browserSent]).toEqual([[], []]);
+  });
+
+  it("made by code after the page was read is not kept", () => {
+    const page = new Page();
+    const part = new Part(page);
+    page.read();
+    const form = new Form(part);
+    form.send();
+    expect(form.browserSent).toEqual([null]);
   });
 });

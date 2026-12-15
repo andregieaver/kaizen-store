@@ -22,6 +22,13 @@
  * A dropdown's box (`DROPDOWN_BOX`, the store's `Dropdown`) tapped before React has it shows nothing at all; such a tap, or one on
  * what is inside the box, is kept as one on the box, and the replay opens it once React has it (D996).
  *
+ * A form sent before React has it (its Send pressed, or Enter in a field, D1006) is kept too. Its sending is the page's scripts' job
+ * (`onSubmit`), so it has no `action`; the browser's own sending would ask for the page again with every answer in its address (a
+ * visitor's name, email and message in the server's logs and the browser's history) and the answers would be gone. The first script
+ * stops that sending, and the replay sends the form again once React has it and draws its fields with what is in them (the words typed
+ * that early are taken in, `typed-early.ts`): as the person meant, and only once however often they pressed. A form with an `action`
+ * or a `method` (a server action, a search the browser sends, a dialog's) goes as the browser sends it.
+ *
  * A box pressed back to where it was is not pressed again. Boxes React never draws (HTML a part gives as it is,
  * `dangerouslySetInnerHTML`; boxes other code makes after the page was read) are left alone, and a press still kept after a minute
  * is let go as it stands.
@@ -34,20 +41,21 @@ export const EARLY_PRESSES = "__kaizenEarlyPresses";
 export const DROPDOWN_BOX = "div[role=combobox]";
 
 /**
- * A press the first script kept: the box, when (`Date.now()`), and what it made the box (`checked`; none for a dropdown's box). Short
- * names: the first script writes them.
+ * A press the first script kept: the box, when (`Date.now()`), and what it made the box (`checked`; none for a dropdown's box). For a
+ * form sent, the form and the button that sent it (`submitter`; none for Enter in a field where the form has no Send). Short names:
+ * the first script writes them.
  */
-export type EarlyPress = { t: HTMLElement; a: number; c?: boolean };
+export type EarlyPress = { t: HTMLElement; a: number; c?: boolean; s?: HTMLElement | null };
 
 /**
  * The first script, in every document of a store, so it is written short: `o(node, prefix)` is the value of the node's key that
  * starts with the prefix (React writes `__reactFiber$…` and `__reactProps$…` on each element it has; `for…in` comes to an element's
- * own keys before its prototype's); `s` is every input in the document as it was read (`DOMContentLoaded`), so a box other code makes
- * later is not kept. A press is let by when React has the box, or when the
- * nearest element React has gives its inside as HTML. Drawn twice, it listens once.
+ * own keys before its prototype's); `s` is every input and form in the document as it was read (`DOMContentLoaded`), so a box or form
+ * other code makes later is not kept. `g(element)` says whether its press is let by: when React has it, when it was not in the page
+ * as read, or when the nearest element React has gives its inside as HTML. Drawn twice, it listens once.
  */
 export function earlyPressScript(): string {
-  return `(function(d,b,q,s){if(window.${EARLY_PRESSES})return;q=window.${EARLY_PRESSES}=[];function o(n,p,k){for(k in n)if(!k.indexOf(p))return n[k]}d.addEventListener("DOMContentLoaded",function(){s=new WeakSet(d.querySelectorAll("input,"+b))});addEventListener("click",function(e){var t=e.target,n=t.closest&&t.closest(b),p;if(n)t=n;else if(t.tagName!="INPUT"||t.type!="checkbox"&&t.type!="radio")return;if(o(t,"__reactFiber$")||s&&!s.has(t))return;n=t;while((n=n.parentNode)&&n.nodeType==1)if(p=o(n,"__reactProps$")){if(p.dangerouslySetInnerHTML)return;break}e.stopImmediatePropagation();q.push({t:t,a:Date.now(),c:t.checked})},!0)})(document,"${DROPDOWN_BOX}");`;
+  return `(function(d,b,q,s){if(window.${EARLY_PRESSES})return;q=window.${EARLY_PRESSES}=[];function o(n,p,k){for(k in n)if(!k.indexOf(p))return n[k]}function g(t,n,p){if(o(t,"__reactFiber$")||s&&!s.has(t))return 1;n=t;while((n=n.parentNode)&&n.nodeType==1)if(p=o(n,"__reactProps$"))return p.dangerouslySetInnerHTML}d.addEventListener("DOMContentLoaded",function(){s=new WeakSet(d.querySelectorAll("input,form,"+b))});addEventListener("click",function(e){var t=e.target,n=t.closest&&t.closest(b);if(n)t=n;else if(t.tagName!="INPUT"||t.type!="checkbox"&&t.type!="radio")return;if(g(t))return;e.stopImmediatePropagation();q.push({t:t,a:Date.now(),c:t.checked})},!0);addEventListener("submit",function(e){var t=e.target;if(t.hasAttribute("action")||t.hasAttribute("method")||g(t))return;e.preventDefault();e.stopImmediatePropagation();q.push({t:t,a:Date.now(),s:e.submitter})},!0)})(document,"${DROPDOWN_BOX}");`;
 }
 
 /** The replay's module, as `import()` gives it. */

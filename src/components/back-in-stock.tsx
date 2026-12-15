@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import type { BrowserMessages } from "@/lib/messages/en-browser";
 import { isRequestAddress, type StockRequestReply } from "@/lib/stock-request-check";
+import { EarlyPresses } from "@/components/early-presses";
 
 export type BackInStockLabels = BrowserMessages["backInStock"];
 
@@ -86,6 +87,7 @@ export function BackInStock({
         void send();
       }}
     >
+      <EarlyPresses />
       <label htmlFor={id} className="text-sm font-medium">
         {labels.prompt}
       </label>

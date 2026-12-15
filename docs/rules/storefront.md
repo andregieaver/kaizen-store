@@ -765,7 +765,7 @@ the path, component or table you change, or list the rules with a search for lin
   part over, keeps the box as it finds it: a box React follows (the cart's gift box, a picker, a form's tick) then shows a choice its
   component does not hold, and pressing it again does nothing. A part that draws such a box draws `<EarlyPresses />` beside it
   (`early-presses.scan.test.ts` fails without it, or without the reason its boxes are drawn after the scripts). It answers in two parts.
-  Its first script (under 700 bytes) is asked for on the server alone and written once per document by Next's writer
+  Its first script (under 1,000 bytes) is asked for on the server alone and written once per document by Next's writer
   (`ServerInsertedHTMLContext`; a page prerendered at build is drawn twice with one writer, so it is asked for once per writer),
   outside React's tree: it is in neither the payload, the browser's scripts nor the ~12.8 kB shell React counts before it moves
   boundaries out of line. It keeps such a press from React and remembers the box. The replay (`early-press-replay.ts`), loaded only
@@ -773,6 +773,12 @@ the path, component or table you change, or list the rules with a search for lin
   (`e2e/early-press.spec.ts`, Chromium and WebKit). It presses from the first script's record of the press, not from the page (React
   may have drawn the part again), and sends nothing to a box React does not have yet: React would take the part over at once, and one
   whose code is still coming is drawn anew, without the press.
+- A form the page's scripts send (`onSubmit`, no `action` or `method`) sent before React has it (Send, or Enter in a field) is kept
+  the same way (D1006): the browser's own sending would ask for the page again with every answer in its address (the server's logs,
+  the browser's history) and the form empty. The replay sends it once React has it and every field React draws with a `value` shows
+  it (the words typed that early taken in, D1003), once however often it was sent, by the last button pressed; one in HTML given as it
+  is goes as the browser sends it. A part that draws such a form on the server draws `<EarlyPresses />` in it (the scan holds it).
+  A form with an `action` (a server action) or a `method` (a search, a dialog) goes as the browser sends it.
 - A dropdown's box (`Dropdown`, `div[role=combobox]`) tapped before React has it shows nothing and is kept the same way; the replay
   opens it once, however often it was tapped, unless React has it open already (D996). A part that moves an element of its own does
   not draw it again: the product bar moves its own element to the end of the body once hydrated (`MovedToBody`,
@@ -794,7 +800,8 @@ the path, component or table you change, or list the rules with a search for lin
   and, in an effect that runs as React takes it over, takes `typedEarly(root)` into its state and sets the time it was shown from `shownAt(typed)`:
   the page's start when something was typed that early, so a visitor who sends at once is not taken for a robot (`elapsed`).
   `e2e/signed-in/forms.spec.ts` types while the scripts are held, then sends. A new visitor form does the same. Keep it small: the
-  site form is in every store page's first scripts, and the first version broke the order page's budget (main's run 2364).
+  site form is in every store page's first scripts, and the first version broke the order page's budget (main's run 2364). A Send
+  pressed that early is kept and sent once the form has the words (D1006, the rule on early presses above).
 
 ## The cart (`src/server/cart.ts`) is per store and market, identified by an httpOnly cookie
 

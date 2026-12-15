@@ -134,6 +134,46 @@ test("a page shows the form, a visitor sends it, and the owner reads the respons
   await shoot(p, "5-form-responses");
 });
 
+test("a Send pressed before the page's scripts come is kept, and sent once they have, never in the page's address (D1006)", async ({ page: p, browser }) => {
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const site = await visitor.newPage();
+  const held: Route[] = [];
+  let holding = true;
+  await site.route("**/_next/static/chunks/**/*.js", (route) => (holding ? void held.push(route) : route.continue()));
+  // Every page the visitor's tab asks for: the browser's own sending of the form would ask for this one again, the answers in its address.
+  const asked: string[] = [];
+  site.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === site.mainFrame()) asked.push(request.url());
+  });
+  await site.goto(`/s/${E2E_STORE}/${slug}`, { waitUntil: "commit" });
+  const form = site.locator("form").filter({ has: site.getByRole("textbox", { name: /order number/i }) });
+  await expect(form).toBeVisible();
+  await form.getByRole("textbox").nth(0).fill("Grace Visitor");
+  await form.getByRole("textbox").nth(1).fill("grace.visitor@example.com");
+  await form.getByRole("textbox").nth(2).fill("Has my order left?");
+  await form.getByRole("textbox", { name: /order number/i }).fill("2077");
+  // People take a few seconds (a form sent at once is taken for a robot's): here while the scripts are still coming.
+  await site.waitForTimeout(2200);
+  await form.getByRole("button").click();
+  // Nothing of the page's own scripts has run: the first script kept the send, and the answers wait in their fields.
+  expect(await form.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactFiber$")))).toBe(false);
+  await expect(form.getByRole("textbox", { name: /order number/i })).toHaveValue("2077");
+  holding = false;
+  for (const route of held.splice(0)) await route.continue();
+  // Sent by the page once React has the form, without a second press.
+  await expect(site.locator("p[role=status]").first()).toBeVisible();
+  expect(asked).toEqual([asked[0]]);
+  expect(new URL(site.url()).search).toBe("");
+  await visitor.close();
+
+  // It arrived, answers and all: a send taken for a robot's is told it worked, and dropped.
+  await p.goto(`${base}/responses/${formId}`);
+  const row = p.locator("[data-response]").filter({ hasText: "grace.visitor@example.com" });
+  await expect(row).toBeVisible();
+  await row.getByRole("button").first().click();
+  await expect(row).toContainText("2077");
+});
+
 test("asks a question only when an earlier answer holds (F3)", async ({ page: p, browser }) => {
   await p.goto(`${base}/${formId}`);
   // One choice, and a question asked only when it is Order.

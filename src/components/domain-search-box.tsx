@@ -4,6 +4,7 @@ import { useState, useTransition, type CSSProperties, type FormEvent } from "rea
 
 import type { DomainOffer, SearchAnswer } from "@/lib/domain-search";
 import { formatMoney } from "@/lib/money";
+import { EarlyPresses } from "@/components/early-presses";
 
 export type DomainSearchWords = {
   heading: string;
@@ -68,6 +69,7 @@ export function DomainSearchBox({
         </p>
       )}
       <form onSubmit={run} className="flex flex-col gap-2 sm:flex-row" role="search" aria-busy={pending}>
+        <EarlyPresses />
         <label className="sr-only" htmlFor="kz-domain-search">
           {words.label}
         </label>

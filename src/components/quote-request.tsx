@@ -8,6 +8,7 @@ import { shownAt, typedEarly } from "@/lib/typed-early";
 
 import { Dropdown } from "./dropdown";
 import { onVariantSelected } from "./variant-selected";
+import { EarlyPresses } from "@/components/early-presses";
 
 const input = "min-h-11 w-full rounded-md border border-border bg-background px-3 text-base";
 const labelClass = "flex flex-col gap-1 text-sm font-medium";
@@ -209,6 +210,7 @@ function QuoteForm({
     <div ref={root} data-kz-private="" className="flex flex-col gap-4">
       <p className="text-sm text-muted">{texts.intro || (source.kind === "cart" ? labels.cartIntro : labels.intro)}</p>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+        <EarlyPresses />
         {/* People never see this field; robots fill it in. */}
         <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
           <label>
