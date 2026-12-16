@@ -52,6 +52,7 @@ export const experimentsNb: ExperimentsMessages = {
     form: { label: "Flere som sender et skjema", asks: "få flere besøkende til å sende et valgt skjema eller melde seg på et nyhetsbrev", per: "sendte skjemaet" },
     signup: { label: "Flere som registrerer seg hos Kaizena Flow", asks: "få flere besøkende til å registrere seg hos Kaizena Flow", per: "registrerte seg" },
     page: { label: "Flere som går videre til en side", asks: "få flere besøkende til å gå videre til en valgt side", per: "åpnet siden" },
+    lead: { label: "Flere henvendelser og påmeldinger", asks: "få flere besøkende til å sende et skjema eller melde seg på", per: "sendte skjema eller meldte seg på" },
   },
   blockChoice: {
     button: { problem: "Velg knappen eller lenken du vil ha flere klikk på.", gone: "Den knappen er ikke på siden." },
@@ -189,7 +190,7 @@ export const experimentsNb: ExperimentsMessages = {
     dependsSignup:
       "Hvor lang tid en test av registreringer tar, avhenger av hvor mange av en sides besøkende som registrerer seg i dag, og det teller ikke Kaizena Flow per side. Oppgi dine egne tall under Tilpass.",
     depends: "Hvor lang tid en test av en knapp, et skjema eller en side å gå videre til tar, avhenger av hvor ofte den brukes i dag, og det teller ikke Kaizena Flow. Oppgi dine egne tall under Tilpass.",
-    notCounting: "Kaizena Flow teller ikke besøk for denne butikken, så den kan ikke si hvor lang tid en test tar. Oppgi dine egne tall under Tilpass, eller slå på telling av besøk i analyseinnstillingene.",
+    notCounting: "Kaizena Flow teller ikke besøk her, så den kan ikke si hvor lang tid en test tar. Oppgi dine egne tall under Tilpass, eller slå på telling av besøk i analyseinnstillingene.",
     noConsent: "For få valg om informasjonskapsler er registrert til å si hvor mange besøkende som ville vært med. Oppgi dine egne tall under Tilpass.",
     noRateYet: "Butikken har ikke hatt slike besøk de siste 30 dagene, så det er ingenting å regne ut fra ennå. Oppgi dine egne tall under Tilpass.",
     tooSlowDetail: "For å se en endring på {change} trenger hver versjon omtrent {n} besøkende: mer enn {max} dager med dagens trafikk.",

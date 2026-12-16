@@ -6,7 +6,7 @@ import { z } from "zod";
 import { todayIn } from "@/lib/analytics-period";
 import type { AutonomySettings } from "@/lib/autopilot-autonomy";
 import { previousMonth, type EffectsMonth } from "@/lib/autopilot-effects";
-import { aimsAtSignups } from "@/lib/autopilot-goals";
+import { aimsAtLeads, aimsAtSignups } from "@/lib/autopilot-goals";
 import { HOUSE_SLUG } from "@/lib/house-routing";
 import { can, type PermissionHolder } from "@/lib/permissions";
 
@@ -19,6 +19,7 @@ import { latestEvents, type ReactedEvent } from "./autopilot-events";
 import { latestReviews, type GoalReview } from "./autopilot-reviews";
 import { autonomyFor, autopilotCostThisMonth } from "./autopilot-settings";
 import { autopilotTestsOf, type AutopilotTest } from "./autopilot-tests";
+import { siteLeadRate, type LeadRate } from "./experiment-traffic";
 import { waitingFollowUps, type WaitingFollowUp } from "./follow-ups";
 import { houseStoreId } from "./house-customers";
 import { houseSignupRate, type SignupRate } from "./house-signups";
@@ -75,6 +76,8 @@ export type AutopilotOverview = {
    * those tests; their switch is that store's (D757). Null on a store's page, or on a database without that store.
    */
   site: { slug: string; tests: AutopilotTest[] } | null;
+  /** A website's enquiries and sign-ups per visit to aim at (D1032), while no active goal does; null on a shop and on Kaizena Flow's own. */
+  leads: { percent: number | null; reason: Extract<LeadRate, { percent: null }>["reason"] | null } | null;
 };
 
 const CALL = z.object({
@@ -120,7 +123,7 @@ export async function autopilotOverview(a: OverviewActor): Promise<AutopilotOver
     a.store ? autopilotTestsOf(a.store.id, ownerOfStore ? {} : { accountId: a.account.id }) : Promise.resolve(null),
     a.store ? Promise.resolve(null) : siteOfPlatform(),
   ]);
-  const signups = await signupsToAim(a.store, goals);
+  const [signups, leads] = await Promise.all([signupsToAim(a.store, goals), leadsToAim(a.store, goals)]);
   const owner = !a.store || !a.holder || can(a.holder, "owner");
   const mine = plansAll.filter((p) => owner || p.accountId === a.account.id);
   const plans = await Promise.all(mine.map(async (plan) => ({ plan, steps: await loadSteps(plan.id) })));
@@ -155,6 +158,7 @@ export async function autopilotOverview(a: OverviewActor): Promise<AutopilotOver
     tests,
     signups,
     site,
+    leads,
   };
 }
 
@@ -169,6 +173,14 @@ async function signupsToAim(store: Store | null, goals: readonly GoalWithProgres
   if (!aimsAtSignups(scopeKind(store))) return null;
   if (goals.some((g) => g.status === "active" && g.targets.some((t) => t.kind === "signup_rate_30d"))) return null;
   const rate = await houseSignupRate(new Date(), store ?? undefined);
+  return rate.percent === null ? { percent: null, reason: rate.reason } : { percent: rate.percent, reason: null };
+}
+
+/** A website's enquiries and sign-ups per visit, where no active goal aims at them yet (D1032). */
+async function leadsToAim(store: Store | null, goals: readonly GoalWithProgress[]): Promise<AutopilotOverview["leads"]> {
+  if (!store || !aimsAtLeads(store)) return null;
+  if (goals.some((g) => g.status === "active" && g.targets.some((t) => t.kind === "lead_rate_30d"))) return null;
+  const rate = await siteLeadRate(store);
   return rate.percent === null ? { percent: null, reason: rate.reason } : { percent: rate.percent, reason: null };
 }
 

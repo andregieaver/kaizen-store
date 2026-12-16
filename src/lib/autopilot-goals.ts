@@ -23,15 +23,17 @@ export const GOAL_TARGETS = [
   "contribution_since",
   // Kaizena Flow's sign-ups per 100 visits to its site (ecosystem plan E5.3, D757): its own store sells nothing, so this is what it aims at.
   "signup_rate_30d",
+  // A store's enquiries and sign-ups per 100 visits (D1032): its forms sent and email sign-ups, what a website aims at as a shop aims at orders.
+  "lead_rate_30d",
 ] as const;
 export type GoalTargetKind = (typeof GOAL_TARGETS)[number];
 
 /**
  * The targets the AI manager's `set_goal` offers: every one but those held out of its schema until the agents' eval is recorded with them
  * (D391, the tools' version; like `HELD_FOR_EVAL` in `owner-tools.ts`). Until then a person sets a held one on the Autopilot page's Goals.
- * None is held: `signup_rate_30d` (D757) joined the tool on 19 November 2026, with the eval recorded after it.
+ * `signup_rate_30d` (D757) joined the tool on 19 November 2026, with the eval recorded after it; `lead_rate_30d` (D1032) is held.
  */
-export const HELD_GOAL_TARGETS = [] as const satisfies readonly GoalTargetKind[];
+export const HELD_GOAL_TARGETS = ["lead_rate_30d"] as const satisfies readonly GoalTargetKind[];
 export const TOOL_GOAL_TARGETS = [
   "revenue_30d",
   "orders_30d",
@@ -55,13 +57,19 @@ export type GoalScopeKind = "store" | "house" | "platform";
  * own store serves since D484, so its store's autopilot can aim at them too).
  */
 export const TARGETS_FOR: Record<GoalScopeKind, readonly GoalTargetKind[]> = {
-  store: ["revenue_30d", "orders_30d", "conversion_30d", "open_by", "products", "pages", "contribution_30d", "margin_30d", "revenue_since", "contribution_since"],
+  store: ["revenue_30d", "orders_30d", "conversion_30d", "open_by", "products", "pages", "contribution_30d", "margin_30d", "revenue_since", "contribution_since", "lead_rate_30d"],
   house: ["revenue_30d", "orders_30d", "conversion_30d", "open_by", "products", "pages", "contribution_30d", "margin_30d", "revenue_since", "contribution_since", "signup_rate_30d"],
   platform: ["pages", "stores", "signup_rate_30d"],
 };
 
 /** Whether a scope's goals can aim at Kaizena Flow's sign-ups per visit: its own, and its own store's. */
 export const aimsAtSignups = (scope: GoalScopeKind): boolean => TARGETS_FOR[scope].includes("signup_rate_30d");
+
+/**
+ * Whether a store is a website, its online shop off and not Kaizena Flow's own (D1032): its A/B tests and its autopilot's are counted on
+ * enquiries and sign-ups per visit (`lead`), as a shop's on orders, and its Autopilot page offers them as a goal.
+ */
+export const aimsAtLeads = (store: { house: boolean; features: readonly string[] }): boolean => !store.house && !store.features.includes("shop");
 
 /**
  * The share of visits signing up the Autopilot page offers to aim for: a fifth more than today's (the change its tests are sized to find),
@@ -92,6 +100,7 @@ export const goalTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("revenue_since"), amount_minor: z.number().int().positive(), currency: z.string().regex(/^[A-Z]{3}$/), since: day }),
   z.object({ kind: z.literal("contribution_since"), amount_minor: z.number().int().positive(), currency: z.string().regex(/^[A-Z]{3}$/), since: day }),
   z.object({ kind: z.literal("signup_rate_30d"), percent: z.number().positive().max(100) }),
+  z.object({ kind: z.literal("lead_rate_30d"), percent: z.number().positive().max(100) }),
 ]);
 export type GoalTarget = z.infer<typeof goalTargetSchema>;
 export const goalTargetsSchema = z.array(goalTargetSchema).max(TARGETS_MAX);
@@ -144,6 +153,7 @@ export function targetFromInput(
     case "conversion_30d":
     case "margin_30d":
     case "signup_rate_30d":
+    case "lead_rate_30d":
       return input.percent ? { ok: true, target: { kind: input.kind, percent: input.percent } } : need("a percent");
     case "open_by":
       return input.date ? { ok: true, target: { kind: "open_by", date: input.date } } : need("a date");
@@ -174,6 +184,8 @@ export type GoalFigures = {
   since: Record<string, { revenue: number | null; contribution: number | null; missing?: string }>;
   /** Sign-ups to Kaizena Flow per 100 visits to its site over the last 30 days, its own store's (D757); null anywhere else or not known. */
   signupRate30d: number | null;
+  /** A store's forms sent and email sign-ups per 100 counted visits over the last 30 days (D1032); null without visits counted. */
+  leadRate30d: number | null;
   /** Why a figure is null, by target kind. */
   missing: Partial<Record<GoalTargetKind, string>>;
 };
@@ -212,6 +224,10 @@ export function targetProgress(target: GoalTarget, f: GoalFigures, locale = "en-
     case "signup_rate_30d": {
       const words = `${pct(target.percent)} of visits sign up to Kaizena Flow`;
       return f.signupRate30d === null ? notMeasured(words) : { kind: target.kind, target: words, now: pct(f.signupRate30d), met: f.signupRate30d >= target.percent };
+    }
+    case "lead_rate_30d": {
+      const words = `${pct(target.percent)} of visits send a form or sign up`;
+      return f.leadRate30d === null ? notMeasured(words) : { kind: target.kind, target: words, now: pct(f.leadRate30d), met: f.leadRate30d >= target.percent };
     }
     case "open_by": {
       const words = `Open by ${target.date}`;

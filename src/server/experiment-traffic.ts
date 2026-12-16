@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { addDays, todayIn } from "@/lib/analytics-period";
+import { aimsAtLeads } from "@/lib/autopilot-goals";
 import type { TrafficFacts } from "@/lib/experiment-traffic";
 
 import { funnelCounts } from "./analytics-traffic-data";
@@ -17,7 +18,8 @@ import { col, typedRow, typedRows } from "./typed-rows";
  * viewed a product (a product layout), or reached the cart or checkout (a working page's part); the share of cookie choices that accepted
  * statistics, since only they take part; and the store's own funnel rates, the goals' rates today. A page's visits are those that began on it,
  * so the figure is at least what the page sees: the estimate errs long, never short. Nothing is counted while the store does not count visits.
- * Kaizena Flow's own store sells nothing: its rate is its sign-ups per visit (`houseSignups()`, ecosystem plan E5.3, D757).
+ * Kaizena Flow's own store sells nothing: its rate is its sign-ups per visit (`houseSignups()`, ecosystem plan E5.3, D757); a website's its
+ * enquiries and sign-ups per visit (`siteLeads()`, D1032).
  */
 export async function experimentTraffic(store: Store, targets: readonly TestableTarget[], now = new Date()): Promise<TrafficFacts> {
   const consent = await typedRow(
@@ -32,14 +34,16 @@ export async function experimentTraffic(store: Store, targets: readonly Testable
     counting: false,
     days: 0,
     consentShare,
-    baselines: { orders: null, cart: null, checkout: null, signup: null },
+    baselines: { orders: null, cart: null, checkout: null, signup: null, lead: null },
     targets: Object.fromEntries(targets.map((t) => [t.id, { visitsPerDay: null, basis: null }])),
   };
   if (!store.visitCounting) return none;
 
   const today = todayIn(now, store.timeZone);
   const range = { from: addDays(today, -30), to: today };
-  const [totals, slugs, funnel, signups] = await Promise.all([
+  // A website (the online shop off) is tested on its enquiries and sign-ups per visit (D1032), as Kaizena Flow's own store on its sign-ups.
+  const website = aimsAtLeads(store);
+  const [totals, slugs, funnel, signups, leads] = await Promise.all([
     typedRow(
       z.object({ days: col.int, visits: col.int, front: col.int, products: col.int, product_viewers: col.int, checkout: col.int }),
       sql`
@@ -65,6 +69,7 @@ export async function experimentTraffic(store: Store, targets: readonly Testable
     funnelCounts(store, range),
     // Loaded only for Kaizena Flow's own store, so the five-minute dispatcher, which reaches this file, does not carry it (bloat review 1.8).
     store.house ? import("./house-signups").then((m) => m.houseSignups(store, range)) : Promise.resolve(0),
+    website ? siteLeads(store, range) : Promise.resolve(0),
   ]);
   if (!totals || totals.visits === 0) return { ...none, counting: true };
 
@@ -90,10 +95,49 @@ export async function experimentTraffic(store: Store, targets: readonly Testable
     counting: true,
     days: totals.days,
     consentShare,
-    // Kaizena Flow's own store is a website, its shop off: what it can be tested on is its sign-ups alone, whatever a stray cart says.
+    // Kaizena Flow's own store is a website, its shop off: what it can be tested on is its sign-ups alone, whatever a stray cart says; another
+    // website's is its enquiries and sign-ups (D1032).
     baselines: store.house
-      ? { orders: null, cart: null, checkout: null, signup: rate(signups) }
-      : { orders: rate(n(funnel.purchases)), cart: rate(n(funnel.carts)), checkout: rate(n(funnel.checkouts)), signup: null },
+      ? { orders: null, cart: null, checkout: null, signup: rate(signups), lead: null }
+      : website
+        ? { orders: null, cart: null, checkout: null, signup: null, lead: rate(leads) }
+        : { orders: rate(n(funnel.purchases)), cart: rate(n(funnel.carts)), checkout: rate(n(funnel.checkouts)), signup: null, lead: null },
     targets: Object.fromEntries(targets.map((t) => [t.id, of(t)])),
   };
+}
+
+/**
+ * A website's enquiries and sign-ups over the days (D1032): every form its visitors sent and every email sign-up they asked for, the
+ * site's having accepted them (`form_submissions`, kept 30 days, so the 30 days are all there), as an A/B test's `lead` goal counts them.
+ */
+export async function siteLeads(store: Pick<Store, "id" | "timeZone">, range: { from: string; to: string }): Promise<number> {
+  const row = await typedRow(
+    z.object({ n: col.int }),
+    sql`
+      select count(*)::int as n from commerce.form_submissions f
+      where f.store_id = ${store.id}::uuid
+        and (f.created_at at time zone ${store.timeZone})::date >= ${range.from}::date and (f.created_at at time zone ${store.timeZone})::date < ${range.to}::date
+    `,
+  );
+  return row?.n ?? 0;
+}
+
+/** A website's enquiries and sign-ups per 100 visits over the 30 whole days before today, or why it is not known (as `houseSignupRate()`). */
+export type LeadRate = { percent: number; visits: number; leads: number } | { percent: null; reason: "not_counting" | "no_visits"; missing: string };
+
+/** The rate the Autopilot page offers a website to aim at (D1032), counted as its goal's progress counts it. */
+export async function siteLeadRate(store: Store, now = new Date()): Promise<LeadRate> {
+  if (!store.visitCounting) return { percent: null, reason: "not_counting", missing: "The store does not count visits (Settings → Analytics), so enquiries per visit cannot be worked out." };
+  const today = todayIn(now, store.timeZone);
+  const range = { from: addDays(today, -30), to: today };
+  const [visits, leads] = await Promise.all([
+    typedRow(
+      z.object({ n: col.int }),
+      sql`select count(*)::int as n from commerce.visits v where v.store_id = ${store.id}::uuid and v.day >= ${range.from}::date and v.day < ${range.to}::date`,
+    ),
+    siteLeads(store, range),
+  ]);
+  const n = visits?.n ?? 0;
+  if (n === 0) return { percent: null, reason: "no_visits", missing: "No visits to the site were counted in the last 30 days." };
+  return { percent: (leads / n) * 100, visits: n, leads };
 }

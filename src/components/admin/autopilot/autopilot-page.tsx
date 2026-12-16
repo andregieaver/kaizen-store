@@ -97,6 +97,8 @@ export function AutopilotPage({
       {tab === "decisions" && overview.events && overview.events.length > 0 && <Events events={overview.events} words={a} date={date} />}
       {tab === "plans" && <Plans plans={overview.plans} words={a} action={actions.plan} assistantHref={assistantHref} />}
       {tab === "goals" && overview.signups && <SignupGoal signups={overview.signups} words={house.signups} action={actions.setSignupGoal} locale={ADMIN_LANG_FACTS[lang].locale} />}
+      {/* A website's enquiries and sign-ups per visit (D1032), set by the same action, which reads the store's kind. */}
+      {tab === "goals" && overview.leads && <SignupGoal signups={overview.leads} words={house.leads} action={actions.setSignupGoal} locale={ADMIN_LANG_FACTS[lang].locale} />}
       {tab === "goals" && <Goals goals={overview.goals} reviews={overview.reviews} words={a} action={actions.dropGoal} date={date} />}
       {tab === "results" && overview.effects && <AutopilotResults effects={overview.effects} words={a} date={date} />}
       {tab === "settings" && <Settings overview={overview} words={a} siteWords={house.siteTests} action={actions.settings} />}
@@ -355,13 +357,23 @@ function Events({ events, words: a, date }: { events: NonNullable<AutopilotOverv
 
 /**
  * Kaizena Flow's sign-ups per visit as a goal (ecosystem plan E5.3, D757), on its own Autopilot and its own store's while no active goal aims at
- * them: today's share in words, one field holding a fifth more, one button. The AI manager's `set_goal` sets it only once the agents' eval is
- * recorded with it (`HELD_GOAL_TARGETS`).
+ * them: today's share in words, one field holding a fifth more, one button; a website's enquiries and sign-ups the same way (D1032), which the
+ * AI manager's `set_goal` sets only once the agents' eval is recorded with it (`HELD_GOAL_TARGETS`).
  */
-function SignupGoal({ signups, words: w, action, locale }: { signups: NonNullable<AutopilotOverview["signups"]>; words: HouseAutopilotMessages["signups"]; action: Action; locale: string }) {
+function SignupGoal<R extends string>({
+  signups,
+  words: w,
+  action,
+  locale,
+}: {
+  signups: { percent: number | null; reason: R | null };
+  words: Pick<HouseAutopilotMessages["signups"], "title" | "now" | "aim" | "help" | "set" | "setNow"> & { notCounted: Record<R, string> };
+  action: Action;
+  locale: string;
+}) {
   const percent = (n: number) => `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n)} %`;
   return (
-    <Card title={w.title} description={signups.percent === null ? w.notCounted[signups.reason ?? "no_visits"] : fillWords(w.now, { percent: percent(signups.percent) })}>
+    <Card title={w.title} description={signups.percent === null ? (signups.reason ? w.notCounted[signups.reason] : undefined) : fillWords(w.now, { percent: percent(signups.percent) })}>
       <ActionForm action={action} successMessage={w.setNow} className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm">
           {w.aim}

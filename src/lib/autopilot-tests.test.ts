@@ -12,7 +12,7 @@ const facts = (visitsPerDay: number | null, counting = true): TrafficFacts => ({
   counting,
   days: 30,
   consentShare: 0.6,
-  baselines: { orders: 0.02, cart: 0.1, checkout: 0.05, signup: null },
+  baselines: { orders: 0.02, cart: 0.1, checkout: 0.05, signup: null, lead: null },
   targets: { page: { visitsPerDay, basis: "landing" } },
 });
 
@@ -45,17 +45,17 @@ describe("which test the autopilot's change gets (E4.1)", () => {
 
 describe("Kaizena Flow's own site: its sign-ups per visit (E5.3, D757)", () => {
   /** Kaizena Flow's own store sells nothing: no order, cart or checkout rate, and one visit in ten ending in a sign-up. */
-  const house = (visitsPerDay: number | null): TrafficFacts => ({ ...facts(visitsPerDay), baselines: { orders: null, cart: null, checkout: null, signup: 0.1 } });
+  const house = (visitsPerDay: number | null): TrafficFacts => ({ ...facts(visitsPerDay), baselines: { orders: null, cart: null, checkout: null, signup: 0.1, lead: null } });
 
   it("tests a change on sign-ups, sized from the site's own sign-up rate", () => {
     // 2,000 visits a day, 1,200 of whom could take part: a change of a fifth in one visit in ten answers in two weeks.
     expect(chooseTest(house(2000), "page", experimentsEn)).toEqual({ goal: "signup", days: 14 });
-    expect(chooseTest({ ...house(2000), baselines: { ...house(2000).baselines, signup: 0.02 } }, "page", experimentsEn)).toEqual({ none: "too_slow" });
+    expect(chooseTest({ ...house(2000), baselines: { ...house(2000).baselines, signup: 0.02, lead: null } }, "page", experimentsEn)).toEqual({ none: "too_slow" });
   });
 
   it("publishes as before where the site is too quiet, or no sign-up was counted", () => {
     expect(chooseTest(house(50), "page", experimentsEn)).toEqual({ none: "too_slow" });
-    expect(chooseTest({ ...house(2000), baselines: { orders: null, cart: null, checkout: null, signup: null } }, "page", experimentsEn)).toEqual({ none: "not_counted" });
+    expect(chooseTest({ ...house(2000), baselines: { orders: null, cart: null, checkout: null, signup: null, lead: null } }, "page", experimentsEn)).toEqual({ none: "not_counted" });
     expect(chooseTest({ ...house(2000), counting: false }, "page", experimentsEn)).toEqual({ none: "not_counted" });
   });
 

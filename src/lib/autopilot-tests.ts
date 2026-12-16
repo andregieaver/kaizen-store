@@ -32,7 +32,8 @@ export type NotTested = "off" | "not_live" | "not_testable" | "no_room" | "not_c
  * The goal a test of the target counts and how long it takes at today's traffic, or why there is none soon enough: orders when they answer
  * within `AUTOPILOT_TEST_MAX_DAYS`, else the counted goal that answers soonest within it (adding to the cart has a higher rate, so a smaller
  * store learns sooner from it). Two versions, everyone who accepts statistics cookies. Kaizena Flow's own store sells nothing, so its only
- * counted goal is its sign-ups per visit (ecosystem plan E5.3, D757), sized from its own sign-up rate the same way.
+ * counted goal is its sign-ups per visit (ecosystem plan E5.3, D757), sized from its own sign-up rate the same way; a website's is its
+ * enquiries and sign-ups per visit (D1032).
  */
 export function chooseTest(facts: TrafficFacts, targetId: string, words: ExperimentsMessages, maxDays = AUTOPILOT_TEST_MAX_DAYS): TestChoice | { none: "not_counted" | "too_slow" } {
   const estimates = COUNTED_GOALS.map((goal) => ({ goal, estimate: goalEstimate({ facts, targetId, goal, trafficShare: 1, versions: 2, relativeChange: AUTOPILOT_TEST_CHANGE, words }) }));
@@ -50,10 +51,10 @@ export type TestAction = "wait" | "apply" | "keep" | "leave";
 /**
  * The guardrails that must have found the change fine before it goes live by itself, by the goal its test counts. A store that sells gives
  * the orders and payments guardrails something to see, and any of them stops a harmful version as it finds one. A site that sells nothing
- * (Kaizena Flow's own, its goal sign-ups, ecosystem plan E5.3, D757) gives them nothing, so its speed guardrail must have watched every
+ * (Kaizena Flow's own, its goal sign-ups, ecosystem plan E5.3, D757; a website, its goal enquiries, D1032) gives them nothing, so its speed guardrail must have watched every
  * version through its minimum of page loads and found none clearly slower: without it, nothing but the goal would have watched the change.
  */
-export const GUARDRAILS_TO_CLEAR: Record<CountedGoal, readonly Guardrail[]> = { orders: [], cart: [], checkout: [], signup: ["speed"] };
+export const GUARDRAILS_TO_CLEAR: Record<CountedGoal, readonly Guardrail[]> = { orders: [], cart: [], checkout: [], signup: ["speed"], lead: ["speed"] };
 
 /** The guardrails a test counting `goal` must clear; none for a goal the store does not count (a test made before E5.3 is one of the three). */
 export const guardrailsToClear = (goal: string | null | undefined): readonly Guardrail[] => (isGoal(goal) && isCountedGoal(goal) ? GUARDRAILS_TO_CLEAR[goal] : []);

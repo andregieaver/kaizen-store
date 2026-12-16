@@ -17,7 +17,7 @@ const html = (element: Parameters<typeof renderToString>[0]) =>
 const action = async () => ({ status: "ok" as const, messages: [] });
 const actions = { decide: action, answer: action, plan: action, dropGoal: action, setSignupGoal: action, settings: action, cancelFollowUp: action };
 
-const empty: AutopilotOverview = { calls: [], questions: [], ownerOnly: [], plans: [], goals: [], reviews: [], events: [], settings: DEFAULT_AUTONOMY, costMicros: 1_250_000, unpricedCalls: 0, report: null, followUps: [], effects: null, tests: [], signups: null, site: null };
+const empty: AutopilotOverview = { calls: [], questions: [], ownerOnly: [], plans: [], goals: [], reviews: [], events: [], settings: DEFAULT_AUTONOMY, costMicros: 1_250_000, unpricedCalls: 0, report: null, followUps: [], effects: null, tests: [], signups: null, site: null, leads: null };
 
 const page = (overview: AutopilotOverview, tab: AutopilotTab = "decisions", lang: "en" | "nb" = "en") =>
   html(createElement(AutopilotPage, { timeZone: "Europe/Oslo", overview, base: "/admin/demo/assistant/autopilot", assistantHref: "/admin/demo/assistant", siteName: "Demo", tab, lang, actions, links: { payments: "/admin/demo/settings/payments", tests: "/admin/demo/experiments" } }));
@@ -240,6 +240,18 @@ describe("Kaizena Flow's own site: its sign-ups per visit (E5.3, D757)", () => {
     expect(off).toContain("Kaizena Flows butikk teller ikke besøk");
     expect(off).toMatch(/name="percent"[^>]*value="1"/);
     expect(page(empty, "goals")).not.toContain("More sign-ups to Kaizena Flow");
+  });
+
+  it("offers a website its enquiries and sign-ups per visit the same way (D1032)", () => {
+    const goals = page({ ...empty, leads: { percent: 4, reason: null } }, "goals");
+    expect(goals).toContain("More enquiries and sign-ups");
+    expect(goals).toContain("Now 4 % of visits to the site end in a form sent or an email sign-up, over the last 30 days.");
+    expect(goals).toMatch(/name="percent"[^>]*value="4.8"/);
+    expect(goals).not.toContain("More sign-ups to Kaizena Flow");
+    const off = page({ ...empty, leads: { percent: null, reason: "no_visits" } }, "goals", "nb");
+    expect(off).toContain("Flere henvendelser og påmeldinger");
+    expect(off).toContain("ingen besøk på nettstedet ble telt");
+    expect(page(empty, "goals")).not.toContain("More enquiries and sign-ups");
   });
 });
 

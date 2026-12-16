@@ -312,8 +312,8 @@ describe("what a test finds (D148)", () => {
 
     const test = (await admin.getExperiment(storeId, id))!;
     const r = await results.experimentResults(store, test);
-    expect(r.funnel.a).toEqual({ visitors: 1, carts: 0, checkouts: 0, buyers: 0, clicks: 0, forms: 0, signups: 0, pages: 0 });
-    expect(r.funnel.b).toEqual({ visitors: 2, carts: 2, checkouts: 1, buyers: 1, clicks: 0, forms: 0, signups: 0, pages: 0 });
+    expect(r.funnel.a).toEqual({ visitors: 1, carts: 0, checkouts: 0, buyers: 0, clicks: 0, forms: 0, signups: 0, pages: 0, leads: 0 });
+    expect(r.funnel.b).toEqual({ visitors: 2, carts: 2, checkouts: 1, buyers: 1, clicks: 0, forms: 0, signups: 0, pages: 0, leads: 0 });
     expect(r.revenue.b.plain).toBe(8000);
     expect(r.currency).toBe(home().currency);
     expect(r.unconverted).toBe(0);
@@ -685,7 +685,7 @@ describe("ending a test (D148)", () => {
     const harmed = {
       harmed: "b",
       days: 5,
-      funnel: { a: { visitors: 2000, carts: 0, checkouts: 0, buyers: 100, clicks: 0, forms: 0, signups: 0, pages: 0 }, b: { visitors: 2000, carts: 0, checkouts: 0, buyers: 40, clicks: 0, forms: 0, signups: 0, pages: 0 } },
+      funnel: { a: { visitors: 2000, carts: 0, checkouts: 0, buyers: 100, clicks: 0, forms: 0, signups: 0, pages: 0, leads: 0 }, b: { visitors: 2000, carts: 0, checkouts: 0, buyers: 40, clicks: 0, forms: 0, signups: 0, pages: 0, leads: 0 } },
     } satisfies Parameters<typeof emails.notifyGuardrailStop>[2];
     const outcomes = await emails.notifyGuardrailStop(store, test, harmed);
     expect(outcomes).toHaveLength(2);
@@ -1283,6 +1283,33 @@ describe("a test that counts forms sent (D148, phase 11)", () => {
       await admin.discardExperiment(account, storeId, made.id);
     });
   }, 30_000);
+
+  it("counts any form sent or sign-up as an enquiry, once for each visitor in the version they saw (D1032)", async () => {
+    await withForm(async () => {
+      const made = await admin.createExperiment(account, storeId, { name: "Enquiries", pageId: aboutId, goal: "lead" });
+      if (!made.ok) throw new Error(made.problems.join(" "));
+      expect((await admin.getExperiment(storeId, made.id))!).toMatchObject({ goal: "lead" });
+      await changeVariant(made.id, "b");
+      expect(await admin.startExperiment(account, storeId, made.id)).toEqual({ ok: true });
+      engine.forgetRunning(storeId);
+      const leadsOf = async (key: string) => (await results.experimentResults(store, (await admin.getExperiment(storeId, made.id))!)).funnel[key]?.leads ?? 0;
+
+      const b = await visitorFor(made.id, "b");
+      browser({ statistics: true, versions: { [made.id]: "b" }, visitor: b });
+      await engine.recordExposure(storeId, made.id, "b", { market: "no", device: "desktop" });
+      // Any form counts, the page's own or another: the visitor is one enquiry however many they send.
+      expect(await send(`lead-b-${run}@example.com`)).toMatchObject({ status: 200 });
+      await engine.recordFormSent(storeId, "contact-elsewhere");
+      expect(await leadsOf("b")).toBe(1);
+      expect(await leadsOf("a")).toBe(0);
+      // Never exposed: nothing.
+      browser({ statistics: true, versions: { [made.id]: "a" }, visitor: await visitorFor(made.id, "a") });
+      await send(`lead-a-${run}@example.com`);
+      expect(await leadsOf("a")).toBe(0);
+      await admin.stopExperiment(account, storeId, made.id);
+      await admin.discardExperiment(account, storeId, made.id);
+    });
+  }, 30_000);
 });
 
 describe("a sign-up to Kaizena Flow as the goal (D148 phase 19)", () => {
@@ -1382,7 +1409,7 @@ describe("phase 20: going on to a page, forms elsewhere, new or returning visito
     expect(await engine.recordPageGoal(storeId, made.id, front)).toBe(false);
 
     const r = await results.experimentResults(store, (await admin.getExperiment(storeId, made.id))!);
-    expect(r.funnel.b).toMatchObject({ visitors: 1, pages: 1 });
+    expect(r.funnel.b).toMatchObject({ visitors: 1, pages: 1, leads: 0 });
     expect(r.figures.find((f) => f.key === "b")).toMatchObject({ conversions: 1 });
     await admin.stopExperiment(account, storeId, made.id);
     await admin.discardExperiment(account, storeId, made.id);

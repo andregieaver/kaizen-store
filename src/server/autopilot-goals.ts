@@ -187,16 +187,19 @@ export async function goalFigures(store: Store | null, now = new Date(), sinceDa
       margin30d: null,
       since: {},
       signupRate30d,
+      leadRate30d: null,
       missing,
     };
   }
   const today = todayIn(now, store.timeZone);
   const settings = await getAnalyticsSettings(store.id);
-  const [totals, products, pages, signupRate30d] = await Promise.all([
+  const [totals, products, pages, signupRate30d, leads] = await Promise.all([
     periodTotals(store, customPeriod(addDays(today, -29), today), settings),
     typedRow(COUNT, sql`select count(*)::int as n from commerce.products p where p.store_id = ${store.id}::uuid and p.status = 'active' and not ${isDemoProduct(sql`p`)}`),
     typedRow(COUNT, sql`select count(*)::int as n from commerce.pages where store_id = ${store.id}::uuid and type = 'page' and published is not null`),
     signups(),
+    // A store's enquiries and sign-ups of the same 30 days (D1032), as an A/B test's `lead` goal counts them.
+    import("./experiment-traffic").then((m) => m.siteLeads(store, { from: addDays(today, -29), to: addDays(today, 1) })),
   ]);
   const t = totals.totals;
   let revenue30d: number | null = t.revenueMinor - t.refundsMinor;
@@ -211,6 +214,8 @@ export async function goalFigures(store: Store | null, now = new Date(), sinceDa
   let conversion30d: number | null = null;
   if (t.sessions === null || t.sessions === 0) missing.conversion_30d = "Visit counting is off, or no visits were counted in 30 days (Settings → Analytics).";
   else conversion30d = ((t.checkoutOrders ?? t.orders) / t.sessions) * 100;
+  const leadRate30d = t.sessions === null || t.sessions === 0 ? null : (leads / t.sessions) * 100;
+  if (leadRate30d === null) missing.lead_rate_30d = missing.conversion_30d;
   // Profit as the analytics count it (`derive()`): not known while too few sold goods have a cost (under 30 %), an estimate below all of them.
   const derived = derive(t, settings, 30);
   const noProfit = "Too few of the goods sold have a cost (Products, each variant's cost), so profit cannot be worked out.";
@@ -251,6 +256,7 @@ export async function goalFigures(store: Store | null, now = new Date(), sinceDa
     margin30d,
     since,
     signupRate30d,
+    leadRate30d,
     missing,
   };
 }

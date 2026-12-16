@@ -390,9 +390,9 @@ export const WEBHOOK_SUBJECTS = {
     id,
     name: z.string(),
     goal: z
-      .enum(["orders", "revenue", "cart", "checkout", "click", "form", "signup", "page"])
+      .enum(["orders", "revenue", "cart", "checkout", "click", "form", "signup", "page", "lead"])
       .describe(
-        "What the test counts: paid orders, revenue per visitor, adding to the cart, reaching checkout, a click, a form sent, going on to a chosen page or (Kaizena Flow's own store only) a sign-up to Kaizena Flow.",
+        "What the test counts: paid orders, revenue per visitor, adding to the cart, reaching checkout, a click, a form sent, going on to a chosen page, any form sent or email sign-up (lead) or (Kaizena Flow's own store only) a sign-up to Kaizena Flow.",
       ),
     target: z.object({
       kind: z.enum(["page", "layout", "header", "footer", "role"]).describe("A page, a product layout, the header, the footer, or a page with a place of its own (the front page, the cart, …)."),

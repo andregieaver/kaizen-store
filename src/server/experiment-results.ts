@@ -51,7 +51,7 @@ export type ExperimentResults = {
   /** What was compared, for the primary goal. */
   figures: VariantFigures[];
   /** The funnel for every version, whatever the primary goal: exposed, added to cart, started checkout, ordered. */
-  funnel: Record<string, { visitors: number; carts: number; checkouts: number; buyers: number; clicks: number; forms: number; signups: number; pages: number }>;
+  funnel: Record<string, { visitors: number; carts: number; checkouts: number; buyers: number; clicks: number; forms: number; signups: number; pages: number; leads: number }>;
   /** Revenue without VAT per version in the store's main currency (winsorised for the comparison), and the plain sum. */
   revenue: Record<string, { sum: number; plain: number }>;
   currency: string;
@@ -132,7 +132,7 @@ export async function experimentResults(
   const values = [...perVisitor.values()].map((v) => v.net).sort((a, b) => a - b);
   const cap = values.length >= 2 ? percentile(values, 0.99) : (values[0] ?? 0);
 
-  const funnel: ExperimentResults["funnel"] = Object.fromEntries(keys.map((k) => [k, { visitors: 0, carts: 0, checkouts: 0, buyers: 0, clicks: 0, forms: 0, signups: 0, pages: 0 }]));
+  const funnel: ExperimentResults["funnel"] = Object.fromEntries(keys.map((k) => [k, { visitors: 0, carts: 0, checkouts: 0, buyers: 0, clicks: 0, forms: 0, signups: 0, pages: 0, leads: 0 }]));
   for (const r of exposures) if (funnel[String(r.variant)]) funnel[String(r.variant)].visitors = Number(r.visitors);
   for (const r of events) {
     const f = funnel[String(r.variant)];
@@ -144,6 +144,7 @@ export async function experimentResults(
     else if (r.goal === "form") f.forms = n;
     else if (r.goal === "signup") f.signups = n;
     else if (r.goal === "page") f.pages = n;
+    else if (r.goal === "lead") f.leads = n;
   }
   const revenue: ExperimentResults["revenue"] = Object.fromEntries(keys.map((k) => [k, { sum: 0, plain: 0 }]));
   const sumSq: Record<string, number> = Object.fromEntries(keys.map((k) => [k, 0]));
@@ -157,7 +158,7 @@ export async function experimentResults(
   }
 
   const goal = test.goal;
-  const conversions = (k: string) => (goal === "orders" ? funnel[k].buyers : goal === "cart" ? funnel[k].carts : goal === "checkout" ? funnel[k].checkouts : goal === "click" ? funnel[k].clicks : goal === "form" ? funnel[k].forms : goal === "signup" ? funnel[k].signups : goal === "page" ? funnel[k].pages : 0);
+  const conversions = (k: string) => (goal === "orders" ? funnel[k].buyers : goal === "cart" ? funnel[k].carts : goal === "checkout" ? funnel[k].checkouts : goal === "click" ? funnel[k].clicks : goal === "form" ? funnel[k].forms : goal === "signup" ? funnel[k].signups : goal === "page" ? funnel[k].pages : goal === "lead" ? funnel[k].leads : 0);
   const figures: VariantFigures[] = test.variants.map((v) => ({
     key: v.key,
     name: v.name,
@@ -177,8 +178,8 @@ export async function experimentResults(
   };
   for (const r of daysRows) if (keys.includes(r.variant)) touch(r.day, r.variant).visitors += r.n;
   if (goal === "orders") for (const v of perVisitor.values()) if (keys.includes(v.variant)) touch(dayIn(v.at, zone), v.variant).conversions += 1;
-  // Cart, checkout, click, form, sign-up and page days come from the events.
-  if (goal === "cart" || goal === "checkout" || goal === "click" || goal === "form" || goal === "signup" || goal === "page") {
+  // Cart, checkout, click, form, sign-up, page and enquiry days come from the events.
+  if (goal === "cart" || goal === "checkout" || goal === "click" || goal === "form" || goal === "signup" || goal === "page" || goal === "lead") {
     const rows = await typedRows(
       DAY_ROW,
       sql`

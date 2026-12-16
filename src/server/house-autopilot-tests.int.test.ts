@@ -116,7 +116,7 @@ describe("Kaizena Flow's sign-ups per visit (E5.3, D757)", () => {
     expect(await houseSignupRate(LATER, house)).toMatchObject({ percent: null, reason: "not_counting" });
     // The autopilot's tests are sized from it: Kaizena Flow's store sells nothing, so sign-ups are all it is tested on.
     const facts = await experimentTraffic(counting, [], LATER);
-    expect(facts.baselines).toEqual({ orders: null, cart: null, checkout: null, signup: 0.05 });
+    expect(facts.baselines).toEqual({ orders: null, cart: null, checkout: null, signup: 0.05, lead: null });
     // The goal measures it, on Kaizena Flow's own store; another store has no sign-ups to Kaizena Flow.
     expect((await goalFigures(counting, LATER)).signupRate30d).toBe(5);
     const theirs = await stores.currentStore(other.slug);
@@ -145,6 +145,21 @@ describe("Kaizena Flow's sign-ups per visit (E5.3, D757)", () => {
     expect(await setSignupGoalFrom({ account: other.account, store: theirs }, formWith({ percent: "2" }))).toMatchObject({ status: "error" });
     expect(await setSignupGoalFrom({ account: admin, store: counting }, formWith({ percent: "0" }))).toEqual({ status: "error", messages: ["Give a share of visits between 0.1 and 100 %."] });
     expect((await autopilotOverview({ account: other.account, store: theirs })).signups).toBeNull();
+    expect((await autopilotOverview({ account: other.account, store: theirs })).leads).toBeNull();
+
+    // A website (its shop off) is offered its enquiries and sign-ups per visit instead, set by the same button (D1032).
+    const site = { ...theirs, features: theirs.features.filter((f) => f !== "shop") };
+    expect((await autopilotOverview({ account: other.account, store: site })).leads).not.toBeNull();
+    expect(await setSignupGoalFrom({ account: other.account, store: site }, formWith({ percent: "3" }))).toEqual({ status: "ok", messages: [] });
+    const leads = (await listGoals({ account: other.account, store: site })).find((g) => g.targets.some((t) => t.kind === "lead_rate_30d"));
+    expect(leads).toMatchObject({ title: "More enquiries and sign-ups", targets: [{ kind: "lead_rate_30d", percent: 3 }] });
+    made.goals.push(leads!.id);
+    expect((await autopilotOverview({ account: other.account, store: site })).leads).toBeNull();
+    // Its progress is the share of the 30 days' visits (the sessions orders per visit count) that sent a form: not measured without them.
+    const unmeasured = await goalFigures({ ...site, visitCounting: false }, LATER);
+    expect(unmeasured.leadRate30d).toBeNull();
+    expect(unmeasured.missing.lead_rate_30d).toBe(unmeasured.missing.conversion_30d);
+    await dropGoal({ account: other.account, store: site }, leads!.id);
   });
 
   it("leads Kaizena Flow's own Autopilot to its site's store, whose tests it lists", async () => {

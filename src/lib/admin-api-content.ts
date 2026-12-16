@@ -279,8 +279,8 @@ export const apiExperiment = z.object({
   next: z.enum(["start", "wait", "use", "keep_original", "start_again", "done"]).describe("The one next step the page offers."),
   best: z.string().nullable().describe("For next = use: the version to use."),
   goal: z
-    .enum(["orders", "revenue", "cart", "checkout", "click", "form", "signup", "page"])
-    .describe("signup: a sign-up to Kaizena Flow, a goal only Kaizena Flow's own store has. page: going on to a chosen page of the store."),
+    .enum(["orders", "revenue", "cart", "checkout", "click", "form", "signup", "page", "lead"])
+    .describe("signup: a sign-up to Kaizena Flow, a goal only Kaizena Flow's own store has. page: going on to a chosen page of the store. lead: any of the site's forms sent or an email sign-up."),
   target: z.object({ kind: z.enum(["page", "layout", "header", "footer", "role"]), title: z.string(), slug: z.string(), part: z.string().nullable() }),
   versions: z.array(z.object({ key: z.string().describe("a is the original."), name: z.string(), share: z.number() })),
   progress: z.object({

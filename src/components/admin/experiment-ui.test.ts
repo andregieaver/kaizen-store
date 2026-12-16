@@ -87,7 +87,7 @@ describe("making a test on one screen (D660)", () => {
     counting: true,
     days: 30,
     consentShare: 0.6,
-    baselines: { orders: 0.02, cart: 0.09, checkout: 0.04, signup: null },
+    baselines: { orders: 0.02, cart: 0.09, checkout: 0.04, signup: null, lead: null },
     targets: { [pages[0].id]: { visitsPerDay: 250, basis: "landing" as const }, [pages[1].id]: { visitsPerDay: 0.5, basis: "landing" as const } },
   };
 
@@ -127,6 +127,16 @@ describe("making a test on one screen (D660)", () => {
     const shop = html(createElement(ExperimentForm, { timeZone: "Europe/Oslo", pages, markets: [], create, base: "/admin/demo/experiments", traffic }));
     expect(shop).not.toContain('data-goal="signup"');
     expect(shop).not.toContain("sign-ups to Kaizena Flow");
+    expect(shop).not.toContain('data-goal="lead"');
+  });
+
+  it("offers a website its enquiries and sign-ups first and chosen, with no orders or carts (D1032)", () => {
+    const site = html(createElement(ExperimentForm, { timeZone: "Europe/Oslo", pages, markets: [], create, base: "/admin/demo/experiments", traffic: { ...traffic, baselines: { orders: null, cart: null, checkout: null, signup: null, lead: 0.04 } }, website: true }));
+    expect(site).toMatch(/data-goal="lead"><input type="radio" class="sr-only" name="goal" checked=""/);
+    expect(site).toContain("More enquiries and sign-ups");
+    expect(site).not.toContain('data-goal="orders"');
+    expect(site).not.toContain('data-goal="cart"');
+    expect(site).toContain("More goals: more people going on to a page");
   });
 
   it("offers going on to a page among the more goals, and new or returning visitors under Customise (D148 phase 20)", () => {
@@ -141,7 +151,7 @@ describe("making a test on one screen (D660)", () => {
 
   it("says why there is no estimate, and asks for nothing before the main button", () => {
     const out = html(createElement(ExperimentForm, { timeZone: "Europe/Oslo", pages, markets: [], create, base: "/admin/demo/experiments" }));
-    expect(out).toContain("not counting visits for this shop");
+    expect(out).toContain("not counting visits here");
     expect(out).not.toContain("data-estimate-days");
     // Name, idea, share and devices wait under Customise; the main button needs none of them.
     expect(out.indexOf("Customise")).toBeLessThan(out.indexOf("Share of visitors in the test"));
@@ -243,7 +253,7 @@ describe("what a started test found (D659)", () => {
   const rate = (key: string, visitors: number, conversions: number) => ({ key, name: key, visitors, conversions, money: null });
   const results = (figures: ReturnType<typeof rate>[], days: number) => {
     const verdict = verdictOf({ words: experimentsEn, goal: "cart", figures, splitP: 0.6, days, minVisitors: 0, minDays: 14, currency: "NOK", locale: "nb-NO" });
-    const funnel = Object.fromEntries(figures.map((f) => [f.key, { visitors: f.visitors, carts: f.conversions, checkouts: Math.round(f.conversions / 2), buyers: 0, clicks: 0, forms: 0, signups: 0, pages: 0 }]));
+    const funnel = Object.fromEntries(figures.map((f) => [f.key, { visitors: f.visitors, carts: f.conversions, checkouts: Math.round(f.conversions / 2), buyers: 0, clicks: 0, forms: 0, signups: 0, pages: 0, leads: 0 }]));
     const daily = Array.from({ length: days }, (_, i) => ({
       day: `2026-11-${String(i + 1).padStart(2, "0")}`,
       variants: Object.fromEntries(figures.map((f) => [f.key, { visitors: Math.round(f.visitors / days), conversions: Math.round(f.conversions / days) }])),

@@ -14,6 +14,7 @@ import { ButtonLink, Card, CARD_CLASS, PageHeader } from "@/components/admin/ui"
 import { AdminTextScope } from "@/components/admin/admin-text";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { fillWords } from "@/lib/admin-fill";
+import { aimsAtLeads } from "@/lib/autopilot-goals";
 import { partLabelText, variantNameText } from "@/lib/experiment-words";
 import { areaTexts } from "@/lib/admin-area";
 import { EXPERIMENTS_WORDS } from "@/lib/admin-words/experiments";
@@ -105,7 +106,7 @@ export default async function NewExperimentPage({ params, searchParams }: PagePr
           {w.newTest.cannotPart}
         </p>
       ) : (
-        <ExperimentForm pages={withButtons} markets={markets} create={createExperimentAction.bind(null, store.slug)} base={base} part={part} traffic={traffic} history={history} house={houseId === store.id} destinations={goesTo} siteForms={elsewhere} timeZone={store.timeZone} />
+        <ExperimentForm pages={withButtons} markets={markets} create={createExperimentAction.bind(null, store.slug)} base={base} part={part} traffic={traffic} history={history} house={houseId === store.id} website={aimsAtLeads(store)} destinations={goesTo} siteForms={elsewhere} timeZone={store.timeZone} />
       )}
     </div>
     </AdminTextScope>

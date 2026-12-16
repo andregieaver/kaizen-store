@@ -13,7 +13,7 @@ type Row = Record<string, unknown>;
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {} }));
 
-const { experimentTraffic } = await import("./experiment-traffic");
+const { experimentTraffic, siteLeadRate } = await import("./experiment-traffic");
 
 /**
  * A/B tests at the store's own traffic (D148 phase 13, D660), on a store of its own at noon on 20 October 2026: ten days of visits, five a
@@ -32,7 +32,7 @@ async function makeStore(slug: string) {
   const [created] = await db().execute<Row>(sql`select commerce.approve_access_request(${String(request.id)}::uuid, ${slug}, 'Test', null) as id`);
   return String(created.id);
 }
-const storeOf = (id: string, slug: string, counting: boolean) => ({ id, slug, timeZone: "Europe/Oslo", visitCounting: counting }) as Partial<Store> as Store;
+const storeOf = (id: string, slug: string, counting: boolean) => ({ id, slug, timeZone: "Europe/Oslo", visitCounting: counting, house: false, features: ["shop"] }) as Partial<Store> as Store;
 
 const targets: TestableTarget[] = [
   { id: "front", slug: "forside", title: "Forside", kind: "role", role: "front" },
@@ -88,11 +88,29 @@ describe("experimentTraffic", () => {
     expect(facts.targets.layout).toEqual({ visitsPerDay: 3, basis: "product_viewers" });
     expect(facts.targets.account).toEqual({ visitsPerDay: null, basis: null });
     // Two visits in ten reached checkout; no cart or paid order was made.
-    expect(facts.baselines).toEqual({ orders: null, cart: null, checkout: 0.2, signup: null });
+    expect(facts.baselines).toEqual({ orders: null, cart: null, checkout: 0.2, signup: null, lead: null });
     expect(eligiblePerDay(facts, "header")).toBeCloseTo(6);
     const estimate = goalEstimate({ words: experimentsEn, facts, targetId: "header", goal: "checkout", trafficShare: 1, versions: 2 });
     expect(estimate?.days).toBeGreaterThan(14);
     expect(goalEstimate({ words: experimentsEn, facts, targetId: "header", goal: "orders", trafficShare: 1, versions: 2 })).toBeNull();
+  });
+
+  it("tests a website (its shop off) on its enquiries and sign-ups per visit, whatever its carts say (D1032)", async () => {
+    // Five forms sent over the ten days of visits (100 of them), the last late in the evening, Oslo time; one sent today is not counted yet.
+    for (const at of ["2026-10-09T09:00:00Z", "2026-10-10T09:00:00Z", "2026-10-12T09:00:00Z", "2026-10-15T09:00:00Z", "2026-10-18T21:30:00Z", "2026-10-20T08:00:00Z"]) {
+      await db().execute(sql`
+        insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, path, locale, created_at)
+        values (${store.id}::uuid, 'contact', 'message', 'v', 'sent', '/no', 'nb', ${at}::timestamptz)`);
+    }
+    const site = { ...store, features: [] } as Store;
+    const facts = await experimentTraffic(site, targets, NOW);
+    expect(facts.baselines).toEqual({ orders: null, cart: null, checkout: null, signup: null, lead: 0.05 });
+    expect(goalEstimate({ words: experimentsEn, facts, targetId: "header", goal: "lead", trafficShare: 1, versions: 2 })?.days).toBeGreaterThan(0);
+    // The Autopilot page's figure: the same 30 days, per 100 visits.
+    expect(await siteLeadRate(site, NOW)).toEqual({ percent: 5, visits: 100, leads: 5 });
+    expect(await siteLeadRate({ ...quiet, features: [] } as Store, NOW)).toMatchObject({ percent: null, reason: "not_counting" });
+    // A shop keeps its own funnel: no enquiry rate.
+    expect((await experimentTraffic(store, targets, NOW)).baselines.lead).toBeNull();
   });
 
   it("knows nothing about traffic while a store does not count visits, but still the cookie choices", async () => {

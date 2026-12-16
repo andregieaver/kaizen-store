@@ -13,8 +13,9 @@ import { MIN_DAYS, type Goal } from "./experiments";
 /**
  * The goals whose rate today the store counts for every visit; a click or a form depends on the button or form, which it does not. A sign-up
  * to Kaizena Flow is counted on its own store alone (`HOUSE_GOALS`, ecosystem plan E5.3, D757): its sign-ups per visit, null on every other.
+ * Enquiries and sign-ups (`lead`, D1032) are counted on a store without the online shop: any form sent or email sign-up per visit.
  */
-export const COUNTED_GOALS = ["orders", "cart", "checkout", "signup"] as const satisfies readonly Goal[];
+export const COUNTED_GOALS = ["orders", "cart", "checkout", "signup", "lead"] as const satisfies readonly Goal[];
 export type CountedGoal = (typeof COUNTED_GOALS)[number];
 
 /** Where a target's visitors were counted from. */
@@ -29,7 +30,8 @@ export type TrafficFacts = {
   consentShare: number | null;
   /**
    * Today's rate of each counted goal, per visit, over the same days; null while there were no visits. `signup` is Kaizena Flow's own store's
-   * sign-ups (its sign-up form sent) per visit to its site, null on any other store.
+   * sign-ups (its sign-up form sent) per visit to its site, null on any other store; `lead` a website's forms sent and email sign-ups per
+   * visit (D1032), null on a shop and on Kaizena Flow's own store.
    */
   baselines: Record<CountedGoal, number | null>;
   /** Each testable target's visits a day (all visitors, before consent) and what they were counted from; null when unknown. */
@@ -75,17 +77,18 @@ export function goalEstimate(input: {
 
 /**
  * The goal to start from for a target: orders when a test of them answers within six weeks, else the counted goal that answers soonest
- * (usually adding to the cart, which has a higher rate; on Kaizena Flow's own store, which sells nothing, its sign-ups), else orders. A small
+ * (usually adding to the cart, which has a higher rate; on Kaizena Flow's own store, which sells nothing, its sign-ups; on a website, its
+ * enquiries, D1032), else `fallback` (orders; a website's enquiries). A small
  * store learns sooner from the cart than from orders.
  */
-export function recommendedGoal(facts: TrafficFacts, targetId: string, words: ExperimentsMessages, trafficShare = 1, versions = 2): Goal {
+export function recommendedGoal(facts: TrafficFacts, targetId: string, words: ExperimentsMessages, trafficShare = 1, versions = 2, fallback: Goal = "orders"): Goal {
   const orders = goalEstimate({ facts, targetId, goal: "orders", trafficShare, versions, words });
   if (orders && !orders.tooLong) return "orders";
-  const others = (["cart", "checkout", "signup"] as const)
+  const others = (["cart", "checkout", "signup", "lead"] as const)
     .map((goal) => ({ goal, estimate: goalEstimate({ facts, targetId, goal, trafficShare, versions, words }) }))
-    .filter((g): g is { goal: "cart" | "checkout" | "signup"; estimate: RuntimeEstimate } => g.estimate !== null)
+    .filter((g): g is { goal: "cart" | "checkout" | "signup" | "lead"; estimate: RuntimeEstimate } => g.estimate !== null)
     .sort((a, b) => a.estimate.days - b.estimate.days);
-  return others[0]?.goal ?? "orders";
+  return others[0]?.goal ?? fallback;
 }
 
 /** The changes a test can look for, from subtle to bold. */

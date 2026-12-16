@@ -30,6 +30,7 @@ const figures = (over: Partial<GoalFigures> = {}): GoalFigures => ({
   margin30d: 20,
   since: { "2026-10-01": { revenue: 3_000_000, contribution: 600_000 } },
   signupRate30d: null,
+  leadRate30d: null,
   missing: {},
   ...over,
 });
@@ -124,7 +125,9 @@ describe("Kaizena Flow's sign-ups per visit (ecosystem plan E5.3, D757)", () => 
 
   it("is held out of the AI manager's set_goal until the agents' eval is recorded with it", () => {
     expect(TOOL_GOAL_TARGETS).toEqual(GOAL_TARGETS.filter((k) => !(HELD_GOAL_TARGETS as readonly string[]).includes(k)));
-    expect(HELD_GOAL_TARGETS).toEqual([]);
+    // A store's enquiries per visit (D1032) waits for the eval: a person sets it on the Autopilot page.
+    expect(HELD_GOAL_TARGETS).toEqual(["lead_rate_30d"]);
+    expect(goalTargetInput.safeParse({ kind: "lead_rate_30d", percent: 2 }).success).toBe(false);
     expect(goalTargetInput.safeParse({ kind: "signup_rate_30d", percent: 2 }).success).toBe(true);
     expect(goalTargetInput.safeParse({ kind: "conversion_30d", percent: 2 }).success).toBe(true);
   });
@@ -140,3 +143,17 @@ describe("Kaizena Flow's sign-ups per visit (ecosystem plan E5.3, D757)", () => 
   });
 });
 
+describe("a store's enquiries and sign-ups per visit (D1032)", () => {
+  it("is every store's target, measured from the share of visits that sent a form or signed up", () => {
+    expect(targetFromInput({ kind: "lead_rate_30d", percent: 3 }, "store", "NOK", parsePrice)).toEqual({ ok: true, target: { kind: "lead_rate_30d", percent: 3 } });
+    expect(targetFromInput({ kind: "lead_rate_30d" }, "store", "NOK", parsePrice)).toMatchObject({ ok: false, problem: "lead_rate_30d needs a percent." });
+    expect(targetProgress({ kind: "lead_rate_30d", percent: 3 }, figures({ leadRate30d: 3.456 }))).toEqual({
+      kind: "lead_rate_30d",
+      target: "3 % of visits send a form or sign up",
+      now: "3.46 %",
+      met: true,
+    });
+    const off = targetProgress({ kind: "lead_rate_30d", percent: 3 }, figures({ missing: { lead_rate_30d: "Visit counting is off." } }));
+    expect(off).toMatchObject({ met: null, now: "not measured", missing: "Visit counting is off." });
+  });
+});

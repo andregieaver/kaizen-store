@@ -133,7 +133,8 @@ export async function recordPageGoal(storeId: string, experimentId: string, page
 /**
  * A form sent by an enrolled visitor (D148, phase 11): called by the form endpoint after the site has accepted the answer (a robot's, a
  * repeat of the day's and a refused one never get here), for every running test whose goal is this form and that the visitor was exposed
- * to. Once per visitor and form; never fails what it rides on, and says nothing when there is no cookie.
+ * to, and every one whose goal is any enquiry or sign-up (`lead`, D1032). Once per visitor and form, or per visitor for an enquiry; never
+ * fails what it rides on, and says nothing when there is no cookie.
  */
 export async function recordFormSent(storeId: string, block: string): Promise<void> {
   try {
@@ -143,10 +144,10 @@ export async function recordFormSent(storeId: string, block: string): Promise<vo
     if (!(await acceptedStatistics(storeId))) return;
     await db().execute(sql`
       insert into commerce.experiment_events (store_id, experiment_id, visitor, variant, goal, ref)
-      select x.store_id, x.experiment_id, x.visitor, x.variant, 'form', ${block}
+      select x.store_id, x.experiment_id, x.visitor, x.variant, e.primary_goal, case when e.primary_goal = 'form' then ${block} else '' end
       from commerce.experiment_exposures x join commerce.experiments e on e.id = x.experiment_id and e.status = 'running'
       where x.store_id = ${storeId}::uuid and x.visitor = ${mine.visitor}
-        and e.primary_goal = 'form' and e.goal_params ->> 'block' = ${block}
+        and ((e.primary_goal = 'form' and e.goal_params ->> 'block' = ${block}) or e.primary_goal = 'lead')
       on conflict do nothing
     `);
   } catch (error) {

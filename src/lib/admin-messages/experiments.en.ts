@@ -57,6 +57,7 @@ export const experimentsEn = {
     form: { label: "More people sending a form", asks: "get more visitors to send a chosen form or sign up to a newsletter", per: "sent the form" },
     signup: { label: "More sign-ups to Kaizena Flow", asks: "get more visitors to sign up to Kaizena Flow", per: "signed up" },
     page: { label: "More people going on to a page", asks: "get more visitors to go on to a chosen page", per: "opened the page" },
+    lead: { label: "More enquiries and sign-ups", asks: "get more visitors to send a form or sign up", per: "sent a form or signed up" },
   },
   blockChoice: {
     button: { problem: "Choose the button or link whose clicks you want more of.", gone: "That button is not on the page." },
@@ -197,7 +198,7 @@ export const experimentsEn = {
     dependsSignup:
       "How long a test of sign-ups takes depends on how many of a page's visitors sign up today, which Kaizena Flow does not count per page. Give your own figures under Customise.",
     depends: "How long a test of a button, a form or a page to go on to takes depends on how often it is used today, which Kaizena Flow does not count. Give your own figures under Customise.",
-    notCounting: "Kaizena Flow is not counting visits for this shop, so it cannot say how long a test takes. Give your own figures under Customise, or turn on visit counting in the analytics settings.",
+    notCounting: "Kaizena Flow is not counting visits here, so it cannot say how long a test takes. Give your own figures under Customise, or turn on visit counting in the analytics settings.",
     noConsent: "Too few cookie choices are recorded to say how many visitors would take part. Give your own figures under Customise.",
     noRateYet: "Your shop has had no such visits in the last 30 days, so there is nothing to work from yet. Give your own figures under Customise.",
     tooSlowDetail: "To see a change of {change}, each version needs about {n} visitors: more than {max} days at today's traffic.",

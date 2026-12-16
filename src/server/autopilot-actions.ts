@@ -4,6 +4,7 @@ import type { FormState } from "@/components/admin/action-form";
 import { adminLangOf } from "@/lib/admin-lang";
 import { HOUSE_AUTOPILOT_WORDS } from "@/lib/admin-words/house-autopilot";
 import { AUTONOMY_AREAS, AUTONOMY_LEVELS, PLAN_STARTS, type AutonomyLevel, type PlanStarts } from "@/lib/autopilot-autonomy";
+import { aimsAtLeads } from "@/lib/autopilot-goals";
 
 import { dropGoal, setGoal } from "./autopilot-goals";
 import { answerQuestion, pausePlan, startPlanNow, stopPlan, type PlanActor } from "./autopilot-plans";
@@ -85,14 +86,16 @@ const number = (value: string): number | null => (value === "" ? null : Number(v
 /**
  * *Set this goal* on the Goals tab (ecosystem plan E5.3, D757): Kaizena Flow's sign-ups per 100 visits to its site, on Kaizena Flow's own
  * Autopilot or its own store's, named in the person's admin language. The AI manager's `set_goal` sets it too (released 19 November
- * 2026); `setGoal()` refuses it anywhere else.
+ * 2026); `setGoal()` refuses it anywhere else. On a website (its online shop off, D1032) the same button sets its enquiries and sign-ups
+ * per 100 visits, which the AI manager does not set until the agents' eval is recorded with it.
  */
 export function setSignupGoalFrom(p: Principal, form: FormData): Promise<FormState> {
   return guarded("set_signup_goal", async () => {
-    const words = HOUSE_AUTOPILOT_WORDS[adminLangOf(p.account.adminLocale ?? null)].signups;
+    const leads = p.store !== null && aimsAtLeads(p.store);
+    const words = HOUSE_AUTOPILOT_WORDS[adminLangOf(p.account.adminLocale ?? null)][leads ? "leads" : "signups"];
     const percent = number(text(form, "percent"));
     if (percent === null || !Number.isFinite(percent) || percent <= 0 || percent > 100) return refused(words.invalid);
-    await setGoal(p, { title: words.goalTitle, targets: [{ kind: "signup_rate_30d", percent: Math.round(percent * 100) / 100 }] });
+    await setGoal(p, { title: words.goalTitle, targets: [{ kind: leads ? "lead_rate_30d" : "signup_rate_30d", percent: Math.round(percent * 100) / 100 }] });
     return ok;
   });
 }

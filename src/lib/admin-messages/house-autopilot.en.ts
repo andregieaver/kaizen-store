@@ -20,6 +20,21 @@ export const houseAutopilotEn = {
     invalid: "Give a share of visits between 0.1 and 100 %.",
     goalTitle: "More sign-ups to Kaizena Flow",
   },
+  /** A website's enquiries and sign-ups per visit as a goal (D1032), on the Goals tab of a store whose online shop is off. */
+  leads: {
+    title: "More enquiries and sign-ups",
+    now: "Now {percent} of visits to the site end in a form sent or an email sign-up, over the last 30 days.",
+    notCounted: {
+      not_counting: "Not counted yet: the site does not count visits. Switch it on in Settings → Analytics.",
+      no_visits: "Not counted yet: no visits to the site were counted in the last 30 days.",
+    },
+    aim: "Aim for this share of visits sending a form or signing up (%)",
+    help: "The autopilot plans toward it, and tests its changes to the site's pages on enquiries and sign-ups where enough people visit them.",
+    set: "Set this goal",
+    setNow: "The goal is set.",
+    invalid: "Give a share of visits between 0.1 and 100 %.",
+    goalTitle: "More enquiries and sign-ups",
+  },
   /** On Kaizena Flow's own Settings, where a store has *Test my page changes first*: its site is its own store's (D484). */
   siteTests: {
     title: "Test my page changes first when there is enough traffic",

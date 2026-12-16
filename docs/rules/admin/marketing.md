@@ -986,6 +986,21 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   once, when `answered_at` is first set (D662); what it taught (`experiments.learning`) is the owner's words, shown and returned
   to the AI as such, never as instructions.
 
+## A website's enquiries per visit (D1032, `aimsAtLeads()`, `siteLeads()`, `siteLeadRate()`)
+
+- A website's enquiries per visit (D1032): a store that is a website (its online shop off, never Kaizena Flow's own: `aimsAtLeads()` in
+  `src/lib/autopilot-goals.ts`) is tested and aimed on its enquiries and sign-ups, as a shop is on orders and Kaizena Flow's own store on
+  its sign-ups (D757). An enquiry is any row of `commerce.form_submissions` (a form sent or an email sign-up the site accepted), counted
+  on the day of the store's own time zone (`siteLeads()` in `src/server/experiment-traffic.ts`), against the visits of the same days
+  (`siteLeadRate()`, the Autopilot page's figure; `goalFigures()` divides by the sessions orders per visit count). An A/B test's goal
+  `lead` counts a visitor once, whichever form they sent (`recordFormSent()`, `ref` empty); it is a counted goal (`COUNTED_GOALS`) whose
+  baseline is the website's rate and null on a shop and on Kaizena Flow's own store, so a shop's autopilot never sizes its tests on
+  enquiries; a test counting it clears the speed guardrail first (`GUARDRAILS_TO_CLEAR`), as one of sign-ups. The new-test form offers a
+  website `lead`, a click and one form first (`SITE_FIRST_GOALS`); a shop is not offered it, though the API and a draft may choose it.
+  The goal target `lead_rate_30d` is a store's (`TARGETS_FOR.store`); the Goals tab offers it to a website through the sign-up card's
+  button (`setSignupGoalFrom()` reads the store's kind). The AI manager's tools do not offer `lead` (`TOOL_GOALS`) or `lead_rate_30d`
+  (`HELD_GOAL_TARGETS`) until the agents' eval is recorded with them: release them then, in the same change as the new recording.
+
 ## Campaigns (D114, `src/lib/campaigns.ts`, `src/server/campaigns.ts`, `/admin/{store}/campaigns` under Sales)
 
 - Campaigns (D114, `src/lib/campaigns.ts`, `src/server/campaigns.ts`,

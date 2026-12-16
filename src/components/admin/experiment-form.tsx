@@ -45,9 +45,11 @@ const MORE_GOALS: readonly Goal[] = ["revenue", "checkout", "form", "page"];
  * clicks and forms; there is nothing behind "More goals".
  */
 const HOUSE_FIRST_GOALS: readonly Goal[] = ["signup", "click", "form"];
+/** A website (the online shop off, D1032) wants enquiries and sign-ups: any form sent first, then a click or one chosen form. */
+const SITE_FIRST_GOALS: readonly Goal[] = ["lead", "click", "form"];
 const DAY = 86_400_000;
 
-const emptyTraffic: TrafficFacts = { counting: false, days: 0, consentShare: null, baselines: { orders: null, cart: null, checkout: null, signup: null }, targets: {} };
+const emptyTraffic: TrafficFacts = { counting: false, days: 0, consentShare: null, baselines: { orders: null, cart: null, checkout: null, signup: null, lead: null }, targets: {} };
 
 /**
  * Making an A/B test on one screen (D148, redrawn in D660): what the owner wants more of, each goal saying how soon it answers at the shop's
@@ -64,6 +66,7 @@ export function ExperimentForm({
   traffic = emptyTraffic,
   history = {},
   house = false,
+  website = false,
   destinations = [],
   siteForms = [],
   timeZone,
@@ -78,6 +81,8 @@ export function ExperimentForm({
   history?: Record<string, TargetHistory>;
   /** The store is Kaizena Flow's own (D484): it tests sign-ups to Kaizena Flow. */
   house?: boolean;
+  /** The store is a website, its online shop off (D1032): it tests enquiries and sign-ups. */
+  website?: boolean;
   /** The pages a visitor can go on to (phase 20). */
   destinations?: Destination[];
   /** Forms elsewhere on the site, each labelled with where it is (phase 20). */
@@ -98,9 +103,10 @@ export function ExperimentForm({
     [given, traffic],
   );
   const [pageId, setPageId] = useState(pages[0]?.id ?? "");
-  const [goal, setGoal] = useState<Goal>(() => (house ? "signup" : pages[0] ? recommendedGoal(traffic, pages[0].id, w) : "orders"));
-  const firstGoals = house ? HOUSE_FIRST_GOALS : FIRST_GOALS;
-  const moreGoalList: readonly Goal[] = house ? ["page"] : MORE_GOALS;
+  const fallback: Goal = website ? "lead" : "orders";
+  const [goal, setGoal] = useState<Goal>(() => (house ? "signup" : pages[0] ? recommendedGoal(traffic, pages[0].id, w, 1, 2, fallback) : fallback));
+  const firstGoals = house ? HOUSE_FIRST_GOALS : website ? SITE_FIRST_GOALS : FIRST_GOALS;
+  const moreGoalList: readonly Goal[] = house || website ? ["page"] : MORE_GOALS;
   const [goalChosen, setGoalChosen] = useState(false);
   const [moreGoals, setMoreGoals] = useState(false);
   const page = pages.find((p) => p.id === pageId);
@@ -117,7 +123,7 @@ export function ExperimentForm({
   // A part's buttons and forms are the ones inside it; a page's, all of its own.
   const buttons = part ? part.buttons : (page?.buttons ?? []);
   const forms = part ? (part.forms ?? []) : (page?.forms ?? []);
-  const recommended = house ? "signup" : page ? recommendedGoal(traffic, page.id, w, share) : null;
+  const recommended = house ? "signup" : page ? recommendedGoal(traffic, page.id, w, share, 2, fallback) : null;
   const estimateOf = (g: Goal) =>
     page ? goalEstimate({ facts: traffic, targetId: page.id, goal: g, trafficShare: share, versions: 2, relativeChange: change, words: w, numberLocale }) : null;
   const estimate = useMemo(() => estimateOf(goal), [goal, pageId, share, change, traffic]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -131,7 +137,7 @@ export function ExperimentForm({
     setPageId(id);
     setButton("");
     // The recommendation follows the page until the owner picks a goal themselves.
-    if (!goalChosen && !house) setGoal(recommendedGoal(traffic, id, w, share));
+    if (!goalChosen && !house) setGoal(recommendedGoal(traffic, id, w, share, 2, fallback));
   };
   const chooseGoal = (g: Goal) => {
     setGoal(g);

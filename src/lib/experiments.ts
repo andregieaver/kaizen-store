@@ -48,12 +48,12 @@ export const AFTER_PLANNED_END_DAYS = 7;
 export const MIN_DAYS = 14;
 export { VARIANT_KEYS, type VariantKey } from "./ab-cookie";
 
-export const GOALS = ["orders", "revenue", "cart", "checkout", "click", "form", "signup", "page"] as const;
+export const GOALS = ["orders", "revenue", "cart", "checkout", "click", "form", "signup", "page", "lead"] as const;
 export type Goal = (typeof GOALS)[number];
 
 /**
- * The goals the AI manager's tools offer: every goal but `signup`, which only Kaizena Flow's own store has (D148 phase 19), and `page` (phase
- * 20), chosen on the new-test form. Kept apart so the tools' schema, and with it the agents' eval recording, changes only with a new eval run.
+ * The goals the AI manager's tools offer: every goal but `signup`, which only Kaizena Flow's own store has (D148 phase 19), `page` (phase
+ * 20), chosen on the new-test form, and `lead` (D1032), held out until the agents' eval is recorded with it. Kept apart so the tools' schema, and with it the agents' eval recording, changes only with a new eval run.
  */
 export const TOOL_GOALS = ["orders", "revenue", "cart", "checkout", "click", "form"] as const satisfies readonly Goal[];
 
@@ -74,6 +74,8 @@ export const GOAL_WORDS: Record<Goal, { label: string; asks: string; per: string
   signup: { label: "More sign-ups to Kaizena Flow", asks: "get more visitors to sign up to Kaizena Flow", per: "signed up", kind: "rate", needsBlock: false },
   // A visitor in the test who then opened a chosen page of the store (D148 phase 20): its id in `goal_params.page`.
   page: { label: "More people going on to a page", asks: "get more visitors to go on to a chosen page", per: "opened the page", kind: "rate", needsBlock: false, needsPage: true },
+  // Any of the site's forms or email sign-ups sent by a visitor in the test (D1032): a website's enquiries, as an order is a shop's.
+  lead: { label: "More enquiries and sign-ups", asks: "get more visitors to send any of the site's forms or sign up to its emails", per: "sent a form or signed up", kind: "rate", needsBlock: false },
 };
 
 /** What an owner chooses for a goal that counts something on the page, in words: "the button or link whose clicks you want more of". */
