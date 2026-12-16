@@ -180,6 +180,7 @@ async function productTerms(storeId: string): Promise<Map<string, Set<string>>> 
 }
 
 /** The notices for a page's owner and market (a content grid, D51): looked up and cached like the grid itself. */
+// No cacheLife() here, on purpose: it follows the shorter computed life of campaignNotices() inside it, else next.config.ts's default profile (an hour).
 export async function campaignNoticesAt(owner: string, marketCode: string | null): Promise<CampaignNotices> {
   "use cache";
   cacheTag(campaignsTag(owner));
