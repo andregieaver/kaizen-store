@@ -146,5 +146,6 @@ parcels or returns. So these stay store-only: products, inventory, orders, draft
 credit notes, gift cards, reviews of products, price lists, customer groups and company accounts, wishlists, bookings, hosts,
 subscription boxes, recommendations, product layouts, product feeds, the bonus program, creators, drop shipping and its suppliers (D550), the Ship goods switch (D1025: nothing to send), product passports (D554), marketplace channels such as eBay (D555), the Christmas calendar block (D928: a product behind each door, its day price a campaign),
 a page sold one by one (D981: its lock sells a hidden product through Buy now; Kaizena Flow's own pages take the email and members keys), the first product's quick form, the *Demo* label and an empty Orders list's test order (D941: no products, stock, demo catalogue or checkout of goods), the Dream Factory, and a store's
-setup, moving in, features, countries, closing and billing (the platform is what bills). Analytics of products and inventory follow
-them. Its own domain is set in Vercel (D240), not on a Domains page.
+setup, moving in, closing and billing (the platform is what bills). Analytics of products and inventory follow
+them. Its own domain is set in Vercel (D240), not on a Domains page. Features and Countries are not store-only: Kaizena Flow's store
+has both, as every store does, and a website's Overview, Live, Emails and Custom fields are its too (D1026).

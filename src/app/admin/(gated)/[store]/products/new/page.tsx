@@ -17,6 +17,7 @@ import { emptyProduct, getEditorContext } from "@/server/products";
 import { getSetupProgress } from "@/server/setup";
 import { PageHeader } from "@/components/admin/ui";
 import { PRODUCTS_WORDS } from "@/lib/admin-words/products";
+import { featureOn } from "@/lib/store-features";
 
 import { editorProps } from "../editor-props";
 import { QuickForm } from "../quick-form";
@@ -37,7 +38,7 @@ export default async function NewProductPage({ params, searchParams }: PageProps
       const w = PRODUCTS_WORDS[adminLangOf(gated.account.adminLocale)].quick;
       return (
         <div className="flex max-w-2xl flex-col gap-6">
-          <PageHeader back={{ href: `/admin/${store.slug}/products`, label: PRODUCTS_WORDS[adminLangOf(gated.account.adminLocale)].list.title }} title={w.title} description={w.lead} />
+          <PageHeader back={{ href: `/admin/${store.slug}/products`, label: PRODUCTS_WORDS[adminLangOf(gated.account.adminLocale)].list.title }} title={w.title} description={featureOn(store, "shipping") ? w.lead : w.leadNoStock} />
           <div className="rounded-panel bg-card p-6">
             <QuickForm member={gated} demoProducts={counts.untouchedDemo} from="products" />
           </div>

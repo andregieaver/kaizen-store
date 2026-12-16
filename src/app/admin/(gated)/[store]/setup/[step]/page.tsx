@@ -162,7 +162,7 @@ export default async function SetupStepPage({ params, searchParams }: Props) {
           {...frame}
           title={w.products.title}
           // No product of the owner's own yet (D941): the step is the quick form, the demo products under it.
-          intro={progress.counts.ownProducts === 0 ? w.products.introFirst : w.products.intro}
+          intro={progress.counts.ownProducts === 0 ? (featureOn(member.store, "shipping") ? w.products.introFirst : w.products.introFirstNoStock) : w.products.intro}
         >
           <ProductsStep member={member} progress={progress} w={w} added={(await searchParams).added} />
         </SetupFrame>

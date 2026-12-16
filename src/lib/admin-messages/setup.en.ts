@@ -116,6 +116,7 @@ export const setupEn = {
     intro: "Your store starts with demo products so you can see how it looks and works. Keep them while you try things out, or remove them now.",
     /** No product of the owner's own yet (D941): the step is the quick form, the demo products under their own heading. */
     introFirst: "Add the first thing you sell: a name, a photo, a price and how many you have. Everything else can wait.",
+    introFirstNoStock: "Add the first thing you sell: a name, a photo and a price. Everything else can wait.",
     demoTitle: "The demo products",
     none: "Your store has no products.",
     draft: "Draft",

@@ -71,6 +71,8 @@ export const productsEn = {
   quick: {
     title: "Your first product",
     lead: "A name, a photo, a price and how many you have. Everything else can wait.",
+    /** A store that sends nothing (Ship goods off, D1025) keeps no stock: the form asks no count. */
+    leadNoStock: "A name, a photo and a price. Everything else can wait.",
     name: "Name",
     photo: "Photo",
     choosePhoto: "Choose a photo",

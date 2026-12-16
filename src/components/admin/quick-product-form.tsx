@@ -25,6 +25,7 @@ export function QuickProductForm({
   withVat,
   demoProducts,
   maker,
+  countsStock,
   submitLabel,
   full,
   w,
@@ -39,6 +40,8 @@ export function QuickProductForm({
   demoProducts: number;
   /** The store's own business, listed as the product's maker; null when its details are not filled in yet. */
   maker: string | null;
+  /** Whether it asks how many there are: a store that sends nothing (Ship goods off, D1025) sells downloads, which keep no stock. */
+  countsStock: boolean;
   submitLabel: string;
   /** The link to the full editor. */
   full: ReactNode;
@@ -105,9 +108,11 @@ export function QuickProductForm({
             {(control) => <TextInput name={`price-${market.code}`} inputMode="decimal" maxLength={20} autoComplete="off" full {...control} />}
           </Field>
         ))}
-        <Field label={w.stock} required>
-          {(control) => <TextInput name="stock" type="number" min={0} max={QUICK_STOCK_MAX} step={1} inputMode="numeric" full {...control} />}
-        </Field>
+        {countsStock && (
+          <Field label={w.stock} required>
+            {(control) => <TextInput name="stock" type="number" min={0} max={QUICK_STOCK_MAX} step={1} inputMode="numeric" full {...control} />}
+          </Field>
+        )}
       </div>
       {demoProducts > 0 && (
         <label className="flex items-start gap-2 text-sm">

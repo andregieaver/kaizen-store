@@ -90,6 +90,7 @@ export const productsNb: ProductsMessages = {
   quick: {
     title: "Ditt første produkt",
     lead: "Et navn, et bilde, en pris og hvor mange du har. Alt annet kan vente.",
+    leadNoStock: "Et navn, et bilde og en pris. Alt annet kan vente.",
     name: "Navn",
     photo: "Bilde",
     choosePhoto: "Velg et bilde",

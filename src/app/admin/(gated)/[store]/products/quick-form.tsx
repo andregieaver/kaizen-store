@@ -2,6 +2,7 @@ import { QuickProductForm } from "@/components/admin/quick-product-form";
 import { AdminLink } from "@/components/admin/ui/link";
 import { adminLangOf } from "@/lib/admin-lang";
 import { PRODUCTS_WORDS } from "@/lib/admin-words/products";
+import { featureOn } from "@/lib/store-features";
 import type { Membership } from "@/server/auth";
 import { uploadsEnabled } from "@/server/media";
 
@@ -25,6 +26,7 @@ export function QuickForm({ member, demoProducts, from }: { member: Membership; 
       withVat={store.audience !== "businesses"}
       demoProducts={demoProducts}
       maker={d.legalName && d.postalAddress && d.contactEmail && d.country ? d.legalName : null}
+      countsStock={featureOn(store, "shipping")}
       submitLabel={from === "setup" ? w.saveAndContinue : w.save}
       full={
         <AdminLink href={`/admin/${store.slug}/products/new?full=1`} className="underline underline-offset-2">

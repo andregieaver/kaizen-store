@@ -111,7 +111,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 ## Ship goods (D1025, `shipping` in `src/lib/store-features.ts`)
 
 - Everything about sending goods by post (shipping rates and methods, pickup, local delivery, carriers, labels, suppliers, customs, free
-  shipping, the To send tab, the shipping policy, the TV board's parcels) stands behind the store feature `shipping`, which needs the shop: a new page, tool,
+  shipping, the To send tab, the shipping policy, the TV board's parcels, the quick form's count) stands behind the store feature `shipping`, which needs the shop: a new page, tool,
   builder part or storefront note of sending carries `feature: "shipping"` or asks `featureOn(store, "shipping")`, never `"shop"`.
 - Off, `saveProduct()` refuses a physical variant or a bundle, and a new product starts as a download; it is refused off while a paid
   order has goods to send or a product is sent by post (`physicalProducts`). Checkout keeps asking shipping by the basket's lines, not by
