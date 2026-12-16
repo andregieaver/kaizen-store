@@ -42,11 +42,13 @@ export const FACTS_MS = 10_000;
 /**
  * The one statement both few-second reads of an open store, or a workspace (D748 E7), run (`storeFactsOf()` for the proxy, `visitStoreOf()` for the visit beacons):
  * the columns `localized()` needs as `getStore()` selects them, the private-mode version, and what the beacons read (visit counting,
- * company recognition (D890), the store's zone, never null in the table, and whether its pages are Kaizena Flow's own site, D484).
+ * company recognition (D890) while the account has Company insight (D1031), the store's zone, never null in the table, and whether its pages are Kaizena Flow's own site, D484).
  */
 const factsStatement = (slug: string) => sql`
   select s.id, s.slug, s.features, s.locales, s.house, s.language_rule, s.currency_follows_language, s.language_currencies, s.front_door,
-    s.visit_counting, s.company_recognition, s.time_zone,
+    s.visit_counting, s.time_zone,
+    -- Company recognition (D890) looks up only while the account has Company insight (D1031); asked only of a store that switched it on.
+    case when s.company_recognition then commerce.extension_on(s.id, 'companies') else false end as company_recognition,
     (s.house and coalesce((select p.site_from_store from commerce.platform_settings p), false)) as on_site,
     case when s.private_mode and not (s.is_template or s.starter or s.workspace) then s.private_version end as private_version,
     (select coalesce(json_agg(json_build_object('currency', c.currency, 'rate', c.rate, 'roundTo', c.round_to) order by c.position, c.currency), '[]')

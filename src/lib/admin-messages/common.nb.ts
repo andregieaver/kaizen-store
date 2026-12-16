@@ -49,6 +49,7 @@ export const commonNb: CommonMessages = {
       social: "Sosiale medier-assistent",
       projects: "Prosjekter",
       courses: "Kurs",
+      companies: "Bedriftsinnsikt",
     },
   },
   features: {

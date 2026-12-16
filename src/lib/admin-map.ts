@@ -615,7 +615,7 @@ const PAGES: readonly MapEntry[] = [
     tasks: ["Make a deal of a lead", "Dismiss a lead", "Open what a lead asked for"],
     feature: "sales",
   }),
-  store("prospects", "/companies/find", "Find companies", "Find companies: say in words whom you want to reach (cafés in Oslo with 5 to 50 employees) and the AI turns it into filters over Norway's public company register (industry, place, size, when registered); limited companies and the like only, never a sole trader, none bankrupt. Nothing is kept or sent. Under it, the do-not-contact list every store and Kaizena Flow share: add an address or a company's domain someone asked to be left out. Kaizena Flow's own store first.", {
+  store("prospects", "/companies/find", "Find companies", "Find companies: say in words whom you want to reach (cafés in Oslo with 5 to 50 employees) and the AI turns it into filters over Norway's public company register (industry, place, size, when registered); limited companies and the like only, never a sole trader, none bankrupt. Nothing is kept or sent. Under it, the do-not-contact list every store and Kaizena Flow share: add an address or a company's domain someone asked to be left out. Part of the Company insight extension.", { extension: "companies",
     keywords: ["find companies", "prospecting", "prospects", "b2b", "company register", "brreg", "enhetsregisteret", "ideal customer", "do not contact", "outreach"],
     tasks: ["Find companies that fit", "Add an address to the do-not-contact list"],
   }),
@@ -959,7 +959,7 @@ const PAGES: readonly MapEntry[] = [
     keywords: ["session replay", "recordings", "replay", "watch visits", "screen recording"],
     tasks: ["Watch how visitors use a page", "See visits where visitors got stuck"],
   }),
-  store("analytics.companies", "/analytics/companies", "Visiting companies", "Which companies visited: the companies whose own networks the store's counted visits came from, looked up through Kaizena Flow's Leadfeeder connection while company recognition is on, each with its industry, size, place and website, its visits per day over the period and the pages it looked at. Sole traders are never shown, and people at home or on a phone are not named. Kaizena Flow's own store first.", {
+  store("analytics.companies", "/analytics/companies", "Visiting companies", "Which companies visited: the companies whose own networks the store's counted visits came from, looked up through Kaizena Flow's Leadfeeder connection while company recognition is on, each with its industry, size, place and website, its visits per day over the period and the pages it looked at. Sole traders are never shown, and people at home or on a phone are not named. Part of the Company insight extension.", { extension: "companies",
     keywords: ["companies", "company visits", "which companies visited", "b2b visitors", "visitor identification", "leadfeeder", "reverse ip", "leads", "accounts"],
     tasks: ["See which companies visited the site", "See what a company looked at"],
   }),

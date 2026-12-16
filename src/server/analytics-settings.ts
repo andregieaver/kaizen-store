@@ -18,6 +18,7 @@ import {
   type PeriodTarget,
 } from "@/lib/analytics-settings";
 import { parseCsv, recordsOf } from "@/lib/csv";
+import { storeExtensionOn } from "@/lib/extensions";
 import { mainCurrency } from "@/lib/markets";
 
 import { audit, type Membership } from "./auth";
@@ -54,6 +55,9 @@ const SPEND_ROW = z.object({ id: col.text, day: col.text, channel: col.text, cam
 export type AnalyticsResult<T = object> = ({ ok: true } & T) | { ok: false; problems: string[] };
 
 const OWNER_ONLY = "Only an owner can change this.";
+
+/** Company recognition is switched on only while the store's account has Company insight (D1031); the action says it in the member's words. */
+export const COMPANIES_NOT_IN_ACCOUNT = "Company recognition is part of the Company insight extension.";
 const refuse = (...problems: string[]): { ok: false; problems: string[] } => ({ ok: false, problems });
 
 /**
@@ -157,13 +161,13 @@ export async function setHeatmaps({ account, store, role }: Membership, enabled:
 
 /**
  * Switches company recognition on or off (D890, `docs/analytics.md` "Companies"): which companies' networks the counted visits came from,
- * through Kaizena Flow's Leadfeeder connection. Owner only. It rides on visit counting, so it needs that on; and until it is opened to
- * every store (its cost is Kaizena Flow's), only Kaizena Flow's own store may switch it on. Switching it off stops lookups at once and
- * keeps the days already counted.
+ * through Kaizena Flow's Leadfeeder connection. Owner only. It rides on visit counting, so it needs that on, and it is part of the paid
+ * Company insight extension (D1031: its lookups cost Kaizena Flow money), so switching it on needs that too; Kaizena Flow's own store always
+ * has it. Switching it off is always allowed: it stops lookups at once and keeps the days already counted.
  */
 export async function setCompanyRecognition({ account, store, role }: Membership, enabled: boolean): Promise<AnalyticsResult<{ enabled: boolean }>> {
   if (!can({ role }, "owner")) return refuse(OWNER_ONLY);
-  if (enabled && !store.house) return refuse("Company recognition is not available yet.");
+  if (enabled && !storeExtensionOn(store, "companies")) return refuse(COMPANIES_NOT_IN_ACCOUNT);
   if (enabled && !store.visitCounting) return refuse("Turn on visit counting first.");
   await db().execute(sql`update commerce.stores set company_recognition = ${enabled} where id = ${store.id}::uuid`);
   await audit(account.id, store.id, "analytics.company_recognition", { enabled });

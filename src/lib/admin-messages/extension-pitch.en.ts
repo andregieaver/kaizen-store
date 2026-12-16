@@ -13,6 +13,7 @@ export const extensionPitchEn = {
   social: "Posts and pictures for every channel, written in your brand, and an adviser that says what to post next from your figures.",
   projects: "The team's projects and checklists: who does what, by when.",
   courses: "Courses of lessons on your site, each learner's place kept.",
+  companies: "See which companies visit your site and what they look at, and find companies in the public register that fit whom you want to reach.",
 };
 
 export type ExtensionPitchMessages = Widen<typeof extensionPitchEn>;

@@ -110,6 +110,7 @@ const settings = (over: Partial<CompaniesSettings> = {}): CompaniesSettings => (
   visitCounting: true,
   connection: null,
   platformAdmin: false,
+  connectionHere: true,
   pageHref: "/admin/kaizenaflow/analytics/companies",
   ...over,
 });
@@ -131,12 +132,21 @@ describe("the switch on Analytics → Settings (D890)", () => {
     const elsewhere = html(h(CompaniesSection, { companies: settings({ available: false }), actions, words: companiesEn }));
     expect(elsewhere).toContain(companiesEn.settings.notAvailable);
     expect(elsewhere).not.toContain("<button");
+    // Without Company insight (D1031) it leads to the page, whose marker offers the trial.
+    expect(elsewhere).toContain(companiesEn.settings.tryIt);
+    expect(elsewhere).toContain('href="/admin/kaizenaflow/analytics/companies"');
   });
 
   it("on: links to the page and offers to switch it off", () => {
     const markup = html(h(CompaniesSection, { companies: settings({ on: true }), actions, words: companiesEn }));
     expect(markup).toContain('href="/admin/kaizenaflow/analytics/companies"');
     expect(markup).toMatch(/<button[^>]*value="off"[^>]*name="enabled"/);
+  });
+
+  it("shows the platform-wide connection on Kaizena Flow's own store only, even to a platform admin (D1031)", () => {
+    const store = html(h(CompaniesSection, { companies: settings({ platformAdmin: true, connectionHere: false, connection: { keyHint: "…abcd", accountId: "123456" } }), actions, words: companiesEn }));
+    expect(store).not.toContain("api_key");
+    expect(store).not.toContain("…abcd");
   });
 
   it("shows the Leadfeeder connection to a platform admin only, by its key's hint, never the key", () => {

@@ -69,9 +69,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   stays light). The address is sent to Leadfeeder's fixed host only and never written: the day's answer is kept under `lookupKey()` in
   `company_lookups` (two days), the company once in `visit_companies`, a store's day in `company_visits` (no visitor id, never joined to
   visits, carts, orders or customers); `recordCompanyVisit()` and `pruneCompanyVisits()` are their only writers. A sole trader
-  (`isSoleTrader()`, Brønnøysund's `ENK`) is never counted or shown. Only the house store may switch it on until it is opened to stores
-  (`setCompanyRecognition()`), and the store's Cookies page says it while on (`cookieCompanies`); any new claim must stay true to
-  `docs/analytics.md` "Companies".
+  (`isSoleTrader()`, Brønnøysund's `ENK`) is never counted or shown. It is the paid Company insight extension's (`companies`, D1031): the owner
+  switches it on only while the account has it (`setCompanyRecognition()`), a lookup happens only while it works (`visitStoreOf()` asks
+  `commerce.extension_on()` of a store that switched it on), and the store's Cookies page says it while on (`cookieCompanies`); any new
+  claim must stay true to `docs/analytics.md` "Companies". The Leadfeeder connection is changed on the house store only.
 
 
 ## Heatmaps and recordings: the owner's screens (D656, `docs/heatmaps-and-recordings.md`, `src/server/page-heat-read.ts`, `src/server/recordings-read.ts`, `src/lib/replay-sanitize.ts`)
@@ -552,8 +553,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - **Finding companies and do not contact (D893)**: Find companies turns the owner's words into filters (`filtersFromWords()`: the model
   chooses SN2025 industry codes from the bundled list and names places; `cleanFilters()` keeps only what is on
   `src/data/no-register-codes.json`), redirects to an address holding them, and asks Brønnøysund's open register for a page of companies
-  (`searchUrl()`: `ORG_FORMS` only, never `ENK`, none bankrupt or being wound up). Nothing is kept and nothing is sent. Kaizena Flow's store
-  only while P5.3 waits for the lawyer (`house` in the menu, `store.house` in the page and its route). The do-not-contact list
+  (`searchUrl()`: `ORG_FORMS` only, never `ENK`, none bankrupt or being wound up). Nothing is kept and nothing is sent. Part of the paid Company
+  insight extension (`companies`, D1031: the page's `requireExtension()`, its route's `checkPermission(…, "companies")`); outreach waits for P5.3. The do-not-contact list
   (`platform_do_not_contact`) holds hashes of folded addresses and domains (`entryHash()`), shared by every store and the platform, never
   removed; `mayContact()` is asked before any outreach is sent, and a found company whose website's domain is on it is marked and its link
   hidden. An entry by hand is a route handler (same-site, `customers:write`), audited with its kind only.

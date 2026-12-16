@@ -42,7 +42,7 @@ export function trialReminderDue(startedAt: Date, endsAt: Date, now: Date): numb
 }
 
 /** The extensions, in the order the owner named them. A new one is an id here, its row in a migration and its gates (step E3). */
-export const EXTENSION_IDS = ["ab_testing", "support_desk", "email_automation", "work", "deals", "social", "projects", "courses"] as const;
+export const EXTENSION_IDS = ["ab_testing", "support_desk", "email_automation", "work", "deals", "social", "projects", "courses", "companies"] as const;
 export type ExtensionId = (typeof EXTENSION_IDS)[number];
 
 /**
@@ -59,6 +59,8 @@ export const EXTENSION_PATHS: Record<ExtensionId, readonly string[]> = {
   projects: ["projects", "checklists"],
   // Courses (D995, `docs/courses.md`): the courses, their lessons and who takes them.
   courses: ["courses"],
+  // Company insight (D1031): which companies visited, and finding companies in the public register.
+  companies: ["companies/find", "analytics/companies"],
 };
 
 /** The extension whose folder a store admin path (after `/admin/{store}/`) is in, if any. */
@@ -77,16 +79,17 @@ export const EXTENSION_NAMES: Record<ExtensionId, string> = {
   social: "Social media manager",
   projects: "Projects",
   courses: "Courses",
+  companies: "Company insight",
 };
 
 export const isExtensionId = (value: unknown): value is ExtensionId => (EXTENSION_IDS as readonly unknown[]).includes(value);
 
 /**
- * The extensions that need a store's site (A/B testing tries two versions of its pages; the social media manager writes from its products and figures):
- * never offered in a standalone account's workspace (D748 E7). Courses (D995) were until a workspace got a course site of its own (D1005). The
+ * The extensions that need a store's site (A/B testing tries two versions of its pages; the social media manager writes from its products and figures;
+ * Company insight (D1031) finds companies in the site's counted visits): never offered in a standalone account's workspace (D748 E7). Courses (D995) were until a workspace got a course site of its own (D1005). The
  * catalogue's `extensions.store_only` says the same and the platform admin cannot change it (`src/db/extensions.test.ts`).
  */
-export const STORE_ONLY_EXTENSIONS: readonly ExtensionId[] = ["ab_testing", "social"];
+export const STORE_ONLY_EXTENSIONS: readonly ExtensionId[] = ["ab_testing", "social", "companies"];
 
 /** The extensions a workspace can have, in the catalogue's order. */
 export const WORKSPACE_EXTENSIONS: readonly ExtensionId[] = EXTENSION_IDS.filter((id) => !STORE_ONLY_EXTENSIONS.includes(id));
@@ -109,6 +112,7 @@ export const ALLOWANCES_OF: Record<ExtensionId, readonly AllowanceKey[]> = {
   social: [],
   projects: ["people"],
   courses: [],
+  companies: [],
 };
 
 /** Reads a size's allowances from its stored JSON, keeping only known keys with whole numbers of zero or more. */

@@ -2255,6 +2255,20 @@
       "when": 1797438225690,
       "tag": "20261216162345_form_ad_conversions",
       "breakpoints": true
+    },
+    {
+      "idx": 322,
+      "version": "7",
+      "when": 1797444116798,
+      "tag": "20261216180156_lucky_sunspot",
+      "breakpoints": true
+    },
+    {
+      "idx": 323,
+      "version": "7",
+      "when": 1797444124127,
+      "tag": "20261216180204_companies_extension",
+      "breakpoints": true
     }
   ]
 }

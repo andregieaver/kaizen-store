@@ -4,6 +4,7 @@ import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
 import { ExportScope } from "@/components/admin/analytics/export-scope";
 import { AnalyticsSettingsView } from "@/components/admin/analytics/settings-forms";
 import { todayIn } from "@/lib/analytics-period";
+import { storeExtensionOn } from "@/lib/extensions";
 import { mainCurrency } from "@/lib/markets";
 import { AdminTextScope } from "@/components/admin/admin-text";
 import { analyticsWords } from "@/lib/analytics-words";
@@ -45,7 +46,7 @@ export default async function AnalyticsSettingsPage({ params }: PageProps<"/admi
     analyticsSetupSummary(store.id),
     listTargets(store.id, 60),
     listPeriodTargets(store.id, { from: today }),
-    // Kaizena Flow's Leadfeeder connection (D890): read only where its card offers it, by its key's hint.
+    // Kaizena Flow's Leadfeeder connection (D890): platform-wide, so changed on Kaizena Flow's own store only, by its key's hint.
     store.house ? companyLookupSettings() : Promise.resolve(null),
   ]);
   const owner = ctx.owner;
@@ -87,8 +88,10 @@ export default async function AnalyticsSettingsPage({ params }: PageProps<"/admi
           }}
           companies={{
             on: store.companyRecognition,
-            available: store.house,
+            // Company insight (D1031): a paid extension; without it the card says so and links to its page's offer.
+            available: storeExtensionOn(store, "companies"),
             visitCounting: store.visitCounting,
+            connectionHere: store.house,
             connection: lookup ? { keyHint: lookup.keyHint, accountId: lookup.accountId } : null,
             platformAdmin: Boolean(ctx.account.platformAdmin),
             pageHref: `${base}/analytics/companies`,

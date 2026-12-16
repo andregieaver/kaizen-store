@@ -27,8 +27,8 @@
     },
     "admin-store": {
       "route": "/admin/(gated)/[store]/experiments/variants/[pageId]/preview/page",
-      "bytes": 12117118,
-      "max": 12601803
+      "bytes": 12118024,
+      "max": 12602745
     },
     "admin-platform": {
       "route": "/admin/(gated)/platform/themes/pages/[pageId]/page",

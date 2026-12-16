@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { requireExtension } from "@/components/admin/extension-off";
 import { AdminLink, Button, ButtonLink, Card, EmptyState, Field, PageHeader, Select, TextInput } from "@/components/admin/ui";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { adminDate } from "@/lib/admin-date";
@@ -44,7 +45,7 @@ function describe(f: ProspectFilters, w: ProspectsMessages, lang: AdminLang): st
 }
 
 /**
- * Find companies (email plan P5.1 and P5.6, D893), Kaizena Flow's own store first (P5.8): the owner says in words whom they want to reach,
+ * Find companies (email plan P5.1 and P5.6, D893), part of the Company insight extension (D1031): the owner says in words whom they want to reach,
  * the AI turns it into filters (`filtersFromWords()`, then a redirect so the address holds them and paging asks the model nothing), and code
  * asks Brønnøysund's register for a page of matching companies. Under it, the do-not-contact list every store and the platform share. Nothing
  * is written to anyone from here: that waits for P5.3's legal reading.
@@ -53,7 +54,9 @@ export default async function ProspectsPage({ params, searchParams }: PageProps<
   await connection();
   const member = await requirePermission((await params).store, "customers:read");
   const { store } = member;
-  if (!store.house) notFound();
+  // Company insight (D1031): a paid extension every store can have; Kaizena Flow's own store always has it.
+  const off = requireExtension(member, "companies");
+  if (off) return off;
   const query = await searchParams;
   const lang = adminLangOf(member.account.adminLocale);
   const w = PROSPECTS_WORDS[lang];

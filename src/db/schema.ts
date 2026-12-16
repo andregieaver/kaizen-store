@@ -924,7 +924,7 @@ export const stores = commerce.table(
     /**
      * Which companies visited (D890, `docs/analytics.md` "Companies"): while visits are counted, a visit's address is looked up through
      * Kaizena Flow's Leadfeeder connection and only the company is kept (`company_visits`). Off until the owner switches it on
-     * (`setCompanyRecognition()`); Kaizena Flow's own store first; never copied with a store.
+     * (`setCompanyRecognition()`), which needs the paid Company insight extension (D1031), as every lookup does; never copied with a store.
      */
     companyRecognition: boolean("company_recognition").notNull().default(false),
     /**

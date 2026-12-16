@@ -413,7 +413,9 @@ describe("the menu's cost (bloat review step 0.17)", () => {
   // November, six pages smaller). Lowered, never raised: a new page adds about 120. The one rise: a new section of its own, with its
   // decision, by what it costs (Courses, D995, a paid product as Projects is: its tab, its sidebar and its page, 221, 14,711 on 14 December 2026).
   // 13,923 on 16 December 2026 with the TV board's page (D1020), once Settings sent `/settings` as one prefix instead of 31 of its pages'.
-  const MENU_CHARS = 13_950;
+  // 14,118 the same day, when Find companies and Visiting companies, Kaizena Flow's store's only, became every store's paid Company insight
+  // (D1031): two pages that existed, now in the menu of a store with everything on.
+  const MENU_CHARS = 14_140;
 
   it("sends each address once as a prefix: the menu of a store with everything on stays under its figure (bloat review step 2.28)", () => {
     const base = "/admin/s";

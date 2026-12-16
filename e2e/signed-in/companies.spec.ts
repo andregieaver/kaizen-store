@@ -7,7 +7,8 @@ import { ADMIN, E2E_STORE, OWNER } from "./accounts";
 /**
  * Which companies visited (D890) as Kaizena Flow's team and a store's owner meet it. The platform admin switches company recognition on in
  * Kaizena Flow's own store through the real form, finds the Leadfeeder connection there, and reads the seeded companies on Analytics →
- * Visiting companies; a store's owner is told it is not available yet and has no such page in the menu. With `COMPANY_SHOTS` set to a
+ * Visiting companies; a store's owner has them as the Company insight extension (D1031: every account has every extension until they are
+ * sold, as here), and never sees Kaizena Flow's Leadfeeder connection. With `COMPANY_SHOTS` set to a
  * folder it also keeps screenshots of the screens.
  */
 
@@ -108,12 +109,16 @@ test.describe("as Kaizena Flow's platform admin", () => {
 test.describe("as a store's owner", () => {
   test.use({ storageState: OWNER.state });
 
-  test("is told company recognition is not available yet, and has no such page in the menu", async ({ page }) => {
+  test("has Company insight's two pages and its switch, never Kaizena Flow's Leadfeeder connection (D1031)", async ({ page }) => {
     await page.goto(`/admin/${E2E_STORE}/analytics/settings#companies`);
     const card = page.getByRole("region", { name: "Which companies visited" });
-    await expect(card.getByText("Not available for your store yet.")).toBeVisible();
-    await expect(card.getByRole("button", { name: "Switch company recognition on" })).toHaveCount(0);
+    await expect(card.getByText("Only the company is kept, with the day and the pages: never the visitor's address, and never a person")).toBeVisible();
+    await expect(card.getByText("Part of Company insight", { exact: false })).toHaveCount(0);
     await expect(card.getByLabel("API key")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Visiting companies" })).toHaveCount(0);
+    await page.goto(`/admin/${E2E_STORE}/analytics/companies`);
+    await expect(page.getByRole("heading", { name: "Visiting companies", level: 1 })).toBeVisible();
+    await page.goto(`/admin/${E2E_STORE}/companies/find`);
+    await expect(page.getByRole("heading", { name: "Find companies", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Do not contact", level: 2 })).toBeVisible();
   });
 });

@@ -35,11 +35,11 @@ const sizeOf = async (extension: string, position = 0) =>
   (await one<{ id: string }>("select id from commerce.extension_sizes where extension_id = $1 and position = $2", [extension, position])).id;
 
 describe("the extension catalogue (D748 E2)", () => {
-  it("has the eight extensions in code's order, A/B testing and the social media manager only with a store and the other six, Courses (D1005) among them, also on their own", async () => {
+  it("has the nine extensions in code's order, A/B testing, the social media manager and Company insight only with a store and the other six, Courses (D1005) among them, also on their own", async () => {
     const found = await rows<{ id: string; standalone: boolean; store_only: boolean }>("select id, standalone, store_only from commerce.extensions order by position");
     expect(found.map((e) => e.id)).toEqual([...EXTENSION_IDS]);
     expect(found.filter((e) => e.standalone).map((e) => e.id)).toEqual(["support_desk", "email_automation", "work", "deals", "projects", "courses"]);
-    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social"]);
+    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social", "companies"]);
     // A workspace (D748 E7) is never offered one: the code's list is the catalogue's.
     expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual([...STORE_ONLY_EXTENSIONS]);
   });
@@ -53,6 +53,7 @@ describe("the extension catalogue (D748 E2)", () => {
     const eurMonth = prices.filter((p) => p.currency === "EUR" && p.interval === "month").map((p) => [p.extension_id, p.amount_minor]);
     expect(eurMonth).toEqual([
       ["ab_testing", 2900],
+      ["companies", 4900],
       ["courses", 2900],
       ["deals", 3500],
       ["email_automation", 2500],
@@ -85,7 +86,7 @@ describe("the extension catalogue (D748 E2)", () => {
     );
     expect(bundles).toEqual([
       { name: "Customers", members: ["deals", "email_automation", "support_desk"], eur: 8500 },
-      { name: "Everything", members: ["ab_testing", "courses", "deals", "email_automation", "projects", "social", "support_desk", "work"], eur: 11900 },
+      { name: "Everything", members: ["ab_testing", "companies", "courses", "deals", "email_automation", "projects", "social", "support_desk", "work"], eur: 11900 },
     ]);
   });
 
@@ -129,6 +130,24 @@ describe("the extension catalogue (D748 E2)", () => {
     expect(await rows("select unit from commerce.extension_extra_prices where extension_id = 'courses'")).toEqual([]);
     // Since step C4.1 (D1005) it is a product on its own: an account without a store teaches from its workspace's course site.
     expect(await one("select standalone, store_only from commerce.extensions where id = 'courses'")).toEqual({ standalone: true, store_only: false });
+  });
+
+  // D1031: in no plan; the platform admin includes it in a plan at Platform -> Plans.
+  it("sells Company insight (D1031) for every visiting company at €49 and €39 founding, in no plan, only with a store", async () => {
+    expect(await one("select allowances, label from commerce.extension_sizes where extension_id = 'companies' and position = 0")).toEqual({ allowances: {}, label: "Every visiting company" });
+    const prices = await rows<{ currency: string; interval: string; amount: number; founding: number }>(
+      `select p.currency, p.interval, p.amount_minor::int as amount, p.founding_minor::int as founding
+         from commerce.extension_prices p join commerce.extension_sizes s on s.id = p.size_id
+        where s.extension_id = 'companies' and p.active order by p.currency, p.interval`,
+    );
+    expect(prices).toEqual([
+      { currency: "EUR", interval: "month", amount: 4900, founding: 3900 },
+      { currency: "EUR", interval: "year", amount: 49000, founding: 39000 },
+      { currency: "NOK", interval: "month", amount: 49000, founding: 39000 },
+      { currency: "NOK", interval: "year", amount: 490000, founding: 390000 },
+    ]);
+    expect(await rows("select plan_id from commerce.plan_extension_grants where extension_id = 'companies'")).toEqual([]);
+    expect(await one("select standalone, store_only from commerce.extensions where id = 'companies'")).toEqual({ standalone: false, store_only: true });
   });
 
   it("refuses an unknown extension, a store-only one sold on its own, and a second price on offer", async () => {

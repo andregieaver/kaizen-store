@@ -425,9 +425,9 @@ Opens `/admin/{store}/customers`. 10 pages, 6 in Basic.
 |  | Deals | `/admin/{store}/deals` | Basic | Deals; the Deals and contracts extension |
 |  | Contracts | `/admin/{store}/deals/contracts` | Basic | Deals; the Deals and contracts extension |
 |  | Leads | `/admin/{store}/leads` | Basic | Deals; the Deals and contracts extension |
-|  | Find companies | `/admin/{store}/companies/find` | Advanced |  |
 |  | Wishlists | `/admin/{store}/wishlists` | Advanced | Online shop |
 |  | Privacy requests | `/admin/{store}/privacy` | Basic |  |
+|  | Find companies | `/admin/{store}/companies/find` | Advanced | the Company insight extension |
 
 ### Store › Marketing
 
@@ -476,7 +476,7 @@ Opens `/admin/{store}/analytics`. 20 pages in 4 groups, 2 in Basic.
 |  | Speed | `/admin/{store}/analytics/speed` | Advanced |  |
 |  | Heatmaps | `/admin/{store}/analytics/heatmaps` | Advanced |  |
 |  | Recordings | `/admin/{store}/analytics/recordings` | Advanced |  |
-|  | Visiting companies | `/admin/{store}/analytics/companies` | Advanced |  |
+|  | Visiting companies | `/admin/{store}/analytics/companies` | Advanced | the Company insight extension |
 |  | Analytics settings | `/admin/{store}/analytics/settings` | Advanced |  |
 
 ### Store › Website

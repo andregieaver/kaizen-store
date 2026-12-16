@@ -17,7 +17,7 @@ type FormAction = (state: FormState, form: FormData) => Promise<FormState>;
 
 export type CompaniesSettings = {
   on: boolean;
-  /** The store may switch it on (Kaizena Flow's own store, until it is opened to every store). */
+  /** The store's account has Company insight (D1031), so the owner may switch it on. */
   available: boolean;
   /** Visit counting is on: companies are found from counted visits. */
   visitCounting: boolean;
@@ -25,6 +25,8 @@ export type CompaniesSettings = {
   connection: { keyHint: string; accountId: string } | null;
   /** The member is a platform admin, who alone sees and changes the connection. */
   platformAdmin: boolean;
+  /** The connection is platform-wide: it is shown and changed on Kaizena Flow's own store only. */
+  connectionHere: boolean;
   /** The Companies page. */
   pageHref: string;
 };
@@ -54,7 +56,14 @@ export function CompaniesSection({ companies, actions, words }: { companies: Com
         <WhatAndNot whatTitle={w.whatTitle} what={w.what} notTitle={w.notTitle} not={w.not} />
         <p className="text-sm text-muted">{w.keep}</p>
 
-        {!companies.available ? <Note>{w.notAvailable}</Note> : !companies.visitCounting && !companies.on ? <Note>{w.needsVisits}</Note> : null}
+        {!companies.available ? (
+          <Note>
+            {w.notAvailable}{" "}
+            <AdminLink href={companies.pageHref} className="underline">
+              {w.tryIt}
+            </AdminLink>
+          </Note>
+        ) : !companies.visitCounting && !companies.on ? <Note>{w.needsVisits}</Note> : null}
 
         {actions && (companies.on || canSwitchOn) ? (
           <ActionForm action={actions.set} className="flex flex-col gap-3">
@@ -66,7 +75,7 @@ export function CompaniesSection({ companies, actions, words }: { companies: Com
           </ActionForm>
         ) : null}
 
-        {companies.platformAdmin && companies.available ? (
+        {companies.platformAdmin && companies.connectionHere ? (
           <div className="flex flex-col gap-3 border-t border-line pt-4">
             <div className="flex flex-wrap items-center gap-3">
               <h3 className="text-body-strong text-ink">{c.title}</h3>

@@ -10,4 +10,5 @@ export const extensionPitchNb: ExtensionPitchMessages = {
   social: "Innlegg og bilder til hver kanal, skrevet i din merkevare, og en rådgiver som sier hva du bør poste nå ut fra tallene dine.",
   projects: "Teamets prosjekter og sjekklister: hvem gjør hva, og innen når.",
   courses: "Kurs med leksjoner på nettstedet, med hver deltakers plass husket.",
+  companies: "Se hvilke bedrifter som besøker nettstedet og hva de ser på, og finn bedrifter i det offentlige registeret som passer dem du vil nå.",
 };

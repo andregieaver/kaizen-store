@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AdminTextScope } from "@/components/admin/admin-text";
+import { requireExtension } from "@/components/admin/extension-off";
 import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
 import { CompaniesView, type CompaniesState } from "@/components/admin/analytics/companies-view";
 import { ExportScope } from "@/components/admin/analytics/export-scope";
@@ -30,6 +31,9 @@ export const metadata: Metadata = { title: "Visiting companies" };
 export default async function CompaniesPage({ params, searchParams }: PageProps<"/admin/[store]/analytics/companies">) {
   const query = await searchParams;
   const ctx = await analyticsContext((await params).store, query);
+  // Company insight (D1031): open while the account has it, and to read in its grace period or read-only.
+  const off = requireExtension(ctx, "companies");
+  if (off) return off;
   const { store } = ctx;
   const words = COMPANIES_WORDS[ctx.lang];
   const { period } = ctx.params;

@@ -179,7 +179,8 @@ visit, so an error never counts a visitor. The autopilot's watch (`docs/100-day-
 Which companies' own networks a store's counted visits came from. It rides on visit counting and adds no cookie, storage or banner.
 
 - **The switch.** `stores.company_recognition` (default off), set on Analytics → Settings by the owner (`setCompanyRecognition()`), needs
-  visit counting on. Only Kaizena Flow's own store (`house`) may switch it on until it is opened to every store (D890). The store's
+  visit counting on. It is part of the paid Company insight extension (D1031): the owner switches it on while the account has it, and lookups stop
+  while it does not; Kaizena Flow's own store always has it. The store's
   Cookies page says it while it is on (`cookieCompanies`, in each hand-written shop language).
 - **The lookup.** A page view `recordVisit()` counted returns its store day, whether it started the visitor's row, its page shape and the
   address, which `/api/visit` hands to `recordCompanyVisit()` after the answer. The address is asked about once a **UTC day** whatever the

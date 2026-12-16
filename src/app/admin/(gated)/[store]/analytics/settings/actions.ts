@@ -15,6 +15,7 @@ import { RECORDINGS_WORDS } from "@/lib/admin-words/recordings";
 import { COMPANIES_WORDS } from "@/lib/admin-words/companies";
 import {
   backfillCosts,
+  COMPANIES_NOT_IN_ACCOUNT,
   deletePeriodTarget,
   deleteTarget,
   getAnalyticsSettings,
@@ -168,7 +169,7 @@ export async function setCompanyRecognitionAction(storeSlug: string, _state: For
     if (choice !== "on" && choice !== "off") return failed([w.choose]);
     const result = await setCompanyRecognition(member, choice === "on");
     if (!result.ok) {
-      const said: Record<string, string> = { "Company recognition is not available yet.": w.notAvailable, "Turn on visit counting first.": w.needsVisits };
+      const said: Record<string, string> = { [COMPANIES_NOT_IN_ACCOUNT]: w.notAvailable, "Turn on visit counting first.": w.needsVisits };
       return failed(result.problems.map((p) => said[p] ?? p));
     }
     refresh();
