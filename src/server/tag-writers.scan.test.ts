@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
  * content 2, designs 2, chat 3, cookies 3, affiliates 2, and none in the other thirteen: 47 in all. The writers it found that neither refreshed
  * nor had a caller that did were made to refresh (billing.ts's plans, content-entries.ts, submission-content.ts's withdrawal). The same
  * day the designs family took the theme store's prices and photographs, and lost designTags() (a store's own tags): designs held 4, 49 in all,
- * and signature-themes.ts was made to refresh.
+ * and signature-themes.ts was made to refresh. The store address family (storeSlugOf, a day until then) came last, holding none.
  */
 
 const ROOT = process.cwd();
@@ -46,7 +46,7 @@ const settingsColumns = (columns: string, chosen = false) =>
 const FAMILIES: Family[] = [
   {
     name: "store",
-    reads: ["src/server/stores.ts#loadStore", "src/server/content-grid.ts#customWhere"],
+    reads: ["src/server/stores.ts#loadStore", "src/server/content-grid.ts#customWhere", "src/server/site-facts.ts#siteFacts", "src/server/experiments-read.ts#runningTests"],
     tables: ["markets", "store_currencies", "page_roles", "return_settings", "menus", "payment_providers", "stripe_accounts"],
     refreshes: /\bstoreTag\(|\bdesignTags\(|\brefreshStoreById\(|\brefreshFeatureTags\(/,
     held: {
@@ -62,7 +62,8 @@ const FAMILIES: Family[] = [
   },
   {
     name: "extension facts",
-    reads: ["src/server/stores.ts#loadStore"],
+    // The chat widget, the consent facts and the running tests ask extension_on(): their life ends by the next date too (extensionLife()).
+    reads: ["src/server/stores.ts#loadStore", "src/server/chat-agent.ts#chatWidgetFor", "src/server/experiments-read.ts#runningTests", "src/server/site-facts.ts#siteFacts"],
     tables: ["store_billing", "organisation_extensions", "plan_extension_grants"],
     writes: /\bextensions_launched_at\s*=/,
     refreshes: /\brefreshExtensionFacts\(|\brefreshEveryStore\(/,
@@ -89,6 +90,8 @@ const FAMILIES: Family[] = [
       "src/server/product-layouts.ts#productLayoutById",
       "src/server/content-site.ts#findEntryPage",
       "src/server/experiments-read.ts#siteVersionContent",
+      "src/server/experiments-read.ts#runningTests",
+      "src/server/site-facts.ts#siteFacts",
     ],
     // The library's alt texts and small copies are drawn into a page's pictures (`withPageAlts()`).
     tables: ["pages", "page_redirects", "blogs", "blog_authors", "media"],
@@ -184,7 +187,7 @@ const FAMILIES: Family[] = [
   },
   {
     name: "chat",
-    reads: ["src/server/chat-agent.ts#getChatAgent", "src/server/docs-guide-settings.ts#getDocsGuide", "src/server/docs-guide-settings.ts#docsGuideProfile"],
+    reads: ["src/server/chat-agent.ts#getChatAgent", "src/server/chat-agent.ts#chatWidgetFor", "src/server/site-facts.ts#siteFacts", "src/server/docs-guide-settings.ts#getDocsGuide", "src/server/docs-guide-settings.ts#docsGuideProfile"],
     tables: ["chat_agents", "support_settings"],
     refreshes: /\bchatTag\(|\bDOCS_GUIDE_TAG\b/,
     held: {
@@ -193,12 +196,12 @@ const FAMILIES: Family[] = [
       "src/server/support.ts": "inserts a desk's row of defaults, which reads as no row does",
     },
   },
-  { name: "AI", reads: ["src/server/docs-guide-settings.ts#docsGuideProfile"], tables: ["ai_providers"], refreshes: /\baiTag\(|\bAI_TAG\b/, held: {} },
-  { name: "recommendations", reads: ["src/server/recommend-settings.ts#getRecommendSettings"], tables: ["recommendation_settings"], refreshes: /\brecommendTag\(/, held: {} },
-  { name: "experiments", reads: ["src/server/experiments-read.ts#siteVersionContent"], tables: ["experiments", "experiment_variants"], refreshes: /\bexperimentsTag\(/, held: {} },
+  { name: "AI", reads: ["src/server/docs-guide-settings.ts#docsGuideProfile", "src/server/chat-agent.ts#chatWidgetFor"], tables: ["ai_providers"], refreshes: /\baiTag\(|\bAI_TAG\b/, held: {} },
+  { name: "recommendations", reads: ["src/server/recommend-settings.ts#getRecommendSettings", "src/server/site-facts.ts#siteFacts"], tables: ["recommendation_settings"], refreshes: /\brecommendTag\(/, held: {} },
+  { name: "experiments", reads: ["src/server/experiments-read.ts#siteVersionContent", "src/server/experiments-read.ts#runningTests", "src/server/site-facts.ts#siteFacts"], tables: ["experiments", "experiment_variants"], refreshes: /\bexperimentsTag\(/, held: {} },
   {
     name: "cookies",
-    // Kaizena Flow's branch alone: a store's keeps the hour, since an extension's standing in it ends by date.
+    // Both branches: a store's also ends by its A/B tests' extension's next date (extensionLife()).
     reads: ["src/server/site-facts.ts#siteFacts"],
     tables: ["cookie_scans", "cookie_notes", "page_gifts"],
     refreshes: /\bcookiesTag\(|\brefreshFeatureTags\(/,
@@ -211,7 +214,7 @@ const FAMILIES: Family[] = [
   { name: "comments", reads: ["src/server/blog-comments.ts#approvedComments"], tables: ["blog_comments"], refreshes: /\bcommentsTag\(/, held: {} },
   {
     name: "affiliates",
-    reads: ["src/server/affiliates.ts#affiliateSite"],
+    reads: ["src/server/affiliates.ts#affiliateSite", "src/server/site-facts.ts#siteFacts"],
     tables: ["affiliate_settings", "creator_settings", "bonus_settings"],
     refreshes: /\baffiliateTag\(|\brefreshFeatureTags\(/,
     held: {
@@ -230,6 +233,15 @@ const FAMILIES: Family[] = [
     held: {},
   },
   // No code marks a template today (a migration does); a writer that does must refresh it.
+  // A store's address changes only when a sandbox is kept (`commerce.adopt_sandbox()`); its caller marks the store's id tag stale.
+  {
+    name: "store address",
+    reads: ["src/server/stores.ts#storeSlugOf"],
+    tables: [],
+    writes: /\badopt_sandbox\(|\bupdate\s+commerce\.stores\s+set\s+slug\b/i,
+    refreshes: /\bstoreIdTag\(/,
+    held: {},
+  },
   { name: "template", reads: ["src/server/stores.ts#templateStoreSlug"], tables: [], writes: /\bis_template\s*=\s*(true|false|\$)/i, refreshes: /\bTEMPLATE_TAG\b/, held: {} },
   { name: "forms", reads: ["src/server/form-site.ts#siteForm"], tables: ["forms"], refreshes: /\bformsTag\(/, held: {} },
   { name: "product settings", reads: ["src/server/product-settings.ts#productSettingsCached"], tables: ["product_settings"], refreshes: /\bproductSettingsTag\(/, held: {} },

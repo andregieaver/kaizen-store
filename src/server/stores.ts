@@ -225,13 +225,13 @@ export async function refreshStoreById(storeId: string): Promise<void> {
 }
 
 /**
- * A store's address by its id, for code that knows the store by id (menus, jobs, saves). Cached for days under `storeIdTag(id)`: an address
- * changes only when a sandbox is kept, and `adoptRequestSandbox()` marks this tag stale then. Never write this lookup by hand
- * (`store-slug.scan.test.ts`); the support reads that also ask `store_is_active()` stay live.
+ * A store's address by its id, for code that knows the store by id (menus, jobs, saves). Cached a week under `storeIdTag(id)` (D1024): an
+ * address changes only when a sandbox is kept, and `adoptRequestSandbox()` marks this tag stale then (`tag-writers.scan.test.ts`). Never
+ * write this lookup by hand (`store-slug.scan.test.ts`); the support reads that also ask `store_is_active()` stay live.
  */
 export async function storeSlugOf(storeId: string): Promise<string | null> {
   "use cache";
-  cacheLife("days");
+  cacheLife("tagged");
   cacheTag(storeIdTag(storeId));
   const [row] = await readDb().execute<Row>(sql`select slug from commerce.stores where id = ${storeId}::uuid`);
   return row ? String(row.slug) : null;

@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * A store's address by its id is read through `storeSlugOf()` (`src/server/stores.ts`: cached for days under `storeIdTag(id)`, marked
+ * A store's address by its id is read through `storeSlugOf()` (`src/server/stores.ts`: cached a week under `storeIdTag(id)`, marked
  * stale when a sandbox is kept, the one time an address changes), never by a hand-written `select slug from commerce.stores where id`
  * (step 0.20 of the bloat review: it was production's most-called statement, written on 27 lines). The two support reads also ask
  * `commerce.store_is_active(id)`, which must stay live, so they keep their own.

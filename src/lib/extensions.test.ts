@@ -1,10 +1,17 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
   extensionBanners,
+  extensionChangesAt,
+  extensionLife,
+  extensionOn,
   extensionOfPath,
   extensionState,
   readAllowances,
+  TAGGED_LIFE,
   TOPIC_EXTENSIONS,
   topicOffered,
   trialReminderDue,
@@ -102,6 +109,63 @@ describe("extensionBanners", () => {
       { extension: "deals", state: "grace", until: days(12).toISOString() },
     ]);
     expect(extensionBanners({ ...facts, launchedAt: null }, now)).toEqual([]);
+  });
+});
+
+describe("extensionChangesAt", () => {
+  const account = (
+    rows: { extensionId: "ab_testing" | "support_desk"; row: ExtensionRow }[],
+    over: { platform?: boolean; launchedAt?: Date | null; included?: ("ab_testing" | "support_desk")[] } = {},
+  ) => ({
+    platform: false,
+    launchedAt: launched,
+    included: [],
+    rows,
+    ...over,
+  });
+
+  it("is the first dated moment ahead for that extension, and when it comes the extension's state turns", () => {
+    const trial = account([{ extensionId: "ab_testing", row: row({ source: "trial", trialEndsAt: days(3), graceEndsAt: days(17) }) }]);
+    expect(extensionChangesAt(trial, "ab_testing", now)).toEqual(days(3));
+    expect(extensionChangesAt(trial, "ab_testing", days(3))).toEqual(days(17));
+    expect(extensionOn(trial, "ab_testing", days(17))).toBe(false);
+    expect(extensionChangesAt(trial, "ab_testing", days(17))).toBeNull();
+    const ending = account([{ extensionId: "support_desk", row: row({ endedAt: days(2), graceEndsAt: days(16) }) }]);
+    expect(extensionChangesAt(ending, "support_desk", now)).toEqual(days(2));
+    expect(extensionChangesAt(ending, "ab_testing", now)).toBeNull();
+  });
+
+  it("counts the launch while it is ahead, and nothing for Kaizena Flow's own account, a plan's extension or a paid one", () => {
+    const trial = [{ extensionId: "ab_testing" as const, row: row({ source: "trial", trialEndsAt: days(3) }) }];
+    // Before the launch every extension works, whatever its rows say: the launch is the one date ahead.
+    expect(extensionChangesAt(account(trial, { launchedAt: days(5) }), "ab_testing", now)).toEqual(days(5));
+    expect(extensionChangesAt(account(trial, { launchedAt: null }), "ab_testing", now)).toBeNull();
+    expect(extensionChangesAt(account(trial, { included: ["ab_testing"] }), "ab_testing", now)).toBeNull();
+    expect(extensionOn(account(trial, { included: ["ab_testing"] }), "ab_testing", days(30))).toBe(true);
+    expect(extensionChangesAt(account([{ extensionId: "ab_testing", row: row({ source: "trial", trialEndsAt: days(3) }) }], { platform: true }), "ab_testing", now)).toBeNull();
+    expect(extensionChangesAt(account([{ extensionId: "ab_testing", row: row({ source: "bought" }) }]), "ab_testing", now)).toBeNull();
+  });
+});
+
+describe("extensionLife", () => {
+  const facts = (trialEndsAt: Date) => ({
+    platform: false,
+    launchedAt: launched.toISOString(),
+    included: [],
+    rows: [{ extensionId: "ab_testing", source: "trial", trialEndsAt: trialEndsAt.toISOString(), endedAt: null, graceEndsAt: null }],
+  });
+
+  it("is the week while nothing dated is a week ahead, and otherwise ends with the change, a minute at least", () => {
+    expect(extensionLife(facts(days(10)), "ab_testing", now)).toBeNull();
+    expect(extensionLife(facts(days(3)), "ab_testing", now)).toEqual({ revalidate: 3 * 86_400, expire: TAGGED_LIFE.expire });
+    expect(extensionLife(facts(new Date(now.getTime() + 5_000)), "ab_testing", now)?.revalidate).toBe(60);
+    expect(extensionLife(facts(days(3)), "support_desk", now)).toBeNull();
+    expect(extensionLife(null, "ab_testing", now)).toBeNull();
+  });
+
+  it("holds the tagged profile's numbers to next.config.ts", () => {
+    const config = readFileSync(join(process.cwd(), "next.config.ts"), "utf8");
+    expect(config).toContain(`tagged: { stale: 300, revalidate: ${TAGGED_LIFE.revalidate}, expire: ${TAGGED_LIFE.expire} }`);
   });
 });
 

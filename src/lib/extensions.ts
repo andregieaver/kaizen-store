@@ -227,6 +227,35 @@ export function extensionOn(facts: ExtensionFacts, id: ExtensionId, now: Date): 
   return state === "active" || state === "trial" || state === "grace" || state === "platform";
 }
 
+/**
+ * The first moment after `now` at which `extensionOn(facts, id, …)` can change by the clock alone: extensions launching, a trial, a bought
+ * extension or its grace period ending. Null when none is ahead: Kaizena Flow's own account, before a launch date is set, an extension the
+ * plan includes, or nothing dated. A cached read that asks `commerce.extension_on()` lives no longer than this (D1024); a write of the
+ * facts (a plan, a purchase, the launch) refreshes it sooner (`refreshExtensionFacts()`, `refreshEveryStore()`).
+ */
+export function extensionChangesAt(facts: ExtensionFacts, id: ExtensionId, now: Date): Date | null {
+  if (facts.platform || !facts.launchedAt) return null;
+  if (facts.launchedAt > now) return facts.launchedAt;
+  if (facts.included.includes(id)) return null;
+  const row = facts.rows.find((r) => r.extensionId === id)?.row;
+  const ahead = [row?.trialEndsAt, row?.endedAt, row?.graceEndsAt].filter((at): at is Date => at instanceof Date && at > now);
+  return ahead.length === 0 ? null : new Date(Math.min(...ahead.map((at) => at.getTime())));
+}
+
+/** The `tagged` cache profile's revalidate and expire in next.config.ts: a week and thirty days (D1024); a test holds the two together. */
+export const TAGGED_LIFE = { revalidate: 604_800, expire: 2_592_000 } as const;
+
+/**
+ * The life of a cached read that asks `commerce.extension_on()` for `id`, from the facts its own statement read
+ * (`commerce.store_extension_facts()`): null for the `tagged` profile's week, or a revalidate that ends when the extension stops by date
+ * (`extensionChangesAt()`), a minute at least. By date an extension only stops; it starts by a write, which refreshes the read's tags (D1024).
+ */
+export function extensionLife(facts: unknown, id: ExtensionId, now = new Date()): { revalidate: number; expire: number } | null {
+  const at = extensionChangesAt(readExtensionFacts(facts), id, now);
+  const seconds = at ? (at.getTime() - now.getTime()) / 1000 : Infinity;
+  return seconds < TAGGED_LIFE.revalidate ? { revalidate: Math.max(60, Math.ceil(seconds)), expire: TAGGED_LIFE.expire } : null;
+}
+
 /** The extensions the store frame's banner speaks of at `now` (D748 E5): one in its grace period (until when) or read-only. */
 export function extensionBanners(facts: ExtensionFacts, now: Date): { extension: ExtensionId; state: "grace" | "read_only"; until: string | null }[] {
   return EXTENSION_IDS.flatMap((extension) => {

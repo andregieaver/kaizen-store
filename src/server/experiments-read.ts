@@ -6,8 +6,9 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import { readDb } from "@/db/client";
 import { isTestedPlace, targetKindOf, testToken, TESTED_PLACES, type TargetKind, type TestedPlace } from "@/lib/ab-site";
-import { experimentsTag, pageTag } from "@/lib/cache-tags";
+import { experimentsTag, pagesTag, pageTag, storeTag } from "@/lib/cache-tags";
 import { isUuid, type Goal } from "@/lib/experiments";
+import { extensionLife } from "@/lib/extensions";
 import { parsePageContent, type PageContent } from "@/lib/page-content";
 
 import { withPageAlts } from "./media-alts";
@@ -54,6 +55,8 @@ const RUNNING_TEST = z.object({
   primary_goal: col.text,
   goal_params: z.unknown(),
   variants: z.array(z.object({ key: col.text, pageId: col.uuid.nullable() })),
+  slug: col.text,
+  facts: z.unknown(),
 });
 
 /**
@@ -64,21 +67,28 @@ const RUNNING_TEST = z.object({
  */
 export async function runningTests(storeId: string): Promise<RunningTest[]> {
   "use cache";
-  cacheLife("hours");
-  cacheTag(experimentsTag(storeId));
+  cacheTag(experimentsTag(storeId), pagesTag(storeId));
   const rows = await typedRows(
     RUNNING_TEST,
     sql`
       select e.id, e.target_page_id, p.type as target_type, commerce.page_place(e.store_id, e.target_page_id) as target_role, e.primary_goal, e.goal_params,
+        s.slug, commerce.store_extension_facts(e.store_id) as facts,
         coalesce((select jsonb_agg(jsonb_build_object('key', v.key, 'pageId', v.page_id) order by v.key)
           from commerce.experiment_variants v where v.experiment_id = e.id), '[]'::jsonb) as variants
       from commerce.experiments e
+      join commerce.stores s on s.id = e.store_id
       left join commerce.pages p on p.id = e.target_page_id and p.store_id = e.store_id
       where e.store_id = ${storeId}::uuid and e.status = 'running' and commerce.extension_on(e.store_id, 'ab_testing')
       order by e.id
     `,
     readDb(),
   );
+  // A test's place (`page_place()`) is the store's front and products pages and its page roles, which the store's tag follows.
+  if (rows[0]) cacheTag(storeTag(rows[0].slug));
+  // A week, or until the extension stops by date (`extension_on()` above), which only a running test waits on (D1024).
+  const life = rows[0] ? extensionLife(rows[0].facts, "ab_testing") : null;
+  if (life) cacheLife(life);
+  else cacheLife("tagged");
   return rows.map((r) => ({
     id: r.id,
     targetPageId: r.target_page_id,

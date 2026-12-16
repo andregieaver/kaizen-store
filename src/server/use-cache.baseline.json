@@ -100,7 +100,7 @@
     ]
   },
   "src/server/chat-agent.ts#chatWidgetFor": {
-    "life": "\"hours\"",
+    "life": "life | \"tagged\"",
     "tags": [
       "chatTag(storeId), aiTag(storeId), aiTag(null)"
     ]
@@ -220,9 +220,10 @@
     ]
   },
   "src/server/experiments-read.ts#runningTests": {
-    "life": "\"hours\"",
+    "life": "life | \"tagged\"",
     "tags": [
-      "experimentsTag(storeId)"
+      "experimentsTag(storeId), pagesTag(storeId)",
+      "storeTag(rows[0].slug)"
     ]
   },
   "src/server/experiments-read.ts#siteVersionContent": {
@@ -472,10 +473,11 @@
     ]
   },
   "src/server/site-facts.ts#siteFacts": {
-    "life": "\"tagged\" | \"hours\"",
+    "life": "\"tagged\" | life | \"tagged\"",
     "tags": [
       "cookiesTag(null), chatTag(null), pagesTag(null), REFERRALS_TAG, PLATFORM_NAVIGATION_TAG",
-      "cookiesTag(storeId), chatTag(storeId), pagesTag(storeId), affiliateTag(storeId), recommendTag(storeId), experimentsTag(storeId)"
+      "cookiesTag(storeId), chatTag(storeId), pagesTag(storeId), affiliateTag(storeId), recommendTag(storeId), experimentsTag(storeId)",
+      "storeTag(row.slug)"
     ]
   },
   "src/server/site-layouts.ts#siteLayoutFor": {
@@ -511,7 +513,7 @@
     ]
   },
   "src/server/stores.ts#storeSlugOf": {
-    "life": "\"days\"",
+    "life": "\"tagged\"",
     "tags": [
       "storeIdTag(storeId)"
     ]

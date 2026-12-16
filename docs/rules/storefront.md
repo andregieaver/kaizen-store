@@ -40,7 +40,7 @@ the path, component or table you change, or list the rules with a search for lin
 - Stores and their markets come from the database (`getStore()`, cached per
   store; `resolveShop()` for URL params). Every catalogue, cart and settings
   query takes a store id; never query a store-owned table without it.
-  A store's address by its id is `storeSlugOf()` (`src/server/stores.ts`, cached
+  A store's address by its id is `storeSlugOf()` (`src/server/stores.ts`, cached a week
   under `storeIdTag(id)`); never write the lookup by hand (`store-slug.scan.test.ts`).
   The store layout (`src/app/s/[store]/[market]/layout.tsx`) awaits one Promise.all before `<html>` (the header, the footer and the text
   styles) and nothing inside its JSX; the standard footer (`StoreFooter`) reads the legal links itself, so a footer of the store's own reads
