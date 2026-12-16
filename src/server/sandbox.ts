@@ -7,7 +7,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
 
-import { db } from "@/db/client";
+import { db, readDb } from "@/db/client";
 import {
   KEEP_HOLD_HOURS,
   SANDBOX_COOKIE,
@@ -44,13 +44,17 @@ import { col, typedRow, typedRows } from "./typed-rows";
 
 export type SandboxSettings = { on: boolean; dailyCap: number; source: string | null };
 
-/** The platform's switch, daily cap and source; off when they cannot be read. */
+/**
+ * The platform's switch, daily cap and source; off when they cannot be read. The read is tried once more on a passing database error
+ * (a connect that timed out, incident 1bf14640), so one slow connect does not close the sandbox for minutes in the cached switch.
+ */
 export async function sandboxSettings(): Promise<SandboxSettings> {
   try {
     const row = await typedRow(
       z.object({ on: col.bool, cap: col.int, source: col.uuid.nullable() }),
       sql`select coalesce(p.sandbox_on, false) as on, coalesce(p.sandbox_daily_cap, 0) as cap, p.sandbox_source as source
             from (select 1) one left join commerce.platform_settings p on true limit 1`,
+      readDb(),
     );
     return row ? { on: row.on, dailyCap: row.cap, source: row.source } : { on: false, dailyCap: 0, source: null };
   } catch (error) {

@@ -112,7 +112,7 @@ function create(url: string = serverEnv().DATABASE_URL) {
       const text = typeof first === "string" ? first : typeof first?.text === "string" ? first.text : "";
       const values: unknown[] =
         first && typeof first === "object" && Array.isArray(first.values) ? first.values : Array.isArray(args[1]) ? args[1] : [];
-      logStatement(text);
+      logStatement(text, values);
       const done = noteStatement(text, values);
       if (!done) return original.apply(this, args);
       if (first && typeof first === "object" && typeof first.submit === "function") {

@@ -1060,6 +1060,8 @@ judged against the bare store's bars (`docs/rules/budgets.md`).
 store's pages, a large store's pages (500 products, cold and warm, with a price break on one product and a producer scheme on another) and the cart and checkout of a guest with three lines, from the
 server's own statement log (`STATEMENT_LOG=1`, `src/db/statement-log.ts`; CI's Postgres image does not load `pg_stat_statements`). A page is requested once unmeasured, then twice more with the smaller count kept (a cached read whose lifetime ends repeats its statement on one request); the cache-event flush and the house store's lookup are left out as noise. Each
 budget is today's count plus 2 in `scripts/server-budget.json`; CI runs it after Playwright and fails the e2e job for a page over its max.
+A request that sends the same statement twice with the same values fails whatever its count (step 2.19, D1030): each log line carries
+`hash`, 8 hex characters of the whole text and the values, which never shows the values.
 To lower a budget after a change that cut statements, run `node scripts/server-budget.mjs --write` (it never raises one).
 A shop-only store's pages scan only the tables listed in ratchet.baseline.json's shopJourney (`src/server/shop-journey.int.test.ts`,
 bloat review step 1.12), none of a switched-off feature beyond its named exceptions, and read no more rows with 19 other stores.
@@ -1073,7 +1075,7 @@ bloat review step 1.12), none of a switched-off feature beyond its named excepti
 | category | 1 | 3 |  |
 | search | 6 | 8 |  |
 | home with a cart cookie | 1 | 3 |  |
-| cart with three lines | 30 | 32 | 12 or fewer |
+| cart with three lines | 28 | 30 | 12 or fewer |
 | checkout at its first step | 2 | 4 |  |
 | large store home | 0 | 2 |  |
 | large store product | 3 | 5 |  |
