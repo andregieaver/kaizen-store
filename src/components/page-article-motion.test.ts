@@ -62,7 +62,7 @@ function find(node: ReactNode, type: unknown, into: ReactElement[] = []): ReactE
 const needs = (content: PageContent) => {
   const tree = PageArticle({ content, place: { pageId: "p", owner: null, theme: NO_THEME } });
   const [support] = find(tree, MotionSupport);
-  return (support.props as { needs: { js: boolean; view: boolean; any: boolean } }).needs;
+  return (support.props as { needs: { js: boolean; view: boolean; any: boolean; css: boolean } }).needs;
 };
 
 describe("a page with motion on the server", () => {
@@ -100,7 +100,7 @@ describe("a page with motion on the server", () => {
     expect(out).toContain("Plain");
     expect(out).not.toContain("data-fx");
     expect(out).not.toContain("<noscript");
-    expect(needs(plain)).toEqual({ js: false, view: false, any: false });
+    expect(needs(plain)).toEqual({ js: false, view: false, any: false, css: false });
     expect(find(PageArticle({ content: plain, place: { pageId: "p", owner: null, theme: NO_THEME } }), MotionRuntime)).toHaveLength(0);
   });
 
@@ -112,16 +112,16 @@ describe("a page with motion on the server", () => {
   });
 
   it("draws the runtime only when the motion needs it", () => {
-    expect(needs(content)).toEqual({ js: true, view: true, any: true });
-    const runtime = (n: { js: boolean; view: boolean; any: boolean }) =>
+    expect(needs(content)).toEqual({ js: true, view: true, any: true, css: true });
+    const runtime = (n: { js: boolean; view: boolean; any: boolean; css: boolean }) =>
       find(MotionSupport({ needs: n }), MotionRuntime);
-    expect(runtime({ js: true, view: true, any: true })).toHaveLength(1);
-    expect(runtime({ js: false, view: false, any: true })).toHaveLength(0);
+    expect(runtime({ js: true, view: true, any: true, css: true })).toHaveLength(1);
+    expect(runtime({ js: false, view: false, any: true, css: true })).toHaveLength(0);
     // Waiting entrances only in the first row, hover CSS only: nothing to load.
     const css = page(
       row("r1", [column("c1", [heading("h1", "Hi", fadeUp)])], { motion: { hover: { effect: "glow" } } }),
     );
-    expect(needs(css)).toEqual({ js: false, view: false, any: true });
+    expect(needs(css)).toEqual({ js: false, view: false, any: true, css: true });
     expect(find(PageArticle({ content: css, place: { pageId: "p", owner: null, theme: NO_THEME } }), MotionRuntime)).toHaveLength(0);
   });
 

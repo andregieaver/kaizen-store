@@ -49,5 +49,5 @@
 @source "../components/admin/rich-text-tools.tsx";
 @source "../components/admin/text-styles.tsx";
 @source "../components/admin/work/print-button.tsx";
-@import "./motion.css";
+/* motion.css is not here: the pages that draw motion link it as a file of its own (D1021, `MotionSheet`); the admin's entry keeps it. */
 @import "./_styles/base.css";

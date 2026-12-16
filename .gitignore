@@ -17,6 +17,8 @@
 /.next/
 /out/
 /build-stats.json
+# The motion sheet (D1021): scripts/motion-sheet.mjs writes it at each build and dev start.
+/public/kaizen/motion.*.css
 
 # production
 /build

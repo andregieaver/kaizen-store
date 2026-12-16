@@ -188,10 +188,11 @@ describe("the site-wide Report-Only policy (D389, SEC-05)", () => {
 });
 
 describe("public files (bloat review step 0.32)", () => {
-  it("public files with a fixed address are kept a day", () => {
-    expect(PUBLIC_FILE_HEADERS).toHaveLength(1);
+  it("public files with a fixed address are kept a day, the motion sheet named by its hash for good (D1021)", () => {
+    expect(PUBLIC_FILE_HEADERS).toHaveLength(2);
     expect(PUBLIC_FILE_HEADERS[0].source).toBe("/:folder(flags|demo|kaizen)/:path*");
     expect(PUBLIC_FILE_HEADERS[0].headers).toEqual([{ key: "Cache-Control", value: "public, max-age=86400" }]);
+    expect(PUBLIC_FILE_HEADERS[1].headers).toEqual([{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }]);
     expect(readFileSync(join(process.cwd(), "next.config.ts"), "utf8")).toContain("...PUBLIC_FILE_HEADERS");
   });
 });

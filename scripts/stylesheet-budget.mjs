@@ -9,7 +9,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { brotliCompressSync } from "node:zlib";
 
-/** The `/_next/static/` stylesheets an HTML document links, once each, as the spec counts them (the fonts' route is not counted). */
+/** A stylesheet the build serves: its own under `/_next/static/`, or the motion sheet (D1021, written to public/kaizen/ by the build). */
+export const BUILT_SHEET = /^\/(?:_next\/static\/|kaizen\/motion\.[0-9a-f]{8}\.css$)/;
+
+/** The build's stylesheets an HTML document links (`BUILT_SHEET`), once each, as the spec counts them (the fonts' route is not counted). */
 export function linkedSheets(html) {
   return [
     ...new Set(
@@ -17,8 +20,8 @@ export function linkedSheets(html) {
         .map((match) => match[0])
         .filter((tag) => /\srel="stylesheet"/.test(tag))
         .map((tag) => /\shref="([^"]+)"/.exec(tag)?.[1])
-        .filter((href) => Boolean(href) && href.startsWith("/_next/static/"))
-        .map((href) => href.replaceAll("&amp;", "&").split(/[?#]/)[0]),
+        .map((href) => href?.replaceAll("&amp;", "&").split(/[?#]/)[0])
+        .filter((href) => Boolean(href) && BUILT_SHEET.test(href)),
     ),
   ];
 }
@@ -45,7 +48,9 @@ function main() {
       problems.push(`${path} is no longer prerendered (${file}): hold it in e2e/performance.spec.ts only, and remove it here`);
       continue;
     }
-    const bodies = linkedSheets(readFileSync(file, "utf8")).map((href) => readFileSync(join(root, ".next", href.slice("/_next/".length))));
+    const bodies = linkedSheets(readFileSync(file, "utf8")).map((href) =>
+      readFileSync(href.startsWith("/_next/") ? join(root, ".next", href.slice("/_next/".length)) : join(root, "public", href)),
+    );
     const measured = {
       files: bodies.length,
       raw: bodies.reduce((sum, body) => sum + body.length, 0),

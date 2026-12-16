@@ -309,7 +309,7 @@ describe("what a page needs", () => {
   it("needs nothing when nothing moves", () => {
     expect(pageUsesMotion([])).toBe(false);
     expect(pageUsesMotion([plain(), plain()])).toBe(false);
-    expect(motionNeeds([plain()])).toEqual({ js: false, view: false, any: false });
+    expect(motionNeeds([plain()])).toEqual({ js: false, view: false, any: false, css: false });
   });
 
   it("needs the runtime for a waypoint entrance below the first row, at any depth", () => {
@@ -317,7 +317,7 @@ describe("what a page needs", () => {
     expect(pageUsesMotion([plain(), row([column([waits])])])).toBe(true);
     expect(pageUsesMotion([plain(), row([column([block()])], { motion: enter("fade") })])).toBe(true);
     expect(pageUsesMotion([plain(), row([column([block()], { motion: enter("fade") })])])).toBe(true);
-    expect(motionNeeds([plain(), row([column([waits])])])).toEqual({ js: true, view: true, any: true });
+    expect(motionNeeds([plain(), row([column([waits])])])).toEqual({ js: true, view: true, any: true, css: true });
     expect(rowsUseJsMotion([plain(), row([column([waits])])])).toBe(true);
   });
 
@@ -325,7 +325,7 @@ describe("what a page needs", () => {
     expect(pageUsesMotion([row([column([block(enter("fade-up"))])])])).toBe(false);
     expect(pageUsesMotion([row([column([block()])], { motion: enter("fade") })])).toBe(false);
     expect(pageUsesMotion([plain(), row([column([block(enter("fade-up", { trigger: "load" }))])])])).toBe(false);
-    expect(motionNeeds([row([column([block(enter("fade-up"))])])])).toEqual({ js: false, view: false, any: true });
+    expect(motionNeeds([row([column([block(enter("fade-up"))])])])).toEqual({ js: false, view: false, any: true, css: true });
     // Split text in the first row is a whole-block entrance, so it needs nothing either; below it, it does.
     expect(pageUsesMotion([row([column([block(enter("words"))])])])).toBe(false);
     expect(pageUsesMotion([plain(), row([column([block(enter("words"))])])])).toBe(true);
@@ -349,6 +349,7 @@ describe("what a page needs", () => {
         js: false,
         view: false,
         any: true,
+        css: true,
       });
     expect(pageUsesMotion([row([column([block({ scroll: { effect: "parallax" } })])])])).toBe(true);
   });
@@ -369,5 +370,23 @@ describe("what a page needs", () => {
     ).toBe(false);
     // A motion with nothing behind it is nothing.
     expect(pageUsesMotion([row([column([block()])], { backgroundMotion: { effect: "parallax" } })])).toBe(false);
+  });
+
+  it("needs the motion sheet for any effect, and for a gradient, moving or layered background at any depth, never for a still one (D1021)", () => {
+    const glow = { id: "g", type: "glow" as const, color: "#d946ef", x: 50, y: 50, width: 60, height: 60 };
+    const css = (rows: PageRow[]) => motionNeeds(rows).css;
+    expect(css([plain(), row([column([block()])], { background: image })])).toBe(false);
+    expect(css([row([column([block(enter("fade-up"))])])])).toBe(true);
+    expect(css([row([column([button({ hover: { effect: "lift" } })])])])).toBe(true);
+    expect(css([row([column([block()])], { background: gradient })])).toBe(true);
+    expect(css([row([column([block()], { background: gradient })])])).toBe(true);
+    expect(css([row([column([block()])], { background: image, backgroundMotion: { effect: "ken-burns" } })])).toBe(true);
+    expect(css([row([column([block()])], { backgroundLayers: [glow] })])).toBe(true);
+    // A Columns component's own columns (D294).
+    const inner = (extra: Partial<PageColumn>) =>
+      ({ id: id(), type: "columns", layout: "1", columns: [{ id: id(), blocks: [], ...extra }] }) as unknown as PageBlock;
+    expect(css([row([column([inner({ background: gradient })])])])).toBe(true);
+    expect(css([row([column([inner({ backgroundLayers: [glow] })])])])).toBe(true);
+    expect(css([row([column([inner({ background: image })])])])).toBe(false);
   });
 });

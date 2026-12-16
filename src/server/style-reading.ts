@@ -17,14 +17,19 @@ const RowSchema = z.object({
   motion_pages: col.int,
 });
 
-/** The parts of a published page that `motionNeeds()` in `src/lib/motion-attrs.ts` reads: an upper bound, since the path test also meets them in a draft-only field name. */
+/**
+ * The parts of a published page for which `motionNeeds()` in `src/lib/motion-attrs.ts` sets `css`, so the page links the motion sheet
+ * (D1021): an effect, a background that moves, layers over a background, or a gradient one. An upper bound, since the path test also
+ * meets them in a draft-only field name.
+ */
 const MOTION = sql`(
   jsonb_path_exists(p.published, '$.**.motion.enter')
   or jsonb_path_exists(p.published, '$.**.motion.hover')
   or jsonb_path_exists(p.published, '$.**.motion.scroll')
-  or jsonb_path_exists(p.published, '$.**.backgroundMotion.effect')
-  or jsonb_path_exists(p.published, '$.**.backgroundLayers[*].scroll')
-  or jsonb_path_exists(p.published, '$.**.backgroundLayers[*].ambient')
+  or jsonb_path_exists(p.published, '$.**.motion.states')
+  or jsonb_path_exists(p.published, '$.**.backgroundMotion')
+  or jsonb_path_exists(p.published, '$.**.backgroundLayers[*]')
+  or jsonb_path_exists(p.published, '$.**.background ? (@.type == "gradient")')
 )`;
 
 /**

@@ -69,7 +69,7 @@ export const capacityEn = {
       title: "Style text owners add",
       description: "The CSS a store adds to every one of its documents: its own, its header's and its footer's. Read before opening and each quarter.",
       take: "Take the reading",
-      summary: "Median {median} a store, {over} above 20 KB, {share}% of published pages use motion.",
+      summary: "Median {median} a store, {over} above 20 KB, {share}% of store pages use motion.",
       noPages: "No published pages yet.",
       over: "Above 20 KB",
       store: "Store",
@@ -79,7 +79,7 @@ export const capacityEn = {
       triggers: {
         median: "The median store is above 10 KB: look again at serving this CSS as an external stylesheet.",
         store: "A store is above 20 KB: its sheets should move to one external hashed stylesheet.",
-        motion: "Under half of published pages use motion: load motion.css only where a page uses it (bloat review step 2.49).",
+        motion: "Half or more of store pages use motion: weigh putting motion.css back in the site's sheet (D1021).",
       },
     },
   },

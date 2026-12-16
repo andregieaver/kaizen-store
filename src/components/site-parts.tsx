@@ -32,7 +32,7 @@ import { Icon } from "./icons";
 import { ArticleStyles, PageRowView } from "./page-article";
 import { GradientLayer } from "./page-parts";
 import { DrawerBackground } from "./drawer-background";
-import { MotionSupport } from "./motion-support";
+import { MotionSheet, MotionSupport } from "./motion-support";
 import { builtIn, Brand as KaizenBrand, legalPages } from "./platform-layout";
 import { PLATFORM_LANG_FACTS, langOfLocale, pageLocaleOf, platformPath, type PlatformLang } from "@/lib/platform-lang";
 import { platformText } from "@/lib/platform-text";
@@ -321,14 +321,22 @@ function Business({ legal, address, email }: { legal: string; address: string | 
 
 /**
  * A header's stages drawn with a gradient (D533): each a layer behind the header's rows that `globals.css` shows only at
- * its stage, on a page the header lies over. The header holds them (`stageLayersClass()`), so they sit over its own colour.
+ * its stage, on a page the header lies over. The header holds them (`stageLayersClass()`), so they sit over its own colour. A
+ * gradient is drawn by the motion sheet, linked here (D1021): the header's rows do not say so for its stages.
  */
-function HeaderStageLayers({ overlay }: { overlay: HeaderOverlay | undefined }) {
-  return headerStageGradients(overlay).map(({ stage, gradient }) => (
-    <div key={stage} data-header-stage={stage}>
-      <GradientLayer gradient={gradient} />
-    </div>
-  ));
+export function HeaderStageLayers({ overlay }: { overlay: HeaderOverlay | undefined }) {
+  const gradients = headerStageGradients(overlay);
+  if (gradients.length === 0) return null;
+  return (
+    <>
+      <MotionSheet />
+      {gradients.map(({ stage, gradient }) => (
+        <div key={stage} data-header-stage={stage}>
+          <GradientLayer gradient={gradient} />
+        </div>
+      ))}
+    </>
+  );
 }
 const stageLayersClass = (overlay: HeaderOverlay | undefined) => (headerStageGradients(overlay).length > 0 ? "relative isolate" : "");
 

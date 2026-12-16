@@ -239,4 +239,6 @@ export function replayRouteHeaders(themesOrigin: string | null, env: CspEnv = {}
  */
 export const PUBLIC_FILE_HEADERS: { source: string; headers: HeaderEntry[] }[] = [
   { source: "/:folder(flags|demo|kaizen)/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] },
+  // The motion sheet (D1021) is named by its content's hash: a change is a new name, so it is kept for good. Later entries win.
+  { source: "/kaizen/:file(motion\\.[0-9a-f]{8}\\.css)", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
 ];
