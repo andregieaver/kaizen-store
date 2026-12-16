@@ -7,7 +7,8 @@ import { z } from "zod";
 import { readDb } from "@/db/client";
 import { cookieNoteInput, parseScannedItems, type CookieNote, type ScannedItem } from "@/lib/cookie-scan";
 import { REFERRAL_DEFAULTS } from "@/lib/referrals";
-import { cookiesTag, pagesTag, experimentsTag } from "@/lib/cache-tags";
+import { cookiesTag, pagesTag, experimentsTag, storeTag } from "@/lib/cache-tags";
+import { extensionLife } from "@/lib/extensions";
 
 import { affiliateCapture, affiliateTag } from "./affiliates";
 import { chatTag } from "./chat-agent";
@@ -67,6 +68,8 @@ export type SiteFacts = {
 
 const FACTS = z.object({
   features: z.array(z.string()).nullable(),
+  slug: col.textOrNull,
+  extension_facts: z.unknown(),
   visit_counting: col.bool,
   heatmaps: col.bool,
   recordings: col.bool,
@@ -109,11 +112,10 @@ function freeReadsOffered(storeId: string | null) {
 
 export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
   "use cache";
-  // Kaizena Flow's facts live a week until a tag is refreshed (D1024, tag-writers.scan.test.ts's cookies family); a store's keep the hour,
-  // since whether its A/B tests' extension works (`extension_on()` below) ends with a trial by date, with no write to refresh it. A gift
-  // link that runs out by date leaves its cookie named until the next refresh: the list may name a cookie too many, never one too few.
+  // A week until a tag is refreshed (D1024, tag-writers.scan.test.ts); a store's facts no longer than until its A/B tests' extension stops
+  // by date (below). A gift link that runs out by date leaves its cookie named until the next refresh: the list may name a cookie too many,
+  // never one too few.
   if (storeId === null) cacheLife("tagged");
-  else cacheLife("hours");
   if (storeId === null) cacheTag(cookiesTag(null), chatTag(null), pagesTag(null), REFERRALS_TAG, PLATFORM_NAVIGATION_TAG);
   else cacheTag(cookiesTag(storeId), chatTag(storeId), pagesTag(storeId), affiliateTag(storeId), recommendTag(storeId), experimentsTag(storeId));
   const store = storeId === null ? null : sql`${storeId}::uuid`;
@@ -122,6 +124,8 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
     sql`
       select
         ${store ? sql`st.features` : sql`null::text[]`} as features,
+        ${store ? sql`st.slug` : sql`null::text`} as slug,
+        ${store ? sql`commerce.store_extension_facts(${store})` : sql`null::jsonb`} as extension_facts,
         ${store ? sql`coalesce(st.visit_counting, false)` : sql`false`} as visit_counting,
         ${store ? sql`coalesce(st.heatmaps, false)` : sql`false`} as heatmaps,
         ${store ? sql`coalesce(st.recordings, false)` : sql`false`} as recordings,
@@ -154,6 +158,14 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
     readDb(),
   );
   if (!row) throw new Error("siteFacts: the statement returned no row");
+  // The store's own switches (its features, visit counting, heatmaps and recordings) follow its tag.
+  if (row.slug) cacheTag(storeTag(row.slug));
+  if (storeId !== null) {
+    // `extension_on()` stops by date, and only a running test waits on it: with none, nothing does (D1024).
+    const life = row.experiments ? extensionLife(row.extension_facts, "ab_testing") : null;
+    if (life) cacheLife(life);
+    else cacheLife("tagged");
+  }
   return {
     features: storeId === null ? null : (row.features ?? []).map(String),
     visitCounting: row.visit_counting,

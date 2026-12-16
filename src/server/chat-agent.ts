@@ -11,6 +11,7 @@ import { brandVoiceGuide } from "@/lib/brand";
 import { chatAgentInput, navigateArgs, type ChatRequest } from "@/lib/chat-schema";
 import { cleanAvatarStyle, type AvatarStyle } from "@/lib/chat-avatar";
 import { chatDetails } from "@/lib/custom-fields";
+import { extensionLife } from "@/lib/extensions";
 import { featureOn } from "@/lib/store-features";
 import { cardNotices, noticesFor, noticeText, type CampaignNotice, type CampaignNotices } from "@/lib/campaign-notices";
 import { t } from "@/lib/i18n";
@@ -125,12 +126,14 @@ export type ChatWidgetProfile = {
   aiUse: { tone: boolean; summaries: boolean };
 };
 
-/** The desk's settings as the site's cached pages read them, or null before its first conversation. */
+/** The desk's settings as the site's cached pages read them, with a store's extension facts, or null before its first conversation. */
 async function cachedDeskSettings(storeId: string | null) {
   const [row] = await readDb().execute<Row>(
-    sql`select *, (store_id is null or commerce.extension_on(store_id, 'support_desk')) as desk_on from commerce.support_settings where ${owned(storeId)}`,
+    sql`select *, (store_id is null or commerce.extension_on(store_id, 'support_desk')) as desk_on,
+      case when store_id is not null then commerce.store_extension_facts(store_id) end as extension_facts
+      from commerce.support_settings where ${owned(storeId)}`,
   );
-  return row ? settingsOf(row) : null;
+  return row ? { settings: settingsOf(row), facts: row.extension_facts ?? null } : null;
 }
 
 /** The media library's small copy of a picture, by its address (unique), or null for a picture from elsewhere. */
@@ -146,10 +149,14 @@ async function smallCopy(storeId: string | null, url: string): Promise<string | 
  */
 export async function chatWidgetFor(storeId: string | null): Promise<ChatWidgetProfile | null> {
   "use cache";
-  cacheLife("hours");
   // A store without a provider of its own answers with Kaizena Flow's, so its pages keep the platform's tag too.
   cacheTag(chatTag(storeId), aiTag(storeId), aiTag(null));
-  const [agent, connection, settings] = await Promise.all([getChatAgent(storeId), aiFor(storeId), cachedDeskSettings(storeId)]);
+  const [agent, connection, desk] = await Promise.all([getChatAgent(storeId), aiFor(storeId), cachedDeskSettings(storeId)]);
+  // A week, or until the desk's extension stops by date (its trial, end or grace period, which `extension_on()` reads): D1024.
+  const life = extensionLife(desk?.facts, "support_desk");
+  if (life) cacheLife(life);
+  else cacheLife("tagged");
+  const settings = desk?.settings ?? null;
   const mode = settings?.mode ?? "off";
   const ai = agent !== null && Boolean(connection?.textModel) && mode !== "people" && (mode === "ai_first" || agent.enabled);
   if (mode === "off" && !ai) return null;

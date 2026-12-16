@@ -11,7 +11,7 @@
         "site-from-store",
         "template-store"
       ],
-      "revalidate": 3600,
+      "revalidate": 604800,
       "titleInHead": true
     },
     "/docs": {
@@ -44,7 +44,7 @@
         "site-from-store",
         "store-starters"
       ],
-      "revalidate": 3600,
+      "revalidate": 604800,
       "titleInHead": true
     },
     "/s/demo/no": {
@@ -60,14 +60,14 @@
       "compute": "static",
       "holes": 0,
       "platformTags": [],
-      "revalidate": 3600,
+      "revalidate": 604800,
       "titleInHead": true
     },
     "/s/demo/no/blog/nye-produkter": {
       "compute": "static",
       "holes": 0,
       "platformTags": [],
-      "revalidate": 3600,
+      "revalidate": 604800,
       "titleInHead": true
     },
     "/s/demo/no/products": {
@@ -102,14 +102,14 @@
       "compute": "resuming",
       "holes": 1,
       "platformTags": [],
-      "revalidate": 3600,
+      "revalidate": 604800,
       "titleInHead": true
     },
     "/s/demo/no/cart": {
       "compute": "resuming",
       "holes": 1,
       "platformTags": [],
-      "revalidate": 3600,
+      "revalidate": 604800,
       "titleInHead": true
     }
   },
@@ -117,11 +117,11 @@
     "entries": 282,
     "withList": 0,
     "withBothTags": 45,
-    "medianBytes": 12737
+    "medianBytes": 12733
   },
   "totals": {
     "routesByCompute": {
-      "static": 671,
+      "static": 693,
       "resuming": 231,
       "blocking": 2
     },
