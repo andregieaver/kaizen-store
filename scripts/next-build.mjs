@@ -5,7 +5,8 @@
 // that line is the last of the build log. GITHUB_STEP_SUMMARY gets the same line; BUILD_REPORT names a file for { seconds, peakBytes, source }.
 // On Vercel's production build it also writes build-stats.json (step 1.21: seconds, peak, the machine's memory and the ten builds before, only
 // numbers and the commit): the health route is traced with it, so /api/health tells CI what this build peaked at.
-import { spawn } from "node:child_process";
+// First it writes the motion sheet (scripts/motion-sheet.mjs, D1021), so a build ships the file its pages link.
+import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -44,6 +45,8 @@ function readText(file) {
     return null;
   }
 }
+
+execFileSync(process.execPath, [path.join(import.meta.dirname, "motion-sheet.mjs")], { stdio: "inherit" });
 
 const history = await earlierPeaks();
 // The file exists while next traces the health route; a good build overwrites it with its figures when it ends.

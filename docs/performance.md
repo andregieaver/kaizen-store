@@ -1128,18 +1128,52 @@ An owner's own CSS is limited per sheet: 50,000 characters for each of the store
 below watches the sum.
 
 The style text each store adds to every document (its own, its header's and its footer's) is read on Platform, Usage and limits
-with `?reading=styles`. First reading: to be taken on production before opening.
+with `?reading=styles`. First reading, 16 December 2026 (production; the stores that are not templates, starters or sandboxes; a page
+with motion is one that needs motion.css: an entrance, hover or scroll effect, a moving background, layers over a background or a
+gradient one):
 
 | Store | Style text bytes | Published pages | Pages with motion |
 |---|---|---|---|
-| | | | |
+| Kaizena Flow's own site | 3,803 | 40 | 35 |
+| dev-store-2 | 3,415 | 16 | 0 |
+| kaizenalabs | 2,851 | 10 | 8 |
+| kaizena-life | 2,353 | 58 | 20 |
+| kaizenaflow (the house store) | 1,404 | 44 | 40 |
+| human-web | 637 | 6 | 6 |
+| dev | 0 | 17 | 1 |
+| store-to-delete | 0 | 17 | 1 |
+| test-store | 0 | 4 | 0 |
+| ws-9d1b31f182ee (a course workspace) | 0 | 0 | 0 |
 
-Median, stores above 20 KB and the share of published pages with motion: to be filled in with the first reading.
+Median 637 bytes for the stores (1,020 with Kaizena Flow's own site), none above 20 KB. Published store pages with motion: 76 of 172
+(44 %); with Kaizena Flow's own pages, 111 of 212 (52 %). One store in eight has motion in its header or footer.
+
+Step 2.49, 16 December 2026: built (D1021), at a share of 44 % of store pages (52 % with Kaizena Flow's own, the owner's call:
+"Build step 2.49 as described"). motion.css leaves the site's sheet and is linked, as its own hashed file, by the pages that draw
+motion; see "The motion sheet" below.
 
 The three lines, each a trigger:
 
 - Above 10 KB for the median store: look again at serving owners' CSS as an external stylesheet.
 - Any store above 20 KB: its sheets move to one external hashed stylesheet, and the page marks that store.
-- Under half of published pages using motion: build step 2.49 (motion.css loaded only where a page uses it).
+- Half or more of the stores' published pages using motion again: weigh putting motion.css back in the site's sheet (step 2.49 is
+  built; below half was its trigger).
 
 Read again each quarter, with the migrations' squash.
+
+### The motion sheet
+
+Bloat review step 2.49 (D1021, 16 December 2026). motion.css is no longer in the site's sheet: `scripts/motion-sheet.mjs` writes it at
+each build and dev start, without comments and needless whitespace, to `public/kaizen/motion.<hash>.css` (19,037 bytes raw, 3,876
+Brotli on its own; `/kaizen/` is served as it is on every host, and kept for good under its hash), and a page links it when
+`motionNeeds().css` says something on it is drawn by it (any effect, or a background that is a gradient, moves or has layers), as
+do a phone drawer's background and a header stage's gradient. The admin's entry keeps importing it.
+
+| Sheet (local `VERCEL=1` build) | Raw before | Raw after | Brotli before | Brotli after |
+|---|---|---|---|---|
+| The site's (store home, Kaizena Flow's front page) | 132,545 | 113,817 | 20,137 | 16,767 |
+| The admin's sign-in (two files) | 245,257 | 245,304 | 33,584 | 33,503 |
+
+The site's budget falls to the step's caps, 116,500 raw and 17,400 Brotli (`scripts/stylesheet-budgets.json`); a page with motion
+links 19,037 bytes more, counted with its sheets by the budget script and the spec. Classes no store page can draw stay at 16,812 raw
+and 2,956 Brotli.

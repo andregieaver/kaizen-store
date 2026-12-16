@@ -65,4 +65,10 @@ describe("next.config headers (wave 1, 1e)", async () => {
     expect(typeof resolved.redirects).toBe("function");
     expect(typeof resolved.rewrites).toBe("function");
   });
+
+  it("keeps the motion sheet for good, under its hash, and the other files in public/kaizen a day (D1021)", () => {
+    expect(headersFor("/kaizen/motion.c2a550e0.css")["Cache-Control"]).toBe("public, max-age=31536000, immutable");
+    for (const path of ["/kaizen/favicon.ico", "/kaizen/motion.css", "/kaizen/docs/motion.c2a550e0.css"])
+      expect(headersFor(path)["Cache-Control"], path).toBe("public, max-age=86400");
+  });
 });

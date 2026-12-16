@@ -241,6 +241,7 @@ test.describe("a page's document and its payload stay within their budgets", () 
  * each. Each budget is its figure plus 4 %, rounded up to the next 500, measured on the build of 17 November 2026 (the store home and Kaizena Flow's front page, one file each: 217,830 raw and 28,866 Brotli, 183,124 raw on the review's build of 12 November; the admin's sign-in, two files: 238,913 raw and 32,362 Brotli).
  * Lowered on 15 December 2026 (bloat review step 2.11, D997: the site's sheet reads no admin code; measured on 14 December): the store home and Kaizena Flow's front page 132,964 raw and
  * 20,153 Brotli, held at the step's caps of 135,000 and 20,600; the sign-in's two sheets, the admin's own, 246,277 and 33,519.
+ * The motion sheet (D1021, `/kaizen/motion.<hash>.css`) is counted with them where a page links it; the store home and the front page do not.
  * A budget only falls.
  */
 async function stylesheetsOf(page: Page, address: string): Promise<{ raw: number; brotli: number; files: number }> {
@@ -251,7 +252,7 @@ async function stylesheetsOf(page: Page, address: string): Promise<{ raw: number
         .map((match) => match[0])
         .filter((tag) => /\srel="stylesheet"/.test(tag))
         .map((tag) => /\shref="([^"]+)"/.exec(tag)?.[1])
-        .filter((href): href is string => Boolean(href) && href!.startsWith("/_next/static/"))
+        .filter((href): href is string => Boolean(href) && /^\/(?:_next\/static\/|kaizen\/motion\.[0-9a-f]{8}\.css)/.test(href!))
         .map((href) => new URL(href.replaceAll("&amp;", "&"), base).href),
     ),
   ];
@@ -290,6 +291,21 @@ test("the store home's style text and breakpoint sheets stay few", async ({ page
   }
   expect(styleText, "characters inside <style> elements").toBeLessThanOrEqual(6_000);
   expect(breakpointSheets, "occurrences of kz-bp-").toBeLessThanOrEqual(4);
+});
+
+test("the motion sheet (D1021): linked once by a page with an entrance, never by the store home or the front page", async ({ page }) => {
+  const MOTION_LINK = /<link\b[^>]*\shref="(\/kaizen\/motion\.[0-9a-f]{8}\.css)"[^>]*>/g;
+  const links = (html: string) => [...html.matchAll(MOTION_LINK)].map((match) => match[1]);
+  for (const path of ["/s/demo/no", "/"]) expect(links(await (await page.request.get(path)).text()), path).toEqual([]);
+  const address = await storePageWith("bevegelsesark", [{ id: "h1", type: "heading", text: "Inn", level: 2, motion: { enter: { effect: "fade-up" } } }]);
+  const found = links(await (await page.request.get(address)).text());
+  expect(found).toHaveLength(1);
+  // Served as it is on any host (`/kaizen/`), as CSS, and kept for good: a change is a new name.
+  const sheet = await page.request.get(found[0]);
+  expect(sheet.status()).toBe(200);
+  expect(sheet.headers()["content-type"]).toContain("text/css");
+  expect(sheet.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+  expect(await sheet.text()).toContain('[data-fx-enter="fade-up"]');
 });
 
 test("a three-row page draws each fixed sheet twice: in the HTML and in the payload", async ({ page }) => {
@@ -672,9 +688,10 @@ const THEMED_BUDGETS: Record<ThemedPage, { document: number; payload: number; ma
 };
 
 /** The themed home's stylesheets, by the pattern of their address: the build's one file and the two families' sheets. Raw bytes plus 5 %, to the byte
- * (the build's file: 132,964 at bloat review step 2.11, measured 14 December 2026). */
+ * (the build's file: 132,964 at bloat review step 2.11, measured 14 December 2026; 113,817 without motion.css, step 2.49, 16 December). Orbit draws
+ * no builder motion, so it links no motion sheet (`/kaizen/motion.*.css`). */
 const THEMED_STYLESHEETS: Record<string, number> = {
-  "/_next/static/chunks/*.css": 139_613,
+  "/_next/static/chunks/*.css": 119_508,
   "/api/fonts/css/unbounded": 614,
   "/api/fonts/css/manrope": 605,
 };
@@ -689,7 +706,10 @@ const THEMED_HOME = { fontFiles: 2, fontBytes: 80_000, pictureBytes: 150_500, ro
 const THEMED_HOME_STORED = 11_400;
 
 /** A stylesheet's address as a pattern: the build's hashed file names folded, the query left off. */
-const sheetPattern = (href: string) => new URL(href, base).pathname.replace(/^\/_next\/static\/chunks\/[^/]+\.css$/, "/_next/static/chunks/*.css");
+const sheetPattern = (href: string) =>
+  new URL(href, base).pathname
+    .replace(/^\/_next\/static\/chunks\/[^/]+\.css$/, "/_next/static/chunks/*.css")
+    .replace(/^\/kaizen\/motion\.[0-9a-f]{8}\.css$/, "/kaizen/motion.*.css");
 
 /** A reader's pace (as e2e/prefetch.spec.ts reads): down 400 px every 300 ms to the bottom, then 3 s more for what the footer's links ask for. */
 async function readToFooter(page: Page) {

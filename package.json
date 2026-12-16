@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/motion-sheet.mjs",
     "dev": "next dev",
     "build": "node scripts/next-build.mjs",
     "start": "next start",

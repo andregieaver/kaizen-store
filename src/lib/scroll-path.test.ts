@@ -76,7 +76,7 @@ describe("a scroll path on the page", () => {
       { id: "a", type: "row", layout: "1", columns: [{ id: "c", blocks: [] }] },
       { id: "b", type: "row", layout: "1", columns: [{ id: "d", blocks: [] }], motion: path(DEFAULT_PATH, { enter: { effect: "fade" } }) },
     ];
-    expect(motionNeeds(rows)).toEqual({ js: true, view: false, any: true });
+    expect(motionNeeds(rows)).toEqual({ js: true, view: false, any: true, css: true });
   });
 });
 

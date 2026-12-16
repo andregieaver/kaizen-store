@@ -7,7 +7,11 @@
 export const STYLE_MEDIAN_LINE = 10_000;
 /** A store above this many bytes: its sheets move to one external hashed stylesheet, and the page marks it. */
 export const STYLE_STORE_LINE = 20_000;
-/** Under this share of published pages using motion: motion.css is loaded only where a page uses it (step 2.49). */
+/**
+ * The share of the stores' published pages that use motion (Kaizena Flow's own site apart) that was the line for step 2.49: under it,
+ * motion.css was moved out of the site's stylesheet and linked only by the pages that use it (D1021, at 44 %). At or above it again, most
+ * store pages pay a request of their own for it: weigh putting it back in the site's sheet.
+ */
 export const MOTION_SHARE_LINE = 0.5;
 
 export type StyleRow = {
@@ -44,12 +48,14 @@ export function styleSummary(rows: readonly StyleRow[]): {
 } {
   const medianBytes = median(rows.map((r) => r.cssBytes));
   const over = rows.filter(styleOver).length;
-  const pages = rows.reduce((sum, r) => sum + r.pages, 0);
-  const motionPages = rows.reduce((sum, r) => sum + r.motionPages, 0);
+  // The stores' pages: Kaizena Flow's own site (the row with no store) is one site of its own, mostly in motion.
+  const stores = rows.filter((r) => r.storeId !== null);
+  const pages = stores.reduce((sum, r) => sum + r.pages, 0);
+  const motionPages = stores.reduce((sum, r) => sum + r.motionPages, 0);
   const motionShare = pages === 0 ? null : motionPages / pages;
   const triggers: StyleTrigger[] = [];
   if (medianBytes > STYLE_MEDIAN_LINE) triggers.push("median");
   if (over > 0) triggers.push("store");
-  if (motionShare !== null && motionShare < MOTION_SHARE_LINE) triggers.push("motion");
+  if (motionShare !== null && motionShare >= MOTION_SHARE_LINE) triggers.push("motion");
   return { stores: rows.length, medianBytes, over, pages, motionPages, motionShare, triggers };
 }

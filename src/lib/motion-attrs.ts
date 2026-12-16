@@ -370,9 +370,27 @@ export type MotionNeeds = {
   view: boolean;
   /** Any part has an entrance, hover or scroll effect (they move: the page keeps its sides clipped). */
   any: boolean;
+  /**
+   * Anything `src/app/motion.css` draws is on the page (D1021): every effect `any` counts, and a background that is a gradient, moves or
+   * has layers over it. The page then links the motion sheet (`MotionSheet`); the site's own stylesheet no longer holds it.
+   */
+  css: boolean;
 };
 
-type Flags = { js: boolean; view: boolean; any: boolean; clicks?: boolean };
+type Flags = { js: boolean; view: boolean; any: boolean; css: boolean; clicks?: boolean };
+
+/**
+ * Whether a part's background is drawn by motion.css (D1021): a gradient (`GradientLayer`), a background that moves (`backgroundFx()`) or
+ * layers over it (`BackgroundLayers`). It counts a motion with nothing behind it, and hidden layers, too: a sheet too many costs a request,
+ * one too few draws a background wrong.
+ */
+export function backgroundNeedsSheet(part: {
+  background?: { type: string } | null;
+  backgroundMotion?: unknown;
+  backgroundLayers?: readonly unknown[];
+}): boolean {
+  return part.background?.type === "gradient" || Boolean(part.backgroundMotion) || (part.backgroundLayers?.length ?? 0) > 0;
+}
 
 /** One part's own motion; `first` is the page's first flow row (`view` acts as `load` there). */
 function motionOf(motion: PartMotion | undefined, target: MotionTarget, first: boolean, into: Flags) {
@@ -399,15 +417,17 @@ function motionOf(motion: PartMotion | undefined, target: MotionTarget, first: b
 
 /** What the rows of a page (or a header or footer) need. Rows in a modal are not in the flow: their entrances wait for the dialog to open. */
 export function motionNeeds(rows: readonly PageRow[]): MotionNeeds {
-  const flags: Flags = { js: false, view: false, any: false };
+  const flags: Flags = { js: false, view: false, any: false, css: false };
   const firstFlow = flowRows(rows)[0];
   for (const row of rows) {
     const first = row === firstFlow;
     motionOf(row.motion, "row", first, flags);
+    if (backgroundNeedsSheet(row)) flags.css = true;
     if (row.backgroundMotion && BACKGROUND_SCROLL.has(row.backgroundMotion.effect) && row.background) flags.js = true;
     if (layersScroll(row.backgroundLayers)) flags.js = true;
     for (const column of row.columns) {
       motionOf(column.motion, "column", first, flags);
+      if (backgroundNeedsSheet(column)) flags.css = true;
       if (column.backgroundMotion && BACKGROUND_SCROLL.has(column.backgroundMotion.effect) && column.background)
         flags.js = true;
       if (layersScroll(column.backgroundLayers)) flags.js = true;
@@ -417,6 +437,7 @@ export function motionNeeds(rows: readonly PageRow[]): MotionNeeds {
         if (block.type !== "columns") continue;
         for (const inner of block.columns) {
           motionOf(inner.motion, "column", first, flags);
+          if (backgroundNeedsSheet(inner)) flags.css = true;
           if (inner.backgroundMotion && BACKGROUND_SCROLL.has(inner.backgroundMotion.effect) && inner.background) flags.js = true;
           if (layersScroll(inner.backgroundLayers)) flags.js = true;
           for (const child of inner.blocks) motionOf(child.motion, blockTarget(child), first, flags);
@@ -425,6 +446,8 @@ export function motionNeeds(rows: readonly PageRow[]): MotionNeeds {
     }
   }
   // A staggered group's children take the parent's entrance: they wait exactly when the parent does (counted with it above).
+  // Every effect `any` counts is drawn by motion.css, and so is the page's clipped side (`data-fx-clip`).
+  if (flags.any) flags.css = true;
   return flags;
 }
 
