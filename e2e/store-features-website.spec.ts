@@ -4,8 +4,8 @@ import { testDb, testStore } from "./db";
 
 /**
  * Store features, step 5 (D178, `docs/store-features.md` 4e): with the online shop switched off the store is a website. Its front page draws
- * without products, its header has no cart, search or account, and the shop's own addresses (a product, All products, the cart, checkout,
- * search) are the store's 404. While an order can still be withdrawn from, the footer keeps the withdrawal link and the withdrawal form opens;
+ * without products, its header has no cart, search or account, and the shop's own addresses (a product, All products, the cart, checkout)
+ * are the store's 404; its search finds its pages and articles (D1027 part 3). While an order can still be withdrawn from, the footer keeps the withdrawal link and the withdrawal form opens;
  * a website with nothing sold has no such link. The stores are made for this file, so nothing of them is cached before the first request.
  */
 
@@ -49,11 +49,23 @@ async function status(request: APIRequestContext, path: string): Promise<number>
 }
 
 test("the shop's own addresses are the store's 404", async ({ request }) => {
-  for (const path of ["/p/demo-keramikkopp", "/products", "/cart", "/checkout", "/search", "/wishlist", "/category/hjem"]) {
+  for (const path of ["/p/demo-keramikkopp", "/products", "/cart", "/checkout", "/wishlist", "/category/hjem"]) {
     expect(await status(request, `/s/${selling}${path}`), path).toBe(404);
   }
   // What was bought keeps its pages: the withdrawal form opens.
   expect(await status(request, `/s/${selling}/withdraw`)).toBe(200);
+});
+
+test("a website's search finds its pages and articles, and no products", async ({ page }) => {
+  const response = await page.goto(`/s/${selling}/search?q=${encodeURIComponent("om oss")}`);
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("combobox", { name: "Søk på nettstedet" })).toHaveValue("om oss");
+  await expect(page.locator(`main a[href="/s/${selling}/om-oss"]`)).toBeVisible();
+  await expect(page.locator('main a[href*="/p/"]')).toHaveCount(0);
+  await page.goto(`/s/${selling}/search?q=${encodeURIComponent("produkter høst")}`);
+  await expect(page.locator(`main a[href="/s/${selling}/blog/nye-produkter"]`)).toBeVisible();
+  await page.goto(`/s/${selling}/search?q=zzqx`);
+  await expect(page.getByRole("status")).toContainText("zzqx");
 });
 
 test("the front page draws as a website: no products, cart, search or account, and the withdrawal link while an order can be withdrawn from", async ({ page }) => {

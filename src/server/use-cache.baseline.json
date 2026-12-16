@@ -494,6 +494,12 @@
       "pageTag(id)"
     ]
   },
+  "src/server/site-search.ts#siteSearchDocs": {
+    "life": "\"hours\"",
+    "tags": [
+      "pagesTag(storeId)"
+    ]
+  },
   "src/server/site-store.ts#siteStoreCached": {
     "life": "\"tagged\"",
     "tags": [

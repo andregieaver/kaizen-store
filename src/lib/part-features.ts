@@ -12,8 +12,8 @@ import { requirementMet, type FeatureRequirement, type FeatureSource } from "./s
 import { shopPartAfterSale, shopPartFeature, type ShopPart } from "./store-parts";
 
 /**
- * A block as far as its part goes: a shop component, a site part or a product part; a content grid of products and the search component
- * stand behind the online shop (D178 step 5). Anything else stands behind no feature.
+ * A block as far as its part goes: a shop component, a site part or a product part; a content grid of products stands behind the online
+ * shop (D178 step 5). Anything else stands behind no feature: the search component finds a website's pages too (D1027 part 3).
  */
 type PartBlock = { type: string; part?: unknown; source?: unknown };
 
@@ -29,8 +29,6 @@ export function partFeature(block: PartBlock): FeatureRequirement | undefined {
     // A website (the online shop off) has no products to show in a grid or to search; a grid of pages, articles or the owner's own items stays.
     case "contentGrid":
       return block.source && sourceTraits(block.source as GridSource).products ? "shop" : undefined;
-    case "search":
-      return "shop";
     // A Christmas calendar (D928) sells products, one behind each door.
     case "advent":
       return "shop";

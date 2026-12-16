@@ -6,7 +6,7 @@ import { RolePage } from "@/components/role-page";
 import { SearchSection } from "@/components/search-section";
 import { t } from "@/lib/i18n";
 import { marketPath } from "@/lib/paths";
-import { resolveShop, sellingPageOr404 } from "@/server/shop";
+import { resolveShop } from "@/server/shop";
 import { pageShopOrMoved } from "@/server/shop-page";
 
 type Props = PageProps<"/s/[store]/[market]/search">;
@@ -16,14 +16,14 @@ type Props = PageProps<"/s/[store]/[market]/search">;
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /**
- * Search in a store (Phase 2, S1, S2): the store's own search page (D112),
+ * Search in a store (Phase 2, S1, S2; a website's pages and articles, D1027 part 3): the store's own search page (D112),
  * built in the page builder with a Search component, where one is chosen;
  * else the standard page, a heading over the search (`SearchSection`).
  */
 export default async function SearchPage({ params, searchParams }: Props) {
   // A country, language or currency the store no longer offers moves to one it does before the boundary, as a 308 (D178).
-  // Search finds products (D72), so a website (D178 step 5: the online shop off) has none: the 404 before the boundary.
-  await sellingPageOr404(await pageShopOrMoved("/search"), "/search");
+  // Search finds products (D72) and the store's pages and articles: a website (D178 step 5: the online shop off) finds those (D1027 part 3).
+  await pageShopOrMoved("/search");
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-surface" />}>
       <Search params={params} searchParams={searchParams} />

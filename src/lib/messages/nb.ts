@@ -1136,6 +1136,8 @@ export const nb: Messages = {
     kinds: { goods: "varer", appointment: "timebestilling", stay: "overnatting", rental: "utleie" },
     sorts: { relevance: "", priceLow: "billigst først", priceHigh: "dyrest først", newest: "nyeste først" },
     exact: (q: string): string => `Søk etter nøyaktig «${q}»`,
+    siteLabel: "Søk på nettstedet",
+    pages: "Sider og artikler",
   },
   /** A modal in a page (D121): the close button and its name when it has no heading. */
   modal: { close: "Lukk", dialog: "Dialogvindu" },

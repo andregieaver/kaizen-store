@@ -62,14 +62,14 @@ describe("parts of pages that stand behind a store feature (D178)", () => {
       expect(partFeatureOn({ type: "storePart", part }, website), part).toBe(false);
       expect(partDrawsWhenOff({ type: "storePart", part }), part).toBe(true);
     }
-    // The header's and footer's search, account, wishlist and cart; the cookies and withdrawal links are not the shop's tag (the withdrawal
-    // link follows after-sale, `sitePartShows()`).
+    // The header's and footer's search icon, account, wishlist and cart; the cookies and withdrawal links are not the shop's tag (the
+    // withdrawal link follows after-sale, `sitePartShows()`).
     for (const part of ["search", "account", "wishlist", "cart"]) expect(partFeature({ type: "site", part }), part).toBe("shop");
     for (const part of ["logo", "cookies", "withdrawal", "business", "markets"]) expect(partFeature({ type: "site", part }), part).toBeUndefined();
-    // A grid of products and the search component; a grid of pages, articles or the owner's own items stays.
+    // A grid of products; a grid of pages, articles or the owner's own items stays, and the search component (D1027 part 3).
     expect(partFeature({ type: "contentGrid", source: { type: "products" } })).toBe("shop");
     for (const type of ["pages", "articles", "custom"]) expect(partFeature({ type: "contentGrid", source: { type } }), type).toBeUndefined();
-    expect(partFeature({ type: "search" })).toBe("shop");
-    expect(partFeatureOn({ type: "search" }, ["shop"])).toBe(true);
+    expect(partFeature({ type: "search" })).toBeUndefined();
+    expect(partFeatureOn({ type: "search" }, website)).toBe(true);
   });
 });

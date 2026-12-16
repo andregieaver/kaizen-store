@@ -205,6 +205,18 @@ the path, component or table you change, or list the rules with a search for lin
   `search/go`, which records the opened result (`search_clicks`). Set no
   cookie or storage for it: the unit is the search.
 
+## Search of pages and articles (D1027 part 3, `src/lib/site-search.ts`, `src/server/site-search.ts`)
+
+- Search of pages and articles (D1027 part 3, `src/lib/site-search.ts`, `src/server/site-search.ts`): the search page and the Search
+  component find the store's published pages and articles with the shop on or off: a website's are all it finds (no type-ahead, the
+  box's `suggest` off), a shop's are five below its products on the first page. `siteSearchDocs()` is the only reader: the words every
+  visitor reads (`pageKnowledgeText()`, never a members' row) in a language, at the page's or the article's blog's address, a blog's
+  listing page left out, at most 400 documents of 6,000 characters, cached an hour under `pagesTag(store)`; `docsForMarket()` keeps a
+  market's (its country, the front page at the market's address, no role page, nor All products while the shop sells). Matching is only
+  `searchSiteDocs()`, pure: every word typed starts a word of the title or the text, folded unit for unit (`foldText()`) so a snippet is cut
+  from the same index. A website's header has no search icon (`SITE_PART_FEATURES.search` stays the shop's); the Search component is
+  every store's (`partFeature()`). A website's searches are not logged in `search_queries`.
+
 ## Search merchandising (wave 6 unit F, D324, `docs/wave-6-catalogue.md` Unit F)
 
 - Search merchandising (wave 6 unit F, D324, `docs/wave-6-catalogue.md` Unit F): a store's synonyms are `commerce.search_synonyms`

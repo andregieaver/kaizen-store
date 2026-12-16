@@ -1132,6 +1132,8 @@ export const sv: Messages = {
     kinds: { goods: "varor", appointment: "tidsbokning", stay: "boende", rental: "uthyrning" },
     sorts: { relevance: "", priceLow: "billigast först", priceHigh: "dyrast först", newest: "nyast först" },
     exact: (q: string): string => `Sök efter exakt ”${q}”`,
+    siteLabel: "Sök på webbplatsen",
+    pages: "Sidor och artiklar",
   },
   /** A modal in a page (D121): the close button and its name when it has no heading. */
   modal: { close: "Stäng", dialog: "Dialogruta" },

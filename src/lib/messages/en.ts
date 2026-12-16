@@ -1166,6 +1166,8 @@ export const en = {
     kinds: { goods: "products", appointment: "appointments", stay: "stays", rental: "rentals" },
     sorts: { relevance: "", priceLow: "cheapest first", priceHigh: "most expensive first", newest: "newest first" },
     exact: (q: string): string => `Search for exactly “${q}”`,
+    siteLabel: "Search the site",
+    pages: "Pages and articles",
   },
   /** A modal in a page (D121): the close button and its name when it has no heading. */
   modal: { close: "Close", dialog: "Dialog" },

@@ -12,6 +12,7 @@ import { t, type Messages } from "@/lib/i18n";
 import { parseListingParams } from "@/lib/listing-filters";
 import { formatMoney } from "@/lib/money";
 import type { Market } from "@/lib/markets";
+import type { SiteHit } from "@/lib/site-search";
 import { marketPath } from "@/lib/paths";
 import { encodeAddress } from "@/lib/redirect-path";
 import type { SearchFilters } from "@/lib/query-understanding";
@@ -23,6 +24,7 @@ import { byName, type Term } from "@/lib/taxonomy";
 import { visitKeyOf } from "@/server/analytics-visits";
 import type { FoundCourse } from "@/server/course-index";
 import { storeAndMarket, type GridPlace } from "@/server/content-grid";
+import type { Store } from "@/server/stores";
 import { understandQuery } from "@/server/query-understanding";
 import { queryVector } from "@/server/query-vector";
 import { getRecommendSettings } from "@/server/recommend-settings";
@@ -55,13 +57,14 @@ export function SearchSection({ place, results = true }: { place: GridPlace; res
 
 async function Search({ place, results }: { place: GridPlace; results: boolean }) {
   const shop = place.owner ? await storeAndMarket(place.owner, place.market ?? null) : null;
-  // Search finds products (D72): a website (D178 step 5: the online shop off) has none to find.
-  if (!shop || !featureOn(shop.store, "shop")) return null;
+  if (!shop) return null;
   const { store, market } = shop;
+  // Search finds products (D72) while the online shop is on; a website (D178 step 5) finds its pages and articles alone (D1027 part 3).
+  const selling = featureOn(store, "shop");
   const m = t(market.lang);
   const base = marketPath(store.slug, market.slug);
   const labels = {
-    label: m.search.label,
+    label: selling ? m.search.label : m.search.siteLabel,
     placeholder: m.search.placeholder,
     submit: m.search.submit,
     suggestions: m.search.suggestions,
@@ -69,13 +72,28 @@ async function Search({ place, results }: { place: GridPlace; results: boolean }
   };
   // Without results, or a page whose address cannot carry a search, the box leads to the search page.
   if (!results || !place.listing) {
-    return <SearchBox store={store.slug} market={market.slug} base={base} defaultValue="" autoFocus={false} labels={labels} />;
+    return <SearchBox store={store.slug} market={market.slug} base={base} defaultValue="" autoFocus={false} labels={labels} suggest={selling} />;
   }
   const asked = await place.listing.query;
   const path = place.listing.path;
   const raw = asked.q;
   const query = normalizeQuery(typeof raw === "string" ? raw : Array.isArray(raw) ? (raw[0] ?? "") : "");
   const typed = typeof raw === "string" ? raw.trim().slice(0, 100) : query;
+  if (!selling) {
+    const hits = query ? await pagesFound(shop, typed || query, false) : [];
+    return (
+      <div className="flex flex-col gap-6" data-kz-private="">
+        <SearchBox store={store.slug} market={market.slug} base={base} defaultValue={typed} autoFocus={!query} labels={labels} suggest={false} />
+        {!query ? (
+          <p className="text-muted">{m.search.start}</p>
+        ) : hits.length === 0 ? (
+          <p role="status">{m.search.none(typed)}</p>
+        ) : (
+          <FoundPages hits={hits} base={base} m={m} count={m.search.results(hits.length, typed)} />
+        )}
+      </div>
+    );
+  }
   // `exact`: the shopper asked for the words as typed, not as understood.
   const exact = asked.exact === "1";
   const where = { storeId: store.id, market };
@@ -108,12 +126,14 @@ async function Search({ place, results }: { place: GridPlace; results: boolean }
   const courses = query && page === 1 && coursesOn(store) ? await (await import("@/server/course-index")).searchCourses(store.id, typed || query) : [];
   // Their words load only when one is found, as a course's own pages load them (`courseText()`).
   const coursesShown = courses.length > 0 ? await foundCourses(courses, market.lang) : null;
+  // The store's own pages and articles the words find (D1027 part 3), below its products: a few, on the first page of results only.
+  const pages = query && page === 1 ? await pagesFound(shop, typed || query, true) : [];
   // The search's id goes into its result links, so opening one is recorded against it.
   const searchId = crypto.randomUUID();
   // The day's visit (D347), keyed while the request's headers can still be read: `after()` cannot read them.
   const visit = found ? visitKeyOf(store, await headers()) : null;
-  // A course found is a result: a search that finds one is not counted among those that found nothing.
-  const shown = products.length + courses.length;
+  // A course or page found is a result: a search that finds one is not counted among those that found nothing.
+  const shown = products.length + courses.length + pages.length;
   if (found) after(() => logSearch(where, query, shown, found, { id: searchId, experimentId: experiment?.id ?? null, arm }, visit));
   const terms = query && (shown === 0 || found?.filters) ? await siteTerms(store.id, "product") : [];
   const categories = shown === 0 ? terms.filter((term) => term.kind === "category" && !term.parentId).sort(byName) : [];
@@ -129,7 +149,7 @@ async function Search({ place, results }: { place: GridPlace; results: boolean }
       {coursesShown && <FoundCourses found={coursesShown} base={base} />}
       {!query ? (
         <p className="text-muted">{m.search.start}</p>
-      ) : products.length === 0 && courses.length > 0 ? null : products.length === 0 ? (
+      ) : products.length === 0 && courses.length + pages.length > 0 ? null : products.length === 0 ? (
         <div className="flex flex-col gap-3" role="status">
           <p>{m.search.none(typed)}</p>
           {understood.length > 0 && <Understood parts={understood} exactHref={exactHref(path, typed)} m={m} typed={typed} />}
@@ -160,7 +180,49 @@ async function Search({ place, results }: { place: GridPlace; results: boolean }
           />
         </>
       )}
+      {pages.length > 0 && <FoundPages hits={pages} base={base} m={m} heading={m.search.pages} />}
     </div>
+  );
+}
+
+/**
+ * The store's pages and articles the words find (D1027 part 3), in the market's language and for its country: up to twenty on a
+ * website, where they are all there is to find, and five below a shop's products. The documents are read once an hour per language.
+ */
+async function pagesFound(shop: { store: Store; market: Market }, words: string, selling: boolean): Promise<SiteHit[]> {
+  const [{ siteSearchDocs }, { docsForMarket, searchSiteDocs, SITE_HITS }] = await Promise.all([import("@/server/site-search"), import("@/lib/site-search")]);
+  const docs = docsForMarket(await siteSearchDocs(shop.store.id, shop.market.locale), shop.store, shop.market.code, selling);
+  return searchSiteDocs(docs, words, selling ? 5 : SITE_HITS);
+}
+
+/** The pages and articles found: each a link with its title and its words around the first one typed, those words marked. */
+function FoundPages({ hits, base, m, heading, count }: { hits: SiteHit[]; base: string; m: Messages; heading?: string; count?: string }) {
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby={heading ? "kz-found-pages" : undefined} aria-label={heading ? undefined : m.search.pages}>
+      {heading ? (
+        <h2 id="kz-found-pages" className="text-xl font-heading tracking-tight">
+          {heading}
+        </h2>
+      ) : (
+        <p role="status" className="text-sm text-muted">
+          {count}
+        </p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {hits.map((hit) => (
+          <li key={hit.id}>
+            <PolicyLink policy="intent" href={`${base}${hit.path}`} className="flex flex-col gap-1 rounded-lg border border-border p-4 hover:bg-surface">
+              <span className="font-medium">{hit.title}</span>
+              {hit.snippet.length > 0 && (
+                <span className="line-clamp-3 text-sm text-muted">
+                  {hit.snippet.map((part, i) => (part.hit ? <mark key={i} className="bg-transparent font-semibold text-foreground">{part.text}</mark> : part.text))}
+                </span>
+              )}
+            </PolicyLink>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -43,7 +43,6 @@ and a button on its site claims a plan's code through sign-up (D934; see *Built 
 
 | Store page | Kaizena Flow today | Comes by |
 |---|---|---|
-| Search | None: the site has no search; Settings → Search is the stores' search experiment | Store, step 5, if wanted |
 | E-invoices (EHF, D463) | Kaizena Flow's plan invoices are Stripe's and go by email; from 1 January 2027 an owner's business registered in ELMA is owed EHF, which needs Kaizena Flow's own documents sent through B1's sender | Console, C3, with the books |
 | The language a visitor sees first (D479) | Kaizena Flow's site suggests a visitor's language and never sends them to it (D312); no choice of rule. The switcher's look (by name, code or flag, side by side, one under another or a list, by screen size) is built for both | Console: the same rule on `platform_settings`, read by the proxy at `/` (next of D479) |
 
@@ -134,6 +133,7 @@ Nothing left: the platform home shows this month's revenue and sales, what needs
 | Home and Overview: revenue, a comparison, alerts and the briefing (D348) | Home, Analytics → Overview | Platform home (D513): this month's recurring revenue and how it moved, paying and trying stores, sales against last month to the same day, sign-ups today, what the figures raise in the attention list, and the morning briefing by email (daily or weekly, to owners and finance) |
 | A website's Overview: visitors, enquiries and sign-ups, and where they came from (D1026) | Analytics → Overview, with the shop off | Kaizena Flow's store: its Analytics → Overview, as every website's |
 | A website's Marketing: ad spend against visitors and enquiries, what an enquiry costs per channel (D1027) | Analytics → Marketing, with the shop off | Kaizena Flow's store: its Analytics → Marketing, as every website's; the platform admin's cost per new owner from its own spend (C2, D522) |
+| A website's search of its pages and articles (D1027) | `/search` and the Search component, with the shop on or off: a shop's pages below its products | Kaizena Flow's store: kaizenaflow.com's `/search` and the Search component find its pages and articles, as every website's |
 | Targets (Analytics settings) | Analytics → Settings | Plans → Analytics, *Targets* (D513): a month's recurring revenue, sales, paying and new stores, their progress on the home and in the briefing |
 | Live (sign-ups today) | Analytics → Live | Kaizena Flow's store: its Analytics → Live, as every website's (D1026): visitors now and today, sign-ups and enquiries today and today's landing pages; the platform home for who asked for a store and opened one today (D513) |
 | A list's search, views and filters, a hundred a page (D834; the platform's D847) | Customers, Products: one search bar, its views and filters in the same form, *Next 100* | Customers; Stores: by store, owner or domain, the store's state, plan and subscription, the pager keeping them |

@@ -871,7 +871,8 @@ export type SitePart = keyof typeof SITE_PARTS;
 /** The site parts that stand behind a store feature (D178), as `PRODUCT_PART_FEATURES` for a header's or footer's parts. */
 export const SITE_PART_FEATURES: Partial<Record<SitePart, FeatureRequirement>> = {
   buyerSwitch: "business",
-  // The online shop's own (D178 step 5): a website has no search of products, My account, wishlists or cart to link to.
+  // The online shop's own (D178 step 5): a website has no My account, wishlists or cart to link to, and its header no search icon:
+  // its search finds its pages (D1027 part 3), reached by the search component or a link to /search, not on every page's header.
   search: "shop",
   account: "shop",
   wishlist: "shop",

@@ -121,6 +121,7 @@ const HOURLY: Record<string, string> = {
   "src/server/seo.ts#listIndexedProducts": "the catalogue",
   "src/server/seo.ts#listIndexedTerms": "the catalogue's products, dates and markets",
   "src/server/seo.ts#getShippingFacts": "shipping rates, tagged with the catalogue",
+  "src/server/site-search.ts#siteSearchDocs": "every page's and article's words, which a page's own publish refreshes only by its pageTag (step 2.14)",
   "src/server/store-plans.ts#getStorePlans": "prices",
   "src/server/store-plans.ts#planPricingPath": "prices",
 };

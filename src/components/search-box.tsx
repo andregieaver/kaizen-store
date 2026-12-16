@@ -31,6 +31,7 @@ export function SearchBox({
   defaultValue = "",
   autoFocus = false,
   labels,
+  suggest = true,
 }: {
   store: string;
   market: string;
@@ -39,6 +40,8 @@ export function SearchBox({
   defaultValue?: string;
   autoFocus?: boolean;
   labels: SearchBoxLabels;
+  /** Products suggested as the visitor types: off on a website, which has none (D1027 part 3). */
+  suggest?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
@@ -54,7 +57,7 @@ export function SearchBox({
 
   // Ask for suggestions a moment after typing stops; only the latest answer counts.
   useEffect(() => {
-    if (!touched) return;
+    if (!touched || !suggest) return;
     const text = value.trim();
     if (text.length < 2) return;
     const ticket = ++asked.current;
@@ -67,7 +70,7 @@ export function SearchBox({
       });
     }, 150);
     return () => clearTimeout(timer);
-  }, [value, store, market, touched]);
+  }, [value, store, market, touched, suggest]);
 
   const shown = open && value.trim().length >= 2 && suggestions.length > 0;
   const productHref = (s: Suggestion) => `${base}/p/${s.handle}`;
