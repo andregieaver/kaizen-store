@@ -235,7 +235,7 @@ export const STORE_SECTIONS: StoreSection[] = [
         items: [
           item("/analytics", "Overview", "The store's main figures against the last period and last year, its funnel, best sellers, channels and what needs you today.", { area: "analytics", exact: true, feature: "shop", icon: "dashboard", basic: true }),
           item("/analytics/live", "Live", "Who is in the store right now, carts and checkouts in progress, and today's orders so far.", { area: "analytics", feature: "shop", icon: "activity" }),
-          item("/analytics/tv", "TV board", "The store's day live on a TV or any screen: sales, visitors, orders and campaigns.", { area: "analytics", feature: "shop", icon: "monitor" }),
+          item("/analytics/tv", "TV board", "The store's day live on a TV or any screen: visitors, sales or leads, and campaigns.", { area: "analytics", icon: "monitor", aside: true }),
           item("/analytics/reports", "Reports", "Your sales cut the way you need them: ready reports and your own, saved and downloaded.", { area: "analytics", feature: "shop", icon: "file-spreadsheet" }),
         ],
       },

@@ -5,13 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fontCssHref } from "@/lib/fonts";
 import {
   crossedMilestone,
+  crossedVisitors,
   isPlatformFigures,
+  isSiteFigures,
   tvLinkOf,
   TV_FONTS,
   TV_LINK_HEADER,
   TV_REFRESH_MS,
-  type BoardFigures,
-  type PlatformFigures,
+  type TvFigures,
   type TvLang,
   type TvTheme,
 } from "@/lib/tv-board";
@@ -21,11 +22,13 @@ import { TvBoard, type BoardProps } from "./tv-board";
 import { digitsOf } from "./tv-format";
 import { TvPairing } from "./tv-pairing";
 import { PlatformBoard } from "./tv-platform-board";
+import { SiteBoard } from "./tv-site-board";
 
 /**
  * The TV's whole page (D1014): asks `/api/tv/board` every `TV_REFRESH_MS` and draws what it answers: the code to type while the TV waits
  * (asking `/api/tv/start` for one), the board once connected, or a word when there is nothing to show. With `?store=` it is a signed-in
- * member's own screen, no pairing; with `?platform`, Kaizena Flow's own board (D1017) for someone on its team; with a link's token after the
+ * member's own screen, no pairing (a store without a shop answers a website's board, D1023); with `?platform`, Kaizena Flow's own board
+ * (D1017) for someone on its team; with a link's token after the
  * `#` (D1020), the board that link shows, the token sent in a header and never asked for a code. It never stops trying: a lost network shows a line and is asked again with a growing pause, so a TV
  * comes back by itself after a power cut. The stage is 1920 × 1080, scaled to fit; a press anywhere asks for full screen, and the screen is
  * kept awake where the browser allows it.
@@ -39,8 +42,11 @@ type Shown =
   | { kind: "signed_out" }
   | { kind: "gone" };
 
-/** A store's board or Kaizena Flow's: the same day, goal and feed, so they are celebrated alike. */
-type Figures = BoardFigures | PlatformFigures;
+/** A store's board, Kaizena Flow's or a website's. A store's and Kaizena Flow's share a day, a goal and a feed, so they are celebrated alike. */
+type Figures = TvFigures;
+
+/** Which board figures are for: a reading is compared only with one of the same board. */
+const boardOf = (figures: Figures) => (isPlatformFigures(figures) ? "platform" : isSiteFigures(figures) ? "site" : "store");
 
 const PARTY_MS = 8_000;
 const WAITING_MS = 3_000;
@@ -75,9 +81,21 @@ export function TvScreen() {
   }, []);
 
   const celebrate = useCallback((before: Figures | null, after: Figures) => {
-    if (!before || before.today !== after.today || isPlatformFigures(before) !== isPlatformFigures(after)) return;
-    const ids = new Set(before.feed.map((e) => e.id));
+    if (!before || before.today !== after.today || boardOf(before) !== boardOf(after)) return;
+    const ids = new Set<string>(before.feed.map((e) => e.id));
     setFresh(new Set(after.feed.filter((e) => !ids.has(e.id)).map((e) => e.id)));
+    // A website's board (D1023): a deal won, or a round count of visitors.
+    if (isSiteFigures(after)) {
+      if (!isSiteFigures(before)) return;
+      if (before.work.kind === "deals" && after.work.kind === "deals" && after.work.wonToday > before.work.wonToday) {
+        setParty({ kind: "won" });
+        return;
+      }
+      const visitors = crossedVisitors(before.day.visitors, after.day.visitors);
+      if (visitors !== null) setParty({ kind: "visitors", n: visitors });
+      return;
+    }
+    if (isSiteFigures(before)) return;
     const goal = after.dayGoalMinor;
     if (goal !== null && goal > 0 && before.day.minor < goal && after.day.minor >= goal) {
       setParty({ kind: "goal" });
@@ -216,7 +234,9 @@ export function TvScreen() {
   let stage: React.ReactNode;
   switch (shown.kind) {
     case "board":
-      stage = isPlatformFigures(shown.figures) ? (
+      stage = isSiteFigures(shown.figures) ? (
+        <SiteBoard figures={shown.figures} theme={shown.theme} lang={shown.lang} words={words} now={now} fresh={fresh} party={party} banner={offline ? words.offline : null} />
+      ) : isPlatformFigures(shown.figures) ? (
         <PlatformBoard figures={shown.figures} theme={shown.theme} lang={shown.lang} words={words} now={now} fresh={fresh} party={party} banner={offline ? words.offline : null} />
       ) : (
         <TvBoard figures={shown.figures} theme={shown.theme} lang={shown.lang} words={words} now={now} fresh={fresh} party={party} banner={offline ? words.offline : null} />

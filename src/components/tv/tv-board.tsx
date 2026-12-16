@@ -21,12 +21,22 @@ import {
  * (`src/app/tv/tv.css`); numbers roll on an odometer, the funnel flows, parcels ride the belt and the race reorders itself.
  */
 
-export type TvParty = { kind: "milestone"; minor: number } | { kind: "goal" } | { kind: "paying" };
+export type TvParty = { kind: "milestone"; minor: number } | { kind: "goal" } | { kind: "paying" } | { kind: "visitors"; n: number } | { kind: "won" };
 
 /** What a celebration says. */
-export function partyText(party: TvParty, w: TvWords, money: (minor: number) => string): string {
-  if (party.kind === "milestone") return fillTv(w.milestone, { amount: money(party.minor) });
-  return party.kind === "goal" ? w.goalParty : w.platform.payingParty;
+export function partyText(party: TvParty, w: TvWords, money: (minor: number) => string, lang: TvLang): string {
+  switch (party.kind) {
+    case "milestone":
+      return fillTv(w.milestone, { amount: money(party.minor) });
+    case "goal":
+      return w.goalParty;
+    case "paying":
+      return w.platform.payingParty;
+    case "visitors":
+      return fillTv(w.site.visitorsParty, { n: formatCount(party.n, lang) });
+    case "won":
+      return w.site.wonParty;
+  }
 }
 
 /** A board's props: a store's figures, or (`BoardProps<PlatformFigures>`) Kaizena Flow's. */
@@ -39,7 +49,7 @@ export type BoardProps<F = BoardFigures> = {
   now: number;
   /** Feed rows that arrived since the last reading, to slide in. */
   fresh: ReadonlySet<string>;
-  /** A celebration to show: a milestone's amount, the day's goal, or (Kaizena Flow's board) a store that started paying. */
+  /** A celebration to show: a milestone's amount, the day's goal, (Kaizena Flow's board) a store that started paying, or (a website's) a round count of visitors or a deal won. */
   party: TvParty | null;
   /** Something to say over the board (the network is gone). */
   banner?: string | null;
@@ -83,12 +93,13 @@ type SalesWords = { label: string; count: string; unconverted: string };
 
 /**
  * The stage a board stands on, in its look: its head (the name, a headline and the clock) and its top row of sales, then the board's own
- * rows, and a party or a banner over them all.
+ * rows, and a party or a banner over them all. With `count` (a website's board, D1023) the top row counts (visitors) instead of money.
  */
 export function BoardStage({
   theme,
   className,
   figures,
+  count,
   head,
   sales,
   now,
@@ -101,6 +112,7 @@ export function BoardStage({
   theme: TvTheme;
   className?: string;
   figures: DayFigures;
+  count?: boolean;
   head: { name: string; headline: string; hot: boolean };
   sales: SalesWords;
   now: number;
@@ -115,16 +127,16 @@ export function BoardStage({
     <div className={`tv-stage tv-${theme}${className ? ` ${className}` : ""}`} data-tv-stage="">
       {theme === "mission" ? <div className="tv-scan" aria-hidden="true" /> : null}
       <BoardHead name={head.name} headline={head.headline} hot={head.hot} now={now} timeZone={figures.timeZone} lang={lang} words={words} />
-      <HeroRow figures={figures} sales={sales} words={words} lang={lang} now={now} />
+      <HeroRow figures={figures} count={count ?? false} sales={sales} words={words} lang={lang} now={now} />
       {children}
-      {party ? <Party text={partyText(party, words, money)} amount={party.kind === "milestone"} /> : null}
+      {party ? <Party text={partyText(party, words, money, lang)} amount={party.kind === "milestone" || party.kind === "visitors"} /> : null}
       {banner ? <div className="tv-banner">{banner}</div> : null}
     </div>
   );
 }
 
 /** The top row: today's sales and how many paid, against the same weekday last week and the day's goal; then the week, month and year. */
-function HeroRow({ figures, sales, words: w, lang, now }: { figures: DayFigures; sales: SalesWords; words: TvWords; lang: TvLang; now: number }) {
+function HeroRow({ figures, count, sales, words: w, lang, now }: { figures: DayFigures; count: boolean; sales: SalesWords; words: TvWords; lang: TvLang; now: number }) {
   const dayChange = changePercent(figures.day.minor, figures.day.lastWeekMinor);
   return (
     <section className="tv-hero">
@@ -134,7 +146,7 @@ function HeroRow({ figures, sales, words: w, lang, now }: { figures: DayFigures;
             <span className="tv-label">{sales.label}</span>
             {dayChange !== null ? <Delta percent={dayChange} text={fillTv(w.againstLastWeek, { day: weekdayOf(figures.today, lang) })} /> : null}
           </div>
-          <Odometer className="tv-big tv-num" minor={figures.day.minor} currency={figures.currency} lang={lang} />
+          <Odometer className="tv-big tv-num" minor={figures.day.minor} currency={figures.currency} lang={lang} count={count ? figures.day.minor : undefined} />
           <div className="tv-facts">
             <span>
               <b>{sales.count}</b>
@@ -145,9 +157,9 @@ function HeroRow({ figures, sales, words: w, lang, now }: { figures: DayFigures;
         </div>
         {figures.dayGoalMinor !== null ? <GoalRing minor={figures.day.minor} goal={figures.dayGoalMinor} words={w} /> : <Hours hours={figures.day.hours} now={now} timeZone={figures.timeZone} />}
       </div>
-      <PeriodPanel label={w.week} card={figures.week} words={w} lang={lang} currency={figures.currency} gap={6} />
-      <PeriodPanel label={w.month} card={figures.month} words={w} lang={lang} currency={figures.currency} gap={2} />
-      <PeriodPanel label={w.year} card={figures.year} words={w} lang={lang} currency={figures.currency} gap={4} short />
+      <PeriodPanel label={w.week} card={figures.week} words={w} lang={lang} currency={figures.currency} count={count} gap={6} />
+      <PeriodPanel label={w.month} card={figures.month} words={w} lang={lang} currency={figures.currency} count={count} gap={2} />
+      <PeriodPanel label={w.year} card={figures.year} words={w} lang={lang} currency={figures.currency} count={count} gap={4} short />
     </section>
   );
 }
@@ -286,19 +298,37 @@ export function Hours({ hours, now, timeZone }: { hours: number[]; now: number; 
   );
 }
 
-export function PeriodPanel({ label, card, words: w, lang, currency, gap, short }: { label: string; card: PeriodCard; words: TvWords; lang: TvLang; currency: string; gap: number; short?: boolean }) {
+/** A week's, month's or year's card: money, or with `count` a count (a website's visitors). */
+export function PeriodPanel({
+  label,
+  card,
+  words: w,
+  lang,
+  currency,
+  count,
+  gap,
+  short,
+}: {
+  label: string;
+  card: PeriodCard;
+  words: TvWords;
+  lang: TvLang;
+  currency: string;
+  count?: boolean;
+  gap: number;
+  short?: boolean;
+}) {
   const change = changePercent(card.minor, card.lastYearMinor);
   const max = Math.max(1, ...card.bars, ...card.lastYearBars) * 1.05;
+  const value = (n: number) => (count ? formatCount(n, lang) : short ? formatShort(n, currency, lang) : formatAmount(n, currency, lang));
   return (
     <div className="tv-panel tv-period">
       <div className="tv-panel-head">
         <span className="tv-label">{label}</span>
         {change !== null ? <Delta percent={change} /> : <span className="tv-small">{w.noLastYear}</span>}
       </div>
-      <div className="tv-card-value tv-num">{short ? formatShort(card.minor, currency, lang) : formatAmount(card.minor, currency, lang)}</div>
-      {card.lastYearMinor > 0 ? (
-        <div className="tv-card-then tv-num">{fillTv(w.lastYearWas, { amount: short ? formatShort(card.lastYearMinor, currency, lang) : formatAmount(card.lastYearMinor, currency, lang) })}</div>
-      ) : null}
+      <div className="tv-card-value tv-num">{value(card.minor)}</div>
+      {card.lastYearMinor > 0 ? <div className="tv-card-then tv-num">{fillTv(w.lastYearWas, { amount: value(card.lastYearMinor) })}</div> : null}
       <div className="tv-bars" style={{ gap: `${gap}px` }} aria-hidden="true">
         {card.bars.map((minor, i) => (
           <div key={i} className="tv-bar">
@@ -496,6 +526,31 @@ export const FEED_ICONS: Record<string, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M8 12.5l2.5 2.5L16 9.5" />
+    </>
+  ),
+  asked: (
+    <>
+      <path d="M4 5h16v11H9l-5 4z" />
+      <path d="M8 9h8 M8 12h5" />
+    </>
+  ),
+  won: (
+    <>
+      <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+      <path d="M8 6H5a3 3 0 0 0 3 4 M16 6h3a3 3 0 0 1-3 4" />
+      <path d="M12 13v4 M8 20h8" />
+    </>
+  ),
+  course: (
+    <>
+      <path d="M2 9l10-5 10 5-10 5z" />
+      <path d="M6 11v5c3 2 9 2 12 0v-5" />
+    </>
+  ),
+  certificate: (
+    <>
+      <circle cx="12" cy="9" r="5" />
+      <path d="M9 13l-2 8 5-3 5 3-2-8" />
     </>
   ),
 };

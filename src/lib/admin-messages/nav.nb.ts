@@ -154,8 +154,8 @@ export const NAV_NB: Record<string, string> = {
   Live: "Akkurat nå",
   "Who is in the store right now, carts and checkouts in progress, and today's orders so far.":
     "Hvem som er i butikken nå, handlekurver og kasser som er i gang, og dagens ordrer så langt.",
-  "The store's day live on a TV or any screen: sales, visitors, orders and campaigns.":
-    "Butikkens dag direkte på en TV eller hvilken som helst skjerm: salg, besøkende, ordrer og kampanjer.",
+  "The store's day live on a TV or any screen: visitors, sales or leads, and campaigns.":
+    "Butikkens dag direkte på en TV eller hvilken som helst skjerm: besøkende, salg eller henvendelser, og kampanjer.",
   Speed: "Hastighet",
   Heatmaps: "Varmekart",
   Recordings: "Opptak",

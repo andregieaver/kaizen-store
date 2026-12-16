@@ -4,6 +4,7 @@ import {
   attributeOrder,
   changePercent,
   crossedMilestone,
+  crossedVisitors,
   dayGoal,
   isTvLang,
   isTvTheme,
@@ -12,8 +13,10 @@ import {
   normaliseTvCode,
   rankChannels,
   rankRace,
+  rankVisits,
   RACE_SIZE,
   showTvCode,
+  siteLastStep,
   TV_CODE,
   TV_CODE_ALPHABET,
   tvCodeFrom,
@@ -21,6 +24,7 @@ import {
   tvLinkOf,
   type ChannelRaceRow,
   type RaceRow,
+  type VisitRaceRow,
 } from "./tv-board";
 
 describe("the TV's code (D1014)", () => {
@@ -168,5 +172,37 @@ describe("a link to the board (D1020)", () => {
     expect(tvLinkHref("https://kaizenaflow.com", token)).toBe(`https://kaizenaflow.com/tv#${token}`);
     expect(tvLinkHref("http://localhost:3000//", token)).toBe(`http://localhost:3000/tv#${token}`);
     expect(new URL(tvLinkHref("https://kaizenaflow.com", token)).pathname).toBe("/tv");
+  });
+});
+
+describe("a website's board (D1023)", () => {
+  const row = (channel: string, campaign: string, visitors: number, enquiries = 0): VisitRaceRow => ({
+    key: `${channel}:${campaign}`,
+    channel,
+    campaign,
+    visitors,
+    enquiries,
+  });
+
+  it("races today's visitors by channel, the most first, ties by who got in touch, then by name; a channel with none is left out", () => {
+    const ranked = rankVisits([row("referral", "", 3), row("paid_social", "black-week", 9), row("direct", "", 0), row("email", "b", 3, 1), row("email", "a", 3)]);
+    expect(ranked.map((r) => r.key)).toEqual(["paid_social:black-week", "email:b", "email:a", "referral:"]);
+    expect(rankVisits(Array.from({ length: 10 }, (_, i) => row(`c${i}`, "", i + 1)))).toHaveLength(RACE_SIZE);
+  });
+
+  it("ends the flow with what the store does: a deal won before a course started, else a new contact", () => {
+    expect(siteLastStep({ deals: true, courses: true })).toBe("won");
+    expect(siteLastStep({ deals: false, courses: true })).toBe("started");
+    expect(siteLastStep({ deals: false, courses: false })).toBe("contacts");
+  });
+
+  it("celebrates a round count of visitors once, never on the first reading or without counting", () => {
+    expect(crossedVisitors(null, 150)).toBeNull();
+    expect(crossedVisitors(90, null)).toBeNull();
+    expect(crossedVisitors(99, 100)).toBe(100);
+    expect(crossedVisitors(100, 180)).toBeNull();
+    expect(crossedVisitors(180, 230)).toBe(200);
+    expect(crossedVisitors(480, 1_020)).toBe(1_000);
+    expect(crossedVisitors(40, 60)).toBeNull();
   });
 });

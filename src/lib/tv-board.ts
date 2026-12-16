@@ -308,7 +308,7 @@ export type PlatformFigures = {
   race: ChannelRaceRow[];
 };
 
-export const isPlatformFigures = (figures: BoardFigures | PlatformFigures): figures is PlatformFigures => (figures as PlatformFigures).kind === "platform";
+export const isPlatformFigures = (figures: TvFigures): figures is PlatformFigures => (figures as PlatformFigures).kind === "platform";
 
 /** The channel race: most sign-ups first (ties by channel, then campaign, so it never jumps for no reason), cut to `RACE_SIZE`. */
 export function rankChannels(rows: readonly ChannelRaceRow[]): ChannelRaceRow[] {
@@ -316,4 +316,87 @@ export function rankChannels(rows: readonly ChannelRaceRow[]): ChannelRaceRow[] 
     .filter((row) => row.signUps > 0)
     .sort((a, b) => b.signUps - a.signUps || a.channel.localeCompare(b.channel) || a.campaign.localeCompare(b.campaign))
     .slice(0, RACE_SIZE);
+}
+
+// ---------------------------------------------------------------------------
+// A website's board (D1023)
+// ---------------------------------------------------------------------------
+
+/** What happened last on a website today. Never a person: an enquiry is its kind and page, a won deal only that it was won, a course its title. */
+export type SiteFeedEvent = {
+  id: string;
+  kind: "asked" | "subscribed" | "won" | "course" | "certificate";
+  at: string;
+  /** An enquiry: a message or a quote, and the page it was sent from. */
+  form?: "message" | "quote";
+  path?: string;
+  /** A course started or completed: the course's title. */
+  title?: string;
+};
+
+/** Today's visitors from one channel (and campaign, when it had one), and how many of them got in touch. */
+export type VisitRaceRow = { key: string; channel: string; campaign: string; visitors: number; enquiries: number };
+
+/** The board's middle panel, by what the store does: its deals (Deals), else its courses (Courses), else where today's visitors landed. */
+export type SiteWork =
+  | { kind: "deals"; open: number; wonToday: number; wonMonth: number; lostMonth: number }
+  | { kind: "courses"; startedToday: number; startedMonth: number; certificatesToday: number; certificatesMonth: number }
+  | { kind: "pages"; pages: { path: string; visitors: number }[] };
+
+/**
+ * The board of a store without a shop (D1023): a website's day in counts, never money. The week, month and year count visitors (a
+ * `PeriodCard`'s `minor` is a count here), the flow runs from a visit to a lead, and the race is today's visitors by channel.
+ */
+export type SiteFigures = {
+  kind: "site";
+  at: string;
+  today: string;
+  storeName: string;
+  timeZone: string;
+  /** Whether the store counts visits; without it the visitor figures are null, never 0. */
+  counting: boolean;
+  visitorsNow: number | null;
+  /** Today's visitors, the same weekday a week ago up to the same time of day, and visitors per hour of the store's day. */
+  day: { visitors: number | null; lastWeek: number; hours: number[] };
+  week: PeriodCard;
+  month: PeriodCard;
+  year: PeriodCard;
+  /**
+   * Today's way from a visit to a lead, each step counted on its own today: visitors, those who read more than one page, joined the list,
+   * got in touch through a form, and the last step by what the store does (`last`): a deal won, a course started, or a new contact.
+   */
+  steps: { visitors: number | null; readOn: number | null; joined: number; asked: number; last: number };
+  last: "won" | "started" | "contacts";
+  work: SiteWork;
+  feed: SiteFeedEvent[];
+  list: BoardFigures["list"];
+  race: VisitRaceRow[];
+};
+
+/** Whatever a TV can be shown: a store's board, Kaizena Flow's, or a website's. */
+export type TvFigures = BoardFigures | PlatformFigures | SiteFigures;
+
+export const isSiteFigures = (figures: TvFigures): figures is SiteFigures => (figures as SiteFigures).kind === "site";
+
+/** How many landing pages the website board lists. */
+export const PAGES_SIZE = 6;
+
+/** The visitor race: most visitors first (ties by enquiries, channel, then campaign, so it never jumps for no reason), cut to `RACE_SIZE`. */
+export function rankVisits(rows: readonly VisitRaceRow[]): VisitRaceRow[] {
+  return [...rows]
+    .filter((row) => row.visitors > 0)
+    .sort((a, b) => b.visitors - a.visitors || b.enquiries - a.enquiries || a.channel.localeCompare(b.channel) || a.campaign.localeCompare(b.campaign))
+    .slice(0, RACE_SIZE);
+}
+
+/** The website board's last step, by what the store does: Deals before Courses, and a new contact for any other site. */
+export function siteLastStep(features: { deals: boolean; courses: boolean }): SiteFigures["last"] {
+  return features.deals ? "won" : features.courses ? "started" : "contacts";
+}
+
+/** The visitor count a website celebrates between two readings, as a round number (100, 200, 500, 1,000 …), or null. Never on the first. */
+export function crossedVisitors(before: number | null, now: number | null): number | null {
+  if (before === null || now === null) return null;
+  const reached = milestoneAt(now);
+  return reached > milestoneAt(before) ? reached : null;
 }

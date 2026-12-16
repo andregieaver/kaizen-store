@@ -134,6 +134,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `x-tv-link` header, never a query or a cookie; `screenOf()` opens a link's row by its token and a TV's by its cookie, never across. A link
   turned off answers `gone` and never asks for a code. Only those who may change the TVs are shown a link's address. The page is
   Analytics › Overview › TV board.
+- **Every store's board (D1023)**: `tvAnswer()` answers a store's TV by the store: Kaizena Flow's own (`house`) the platform's board
+  (`platformBoardFigures()`, its `?store=` also needing Plans' read), a store with its shop on `boardFigures()`, any other a website's
+  (`siteBoardFigures()`, `src/server/tv-site.ts`, counts only: no money, no deal's title, no person); only a closed store answers `off`.
+  The menu item has no feature and is `aside`, so a website's Analytics tab opens on Traffic. Kaizena Flow's store's page leads to
+  Plans › TV board.
 
 ## Targets, alert emails and the briefing (wave 8 unit D, D348, `docs/analytics.md` Alerts, targets, forecast)
 

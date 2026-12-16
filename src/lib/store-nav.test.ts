@@ -137,7 +137,7 @@ describe("the store admin's sections (D147)", () => {
     for (const path of ["/products", "/inventory", "/product-layouts", "/customers", "/customer-groups", "/wishlists", "/campaigns", "/discounts", "/recommendations", "/cart-reminders", "/analytics", "/analytics/finance", "/analytics/tax", "/settings/payments", "/settings/shipping", "/settings/orders", "/settings/returns", "/settings/tax", "/settings/invoices", "/search"]) {
       expect(paths, path).not.toContain(path);
     }
-    for (const path of ["/privacy", "/experiments", "/analytics/traffic", "/analytics/settings", "/pages", "/settings/legal", "/settings/features", "/integrations", "/chat"]) {
+    for (const path of ["/privacy", "/experiments", "/analytics/traffic", "/analytics/tv", "/analytics/settings", "/pages", "/settings/legal", "/settings/features", "/integrations", "/chat"]) {
       expect(paths, path).toContain(path);
     }
     // The pages of what was sold that stay reachable are the shop's in the map and the menu, and are pages the map knows.

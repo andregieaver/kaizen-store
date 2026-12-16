@@ -422,6 +422,24 @@ and counted. The stores are owners' stores as the platform home counts them: no 
 | Sign-ups by channel | Today's requests by their first touch (`first_channel`, D522, and `first_campaign`); without one, Unknown. Top 6. |
 | Celebrations | A store's board's, and a party each time a store starts paying. |
 
+Kaizena Flow's own store (`stores.house`) shows this board under Analytics › TV board too (D1023): the same TVs and links as Plans › TV board.
+
+### A website's board (D1023, `siteBoardFigures()` in `src/server/tv-site.ts`)
+
+The board of a store whose shop is off, by the store's day, read every 5 seconds: counts only, never money.
+
+| Figure | Definition |
+|---|---|
+| Visitors today | Today's `visits` (only while visits are counted, else a dash), per hour by `first_seen`. Against the same weekday a week before, up to the same time. |
+| Week, month, year | Visitors per day as the sales are on a store's board: the week 364 days back, the month and year by the calendar. |
+| Today, from a visit to a lead | Each step on its own today: visitors; visitors with more than one page view; joined the list (consent events); got in touch (`form_submissions` of kind message or quote, so it counts without visit counting); and the last step by what the store does: deals won today (Deals on), else courses started today (Courses on), else customers made today. On the site now: visitors in the last 5 minutes. |
+| Deals | Open now, won today, won and lost this month (`closed_at`). Counts only. |
+| Courses | Learners who started today and this month; certificates given today and this month, withdrawn ones not. |
+| Where visitors landed | Without Deals or Courses: today's visitors by `landing_path`, top 6. |
+| The feed | Today's enquiries (kind and page), list joins, deals won, courses started and completed (the course's title), newest first, at most 12. Never a person, a deal's title or its value. |
+| Visitors by channel | Today's visitors by channel and campaign, with how many of them got in touch (`enquiry_at`). Top 6. |
+| Celebrations | When today's visitors pass 100, 200, 500, 1,000 ...; a deal won; never on the board's first reading. |
+
 ## Staff-made orders and the AI manager's order tools (D173, wave 3)
 
 The definitions of **Staff-made order**, **Custom item**, **Custom price** and **Drafts waiting for payment** are in the table above. Where they are implemented, once each:

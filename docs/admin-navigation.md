@@ -462,7 +462,7 @@ Opens `/admin/{store}/analytics`. 20 pages in 4 groups, 2 in Basic.
 | --- | --- | --- | --- | --- |
 | Overview | Overview | `/admin/{store}/analytics` | Basic | Online shop |
 |  | Live | `/admin/{store}/analytics/live` | Advanced | Online shop |
-|  | TV board | `/admin/{store}/analytics/tv` | Advanced | Online shop |
+|  | TV board | `/admin/{store}/analytics/tv` | Advanced |  |
 |  | Reports | `/admin/{store}/analytics/reports` | Advanced | Online shop |
 | Money | Finance | `/admin/{store}/analytics/finance` | Advanced | Online shop |
 |  | Payouts | `/admin/{store}/analytics/payouts` | Basic | Online shop |

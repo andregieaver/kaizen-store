@@ -2,7 +2,7 @@ import "server-only";
 
 import { adminLangOf } from "@/lib/admin-lang";
 import { requirementMet } from "@/lib/store-features";
-import { isTvTheme, type BoardFigures, type PlatformFigures, type TvLang, type TvTheme } from "@/lib/tv-board";
+import { isTvTheme, type TvFigures, type TvLang, type TvTheme } from "@/lib/tv-board";
 
 import { getAccount, platformCan } from "./auth";
 import { checkPermission } from "./permissions";
@@ -10,27 +10,33 @@ import { getStore, storeSlugOf, type Store } from "./stores";
 import { boardFigures } from "./tv-board";
 import { platformBoardFigures } from "./tv-platform";
 import { screenOf } from "./tv-screens";
+import { siteBoardFigures } from "./tv-site";
 
 /**
  * What `/api/tv/board` answers (D1014): the board, for a TV by its cookie or for a signed-in member who may read the store's analytics
  * (`?store=`, the owner's own screen, no pairing); otherwise what the TV should do next. Kaizena Flow's own board (D1017) is the answer for a
  * TV connected to the platform, or for someone on the platform's team (`?platform`). A link (D1020) answers its board, or `gone` once it is
- * turned off: a link never asks for a code. Nothing in an answer names a person.
+ * turned off: a link never asks for a code. Every store has a board (D1023): a shop's, a website's without one, and Kaizena Flow's own store
+ * shows Kaizena Flow's. Nothing in an answer names a person.
  */
 export type TvAnswer =
   | { state: "new" }
   | { state: "waiting"; expiresAt: string | null }
-  | { state: "board"; theme: TvTheme; lang: TvLang; figures: BoardFigures | PlatformFigures }
+  | { state: "board"; theme: TvTheme; lang: TvLang; figures: TvFigures }
   | { state: "off" }
   | { state: "signed_out" }
   | { state: "gone" };
 
 export type TvReply = { answer: TvAnswer; status: number; renew: boolean };
 
-/** The board of a store whose shop is on (the board is about orders); a closed store or one without a shop shows nothing. */
+/**
+ * A store's board (D1023): a shop's when its shop is on, a website's when it is off, and Kaizena Flow's own for Kaizena Flow's store (its
+ * sales are the platform's plans, D484). A closed store, or one gone, shows nothing.
+ */
 async function boardOf(store: Store | null, theme: TvTheme, lang: TvLang): Promise<TvAnswer> {
-  if (!store || store.status === "closed" || !requirementMet(store, "shop")) return { state: "off" };
-  return { state: "board", theme, lang, figures: await boardFigures(store) };
+  if (!store || store.status === "closed") return { state: "off" };
+  const figures = store.house ? await platformBoardFigures() : requirementMet(store, "shop") ? await boardFigures(store) : await siteBoardFigures(store);
+  return { state: "board", theme, lang, figures };
 }
 
 export async function tvAnswer(input: { secret: unknown; link?: string | null; store: string | null; platform?: boolean; theme: unknown }): Promise<TvReply> {
@@ -43,7 +49,8 @@ export async function tvAnswer(input: { secret: unknown; link?: string | null; s
   }
   if (input.store) {
     const member = await checkPermission(input.store, "analytics:read");
-    if (!member) return { answer: { state: "signed_out" }, status: 401, renew: false };
+    // Kaizena Flow's store shows Kaizena Flow's board: only its team works there (`store_members_house()`), and all of it reads Plans (D510).
+    if (!member || (member.store.house && !platformCan(member.account, "plans", "read"))) return { answer: { state: "signed_out" }, status: 401, renew: false };
     const theme = isTvTheme(input.theme) ? input.theme : "ink";
     return { answer: await boardOf(member.store, theme, adminLangOf(member.account.adminLocale)), status: 200, renew: false };
   }

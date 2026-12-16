@@ -65,6 +65,12 @@ export const tvBoardEn = {
     phoneLead: "Kaizena Flow's day, live on a TV.",
     privacy: "The board shows figures only: never a store's or a person's name. Anyone who can see the TV can see Kaizena Flow's sales.",
   },
+  /** A store without a shop (D1023): a website's board. */
+  site: {
+    back: "Traffic",
+    description: "Your site's day on a TV in the office: visitors against last week, the way from a visit to a lead, your deals, courses or most visited pages, the email list and visitors by channel, all live.",
+    phoneLead: "Your site's day, live on a TV.",
+  },
 };
 
 export type TvBoardMessages = Widen<typeof tvBoardEn>;
