@@ -123,7 +123,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 3.16 | One error shape for the API | FD10 | M | Open | |
 | 3.17 | Limit floods at the edge | FD11 | S | Open | |
 | 3.18 | Cheaper, faster AI rounds | FA1, FA9 | M | Open | FA9 done 13 Dec 2026, commit 58986d0 (incident 8dfa162e): `toolDefinition()` memoised, a round's reads run together (`roundBatches()`). FA1 left. |
-| 3.19 | A cut or failed round recovers | FA3, FA4 | S | Done | 12 Dec 2026, D960 (incident 43bab457): one retry a turn, `retryPlan()`. Asking again: 16 Dec 2026 (incident b0eaca59), a failed turn's question goes back in the box, so Send asks it again; no button or new words (they tipped the admin-store chunk budget, ci-red #159). |
+| 3.19 | A cut or failed round recovers | FA3, FA4 | S | Done | 12 Dec 2026, D960 (incident 43bab457): one retry a turn, `retryPlan()`. 16 Dec (incident b0eaca59, fe3ac39): a failed turn's question goes back in the box. |
 | 3.20 | A quick model for small jobs | FA8 | M | Open | |
 | 3.21 | A tool's facts in one place | FA6 | M | Open | |
 

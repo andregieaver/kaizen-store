@@ -325,7 +325,7 @@ export function AiManagerChat({
 
   /**
    * `asked` is the turn's question: when the turn fails it goes back in the box (unless something was typed), so Send asks it again (code
-   * review FA4). Not when the connection is lost: the turn still finishes on the server and shows when the conversation is opened again.
+   * review FA4, D960). Not when the connection is lost: the turn still finishes on the server and shows when the conversation is opened.
    */
   function handle(event: AssistantEvent, asked: string) {
     switch (event.type) {
