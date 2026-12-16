@@ -229,7 +229,7 @@ export default async function ReviewsPage({ params, searchParams }: PageProps<"/
                               src={`/admin/${store.slug}/reviews/picture/${p.id}?size=480`}
                               alt={fillWords(w.pictureAlt, { n: i + 1 })}
                               loading="lazy"
-                              className={`block h-24 w-auto rounded-panel object-cover${p.hidden ? " opacity-40" : ""}`}
+                              className={`block h-24 w-auto rounded-panel object-cover ${p.hidden ? "opacity-40" : ""}`}
                             />
                           </a>
                           {p.hidden && <Chip signal="neutral">{w.pictureHidden}</Chip>}

@@ -337,3 +337,28 @@ describe("The breakpoint sheet once per document (bloat review 2.3)", () => {
     expect(text.split("<BreakpointSheet").length - 1).toBe(1);
   });
 });
+
+describe("A class Tailwind can read", () => {
+  /**
+   * Tailwind reads class names out of the code as whole words. A class written straight against `${` in a template (`row-start-1${x}`)
+   * is read as `row-start-1$`, which is no class, so the sheet never gets it: the tabs that move on by themselves lost `row-start-1`
+   * this way and drew every panel under the last (16 December 2026). The site's own classes (`tv-`, `kz-`) are written in CSS by
+   * hand and are not Tailwind's to find.
+   */
+  const OWN = /^(tv|kz|kzb|kf|kl)-/;
+
+  it("no class in a template touches the `${` after it", () => {
+    const glued: string[] = [];
+    for (const file of [...sourceFiles("src/app"), ...sourceFiles("src/components"), ...sourceFiles("src/lib")]) {
+      if (!file.endsWith(".tsx")) continue;
+      const text = readFileSync(join(ROOT, file), "utf8");
+      // The rest of the line after `className={\``, so a template inside the template is read too.
+      for (const m of text.matchAll(/className=\{`(.*)/g)) {
+        for (const word of m[1].matchAll(/(?:^|[\s`"'])([a-z0-9][^\s`"'$]*[a-z0-9\])])\$\{/g)) {
+          if (!OWN.test(word[1])) glued.push(`${file}: ${word[1]}`);
+        }
+      }
+    }
+    expect(glued, "put a space between the class and `${`, so Tailwind reads the class whole").toEqual([]);
+  });
+});

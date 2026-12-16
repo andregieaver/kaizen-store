@@ -118,7 +118,7 @@ export function TabsView({
       aria-labelledby={`${id}-tab-${index}`}
       hidden={stacked ? undefined : chosen !== index}
       tabIndex={0}
-      className={`focus-visible:outline-2 focus-visible:outline-offset-4${stacked ? ` col-start-1 row-start-1${chosen === index ? "" : " invisible"}` : ""}`}
+      className={`focus-visible:outline-2 focus-visible:outline-offset-4 ${stacked ? `col-start-1 row-start-1 ${chosen === index ? "" : "invisible"}` : ""}`}
     >
       {panel}
     </div>
