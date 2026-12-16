@@ -123,8 +123,8 @@ export type Store = {
   organisationId: string | null;
   /**
    * The account's paid-extension facts as `commerce.store_extension_facts()` gives them (D748 E3), kept as read: what works is decided against
-   * the clock by `storeExtensionsOn()` (`src/server/extension-gates.ts`), so a trial ends on time though the store is cached. A writer of the
-   * facts refreshes the account's stores' tags (`refreshOrganisationStores()`).
+   * the clock by `storeExtensionsOn()` (`src/lib/extensions.ts`), so a trial ends on time though the store is cached. A writer of the
+   * facts refreshes the account's stores' tags (`refreshExtensionFacts()`, `src/server/extensions.ts`).
    */
   extensionFacts: unknown;
   /** Where the store's times are, e.g. appointments' (D65). */

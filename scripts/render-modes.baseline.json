@@ -53,7 +53,7 @@
       "platformTags": [
         "catalog"
       ],
-      "revalidate": 900,
+      "revalidate": 3600,
       "titleInHead": true
     },
     "/s/demo/no/om-oss": {
@@ -76,7 +76,7 @@
       "platformTags": [
         "catalog"
       ],
-      "revalidate": 900,
+      "revalidate": 3600,
       "titleInHead": true
     },
     "/s/demo/no/category/belysning": {
@@ -114,17 +114,17 @@
     }
   },
   "meta": {
-    "entries": 267,
+    "entries": 282,
     "withList": 0,
     "withBothTags": 45,
-    "medianBytes": 12601
+    "medianBytes": 12713
   },
   "totals": {
     "routesByCompute": {
-      "static": 629,
-      "resuming": 218,
+      "static": 671,
+      "resuming": 231,
       "blocking": 2
     },
-    "dynamicPatternsWithoutFallback": 139
+    "dynamicPatternsWithoutFallback": 144
   }
 }
