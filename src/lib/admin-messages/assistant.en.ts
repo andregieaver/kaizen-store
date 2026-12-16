@@ -99,6 +99,7 @@ export const assistantEn = {
     earlier: "Earlier",
     earlierLabel: "Earlier conversations",
     fullPage: "Full page",
+    showEarlier: "Show earlier messages",
     placeholder: "Ask or tell the AI manager …",
     stop: "Stop",
     send: "Send",

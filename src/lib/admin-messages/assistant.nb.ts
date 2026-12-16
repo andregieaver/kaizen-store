@@ -97,6 +97,7 @@ export const assistantNb: AssistantMessages = {
     earlier: "Tidligere",
     earlierLabel: "Tidligere samtaler",
     fullPage: "Hel side",
+    showEarlier: "Vis tidligere meldinger",
     placeholder: "Spør eller fortell KI-assistenten …",
     stop: "Stopp",
     send: "Send",

@@ -29,10 +29,11 @@ export async function startPlatformAssistantAction() {
   return { abilities, conversations, texts: areaTexts(adminLangOf(p.account.adminLocale ?? null), { assistant: ASSISTANT_WORDS }) };
 }
 
-export async function loadPlatformConversationAction(conversationId: string): Promise<Conversation | null> {
+/** A conversation's newest messages, or with `before` (a message's id) the ones before it: *Show earlier messages*. */
+export async function loadPlatformConversationAction(conversationId: string, before?: string): Promise<Conversation | null> {
   const p = await principal();
   const { getConversation } = await assistant();
-  return getConversation(p, String(conversationId));
+  return getConversation(p, String(conversationId), typeof before === "string" ? before : undefined);
 }
 
 export async function decidePlatformApprovalAction(approvalId: string, approve: boolean): Promise<Approval | null> {

@@ -95,7 +95,8 @@ export function ActivityFilters({
           {w.action}
           <select name="action" defaultValue={values.action} className={field}>
             <option value="">{w.anyAction}</option>
-            {actions.map((a) => (
+            {/* The list holds the last 90 days' actions (bloat review step 2.19): an older one chosen by link stays shown as chosen. */}
+            {(values.action && !actions.includes(values.action) ? [...actions, values.action] : actions).map((a) => (
               <option key={a} value={a}>
                 {actionName(a, words)}
               </option>

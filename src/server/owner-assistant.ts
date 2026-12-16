@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
 
 import { zoneOf } from "@/lib/dates";
 import { adminLangOf } from "@/lib/admin-lang";
@@ -32,6 +33,7 @@ import { askLifeAssistant, assistantsOn, LifeAssistantError } from "./kaizen-lif
 import { cancelToLife, handToLife, lifeHandoffsOf, settleHandoffAfterApproval } from "./kaizen-life-handoffs";
 import { platformManagerCostToday } from "./ai-usage";
 import { log } from "./log";
+import { col, typedRows } from "./typed-rows";
 import { platformGateNeeded, preflightPlatformTool, runManagerTool, runPlatformTool, type ManagerContext, type OutsideAsker } from "./manager-tools";
 import { experimentApprovalSummary } from "./experiment-tools";
 import { adBudgetApprovalWords } from "./ad-budget-tools";
@@ -195,7 +197,8 @@ export type Approval = {
   outcome: string | null;
   createdAt: string;
 };
-export type Conversation = { id: string; title: string; messages: AssistantMessage[]; approvals: Approval[] };
+/** A conversation as the chat opens it: its newest messages, and `older` when earlier ones wait behind *Show earlier messages*. */
+export type Conversation = { id: string; title: string; messages: AssistantMessage[]; approvals: Approval[]; older: boolean };
 export type ConversationSummary = { id: string; title: string; updatedAt: string };
 
 export type AssistantEvent =
@@ -252,18 +255,55 @@ export async function listConversations(p: Principal): Promise<ConversationSumma
   return rows.map((row) => ({ id: String(row.id), title: String(row.title), updatedAt: new Date(String(row.updated_at)).toISOString() }));
 }
 
-export async function getConversation(p: Principal, id: string): Promise<Conversation | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+/** The messages a conversation opens with, and each *Show earlier messages* adds (bloat review step 2.19). */
+export const CONVERSATION_PAGE = 200;
+
+const MESSAGE_ROW = z.object({ id: col.uuid, role: col.text, content: col.text, tools: z.unknown(), feedback: col.int.nullable(), created_at: col.timestamp });
+const APPROVAL_ROW = z.object({
+  id: col.uuid,
+  tool: col.text,
+  summary: col.text,
+  category: col.text,
+  status: col.text,
+  result: z.unknown(),
+  created_at: col.timestamp,
+});
+
+/**
+ * A conversation of the person's: its newest `CONVERSATION_PAGE` messages in order, or with `before` (a message's id) the ones before
+ * that message, and the approvals of those turns (an approval is read by time: it has no message of its own). `older` says more are
+ * left, so a long conversation never reads whole and none of it is lost.
+ */
+export async function getConversation(p: Principal, id: string, before?: string): Promise<Conversation | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id) || (before !== undefined && !/^[0-9a-f-]{36}$/i.test(before))) return null;
   const [conversation] = await db().execute<Row>(sql`
     select id, title from commerce.assistant_conversations
     where id = ${id}::uuid and ${inScope(p)} and account_id = ${p.account.id}::uuid
   `);
   if (!conversation) return null;
-  const [messages, approvals] = await Promise.all([
-    db().execute<Row>(sql`select * from commerce.assistant_messages where conversation_id = ${id}::uuid order by created_at, id`),
-    db().execute<Row>(sql`select * from commerce.assistant_approvals where conversation_id = ${id}::uuid order by created_at, id`),
+  const until = before
+    ? sql`and (created_at, id) < (select created_at, id from commerce.assistant_messages where id = ${before}::uuid and conversation_id = ${id}::uuid)`
+    : sql``;
+  const [newest, approvals] = await Promise.all([
+    typedRows(MESSAGE_ROW, sql`
+      select id, role, content, tools, feedback, created_at from commerce.assistant_messages
+      where conversation_id = ${id}::uuid ${until} order by created_at desc, id desc limit ${CONVERSATION_PAGE + 1}
+    `),
+    // From the oldest message returned (its created_at, or all when there are fewer) to the message they come before.
+    typedRows(APPROVAL_ROW, sql`
+      select id, tool, summary, category, status, result, created_at from commerce.assistant_approvals
+      where conversation_id = ${id}::uuid
+        and created_at >= coalesce((
+          select created_at from commerce.assistant_messages where conversation_id = ${id}::uuid ${until}
+          order by created_at desc, id desc offset ${CONVERSATION_PAGE - 1} limit 1
+        ), '-infinity')
+        ${before ? sql`and created_at < (select created_at from commerce.assistant_messages where id = ${before}::uuid and conversation_id = ${id}::uuid)` : sql``}
+      order by created_at, id
+    `),
   ]);
-  return { id, title: String(conversation.title), messages: messages.map(toMessage), approvals: approvals.map(toApproval) };
+  const older = newest.length > CONVERSATION_PAGE;
+  const messages = newest.slice(0, CONVERSATION_PAGE).reverse().map(toMessage);
+  return { id, title: String(conversation.title), messages, approvals: approvals.map(toApproval), older };
 }
 
 export async function deleteConversation(p: Principal, id: string): Promise<boolean> {

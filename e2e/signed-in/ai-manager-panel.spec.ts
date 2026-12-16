@@ -81,6 +81,45 @@ test("the AI manager's first suggestion names the page the owner is on, and foll
   }
 });
 
+test("a long conversation opens at its newest 200 messages, and Show earlier messages puts the rest above (bloat review step 2.19)", async ({ page }) => {
+  const sql = testDb();
+  try {
+    const slug = `ai-long-${Date.now().toString(36)}`;
+    const [access] = await sql`insert into commerce.access_requests (email, name, store_name) values (${`${slug}@example.com`}, 'Kari', 'Lampebutikken') returning id`;
+    const [{ id: storeId }] = await sql`select commerce.approve_access_request(${access.id}, ${slug}, 'Lampebutikken', null) as id`;
+    const [owner] = await sql`select id from commerce.accounts where email = ${OWNER.email}`;
+    await sql`insert into commerce.store_members (store_id, account_id, role) values (${storeId}, ${owner.id}, 'owner')`;
+    // The chat draws only where the store has a text model (never asked here).
+    const key = parseKey(process.env.SETTINGS_ENCRYPTION_KEY)!;
+    await sql`
+      insert into commerce.ai_providers (store_id, provider, base_url, api_key_encrypted, api_key_hint, text_model, enabled)
+      values (${storeId}, 'custom', 'http://127.0.0.1:9/v1', ${encryptSecret("sk-stand-in", key)}, '…in', 'stand-in', true)`;
+    const [conversation] = await sql`
+      insert into commerce.assistant_conversations (store_id, account_id, title) values (${storeId}, ${owner.id}, 'The spring sale') returning id`;
+    // 205 messages a second apart: Question 1, Answer 1, … Question 103. The newest 200 begin at Answer 3.
+    await sql`
+      insert into commerce.assistant_messages (store_id, conversation_id, role, content, created_at)
+      select ${storeId}, ${conversation.id}, case when n % 2 = 0 then 'user' else 'assistant' end,
+        case when n % 2 = 0 then 'Question ' || (n / 2 + 1) else 'Answer ' || ((n + 1) / 2) end,
+        now() - interval '1 hour' + n * interval '1 second'
+      from generate_series(0, 204) n`;
+
+    await page.goto(`/admin/${slug}/assistant?c=${conversation.id}`);
+    const thread = page.getByRole("region", { name: "Conversation with the AI manager" });
+    await expect(thread.getByText("Question 103", { exact: true })).toBeVisible();
+    await expect(thread.getByText("Answer 3", { exact: true })).toBeAttached();
+    await expect(thread.getByText("Question 1", { exact: true })).toHaveCount(0);
+    const earlier = thread.getByRole("button", { name: "Show earlier messages" });
+    await earlier.scrollIntoViewIfNeeded();
+    await earlier.click();
+    await expect(thread.getByText("Question 1", { exact: true })).toBeAttached();
+    await expect(thread.getByText("Answer 2", { exact: true })).toBeAttached();
+    await expect(earlier).toHaveCount(0);
+  } finally {
+    await sql.end();
+  }
+});
+
 /** How often an open tab asks for the notice count (bloat review step 2.34): a clock drives the timers, the feed's count answer is made up. */
 async function watchFeed(page: import("@playwright/test").Page, body: { unread: number; waiting: boolean }) {
   const asked: number[] = [];

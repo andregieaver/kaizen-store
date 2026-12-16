@@ -171,6 +171,9 @@ export function themePageIn(page: ThemeStorePage, lang: PlatformLang): ThemeStor
   return { ...inLanguage(page, lang), changelog: page.changelogIn[lang] ?? page.changelog };
 }
 
+/** The versions a theme's changelog shows, newest first (bloat review step 2.19). */
+const THEME_VERSIONS = 50;
+
 export async function themeStorePage(slug: string): Promise<ThemeStorePage | null> {
   "use cache";
   cacheLife("tagged");
@@ -184,21 +187,25 @@ export async function themeStorePage(slug: string): Promise<ThemeStorePage | nul
   `);
   const snapshot = row ? parseDesignSnapshot(row.snapshot) : null;
   if (!row || !snapshot) return null;
+  // The newest THEME_VERSIONS versions and the one before them, whose snapshot the oldest shown is compared with (bloat review step
+  // 2.19): a theme published many times reads a bounded changelog. The snapshots stay: *What's new* is the difference between two.
   const versionRows = await readDb().execute<Row>(sql`
-    select number, published_at, notes, snapshot from commerce.design_preset_versions where preset_id = ${String(row.id)}::uuid order by number
+    select number, published_at, notes, snapshot from commerce.design_preset_versions where preset_id = ${String(row.id)}::uuid
+    order by number desc limit ${THEME_VERSIONS + 1}
   `);
   const versions: ThemeVersion[] = versionRows.flatMap((v) => {
     const shot = parseDesignSnapshot(v.snapshot);
     return shot ? [{ number: Number(v.number), publishedAt: new Date(String(v.published_at)).toISOString(), notes: v.notes ? String(v.notes) : null, snapshot: shot }] : [];
   });
-  const latest = versions.at(-1) ?? null;
+  const latest = versions[0] ?? null;
+  const shown = (entries: ChangelogEntry[]) => entries.slice(0, THEME_VERSIONS);
   return {
     ...cardOf(row, snapshot, await publishedContents(), await themeShotsFor([String(row.id)]), await themePrices([String(row.id)])),
     description: String(row.description ?? ""),
     sectionStyles: themeSectionStyles(snapshot),
     sectionStyleNames: Object.keys(snapshot.theme.settings.sectionStyles ?? {}),
-    changelog: themeChangelog(versions),
-    changelogIn: { nb: themeChangelog(versions, { ...platformText("nb").themeStore.changelog, whatsNew: DESIGN_WORDS.nb.whatsNew }) },
+    changelog: shown(themeChangelog(versions)),
+    changelogIn: { nb: shown(themeChangelog(versions, { ...platformText("nb").themeStore.changelog, whatsNew: DESIGN_WORDS.nb.whatsNew })) },
     version: latest?.number ?? null,
     updatedAt: latest?.publishedAt ?? (row.published_at ? new Date(String(row.published_at)).toISOString() : null),
     author: row.author_name ? String(row.author_name) : null,

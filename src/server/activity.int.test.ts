@@ -188,7 +188,15 @@ describe("what an entry says", () => {
     const people = await act.activityPeople(owner);
     expect(people.find((p) => p.accountId === gone.id)).toMatchObject({ current: false });
     expect(people.find((p) => p.accountId === admin.id)).toMatchObject({ current: true });
-    expect(await act.activityActions(clerkM)).toEqual(["order.refunded", "payments.provider_updated", "product.updated"]);
+    // The filter offers the actions of the last 90 days (bloat review step 2.19): the March entries are older than that.
+    expect(await act.activityActions(clerkM)).toEqual([]);
+    const recent = new Date(Date.now() - 86_400_000).toISOString();
+    await put({ storeId: store.id, accountId: clerk.id, action: "order.refunded", area: "orders", at: recent });
+    await put({ storeId: store.id, accountId: admin.id, action: "product.updated", area: "products", at: recent });
+    await put({ storeId: store.id, accountId: store.account.id, action: "store.theme_updated", area: "website", at: recent });
+    expect(await act.activityActions(clerkM)).toEqual(["order.refunded", "product.updated"]);
+    expect(await act.activityActions(owner)).toEqual(expect.arrayContaining(["order.refunded", "product.updated", "store.theme_updated"]));
+    expect(await act.activityActions(owner)).not.toContain("staff.invited");
   });
 
   it("offers a member who may not read the team only the people in the entries they may see, never every member", async () => {

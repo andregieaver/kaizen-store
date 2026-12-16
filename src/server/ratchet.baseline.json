@@ -230,7 +230,7 @@
     "src/server/order-views.ts": 5,
     "src/server/orders.ts": 9,
     "src/server/own-speed.ts": 1,
-    "src/server/owner-assistant.ts": 22,
+    "src/server/owner-assistant.ts": 20,
     "src/server/owner-insights.ts": 6,
     "src/server/owner-tools.ts": 33,
     "src/server/packing-slips.ts": 4,

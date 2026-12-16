@@ -29,7 +29,8 @@ export type Abilities = { text: boolean; hear: boolean; speak: boolean; live: bo
 export type AiManagerActions = {
   decide: (approvalId: string, approve: boolean) => Promise<Approval | null>;
   remove: (conversationId: string) => Promise<boolean>;
-  load: (conversationId: string) => Promise<Conversation | null>;
+  /** A conversation's newest messages, or with `before` (a message's id) the ones before it. */
+  load: (conversationId: string, before?: string) => Promise<Conversation | null>;
   rate: (messageId: string, value: 1 | -1 | null) => Promise<boolean>;
   /** *Undo* on a change an answer made (code review step 2.16): the message and the place of the call in its trail. */
   undo?: (messageId: string, index: number) => Promise<UndoChangeResult>;
@@ -105,6 +106,9 @@ export function AiManagerChat({
   const [conversationId, setConversationId] = useState(conversation?.id ?? null);
   const [messages, setMessages] = useState<AssistantMessage[]>(conversation?.messages ?? []);
   const [approvals, setApprovals] = useState<Approval[]>(conversation?.approvals ?? []);
+  // A long conversation opens at its newest messages; the earlier ones come on asking (bloat review step 2.19).
+  const [older, setOlder] = useState(conversation?.older ?? false);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [opened, setOpened] = useState<{ href: string; label: string }[]>([]);
   const [draft, setDraft] = useState("");
   const [streaming, setStreaming] = useState("");
@@ -134,6 +138,8 @@ export function AiManagerChat({
   const abortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Set when earlier messages are put above: the view stays where the person is reading instead of going to the end.
+  const prependedRef = useRef(false);
   // A screen reader hears an answer once it is finished, not each streamed word (PSI ACC-08); one open already counts as heard.
   const [announced, setAnnounced] = useState<{ id: string | null; text: string }>(() => ({ id: alreadySaid(conversation?.messages ?? []), text: "" }));
   // Set while drawing, as React advises for state that follows other state: the next drawing finds it said and stops.
@@ -229,6 +235,10 @@ export function AiManagerChat({
 
   useEffect(() => {
     const box = scrollRef.current;
+    if (prependedRef.current) {
+      prependedRef.current = false;
+      return;
+    }
     if (box && panel) box.scrollTop = box.scrollHeight;
     else if (box) box.lastElementChild?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [messages, approvals, streaming, working, panel]);
@@ -242,6 +252,7 @@ export function AiManagerChat({
     setConversationId(null);
     setMessages([]);
     setApprovals([]);
+    setOlder(false);
     setOpened([]);
     setProblem(null);
     setShowList(false);
@@ -257,9 +268,30 @@ export function AiManagerChat({
     setConversationId(found.id);
     setMessages(found.messages);
     setApprovals(found.approvals);
+    setOlder(found.older);
     setOpened([]);
     setProblem(null);
     remember(found.id);
+  }
+
+  /** *Show earlier messages*: the messages before the first one shown, and their turns' approvals, put above. */
+  async function showEarlier() {
+    const first = messages[0];
+    if (!conversationId || !first || first.id.startsWith("local-") || loadingEarlier) return;
+    setLoadingEarlier(true);
+    const found = await actions.load(conversationId, first.id).catch(() => null);
+    setLoadingEarlier(false);
+    if (!found) return setProblem(w.gone);
+    prependedRef.current = true;
+    setMessages((current) => {
+      const have = new Set(current.map((m) => m.id));
+      return [...found.messages.filter((m) => !have.has(m.id)), ...current];
+    });
+    setApprovals((current) => {
+      const have = new Set(current.map((a) => a.id));
+      return [...found.approvals.filter((a) => !have.has(a.id)), ...current];
+    });
+    setOlder(found.older);
   }
 
   async function send(text: string) {
@@ -502,6 +534,13 @@ export function AiManagerChat({
               </Suspense>
             ) : null}
           </div>
+          {older && (
+            <div className="flex justify-center">
+              <button type="button" className={secondary} disabled={loadingEarlier} aria-busy={loadingEarlier || undefined} onClick={() => void showEarlier()}>
+                {w.showEarlier}
+              </button>
+            </div>
+          )}
           {thread}
           {streaming && <Bubble message={{ id: "streaming", role: "assistant", content: streaming, tools: [], feedback: null, createdAt: "" }} />}
           {/* The call as it is said; kept in the conversation when it ends. */}

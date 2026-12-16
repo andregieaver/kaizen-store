@@ -30,10 +30,11 @@ export async function startAssistantAction(storeSlug: string) {
   return { abilities, conversations, texts: areaTexts(adminLangOf(member.account.adminLocale ?? null), { assistant: ASSISTANT_WORDS }) };
 }
 
-export async function loadConversationAction(storeSlug: string, conversationId: string): Promise<Conversation | null> {
+/** A conversation's newest messages, or with `before` (a message's id) the ones before it: *Show earlier messages*. */
+export async function loadConversationAction(storeSlug: string, conversationId: string, before?: string): Promise<Conversation | null> {
   const member = await requireOwner(storeSlug);
   const { getConversation } = await assistant();
-  return getConversation(member, String(conversationId));
+  return getConversation(member, String(conversationId), typeof before === "string" ? before : undefined);
 }
 
 export async function decideApprovalAction(storeSlug: string, approvalId: string, approve: boolean): Promise<Approval | null> {

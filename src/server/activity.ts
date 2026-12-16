@@ -167,10 +167,13 @@ export async function activityPeople(member: Membership): Promise<{ accountId: s
   return rows.map((row) => ({ accountId: String(row.id), label: String(row.label), current: Boolean(row.current) }));
 }
 
-/** The actions the filter offers: those that appear in what this viewer may see. */
+/**
+ * The actions the filter offers: those that appear in what this viewer may see in the last 90 days, so the log's time index serves it
+ * and a store with years of entries reads only its recent ones (bloat review step 2.19). An older action chosen by link still filters.
+ */
 export async function activityActions(member: Membership): Promise<string[]> {
   const rows = await db().execute<Row>(sql`
-    select distinct a.action from commerce.audit_log a where ${where(conditions(member, {}))} order by 1
+    select distinct a.action from commerce.audit_log a where ${where(conditions(member, {}))} and a.created_at > now() - interval '90 days' order by 1
   `);
   return rows.map((row) => String(row.action));
 }
@@ -240,14 +243,14 @@ export async function listPlatformActivity(filters: PlatformActivityFilters = {}
   return { entries, next: rows.length > size ? entries[entries.length - 1].id : null };
 }
 
-/** The people and actions the platform log's filters offer: those that appear in it. */
+/** The people and actions the platform log's filters offer: those that appear in it (the actions, in its last 90 days, as a store's). */
 export async function platformActivityFilters(): Promise<{ people: { accountId: string; label: string }[]; actions: string[] }> {
   const [people, actions] = await Promise.all([
     db().execute<Row>(sql`
       select distinct a.id, coalesce(nullif(a.name, ''), a.email) as label from commerce.audit_log l join commerce.accounts a on a.id = l.account_id
       where l.store_id is null order by 2
     `),
-    db().execute<Row>(sql`select distinct action from commerce.audit_log where store_id is null order by 1`),
+    db().execute<Row>(sql`select distinct action from commerce.audit_log where store_id is null and created_at > now() - interval '90 days' order by 1`),
   ]);
   return { people: people.map((r) => ({ accountId: String(r.id), label: String(r.label) })), actions: actions.map((r) => String(r.action)) };
 }

@@ -205,6 +205,41 @@ describe("the AI manager (D103)", () => {
     expect(await assistant.rateAnswer(member, id, null, null)).toBe(true);
   });
 
+  it("opens a long conversation at its newest 200 messages and keeps the earlier ones reachable (bloat review step 2.19)", async () => {
+    const [conversation] = await db().execute<Row>(sql`
+      insert into commerce.assistant_conversations (store_id, account_id, title) values (${member.store.id}::uuid, ${member.account.id}::uuid, 'Long') returning id
+    `);
+    const id = String(conversation.id);
+    // 205 messages a second apart, and two approvals: one in the third turn's answer, one among the newest.
+    await db().execute(sql`
+      insert into commerce.assistant_messages (store_id, conversation_id, role, content, created_at)
+      select ${member.store.id}::uuid, ${id}::uuid, case when n % 2 = 0 then 'user' else 'assistant' end, 'm' || n,
+        timestamptz '2026-01-01 10:00:00+00' + n * interval '1 second'
+      from generate_series(0, 204) n
+    `);
+    await db().execute(sql`
+      insert into commerce.assistant_approvals (store_id, conversation_id, account_id, tool, args, summary, category, created_at)
+      values (${member.store.id}::uuid, ${id}::uuid, ${member.account.id}::uuid, 'early', '{}', 'Early', 'change', timestamptz '2026-01-01 10:00:02.5+00'),
+             (${member.store.id}::uuid, ${id}::uuid, ${member.account.id}::uuid, 'late', '{}', 'Late', 'change', timestamptz '2026-01-01 10:03:00.5+00')
+    `);
+
+    const newest = (await assistant.getConversation(member, id))!;
+    expect(newest.messages).toHaveLength(200);
+    expect(newest.messages.map((m) => m.content)).toEqual(Array.from({ length: 200 }, (_, i) => `m${i + 5}`));
+    expect(newest.older).toBe(true);
+    expect(newest.approvals.map((a) => a.tool)).toEqual(["late"]);
+
+    const earlier = (await assistant.getConversation(member, id, newest.messages[0].id))!;
+    expect(earlier.messages.map((m) => m.content)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
+    expect(earlier.older).toBe(false);
+    expect(earlier.approvals.map((a) => a.tool)).toEqual(["early"]);
+
+    // Another person's conversation, or a message of another one, gives nothing.
+    const other = { ...member, account: { ...member.account, id: admin.id } };
+    expect(await assistant.getConversation(other, id)).toBeNull();
+    expect((await assistant.getConversation(member, id, crypto.randomUUID()))!.messages).toEqual([]);
+  });
+
   it("works for platform admins with Kaizena Flow's own tools, apart from stores' conversations", async () => {
     const platform: Principal = { account: admin, store: null };
     const [request] = await db().execute<Row>(sql`

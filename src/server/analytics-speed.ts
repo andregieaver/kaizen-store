@@ -105,7 +105,10 @@ export type SpeedReport = {
   rows: SpeedRow[];
 };
 
-/** The last `SPEED_DAYS` store days' figures for a store, worked out in code from its samples. */
+/** The most samples one report reads, newest days first, so a busy store's page stays bounded (bloat review step 2.19). */
+const SPEED_SAMPLES = 20_000;
+
+/** The last `SPEED_DAYS` store days' figures for a store, worked out in code from its newest `SPEED_SAMPLES` samples. */
 export async function speedReport(store: { id: string; timeZone: string; visitCounting: boolean }, now: Date = new Date()): Promise<SpeedReport> {
   const to = storeDayKey(now, store.timeZone);
   const rows = await typedRows(
@@ -122,6 +125,7 @@ export async function speedReport(store: { id: string; timeZone: string; visitCo
       select kind, screen, lcp_ms, inp_ms, cls_milli, ttfb_ms, day::text as day
       from commerce.speed_samples
       where store_id = ${store.id}::uuid and day > ${to}::date - ${SPEED_DAYS}::int and day <= ${to}::date
+      order by day desc limit ${SPEED_SAMPLES}
     `,
   );
   const samples = rows.map((r): SpeedFigures & { kind: SpeedKind; screen: SpeedScreen } => ({

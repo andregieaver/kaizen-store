@@ -78,11 +78,13 @@ describe("the platform's activity log", () => {
     expect(last.next).toBeNull();
   });
 
-  it("offers as filters only the people and actions that appear in it", async () => {
-    await put(null, admin.id, "account.two_step_reset", "2026-04-01T10:00:00Z");
+  it("offers as filters only the people and actions that appear in it, the actions of its last 90 days", async () => {
+    await put(null, admin.id, "account.two_step_reset", new Date(Date.now() - 86_400_000).toISOString());
+    await put(null, admin.id, "account.long_ago", "2026-04-01T10:00:00Z");
     const filters = await act.platformActivityFilters();
     expect(filters.people.map((p) => p.accountId)).toContain(admin.id);
     expect(filters.actions).toContain("account.two_step_reset");
+    expect(filters.actions).not.toContain("account.long_ago");
     expect(filters.actions).not.toContain("product.created");
   });
 });
