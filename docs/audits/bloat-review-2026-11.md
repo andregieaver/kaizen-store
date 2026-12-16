@@ -147,7 +147,7 @@ commit as the fix.
 | 1.20 | Record every check's seconds and the build's peak memory, with ceilings | TC-8, AS-10, GAP-build-1, GAP-build-s1 | M | review | 0.38, 1.8, 1.11, 1.1 | In progress | 18 Nov, 6b13dddd, D769: every check timed; ceilings after ten runs; build 6.8 GB without server maps. |
 | 1.21 | Give the production build room with the free switches, and fail a run before it runs out | GAP-build-2, GAP-build-s3 | S | review | 1.20 | In progress | 18 Nov, 83947ed8, D772: build reports its peak; 6.8 GB with the switches, Stage 2 needed; commit 3 later. |
 | 1.22 | Watch the scheduler from outside, and run the daily job once | CR-12, GAP-scheduled-2 | S | review | 0.25 | In progress | 17 Nov: pushed (8976b6ae). 20 Nov: CRON_SECRET set in Vercel; route.watchdog runs every 15 min (first 07:15). Done after two days of the daily job running once a day. |
-| 1.23 | Count what is in the stylesheet, and read the style text owners write | GAP-styles-2, GAP-styles-3, GAP-styles-s2, GAP-styles-s3 | S | review | 1.8, 0.1, 1.1 | In progress | 18 Nov, 222eb50c, D770: 23,289 bytes no store page draws (held 25,000); first reading to take. |
+| 1.23 | Count what is in the stylesheet, and read the style text owners write | GAP-styles-2, GAP-styles-3, GAP-styles-s2, GAP-styles-s3 | S | review | 1.8, 0.1, 1.1 | Done | 18 Nov, 222eb50c, D770: 23,289 bytes no store page draws (held 25,000); first reading 16 Dec (48f0594): 44 % motion. |
 | 1.24 | Measure what a session really loads, and hold source file size | GAP-rules-3, GAP-rules-s2 | M | cheap | 0.1, 0.40 | Done | 17 Nov (a0c1757f; D723): session-load.mjs measures what a session loads (1 of 20 samples); files over 100 KB (17) and 2,000 lines (12) only fall. |
 | 1.25 | Count tag refreshes and store page draws in production | GAP-server-s6 | S | review | 1.9 | Done | 17 Nov (e6dd7843; D745): refreshes counted per day, a job refreshing one subject 11+ times flagged. Store draws not counted: an `after()` in a render broke redirects (ede2cb39). |
 | 1.26 | Let no job swallow its own failure | GAP-scheduled-s2 | M | review | 1.22, 1.10, 0.31 | Done | 20 Nov (D843): 99 silent catches in 58 jobs report (jobReport()), 4 normal states named; 7 routes' work in trackedWork(). No job failing an hour after the deploy (D843). |
@@ -207,7 +207,7 @@ commit as the fix.
 | 2.46 | Keep schemas apart from the helpers beside them, so zod loads only where a screen runs one | GAP-owner-browser-s1 | L | strong | 0.9, 1.4, 1.2 | In progress | D869, live 21 Nov: zod routes 132 to 60, closed list of 61 modules; Work pages -150 KB. Product editor 1.118 MB (1.1 not met). |
 | 2.47 | Take the order writer off pages that only show products | GAP-server-s1 | L | strong | 1.8, 2.9, 2.22 | In progress | Local 21 Nov: 8 edges cut; files: product 946 to 761, category 924 to 733, cart 950 to 759, search 466; none reaches checkout, stripe, ledger, staff alerts, billing. |
 | 2.48 | Give a placed order a ceiling, and stage placeOrder where the first figures are over it | GAP-database-s7, GAP-surface-s5 | M | strong | 1.12, 1.9 | Done | 19 Nov, 0e649cc0, D782: +2 statements a line, history-free, warm triggers under 2.9 ms; no gates. |
-| 2.49 | Load motion.css where a page uses it | GAP-styles-s4, CS-2 | M | strong | 1.23, 2.11, 1.3 | Open | |
+| 2.49 | Load motion.css where a page uses it | GAP-styles-s4, CS-2 | M | strong | 1.23, 2.11, 1.3 | Done | 16 Dec, 464a865, D1021: 44 % of store pages; site sheet 132,545 to 113,817 raw, 20,137 to 16,767 Brotli; under /kaizen/. |
 | 2.50 | Let a catalogue file be imported by its area module only, and import no code | GAP-text-s1 | M | strong | 2.25, 2.26, 1.4, 1.8, 0.7 | In progress | D867, live 20 Nov: only area modules and 3 context files import catalogues; store layout 8 to 4 files. Orders 10.7 MB. |
 
 **Phase 3: One of each**
@@ -357,6 +357,8 @@ Change log:
   the part styles in a leaf): stores.ts 102 to 72 files with no path to stripe.ts or page-content.ts; waiting for review and the D-row.
 - 11 Dec 2026: step 2.27, the builder's settings panel's words on open (branch `claude/inspiring-fermat-892ms1`, not yet on main): builder
   words handed nb 199,739 to 158,563 and en 186,820 to 147,293 bytes, script by idle 2,883,713 to 2,794,097; see the step's notes.
+- 16 Dec 2026: step 1.23's first reading (48f0594): 44 % of store pages draw motion; step 2.49 Done (464a865, D1021): motion.css
+  links only where a page draws motion, the site's sheet 132,545 to 113,817 bytes.
 
 
 **Notes on the steps**
@@ -783,7 +785,7 @@ under way. No area is a D any more: 9 are a C and 4 a B.
 | Scheduled work | D | C | 15 of 24 | The scheduler's log pruned, statements per run held, a watchdog every 15 minutes. Further with 1.26 and phase 3's one tick. |
 | The database | C | B | 23 of 34 | Its phase 0 and 1 steps are live: statements per page and run held, lists read 100 rows a page. A after 2.19 and phase 3. |
 | The page builder's model and a built page | C | C | 19 of 27 | Layout sent once, a listing drawn and read once, a recommending grid without the page model. B after 2.14 and 2.15. |
-| Styles | C | C | 6 of 12 | A after 1.23's reading, 2.11 and 2.49. |
+| Styles | C | C | 9 of 12 | 1.23's reading, 2.11 and 2.49 done (16 Dec): the site's sheet 113,817 bytes, motion.css only where drawn. A when grade-a/styles.md's measures are read live. |
 | Interface text | C | B | 18 of 24 | Step 2.25 live: each admin page reaches the words of about 4 areas (213 KB), not all 77 (4 MB). A after 2.50 and 2.27's last sites. |
 | AI calls | C | C | 10 of 16 | Waits on the owner's eval run (1.19), then 2.36 to 2.39. |
 | The product's surface | C | C | 14 of 25 | B after 2.32 and 2.36 to 2.38. |

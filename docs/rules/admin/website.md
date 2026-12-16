@@ -708,6 +708,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   `rowRoll()`'s attributes in both renderers. A `draw` moves `stroke-dashoffset` on icons' strokes, the one paint property an effect may
   move. An article's reading bar (`READING_CSS`) is on unless its `readingBar` is `false`. The tab and its hints (`motion-hints.ts`)
   load where drawn (`lazy/builder-fields.tsx`).
+  motion.css is linked only where `motionNeeds().css` says (D1021, `MotionSheet`): a new `data-fx-*` gets a page in `SOURCES`.
 
 ## Kaizen's plans on its own pages (D142, `src/lib/plan-offer.ts` pure, `src/server/public-plans.ts`, `PlansView`/`PlansSection`, block `plans`)
 

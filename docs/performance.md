@@ -1156,6 +1156,24 @@ The three lines, each a trigger:
 
 - Above 10 KB for the median store: look again at serving owners' CSS as an external stylesheet.
 - Any store above 20 KB: its sheets move to one external hashed stylesheet, and the page marks that store.
-- Under half of published pages using motion: build step 2.49 (motion.css loaded only where a page uses it).
+- Half or more of the stores' published pages using motion again: weigh putting motion.css back in the site's sheet (step 2.49 is
+  built; below half was its trigger).
 
 Read again each quarter, with the migrations' squash.
+
+### The motion sheet
+
+Bloat review step 2.49 (D1021, 16 December 2026). motion.css is no longer in the site's sheet: `scripts/motion-sheet.mjs` writes it at
+each build and dev start, without comments and needless whitespace, to `public/kaizen/motion.<hash>.css` (19,037 bytes raw, 3,876
+Brotli on its own; `/kaizen/` is served as it is on every host, and kept for good under its hash), and a page links it when
+`motionNeeds().css` says something on it is drawn by it (any effect, or a background that is a gradient, moves or has layers), as
+do a phone drawer's background and a header stage's gradient. The admin's entry keeps importing it.
+
+| Sheet (local `VERCEL=1` build) | Raw before | Raw after | Brotli before | Brotli after |
+|---|---|---|---|---|
+| The site's (store home, Kaizena Flow's front page) | 132,545 | 113,817 | 20,137 | 16,767 |
+| The admin's sign-in (two files) | 245,257 | 245,304 | 33,584 | 33,503 |
+
+The site's budget falls to the step's caps, 116,500 raw and 17,400 Brotli (`scripts/stylesheet-budgets.json`); a page with motion
+links 19,037 bytes more, counted with its sheets by the budget script and the spec. Classes no store page can draw stay at 16,812 raw
+and 2,956 Brotli.
