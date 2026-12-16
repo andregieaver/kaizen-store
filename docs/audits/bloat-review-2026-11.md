@@ -175,9 +175,9 @@ commit as the fix.
 | 2.14 | Let a publish make only its own page stale | PM-15, PM-16, GAP-page-model-2, GAP-page-model-s3 | M | strong | 0.24, 1.11, 0.28, 1.9 | Done | 16 Dec, D866: live publishes refreshed their page alone (28 Nov, 1, 11 Dec); jobs a store's pages tag at most 2 a day. |
 | 2.15 | Let tagged reads live until their tag is refreshed | SD-8, CA-10 | M | strong | 2.14, 1.11, 1.25 | Done 16 Dec 2026 (37b2c7c) | D1024: 584 routes a week, 62 an hour (prices); writers held by tag-writers.scan. |
 | 2.16 | Keep a page's title and flags in columns | DS-4, PM-6 | M | review | 0.24, 0.23 | Done | 18 Nov, 64e5b620, D775: title, titles by language and remembered modal in generated columns. |
-| 2.17 | Let page lists, pickers and grids open no document | AD-14, PM-5, GAP-page-model-1, GAP-page-model-s1 | M | strong | 2.16, 0.24, 1.9, 0.19 | In progress | 18 Nov, 13522625, D778: lists 100 a page from columns, grids from SQL; a week's statistics to read. |
+| 2.17 | Let page lists, pickers and grids open no document | AD-14, PM-5, GAP-page-model-1, GAP-page-model-s1 | M | strong | 2.16, 0.24, 1.9, 0.19 | Done | 16 Dec 2026 (13522625, D778): the unbounded list gone from pg_stat_statements since 20 Nov; the paged list reads 7 rows a call. |
 | 2.18 | Read a cold store page's frame in one wave | SD-5, SD-9, DQ-7 | M | strong | 2.16, 0.24, 1.10, 1.11, 1.12, 2.2 | Done | 19 Nov, 38759d01, D780: platform frame 17 to 11 statements, cookie scan 14 to 7. |
-| 2.19 | Read nothing that grows with the catalogue, and read the cart and checkout in one wave | GAP-server-1, GAP-server-s7, DQ-14, DQ-16 | M | strong | 1.11, 1.9, 0.22, 2.13, 2.17, 2.15 | Open | |
+| 2.19 | Read nothing that grows with the catalogue, and read the cart and checkout in one wave | GAP-server-1, GAP-server-s7, DQ-14, DQ-16 | M | strong | 1.11, 1.9, 0.22, 2.13, 2.17, 2.15 | In progress | 16 Dec 2026, D1030: home and metadata done in code review 3.9, the pay waves in FF4. |
 | 2.20 | Turn the proxy's readers into leaf modules | SD-1, SD-6, SG-2, SF-2, SG-8 | L | review | 1.8, 0.4, 0.6, 0.7 | In progress | D816: proxy files 321 to 57, chunk 2,253,770 to 585,983 B, trace 60.7 to 2.1 MB; live 19 Nov, smoke clean. Cold-start p50 reading due. |
 | 2.21 | Read a page without importing the code that saves pages | PM-12 | M | strong | 2.20, 0.24, 2.17, 1.8, 0.6 | Done | D824: page reader 72 files; article 467 to 431; live 19 Nov. Admin chunk follow-up 980e481ef, 20 Nov: 481 of 482 admin routes -10.5 KB median. |
 | 2.22 | Read a store without the Stripe SDK and without the whole page model | SG-9, DP-12 | M | strong | 1.8, 0.4, 0.5, 0.6, 2.21 | In progress | D840, 20 Nov: stores.ts 102 to 72 files; beacons 426-477 modules, no Stripe; store home over bar. Prod: beacon cold-start p50, test-store checkout. |
@@ -363,6 +363,9 @@ Change log:
   waitUntil (Next's after() had been taken out of the store layout on 17 November, and no draw was counted since).
 - 16 Dec 2026: step 2.15 Done (D1024, 37b2c7c): tagged reads live a week; the platform's front page, /themes, the docs and a store's
   built pages, articles, search and cart went from an hour to a week (584 routes a week, 62 an hour: prices and lists by date).
+- 16 Dec 2026: step 2.17 Done on its production reading: since the 20 November reset no statement reads the unbounded page list; the
+  paged list reads 7 rows a call and the grids read titles from columns. The sitemaps' and llms.txt's eight listPublishedPages() calls
+  stand as at 13522625, named in the ratchet. Step 2.19 started (D1030).
 
 
 **Notes on the steps**
