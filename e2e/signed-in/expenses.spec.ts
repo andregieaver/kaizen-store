@@ -66,21 +66,28 @@ test.describe("an owner", () => {
     await expect(page.getByText("Spent", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("link", { name: "Office supplies" })).toBeVisible();
 
-    // A budget by the month for the category, whatever the year held before.
+    // A budget for the category made of one item, whatever the year held before: a category there is removed first, which asks (it cannot
+    // be undone), then added by choosing it alone and giving its first item (its budget is its items' sum, D1011).
     await page.goto(`${base}/budget`);
     await expect(page.getByRole("heading", { name: "Budget", level: 1 })).toBeVisible();
-    const budgeted = page.getByRole("listitem").filter({ hasText: "Office supplies" });
-    if ((await budgeted.count()) === 0) {
-      const category = page.locator("form").filter({ has: page.getByRole("button", { name: "Add", exact: true }) });
-      await category.getByLabel("Category").selectOption("office");
-      await category.getByLabel("Per month").fill("500");
-      await category.getByRole("button", { name: "Add", exact: true }).click();
-    } else {
-      await budgeted.getByLabel("Per month").fill("500");
-      await budgeted.getByRole("button", { name: "Save", exact: true }).click();
+    const budgeted = page.getByRole("listitem").filter({ has: page.getByText("Office supplies", { exact: true }) });
+    if ((await budgeted.count()) > 0) {
+      await budgeted.first().getByRole("button", { name: "Remove category" }).click();
+      const ask = page.getByRole("dialog");
+      await expect(ask).toContainText("This cannot be undone.");
+      await ask.getByRole("button", { name: "Remove", exact: true }).click();
+      await expect(budgeted).toHaveCount(0, { timeout: 30_000 });
     }
-    await expect(page.getByText("Budget saved.")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("listitem").filter({ hasText: "Office supplies" })).toBeVisible({ timeout: 30_000 });
+    const category = page.locator("form").filter({ has: page.getByRole("button", { name: "Add", exact: true }) });
+    await expect(category.getByLabel("Per month")).toHaveCount(0);
+    await category.getByLabel("Category").selectOption("office");
+    await category.getByRole("button", { name: "Add", exact: true }).click();
+    const fresh = page.getByRole("listitem").filter({ has: page.getByText("Office supplies", { exact: true }) });
+    await fresh.getByLabel("What for").fill("Paper");
+    await fresh.getByLabel("Amount", { exact: true }).fill("500");
+    await fresh.getByRole("button", { name: "Add an item" }).click();
+    // Saved, the chosen category becomes its row, made of the item.
+    await expect(fresh.getByText("Paper", { exact: true })).toBeVisible({ timeout: 30_000 });
     // The budget month by month, and in Expenses what is left of it (D1011): the category's budget against the expense.
     await expect(page.getByRole("heading", { name: "Month by month" })).toBeVisible();
     await page.goto(`${base}/list`);

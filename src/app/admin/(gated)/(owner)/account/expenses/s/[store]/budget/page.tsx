@@ -4,7 +4,8 @@ import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { field, hint, label } from "@/components/admin/data/ui";
 import { DataTable } from "@/components/admin/analytics/data-table";
 import { PeriodSwitch } from "@/components/admin/expenses/parts";
-import { Card, EmptyState, PageHeader, Select } from "@/components/admin/ui";
+import { buttonClass, Card, EmptyState, PageHeader, Select } from "@/components/admin/ui";
+import { ConfirmButton } from "@/components/admin/ui/confirm-button";
 import { fillWords } from "@/lib/admin-fill";
 import { expensesBase } from "@/lib/expense-paths";
 import { budgetByMonth } from "@/lib/budget-left";
@@ -13,14 +14,16 @@ import { formatMoney, minorUnitDigits } from "@/lib/money";
 import { expenseBudgetItems } from "@/server/expenses";
 
 import { storeExpenses } from "../../../store-view";
-import { addToBudgetAction, makeBudgetAction, removeBudgetAction, removeBudgetItemAction, saveBudgetAction, saveBudgetItemAction } from "../actions";
+import { makeBudgetAction, removeBudgetAction, removeBudgetItemAction, saveBudgetAction, saveBudgetItemAction } from "../actions";
 
 export const metadata: Metadata = { title: "Budget" };
 
 /**
  * A year's budget per category (D953): one amount a month for each (Homer), each month on its own one step away (Lisa), the year's sum
  * beside it and the total; made from last year's spending in one press. No books needed. A category can be made of named items (D956), such
- * as Shopify and Figma under software: its budget is then their sum, and each item opens to be changed or removed.
+ * as Shopify and Figma under software: its budget is then their sum, and each item opens to be changed or removed. A category is added by
+ * choosing it alone (`?add=`): it opens in the list with its first item's form, and is kept once that item is (its budget is its items'
+ * sum, so it asks no amount of its own). Removing a category, and its items with it, asks first: it cannot be undone.
  */
 export default async function ExpensesBudgetPage({ params, searchParams }: PageProps<"/admin/account/expenses/s/[store]/budget">) {
   const { store } = await params;
@@ -35,7 +38,10 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
   const whole = (minor: number) => Math.round(minor / 10 ** digits).toLocaleString(locale);
   const b = w.budget;
   const budgets = view.budgets;
-  const missing = EXPENSE_CATEGORIES.filter((c) => !budgets.some((x) => x.category === c));
+  const absent = EXPENSE_CATEGORIES.filter((c) => !budgets.some((x) => x.category === c));
+  // A category chosen under *Add a category*, shown with its first item's form until that item is saved.
+  const adding = absent.find((c) => c === query.add);
+  const missing = absent.filter((c) => c !== adding);
   const yearMinor = sumOf(budgets.map((x) => sumOf(x.months)));
   const even = (x: ExpenseBudget) => x.months.every((m) => m === x.months[0]);
   const items = await expenseBudgetItems(member.store.id, period.year);
@@ -48,6 +54,18 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
       : fillWords(b.itemAdds, { month: money(Math.round(yearOf / 12)), year: money(yearOf) });
   };
   const grid = budgetByMonth(budgets);
+  /** *Remove category*, on the category's own line, away from its items: it asks first, as its items go with it. */
+  const removeCategory = (category: ExpenseCategory) => (
+    <ConfirmButton
+      action={removeBudgetAction.bind(null, slug, period.year, category)}
+      question={fillWords(b.removeAsk, { category: w.categories[category], year: period.year })}
+      confirm={b.removeConfirm}
+      kind="none"
+      className="min-h-8 whitespace-nowrap text-caption text-muted underline hover:text-danger-text"
+    >
+      {b.removeCategory}
+    </ConfirmButton>
+  );
   /** An item's fields, empty to add one to `category` or filled to change it. */
   const itemFields = (category: ExpenseCategory, item?: BudgetItem) => (
     <>
@@ -87,7 +105,7 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
       <PageHeader title={b.title} description={b.description} />
       <PeriodSwitch href={`${expensesBase(slug)}/budget`} period={{ year: period.year, month: null }} today={today} locale={locale} words={w.period} yearOnly />
 
-      {budgets.length === 0 ? (
+      {budgets.length === 0 && !adding ? (
         <EmptyState
           title={fillWords(b.none, { year: period.year })}
           action={
@@ -116,6 +134,7 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
                       </label>
                       <span className="w-44 whitespace-nowrap text-right text-sm text-muted tabular-nums">{fillWords(b.yearTotal, { amount: money(sumOf(x.months)) })}</span>
                       <SubmitButton variant="secondary">{b.save}</SubmitButton>
+                      {removeCategory(x.category)}
                       <details className="basis-full text-sm" open={!even(x)}>
                         <summary className="cursor-pointer text-muted">{b.eachMonth}</summary>
                         <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -139,6 +158,7 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
                         <span className="text-body-strong text-ink tabular-nums">{fillWords(b.itemMonth, { amount: money(Math.round(sumOf(x.months) / 12)) })}</span>
                       </span>
                       <span className="w-44 whitespace-nowrap text-right text-sm text-muted tabular-nums">{fillWords(b.yearTotal, { amount: money(sumOf(x.months)) })}</span>
+                      {removeCategory(x.category)}
                     </div>
                   )}
                   {its.length > 0 && (
@@ -180,15 +200,22 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
                         </div>
                       </ActionForm>
                     </details>
-                    <ActionForm action={removeBudgetAction.bind(null, slug, period.year, x.category)}>
-                      <SubmitButton variant="secondary" className="text-caption text-muted underline">
-                        {b.remove}
-                      </SubmitButton>
-                    </ActionForm>
                   </div>
                 </li>
               );
             })}
+            {adding && (
+              <li className="border-b border-line py-3 last:border-b-0">
+                <span className="text-body-strong text-ink">{w.categories[adding]}</span>
+                <p className={hint}>{b.newCategoryHelp}</p>
+                <ActionForm action={saveBudgetItemAction.bind(null, slug, period.year, null)} className="mt-2 grid gap-3 text-sm sm:grid-cols-3">
+                  {itemFields(adding)}
+                  <div className="sm:col-span-3">
+                    <SubmitButton>{b.addItem}</SubmitButton>
+                  </div>
+                </ActionForm>
+              </li>
+            )}
           </ul>
           <p className="mt-4 flex justify-between border-t border-line pt-3 text-body-strong">
             <span>{b.total}</span>
@@ -227,10 +254,12 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
 
       {missing.length > 0 && (
         <Card title={b.add} compact>
-          <ActionForm action={addToBudgetAction.bind(null, slug, period.year)} className="flex flex-wrap items-end gap-3">
+          {/* Only the category: its budget is the sum of the items it opens with (D1011), so there is no amount to ask here. */}
+          <form method="get" action={`${expensesBase(slug)}/budget`} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="year" value={period.year} />
             <label className="flex flex-col gap-1">
               <span className={label}>{w.list.category}</span>
-              <Select name="category" required defaultValue="">
+              <Select name="add" required defaultValue="">
                 <option value="" disabled>
                   {w.sort.choose}
                 </option>
@@ -241,17 +270,10 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
                 ))}
               </Select>
             </label>
-            <label className="flex flex-col gap-1">
-              <span className={label}>{b.whatFor}</span>
-              <input name="name" maxLength={80} className={`${field} w-48`} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className={label}>{b.perMonth}</span>
-              <input name="amount" required inputMode="decimal" className={`${field} w-32 text-right`} />
-            </label>
-            <input type="hidden" name="per" value="month" />
-            <SubmitButton variant="secondary">{b.addButton}</SubmitButton>
-          </ActionForm>
+            <button type="submit" className={buttonClass("secondary", "card")}>
+              {b.addButton}
+            </button>
+          </form>
         </Card>
       )}
 

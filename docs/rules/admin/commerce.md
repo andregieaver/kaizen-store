@@ -1054,6 +1054,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 ## The budget by its items, month by month, and what is left (D1011, `src/lib/budget-left.ts`)
 
 - The budget page shows what each item adds up to and the categories month by month (`budgetByMonth()`, from `expense_budgets` alone).
+- *Add a category* asks only for the category (`?add=`, nothing stored): it opens in the list with its first item's form and is kept
+  once that item is saved, its budget the items' sum, so it asks no amount of its own. *Remove category* sits on the category's own
+  line, never beside *Add an item*, and asks first (`ConfirmButton`): its items go with it and it cannot be undone. A category made from
+  last year without items keeps its amount per month until it gets one.
 - *Left of the budget* in Expenses is only `budgetLeft()`: each budgeted category's budget for the period against what was spent (never
   the forecast, never *Not an expense*), its items' against the expenses that count on them (`itemOfExpense()`: the item of the expense's
   category whose name who was paid carries as whole words, the longest when two match), the rest *Other*; a month's view adds the year's
