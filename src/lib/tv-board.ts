@@ -7,6 +7,8 @@
  * of the store's own campaigns and messages.
  */
 
+import { manifestIcons } from "./admin-sw";
+
 /** The looks a TV can wear, the first the default. */
 export const TV_THEMES = ["ink", "mission", "stadium", "daylight", "friday"] as const;
 export type TvTheme = (typeof TV_THEMES)[number];
@@ -58,6 +60,49 @@ export function tvLinkOf(hash: string): string | null {
 
 /** The address of a link: the TV page with the token after its `#`. */
 export const tvLinkHref = (origin: string, token: string): string => `${origin.replace(/\/+$/, "")}/tv#${token}`;
+
+/**
+ * The board an app on a phone's home screen reopens (D1028): an installed app always starts at `/tv`, without the link's `#…` or a
+ * member's `?store=`, so the page keeps the last board it was opened for (`TV_REMEMBERED`, on the device) and goes back to it when it starts
+ * as an app with nothing in its address. A link's token, a store's own view (`?store=`, its look) or Kaizena Flow's (`?platform`); else null,
+ * so a TV waiting for its code keeps nothing.
+ */
+export const TV_REMEMBERED = "kaizen_tv_board";
+export function boardToRemember(hash: string, search: string): string | null {
+  const link = tvLinkOf(hash);
+  if (link) return `#${link}`;
+  const params = new URLSearchParams(search);
+  const store = params.get("store");
+  const out = new URLSearchParams();
+  if (store && /^[a-z0-9-]{1,64}$/.test(store)) out.set("store", store);
+  else if (params.has("platform")) out.set("platform", "1");
+  else return null;
+  const theme = params.get("theme");
+  if (isTvTheme(theme)) out.set("theme", theme);
+  return `?${out.toString()}`;
+}
+
+/**
+ * The manifest that makes `/tv` an app (D1028): opened full screen from the home screen, in the Ink look's colours, with Kaizena Flow's
+ * icon. Its scope is `/tv` alone, so the app claims no other address of the site.
+ */
+export function tvManifest(favicon: { url: string; smallUrl: string } | null) {
+  return {
+    name: "Kaizena Flow TV board",
+    short_name: "TV board",
+    description: "Your day as it happens: sales, orders and visitors, live.",
+    id: "/tv",
+    start_url: "/tv",
+    scope: "/tv",
+    display: "fullscreen",
+    background_color: "#0c0d12",
+    theme_color: "#0c0d12",
+    icons: manifestIcons(favicon),
+  };
+}
+
+/** The stage's width on a screen standing upright (D1028): its panels one under another, zoomed to the screen's width, scrolling. */
+export const TV_TALL_WIDTH = 600;
 
 /** Six characters read off a TV across a room: no 0/O, 1/I/L. */
 export const TV_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

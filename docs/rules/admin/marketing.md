@@ -148,6 +148,10 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`siteBoardFigures()`, `src/server/tv-site.ts`, counts only: no money, no deal's title, no person); only a closed store answers `off`.
   The menu item has no feature and is `aside`, so a website's Analytics tab opens on Traffic. Kaizena Flow's store's page leads to
   Plans › TV board.
+- **The board on a phone (D1028)**: `/tv` is an app by `tvManifest()` (scope and start `/tv` alone). The only thing it keeps on a device is
+  `boardToRemember()`'s answer in `TV_REMEMBERED`, restored only when the page starts as an app with nothing in its address, never in a tab;
+  the token still travels only in `x-tv-link`. Upright, the stage is `TV_TALL_WIDTH` wide and zoomed; a new panel gets its `.tv-tall` rule
+  in the same change, and the 1920 × 1080 stage lying down never changes for it.
 
 ## Targets, alert emails and the briefing (wave 8 unit D, D348, `docs/analytics.md` Alerts, targets, forecast)
 

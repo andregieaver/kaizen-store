@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fontCssHref } from "@/lib/fonts";
 import {
+  boardToRemember,
   crossedMilestone,
   crossedVisitors,
   isPlatformFigures,
@@ -12,6 +13,8 @@ import {
   TV_FONTS,
   TV_LINK_HEADER,
   TV_REFRESH_MS,
+  TV_REMEMBERED,
+  TV_TALL_WIDTH,
   type TvFigures,
   type TvLang,
   type TvTheme,
@@ -30,8 +33,10 @@ import { SiteBoard } from "./tv-site-board";
  * member's own screen, no pairing (a store without a shop answers a website's board, D1023); with `?platform`, Kaizena Flow's own board
  * (D1017) for someone on its team; with a link's token after the
  * `#` (D1020), the board that link shows, the token sent in a header and never asked for a code. It never stops trying: a lost network shows a line and is asked again with a growing pause, so a TV
- * comes back by itself after a power cut. The stage is 1920 × 1080, scaled to fit; a press anywhere asks for full screen, and the screen is
- * kept awake where the browser allows it.
+ * comes back by itself after a power cut. The stage is 1920 × 1080, scaled to fit; on a screen standing upright (a phone, D1028) it is
+ * `TV_TALL_WIDTH` wide, its panels one under another, zoomed to the width and scrolling. A press anywhere asks for full screen, and the
+ * screen is kept awake where the browser allows it. Started as an app from a home screen with nothing in its address, it opens the board
+ * it was last opened for on this device (`boardToRemember()`).
  */
 
 type Shown =
@@ -63,7 +68,7 @@ export function TvScreen() {
   const [offline, setOffline] = useState(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   const [party, setParty] = useState<BoardProps["party"]>(null);
-  const [scale, setScale] = useState(1);
+  const [fit, setFit] = useState<{ scale: number; tall: boolean; minHeight: number }>({ scale: 1, tall: false, minHeight: 1080 });
   const last = useRef<Figures | null>(null);
   const code = useRef<{ code: string; expiresAt: string } | null>(null);
   const failures = useRef(0);
@@ -113,6 +118,7 @@ export function TvScreen() {
 
   // The loop: one request at a time, the next after the answer.
   useEffect(() => {
+    rememberBoard();
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const later = (ms: number) => {
@@ -197,12 +203,19 @@ export function TvScreen() {
     return () => clearTimeout(done);
   }, [party]);
 
-  // The stage fits the screen, whatever its size.
+  // The stage fits the screen, whatever its size: lying down, all of it at once; standing up, the screen's width, and it scrolls.
   useEffect(() => {
-    const fit = () => setScale(Math.min(window.innerWidth / 1920, window.innerHeight / 1080));
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    const measure = () => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      if (height > width) {
+        const scale = width / TV_TALL_WIDTH;
+        setFit({ scale, tall: true, minHeight: height / scale });
+      } else setFit({ scale: Math.min(width / 1920, height / 1080), tall: false, minHeight: 1080 });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
   }, []);
 
   // Keep the screen awake while the board shows (where the browser can), and take the lock again when the page is shown again.
@@ -259,13 +272,41 @@ export function TvScreen() {
       break;
   }
   return (
-    <div className={`tv-fit tv-${theme}`} onClick={fullScreen}>
+    <div className={`tv-fit tv-${theme}${fit.tall ? " tv-tall" : ""}`} onClick={fullScreen}>
       {/* The look's typefaces asked for again under an address of their own: a look given to its first TV is installed as it connects,
           after the page asked for every look's at its start. */}
       {shown.kind === "board"
         ? TV_FONTS[shown.theme].map((family) => <link key={family} rel="stylesheet" href={`${fontCssHref(family)}&look=${shown.theme}`} precedence="fonts" />)
         : null}
-      <div style={{ flex: "none", width: 1920, height: 1080, transform: `scale(${scale})` }}>{stage}</div>
+      {fit.tall ? (
+        // Zoomed rather than scaled, so the page scrolls by the stage's real height.
+        <div className="tv-column" style={{ width: TV_TALL_WIDTH, minHeight: fit.minHeight, zoom: fit.scale }}>
+          {stage}
+        </div>
+      ) : (
+        <div style={{ flex: "none", width: 1920, height: 1080, transform: `scale(${fit.scale})` }}>{stage}</div>
+      )}
     </div>
   );
+}
+
+/**
+ * Keeps the board this page was opened for on this device, or, started as an app with nothing in its address, goes back to it (D1028), so a
+ * board added to a phone's home screen opens as that board and never asks for a code. Without storage it does nothing.
+ */
+function rememberBoard() {
+  try {
+    const opened = boardToRemember(window.location.hash, window.location.search);
+    if (opened) {
+      window.localStorage.setItem(TV_REMEMBERED, opened);
+      return;
+    }
+    if (window.location.hash || window.location.search) return;
+    const app = window.matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
+    const kept = window.localStorage.getItem(TV_REMEMBERED);
+    const again = kept ? boardToRemember(kept.startsWith("#") ? kept : "", kept.startsWith("?") ? kept : "") : null;
+    if (app && again) window.history.replaceState(null, "", `${window.location.pathname}${again}`);
+  } catch {
+    // Storage refused (a private window): the page is as it was opened.
+  }
 }

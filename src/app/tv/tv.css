@@ -74,6 +74,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 .tv-step { display: flex; flex-direction: column; gap: 4px; padding-right: 12px; min-width: 0; }
 .tv-step-n { font-family: var(--num); font-size: calc(var(--k) * 52px); font-weight: 800; line-height: 56px; }
 .tv-step-label { font-size: 18px; line-height: 22px; color: var(--muted); }
+.tv-flow-box { display: flex; flex-direction: column; gap: 12px; }
 .tv-flow { position: relative; width: 700px; height: 140px; flex: none; }
 .tv-flow svg { position: absolute; left: 0; top: 0; }
 .tv-flow-shape { fill: var(--accent); opacity: .08; }
@@ -189,3 +190,73 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 .tv-mid .tv-currency { font-size: .45em; margin: 0 .3em .3em; color: var(--muted); text-shadow: none; }
 .tv-step-n.tv-step-wide { font-size: calc(var(--k) * 38px); }
 .tv-race-kind:empty { visibility: hidden; }
+
+/*
+ * Standing upright (D1028): a phone, or a screen on its side. The stage is 600 wide and zoomed to the screen's width (`TV_TALL_WIDTH`), its
+ * rows one panel under another, and the page scrolls. Small words are set larger, as a phone is read closer than a TV but much smaller.
+ */
+.tv-tall { overflow-x: hidden; overflow-y: auto; align-items: flex-start; overscroll-behavior: contain; }
+.tv-column { flex: none; display: flex; flex-direction: column; }
+.tv-tall .tv-stage { width: 100%; height: auto; flex: 1 0 auto; overflow: clip; padding: 18px 16px 20px; gap: 14px; cursor: auto; }
+.tv-tall .tv-panel { padding: 18px 20px; }
+.tv-tall .tv-panel-head { height: auto; min-height: 28px; flex-wrap: wrap; gap: 4px 16px; }
+
+.tv-tall .tv-head { height: auto; flex-wrap: wrap; gap: 4px 12px; }
+.tv-tall .tv-brand { flex: 1; gap: 12px; }
+.tv-tall .tv-mark { width: 36px; height: 36px; font-size: 20px; }
+.tv-tall .tv-name { font-size: 26px; max-width: none; }
+.tv-tall .tv-headline { order: 3; width: 100%; font-size: 19px; overflow: hidden; text-overflow: ellipsis; }
+.tv-tall .tv-live { gap: 10px; }
+.tv-tall .tv-live-word { display: none; }
+.tv-tall .tv-clock { font-size: 30px; min-width: 0; }
+
+.tv-tall .tv-hero, .tv-tall .tv-middle, .tv-tall .tv-bottom { height: auto; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.tv-tall .tv-today { flex-wrap: wrap; gap: 14px; }
+.tv-tall .tv-today-main { flex-basis: 100%; }
+.tv-tall .tv-today-top { height: auto; flex-wrap: wrap; gap: 4px 14px; }
+.tv-tall .tv-big { font-size: calc(var(--k) * 84px); height: calc(var(--k) * 94px); }
+.tv-tall .tv-facts { flex-wrap: wrap; gap: 4px 20px; white-space: normal; margin-top: 6px; }
+.tv-tall .tv-hours { width: 100%; height: 80px; }
+.tv-tall .tv-ring { width: 100%; flex-direction: row; justify-content: center; gap: 16px; }
+.tv-tall .tv-period { height: 220px; }
+
+/* The funnel is drawn at 700 px: shrunk whole to the panel's width, its words set larger to stay readable. */
+.tv-tall .tv-flow-box { zoom: .75; }
+.tv-tall .tv-flow-box .tv-steps { height: auto; }
+.tv-tall .tv-flow-box .tv-step-label { font-size: 24px; line-height: 28px; }
+.tv-tall .tv-flow-box .tv-rates { font-size: 22px; height: 32px; }
+
+.tv-tall .tv-feed { height: auto; max-height: 336px; }
+.tv-tall .tv-feed-row { height: 56px; }
+.tv-tall .tv-feed-text b { font-size: 20px; }
+.tv-tall .tv-feed-ago { font-size: 17px; }
+
+.tv-tall .tv-list { flex-direction: column; gap: 12px; }
+.tv-tall .tv-list-side { width: auto; }
+.tv-tall .tv-months { font-size: 16px; }
+
+.tv-tall .tv-race { flex: none; min-height: 160px; }
+.tv-tall .tv-race-row { gap: 10px; }
+.tv-tall .tv-race-kind { display: none; }
+.tv-tall .tv-race-name { width: 150px; }
+.tv-tall .tv-race-money { width: 120px; }
+.tv-tall .tv-race-orders { width: 80px; font-size: 17px; }
+
+.tv-tall .tv-small, .tv-tall .tv-card-then, .tv-tall .tv-feed-text span, .tv-tall .tv-step-label, .tv-tall .tv-quiet { font-size: 19px; }
+.tv-tall .tv-period .tv-label { font-size: 18px; }
+.tv-tall .tv-ticker-run { font-size: 20px; }
+
+/* A celebration and a banner stay in sight while the page scrolls. */
+.tv-tall .tv-party { align-items: flex-start; }
+.tv-tall .tv-party-card { position: sticky; top: 160px; margin: 160px 20px; padding: 32px 24px; }
+.tv-tall .tv-party-amount { font-size: calc(var(--k) * 72px); white-space: normal; }
+.tv-tall .tv-party-word { font-size: 22px; }
+.tv-tall .tv-party-kicker { font-size: 18px; }
+.tv-tall .tv-banner { position: sticky; bottom: 16px; left: auto; transform: none; align-self: center; }
+
+.tv-tall .tv-pair { justify-content: center; gap: 28px; padding: 40px 24px; }
+.tv-tall .tv-pair h1 { font-size: 40px; }
+.tv-tall .tv-pair ol { font-size: 22px; }
+.tv-tall .tv-code { font-size: 100px; letter-spacing: .08em; }
+.tv-tall .tv-pair .tv-small { font-size: 20px; }
+.tv-tall .tv-pair-foot { font-size: 18px; }
