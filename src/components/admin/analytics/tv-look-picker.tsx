@@ -25,7 +25,7 @@ export function TvLookPicker({
           const id = `${idPrefix}-${theme}`;
           const swatch = TV_SWATCH[theme];
           return (
-            <li key={theme} className="overflow-hidden rounded-panel border border-line bg-card has-[:checked]:border-brand has-[:checked]:ring-1 has-[:checked]:ring-ink">
+            <li key={theme} className="overflow-hidden rounded-panel border border-line bg-card has-checked:border-brand has-checked:ring-1 has-checked:ring-ink">
               <label htmlFor={id} className="flex h-full cursor-pointer flex-col gap-2 p-2 text-sm">
                 <span aria-hidden className="relative block aspect-video overflow-hidden rounded-md" style={{ background: swatch.bg }}>
                   <span className="absolute top-[14%] left-[8%] h-[9%] w-[34%] rounded-sm" style={{ background: swatch.text, opacity: 0.85 }} />

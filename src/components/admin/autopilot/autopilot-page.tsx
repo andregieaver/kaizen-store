@@ -515,7 +515,7 @@ function Settings({ overview, words: a, siteWords, action }: { overview: Autopil
           )}
           {overview.site && (
             <div className="flex flex-wrap items-start justify-between gap-3" data-site-tests>
-              <span className="flex max-w-[65ch] flex-col">
+              <span className="flex max-w-prose flex-col">
                 <span className="text-body-strong text-ink">{siteWords.title}</span>
                 <span className="text-caption text-muted">{siteWords.help}</span>
               </span>

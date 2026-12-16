@@ -480,7 +480,7 @@ function WaitingTab({
                       </Link>
                       {" · "}
                       {countWords(f.attempts, v.tries)}
-                      {f.lastError && <span className="block [overflow-wrap:anywhere]">{f.lastError}</span>}
+                      {f.lastError && <span className="block wrap-anywhere">{f.lastError}</span>}
                     </>
                   }
                 />

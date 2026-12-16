@@ -17,7 +17,7 @@ import { CARD_CLASS } from "@/components/admin/ui";
  * costs the page no room. An alert's `href` is a path after the store's admin base; `base` is that base (`/admin/{store}`).
  */
 
-const linkClass = "font-medium text-(--brand-text) underline-offset-2 hover:underline";
+const linkClass = "font-medium text-brand-text underline-offset-2 hover:underline";
 
 const SEVERITY: Record<AlertSeverity, PillTone> = { urgent: "bad", warning: "warning", info: "info", good: "good" };
 

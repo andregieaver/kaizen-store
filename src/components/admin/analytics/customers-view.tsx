@@ -47,7 +47,7 @@ export type CustomersViewProps = {
 /** A repeat rate over fewer customers than this is called a rough guide. */
 export const SMALL_BASE = 30;
 
-const linkClass = "font-medium text-(--brand-text) underline-offset-2 hover:underline";
+const linkClass = "font-medium text-brand-text underline-offset-2 hover:underline";
 
 // ---------------------------------------------------------------------------
 // Small pure helpers (exported for the tests)

@@ -202,7 +202,7 @@ export function missingCostCount(setup: FinanceSetup | null): number | null {
 // Pieces
 // ---------------------------------------------------------------------------
 
-const linkClass = "font-medium text-(--brand-text) underline-offset-2 hover:underline";
+const linkClass = "font-medium text-brand-text underline-offset-2 hover:underline";
 
 const TONE: Record<Verdict, string> = { good: "text-(--chart-good)", bad: "text-(--chart-bad)", neutral: "text-muted" };
 const ARROW = { up: "▲", down: "▼", flat: "▬" } as const;

@@ -47,7 +47,7 @@ export function StoryView({ block }: { block: StoryBlock }) {
                 </p>
               )}
               {step.text.trim() && (
-                <p data-kz-text="body" className="whitespace-pre-line text-muted [overflow-wrap:anywhere]">
+                <p data-kz-text="body" className="whitespace-pre-line text-muted wrap-anywhere">
                   {step.text}
                 </p>
               )}

@@ -86,7 +86,7 @@ export function FieldsToolbar({
         <button type="button" onClick={() => setPresets(true)} className={button}>
           {t.fromPreset}
         </button>
-        <label className={`${button} cursor-pointer has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2`}>
+        <label className={`${button} cursor-pointer has-[:disabled]:opacity-50 has-focus-visible:outline-2`}>
           {pending ? t.working : t.import}
           <input
             ref={file}

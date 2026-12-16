@@ -39,7 +39,7 @@ export type KeptPriceWords = {
   keep: string;
 };
 
-const linkClass = "font-medium text-(--brand-text) underline-offset-2 hover:underline";
+const linkClass = "font-medium text-brand-text underline-offset-2 hover:underline";
 
 /** What code last found on a price's page, and its pill's tone. */
 function pageState(row: KeptPriceRow, w: KeptPriceWords): [string, PillTone] {

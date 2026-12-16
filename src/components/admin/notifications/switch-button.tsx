@@ -17,7 +17,7 @@ export function SwitchButton({ on, label }: { on: boolean; label: string }) {
       disabled={pending}
       className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-pill transition-colors disabled:opacity-60 ${on ? "bg-brand" : "bg-line"}`}
     >
-      <span aria-hidden className={`absolute size-5 rounded-pill bg-card shadow transition-[left] ${on ? "left-6" : "left-1"}`} />
+      <span aria-hidden className={`absolute size-5 rounded-pill bg-card shadow-sm transition-[left] ${on ? "left-6" : "left-1"}`} />
     </button>
   );
 }

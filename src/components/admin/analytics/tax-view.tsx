@@ -144,7 +144,7 @@ export function TaxView({ base, locale, range, report, reconciliation, drift, ca
         {undocumented > 0 ? (
           <>
             {` ${countWords(undocumented, v.undocumented, { n: count(undocumented) })}`}
-            <Link href={`${base}/invoices?tab=waiting`} className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+            <Link href={`${base}/invoices?tab=waiting`} className="font-medium text-brand-text underline-offset-2 hover:underline">
               {v.openWaiting}
             </Link>
           </>
@@ -156,7 +156,7 @@ export function TaxView({ base, locale, range, report, reconciliation, drift, ca
         {documents === 0 ? (
           <EmptyState title={v.nothing}>
             {v.invoicingOff}{" "}
-            <Link href={`${base}/settings/invoices`} className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+            <Link href={`${base}/settings/invoices`} className="font-medium text-brand-text underline-offset-2 hover:underline">
               {v.settingsInvoices}
             </Link>
             .
@@ -350,7 +350,7 @@ export function ReconciliationPanel({
           {waiting > 0 ? (
             <>
               {countWords(waiting, r.waiting, { n: count(waiting) })}
-              <Link href={`${base}/invoices?tab=waiting`} className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+              <Link href={`${base}/invoices?tab=waiting`} className="font-medium text-brand-text underline-offset-2 hover:underline">
                 {r.openWaiting}
               </Link>
               .

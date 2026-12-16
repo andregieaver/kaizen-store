@@ -111,7 +111,7 @@ function TemplateCard({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="[overflow-wrap:anywhere] text-body-strong text-ink">
+          <h3 className="wrap-anywhere text-body-strong text-ink">
             {template.name}{" "}
             {!template.isActive && <Badge tone="warn">{tw.paused}</Badge>}{" "}
             {template.autoIssue && <Badge tone="good">{tw.issuedByItself}</Badge>}

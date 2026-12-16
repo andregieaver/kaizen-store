@@ -100,7 +100,7 @@ export default async function MarketsPage({ params, searchParams }: PageProps<"/
         // Kaizena Flow's own store (D900 M4): its rivals' plan prices are kept beside its plans on Platform → Plans.
         <Note>
           {words.rivals.house}{" "}
-          <AdminLink href="/admin/platform/plans#platform-rivals" className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+          <AdminLink href="/admin/platform/plans#platform-rivals" className="font-medium text-brand-text underline-offset-2 hover:underline">
             {words.rivals.houseLink}
           </AdminLink>
         </Note>

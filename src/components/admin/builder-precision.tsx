@@ -521,7 +521,7 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
       {weight}
       {/* What is said and the chosen parts' bar float at the foot of the window, over the page: the canvas never moves when they come. */}
       <div className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4" style={{ bottom: lift }}>
-      <p role="status" aria-live="polite" className={said ? "pointer-events-auto rounded-pill bg-ink px-3 py-1 text-sm text-canvas shadow" : "sr-only"}>
+      <p role="status" aria-live="polite" className={said ? "pointer-events-auto rounded-pill bg-ink px-3 py-1 text-sm text-canvas shadow-sm" : "sr-only"}>
         {said}
       </p>
       {present.length > 0 && active && (
@@ -636,7 +636,7 @@ export function PrecisionLayer({ canvas, rows, onRows, size, zoom, breakpoints, 
               onPointerMove={followMove}
               onPointerUp={endMove}
               onPointerCancel={endMove}
-              className="absolute flex items-center justify-center rounded-full text-white shadow"
+              className="absolute flex items-center justify-center rounded-full text-white shadow-sm"
               style={{ left: handleAt.left - 10 / zoom, top: handleAt.top + handleAt.height + 4 / zoom, width: 20 / zoom, height: 20 / zoom, backgroundColor: INK.guide, pointerEvents: "auto", cursor: "move", touchAction: "none" }}
             >
               <Move aria-hidden style={{ width: 12 / zoom, height: 12 / zoom }} />

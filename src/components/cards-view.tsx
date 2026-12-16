@@ -117,7 +117,7 @@ export function CardsView({ block }: { block: CardsBlock }) {
               </div>
             )}
             {item.text.trim() && (
-              <p data-kz-text="body" className="text-sm whitespace-pre-line text-muted [overflow-wrap:anywhere]">
+              <p data-kz-text="body" className="text-sm whitespace-pre-line text-muted wrap-anywhere">
                 {item.text}
               </p>
             )}

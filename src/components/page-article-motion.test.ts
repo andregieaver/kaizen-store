@@ -189,7 +189,7 @@ describe("motion backgrounds on the server", () => {
     const out = withBackground(gradient);
     expect(out).toContain("On top");
     expect(out).toMatch(
-      /<div aria-hidden="true" class="absolute inset-0 -z-10 overflow-hidden \[border-radius:inherit\]"/,
+      /<div aria-hidden="true" class="absolute inset-0 -z-10 overflow-hidden rounded-\[inherit\]"/,
     );
     expect(out).toContain('data-fx-grad="aurora"');
     expect(out.match(/data-fx-blob="\d"/g)).toHaveLength(3);

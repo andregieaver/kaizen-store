@@ -139,7 +139,7 @@ export function SocialPostCreator({
             <legend className={label}>{w.channels}</legend>
             <div className="flex flex-wrap gap-2">
               {POST_CHANNELS.map((c) => (
-                <label key={c} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-pill border border-edge bg-card px-4 text-sm has-[:checked]:border-brand">
+                <label key={c} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-pill border border-edge bg-card px-4 text-sm has-checked:border-brand">
                   <input type="checkbox" checked={channels.includes(c)} onChange={() => toggle(c)} />
                   {CHANNEL_SPECS[c].label}
                 </label>
@@ -235,7 +235,7 @@ function PostCard({ words: w, post, copied, date, picture }: { words: SocialMess
         loading="lazy"
         className="h-auto max-h-80 w-auto self-start rounded-md border border-line"
       />
-      <p className="whitespace-pre-line text-body text-ink [overflow-wrap:anywhere]">{post.text}</p>
+      <p className="whitespace-pre-line text-body text-ink wrap-anywhere">{post.text}</p>
       {!spec.linkInCaption && (
         <p className={hint}>
           {fillWords(w.linkNote, { channel: spec.label })}

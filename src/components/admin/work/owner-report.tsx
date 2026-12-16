@@ -158,7 +158,7 @@ export function OwnerReportView({
                   <tr key={`${row.storeId}:${row.key}`} className="border-t border-line">
                     <th scope="row" className="px-3 py-2 text-left font-normal">
                       {report.by === "assignment" && <span className="block text-xs text-muted">{row.clientName}</span>}
-                      <span className="[overflow-wrap:anywhere]">{rowLabel(row, report.by)}</span>
+                      <span className="wrap-anywhere">{rowLabel(row, report.by)}</span>
                       {manyCurrencies && <span className="ml-2 text-xs text-muted">{row.currency}</span>}
                     </th>
                     {stores.length > 1 && (

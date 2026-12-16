@@ -72,7 +72,7 @@ export function SocialRulesCard({
             onClick={() => save(!rules.on)}
             className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-pill transition-colors disabled:opacity-60 ${rules.on ? "bg-brand" : "bg-line"}`}
           >
-            <span aria-hidden className={`absolute size-5 rounded-pill bg-card shadow transition-[left] ${rules.on ? "left-6" : "left-1"}`} />
+            <span aria-hidden className={`absolute size-5 rounded-pill bg-card shadow-sm transition-[left] ${rules.on ? "left-6" : "left-1"}`} />
           </button>
         ) : (
           <span className="text-caption text-ink-2">{rules.on ? w.isOn : w.isOff}</span>

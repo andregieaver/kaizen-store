@@ -69,7 +69,7 @@ export type TrafficViewProps = {
 // Small pure helpers (exported for the tests)
 // ---------------------------------------------------------------------------
 
-const linkClass = "font-medium text-(--brand-text) underline-offset-2 hover:underline";
+const linkClass = "font-medium text-brand-text underline-offset-2 hover:underline";
 
 const dash = (why: string) => <span title={why}>{NO_FIGURE}</span>;
 

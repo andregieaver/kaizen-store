@@ -93,7 +93,7 @@ export function DrawerPanel({
         }}
         className={`fixed isolate flex flex-col overflow-hidden ${blur > 0 ? "" : "bg-background"} shadow-2xl transition-[translate,transform,opacity] duration-300 ease-out motion-reduce:transition-none ${surface} ${menuPanelClass(look, open, wide)}`}
       >
-        <div ref={backgroundRef} aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden [border-radius:inherit]">
+        <div ref={backgroundRef} aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
           {background}
         </div>
         <div data-drawer-bar="" className="relative flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border px-4">

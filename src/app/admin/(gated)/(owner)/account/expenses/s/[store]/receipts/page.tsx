@@ -51,7 +51,7 @@ export default async function ReceiptsPage({ params }: PageProps<"/admin/account
       <Card title={r.forwardTitle} description={r.forwardLead}>
         {places.address ? (
           <div className="flex flex-col gap-2">
-            <code className="w-fit select-all rounded-md bg-sunken px-3 py-2 text-body-strong text-ink [overflow-wrap:anywhere]">{places.address}</code>
+            <code className="w-fit select-all rounded-md bg-sunken px-3 py-2 text-body-strong text-ink wrap-anywhere">{places.address}</code>
             <p className="text-caption text-muted">{r.forwardHow}</p>
           </div>
         ) : (
@@ -66,10 +66,10 @@ export default async function ReceiptsPage({ params }: PageProps<"/admin/account
               <li key={receipt.id} className="flex flex-col gap-3 border-b border-line py-3 last:border-b-0">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex min-w-0 flex-col">
-                    <a href={receiptHref(slug, receipt.id)} target="_blank" rel="noopener" className="text-body-strong text-ink underline underline-offset-2 [overflow-wrap:anywhere]">
+                    <a href={receiptHref(slug, receipt.id)} target="_blank" rel="noopener" className="text-body-strong text-ink underline underline-offset-2 wrap-anywhere">
                       {receiptTitle(receipt)}
                     </a>
-                    <span className="text-caption text-muted [overflow-wrap:anywhere]">{sub(receipt)}</span>
+                    <span className="text-caption text-muted wrap-anywhere">{sub(receipt)}</span>
                   </div>
                   <ActionForm action={receiptsAction.bind(null, slug, { do: "aside", receipt: receipt.id })}>
                     <SubmitButton variant="secondary">{r.setAside}</SubmitButton>
@@ -121,7 +121,7 @@ export default async function ReceiptsPage({ params }: PageProps<"/admin/account
               <ListRow key={placed.receipt.id}>
                 <RowLead
                   title={
-                    <a href={receiptHref(slug, placed.receipt.id)} target="_blank" rel="noopener" className="underline underline-offset-2 [overflow-wrap:anywhere]">
+                    <a href={receiptHref(slug, placed.receipt.id)} target="_blank" rel="noopener" className="underline underline-offset-2 wrap-anywhere">
                       {receiptTitle(placed.receipt)}
                     </a>
                   }

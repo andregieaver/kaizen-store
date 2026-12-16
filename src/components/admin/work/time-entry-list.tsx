@@ -81,11 +81,11 @@ function EntryRow({
         {!entry.billable && <Badge>{tw.notBillable}</Badge>}
         {entry.invoiceStatus === "draft" && <Badge tone="warn">{tw.onADraftInvoice}</Badge>}
         {entry.locked && <Badge tone="good">Invoiced{entry.invoiceNumber ? ` ${entry.invoiceNumber}` : ""}</Badge>}
-        {entry.taskTitle && <span className="min-w-0 text-muted [overflow-wrap:anywhere]">{entry.taskTitle}</span>}
+        {entry.taskTitle && <span className="min-w-0 text-muted wrap-anywhere">{entry.taskTitle}</span>}
         {showPerson && <span className="text-muted">{entry.accountName}</span>}
       </div>
       {showAssignment && (
-        <p className="text-sm [overflow-wrap:anywhere]">
+        <p className="text-sm wrap-anywhere">
           <Link href={`${base}/assignments/${entry.assignmentId}`} className="underline">
             {entry.assignmentName}
           </Link>{" "}
@@ -117,7 +117,7 @@ function EntryRow({
             className={`${smallControl} min-w-0 flex-1`}
           />
         ) : (
-          <p className="min-w-0 flex-1 text-sm text-muted [overflow-wrap:anywhere]">{entry.note ?? tw.noNote}</p>
+          <p className="min-w-0 flex-1 text-sm text-muted wrap-anywhere">{entry.note ?? tw.noNote}</p>
         )}
         {access.delete ? (
           <button type="button" onClick={remove} disabled={pending} className={dangerLink}>

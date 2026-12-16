@@ -326,7 +326,7 @@ export default function SiteCssEditor({ pageId, store, onClose, onNotice }: { pa
                   aria-selected={tab === key}
                   aria-controls={`${id}-css`}
                   onClick={() => setTab(key)}
-                  className={`min-h-9 rounded-t px-3 text-sm ${tab === key ? "border border-b-0 border-border bg-background font-medium" : "text-muted"}`}
+                  className={`min-h-9 rounded-t-sm px-3 text-sm ${tab === key ? "border border-b-0 border-border bg-background font-medium" : "text-muted"}`}
                 >
                   {names[key]}
                 </button>

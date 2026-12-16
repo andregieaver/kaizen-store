@@ -52,7 +52,7 @@ export function TimelineView({ block }: { block: TimelineBlock }) {
               </p>
             )}
             {item.text.trim() && (
-              <p data-kz-text="body" className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">
+              <p data-kz-text="body" className="mt-1 whitespace-pre-line wrap-anywhere">
                 {item.text}
               </p>
             )}

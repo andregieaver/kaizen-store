@@ -79,7 +79,7 @@ export function KpiCard({ label, value, state = "ok", missing, deltaPrevious, de
           {/* Round 34 (D708): in a shared card on a phone the dash alone; what is missing is said once, above the figures. */}
           {missing ? <p className={`text-xs text-muted ${phoneCompact ? "max-sm:hidden" : ""}`}>{missing.text}</p> : null}
           {missing?.action ? (
-            <Link href={missing.action.href} className={`inline-block text-xs font-medium text-(--brand-text) underline-offset-2 hover:underline ${phoneCompact ? "max-sm:hidden" : ""}`}>
+            <Link href={missing.action.href} className={`inline-block text-xs font-medium text-brand-text underline-offset-2 hover:underline ${phoneCompact ? "max-sm:hidden" : ""}`}>
               {missing.action.label}
             </Link>
           ) : null}

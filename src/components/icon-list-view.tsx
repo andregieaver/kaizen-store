@@ -36,7 +36,7 @@ export function IconListView({ block }: { block: IconListBlock }) {
                 <Inline text={item.text} links={!item.href} />
               </span>
               {item.description?.trim() && (
-                <span data-kz-text="body" className="text-[0.875em] text-muted [overflow-wrap:anywhere]">
+                <span data-kz-text="body" className="text-[0.875em] text-muted wrap-anywhere">
                   {item.description}
                 </span>
               )}

@@ -402,7 +402,7 @@ function VisitorLanguage({
         <fieldset className="flex flex-col gap-2">
           <legend className="sr-only">{w.visitorTitle}</legend>
           {LANGUAGE_RULES.map((rule) => (
-            <label key={rule} className="flex items-start gap-3 rounded-md border border-line bg-card px-4 py-3 has-[:checked]:border-ink">
+            <label key={rule} className="flex items-start gap-3 rounded-md border border-line bg-card px-4 py-3 has-checked:border-ink">
               <input type="radio" name="rule" value={rule} defaultChecked={settings.rule === rule} disabled={!owner} className="mt-1" />
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium text-ink">{w.rules[rule].label}</span>

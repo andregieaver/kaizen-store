@@ -505,7 +505,7 @@ export function MarketingView(props: MarketingViewProps) {
         {!hasSpend ? (
           <Note title={w.enterSpendTitle}>
             {w.enterSpendBefore}
-            <a href="#spend" className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+            <a href="#spend" className="font-medium text-brand-text underline-offset-2 hover:underline">
               {w.enterSpendLink}
             </a>
             {w.enterSpendAfter}

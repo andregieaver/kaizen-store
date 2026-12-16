@@ -127,7 +127,7 @@ export default async function PlatformCustomerPage({ params }: PageProps<"/admin
               </ActionForm>
             )}
             {pending && (
-              <div role="status" className="flex flex-wrap items-center gap-3 text-sm [overflow-wrap:anywhere]">
+              <div role="status" className="flex flex-wrap items-center gap-3 text-sm wrap-anywhere">
                 <span>{fillWords(w.pending, { email: pending.email, until: adminDate(PLATFORM_TIME_ZONE, pending.expiresAt, "dayTime", lang) })}</span>
                 {maySend && (
                   <QuietActionForm action={cancelEmailChangeForAction.bind(null, accountId)}>

@@ -2891,7 +2891,7 @@ function Tools({
   return (
     <div
       data-builder-tools
-      className={`absolute top-0 ${side === "right" ? "right-0" : "left-0"} z-20 flex -translate-y-full items-center gap-0.5 rounded-t-md px-1 text-white shadow ${
+      className={`absolute top-0 ${side === "right" ? "right-0" : "left-0"} z-20 flex -translate-y-full items-center gap-0.5 rounded-t-md px-1 text-white shadow-sm ${
         mark?.kind === "global" ? "bg-violet-600" : mark?.kind === "local" ? "bg-teal-700" : "bg-blue-600"
       }`}
     >
@@ -3247,7 +3247,7 @@ function NewLineZone({ rowId, at, place, height }: { rowId: string; at: number; 
     >
       <span className={`block w-full ${isOver ? "h-1 rounded bg-blue-600" : "border-t-2 border-dashed border-blue-400/70"}`} />
       {isOver && (
-        <span className="absolute left-1/2 -translate-x-1/2 rounded bg-blue-600 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-white shadow">
+        <span className="absolute left-1/2 -translate-x-1/2 rounded bg-blue-600 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-white shadow-sm">
           {cw.newLine}
         </span>
       )}
@@ -3368,7 +3368,7 @@ function ColumnItem({
       <div data-builder-box="" className={box.className} style={{ ...box.style, ...fx.style }} {...fx.attrs}>
       <PartBackground part={column.id} background={column.background} layers={column.backgroundLayers} hue={column.backgroundHue} stillLayers={!actions.motionPreview} {...canvasBackground(actions.motionPreview, column.backgroundMotion)} />
       {column.link && (
-        <span className="pointer-events-none absolute top-0 right-0 z-10 max-w-[80%] -translate-y-full truncate rounded-t bg-foreground/80 px-1.5 py-0.5 text-[11px] text-background">
+        <span className="pointer-events-none absolute top-0 right-0 z-10 max-w-[80%] -translate-y-full truncate rounded-t-sm bg-foreground/80 px-1.5 py-0.5 text-[11px] text-background">
           {fillWords(tw.linksTo, { href: column.link.href || "…" })}
         </span>
       )}

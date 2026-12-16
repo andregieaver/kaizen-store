@@ -118,7 +118,7 @@ export function ExtensionPicker({
   const up = upsellOf(state);
   const inBundle = (id: ExtensionId) => bundles.find((b) => state.chosen.includes(b.id) && b.members.includes(id));
   const nameOf = (id: string) => bundles.find((b) => b.id === id)?.name ?? "";
-  const card = "flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-sm transition-colors has-[:checked]:border-foreground";
+  const card = "flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-sm transition-colors has-checked:border-foreground";
 
   return (
     <div ref={box} className="flex flex-col gap-3">

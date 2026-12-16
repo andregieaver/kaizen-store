@@ -193,10 +193,10 @@ export function OwnerTimeView({
                   {entry.locked && (
                     <Badge tone="good">Invoiced{entry.invoiceNumber ? ` ${entry.invoiceNumber}` : ""}</Badge>
                   )}
-                  {entry.taskTitle && <span className="min-w-0 text-muted [overflow-wrap:anywhere]">{entry.taskTitle}</span>}
+                  {entry.taskTitle && <span className="min-w-0 text-muted wrap-anywhere">{entry.taskTitle}</span>}
                   {showPerson && <span className="text-muted">{entry.accountName}</span>}
                 </div>
-                <p className="[overflow-wrap:anywhere]">
+                <p className="wrap-anywhere">
                   <Link href={`${workBase(entry.storeSlug)}/assignments/${entry.assignmentId}`} className="underline">
                     {entry.assignmentName}
                   </Link>{" "}
@@ -216,7 +216,7 @@ export function OwnerTimeView({
                     )}
                   </span>
                 </p>
-                {entry.note && <p className="text-muted [overflow-wrap:anywhere]">{entry.note}</p>}
+                {entry.note && <p className="text-muted wrap-anywhere">{entry.note}</p>}
               </li>
             ))}
           </ul>

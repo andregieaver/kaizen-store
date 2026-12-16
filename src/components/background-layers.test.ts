@@ -37,7 +37,7 @@ const layers = (props: Parameters<typeof BackgroundLayers>[0]) => renderToStatic
 describe("the layers over a background, as drawn (D534)", () => {
   it("draws a frame of their own behind the content, each layer an element in the order kept, the lowest first", () => {
     const out = layers({ layers: [grid, glow, horizon, stars] });
-    expect(out).toMatch(/^<div aria-hidden="true" class="absolute inset-0 -z-10 overflow-hidden \[border-radius:inherit\]" data-fx-bgroot="" data-fx-layers="">/);
+    expect(out).toMatch(/^<div aria-hidden="true" class="absolute inset-0 -z-10 overflow-hidden rounded-\[inherit\]" data-fx-bgroot="" data-fx-layers="">/);
     expect([...out.matchAll(/data-fx-bglayer="(\w+)"/g)].map((m) => m[1])).toEqual(["pattern", "glow", "horizon", "pattern"]);
     // Each layer is the element that travels and, inside it, the one that draws.
     expect(out).toContain('<span data-fx-pattern="grid" data-fx-fade="edges"></span>');

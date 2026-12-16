@@ -73,7 +73,7 @@ export async function SignUpRoute({ lang }: { lang: PlatformLang }) {
           </label>
           {/* The Dream Factory (D409): only where the store is made at once, as it starts building when the store is made. */}
           {selfServe && (
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-sm transition-colors has-[:checked]:border-foreground">
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-sm transition-colors has-checked:border-foreground">
               <input type="checkbox" name="dream" className="mt-0.5 size-5 shrink-0 accent-foreground" />
               <span className="flex flex-col gap-1">
                 <span className="font-medium">{w.selfServe.dream}</span>

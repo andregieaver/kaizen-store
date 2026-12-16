@@ -69,7 +69,7 @@ export const TOP_CHART = 10;
 /** Products named in the "no cost" note. */
 const NAMED_WITHOUT_COST = 5;
 const linkClass =
-  "font-medium text-(--brand-text) underline-offset-2 hover:underline";
+  "font-medium text-brand-text underline-offset-2 hover:underline";
 
 // ---------------------------------------------------------------------------
 // Sorting (pure, exported for the tests)

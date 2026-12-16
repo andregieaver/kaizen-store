@@ -80,11 +80,11 @@ export default async function ExpensesSortPage({ params }: PageProps<"/admin/acc
                   <Card compact>
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="flex min-w-0 flex-col gap-1">
-                        <h2 className="text-body-strong text-ink [overflow-wrap:anywhere]">{g.payee}</h2>
+                        <h2 className="text-body-strong text-ink wrap-anywhere">{g.payee}</h2>
                         <p className="text-sm text-ink-2 tabular-nums">
                           {countWords(g.lines.length, s.payments)} · {money(g.totalMinor)} · {formatStoreDay(g.lines[0].day, locale)}
                         </p>
-                        <p className="text-caption text-muted [overflow-wrap:anywhere]">{rule ? fillWords(s.remembered, { words: rule }) : s.noWords}</p>
+                        <p className="text-caption text-muted wrap-anywhere">{rule ? fillWords(s.remembered, { words: rule }) : s.noWords}</p>
                       </div>
                       <ActionForm action={sortGroupAction.bind(null, slug, g.words, ids)} className="flex flex-wrap items-center gap-2">
                         {g.guess && <Chip signal="insight">{s.suggested}: {sortName(g.guess, w)}</Chip>}

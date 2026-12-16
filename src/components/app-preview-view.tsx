@@ -16,7 +16,7 @@ const DOTS = ["#ff5f57", "#febc2e", "#28c840"];
 /** Words, or a soft bar of the given width where there are none yet: the preview looks like an app before it is written. */
 function Words({ text, width = "70%", className = "", role }: { text: string; width?: string; className?: string; role?: "meta" | "title" }) {
   return text.trim() ? (
-    <span data-kz-text={role} className={`min-w-0 [overflow-wrap:anywhere] ${className}`}>
+    <span data-kz-text={role} className={`min-w-0 wrap-anywhere ${className}`}>
       {text}
     </span>
   ) : (

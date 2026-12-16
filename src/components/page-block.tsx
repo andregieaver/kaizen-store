@@ -313,7 +313,7 @@ export function PageBlockView({
             picture
           )}
           {block.caption && (
-            <figcaption className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">
+            <figcaption className="mt-2 text-sm text-muted wrap-anywhere">
               <Inline text={block.caption} links />
             </figcaption>
           )}

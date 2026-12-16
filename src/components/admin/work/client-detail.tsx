@@ -26,7 +26,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt className="text-muted">{label}</dt>
-      <dd className="min-w-0 [overflow-wrap:anywhere]">{children ?? <span className="text-muted">{tw.notSet}</span>}</dd>
+      <dd className="min-w-0 wrap-anywhere">{children ?? <span className="text-muted">{tw.notSet}</span>}</dd>
     </>
   );
 }

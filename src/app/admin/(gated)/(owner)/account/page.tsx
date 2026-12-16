@@ -108,7 +108,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/admin/ac
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col">
               <span className="text-sm text-muted">{pf.name}</span>
-              <span className="text-body text-ink [overflow-wrap:anywhere]">{account.name ?? <span className="text-muted">{pf.noName}</span>}</span>
+              <span className="text-body text-ink wrap-anywhere">{account.name ?? <span className="text-muted">{pf.noName}</span>}</span>
             </div>
           </div>
           <details>
@@ -129,7 +129,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/admin/ac
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col">
               <span className="text-sm text-muted">{pf.email}</span>
-              <span className="text-body text-ink [overflow-wrap:anywhere]">{account.email}</span>
+              <span className="text-body text-ink wrap-anywhere">{account.email}</span>
             </div>
           </div>
           <ButtonLink href="/admin/account/email" aria-label={pf.changeEmail} className="w-fit">

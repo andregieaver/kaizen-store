@@ -672,7 +672,7 @@ export function RecordingsSection({ recordings, action }: { recordings: NonNulla
               <legend className="text-body-strong text-ink">{w.share}</legend>
               <div className="flex flex-wrap gap-2">
                 {RECORDING_SHARE_CHOICES.map((s) => (
-                  <label key={s} className="inline-flex h-9 items-center gap-1.5 rounded-panel border border-line px-3 text-sm has-[:checked]:border-brand has-[:checked]:bg-sunken">
+                  <label key={s} className="inline-flex h-9 items-center gap-1.5 rounded-panel border border-line px-3 text-sm has-checked:border-brand has-checked:bg-sunken">
                     <input type="radio" name="share" value={s} defaultChecked={s === share} className="sr-only" />
                     {s} %
                   </label>

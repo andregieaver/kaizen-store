@@ -40,7 +40,7 @@ export type OverviewFrame = {
   params: AnalyticsParams;
 };
 
-const linkClass = "font-medium text-(--brand-text) underline-offset-2 hover:underline";
+const linkClass = "font-medium text-brand-text underline-offset-2 hover:underline";
 
 /** A drill-down opens on the period and comparison this page shows (docs/analytics.md: they are kept in the address). */
 const drillTo = (frame: OverviewFrame, path: string) => periodHref(`${frame.base}${path}`, frame.params);

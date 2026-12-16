@@ -57,7 +57,7 @@ export function ExportButton({ exportId, leftOut }: { exportId: string; leftOut?
     <form method="post" action={scope.action} className="inline-flex" data-export-form={exportId}>
       <input type="hidden" name="table" value={exportId} />
       <input type="hidden" name="query" value={scope.query} />
-      <button type="submit" className="text-xs font-medium text-(--brand-text) underline-offset-2 hover:underline">
+      <button type="submit" className="text-xs font-medium text-brand-text underline-offset-2 hover:underline">
         {label}
         {caption ? <span className="sr-only">{fillWords(w.forCaption, { caption })}</span> : null}
       </button>

@@ -72,7 +72,7 @@ const SWOT_RULE: Record<SwotPart, string> = {
   threats: "4px solid var(--chart-bad)",
 };
 
-const linkClass = "text-sm font-medium text-(--brand-text) underline-offset-2 hover:underline";
+const linkClass = "text-sm font-medium text-brand-text underline-offset-2 hover:underline";
 
 export type MarketCheckViewProps = {
   base: string;

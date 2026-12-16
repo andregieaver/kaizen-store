@@ -36,12 +36,12 @@ export function SignUpLooks({
             <li
               key={card.id || "standard"}
               data-look-card=""
-              className="group/look flex flex-col overflow-hidden rounded-xl border border-border bg-background transition-shadow hover:shadow-md has-[:checked]:border-foreground has-[:checked]:shadow-md has-[:checked]:ring-1 has-[:checked]:ring-foreground"
+              className="group/look flex flex-col overflow-hidden rounded-xl border border-border bg-background transition-shadow hover:shadow-md has-checked:border-foreground has-checked:shadow-md has-checked:ring-1 has-checked:ring-foreground"
             >
               {/* A row on phones (the picture beside the name, so the list stays short), a picture over the name from tablets up. */}
               <label
                 htmlFor={inputId}
-                className="relative grid cursor-pointer grid-cols-[7.5rem_minmax(0,1fr)] has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-4 has-[:focus-visible]:outline-foreground sm:flex sm:flex-col"
+                className="relative grid cursor-pointer grid-cols-[7.5rem_minmax(0,1fr)] has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-foreground sm:flex sm:flex-col"
               >
                 <LookPicture card={card} />
                 {/* The card's own look: the dot is the tick in the corner, the radio itself is read and pressed through the card. */}
@@ -83,7 +83,7 @@ export function SignUpLooks({
                         return (
                           <label
                             key={look.key}
-                            className={`${CHIP} has-[:checked]:border-foreground has-[:checked]:bg-foreground has-[:checked]:text-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-foreground`}
+                            className={`${CHIP} has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground`}
                           >
                             <input
                               type="radio"

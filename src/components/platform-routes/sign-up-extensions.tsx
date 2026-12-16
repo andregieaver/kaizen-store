@@ -72,7 +72,7 @@ export async function ExtensionsSignUpRoute({ lang, ticked }: { lang: PlatformLa
             <Suspense fallback={<ExtensionPicker {...picker} initial={[]} />}>
               <TickedPicker picker={picker} ticked={ticked} />
             </Suspense>
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-dashed border-border p-4 text-sm transition-colors has-[:checked]:border-foreground">
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-dashed border-border p-4 text-sm transition-colors has-checked:border-foreground">
               <input type="checkbox" name="store" className="mt-0.5 size-5 shrink-0 accent-foreground" />
               <span className="flex flex-col gap-1">
                 <span className="font-medium">{w.store}</span>

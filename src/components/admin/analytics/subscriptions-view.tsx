@@ -392,7 +392,7 @@ export function SubscriptionsView(props: SubscriptionsViewProps) {
         {report.pastDue.count > 0 ? (
           <Note tone="warning" title={w.failedTitle}>
             {countWords(report.pastDue.count, w.failedText, { n: formatCount(report.pastDue.count), amount: money(report.pastDue.mrrMinor) })}
-            <Link href={`${base}/subscriptions`} className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+            <Link href={`${base}/subscriptions`} className="font-medium text-brand-text underline-offset-2 hover:underline">
               {w.openSubscriptions}
             </Link>
           </Note>

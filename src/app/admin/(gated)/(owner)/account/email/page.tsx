@@ -28,14 +28,14 @@ export default async function AccountEmailPage() {
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <PageHeader back={{ href: "/admin/account", label: w.back }} title={w.title} description={w.description} />
-      <p className="text-body text-ink [overflow-wrap:anywhere]">{fillWords(w.current, { email: account.email })}</p>
+      <p className="text-body text-ink wrap-anywhere">{fillWords(w.current, { email: account.email })}</p>
 
       {pending && (
         <section aria-labelledby="pending-heading" className={`flex flex-col gap-3 p-4 ${CARD_CLASS}`} data-pending-change="">
           <h2 id="pending-heading" className="text-title text-ink">
             {w.pendingTitle}
           </h2>
-          <p className="text-sm [overflow-wrap:anywhere]">
+          <p className="text-sm wrap-anywhere">
             {pending.expired
               ? fillWords(w.expiredText, { email: pending.email })
               : fillWords(w.pendingText, { email: pending.email, date: date(pending.createdAt), until: date(pending.expiresAt) })}

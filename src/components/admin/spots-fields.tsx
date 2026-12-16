@@ -89,7 +89,7 @@ export function SpotsFields({ block, onChange, context }: BlockEditorProps<Spots
               <span
                 key={spot.id}
                 aria-hidden
-                className={`absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-xs font-medium shadow ${spot.id === active ? "bg-accent text-white" : "bg-black/60 text-white"}`}
+                className={`absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-xs font-medium shadow-sm ${spot.id === active ? "bg-accent text-white" : "bg-black/60 text-white"}`}
                 style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
               >
                 {index + 1}

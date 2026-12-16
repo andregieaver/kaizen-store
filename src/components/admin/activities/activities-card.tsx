@@ -200,7 +200,7 @@ export function ActivityFields({
           {kinds.map((kind) => (
             <label
               key={kind}
-              className="cursor-pointer rounded-pill border border-edge px-3 py-1.5 text-sm has-[:checked]:border-ink has-[:checked]:bg-sunken has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
+              className="cursor-pointer rounded-pill border border-edge px-3 py-1.5 text-sm has-checked:border-ink has-checked:bg-sunken has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
             >
               <input type="radio" name="kind" value={kind} defaultChecked={values.kind === kind} className="sr-only" />
               {words.kinds[kind]}

@@ -147,7 +147,7 @@ export default async function ExpensesBudgetPage({ params, searchParams }: PageP
                         <li key={i.id} className="border-b border-line last:border-b-0">
                           <details className="group">
                             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 py-2 [&::-webkit-details-marker]:hidden">
-                              <span className="min-w-0 text-sm text-ink [overflow-wrap:anywhere]">{i.name}</span>
+                              <span className="min-w-0 text-sm text-ink wrap-anywhere">{i.name}</span>
                               <span className="flex items-center gap-3">
                                 <span className="text-sm text-ink-2 tabular-nums">{itemLine(i)}</span>
                                 <span className="inline-flex min-h-8 items-center rounded-pill border border-edge bg-card px-3 text-caption text-ink">{b.edit}</span>

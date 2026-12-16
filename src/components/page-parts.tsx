@@ -198,7 +198,7 @@ const blurredMedia = (blur: number, steady = false): CSSProperties | undefined =
 const HEX = /^#[0-9a-f]{6}$/i;
 /** A fixed background (D184): its frame clips the layer that stays on the screen, so only the row's window of it shows. */
 const FIXED_FRAME = "[clip-path:inset(0)]";
-const BACKGROUND_FRAME = "absolute inset-0 -z-10 overflow-hidden [border-radius:inherit]";
+const BACKGROUND_FRAME = "absolute inset-0 -z-10 overflow-hidden rounded-[inherit]";
 /**
  * A steady fixed picture or video (D951): as tall as the screen at its tallest (`100lvh`, `100vh` where the browser has no `lvh`, which
  * phones also measure with the address bar away), from the screen's top, so a phone's address bar sliding away neither grows nor cuts it.

@@ -12,7 +12,7 @@ function Figure({ label, value, sub, href }: { label: string; value: string; sub
   const body = (
     <>
       <span className="text-xs text-muted">{label}</span>
-      <span className="text-title text-ink tabular-nums [overflow-wrap:anywhere]">{value}</span>
+      <span className="text-title text-ink tabular-nums wrap-anywhere">{value}</span>
       {sub && <span className="text-xs text-muted">{sub}</span>}
     </>
   );

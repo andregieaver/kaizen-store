@@ -46,7 +46,7 @@ function RowView({ row, by, locale, showCurrency }: { row: ReportRow; by: Report
     <tr className="border-t border-line">
       <th scope="row" className="px-3 py-2 text-left font-normal">
         {by === "assignment" && <span className="block text-xs text-muted">{row.clientName}</span>}
-        <span className="[overflow-wrap:anywhere]">{rowLabel(row, by)}</span>
+        <span className="wrap-anywhere">{rowLabel(row, by)}</span>
         {showCurrency && <span className="ml-2 text-xs text-muted">{row.currency}</span>}
       </th>
       <Cells cells={reportCells(row, row.currency, locale)} />

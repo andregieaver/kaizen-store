@@ -62,7 +62,7 @@ async function ConfirmEmail({ searchParams }: Pick<PageProps<"/admin/account/ema
 
   // The kit's server Button: the form marks it pressed while it works (`admin.css` spins it), so no words are handed to the browser.
   return (
-    <FocusFrame lang={lang} title={w.title} description={<span className="[overflow-wrap:anywhere]">{fillWords(w.description, { email: link.email })}</span>}>
+    <FocusFrame lang={lang} title={w.title} description={<span className="wrap-anywhere">{fillWords(w.description, { email: link.email })}</span>}>
       <QuietActionForm action={confirmEmailChangeAction} className="flex flex-col gap-3">
         <input type="hidden" name="token" value={token} />
         <div>

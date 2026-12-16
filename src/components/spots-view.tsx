@@ -79,7 +79,7 @@ export function SpotsView({ block, cards = {} }: { block: SpotsBlock; cards?: Re
                     </p>
                   )}
                   {!card && spot.text.trim() && (
-                    <p data-kz-text="body" className="whitespace-pre-line text-sm text-muted [overflow-wrap:anywhere]">
+                    <p data-kz-text="body" className="whitespace-pre-line text-sm text-muted wrap-anywhere">
                       {spot.text}
                     </p>
                   )}

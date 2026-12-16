@@ -23,7 +23,7 @@ function scaleOf(element: HTMLElement): number {
 }
 
 const handleClass =
-  "absolute z-20 flex touch-none items-center justify-center rounded-full bg-blue-600 text-white shadow outline-offset-2 focus-visible:outline-2 focus-visible:outline-blue-600";
+  "absolute z-20 flex touch-none items-center justify-center rounded-full bg-blue-600 text-white shadow-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-blue-600";
 
 /**
  * A row's two side edges. `inset` is the room between the frame they sit in and the content (its padding), so the handles
@@ -122,7 +122,7 @@ export function RowWidthHandles({
       {reading !== null && (
         <div
           role="status"
-          className="pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded bg-blue-600 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-white shadow"
+          className="pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded bg-blue-600 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-white shadow-sm"
         >
           {reading} px
         </div>
@@ -260,7 +260,7 @@ export function ColumnDividers({
             {shares && (
               <span
                 role="status"
-                className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded bg-blue-600 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-white shadow"
+                className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded bg-blue-600 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-white shadow-sm"
               >
                 {shares[edge]}% | {shares[edge + 1]}%
               </span>

@@ -206,7 +206,7 @@ export function DiscountEditor({
             {(["percent", "fixed", "free_shipping"] as const).map((value) => (
               <label
                 key={value}
-                className={`flex min-h-12 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${d.kind === value ? "border-2 border-ink font-medium" : "border border-edge"}`}
+                className={`flex min-h-12 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm has-focus-visible:ring-2 has-focus-visible:ring-brand ${d.kind === value ? "border-2 border-ink font-medium" : "border border-edge"}`}
               >
                 <input type="radio" name="kind" checked={d.kind === value} onChange={() => set("kind", value)} className="sr-only" />
                 {w.kindsShort[value]}

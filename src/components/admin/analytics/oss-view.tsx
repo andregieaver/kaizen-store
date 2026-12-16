@@ -152,14 +152,14 @@ export function OssView({ base, locale, scheme, mode, view, periods, canExport, 
           {stateOff ? (
             <p>
               {o.iossOff}{" "}
-              <Link href={settingsTax} className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+              <Link href={settingsTax} className="font-medium text-brand-text underline-offset-2 hover:underline">
                 {o.openSettingsTax}
               </Link>
             </p>
           ) : (
             <p>
               {o.iossNoNumber}{" "}
-              <Link href={settingsTax} className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+              <Link href={settingsTax} className="font-medium text-brand-text underline-offset-2 hover:underline">
                 {o.openSettingsTax}
               </Link>
             </p>
@@ -173,7 +173,7 @@ export function OssView({ base, locale, scheme, mode, view, periods, canExport, 
         <Note tone="warning" title={o.noRegistrationTitle}>
           <p>
             {o.noRegistration}{" "}
-            <Link href={settingsTax} className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+            <Link href={settingsTax} className="font-medium text-brand-text underline-offset-2 hover:underline">
               {o.openSettingsTax}
             </Link>
           </p>
@@ -303,7 +303,7 @@ export function OssView({ base, locale, scheme, mode, view, periods, canExport, 
           >
             <p className="text-sm text-muted">
               {o.registrationBefore}{" "}
-              <Link href={settingsTax} className="font-medium text-(--brand-text) underline-offset-2 hover:underline">
+              <Link href={settingsTax} className="font-medium text-brand-text underline-offset-2 hover:underline">
                 {o.settingsTax}
               </Link>
               {o.registrationAfter}
@@ -387,7 +387,7 @@ function RateForms({ rate, actions, w }: { rate: RateCard; actions: RateActions;
         </ActionForm>
       ) : null}
       <details className="text-xs">
-        <summary className="cursor-pointer font-medium text-(--brand-text)">{rate.choice?.source === "owner" ? t.change : t.enter}</summary>
+        <summary className="cursor-pointer font-medium text-brand-text">{rate.choice?.source === "owner" ? t.change : t.enter}</summary>
         <ActionForm action={actions.override} className="mt-2 flex flex-col gap-2" successMessage={t.saved}>
           <input type="hidden" name="currency" value={rate.currency} />
           <input type="hidden" name="day" value={rate.day} />

@@ -24,7 +24,7 @@ export function AskAboutAlert({ message, label, srLabel, className }: { message:
       type="button"
       data-ask-alert
       onClick={() => window.dispatchEvent(new CustomEvent<AskDetail>(ASK_AI_MANAGER_EVENT, { detail: { message } }))}
-      className={className ?? "font-medium text-(--brand-text) underline-offset-2 hover:underline"}
+      className={className ?? "font-medium text-brand-text underline-offset-2 hover:underline"}
     >
       {label}
       <span className="sr-only">{srLabel}</span>

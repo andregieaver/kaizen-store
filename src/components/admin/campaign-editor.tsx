@@ -267,7 +267,7 @@ export function CampaignEditor({
         <fieldset className="flex flex-col gap-2 max-sm:hidden">
           <legend className="mb-1 text-sm font-medium">{f.whatItGives}</legend>
           {KINDS.map((kind) => (
-            <label key={kind} className="flex items-start gap-3 rounded-md border border-line p-3 text-sm has-[:checked]:border-brand">
+            <label key={kind} className="flex items-start gap-3 rounded-md border border-line p-3 text-sm has-checked:border-brand">
               <input type="radio" name="kind" checked={d.kind === kind} onChange={() => set("kind", kind)} className="mt-0.5 size-4" />
               <span>
                 <span className="font-medium">{w.kinds[kind].title}</span>

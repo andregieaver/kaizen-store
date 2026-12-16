@@ -52,7 +52,7 @@ export default async function AccountBooksPage() {
                 <Card>
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex min-w-0 flex-col gap-1">
-                      <h2 className="text-body-strong text-ink [overflow-wrap:anywhere]">
+                      <h2 className="text-body-strong text-ink wrap-anywhere">
                         {c.name}
                         {(c.owner || !c.keeps) && <span className="text-sm font-normal text-muted"> · {c.owner ? w.yours : w.reads}</span>}
                       </h2>

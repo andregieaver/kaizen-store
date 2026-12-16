@@ -357,7 +357,7 @@ export function ConversationActions({
         {acts.why && <p className="text-sm text-muted">{acts.why}</p>}
       </div>
       {problem && (
-        <p role="alert" className="text-sm text-[var(--danger)]">
+        <p role="alert" className="text-sm text-(--danger)">
           {problem}
         </p>
       )}

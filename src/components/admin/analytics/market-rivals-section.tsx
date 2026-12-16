@@ -51,7 +51,7 @@ export type MarketRivalsProps = {
   now: Date;
 };
 
-const linkClass = "font-medium text-(--brand-text) underline-offset-2 hover:underline";
+const linkClass = "font-medium text-brand-text underline-offset-2 hover:underline";
 
 /** A rival's site in a line (D905): its pages, what it added and took down in 30 days, where most were added, and when it was read, or why not. */
 function SiteLine({ site, w, day }: { site: RivalSiteFacts | undefined; w: MarketCheckMessages["rivals"]["site"]; day: (iso: string) => string }) {

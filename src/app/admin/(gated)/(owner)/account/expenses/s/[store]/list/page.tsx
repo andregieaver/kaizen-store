@@ -136,7 +136,7 @@ export default async function ExpensesListPage({ params, searchParams }: PagePro
                   <details className="group">
                     <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden">
                       <span className="flex min-w-0 flex-col">
-                        <span className="text-body-strong text-ink [overflow-wrap:anywhere]">{e.payee}</span>
+                        <span className="text-body-strong text-ink wrap-anywhere">{e.payee}</span>
                         <span className="text-caption text-muted">
                           {formatStoreDay(e.day, locale)} · {sortName(e.category, w)} · {source}
                           {e.paid ? ` · ${paidAs(e.paid)}` : ""}

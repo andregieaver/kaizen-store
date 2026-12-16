@@ -60,7 +60,7 @@ export function PageHeader({
             {status}
           </div>
         )}
-        <Title className="text-display text-ink [overflow-wrap:anywhere]">{title}</Title>
+        <Title className="text-display text-ink wrap-anywhere">{title}</Title>
         {facts.length > 0 && (
           <p className="mt-2 text-body-lg text-ink-2">
             {facts.map((fact, i) => (

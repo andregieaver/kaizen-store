@@ -39,12 +39,12 @@ export default async function PlatformTeamPage() {
           {people.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <span className="flex min-w-0 flex-col">
-                <span className="text-body text-ink [overflow-wrap:anywhere]">
+                <span className="text-body text-ink wrap-anywhere">
                   {p.name || p.email}
                   {p.you && <span className="text-muted"> · {w.you}</span>}
                 </span>
                 <span className="text-sm text-ink-2">{w.roleHelp[p.role]}</span>
-                <span className="text-sm text-muted [overflow-wrap:anywhere]">
+                <span className="text-sm text-muted wrap-anywhere">
                   {p.name ? `${p.email} · ` : ""}
                   {p.twoStep ? w.twoStepOn : w.twoStepOff} · {fillWords(w.since, { date: date(p.since) })}
                 </span>

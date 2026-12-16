@@ -665,7 +665,7 @@ function RepeaterSettings({ draft, update }: PanelProps) {
         ).map(([value, name, text]) => (
           <label
             key={value}
-            className="flex items-start gap-3 rounded-md border border-line p-3 text-sm has-[:checked]:border-brand"
+            className="flex items-start gap-3 rounded-md border border-line p-3 text-sm has-checked:border-brand"
           >
             <input
               type="radio"
@@ -1503,7 +1503,7 @@ function Storefront({ draft, update }: PanelProps) {
       {(Object.keys(FIELD_ACCESS) as (keyof typeof FIELD_ACCESS)[]).map((access) => (
         <label
           key={access}
-          className="flex items-start gap-3 rounded-md border border-line p-3 text-sm has-[:checked]:border-brand"
+          className="flex items-start gap-3 rounded-md border border-line p-3 text-sm has-checked:border-brand"
         >
           <input
             type="radio"

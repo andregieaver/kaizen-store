@@ -47,7 +47,7 @@ export default async function MoneyInPage({ params, searchParams }: PageProps<"/
             {view.moneyIn.map((line) => (
               <ListRow key={line.id}>
                 <RowLead
-                  title={<span className="[overflow-wrap:anywhere]">{line.payee}</span>}
+                  title={<span className="wrap-anywhere">{line.payee}</span>}
                   sub={line.why === "own_transfer" ? `${formatStoreDay(line.day, locale)} · ${m.ownHelp}` : formatStoreDay(line.day, locale)}
                 />
                 {line.why !== "counted" && <Chip>{m.why[line.why]}</Chip>}

@@ -299,7 +299,7 @@ function FocusFields({ value, onChange }: { value: GradientBackground; onChange:
         style={colors.length >= 2 ? { backgroundImage: radialGradient(colors, focus) } : undefined}
       >
         <span
-          className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow ring-1 ring-black/50"
+          className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-sm ring-1 ring-black/50"
           style={{ left: `${focus.x}%`, top: `${focus.y}%` }}
         />
       </div>

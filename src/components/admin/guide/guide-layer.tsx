@@ -471,7 +471,7 @@ function Panel({ guide }: { guide: GuideState }) {
                     onClick={() => guide.saveSettings({ ...guide.settings, off: on ? [...guide.settings.off, kind] : guide.settings.off.filter((k) => k !== kind) })}
                     className={`flex h-7 w-12 shrink-0 items-center rounded-pill p-1 ${on ? "justify-end bg-brand" : "justify-start bg-line"}`}
                   >
-                    <span aria-hidden className="size-5 rounded-pill bg-card shadow" />
+                    <span aria-hidden className="size-5 rounded-pill bg-card shadow-sm" />
                   </button>
                 </div>
               );

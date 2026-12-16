@@ -16,7 +16,7 @@ export function Stat({ label, value, sub, href }: { label: string; value: ReactN
   const body = (
     <>
       <span className="text-body text-muted">{label}</span>
-      <span className="text-metric text-ink tabular-nums [overflow-wrap:anywhere]">{value}</span>
+      <span className="text-metric text-ink tabular-nums wrap-anywhere">{value}</span>
       {sub && <span className="text-caption text-muted">{sub}</span>}
     </>
   );

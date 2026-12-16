@@ -63,7 +63,7 @@ export function TimerBar() {
               {formatTimerClock(timerElapsedMs(timer, now) / 1000)}
             </span>
           </span>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <span className="min-w-0 flex-1 wrap-anywhere">
             <Link
               href={`${workBase(timer.storeSlug)}/assignments/${timer.assignmentId}`}
               className="font-medium underline"

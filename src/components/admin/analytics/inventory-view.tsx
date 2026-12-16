@@ -63,7 +63,7 @@ export const ROW_LIMIT = 25;
 export const ALERTS_SHOWN = 8;
 
 const linkClass =
-  "font-medium text-(--brand-text) underline-offset-2 hover:underline";
+  "font-medium text-brand-text underline-offset-2 hover:underline";
 
 // ---------------------------------------------------------------------------
 // The address (pure, exported for the tests)

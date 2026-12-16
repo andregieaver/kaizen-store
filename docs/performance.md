@@ -1103,6 +1103,13 @@ Reading after the split, 14 December 2026 (local `VERCEL=1` build): the site's s
 29,909 before), the admin's 224,903 and 29,970. Applied again, 15 December 2026: the site's sheet 133,063 raw and 20,127 Brotli; the
 admin's sign-in links 246,277 and 33,519 in two files; no store page can draw 17,583 raw and 3,040 Brotli, as before.
 
+Room under the ceilings, 16 December 2026: features had grown both sheets to the brink (the site's 134,631 of 135,000 raw, sign-in
+248,495 of 248,500). One spelling per look now: `has-checked:` and `has-focus-visible:` (not `has-[:checked]:`), `wrap-anywhere`,
+`text-brand-text`, `rounded-[inherit]`, `shadow-sm` for the bare `shadow`, `rounded-t-sm`, `max-w-prose`, `text-(--danger)`. Words
+in the code that are not classes (CSS property names and values in its own CSS text, and English words such as `container`) join
+the entries' `@source not inline(...)` line. After: the site's sheet 132,545 raw and 20,137 Brotli, sign-in 245,257 and 33,584;
+no store page can draw 16,812 raw and 2,956 Brotli. Next room is step 2.49 (motion.css only on pages that use it).
+
 | Audience | Rules | Raw bytes | Brotli bytes |
 |---|---|---|---|
 | store | 782 | 48,986 | 7,036 |

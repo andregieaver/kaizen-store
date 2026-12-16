@@ -262,7 +262,7 @@ export function TasksPanel({
               })}
               {shownAdds.map((entry) => (
                 <li key={entry.key} className="flex items-center gap-3 px-4 py-3 text-sm text-muted" aria-busy="true">
-                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{entry.title}</span>
+                  <span className="min-w-0 flex-1 wrap-anywhere">{entry.title}</span>
                   {entry.estimatedMinutes !== null && (
                     <span className="tabular-nums">{formatDuration(entry.estimatedMinutes)}</span>
                   )}

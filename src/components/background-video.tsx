@@ -60,7 +60,7 @@ export function BackgroundVideo({
     />
   );
   return (
-    <div aria-hidden className={`absolute inset-0 -z-10 overflow-hidden [border-radius:inherit] ${clipped ? "[clip-path:inset(0)]" : ""}`} {...(layer ? { "data-fx-bgroot": "" } : {})}>
+    <div aria-hidden className={`absolute inset-0 -z-10 overflow-hidden rounded-[inherit] ${clipped ? "[clip-path:inset(0)]" : ""}`} {...(layer ? { "data-fx-bgroot": "" } : {})}>
       {layer ? (
         <div data-fx-layer="" {...layer.attrs} style={layer.style}>
           {video}

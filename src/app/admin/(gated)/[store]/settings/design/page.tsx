@@ -119,7 +119,7 @@ export default async function StoreDesignPage({ params, searchParams }: PageProp
         <div className="flex items-center justify-between gap-3">
           <span className="flex min-w-0 flex-col">
             <span className="text-body text-ink">{liveInstall?.title ?? store.name}</span>
-            <span className="text-caption text-(--brand-text)">{p.liveOnStore}</span>
+            <span className="text-caption text-brand-text">{p.liveOnStore}</span>
           </span>
           {liveInstall ? (
             <ButtonLink href={`/admin/${store.slug}/settings/design/themes/${liveInstall.id}/preview`} target="_blank">

@@ -178,7 +178,7 @@ export default async function PlatformReferralsPage() {
       <dl className="grid grid-cols-3 gap-x-2 gap-y-3 rounded-card bg-card px-4 py-3 sm:hidden">
         {strip.map(([name, value]) => (
           <div key={name} className="flex min-w-0 flex-col">
-            <dd className="text-title text-ink tabular-nums [overflow-wrap:anywhere]">{value}</dd>
+            <dd className="text-title text-ink tabular-nums wrap-anywhere">{value}</dd>
             <dt className="order-last text-caption text-ink-2">{name}</dt>
           </div>
         ))}

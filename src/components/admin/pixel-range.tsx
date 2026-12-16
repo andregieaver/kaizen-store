@@ -58,7 +58,7 @@ export function PixelRange({
         data-pixel-tooltip=""
         // The bubble follows the thumb, which keeps half its own width from each end of the track.
         style={{ left: `calc(${share * 100}% + ${(0.5 - share) * 16}px)` }}
-        className={`pointer-events-none absolute -top-6 z-20 -translate-x-1/2 rounded bg-inverse px-1.5 py-0.5 text-xs whitespace-nowrap text-inverse-ink tabular-nums shadow transition-opacity ${
+        className={`pointer-events-none absolute -top-6 z-20 -translate-x-1/2 rounded bg-inverse px-1.5 py-0.5 text-xs whitespace-nowrap text-inverse-ink tabular-nums shadow-sm transition-opacity ${
           shown && !disabled ? "opacity-100" : "opacity-0"
         }`}
       >

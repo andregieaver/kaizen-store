@@ -23,8 +23,14 @@
 @source not "../db";
 @source not "../**/*.json";
 @source not "../**/*.txt";
-/* CSS property names in the site copier (`src/lib/replicate-styles.ts`), not classes: Tailwind read them as two old aliases no page uses. */
-@source not inline("flex-grow flex-shrink");
+/*
+ * Words in the code that are not classes, though Tailwind reads each as one (1.7 KB of rules no page used, 16 December 2026,
+ * `docs/performance.md`): CSS property names and values in the code's own CSS text (the site copier, part styles, the menu and table
+ * rules: `flex-grow`, `backdrop-filter`, `table-row` ...), and English words in texts and comments (`container`, `shadow`, the `invert`
+ * look). A part that wants one of these looks writes its own spelling (`shadow-sm`, `backdrop-blur`, `sm:table-cell`), which this line
+ * does not touch.
+ */
+@source not inline("flex-grow flex-shrink backdrop-filter container shadow invert ease-in-out collapse overline capitalize text-wrap table-row table-cell table-header-group table-row-group");
 @source not "./admin";
 @source not "../components/admin";
 @source "../components/admin/action-form.tsx";
