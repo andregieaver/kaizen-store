@@ -210,15 +210,14 @@ under *What the router fetches ahead*.
   owner's control center (`level` `owner`, its places from `ownerGuidePlaces()`: the tabs `ownerWho()` gives the person); a sandbox store
   has none. Its rules are pure in `src/lib/guide.ts` and read the same in the browser
   and on the server: three ways to speak up, loudest first, each with a budget. A **spotlight** dims the page around one place: only the
-  welcome on Home (the rail, the next step, the AI manager: `WELCOME_TARGETS`, a step whose place is not drawn is skipped), at most one a
-  day (`SPOTLIGHT_GAP_MS`). A **beacon** is a dot after a section's page title (or beside a part marked `data-guide-beacon="{key}"`) on the
+  welcome on Home, at most one a day (`SPOTLIGHT_GAP_MS`), in the device's own steps and shape (D1029: a phone's bottom bar
+  stands for the rail); a step whose part is not on the screen is skipped. A **beacon** is a dot after a section's page title (or beside a part marked `data-guide-beacon="{key}"`) on the
   first visits to a core section (`STORE_CORE_PLACES`, `PLATFORM_CORE_PLACES`; every section in Hands-on), whose card opens only when
   pressed, and fades after `BEACON_FADES_AFTER` visits not pressed. A **hint** is a `GuideSlot name="hint"` in an empty page's `EmptyState` (`after`):
   part of the page, in no budget, gone once the page fills. "Later" twice and that kind stops (`LATER_STOPS_AFTER`). With no level chosen
   it is Balanced for `AUTO_QUIET_DAYS` and Quiet after. Never while the person types, holds unsaved work (`asker()` of the leave guard),
   has just arrived, has another dialog open, or is where the frame draws no rail or a narrow one (the setup wizard, the workspace tools) or on a
-  page that asks for quiet (`data-guide-quiet`: Home of a store not open yet, whose one job is the way to opening, D937); a phone
-  gets hints only.
+  page that asks for quiet (`data-guide-quiet`: Home of a store not open yet, whose one job is the way to opening, D937).
 - A level's places come from its menu as the frame draws it (`guidePlacesFromNav()`: each section's tab, sidebar prefixes and everyday
   pages), so a new section is a place with no change here; its line is in the `guide` area's `places` by the section's key, else the
   menu's intro (`storeGuidePlaces()`, `platformGuidePlaces()` in `src/server/guide-places.ts`, the store layout's rule of what a member may

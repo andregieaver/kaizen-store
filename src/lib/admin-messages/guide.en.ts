@@ -24,6 +24,14 @@ export const guideEn = {
       body: "Home says what matters most right now, and changes as you go. Nothing to tick off by hand.",
       can: ["Add a product: a name, a photo and a price are enough", "Choose how you get paid, then how you ship", "When something waits for you, it is said here first"],
     },
+    /** A phone's bottom bar, which stands for the rail there (`WELCOME_BY_DEVICE`). */
+    tabs: {
+      label: "The bar",
+      what: "Your first sections, under your thumb",
+      title: "Your first sections, under your thumb",
+      body: "The bar at the foot of the screen holds the first four sections. More opens every other page, your account and Guide.",
+      can: ["Tap a section to go there", "A count on an icon says something waits there", "More: everything else, one tap away"],
+    },
     ai: {
       label: "AI manager",
       what: "Ask for anything in plain words",
@@ -81,8 +89,11 @@ export const guideEn = {
   toast: {
     doneTitle: "That is all for today",
     doneBody: "Guide points out the next place when you get there. Everything else is under Guide, at the foot of the rail.",
+    /** The same on a phone, where Guide waits in the menu More opens. */
+    doneBodyPhone: "Guide points out the next place when you get there. Everything else is under Guide, in More at the foot of the screen.",
     laterTitle: "Saved for later",
     laterBody: "The rest of the welcome waits under Guide. It does not open by itself again.",
+    laterBodyPhone: "The rest of the welcome waits under Guide, in More at the foot of the screen. It does not open by itself again.",
     open: "Open Guide",
     close: "Close",
   },

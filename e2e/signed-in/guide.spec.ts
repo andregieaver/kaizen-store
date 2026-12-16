@@ -102,3 +102,28 @@ test.describe("on the platform", () => {
     for (const place of ["The rail", "Stores", "Settings"]) await expect(panel.getByRole("listitem").filter({ hasText: place }).first()).toBeVisible();
   });
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("lists the bottom bar in the rail's place and shows it when asked, the card docked across the screen", async ({ page }) => {
+    await page.goto(`/admin/${E2E_STORE}/orders`);
+    // Guide waits in the menu More opens, beside Your account.
+    await page.locator("[data-phone-tabs] [data-open-menu]").click();
+    await page.getByRole("dialog").getByRole("link", { name: "Guide", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Guide" });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("listitem").filter({ hasText: "The rail" })).toHaveCount(0);
+    await panel.getByRole("listitem").filter({ hasText: "The bar" }).getByRole("button").click();
+    await page.waitForURL((url) => url.pathname === `/admin/${E2E_STORE}`);
+    const step = page.getByRole("dialog", { name: "Your first sections, under your thumb" });
+    await expect(step).toBeVisible();
+    // Across the screen, above the bar it points at, never over it.
+    const card = await step.boundingBox();
+    const bar = await page.locator("[data-phone-tabs]").boundingBox();
+    expect(card && bar && card.width > 340 && card.y + card.height <= bar.y).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(step).toHaveCount(0);
+    await expect.poll(() => found(E2E_STORE)).toContain("tabs");
+  });
+});

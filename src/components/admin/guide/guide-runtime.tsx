@@ -1,13 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 
 import type { GuideMessages } from "@/lib/admin-messages/guide.en";
 import {
   BEACON_SETTLE_MS,
   DEFAULT_GUIDE_SETTINGS,
+  PHONE_QUERY,
   QUIET_AFTER_TYPING_MS,
   SPOTLIGHT_SETTLE_MS,
   WELCOME,
@@ -15,7 +16,9 @@ import {
   guideMoment,
   kindOn,
   placeAt,
+  placesOnDevice,
   type GuideAsk,
+  type GuideDevice,
   type GuideEvent,
   type GuideMoment,
   type GuidePlace,
@@ -40,7 +43,6 @@ import type { GuideHintPlace } from "./guide-slots";
 
 const ROUTE = "/api/guide";
 const EDITING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea, select, [contenteditable=""], [contenteditable="true"]';
-const PHONE = "(max-width: 767px)";
 
 type Read = { progress: GuideProgress; settings: GuideSettings; places: GuidePlace[]; words: GuideMessages };
 
@@ -139,6 +141,19 @@ function useSlots(): Slot[] {
   return slots;
 }
 
+/** The layout the frame draws now (`PHONE_QUERY`), followed as the window turns or resizes past the phone's breakpoint. */
+function useDevice(): GuideDevice {
+  return useSyncExternalStore(
+    (changed) => {
+      const media = window.matchMedia(PHONE_QUERY);
+      media.addEventListener("change", changed);
+      return () => media.removeEventListener("change", changed);
+    },
+    () => (window.matchMedia(PHONE_QUERY).matches ? "phone" : "computer"),
+    () => "computer",
+  );
+}
+
 function send(body: unknown): Promise<Response> {
   return fetch(ROUTE, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
 }
@@ -164,6 +179,9 @@ export default function GuideRuntime({ level }: { level: string }) {
   const firstPath = useRef(path);
   const slots = useSlots();
   const [Drawn, setDrawn] = useState<Layer | null>(layer);
+  const device = useDevice();
+  // The level's places as this device shows them: on a phone the bottom bar stands for the rail.
+  const places = useMemo(() => (read ? placesOnDevice(read.places, device, read.words.welcome) : []), [read, device]);
 
   // The record, once; the route marks found the place this first screen is in. Without it (signed out, the network gone) Guide draws nothing.
   useEffect(() => {
@@ -223,12 +241,12 @@ export default function GuideRuntime({ level }: { level: string }) {
     arrived.current = { path, at: Date.now() };
     decided.current = null;
     if (!ready || !read || !progress) return;
-    const here = placeAt(read.places, path);
+    const here = placeAt(places, path);
     const timer = window.setTimeout(() => {
       // An ask is for the page it leads to: a person who went elsewhere instead has it put away.
       setAsked((ask) => {
         if (!ask) return ask;
-        const target = ask.place === WELCOME || read.places.some((p) => p.key === ask.place && p.welcome) ? path === home : here?.key === ask.place;
+        const target = ask.place === WELCOME || places.some((p) => p.key === ask.place && p.welcome) ? path === home : here?.key === ask.place;
         return target ? ask : null;
       });
       if (path === firstPath.current) return;
@@ -243,7 +261,7 @@ export default function GuideRuntime({ level }: { level: string }) {
   // Whether a moment may be shown now, and which; checked until the page is calm, once per visit.
   useEffect(() => {
     if (!read || !progress || moment || panel || decided.current === path) return;
-    const candidate = guideMoment(read.places, home, settings, progress, { path, calm: true, phone: window.matchMedia(PHONE).matches, now: Date.now() }, asked);
+    const candidate = guideMoment(places, home, settings, progress, { path, calm: true, device, now: Date.now() }, asked);
     if (!candidate) return;
     const settle = candidate.kind === "spotlight" ? SPOTLIGHT_SETTLE_MS : candidate.open ? 0 : BEACON_SETTLE_MS;
     const calm = () => {
@@ -267,7 +285,7 @@ export default function GuideRuntime({ level }: { level: string }) {
     };
     const timer = window.setInterval(tick, 500);
     return () => window.clearInterval(timer);
-  }, [read, progress, settings, home, path, asked, moment, panel, dispatch, setMoment]);
+  }, [read, places, device, progress, settings, home, path, asked, moment, panel, dispatch, setMoment]);
 
   const finish = useCallback(
     (how: "done" | "later" | "none") => {
@@ -302,9 +320,10 @@ export default function GuideRuntime({ level }: { level: string }) {
   const hints = kindOn("hint", settings, progress, now) ? read.words.hints : null;
   const state: GuideState = {
     now,
+    device,
     progress,
     settings,
-    places: read.places,
+    places,
     home,
     variant: level === "platform" || level === "owner" ? level : "store",
     words: read.words,

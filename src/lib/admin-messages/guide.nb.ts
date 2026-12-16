@@ -20,6 +20,13 @@ export const guideNb: GuideMessages = {
       body: "Hjem sier hva som betyr mest akkurat nå, og endrer seg mens du jobber. Ingenting å krysse av for hånd.",
       can: ["Legg til et produkt: navn, bilde og pris er nok", "Velg hvordan du får betalt, deretter hvordan du sender", "Når noe venter på deg, står det her først"],
     },
+    tabs: {
+      label: "Linjen",
+      what: "De første seksjonene, under tommelen",
+      title: "De første seksjonene, under tommelen",
+      body: "Linjen nederst på skjermen har de fire første seksjonene. Mer åpner alle andre sider, kontoen din og Guide.",
+      can: ["Trykk på en seksjon for å gå dit", "Et tall på et ikon sier at noe venter der", "Mer: alt annet, ett trykk unna"],
+    },
     ai: {
       label: "KI-assistenten",
       what: "Be om hva som helst med vanlige ord",
@@ -71,8 +78,10 @@ export const guideNb: GuideMessages = {
   toast: {
     doneTitle: "Det var alt for i dag",
     doneBody: "Guide viser deg neste sted når du kommer dit. Alt annet ligger under Guide, nederst i menystripen.",
+    doneBodyPhone: "Guide viser deg neste sted når du kommer dit. Alt annet ligger under Guide, i Mer nederst på skjermen.",
     laterTitle: "Lagret til senere",
     laterBody: "Resten av velkomsten venter under Guide. Den åpner seg ikke av seg selv igjen.",
+    laterBodyPhone: "Resten av velkomsten venter under Guide, i Mer nederst på skjermen. Den åpner seg ikke av seg selv igjen.",
     open: "Åpne Guide",
     close: "Lukk",
   },

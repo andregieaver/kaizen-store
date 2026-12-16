@@ -17,6 +17,8 @@ import {
   kindOn,
   newGuideProgress,
   placeAt,
+  placesOnDevice,
+  welcomeKey,
   type GuideProgress,
   type GuideSettings,
   type GuideSignals,
@@ -37,7 +39,7 @@ const places = guidePlaces({
     { key: "settings", href: "/admin/shop/settings", label: "Settings", exact: true, within: ["/admin/shop/settings/payments"], also: [] },
   ],
   words: {
-    welcome: { rail: { label: "The rail", what: "Every section" }, todo: { label: "To-do", what: "What is left" }, ai: { label: "AI manager", what: "Ask" } },
+    welcome: { rail: { label: "The rail", what: "Every section" }, todo: { label: "To-do", what: "What is left" }, tabs: { label: "The bar", what: "Under your thumb" }, ai: { label: "AI manager", what: "Ask" } },
     places: { orders: "Pack and send", products: "What you sell", settings: "How it is set up" },
   },
   core: ["orders", "products", "settings"],
@@ -45,7 +47,7 @@ const places = guidePlaces({
 
 const fresh = (): GuideProgress => newGuideProgress(START);
 const balanced: GuideSettings = { level: null, off: [] };
-const calm = (path: string, extra: Partial<GuideSignals> = {}): GuideSignals => ({ path, calm: true, phone: false, now: NOW, ...extra });
+const calm = (path: string, extra: Partial<GuideSignals> = {}): GuideSignals => ({ path, calm: true, device: "computer", now: NOW, ...extra });
 
 describe("the places", () => {
   it("starts with the welcome's three, then each section in the menu's order, with its line or the menu's", () => {
@@ -110,10 +112,9 @@ describe("the pace", () => {
     expect(kindOn("spotlight", balanced, p, NOW)).toBe(true);
   });
 
-  it("says nothing loud in Quiet, with a kind switched off, or on a phone; hints stay", () => {
+  it("says nothing loud in Quiet or with a kind switched off; hints stay", () => {
     expect(guideMoment(places, HOME, { level: "quiet", off: [] }, fresh(), calm(HOME), null)).toBeNull();
     expect(guideMoment(places, HOME, { level: null, off: ["spotlight"] }, fresh(), calm(HOME), null)).toBeNull();
-    expect(guideMoment(places, HOME, balanced, fresh(), calm(HOME, { phone: true }), null)).toBeNull();
     expect(kindOn("hint", { level: "quiet", off: [] }, fresh(), NOW)).toBe(true);
     expect(kindOn("hint", { level: null, off: ["hint"] }, fresh(), NOW)).toBe(false);
   });
@@ -144,9 +145,42 @@ describe("the pace", () => {
 
 describe("a Home without every welcome step", () => {
   it("lists and welcomes only the steps that person's Home has", () => {
-    const staff = guidePlaces({ home: HOME, sections: [], words: { welcome: { rail: { label: "R", what: "" }, todo: { label: "T", what: "" }, ai: { label: "A", what: "" } }, places: {} }, core: [], welcome: ["rail", "todo"] });
+    const staff = guidePlaces({ home: HOME, sections: [], words: { welcome: { rail: { label: "R", what: "" }, todo: { label: "T", what: "" }, tabs: { label: "B", what: "" }, ai: { label: "A", what: "" } }, places: {} }, core: [], welcome: ["rail", "todo"] });
     expect(staff.map((p) => p.key)).toEqual(["rail", "todo"]);
     expect(guideMoment(staff, HOME, balanced, fresh(), calm(HOME), null)).toEqual({ kind: "spotlight", key: "welcome", steps: ["rail", "todo"] });
+  });
+});
+
+describe("on a phone", () => {
+  const words = { tabs: { label: "The bar", what: "Under your thumb" } };
+  const phonePlaces = placesOnDevice(places, "phone", words);
+  const phone = (path: string, extra: Partial<GuideSignals> = {}) => calm(path, { device: "phone", ...extra });
+
+  it("shows the bottom bar in the rail's place, after the next step, and keeps the computer's as sent", () => {
+    expect(phonePlaces.map((p) => p.key)).toEqual(["todo", "tabs", "ai", "orders", "products", "analytics", "settings"]);
+    expect(phonePlaces.find((p) => p.key === "tabs")).toMatchObject({ label: "The bar", href: HOME, welcome: "tabs" });
+    expect(placesOnDevice(places, "computer", words).map((p) => p.key)).toEqual(places.map((p) => p.key));
+  });
+
+  it("welcomes a phone with its own steps and its own moment, and puts beacons on it as on a computer", () => {
+    expect(guideMoment(phonePlaces, HOME, balanced, fresh(), phone(HOME), null)).toEqual({ kind: "spotlight", key: "welcome:phone", steps: ["todo", "tabs", "ai"] });
+    expect(guideMoment(phonePlaces, HOME, balanced, fresh(), phone("/admin/shop/orders"), null)).toMatchObject({ kind: "beacon", place: "orders" });
+    expect(welcomeKey("computer")).toBe("welcome");
+  });
+
+  it("still welcomes a phone after the computer's welcome, a day on, but not the same day", () => {
+    let p = applyGuideEvent(fresh(), { type: "spotlight", moment: "welcome" }, START);
+    p = applyGuideEvent(p, { type: "done", moment: "welcome" }, START);
+    expect(guideMoment(places, HOME, balanced, p, calm(HOME, { now: NOW + 2 * 864e5 }), null)).toBeNull();
+    expect(guideMoment(phonePlaces, HOME, balanced, p, phone(HOME, { now: NOW + 2 * 864e5 }), null)?.key).toBe("welcome:phone");
+    expect(guideMoment(phonePlaces, HOME, balanced, p, phone(HOME, { now: NOW + 60_000 }), null)).toBeNull();
+    expect(guideEventOf({ type: "done", moment: welcomeKey("phone") })).not.toBeNull();
+  });
+
+  it("follows the Home's own steps: no bar without the rail, no next step where Home has none", () => {
+    const platform = guidePlaces({ home: HOME, sections: [], words: { welcome: { rail: { label: "R", what: "" }, todo: { label: "T", what: "" }, tabs: { label: "B", what: "" }, ai: { label: "A", what: "" } }, places: {} }, core: [], welcome: ["rail", "ai"] });
+    expect(placesOnDevice(platform, "phone", words).map((p) => p.key)).toEqual(["tabs", "ai"]);
+    expect(placesOnDevice(platform.slice(1), "phone", words).map((p) => p.key)).toEqual(["ai"]);
   });
 });
 
@@ -213,7 +247,7 @@ describe("Guide's places from a store's own menu (D1020)", () => {
       home: "/admin/s",
       tabs: storeTabs("/admin/s", flags),
       areas: storeAreas("/admin/s", flags),
-      words: { welcome: { rail: { label: "Rail", what: "" }, todo: { label: "To-do", what: "" }, ai: { label: "AI", what: "" } }, places: {} },
+      words: { welcome: { rail: { label: "Rail", what: "" }, todo: { label: "To-do", what: "" }, tabs: { label: "Bar", what: "" }, ai: { label: "AI", what: "" } }, places: {} },
       intros: {},
       core: [],
     });

@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 
 import type { GuideMessages } from "@/lib/admin-messages/guide.en";
-import type { GuideAsk, GuideEvent, GuideMoment, GuidePlace, GuideProgress, GuideSettings } from "@/lib/guide";
+import type { GuideAsk, GuideDevice, GuideEvent, GuideMoment, GuidePlace, GuideProgress, GuideSettings } from "@/lib/guide";
 
 /**
  * What Guide's runtime (`guide-runtime.tsx`) hands what it draws (`guide-layer.tsx`), D909: the record, the level's places and words, the
@@ -14,6 +14,8 @@ export type GuideToast = "done" | "later" | null;
 export type GuideState = {
   /** When the record was read (ms): the panel's day and the level in force are read against it. */
   now: number;
+  /** The layout drawn (`PHONE_QUERY`): what the welcome points at, its words and where its cards sit. */
+  device: GuideDevice;
   progress: GuideProgress;
   settings: GuideSettings;
   places: GuidePlace[];

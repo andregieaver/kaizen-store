@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
-import { GUIDE_KINDS, GUIDE_LEVELS, WELCOME, WELCOME_TARGETS, effectiveLevel, guideDay, guideTally, type GuideLevel, type GuidePlace, type WelcomeStep } from "@/lib/guide";
+import { GUIDE_KINDS, GUIDE_LEVELS, WELCOME, WELCOME_TARGETS, effectiveLevel, guideDay, guideTally, welcomeKey, type GuideLevel, type GuidePlace, type WelcomeStep } from "@/lib/guide";
 
 import { useGuide, type GuideState } from "./guide-context";
 import { GuideIcon } from "./guide-parts";
@@ -30,12 +30,15 @@ export function GuideLayer() {
 
 type Box = { top: number; left: number; width: number; height: number };
 
-/** The first of the selectors drawn on the page with a size: hidden parts (the rail on a phone) do not count. */
+/**
+ * The first of the selectors drawn on the screen: hidden parts (the rail on a phone, the bottom bar on a computer) and parts slid out of
+ * sight do not count.
+ */
 function targetOf(selectors: readonly string[]): Element | null {
   for (const selector of selectors) {
     for (const el of Array.from(document.querySelectorAll(selector))) {
       const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) return el;
+      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight) return el;
     }
   }
   return null;
@@ -92,6 +95,18 @@ function placeCard(box: Box, size: { width: number; height: number }): { top: nu
   if (box.left - MARGIN - size.width >= MARGIN) return { top: clampTop(box.top), left: box.left - MARGIN - size.width };
   if (box.top + box.height + MARGIN + size.height <= vh) return { top: box.top + box.height + MARGIN, left: clampLeft(box.left) };
   return { top: clampTop(box.top - MARGIN - size.height), left: clampLeft(box.left) };
+}
+
+/**
+ * A phone's welcome card: the screen's width, docked at the top or the bottom, whichever side the part shown leaves more room on, and never
+ * over it; what does not fit scrolls inside the card.
+ */
+function dockCard(box: Box): { top?: number; bottom?: number; maxHeight: number } {
+  const vh = window.innerHeight;
+  const above = box.top - MARGIN;
+  const below = vh - (box.top + box.height) - MARGIN;
+  if (below >= above) return { top: box.top + box.height + MARGIN, maxHeight: Math.max(below - MARGIN, 160) };
+  return { bottom: vh - box.top + MARGIN, maxHeight: Math.max(above - MARGIN, 160) };
 }
 
 /** Keeps the keyboard inside `root` while it is open: Tab from the last control comes back to the first. */
@@ -151,11 +166,12 @@ function Spotlight({ guide, steps }: { guide: GuideState; steps: WelcomeStep[] }
 
   useEffect(() => {
     if (!step) {
-      // Nothing of the welcome on this page (a phone, a Home without its cards): it waits for another visit.
+      // Nothing of the welcome on this screen (a Home without its cards): it waits for another visit.
       finish("none");
       return;
     }
-    if (target && step !== "rail") target.scrollIntoView({ block: "nearest", behavior: "auto" });
+    // The rail and the phone's bar are fixed to the screen: only Home's cards scroll into sight.
+    if (target && step !== "rail" && step !== "tabs") target.scrollIntoView({ block: "nearest", behavior: "auto" });
     if (!guide.progress?.found.includes(step)) dispatch({ type: "found", place: step });
     // Once a step: the record changing as it is marked found is not a new step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,8 +188,12 @@ function Spotlight({ guide, steps }: { guide: GuideState; steps: WelcomeStep[] }
   if (!step || !box) return null;
   const last = index === shown.length - 1;
   const words = stepWords(guide, step);
-  const at = placeCard(box, size);
   const pad = 6;
+  // A phone's card spans the screen, docked away from the part; a computer's sits beside it.
+  const place =
+    guide.device === "phone"
+      ? { left: 12, right: 12, padding: 20, gap: 12, overflowY: "auto" as const, ...dockCard({ ...box, top: box.top - pad, height: box.height + pad * 2 }) }
+      : { ...placeCard(box, size), width: CARD_WIDTH(380) };
   return (
     <div className="fixed inset-0" style={{ zIndex: ABOVE.spotlight }} data-guide-spotlight>
       <div aria-hidden className="absolute inset-0" />
@@ -203,7 +223,7 @@ function Spotlight({ guide, steps }: { guide: GuideState; steps: WelcomeStep[] }
           trapTab(event, card.current);
         }}
         className="absolute flex flex-col gap-4 rounded-card bg-card p-6 text-ink shadow-[var(--shadow-float)] outline-none"
-        style={{ top: at.top, left: at.left, width: CARD_WIDTH(380) }}
+        style={place}
       >
         <div className="flex items-center justify-between">
           <p className="text-eyebrow text-brand-text uppercase">{fillWords(guide.words.welcome.eyebrow, { n: index + 1, total: shown.length })}</p>
@@ -382,7 +402,7 @@ function Panel({ guide }: { guide: GuideState }) {
     router.push(place.href);
   };
   const replay = () => {
-    guide.dispatch({ type: "replay", moment: WELCOME });
+    guide.dispatch({ type: "replay", moment: welcomeKey(guide.device) });
     guide.ask({ place: WELCOME });
     setPanel(false);
     router.push(guide.home);
@@ -592,7 +612,9 @@ function Toast({ guide }: { guide: GuideState }) {
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body-strong">{done ? w.doneTitle : w.laterTitle}</p>
-        <p className="text-caption opacity-80">{done ? w.doneBody : w.laterBody}</p>
+        <p className="text-caption opacity-80">
+          {guide.device === "phone" ? (done ? w.doneBodyPhone : w.laterBodyPhone) : done ? w.doneBody : w.laterBody}
+        </p>
         <div className="flex gap-3 pt-1">
           <button
             type="button"

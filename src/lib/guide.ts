@@ -4,8 +4,9 @@
  * show now) and on the server (which keeps the record, `src/server/guide.ts`).
  *
  * Three ways to speak up, loudest first, each with its budget:
- * - a spotlight dims the page around one place and explains it in a card: the welcome on Home (the rail, the next step, the AI manager), at
- *   most one a day, and never two in one visit;
+ * - a spotlight dims the page around one place and explains it in a card: the welcome on Home, at most one a day, and never two in one
+ *   visit. It shows the device's own parts (`WELCOME_BY_DEVICE`): a computer's rail, next step and AI manager; a phone's next step, bottom
+ *   bar and AI manager, with its card docked across the screen;
  * - a beacon is a small dot beside a page's title on the first visits to a section; it opens its card only when pressed and fades after
  *   `BEACON_FADES_AFTER` visits not pressed;
  * - a hint is a line inside an empty page (`GuideSlot name="hint"`, drawn by `GuideHint`), part of the page, costing nothing.
@@ -41,15 +42,35 @@ export const QUIET_AFTER_TYPING_MS = 4000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The welcome's steps on a level's Home, in order, and where each points (the first selector found on the page wins). */
-export const WELCOME_STEPS = ["rail", "todo", "ai"] as const;
+/**
+ * The device Guide is on, by the layout the frame draws: under `md` (768 px) the admin is a phone's (no rail; the bottom bar with the first
+ * sections and More), above it a computer's. A tablet is whichever of the two it draws.
+ */
+export type GuideDevice = "phone" | "computer";
+/** Tailwind's `md`, under which the frame draws the phone's bottom bar in place of the rail. */
+export const PHONE_QUERY = "(max-width: 767px)";
+
+/** The welcome's steps on a level's Home, and where each points (the first selector drawn on the screen wins). */
+export const WELCOME_STEPS = ["rail", "todo", "tabs", "ai"] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 export const WELCOME_TARGETS: Record<WelcomeStep, readonly string[]> = {
   rail: ["[data-admin-rail]"],
   todo: ["[data-next-up]", '[data-guide="todo"]'],
+  tabs: ["[data-phone-tabs]"],
   ai: ['[data-guide="ask"]', '[data-guide="ai"]'],
 };
+/** Each device's welcome, in order: the bottom bar stands for the rail on a phone, after Home's next step. */
+export const WELCOME_BY_DEVICE: Record<GuideDevice, readonly WelcomeStep[]> = {
+  computer: ["rail", "todo", "ai"],
+  phone: ["todo", "tabs", "ai"],
+};
+/** The welcome, as asked for from the panel ("Replay"), and the computer's welcome's moment key. */
 export const WELCOME = "welcome";
+/**
+ * The welcome's moment key on a device: each has its own, so a person who took the computer's welcome still meets the phone's bar on a
+ * phone. The computer's keeps the first key, so records from before keep their answer.
+ */
+export const welcomeKey = (device: GuideDevice): string => (device === "phone" ? "welcome:phone" : WELCOME);
 
 /** A beacon's moment key: one per place. */
 export const beaconKey = (place: string) => `beacon:${place}`;
@@ -97,13 +118,13 @@ export type GuideEvent =
   | { type: "restart" };
 
 /** What Guide shows now: the welcome from a step on, or one place's beacon (`open` when asked for from the panel). */
-export type GuideMoment = { kind: "spotlight"; key: typeof WELCOME; steps: WelcomeStep[] } | { kind: "beacon"; key: string; place: string; open: boolean } | null;
+export type GuideMoment = { kind: "spotlight"; key: string; steps: WelcomeStep[] } | { kind: "beacon"; key: string; place: string; open: boolean } | null;
 
 /** A place asked for from the panel ("Show me"), or the whole welcome (`WELCOME`, "Replay"): shown on arrival, whatever the budget. */
 export type GuideAsk = { place: string } | null;
 
-/** The browser's facts at this moment. `calm`: no typing, no unsaved work, settled on the page, not a focus task. */
-export type GuideSignals = { path: string; calm: boolean; phone: boolean; now: number };
+/** The browser's facts at this moment. `calm`: no typing, no unsaved work, settled on the page, not a focus task; `device`: the layout drawn. */
+export type GuideSignals = { path: string; calm: boolean; device: GuideDevice; now: number };
 
 const KEY = /^[a-z0-9][a-z0-9:_-]{0,47}$/;
 const MAX_KEYS = 80;
@@ -226,9 +247,9 @@ export function placeAt(places: readonly GuidePlace[], path: string): GuidePlace
   return best?.place;
 }
 
-/** The welcome's steps from `from` on, or all of them. */
+/** One welcome step, or all of them in the places' order (the device's). */
 const stepsFrom = (places: readonly GuidePlace[], from?: WelcomeStep): WelcomeStep[] =>
-  from ? [from] : WELCOME_STEPS.filter((step) => places.some((place) => place.welcome === step));
+  from ? [from] : places.flatMap((place) => (place.welcome ? [place.welcome] : []));
 
 /**
  * What Guide shows now, if anything (the pace above). `home` is the level's Home address, where the welcome is. An `ask` from the panel is
@@ -237,20 +258,20 @@ const stepsFrom = (places: readonly GuidePlace[], from?: WelcomeStep): WelcomeSt
 export function guideMoment(places: readonly GuidePlace[], home: string, settings: GuideSettings, p: GuideProgress, signals: GuideSignals, ask: GuideAsk): GuideMoment {
   if (!signals.calm) return null;
   const here = placeAt(places, signals.path);
+  const welcome = welcomeKey(signals.device);
   if (ask) {
-    if (ask.place === WELCOME && signals.path === home) return { kind: "spotlight", key: WELCOME, steps: stepsFrom(places) };
+    if (ask.place === WELCOME && signals.path === home) return { kind: "spotlight", key: welcome, steps: stepsFrom(places) };
     const asked = places.find((place) => place.key === ask.place);
-    if (asked?.welcome && signals.path === home) return { kind: "spotlight", key: WELCOME, steps: stepsFrom(places, asked.welcome) };
+    if (asked?.welcome && signals.path === home) return { kind: "spotlight", key: welcome, steps: stepsFrom(places, asked.welcome) };
     if (asked && here?.key === asked.key) return { kind: "beacon", key: beaconKey(asked.key), place: asked.key, open: true };
     // Asked for elsewhere: nothing else is shown on the way there.
     return null;
   }
-  if (signals.phone) return null;
   const level = effectiveLevel(settings, p, signals.now);
   if (level === "quiet") return null;
   if (signals.path === home) {
     const rested = level === "handson" || !p.lastSpotlightAt || signals.now - Date.parse(p.lastSpotlightAt) >= SPOTLIGHT_GAP_MS;
-    if (!p.moments[WELCOME]?.done && rested && kindOn("spotlight", settings, p, signals.now)) return { kind: "spotlight", key: WELCOME, steps: stepsFrom(places) };
+    if (!p.moments[welcome]?.done && rested && kindOn("spotlight", settings, p, signals.now)) return { kind: "spotlight", key: welcome, steps: stepsFrom(places) };
     return null;
   }
   if (!here || !kindOn("beacon", settings, p, signals.now) || (level !== "handson" && !here.core)) return null;
@@ -266,6 +287,27 @@ export function guideTally(places: readonly GuidePlace[], p: GuideProgress): { f
 }
 
 /**
+ * A level's places on a device. The route sends the computer's (its welcome as the level's Home has it: no next step on the platform's, no
+ * AI manager for a member without it); on a phone the bottom bar takes the rail's place, after the next step, named by `words`.
+ */
+export function placesOnDevice(
+  places: readonly GuidePlace[],
+  device: GuideDevice,
+  words: Record<"tabs", { label: string; what: string }>,
+): GuidePlace[] {
+  if (device === "computer") return [...places];
+  const welcome = places.filter((place) => place.welcome);
+  const has = new Set(welcome.map((place) => place.welcome));
+  const home = welcome[0]?.href;
+  const steps = WELCOME_BY_DEVICE.phone.filter((step) => (step === "tabs" ? has.has("rail") : has.has(step)));
+  const phone = steps.flatMap((step): GuidePlace[] => {
+    if (step !== "tabs") return welcome.filter((place) => place.welcome === step);
+    return home ? [{ key: "tabs", label: words.tabs.label, what: words.tabs.what, href: home, within: [], also: [], welcome: "tabs" }] : [];
+  });
+  return [...phone, ...places.filter((place) => !place.welcome)];
+}
+
+/**
  * A level's places: the welcome's three on Home, then each section the person's menu offers, in the menu's order. `sections` are the
  * level's tabs with their key (`NavItem.section`) and the sidebar's prefixes and everyday pages; `words` give each its line, and a section
  * with no line of its own takes the menu's intro (`fallback`).
@@ -275,7 +317,7 @@ export function guidePlaces({
   sections,
   words,
   core,
-  welcome = WELCOME_STEPS,
+  welcome = WELCOME_BY_DEVICE.computer,
 }: {
   home: string;
   /** The welcome's steps this person's Home has (no AI manager for a member without it, no next step on the platform's). */
