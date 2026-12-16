@@ -10,7 +10,8 @@ const VIDEO_MAX = 300 * 1024 * 1024;
  * from Meta: `owner` is a store's id or `kaizen`, `post` one of that owner's kept posts. Fetched from Instagram's own hosts only
  * (`isInstagramPicture()`). A picture is at most 8 MB and cached by the CDN for a day; a video is streamed as asked (the browser's `Range`
  * passed on, so it starts at once and can be skipped through), at most 300 MB, and also cached. Instagram's addresses expire; the post's id
- * does not.
+ * does not. An address Instagram refuses or no longer has (a 4xx: it expired while the posts could not be read again) answers 404 for an
+ * hour, since the picture is gone rather than our fault; 502 is kept for Instagram not answering or answering wrongly (incident 73123e68).
  */
 export async function GET(request: Request, { params }: RouteContext<"/api/instagram/[owner]/[post]">) {
   const { owner, post } = await params;
@@ -29,6 +30,10 @@ export async function GET(request: Request, { params }: RouteContext<"/api/insta
     });
   } catch {
     return new Response("Not available", { status: 502 });
+  }
+  if (upstream.status >= 400 && upstream.status < 500 && upstream.status !== 416) {
+    await upstream.body?.cancel();
+    return new Response("Not found", { status: 404, headers: { "Cache-Control": "public, max-age=3600, s-maxage=3600" } });
   }
   const type = upstream.headers.get("content-type") ?? "";
   const length = Number(upstream.headers.get("content-length") ?? 0);

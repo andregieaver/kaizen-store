@@ -1011,6 +1011,24 @@ store's pages and catalogue once its queue is empty (one refresh across three ru
 `x-nextjs-cache` is sent for a page served whole (a store's home, a built page) by `next start`; a product page streams its stock and
 sends none, so `e2e/signed-in/publish-reach.spec.ts` reads its kept entry's time under `.next/server/route-cache` instead.
 
+## Cache lives (bloat review step 2.15, D1024)
+
+A cached read whose every writer refreshes its tag, and whose answer holds no clock, says `cacheLife("tagged")`: a week, redrawn at
+once by a refresh. One that holds a clock keeps the hour and is named with its reason in `HOURLY` (`use-cache.scan.test.ts`): prices
+(the 30-day reference moves with time alone), campaigns, VAT labels, article lists by date, the catalogue. A read that asks
+`extension_on()` takes `extensionLife()` (`src/lib/extensions.ts`): the week, or until the extension stops by date. A page's period is
+its shortest read's. Holding it:
+
+- `tag-writers.scan.test.ts`: each week-long read is in a family, and each module that writes a family's tables refreshes its tag or
+  is listed with why it need not (25 families, 49 listed).
+- `scripts/render-modes.mjs` records each sampled route's period (`revalidate`): a page that falls back to the hour shows in its diff.
+- Find what holds a page to a shorter period: list the route's reads with a shorter life in `use-cache.baseline.json`. A read with an
+  explicit life keeps it whatever the reads inside it say, so only the page's own reads count.
+
+Measured on the local build of 37b2c7c: 584 prerendered routes a week and 62 an hour (a store's home, products, categories, tags,
+product pages and blogs; the platform's blog, category and grid pages, sitemaps, llms.txt and extensions sign-up page). The platform's front page and /themes, the docs, a
+store's built pages, articles, search and cart went from an hour to a week.
+
 ## A store on a launch theme (bloat review step 1.6)
 
 The twelve measured store pages are the bare template: no font file, one-row pages, pictures of about 1 KB. CI's e2e job therefore seeds

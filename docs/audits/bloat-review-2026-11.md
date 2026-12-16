@@ -173,7 +173,7 @@ commit as the fix.
 | 2.12 | Draw a listing's grid once and read its list once | PL-6, PM-8 | M | review | 2.10, 2.2 | Done | D861, live 20 Nov: /products 128,622 to 97,856 B, each tile once per copy; 0 list queries unfiltered. |
 | 2.13 | Ask the database for stock only on a product view | SD-2, GAP-server-s5 | M | review | 1.11, 1.12, 0.22 | Done | 19 Nov, 4cc84650, D779: product page 12 to 1 statements; buy facts one cached read. |
 | 2.14 | Let a publish make only its own page stale | PM-15, PM-16, GAP-page-model-2, GAP-page-model-s3 | M | strong | 0.24, 1.11, 0.28, 1.9 | Done | 16 Dec, D866: live publishes refreshed their page alone (28 Nov, 1, 11 Dec); jobs a store's pages tag at most 2 a day. |
-| 2.15 | Let tagged reads live until their tag is refreshed | SD-8, CA-10 | M | strong | 2.14, 1.11, 1.25 | In progress | D1024: commit 0 counts site draws again (none since 17 Nov). |
+| 2.15 | Let tagged reads live until their tag is refreshed | SD-8, CA-10 | M | strong | 2.14, 1.11, 1.25 | Done 16 Dec 2026 (37b2c7c) | D1024: 584 routes a week, 62 an hour (prices); writers held by tag-writers.scan. |
 | 2.16 | Keep a page's title and flags in columns | DS-4, PM-6 | M | review | 0.24, 0.23 | Done | 18 Nov, 64e5b620, D775: title, titles by language and remembered modal in generated columns. |
 | 2.17 | Let page lists, pickers and grids open no document | AD-14, PM-5, GAP-page-model-1, GAP-page-model-s1 | M | strong | 2.16, 0.24, 1.9, 0.19 | In progress | 18 Nov, 13522625, D778: lists 100 a page from columns, grids from SQL; a week's statistics to read. |
 | 2.18 | Read a cold store page's frame in one wave | SD-5, SD-9, DQ-7 | M | strong | 2.16, 0.24, 1.10, 1.11, 1.12, 2.2 | Done | 19 Nov, 38759d01, D780: platform frame 17 to 11 statements, cookie scan 14 to 7. |
@@ -361,6 +361,8 @@ Change log:
   links only where a page draws motion, the site's sheet 132,545 to 113,817 bytes.
 - 16 Dec 2026: step 2.14 Done on its production reading; step 2.15 started (D1024): draws of a site's frame counted again, by Vercel's
   waitUntil (Next's after() had been taken out of the store layout on 17 November, and no draw was counted since).
+- 16 Dec 2026: step 2.15 Done (D1024, 37b2c7c): tagged reads live a week; the platform's front page, /themes, the docs and a store's
+  built pages, articles, search and cart went from an hour to a week (584 routes a week, 62 an hour: prices and lists by date).
 
 
 **Notes on the steps**

@@ -181,7 +181,9 @@ of the first 20 'before' and the first 20 'after' files. The rules area's measur
 
 src/server/use-cache.scan.test.ts lists every cached read's `cacheLife()` and `cacheTag()` in src/server/use-cache.baseline.json (a changed life or tag
 fails, and the rewrite's diff shows it in review; a new or removed read is only noted), asks each to have both unless NO_LIFE or NO_TAG names it with a reason, and holds that no file under
-src/app/admin/(gated)/[store] refreshes a tag that names no store but the five in PLATFORM_TAG_FROM_STORE. The three lists only shrink.
+src/app/admin/(gated)/[store] refreshes a tag that names no store but the five in PLATFORM_TAG_FROM_STORE. The three lists only shrink. A read keeps the hour only with
+its reason in HOURLY (step 2.15, D1024); one that lives a week (`tagged`) is in a family of src/server/tag-writers.scan.test.ts, which holds
+every module writing the family's tables to refresh its tag, or names it in `held` with why: the held lists only shrink.
 
 ### A store on a launch theme (step 1.6)
 
