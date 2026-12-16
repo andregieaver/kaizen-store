@@ -1128,13 +1128,29 @@ An owner's own CSS is limited per sheet: 50,000 characters for each of the store
 below watches the sum.
 
 The style text each store adds to every document (its own, its header's and its footer's) is read on Platform, Usage and limits
-with `?reading=styles`. First reading: to be taken on production before opening.
+with `?reading=styles`. First reading, 16 December 2026 (production; the stores that are not templates, starters or sandboxes; a page
+with motion is one that needs motion.css: an entrance, hover or scroll effect, a moving background, layers over a background or a
+gradient one):
 
 | Store | Style text bytes | Published pages | Pages with motion |
 |---|---|---|---|
-| | | | |
+| Kaizena Flow's own site | 3,803 | 40 | 35 |
+| dev-store-2 | 3,415 | 16 | 0 |
+| kaizenalabs | 2,851 | 10 | 8 |
+| kaizena-life | 2,353 | 58 | 20 |
+| kaizenaflow (the house store) | 1,404 | 44 | 40 |
+| human-web | 637 | 6 | 6 |
+| dev | 0 | 17 | 1 |
+| store-to-delete | 0 | 17 | 1 |
+| test-store | 0 | 4 | 0 |
+| ws-9d1b31f182ee (a course workspace) | 0 | 0 | 0 |
 
-Median, stores above 20 KB and the share of published pages with motion: to be filled in with the first reading.
+Median 637 bytes for the stores (1,020 with Kaizena Flow's own site), none above 20 KB. Published store pages with motion: 76 of 172
+(44 %); with Kaizena Flow's own pages, 111 of 212 (52 %). One store in eight has motion in its header or footer.
+
+Step 2.49, 16 December 2026: built (D1021), at a share of 44 % of store pages (52 % with Kaizena Flow's own, the owner's call:
+"Build step 2.49 as described"). motion.css leaves the site's sheet and is linked, as its own hashed file, by the pages that draw
+motion; see "The motion sheet" below.
 
 The three lines, each a trigger:
 
