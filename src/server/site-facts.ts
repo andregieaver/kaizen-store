@@ -125,7 +125,7 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
       select
         ${store ? sql`st.features` : sql`null::text[]`} as features,
         ${store ? sql`st.slug` : sql`null::text`} as slug,
-        ${store ? sql`commerce.store_extension_facts(${store})` : sql`null::jsonb`} as extension_facts,
+        ${store ? sql`case when ab.running then commerce.store_extension_facts(${store}) end` : sql`null::jsonb`} as extension_facts,
         ${store ? sql`coalesce(st.visit_counting, false)` : sql`false`} as visit_counting,
         ${store ? sql`coalesce(st.heatmaps, false)` : sql`false`} as heatmaps,
         ${store ? sql`coalesce(st.recordings, false)` : sql`false`} as recordings,
@@ -141,11 +141,7 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
         ${store ? sql`coalesce(commerce.creator_program_on(${store}), false)` : sql`false`} as creators_on,
         ${store ? sql`coalesce((select cookie_days from commerce.creator_settings where store_id = ${store}), 30)` : sql`30`}::int as creator_days,
         ${store ? sql`coalesce((select enabled from commerce.recommendation_settings where store_id = ${store}), false)` : sql`false`} as recommendations,
-        ${
-          store
-            ? sql`exists (select 1 from commerce.experiments where store_id = ${store} and status = 'running' and commerce.extension_on(store_id, 'ab_testing'))`
-            : sql`false`
-        } as experiments,
+        ${store ? sql`ab.running` : sql`false`} as experiments,
         ${store ? sql`null::text[]` : sql`(select locales from commerce.platform_settings limit 1)`} as locales,
         (select items from commerce.cookie_scans
          where coalesce(store_id, '00000000-0000-0000-0000-000000000000'::uuid) = coalesce(${storeId}::uuid, '00000000-0000-0000-0000-000000000000'::uuid) and status = 'done'
@@ -153,7 +149,16 @@ export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
         (select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'name', name, 'domain', domain, 'category', category, 'provider', provider, 'purpose', purpose) order by name), '[]'::jsonb)
          from commerce.cookie_notes where ${owned(storeId)}) as notes
       from (select 1) one
-      ${store ? sql`left join commerce.stores st on st.id = ${store}` : sql``}
+      ${
+        store
+          ? // `offset 0` keeps the check one evaluation: the extension facts are read only behind a running test (D1024).
+            sql`left join commerce.stores st on st.id = ${store}
+              cross join lateral (
+                select exists (select 1 from commerce.experiments where store_id = ${store} and status = 'running' and commerce.extension_on(store_id, 'ab_testing')) as running
+                offset 0
+              ) ab`
+          : sql``
+      }
     `,
     readDb(),
   );
