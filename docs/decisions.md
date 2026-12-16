@@ -1025,6 +1025,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1020 | **TV board: a link that shows the board on any screen, and its place in the Analytics menu** | 2026-12-16 | [text](decisions/D1020.md) |
 | D1021 | **The motion sheet links only where a page draws motion (bloat review step 2.49)** | 2026-12-16 | [text](decisions/D1021.md) |
 | D1022 | **AI out of credits: a calm note and who can top it up** | 2026-12-16 | [text](decisions/D1022.md) |
+| D1023 | **TV board for every store: a website's board without the shop, and Kaizena Flow's store shows Kaizena Flow's board** | 2026-12-16 | [text](decisions/D1023.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
