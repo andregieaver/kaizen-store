@@ -303,13 +303,13 @@ const productAudience = (row: Row): ProductAudience =>
  * Each VAT rate the store's active products need in the market, asked once per statement (bloat review step 2.19, D1030): each card looks
  * its rate up in `rates` instead of calling `commerce.vat_rate()` per row, so a listing of 2,000 products asks once per category. The
  * rate is still `commerce.vat_rate(country, products.vat_category)`, in the same statement (one `now()`); a listing shows only active
- * products, so every card finds its category here.
+ * products, so every card finds its category here. The categories are read in the store's (store_id, status) index order: unordered,
+ * statistics that saw only this store's rows rated a walk of the vat_category index (every store's products) as cheap, and the shop
+ * journey's run with 19 stores took it. (Comments sit here, not in the SQL, where they would be sent and shipped in every chunk.)
  */
 const vatRates = (storeId: string, marketCode: string) => sql`
     with rates as materialized (
       select c.cat, commerce.vat_rate(${marketCode}, c.cat) as rate
-      -- The store's categories, read in its (store_id, status) index's order: unordered, statistics that saw only this store's rows rated a
-      -- walk of the vat_category index (every store's products) as cheap, and the shop journey's run with 19 stores took it.
       from unnest((
         select array_agg(distinct own.cat) from (
           select vat_category as cat from commerce.products where store_id = ${storeId}::uuid and status = 'active' order by store_id, status offset 0
@@ -317,7 +317,11 @@ const vatRates = (storeId: string, marketCode: string) => sql`
       )) c(cat)
     )`;
 
-/** A product card's columns, shared by `listProducts()` and `listGridProducts()` (bloat review step 3.16): it reads the translations as `tl` and `tf`. */
+/**
+ * A product card's columns, shared by `listProducts()` and `listGridProducts()` (bloat review step 3.16): it reads the translations as `tl`
+ * and `tf`. Its VAT rate is looked up per card in `rates` (`vatRates()`): as a join, the planner could start from a rate and reach the
+ * products through the vat_category index, every store's (D1030).
+ */
 const cardColumns = (locale: string) => sql`
       p.id,
       p.handle,
@@ -342,30 +346,28 @@ const cardColumns = (locale: string) => sql`
       ) end as subscriber_discount,
       p.audience, p.price_words, p.price_on_request, commerce.zero_shows_free(p.store_id, p.id) as zero_free,
       ${STORE_AUDIENCE} as store_audience,
-      -- From the rates asked once (vatRates()), as a lookup per card: as a join the planner could start from a rate and reach the products
-      -- through the vat_category index, every store's (D1030).
       (select r.rate from rates r where r.cat = p.vat_category) as vat_rate`;
 
-/** A product card's first picture, its library row and its prices in the market (the lateral joins `m`, `lib` and `pr`), shared by the two card reads. */
+/**
+ * A product card's first picture, its library row and its prices in the market (the lateral joins `m`, `lib` and `pr`), shared by the two
+ * card reads (D1030). Each lateral names the product's store, so the (store_id, product_id) indexes serve it: by the product alone,
+ * Postgres scanned the whole table once per card (the foreign keys are (store_id, product_id), so no row is lost). The library row is the
+ * one commerce.media_alt() finds (its where, order and limit), read once for the alt text, and for the width and the 800 px copy when it
+ * is the picture's own row (by its address, not as another's small copy): two lookups, one per index (url, thumbnail_url), since one
+ * with "or" was read, in a plan without bitmap scans, as every store's media for each card.
+ */
 const cardJoins = (locale: string, marketCode: string) => sql`
-    -- Each lateral names the product's store, so the (store_id, product_id) indexes serve it: by the product alone, Postgres scanned
-    -- the whole table once per card (D1030; the foreign keys are (store_id, product_id), so no row is lost).
     left join lateral (
       select url, thumbnail_url, alt from commerce.product_media
       where store_id = p.store_id and product_id = p.id order by position limit 1
     ) m on true
-    -- The picture's library row as commerce.media_alt() finds it (its where, order and limit, D1030), read once for the alt text, and for
-    -- the width and the 800 px copy when it is the picture's own row (by its address, not as another's small copy). Two lookups, one per
-    -- index (url, thumbnail_url): written as one with "or", a plan without bitmap scans read every store's media for each card.
     left join lateral (
-      select found.alt, found.own, found.width, found.medium_url from (
-        select coalesce(nullif(lib.alt_translations ->> ${locale}, ''), nullif(lib.alt, '')) as alt, lib.url = m.url as own, lib.width, lib.medium_url
-        from commerce.media lib where lib.url = m.url
+      select coalesce(nullif(f.alt_translations ->> ${locale}, ''), nullif(f.alt, '')) as alt, f.url = m.url as own, f.width, f.medium_url from (
+        select alt_translations, alt, url, width, medium_url from commerce.media where url = m.url
         union all
-        select coalesce(nullif(lib.alt_translations ->> ${locale}, ''), nullif(lib.alt, '')) as alt, lib.url = m.url as own, lib.width, lib.medium_url
-        from commerce.media lib where lib.thumbnail_url = m.url
-      ) found
-      order by found.own desc
+        select alt_translations, alt, url, width, medium_url from commerce.media where thumbnail_url = m.url
+      ) f
+      order by f.url = m.url desc
       limit 1
     ) lib on true
     join lateral (
