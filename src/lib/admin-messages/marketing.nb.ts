@@ -590,8 +590,8 @@ export const marketingNb: MarketingMessages = {
   },
   ads: {
     phone: {
-      lead: "Salg sendt til annonseplattformene dine, for kunder som har tillatt markedsføringskapsler.",
-      sending: "Sende salg",
+      lead: "Salg, henvendelser og påmeldinger sendt til annonseplattformene dine, for besøkende som har tillatt markedsføringskapsler.",
+      sending: "Sender til annonseplattformer",
       spending: "Forbruk",
       budgetsSub: "Meta-annonsekontoen din · AI-assistenten kan flytte budsjetter",
       sentWeek: "{n} sendt de siste 7 dagene",
@@ -602,14 +602,14 @@ export const marketingNb: MarketingMessages = {
     },
     title: "Annonser og konverteringer",
     description:
-      "Send kasser og kjøp til annonseplattformene dine fra vår server, bare for kunder som har tillatt informasjonskapsler for markedsføring. Den teller salg en annonseblokkering ville skjult.",
+      "Send kasser, kjøp, henvendelser og påmeldinger til annonseplattformene dine fra vår server, bare for besøkende som har tillatt informasjonskapsler for markedsføring. Den teller det en annonseblokkering ville skjult.",
     platforms: { meta: "Meta (Facebook og Instagram)", ga4: "Google Analytics 4", tiktok: "TikTok", pinterest: "Pinterest" },
     accountLabel: { meta: "Piksel-ID", ga4: "Målings-ID (G-…)", tiktok: "Pikselkode", pinterest: "Annonsekonto-ID" },
     tokenLabel: { meta: "Tilgangstoken for Conversions API", ga4: "API-hemmelighet for Measurement Protocol", tiktok: "Tilgangstoken for Events API", pinterest: "Konverteringstoken" },
     tokenSaved: "Lagret ({hint}). La stå tomt for å beholde den.",
     level: "Hva som sendes",
-    standard: "Standard: ordren og annonsens klikk-ID, ingenting personlig",
-    enhanced: "Utvidet: også kundens e-post og telefon, hashet, så flere salg blir koblet",
+    standard: "Standard: hva som skjedde og annonsens klikk-ID, ingenting personlig",
+    enhanced: "Utvidet: også e-post og telefon, hashet, så flere blir koblet",
     testCode: "Kode for testhendelser (valgfri)",
     on: "Send hendelser",
     save: "Lagre",
@@ -624,7 +624,7 @@ export const marketingNb: MarketingMessages = {
     none: "Ingenting sendt ennå.",
     reasons: {
       not_connected: "ikke koblet til",
-      not_eligible: "ikke lenger et salg som kan sendes",
+      not_eligible: "ikke lenger noe som kan sendes",
       nothing_to_match: "ingen klikk-ID å koble den med",
       bad_host: "feil adresse",
       timeout: "plattformen svarte ikke",

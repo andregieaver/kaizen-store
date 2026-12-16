@@ -137,6 +137,7 @@ describe("erasing a person with one of every kind of data (G6)", () => {
     }
     expect(await count(sql`select 1 from commerce.customer_codes where store_id = ${s}::uuid and lower(email) = ${subject.email}`)).toBe(0);
     expect(await count(sql`select 1 from commerce.form_submissions where store_id = ${s}::uuid and lower(email) = ${subject.email}`)).toBe(0);
+    expect(await count(sql`select 1 from commerce.form_submissions where store_id = ${s}::uuid and block_id = 'b2'`)).toBe(0);
     expect(await count(sql`select 1 from commerce.company_invites where store_id = ${s}::uuid and lower(email) = ${subject.email}`)).toBe(0);
     expect(await count(sql`select 1 from commerce.field_values where store_id = ${s}::uuid and entity = 'customer' and entity_id = ${c}::uuid`)).toBe(0);
     expect(await count(sql`select 1 from commerce.standing_deliveries where store_id = ${s}::uuid and standing_order_id = ${subject.ids.standingOrder}::uuid`)).toBe(0);

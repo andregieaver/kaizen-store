@@ -22,6 +22,7 @@ import { startFormPayment } from "./form-payments";
 import { recordFormSent } from "./experiments";
 import { issueSignupCode } from "./discounts";
 import { markVisitEnquiry } from "./analytics-visits";
+import type { FormAdFacts } from "./ad-conversions";
 import { houseStoreId } from "./house-customers";
 import { log } from "./log";
 import { joinList } from "./marketing-subscribers";
@@ -193,12 +194,25 @@ const answerBlocks = (answers: Answer[]): EmailBlock[] => answers.map((answer) =
 
 const pageLine = (m: Messages, owner: FormOwner, path: string): EmailBlock => ({ type: "paragraph", text: `${m.form.page}: ${owner.origin}${path}` });
 
+/** The visitor's consent and ad ids (D1027), loaded only when a form is sent: the pages that draw forms do not reach the ad code. */
+async function adFactsOf(storeId: string | null, email: string | null, h: Headers | undefined): Promise<FormAdFacts | null> {
+  const cookie = h?.get("cookie") ?? null;
+  return cookie ? (await import("./ad-conversions")).formAdFacts(storeId, email, cookie) : null;
+}
+
+/** The three ad columns of a submission (D1027), all null without consent. */
+const adColumns = (ad: FormAdFacts | null) =>
+  sql`${ad?.at ?? null}::timestamptz, ${ad ? JSON.stringify(ad.signals) : null}::jsonb, ${ad?.emailHash ?? null}`;
+
 /** A visitor's message or sign-up: checked, counted, and emailed (or, for a sign-up, sent for the visitor to confirm). */
 export async function submitForm(
   request: FormRequest,
   visitor: string,
   files: Record<string, SentFile> = {},
-  /** The request's headers, to mark the sender's visit for the day as an enquiry (D905 M5e); none in tests that do not count visits. */
+  /**
+   * The request's headers, to mark the sender's visit for the day as an enquiry (D905 M5e) and to read the visitor's marketing consent and
+   * ad ids for the ad platforms (D1027); none in tests that do not count visits.
+   */
   visitHeaders?: Headers,
 ): Promise<{ status: number; body: FormResponse }> {
   const v = t(request.lang);
@@ -238,9 +252,10 @@ export async function submitForm(
     const responseId = randomUUID();
     const stored = await storeFiles(owner.storeId, responseId, taken.filter((f) => asked.has(f.question)));
     if (stored === null) return { status: 502, body: { ok: false, error: v.form.failed } };
+    const ad = await adFactsOf(owner.storeId, checked.replyTo, visitHeaders);
     const [row] = await db().execute<Row>(sql`
-      insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, path, locale)
-      values (${owner.storeId}::uuid, ${block.id}, 'message', ${visitor}, 'pending', ${request.path}, ${request.lang})
+      insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, path, locale, ad_consent_at, ad_signals, ad_email_hash)
+      values (${owner.storeId}::uuid, ${block.id}, 'message', ${visitor}, 'pending', ${request.path}, ${request.lang}, ${adColumns(ad)})
       returning id
     `);
     // A test of this form counts it once the site has accepted the answer (D148, phase 11).
@@ -319,11 +334,12 @@ export async function submitForm(
   const consent = block.consent || v.form.newsletterConsent;
   const payload = { name: checked.name, consent, consentedAt: new Date().toISOString() };
   const token = randomBytes(32).toString("base64url");
+  const ad = await adFactsOf(owner.storeId, checked.email, visitHeaders);
   const [row] = await db().execute<Row>(sql`
-    insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, email, token_hash, payload, path, locale)
+    insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, email, token_hash, payload, path, locale, ad_consent_at, ad_signals, ad_email_hash)
     values (
       ${owner.storeId}::uuid, ${block.id}, 'subscription', ${visitor}, 'pending', ${checked.email},
-      ${confirm ? hash(token) : null}, ${confirm ? JSON.stringify(payload) : null}::jsonb, ${request.path}, ${request.lang}
+      ${confirm ? hash(token) : null}, ${confirm ? JSON.stringify(payload) : null}::jsonb, ${request.path}, ${request.lang}, ${adColumns(ad)}
     )
     returning id
   `);

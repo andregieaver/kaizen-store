@@ -22,6 +22,6 @@ export async function POST(request: Request) {
   }
   const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
   const path = typeof (body as { path?: unknown })?.path === "string" ? String((body as { path: string }).path).slice(0, 500) : "/";
-  const { status, body: answer } = await requestQuote(body, formVisitor(address), path);
+  const { status, body: answer } = await requestQuote(body, formVisitor(address), path, request.headers.get("cookie"));
   return Response.json(answer, { status, headers: { "Cache-Control": "no-store" } });
 }

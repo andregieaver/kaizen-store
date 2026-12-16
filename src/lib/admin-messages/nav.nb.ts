@@ -87,7 +87,7 @@ export const NAV_NB: Record<string, string> = {
   "Ads and conversions": "Annonser og konverteringer",
   "Product feeds": "Produktfeeder",
   "Your products for Google Shopping, Meta, TikTok and Pinterest, at a secret address.": "Produktene dine for Google Shopping, Meta, TikTok og Pinterest, på en hemmelig adresse.",
-  "Checkouts and purchases sent to your ad platforms from the server, for shoppers who allowed marketing.": "Kasser og kjøp sendt til annonseplattformene dine fra serveren, for kunder som har tillatt markedsføring.",
+  "Checkouts, purchases, enquiries and sign-ups sent to your ad platforms from the server, for visitors who allowed marketing.": "Kasser, kjøp, henvendelser og påmeldinger sendt til annonseplattformene dine fra serveren, for besøkende som har tillatt markedsføring.",
   "Emails that go by themselves: a welcome, after a purchase, win-back, and back in stock.":
     "E-poster som går av seg selv: velkommen, etter et kjøp, for å vinne kunder tilbake og tilbake på lager.",
   "Emails one after another to each person from the moment something happens, read as a story.":

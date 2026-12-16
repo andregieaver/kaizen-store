@@ -9,7 +9,8 @@ vi.mock("server-only", () => ({}));
 process.env.SETTINGS_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
 
 const { saveAdConnection } = await import("./ad-connections");
-const { queueAdConversions, recordAdSignals, sendAdConversions } = await import("./ad-conversions");
+const { formAdFacts, queueAdConversions, recordAdSignals, sendAdConversions } = await import("./ad-conversions");
+const { encodeConsent, consentCookieName } = await import("@/lib/cookie-consent");
 
 /** Server-side conversion events (wave 5 unit I2, D303, `docs/wave-5-marketing.md` 12.3), the platforms stubbed. */
 
@@ -152,5 +153,62 @@ describe("ad conversions (D303 I2)", () => {
     await recordAdSignals(storeId, [c], false, {});
     const [row] = await db().execute<Row>(sql`select ad_consent_at, ad_signals from commerce.carts where id = ${c}::uuid`);
     expect(row).toMatchObject({ ad_consent_at: null, ad_signals: null });
+  });
+});
+
+describe("a form's enquiries and sign-ups as ad conversions (D1027)", () => {
+  const consent = (store: string, marketing: boolean) =>
+    `${consentCookieName(store)}=${encodeConsent({ visitor: "0b7a0000-0000-4000-8000-00000000000a", version: "statistics+marketing", choices: { preferences: false, statistics: true, marketing, recordings: false } })}`;
+  const cookieHeader = (store: string, marketing: boolean) => `_fbp=fb.1.1760000000000.77; ${consent(store, marketing)}; _ttp=abcdefghijklmnop`;
+  const submission = async (kind: string, status: string, o: { token?: boolean; ad?: Awaited<ReturnType<typeof formAdFacts>> } = {}) =>
+    String(
+      (
+        await db().execute<Row>(sql`
+          insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, email, token_hash, path, locale, ad_consent_at, ad_signals, ad_email_hash)
+          values (${storeId}::uuid, 'contact', ${kind}, 'v', ${status}, ${kind === "subscription" ? "kari@example.com" : null}, ${o.token ? "a".repeat(64) : null},
+            '/kontakt', 'nb', ${o.ad?.at ?? null}::timestamptz, ${o.ad ? JSON.stringify(o.ad.signals) : null}::jsonb, ${o.ad?.emailHash ?? null})
+          returning id
+        `)
+      )[0].id,
+    );
+  const formRows = (id: string) =>
+    db().execute<Row>(sql`select platform, event, status from commerce.ad_conversions where submission_id = ${id}::uuid order by platform, event`);
+
+  it("keeps the ids only with marketing allowed and an ad platform on; the email only as a hash, and only for Enhanced", async () => {
+    expect(await saveAdConnection(storeId, accountId, { platform: "tiktok", accountId: "C4ABCDEFGHIJ1234567", token: "tt-test-token", dataLevel: "enhanced", testCode: "", on: true })).toEqual({ ok: true });
+    const facts = await formAdFacts(storeId, " Kari@Example.com ", cookieHeader(storeId, true));
+    expect(facts).toMatchObject({ signals: { fbp: "fb.1.1760000000000.77", ttp: "abcdefghijklmnop" } });
+    expect(facts!.emailHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(facts)).not.toContain("kari");
+    expect(await formAdFacts(storeId, "kari@example.com", cookieHeader(storeId, false))).toBeNull();
+    expect(await formAdFacts(storeId, "kari@example.com", null)).toBeNull();
+    // A store with no ad platform keeps nothing, consent or not.
+    expect(await formAdFacts(otherId, "kari@example.com", cookieHeader(otherId, true))).toBeNull();
+  });
+
+  it("sends a consented enquiry as a lead and a sign-up once it is on the list, with the submission as the event id", async () => {
+    const ad = await formAdFacts(storeId, "kari@example.com", cookieHeader(storeId, true));
+    const enquiry = await submission("message", "sent", { ad });
+    const plain = await submission("message", "sent");
+    const waiting = await submission("subscription", "pending", { ad, token: true });
+    await queueAdConversions();
+    expect((await formRows(enquiry)).map((r) => `${r.platform}:${r.event}`)).toEqual(["meta:lead", "tiktok:lead"]);
+    expect(await formRows(plain)).toHaveLength(0);
+    // Not on the list until the link is pressed.
+    expect(await formRows(waiting)).toHaveLength(0);
+    await db().execute(sql`update commerce.form_submissions set token_hash = null, confirmed_at = now(), status = 'sent' where id = ${waiting}::uuid`);
+    await queueAdConversions();
+    expect((await formRows(waiting)).map((r) => `${r.platform}:${r.event}`)).toEqual(["meta:sign_up", "tiktok:sign_up"]);
+    const calls: { url: string; body: string }[] = [];
+    await sendAdConversions({ deadline: Date.now() + 10_000, fetcher: async (url, init) => (calls.push({ url, body: init.body }), { ok: true, status: 200 }) });
+    expect((await formRows(enquiry)).every((r) => r.status === "sent")).toBe(true);
+    const meta = calls.find((c) => c.url.includes("graph.facebook.com") && c.body.includes(enquiry))!;
+    expect(JSON.parse(meta.body).data[0]).toMatchObject({ event_name: "Lead", event_id: enquiry, user_data: { fbp: "fb.1.1760000000000.77" } });
+    expect(meta.body).toContain("/kontakt");
+    expect(meta.body).not.toMatch(/"em"|custom_data/);
+    const tiktok = calls.find((c) => c.url.includes("tiktok") && c.body.includes(waiting))!;
+    expect(JSON.parse(tiktok.body).data[0]).toMatchObject({ event: "CompleteRegistration", user: { email: ad!.emailHash } });
+    await db().execute(sql`delete from commerce.form_submissions where id in (${enquiry}::uuid, ${plain}::uuid, ${waiting}::uuid)`);
+    expect(await formRows(enquiry)).toHaveLength(0);
   });
 });

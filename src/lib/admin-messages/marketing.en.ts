@@ -530,8 +530,8 @@ export const marketingEn = {
   ads: {
     /** Round 31 (D704): the page on a phone. */
     phone: {
-      lead: "Sales sent to your ad platforms, for shoppers who allowed marketing cookies.",
-      sending: "Sending sales",
+      lead: "Sales, enquiries and sign-ups sent to your ad platforms, for visitors who allowed marketing cookies.",
+      sending: "Sending to ad platforms",
       spending: "Spending",
       budgetsSub: "Your Meta ad account · the AI manager can move budgets",
       sentWeek: "{n} sent in the last 7 days",
@@ -542,14 +542,14 @@ export const marketingEn = {
     },
     title: "Ads and conversions",
     description:
-      "Send checkouts and purchases to your ad platforms from our server, only for shoppers who allowed marketing cookies. It counts sales an ad blocker would hide.",
+      "Send checkouts, purchases, enquiries and sign-ups to your ad platforms from our server, only for visitors who allowed marketing cookies. It counts what an ad blocker would hide.",
     platforms: { meta: "Meta (Facebook and Instagram)", ga4: "Google Analytics 4", tiktok: "TikTok", pinterest: "Pinterest" },
     accountLabel: { meta: "Pixel id", ga4: "Measurement id (G-…)", tiktok: "Pixel code", pinterest: "Ad account id" },
     tokenLabel: { meta: "Conversions API access token", ga4: "Measurement Protocol API secret", tiktok: "Events API access token", pinterest: "Conversions token" },
     tokenSaved: "Saved ({hint}). Leave empty to keep it.",
     level: "What to send",
-    standard: "Standard: the order and the ad's click id, nothing personal",
-    enhanced: "Enhanced: also the shopper's email and phone, hashed, so more sales are matched",
+    standard: "Standard: what happened and the ad's click id, nothing personal",
+    enhanced: "Enhanced: also the email and phone, hashed, so more are matched",
     testCode: "Test event code (optional)",
     on: "Send events",
     save: "Save",
@@ -564,7 +564,7 @@ export const marketingEn = {
     none: "Nothing sent yet.",
     reasons: {
       not_connected: "not connected",
-      not_eligible: "no longer a sale that may send",
+      not_eligible: "no longer one that may send",
       nothing_to_match: "no click id to match it by",
       bad_host: "wrong address",
       timeout: "the platform did not answer",

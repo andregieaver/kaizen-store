@@ -53,6 +53,21 @@ describe("ad conversions (D303 I2)", () => {
     expect(adRequest({ platform: "meta", accountId: "1234567", token: "t0ken-123" }, { ...base, signals: {} })).toBeNull();
   });
 
+  it("sends a form's enquiry as each platform's lead, with no value, lines or order id (D1027)", () => {
+    const lead: Conversion = { ...base, event: "lead", value: 0, lines: [] };
+    const meta = JSON.parse(adRequest({ platform: "meta", accountId: "1234567", token: "t0ken-123" }, lead)!.body).data[0];
+    expect(meta).toMatchObject({ event_name: "Lead", event_id: base.eventId });
+    expect(meta.custom_data).toBeUndefined();
+    const ga4 = JSON.parse(adRequest({ platform: "ga4", accountId: "G-ABC123", token: "secret12" }, lead)!.body).events[0];
+    expect(ga4).toEqual({ name: "generate_lead", params: { gclid: base.signals.gclid } });
+    const tiktok = JSON.parse(adRequest({ platform: "tiktok", accountId: "C4ABCDEFGHIJ1234567", token: "tt-token-1" }, lead)!.body).data[0];
+    expect(tiktok).toMatchObject({ event: "SubmitForm" });
+    expect(tiktok.properties).toBeUndefined();
+    const pin = JSON.parse(adRequest({ platform: "pinterest", accountId: "549755813888", token: "pin-token" }, lead)!.body).data[0];
+    expect(pin).toMatchObject({ event_name: "lead" });
+    expect(pin.custom_data).toBeUndefined();
+  });
+
   it("normalises a phone to digits with its country code", () => {
     expect(normalisePhone("+47 912 34 567")).toBe("4791234567");
     expect(normalisePhone("0047 91234567")).toBe("4791234567");

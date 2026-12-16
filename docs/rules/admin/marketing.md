@@ -806,6 +806,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   as event id, hashes only at *Enhanced*, never an IP or user agent); tokens are `ad_connections`, written only by
   `src/server/ad-connections.ts`. A new platform is an id in `AD_PLATFORMS`, its host in `AD_HOSTS`, its case in `adRequest()` and
   its words.
+- **A form's enquiries and sign-ups (D1027)**: the same queue and sender, an `ad_conversions` row of a `submission_id` (`lead`,
+  `sign_up`) instead of an order (the `ad_conversions_subject` check). A submission keeps consent, ids and the email's hash only from
+  `formAdFacts()` at submit (the store's own consent cookie, an ad platform on; the hash only for *Enhanced*): the database refuses ids
+  without consent. Queued once an enquiry is sent and a sign-up is on the list; Kaizena Flow's own pages send on its store's connections;
+  erasure finds an enquiry by the hash.
 
 ## Ad budgets in the owner's own ad account (D585, `docs/agent-spending.md`, `src/lib/ad-budgets.ts`, `src/server/ad-accounts.ts`)
 

@@ -4,6 +4,8 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { emptyGroup, newField, type FieldDef } from "@/lib/custom-fields";
+import { normaliseEmail } from "@/lib/email-address";
+
 import { sha256 } from "./customers";
 
 import type { Membership } from "./auth";
@@ -186,6 +188,10 @@ export async function buildSubject(fx: Fixture, label = "subject", opts: { email
   const [form] = await db().execute<Row>(sql`
     insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, email, token_hash, payload, path, locale)
     values (${s}::uuid, 'b1', 'subscription', 'v1', 'sent', ${email}, ${sha256(unique("f"))}, '{"name":"Kari"}'::jsonb, '/', 'nb-NO') returning id`);
+  // D1027: an enquiry that kept only its address's hash for the ad platforms, found by that hash when the person is erased.
+  await db().execute(sql`
+    insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, path, locale, ad_consent_at, ad_signals, ad_email_hash)
+    values (${s}::uuid, 'b2', 'message', 'v1', 'sent', '/', 'nb-NO', now(), '{}'::jsonb, ${sha256(normaliseEmail(email))})`);
   await db().execute(sql`insert into commerce.company_invites (store_id, company_id, email, token_hash, status, expires_at) values (${s}::uuid, ${String(company.id)}::uuid, ${email}, ${`inv-${unique("i")}`}, 'pending', now() + interval '3 days')`);
 
   // Custom fields on the customer and an order, entered by staff.

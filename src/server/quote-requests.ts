@@ -116,7 +116,7 @@ const VARIANT_ROW = z.object({
  * A shopper's request (`/api/quotes`): checked, counted, and made into a draft of source `quote`. `visitor` is the daily hash of their address
  * (`formVisitor()`). Never throws: a failure after the draft is made (an email, a push) is logged, and the request stands.
  */
-export async function requestQuote(raw: unknown, visitor: string, path = "/"): Promise<{ status: number; body: QuoteResponse }> {
+export async function requestQuote(raw: unknown, visitor: string, path = "/", cookieHeader: string | null = null): Promise<{ status: number; body: QuoteResponse }> {
   const where = quoteRequestPlace(raw);
   if (!where) return { status: 400, body: { ok: false, error: "failed" } };
   const shop = await resolveSellingShop(where.store, where.market);
@@ -175,6 +175,8 @@ export async function requestQuote(raw: unknown, visitor: string, path = "/"): P
   }
 
   const m = t(market.lang);
+  // Loaded only when a quote is asked for (D1027): the pages that draw the quote form do not reach the ad code.
+  const ad = cookieHeader ? await (await import("./ad-conversions")).formAdFacts(store.id, request.email, cookieHeader) : null;
   const made = await db().transaction(async (tx) => {
     // The store's settings row is the lock of the open count, the day's count and the counter, as `createDraft()` takes it.
     await tx.execute(sql`insert into commerce.order_settings (store_id) values (${store.id}::uuid) on conflict (store_id) do nothing`);
@@ -213,9 +215,11 @@ export async function requestQuote(raw: unknown, visitor: string, path = "/"): P
           ${line.quantity}, ${v.price_on_request ? 0 : list}, ${list}, 'physical', ${v.price_on_request})
       `);
     }
+    // D1027: a quote request is an enquiry the store's ad platforms may hear of, with the visitor's consent at the time.
     await tx.execute(sql`
-      insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, path, locale)
-      values (${store.id}::uuid, ${request.block ?? "quote"}, 'quote', ${visitor}, 'sent', ${safePath(path)}, ${market.lang})
+      insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, path, locale, ad_consent_at, ad_signals, ad_email_hash)
+      values (${store.id}::uuid, ${request.block ?? "quote"}, 'quote', ${visitor}, 'sent', ${safePath(path)}, ${market.lang},
+        ${ad?.at ?? null}::timestamptz, ${ad ? JSON.stringify(ad.signals) : null}::jsonb, ${ad?.emailHash ?? null})
     `);
     return draft;
   });

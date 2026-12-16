@@ -735,9 +735,9 @@ const PAGES: readonly MapEntry[] = [
     keywords: ["automation", "flow", "welcome email", "win-back", "winback", "back in stock", "notify me", "restock", "lifecycle email", "velkomstmail"],
     tasks: ["Send a welcome email to new subscribers", "Tell customers when a sold-out product is back"],
   }),
-  store("ads", "/ads", "Ads and conversions", "Ads and conversions: server-side conversion events to Meta, Google Analytics 4, TikTok and Pinterest. Per platform the connection (its id and token), what it sends (standard, or enhanced with hashed email and phone), a test code, and the last seven days' sent, not sent and failed counts. Only for orders whose shopper allowed marketing cookies.", {
-    keywords: ["conversions api", "capi", "meta pixel", "facebook pixel", "tiktok events api", "pinterest conversions", "server-side tracking", "ad tracking", "measurement protocol"],
-    tasks: ["Send purchases to Meta from the server", "Connect TikTok's Events API"],
+  store("ads", "/ads", "Ads and conversions", "Ads and conversions: server-side conversion events to Meta, Google Analytics 4, TikTok and Pinterest. Per platform the connection (its id and token), what it sends (standard, or enhanced with hashed email and phone), a test code, and the last seven days' sent, not sent and failed counts. Orders, and a form's enquiries and email sign-ups (D1027), only for visitors who allowed marketing cookies.", {
+    keywords: ["conversions api", "capi", "meta pixel", "facebook pixel", "tiktok events api", "pinterest conversions", "server-side tracking", "ad tracking", "measurement protocol", "lead event"],
+    tasks: ["Send purchases to Meta from the server", "Connect TikTok's Events API", "Send enquiries to Meta as leads"],
   }),
   store("social", "/social", "Social posts", "Social posts: posts for Instagram, Facebook, Pinterest, TikTok and LinkedIn written by the store's AI in its brand, from a product (its words, its price set by the shop, its link) or a topic of the owner's, to copy into each channel by hand. Each post carries a tagged link, so its visits and orders are counted. The posts written before, newest first, and whether each was copied.", { extension: "social",
     keywords: ["social media", "instagram post", "facebook post", "pinterest pin", "tiktok caption", "linkedin post", "caption", "hashtags", "content", "sosiale medier", "facebook page insights", "facebook reach"],

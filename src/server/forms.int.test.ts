@@ -261,4 +261,25 @@ describe("forms (D93)", () => {
     expect(marked.map((r) => r.enquiry).sort()).toEqual([false, true]);
     await db().execute(sql`update commerce.stores set visit_counting = false where id = ${storeId}::uuid`);
   });
+  it("keeps the visitor's ad ids with a message only with marketing allowed and the store's ad platform on (D1027)", async () => {
+    process.env.SETTINGS_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString("base64");
+    const { saveAdConnection } = await import("./ad-connections");
+    const { consentCookieName, encodeConsent } = await import("@/lib/cookie-consent");
+    const [member] = await db().execute<Row>(sql`select account_id from commerce.store_members where store_id = ${storeId}::uuid limit 1`);
+    expect(await saveAdConnection(storeId, String(member.account_id), { platform: "meta", accountId: "1234567", token: "EAAB-forms-token", dataLevel: "enhanced", testCode: "", on: true })).toEqual({ ok: true });
+    const consent = (marketing: boolean) =>
+      encodeConsent({ visitor: "0b7a0000-0000-4000-8000-00000000000b", version: "statistics+marketing", choices: { preferences: false, statistics: true, marketing, recordings: false } });
+    const sender = (marketing: boolean) => new Headers({ cookie: `_fbp=fb.1.1760000000000.88; ${consentCookieName(storeId)}=${consent(marketing)}` });
+    await forms.submitForm(request(`contact-${run}`, { name: "Kari", mail: `ads-${run}@example.com`, msg: "Hei" }), `visitor-ads-${run}`, {}, sender(true));
+    await forms.submitForm(request(`contact-${run}`, { name: "Ola", mail: `noads-${run}@example.com`, msg: "Hei" }), `visitor-noads-${run}`, {}, sender(false));
+    const rows = await db().execute<Row>(sql`
+      select visitor, ad_consent_at is not null as consent, ad_signals, ad_email_hash from commerce.form_submissions
+      where store_id = ${storeId}::uuid and visitor in (${`visitor-ads-${run}`}, ${`visitor-noads-${run}`}) order by visitor`);
+    expect(rows).toMatchObject([
+      { visitor: `visitor-ads-${run}`, consent: true, ad_signals: { fbp: "fb.1.1760000000000.88" } },
+      { visitor: `visitor-noads-${run}`, consent: false, ad_signals: null, ad_email_hash: null },
+    ]);
+    expect(String(rows[0].ad_email_hash)).toMatch(/^[0-9a-f]{64}$/);
+    await db().execute(sql`delete from commerce.ad_connections where store_id = ${storeId}::uuid`);
+  });
 });

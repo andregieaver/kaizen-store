@@ -13205,6 +13205,15 @@ export const formSubmissions = commerce.table(
     locale: text("locale").notNull(),
     createdAt: createdAt(),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    /**
+     * D1027: when the visitor sent it with marketing cookies allowed and the store had an ad platform connected; only then is an enquiry or a
+     * sign-up sent to the platforms (`ad_conversions`), as a cart's consent lets a purchase be sent (D303).
+     */
+    adConsentAt: timestamp("ad_consent_at", { withTimezone: true }),
+    /** The ad platforms' ids the visitor's browser held then (`src/lib/ad-signals.ts`), only with that consent. */
+    adSignals: jsonb("ad_signals"),
+    /** SHA-256 hex of the visitor's email, kept only with that consent and only while a connection is at the *Enhanced* level. */
+    adEmailHash: text("ad_email_hash"),
   },
   (t) => [
     uniqueIndex("form_submissions_token_idx").on(t.tokenHash),
@@ -13215,6 +13224,8 @@ export const formSubmissions = commerce.table(
     check("form_submissions_status", sql`${t.status} in ('pending', 'sent', 'logged', 'failed', 'expired')`),
     check("form_submissions_token", sql`${t.tokenHash} is null or ${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
     check("form_submissions_path", sql`left(${t.path}, 1) = '/' and length(${t.path}) <= 500`),
+    check("form_submissions_ad_email_hash", sql`${t.adEmailHash} is null or ${t.adEmailHash} ~ '^[0-9a-f]{64}$'`),
+    check("form_submissions_ad_consent", sql`${t.adConsentAt} is not null or (${t.adSignals} is null and ${t.adEmailHash} is null)`),
   ],
 );
 
@@ -20943,7 +20954,10 @@ export const adConversions = commerce.table(
     storeId: uuid("store_id")
       .notNull()
       .references(() => stores.id),
-    orderId: uuid("order_id").notNull(),
+    /** The order a checkout or purchase is of; null for an enquiry or a sign-up (D1027). */
+    orderId: uuid("order_id"),
+    /** D1027: the form submission an enquiry (`lead`) or a sign-up (`sign_up`) is of; null for an order's. */
+    submissionId: uuid("submission_id").references(() => formSubmissions.id, { onDelete: "cascade" }),
     platform: text("platform").notNull(),
     event: text("event").notNull(),
     status: text("status").notNull().default("pending"),
@@ -20956,11 +20970,17 @@ export const adConversions = commerce.table(
   },
   (t) => [
     unique("ad_conversions_once").on(t.storeId, t.orderId, t.platform, t.event),
+    unique("ad_conversions_form_once").on(t.submissionId, t.platform, t.event),
     index("ad_conversions_due_idx").on(t.status, t.nextAt),
     index("ad_conversions_store_idx").on(t.storeId, t.createdAt),
     foreignKey({ name: "ad_conversions_order_fk", columns: [t.storeId, t.orderId], foreignColumns: [orders.storeId, orders.id] }).onDelete("cascade"),
     check("ad_conversions_platform", sql`${t.platform} in ('meta', 'ga4', 'tiktok', 'pinterest')`),
-    check("ad_conversions_event", sql`${t.event} in ('begin_checkout', 'purchase')`),
+    check("ad_conversions_event", sql`${t.event} in ('begin_checkout', 'purchase', 'lead', 'sign_up')`),
+    check(
+      "ad_conversions_subject",
+      sql`(${t.orderId} is not null and ${t.submissionId} is null and ${t.event} in ('begin_checkout', 'purchase'))
+        or (${t.orderId} is null and ${t.submissionId} is not null and ${t.event} in ('lead', 'sign_up'))`,
+    ),
     check("ad_conversions_status", sql`${t.status} in ('pending', 'sent', 'skipped', 'failed')`),
     check("ad_conversions_answer", sql`${t.answer} is null or char_length(${t.answer}) <= 200`),
   ],

@@ -17,6 +17,10 @@ export type AdEvent = (typeof AD_EVENTS)[number];
 export const PLATFORM_AD_EVENTS = ["sign_up", "plan_paid"] as const;
 export type PlatformAdEvent = (typeof PLATFORM_AD_EVENTS)[number];
 
+/** A store's form (D1027): an enquiry sent through it (`lead`), and a sign-up to its email list (`sign_up`, as Kaizena Flow's own). */
+export const FORM_AD_EVENTS = ["lead", "sign_up"] as const;
+export type FormAdEvent = (typeof FORM_AD_EVENTS)[number];
+
 /** The only hosts a conversion goes to, one a platform. */
 export const AD_HOSTS: Record<AdPlatform, string> = {
   meta: "graph.facebook.com",
@@ -26,7 +30,7 @@ export const AD_HOSTS: Record<AdPlatform, string> = {
 };
 
 export type Conversion = {
-  event: AdEvent | PlatformAdEvent;
+  event: AnyEvent;
   /** The order's id: the same event id for every platform, so a browser event and this one are counted once. */
   eventId: string;
   /** GA4's client id where one person's events belong together (a sign-up and its plan, D523); the event id when left out. */
@@ -48,14 +52,17 @@ export type Connection = { platform: AdPlatform; accountId: string; token: strin
 
 export type AdRequest = { url: string; headers: Record<string, string>; body: string };
 
-type AnyEvent = AdEvent | PlatformAdEvent;
-// Each platform's standard event: a sign-up is a registration, a paid plan a subscription (GA4's recommended `sign_up` and `purchase`).
-const META_NAMES: Record<AnyEvent, string> = { begin_checkout: "InitiateCheckout", purchase: "Purchase", sign_up: "CompleteRegistration", plan_paid: "Subscribe" };
-const TIKTOK_NAMES: Record<AnyEvent, string> = { begin_checkout: "InitiateCheckout", purchase: "CompletePayment", sign_up: "CompleteRegistration", plan_paid: "Subscribe" };
-const GA4_NAMES: Record<AnyEvent, string> = { begin_checkout: "begin_checkout", purchase: "purchase", sign_up: "sign_up", plan_paid: "purchase" };
-const PINTEREST_NAMES: Partial<Record<AnyEvent, string>> = { purchase: "checkout", sign_up: "signup", plan_paid: "checkout" };
+type AnyEvent = AdEvent | PlatformAdEvent | FormAdEvent;
+// Each platform's standard event: a sign-up is a registration, a paid plan a subscription (GA4's recommended `sign_up` and `purchase`), an
+// enquiry a lead (D1027: Meta's `Lead`, GA4's `generate_lead`, TikTok's `SubmitForm`, Pinterest's `lead`).
+const META_NAMES: Record<AnyEvent, string> = { begin_checkout: "InitiateCheckout", purchase: "Purchase", sign_up: "CompleteRegistration", plan_paid: "Subscribe", lead: "Lead" };
+const TIKTOK_NAMES: Record<AnyEvent, string> = { begin_checkout: "InitiateCheckout", purchase: "CompletePayment", sign_up: "CompleteRegistration", plan_paid: "Subscribe", lead: "SubmitForm" };
+const GA4_NAMES: Record<AnyEvent, string> = { begin_checkout: "begin_checkout", purchase: "purchase", sign_up: "sign_up", plan_paid: "purchase", lead: "generate_lead" };
+const PINTEREST_NAMES: Partial<Record<AnyEvent, string>> = { purchase: "checkout", sign_up: "signup", plan_paid: "checkout", lead: "lead" };
 /** A purchase of something, with an order id: an order's purchase or a paid plan. */
 const paid = (event: AnyEvent) => event === "purchase" || event === "plan_paid";
+/** An event without a value or lines: a sign-up or an enquiry. */
+const bare = (event: AnyEvent) => event === "sign_up" || event === "lead";
 
 /** An email as the platforms want it before hashing: trimmed and lower case. */
 export { normaliseEmail } from "./email-address";
@@ -92,7 +99,7 @@ export function adRequest(connection: Connection, c: Conversion): AdRequest | nu
               action_source: "website",
               event_source_url: c.pageUrl,
               user_data: user,
-              ...(c.event === "sign_up"
+              ...(bare(c.event)
                 ? {}
                 : {
                     custom_data: {
@@ -122,8 +129,10 @@ export function adRequest(connection: Connection, c: Conversion): AdRequest | nu
               name: GA4_NAMES[c.event],
               params: {
                 ...(paid(c.event) ? { transaction_id: c.eventId } : {}),
-                ...(c.event === "sign_up"
-                  ? { method: "email" }
+                ...(bare(c.event)
+                  ? c.event === "sign_up"
+                    ? { method: "email" }
+                    : {}
                   : { currency: c.currency, value: c.value, items: c.lines.map((l) => ({ item_id: l.id, quantity: l.quantity, price: l.price })) }),
                 ...(signals.gclid ? { gclid: signals.gclid } : {}),
               },
@@ -154,7 +163,7 @@ export function adRequest(connection: Connection, c: Conversion): AdRequest | nu
               event_id: c.eventId,
               user,
               page: { url: c.pageUrl },
-              ...(c.event === "sign_up"
+              ...(bare(c.event)
                 ? {}
                 : {
                     properties: {
@@ -192,7 +201,7 @@ export function adRequest(connection: Connection, c: Conversion): AdRequest | nu
               event_id: c.eventId,
               event_source_url: c.pageUrl,
               user_data: user,
-              ...(c.event === "sign_up"
+              ...(bare(c.event)
                 ? {}
                 : {
                     custom_data: {

@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
@@ -76,6 +76,9 @@ export type ErasePlan = { plan: ErasurePlan; summary: PlanSummary; orders: PlanO
 
 const n = (v: unknown): number => Number(v ?? 0);
 
+/** A form submission whose ad hash (D1027: SHA-256 hex of the trimmed, lower-case email) is one of the subject's addresses'. */
+const adHashOf = (addresses: SQL) => sql`ad_email_hash = any(array(select encode(sha256(convert_to(lower(trim(a)), 'UTF8')), 'hex') from unnest(${addresses}) as a))`;
+
 /**
  * What erasing the subject would do, read-only, by the same rules the run uses: counts per register entry, orders split into the ones
  * anonymised now and the ones restricted (with the day their data may go), what else happens, and the warnings.
@@ -138,7 +141,7 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
            and (lower(e.to_address) = any(${addresses}) or e.order_id = any(${orderIds}) or e.subscription_id = any(${subIds}))
            and e.kind <> all(${textList(EVIDENCE_EMAIL_KINDS)}))::int as email_messages,
         (select count(*) from commerce.email_opt_outs where store_id = ${sid}::uuid and lower(email) = any(${addresses}))::int as email_opt_outs,
-        (select count(*) from commerce.form_submissions where store_id = ${sid}::uuid and lower(email) = any(${addresses}))::int as form_submissions,
+        (select count(*) from commerce.form_submissions where store_id = ${sid}::uuid and (lower(email) = any(${addresses}) or ${adHashOf(addresses)}))::int as form_submissions,
         (select count(*) from commerce.form_responses where store_id = ${sid}::uuid and contact_email = any(${addresses}))::int as form_responses,
         (select count(*) from commerce.blog_comments where store_id = ${sid}::uuid and lower(email) = any(${addresses}))::int as blog_comments,
         (select count(*) from commerce.marketing_subscribers where store_id = ${sid}::uuid and (lower(email) = any(${addresses}) or customer_id = ${cid}::uuid))::int as marketing_subscribers,
@@ -907,7 +910,8 @@ async function eraseRows(tx: Tx, s: PrivacySubject, store: PrivacyStore): Promis
   `);
   // Where the person bought for their company (D321 C.2).
   await tx.execute(sql`delete from commerce.company_location_buyers where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);
-  await tx.execute(sql`delete from commerce.form_submissions where store_id = ${sid}::uuid and lower(email) = any(${addresses})`);
+  // A sign-up by its address, and an enquiry by the hash it kept for the ad platforms (D1027).
+  await tx.execute(sql`delete from commerce.form_submissions where store_id = ${sid}::uuid and (lower(email) = any(${addresses}) or ${adHashOf(addresses)})`);
   // What the person sent with the store's forms (D705), by the address they gave.
   await tx.execute(sql`delete from commerce.form_responses where store_id = ${sid}::uuid and contact_email = any(${addresses})`);
   // Staff's tags on the person (D296).

@@ -115,7 +115,8 @@ async function countRows(s: PrivacySubject): Promise<number> {
       (select count(*) from commerce.wishlist_cart_adds where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       (select count(*) from commerce.bonus_entries where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       (select count(*) from commerce.email_messages where store_id = ${store}::uuid and lower(to_address) = any(${addresses})) +
-      (select count(*) from commerce.form_submissions where store_id = ${store}::uuid and lower(email) = any(${addresses})) +
+      (select count(*) from commerce.form_submissions where store_id = ${store}::uuid and (lower(email) = any(${addresses})
+        or ad_email_hash = any(array(select encode(sha256(convert_to(lower(trim(a)), 'UTF8')), 'hex') from unnest(${addresses}) as a)))) +
       (select count(*) from commerce.form_responses where store_id = ${store}::uuid and contact_email = any(${addresses})) +
       (select count(*) from commerce.carts where store_id = ${store}::uuid and id = any(${carts})) +
       (select count(*) from commerce.draft_orders where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +

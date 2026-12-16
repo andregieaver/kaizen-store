@@ -3,15 +3,22 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "@/db/client";
-import { adRequest, AD_HOSTS, normaliseEmail, normalisePhone, type AdEvent, type AdPlatform, type Conversion } from "@/lib/ad-payloads";
+import { adRequest, AD_HOSTS, normaliseEmail, normalisePhone, type AdEvent, type AdPlatform, type Conversion, type FormAdEvent } from "@/lib/ad-payloads";
 import { cleanAdSignals, type AdSignals } from "@/lib/ad-signals";
+import { consentCookieName } from "@/lib/cookie-consent";
 import { storeSiteUrl } from "@/lib/paths";
+import { signupAdSignals } from "@/lib/platform-ad-conversions";
+import { siteUrl } from "@/lib/site";
 import { majorAmount } from "@/lib/shop-events";
 
 import { liveConnections } from "./ad-connections";
+import { houseStoreId } from "./house-customers";
 import { testPayment } from "./payment-mode-sql";
+import { cookieValue } from "./signal-tags";
+import { col, typedRow, typedRows } from "./typed-rows";
 
 /**
  * Server-side conversion events (wave 5 unit I2, D303, `docs/wave-5-marketing.md` 12.3). A cart keeps the shopper's marketing consent and the
@@ -19,6 +26,10 @@ import { testPayment } from "./payment-mode-sql";
  * queues a checkout started and a purchase for each order that may send (`queueAdConversions()`: consent on its cart, a shopper's checkout, not
  * copied, a host's, restricted, test mode or gift cards only) and sends them (`sendAdConversions()`), each once per platform with the order's id
  * as the event id. Nothing personal leaves Kaizena Flow unless the owner chose *Enhanced*, and then only hashes.
+ *
+ * A form's enquiry and an email-list sign-up are sent the same way (D1027): the submission keeps the visitor's consent and ids from the moment
+ * it was sent (`formAdFacts()`, `src/server/forms.ts`), an enquiry is queued once it is sent and a sign-up once it is on the list, with the
+ * submission's id as the event id, and no value. Kaizena Flow's own pages send on its own store's connections.
  */
 
 type Row = Record<string, unknown>;
@@ -51,8 +62,53 @@ const ELIGIBLE = sql`(o.ad_consent_at is not null and o.source = 'checkout' and 
 const PURCHASED = sql`(exists (select 1 from commerce.payments p where p.store_id = o.store_id and p.order_id = o.id and p.status = 'captured')
   and not exists (select 1 from commerce.payments p where p.store_id = o.store_id and p.order_id = o.id and ${testPayment("p")}))`;
 
-/** Queues each eligible order's events for every connection that is on; a row once made is never made again. */
+/** What a form submission keeps for the ad platforms (D1027): the consent's moment, the ids, and the email's hash for *Enhanced*. */
+export type FormAdFacts = { at: string; signals: AdSignals; emailHash: string | null };
+
+/**
+ * The visitor's marketing consent and the ad platforms' ids at the moment a form is sent (D1027), read from the request's cookies as
+ * Kaizena Flow's sign-up reads them (`signupAdSignals()`): null without consent, or while the store has no ad platform on, so nothing is
+ * kept that could never be sent. The email's hash only while a connection is at the *Enhanced* level.
+ */
+export async function formAdFacts(storeId: string | null, email: string | null, cookieHeader: string | null, now = new Date()): Promise<FormAdFacts | null> {
+  const store = storeId ?? (await houseStoreId());
+  if (!store || !cookieHeader) return null;
+  const signals = signupAdSignals((name) => cookieValue(cookieHeader, name), cookieValue(cookieHeader, consentCookieName(store)));
+  if (!signals) return null;
+  const levels = await typedRows(z.object({ level: col.text }), sql`select data_level as level from commerce.ad_connections where store_id = ${store}::uuid and "on"`);
+  if (levels.length === 0) return null;
+  const address = email ? normaliseEmail(email) : "";
+  const emailHash = address.includes("@") && levels.some((l) => l.level === "enhanced") ? sha256(address) : null;
+  return { at: now.toISOString(), signals, emailHash };
+}
+
+/** The store a submission's conversions go out on: its own, or Kaizena Flow's store for Kaizena Flow's own pages. */
+const FORM_STORE = sql`coalesce(f.store_id, commerce.house_store())`;
+
+/** Submissions that may send (D1027): consent at the time, an enquiry once sent, a sign-up once the person is on the list. */
+const FORM_ELIGIBLE = sql`(f.ad_consent_at is not null and (
+  (f.kind in ('message', 'quote') and f.status in ('sent', 'logged', 'failed'))
+  or (f.kind = 'subscription' and f.token_hash is null and f.status in ('sent', 'logged', 'failed'))))`;
+
+/** Queues each eligible order's events for every connection that is on; a row once made is never made again. Then the forms' (D1027). */
 export async function queueAdConversions(): Promise<number> {
+  return (await queueOrderConversions()) + (await queueFormConversions());
+}
+
+async function queueFormConversions(): Promise<number> {
+  const rows = await typedRows(z.object({ one: col.int }), sql`
+    insert into commerce.ad_conversions (store_id, submission_id, platform, event)
+    select ${FORM_STORE}, f.id, c.platform, case f.kind when 'subscription' then 'sign_up' else 'lead' end
+    from commerce.form_submissions f
+    join commerce.ad_connections c on c.store_id = ${FORM_STORE} and c."on"
+    where f.created_at > now() - interval '7 days' and ${FORM_ELIGIBLE} and commerce.store_is_active(${FORM_STORE})
+    on conflict (submission_id, platform, event) do nothing
+    returning 1 as one
+  `);
+  return rows.length;
+}
+
+async function queueOrderConversions(): Promise<number> {
   const rows = await db().execute<Row>(sql`
     insert into commerce.ad_conversions (store_id, order_id, platform, event)
     select o.store_id, o.id, c.platform, e.event
@@ -100,6 +156,32 @@ async function conversionOf(storeId: string, orderId: string, event: AdEvent, en
   };
 }
 
+/** A submission's facts as a conversion (D1027): no value and no lines; the email's hash only at the *Enhanced* level. */
+async function formConversionOf(submissionId: string, event: FormAdEvent, enhanced: boolean): Promise<Conversion | null> {
+  const form = await typedRow(
+    z.object({ id: col.uuid, created_at: col.timestamp, confirmed_at: col.timestamp.nullable(), path: col.text, ad_signals: z.unknown(), ad_email_hash: col.text.nullable(), slug: col.text.nullable() }),
+    sql`
+      select f.id, f.created_at, f.confirmed_at, f.path, f.ad_signals, f.ad_email_hash, s.slug
+      from commerce.form_submissions f left join commerce.stores s on s.id = f.store_id
+      where f.id = ${submissionId}::uuid and ${FORM_ELIGIBLE}
+    `,
+  );
+  if (!form) return null;
+  const when = new Date(event === "sign_up" && form.confirmed_at ? form.confirmed_at : form.created_at);
+  return {
+    event,
+    eventId: form.id,
+    time: Math.floor(when.getTime() / 1000),
+    // Not sent: an enquiry and a sign-up carry no value.
+    currency: "EUR",
+    value: 0,
+    lines: [],
+    signals: cleanAdSignals(form.ad_signals) as AdSignals,
+    pageUrl: new URL(form.path, form.slug ? storeSiteUrl(form.slug) : siteUrl()).toString(),
+    ...(enhanced && form.ad_email_hash ? { hashes: { email: form.ad_email_hash } } : {}),
+  };
+}
+
 export const SEND_TRIES = 3;
 
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
@@ -111,7 +193,7 @@ export async function sendAdConversions({ deadline = Date.now() + 40_000, fetche
     const due = await db().execute<Row>(sql`
       update commerce.ad_conversions set next_at = now() + interval '5 minutes'
       where id in (select id from commerce.ad_conversions where status = 'pending' and next_at <= now() order by next_at limit 20 for update skip locked)
-      returning id, store_id, order_id, platform, event, tries
+      returning id, store_id, order_id, submission_id, platform, event, tries
     `);
     if (due.length === 0) break;
     const connections = new Map<string, Awaited<ReturnType<typeof liveConnections>>>();
@@ -134,7 +216,10 @@ export async function sendAdConversions({ deadline = Date.now() + 40_000, fetche
         await finish("skipped", "not_connected");
         continue;
       }
-      const conversion = await conversionOf(storeId, String(row.order_id), row.event as AdEvent, connection.dataLevel === "enhanced");
+      const enhanced = connection.dataLevel === "enhanced";
+      const conversion = row.submission_id
+        ? await formConversionOf(String(row.submission_id), row.event as FormAdEvent, enhanced)
+        : await conversionOf(storeId, String(row.order_id), row.event as AdEvent, enhanced);
       if (!conversion) {
         await finish("skipped", "not_eligible");
         continue;
