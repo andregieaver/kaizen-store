@@ -1812,10 +1812,6 @@ const NOT_YET_IN_PROMPT: ReadonlySet<string> = new Set<string>([
   "store:checklists",
   "store:checklist",
   "store:checklist.settings",
-  // The TV board (D1014): kept out of the prompt for the push that carries its migration; named in the next, and the eval recorded.
-  "store:analytics.tv",
-  // Kaizena Flow's own TV board (D1017): kept out of the prompt for the push that carries its migration; named in the next, and the eval recorded.
-  "platform:plan-tv",
 ]);
 
 /** The map as the AI reads it: every page without params, by the menu's sections, each by the menu's word (D881). */
