@@ -37,6 +37,16 @@ describe("logStatement", () => {
     expect(JSON.stringify([a, b, c])).not.toContain("example.com");
   });
 
+  it("marks the whole text: two statements that part after 160 characters, with the same values, are not the same", async () => {
+    const head = `select ${"c, ".repeat(60)}d from x`;
+    const [a, b] = await linesOf((log) => {
+      log(`${head} order by c`, ["s"]);
+      log(head, ["s"]);
+    });
+    expect(a.text).toBe(b.text);
+    expect(a.hash).not.toBe(b.hash);
+  });
+
   it("writes the line without a mark when the values cannot be written as JSON", async () => {
     expect(await linesOf((log) => log("select $1", [BigInt(1)]))).toEqual([{ event: "db.statement", text: "select $1" }]);
   });

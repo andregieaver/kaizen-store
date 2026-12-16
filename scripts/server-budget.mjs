@@ -9,8 +9,8 @@
 // The count is the server's own statement log (STATEMENT_LOG=1, src/db/statement-log.ts): CI's Postgres image does not load
 // pg_stat_statements. A page's count is its warm count: it is requested once unmeasured, then again, and the statements the server logs
 // until it has been quiet for two seconds are counted. The statements the server sends by itself in its first quiet seconds (the start
-// hook's poll) are background and never counted. A request that sends the same statement twice with the same values (the log's text
-// and its values' hash, never the values) fails, whatever its count (bloat review step 2.19, D1030): nothing is allowed to ask twice.
+// hook's poll) are background and never counted. A request that sends the same statement twice with the same values (the log's hash
+// of the whole text and the values, never the values) fails, whatever its count (bloat review step 2.19, D1030): nothing asks twice.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";

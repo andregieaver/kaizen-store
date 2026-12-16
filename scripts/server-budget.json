@@ -24,8 +24,8 @@
     "max": 3
   },
   "cart with three lines": {
-    "statements": 30,
-    "max": 32,
+    "statements": 28,
+    "max": 30,
     "bar": 12
   },
   "checkout at its first step": {

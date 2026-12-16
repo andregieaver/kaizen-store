@@ -44,6 +44,7 @@ import { refreshBuyFacts } from "./buy-facts";
 import { termsOfProducts } from "./campaigns";
 import { customerTierIds } from "./customer-tiers";
 import { log } from "./log";
+import { perRequest } from "./request-memo";
 import { col, typedRow, typedRows } from "./typed-rows";
 
 type Runner = Pick<ReturnType<typeof db>, "execute">;
@@ -306,7 +307,17 @@ export async function askedFields(
   market: Pick<Market, "code" | "conversion">,
   options: { customerId?: string | null; basketValueMinor?: number } = {},
 ): Promise<FieldRow[]> {
-  const fields = await listCheckoutFields(runner, storeId, { onlyOn: true });
+  return askedOf(await listCheckoutFields(runner, storeId, { onlyOn: true }), runner, storeId, cartId, market, options);
+}
+
+async function askedOf(
+  fields: FieldRow[],
+  runner: Runner,
+  storeId: string,
+  cartId: string | null,
+  market: Pick<Market, "code" | "conversion">,
+  options: { customerId?: string | null; basketValueMinor?: number },
+): Promise<FieldRow[]> {
   if (!fields.some((f) => (f.conditions ?? []).length > 0)) return fields;
   const read = cartId ? await cartFacts(runner, storeId, cartId, market, options) : null;
   return fields.filter((f) => fieldAsked(f, read?.facts ?? null));
@@ -371,6 +382,14 @@ const asWords = (v: unknown): Words => {
   const w = (v ?? {}) as Partial<Words>;
   return { text: typeof w.text === "string" ? w.text : "", byLocale: w.byLocale && typeof w.byLocale === "object" ? w.byLocale : {} };
 };
+
+/**
+ * The fields a shopper can be asked, read once per render (step 2.19, D1030): the cart's questions and its express button both ask. Never
+ * inside a transaction: `placeOrder()` reads them in its own.
+ */
+export function shownCheckoutFields(storeId: string): Promise<FieldRow[]> {
+  return perRequest("checkout-fields-on:" + storeId, () => listCheckoutFields(db(), storeId, { onlyOn: true }));
+}
 
 /** The store's checkout fields in order; `onlyOn` leaves out those switched off (what the shopper sees). */
 export async function listCheckoutFields(runner: Runner, storeId: string, { onlyOn = false }: { onlyOn?: boolean } = {}): Promise<FieldRow[]> {
@@ -516,7 +535,7 @@ export async function checkoutQuestionsFor(
   customerId: string | null = null,
 ): Promise<{ fields: ShownField[]; answers: Record<string, AnswerInput> }> {
   // Only the questions this basket is asked (task 4: a question's conditions).
-  const fields = await askedFields(db(), storeId, cartId, market, { customerId });
+  const fields = await askedOf(await shownCheckoutFields(storeId), db(), storeId, cartId, market, { customerId });
   if (fields.length === 0) return { fields: [], answers: {} };
   const [cart] = cartId
     ? await db().execute(sql`select checkout_answers from commerce.carts where store_id = ${storeId}::uuid and id = ${cartId}::uuid`)

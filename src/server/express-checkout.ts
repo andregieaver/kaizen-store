@@ -20,7 +20,7 @@ import type { Store } from "./stores";
 import { audit } from "./auth";
 import { paymentsOnOf, providerOf, refreshBuyFacts, type BuyFacts } from "./buy-facts";
 import { getBuyer } from "./b2b";
-import { listCheckoutFields } from "./checkout-rules";
+import { shownCheckoutFields } from "./checkout-rules";
 import { getCustomer } from "./customers";
 import { termsDisplayFor } from "./checkout-terms";
 import { findFont } from "./fonts";
@@ -72,7 +72,7 @@ export async function expressOn(store: Store, market: Market, facts?: BuyFacts):
     getCheckoutInfo(store.id, market.code),
     getCustomer(store.id),
     getBuyer(store),
-    listCheckoutFields(db(), store.id, { onlyOn: true }),
+    shownCheckoutFields(store.id),
   ]);
   return (
     ui === "custom" &&

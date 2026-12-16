@@ -524,11 +524,13 @@ export async function getShopperOrder(
  * shown when `view` is given, D109) and VAT rate.
  */
 export async function getCheckoutInfo(storeId: string, marketCode: string, view?: Pick<Market, "conversion">) {
-  // One answer per render when no view is asked for (the product page's parts each ask); a view reads as before.
-  return view ? readCheckoutInfo(storeId, marketCode, view) : perRequest("checkout-info:" + storeId + ":" + marketCode, () => readCheckoutInfo(storeId, marketCode));
+  // One read per render (the product page's parts, the cart's summary and its shipping note each ask, step 2.19, D1030); a view only
+  // changes the currency the shipping rate is shown in, so it is applied to the row read once.
+  const row = await perRequest("checkout-info:" + storeId + ":" + marketCode, () => readCheckoutRow(storeId, marketCode));
+  return checkoutInfoOf(row, view);
 }
 
-async function readCheckoutInfo(storeId: string, marketCode: string, view?: Pick<Market, "conversion">) {
+async function readCheckoutRow(storeId: string, marketCode: string): Promise<Row | undefined> {
   const [row] = await db().execute<Row>(sql`
     select
       exists (
@@ -555,6 +557,10 @@ async function readCheckoutInfo(storeId: string, marketCode: string, view?: Pick
       commerce.vat_rate(${marketCode}, 'standard') as vat_rate,
       exists (select 1 from commerce.stores s where s.id = ${storeId}::uuid and s.starter) as starter
   `);
+  return row;
+}
+
+function checkoutInfoOf(row: Row | undefined, view?: Pick<Market, "conversion">) {
   return {
     /** The market's VAT rate, for showing businesses amounts without it (B2B). */
     vatRate: Number(row?.vat_rate ?? 0),
