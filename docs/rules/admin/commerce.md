@@ -1062,6 +1062,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   the forecast, never *Not an expense*), its items' against the expenses that count on them (`itemOfExpense()`: the item of the expense's
   category whose name who was paid carries as whole words, the longest when two match), the rest *Other*; a month's view adds the year's
   total from the year's view. Nothing is stored for it.
+- The overview's categories show their budget items under them with what each spent and what is left for the period, from the same
+  `budgetLeft()` (read only when the store keeps a budget).
 
 ## Money left, bills and heads-ups (D954, `src/lib/money-left.ts`, `src/lib/expense-heads-ups.ts`, `src/lib/platform-costs.ts`)
 

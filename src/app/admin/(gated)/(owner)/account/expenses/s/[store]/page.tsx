@@ -4,10 +4,12 @@ import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { periodLabel, PeriodSwitch } from "@/components/admin/expenses/parts";
 import { ButtonLink, Card, Chip, EmptyState, KpiTile, List, ListRow, MiniBar, PageHeader, RowFact, RowLead } from "@/components/admin/ui";
 import { countWords, fillWords } from "@/lib/admin-fill";
+import { budgetLeft } from "@/lib/budget-left";
 import { expensesBase, periodQuery } from "@/lib/expense-paths";
 import { periodEnd, periodStart, standingOf, sumOf, type Standing } from "@/lib/expenses";
 import { formatMoney } from "@/lib/money";
 import { VENDOR_NAMES } from "@/lib/vendor-bills";
+import { expenseBudgetItems } from "@/server/expenses";
 import { vendorConnections } from "@/server/vendor-bills";
 
 import { periodArgs, storeExpenses } from "../../store-view";
@@ -20,8 +22,8 @@ const SIGNAL: Record<Standing, "danger" | "warning" | "positive"> = { over: "dan
 
 /**
  * A store's Expenses at a glance (D953): for the month (or the year) what was spent, the forecast and the budget, one sentence saying how
- * it goes, each category against its budget, the payments still to sort and the regular expenses. The one main action is whatever is
- * missing: sorting the payments, else making a budget from last year.
+ * it goes, each category against its budget (its budget items under it, each with what is left of it, D1011's `budgetLeft()`), the payments
+ * still to sort and the regular expenses. The one main action is whatever is missing: sorting the payments, else making a budget from last year.
  */
 export default async function ExpensesOverviewPage({ params, searchParams }: PageProps<"/admin/account/expenses/s/[store]">) {
   const { store } = await params;
@@ -49,6 +51,10 @@ export default async function ExpensesOverviewPage({ params, searchParams }: Pag
   const label = periodLabel(period, locale);
   const Label = label.charAt(0).toUpperCase() + label.slice(1);
   const left = view.moneyLeft;
+  // Each category's budget items with what is left of them for the period (D1011), as Expenses shows them.
+  const items = lines.length > 0 && view.budgets.length > 0 ? await expenseBudgetItems(member.store.id, period.year) : [];
+  const itemsOf = new Map(items.length > 0 ? budgetLeft(view.expenses, view.budgets, items, period).categories.map((c) => [c.category, c.items]) : []);
+  const l = w.list.left;
   const standing: Standing | null = total.budgetMinor === null ? null : standingOf({ budgetMinor: total.budgetMinor, spentMinor: total.spentMinor, forecastMinor: total.totalMinor });
 
   if (nothing) {
@@ -119,7 +125,7 @@ export default async function ExpensesOverviewPage({ params, searchParams }: Pag
       {lines.length > 0 && (
         <Card title={o.category}>
           <List label={o.category}>
-            {lines.map((line) => (
+            {lines.flatMap((line) => [
               <ListRow key={line.category}>
                 <RowLead title={w.categories[line.category]} href={`${base}/list?${periodQuery(period)}&category=${line.category}`} sub={`${o.forecast}: ${money(line.forecastMinor)}`} />
                 {line.budgetMinor !== null && line.budgetMinor > 0 && (
@@ -127,11 +133,27 @@ export default async function ExpensesOverviewPage({ params, searchParams }: Pag
                     <MiniBar share={line.forecastMinor / line.budgetMinor} signal={SIGNAL[standingOf(line)]} />
                   </span>
                 )}
-                <RowFact className="ml-auto text-right" sub={line.budgetMinor === null ? o.noBudget : `${o.budget}: ${money(line.budgetMinor)}`}>
+                <RowFact className="ml-auto min-w-48 text-right" sub={line.budgetMinor === null ? o.noBudget : `${o.budget}: ${money(line.budgetMinor)}`}>
                   {money(line.spentMinor)}
                 </RowFact>
-              </ListRow>
-            ))}
+              </ListRow>,
+              ...(itemsOf.get(line.category) ?? []).map((i) => (
+                <ListRow key={i.id}>
+                  <span className="min-w-0 flex-1 basis-56 pl-4 text-sm text-ink-2 wrap-anywhere">{i.name}</span>
+                  {i.budgetMinor > 0 && (
+                    <span className="hidden w-40 md:block">
+                      <MiniBar share={i.spentMinor / i.budgetMinor} signal={i.leftMinor < 0 ? "danger" : "positive"} />
+                    </span>
+                  )}
+                  <RowFact
+                    className="ml-auto min-w-48 text-right text-sm"
+                    sub={i.leftMinor < 0 ? <span className="text-danger-text">{fillWords(l.over, { amount: money(-i.leftMinor) })}</span> : `${l.left}: ${money(i.leftMinor)}`}
+                  >
+                    {money(i.spentMinor)}
+                  </RowFact>
+                </ListRow>
+              )),
+            ])}
           </List>
           <p className="mt-4 text-caption text-muted">{o.forecastHow}</p>
         </Card>

@@ -90,6 +90,9 @@ test.describe("an owner", () => {
     await expect(fresh.getByText("Paper", { exact: true })).toBeVisible({ timeout: 30_000 });
     // The budget month by month, and in Expenses what is left of it (D1011): the category's budget against the expense.
     await expect(page.getByRole("heading", { name: "Month by month" })).toBeVisible();
+    // The overview shows the category's item under it with what is left of it this month.
+    await page.goto(base);
+    await expect(page.getByRole("listitem").filter({ has: page.getByText("Paper", { exact: true }) })).toContainText("Left: NOK 500.00", { timeout: 30_000 });
     await page.goto(`${base}/list`);
     const left = page.locator("section").filter({ has: page.getByRole("heading", { name: "Left of the budget" }) });
     await expect(left.getByRole("row").filter({ hasText: "Office supplies" })).toContainText("500.00", { timeout: 30_000 });
