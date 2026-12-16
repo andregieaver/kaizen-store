@@ -1003,8 +1003,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   enquiries; a test counting it clears the speed guardrail first (`GUARDRAILS_TO_CLEAR`), as one of sign-ups. The new-test form offers a
   website `lead`, a click and one form first (`SITE_FIRST_GOALS`); a shop is not offered it, though the API and a draft may choose it.
   The goal target `lead_rate_30d` is a store's (`TARGETS_FOR.store`); the Goals tab offers it to a website through the sign-up card's
-  button (`setSignupGoalFrom()` reads the store's kind). The AI manager's tools do not offer `lead` (`TOOL_GOALS`) or `lead_rate_30d`
-  (`HELD_GOAL_TARGETS`) until the agents' eval is recorded with them: release them then, in the same change as the new recording.
+  button (`setSignupGoalFrom()` reads the store's kind). The AI manager's tools offer `lead` (`TOOL_GOALS`, `draft_experiment`) and
+  `lead_rate_30d` (`set_goal`) since the agents' eval was recorded with D1032 on production (run 21d00cc4, 16 December 2026).
 
 ## Campaigns (D114, `src/lib/campaigns.ts`, `src/server/campaigns.ts`, `/admin/{store}/campaigns` under Sales)
 

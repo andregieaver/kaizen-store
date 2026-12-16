@@ -1812,8 +1812,6 @@ const NOT_YET_IN_PROMPT: ReadonlySet<string> = new Set<string>([
   "store:checklists",
   "store:checklist",
   "store:checklist.settings",
-  // A store's record of processing (D1034): on main while D1032's migration still waits for its release.
-  "store:privacy.record",
 ]);
 
 /** The map as the AI reads it: every page without params, by the menu's sections, each by the menu's word (D881). */

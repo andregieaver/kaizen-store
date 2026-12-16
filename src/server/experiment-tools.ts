@@ -326,7 +326,7 @@ export async function suggestExperimentsTool({ store }: Ctx, input: OwnerToolInp
   const speeds = (targetId: string) => {
     const perDay = eligiblePerDay(traffic, targetId);
     if (perDay === null) return undefined;
-    // The goals the tools offer (`TOOL_GOALS`): a sign-up to Kaizena Flow is its own store's, chosen on the new-test form (D757).
+    // The counted goals but a sign-up to Kaizena Flow, which is its own store's, chosen on the new-test form (D757).
     const days = Object.fromEntries(
       COUNTED_GOALS.filter((goal) => !isHouseGoal(goal)).map((goal) => {
         const e = goalEstimate({ facts: traffic, targetId, goal, trafficShare: 1, versions: 2, words: EXPERIMENTS_WORDS.en });

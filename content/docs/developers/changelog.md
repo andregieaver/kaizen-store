@@ -16,6 +16,11 @@ Every change to a published contract gets a version here, newest first: the Admi
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
 
+## 1.95 — 2026-12-16
+
+Enquiries per visit in the MCP tools (D1032). `draft_experiment`'s `goal` gains `lead` (any of the site's forms sent or an email sign-up),
+as the Admin API's experiments have had since 1.94. Nothing was renamed or removed.
+
 ## 1.94 — 2026-12-16
 
 Enquiries per visit (D1032). An A/B test's `goal` (the Admin API's experiments and the `experiment.*` webhooks' payloads) gains `lead`:

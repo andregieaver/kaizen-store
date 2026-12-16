@@ -358,7 +358,7 @@ function Events({ events, words: a, date }: { events: NonNullable<AutopilotOverv
 /**
  * Kaizena Flow's sign-ups per visit as a goal (ecosystem plan E5.3, D757), on its own Autopilot and its own store's while no active goal aims at
  * them: today's share in words, one field holding a fifth more, one button; a website's enquiries and sign-ups the same way (D1032), which the
- * AI manager's `set_goal` sets only once the agents' eval is recorded with it (`HELD_GOAL_TARGETS`).
+ * AI manager's `set_goal` sets too since the agents' eval was recorded with it.
  */
 function SignupGoal<R extends string>({
   signups,

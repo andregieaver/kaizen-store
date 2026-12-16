@@ -123,11 +123,11 @@ describe("Kaizena Flow's sign-ups per visit (ecosystem plan E5.3, D757)", () => 
     expect(off).toMatchObject({ met: null, now: "not measured", missing: "Kaizena Flow's store does not count visits." });
   });
 
-  it("is held out of the AI manager's set_goal until the agents' eval is recorded with it", () => {
+  it("offers the AI manager's set_goal every target once the agents' eval is recorded with it", () => {
     expect(TOOL_GOAL_TARGETS).toEqual(GOAL_TARGETS.filter((k) => !(HELD_GOAL_TARGETS as readonly string[]).includes(k)));
-    // A store's enquiries per visit (D1032) waits for the eval: a person sets it on the Autopilot page.
-    expect(HELD_GOAL_TARGETS).toEqual(["lead_rate_30d"]);
-    expect(goalTargetInput.safeParse({ kind: "lead_rate_30d", percent: 2 }).success).toBe(false);
+    // A store's enquiries per visit (D1032) joined after the eval was recorded with it (run 21d00cc4): nothing is held.
+    expect(HELD_GOAL_TARGETS).toEqual([]);
+    expect(goalTargetInput.safeParse({ kind: "lead_rate_30d", percent: 2 }).success).toBe(true);
     expect(goalTargetInput.safeParse({ kind: "signup_rate_30d", percent: 2 }).success).toBe(true);
     expect(goalTargetInput.safeParse({ kind: "conversion_30d", percent: 2 }).success).toBe(true);
   });

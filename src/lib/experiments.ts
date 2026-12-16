@@ -52,10 +52,11 @@ export const GOALS = ["orders", "revenue", "cart", "checkout", "click", "form", 
 export type Goal = (typeof GOALS)[number];
 
 /**
- * The goals the AI manager's tools offer: every goal but `signup`, which only Kaizena Flow's own store has (D148 phase 19), `page` (phase
- * 20), chosen on the new-test form, and `lead` (D1032), held out until the agents' eval is recorded with it. Kept apart so the tools' schema, and with it the agents' eval recording, changes only with a new eval run.
+ * The goals the AI manager's tools offer: every goal but `signup`, which only Kaizena Flow's own store has (D148 phase 19), and `page` (phase
+ * 20), chosen on the new-test form. `lead` (D1032) joined once the agents' eval was recorded with D1032 on production (run 21d00cc4). Kept
+ * apart so the tools' schema, and with it the agents' eval recording, changes only with a new eval run.
  */
-export const TOOL_GOALS = ["orders", "revenue", "cart", "checkout", "click", "form"] as const satisfies readonly Goal[];
+export const TOOL_GOALS = ["orders", "revenue", "cart", "checkout", "click", "form", "lead"] as const satisfies readonly Goal[];
 
 /** The goals only Kaizena Flow's own store can test: a sign-up to Kaizena Flow happens on its sign-up page, not in a store. */
 export const HOUSE_GOALS = ["signup"] as const satisfies readonly Goal[];
