@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
+import { STARTERS_TAG } from "@/lib/cache-tags";
 import { withoutRecipients } from "@/lib/forms";
 import { uniqueSlug } from "@/lib/page-ai";
 import { RESERVED_STORE_PAGE_SLUGS, parsePageContent, type PageContent } from "@/lib/page-content";
@@ -232,4 +233,6 @@ export async function archiveSubmittedContent(accountId: string, starterId: stri
     update commerce.store_starters set archived_at = now(), archived_by = ${accountId}::uuid, published = false, updated_by = ${accountId}::uuid
      where id = ${starterId}::uuid and design_preset_id is null and archived_at is null
   `);
+  // A submitter's withdrawal comes from their own account's page, which refreshes nothing of the theme store.
+  refreshTag(STARTERS_TAG);
 }

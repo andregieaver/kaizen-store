@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import {
+  contentTag,
   EMPTY_ENTRY,
   ENTRY_SLUG_MAX,
   entryInput,
@@ -24,6 +25,7 @@ import { keepOwnRelations } from "./custom-fields";
 import type { SaveResult } from "./settings";
 import { col, typedRow, typedRows, type Executor } from "./typed-rows";
 import { owned } from "./owned";
+import { refreshTag } from "./refresh";
 
 /**
  * Entries of content types (wave 6 unit H, D326): the only writer of `commerce.content_entries`. An entry's draft is saved through
@@ -159,7 +161,11 @@ export async function saveEntry(ctx: EntryContext, raw: unknown): Promise<SaveRe
       `);
       return { ok: true, id: String(row.id) };
     });
-    if (result.ok) await audit(ctx.accountId, ctx.owner, "content.entry_saved", { entry: result.id, type: input.typeId, created: !input.id });
+    if (!result.ok) return result;
+    // A published entry's address is its slug: the site's reads of entries live a week until this tag is refreshed (D1024), and the REST
+    // API saves here too, so the writer refreshes it rather than each caller.
+    refreshTag(contentTag(ctx.owner));
+    await audit(ctx.accountId, ctx.owner, "content.entry_saved", { entry: result.id, type: input.typeId, created: !input.id });
     return result;
   } catch (error) {
     const { code, constraint } = refusal(error);
@@ -190,7 +196,9 @@ export async function publishEntry(ctx: EntryContext, id: string): Promise<SaveR
     `);
     return { ok: true };
   });
-  if (result.ok) await audit(ctx.accountId, ctx.owner, "content.entry_published", { entry: id });
+  if (!result.ok) return result;
+  refreshTag(contentTag(ctx.owner));
+  await audit(ctx.accountId, ctx.owner, "content.entry_published", { entry: id });
   return result;
 }
 
@@ -202,6 +210,7 @@ export async function unpublishEntry(ctx: ContentActor, id: string): Promise<Sav
     update commerce.content_entries set published = null, published_at = null, updated_by = ${ctx.accountId}::uuid
     where ${owned(ctx.owner)} and id = ${entry.id}::uuid
   `);
+  refreshTag(contentTag(ctx.owner));
   await audit(ctx.accountId, ctx.owner, "content.entry_unpublished", { entry: id });
   return { ok: true };
 }
@@ -214,6 +223,7 @@ export async function deleteEntry(ctx: ContentActor, id: string): Promise<SaveRe
     await tx.execute(sql`delete from commerce.content_entries where ${owned(ctx.owner)} and id = ${entry.id}::uuid`);
     await clearEntryRefs(tx, ctx.owner, [entry.id]);
   });
+  refreshTag(contentTag(ctx.owner));
   await audit(ctx.accountId, ctx.owner, "content.entry_deleted", { entry: id, type: entry.typeId });
   return { ok: true };
 }
@@ -236,5 +246,6 @@ export async function moveEntry(ctx: ContentActor, id: string, direction: "earli
       }
     }
   });
+  refreshTag(contentTag(ctx.owner));
   return { ok: true };
 }

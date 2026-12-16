@@ -752,7 +752,20 @@ export async function applySubscription(
   `);
   // On a plan: no more reminders about paying for one (D33).
   if (isOnPlan(subscription.status)) await markPlanCheckoutRecovered(storeId);
+  await refreshPlanFacts(storeId);
   return true;
+}
+
+/**
+ * What a store's plan includes is part of its account's extension facts (D748 E3), which every store of the account caches for a week
+ * (`getStore()`, D1024): a plan's change or its status refreshes them. A store no account owns has no facts of its plan.
+ */
+async function refreshPlanFacts(storeId: string): Promise<void> {
+  const row = await typedRow(z.object({ organisation_id: col.uuid.nullable() }), sql`select organisation_id from commerce.stores where id = ${storeId}::uuid`);
+  if (!row?.organisation_id) return;
+  // Imported here: extensions.ts reads this module's plan currencies.
+  const { refreshExtensionFacts } = await import("./extensions");
+  await refreshExtensionFacts({ organisationId: row.organisation_id });
 }
 
 /** Why a store's own plan actions refuse once its account is billed through its account (D748 step E4). */
