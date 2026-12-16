@@ -248,11 +248,13 @@ describe("forget and prune (D656)", () => {
     const [old, fresh] = [uuid(), uuid()];
     await send(old, 0, segment(), files);
     await send(fresh, 0, segment(), files);
-    await db().execute(sql`update commerce.recordings set started_at = now() - interval '31 days' where id = ${old}::uuid`);
-    expect(await pruneRecordings(new Date(), Date.now() - 1, { files })).toBe(0);
+    // On the test's own clock (NOW, when both were sent), not the day it runs: with the real one, `fresh` turned 30 days old on
+    // 16 December 2026 and was pruned too.
+    await db().execute(sql`update commerce.recordings set started_at = ${NOW.toISOString()}::timestamptz - interval '31 days' where id = ${old}::uuid`);
+    expect(await pruneRecordings(NOW, Date.now() - 1, { files })).toBe(0);
     await db().execute(sql`update commerce.stores set status = 'closed' where id = ${storeId}::uuid`);
     try {
-      expect(await pruneRecordings(new Date(), Date.now() + 10_000, { files })).toBeGreaterThanOrEqual(1);
+      expect(await pruneRecordings(NOW, Date.now() + 10_000, { files })).toBeGreaterThanOrEqual(1);
     } finally {
       await db().execute(sql`update commerce.stores set status = 'active' where id = ${storeId}::uuid`);
     }
