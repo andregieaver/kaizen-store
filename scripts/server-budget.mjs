@@ -9,7 +9,8 @@
 // The count is the server's own statement log (STATEMENT_LOG=1, src/db/statement-log.ts): CI's Postgres image does not load
 // pg_stat_statements. A page's count is its warm count: it is requested once unmeasured, then again, and the statements the server logs
 // until it has been quiet for two seconds are counted. The statements the server sends by itself in its first quiet seconds (the start
-// hook's poll) are background and never counted.
+// hook's poll) are background and never counted. A request that sends the same statement twice with the same values (the log's text
+// and its values' hash, never the values) fails, whatever its count (bloat review step 2.19, D1030): nothing is allowed to ask twice.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -58,7 +59,9 @@ async function start() {
       if (!line.startsWith("{")) continue;
       try {
         const row = JSON.parse(line);
-        if (row.event === "db.statement" && typeof row.text === "string") arrivals.push({ at: performance.now(), text: row.text });
+        if (row.event === "db.statement" && typeof row.text === "string") {
+          arrivals.push({ at: performance.now(), text: row.text, hash: typeof row.hash === "string" ? row.hash : null });
+        }
       } catch {
         // not a log line
       }
@@ -123,10 +126,24 @@ async function count(url, cookie, { warm }) {
     const mark = arrivals.length;
     const status = await get(url, cookie);
     await quiet();
-    const texts = arrivals.slice(mark).map((a) => a.text).filter((t) => !background.has(t) && !NOISE.some((n) => n.test(t)));
-    if (!best || texts.length < best.statements) best = { statements: texts.length, texts, status };
+    const sent = arrivals.slice(mark).filter((a) => !background.has(a.text) && !NOISE.some((n) => n.test(a.text)));
+    const texts = sent.map((a) => a.text);
+    if (!best || texts.length < best.statements) best = { statements: texts.length, texts, twice: twice(sent), status };
   }
   return best;
+}
+
+/** The statements one request sent more than once with the same values: each one's first 80 characters, once. */
+function twice(sent) {
+  const seen = new Set();
+  const again = new Set();
+  for (const { text, hash } of sent) {
+    if (hash === null) continue;
+    const key = `${text}\u0000${hash}`;
+    if (seen.has(key)) again.add(text.slice(0, 80));
+    seen.add(key);
+  }
+  return [...again];
 }
 
 function top(texts) {
@@ -183,7 +200,7 @@ try {
     let one = await count(url, cookieHeader, { warm: true });
     // A page over its max is measured once more before it fails.
     if (budgetNow[name] && one.statements > budgetNow[name].max) one = await count(url, cookieHeader, { warm: true });
-    results[name] = { statements: one.statements, texts: one.texts, status: one.status };
+    results[name] = { statements: one.statements, texts: one.texts, twice: one.twice, status: one.status };
   }
   for (const [name, url] of [
     ["large store home, cold", bigBase],
@@ -194,7 +211,7 @@ try {
     await sleep(1000);
     await boot();
     const one = await count(url, undefined, { warm: false });
-    results[name] = { statements: one.statements, texts: one.texts, status: one.status };
+    results[name] = { statements: one.statements, texts: one.texts, twice: one.twice, status: one.status };
   }
 } finally {
   stop();
@@ -239,6 +256,13 @@ if (ARGS.has("--write")) {
   fs.writeFileSync(FILE, JSON.stringify(next, null, 2) + "\n");
   console.log(`\nWrote ${path.relative(ROOT, FILE)}.`);
   failed = false;
+}
+// A read asked twice in one request fails even with --write: no budget makes room for it.
+for (const [name, r] of Object.entries(results)) {
+  for (const text of r.twice ?? []) {
+    console.error(`server-budget: ${name} sent the same statement twice with the same values: ${text}`);
+    failed = true;
+  }
 }
 if (ARGS.has("--doc")) {
   const doc = fs.readFileSync(DOC, "utf8");
