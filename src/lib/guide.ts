@@ -340,7 +340,8 @@ export function guidePlacesFromNav({
         key,
         href: tab.href,
         label: tab.label,
-        exact: tab.exact,
+        // A page of cards is its own address alone, unless its sidebar sends that address as a prefix (Settings, D1020): then below it too.
+        exact: tab.exact && !(area?.prefixes ?? []).includes(tab.href),
         within: [...(area?.prefixes ?? []), ...(area?.exact ?? [])],
         also: items.filter((item) => !item.advanced && item.href !== tab.href && item.label !== tab.label).map((item) => item.label),
         fallback: intros[key],

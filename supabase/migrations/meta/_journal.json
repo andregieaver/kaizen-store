@@ -2227,6 +2227,13 @@
       "when": 1797381284366,
       "tag": "20261216003444_course_certificates",
       "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1797411187291,
+      "tag": "20261216085307_wealthy_ozymandias",
+      "breakpoints": true
     }
   ]
 }

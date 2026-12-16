@@ -62,6 +62,7 @@ const en = {
   gone: "This TV was disconnected. A new code is on its way.",
   off: "The board follows a shop's orders, and this store's shop is switched off.",
   signedOut: "Sign in to Kaizena Flow in this browser to see the board here, or connect a TV with a code.",
+  linkGone: "This link to the board has been turned off. Ask whoever shared it for a new one.",
   fullScreen: "Press anywhere for full screen.",
   /** Kaizena Flow's own board (D1017). */
   platform: {
@@ -165,6 +166,7 @@ const nb: TvWords = {
   gone: "Denne TV-en ble koblet fra. En ny kode er på vei.",
   off: "Tavlen følger butikkens ordrer, og nettbutikken er slått av i denne butikken.",
   signedOut: "Logg inn i Kaizena Flow i denne nettleseren for å se tavlen her, eller koble til en TV med en kode.",
+  linkGone: "Denne lenken til tavlen er slått av. Be den som delte den, om en ny.",
   fullScreen: "Trykk hvor som helst for fullskjerm.",
   platform: {
     name: "Kaizena Flow",

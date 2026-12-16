@@ -77,6 +77,7 @@ const SAME_THING: SameThing[] = [
   { labels: ["Discounts"], why: "money off what the level sells: a store's goods, Kaizena Flow's plans" },
   { labels: ["Plans", "Subscriptions"], why: "what the level's customers subscribe to; Norwegian says both «Abonnementer»" },
   { labels: ["Plan analytics", "Subscription analytics"], why: "the recurring revenue of those subscriptions; Norwegian says both «Abonnementsanalyse»" },
+  { labels: ["TV board"], why: "the level's own day live on a screen: a store's sales, Kaizena Flow's plan sales (D1017, D1020)" },
 ];
 
 describe("one word per thing in the admin's menus (ecosystem plan E3.7, D718)", () => {

@@ -9488,7 +9488,8 @@ export const apiTokens = commerce.table(
  * with a secret only the TV's cookie holds (kept here as its SHA-256) and shows a short code (kept as its SHA-256, for ten minutes); a member
  * who may change the store's analytics types the code in the admin and the row becomes the store's, with its name, look and language. The
  * board then answers the cookie with the store's figures, which hold no person's data. Disconnect deletes the row; a TV left waiting is
- * deleted after a day.
+ * deleted after a day. A link (D1020) is a row made connected, its secret in the link itself (`link_token`) rather than in a cookie, so any
+ * screen that opens the link shows the board until the link is turned off.
  */
 export const tvScreens = commerce.table(
   "tv_screens",
@@ -9508,6 +9509,11 @@ export const tvScreens = commerce.table(
     lang: text("lang").notNull().default("en"),
     connectedBy: uuid("connected_by").references(() => accounts.id, { onDelete: "set null" }),
     connectedAt: timestamp("connected_at", { withTimezone: true }),
+    /**
+     * A link's token (D1020, `tvl_` and 43 base64url characters from 32 random bytes): the whole access to the board, after the `#` of
+     * `/tv`, kept as it is so the admin can copy the link again (as a certificate's, D1019), and its SHA-256 as `secret_hash`. Null for a TV.
+     */
+    linkToken: text("link_token"),
     /** When the TV last asked for the board, written at most once a minute. */
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
     createdAt: createdAt(),
@@ -9515,6 +9521,7 @@ export const tvScreens = commerce.table(
   (t) => [
     uniqueIndex("tv_screens_secret_idx").on(t.secretHash),
     uniqueIndex("tv_screens_code_idx").on(t.codeHash),
+    uniqueIndex("tv_screens_link_idx").on(t.linkToken),
     index("tv_screens_store_idx").on(t.storeId),
     index("tv_screens_connected_by_idx").on(t.connectedBy),
     index("tv_screens_created_idx").on(t.createdAt),
@@ -9523,6 +9530,11 @@ export const tvScreens = commerce.table(
     // Connected means a store's or the platform's (D1017), never both; a TV still waiting has neither.
     check("tv_screens_connected", sql`(${t.storeId} is null and not ${t.platform}) = (${t.connectedAt} is null)`),
     check("tv_screens_one_board", sql`not (${t.platform} and ${t.storeId} is not null)`),
+    // A link is made connected and keeps its hash beside it; a TV's secret is never one.
+    check(
+      "tv_screens_link",
+      sql`${t.linkToken} is null or (${t.linkToken} ~ '^tvl_[A-Za-z0-9_-]{43}$' and ${t.connectedAt} is not null and ${t.secretHash} = encode(sha256(convert_to(${t.linkToken}, 'UTF8')), 'hex'))`,
+    ),
     check("tv_screens_theme", sql`${t.theme} in ('ink', 'mission', 'stadium', 'daylight', 'friday')`),
     check("tv_screens_lang", sql`${t.lang} in ('en', 'nb')`),
     check("tv_screens_name", sql`char_length(${t.name}) <= 60`),

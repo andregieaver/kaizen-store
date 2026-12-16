@@ -6,7 +6,19 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { normaliseTvCode, tvCodeFrom, TV_CODE_MINUTES, TV_FONTS, TV_NAME_MAX, isTvLang, isTvTheme, type TvLang, type TvTheme } from "@/lib/tv-board";
+import {
+  normaliseTvCode,
+  tvCodeFrom,
+  TV_CODE_MINUTES,
+  TV_FONTS,
+  TV_LINK,
+  TV_LINKS_MAX,
+  TV_NAME_MAX,
+  isTvLang,
+  isTvTheme,
+  type TvLang,
+  type TvTheme,
+} from "@/lib/tv-board";
 
 import { audit } from "./auth";
 import { installFonts } from "./fonts";
@@ -17,7 +29,9 @@ import { col, typedRow, typedRows } from "./typed-rows";
  * cookie (`TV_COOKIE`) and a six-character code it shows; both are kept only as SHA-256 hashes. A member who may change the store's analytics
  * types the code in the admin (`connectScreen()`), and from then on the TV's cookie reads the store's board. Nothing on the TV can name
  * another store or reach the admin: the cookie opens the board and nothing else. Disconnect deletes the row, and the TV asks for a new code.
- * Kaizena Flow's own board (D1017) is a TV connected the same way from the platform admin, its row `platform` and no store's.
+ * Kaizena Flow's own board (D1017) is a TV connected the same way from the platform admin, its row `platform` and no store's. A link (D1020)
+ * is a row made connected at once, its secret the link's token (`link_token`, its hash in `secret_hash`), read from the link rather than a
+ * cookie: any screen that opens it shows the board until the link is turned off, which deletes the row as Disconnect does.
  */
 
 /**
@@ -30,7 +44,7 @@ export type TvOwner = { kind: "store"; storeId: string; accountId: string } | { 
 const owned = (owner: TvOwner) => (owner.kind === "store" ? sql`store_id = ${owner.storeId}::uuid` : sql`platform`);
 
 /** An owner's audit: the store's analytics, or the platform's. */
-async function auditTv(owner: TvOwner, what: "connected" | "changed" | "disconnected", details: Record<string, unknown>) {
+async function auditTv(owner: TvOwner, what: "connected" | "linked" | "changed" | "disconnected", details: Record<string, unknown>) {
   const screen = String(details.screen);
   if (owner.kind === "store") {
     await audit(owner.accountId, owner.storeId, `analytics.tv_${what}`, details, { area: "analytics", target: { type: "tv_screen", id: screen } });
@@ -96,6 +110,9 @@ export async function startScreen(secret: unknown): Promise<StartedScreen | null
 
 export type ScreenOf = { id: string; storeId: string | null; platform: boolean; theme: TvTheme; lang: TvLang; codeExpiresAt: string | null; renew: boolean };
 
+/** What a screen showed to be let in: a TV's cookie, or a link's token. */
+export type ScreenKey = { kind: "tv" | "link"; value: unknown };
+
 const SCREEN = z.object({
   id: col.uuid,
   store_id: col.textOrNull,
@@ -107,21 +124,24 @@ const SCREEN = z.object({
 });
 
 /**
- * The TV behind a cookie, or null for none. Marks it seen at most once a minute; `renew` says it was, and its cookie is set again then, so a
- * TV left on never loses it.
+ * The TV behind a cookie, or the link behind a token, or null for none: a cookie never opens a link's row, nor a token a TV's. Marks it seen
+ * at most once a minute; `renew` says it was, and a TV's cookie is set again then, so a TV left on never loses it.
  */
-export async function screenOf(secret: unknown): Promise<ScreenOf | null> {
-  if (!isTvSecret(secret)) return null;
+export async function screenOf(key: ScreenKey): Promise<ScreenOf | null> {
+  const secret = typeof key.value === "string" ? key.value : "";
+  if (key.kind === "tv" ? !isTvSecret(secret) : !TV_LINK.test(secret)) return null;
+  const kind = key.kind === "link" ? sql`link_token is not null` : sql`link_token is null`;
   const row = await typedRow(
     SCREEN,
     sql`
       with seen as (
         update commerce.tv_screens set last_seen_at = now()
-        where secret_hash = ${hashOf(secret)} and (store_id is not null or platform) and (last_seen_at is null or last_seen_at < now() - interval '1 minute')
+        where secret_hash = ${hashOf(secret)} and ${kind} and (store_id is not null or platform)
+          and (last_seen_at is null or last_seen_at < now() - interval '1 minute')
         returning id
       )
       select s.id, s.store_id::text, s.platform, s.theme, s.lang, s.code_expires_at, exists (select 1 from seen) as renew
-      from commerce.tv_screens s where s.secret_hash = ${hashOf(secret)}
+      from commerce.tv_screens s where s.secret_hash = ${hashOf(secret)} and ${kind}
     `,
   );
   if (!row) return null;
@@ -164,7 +184,7 @@ export async function connectScreen(owner: TvOwner, input: ConnectInput): Promis
         store_id = ${owner.kind === "store" ? owner.storeId : null}::uuid, platform = ${owner.kind === "platform"},
         connected_at = now(), connected_by = ${owner.accountId}::uuid, code_hash = null, code_expires_at = null, theme = ${theme}, lang = ${lang},
         name = case when ${typed} <> '' then ${typed}
-          else 'TV ' || ((select count(*) from commerce.tv_screens t where ${owned(owner)}) + 1)::text end
+          else 'TV ' || ((select count(*) from commerce.tv_screens t where ${owned(owner)} and link_token is null) + 1)::text end
       where code_hash = ${hashOf(code)} and store_id is null and not platform and code_expires_at > now()
       returning id, name
     `,
@@ -174,16 +194,53 @@ export async function connectScreen(owner: TvOwner, input: ConnectInput): Promis
   return { ok: true, id: row.id, name: row.name };
 }
 
-export type ScreenRow = { id: string; name: string; theme: TvTheme; lang: TvLang; connectedAt: string; lastSeenAt: string | null };
+export type LinkInput = { theme: unknown; lang: unknown; name: unknown };
+export type LinkOutcome = { ok: true; id: string; name: string } | { ok: false; problem: "many" };
 
-const SCREEN_ROW = z.object({ id: col.uuid, name: col.text, theme: col.text, lang: col.text, connected_at: col.timestamp, last_seen_at: col.timestampOrNull });
+/**
+ * A link to the owner's board (D1020): a row connected at once, with a new token, in the look and language picked and named `{word} {n}`
+ * (Link 1) when no name is given. At most `TV_LINKS_MAX` an owner, counted in the same statement; the caller checks who may make one.
+ */
+export async function makeLink(owner: TvOwner, input: LinkInput, word: string): Promise<LinkOutcome> {
+  const theme: TvTheme = isTvTheme(input.theme) ? input.theme : "ink";
+  const lang: TvLang = isTvLang(input.lang) ? input.lang : "en";
+  const typed = typeof input.name === "string" ? input.name.trim().slice(0, TV_NAME_MAX) : "";
+  const token = `tvl_${randomBytes(32).toString("base64url")}`;
+  const row = await typedRow(
+    z.object({ id: col.uuid, name: col.text }),
+    sql`
+      with links as (select count(*)::int as n from commerce.tv_screens where ${owned(owner)} and link_token is not null)
+      insert into commerce.tv_screens (link_token, secret_hash, store_id, platform, connected_at, connected_by, theme, lang, name)
+      select ${token}, ${hashOf(token)}, ${owner.kind === "store" ? owner.storeId : null}::uuid, ${owner.kind === "platform"}, now(),
+        ${owner.accountId}::uuid, ${theme}, ${lang}, case when ${typed} <> '' then ${typed} else ${word.slice(0, TV_NAME_MAX - 4)} || ' ' || (links.n + 1)::text end
+      from links where links.n < ${TV_LINKS_MAX}
+      returning id, name
+    `,
+  );
+  if (!row) return { ok: false, problem: "many" };
+  await auditTv(owner, "linked", { screen: row.id, theme, lang });
+  return { ok: true, id: row.id, name: row.name };
+}
 
-/** A store's TVs, or the platform's (`"platform"`), first connected first. */
+/** A TV, or a link (`link`: its token, which only those who may change the TVs are shown). */
+export type ScreenRow = { id: string; name: string; theme: TvTheme; lang: TvLang; connectedAt: string; lastSeenAt: string | null; link: string | null };
+
+const SCREEN_ROW = z.object({
+  id: col.uuid,
+  name: col.text,
+  theme: col.text,
+  lang: col.text,
+  connected_at: col.timestamp,
+  last_seen_at: col.timestampOrNull,
+  link_token: col.textOrNull,
+});
+
+/** A store's TVs and links, or the platform's (`"platform"`), first connected first. */
 export async function listScreens(owner: string | "platform"): Promise<ScreenRow[]> {
   const whose = owner === "platform" ? sql`platform` : sql`store_id = ${owner}::uuid`;
   const rows = await typedRows(
     SCREEN_ROW,
-    sql`select id, name, theme, lang, connected_at, last_seen_at from commerce.tv_screens where ${whose} order by connected_at, id limit 100`,
+    sql`select id, name, theme, lang, connected_at, last_seen_at, link_token from commerce.tv_screens where ${whose} order by connected_at, id limit 100`,
   );
   return rows.map((r) => ({
     id: r.id,
@@ -192,6 +249,7 @@ export async function listScreens(owner: string | "platform"): Promise<ScreenRow
     lang: isTvLang(r.lang) ? r.lang : "en",
     connectedAt: r.connected_at,
     lastSeenAt: r.last_seen_at,
+    link: r.link_token,
   }));
 }
 
@@ -213,14 +271,17 @@ export async function updateScreen(owner: TvOwner, id: unknown, input: { theme?:
   return true;
 }
 
-/** Disconnect: the TV is forgotten, and asks for a new code at its next read. Its name, or null when the owner has no such TV. */
-export async function disconnectScreen(owner: TvOwner, id: unknown): Promise<string | null> {
+/**
+ * Disconnect: the TV is forgotten, and asks for a new code at its next read; a link is turned off, and a screen that opens it says it ended.
+ * Its name and whether it was a link, or null when the owner has no such TV.
+ */
+export async function disconnectScreen(owner: TvOwner, id: unknown): Promise<{ name: string; link: boolean } | null> {
   if (!z.uuid().safeParse(id).success) return null;
   const row = await typedRow(
-    z.object({ id: col.uuid, name: col.text }),
-    sql`delete from commerce.tv_screens where id = ${id as string}::uuid and ${owned(owner)} returning id, name`,
+    z.object({ id: col.uuid, name: col.text, link: col.bool }),
+    sql`delete from commerce.tv_screens where id = ${id as string}::uuid and ${owned(owner)} returning id, name, link_token is not null as link`,
   );
   if (!row) return null;
-  await auditTv(owner, "disconnected", { screen: row.id });
-  return row.name;
+  await auditTv(owner, "disconnected", { screen: row.id, link: row.link });
+  return { name: row.name, link: row.link };
 }

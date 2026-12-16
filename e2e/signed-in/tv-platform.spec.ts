@@ -5,8 +5,9 @@ import { ADMIN, OWNER } from "./accounts";
 /**
  * Kaizena Flow's own TV board (D1017) as its team meets it: a TV that opens `/tv` shows a code; on Platform › Plans › Plan analytics › Show
  * on a TV a platform admin types it, picks a look and presses Connect, and the TV shows Kaizena Flow's day (the plans, the way from a visit to
- * a paying store, the sign-ups by channel), never a store's board. Disconnect sends it back to a new code. A store's owner, who is not on the
- * team, cannot open Kaizena Flow's board in their browser.
+ * a paying store, the sign-ups by channel), never a store's board. Disconnect sends it back to a new code. A link (D1020) shows the same
+ * board on a screen signed in to nothing until it is turned off. A store's owner, who is not on the team, cannot open Kaizena Flow's board
+ * in their browser.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -28,11 +29,12 @@ test.describe("a platform admin", () => {
     await expect(page).toHaveURL(/\/admin\/platform\/plans\/tv/);
     await expect(page.getByRole("heading", { name: "TV board" })).toBeVisible();
 
-    await page.getByLabel("Code on the TV").fill(code);
-    await page.getByRole("radio", { name: /Mission control/ }).check();
-    await page.getByText("Customise", { exact: true }).click();
-    await page.getByLabel("Name", { exact: true }).fill(`Office ${run}`);
-    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const connect = page.getByRole("region", { name: "Connect a TV" });
+    await connect.getByLabel("Code on the TV").fill(code);
+    await connect.getByRole("radio", { name: /Mission control/ }).check();
+    await connect.getByText("Customise", { exact: true }).click();
+    await connect.getByLabel("Name", { exact: true }).fill(`Office ${run}`);
+    await connect.getByRole("button", { name: "Connect", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: `Office ${run} is connected` })).toBeVisible();
 
     // The TV's next reading: Kaizena Flow's board in the look picked, with its own panels and no store's.
@@ -47,6 +49,29 @@ test.describe("a platform admin", () => {
     await expect(page.getByRole("listitem").filter({ hasText: `Office ${run}` })).toHaveCount(0);
     await expect(tv.locator(".tv-code")).toHaveText(/^[A-Z2-9]{3} [A-Z2-9]{3}$/, { timeout: 20_000 });
     await tvContext.close();
+  });
+
+  test("makes a link that shows Kaizena Flow's board on a screen signed in to nothing, until it is turned off", async ({ browser, page }) => {
+    await page.goto("/admin/platform/plans/tv");
+    const card = page.getByRole("region", { name: "Show it on any screen" });
+    await card.getByText("Customise", { exact: true }).click();
+    await card.getByLabel("Name", { exact: true }).fill(`Lobby ${run}`);
+    await card.getByRole("button", { name: "Make a link" }).click();
+    const row = card.getByRole("listitem").filter({ hasText: `Lobby ${run}` });
+    await expect(row).toContainText("Ink · not seen yet");
+    const address = await row.getByRole("textbox", { name: `Address of Lobby ${run}` }).inputValue();
+    const { pathname, hash } = new URL(address);
+
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 } });
+    const screen = await context.newPage();
+    await screen.goto(`${pathname}${hash}`);
+    await expect(screen.locator("[data-tv-stage]")).toHaveClass(/tv-platform/, { timeout: 20_000 });
+    await expect(screen.locator(".tv-code")).toHaveCount(0);
+
+    await row.getByRole("button", { name: "Turn off" }).click();
+    await expect(row).toHaveCount(0);
+    await expect(screen.getByText("This link to the board has been turned off")).toBeVisible({ timeout: 20_000 });
+    await context.close();
   });
 
   test("opens the board in their own browser, without a code", async ({ page }) => {

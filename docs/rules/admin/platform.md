@@ -642,7 +642,8 @@ under *What the router fetches ahead*.
   TV of the platform is a `tv_screens` row with `platform` and no store (checks `tv_screens_one_board`, `tv_screens_connected`), connected,
   changed and disconnected only through `connectScreen()`, `updateScreen()` and `disconnectScreen()` with a platform owner, for the plans
   area's `write` (an owner or the finance role), each try a `tv_connect` with no store; audited `platform.tv_*`. A team member's own view
-  (`?platform=1`) needs the plans area's `read` and writes no row.
+  (`?platform=1`) needs the plans area's `read` and writes no row. A link to the board (D1020) works as a store's does, made by
+  `makeLink()` with the platform owner for the same `write`.
 
 ## Kaizena Flow's sign-ups and paid plans as ad conversions (C2, D523, `src/lib/platform-ad-conversions.ts`, `src/server/platform-ad-conversions.ts`)
 

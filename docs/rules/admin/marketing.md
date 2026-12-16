@@ -129,6 +129,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `connectScreen()` needs `analytics:write` and a `tv_connect` try, `startScreen()` a `tv_start` one, both fail closed. `tvAnswer()`
   decides what a TV shows; a member's own view (`?store=`) needs `analytics:read` and writes no row. The page `/tv` is its own root
   (`src/app/tv/layout.tsx`), moves only in CSS (`src/app/tv/tv.css`, reduced motion stops it) and polls, never a socket.
+- **A link to the board (D1020)**: a `tv_screens` row made connected by `makeLink()` alone (`analytics:write`, at most `TV_LINKS_MAX`), its
+  token in `link_token` and its SHA-256 in `secret_hash` (check `tv_screens_link`). The token travels only after the `#` of `/tv` and in the
+  `x-tv-link` header, never a query or a cookie; `screenOf()` opens a link's row by its token and a TV's by its cookie, never across. A link
+  turned off answers `gone` and never asks for a code. Only those who may change the TVs are shown a link's address. The page is
+  Analytics › Overview › TV board.
 
 ## Targets, alert emails and the briefing (wave 8 unit D, D348, `docs/analytics.md` Alerts, targets, forecast)
 

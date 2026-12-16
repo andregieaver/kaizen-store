@@ -180,7 +180,7 @@ page that needs a feature (D178) or a paid extension (D748) is in the menu only 
 | Products | `tag` | `/admin/{store}/products` | 6 pages, 3 in Basic |  |
 | Customers | `users` | `/admin/{store}/customers` | 10 pages, 6 in Basic |  |
 | Marketing | `megaphone` | `/admin/{store}/marketing`, its own page | 16 pages in 5 groups, 4 in Basic |  |
-| Analytics | `chart` | `/admin/{store}/analytics` | 19 pages in 4 groups, 2 in Basic |  |
+| Analytics | `chart` | `/admin/{store}/analytics` | 20 pages in 4 groups, 2 in Basic |  |
 | Website | `monitor` | `/admin/{store}/website`, its own page | 15 pages in 3 groups, 8 in Basic |  |
 | Bookings | `calendar` | `/admin/{store}/bookings` | 5 pages, 4 in Basic | Appointments or Stays and rentals |
 | Support | `chat` | `/admin/{store}/support` | 7 pages, 3 in Basic |  |
@@ -188,7 +188,7 @@ page that needs a feature (D178) or a paid extension (D748) is in the menu only 
 | Courses | `cap` | `/admin/{store}/courses` | 1 page, 1 in Basic | Courses |
 | Settings | `cog` | `/admin/{store}/settings`, its own page | 36 pages in 5 groups, 12 in Basic |  |
 
-124 pages in 11 sections, 49 of them in Basic.
+125 pages in 11 sections, 49 of them in Basic.
 
 <!-- nav:generated:end store-tabs -->
 
@@ -456,12 +456,13 @@ Opens `/admin/{store}/marketing`, its own page. 16 pages in 5 groups, 4 in Basic
 
 ### Store › Analytics
 
-Opens `/admin/{store}/analytics`. 19 pages in 4 groups, 2 in Basic.
+Opens `/admin/{store}/analytics`. 20 pages in 4 groups, 2 in Basic.
 
 | Group | Page | Address | View | Needs |
 | --- | --- | --- | --- | --- |
 | Overview | Overview | `/admin/{store}/analytics` | Basic | Online shop |
 |  | Live | `/admin/{store}/analytics/live` | Advanced | Online shop |
+|  | TV board | `/admin/{store}/analytics/tv` | Advanced | Online shop |
 |  | Reports | `/admin/{store}/analytics/reports` | Advanced | Online shop |
 | Money | Finance | `/admin/{store}/analytics/finance` | Advanced | Online shop |
 |  | Payouts | `/admin/{store}/analytics/payouts` | Basic | Online shop |

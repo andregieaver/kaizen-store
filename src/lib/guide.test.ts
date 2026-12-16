@@ -10,6 +10,7 @@ import {
   guideEventOf,
   guideMoment,
   guidePlaces,
+  guidePlacesFromNav,
   guideProgressOf,
   guideSettingsOf,
   guideTally,
@@ -20,6 +21,8 @@ import {
   type GuideSettings,
   type GuideSignals,
 } from "./guide";
+import { FEATURE_IDS } from "./store-features";
+import { storeAreas, storeTabs } from "./store-nav";
 
 const NOW = Date.parse("2026-11-26T10:00:00Z");
 const START = new Date(NOW).toISOString();
@@ -200,5 +203,24 @@ describe("the record", () => {
     expect(guideSettingsOf("handson", ["beacon", "loud", "hint"])).toEqual({ level: "handson", off: ["beacon", "hint"] });
     expect(guideSettingsOf(null, null)).toEqual({ level: null, off: [] });
     expect(guideSettingsOf("loud", "beacon")).toEqual({ level: null, off: [] });
+  });
+});
+
+describe("Guide's places from a store's own menu (D1020)", () => {
+  it("finds every settings page in Settings, below its page of cards, and Design in the Website", () => {
+    const flags = { features: [...FEATURE_IDS] };
+    const fromNav = guidePlacesFromNav({
+      home: "/admin/s",
+      tabs: storeTabs("/admin/s", flags),
+      areas: storeAreas("/admin/s", flags),
+      words: { welcome: { rail: { label: "Rail", what: "" }, todo: { label: "To-do", what: "" }, ai: { label: "AI", what: "" } }, places: {} },
+      intros: {},
+      core: [],
+    });
+    expect(placeAt(fromNav, "/admin/s/settings")?.key).toBe("settings");
+    expect(placeAt(fromNav, "/admin/s/settings/payments")?.key).toBe("settings");
+    expect(placeAt(fromNav, "/admin/s/staff")?.key).toBe("settings");
+    expect(placeAt(fromNav, "/admin/s/settings/design")?.key).toBe("website");
+    expect(placeAt(fromNav, "/admin/s/analytics/tv")?.key).toBe("analytics");
   });
 });

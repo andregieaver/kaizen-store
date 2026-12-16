@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -6,7 +8,8 @@ import { createTestDatabase } from "./testing";
 /**
  * The TV board's rules on a real schema (D1014): a TV keeps its secret and its code only as SHA-256 hashes, holds a code only while it waits
  * for one to be typed, is a store's from Connect on, and shows one of the five looks in English or Norwegian; it goes with its store, and the
- * person who connected it may leave. Kaizena Flow's own board (D1017) is a TV connected to the platform instead of a store. A visit keeps the kind of page it saw last, one of the kinds `landingKind()` gives.
+ * person who connected it may leave. Kaizena Flow's own board (D1017) is a TV connected to the platform instead of a store. A link (D1020) is a
+ * row made connected whose token is its secret, kept beside its hash. A visit keeps the kind of page it saw last, one of the kinds `landingKind()` gives.
  */
 
 let db: PGlite;
@@ -95,6 +98,26 @@ describe("Kaizena Flow's own board (D1017)", () => {
     // A TV waiting for its code is neither's.
     await waiting(pair("a6"), pair("a7"));
     expect((await one<{ platform: boolean }>("select platform from commerce.tv_screens where secret_hash = $1", [pair("a6")])).platform).toBe(false);
+  });
+});
+
+describe("A link to the board (D1020)", () => {
+  const token = (c: string) => `tvl_${c.repeat(43)}`;
+  const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+  const link = (value: string) =>
+    db.query(`insert into commerce.tv_screens (link_token, secret_hash, store_id, connected_at) values ($1, $2, $3, now())`, [value, sha(value), store]);
+
+  it("is a store's or the platform's from the start, its token's SHA-256 its secret", async () => {
+    await link(token("A"));
+    await db.query(`insert into commerce.tv_screens (link_token, secret_hash, platform, connected_at) values ($1, $2, true, now())`, [token("B"), sha(token("B"))]);
+    // Another hash than its token's, a token of another shape, or a link nobody connected: refused.
+    await fails(`insert into commerce.tv_screens (link_token, secret_hash, store_id, connected_at) values ($1, $2, $3, now())`, [token("C"), sha(token("D")), store]);
+    await fails(`insert into commerce.tv_screens (link_token, secret_hash, store_id, connected_at) values ($1, $2, $3, now())`, ["tvl_short", sha("tvl_short"), store]);
+    await fails(`insert into commerce.tv_screens (link_token, secret_hash) values ($1, $2)`, [token("E"), sha(token("E"))]);
+    // Each token once.
+    await expect(link(token("A"))).rejects.toThrow();
+    const kept = await one<{ hash: string }>("select secret_hash as hash from commerce.tv_screens where link_token = $1", [token("A")]);
+    expect(kept.hash).toBe(sha(token("A")));
   });
 });
 

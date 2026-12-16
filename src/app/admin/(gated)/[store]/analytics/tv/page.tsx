@@ -4,6 +4,7 @@ import { TvScreens } from "@/components/admin/analytics/tv-screens";
 import { requireFeature } from "@/components/admin/feature-off";
 import { ButtonLink, PageHeader } from "@/components/admin/ui";
 import { TV_BOARD_WORDS } from "@/lib/admin-words/tv-board";
+import { siteUrl } from "@/lib/site";
 import { analyticsContext } from "@/server/analytics-context";
 import { memberCan } from "@/server/permissions";
 import { listScreens } from "@/server/tv-screens";
@@ -49,6 +50,7 @@ export default async function AnalyticsTvPage({ params, searchParams }: PageProp
         screens={screens}
         editingId={query.tv}
         privacy={t.privacy}
+        origin={siteUrl()}
       />
     </div>
   );

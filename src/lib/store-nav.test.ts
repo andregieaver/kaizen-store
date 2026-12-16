@@ -7,6 +7,7 @@ import { ROLE_TEMPLATES, canOpenPath, permissionOfPath, type PermissionHolder } 
 import { AFTER_SALE_ADMIN_PATHS, FEATURE_IDS, isAfterSaleAdminPath, requirementMet, type FeatureRequirement } from "./store-features";
 import { NAV_ICON_NAMES } from "@/components/admin/nav-icons";
 
+import { currentIndex, placeIndex } from "./nav-current";
 import { ACCOUNT_ITEMS } from "./owner-nav";
 import { PLATFORM_SECTIONS, platformItemsOf } from "./platform-nav";
 import { HOME_PATHS, STORE_SECTIONS, advancedIn, sectionOf, sectionPaths, storeAreas, storeNav, storeSections, storeTabs } from "./store-nav";
@@ -70,12 +71,21 @@ describe("the store admin's sections (D147)", () => {
     expect(tabs[0]).toMatchObject({ href: "/admin/s", exact: true, icon: "home" });
     const settings = tabs.find((t) => t.label === "Settings")!;
     expect(settings).toMatchObject({ href: "/admin/s/settings", exact: true, section: "settings" });
-    // The Design page is in Settings' address space, but the Website's: its tab is not marked as Settings'.
+    // The Design page is in Settings' address space, but the Website's. Settings sends `/settings` as one prefix for all its pages (D1020),
+    // and the deepest address wins: Design is marked as the Website's, every other settings page as Settings'.
     expect(insideTab("/admin/s", ALL, "Settings")).not.toContain("/admin/s/settings/design");
-    // Nor its own address: below it would take every settings page, Design included.
-    expect(insideTab("/admin/s", ALL, "Settings")).not.toContain("/admin/s/settings");
+    expect(insideTab("/admin/s", ALL, "Settings")).toContain("/admin/s/settings");
+    expect(insideTab("/admin/s", ALL, "Settings")).not.toContain("/admin/s/settings/payments");
     expect(insideTab("/admin/s", ALL, "Website")).toContain("/admin/s/settings/design");
     const areas = storeAreas("/admin/s", ALL);
+    const tab = (path: string) => tabs[currentIndex(path, tabs, areas)]?.label;
+    const sidebar = (path: string) => areas[placeIndex(path, areas)]?.section;
+    for (const path of ["/admin/s/settings/design", "/admin/s/settings/design/fonts"]) {
+      expect([tab(path), sidebar(path)], path).toEqual(["Website", "website"]);
+    }
+    for (const path of ["/admin/s/settings", "/admin/s/settings/payments", "/admin/s/settings/payments/stripe", "/admin/s/settings/books", "/admin/s/staff"]) {
+      expect([tab(path), sidebar(path)], path).toEqual(["Settings", "settings"]);
+    }
     const settingsArea = areas.find((a) => a.exact?.includes("/admin/s/settings"))!;
     expect(settingsArea.groups.map((g) => g.heading)).toEqual(["Store", "Selling", "Site", "Tools", "Account"]);
     expect(settingsArea.prefixes).not.toContain("/admin/s/settings/design");
@@ -398,7 +408,8 @@ describe("the menu's cost (bloat review step 0.17)", () => {
   // before each section's tab stopped repeating its sidebar's addresses (bloat review step 2.28, whose brief gave 14,000 for the menu of 12
   // November, six pages smaller). Lowered, never raised: a new page adds about 120. The one rise: a new section of its own, with its
   // decision, by what it costs (Courses, D995, a paid product as Projects is: its tab, its sidebar and its page, 221, 14,711 on 14 December 2026).
-  const MENU_CHARS = 14_750;
+  // 13,923 on 16 December 2026 with the TV board's page (D1020), once Settings sent `/settings` as one prefix instead of 31 of its pages'.
+  const MENU_CHARS = 13_950;
 
   it("sends each address once as a prefix: the menu of a store with everything on stays under its figure (bloat review step 2.28)", () => {
     const base = "/admin/s";

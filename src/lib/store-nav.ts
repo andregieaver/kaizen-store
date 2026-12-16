@@ -71,6 +71,11 @@ export type StoreSection = {
   start: string;
   /** A page of cards instead of a main page; the section's sidebar leads to the same pages. */
   hub: boolean;
+  /**
+   * Every address below `start` is the section's, unless another section's address is deeper (Settings: `/settings/design` stays the
+   * Website's, as the deepest address wins, `placeIndex()`): the sidebar sends `start` as one prefix instead of each page's (D1020).
+   */
+  below?: true;
   intro: string;
   feature?: FeatureRequirement;
   /** The paid extension (D748) the whole section is part of. */
@@ -230,6 +235,7 @@ export const STORE_SECTIONS: StoreSection[] = [
         items: [
           item("/analytics", "Overview", "The store's main figures against the last period and last year, its funnel, best sellers, channels and what needs you today.", { area: "analytics", exact: true, feature: "shop", icon: "dashboard", basic: true }),
           item("/analytics/live", "Live", "Who is in the store right now, carts and checkouts in progress, and today's orders so far.", { area: "analytics", feature: "shop", icon: "activity" }),
+          item("/analytics/tv", "TV board", "The store's day live on a TV or any screen: sales, visitors, orders and campaigns.", { area: "analytics", feature: "shop", icon: "monitor" }),
           item("/analytics/reports", "Reports", "Your sales cut the way you need them: ready reports and your own, saved and downloaded.", { area: "analytics", feature: "shop", icon: "file-spreadsheet" }),
         ],
       },
@@ -398,6 +404,7 @@ export const STORE_SECTIONS: StoreSection[] = [
     icon: "cog",
     start: "/settings",
     hub: true,
+    below: true,
     intro: "How the store is set up: its company, markets, payments, delivery, tools and team.",
     groups: [
       {
@@ -632,7 +639,7 @@ function areasOf(base: string, sections: StoreSection[]): StoreArea[] {
     { section: "home", prefixes: HOME_PATHS.map((p) => `${base}${p}`), exact: [base], groups: [] },
     ...sections.map((s) => ({
       section: s.key,
-      prefixes: s.groups.flatMap((g) => g.items.flatMap((i) => itemPaths(i).map((p) => `${base}${p}`))),
+      prefixes: [...(s.below ? [`${base}${s.start}`] : []), ...s.groups.flatMap((g) => g.items.flatMap((i) => itemPaths(i).map((p) => `${base}${p}`)))],
       ...(s.hub && { exact: [`${base}${s.start}`] }),
       groups: s.groups.map((g) => ({
         // A section's one group, named as the section, goes without its heading: the sidebar names it by the section's tab (the menu's cost).

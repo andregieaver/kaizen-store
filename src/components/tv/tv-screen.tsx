@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fontCssHref } from "@/lib/fonts";
-import { crossedMilestone, isPlatformFigures, TV_FONTS, TV_REFRESH_MS, type BoardFigures, type PlatformFigures, type TvLang, type TvTheme } from "@/lib/tv-board";
+import {
+  crossedMilestone,
+  isPlatformFigures,
+  tvLinkOf,
+  TV_FONTS,
+  TV_LINK_HEADER,
+  TV_REFRESH_MS,
+  type BoardFigures,
+  type PlatformFigures,
+  type TvLang,
+  type TvTheme,
+} from "@/lib/tv-board";
 import { TV_WORDS } from "@/lib/tv-words";
 
 import { TvBoard, type BoardProps } from "./tv-board";
@@ -14,7 +25,8 @@ import { PlatformBoard } from "./tv-platform-board";
 /**
  * The TV's whole page (D1014): asks `/api/tv/board` every `TV_REFRESH_MS` and draws what it answers: the code to type while the TV waits
  * (asking `/api/tv/start` for one), the board once connected, or a word when there is nothing to show. With `?store=` it is a signed-in
- * member's own screen, no pairing; with `?platform`, Kaizena Flow's own board (D1017) for someone on its team. It never stops trying: a lost network shows a line and is asked again with a growing pause, so a TV
+ * member's own screen, no pairing; with `?platform`, Kaizena Flow's own board (D1017) for someone on its team; with a link's token after the
+ * `#` (D1020), the board that link shows, the token sent in a header and never asked for a code. It never stops trying: a lost network shows a line and is asked again with a growing pause, so a TV
  * comes back by itself after a power cut. The stage is 1920 × 1080, scaled to fit; a press anywhere asks for full screen, and the screen is
  * kept awake where the browser allows it.
  */
@@ -24,7 +36,8 @@ type Shown =
   | { kind: "pair"; code: string | null; expiresAt: string | null }
   | { kind: "board"; figures: Figures; theme: TvTheme; lang: TvLang }
   | { kind: "off" }
-  | { kind: "signed_out" };
+  | { kind: "signed_out" }
+  | { kind: "gone" };
 
 /** A store's board or Kaizena Flow's: the same day, goal and feed, so they are celebrated alike. */
 type Figures = BoardFigures | PlatformFigures;
@@ -50,6 +63,7 @@ export function TvScreen() {
   const failures = useRef(0);
 
   const query = useCallback(() => {
+    if (tvLinkOf(window.location.hash)) return "";
     const params = new URLSearchParams(window.location.search);
     const store = params.get("store");
     const platform = params.has("platform");
@@ -98,7 +112,13 @@ export function TvScreen() {
     };
     async function run() {
       try {
-        const res = await fetch(`/api/tv/board${query()}`, { cache: "no-store", credentials: "same-origin" });
+        // A link's token goes in a header of its own, read again each time: it stays in the address, so a reload keeps the board.
+        const link = tvLinkOf(window.location.hash);
+        const res = await fetch(`/api/tv/board${query()}`, {
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: link ? { [TV_LINK_HEADER]: link } : undefined,
+        });
         const answer = (await res.json()) as { state: string; theme?: TvTheme; lang?: TvLang; figures?: Figures; expiresAt?: string | null };
         failures.current = 0;
         setOffline(false);
@@ -117,6 +137,10 @@ export function TvScreen() {
         }
         if (answer.state === "signed_out") {
           setShown({ kind: "signed_out" });
+          return;
+        }
+        if (answer.state === "gone") {
+          setShown({ kind: "gone" });
           return;
         }
         // Waiting for a code to be typed: a code this page holds and has not ended is shown; else a new one is asked for.
@@ -206,9 +230,10 @@ export function TvScreen() {
       break;
     case "off":
     case "signed_out":
+    case "gone":
       stage = (
         <div className="tv-stage tv-ink tv-pair" data-tv-stage="">
-          <div className="tv-pair-foot">{shown.kind === "off" ? words.off : words.signedOut}</div>
+          <div className="tv-pair-foot">{shown.kind === "off" ? words.off : shown.kind === "gone" ? words.linkGone : words.signedOut}</div>
         </div>
       );
       break;

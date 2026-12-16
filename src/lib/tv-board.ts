@@ -42,6 +42,23 @@ export const TV_CODE_MINUTES = 10;
 /** A TV's name, as the admin lists it. */
 export const TV_NAME_MAX = 60;
 
+/**
+ * A link to the board (D1020): `tvl_` and 43 base64url characters (32 random bytes), the whole access, put after the `#` of `/tv` so no
+ * request line, log or Referer carries it; the TV page sends it in a header of its own (`TV_LINK_HEADER`). At most `TV_LINKS_MAX` an owner.
+ */
+export const TV_LINK = /^tvl_[A-Za-z0-9_-]{43}$/;
+export const TV_LINK_HEADER = "x-tv-link";
+export const TV_LINKS_MAX = 20;
+
+/** The link's token from a page's `#…`, or null when it holds none. */
+export function tvLinkOf(hash: string): string | null {
+  const token = hash.replace(/^#/, "");
+  return TV_LINK.test(token) ? token : null;
+}
+
+/** The address of a link: the TV page with the token after its `#`. */
+export const tvLinkHref = (origin: string, token: string): string => `${origin.replace(/\/+$/, "")}/tv#${token}`;
+
 /** Six characters read off a TV across a room: no 0/O, 1/I/L. */
 export const TV_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const TV_CODE = /^[A-HJKMNP-Z2-9]{6}$/;

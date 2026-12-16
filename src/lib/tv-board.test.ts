@@ -17,6 +17,8 @@ import {
   TV_CODE,
   TV_CODE_ALPHABET,
   tvCodeFrom,
+  tvLinkHref,
+  tvLinkOf,
   type ChannelRaceRow,
   type RaceRow,
 } from "./tv-board";
@@ -146,5 +148,25 @@ describe("Kaizena Flow's race of sign-ups by channel (D1017)", () => {
     const many = Array.from({ length: 10 }, (_, i) => row(`c${i}`, "", i + 1));
     expect(rankChannels(many)).toHaveLength(RACE_SIZE);
     expect(rankChannels(many)[0].channel).toBe("c9");
+  });
+});
+
+describe("a link to the board (D1020)", () => {
+  const token = `tvl_${"Ab9_-".repeat(8)}abc`;
+
+  it("is read from the page's #, and nothing else is", () => {
+    expect(token).toHaveLength(47);
+    expect(tvLinkOf(`#${token}`)).toBe(token);
+    expect(tvLinkOf(token)).toBe(token);
+    // Empty, a TV's own secret with no prefix, one character short, a character base64url has not, or more after it: none is a link.
+    for (const hash of ["", "#", `#${token.slice(4)}`, `#${token.slice(0, -1)}`, `#${token.slice(0, -1)}+`, `#${token}x`, `#${token}&store=x`]) {
+      expect(tvLinkOf(hash)).toBeNull();
+    }
+  });
+
+  it("puts the token after the # of /tv, so no request line carries it", () => {
+    expect(tvLinkHref("https://kaizenaflow.com", token)).toBe(`https://kaizenaflow.com/tv#${token}`);
+    expect(tvLinkHref("http://localhost:3000//", token)).toBe(`http://localhost:3000/tv#${token}`);
+    expect(new URL(tvLinkHref("https://kaizenaflow.com", token)).pathname).toBe("/tv");
   });
 });

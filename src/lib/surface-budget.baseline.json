@@ -3,13 +3,13 @@
   "minuteRoutes": 9,
   "pages": 646,
   "routeHandlers": 339,
-  "storeLinks": 124,
+  "storeLinks": 125,
   "storeLinksBySection": {
     "orders": 7,
     "products": 6,
     "customers": 10,
     "marketing": 16,
-    "analytics": 19,
+    "analytics": 20,
     "website": 15,
     "bookings": 5,
     "support": 7,
@@ -1217,6 +1217,18 @@
       "from": 623,
       "to": 624,
       "decision": "D1019"
+    },
+    {
+      "count": "storeLinks",
+      "from": 124,
+      "to": 125,
+      "decision": "D1020"
+    },
+    {
+      "count": "storeLinksBySection.analytics",
+      "from": 19,
+      "to": 20,
+      "decision": "D1020"
     }
   ]
 }

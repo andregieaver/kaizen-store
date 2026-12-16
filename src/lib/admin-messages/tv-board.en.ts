@@ -42,6 +42,22 @@ export const tvBoardEn = {
   disconnect: "Disconnect",
   disconnected: "{name} is disconnected. It shows a new code.",
   privacy: "The board shows figures only: never a customer's name, email or address. Anyone who can see the TV can see your sales.",
+  /** A link to the board (D1020): any screen that opens it shows the board, with no code, until it is turned off. */
+  link: {
+    title: "Show it on any screen",
+    lead: "A link that opens the board in any browser, with no code: for a monitor, a screen player or a colleague's screen. Anyone who has the link sees the board's figures until you turn it off.",
+    make: "Make a link",
+    word: "Link",
+    made: "{name} is ready: copy it below and open it on any screen.",
+    tooMany: "You have {max} links. Turn one off to make another.",
+    yours: "Your links",
+    address: "Address of {name}",
+    copy: "Copy link",
+    copied: "Copied",
+    open: "Open",
+    turnOff: "Turn off",
+    turnedOff: "{name} is turned off. A screen that opens it now says it has ended.",
+  },
   /** Platform › Plans › TV board (D1017): Kaizena Flow's own board, of plan sales and sign-ups. */
   platform: {
     back: "Plan analytics",

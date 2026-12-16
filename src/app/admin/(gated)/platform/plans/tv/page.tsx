@@ -6,6 +6,7 @@ import { ButtonLink, PageHeader } from "@/components/admin/ui";
 import { PLATFORM_TIME_ZONE } from "@/lib/admin-date";
 import { adminLangOf } from "@/lib/admin-lang";
 import { TV_BOARD_WORDS } from "@/lib/admin-words/tv-board";
+import { siteUrl } from "@/lib/site";
 import { platformCan, requirePlatformReader } from "@/server/auth";
 import { listScreens } from "@/server/tv-screens";
 
@@ -47,6 +48,7 @@ export default async function PlatformTvPage({ searchParams }: PageProps<"/admin
         screens={screens}
         editingId={query.tv}
         privacy={t.platform.privacy}
+        origin={siteUrl()}
       />
     </div>
   );
