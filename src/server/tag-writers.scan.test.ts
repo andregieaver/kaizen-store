@@ -78,6 +78,7 @@ const FAMILIES: Family[] = [
       "src/server/page-reads.ts#publishedPageById",
       "src/server/page-reads.ts#publishedPageIndex",
       "src/server/site-layouts.ts#siteLayoutFor",
+      "src/server/site-layouts.ts#headerLayoutById",
       "src/server/page-modals.ts#usesRememberedModals",
       "src/server/blogs.ts#storeBlogs",
       "src/server/blogs.ts#storeAuthors",
@@ -262,12 +263,23 @@ const writesOf = (family: Family) =>
   );
 const writersOf = (family: Family) => files.filter((path) => writesOf(family).test(read(path)));
 
-const CACHED_READS = JSON.parse(read("src/server/use-cache.baseline.json")) as Record<string, unknown>;
+const CACHED_READS = JSON.parse(read("src/server/use-cache.baseline.json")) as Record<string, { life: string | null }>;
 
 describe("the families of week-long reads", () => {
   it("name cached reads that exist", () => {
     const missing = FAMILIES.flatMap((family) => family.reads.filter((name) => !(name in CACHED_READS)).map((name) => `${family.name}: ${name}`));
     expect(missing).toEqual([]);
+  });
+
+  it("hold every read that lives a week", () => {
+    const held = new Set(FAMILIES.flatMap((family) => family.reads));
+    const weekLong = Object.entries(CACHED_READS)
+      .filter(([, { life }]) => life?.includes('"tagged"'))
+      .map(([name]) => name);
+    expect(
+      weekLong.filter((name) => !held.has(name)),
+      'a read on cacheLife("tagged") whose tables no family holds: add its tables and refreshes to a family, or keep it on "hours"',
+    ).toEqual([]);
   });
 
   it("find the writers", () => {

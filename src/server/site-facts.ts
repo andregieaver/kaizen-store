@@ -109,7 +109,11 @@ function freeReadsOffered(storeId: string | null) {
 
 export async function siteFacts(storeId: string | null): Promise<SiteFacts> {
   "use cache";
-  cacheLife("hours");
+  // Kaizena Flow's facts live a week until a tag is refreshed (D1024, tag-writers.scan.test.ts's cookies family); a store's keep the hour,
+  // since whether its A/B tests' extension works (`extension_on()` below) ends with a trial by date, with no write to refresh it. A gift
+  // link that runs out by date leaves its cookie named until the next refresh: the list may name a cookie too many, never one too few.
+  if (storeId === null) cacheLife("tagged");
+  else cacheLife("hours");
   if (storeId === null) cacheTag(cookiesTag(null), chatTag(null), pagesTag(null), REFERRALS_TAG, PLATFORM_NAVIGATION_TAG);
   else cacheTag(cookiesTag(storeId), chatTag(storeId), pagesTag(storeId), affiliateTag(storeId), recommendTag(storeId), experimentsTag(storeId));
   const store = storeId === null ? null : sql`${storeId}::uuid`;

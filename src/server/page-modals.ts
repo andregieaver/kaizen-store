@@ -19,7 +19,7 @@ import { owned } from "./owned";
  */
 export async function usesRememberedModals(storeId: string | null): Promise<boolean> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(storeId));
   const [row] = await readDb().execute<{ found: boolean }>(modalsQuery(storeId));
   return Boolean(row?.found);

@@ -39,7 +39,7 @@ export async function listLanguages(): Promise<PlatformLanguage[]> {
 /** The languages a store can choose from, cached until the platform changes them. */
 export async function enabledLanguages(): Promise<PlatformLanguage[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(LANGUAGES_TAG);
   const rows = await readDb().execute<Row>(sql`select lang, locales, name, enabled, direction from commerce.platform_languages where enabled order by name`);
   return rows.map(toLanguage);

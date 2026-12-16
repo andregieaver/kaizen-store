@@ -21,7 +21,7 @@ type Result = { ok: true } | { ok: false; problems: string[] };
  */
 export async function getPlatformPageRoles(): Promise<[PlatformRole, string][]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(null));
   return readPlatformPageRoles();
 }

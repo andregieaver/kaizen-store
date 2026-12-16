@@ -20,7 +20,7 @@
       "platformTags": [
         "platform-navigation"
       ],
-      "revalidate": 3600,
+      "revalidate": 604800,
       "titleInHead": true
     },
     "/docs/owners/getting-started/create-your-store": {
@@ -29,7 +29,7 @@
       "platformTags": [
         "platform-navigation"
       ],
-      "revalidate": 3600,
+      "revalidate": 604800,
       "titleInHead": true
     },
     "/themes": {
@@ -117,7 +117,7 @@
     "entries": 282,
     "withList": 0,
     "withBothTags": 45,
-    "medianBytes": 12713
+    "medianBytes": 12733
   },
   "totals": {
     "routesByCompute": {

@@ -78,6 +78,8 @@ const published = (row: Row, content: PageContent): PublishedPage => ({
  */
 export async function listPublishedPages(owner: PageOwner = null, type: PageType = "page"): Promise<PublishedPage[]> {
   "use cache";
+  // An hour, not a week (D1024): it returns every page's whole document and only pages:{owner} refreshes it, which a publish of a page's
+  // body alone no longer does (bloat review step 2.14).
   cacheLife("hours");
   cacheTag(pagesTag(owner));
   const rows = await readDb().execute<Row>(sql`
@@ -110,7 +112,7 @@ const UUID = z.uuid();
  */
 export async function publishedPageById(owner: PageOwner, id: string, type: PageType = "page"): Promise<PublishedPage | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(owner));
   cacheTag(pageTag(id));
   if (!UUID.safeParse(id).success) return null;
@@ -176,7 +178,7 @@ const indexRow = z.object({
  */
 export async function publishedPageIndex(owner: PageOwner = null, type: PageType = "page"): Promise<PublishedPageEntry[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(owner));
   const rows = await typedRows(
     indexRow,
@@ -348,7 +350,7 @@ export async function findPublishedPage(
   type: PageType = "page",
 ): Promise<{ page: PublishedPage } | { redirect: string } | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(owner));
   const [row] = await readDb().execute<Row>(sql`
     select p.id, p.slug, p.published, p.published_at, p.first_published_at, p.slug <> ${slug} as moved
@@ -397,7 +399,7 @@ export async function publishedPageNames(
   type: PageType = "page",
 ): Promise<[string, { slug: string; title: string }][]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(owner));
   const rows = await readDb().execute<Row>(namesQuery(owner, locale, type));
   return rows.map((row) => [String(row.address), { slug: String(row.slug), title: String(row.title ?? row.slug) }]);

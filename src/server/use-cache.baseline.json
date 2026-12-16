@@ -208,13 +208,13 @@
     ]
   },
   "src/server/docs-guide-settings.ts#getDocsGuide": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "DOCS_GUIDE_TAG"
     ]
   },
   "src/server/docs-guide-settings.ts#docsGuideProfile": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "DOCS_GUIDE_TAG, AI_TAG"
     ]
@@ -269,7 +269,7 @@
     ]
   },
   "src/server/languages.ts#enabledLanguages": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "LANGUAGES_TAG"
     ]
@@ -287,7 +287,7 @@
     ]
   },
   "src/server/page-modals.ts#usesRememberedModals": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(storeId)"
     ]
@@ -299,14 +299,14 @@
     ]
   },
   "src/server/page-reads.ts#publishedPageById": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(owner)",
       "pageTag(id)"
     ]
   },
   "src/server/page-reads.ts#publishedPageIndex": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(owner)"
     ]
@@ -318,26 +318,26 @@
     ]
   },
   "src/server/page-reads.ts#findPublishedPage": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(owner)",
       "pageTag(String(row.id))"
     ]
   },
   "src/server/page-reads.ts#publishedPageNames": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(owner)"
     ]
   },
   "src/server/platform-navigation.ts#loadSettings": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "PLATFORM_NAVIGATION_TAG"
     ]
   },
   "src/server/platform-roles.ts#getPlatformPageRoles": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(null)"
     ]
@@ -436,7 +436,7 @@
     ]
   },
   "src/server/seo.ts#getPlatformSeo": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "PLATFORM_SEO_TAG"
     ]
@@ -472,17 +472,24 @@
     ]
   },
   "src/server/site-facts.ts#siteFacts": {
-    "life": "\"hours\"",
+    "life": "\"tagged\" | \"hours\"",
     "tags": [
       "cookiesTag(null), chatTag(null), pagesTag(null), REFERRALS_TAG, PLATFORM_NAVIGATION_TAG",
       "cookiesTag(storeId), chatTag(storeId), pagesTag(storeId), affiliateTag(storeId), recommendTag(storeId), experimentsTag(storeId)"
     ]
   },
   "src/server/site-layouts.ts#siteLayoutFor": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(storeId)",
       "pageTag(String(row.id))"
+    ]
+  },
+  "src/server/site-layouts.ts#headerLayoutById": {
+    "life": "\"tagged\"",
+    "tags": [
+      "pagesTag(storeId)",
+      "pageTag(id)"
     ]
   },
   "src/server/site-store.ts#siteStoreCached": {
@@ -526,13 +533,13 @@
     "tags": []
   },
   "src/server/taxonomy.ts#siteTerms": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "termsTag({ storeId, contentType })"
     ]
   },
   "src/server/text-styles.ts#textStylesFor": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "textStylesTag(owner)"
     ]

@@ -75,7 +75,7 @@ const SELECT = sql`select enabled, name, occupation, avatar, avatar_style, greet
 /** The guide's settings as saved (its defaults while none are), cached for the docs' route and panel. */
 export async function getDocsGuide(): Promise<DocsGuideSettings> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(DOCS_GUIDE_TAG);
   return settingsOf(await typedRow(ROW, SELECT, readDb()));
 }
@@ -133,7 +133,7 @@ export async function guideKeeping(executor = readDb()): Promise<GuideKeeping> {
  */
 export async function docsGuideProfile(lang: GuideLang): Promise<GuideProfile> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(DOCS_GUIDE_TAG, AI_TAG);
   const [guide, connection, keeping] = await Promise.all([getDocsGuide(), aiFor(null), guideKeeping()]);
   return {

@@ -78,7 +78,7 @@ async function loadSettings(): Promise<{
   langs: PlatformLang[];
 }> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(PLATFORM_NAVIGATION_TAG);
   const [[row], menus] = await Promise.all([
     readDb().execute<Row>(sql`select navigation, business, tracking, fonts, custom_css, theme, locales, header_menu_id, footer_menu_id from commerce.platform_settings`),
