@@ -1,3 +1,5 @@
+import { AdminLink, Card } from "@/components/admin/ui";
+import { ShareBar } from "@/components/admin/ui/bars";
 import { formatCount } from "@/lib/analytics-core";
 import { formatAmount } from "@/lib/analytics-format";
 import { countWords, fillWords } from "@/lib/admin-fill";
@@ -49,6 +51,10 @@ export function SiteMarketingView({
   const { total, counting } = site;
   const off = { text: analytics.live.countingOff, action: { label: analytics.live.countingLink, href: `${base}/analytics/settings#visits` } };
   const noSpend = { text: w.leadNoSpend, action: { label: w.spend, href: "#spend" } };
+  const costOf = (spendMinor: number, count: number | null) => {
+    const value = per(spendMinor, count);
+    return value === null ? "–" : money(value);
+  };
   const cost = (label: string, help: string, count: number | null, extra: Partial<KpiCardProps> = {}): KpiCardProps => {
     if (!counting) return { label, help, value: null, state: "missing", missing: off };
     const value = per(total.spendMinor, count);
@@ -59,12 +65,15 @@ export function SiteMarketingView({
     { label: w.spend, help: w.spendHelp, value: money(total.spendMinor) },
     counting ? { label: w.asked, help: w.askedHelp, value: formatCount(total.asked ?? 0) } : { label: w.asked, help: w.askedHelp, value: null, state: "missing", missing: off },
     cost(w.perEnquiry, w.perEnquiryHelp, total.asked, { emphasis: true }),
-    cost(w.perVisitor, w.perVisitorHelp, total.visitors),
+    // While Deals is on, what a won customer cost (D1033) takes the place of cost per visitor, which the channel table's total row keeps:
+    // spend over the deals won from the period's leads, visits counted or not.
+    site.deals
+      ? total.spendMinor === 0
+        ? { label: w.perCustomer, help: w.perCustomerHelp, value: null, state: "missing", missing: noSpend }
+        : { label: w.perCustomer, help: w.perCustomerHelp, value: costOf(total.spendMinor, site.deals.won) }
+      : cost(w.perVisitor, w.perVisitorHelp, total.visitors),
   ];
-  const costText = (spendMinor: number, count: number | null) => {
-    const value = per(spendMinor, count);
-    return value === null ? "–" : money(value);
-  };
+
   const columns: Column<SiteSpendRow>[] = [
     { key: "channel", label: w.channel, cell: (r) => (r.channel === "" ? w.total : channelName(r.channel)) },
     { key: "spend", label: w.spend, align: "right", cell: (r) => (r.spendMinor === 0 ? "–" : money(r.spendMinor)) },
@@ -72,14 +81,15 @@ export function SiteMarketingView({
       ? ([
           { key: "visitors", label: w.visitors, align: "right", cell: (r) => formatCount(r.visitors ?? 0) },
           { key: "asked", label: w.asked, align: "right", cell: (r) => formatCount(r.asked ?? 0) },
-          { key: "perVisitor", label: w.perVisitor, align: "right", cell: (r) => costText(r.spendMinor, r.visitors) },
-          { key: "perEnquiry", label: w.perEnquiry, align: "right", cell: (r) => costText(r.spendMinor, r.asked) },
+          { key: "perVisitor", label: w.perVisitor, align: "right", cell: (r) => costOf(r.spendMinor, r.visitors) },
+          { key: "perEnquiry", label: w.perEnquiry, align: "right", cell: (r) => costOf(r.spendMinor, r.asked) },
         ] satisfies Column<SiteSpendRow>[])
       : []),
   ];
   return (
     <div className="flex flex-col gap-8" data-site-marketing>
       <SiteFigures label={analytics.overview.figuresLabel} cards={cards} />
+      {counting && <SiteFunnel visitors={total.visitors ?? 0} asked={total.asked ?? 0} deals={site.deals} words={w} featuresHref={`${base}/settings/features`} />}
       <AnalyticsSection id="site-spend" title={w.tableTitle} description={w.tableDescription} level={3}>
         <DataTable
           caption={w.tableCaption}
@@ -103,5 +113,35 @@ export function SiteMarketingView({
         />
       </AnalyticsSection>
     </div>
+  );
+}
+
+/**
+ * From visit to customer (D1033), Kaizena Flow's sign-up funnel on Plans analytics as a website's: the period's visitors, those who asked,
+ * the people the store made a deal of (Leads → Make a deal) and how many of those deals are won, each as a share of the visitors. Without
+ * Deals it stops at asking and says where to switch Deals on.
+ */
+function SiteFunnel({ visitors, asked, deals, words: w, featuresHref }: { visitors: number; asked: number; deals: SiteMarketing["deals"]; words: SiteAnalyticsMessages["marketing"]; featuresHref: string }) {
+  const steps: [string, number][] = [
+    [w.visitors, visitors],
+    [w.asked, asked],
+    ...(deals ? ([[w.dealsMade, deals.made], [w.dealsWon, deals.won]] as [string, number][]) : []),
+  ];
+  return (
+    <Card title={w.funnelTitle} description={w.funnelDescription}>
+      <div className="flex flex-col gap-3" data-site-funnel>
+        {steps.map(([label, n]) => (
+          <ShareBar key={label} label={label} figure={formatCount(n)} share={visitors > 0 ? Math.min(1, n / visitors) : 0} signal="positive" />
+        ))}
+      </div>
+      {!deals && (
+        <p className="mt-4 text-caption text-muted">
+          {w.dealsOff}{" "}
+          <AdminLink href={featuresHref} className="underline">
+            {w.dealsOffLink}
+          </AdminLink>
+        </p>
+      )}
+    </Card>
   );
 }

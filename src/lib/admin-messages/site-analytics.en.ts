@@ -75,6 +75,15 @@ export const siteAnalyticsEn = {
     channelHint: "Where the ads ran. Visitors are matched to the same channels.",
     linksTitle: "Links and spend",
     linksDescription: "Tag the links in your ads so each visit is put on its campaign, and enter or import what the ads cost.",
+    // From visit to customer (D1033): the steps, and what a won customer cost.
+    funnelTitle: "From visit to customer",
+    funnelDescription: "The period's visitors, those who asked, the people you made a deal of, and how many of those deals are won.",
+    dealsMade: "Made a deal",
+    dealsWon: "Won",
+    perCustomer: "Cost per customer won",
+    perCustomerHelp: "Ad spend divided by the deals won from the period's leads.",
+    dealsOff: "Turn on Deals to follow your enquiries on to customers.",
+    dealsOffLink: "Switch on Deals",
   },
 };
 

@@ -71,5 +71,13 @@ export const siteAnalyticsNb: SiteAnalyticsMessages = {
     channelHint: "Hvor annonsene gikk. Besøkende knyttes til de samme kanalene.",
     linksTitle: "Lenker og kostnader",
     linksDescription: "Merk lenkene i annonsene så hvert besøk føres på sin kampanje, og legg inn eller importer hva annonsene kostet.",
+    funnelTitle: "Fra besøk til kunde",
+    funnelDescription: "Periodens besøkende, de som spurte, dem du laget en avtale av, og hvor mange av avtalene som er vunnet.",
+    dealsMade: "Laget en avtale",
+    dealsWon: "Vunnet",
+    perCustomer: "Kostnad per vunnet kunde",
+    perCustomerHelp: "Annonsekostnadene delt på avtalene vunnet fra periodens leads.",
+    dealsOff: "Slå på Avtaler for å følge henvendelsene videre til kunder.",
+    dealsOffLink: "Slå på Avtaler",
   },
 };

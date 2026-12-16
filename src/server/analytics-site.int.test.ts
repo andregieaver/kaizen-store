@@ -14,6 +14,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {} }));
 
 const { siteMarketing, siteOverview } = await import("./analytics-site");
+const { ensurePipeline } = await import("./deals");
 
 /**
  * A website's Overview (D1026) on a store of its own, over 1–7 October 2026 (Oslo) against 24–30 September:
@@ -129,6 +130,31 @@ describe("siteMarketing (D1027)", () => {
       { channel: "direct", spendMinor: 0, visitors: 2, asked: 1 },
     ]);
     expect(m.total).toEqual({ channel: "", spendMinor: 32_000, visitors: 4, asked: 2 });
+    // Deals is off: the way stops at asking.
+    expect(m.deals).toBeNull();
+  });
+
+  it("follows the leads made into deals in the period on to those won, while Deals is on (D1033)", async () => {
+    const [pipeline] = await ensurePipeline(site.id, { name: "Sales", stages: [{ name: "New" }] });
+    const decided: [string, string, "open" | "won" | "lost"][] = [
+      ["a@example.com", "2026-10-02T12:00:00Z", "won"],
+      ["b@example.com", "2026-10-06T12:00:00Z", "open"],
+      ["c@example.com", "2026-10-07T21:30:00Z", "lost"],
+      // After the week (23:30 on 7 October UTC is the 8th in Oslo), and a lead dismissed: neither counts.
+      ["d@example.com", "2026-10-07T22:30:00Z", "won"],
+    ];
+    for (const [email, at, status] of decided) {
+      const [d] = await db().execute<Row>(sql`
+        insert into commerce.deals (store_id, title, pipeline_id, stage_id, currency, status, closed_at, closed_via)
+        values (${site.id}::uuid, 'Lead deal', ${pipeline.id}::uuid, ${pipeline.stages[0].id}::uuid, 'NOK', ${status},
+          ${status === "open" ? null : at}::timestamptz, ${status === "open" ? null : "person"})
+        returning id`);
+      await db().execute(sql`insert into commerce.lead_decisions (store_id, email, decision, deal_id, decided_at) values (${site.id}::uuid, ${email}, 'deal', ${String(d.id)}::uuid, ${at}::timestamptz)`);
+    }
+    await db().execute(sql`insert into commerce.lead_decisions (store_id, email, decision, decided_at) values (${site.id}::uuid, 'e@example.com', 'dismissed', '2026-10-03T12:00:00Z')`);
+    const m = await siteMarketing({ ...site, features: ["languages", "sales"] } as Store, period);
+    expect(m.deals).toEqual({ made: 3, won: 1 });
+    expect(JSON.stringify(m)).not.toContain("example.com");
   });
 
   it("still gives the spend while visits are not counted, with no visitor figure rather than zero", async () => {

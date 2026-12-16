@@ -25,6 +25,7 @@ const counted: SiteMarketing = {
     { channel: "direct", spendMinor: 0, visitors: 2, asked: 1 },
   ],
   total: { channel: "", spendMinor: 32_000, visitors: 4, asked: 2 },
+  deals: null,
 };
 
 describe("a website's Marketing (D1027)", () => {
@@ -42,8 +43,29 @@ describe("a website's Marketing (D1027)", () => {
   });
 
   it("without visit counting shows the spend and asks for counting, never a zero cost", () => {
-    const page = html({ counting: false, rows: [{ channel: "paid_social", spendMinor: 20_000, visitors: null, asked: null }], total: { channel: "", spendMinor: 20_000, visitors: null, asked: null } });
+    const page = html({ counting: false, rows: [{ channel: "paid_social", spendMinor: 20_000, visitors: null, asked: null }], total: { channel: "", spendMinor: 20_000, visitors: null, asked: null }, deals: null });
     expect(page).toContain(analyticsEn.live.countingOff);
     expect(page).not.toContain(w.perVisitor + "</th>");
+  });
+});
+
+describe("from visit to customer (D1033)", () => {
+  it("follows the visitors to those who asked, the deals made of them and those won, and says what a won customer cost", () => {
+    const page = html({ ...counted, deals: { made: 2, won: 1 } });
+    expect(page).toContain(w.funnelTitle);
+    expect(page).toContain("data-site-funnel");
+    for (const label of [w.visitors, w.asked, w.dealsMade, w.dealsWon, w.perCustomer]) expect(page).toContain(label);
+    expect(page).toContain("320");
+    expect(page).not.toContain(w.dealsOff);
+  });
+
+  it("stops at asking while Deals is off and says where to switch it on; no funnel without visit counting", () => {
+    const page = html(counted);
+    expect(page).toContain(w.funnelTitle);
+    expect(page).not.toContain(w.dealsMade);
+    expect(page).not.toContain(w.perCustomer);
+    expect(page).toContain(w.dealsOff);
+    expect(page).toContain('href="/admin/s/settings/features"');
+    expect(html({ ...counted, counting: false, deals: { made: 1, won: 0 } })).not.toContain("data-site-funnel");
   });
 });

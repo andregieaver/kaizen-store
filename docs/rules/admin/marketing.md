@@ -129,6 +129,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - **A website's Marketing (D1027)**: with the shop off `/analytics/marketing` draws `SiteMarketingView` from `siteMarketing()`: the
   period's `marketing_spend` per channel against the visitors it brought and who asked; the costs per visitor and per enquiry are divided
   in the view (a dash where nothing divides), then the spend entries, link builder and import as the shop's page has them.
+- **From visit to customer (D1033)**: the same page's funnel card (`SiteFunnel`, while visits are counted): visitors, those who asked, then
+  while Deals is on the leads made into deals in the period (`lead_decisions`, decision `deal`, by `decided_at`) and how many of those
+  deals are won now (`siteMarketing().deals`, counts only, never who); without Deals it stops at asking and links to Settings → Features.
+  What a won customer cost is the period's spend over those won, in cost per visitor's place among the figures. Kaizena Flow's own funnel (asked → approved → opened → paying) stays on
+  Plans analytics.
 
 ## The TV board (D1014, `docs/analytics.md` TV board, `src/server/tv-board.ts`, `src/server/tv-screens.ts`, `/tv`, `/admin/{store}/analytics/tv`)
 

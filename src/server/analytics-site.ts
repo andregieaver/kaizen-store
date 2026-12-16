@@ -4,6 +4,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { bucketFor, enumerateBuckets, type AnalyticsParams, type AnalyticsPeriod } from "@/lib/analytics-period";
+import { featureOn } from "@/lib/store-features";
 
 import { inPeriod } from "./analytics-sql";
 import type { Store } from "./stores";
@@ -133,6 +134,11 @@ export type SiteMarketing = {
   rows: SiteSpendRow[];
   /** The period's sums: spend over every channel, visitors and those who asked over every channel too. */
   total: SiteSpendRow;
+  /**
+   * The step after asking, while Deals is on (D1033): the people who asked whom the store made a deal of in the period (Leads → *Make a
+   * deal*, `lead_decisions`), and how many of those deals are won now. Null while Deals is off.
+   */
+  deals: { made: number; won: number } | null;
 };
 
 /**
@@ -142,7 +148,32 @@ export type SiteMarketing = {
  */
 export async function siteMarketing(store: Store, period: AnalyticsPeriod): Promise<SiteMarketing> {
   const counting = store.visitCounting;
-  const rows = await typedRows(
+  const [rows, deals] = await Promise.all([siteSpendRows(store, period, counting), featureOn(store, "sales") ? leadDeals(store, period) : Promise.resolve(null)]);
+  const sum = (pick: (r: (typeof rows)[number]) => number) => rows.reduce((n, r) => n + pick(r), 0);
+  return {
+    counting,
+    rows: rows.map((r) => ({ channel: r.channel, spendMinor: r.spend, visitors: counting ? r.visitors : null, asked: counting ? r.asked : null })),
+    total: { channel: "", spendMinor: sum((r) => r.spend), visitors: counting ? sum((r) => r.visitors) : null, asked: counting ? sum((r) => r.asked) : null },
+    deals,
+  };
+}
+
+/** Leads made into deals in the period and, of those, the deals won by now (D1033): only what staff decided, never who. */
+async function leadDeals(store: Store, period: AnalyticsPeriod): Promise<{ made: number; won: number }> {
+  const row = await typedRow(
+    z.object({ made: col.minor, won: col.minor }),
+    sql`
+      select count(*) as made, count(*) filter (where d.status = 'won') as won
+      from commerce.lead_decisions l
+      left join commerce.deals d on d.store_id = l.store_id and d.id = l.deal_id
+      where l.store_id = ${store.id}::uuid and l.decision = 'deal' and ${inPeriod(store, sql`l.decided_at`, period)}
+    `,
+  );
+  return { made: row?.made ?? 0, won: row?.won ?? 0 };
+}
+
+async function siteSpendRows(store: Store, period: AnalyticsPeriod, counting: boolean) {
+  return typedRows(
     z.object({ channel: col.text, spend: col.minor, visitors: col.minor, asked: col.minor }),
     sql`
       with v as (
@@ -157,10 +188,4 @@ export async function siteMarketing(store: Store, period: AnalyticsPeriod): Prom
       order by 2 desc, 3 desc, 1
     `,
   );
-  const sum = (pick: (r: (typeof rows)[number]) => number) => rows.reduce((n, r) => n + pick(r), 0);
-  return {
-    counting,
-    rows: rows.map((r) => ({ channel: r.channel, spendMinor: r.spend, visitors: counting ? r.visitors : null, asked: counting ? r.asked : null })),
-    total: { channel: "", spendMinor: sum((r) => r.spend), visitors: counting ? sum((r) => r.visitors) : null, asked: counting ? sum((r) => r.asked) : null },
-  };
 }
