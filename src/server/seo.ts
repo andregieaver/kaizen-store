@@ -566,7 +566,7 @@ export async function storeRobots(store: Pick<Store, "id" | "slug" | "seo" | "pr
 /** One store's pages closed to AI crawlers, cached with its pages and blogs (`pagesTag()`), as its own robots.txt is read often. */
 async function storeClosedToAi(storeId: string): Promise<ClosedToAi> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(storeId));
   return (await closedToAiOf([storeId])).get(storeId) ?? NOTHING_CLOSED;
 }

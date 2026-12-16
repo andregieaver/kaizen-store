@@ -17,7 +17,7 @@ export { SITE_STORE_TAG } from "@/lib/cache-tags";
  */
 export async function siteStoreCached(): Promise<{ id: string; slug: string } | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(SITE_STORE_TAG);
   const row = await typedRow(
     z.object({ id: col.uuid, slug: col.text }),

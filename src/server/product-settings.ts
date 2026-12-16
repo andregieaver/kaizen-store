@@ -33,7 +33,7 @@ export const productSettingsTag = (storeId: string) => `product-settings:${store
 /** The same two switches, cached for the server's decision whether a grid draws the tile island; refreshed by `saveProductSettings()`. */
 export async function productSettingsCached(storeId: string): Promise<ProductSettings> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(productSettingsTag(storeId));
   return getProductSettings(storeId);
 }

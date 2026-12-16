@@ -91,7 +91,7 @@ function toAgent(row: Row): ChatAgent {
 /** A site's agent as saved, or null; cached for the site's pages. */
 export async function getChatAgent(storeId: string | null): Promise<ChatAgent | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(chatTag(storeId));
   const [row] = await readDb().execute<Row>(sql`select * from commerce.chat_agents where ${owned(storeId)}`);
   return row ? toAgent(row) : null;

@@ -144,7 +144,7 @@ export async function listOfferedDesigns(): Promise<OfferedDesign[]> {
  */
 export async function designChoices(): Promise<{ cards: DesignCard[] }> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(DESIGNS_TAG, STARTERS_TAG);
   const [offered, contents] = await Promise.all([listOfferedDesigns(), publishedContents()]);
   // A theme without a picture of its own shows the card made from its own look's photograph (`docs/theme-showcase-phase-2.md` step 1),
@@ -1506,7 +1506,7 @@ async function readPreview(presetId: string, starterId: string | null, admin: bo
  */
 export async function publicDesignPreview(presetId: string, starterId: string | null, variation: string | null = null): Promise<DesignPreview | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(DESIGNS_TAG, STARTERS_TAG);
   return readPreview(presetId, starterId, false, false, variation);
 }

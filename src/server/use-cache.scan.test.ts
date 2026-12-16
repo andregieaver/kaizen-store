@@ -86,6 +86,48 @@ const NO_TAG: Record<string, string> = {
   "src/server/brreg.ts#fetchUnit": "another site's data, kept by time",
 };
 
+/**
+ * Cached reads that keep cacheLife("hours") (step 2.15, D1024: every other read lives a week on "tagged", refreshed by its tag), each with
+ * why a tag cannot bring its change: a clock in what it reads, or a source no tag of its follows. A new hourly read is named here.
+ */
+const HOURLY: Record<string, string> = {
+  "src/app/s/[store]/[market]/(shop)/term-listing.tsx#pictureAlt": "tagged with the catalogue, which keeps the hour",
+  "src/server/blogs.ts#blogFeed": "follows articleCards()",
+  "src/server/buy-facts.ts#buyFacts": "prices and payment methods, with the catalogue",
+  "src/server/catalog.ts#listProducts": "the catalogue: prices that start and end by date",
+  "src/server/catalog.ts#getProduct": "the catalogue: prices that start and end by date",
+  "src/server/catalog.ts#listGridProducts": "the catalogue: prices that start and end by date",
+  "src/server/chat-agent.ts#chatWidgetFor": "extension_on(): a trial ends by date",
+  "src/server/content-grid.ts#gridPages": "every page's excerpt and dates, which a page's own publish refreshes only by its pageTag (step 2.14)",
+  "src/server/content-grid.ts#gridProducts": "the catalogue",
+  "src/server/custom-fields.ts#shownFieldsFor": "what its fields point at, products and terms, from the catalogue",
+  "src/server/custom-fields.ts#shownFieldsForVariants": "what its fields point at, products and terms, from the catalogue",
+  "src/server/custom-fields.ts#shownEntryFields": "what its fields point at, products and terms, from the catalogue",
+  "src/server/custom-fields.ts#shownPlatformEntryFields": "what its fields point at, terms among them, which its tags do not follow",
+  "src/server/experiments-read.ts#runningTests": "extension_on(): a trial ends by date",
+  "src/server/field-tiles.ts#shownFieldsForItems": "what its fields point at, from the catalogue",
+  "src/server/form-payments.ts#formPaymentOffer": "a price",
+  "src/server/instagram.ts#instagramPosts": "another site's posts, kept by time",
+  "src/server/listing.ts#listingFacets": "the catalogue",
+  "src/server/listing.ts#relatedProducts": "the catalogue",
+  "src/server/page-reads.ts#listPublishedPages": "every page's whole document, which a page's own publish refreshes only by its pageTag (step 2.14)",
+  "src/server/page-reads.ts#articleCards": "every article's excerpt and dates, which a page's own publish refreshes only by its pageTag (step 2.14)",
+  "src/server/product-layouts.ts#productLayoutIdFor": "a product's terms, from the catalogue",
+  "src/server/product-passports.ts#cachedPassport": "follows the catalogue",
+  "src/server/public-extensions.ts#getPublicExtensions": "a price that changes by date: its life ends at the change",
+  "src/server/public-plans.ts#getPublicPlans": "a price that changes by date: its life ends at the change",
+  "src/server/recommend-grid.ts#recommendingGrid": "orders and the catalogue",
+  "src/server/recommend.ts#standInFor": "orders and the catalogue",
+  "src/server/review-facts.ts#reviewFacts": "reviews and orders",
+  "src/server/seo.ts#listPublicStores": "the stores' products and their dates",
+  "src/server/seo.ts#listIndexedProducts": "the catalogue",
+  "src/server/seo.ts#listIndexedTerms": "the catalogue's products, dates and markets",
+  "src/server/seo.ts#getShippingFacts": "shipping rates, tagged with the catalogue",
+  "src/server/site-facts.ts#siteFacts": "a store's facts: extension_on(), a trial ends by date (Kaizena Flow's live a week)",
+  "src/server/store-plans.ts#getStorePlans": "prices",
+  "src/server/store-plans.ts#planPricingPath": "prices",
+};
+
 /** The constants from src/server that hold a tag naming no store. */
 const PLATFORM_TAGS =
   "STORES_TAG|CATALOG_TAG|AI_TAG|PAGES_TAG|LANGUAGES_TAG|PLANS_TAG|DESIGNS_TAG|STARTERS_TAG|TEMPLATE_TAG|PLATFORM_NAVIGATION_TAG|PLATFORM_SEO_TAG|DOCS_GUIDE_TAG|STATUS_TAG|SIGNUP_TAG|SANDBOX_TAG|SITE_STORE_TAG|REFERRALS_TAG";
@@ -138,6 +180,13 @@ describe("every cached read says its life and its tags", () => {
     const { life, tags } = actual[name];
     if (!NO_LIFE[name]) expect(life, `${name} has no cacheLife(): call it, or list it in NO_LIFE with the reason`).not.toBeNull();
     if (!NO_TAG[name]) expect(tags.length, `${name} has no cacheTag(): call it, or list it in NO_TAG with the reason`).toBeGreaterThan(0);
+  });
+
+  it("names every read that keeps the hour", () => {
+    const hourly = names.filter((name) => actual[name].life?.includes('"hours"'));
+    expect(hourly, 'a read on cacheLife("hours"): give it "tagged" and a family in tag-writers.scan.test.ts, or name it in HOURLY with why').toEqual(
+      Object.keys(HOURLY).sort(),
+    );
   });
 
   it("lists only reads that still lack a life or a tag", () => {

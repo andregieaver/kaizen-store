@@ -175,7 +175,7 @@ export async function siteTests(storeId: string): Promise<SiteTest[]> {
  */
 export async function siteVersionContent(storeId: string, testId: string, key: string): Promise<{ id: string; content: PageContent } | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(experimentsTag(storeId), `pages:${storeId}`);
   const [row] = await readDb().execute<Row>(sql`
     select v.page_id, vp.published as version, tp.published as original

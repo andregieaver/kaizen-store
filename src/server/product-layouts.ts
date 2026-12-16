@@ -78,7 +78,7 @@ async function productLayoutIdFor(storeId: string, productId: string): Promise<s
  */
 export async function productLayoutById(storeId: string, layoutId: string): Promise<{ id: string; content: PageContent } | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(storeId), pageTag(layoutId));
   const row = await typedRow(
     z.object({ id: col.uuid, published: z.unknown() }),

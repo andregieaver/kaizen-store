@@ -260,7 +260,7 @@ export async function knowStoreAddress(slug: string): Promise<void> {
 
 async function loadStore(slug: string): Promise<Store | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(storeTag(slug));
   return readStore(slug);
 }
@@ -446,7 +446,7 @@ export async function getCourseSiteStore(slug: string): Promise<Store | null> {
 /** The template store's slug: the demo shown to visitors, prerendered at build. */
 export async function templateStoreSlug(): Promise<string | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(TEMPLATE_TAG);
   const [row] = await readDb().execute<Row>(sql`
     select slug from commerce.stores where is_template

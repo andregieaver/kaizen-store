@@ -35,7 +35,7 @@ const toSettings = (row: Row | undefined): RecommendSettings =>
 /** The store's settings (off until saved), for the site's pages: cached with the store's recommendation tag. */
 export async function getRecommendSettings(storeId: string): Promise<RecommendSettings> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(recommendTag(storeId));
   const [row] = await readDb().execute<Row>(sql`select * from commerce.recommendation_settings where store_id = ${storeId}::uuid`);
   return toSettings(row);

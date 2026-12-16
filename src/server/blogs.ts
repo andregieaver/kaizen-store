@@ -68,7 +68,7 @@ const blogsQuery = (storeId: string) => sql`
 /** The store's blogs, its first one first, for its pages (cached with its pages). */
 export async function storeBlogs(storeId: string): Promise<Blog[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(storeId));
   return (await typedRows(blogRow, blogsQuery(storeId), readDb())).map(toBlog);
 }
@@ -87,7 +87,7 @@ const authorsQuery = (storeId: string) => sql`
 /** The store's authors, for its articles (cached with its pages). */
 export async function storeAuthors(storeId: string): Promise<BlogAuthor[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(storeId));
   return (await typedRows(authorRow, authorsQuery(storeId), readDb())).map(toAuthor);
 }
@@ -114,7 +114,7 @@ export const bylineOf = (author: BlogAuthor | null, content: Pick<PageContent, "
  */
 export async function blogCategoryIds(storeId: string, blog: Pick<Blog, "id" | "main">): Promise<string[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(storeId));
   const rows = await typedRows(
     z.object({ id: col.text }),

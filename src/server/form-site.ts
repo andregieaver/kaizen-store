@@ -65,7 +65,7 @@ export const FORM_COLUMNS = sql`id, store_id, kind, name, status, questions, wor
 /** A form as the site reads it: cached under the owner's forms tag, refreshed by every change here. */
 export async function siteForm(owner: Owner, id: string): Promise<FormRecord | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(formsTag(owner));
   if (!z.uuid().safeParse(id).success) return null;
   const row = await typedRow(formRow, sql`select ${FORM_COLUMNS} from commerce.forms where id = ${id}::uuid and ${owned(owner)}`, readDb());

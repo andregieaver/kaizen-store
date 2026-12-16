@@ -86,7 +86,7 @@ export async function gridEntries(
   lang: PlatformLang = "en",
 ): Promise<GridData> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(contentTag(owner));
   const site = await siteOf(owner, marketCode, lang);
   if (!site) return { ...EMPTY_GRID };
@@ -138,7 +138,7 @@ export type EntryPage = {
  */
 export async function findEntryPage(owner: string | null, typeSlug: string, entrySlug: string): Promise<EntryPage | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(contentTag(owner), pagesTag(owner));
   const [row] = await typedRows(
     z.object({ id: col.uuid, slug: col.text, published: z.unknown(), published_at: col.timestamp, first_published_at: col.timestamp, type_id: col.uuid }),
@@ -182,7 +182,7 @@ export async function findEntryPage(owner: string | null, typeSlug: string, entr
  */
 export async function listIndexedEntries(owner: string | null, limit = 10_000): Promise<{ path: string; updatedAt: string }[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(contentTag(owner));
   const rows = await typedRows(
     z.object({ type_slug: col.text, slug: col.text, published_at: col.timestamp }),

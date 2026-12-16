@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
+import { DESIGNS_TAG, STARTERS_TAG } from "@/lib/cache-tags";
 import { LAUNCH_THEMES } from "@/lib/launch-themes";
 
 import { platformCan, type Account } from "./auth";
@@ -36,6 +37,9 @@ export async function linkLaunchContents(): Promise<void> {
          and not exists (select 1 from commerce.store_starters o where o.design_preset_id = p.id)
     `);
   }
+  // The theme store's cards and pages show each theme's own content (tag-writers.scan.test.ts's designs family).
+  refreshTag(DESIGNS_TAG);
+  refreshTag(STARTERS_TAG);
 }
 
 export async function dressSignaturePacks(admin: Account, deps: ApplyDeps = {}): Promise<string[]> {
@@ -71,5 +75,7 @@ export async function dressSignaturePacks(admin: Account, deps: ApplyDeps = {}):
       problems.push(`${theme.title} could not dress its demo store: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
+  // A template's recommended look is on its starter card.
+  refreshTag(STARTERS_TAG);
   return problems;
 }

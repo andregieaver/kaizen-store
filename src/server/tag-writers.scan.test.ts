@@ -13,7 +13,9 @@ import { describe, expect, it } from "vitest";
  *
  * Held per family when the scan began (16 December 2026): store 7, extension facts 3, pages 12, platform 10, terms 2, fields 1,
  * content 2, designs 2, chat 3, cookies 3, affiliates 2, and none in the other thirteen: 47 in all. The writers it found that neither refreshed
- * nor had a caller that did were made to refresh (billing.ts's plans, content-entries.ts, submission-content.ts's withdrawal).
+ * nor had a caller that did were made to refresh (billing.ts's plans, content-entries.ts, submission-content.ts's withdrawal). The same
+ * day the designs family took the theme store's prices and photographs, and lost designTags() (a store's own tags): designs held 4, 49 in all,
+ * and signature-themes.ts was made to refresh.
  */
 
 const ROOT = process.cwd();
@@ -44,7 +46,7 @@ const settingsColumns = (columns: string, chosen = false) =>
 const FAMILIES: Family[] = [
   {
     name: "store",
-    reads: ["src/server/stores.ts#loadStore"],
+    reads: ["src/server/stores.ts#loadStore", "src/server/content-grid.ts#customWhere"],
     tables: ["markets", "store_currencies", "page_roles", "return_settings", "menus", "payment_providers", "stripe_accounts"],
     refreshes: /\bstoreTag\(|\bdesignTags\(|\brefreshStoreById\(|\brefreshFeatureTags\(/,
     held: {
@@ -149,7 +151,6 @@ const FAMILIES: Family[] = [
       "src/server/content-site.ts#gridEntries",
       "src/server/content-site.ts#findEntryPage",
       "src/server/content-site.ts#listIndexedEntries",
-      "src/server/custom-fields.ts#shownPlatformEntryFields",
     ],
     tables: ["content_types", "content_entries"],
     refreshes: /\bcontentTag\(/,
@@ -170,11 +171,15 @@ const FAMILIES: Family[] = [
       "src/server/theme-store.ts#themeStorePage",
       "src/server/store-starters.ts#starterCards",
     ],
-    tables: ["design_presets", "design_preset_versions", "design_variations", "store_starters", "store_theme_installs"],
-    refreshes: /\bDESIGNS_TAG\b|\bSTARTERS_TAG\b|\bdesignTags\(/,
+    // The cards' prices and photographs too (themePrices(), themeShotsFor()). designTags() is a store's own tags, not these.
+    tables: ["design_presets", "design_preset_versions", "design_variations", "store_starters", "store_theme_installs", "theme_prices", "theme_shots"],
+    refreshes: /\bDESIGNS_TAG\b|\bSTARTERS_TAG\b/,
     held: {
       "src/server/content-packs.ts": "the cron writes its picture queue, which no card reads; demo-stores/actions.ts refreshes the starters",
       "src/server/design-variations.ts": "drafts a theme's presets; Publish copies them into the version and refreshes (publishDesign())",
+      "src/server/theme-installs.ts": "an install changes only the count of stores on a theme's page, which may lag a week; its callers refresh the store (designTags())",
+      "src/server/theme-shots.ts":
+        "the job's route refreshes the theme store when a look is photographed (api/cron/theme-shots); a look set aside keeps its pictures a week (KEEP_SUPERSEDED)",
     },
   },
   {
@@ -280,6 +285,11 @@ describe("the families of week-long reads", () => {
       weekLong.filter((name) => !held.has(name)),
       'a read on cacheLife("tagged") whose tables no family holds: add its tables and refreshes to a family, or keep it on "hours"',
     ).toEqual([]);
+  });
+
+  it("hold only reads that live a week", () => {
+    const short = FAMILIES.flatMap((family) => family.reads.filter((name) => !CACHED_READS[name]?.life?.includes('"tagged"')).map((name) => `${family.name}: ${name}`));
+    expect(short, 'a family names a read that is not on cacheLife("tagged"): move it, or take it off the family').toEqual([]);
   });
 
   it("find the writers", () => {
