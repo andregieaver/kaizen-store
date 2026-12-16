@@ -1036,6 +1036,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1031 | **Company insight: Visiting companies and Find companies as a paid extension every store can have** | 2026-12-16 | [text](decisions/D1031.md) |
 | D1032 | **A website's enquiries per visit: an A/B goal and an autopilot target and test goal for every store** | 2026-12-16 | [text](decisions/D1032.md) |
 | D1033 | **A website's way from visit to customer: visitors, who asked, deals made from them and won, with what a customer costs** | 2026-12-16 | [text](decisions/D1033.md) |
+| D1034 | **A store's record of processing, with how long each kind of data is kept in its country** | 2026-12-16 | [text](decisions/D1034.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
