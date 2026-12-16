@@ -22,6 +22,8 @@ const turnInput = z.object({
   path: z.string().max(500).nullish(),
   /** Said in voice mode: the answer is read aloud. */
   voice: z.boolean().optional(),
+  /** Sent again with *Try again* after a failed turn: the question already kept is not kept twice. */
+  retry: z.boolean().optional(),
 });
 
 /** The refusals people read, in their admin's language (D312 A10). */
@@ -102,6 +104,7 @@ export async function assistantTurn(request: Request, principal: Principal): Pro
         signal: stop.signal,
         path: input.data.path,
         voice: input.data.voice === true,
+        retry: input.data.retry === true,
         later: (task) => tasks.push(task),
       });
     } catch (error) {

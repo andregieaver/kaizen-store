@@ -615,6 +615,11 @@ export type TurnInput = {
    * the call's transcript keeps what the voice said.
    */
   live?: { reuseSaved: boolean };
+  /**
+   * The person pressed *Try again* after a failed turn (code review FA4): when the conversation's last message is this question, kept by
+   * the turn that failed, it is not kept again, and the model reads it once.
+   */
+  retry?: boolean;
   /** Kaizen Life's assistant is asking (D96): answer without asking it back. */
   fromKaizenLife?: boolean;
   /**
@@ -772,7 +777,13 @@ export async function runTurn(input: TurnInput): Promise<void> {
   ]);
   // A client's question is kept marked as its own (D439 review), so if the person later writes in this conversation the AI manager never
   // reads it as theirs.
-  if (!input.live?.reuseSaved) await addMessage(p, conversationId, "user", viaGrant && input.outside ? `[From ${safeClientName(input.outside.client)}] ${text}` : text);
+  // Asked again (Try again, or a live call's request already kept): the question kept last is this one, so it is kept once and read once.
+  const lastKept = history[history.length - 1];
+  const askedAgain = Boolean(input.retry || input.live?.reuseSaved) && lastKept?.role === "user" && String(lastKept.content) === text;
+  const earlier = askedAgain ? history.slice(0, -1) : history;
+  if (!askedAgain && !input.live?.reuseSaved) {
+    await addMessage(p, conversationId, "user", viaGrant && input.outside ? `[From ${safeClientName(input.outside.client)}] ${text}` : text);
+  }
 
   const ctx: ManagerContext = {
     account,
@@ -846,7 +857,7 @@ export async function runTurn(input: TurnInput): Promise<void> {
       (autopilot ? `\n\n${autopilot.review ? REVIEW_LINES : autopilot.event ? EVENT_LINES[autopilot.event] : AUTOPILOT_LINES}` : "") +
       (autopilot?.settings.challenge ? `\n\n${CHALLENGE_LINES}` : ""),
     },
-    ...history.map((row) => ({ role: row.role === "user" ? ("user" as const) : ("assistant" as const), content: String(row.content) })),
+    ...earlier.map((row) => ({ role: row.role === "user" ? ("user" as const) : ("assistant" as const), content: String(row.content) })),
     { role: "user", content: text },
   ];
   const trail: ToolTrail[] = [];

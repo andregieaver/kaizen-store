@@ -110,6 +110,8 @@ export function AiManagerChat({
   const [streaming, setStreaming] = useState("");
   const [working, setWorking] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The question whose turn failed, offered again with *Try again* (code review FA4) so it need not be typed again.
+  const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The name of the page the owner is on comes from the server, which keeps the admin map (bloat review step 0.11). The answer is kept
   // with the path it was asked for, so after a move to another page the old name is not shown while the new one is on its way: the
@@ -244,6 +246,7 @@ export function AiManagerChat({
     setApprovals([]);
     setOpened([]);
     setProblem(null);
+    setFailed(null);
     setShowList(false);
     remember(null);
     inputRef.current?.focus();
@@ -259,28 +262,36 @@ export function AiManagerChat({
     setApprovals(found.approvals);
     setOpened([]);
     setProblem(null);
+    setFailed(null);
     remember(found.id);
   }
 
-  async function send(text: string) {
+  /** Sends a question; `again` is *Try again* after a failed turn, which sends the same question with `retry` (code review FA4). */
+  async function send(text: string, again = false) {
     const words = text.trim();
     if (!words || busyRef.current) return;
-    setDraft("");
+    if (!again) setDraft("");
     setProblem(null);
+    setFailed(null);
     busyRef.current = true;
     setBusy(true);
     if (speaking) voice.expectAnswer();
     setStreaming("");
     setOpened([]);
     setWorking(w.thinking);
-    setMessages((current) => [...current, { id: `local-${Date.now()}`, role: "user", content: words, tools: [], feedback: null, createdAt: new Date().toISOString() }]);
+    // Asked again right after the same question (a turn that failed before any answer), it is not shown twice: the server keeps it once too.
+    setMessages((current) => {
+      const last = current[current.length - 1];
+      if (again && last?.role === "user" && last.content === words) return current;
+      return [...current, { id: `local-${Date.now()}`, role: "user", content: words, tools: [], feedback: null, createdAt: new Date().toISOString() }];
+    });
     const controller = new AbortController();
     abortRef.current = controller;
     try {
       const response = await fetch(`${base}/turn`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ conversationId, message: words, path: window.location.pathname, voice: voice.active }),
+        body: JSON.stringify({ conversationId, message: words, path: window.location.pathname, voice: voice.active, ...(again ? { retry: true } : {}) }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) throw new Error((await response.json().catch(() => null))?.error ?? w.unreachable);
@@ -292,10 +303,13 @@ export function AiManagerChat({
         buffer += value;
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
-        for (const line of lines) if (line.trim()) handle(JSON.parse(line) as AssistantEvent);
+        for (const line of lines) if (line.trim()) handle(JSON.parse(line) as AssistantEvent, words);
       }
     } catch (error) {
-      if (!controller.signal.aborted) setProblem(error instanceof Error ? error.message : w.unreachable);
+      if (!controller.signal.aborted) {
+        setProblem(error instanceof Error ? error.message : w.unreachable);
+        setFailed(words);
+      }
     } finally {
       abortRef.current = null;
       busyRef.current = false;
@@ -323,7 +337,7 @@ export function AiManagerChat({
     abortRef.current?.abort();
   }
 
-  function handle(event: AssistantEvent) {
+  function handle(event: AssistantEvent, asked: string) {
     switch (event.type) {
       case "conversation":
         setConversationId(event.id);
@@ -363,6 +377,7 @@ export function AiManagerChat({
         return;
       case "error":
         setProblem(event.message);
+        setFailed(asked);
         return;
     }
   }
@@ -524,6 +539,15 @@ export function AiManagerChat({
           {problem && (
             <p role="alert" className="text-sm text-danger-text">
               {problem}
+              {failed && !busy && (
+                <>
+                  {" "}
+                  <button type="button" className="font-medium underline" onClick={() => void send(failed, true)}>
+                    {/* The autopilot's "Try again" (its first choice for a failing step), so no new words reach every admin page. */}
+                    {words.autopilot.decisions.retryOptions[0]}
+                  </button>
+                </>
+              )}
             </p>
           )}
           {live.error && !live.active && (
