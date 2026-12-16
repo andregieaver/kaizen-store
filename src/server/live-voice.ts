@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
+import { OUT_OF_CREDITS_MESSAGE, outOfCredits } from "@/lib/ai-provider";
 import { zoneOf } from "@/lib/dates";
 import { clipForLive, readLiveTurns, type LiveTurn } from "@/lib/speech-text";
 
@@ -173,6 +174,11 @@ export async function startLiveSession(p: Principal, input: { sdp: string; conve
   if (!response) throw new LiveVoiceError("The live voice provider could not be reached.");
   if (!response.ok) {
     const detail = (await response.text().catch(() => "")).slice(0, 500);
+    if (outOfCredits(response.status, detail)) {
+      // The account behind the call is empty: said calmly, and logged as `ai.out_of_credits` like every other call (`providerRefusal()`).
+      log(found.source === "store" ? "warn" : "error", "ai.out_of_credits", { provider: live.provider, status: response.status, source: found.source });
+      throw new LiveVoiceError(OUT_OF_CREDITS_MESSAGE);
+    }
     // The provider's answer is not logged: it may quote what was sent.
     log("error", "live_voice.session_refused", { status: response.status, detailLength: detail.length });
     throw new LiveVoiceError(

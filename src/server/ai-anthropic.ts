@@ -1,6 +1,6 @@
 import "server-only";
 
-import { AiError, type ChatMessage, type ContentPart, type ToolCall, type ToolChatMessage, type ToolDefinition } from "./ai";
+import { AiError, providerRefusal, type ChatMessage, type ContentPart, type ToolCall, type ToolChatMessage, type ToolDefinition } from "./ai";
 
 /**
  * Claude through Anthropic's own Messages API (D958), for the `anthropic` provider. Every other provider speaks the OpenAI-compatible
@@ -14,7 +14,7 @@ import { AiError, type ChatMessage, type ContentPart, type ToolCall, type ToolCh
 const API_VERSION = "2026-10-21";
 
 /** What `ai.ts` needs of a connection to call Claude. */
-export type ClaudeConnection = { apiUrl: string; apiKey: string; textModel: string | null };
+export type ClaudeConnection = { apiUrl: string; apiKey: string; textModel: string | null; source?: "store" | "platform" };
 
 /** One answer of Claude's in `ai.ts`'s terms, with its tokens in the form `readTokens()` reads. */
 export type ClaudeAnswer = {
@@ -314,7 +314,7 @@ export async function askClaude(
     }
     if (!response.ok || !response.body) {
       const text = await response.text().catch(() => "");
-      throw new AiError(errorWords(text) || `The provider answered ${response.status}.`, response.status);
+      throw providerRefusal("anthropic", errorWords(text) || `The provider answered ${response.status}.`, response.status, connection.source);
     }
     if (!options.onText) return (await response.json()) as ClaudeMessage;
     try {

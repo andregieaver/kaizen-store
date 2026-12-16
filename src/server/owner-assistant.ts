@@ -710,6 +710,17 @@ async function overBudgetBetweenRounds(p: Principal, connection: AiConnection): 
  * conversation so far, and the answer kept. Events stream as it goes; what
  * was lasting in it is learned afterwards.
  */
+/**
+ * What the AI manager says when the provider's account is out of credits, in the admin's language, by whose account it is: the store's
+ * own key (its owner tops it up), Kaizena Flow's for a store (nothing for them to do but wait), or the platform admin's own view
+ * (they are the ones to top it up).
+ */
+async function outOfCreditsWords(adminLocale: string | null, whose: "own" | "kaizena" | "platform"): Promise<string> {
+  // Loaded only when it happens: both languages' words stay out of every route that reaches the AI manager (route-load.graph.test.ts).
+  const { OUT_OF_CREDITS_WORDS } = await import("@/lib/out-of-credits-words");
+  return OUT_OF_CREDITS_WORDS[adminLangOf(adminLocale)][whose];
+}
+
 export async function runTurn(input: TurnInput): Promise<void> {
   const { member: p, emit } = input;
   const { store, account } = p;
@@ -972,7 +983,12 @@ export async function runTurn(input: TurnInput): Promise<void> {
       }
     }
   } catch (error) {
-    const message = error instanceof AiError ? `The AI did not answer: ${error.message}` : "Something went wrong. Try again.";
+    const message =
+      error instanceof AiError && error.outOfCredits
+        ? await outOfCreditsWords(account.adminLocale ?? null, store ? (connection.source === "store" ? "own" : "kaizena") : "platform")
+        : error instanceof AiError
+          ? `The AI did not answer: ${error.message}`
+          : "Something went wrong. Try again.";
     if (!(error instanceof AiError)) log("error", "ai_manager.turn_failed", {}, error);
     const saved = await addMessage(p, conversationId, "assistant", message, trail);
     emit({ type: "error", message });

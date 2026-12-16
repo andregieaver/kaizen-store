@@ -71,6 +71,11 @@ describe("a cut or failed round is asked again once (code review 3.19, FA3 and F
     expect(plan({ status: 503, message: "busy" }, { left: 3_000 })).toBeNull();
     expect(plan(cut, { left: 3_000 })).toBeNull();
   });
+
+  it("never asks again when the provider's account is out of credits, though OpenAI says so with a 429", () => {
+    expect(plan({ status: 429, message: "The AI provider's account is out of credits.", outOfCredits: true })).toBeNull();
+    expect(plan({ status: 402, message: "The AI provider's account is out of credits.", outOfCredits: true })).toBeNull();
+  });
 });
 
 describe("roundBatches", () => {

@@ -786,3 +786,16 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   something changed since, and each verdict is one `ai.change_watched` entry. A `publish_page` that became an A/B test of the change (E4.1, D729)
   published nothing: it is recorded *not watched*, its test's guardrails watch it. A new tool the watch undoes is a kind in
   `REVERTIBLE_TOOLS` and a case in `undo()` that reads what its tool audited before it.
+
+## When an AI provider's account is out of credits (owner request, 16 December 2026; `src/lib/ai-provider.ts`, `providerRefusal()` in `src/server/ai.ts`)
+
+- **What counts**: `outOfCredits()` alone decides, from a refusal's status and words: a 402 (Vercel AI Gateway, OpenRouter), Anthropic's
+  "credit balance is too low", OpenAI's `insufficient_quota` (a 429 that waiting never fixes), "insufficient funds". A new provider's way
+  of saying it is a pattern there and a case in its test. Every refusal from a provider goes through `providerRefusal()` (or the live
+  call's own check in `startLiveSession()`), which makes the `AiError` and writes one `ai.out_of_credits` line naming the provider and
+  whose account it is: an error for Kaizena Flow's account (the incident log), a warning for a store's own key (theirs to top up).
+- **What people see**: an `AiError` that is out of credits says `OUT_OF_CREDITS_MESSAGE`, never the provider's billing advice, so every
+  screen that shows an AI error is calm without a change of its own. The AI manager does not ask again (`retryPlan()`) and says who can
+  top it up, in the admin's language (`src/lib/out-of-credits-words.ts`, loaded only then): the store owner on their own key, nobody but
+  Kaizena Flow for a store on Kaizena Flow's AI, the platform admin on the platform. Shoppers never hear of credits: the store's chat
+  already hands the conversation to a person when the AI fails (`visitorTurn()`), and the holder assistant says it can't answer.

@@ -77,7 +77,7 @@ export const CUT_WORDS = "(The answer was cut off here: ask me to continue.)";
  * A round that ran out of time is not asked again: its time is gone.
  */
 export function retryPlan(input: {
-  error: { cut?: boolean; status?: number | null; message: string };
+  error: { cut?: boolean; status?: number | null; message: string; outOfCredits?: boolean };
   retried: boolean;
   stopped: boolean;
   shown: boolean;
@@ -85,6 +85,8 @@ export function retryPlan(input: {
 }): { larger: boolean; waitMs: number } | null {
   if (input.retried || input.stopped) return null;
   const { error } = input;
+  // An empty account (a 402, or OpenAI's 429 `insufficient_quota`) is the same a moment later: asking again only waits longer.
+  if (error.outOfCredits) return null;
   if (error.cut) return input.left > TOO_LATE_MS ? { larger: true, waitMs: 0 } : null;
   if (input.shown) return null;
   const status = error.status ?? null;

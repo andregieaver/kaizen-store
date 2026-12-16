@@ -358,3 +358,19 @@ export function aiFormValues(formData: FormData) {
     enabled: formData.get("enabled") === "on",
   };
 }
+
+/**
+ * Whether a provider's refusal means its account is out of credits: Vercel AI Gateway's and OpenRouter's 402, Anthropic's "credit
+ * balance is too low", OpenAI's `insufficient_quota` (a 429 that waiting never fixes). It is nobody's bug and no retry helps: only
+ * whoever holds the account can top it up, so the AI manager says who that is (`outOfCreditsWords()` in `src/server/owner-assistant.ts`)
+ * and every other screen shows `OUT_OF_CREDITS_MESSAGE` in place of the provider's billing text. Shared with the browser: pure.
+ */
+
+const SAID = /credit balance is too low|insufficient[ _-]?(?:funds|quota|credits?|balance)|exceeded your current quota|out of credits|exceeds your available credits|quota[ _]exceeded/i;
+
+export function outOfCredits(status: number | null, message: string): boolean {
+  return status === 402 || SAID.test(message);
+}
+
+/** What a screen shows for it, whoever's account it is: calm, true for every provider, and no billing advice meant for someone else. */
+export const OUT_OF_CREDITS_MESSAGE = "The AI provider's account is out of credits, so the AI can't do this right now.";

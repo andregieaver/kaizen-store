@@ -12,6 +12,8 @@ import {
   embeddingSpace,
   isGptImage,
   keyHint,
+  outOfCredits,
+  OUT_OF_CREDITS_MESSAGE,
   pictureEditModel,
   providerInfo,
   AI_KEY_SLOTS,
@@ -33,6 +35,7 @@ import { recordUsage, type UsageContext } from "./ai-usage";
 import { audit } from "./auth";
 import { encryptionKey } from "./encryption-key";
 import { refreshTag } from "./refresh";
+import { log } from "./log";
 import { owned } from "./owned";
 import { col, typedRow } from "./typed-rows";
 
@@ -673,15 +676,34 @@ export async function countStoresWithOwnAi(): Promise<number> {
 
 /** A provider did not answer as asked; `status` is its HTTP status, when there was one. */
 export class AiError extends Error {
+  /**
+   * The provider's account is out of credits (`src/lib/ai-provider.ts`): no retry helps, and the message is the calm
+   * `OUT_OF_CREDITS_MESSAGE` every screen that shows an AI error can show, not the provider's billing text.
+   */
+  readonly outOfCredits: boolean;
+
   constructor(
     message: string,
     readonly status: number | null = null,
     /** The answer stopped at its output limit (code review FA3): asked again with more room, it may finish. */
     readonly cut = false,
   ) {
-    super(message);
+    const empty = outOfCredits(status, message);
+    super(empty ? OUT_OF_CREDITS_MESSAGE : message);
     this.name = "AiError";
+    this.outOfCredits = empty;
   }
+}
+
+/**
+ * A provider's refusal as an `AiError`; one log line when its account is out of credits, naming the provider and whose account it is
+ * (never the key, the address or the provider's words). Kaizena Flow's own account is an error for the incident log; a store's own
+ * key is the store's to top up, so only a warning.
+ */
+export function providerRefusal(provider: AiProviderId, message: string, status: number | null, source?: AiConnection["source"]): AiError {
+  const error = new AiError(message, status);
+  if (error.outOfCredits) log(source === "store" ? "warn" : "error", "ai.out_of_credits", { provider, status, source });
+  return error;
 }
 
 /** What a call used, in a form to record (D106). */
@@ -748,7 +770,7 @@ function gatewayOptions(connection: AiConnection, euOnly: boolean, withFallback 
 }
 
 async function post(
-  connection: Pick<AiConnection, "apiUrl" | "apiKey" | "provider">,
+  connection: Pick<AiConnection, "apiUrl" | "apiKey" | "provider"> & { source?: AiConnection["source"] },
   path: string,
   body: Record<string, unknown>,
   timeoutMs: number,
@@ -784,7 +806,7 @@ async function post(
         response.status,
       );
     }
-    throw new AiError(message || `The provider answered ${response.status}.`, response.status);
+    throw providerRefusal(connection.provider, message || `The provider answered ${response.status}.`, response.status, connection.source);
   }
   return json;
 }
@@ -1101,7 +1123,7 @@ async function streamWithToolsOnce(
     } catch {
       // Not JSON.
     }
-    throw new AiError(message || `The provider answered ${response.status}.`, response.status);
+    throw providerRefusal(connection.provider, message || `The provider answered ${response.status}.`, response.status, connection.source);
   }
   let content = "";
   const calls = new Map<number, { id: string; name: string; args: string }>();
@@ -1313,7 +1335,7 @@ export async function editImage(
     }
     const extension = picture.contentType.split("/")[1] ?? "png";
     form.set("image", new Blob([new Uint8Array(picture.bytes)], { type: picture.contentType }), `picture.${extension}`);
-    const response = await send({ ...connection, apiUrl: image.apiUrl, apiKey: image.apiKey }, "/images/edits", form, timeoutMs);
+    const response = await send({ ...connection, provider: image.provider, apiUrl: image.apiUrl, apiKey: image.apiKey }, "/images/edits", form, timeoutMs);
     let json: Row;
     try {
       json = (await response.json()) as Row;
@@ -1329,7 +1351,12 @@ export async function editImage(
 }
 
 /** A request whose answer is not JSON (audio) or whose body is a form (a recording). */
-async function send(connection: Pick<AiConnection, "apiUrl" | "apiKey">, path: string, body: FormData | string, timeoutMs: number): Promise<Response> {
+async function send(
+  connection: Pick<AiConnection, "apiUrl" | "apiKey"> & { provider?: AiProviderId; source?: AiConnection["source"] },
+  path: string,
+  body: FormData | string,
+  timeoutMs: number,
+): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`${connection.apiUrl}${path}`, {
@@ -1353,7 +1380,8 @@ async function send(connection: Pick<AiConnection, "apiUrl" | "apiKey">, path: s
     } catch {
       // Not JSON: the start of the text says enough.
     }
-    throw new AiError(message || `The provider answered ${response.status}.`, response.status);
+    const refused = message || `The provider answered ${response.status}.`;
+    throw connection.provider ? providerRefusal(connection.provider, refused, response.status, connection.source) : new AiError(refused, response.status);
   }
   return response;
 }
