@@ -320,7 +320,10 @@ const vatRates = (storeId: string, marketCode: string) => sql`
 /**
  * A product card's columns, shared by `listProducts()` and `listGridProducts()` (bloat review step 3.16): it reads the translations as `tl`
  * and `tf`. Its VAT rate is looked up per card in `rates` (`vatRates()`): as a join, the planner could start from a rate and reach the
- * products through the vat_category index, every store's (D1030).
+ * products through the vat_category index, every store's (D1030). The picture comes beside its small copy (D336), with its own width
+ * where the library knows it, for a card's srcset, and its 800 px copy (bloat review step 0.33) from the same library row. Options for
+ * every variant reach the cheapest, so their best discount is real; options each for one variant (D911) are counted at their smallest
+ * discount, so the price shown is never below what a subscriber can pay.
  */
 const cardColumns = (locale: string) => sql`
       p.id,
@@ -329,17 +332,13 @@ const cardColumns = (locale: string) => sql`
       coalesce(tl.title, tf.title) as title,
       coalesce(m.thumbnail_url, m.url) as image_url,
       coalesce(nullif(m.alt ->> ${locale}, ''), lib.alt, '') as image_alt,
-      -- The picture beside its small copy (D336), with its own width where the library knows it, for a card's srcset.
       case when m.thumbnail_url is not null and m.thumbnail_url <> m.url then m.url end as image_large,
       case when lib.own then lib.width end as image_width,
-      -- Its 800 px copy (bloat review step 0.33), from the same library row, offered between the two when there is one.
       case when lib.own then lib.medium_url end as image_medium,
       pr.min_amount,
       pr.max_amount,
       pr.currency,
       pr.prior_30d, pr.measure_amount, pr.measure_unit, pr.measure_base, pr.preorder_until::text as preorder_until,
-      -- Options for every variant reach the cheapest, so their best discount is real; options each for one variant (D911) are
-      -- counted at their smallest discount, so the price shown is never below what a subscriber can pay.
       case when p.subscription_only then (
         select coalesce(max(sp.discount_percent) filter (where sp.variant_id is null), min(sp.discount_percent))
         from commerce.selling_plans sp where sp.product_id = p.id and sp.active
@@ -441,7 +440,16 @@ export async function listProducts(storeId: string, market: Market): Promise<Pro
   return rows.map((row) => cardOf(row, market, groups));
 }
 
-/** One active product with its variants priced in the market, or null. */
+/**
+ * One active product with its variants priced in the market, or null. Its description is the country's own over its language's
+ * (D338), else the language's: a country whose language the product is not written in reads the description in the language it falls
+ * back to, so the country's own is the one written in that language. Its search text is in the page's own language, or the fallback's.
+ * It carries its published Digital Product Passport (D554), linked beside the safety details; the markets it has a price in (code
+ * review FF5), as the sitemap's index has them, for its page's other languages; and its first category (code review FF7), for the
+ * trail: the owner's order of categories, then the name, named in the page's language where it has its own name there, else in the
+ * main language, as termTextFor() reads it. A picture's 800 px copy (bloat review step 0.33) is read from the library by its address,
+ * as a card's width is. Purchase options are offered while Subscriptions is on (D178); the product is then sold once only.
+ */
 export async function getProduct(storeId: string, market: Market, handle: string): Promise<ProductDetail | null> {
   "use cache";
   cacheLife("hours");
@@ -457,8 +465,6 @@ export async function getProduct(storeId: string, market: Market, handle: string
       p.audience, p.price_words, ${STORE_AUDIENCE} as store_audience, commerce.vat_rate(${marketCode}, p.vat_category) as vat_rate,
       commerce.zero_shows_free(p.store_id, p.id) as zero_free, commerce.skips_cart(p.store_id, p.id) as skips_cart,
       coalesce(tl.title, tf.title) as title,
-      -- The country's own description over its language's (D338), else the language's. A country whose language the product is not
-      -- written in reads the description in the language it falls back to, so the country's own is the one written in that language.
       coalesce(
         (select mt.description from commerce.product_market_texts mt
           where mt.product_id = p.id and mt.market_code = ${marketCode} and mt.locale = ${locale}),
@@ -467,20 +473,15 @@ export async function getProduct(storeId: string, market: Market, handle: string
           where mt.product_id = p.id and mt.market_code = ${marketCode} and mt.locale = tf.locale),
         tf.description, '') as description,
       coalesce(tl.safety_information, tf.safety_information, '') as safety_information,
-      -- Search text in the page's own language, or with the fallback text.
       coalesce(case when tl.product_id is null then tf.seo_title else tl.seo_title end, '') as seo_title,
       coalesce(case when tl.product_id is null then tf.seo_description else tl.seo_description end, '') as seo_description,
       mf.name as mf_name, mf.postal_address as mf_postal, mf.electronic_address as mf_electronic,
       rp.name as rp_name, rp.postal_address as rp_postal, rp.electronic_address as rp_electronic,
       (select h.name from commerce.hosts h where h.store_id = p.store_id and h.id = p.host_id) as host_name,
-      -- Its published Digital Product Passport (D554), linked beside the safety details.
       (select pp.id::text from commerce.product_passports pp where pp.store_id = p.store_id and pp.product_id = p.id and pp.published_at is not null) as passport_id,
-      -- The markets it has a price in (code review FF5), as the sitemap's index has them, for its page's other languages.
       (select coalesce(json_agg(distinct cp.market_code), '[]')
         from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
         where v.product_id = p.id and v.active) as markets,
-      -- Its first category (code review FF7), for the trail: the owner's order of categories, then the name; named in the page's
-      -- language where it has its own name there, else in the main language, as termTextFor() reads it.
       (select json_build_object('slug', t.slug, 'name', coalesce(nullif(t.texts -> ${locale} ->> 'name', ''), t.name))
         from commerce.product_terms pt join commerce.terms t on t.store_id = pt.store_id and t.id = pt.term_id
         where pt.store_id = p.store_id and pt.product_id = p.id and t.kind = 'category'
@@ -511,7 +512,6 @@ export async function getProduct(storeId: string, market: Market, handle: string
       MEDIA_ROW,
       sql`
       select url, thumbnail_url, kind, source, media_url,
-        -- A picture's 800 px copy (bloat review step 0.33), read from the library by its address, as a card's width is.
         (select md.medium_url from commerce.media md where md.url = product_media.url) as medium,
         coalesce(nullif(alt ->> ${locale}, ''), commerce.media_alt(url, ${locale}), '') as alt
       from commerce.product_media
@@ -541,7 +541,6 @@ export async function getProduct(storeId: string, market: Market, handle: string
       select id, variant_id, interval, interval_count, discount_percent, trial_days, min_cycles,
         coalesce((signup_fee ->> ${marketCode})::bigint, 0) as signup_fee
       from commerce.selling_plans sp
-      -- Purchase options are offered while Subscriptions is on (D178); the product is then sold once only.
       where sp.product_id = ${product.id} and sp.active and ${plansOffered(sql`sp.store_id`)}
       order by sp.position, sp.created_at
     `,
@@ -664,7 +663,10 @@ export async function getVariantStock(storeId: string, variantIds: string[]): Pr
   return perRequest("variant-stock:" + storeId + ":" + [...variantIds].sort().join(","), () => variantStockOf(db(), storeId, variantIds));
 }
 
-/** The same read for a caller already in a request or a transaction (the cart, the chat agent, the WordPress routes). */
+/**
+ * The same read for a caller already in a request or a transaction (the cart, the chat agent, the WordPress routes). A drop-shipped
+ * variant (D553) carries its supplier's days, when the store's own stock of it is gone.
+ */
 export async function variantStockOf(
   reader: Pick<ReturnType<typeof db>, "execute">,
   storeId: string,
@@ -675,7 +677,6 @@ export async function variantStockOf(
     AVAILABILITY_ROW,
     sql`
     select va.variant_id, va.delivery, va.in_stock, va.raw_available, va.stock_policy, va.backorder_days, va.can_buy, va.preorder_until::text as preorder_until,
-      -- Drop shipping (D553): the supplier's days, when the store's own stock of it is gone.
       (select s.dispatch_days from commerce.product_variants v
          join commerce.suppliers s on s.store_id = v.store_id and s.id = v.supplier_id and s.drop_ships
         where v.store_id = va.store_id and v.id = va.variant_id
