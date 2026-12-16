@@ -159,7 +159,9 @@ describe("sending", () => {
     if (!made.ok) throw new Error(made.problem);
     const storage = memoryStorage();
     rendered = [];
-    const now = new Date("2026-11-16T12:00:00Z");
+    // Sent today: the database refuses a contract whose 30 days to sign have run out by its own clock (contracts_guard),
+    // so a fixed date stopped working 30 days after it (16 December 2026).
+    const now = new Date(Math.floor(Date.now() / 1000) * 1000);
     expect(await contracts.sendContract(store.member, made.id, { now, render, storage })).toEqual({ ok: true, id: made.id });
 
     const path = contracts.contractPdfPath(store.storeId, made.id);
