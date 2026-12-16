@@ -299,19 +299,31 @@ const styled = (view: PriceView, row: Row, market: Market): PriceView => ({
 const productAudience = (row: Row): ProductAudience =>
   row.store_audience === "both" ? parseProductAudience(row.audience) : "all";
 
+/**
+ * Each VAT rate the store's active products need in the market, asked once per statement (bloat review step 2.19, D1030): the cards join
+ * it as `r` instead of calling `commerce.vat_rate()` per row, so a listing of 2,000 products asks once per category, not 2,000 times. The
+ * rate is still `commerce.vat_rate(country, products.vat_category)`, in the same statement (one `now()`); a listing shows only active
+ * products, so every card finds its category here.
+ */
+const vatRates = (storeId: string, marketCode: string) => sql`
+    with rates as materialized (
+      select c.cat, commerce.vat_rate(${marketCode}, c.cat) as rate
+      from (select distinct vat_category as cat from commerce.products where store_id = ${storeId}::uuid and status = 'active') c
+    )`;
+
 /** A product card's columns, shared by `listProducts()` and `listGridProducts()` (bloat review step 3.16): it reads the translations as `tl` and `tf`. */
-const cardColumns = (locale: string, marketCode: string) => sql`
+const cardColumns = (locale: string) => sql`
       p.id,
       p.handle,
       p.group_id::text as group_id,
       coalesce(tl.title, tf.title) as title,
       coalesce(m.thumbnail_url, m.url) as image_url,
-      coalesce(nullif(m.alt ->> ${locale}, ''), commerce.media_alt(m.url, ${locale}), '') as image_alt,
+      coalesce(nullif(m.alt ->> ${locale}, ''), lib.alt, '') as image_alt,
       -- The picture beside its small copy (D336), with its own width where the library knows it, for a card's srcset.
       case when m.thumbnail_url is not null and m.thumbnail_url <> m.url then m.url end as image_large,
-      (select md.width from commerce.media md where md.url = m.url) as image_width,
+      case when lib.own then lib.width end as image_width,
       -- Its 800 px copy (bloat review step 0.33), from the same library row, offered between the two when there is one.
-      (select md.medium_url from commerce.media md where md.url = m.url) as image_medium,
+      case when lib.own then lib.medium_url end as image_medium,
       pr.min_amount,
       pr.max_amount,
       pr.currency,
@@ -324,14 +336,29 @@ const cardColumns = (locale: string, marketCode: string) => sql`
       ) end as subscriber_discount,
       p.audience, p.price_words, p.price_on_request, commerce.zero_shows_free(p.store_id, p.id) as zero_free,
       ${STORE_AUDIENCE} as store_audience,
-      commerce.vat_rate(${marketCode}, p.vat_category) as vat_rate`;
+      r.rate as vat_rate`;
 
-/** A product card's first picture and its prices in the market (the lateral joins `m` and `pr`), shared by the two card reads. */
-const cardJoins = (marketCode: string) => sql`
+/**
+ * A product card's first picture, its library row and its prices in the market (the lateral joins `m`, `lib` and `pr`) and its VAT rate
+ * (`r`, from `vatRates()`), shared by the two card reads.
+ */
+const cardJoins = (locale: string, marketCode: string) => sql`
+    -- Each lateral names the product's store, so the (store_id, product_id) indexes serve it: by the product alone, Postgres scanned
+    -- the whole table once per card (D1030; the foreign keys are (store_id, product_id), so no row is lost).
     left join lateral (
       select url, thumbnail_url, alt from commerce.product_media
-      where product_id = p.id order by position limit 1
+      where store_id = p.store_id and product_id = p.id order by position limit 1
     ) m on true
+    -- The picture's library row as commerce.media_alt() finds it (its where, order and limit, D1030), read once for the alt text, and for
+    -- the width and the 800 px copy when it is the picture's own row (by its address, not as another's small copy).
+    left join lateral (
+      select coalesce(nullif(lib.alt_translations ->> ${locale}, ''), nullif(lib.alt, '')) as alt, lib.url = m.url as own, lib.width, lib.medium_url
+      from commerce.media lib
+      where m.url is not null and (lib.url = m.url or lib.thumbnail_url = m.url)
+      order by lib.url = m.url desc
+      limit 1
+    ) lib on true
+    join rates r on r.cat = p.vat_category
     join lateral (
       select
         min(cp.amount_minor) as min_amount,
@@ -342,7 +369,7 @@ const cardJoins = (marketCode: string) => sql`
         ${EARLIEST_PREORDER}
       from commerce.current_prices cp
       join commerce.product_variants v on v.id = cp.variant_id
-      where v.product_id = p.id and v.active and cp.market_code = ${marketCode}
+      where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${marketCode}
     ) pr on pr.min_amount is not null`;
 
 /** A card from its row: its group, picture and the price shown in the market (D109), kept in the country's own currency. */
@@ -381,8 +408,9 @@ export async function listProducts(storeId: string, market: Market): Promise<Pro
   const rows = await typedRows(
     SUMMARY_ROW,
     sql`
+    ${vatRates(storeId, marketCode)}
     select
-      ${cardColumns(locale, marketCode)}
+      ${cardColumns(locale)}
     from commerce.products p
     join commerce.stores s on s.id = p.store_id
     left join commerce.product_translations tl
@@ -391,7 +419,7 @@ export async function listProducts(storeId: string, market: Market): Promise<Pro
       select title from commerce.product_translations
       where product_id = p.id order by locale limit 1
     ) tf on true
-    ${cardJoins(marketCode)}
+    ${cardJoins(locale, marketCode)}
     where p.store_id = ${storeId}::uuid and p.status = 'active' and ${OFFERED}
     order by p.created_at, p.handle
   `,
@@ -723,8 +751,9 @@ export async function listGridProducts(
   const rows = await typedRows(
     SUMMARY_ROW,
     sql`
+    ${vatRates(storeId, marketCode)}
     select
-      ${cardColumns(locale, marketCode)},
+      ${cardColumns(locale)},
       coalesce(nullif(tl.description, ''), tf.description, '') as description,
       coalesce(nullif(tl.excerpt, ''), tf.excerpt, '') as excerpt
     from commerce.products p
@@ -735,7 +764,7 @@ export async function listGridProducts(
       select title, description, excerpt from commerce.product_translations
       where product_id = p.id order by locale limit 1
     ) tf on true
-    ${cardJoins(marketCode)}
+    ${cardJoins(locale, marketCode)}
     where p.store_id = ${storeId}::uuid and p.status = 'active' and ${OFFERED}
       and ${inTerms(filter.categoryIds)}
       and ${inTerms(filter.tagIds)}
