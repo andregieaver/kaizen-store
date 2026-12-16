@@ -125,6 +125,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - **A website's Overview (D1026)**: with the shop off `/analytics` draws `SiteOverviewView` from `siteOverview()`
   (`src/server/analytics-site.ts`): visitors, enquiries (the forms' rows), visitors who asked (`visits.enquiry_at`) and the list's joins,
   per period and bucket, and the top channels and landing pages (`SITE_SOURCES`). Its words are the `siteAnalytics` server area.
+- **A website's Marketing (D1027)**: with the shop off `/analytics/marketing` draws `SiteMarketingView` from `siteMarketing()`: the
+  period's `marketing_spend` per channel against the visitors it brought and who asked; the costs per visitor and per enquiry are divided
+  in the view (a dash where nothing divides), then the spend entries, link builder and import as the shop's page has them.
 
 ## The TV board (D1014, `docs/analytics.md` TV board, `src/server/tv-board.ts`, `src/server/tv-screens.ts`, `/tv`, `/admin/{store}/analytics/tv`)
 

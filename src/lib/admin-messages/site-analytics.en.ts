@@ -2,7 +2,8 @@ import type { Widen } from "./common.en";
 
 /**
  * A website's analytics (D1026), in English: Analytics → Live and Overview for a store without the online shop, where the figures are
- * visitors, enquiries and sign-ups instead of orders. Only the server reads them (`SERVER_AREAS`), on those two pages.
+ * visitors, enquiries and sign-ups instead of orders, and Marketing, where an enquiry's cost is (D1027). Only the server reads them
+ * (`SERVER_AREAS`), on those pages.
  */
 export const siteAnalyticsEn = {
   live: {
@@ -48,6 +49,32 @@ export const siteAnalyticsEn = {
     noVisits: "No visitors in this period yet.",
     more: "Every visit figure is under Traffic.",
     moreLink: "Open Traffic",
+  },
+  marketing: {
+    title: "What your enquiries cost",
+    lead: "{spend} on ads brought {asked}: {cost} each.",
+    leadNoAsked: "{spend} on ads, and no visitor has asked yet.",
+    leadNoSpend: "Enter what you spend on ads to see what an enquiry costs.",
+    askedCount: { one: "{n} enquiry", many: "{n} enquiries" },
+    spend: "Ad spend",
+    spendHelp: "What you entered as spent on ads in this period, every channel together.",
+    asked: "Visitors who asked",
+    askedHelp: "Visitors who sent an enquiry through a form the day they came.",
+    perVisitor: "Cost per visitor",
+    perVisitorHelp: "Ad spend divided by the visitors in the period.",
+    perEnquiry: "Cost per enquiry",
+    perEnquiryHelp: "Ad spend divided by the visitors who asked. Lower is better.",
+    tableTitle: "What each channel costs",
+    tableDescription: "Spend against the visitors each channel brought and how many of them asked.",
+    tableCaption: "Spend, visitors, enquiries and their cost by channel",
+    channel: "Channel",
+    visitors: "Visitors",
+    total: "All channels",
+    noRows: "No visitors and no spend in this period yet.",
+    spendDescription: "What you paid for ads, without VAT. Enquiries are counted exactly, ad bills are not: what an enquiry costs comes from what you enter here.",
+    channelHint: "Where the ads ran. Visitors are matched to the same channels.",
+    linksTitle: "Links and spend",
+    linksDescription: "Tag the links in your ads so each visit is put on its campaign, and enter or import what the ads cost.",
   },
 };
 

@@ -6,11 +6,11 @@ import { countWords, fillWords } from "@/lib/admin-fill";
 import { submitClass } from "@/lib/submit-class";
 import { setVisitCountingAction } from "../settings/actions";
 
-import { requireFeature } from "@/components/admin/feature-off";
 import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
 import { ExportScope } from "@/components/admin/analytics/export-scope";
 import { DiscountsView } from "@/components/admin/analytics/discounts-view";
 import { MarketingView, marketingLtv } from "@/components/admin/analytics/marketing-view";
+import { SiteMarketingView, siteMarketingLead } from "@/components/admin/analytics/site-marketing-view";
 import { SpendSection } from "@/components/admin/analytics/spend-form";
 import { CampaignsView } from "@/components/admin/analytics/campaigns-view";
 import { CampaignLinkBuilder, SpendImportForm } from "@/components/admin/analytics/campaign-link-builder";
@@ -19,6 +19,9 @@ import { queryText } from "@/lib/analytics-export";
 import { todayIn } from "@/lib/analytics-period";
 import { mainCurrency } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
+import { formatAmount } from "@/lib/analytics-format";
+import { channelLabel } from "@/lib/analytics-channels";
+import { featureOn } from "@/lib/store-features";
 import { Card } from "@/components/admin/ui";
 import { dayStart } from "@/server/analytics-sql";
 import { creditBySource, SOURCES } from "@/server/order-credit";
@@ -30,12 +33,14 @@ import { ANALYTICS_EXPORT_WORDS } from "@/lib/admin-words/analytics-export";
 import { FLOWS_WORDS } from "@/lib/admin-words/flows";
 import { REPORTS_WORDS } from "@/lib/admin-words/reports";
 import { REPORTS_CAMPAIGNS_WORDS } from "@/lib/admin-words/reports-campaigns";
-import { analyticsContext } from "@/server/analytics-context";
+import { SITE_ANALYTICS_WORDS } from "@/lib/admin-words/site-analytics";
+import { analyticsContext, type AnalyticsContext } from "@/server/analytics-context";
 import { analyticsCaptions, analyticsSay } from "@/server/analytics-say";
 import { customersReport } from "@/server/analytics-customers-data";
 import { discountsReport } from "@/server/analytics-discounts-data";
 import { listSpend } from "@/server/analytics-settings";
 import { campaignReport, marketingReport } from "@/server/analytics-traffic-data";
+import { siteMarketing } from "@/server/analytics-site";
 
 import { addSpendAction, deleteSpendAction, importSpendAction } from "./actions";
 
@@ -52,9 +57,8 @@ const SPEND_LISTED = 25;
 export default async function AnalyticsMarketingPage({ params, searchParams }: PageProps<"/admin/[store]/analytics/marketing">) {
   const query = await searchParams;
   const ctx = await analyticsContext((await params).store, query);
-  // Sales analytics are part of the online shop (D178 step 5): hidden while it is off; traffic stays.
-  const shopOff = requireFeature(ctx, "shop");
-  if (shopOff) return shopOff;
+  // Sales analytics are part of the online shop (D178 step 5); a website's Marketing is what its enquiries cost (D1027).
+  if (!featureOn(ctx.store, "shop")) return <SiteMarketingPage ctx={ctx} />;
   const { store, settings, now } = ctx;
   const { period, compare } = ctx.params;
   const against = compare.previous ?? compare.lastYear;
@@ -71,9 +75,6 @@ export default async function AnalyticsMarketingPage({ params, searchParams }: P
     // M1.4 (D761): what the store's own emails and texts were followed by, by the one rule.
     creditBySource(store.id, dayStart(store, period.from), dayStart(store, period.to)),
   ]);
-  const start = storeHref(store.slug, storeHome(store.slug));
-  const origins = storeOrigins(store.slug);
-  const linkOrigins = origins.length > 0 ? origins : [new URL(siteUrl()).origin];
   const modelHref = (m: "last" | "first") => {
     const q = new URLSearchParams(queryText(query));
     if (m === "first") q.set("model", "first");
@@ -142,21 +143,11 @@ export default async function AnalyticsMarketingPage({ params, searchParams }: P
         />
         <PhoneRow opens="campaigns" title={w.campaigns.title} sub={pw.campaignsSub} {...row}>
         <CampaignsView report={campaigns} currency={currency} locale={locale} modelHref={modelHref} words={w.campaigns}>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <CampaignLinkBuilder origins={linkOrigins} start={start.startsWith("http") ? start : `${linkOrigins[0]}${start}`} />
-            <SpendImportForm action={importSpendAction.bind(null, store.slug)} currency={currency} />
-          </div>
+          <LinkTools store={store} currency={currency} />
         </CampaignsView>
         </PhoneRow>
         <PhoneRow id="spend-row" opens="spend" title={pw.spendTitle} sub={spend.length > 0 ? countWords(spend.length, pw.spendEntries, { n: String(spend.length) }) : pw.spendNoneSub} {...row}>
-        <SpendSection
-          currency={currency}
-          locale={locale}
-          today={todayIn(now, store.timeZone)}
-          entries={spend}
-          limit={SPEND_LISTED}
-          actions={{ add: addSpendAction.bind(null, store.slug), remove: deleteSpendAction.bind(null, store.slug) }}
-        />
+        <StoreSpend store={store} now={now} currency={currency} locale={locale} entries={spend} />
         </PhoneRow>
         <PhoneRow
           opens="messages"
@@ -197,5 +188,66 @@ export default async function AnalyticsMarketingPage({ params, searchParams }: P
       </div>
     </ExportScope>
     </AdminTextScope>
+  );
+}
+
+/**
+ * A website's Marketing (D1027): what the ads cost against the visitors they brought and how many of those asked, then the campaign link
+ * builder, the spend import and the spend entries, the same three the shop's page has, so a website measures its ads as a shop does.
+ */
+async function SiteMarketingPage({ ctx }: { ctx: AnalyticsContext }) {
+  const { store, now } = ctx;
+  const [site, spend] = await Promise.all([siteMarketing(store, ctx.params.period), listSpend(store.id, { limit: SPEND_LISTED })]);
+  const currency = mainCurrency(store);
+  const locale = ctx.lang === "en" ? (store.markets[0]?.locale ?? "en") : ctx.locale;
+  const w = SITE_ANALYTICS_WORDS[ctx.lang].marketing;
+  const channelWords: Record<string, string | undefined> = REPORTS_WORDS[ctx.lang].channels;
+  return (
+    <AdminTextScope texts={areaTexts(ctx.lang, { reportsCampaigns: REPORTS_CAMPAIGNS_WORDS })}>
+      <div className="flex flex-col gap-8">
+        <AnalyticsHeader ctx={ctx} path="/analytics/marketing" title={w.title} lead={siteMarketingLead(site, w, (minor) => formatAmount(Math.round(minor), currency, locale))} compact />
+        <SiteMarketingView
+          base={ctx.base}
+          currency={currency}
+          locale={locale}
+          site={site}
+          words={w}
+          analytics={ANALYTICS_WORDS[ctx.lang]}
+          channelName={(key) => channelWords[key] ?? channelLabel(key)}
+        />
+        <StoreSpend store={store} now={now} currency={currency} locale={locale} entries={spend} site={{ description: w.spendDescription, channelHint: w.channelHint }} />
+        <Card title={w.linksTitle} description={w.linksDescription} compact>
+          <LinkTools store={store} currency={currency} />
+        </Card>
+      </div>
+    </AdminTextScope>
+  );
+}
+
+/** The spend entries and their form, as both pages show them (D152, D1027). */
+function StoreSpend({ store, now, currency, locale, entries, site }: { store: AnalyticsContext["store"]; now: Date; currency: string; locale: string; entries: Awaited<ReturnType<typeof listSpend>>; site?: { description: string; channelHint: string } }) {
+  return (
+    <SpendSection
+      currency={currency}
+      locale={locale}
+      today={todayIn(now, store.timeZone)}
+      entries={entries}
+      limit={SPEND_LISTED}
+      actions={{ add: addSpendAction.bind(null, store.slug), remove: deleteSpendAction.bind(null, store.slug) }}
+      site={site}
+    />
+  );
+}
+
+/** The campaign link builder beside the spend import, as both pages show them: links start on the store's own address. */
+function LinkTools({ store, currency }: { store: AnalyticsContext["store"]; currency: string }) {
+  const start = storeHref(store.slug, storeHome(store.slug));
+  const origins = storeOrigins(store.slug);
+  const linkOrigins = origins.length > 0 ? origins : [new URL(siteUrl()).origin];
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <CampaignLinkBuilder origins={linkOrigins} start={start.startsWith("http") ? start : `${linkOrigins[0]}${start}`} />
+      <SpendImportForm action={importSpendAction.bind(null, store.slug)} currency={currency} />
+    </div>
   );
 }

@@ -14,6 +14,20 @@ import { AnalyticsSection, ChartCard } from "./section";
 
 const share = (part: number | null, whole: number | null): number | null => (part === null || whole === null || whole === 0 ? null : part / whole);
 
+/** A website's four figures (D1026, D1027): one shared card on a phone, four in a row on a wide screen. */
+export function SiteFigures({ label, cards }: { label: string; cards: KpiCardProps[] }) {
+  return (
+    <section
+      aria-label={label}
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line sm:gap-3 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent lg:grid-cols-4"
+    >
+      {cards.map((c) => (
+        <KpiCard key={c.label} {...c} phoneCompact />
+      ))}
+    </section>
+  );
+}
+
 /** The words of the answer above the figures: "1,240 visitors brought 18 enquiries and 6 new on the list." */
 export function siteLead(figures: SitePeriodFigures, w: SiteAnalyticsMessages["overview"]): string {
   const n = (count: number, words: { one: string; many: string }) => countWords(count, words, { n: formatCount(count) });
@@ -60,14 +74,7 @@ export function SiteOverviewView({ base, params, site, words, analytics }: { bas
   ];
   return (
     <div className="flex flex-col gap-8" data-site-overview>
-      <section
-        aria-label={analytics.overview.figuresLabel}
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line sm:gap-3 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent lg:grid-cols-4"
-      >
-        {cards.map((c) => (
-          <KpiCard key={c.label} {...c} phoneCompact />
-        ))}
-      </section>
+      <SiteFigures label={analytics.overview.figuresLabel} cards={cards} />
       <ChartCard title={w.chartTitle}>
         <LineChart
           label={fillWords(w.chartLabel, { per })}

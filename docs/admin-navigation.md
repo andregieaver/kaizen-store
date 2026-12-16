@@ -469,7 +469,7 @@ Opens `/admin/{store}/analytics`. 20 pages in 4 groups, 2 in Basic.
 | Customers and products | Customer analytics | `/admin/{store}/analytics/customers` | Advanced | Online shop |
 |  | Product analytics | `/admin/{store}/analytics/products` | Advanced | Online shop |
 |  | Inventory analytics | `/admin/{store}/analytics/inventory` | Advanced | Online shop |
-|  | Marketing analytics | `/admin/{store}/analytics/marketing` | Advanced | Online shop |
+|  | Marketing analytics | `/admin/{store}/analytics/marketing` | Advanced |  |
 |  | Sales | `/admin/{store}/analytics/sales` | Advanced | Deals; the Deals and contracts extension |
 | The site | Traffic | `/admin/{store}/analytics/traffic` | Advanced |  |
 |  | Markets | `/admin/{store}/analytics/markets` | Advanced |  |

@@ -917,10 +917,9 @@ const PAGES: readonly MapEntry[] = [
     keywords: ["stock", "stockout", "velocity", "turnover", "dead stock", "reorder"],
     feature: "shop",
   }),
-  store("analytics.marketing", "/analytics/marketing", "Marketing analytics", "Channels with sessions, orders, revenue, conversion, cost to win a customer and return on ad spend; ad spend entry; discounts and coupons.", {
-    keywords: ["cac", "roas", "ads", "channels", "campaign", "spend", "discounts", "coupons"],
-    tasks: ["Enter this month's ad spend", "See which channel earns the most"],
-    feature: "shop",
+  store("analytics.marketing", "/analytics/marketing", "Marketing analytics", "Channels with sessions, orders, revenue, conversion, cost to win a customer and return on ad spend; ad spend entry; discounts and coupons. Without a shop: ad spend against visitors and enquiries, and what an enquiry costs per channel.", {
+    keywords: ["cac", "roas", "ads", "channels", "campaign", "spend", "discounts", "coupons", "cost per enquiry", "cost per lead"],
+    tasks: ["Enter this month's ad spend", "See which channel earns the most", "See what an enquiry costs"],
   }),
   store("analytics.sales", "/analytics/sales", "Sales", "From the deals (S6, D520): when the open deals may close and their value weighted by stage, how deals move from stage to stage, what each person won and lost, and how long a deal takes to win.", { extension: "deals",
     keywords: ["sales analytics", "sales forecast", "pipeline report", "win rate", "conversion", "deals"], feature: "sales" }),

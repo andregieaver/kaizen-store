@@ -228,6 +228,7 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = Object.freeze({
   "site.channels": "A website's first eight; Traffic has every channel (D1026).",
   "site.pages": "A website's first eight; Traffic has every page (D1026).",
   "site.series": "A website's visitors and enquiries; Traffic has the visits (D1026).",
+  "site.spend": "A website's spend per channel, worked from the entries listed below it (D1027).",
   "heatmaps.pages": "Heatmaps' page list is read beside each page's map; no file of it yet (D656).",
   "heatmaps.parts": "The parts clicked most belong to one page's map, on one device; no file of them yet (D656).",
   "heatmaps.scroll": "How far people got belongs to one page's map, on one device; no file of it yet (D656).",

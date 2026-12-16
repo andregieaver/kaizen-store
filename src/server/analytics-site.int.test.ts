@@ -13,7 +13,7 @@ type Row = Record<string, unknown>;
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {} }));
 
-const { siteOverview } = await import("./analytics-site");
+const { siteMarketing, siteOverview } = await import("./analytics-site");
 
 /**
  * A website's Overview (D1026) on a store of its own, over 1–7 October 2026 (Oslo) against 24–30 September:
@@ -21,6 +21,7 @@ const { siteOverview } = await import("./analytics-site");
  *   visits this week:  /about by search (asked, read on), /about by search, / direct (asked), /contact direct; last week: one / direct
  *   forms this week:  a message, a quote and a newsletter sign-up (no enquiry); last week: one message
  *   the list:  one confirmed sign-up, written at the real now (after both periods: counted in neither)
+ *   ad spend (D1027):  organic search 100 + 20 (a campaign), paid social 200 with no visit, and paid social 999 the day after the week
  */
 
 const run = Date.now().toString(36);
@@ -62,6 +63,14 @@ beforeAll(async () => {
   await form("subscription", "2026-10-04T10:05:00Z", "6".repeat(24));
   // Sent at 23:30 Oslo time on 30 September: last week's, by the store's day.
   await form("message", "2026-09-30T21:30:00Z", "5".repeat(24));
+  for (const [day, channel, campaign, amount] of [
+    ["2026-10-03", "organic_search", "", 10_000],
+    ["2026-10-05", "organic_search", "autumn", 2_000],
+    ["2026-10-04", "paid_social", "", 20_000],
+    ["2026-10-08", "paid_social", "", 99_900],
+  ] as const) {
+    await db().execute(sql`insert into commerce.marketing_spend (store_id, day, channel, campaign, amount_minor) values (${site.id}::uuid, ${day}::date, ${channel}, ${campaign}, ${amount})`);
+  }
   await db().execute(sql`
     insert into commerce.marketing_subscribers (store_id, email, locale, status, source, consent_text, consented_at, token)
     values (${site.id}::uuid, 'joined@example.com', 'nb-NO', 'subscribed', 'form', 'Yes please', now(), ${randomBytes(32).toString("base64url")})`);
@@ -107,5 +116,27 @@ describe("siteOverview (D1026)", () => {
     expect(o.series.every((p) => p.visitors === null)).toBe(true);
     expect(o.channels).toEqual([]);
     expect(o.pages).toEqual([]);
+  });
+});
+
+describe("siteMarketing (D1027)", () => {
+  it("sets each channel's spend in the period against the visitors it brought and who asked, the most spent first", async () => {
+    const m = await siteMarketing(site, period);
+    expect(m.counting).toBe(true);
+    expect(m.rows).toEqual([
+      { channel: "paid_social", spendMinor: 20_000, visitors: 0, asked: 0 },
+      { channel: "organic_search", spendMinor: 12_000, visitors: 2, asked: 1 },
+      { channel: "direct", spendMinor: 0, visitors: 2, asked: 1 },
+    ]);
+    expect(m.total).toEqual({ channel: "", spendMinor: 32_000, visitors: 4, asked: 2 });
+  });
+
+  it("still gives the spend while visits are not counted, with no visitor figure rather than zero", async () => {
+    const m = await siteMarketing({ ...site, visitCounting: false } as Store, period);
+    expect(m.rows).toEqual([
+      { channel: "paid_social", spendMinor: 20_000, visitors: null, asked: null },
+      { channel: "organic_search", spendMinor: 12_000, visitors: null, asked: null },
+    ]);
+    expect(m.total).toEqual({ channel: "", spendMinor: 32_000, visitors: null, asked: null });
   });
 });

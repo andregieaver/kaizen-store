@@ -123,3 +123,44 @@ async function sources(store: Store, period: AnalyticsPeriod, key: SQL, order: S
     `,
   );
 }
+
+/** A channel's spend against what it brought (D1027): the cost of a visitor and of an enquiry is `spendMinor / visitors` and `/ asked`. */
+export type SiteSpendRow = { channel: string; spendMinor: number; visitors: number | null; asked: number | null };
+
+export type SiteMarketing = {
+  counting: boolean;
+  /** Every channel with visitors or spend in the period, the most spent first, then the most visited. */
+  rows: SiteSpendRow[];
+  /** The period's sums: spend over every channel, visitors and those who asked over every channel too. */
+  total: SiteSpendRow;
+};
+
+/**
+ * A website's Marketing analytics (D1027): per channel, the ad spend entered for the period (the same `marketing_spend` the shop's page
+ * reads, in the store's main currency) against the visitors it brought and how many of them asked, so what a visitor and an enquiry cost
+ * is worked out on the page. Without visit counting the spend still shows and the visitor figures are null.
+ */
+export async function siteMarketing(store: Store, period: AnalyticsPeriod): Promise<SiteMarketing> {
+  const counting = store.visitCounting;
+  const rows = await typedRows(
+    z.object({ channel: col.text, spend: col.minor, visitors: col.minor, asked: col.minor }),
+    sql`
+      with v as (
+        select v.channel, count(*) as visitors, count(*) filter (where v.enquiry_at is not null) as asked
+        from commerce.visits v where ${counting ? visitDays(store, period) : sql`false`} group by 1
+      ), s as (
+        select s.channel, sum(s.amount_minor) as spend from commerce.marketing_spend s
+        where s.store_id = ${store.id}::uuid and s.day >= ${period.from}::date and s.day < ${period.to}::date group by 1
+      )
+      select coalesce(v.channel, s.channel) as channel, coalesce(s.spend, 0) as spend, coalesce(v.visitors, 0) as visitors, coalesce(v.asked, 0) as asked
+      from v full join s on s.channel = v.channel
+      order by 2 desc, 3 desc, 1
+    `,
+  );
+  const sum = (pick: (r: (typeof rows)[number]) => number) => rows.reduce((n, r) => n + pick(r), 0);
+  return {
+    counting,
+    rows: rows.map((r) => ({ channel: r.channel, spendMinor: r.spend, visitors: counting ? r.visitors : null, asked: counting ? r.asked : null })),
+    total: { channel: "", spendMinor: sum((r) => r.spend), visitors: counting ? sum((r) => r.visitors) : null, asked: counting ? sum((r) => r.asked) : null },
+  };
+}

@@ -39,6 +39,8 @@ export type SpendSectionProps = {
   /** How many entries are listed at most, so the page can say when there may be more. */
   limit: number;
   actions: SpendActions;
+  /** A website's own words for what the spend is for (D1027): enquiries, not sales. */
+  site?: { description: string; channelHint: string };
 };
 
 const field = "min-h-10 w-full rounded-md border border-line bg-card px-3 text-sm";
@@ -53,7 +55,7 @@ function Field({ label, hint, children }: { label: ReactNode; hint?: ReactNode; 
   );
 }
 
-export function SpendSection({ currency, locale, today, entries, limit, actions }: SpendSectionProps) {
+export function SpendSection({ currency, locale, today, entries, limit, actions, site }: SpendSectionProps) {
   const money = moneyWriter(currency, locale);
   const w = analyticsWords().spend;
   // A channel's name in the request's language (D312), the registry's English where the words have none.
@@ -82,14 +84,14 @@ export function SpendSection({ currency, locale, today, entries, limit, actions 
   ];
 
   return (
-    <AnalyticsSection id="spend" title={w.title} description={w.description}>
+    <AnalyticsSection id="spend" title={w.title} description={site?.description ?? w.description}>
       <div className={`flex flex-col gap-4 p-5 ${CARD_CLASS}`}>
         <ActionForm action={actions.add} className="flex flex-col gap-4" successMessage={w.saved}>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <Field label={w.day} hint={w.dayHint}>
               <input type="date" name="day" required defaultValue={today} max={today} className={`${field} max-w-48`} />
             </Field>
-            <Field label={w.channel} hint={w.channelHint}>
+            <Field label={w.channel} hint={site?.channelHint ?? w.channelHint}>
               <select name="channel" required defaultValue="" className={field}>
                 <option value="" disabled>
                   {w.chooseChannel}

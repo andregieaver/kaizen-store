@@ -186,7 +186,7 @@ describe("the admin map (D103)", () => {
     for (const id of ["orders", "order", "returns", "invoices", "products", "inventory", "customers", "campaigns", "discounts", "analytics.finance", "payments", "shipping", "tax"]) {
       expect(website, id).not.toContain(id);
     }
-    for (const id of ["pages", "articles", "media", "menus", "privacy", "customer.erase", "analytics.traffic", "analytics", "analytics.live", "emails", "features", "fields"]) expect(website, id).toContain(id);
+    for (const id of ["pages", "articles", "media", "menus", "privacy", "customer.erase", "analytics.traffic", "analytics", "analytics.live", "analytics.marketing", "emails", "features", "fields"]) expect(website, id).toContain(id);
     expect(pagesFor("store", { owner: true, features: FEATURE_IDS.filter((id) => featureOn([...FEATURE_IDS], id)) })).toEqual(expect.arrayContaining(gated));
     for (const id of ["shipping", "subscriptions", "boxes", "appointments", "bookings", "business", "bonus", "referrals"] as const) {
       const base = id === "referrals" ? ["shop", "bonus"] : id === "boxes" ? ["shop", "shipping"] : ["shop"];

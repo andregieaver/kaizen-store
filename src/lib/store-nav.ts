@@ -253,7 +253,7 @@ export const STORE_SECTIONS: StoreSection[] = [
           item("/analytics/customers", "Customer analytics", "New and returning customers, repeat purchases, lifetime value, segments and cohorts.", { area: "analytics", feature: "shop", icon: "users" }),
           item("/analytics/products", "Product analytics", "What sells, what earns, what is refunded, and how fast each product moves.", { area: "analytics", feature: "shop", icon: "tag" }),
           item("/analytics/inventory", "Inventory analytics", "Stock, its value, how many days it lasts, what is about to run out and what does not sell.", { area: "analytics", feature: "shop", icon: "warehouse" }),
-          item("/analytics/marketing", "Marketing analytics", "Channels, ad spend, cost to win a customer, return on ad spend, discounts and coupons.", { area: "analytics", feature: "shop", icon: "megaphone" }),
+          item("/analytics/marketing", "Marketing analytics", "Channels, ad spend, cost to win a customer, return on ad spend, discounts and coupons.", { area: "analytics", icon: "megaphone" }),
           item("/analytics/sales", "Sales", "Deals: what they may bring and when, how they move from stage to stage, who won and lost, and how long a deal takes to win.", { area: "analytics", extension: "deals", feature: "sales", icon: "handshake" }),
         ],
       },

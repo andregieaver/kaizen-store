@@ -1,6 +1,6 @@
 import type { SiteAnalyticsMessages } from "./site-analytics.en";
 
-/** Analyse for et nettsted uten nettbutikk (D1026): Akkurat nå og Oversikt, på norsk bokmål, skrevet for hånd. */
+/** Analyse for et nettsted uten nettbutikk (D1026, D1027): Akkurat nå, Oversikt og Markedsføring, på norsk bokmål, skrevet for hånd. */
 export const siteAnalyticsNb: SiteAnalyticsMessages = {
   live: {
     joined: "Nye på listen i dag",
@@ -45,5 +45,31 @@ export const siteAnalyticsNb: SiteAnalyticsMessages = {
     noVisits: "Ingen besøkende i denne perioden ennå.",
     more: "Alle tall om besøk finner du under Trafikk.",
     moreLink: "Åpne Trafikk",
+  },
+  marketing: {
+    title: "Hva henvendelsene koster",
+    lead: "{spend} på annonser ga {asked}: {cost} hver.",
+    leadNoAsked: "{spend} på annonser, og ingen besøkende har tatt kontakt ennå.",
+    leadNoSpend: "Legg inn hva du bruker på annonser for å se hva en henvendelse koster.",
+    askedCount: { one: "{n} henvendelse", many: "{n} henvendelser" },
+    spend: "Annonsekostnad",
+    spendHelp: "Det du har lagt inn som brukt på annonser i perioden, alle kanaler sammen.",
+    asked: "Besøkende som tok kontakt",
+    askedHelp: "Besøkende som sendte en henvendelse gjennom et skjema samme dag de kom.",
+    perVisitor: "Kostnad per besøkende",
+    perVisitorHelp: "Annonsekostnaden delt på de besøkende i perioden.",
+    perEnquiry: "Kostnad per henvendelse",
+    perEnquiryHelp: "Annonsekostnaden delt på de besøkende som tok kontakt. Lavere er bedre.",
+    tableTitle: "Hva hver kanal koster",
+    tableDescription: "Kostnaden mot de besøkende hver kanal ga, og hvor mange av dem som tok kontakt.",
+    tableCaption: "Kostnad, besøkende, henvendelser og hva de koster, per kanal",
+    channel: "Kanal",
+    visitors: "Besøkende",
+    total: "Alle kanaler",
+    noRows: "Ingen besøkende og ingen kostnader i denne perioden ennå.",
+    spendDescription: "Det du betalte for annonser, uten mva. Henvendelsene telles nøyaktig, annonseregningene ikke: hva en henvendelse koster, kommer av det du legger inn her.",
+    channelHint: "Hvor annonsene gikk. Besøkende knyttes til de samme kanalene.",
+    linksTitle: "Lenker og kostnader",
+    linksDescription: "Merk lenkene i annonsene så hvert besøk føres på sin kampanje, og legg inn eller importer hva annonsene kostet.",
   },
 };
