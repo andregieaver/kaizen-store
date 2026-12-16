@@ -787,7 +787,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   published nothing: it is recorded *not watched*, its test's guardrails watch it. A new tool the watch undoes is a kind in
   `REVERTIBLE_TOOLS` and a case in `undo()` that reads what its tool audited before it.
 
-## When an AI provider's account is out of credits (owner request, 16 December 2026; `outOfCredits()` and `providerRefusal()` in `src/server/ai.ts`)
+## When an AI provider's account is out of credits (D1022; `outOfCredits()` and `providerRefusal()` in `src/server/ai.ts`)
 
 - **What counts**: `outOfCredits()` alone decides, from a refusal's status and words: a 402 (Vercel AI Gateway, OpenRouter), Anthropic's
   "credit balance is too low", OpenAI's `insufficient_quota` (a 429 that waiting never fixes), "insufficient funds". A new provider's way
