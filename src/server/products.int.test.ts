@@ -31,7 +31,7 @@ let context: EditorContext;
 
 async function createStore(slug: string): Promise<Store> {
   const [row] = await db().execute<Row>(sql`
-    insert into commerce.stores (slug, name, country, features) values (${slug}, ${slug}, 'NO', '{shop,subscriptions,appointments,bookings}') returning id
+    insert into commerce.stores (slug, name, country, features) values (${slug}, ${slug}, 'NO', '{shop,shipping,subscriptions,appointments,bookings}') returning id
   `);
   await db().execute(sql`
     insert into commerce.markets (store_id, code, currency, default_locale, locales, active)
@@ -73,7 +73,7 @@ async function createStore(slug: string): Promise<Store> {
     shoppingAgents: false,
     privatePassword: false,
     // The Selling features are on (D178): these tests save subscriptions, appointments and stays.
-    features: ["shop", "subscriptions", "appointments", "bookings"],
+    features: ["shop", "shipping", "subscriptions", "appointments", "bookings"],
     bookingsOn: true,
     deliveriesOn: false,
     workOn: false,

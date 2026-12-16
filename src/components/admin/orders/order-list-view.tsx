@@ -143,8 +143,8 @@ export function OrderListView({
               </AdminLink>
             )
           }
-        // No order at all yet: Guide says what each one will ask (D909).
-        after={!filtered && params.show === null && params.view === null && params.q === "" && <GuideSlot name="hint" place="orders" />}
+        // No order at all yet: Guide says what each one will ask (D909); a store that sends nothing (D1025) has nothing to pack.
+        after={!filtered && params.show === null && params.view === null && params.q === "" && shipping && <GuideSlot name="hint" place="orders" />}
       >
         {none && first.checkout && first.test ? w.testHint : none && !first.checkout ? w.checkoutOff : null}
       </EmptyState>

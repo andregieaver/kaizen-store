@@ -49,7 +49,8 @@ export default async function OrdersPage({ params, searchParams }: Props) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={w.title}
-        meta={[sending.count > 0 ? `${countWords(sending.count, w.toSendLead)}${when ? fillWords(w.oldest, { when }) : ""}` : w.nothingToSend]}
+        // A store that sends nothing (Ship goods off, D1025) has no line about sending.
+        meta={sending.count > 0 ? [`${countWords(sending.count, w.toSendLead)}${when ? fillWords(w.oldest, { when }) : ""}`] : featureOn(store, "shipping") ? [w.nothingToSend] : []}
         actions={
           <>
             <MoreMenu label={w.more}>
