@@ -107,7 +107,8 @@ jobs:
         shard: [1, 2, 3]
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        # Docker Hub's image through Google's mirror (the same digest): Docker Hub refused the runners' pulls with 429 on 16 December 2026.
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -160,7 +161,7 @@ jobs:
       options: --ipc=host
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_PASSWORD: postgres
         options: >-
@@ -259,7 +260,7 @@ jobs:
       options: --ipc=host
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_PASSWORD: postgres
         options: >-
@@ -314,7 +315,7 @@ jobs:
       options: --ipc=host
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_PASSWORD: postgres
         options: >-
