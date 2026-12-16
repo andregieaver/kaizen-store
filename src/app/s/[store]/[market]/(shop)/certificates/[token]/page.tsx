@@ -18,10 +18,14 @@ type Props = PageProps<"/s/[store]/[market]/certificates/[token]">;
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 /** Hidden when printing: the store's header, footer and navigation, so only the certificate is on the paper, across a landscape page. */
-const PRINT_ONLY_CERTIFICATE = `
+// The sheet's own rules sit here, not in the site's one stylesheet (its budget, `docs/rules/budgets.md`): only this page draws them.
+const CERTIFICATE_SHEET = `
+[data-certificate-sheet] { aspect-ratio: 297 / 210; border-style: double; }
+@media (min-width: 40rem) { [data-certificate-sheet] { padding: 3.5rem; } }
 @page { size: A4 landscape; margin: 12mm; }
 @media print {
   body header:not(.wd header), body footer:not(.wd footer), body nav { display: none !important; }
+  [data-certificate-sheet] { border-radius: 0; }
 }
 `;
 
@@ -63,7 +67,7 @@ async function Certificate({ params, searchParams }: Pick<Props, "params" | "sea
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 py-8" data-certificate="shown">
       {/* Entered by a full page load, so no tracking script or owner code from an earlier page is still here to read the token in the address. */}
       <PayRouteGuard store={store.slug} />
-      <style>{PRINT_ONLY_CERTIFICATE}</style>
+      <style>{CERTIFICATE_SHEET}</style>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <PolicyLink policy="intent" href={marketPath(store.slug, market.slug, `/courses/${found.courseSlug}`)} className="text-sm underline">
           ← {found.courseTitle}
@@ -71,8 +75,9 @@ async function Certificate({ params, searchParams }: Pick<Props, "params" | "sea
         <DocumentPrintButton label={w.certificatePrint} documentTitle={`${w.certificateTitle}: ${found.courseTitle}`} />
       </div>
       <article
-        className="flex aspect-[297/210] w-full flex-col items-center justify-center gap-4 rounded-lg border-8 border-double border-border bg-background p-8 text-center text-foreground sm:gap-6 sm:p-14 print:rounded-none"
+        className="flex w-full flex-col items-center justify-center gap-4 rounded-lg border-8 border-border bg-background p-8 text-center text-foreground sm:gap-6"
         aria-label={w.certificateTitle}
+        data-certificate-sheet
       >
         <p className="text-xs uppercase tracking-[0.3em] text-muted sm:text-sm">{store.name}</p>
         <h1 className="font-heading text-2xl tracking-tight sm:text-4xl">{w.certificateTitle}</h1>
