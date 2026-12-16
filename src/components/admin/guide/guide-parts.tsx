@@ -51,8 +51,9 @@ export function GuideRailButton({ shown }: { shown: GuideShown }) {
 }
 
 /**
- * Guide in the phone's menu: a link, so the menu closes as it does for any link (`MobileMenu`), then the panel opens. It leads to `href`, the
- * level's Home.
+ * Guide in the phone's menu: a link, which leads to `href`, the level's Home. Drawn into the menu by a portal from Guide's runtime, so the
+ * menu's own "a link closes me" (`MobileMenu`, a React handler on its dialog) never hears it: it closes the menu itself, as Escape does,
+ * and opens the panel once the menu has gone, or the menu, still on top, would cover it (D1029; the signed-in guide spec on a phone).
  */
 export function GuideMenuLink({ shown, href }: { shown: GuideShown; href: string }) {
   return (
@@ -60,7 +61,18 @@ export function GuideMenuLink({ shown, href }: { shown: GuideShown; href: string
       href={href}
       onClick={(event) => {
         event.preventDefault();
-        shown.setPanel(true);
+        const menu = event.currentTarget.closest("dialog");
+        if (!menu?.open) return shown.setPanel(true);
+        let opened = false;
+        const open = () => {
+          if (opened) return;
+          opened = true;
+          shown.setPanel(true);
+        };
+        menu.addEventListener("close", open, { once: true });
+        // Should the menu not close (a look without its hide), the panel still opens.
+        window.setTimeout(open, 800);
+        menu.dispatchEvent(new Event("cancel", { cancelable: true }));
       }}
       className="flex min-h-11 items-center gap-2 text-ink"
     >
