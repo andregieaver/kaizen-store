@@ -96,11 +96,13 @@ describe("experimentTraffic", () => {
   });
 
   it("tests a website (its shop off) on its enquiries and sign-ups per visit, whatever its carts say (D1032)", async () => {
-    // Five forms sent over the ten days of visits (100 of them), the last late in the evening, Oslo time; one sent today is not counted yet.
-    for (const at of ["2026-10-09T09:00:00Z", "2026-10-10T09:00:00Z", "2026-10-12T09:00:00Z", "2026-10-15T09:00:00Z", "2026-10-18T21:30:00Z", "2026-10-20T08:00:00Z"]) {
+    // Five visitors sent forms over the ten days of visits (100 of them), the last late in the evening, Oslo time, and one of them twice: five.
+    // One sent today is not counted yet.
+    const sent: [string, string][] = [["a", "2026-10-09T09:00:00Z"], ["b", "2026-10-10T09:00:00Z"], ["b", "2026-10-10T09:05:00Z"], ["c", "2026-10-12T09:00:00Z"], ["d", "2026-10-15T09:00:00Z"], ["e", "2026-10-18T21:30:00Z"], ["f", "2026-10-20T08:00:00Z"]];
+    for (const [visitor, at] of sent) {
       await db().execute(sql`
         insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, path, locale, created_at)
-        values (${store.id}::uuid, 'contact', 'message', 'v', 'sent', '/no', 'nb', ${at}::timestamptz)`);
+        values (${store.id}::uuid, 'contact', 'message', ${`${visitor}-${run}`}, 'sent', '/no', 'nb', ${at}::timestamptz)`);
     }
     const site = { ...store, features: [] } as Store;
     const facts = await experimentTraffic(site, targets, NOW);

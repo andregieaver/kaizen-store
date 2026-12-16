@@ -990,8 +990,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 - A website's enquiries per visit (D1032): a store that is a website (its online shop off, never Kaizena Flow's own: `aimsAtLeads()` in
   `src/lib/autopilot-goals.ts`) is tested and aimed on its enquiries and sign-ups, as a shop is on orders and Kaizena Flow's own store on
-  its sign-ups (D757). An enquiry is any row of `commerce.form_submissions` (a form sent or an email sign-up the site accepted), counted
-  on the day of the store's own time zone (`siteLeads()` in `src/server/experiment-traffic.ts`), against the visits of the same days
+  its sign-ups (D757). An enquiry is a visitor with a row of `commerce.form_submissions` (a form sent or an email sign-up the site accepted),
+  once a day (`visitor` is a day's hash), counted on the day of the store's own time zone (`siteLeads()` in `src/server/experiment-traffic.ts`), against the visits of the same days
   (`siteLeadRate()`, the Autopilot page's figure; `goalFigures()` divides by the sessions orders per visit count). An A/B test's goal
   `lead` counts a visitor once, whichever form they sent (`recordFormSent()`, `ref` empty); it is a counted goal (`COUNTED_GOALS`) whose
   baseline is the website's rate and null on a shop and on Kaizena Flow's own store, so a shop's autopilot never sizes its tests on

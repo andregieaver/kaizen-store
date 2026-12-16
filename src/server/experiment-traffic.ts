@@ -107,14 +107,15 @@ export async function experimentTraffic(store: Store, targets: readonly Testable
 }
 
 /**
- * A website's enquiries and sign-ups over the days (D1032): every form its visitors sent and every email sign-up they asked for, the
- * site's having accepted them (`form_submissions`, kept 30 days, so the 30 days are all there), as an A/B test's `lead` goal counts them.
+ * A website's enquiries and sign-ups over the days (D1032): the visitors who sent a form or asked for an email sign-up the site accepted
+ * (`form_submissions`, kept 30 days, so the 30 days are all there), each once a day however many they sent (`visitor` is a day's hash), as
+ * a visit is counted once a day and an A/B test's `lead` goal counts a visitor once.
  */
 export async function siteLeads(store: Pick<Store, "id" | "timeZone">, range: { from: string; to: string }): Promise<number> {
   const row = await typedRow(
     z.object({ n: col.int }),
     sql`
-      select count(*)::int as n from commerce.form_submissions f
+      select count(distinct f.visitor)::int as n from commerce.form_submissions f
       where f.store_id = ${store.id}::uuid
         and (f.created_at at time zone ${store.timeZone})::date >= ${range.from}::date and (f.created_at at time zone ${store.timeZone})::date < ${range.to}::date
     `,
