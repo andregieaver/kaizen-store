@@ -44,6 +44,12 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `src/lib/admin-navigation.test.ts` fails in CI while they differ (`pnpm nav:check` locally). Never edit between its
   `nav:generated` markers; the words around them are kept by hand.
 
+## A page every store needs sits where every store has it (D1026, `src/lib/store-nav.ts`)
+
+- A page that is not about selling never hides with the shop because of the section it sits in: Emails and Custom fields are under
+  Settings → Tools, as the platform's Emails is under its Settings, and Overview and Live are every store's (a website's show its visitors,
+  enquiries and sign-ups). A section with no page left for the store is not drawn (`storeSections()`).
+
 ## Say where you are: the section above the title, one link marked (code review 2.2, D873, `src/lib/nav-current.ts`)
 
 - A page passes no `eyebrow` to `PageHeader`: its section's word is drawn from the address (`SectionEyebrow`, the label of the tab the

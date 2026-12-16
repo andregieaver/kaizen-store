@@ -1029,7 +1029,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1024 | **Tagged reads live a week until their tag is refreshed (bloat review step 2.15)** | 2026-12-16 | [text](decisions/D1024.md) |
 | D1025 | **Ship goods: a store feature that hides shipping entirely when the store sends nothing** | 2026-12-16 | [text](decisions/D1025.md) |
 | D1026 | **Website stores get Live, Overview, Emails and Custom fields without the online shop** | 2026-12-16 | [text](decisions/D1026.md) |
-| D1027 | **--help** | 2026-12-16 | [text](decisions/D1027.md) |
+| D1027 | **Websites measure what brings enquiries: cost per enquiry, form and sign-up conversions for ad platforms, and site search of pages** | 2026-12-16 | [text](decisions/D1027.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

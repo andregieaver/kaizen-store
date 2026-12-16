@@ -63,6 +63,7 @@ import { SEND_ALLOWANCE_WORDS } from "@/lib/admin-words/send-allowance";
 import { PHONE_APP_WORDS } from "@/lib/admin-words/phone-app";
 import { STYLE_GUIDE_WORDS } from "@/lib/admin-words/style-guide";
 import { TV_BOARD_WORDS } from "@/lib/admin-words/tv-board";
+import { SITE_ANALYTICS_WORDS } from "@/lib/admin-words/site-analytics";
 import { EXTENSION_PITCH_WORDS } from "@/lib/admin-words/extension-pitch";
 import { PROJECT_SOURCES_WORDS } from "@/lib/admin-words/project-sources";
 import { INVENTORY_WORDS } from "@/lib/admin-words/inventory";
@@ -235,6 +236,7 @@ export const ALL_AREA_WORDS: { [A in AdminArea]: Record<AdminLang, AdminAreaMess
   phoneApp: PHONE_APP_WORDS,
   styleGuide: STYLE_GUIDE_WORDS,
   tvBoard: TV_BOARD_WORDS,
+  siteAnalytics: SITE_ANALYTICS_WORDS,
   extensionPitch: EXTENSION_PITCH_WORDS,
   projectSources: PROJECT_SOURCES_WORDS,
   kit: KIT_WORDS,

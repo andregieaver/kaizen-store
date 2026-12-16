@@ -393,7 +393,7 @@ const PAGES: readonly MapEntry[] = [
   }),
   store("wishlist", "/wishlists/[wishlistId]", "Wishlist", "One shopper's wishlist.", { feature: "shop" }),
   store("wishlists.activity", "/wishlists/activity", "Wishlist activity", "Wishlist items put in carts and bought.", { feature: "shop" }),
-  store("emails", "/emails", "Emails", "Every email the store sent to shoppers, and whether it went out.", { keywords: ["sent emails", "email log"], feature: "shop" }),
+  store("emails", "/emails", "Emails", "Every email the store sent, and whether it went out.", { keywords: ["sent emails", "email log"] }),
   store("email", "/emails/[emailId]", "Email", "One email as the shopper got it.", { feature: "shop" }),
 
   // Work (D122, D123), named Income (D952): at the owner's level, `/admin/account/income`. Every store's together, and one store's own
@@ -888,10 +888,9 @@ const PAGES: readonly MapEntry[] = [
   }),
 
   // Store: analytics (D152) ------------------------------------------------------------------
-  store("analytics", "/analytics", "Analytics", "The store's cockpit: revenue, profit, orders, conversion, basket size, customers and refunds against the previous period and last year, the funnel, best sellers, channels, target progress and what needs doing today.", {
+  store("analytics", "/analytics", "Analytics", "The store's cockpit: revenue, profit, orders, conversion, basket size, customers and refunds against the previous period and last year, the funnel, best sellers, channels, target progress and what needs doing today. Without a shop: visitors, enquiries and sign-ups, and where they came from.", {
     keywords: ["dashboard", "kpi", "revenue", "sales", "profit", "conversion", "statistics", "report", "performance"],
     tasks: ["See how the store is doing", "Find out why sales changed", "See what needs doing today"],
-    feature: "shop",
   }),
   store("analytics.finance", "/analytics/finance", "Finance", "From gross sales to net revenue, contribution profit and estimated operating profit: discounts, refunds, VAT, cost of goods, payment and platform fees, shipping and marketing.", {
     keywords: ["profit", "margin", "cogs", "fees", "vat", "net sales", "contribution"],
@@ -940,10 +939,9 @@ const PAGES: readonly MapEntry[] = [
     feature: "shop",
   }),
   store("analytics.report", "/analytics/reports/view", "A report", "One report: a ready one, a saved one or a new one, with its builder, its table, the totals and a CSV.", { feature: "shop" }),
-  store("analytics.live", "/analytics/live", "Live", "What is happening in the store now, read again every 10 seconds while the page is open: visitors in the last five minutes and their countries (while visits are counted), today's visits, paid orders and revenue so far, carts changed in the last 30 minutes and checkouts waiting for payment.", {
+  store("analytics.live", "/analytics/live", "Live", "What is happening in the store now, read again every 10 seconds while the page is open: visitors in the last five minutes and their countries (while visits are counted), today's visits, paid orders and revenue so far, carts changed in the last 30 minutes and checkouts waiting for payment. Without a shop: today's sign-ups, enquiries and landing pages.", {
     keywords: ["live view", "real time", "right now", "active visitors", "online now", "today", "carts", "checkouts"],
     tasks: ["See who is in the store now", "See today's sales so far"],
-    feature: "shop",
   }),
   store("analytics.tv", "/analytics/tv", "TV board", "The store's day on a TV in the office or the shop, live and animated: today's sales against the day's goal, this week, month and year against last year, visitors in each buying step now, orders on their way to delivery, new orders and parcels as they happen, the email list's growth and the campaigns racing on today's sales. Without a shop: the site's visitors, leads, deals or courses. A TV is connected with the code it shows, in one of five looks; the board shows figures only, never a customer.", {
     keywords: ["tv", "tv board", "dashboard", "big screen", "wall screen", "office screen", "black friday", "leaderboard", "live board", "kiosk"],

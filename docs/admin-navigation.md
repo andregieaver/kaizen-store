@@ -176,8 +176,8 @@ page that needs a feature (D178) or a paid extension (D748) is in the menu only 
 | Tab | Icon | Opens | Sidebar | Needs |
 | --- | --- | --- | --- | --- |
 | Home | `home` | `/admin/{store}`; also `/admin/{store}/setup`, `/admin/{store}/assistant` | none |  |
-| Orders | `package` | `/admin/{store}/orders` | 7 pages, 4 in Basic | Online shop |
-| Products | `tag` | `/admin/{store}/products` | 6 pages, 3 in Basic |  |
+| Orders | `package` | `/admin/{store}/orders` | 6 pages, 4 in Basic | Online shop |
+| Products | `tag` | `/admin/{store}/products` | 5 pages, 3 in Basic |  |
 | Customers | `users` | `/admin/{store}/customers` | 10 pages, 6 in Basic |  |
 | Marketing | `megaphone` | `/admin/{store}/marketing`, its own page | 16 pages in 5 groups, 4 in Basic |  |
 | Analytics | `chart` | `/admin/{store}/analytics` | 20 pages in 4 groups, 2 in Basic |  |
@@ -186,7 +186,7 @@ page that needs a feature (D178) or a paid extension (D748) is in the menu only 
 | Support | `chat` | `/admin/{store}/support` | 7 pages, 3 in Basic |  |
 | Projects | `kanban` | `/admin/{store}/projects` | 2 pages, 2 in Basic | Projects |
 | Courses | `cap` | `/admin/{store}/courses` | 1 page, 1 in Basic | Courses |
-| Settings | `cog` | `/admin/{store}/settings`, its own page | 36 pages in 5 groups, 12 in Basic |  |
+| Settings | `cog` | `/admin/{store}/settings`, its own page | 38 pages in 5 groups, 12 in Basic |  |
 
 125 pages in 11 sections, 49 of them in Basic.
 
@@ -389,7 +389,7 @@ Opens `/admin/account`. 15 pages in 3 groups, 5 in Basic.
 
 ### Store › Orders
 
-Opens `/admin/{store}/orders`. Needs: Online shop. 7 pages, 4 in Basic.
+Opens `/admin/{store}/orders`. Needs: Online shop. 6 pages, 4 in Basic.
 
 | Group | Page | Address | View | Needs |
 | --- | --- | --- | --- | --- |
@@ -399,11 +399,10 @@ Opens `/admin/{store}/orders`. Needs: Online shop. 7 pages, 4 in Basic.
 |  | Invoices | `/admin/{store}/invoices` | Advanced |  |
 |  | Subscriptions | `/admin/{store}/subscriptions` | Basic | Subscriptions |
 |  | Subscription boxes | `/admin/{store}/deliveries` | Basic | Subscription boxes |
-|  | Emails | `/admin/{store}/emails` | Advanced |  |
 
 ### Store › Products
 
-Opens `/admin/{store}/products`. 6 pages, 3 in Basic.
+Opens `/admin/{store}/products`. 5 pages, 3 in Basic.
 
 | Group | Page | Address | View | Needs |
 | --- | --- | --- | --- | --- |
@@ -412,7 +411,6 @@ Opens `/admin/{store}/products`. 6 pages, 3 in Basic.
 |  | Gift cards | `/admin/{store}/gift-cards` | Basic | Gift cards |
 |  | Reviews | `/admin/{store}/reviews` | Basic | Product reviews |
 |  | Product layouts | `/admin/{store}/product-layouts` | Advanced | Online shop |
-|  | Custom fields | `/admin/{store}/fields` | Advanced |  |
 
 ### Store › Customers
 
@@ -460,8 +458,8 @@ Opens `/admin/{store}/analytics`. 20 pages in 4 groups, 2 in Basic.
 
 | Group | Page | Address | View | Needs |
 | --- | --- | --- | --- | --- |
-| Overview | Overview | `/admin/{store}/analytics` | Basic | Online shop |
-|  | Live | `/admin/{store}/analytics/live` | Advanced | Online shop |
+| Overview | Overview | `/admin/{store}/analytics` | Basic |  |
+|  | Live | `/admin/{store}/analytics/live` | Advanced |  |
 |  | TV board | `/admin/{store}/analytics/tv` | Advanced |  |
 |  | Reports | `/admin/{store}/analytics/reports` | Advanced | Online shop |
 | Money | Finance | `/admin/{store}/analytics/finance` | Advanced | Online shop |
@@ -548,7 +546,7 @@ Opens `/admin/{store}/courses`. Needs: Courses. 1 page, 1 in Basic.
 
 ### Store › Settings
 
-Opens `/admin/{store}/settings`, its own page. 36 pages in 5 groups, 12 in Basic.
+Opens `/admin/{store}/settings`, its own page. 38 pages in 5 groups, 12 in Basic.
 
 | Group | Page | Address | View | Needs |
 | --- | --- | --- | --- | --- |
@@ -585,6 +583,8 @@ Opens `/admin/{store}/settings`, its own page. 36 pages in 5 groups, 12 in Basic
 | Tools | Search | `/admin/{store}/search` | Advanced | Online shop |
 |  | AI | `/admin/{store}/settings/ai` | Advanced |  |
 |  | Apps and API | `/admin/{store}/settings/api` | Advanced |  |
+|  | Custom fields | `/admin/{store}/fields` | Advanced |  |
+|  | Emails | `/admin/{store}/emails` | Advanced |  |
 | Account | Billing | `/admin/{store}/billing` | Basic | not Kaizena Flow's own store |
 |  | Team | `/admin/{store}/staff` | Basic |  |
 |  | Change log | `/admin/{store}/activity` | Advanced |  |

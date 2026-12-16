@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { FormState } from "@/components/admin/action-form";
 import { analyticsEn } from "@/lib/admin-messages/analytics.en";
 import { supportEn } from "@/lib/admin-messages/support.en";
+import { siteAnalyticsEn } from "@/lib/admin-messages/site-analytics.en";
 import type { UnansweredQuestion } from "@/lib/unanswered-questions";
 import type { LiveFigures } from "@/server/analytics-live";
 import type { FormSummary } from "@/server/forms-admin";
@@ -115,8 +116,9 @@ describe("the live page's last update", () => {
     missingCurrencies: [],
     cartsInUse: 0,
     checkoutsInProgress: 0,
+    site: null,
   });
-  const html = (at: string, timeZone: string) => text(renderToString(h(LiveView, { base: "/admin/shop", locale: "en-GB", timeZone, live: live(at), words: analyticsEn })));
+  const html = (at: string, timeZone: string) => text(renderToString(h(LiveView, { base: "/admin/shop", locale: "en-GB", timeZone, live: live(at), words: analyticsEn, site: siteAnalyticsEn.live })));
 
   it("is on the store's clock, to the second", () => {
     expect(html(NY_EVENING, "America/New_York")).toContain("Updated 23:30:00.");

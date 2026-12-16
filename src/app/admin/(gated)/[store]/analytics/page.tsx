@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { requireFeature } from "@/components/admin/feature-off";
 import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
+import { SiteOverviewView, siteLead } from "@/components/admin/analytics/site-overview-view";
 import { ExportScope } from "@/components/admin/analytics/export-scope";
 import { AnswerSection, ChartsSection, SalesPerDaySection, SectionSkeleton, SeeMoreSection, type OverviewFrame } from "@/components/admin/analytics/overview-sections";
 import { moneyLines, moneyWriter, noSales } from "@/components/admin/analytics/overview-text";
@@ -14,8 +14,12 @@ import { queryText } from "@/lib/analytics-export";
 import { analyticsWords } from "@/lib/analytics-words";
 import { areaTexts } from "@/lib/admin-area";
 import { ANALYTICS_EXPORT_WORDS } from "@/lib/admin-words/analytics-export";
+import { ANALYTICS_WORDS } from "@/lib/admin-words/analytics";
+import { SITE_ANALYTICS_WORDS } from "@/lib/admin-words/site-analytics";
+import { featureOn } from "@/lib/store-features";
 import { AdminTextScope } from "@/components/admin/admin-text";
-import { analyticsContext } from "@/server/analytics-context";
+import { analyticsContext, type AnalyticsContext } from "@/server/analytics-context";
+import { siteOverview } from "@/server/analytics-site";
 import { analyticsCaptions } from "@/server/analytics-say";
 import { overviewReads } from "@/server/analytics-overview-reads";
 import { overviewHead } from "@/server/analytics-totals";
@@ -38,9 +42,8 @@ const HEADLINE = ["netRevenue", "orders", "aov", "newCustomers"] as const;
 export default async function AnalyticsOverviewPage({ params, searchParams }: PageProps<"/admin/[store]/analytics">) {
   const query = await searchParams;
   const ctx = await analyticsContext((await params).store, query);
-  // Sales analytics are part of the online shop (D178 step 5): hidden while it is off; traffic stays.
-  const shopOff = requireFeature(ctx, "shop");
-  if (shopOff) return shopOff;
+  // Sales analytics are part of the online shop (D178 step 5); a website's Overview is its visitors, enquiries and sign-ups (D1026).
+  if (!featureOn(ctx.store, "shop")) return <SiteOverviewPage ctx={ctx} />;
   const { store, now } = ctx;
 
   const data = await overviewHead(store, query, now, { sessions: (period) => sessionTotals(store, period), settings: ctx.settings });
@@ -106,5 +109,17 @@ export default async function AnalyticsOverviewPage({ params, searchParams }: Pa
       </div>
     </ExportScope>
     </AdminTextScope>
+  );
+}
+
+/** A website's Overview (D1026): what its visitors led to, as enquiries and sign-ups, with the period picker and the comparison. */
+async function SiteOverviewPage({ ctx }: { ctx: AnalyticsContext }) {
+  const site = await siteOverview(ctx.store, ctx.params);
+  const w = SITE_ANALYTICS_WORDS[ctx.lang].overview;
+  return (
+    <div className="flex flex-col gap-8">
+      <AnalyticsHeader ctx={ctx} path="/analytics" title={w.title} lead={siteLead(site.current, w)} compact />
+      <SiteOverviewView base={ctx.base} params={ctx.params} site={site} words={w} analytics={ANALYTICS_WORDS[ctx.lang]} />
+    </div>
   );
 }

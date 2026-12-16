@@ -1,15 +1,18 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "@/db/client";
 import { addDays, presetPeriod, todayIn } from "@/lib/analytics-period";
 import { CHECKOUT_MINUTES } from "@/lib/checkout";
 import { mainCurrency } from "@/lib/markets";
+import { featureOn } from "@/lib/store-features";
 
 import { periodTotals } from "./analytics-totals";
-import { num, type Row } from "./analytics-sql";
+import { dayStart, num, type Row } from "./analytics-sql";
 import type { Store } from "./stores";
+import { col, typedRow, typedRows } from "./typed-rows";
 
 /**
  * What is happening in the store now (wave 8 unit C, D347, docs/analytics.md *Live*), read again by the Live page every 10 seconds while
@@ -22,6 +25,8 @@ import type { Store } from "./stores";
  * - **Carts in use**: open carts with something in them that changed in the last `CART_MINUTES` (`carts.updated_at` moves with every change).
  * - **Checkouts in progress**: orders from a shopper's checkout waiting for payment, placed in the last `CHECKOUT_MINUTES` (the time a
  *   checkout stays open, as `getOpenCheckout()` reads it).
+ * - **A website** (the online shop off, D1026) has no orders, carts or checkouts: in their place who joined the email list today, the
+ *   enquiries (messages and quotes sent through its forms, as the TV board counts them, D1023) and the pages today's visitors landed on.
  */
 
 export const ACTIVE_MINUTES = 5;
@@ -48,7 +53,21 @@ export type LiveFigures = {
   missingCurrencies: string[];
   cartsInUse: number;
   checkoutsInProgress: number;
+  /** A website's today (D1026): null while the online shop is on, which reads the orders instead. */
+  site: SiteToday | null;
 };
+
+export type SiteToday = {
+  /** People who joined the email list since midnight. */
+  joined: number;
+  /** Messages and quotes sent through the site's forms since midnight. */
+  enquiries: number;
+  /** The pages today's visitors landed on, most first; empty without counting. */
+  pages: { path: string; visitors: number }[];
+};
+
+/** How many of today's landing pages Live lists. */
+export const LIVE_PAGES = 8;
 
 export async function liveFigures(store: Store, now: Date = new Date()): Promise<LiveFigures> {
   const today = todayIn(now, store.timeZone);
@@ -56,7 +75,8 @@ export async function liveFigures(store: Store, now: Date = new Date()): Promise
   const counting = store.visitCounting;
   // A visitor's row is for the store's day; one seen in the last minutes is today's or, just after midnight, yesterday's.
   const days = sql`v.day between ${addDays(today, -1)}::date and ${today}::date`;
-  const [visits, byCountry, activity, totals] = await Promise.all([
+  const selling = featureOn(store, "shop");
+  const [visits, byCountry, activity, totals, site] = await Promise.all([
     counting
       ? db().execute<Row>(sql`
           select count(*) filter (where v.last_seen > ${at}::timestamptz - make_interval(mins => ${ACTIVE_MINUTES})) as now,
@@ -74,7 +94,8 @@ export async function liveFigures(store: Store, now: Date = new Date()): Promise
           order by count(*) desc, 1
         `)
       : Promise.resolve([] as Row[]),
-    db().execute<Row>(sql`
+    selling
+      ? db().execute<Row>(sql`
       select
         (select count(*) from commerce.carts c
           where c.store_id = ${store.id}::uuid and c.status = 'open' and c.expires_at > ${at}::timestamptz
@@ -83,8 +104,10 @@ export async function liveFigures(store: Store, now: Date = new Date()): Promise
         (select count(*) from commerce.orders o
           where o.store_id = ${store.id}::uuid and o.status = 'pending_payment' and o.source = 'checkout' and o.copied_from is null
             and o.placed_at > ${at}::timestamptz - make_interval(mins => ${CHECKOUT_MINUTES})) as checkouts
-    `),
-    periodTotals(store, presetPeriod("today", today)),
+    `)
+      : Promise.resolve([] as Row[]),
+    selling ? periodTotals(store, presetPeriod("today", today)) : null,
+    selling ? null : siteToday(store, today, counting),
   ]);
   return {
     at,
@@ -94,11 +117,40 @@ export async function liveFigures(store: Store, now: Date = new Date()): Promise
     visitorsNow: counting ? num(visits[0], "now") : null,
     byCountry: byCountry.map((r) => ({ code: String(r.code), visitors: num(r, "visitors") })),
     visitsToday: counting ? num(visits[0], "today") : null,
-    ordersToday: totals.totals.orders,
-    revenueTodayMinor: totals.totals.revenueMinor,
-    unconverted: totals.unconverted,
-    missingCurrencies: totals.missingCurrencies,
-    cartsInUse: num(activity[0], "carts"),
-    checkoutsInProgress: num(activity[0], "checkouts"),
+    ordersToday: totals?.totals.orders ?? 0,
+    revenueTodayMinor: totals?.totals.revenueMinor ?? 0,
+    unconverted: totals?.unconverted ?? 0,
+    missingCurrencies: totals?.missingCurrencies ?? [],
+    cartsInUse: selling ? num(activity[0], "carts") : 0,
+    checkoutsInProgress: selling ? num(activity[0], "checkouts") : 0,
+    site,
   };
+}
+
+/** A website's today (D1026): the list's joins and the forms' enquiries since the store's midnight, and today's landing pages. */
+async function siteToday(store: Store, today: string, counting: boolean): Promise<SiteToday> {
+  const from = dayStart(store, today);
+  const [counts, pages] = await Promise.all([
+    typedRow(
+      z.object({ joined: col.minor, enquiries: col.minor }),
+      sql`
+        select
+          (select count(*) from commerce.marketing_consent_events e
+            where e.store_id = ${store.id}::uuid and e.kind = 'subscribed' and e.created_at >= ${from}) as joined,
+          (select count(*) from commerce.form_submissions f
+            where f.store_id = ${store.id}::uuid and f.kind in ('message', 'quote') and f.created_at >= ${from}) as enquiries
+      `,
+    ),
+    counting
+      ? typedRows(
+          z.object({ path: col.text, visitors: col.minor }),
+          sql`
+            select v.landing_path as path, count(*) as visitors from commerce.visits v
+            where v.store_id = ${store.id}::uuid and v.day = ${today}::date
+            group by 1 order by 2 desc, 1 limit ${LIVE_PAGES}
+          `,
+        )
+      : Promise.resolve([]),
+  ]);
+  return { joined: counts?.joined ?? 0, enquiries: counts?.enquiries ?? 0, pages };
 }

@@ -180,12 +180,13 @@ describe("the admin map (D103)", () => {
     expect(pagesFor("store", { features: ["shop"] }).filter((p) => p.feature !== undefined && !shopEnough(p.feature))).toEqual([]);
     // A website with Deals has its customers (D467: Kaizena Flow's own store is one).
     expect(pagesFor("store", { features: ["sales"] }).map((p) => p.id)).toEqual(expect.arrayContaining(["customers", "customer", "deals"]));
-    // A website (D178 step 5: the online shop off) is offered none of the shop's pages: orders, products, customers, sales analytics.
+    // A website (D178 step 5: the online shop off) is offered none of the shop's pages: orders, products, customers, sales analytics; its
+    // Overview, Live and Emails are its own (D1026).
     const website = pagesFor("store", { features: [] }).map((p) => p.id);
-    for (const id of ["orders", "order", "returns", "invoices", "products", "inventory", "customers", "campaigns", "discounts", "analytics", "payments", "shipping", "tax"]) {
+    for (const id of ["orders", "order", "returns", "invoices", "products", "inventory", "customers", "campaigns", "discounts", "analytics.finance", "payments", "shipping", "tax"]) {
       expect(website, id).not.toContain(id);
     }
-    for (const id of ["pages", "articles", "media", "menus", "privacy", "customer.erase", "analytics.traffic", "features", "fields"]) expect(website, id).toContain(id);
+    for (const id of ["pages", "articles", "media", "menus", "privacy", "customer.erase", "analytics.traffic", "analytics", "analytics.live", "emails", "features", "fields"]) expect(website, id).toContain(id);
     expect(pagesFor("store", { owner: true, features: FEATURE_IDS.filter((id) => featureOn([...FEATURE_IDS], id)) })).toEqual(expect.arrayContaining(gated));
     for (const id of ["shipping", "subscriptions", "boxes", "appointments", "bookings", "business", "bonus", "referrals"] as const) {
       const base = id === "referrals" ? ["shop", "bonus"] : id === "boxes" ? ["shop", "shipping"] : ["shop"];

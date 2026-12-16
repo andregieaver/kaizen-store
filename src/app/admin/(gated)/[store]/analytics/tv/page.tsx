@@ -29,8 +29,8 @@ export default async function AnalyticsTvPage({ params, searchParams }: PageProp
   const slug = ctx.store.slug;
   const shop = requirementMet(ctx.store, "shop");
   const screens = await listScreens(ctx.store.id);
-  // Live is the shop's; a website's analytics start at Traffic.
-  const back = shop ? { href: `${ctx.base}/analytics/live`, label: t.back } : { href: `${ctx.base}/analytics/traffic`, label: t.site.back };
+  // Live is every store's (D1026).
+  const back = { href: `${ctx.base}/analytics/live`, label: t.back };
   const words = shop ? { lead: t.phone.lead, description: t.description } : { lead: t.site.phoneLead, description: t.site.description };
 
   return (

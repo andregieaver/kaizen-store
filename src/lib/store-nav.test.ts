@@ -125,7 +125,7 @@ describe("the store admin's sections (D147)", () => {
   it("leaves the online shop's sections and pages out of a website, and opens a section on what is left (D178 step 5)", () => {
     const website = { features: [] as string[] };
     const tabs = storeTabs("/admin/s", website);
-    // Products has only Custom fields left, a page its tab does not stand for, so it is not in the menu (the round 4 fix).
+    // Products has nothing left (Custom fields are under Settings, D1026), so it is not in the menu.
     expect(tabs.map((t) => t.label)).toEqual(["Home", "Customers", "Marketing", "Analytics", "Website", "Support", "Settings"]);
     // Orders is not in the menu (reached from Home while an order can still be withdrawn from or returned).
     expect(tabs.map((t) => t.href)).not.toContain("/admin/s/orders");
@@ -134,13 +134,14 @@ describe("the store admin's sections (D147)", () => {
     expect(href("Customers")).toBe("/admin/s/privacy");
     // Since Marketing is in groups (code review step 0.11), Email comes before the site's own tools: a website opens it on Broadcasts.
     expect(href("Marketing")).toBe("/admin/s/marketing");
-    expect(href("Analytics")).toBe("/admin/s/analytics/traffic");
+    // Overview and Live are every store's (D1026): a website's Analytics opens on its Overview.
+    expect(href("Analytics")).toBe("/admin/s/analytics");
     expect(storeTabs("/admin/s", NONE).find((t) => t.label === "Products")!.href).toBe("/admin/s/products");
     const paths = storeSections(website).flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.path)));
-    for (const path of ["/products", "/inventory", "/product-layouts", "/customers", "/customer-groups", "/wishlists", "/campaigns", "/discounts", "/recommendations", "/cart-reminders", "/analytics", "/analytics/finance", "/analytics/tax", "/settings/payments", "/settings/shipping", "/settings/orders", "/settings/returns", "/settings/tax", "/settings/invoices", "/search"]) {
+    for (const path of ["/products", "/inventory", "/product-layouts", "/customers", "/customer-groups", "/wishlists", "/campaigns", "/discounts", "/recommendations", "/cart-reminders", "/analytics/finance", "/analytics/tax", "/settings/payments", "/settings/shipping", "/settings/orders", "/settings/returns", "/settings/tax", "/settings/invoices", "/search"]) {
       expect(paths, path).not.toContain(path);
     }
-    for (const path of ["/privacy", "/experiments", "/analytics/traffic", "/analytics/tv", "/analytics/settings", "/pages", "/settings/legal", "/settings/features", "/integrations", "/chat"]) {
+    for (const path of ["/privacy", "/experiments", "/analytics", "/analytics/live", "/analytics/traffic", "/analytics/tv", "/analytics/settings", "/pages", "/settings/legal", "/settings/features", "/integrations", "/chat"]) {
       expect(paths, path).toContain(path);
     }
     // The pages of what was sold that stay reachable are the shop's in the map and the menu, and are pages the map knows.

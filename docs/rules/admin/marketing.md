@@ -119,6 +119,12 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   erasure deletes the searches of the person's carts' visits. What searches led to is only `searchReport()`'s `afterSearch` (paid
   orders placed after the search from a cart of the same visit, each once); the thresholds of *Found, but rarely opened* are
   `src/lib/analytics-search.ts`.
+- **A website's Live (D1026)**: every store has Live. With the shop off `liveFigures()` reads `site` (`siteToday()`) and no orders, carts
+  or checkouts: who joined the list (`subscribed` consent events) and the enquiries (messages and quotes, as the TV board counts them)
+  since the store's midnight, and today's landing pages (`LIVE_PAGES`); `LiveView` shows them in the orders' place.
+- **A website's Overview (D1026)**: with the shop off `/analytics` draws `SiteOverviewView` from `siteOverview()`
+  (`src/server/analytics-site.ts`): visitors, enquiries (the forms' rows), visitors who asked (`visits.enquiry_at`) and the list's joins,
+  per period and bucket, and the top channels and landing pages (`SITE_SOURCES`). Its words are the `siteAnalytics` server area.
 
 ## The TV board (D1014, `docs/analytics.md` TV board, `src/server/tv-board.ts`, `src/server/tv-screens.ts`, `/tv`, `/admin/{store}/analytics/tv`)
 

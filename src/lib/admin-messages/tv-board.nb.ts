@@ -61,7 +61,6 @@ export const tvBoardNb: TvBoardMessages = {
     privacy: "Tavlen viser bare tall: aldri navnet på en butikk eller en person. Alle som ser TV-en, ser Kaizena Flows salg.",
   },
   site: {
-    back: "Trafikk",
     description: "Nettstedets dag på en TV på kontoret: besøkende mot forrige uke, veien fra et besøk til en henvendelse, avtalene, kursene eller de mest besøkte sidene, e-postlisten og besøkende per kanal, alt direkte.",
     phoneLead: "Nettstedets dag, direkte på en TV.",
   },

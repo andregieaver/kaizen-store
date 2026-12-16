@@ -101,7 +101,7 @@ export const STORE_SECTIONS: StoreSection[] = [
     // The online shop's (D178 step 5): while it is off, the orders, returns and invoices stay reachable (not in the menu) as long as an order
     // can still be withdrawn from or returned (`AFTER_SALE_ADMIN_PATHS`).
     feature: "shop",
-    intro: "Everything that is bought: orders, returns and withdrawals, subscriptions and the emails the store sent about them.",
+    intro: "Everything that is bought: orders, returns and withdrawals, and subscriptions.",
     groups: [
       {
         heading: "Orders",
@@ -112,7 +112,6 @@ export const STORE_SECTIONS: StoreSection[] = [
           item("/invoices", "Invoices", "Invoices and credit notes for orders, the orders waiting for one, and a CSV for the accountant.", { area: "orders", icon: "file-text" }),
           item("/subscriptions", "Subscriptions", "Customers' recurring subscriptions and their payments.", { area: "orders", feature: "subscriptions", icon: "repeat", basic: true }),
           item("/deliveries", "Subscription boxes", "Weekly delivery days, cutoffs, and the lists customers have set up.", { area: "orders", feature: "boxes", icon: "truck", basic: true }),
-          item("/emails", "Emails", "Every email the store sent to customers and staff, and whether it arrived.", { area: "orders", icon: "mail" }),
         ],
       },
     ],
@@ -133,7 +132,6 @@ export const STORE_SECTIONS: StoreSection[] = [
           item("/gift-cards", "Gift cards", "Cards customers buy or you issue: what they hold, each card's history, issuing and changing one.", { area: "products", feature: "gift_cards", icon: "gift", basic: true }),
           item("/reviews", "Reviews", "What buyers say about your products: check new reviews, publish or hide them and answer.", { area: "products", feature: "reviews", icon: "star", basic: true }),
           item("/product-layouts", "Product layouts", "How a product's page is laid out, for all products, a category, a tag or one product.", { area: "products", feature: "shop", icon: "layout-template" }),
-          item("/fields", "Custom fields", "Your own groups of fields for products, pages, customers and more.", { area: "products", icon: "list-plus", aside: true }),
         ],
       },
     ],
@@ -233,8 +231,8 @@ export const STORE_SECTIONS: StoreSection[] = [
       {
         heading: "Overview",
         items: [
-          item("/analytics", "Overview", "The store's main figures against the last period and last year, its funnel, best sellers, channels and what needs you today.", { area: "analytics", exact: true, feature: "shop", icon: "dashboard", basic: true }),
-          item("/analytics/live", "Live", "Who is in the store right now, carts and checkouts in progress, and today's orders so far.", { area: "analytics", feature: "shop", icon: "activity" }),
+          item("/analytics", "Overview", "The store's main figures against the last period and last year, its funnel, best sellers, channels and what needs you today.", { area: "analytics", exact: true, icon: "dashboard", basic: true }),
+          item("/analytics/live", "Live", "Who is in the store right now, carts and checkouts in progress, and today's orders so far.", { area: "analytics", icon: "activity" }),
           item("/analytics/tv", "TV board", "The store's day live on a TV or any screen: visitors, sales or leads, and campaigns.", { area: "analytics", icon: "monitor", aside: true }),
           item("/analytics/reports", "Reports", "Your sales cut the way you need them: ready reports and your own, saved and downloaded.", { area: "analytics", feature: "shop", icon: "file-spreadsheet" }),
         ],
@@ -462,6 +460,9 @@ export const STORE_SECTIONS: StoreSection[] = [
           item("/search", "Search", "How the store's search works: keywords, meaning and what shoppers searched for.", { area: "settings", feature: "shop", icon: "search" }),
           item("/settings/ai", "AI", "The AI provider and models the store uses, or its own key.", { area: "settings", icon: "sparkles", workspace: true }),
           item("/settings/api", "Apps and API", "Tokens for your own apps, warehouse or accounting to read and change the store through the Admin API.", { area: "settings", icon: "braces", workspace: true }),
+          // Every store's, as the platform's are under its Settings (D1026): a website sends emails and has fields of its own too.
+          item("/fields", "Custom fields", "Your own groups of fields for products, pages, customers and more.", { area: "products", icon: "list-plus" }),
+          item("/emails", "Emails", "Every email the store sent to customers and staff, and whether it arrived.", { area: "orders", icon: "mail" }),
         ],
       },
       {
@@ -513,7 +514,7 @@ export function storeSections(flags: StoreFlags, canOpen?: CanOpen): StoreSectio
       const start = s.hub || left.length === 0 || left.includes(s.start) ? s.start : left[0];
       return { section: { ...s, start, groups }, onlyAside: !s.hub && left.length === 0 && groups.length > 0 };
     })
-    .filter(({ section, onlyAside }) => (!(canOpen || workspace) || section.groups.length > 0) && !onlyAside)
+    .filter(({ section, onlyAside }) => section.groups.length > 0 && !onlyAside)
     .map(({ section }) => section);
 }
 

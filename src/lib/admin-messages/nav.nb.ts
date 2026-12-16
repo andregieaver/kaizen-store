@@ -7,8 +7,7 @@
 export const NAV_NB: Record<string, string> = {
   // Store: Orders
   Orders: "Bestillinger",
-  "Everything that is bought: orders, returns and withdrawals, subscriptions and the emails the store sent about them.":
-    "Alt som kjøpes: bestillinger, returer og bruk av angreretten, abonnementer og e-postene butikken har sendt om dem.",
+  "Everything that is bought: orders, returns and withdrawals, and subscriptions.": "Alt som kjøpes: bestillinger, returer og bruk av angreretten, og abonnementer.",
   "Every order: search and filter them, save views, tag, archive, send and print in bulk, open one to fulfil or refund it.":
     "Alle bestillinger: søk og filtrer, lagre visninger, merk, arkiver, send og skriv ut mange samtidig, og åpne én for å sende den eller betale tilbake.",
   "Draft orders": "Utkast til bestillinger",

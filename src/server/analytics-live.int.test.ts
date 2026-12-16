@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -46,13 +48,13 @@ async function makeStore(slug: string) {
   const [created] = await db().execute<Row>(sql`select commerce.approve_access_request(${String(request.id)}::uuid, ${slug}, 'Test', null) as id`);
   return String(created.id);
 }
-const storeOf = (id: string, slug: string, counting: boolean) =>
-  ({ id, slug, timeZone: "Europe/Oslo", markets: [no], localization, visitCounting: counting }) as unknown as Store;
+const storeOf = (id: string, slug: string, counting: boolean, features = ["shop", "shipping"]) =>
+  ({ id, slug, timeZone: "Europe/Oslo", markets: [no], localization, visitCounting: counting, features }) as unknown as Store;
 
-async function visit(day: string, visitor: string, market: string, seen: string) {
+async function visit(day: string, visitor: string, market: string, seen: string, at: Store = store, landing = "/") {
   await db().execute(sql`
     insert into commerce.visits (store_id, day, visitor, market_code, device, channel, landing_path, first_seen, last_seen)
-    values (${store.id}::uuid, ${day}::date, ${visitor}, ${market}, 'mobile', 'direct', '/', ${seen}::timestamptz, ${seen}::timestamptz)`);
+    values (${at.id}::uuid, ${day}::date, ${visitor}, ${market}, 'mobile', 'direct', ${landing}, ${seen}::timestamptz, ${seen}::timestamptz)`);
 }
 
 async function order(o: { currency: string; total: number; tax: number; at: string; paid: boolean }) {
@@ -140,5 +142,34 @@ describe("liveFigures (D347)", () => {
     expect(live.byCountry).toEqual([]);
     expect(live.ordersToday).toBe(0);
     expect(live.cartsInUse).toBe(0);
+    expect(live.site).toBeNull();
+  });
+
+  it("gives a website who joined the list, the enquiries and today's landing pages in place of the orders (D1026)", async () => {
+    const site = storeOf(await makeStore(`live-site-${run}`), `live-site-${run}`, true, ["languages"]);
+    await visit("2026-10-02", "1".repeat(24), "NO", ago(2), site, "/about");
+    await visit("2026-10-02", "2".repeat(24), "NO", ago(30), site, "/about");
+    await visit("2026-10-02", "3".repeat(24), "SE", ago(40), site, "/");
+    await visit("2026-10-01", "4".repeat(24), "NO", ago(60 * 20), site, "/old");
+    await db().execute(sql`
+      insert into commerce.form_submissions (store_id, block_id, kind, visitor, status, email, path, locale, created_at)
+      values (${site.id}::uuid, 'contact', 'message', ${"1".repeat(24)}, 'sent', null, '/contact', 'nb', ${ago(20)}::timestamptz),
+        (${site.id}::uuid, 'quote', 'quote', ${"2".repeat(24)}, 'sent', null, '/quote', 'nb', ${ago(25)}::timestamptz),
+        (${site.id}::uuid, 'contact', 'message', ${"3".repeat(24)}, 'sent', null, '/contact', 'nb', ${ago(60 * 13)}::timestamptz),
+        (${site.id}::uuid, 'news', 'subscription', ${"4".repeat(24)}, 'pending', 'later@example.com', '/', 'nb', ${ago(5)}::timestamptz)
+    `);
+    // Joined: a confirmed sign-up (the rules write its `subscribed` event).
+    await db().execute(sql`
+      insert into commerce.marketing_subscribers (store_id, email, locale, status, source, consent_text, consented_at, token)
+      values (${site.id}::uuid, 'joined@example.com', 'nb-NO', 'subscribed', 'form', 'Yes please', now(), ${randomBytes(32).toString("base64url")})`);
+    const live = await liveFigures(site, NOW);
+    expect(live.ordersToday).toBe(0);
+    expect(live.cartsInUse).toBe(0);
+    expect(live.visitorsNow).toBe(1);
+    expect(live.visitsToday).toBe(3);
+    // The message sent before the store's midnight (13 hours ago at 12:00 Oslo) is yesterday's; a newsletter sign-up is no enquiry.
+    expect(live.site).toMatchObject({ enquiries: 2, pages: [{ path: "/about", visitors: 2 }, { path: "/", visitors: 1 }] });
+    // The consent history is written at the real now, after the test's midnight.
+    expect(live.site!.joined).toBe(1);
   });
 });

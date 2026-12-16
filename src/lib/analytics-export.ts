@@ -224,6 +224,10 @@ export const ANALYTICS_TABLE_IDS: readonly string[] = REGISTRY.map((t) => t.id);
  */
 export const NOT_EXPORTED: Readonly<Record<string, string>> = Object.freeze({
   "live.countries": "Live figures are now, read again every 10 seconds, and kept nowhere: there is no period for a file (D347).",
+  "live.pages": "Live's landing pages are now, not a period (D1026).",
+  "site.channels": "A website's first eight; Traffic has every channel (D1026).",
+  "site.pages": "A website's first eight; Traffic has every page (D1026).",
+  "site.series": "A website's visitors and enquiries; Traffic has the visits (D1026).",
   "heatmaps.pages": "Heatmaps' page list is read beside each page's map; no file of it yet (D656).",
   "heatmaps.parts": "The parts clicked most belong to one page's map, on one device; no file of them yet (D656).",
   "heatmaps.scroll": "How far people got belongs to one page's map, on one device; no file of it yet (D656).",

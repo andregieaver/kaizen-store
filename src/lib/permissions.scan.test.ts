@@ -411,7 +411,8 @@ describe("a page's area is its own, not its place in the menu (D851)", () => {
         group.items.forEach((item, i) => {
           const moved = structuredClone(STORE_SECTIONS);
           const [taken] = moved[s].groups[g].items.splice(i, 1);
-          const to = moved[(s + 1) % moved.length];
+          // The next section named for another area than the item's (Settings' Emails, an orders page since D1026, skips Orders).
+          const to = [1, 2].map((k) => moved[(s + k) % moved.length]).find((x) => x.key !== item.area)!;
           to.groups[0].items.push(taken);
           // The menu now lists it under a section named for another area, which is what decided its area before D851.
           expect([item.path, to.key === item.area]).toEqual([item.path, false]);

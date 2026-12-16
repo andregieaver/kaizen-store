@@ -5,8 +5,8 @@
   "routeHandlers": 339,
   "storeLinks": 125,
   "storeLinksBySection": {
-    "orders": 7,
-    "products": 6,
+    "orders": 6,
+    "products": 5,
     "customers": 10,
     "marketing": 16,
     "analytics": 20,
@@ -15,7 +15,7 @@
     "support": 7,
     "projects": 2,
     "courses": 1,
-    "settings": 36
+    "settings": 38
   },
   "basicLinks": 49,
   "platformLinks": 62,
@@ -1235,6 +1235,12 @@
       "from": 16,
       "to": 17,
       "decision": "D1025"
+    },
+    {
+      "count": "storeLinksBySection.settings",
+      "from": 36,
+      "to": 38,
+      "decision": "D1026"
     }
   ]
 }
