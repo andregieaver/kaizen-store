@@ -581,6 +581,10 @@ const PAGES: readonly MapEntry[] = [
     tasks: ["Log a request for a copy of someone's data", "Log a request to erase someone's data"],
     keywords: ["log request", "new privacy request", "data request", "DSAR", "forget me"],
   }),
+  store("privacy.record", "/privacy/record", "Record of processing", "What the store does with personal data, purpose by purpose (GDPR Art. 30): who is responsible, each purpose's lawful basis, whose data it is and how long it is kept in the store's country; printed or saved as PDF.", {
+    tasks: ["See the store's record of processing", "See how long customer data is kept"],
+    keywords: ["article 30", "record of processing", "ropa", "behandlingsprotokoll", "retention", "datatilsynet"],
+  }),
   store("privacy.request", "/privacy/[requestId]", "Privacy request", "One privacy request: the person, the clock, and what staff may do while it is open (download the data, erase it, extend the answer once, refuse it with a reason, note that the identity is in doubt, close it as no data held, cancel it), and once answered, what was done.", {
     tasks: ["Download a customer's data", "Erase a customer's data", "Extend the answer with a reason", "Refuse a request with a reason", "Close a request as no data held"],
     keywords: ["extend", "refuse", "identity", "no data held", "one month", "answer a data request"],
@@ -1808,6 +1812,8 @@ const NOT_YET_IN_PROMPT: ReadonlySet<string> = new Set<string>([
   "store:checklists",
   "store:checklist",
   "store:checklist.settings",
+  // A store's record of processing (D1034): on main while D1032's migration still waits for its release.
+  "store:privacy.record",
 ]);
 
 /** The map as the AI reads it: every page without params, by the menu's sections, each by the menu's word (D881). */

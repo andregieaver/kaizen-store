@@ -302,6 +302,26 @@ export const privacyEn = {
     subjectNames: { shopper: "Shoppers", staff: "Store staff", host: "Hosts", owner: "Store owners", business: "Business contacts", pseudonymous: "Visitors, without a name", none: "No one" },
     untilPurpose: "As long as the purpose needs it",
     tables: "{n} tables",
+    /** Both records print, or save as PDF, from the browser (D1034). */
+    print: "Print or save as PDF",
+    /** A store's own record (D1034): the store decides the purposes, Kaizena Flow processes for it. */
+    store: {
+      description:
+        "What your store does with people's personal data, purpose by purpose, as GDPR Art. 30 asks of every business that holds it. You decide the purposes; Kaizena Flow processes the data for you under the data processing agreement and removes it when its time is up. It follows the features you use, so it stays current. The bases are proposals for your lawyer to confirm. This is not legal advice.",
+      lead: "What your store does with personal data, purpose by purpose (GDPR Art. 30). Not legal advice.",
+      link: "Record of processing",
+      who: "Who is responsible",
+      controller: "Controller",
+      officer: "Data protection officer",
+      noOfficer: "None named",
+      processor: "Processor",
+      processorText: "Kaizena Flow, under the data processing agreement",
+      agreement: "Read the agreement",
+      addDetails: "Add your company's name and address",
+      editDetails: "Change",
+      periodsIn: "The periods are those for {country}. Every day, Kaizena Flow removes or anonymises what has passed its period.",
+      periodsAny: "The periods are those for every country. Add your country to the company details for its own. Every day, Kaizena Flow removes or anonymises what has passed its period.",
+    },
   },
   retention: {
     title: "Data retention",

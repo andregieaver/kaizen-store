@@ -6,7 +6,7 @@ import type { RequestView } from "@/server/privacy-requests";
 import { PhoneRow } from "@/components/admin/phone-row";
 import { Chip, List, ListRow, PageHeader, RowFact, RowLead } from "@/components/admin/ui";
 
-import { alertText, buttonPrimary, card, clockWords, dayText } from "./styles";
+import { alertText, buttonPrimary, buttonSecondary, card, clockWords, dayText } from "./styles";
 
 export type RequestsFilter = "open" | "answered" | "all";
 
@@ -61,11 +61,17 @@ export function RequestsView({
             </>
           }
         />
-        {canWrite && (
-          <Link href={`${base}/privacy/new`} className={buttonPrimary}>
-            {w.logRequest}
+        <div className="flex flex-wrap gap-2">
+          {/* The store's record of processing (D1034): what it does with personal data, a step away from the requests about it. */}
+          <Link href={`${base}/privacy/record`} className={buttonSecondary} data-record-link="">
+            {words.record.store.link}
           </Link>
-        )}
+          {canWrite && (
+            <Link href={`${base}/privacy/new`} className={buttonPrimary}>
+              {w.logRequest}
+            </Link>
+          )}
+        </div>
       </div>
 
       {overdue > 0 && (

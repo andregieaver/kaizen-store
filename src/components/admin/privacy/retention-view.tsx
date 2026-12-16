@@ -4,27 +4,19 @@ import { PERSONAL_DATA } from "@/lib/personal-data";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import type { PrivacyMessages } from "@/lib/admin-messages/privacy.en";
 import { PRIVACY_WORDS } from "@/lib/admin-words/privacy";
-import { isBookkeepingKind, RETENTION_KINDS, type Period, type RetentionKind } from "@/lib/retention";
+import { isBookkeepingKind, RETENTION_KINDS, type RetentionKind } from "@/lib/retention";
 import type { RetentionOverview, StoredRule } from "@/server/retention";
 import { PhoneRow, PhoneRows } from "@/components/admin/phone-row";
 import { PageHeader } from "@/components/admin/ui";
 
 import { ChangeRuleForm } from "./retention-forms";
 import { StepForm } from "./request-actions";
-import { alertText, card, dayText } from "./styles";
+import { alertText, card, dayText, periodText } from "./styles";
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
 export const KIND_LABELS: Record<RetentionKind, string> = PRIVACY_WORDS.en.retention.kinds;
 
-/** What a rule row says in one line in the admin's language, as `describePeriod()` writes it in English. */
-export function periodText(p: Period, w: PrivacyMessages["retention"]["period"]): string {
-  if (p.periodUnit === "months" && p.periodValue % 12 === 0) {
-    const base = countWords(p.periodValue / 12, w.years);
-    return p.countsFrom === "end_of_year" ? fillWords(w.fromYearEnd, { period: base }) : base;
-  }
-  return countWords(p.periodValue, p.periodUnit === "months" ? w.months : w.days);
-}
 
 /** A period that is set by a constant in code: the row describes it, and a test holds the two equal. A change here would not change what is enforced. */
 export const setInCode = (rule: Pick<StoredRule, "note">): boolean => /constant is the source/i.test(rule.note);

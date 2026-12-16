@@ -301,6 +301,10 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
     title: "Registrer en personvernforespørsel",
     keywords: ["registrer forespørsel", "personvern", "rett til innsyn", "rett til sletting"],
   },
+  "store:privacy.record": {
+    title: "Behandlingsprotokoll",
+    keywords: ["artikkel 30", "behandlingsprotokoll", "oppbevaring", "hvor lenge", "behandlingsansvarlig", "datatilsynet"],
+  },
   "store:privacy.request": {
     title: "Personvernforespørsel",
     keywords: ["personvernforespørsel", "forlenge", "avslå", "identitet", "svar på forespørsel"],

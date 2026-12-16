@@ -335,6 +335,26 @@ export const privacyNb: PrivacyMessages = {
     subjectNames: { shopper: "Kunder", staff: "Butikkens ansatte", host: "Verter", owner: "Butikkeiere", business: "Kontakter i bedrifter", pseudonymous: "Besøkende, uten navn", none: "Ingen" },
     untilPurpose: "Så lenge formålet krever det",
     tables: "{n} tabeller",
+    /** Both records print, or save as PDF, from the browser (D1034). */
+    print: "Skriv ut eller lagre som PDF",
+    /** Butikkens egen protokoll (D1034): butikken bestemmer formålene, Kaizena Flow behandler for den. */
+    store: {
+      description:
+        "Hva butikken din gjør med personopplysninger, formål for formål, slik GDPR art. 30 krever av alle virksomheter som har dem. Du bestemmer formålene; Kaizena Flow behandler opplysningene for deg etter databehandleravtalen og fjerner dem når tiden er ute. Den følger funksjonene du bruker, så den holder seg oppdatert. Grunnlagene er forslag som advokaten din skal bekrefte. Dette er ikke juridisk rådgivning.",
+      lead: "Hva butikken din gjør med personopplysninger, formål for formål (GDPR art. 30). Ikke juridisk rådgivning.",
+      link: "Behandlingsprotokoll",
+      who: "Hvem som har ansvaret",
+      controller: "Behandlingsansvarlig",
+      officer: "Personvernombud",
+      noOfficer: "Ingen er utnevnt",
+      processor: "Databehandler",
+      processorText: "Kaizena Flow, etter databehandleravtalen",
+      agreement: "Les avtalen",
+      addDetails: "Legg til selskapets navn og adresse",
+      editDetails: "Endre",
+      periodsIn: "Tidene er de som gjelder for {country}. Hver dag fjerner eller anonymiserer Kaizena Flow det som har passert tiden sin.",
+      periodsAny: "Tidene er de som gjelder for alle land. Legg landet ditt til i selskapsopplysningene for å få landets egne. Hver dag fjerner eller anonymiserer Kaizena Flow det som har passert tiden sin.",
+    },
   },
   retention: {
     title: "Oppbevaring av opplysninger",

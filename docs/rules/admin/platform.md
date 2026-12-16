@@ -699,6 +699,21 @@ under *What the router fetches ahead*.
   `src/server/retention.ts`). The one-month request clock is `privacyDeadline()`. Consumer wording is `src/lib/privacy-text.ts`
   (hand-written nb, sv, da, en, needs legal review, never in `i18n.ts`). An audit entry for any of this never holds personal data.
 
+## A store's record of processing (D1034, `src/lib/store-processing.ts`, `src/server/store-processing.ts`, `/admin/{store}/privacy/record`)
+
+- **A store's record of processing (D1034, `src/lib/store-processing.ts`, `src/server/store-processing.ts`,
+  `/admin/{store}/privacy/record`)**: for its shoppers' and visitors' data the store is the controller and Kaizena Flow its processor (the
+  DPA), so each store has a record as Kaizena Flow has its own (`/admin/platform/processing`). It is never written by hand: `storeRecord()`
+  takes `processingRecord(PERSONAL_DATA)`, keeps the purposes with `controller: "store"` that the store uses (`storeUsesPurpose()`: orders,
+  withdrawals, accounts and programmes with the shop, accounts with courses too, business customers with Sell to businesses or Projects,
+  sales with Deals, recordings where the store may record; every other purpose is every store's) and gives each kind of its data the
+  period in the store's country (`stores.country` in its business details) from the schedule as the platform keeps it, read through the
+  one door (`retentionRules()`, then `periodFor()` and `ruleFor()`). A new purpose that only some stores have gets its condition in
+  `NEEDS`; a new store purpose without one is every store's. The page says who is responsible (the store's business details, its data
+  protection officer, D763, Kaizena Flow under the DPA) and is printed or saved as PDF from the browser (`PrintArea`, as the platform's
+  record now is). It is under Privacy requests (a link there, not a menu item) for `customers:read`. The purposes and bases are the
+  platform register's English proposals for the lawyer, as on the platform's record; their Norwegian wording waits for that review.
+
 ## Closing a store (D171, `docs/store-closure.md`)
 
 - **Closing a store (D171, `docs/store-closure.md`)**: `stores.status` is `active`, `suspended` or `closed`; the steps are the

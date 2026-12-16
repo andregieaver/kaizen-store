@@ -1,6 +1,7 @@
 import { adminDate, type ZoneOf } from "@/lib/admin-date";
-import { countWords } from "@/lib/admin-fill";
+import { countWords, fillWords } from "@/lib/admin-fill";
 import type { PrivacyMessages } from "@/lib/admin-messages/privacy.en";
+import type { Period } from "@/lib/retention";
 
 /** The privacy pages' shared classes and day formatting (admin tokens only, D149). */
 export const input = "min-h-10 w-full rounded-md border border-line bg-card px-3 text-sm font-normal disabled:opacity-60";
@@ -27,4 +28,13 @@ export function clockWords(daysLeft: number | null, overdue: boolean, words: Pri
   if (overdue) return countWords(Math.max(1, Math.abs(daysLeft)), words.overdue);
   if (daysLeft <= 0) return words.today;
   return countWords(daysLeft, words.left);
+}
+
+/** What a rule row says in one line in the admin's language, as `describePeriod()` writes it in English. */
+export function periodText(p: Period, w: PrivacyMessages["retention"]["period"]): string {
+  if (p.periodUnit === "months" && p.periodValue % 12 === 0) {
+    const base = countWords(p.periodValue / 12, w.years);
+    return p.countsFrom === "end_of_year" ? fillWords(w.fromYearEnd, { period: base }) : base;
+  }
+  return countWords(p.periodValue, p.periodUnit === "months" ? w.months : w.days);
 }
