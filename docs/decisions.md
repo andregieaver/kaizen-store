@@ -1023,6 +1023,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1018 | **Courses C5.3: a quiz at a lesson's end, checked on the server, practice unless the owner makes it a step, questions written by the…** | 2026-12-15 | [text](decisions/D1018.md) |
 | D1019 | **Courses C5.4: a certificate on finishing a course, printed or saved as PDF, with a link to share; the learner corrects their name,…** | 2026-12-16 | [text](decisions/D1019.md) |
 | D1020 | **TV board: a link that shows the board on any screen, and its place in the Analytics menu** | 2026-12-16 | [text](decisions/D1020.md) |
+| D1021 | **The motion sheet links only where a page draws motion (bloat review step 2.49)** | 2026-12-16 | [text](decisions/D1021.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
