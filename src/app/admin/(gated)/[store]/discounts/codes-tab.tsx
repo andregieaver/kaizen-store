@@ -5,6 +5,7 @@ import { countWords, fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 import { describeDiscount, discountStatus } from "@/lib/discounts";
 import { OFFER_KEYS, OFFERS } from "@/lib/discount-offers";
+import { featureOn } from "@/lib/store-features";
 import { formatMoney } from "@/lib/money";
 import { mainCurrency } from "@/lib/markets";
 import { DISCOUNTS_WORDS } from "@/lib/admin-words/discounts";
@@ -88,7 +89,8 @@ export async function codesTab(store: Store, lang: AdminLang): Promise<{ lead: R
           {w.offersTitle}
         </h2>
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3">
-          {OFFER_KEYS.map((key, i) => {
+          {/* Free shipping only while the store sends goods (D1025). */}
+          {OFFER_KEYS.filter((key) => key !== "free_shipping" || featureOn(store, "shipping")).map((key, i) => {
             const offer = OFFERS[key];
             const words = w.offers[key];
             const fill = {

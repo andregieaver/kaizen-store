@@ -73,7 +73,7 @@ describe("the admin map (D103)", () => {
     expect(findPages("platform", "approve sign-ups")[0]?.id).toBe("requests");
     // Pages behind a switch are only offered when it is on.
     expect(findPages("store", "subscription box").map((p) => p.id)).not.toContain("deliveries");
-    expect(findPages("store", "subscription box", { features: ["shop", "boxes"] })[0]?.id).toBe("deliveries");
+    expect(findPages("store", "subscription box", { features: ["shop", "shipping", "boxes"] })[0]?.id).toBe("deliveries");
   });
 
   it("knows where withdrawals and returns are worked, and their rules (D153)", () => {
@@ -187,8 +187,8 @@ describe("the admin map (D103)", () => {
     }
     for (const id of ["pages", "articles", "media", "menus", "privacy", "customer.erase", "analytics.traffic", "features", "fields"]) expect(website, id).toContain(id);
     expect(pagesFor("store", { owner: true, features: FEATURE_IDS.filter((id) => featureOn([...FEATURE_IDS], id)) })).toEqual(expect.arrayContaining(gated));
-    for (const id of ["subscriptions", "boxes", "appointments", "bookings", "business", "bonus", "referrals"] as const) {
-      const base = id === "referrals" ? ["shop", "bonus"] : ["shop"];
+    for (const id of ["shipping", "subscriptions", "boxes", "appointments", "bookings", "business", "bonus", "referrals"] as const) {
+      const base = id === "referrals" ? ["shop", "bonus"] : id === "boxes" ? ["shop", "shipping"] : ["shop"];
       expect(gated.some((p) => requirementMet([...base, id], p.feature) && !requirementMet(base, p.feature)), id).toBe(true);
     }
     // Work (D122, D123): at the owner's level, the combined pages and one store's own screens.

@@ -80,9 +80,9 @@
     "shop|settings": {
       "promptChars": 16615,
       "toolCount": 128,
-      "toolChars": 133202,
+      "toolChars": 133223,
       "alwaysSentChars": 36632,
-      "totalChars": 149817
+      "totalChars": 149838
     },
     "shop|billing": {
       "promptChars": 16615,
@@ -185,9 +185,9 @@
     "all|settings": {
       "promptChars": 17543,
       "toolCount": 128,
-      "toolChars": 131691,
+      "toolChars": 131712,
       "alwaysSentChars": 36721,
-      "totalChars": 149234
+      "totalChars": 149255
     },
     "all|billing": {
       "promptChars": 17543,
@@ -654,7 +654,7 @@
     "set_discount_active": 465,
     "set_domain_renewal": 714,
     "set_draft_prices": 1419,
-    "set_feature": 1578,
+    "set_feature": 1599,
     "set_fields": 1710,
     "set_flat_shipping": 1290,
     "set_goal": 2474,

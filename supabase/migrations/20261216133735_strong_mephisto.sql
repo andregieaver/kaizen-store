@@ -1,0 +1,3 @@
+ALTER TABLE "commerce"."stores" DROP CONSTRAINT "stores_features";--> statement-breakpoint
+ALTER TABLE "commerce"."stores" ALTER COLUMN "features" SET DEFAULT '{shop,shipping}'::text[];--> statement-breakpoint
+ALTER TABLE "commerce"."stores" ADD CONSTRAINT "stores_features" CHECK ("commerce"."stores"."features" <@ array['shop', 'shipping', 'subscriptions', 'boxes', 'appointments', 'bookings', 'countries', 'languages', 'currencies', 'business', 'bonus', 'referrals', 'gift_cards', 'reviews', 'sales', 'projects', 'courses']::text[]);

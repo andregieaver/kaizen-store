@@ -79,6 +79,11 @@ export type Totals = {
   platformFeesMinor: number;
   /** Estimated shipping costs (orders with a physical line × `shippingCostMinor`). */
   shippingCostsMinor: number;
+  /**
+   * Of the paid orders' parcels, those costed at the store's estimate (no booked label's price; an order with goods sent in no parcel yet
+   * counts one): what the shipping-cost setting prices. Absent: the paid orders are taken as the count.
+   */
+  estimatedLabels?: number;
   /** Marketing spend entered by the owner. */
   marketingMinor: number;
   /** Visitor-days counted; null when visit counting is off or has no days in the period. */

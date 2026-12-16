@@ -24,7 +24,9 @@ describe("the settings catalogue (D312 A8)", () => {
       expect(settingsEn.features.items[f.id]).toEqual({ words: f.words, offWords: f.offWords });
       // A feature another needs is named in a sentence ("needs the bonus program"); one no other needs may go without (Projects, D903).
       const need = (commonEn.features.need as Partial<Record<FeatureId, string>>)[f.id];
-      if (need !== undefined || dependentsOf(f.id).length > 0) expect(need).toBe(f.id === "shop" ? "the online shop" : `the ${f.label.toLowerCase()}`);
+      if (need !== undefined || dependentsOf(f.id).length > 0) {
+        expect(need).toBe(f.id === "shop" ? "the online shop" : f.id === "shipping" ? "shipping" : `the ${f.label.toLowerCase()}`);
+      }
     }
     for (const g of FEATURE_GROUPS) expect(settingsEn.features.groups[g.id]).toBe(g.label);
     for (const day of DAYS) {

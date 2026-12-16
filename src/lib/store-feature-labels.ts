@@ -31,6 +31,12 @@ export const FEATURE_SETTINGS_EN = {
       offWords:
         "The store becomes a website: products, prices, the cart, checkout and My account leave the site, and Orders, Products, Customers, selling marketing and sales analytics leave the admin, with every selling feature below. Orders stay reachable while one can still be withdrawn from or returned. Nothing is deleted: switch it on and everything is as it was.",
     },
+    shipping: {
+      words:
+        "Send physical products by post or carrier: shipping rates, pickup, local delivery, carriers, parcels and customs. Off, the store sells downloads, services and bookings only.",
+      offWords:
+        "Shipping leaves checkout, and Shipping, Customs and the carriers leave the admin; products can no longer be sent by post. Rates, zones and carriers are kept for when you switch it on again.",
+    },
     subscriptions: {
       words: "Products bought on a schedule, every week, month or year, with a discount for subscribing.",
       offWords: "Subscribing leaves product pages, and Subscriptions leaves the admin. Past subscriptions stay on their orders.",
@@ -99,6 +105,10 @@ export const FEATURE_SETTINGS_EN = {
   /** What stops a feature being switched off (`featureBlockers()`). */
   blockers: {
     paidUnshipped: { one: "{n} paid order has goods still to send. Send or refund it first.", many: "{n} paid orders have goods still to send. Send or refund them first." },
+    physicalProducts: {
+      one: "{n} product is sent by post. Make it a download or a service, or archive it, first.",
+      many: "{n} products are sent by post. Make them downloads or services, or archive them, first.",
+    },
     subscriptions: { one: "{n} subscription is still running. Cancel it first.", many: "{n} subscriptions are still running. Cancel them first." },
     boxLists: {
       one: "{n} subscription box list is still active or paused. Cancel it first.",

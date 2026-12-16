@@ -891,7 +891,8 @@ export async function storeLlms(slug: string): Promise<string | null> {
   const [products, indexed, shipping, pages, articles, courses] = await Promise.all([
     selling ? listProducts(store.id, market) : Promise.resolve([]),
     selling ? listIndexedProducts(store.id) : Promise.resolve([]),
-    selling ? Promise.all(store.markets.map((mk) => getShippingFacts(store.id, mk))) : Promise.resolve([]),
+    // Shipping prices only while it sends goods (D1025).
+    selling && featureOn(store, "shipping") ? Promise.all(store.markets.map((mk) => getShippingFacts(store.id, mk))) : Promise.resolve([]),
     listPublishedPages(store.id),
     listPublishedPages(store.id, "article"),
     // Its published courses (D1000) while it has them on.

@@ -561,7 +561,7 @@ Opens `/admin/{store}/settings`, its own page. 36 pages in 5 groups, 12 in Basic
 |  | Features | `/admin/{store}/settings/features` | Basic |  |
 |  | Close store | `/admin/{store}/settings/close` | Advanced | not Kaizena Flow's own store |
 | Selling | Payments | `/admin/{store}/settings/payments` | Basic | Online shop |
-|  | Shipping | `/admin/{store}/settings/shipping` | Basic | Online shop |
+|  | Shipping | `/admin/{store}/settings/shipping` | Basic | Ship goods |
 |  | Product settings | `/admin/{store}/settings/products` | Advanced | Online shop |
 |  | Order settings | `/admin/{store}/settings/orders` | Advanced | Online shop |
 |  | Notifications | `/admin/{store}/settings/notifications` | Advanced | Online shop |
@@ -573,7 +573,7 @@ Opens `/admin/{store}/settings`, its own page. 36 pages in 5 groups, 12 in Basic
 |  | Return settings | `/admin/{store}/settings/returns` | Advanced | Online shop |
 |  | Legal pages | `/admin/{store}/settings/legal` | Basic |  |
 |  | Tax | `/admin/{store}/settings/tax` | Basic | Online shop |
-|  | Duties and import VAT | `/admin/{store}/settings/customs` | Advanced | Online shop |
+|  | Duties and import VAT | `/admin/{store}/settings/customs` | Advanced | Ship goods |
 |  | Invoicing | `/admin/{store}/settings/invoices` | Advanced | Online shop |
 |  | Producer responsibility | `/admin/{store}/settings/producer-responsibility` | Advanced | Online shop |
 |  | Integrations | `/admin/{store}/integrations` | Advanced |  |

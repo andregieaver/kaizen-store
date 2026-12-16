@@ -17,13 +17,19 @@ export type ExtraAnswer = (typeof EXTRA_ANSWERS)[number];
 
 export type OnboardingAnswers = { sells: SellAnswer[]; extras: ExtraAnswer[] };
 
-/** The feature each kind of thing sold switches on besides the online shop (goods and downloads need nothing more). */
+/**
+ * The feature each kind of thing sold switches on besides the online shop (downloads need nothing more). Products to ship and boxes are sent,
+ * so they switch on Ship goods too (D1025, `SHIPPED_ANSWERS`); downloads, appointments, stays and subscriptions alone leave it off.
+ */
 const SELL_FEATURE: Partial<Record<SellAnswer, FeatureId>> = {
   appointments: "appointments",
   stays: "bookings",
   subscriptions: "subscriptions",
   boxes: "boxes",
 };
+
+/** What is sent by post (D1025): any of these answers switches Ship goods on. */
+const SHIPPED_ANSWERS: readonly SellAnswer[] = ["goods", "boxes"];
 
 /**
  * The features the question decides. The bonus and referral programs are not asked about: the answers leave them as they are kept (a store
@@ -58,6 +64,7 @@ export function featuresForAnswers(answers: OnboardingAnswers): { ok: true; feat
     const feature = SELL_FEATURE[answer];
     if (feature) features.push(feature);
   }
+  if (selling.some((answer) => SHIPPED_ANSWERS.includes(answer))) features.push("shipping");
   if (answers.extras.includes("countries")) features.push("countries");
   if (answers.extras.includes("languages")) features.push(...(website ? (["languages"] as const) : (["languages", "currencies"] as const)));
   if (answers.extras.includes("business")) features.push("business");
@@ -73,8 +80,8 @@ export function targetFeatures(kept: readonly string[], answered: readonly Featu
 }
 
 /**
- * The question pre-filled from what is on now: a website when the shop is off, else each kind whose feature is on (products to ship when
- * none is: goods and downloads need no feature, so they cannot be read back), and the extras that are on.
+ * The question pre-filled from what is on now: a website when the shop is off, else each kind whose feature is on, and the extras that are on.
+ * Goods are read back from Ship goods (D1025) when no other answer that ships is on, downloads when nothing else is.
  */
 export function answersForFeatures(source: FeatureSource): OnboardingAnswers {
   const extras = EXTRA_ANSWERS.filter((extra) => featureOn(source, extra));
@@ -83,7 +90,9 @@ export function answersForFeatures(source: FeatureSource): OnboardingAnswers {
     const feature = SELL_FEATURE[answer];
     return feature !== undefined && featureOn(source, feature);
   });
-  return { sells: kinds.length > 0 ? kinds : ["goods"], extras };
+  const shipped = featureOn(source, "shipping") && !kinds.some((answer) => SHIPPED_ANSWERS.includes(answer));
+  const sells: SellAnswer[] = shipped ? ["goods", ...kinds] : kinds;
+  return { sells: sells.length > 0 ? sells : ["downloads"], extras };
 }
 
 /**
@@ -123,7 +132,8 @@ const SUMMARY_EN: FeatureSummaryWords = {
 /** `labels` names each feature in the admin's language (`common.features.labels`); English unless given (D312 A11). */
 export function featureSummary(source: FeatureSource, words: FeatureSummaryWords = SUMMARY_EN, labels?: Partial<Record<string, string>>): string {
   const name = (id: (typeof FEATURE_IDS)[number]) => labels?.[id] ?? FEATURES_BY_ID[id].label;
-  const on = FEATURE_IDS.filter((id) => id !== "shop" && featureOn(source, id)).map(name);
+  // Ship goods (D1025) is part of what an online shop is for most: it is not named.
+  const on = FEATURE_IDS.filter((id) => id !== "shop" && id !== "shipping" && featureOn(source, id)).map(name);
   const list = listWords(on, words.and);
   if (!featureOn(source, "shop")) return on.length > 0 ? words.websiteWith.replace("{list}", list) : words.website;
   return on.length > 0 ? words.shopWith.replace("{list}", list) : words.shop;

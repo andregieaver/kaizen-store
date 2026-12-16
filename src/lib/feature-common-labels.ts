@@ -8,6 +8,7 @@
 export const FEATURE_COMMON_EN = {
   labels: {
     shop: "Online shop",
+    shipping: "Ship goods",
     subscriptions: "Subscriptions",
     boxes: "Subscription boxes",
     appointments: "Appointments",
@@ -24,22 +25,11 @@ export const FEATURE_COMMON_EN = {
     projects: "Projects",
     courses: "Courses",
   },
-  /** A feature that another needs, in a sentence: "needs the online shop". */
+  /** A feature that another needs, in a sentence: "needs the online shop" (only those another needs: `needWords()` names the rest by label). */
   need: {
     shop: "the online shop",
-    subscriptions: "the subscriptions",
-    boxes: "the subscription boxes",
-    appointments: "the appointments",
-    bookings: "the stays and rentals",
-    gift_cards: "the gift cards",
-    countries: "the several countries",
-    languages: "the several languages",
-    currencies: "the several currencies",
-    business: "the sell to businesses",
+    shipping: "shipping",
     bonus: "the bonus program",
-    referrals: "the referral program",
-    reviews: "the product reviews",
-    sales: "the deals",
   },
   or: " or ",
   off: { one: "{label} is switched off", many: "{label} are switched off" },

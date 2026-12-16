@@ -81,7 +81,7 @@ afterAll(async () => {
 describe("a new store's countries, languages and currencies (D178)", () => {
   it("sells in its own country alone, in its own language and currency, and keeps the template's other countries", async () => {
     const s = await fresh();
-    expect(s.features).toEqual(["shop"]);
+    expect(s.features).toEqual(["shop", "shipping"]);
     expect(s.markets.map((m) => m.code)).toEqual(["NO"]);
     // The template's countries are copied in its order, its own first, so a store with no country of its own yet is Norway's too.
     expect(s.keptMarkets.map((m) => m.code)).toEqual(["NO", "DK", "SE"]);
@@ -136,7 +136,7 @@ describe("a new store's countries, languages and currencies (D178)", () => {
     expect(await kept()).toEqual(before);
     s = await fresh();
     expect(s.markets.map((m) => m.code)).toEqual(["NO"]);
-    expect(s.features).toEqual(["shop"]);
+    expect(s.features).toEqual(["shop", "shipping"]);
   });
 
   it("refuses a cart and a checkout in a country or currency no longer offered, and keeps the home country's", async () => {

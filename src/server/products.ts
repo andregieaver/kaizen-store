@@ -20,7 +20,6 @@ import {
   isBooked,
   parseDelivery,
   parsePrice,
-  MAX_VARIANTS,
   newProductMaker,
   EDITABLE_KINDS,
   productProblems,
@@ -29,7 +28,6 @@ import {
   type MeasureInput,
   type OperatorChoice,
   type ProductInput,
-  RESPONSIBLE_SENTENCES,
 } from "@/lib/product-input";
 import type { PlanInterval } from "@/lib/subscriptions";
 import type { Term } from "@/lib/taxonomy";
@@ -43,6 +41,7 @@ import { FEATURE_COMMON_EN } from "@/lib/feature-common-labels";
 import { MEDIA_KINDS, mediaFileOk, type MediaItemKind, type VideoSource } from "@/lib/product-media";
 import { INHERIT_WORDS, parseProductPriceWords, productWordsColumn, type WordsByLocale } from "@/lib/price-words";
 import { cleanWords, priceWordSentence, wordsProblems } from "@/lib/price-words-check";
+import { saveProblem, UNNAMED_SAVE_PROBLEM } from "@/lib/product-save-problems";
 
 import { bundleForEdit, componentProblems, computedBundlesHolding, onRequestInBundlesProblem, saveBundleComponents } from "./bundles";
 import { productSafety } from "./product-safety";
@@ -116,6 +115,11 @@ export type EditorContext = {
   /** Gift cards are on (D300): the editor offers the kind. */
   giftCardsOn: boolean;
   subscriptionsOn: boolean;
+  /**
+   * Ship goods is on (D1025): the editor offers sending by post and bundles, and a new product starts as physical. Off, a new product starts
+   * as a download and `saveProduct()` refuses a physical variant. Absent: on.
+   */
+  shippingOn?: boolean;
   /** The store's staff, rooms and homes, and items to rent (D65, D67); each kind of product picks from its own. */
   staff: { id: string; name: string; active: boolean; kind: "staff" | "unit" | "item" }[];
   places: { id: string; name: string }[];
@@ -208,6 +212,7 @@ export async function getEditorContext(store: Store): Promise<EditorContext> {
     staysOn: featureOn(store, "bookings"),
     giftCardsOn: featureOn(store, "gift_cards"),
     subscriptionsOn: featureOn(store, "subscriptions"),
+    shippingOn: featureOn(store, "shipping"),
     staff: staff.map((row) => ({
       id: String(row.id),
       name: String(row.name),
@@ -238,6 +243,8 @@ function hostOf(storeId: string, input: ProductInput) {
 
 /** A blank product with one variant, ready for the editor. */
 export function emptyProduct(context: EditorContext): ProductInput {
+  // A store that sends nothing (D1025) starts a product as a download.
+  const delivery = context.shippingOn === false ? ("digital" as const) : ("physical" as const);
   return {
     handle: "",
     status: "draft",
@@ -273,12 +280,12 @@ export function emptyProduct(context: EditorContext): ProductInput {
         weightGrams: null,
         hsCode: null,
         originCountry: null,
-        delivery: "physical",
+        delivery,
         rentalPeriod: "day",
         image: null,
       },
     ],
-    delivery: "physical",
+    delivery,
     files: [],
     downloadLimit: 5,
     downloadDays: 30,
@@ -670,6 +677,9 @@ async function savePriceBreaks(tx: Tx, storeId: string, productId: string, input
   `);
 }
 
+/** What a product sent by post is told while Ship goods is off (D1025), after the feature's own sentence. */
+const NOT_SENT = "A product can't be sent by post until it is switched on: make it a download.";
+
 /**
  * The product as its kind needs it (D65): an appointment's variants are
  * services, booked for a time; goods are shipped or downloaded; a plan's are services sold only by subscription (D912).
@@ -785,6 +795,10 @@ export async function saveProduct(
   }
   const subscriptionsOn = featureOn(store, "subscriptions");
   const input = asKind(subscriptionsOn ? given : { ...given, subscriptionOnly: Boolean(stored?.subscription_only) });
+  // Ship goods off (D1025): nothing is sent by post, so no variant is physical and no bundle is made (a bundle is sent).
+  if (!featureOn(store, "shipping") && (input.kind === "bundle" || input.variants.some((v) => v.delivery === "physical"))) {
+    return { ok: false, problems: [`${featureOffText("shipping", FEATURE_COMMON_EN)} ${NOT_SENT}`] };
+  }
   const problems = productProblems(input, {
     markets: context.markets,
     mainCurrency: context.mainCurrency,
@@ -1700,56 +1714,6 @@ async function saveFiles(tx: Tx, storeId: string, productId: string, input: Prod
       ${kept.length > 0 ? sql`and id not in (${sql.join(kept.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``}
   `);
 }
-
-function saveProblem(error: unknown, input: ProductInput): string {
-  const parts: string[] = [];
-  let detail = "";
-  for (let e: unknown = error; e && parts.length < 5; e = (e as { cause?: unknown }).cause) {
-    const record = e as { message?: unknown; constraint_name?: unknown; detail?: unknown };
-    if (typeof record.message === "string") parts.push(record.message);
-    if (typeof record.constraint_name === "string") parts.push(record.constraint_name);
-    if (typeof record.detail === "string" && !detail) detail = record.detail;
-  }
-  const text = parts.join(" ");
-  // The unit price rules of the database (D160), if something went round the check above: the SKUs are in the detail.
-  if (text.includes("unit_price.measure_required")) {
-    return `Add the content of ${detail ? `the variants with SKU ${detail}` : "every active variant"}: this product needs a price per kg or litre. Nothing was changed.`;
-  }
-  if (text.includes("unit_price.not_applicable")) {
-    return `Remove the content of ${detail ? `the variants with SKU ${detail}` : "the variants"}: content can only be given for physical goods. Nothing was changed.`;
-  }
-  if (text.includes("unit_price.invalid_amount")) return "The content of a variant is not a valid amount.";
-  // The bundle rules of the database (D322), if something changed between the check above and the save.
-  if (text.includes("bundle_components.vat_category")) return "A bundle and its components take one VAT category: change the bundle's, or take that component out. Nothing was changed.";
-  if (text.includes("bundle_components.goods")) return "Only goods sent by post can go in a bundle. Nothing was changed.";
-  if (text.includes("bundle_components.max")) return "A bundle has at most 20 components. Nothing was changed.";
-  if (text.includes("bundle_components.bundle")) return "Only a bundle has components. Nothing was changed.";
-  // A product priced on request and a bundle priced from its products' prices (D433); the bundles' handles are in the detail.
-  if (text.includes("bundle_components.price_on_request")) {
-    return "A product priced on request cannot go in a bundle priced from its products' prices: give the bundle a price of its own, or untick Price on request on that product. Nothing was changed.";
-  }
-  if (text.includes("products.price_on_request_bundle")) {
-    return `This product is in a bundle priced from its products' prices${detail ? ` (${detail})` : ""}, so it cannot be priced on request: give that bundle a price of its own first. Nothing was changed.`;
-  }
-  if (text.includes("variants.too_many")) return `A product can have at most ${MAX_VARIANTS} variants for sale. Use fewer option values, or switch some off. Nothing was changed.`;
-  if (text.includes("products_store_handle_key")) {
-    return `Another product already uses the web address "${input.handle}". Choose another.`;
-  }
-  if (text.includes("product_variants_store_sku_key")) {
-    return "Another product already uses one of these SKUs. SKUs must be unique in the store.";
-  }
-  if (text.includes("without a picture")) return "Add at least one picture before publishing the product.";
-  if (text.includes("EEA responsible person")) return RESPONSIBLE_SENTENCES.eea;
-  if (text.includes("responsible person")) return RESPONSIBLE_SENTENCES.eu;
-  if (text.includes("without a manufacturer")) return "Add the manufacturer before publishing the product.";
-  if (text.includes("without an active variant")) return "Switch on at least one variant before publishing the product.";
-  if (text.includes("without a title")) return "Give the product a title.";
-  if (text.includes("unknown product")) return "This product no longer exists.";
-  if (text.includes("foreign file")) return "A file could not be found. Upload it again.";
-  return UNNAMED_SAVE_PROBLEM;
-}
-
-const UNNAMED_SAVE_PROBLEM = "The product could not be saved. Nothing was changed; try again.";
 
 /** Takes a product off sale and out of the list (it is kept, not deleted). */
 export async function setArchived(store: Store, productId: string, archived: boolean, actor?: { id: string }): Promise<boolean> {

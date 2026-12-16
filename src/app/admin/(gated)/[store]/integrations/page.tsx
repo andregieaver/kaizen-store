@@ -9,6 +9,7 @@ import { adminLangOf } from "@/lib/admin-lang";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { INTEGRATIONS } from "@/lib/integrations";
 import { canCheck, CARRIERS } from "@/lib/shipping-carriers";
+import { featureOn } from "@/lib/store-features";
 import { CARRIERS_WORDS } from "@/lib/admin-words/carriers";
 import { FIKEN_WORDS } from "@/lib/admin-words/fiken";
 import { NOTIFICATIONS_WORDS } from "@/lib/admin-words/notifications";
@@ -154,7 +155,8 @@ export default async function IntegrationsPage({ params, searchParams }: PagePro
       local: true,
     };
   });
-  const carrierEntries: Entry[] = CARRIERS.map((info) => {
+  // Carriers leave with Ship goods (D1025): a store that sends nothing is shown none.
+  const carrierEntries: Entry[] = (featureOn(store, "shipping") ? CARRIERS : []).map((info) => {
     const saved = carriers.find((c) => c.carrier === info.id);
     const badge: Badge | null = !saved
       ? info.available.length > 0
@@ -358,6 +360,7 @@ export default async function IntegrationsPage({ params, searchParams }: PagePro
             {([null, ...GROUPS] as const).map((group) => {
               const count = every.filter((e) => !group || e.group === group).length;
               const current = group === show;
+              if (group && count === 0 && !current) return null;
               return (
                 <Link
                   key={group ?? "all"}

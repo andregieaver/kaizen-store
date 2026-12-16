@@ -5,7 +5,7 @@ import { opensFinder } from "@/components/admin/page-finder";
 import { ownerOpens } from "./owner-nav";
 import { FINDER_QUERY_MAX, finderAnswer, finderOptions, finderResults } from "./page-finder";
 
-const shop = { features: ["shop" as const] };
+const shop = { features: ["shop" as const, "shipping" as const] };
 const key = (over: Partial<Parameters<typeof opensFinder>[0]>) => ({ key: "k", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
 
 describe("the page finder", () => {

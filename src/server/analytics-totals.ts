@@ -671,6 +671,7 @@ function fold(store: Store, settings: Pick<StoredAnalyticsSettings, "paymentFeeB
     paymentFeesMinor,
     platformFeesMinor: platform.fee,
     shippingCostsMinor: orders.label_known + shippingCostsFor(sum(bundle.orders, "label_estimated"), settings),
+    estimatedLabels: sum(bundle.orders, "label_estimated"),
     marketingMinor: bundle.spend,
     sessions: null,
     newCustomers: fresh,

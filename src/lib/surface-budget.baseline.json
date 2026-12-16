@@ -20,9 +20,9 @@
   "basicLinks": 49,
   "platformLinks": 62,
   "storeTools": 319,
-  "shopOnlyTools": 278,
+  "shopOnlyTools": 269,
   "managerTools": 28,
-  "featureIds": 16,
+  "featureIds": 17,
   "tables": 624,
   "platformTables": 32,
   "hot": {
@@ -1229,6 +1229,12 @@
       "from": 19,
       "to": 20,
       "decision": "D1020"
+    },
+    {
+      "count": "featureIds",
+      "from": 16,
+      "to": 17,
+      "decision": "D1025"
     }
   ]
 }

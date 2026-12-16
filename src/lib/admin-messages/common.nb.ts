@@ -54,6 +54,7 @@ export const commonNb: CommonMessages = {
   features: {
     labels: {
       shop: "Nettbutikk",
+      shipping: "Sende varer",
       subscriptions: "Abonnementer",
       boxes: "Abonnementskasser",
       appointments: "Timeavtaler",
@@ -72,19 +73,8 @@ export const commonNb: CommonMessages = {
     },
     need: {
       shop: "nettbutikken",
-      subscriptions: "abonnementene",
-      boxes: "abonnementskassene",
-      appointments: "timeavtalene",
-      bookings: "opphold og utleie",
-      gift_cards: "gavekortene",
-      countries: "flere land",
-      languages: "flere språk",
-      currencies: "flere valutaer",
-      business: "salg til bedrifter",
+      shipping: "forsendelse",
       bonus: "bonusprogrammet",
-      referrals: "vervekampanjen",
-      reviews: "produktomtalene",
-      sales: "avtalene",
     },
     or: " eller ",
     off: { one: "{label} er slått av", many: "{label} er slått av" },

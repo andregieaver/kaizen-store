@@ -36,7 +36,7 @@ export default async function CarrierPage({ params }: PageProps<"/admin/[store]/
   const { store: slug, carrier } = await params;
   const current = await requirePermission(slug, "settings:read");
   // Part of the online shop (D178 step 5): hidden while it is off, the store being a website.
-  const shopOff = requireFeature(current, "shop");
+  const shopOff = requireFeature(current, "shipping");
   if (shopOff) return shopOff;
   const { store } = current;
   const info = carrierInfo(carrier);

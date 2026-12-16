@@ -59,10 +59,13 @@ export function DiscountEditor({
   save,
   back,
   subscriptions = true,
+  shipping = true,
   terms = [],
   tiers = [],
   segments = [],
 }: {
+  /** Ship goods is on (D1025): only then is free shipping offered (a code that already gives it keeps it). */
+  shipping?: boolean;
   /** The store's segments (D380), to limit the code to one's people. */
   segments?: { id: string; name: string }[];
   terms?: { id: string; name: string; kind: "category" | "tag"; parentId: string | null }[];
@@ -83,6 +86,7 @@ export function DiscountEditor({
   const router = useRouter();
   const [d, setD] = useState(initial);
   const [problems, setProblems] = useState<string[]>([]);
+  const kinds = (["percent", "fixed", "free_shipping"] as const).filter((value) => value !== "free_shipping" || shipping || initial.kind === "free_shipping");
   const [saving, startSaving] = useTransition();
   const set = <K extends keyof DiscountDraft>(key: K, value: DiscountDraft[K]) => setD((current) => ({ ...current, [key]: value }));
   const [some, setSome] = useState(initial.productIds !== null || initial.termIds.length > 0);
@@ -202,8 +206,8 @@ export function DiscountEditor({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{f.whatItGives}</legend>
           {/* Three choices side by side (round 22), the chosen one outlined; each is still a radio. */}
-          <div className="grid grid-cols-3 gap-2">
-            {(["percent", "fixed", "free_shipping"] as const).map((value) => (
+          <div className={`grid gap-2 ${kinds.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+            {kinds.map((value) => (
               <label
                 key={value}
                 className={`flex min-h-12 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm has-focus-visible:ring-2 has-focus-visible:ring-brand ${d.kind === value ? "border-2 border-ink font-medium" : "border border-edge"}`}

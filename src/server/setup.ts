@@ -5,13 +5,14 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { featuresForAnswers, targetFeatures, type OnboardingAnswers } from "@/lib/onboarding";
-import { featureOn } from "@/lib/store-features";
+import { featureOn, normaliseFeatures } from "@/lib/store-features";
+import { featureBlockers } from "@/lib/feature-words";
 
 import { audit, type Membership } from "./auth";
 import { isDemoProduct, isUntouchedDemo } from "./demo-content";
 import { openToEveryone } from "./private-mode";
 import { refreshTag } from "./refresh";
-import { setFeatures, type SetFeaturesResult } from "./store-features";
+import { featureFacts, setFeatures, type SetFeaturesResult } from "./store-features";
 import { getPaymentSettings, type SaveResult } from "./settings";
 import type { Store, StoreDetails } from "./stores";
 import { storeTag } from "./stores";
@@ -257,7 +258,13 @@ export async function listStoreProducts(store: Store): Promise<ProductRow[]> {
 export async function answerFeatureQuestion(member: Membership, answers: OnboardingAnswers, options: { confirmed?: boolean } = {}): Promise<SetFeaturesResult> {
   const answered = featuresForAnswers(answers);
   if (!answered.ok) return { ok: false, problems: answered.problems };
-  const result = await setFeatures(member, targetFeatures(member.store.features, answered.features), { confirmed: options.confirmed, via: "setup" });
+  let target = targetFeatures(member.store.features, answered.features);
+  // Ship goods (D1025) goes with the answers only when nothing stands in its way: a store made from a template keeps it while the
+  // template's goods are there (the owner switches it off on the Features page once they are gone).
+  if (target.includes("shop") && !target.includes("shipping") && featureOn(member.store, "shipping")) {
+    if (featureBlockers("shipping", await featureFacts(member.store.id)).length > 0) target = normaliseFeatures([...target, "shipping"]);
+  }
+  const result = await setFeatures(member, target, { confirmed: options.confirmed, via: "setup" });
   if (!result.ok) return result;
   // The action is `FEATURES_CHOSEN`, written out so the audit scan sees it.
   await audit(member.account.id, member.store.id, "store.features_chosen", { sells: answers.sells, extras: answers.extras, features: result.features }, {

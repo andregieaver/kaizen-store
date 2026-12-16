@@ -26,7 +26,7 @@ const DETAILS = { name: "Fjord", legal_name: "Fjord AS", organisation_number: "9
 /** A store as approving an access request makes it, with the features its owner would switch on for several countries, languages and currencies. */
 async function setUpStore(label: string) {
   const made = await newStore(label);
-  await db().execute(sql`update commerce.stores set features = array['shop', 'countries', 'languages', 'currencies'] where id = ${made.storeId}::uuid`);
+  await db().execute(sql`update commerce.stores set features = array['shop', 'shipping', 'countries', 'languages', 'currencies'] where id = ${made.storeId}::uuid`);
   return made;
 }
 

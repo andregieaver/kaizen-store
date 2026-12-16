@@ -19,7 +19,7 @@ export type LegalLink = { role: LegalRole; title: string; href: string };
  */
 export async function legalLinksFor(store: Pick<Store, "id" | "slug" | "legalPages" | "features">, market: Market, afterSaleOpen = true): Promise<LegalLink[]> {
   const shopOn = featureOn(store, "shop");
-  const chosen = LEGAL_ROLES.filter((role) => store.legalPages[role] && legalRoleNeeded(role, shopOn, afterSaleOpen));
+  const chosen = LEGAL_ROLES.filter((role) => store.legalPages[role] && legalRoleNeeded(role, shopOn, afterSaleOpen, featureOn(store, "shipping")));
   if (chosen.length === 0) return [];
   const published = await publishedPageIndex(store.id);
   return chosen.flatMap((role) => {

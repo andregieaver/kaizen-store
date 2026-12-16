@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Duties and import VAT" };
  */
 export default async function CustomsSettingsPage({ params }: PageProps<"/admin/[store]/settings/customs">) {
   const current = await requirePermission((await params).store, "settings:read");
-  const shopOff = requireFeature(current, "shop");
+  const shopOff = requireFeature(current, "shipping");
   if (shopOff) return shopOff;
   const { store } = current;
   const editor = memberCan(current, "settings:write");

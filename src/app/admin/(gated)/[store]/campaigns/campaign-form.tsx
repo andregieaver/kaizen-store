@@ -3,6 +3,7 @@ import type { Campaign } from "@/lib/campaigns";
 import { wallClock } from "@/lib/page-schedules";
 import { formatPriceInput } from "@/lib/product-input";
 import { mainCurrency } from "@/lib/markets";
+import { featureOn } from "@/lib/store-features";
 import { listGiftChoices } from "@/server/campaigns";
 import { listTiers } from "@/server/customer-tiers";
 import { listSegments } from "@/server/segments";
@@ -148,6 +149,7 @@ export async function CampaignForm({
       orders={orders}
       save={saveCampaignAction.bind(null, store.slug, campaign?.id ?? null)}
       back={discountTabHref(store.slug, "automatic")}
+      shipping={featureOn(store, "shipping")}
     />
   );
 }

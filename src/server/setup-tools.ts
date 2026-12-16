@@ -165,7 +165,7 @@ export async function setCountriesTool(ctx: SetupToolContext, args: { countries:
   refreshStore(ctx, store, { pages: true });
   const after = (await currentStore(store.slug)) ?? store;
   const priced = new Set((await getShippingSettings(after)).filter((r) => r.amountMinor !== null).map((r) => r.marketCode));
-  const unpriced = featureOn(after, "shop") ? after.markets.filter((m) => !priced.has(m.code)).map((m) => countryName(m.code)) : [];
+  const unpriced = featureOn(after, "shipping") ? after.markets.filter((m) => !priced.has(m.code)).map((m) => countryName(m.code)) : [];
   return {
     done: result.note ?? countriesSummary(before, codes, countryName).replace(/^Sell in/, "The store sells in"),
     ...(unpriced.length > 0 && { next: `Set the shipping price for ${unpriced.join(", ")} (set_flat_shipping).` }),

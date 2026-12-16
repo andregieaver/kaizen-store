@@ -948,7 +948,7 @@ export const stores = commerce.table(
      * The features the owner keeps switched on (D178, `src/lib/store-features.ts`, `docs/store-features.md`): `shop` is the master switch, and a
      * feature is on only with everything it needs (`commerce.feature_on()`). The features alone say what is on; a trigger only keeps the list distinct and sorted.
      */
-    features: text("features").array().notNull().default(sql`'{shop}'::text[]`),
+    features: text("features").array().notNull().default(sql`'{shop,shipping}'::text[]`),
     /** Where the store's times are, e.g. appointments' (D65): an IANA time zone. */
     timeZone: text("time_zone").notNull().default("Europe/Oslo"),
     /** Hours before an appointment its reminder goes to the shopper (D65); 0 sends none. */
@@ -1013,7 +1013,7 @@ export const stores = commerce.table(
     check("stores_modules", sql`${t.modules} <@ array['work']::text[]`),
     check(
       "stores_features",
-      sql`${t.features} <@ array['shop', 'subscriptions', 'boxes', 'appointments', 'bookings', 'countries', 'languages', 'currencies', 'business', 'bonus', 'referrals', 'gift_cards', 'reviews', 'sales', 'projects', 'courses']::text[]`,
+      sql`${t.features} <@ array['shop', 'shipping', 'subscriptions', 'boxes', 'appointments', 'bookings', 'countries', 'languages', 'currencies', 'business', 'bonus', 'referrals', 'gift_cards', 'reviews', 'sales', 'projects', 'courses']::text[]`,
     ),
     check("stores_booking_reminder_hours", sql`${t.bookingReminderHours} between 0 and 168`),
     check("stores_custom_css", sql`length(${t.customCss}) <= 50000`),

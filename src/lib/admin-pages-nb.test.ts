@@ -32,7 +32,7 @@ describe("admin pages in Norwegian (D312 A2)", () => {
 
   it("finds pages by Norwegian words", () => {
     expect(findPages("store", "bestillinger", PAGES_WORDS.nb, { features: ["shop"] }).map((p) => p.id)).toContain("orders");
-    expect(findPages("store", "frakt", PAGES_WORDS.nb, { features: ["shop"] }).map((p) => p.id)).toContain("shipping");
+    expect(findPages("store", "frakt", PAGES_WORDS.nb, { features: ["shop", "shipping"] }).map((p) => p.id)).toContain("shipping");
     expect(findPages("platform", "merverdiavgift", PAGES_WORDS.nb).map((p) => p.id)).toContain("vat");
   });
 });

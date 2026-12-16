@@ -139,7 +139,7 @@ const PAGES: readonly MapEntry[] = [
   store("orders.labels", "/orders/labels", "Labels", "The carrier labels Book labels made on the orders page, one after another to print: each fetched from its carrier with your agreement when it is shown, never kept. Parcels undone since are left out.", {
     tasks: ["Print the labels of the orders you booked together"],
     keywords: ["labels", "shipping labels", "print labels", "bulk labels", "book labels", "bring", "helthjem", "porterbuddy", "instabox", "ups", "dhl", "dhl paket", "postnord", "nshift", "etiketter"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("orders.drafts", "/orders/drafts", "Draft orders", "Draft orders: orders you make for a customer, newest first, with what each is worth and where it stands (open, sent, paid, expired). A draft holds no stock until it is sent as a pay link.", {
     tasks: ["Make a draft order", "See drafts waiting for payment (?status=sent)", "Open a draft"],
@@ -294,12 +294,12 @@ const PAGES: readonly MapEntry[] = [
   store("inventory.suppliers", "/inventory/suppliers", "Suppliers", "Suppliers that send the store's products straight to its customers in the store's name (drop shipping): the list with where each ships from, the days it sends within, its products and the stock it says it has, and a short form to add one (a name, the email its orders go to and the country it ships from). The store stays the seller.", {
     tasks: ["Add a supplier that ships for me", "See which suppliers drop-ship for me", "Find a supplier outside the EU"],
     keywords: ["drop shipping", "dropshipping", "supplier", "ships for me", "direktelevering", "leverandør"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("inventory.supplier", "/inventory/suppliers/[id]", "Supplier", "One supplier that ships for the store: the products it sends (tick variants and mark them as sent by it, or send them yourself again), its details (order email, country, language, days to send within, how it gets orders, return address, a note on every order) and, for the owner, stopping drop shipping with it. The store's own stock always goes before the supplier's.", {
     tasks: ["Choose the products this supplier sends", "Change the supplier's email or dispatch days", "Stop drop shipping with this supplier"],
     keywords: ["drop shipping", "supplier products", "mark as drop-shipped", "dispatch days"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("inventory.import", "/inventory/import", "Import stock", "Sets stock from a counted CSV file: SKU, location and on hand, with an optional on-hand-was column so a row that is out of date becomes a conflict instead of undoing a sale. Upload the file, check it (a dry run that lists every row and changes nothing), then import. Never creates a variant or a location. Needs the right to change products.", {
     tasks: ["Upload a counted stock file", "Check a file before it is imported", "Import after the check", "Continue an open import"],
@@ -775,37 +775,37 @@ const PAGES: readonly MapEntry[] = [
   store("shipping", "/settings/shipping", "Shipping", "What delivery costs in each country: the flat rate (the default, and what subscriptions, subscription boxes and draft orders pay), shipping methods with zones and profiles, the default weight for goods without one, pickup at your places, local delivery and carriers, with warnings when something cannot be served.", {
     keywords: ["delivery price", "freight", "flat rate", "free shipping", "default weight", "frakt", "fraktpris"],
     tasks: ["Set the shipping price for a country", "Set the default weight per unit"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("shipping.methods", "/settings/shipping/methods", "Shipping methods", "A country's named ways of shipping (Standard, Express …): add, open and reorder them. Shoppers see the methods that price their basket, cheapest first; with none, the flat rate is charged.", {
     keywords: ["shipping method", "shipping rates", "express", "standard shipping", "fraktmetode"],
     tasks: ["Add a shipping method", "Change the order of shipping methods"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("shipping.method", "/settings/shipping/methods/[methodId]", "Shipping method", "One method: its name, transit time, free-above value and its rates per zone and profile, flat, by weight or by basket value in tiers.", {
     keywords: ["weight based shipping", "price based shipping", "rate table", "tiers", "vektbasert frakt"],
     tasks: ["Charge shipping by weight", "Charge shipping by basket value", "Give a zone its own rate", "Make a method free above an amount"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("shipping.zones", "/settings/shipping/zones", "Shipping zones", "Groups of postal codes and prefixes inside a country with rates of their own; codes in no zone are Rest of country. Check which zone a postal code falls in.", {
     keywords: ["shipping zone", "postal codes", "postcode", "remote areas", "postnummer", "soner"],
     tasks: ["Add a shipping zone", "Check which zone a postal code is in"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("shipping.profiles", "/settings/shipping/profiles", "Shipping profiles", "Groups of products with rates of their own on each method (bulky, fragile); every other product is General. A basket with several profiles pays the sum.", {
     keywords: ["shipping profile", "bulky goods", "shipping class", "fraktklasse"],
     tasks: ["Put products in a shipping profile", "Give bulky goods their own shipping rates"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("shipping.pickup", "/settings/shipping/pickup", "Pickup", "Let customers collect at your stores and pickup points: the switch per place, a price (free by default), the usual time until ready and the instructions sent in the Ready for pickup email.", {
     keywords: ["click and collect", "pickup in store", "local pickup", "hente i butikk", "klikk og hent"],
     tasks: ["Let customers collect in your store", "Write pickup instructions"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("shipping.local", "/settings/shipping/local", "Local delivery", "Deliver yourself to customers nearby: areas by postal codes or a radius from a place, with a price, a minimum basket and a free-above value. Check which areas cover a postal code.", {
     keywords: ["local delivery", "own delivery", "delivery radius", "hjemlevering", "lokal levering"],
     tasks: ["Add a local delivery area", "Deliver within a radius of your shop"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("returns.settings", "/settings/returns", "Return settings", "The store's rules for returns: the return window (never under the legal 14 days), the transit allowance, who pays return shipping, when refunds are made, goods the law excludes, companies, the return address and the instructions customers get (with translations).", {
     needs: "owner",
@@ -879,7 +879,7 @@ const PAGES: readonly MapEntry[] = [
   store("customs", "/settings/customs", "Duties and import VAT", "Duties and import VAT (D343): for each country the store's goods cross a customs border into, who pays duties and import VAT (DAP: the recipient pays the carrier on delivery, the default; DDP: collected at checkout), whether the store collects that country's VAT at checkout under its scheme (VOEC), how many products lack an HS code, and whether the platform's rates table covers the country.", {
     keywords: ["duties", "duty", "import vat", "ddp", "dap", "delivered duty paid", "landed cost", "hs code", "tariff", "toll", "tollavgift", "voec", "export", "border"],
     tasks: ["Collect duties at checkout for a country", "Let the carrier collect duties on delivery", "See which products have no HS code"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("payments", "/settings/payments", "Payments", "Stripe: the store's accounts in test and live, going live, and invoices for orders.", {
     needs: "owner",
@@ -1129,7 +1129,7 @@ const PAGES: readonly MapEntry[] = [
   store("integration", "/integrations/[provider]", "Integration", "Connects one integration, chooses its events, tests it, and shows recent sends."),
   store("integrations.shipping", "/integrations/shipping/[carrier]", "Shipping carrier", "Connects the store's own agreement with Posten / Bring, PostNord, Porterbuddy, Helthjem, Instabox, DHL Express, UPS, DHL Paket or nShift: its details, a check that the carrier accepts them, and what the carrier then does for the store.", {
     keywords: ["posten", "bring", "postnord", "porterbuddy", "helthjem", "instabox", "ups", "dhl", "dhl paket", "nshift", "unifaun", "carrier", "freight", "labels", "tracking"],
-    feature: "shop",
+    feature: "shipping",
   }),
   store("integrations.google-reviews", "/integrations/google-reviews", "Google reviews", "Shows the store's Google rating and reviews on its pages."),
   store("integrations.instagram", "/integrations/instagram", "Instagram", "Connects the store's Instagram professional account, whose own posts Instagram feed components show on its pages, narrowed by hashtags.", {

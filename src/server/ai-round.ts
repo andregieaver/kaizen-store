@@ -10,7 +10,7 @@ import { BRIEF_OPTIONS, REWORK_OPTIONS } from "@/lib/dream-factory";
 import { managerToolsFor } from "@/lib/manager-tools";
 import { toolDefinition, type OwnerTool } from "@/lib/owner-tools";
 import { areaOfPath } from "@/lib/permissions";
-import { FEATURE_IDS } from "@/lib/store-features";
+import { FEATURE_IDS, NEW_STORE_FEATURES } from "@/lib/store-features";
 import { CORE_TOOLS, LOAD_TOOLS, type ToolArea } from "@/lib/tool-budget";
 
 import { CHAT_TOOLS_MAX_TOKENS, STREAM_TOOLS_MAX_TOKENS, STREAM_TOOLS_RETRY_MAX_TOKENS, type ToolDefinition } from "./ai";
@@ -66,7 +66,7 @@ export type RoundFeatures = "shop" | "all";
 /** The fixed owner's principal in a store with the shop only, or with every feature (and Work) on. */
 export function fixedOwnerWith(features: RoundFeatures) {
   const principal = fixedPrincipal({ id: "00000000-0000-4000-8000-000000000000" });
-  const store = { ...principal.store, features: features === "all" ? [...FEATURE_IDS] : ["shop"], workOn: features === "all" } as Store;
+  const store = { ...principal.store, features: features === "all" ? [...FEATURE_IDS] : [...NEW_STORE_FEATURES], workOn: features === "all" } as Store;
   return { ...principal, store };
 }
 

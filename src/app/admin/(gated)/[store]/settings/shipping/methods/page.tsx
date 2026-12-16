@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Shipping methods" };
 /** One country's shipping methods (D237 2.1): add, open, reorder; a method's rates are on its own page. */
 export default async function ShippingMethodsPage({ params, searchParams }: PageProps<"/admin/[store]/settings/shipping/methods">) {
   const gated = await requirePermission((await params).store, "settings:read");
-  const shopOff = requireFeature(gated, "shop");
+  const shopOff = requireFeature(gated, "shipping");
   if (shopOff) return shopOff;
   const { store } = gated;
   const lang = adminLangOf(gated.account.adminLocale);

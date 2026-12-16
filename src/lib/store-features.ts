@@ -12,6 +12,7 @@
 
 export const FEATURE_IDS = [
   "shop",
+  "shipping",
   "subscriptions",
   "boxes",
   "appointments",
@@ -69,6 +70,16 @@ export const STORE_FEATURES: readonly StoreFeature[] = [
     setupPath: "/products",
   },
   {
+    id: "shipping",
+    group: "selling",
+    label: "Ship goods",
+    words: "Send physical products by post or carrier: shipping rates, pickup, local delivery, carriers, parcels and customs. Off, the store sells downloads, services and bookings only.",
+    offWords:
+      "Shipping leaves checkout, and Shipping, Customs and the carriers leave the admin; products can no longer be sent by post. Rates, zones and carriers are kept for when you switch it on again.",
+    needs: ["shop"],
+    setupPath: "/settings/shipping",
+  },
+  {
     id: "subscriptions",
     group: "selling",
     label: "Subscriptions",
@@ -83,7 +94,7 @@ export const STORE_FEATURES: readonly StoreFeature[] = [
     label: "Subscription boxes",
     words: "Customers keep a list of what they want in a box, delivered on your delivery days.",
     offWords: "Subscription boxes leave the admin, My account and product pages. Delivery days and past orders are kept.",
-    needs: ["shop"],
+    needs: ["shop", "shipping"],
     setupPath: "/deliveries",
   },
   {
@@ -214,8 +225,8 @@ export const FEATURES_BY_ID: Record<FeatureId, StoreFeature> = Object.fromEntrie
 /** The features that count on the Features page ("N of 12 on"): every one but the shop's own switch. */
 export const COUNTED_FEATURES: readonly FeatureId[] = FEATURE_IDS.filter((id) => id !== "shop");
 
-/** What a new store starts with: the shop, nothing else (D178). */
-export const NEW_STORE_FEATURES: readonly FeatureId[] = ["shop"];
+/** What a new store starts with: the shop and shipping, nothing else (D178, D1025); onboarding takes shipping away from a store that sends nothing. */
+export const NEW_STORE_FEATURES: readonly FeatureId[] = ["shop", "shipping"];
 
 /** The features a store has kept on, from a store, a `features` field or a list. Unknown names are dropped. */
 export type FeatureSource = { features: readonly string[] } | readonly string[];
@@ -338,6 +349,8 @@ export const showsWithdrawalLink = (source: FeatureSource, afterSaleOpen: boolea
 export type FeatureFacts = {
   /** Paid orders with goods still to send (real payments). */
   paidUnshipped: number;
+  /** Products sent by post (D1025): not archived, with a physical variant (bundles are), which keep Ship goods on. */
+  physicalProducts: number;
   /** Orders waiting for payment. */
   openCheckouts: number;
   /** Subscriptions customers still have running (active, past due or paused), and those in a country other than the store's own. */
@@ -401,6 +414,7 @@ export type FeatureFacts = {
 
 export const NO_FACTS: FeatureFacts = {
   paidUnshipped: 0,
+  physicalProducts: 0,
   openCheckouts: 0,
   runningSubscriptions: 0,
   foreignSubscriptions: 0,
@@ -448,6 +462,8 @@ export function featureInUse(id: FeatureId, f: FeatureFacts): boolean {
   switch (id) {
     case "shop":
       return true;
+    case "shipping":
+      return f.physicalProducts > 0 || f.paidUnshipped > 0;
     case "subscriptions":
       return f.subscriptionProducts > 0 || f.runningSubscriptions > 0;
     case "boxes":

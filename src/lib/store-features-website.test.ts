@@ -30,6 +30,8 @@ describe("website mode (D178 step 5)", () => {
     }
     expect(LEGAL_ROLES.filter((role) => legalRoleNeeded(role, false, false))).toEqual(["privacy", "imprint", "accessibility"]);
     expect(LEGAL_ROLES.filter((role) => legalRoleNeeded(role, false, true))).toEqual(["privacy", "returns_policy", "withdrawal_info", "imprint", "accessibility"]);
+    // A shop that sends nothing (D1025) needs no shipping policy.
+    expect(LEGAL_ROLES.filter((role) => !legalRoleNeeded(role, true, false, false))).toEqual(["shipping_policy"]);
   });
 
   it("leaves the shop's links out of a website's menus", () => {

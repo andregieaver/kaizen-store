@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: "Shipping method" };
 export default async function ShippingMethodPage({ params, searchParams }: PageProps<"/admin/[store]/settings/shipping/methods/[methodId]">) {
   const { store: slug, methodId } = await params;
   const gated = await requirePermission(slug, "settings:read");
-  const shopOff = requireFeature(gated, "shop");
+  const shopOff = requireFeature(gated, "shipping");
   if (shopOff) return shopOff;
   const { store } = gated;
   const lang = adminLangOf(gated.account.adminLocale);

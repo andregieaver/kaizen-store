@@ -44,6 +44,13 @@ afterAll(async () => {
 });
 
 describe("the features' rules in the database (D178)", () => {
+  it("switched Ship goods on for every store that sold when it came, and never for a website (D1025)", async () => {
+    const { n } = await one<{ n: number }>("select count(*)::int as n from commerce.stores where 'shop' = any(features) and not ('shipping' = any(features)) and slug <> 'tpl-features'");
+    expect(n).toBe(0);
+    const { w } = await one<{ w: number }>("select count(*)::int as w from commerce.stores where 'shipping' = any(features) and not ('shop' = any(features))");
+    expect(w).toBe(0);
+  });
+
   it("knows every feature's needs as the registry does, and allows exactly its ids", async () => {
     for (const id of FEATURE_IDS) {
       const { needs } = await one<{ needs: string[] }>("select commerce.feature_needs($1) as needs", [id]);
@@ -67,11 +74,11 @@ describe("the features' rules in the database (D178)", () => {
     expect((await one<{ on: boolean }>("select commerce.feature_on($1, 'shop') as on", [crypto.randomUUID()])).on).toBe(false);
   });
 
-  it("starts a new store with the shop alone, and a store inserted with a module has no features from it", async () => {
+  it("starts a new store with the shop and Ship goods alone, and a store inserted with a module has no features from it", async () => {
     const plain = await createStore("features-plain");
-    expect(await state(plain)).toEqual({ features: ["shop"], modules: [] });
+    expect(await state(plain)).toEqual({ features: ["shipping", "shop"], modules: [] });
     const worker = await createStore("features-worker", ["work"]);
-    expect(await state(worker)).toEqual({ features: ["shop"], modules: ["work"] });
+    expect(await state(worker)).toEqual({ features: ["shipping", "shop"], modules: ["work"] });
   });
 
   it("keeps the features each once and in order", async () => {
@@ -95,10 +102,10 @@ describe("the features' rules in the database (D178)", () => {
 });
 
 describe("new stores and copies (D178)", () => {
-  it("gives a store made from the template the shop alone, whatever the template has on", async () => {
+  it("gives a store made from the template the shop and Ship goods alone, whatever the template has on", async () => {
     expect((await state(template)).features).toEqual(["appointments", "bookings", "shop"]);
     const { id } = await one<{ id: string }>("select commerce.clone_store($1, 'features-new', 'New', $2) as id", [template, owner]);
-    expect(await state(id)).toEqual({ features: ["shop"], modules: [] });
+    expect(await state(id)).toEqual({ features: ["shipping", "shop"], modules: [] });
   });
 
   it("gives a store made from a demo store the template's features", async () => {

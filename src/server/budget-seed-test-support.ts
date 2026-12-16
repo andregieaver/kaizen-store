@@ -67,7 +67,7 @@ export async function seedStores(options: { count: number; pages?: number; produ
     const org = `9${pad(runNumber(run) * 100 + n, 8)}`;
     await db().execute(sql`
       update commerce.stores set slug = ${slug}, name = ${slug}, status = 'active', setup_completed_at = now(),
-        features = ${features === "shop" ? sql`array['shop']` : sql`array[${sql.join(FEATURE_IDS.map((f) => sql`${f}`), sql`, `)}]::text[]`},
+        features = ${features === "shop" ? sql`array['shop', 'shipping']` : sql`array[${sql.join(FEATURE_IDS.map((f) => sql`${f}`), sql`, `)}]::text[]`},
         legal_name = ${`Budget ${n} AS`}, organisation_number = ${org}, postal_address = 'Storgata 1, 0150 Oslo', country = 'NO',
         contact_email = ${made.email}${features === "all" ? sql`, modules = array['work']` : sql``}
       where id = ${made.id}::uuid

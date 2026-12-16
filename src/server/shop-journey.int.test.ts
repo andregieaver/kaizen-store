@@ -114,6 +114,9 @@ const T = 180_000;
  *   both need a second market, but neither reader asks the feature.
  */
 const FEATURE_TABLES: Record<Exclude<FeatureId, "shop"> | "work", readonly string[]> = {
+  // Ship goods (D1025) hides the admin's sending, but checkout asks shipping by the basket's lines, not by the feature: its tables (rates,
+  // methods, zones, carriers) are read by any shop's checkout, so none is listed.
+  shipping: [],
   subscriptions: ["selling_plans", "subscriptions", "subscription_lines"],
   boxes: ["standing_orders", "standing_order_lines", "standing_deliveries", "delivery_schedules"],
   appointments: ["appointment_settings", "product_resources", "booking_resources", "bookings", "resource_blocks", "calendar_feeds"],
@@ -523,7 +526,8 @@ let part4Ran = false;
 
 describe("a shop-only store's journey", () => {
   it("is a store with only the shop on, and the map knows every table it names", async () => {
-    expect(store.member.store.features).toEqual(["shop"]);
+    // A shop sends goods (D1025): Ship goods comes on with it and owns no table of its own.
+    expect(store.member.store.features).toEqual(["shop", "shipping"]);
     expect(store.member.store.workOn).toBe(false);
     tablesNow = await knownTables();
     const named = [...new Set(Object.values(FEATURE_TABLES).flat())];

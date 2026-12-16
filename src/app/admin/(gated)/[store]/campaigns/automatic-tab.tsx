@@ -6,6 +6,7 @@ import { countWords, fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, type AdminLang } from "@/lib/admin-lang";
 import { campaignStatus, describeCampaign } from "@/lib/campaigns";
 import { SALE_KEYS } from "@/lib/campaign-offers";
+import { featureOn } from "@/lib/store-features";
 import { mainCurrency } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
 import { DISCOUNTS_WORDS } from "@/lib/admin-words/discounts";
@@ -132,7 +133,8 @@ export async function automaticTab(store: Store, lang: AdminLang): Promise<{ lea
           {w.salesTitle}
         </h2>
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3">
-          {SALE_KEYS.map((key, i) => {
+          {/* Free shipping only while the store sends goods (D1025). */}
+          {SALE_KEYS.filter((key) => key !== "free_shipping" || featureOn(store, "shipping")).map((key, i) => {
             const words = w.sales[key];
             const fill = { amount: big(key === "gift" ? 1000 : 800), zero: big(0) };
             return (

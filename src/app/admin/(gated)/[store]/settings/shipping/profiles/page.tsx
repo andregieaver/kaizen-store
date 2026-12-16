@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Shipping profiles" };
 /** Shipping profiles and their products (D237 2.1). */
 export default async function ShippingProfilesPage({ params }: PageProps<"/admin/[store]/settings/shipping/profiles">) {
   const gated = await requirePermission((await params).store, "settings:read");
-  const shopOff = requireFeature(gated, "shop");
+  const shopOff = requireFeature(gated, "shipping");
   if (shopOff) return shopOff;
   const { store } = gated;
   const lang = adminLangOf(gated.account.adminLocale);

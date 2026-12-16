@@ -67,7 +67,7 @@ describe("a new store from the default template (D178 step 6, defaults)", () => 
   });
 
   it("starts with the online shop alone; its demo appointment, stay and rental are offered nowhere until their feature is on", async () => {
-    expect(await kept(store.id)).toEqual(["shop"]);
+    expect(await kept(store.id)).toEqual(["shipping", "shop"]);
     const rows = await db().execute<Row>(sql`
       select p.kind, commerce.kind_offered(p.store_id, p.kind, false) as offered from commerce.products p
       where p.store_id = ${store.id}::uuid and p.kind in ('appointment', 'stay', 'rental') and p.status = 'active'
@@ -97,7 +97,7 @@ describe("answering What will you sell? (D178 step 6)", () => {
     await addMember(store.id, staff.id, "admin");
     const member = await membershipOf(store.slug, staff, "admin");
     expect(await setup.answerFeatureQuestion(member, { sells: ["website"], extras: [] })).toEqual({ ok: false, problems: ["Only an owner can switch features on or off."] });
-    expect(await kept(store.id)).toEqual(["shop"]);
+    expect(await kept(store.id)).toEqual(["shipping", "shop"]);
     expect(await auditRows(store.id, "store.features_chosen")).toHaveLength(0);
   });
 
@@ -105,14 +105,14 @@ describe("answering What will you sell? (D178 step 6)", () => {
     const owner = await membershipOf(store.slug, store.account);
     expect(await setup.answerFeatureQuestion(owner, { sells: [], extras: [] })).toMatchObject({ ok: false });
     expect(await setup.answerFeatureQuestion(owner, { sells: ["website"], extras: ["business"] })).toMatchObject({ ok: false });
-    expect(await kept(store.id)).toEqual(["shop"]);
+    expect(await kept(store.id)).toEqual(["shipping", "shop"]);
   });
 
   it("switches on what the answers need, audits each switch and the answer, and the wizard knows it was answered", async () => {
     const owner = await membershipOf(store.slug, store.account);
     const result = await setup.answerFeatureQuestion(owner, { sells: ["goods", "appointments"], extras: ["countries", "languages"] });
-    expect(result).toMatchObject({ ok: true, features: ["shop", "appointments", "countries", "languages", "currencies"] });
-    expect((await kept(store.id)).sort()).toEqual(["appointments", "countries", "currencies", "languages", "shop"]);
+    expect(result).toMatchObject({ ok: true, features: ["shop", "shipping", "appointments", "countries", "languages", "currencies"] });
+    expect((await kept(store.id)).sort()).toEqual(["appointments", "countries", "currencies", "languages", "shipping", "shop"]);
     const switches = await auditRows(store.id, "store.feature");
     expect(switches.map((r) => (r.details as Row).feature)).toEqual(["appointments", "countries", "languages", "currencies"]);
     for (const row of switches) expect(row).toMatchObject({ area: "settings", target_type: "store", details: { on: true, via: "setup" } });
@@ -131,16 +131,16 @@ describe("answering What will you sell? (D178 step 6)", () => {
     const refused = await setup.answerFeatureQuestion(owner, { sells: ["goods"], extras: ["countries", "languages"] });
     expect(refused).toMatchObject({ ok: false, needsConfirmation: true });
     expect(refused.ok ? [] : refused.warnings).toEqual([expect.stringContaining("appointment product")]);
-    expect((await kept(store.id)).sort()).toEqual(["appointments", "countries", "currencies", "languages", "shop"]);
+    expect((await kept(store.id)).sort()).toEqual(["appointments", "countries", "currencies", "languages", "shipping", "shop"]);
     const done = await setup.answerFeatureQuestion(owner, { sells: ["goods"], extras: ["countries", "languages"] }, { confirmed: true });
-    expect(done).toMatchObject({ ok: true, features: ["shop", "countries", "languages", "currencies"] });
+    expect(done).toMatchObject({ ok: true, features: ["shop", "shipping", "countries", "languages", "currencies"] });
   });
 
   it("keeps the programs the question does not ask about", async () => {
     await db().execute(sql`update commerce.stores set features = features || '{bonus}' where id = ${store.id}::uuid`);
     const owner = await membershipOf(store.slug, store.account);
     // Leaving out the other countries the template sells in warns, so it is confirmed.
-    expect(await setup.answerFeatureQuestion(owner, { sells: ["goods"], extras: [] }, { confirmed: true })).toMatchObject({ ok: true, features: ["shop", "bonus"] });
+    expect(await setup.answerFeatureQuestion(owner, { sells: ["goods"], extras: [] }, { confirmed: true })).toMatchObject({ ok: true, features: ["shop", "shipping", "bonus"] });
   });
 });
 
@@ -177,7 +177,7 @@ describe("a website's setup (D178 step 6)", () => {
     const owner = await membershipOf(other.slug, other.account);
     const result = await setup.answerFeatureQuestion(owner, { sells: ["website"], extras: [] }, { confirmed: true });
     expect(result).toMatchObject({ ok: false, problems: ["Not everything can be switched off yet.", expect.stringContaining("goods still to send")] });
-    expect(await kept(other.id)).toEqual(["shop"]);
+    expect(await kept(other.id)).toEqual(["shipping", "shop"]);
     expect(await auditRows(other.id, "store.features_chosen")).toHaveLength(0);
   });
 
@@ -202,6 +202,9 @@ describe("demo stores choose features (D178 step 6)", () => {
     const made = await starters.createStarter(admin, { slug, details: details.details });
     if (!made.ok) throw new Error(made.problems.join(" "));
     starterId = made.id;
+    // A spa sends nothing: the default template's goods are archived, so Ship goods may go with the features it chooses (D1025).
+    const spa = (await starters.getStarter(starterId))!;
+    await db().execute(sql`update commerce.products set status = 'archived' where store_id = ${spa.storeId}::uuid and kind in ('goods', 'bundle')`);
   });
 
   it("are set by a platform admin on the template's own store, audited, and refused to anyone else", async () => {
@@ -260,7 +263,7 @@ describe("the AI manager's feature tools (D178 step 6)", () => {
     const website = await membershipOf(store.slug, store.account);
     const listed = (await runOwnerTool(ctx(store.account, website.store), "list_features", {})) as { features: Row[] };
     const byId = Object.fromEntries(listed.features.map((f) => [f.id, f]));
-    expect(listed.features).toHaveLength(15);
+    expect(listed.features).toHaveLength(16);
     expect(byId.shop).toMatchObject({ state: "off", needs: [] });
     expect(byId.bonus).toMatchObject({ state: "asleep", waiting_for: ["the online shop"], needs: ["the online shop"] });
     expect(byId.appointments).toMatchObject({ state: "off", in_use: true });

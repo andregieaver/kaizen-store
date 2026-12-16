@@ -31,7 +31,7 @@ const input = "min-h-10 w-full rounded-md border border-line bg-card px-3 text-s
 export default async function ShippingPage({ params }: PageProps<"/admin/[store]/settings/shipping">) {
   const gated = await requirePermission((await params).store, "settings:read");
   // Part of the online shop (D178 step 5): hidden while it is off, the store being a website.
-  const shopOff = requireFeature(gated, "shop");
+  const shopOff = requireFeature(gated, "shipping");
   if (shopOff) return shopOff;
   const { store } = gated;
   const lang = adminLangOf(gated.account.adminLocale);

@@ -402,9 +402,10 @@ async function storeTool(site: Extract<ChatSite, { kind: "store" }>, name: strin
     }
     case "store_info": {
       const [shipping, pages, pickup] = await Promise.all([
-        getShippingFacts(store.id, market),
+        // Shipping only while the store sends goods (D1025).
+        featureOn(store, "shipping") ? getShippingFacts(store.id, market) : Promise.resolve(null),
         publishedPageNames(store.id, market.locale),
-        selling ? pickupFacts(store.id, market.code) : Promise.resolve([]),
+        featureOn(store, "shipping") ? pickupFacts(store.id, market.code) : Promise.resolve([]),
       ]);
       const details = store.details;
       return {

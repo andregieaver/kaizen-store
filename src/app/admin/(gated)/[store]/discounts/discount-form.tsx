@@ -99,6 +99,7 @@ export async function DiscountForm({
       save={saveDiscountAction.bind(null, store.slug, discount?.id ?? null)}
       back={`/admin/${store.slug}/discounts`}
       subscriptions={featureOn(store, "subscriptions")}
+      shipping={featureOn(store, "shipping")}
     />
   );
 }

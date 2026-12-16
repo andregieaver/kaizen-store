@@ -632,7 +632,7 @@ async function upkeepStore(member: Membership, texts: SourceText[] | null): Prom
   let queued = 0;
   for (const role of STARTER_ROLES) {
     if (room <= 0) break;
-    if (!legalRoleNeeded(role, shopOn, afterSale) || settings.stoppedRoles.includes(role)) continue;
+    if (!legalRoleNeeded(role, shopOn, afterSale, featureOn(store, "shipping")) || settings.stoppedRoles.includes(role)) continue;
     const last = byRole.get(role);
     let why: WriteWhy | null = null;
     if (!last || last.status === "failed" || last.facts_hash === null) why = "first";

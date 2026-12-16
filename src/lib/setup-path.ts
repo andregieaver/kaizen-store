@@ -59,7 +59,10 @@ export function setupPath(store: FeatureSource, progress: PathProgress, at: { op
     plan: progress.plan,
   };
   const href: Record<AfterOpeningId, string> = { shipping: "settings/shipping", stripe: "settings/payments", plan: "billing" };
-  const after: AfterOpeningId[] = AFTER_OPENING.filter((id) => (id === "plan" ? !at.house : selling && (id === "shipping" || at.live)));
+  // Shipping is a step only while the store sends goods (D1025).
+  const after: AfterOpeningId[] = AFTER_OPENING.filter((id) =>
+    id === "plan" ? !at.house : selling && (id === "shipping" ? featureOn(store, "shipping") : at.live),
+  );
   return [
     ...setupStepsFor(store).map(({ id }) => ({ id, done: done[id], href: id === "payments" && at.open ? "settings/payments" : `setup/${id}` })),
     ...after.map((id) => ({ id, done: done[id], href: href[id] })),

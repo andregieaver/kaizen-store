@@ -30,12 +30,13 @@ import { emailUnit, samePlaceholders, SCOPE_WORDS, TRANSLATE_SCOPES } from "./st
  */
 
 describe("the notification tools in the owner assistant's catalogue", () => {
-  it("are there, ungated, read-only, with their permission, the shop's feature and words of their own", () => {
+  it("are there, ungated, read-only, with their permission, the shop's feature (Ship goods for tracking) and words of their own", () => {
     for (const name of NOTIFICATION_TOOLS) {
       expect(OWNER_TOOLS_BY_NAME[name]).toBeDefined();
       expect(OWNER_TOOLS_BY_NAME[name].gate).toBeUndefined();
       expect(OWNER_TOOLS_BY_NAME[name].description).toMatch(/Read-only/);
-      expect(TOOL_FEATURES[name]).toBe("shop");
+      // Parcel tracking is sending (D1025): Ship goods.
+      expect(TOOL_FEATURES[name]).toBe(name === "parcel_tracking" ? "shipping" : "shop");
       expect(TOOL_WORDS[name]).toBeTruthy();
     }
     expect(TOOL_PERMISSIONS.notification_settings).toBe("settings:read");

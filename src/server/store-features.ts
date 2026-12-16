@@ -79,6 +79,9 @@ export async function featureFacts(storeId: string, executor: Executor = db()): 
       (select coalesce(sum(n), 0)::int from held where kind = 'appointment') as future_appointments,
       (select coalesce(sum(n), 0)::int from held where kind in ('stay', 'rental')) as future_stays,
       (select count(*)::int from commerce.products p where p.store_id = ${storeId}::uuid and p.kind = 'appointment' and p.status <> 'archived') as appointment_products,
+      -- Products sent by post (D1025): not archived, with a physical variant; they keep Ship goods on.
+      (select count(*)::int from commerce.products p where p.store_id = ${storeId}::uuid and p.status <> 'archived'
+        and exists (select 1 from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id and v.delivery = 'physical')) as physical_products,
       (select count(*)::int from commerce.products p where p.store_id = ${storeId}::uuid and p.kind in ('stay', 'rental') and p.status <> 'archived') as stay_products,
       (select count(*)::int from commerce.booking_resources r where r.store_id = ${storeId}::uuid and r.kind = 'staff' and r.active) as staff,
       (select count(*)::int from commerce.booking_resources r where r.store_id = ${storeId}::uuid and r.kind in ('unit', 'item') and r.active) as units,
@@ -130,6 +133,7 @@ export async function featureFacts(storeId: string, executor: Executor = db()): 
   `);
   return {
     paidUnshipped: obligations.paidUnshipped,
+    physicalProducts: n(row?.physical_products),
     openCheckouts: obligations.openCheckouts,
     runningSubscriptions: obligations.runningSubscriptions,
     foreignSubscriptions: n(row?.foreign_subscriptions),
@@ -338,7 +342,10 @@ export async function setFeatures(member: Membership, target: readonly FeatureId
     for (const change of changes) {
       const next = normaliseFeatures(change.on ? [...state, change.id] : state.filter((f) => f !== change.id));
       if (!change.on && facts && featureOn(state, change.id)) {
-        blockers.push(...featureBlockers(change.id, facts));
+        // A feature that goes off with one it needs is judged by that one, as `setFeature()` lets it sleep: the shop's own blockers name
+        // every customer its dependents would hit, and a website keeps no shipping rule for goods it no longer sells (D1025).
+        const needGoes = FEATURES_BY_ID[change.id].needs.some((need) => !wanted.includes(need));
+        if (!needGoes) blockers.push(...featureBlockers(change.id, facts));
         warnings.push(...featureWarnings(change.id, facts, state, moneyIn(locale)));
       }
       steps.push({ ...change, before: state, after: next });

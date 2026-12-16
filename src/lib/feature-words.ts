@@ -69,6 +69,13 @@ export function featureBlockers(id: FeatureId, f: FeatureFacts, w: FeatureWords 
       if (f.paidUnshipped > 0) out.push({ text: countWords(f.paidUnshipped, b.paidUnshipped), path: "/orders" });
       return [...out, ...subscriptionBlockers(f, w), ...boxBlockers(f, w), ...appointmentBlockers(f, w), ...stayBlockers(f, w)];
     }
+    // Ship goods (D1025): nothing paid still to send, no product sent by post, and the subscription boxes' own (they need it).
+    case "shipping": {
+      const out: FeatureBlocker[] = [];
+      if (f.paidUnshipped > 0) out.push({ text: countWords(f.paidUnshipped, b.paidUnshipped), path: "/orders" });
+      if (f.physicalProducts > 0) out.push({ text: countWords(f.physicalProducts, b.physicalProducts), path: "/products" });
+      return [...out, ...boxBlockers(f, w)];
+    }
     case "subscriptions":
       return subscriptionBlockers(f, w);
     case "boxes":

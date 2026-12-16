@@ -18,11 +18,11 @@ import { SHIPPING_TOOLS, groupHandovers, readyWords, shapeArea, shapeMethod, sha
 const money = (minor: number, currency: string) => formatMoney(minor, currency, "en-GB");
 
 describe("the shipping tools in the owner assistant's catalogue", () => {
-  it("are there, ungated, with their permission, the shop's feature and words of their own", () => {
+  it("are there, ungated, with their permission, Ship goods' feature (D1025) and words of their own", () => {
     for (const name of SHIPPING_TOOLS) {
       expect(OWNER_TOOLS_BY_NAME[name]).toBeDefined();
       expect(OWNER_TOOLS_BY_NAME[name].gate).toBeUndefined();
-      expect(TOOL_FEATURES[name]).toBe("shop");
+      expect(TOOL_FEATURES[name]).toBe("shipping");
       expect(TOOL_WORDS[name]).toBeTruthy();
       expect(OWNER_TOOLS_BY_NAME[name].description).toMatch(/Read-only/);
     }

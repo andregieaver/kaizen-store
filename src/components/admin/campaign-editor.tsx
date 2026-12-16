@@ -100,7 +100,10 @@ export function CampaignEditor({
   orders,
   save,
   back,
+  shipping = true,
 }: {
+  /** Ship goods is on (D1025): only then is free shipping offered (a campaign that already gives it keeps it). */
+  shipping?: boolean;
   /** The store's segments (D380), to give it to one's people. */
   segments?: { id: string; name: string }[];
   initial: CampaignDraft;
@@ -122,6 +125,7 @@ export function CampaignEditor({
   const [d, setD] = useState(initial);
   const [problems, setProblems] = useState<string[]>([]);
   const [saving, startSaving] = useTransition();
+  const kinds = KINDS.filter((kind) => kind !== "free_shipping" || shipping || initial.kind === "free_shipping");
   const set = <K extends keyof CampaignDraft>(key: K, value: CampaignDraft[K]) => setD((current) => ({ ...current, [key]: value }));
   const [who, setWho] = useState<"everyone" | "groups" | "segment">(initial.segmentId ? "segment" : initial.tierIds.length > 0 ? "groups" : "everyone");
   const toggle = (key: "productIds" | "termIds" | "tierIds" | "markets" | "getProductIds" | "getTermIds", id: string, on: boolean) => set(key, on ? [...d[key], id] : d[key].filter((x) => x !== id));
@@ -256,7 +260,7 @@ export function CampaignEditor({
         <label className={`${label} sm:hidden`}>
           {f.whatItGives}
           <select value={d.kind} onChange={(event) => set("kind", event.target.value as CampaignKind)} className={input}>
-            {KINDS.map((kind) => (
+            {kinds.map((kind) => (
               <option key={kind} value={kind}>
                 {w.kinds[kind].title}
               </option>
@@ -266,7 +270,7 @@ export function CampaignEditor({
         </label>
         <fieldset className="flex flex-col gap-2 max-sm:hidden">
           <legend className="mb-1 text-sm font-medium">{f.whatItGives}</legend>
-          {KINDS.map((kind) => (
+          {kinds.map((kind) => (
             <label key={kind} className="flex items-start gap-3 rounded-md border border-line p-3 text-sm has-checked:border-brand">
               <input type="radio" name="kind" checked={d.kind === kind} onChange={() => set("kind", kind)} className="mt-0.5 size-4" />
               <span>

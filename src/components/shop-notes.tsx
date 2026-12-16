@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/money";
 import type { PriceView } from "@/lib/pricing";
 import { freeShippingState, productSaving, type FreeShippingState } from "@/lib/shop-notes";
 import { cartSavingOf, emptyFreeShipping } from "@/server/shop-notes";
+import { featureOn } from "@/lib/store-features";
 import type { Store } from "@/server/stores";
 
 /**
@@ -15,6 +16,8 @@ import type { Store } from "@/server/stores";
 
 /** How far the shopper's cart is from free shipping, with a bar; the threshold for an empty cart; nothing without a threshold. */
 export async function FreeShippingNote({ store, market, m }: { store: Store; market: Market; m: Messages }) {
+  // A store that sends nothing (D1025) offers no free shipping: not even the threshold on an empty cart.
+  if (!featureOn(store, "shipping")) return null;
   const view = await cartView(store, market, m);
   const state = view.empty
     ? await emptyFreeShipping(store.id, market)

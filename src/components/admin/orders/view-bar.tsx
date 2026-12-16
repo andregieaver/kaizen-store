@@ -19,8 +19,11 @@ export function ViewBar({
   views,
   openViewId,
   toSend = 0,
+  shipping = true,
   words: w,
 }: {
+  /** The store sends goods (D1025): off, there is no To send tab. */
+  shipping?: boolean;
   base: string;
   params: OrderListParams;
   views: ViewLink[];
@@ -36,7 +39,7 @@ export function ViewBar({
     const href = builtInHref(base, params, show);
     return show === null && href === base ? `${base}?show=all` : href;
   };
-  const first = (["to-send", null] as const).flatMap((show) => BUILT_IN_VIEWS.filter((view) => view.show === show));
+  const first = (shipping ? (["to-send", null] as const) : ([null] as const)).flatMap((show) => BUILT_IN_VIEWS.filter((view) => view.show === show));
   const rest = BUILT_IN_VIEWS.filter((view) => view.show !== "to-send" && view.show !== null);
   const restOpen = rest.find((view) => onlyShow(view.show)) ?? null;
   const savedOpen = views.find((view) => view.id === openViewId) ?? null;

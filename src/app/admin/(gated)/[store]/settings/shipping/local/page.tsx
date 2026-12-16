@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Local delivery" };
 /** Local delivery areas (D237 2.3). */
 export default async function ShippingLocalPage({ params }: PageProps<"/admin/[store]/settings/shipping/local">) {
   const gated = await requirePermission((await params).store, "settings:read");
-  const shopOff = requireFeature(gated, "shop");
+  const shopOff = requireFeature(gated, "shipping");
   if (shopOff) return shopOff;
   const { store } = gated;
   const lang = adminLangOf(gated.account.adminLocale);

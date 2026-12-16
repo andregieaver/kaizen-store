@@ -450,7 +450,8 @@ export function ProductEditor(props: Props) {
                   stay: context.staysOn || props.initial.kind === "stay",
                   rental: context.staysOn || props.initial.kind === "rental",
                   gift_card: context.giftCardsOn || props.initial.kind === "gift_card",
-                  bundle: productId === null,
+                  // A bundle is sent by post: offered while Ship goods is on (D1025).
+                  bundle: productId === null && context.shippingOn !== false,
                   // A plan (D912) is sold by subscription: offered while Subscriptions is on.
                   plan: context.subscriptionsOn || props.initial.kind === "plan",
                   // A page's pass (D981) is made by its page's lock, never here.
@@ -1391,7 +1392,8 @@ function VariantsSection({
         {allDigital ? w.variants.price : w.variants.priceAndStock}
       </h2>
 
-      {!service && (
+      {/* Sent or downloaded; while Ship goods is off (D1025) a product is downloaded and there is nothing to choose. */}
+      {!service && (context.shippingOn !== false || !allDigital) && (
       <PhoneFold
         title={w.variants.delivered}
         sub={mixed ? w.variants.deliveredMixed : product.delivery === "digital" ? w.variants.digital : w.variants.physical}

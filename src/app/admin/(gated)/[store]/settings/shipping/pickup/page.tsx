@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Pickup" };
 /** Pickup at the store's own places (D237 2.2). */
 export default async function ShippingPickupPage({ params }: PageProps<"/admin/[store]/settings/shipping/pickup">) {
   const gated = await requirePermission((await params).store, "settings:read");
-  const shopOff = requireFeature(gated, "shop");
+  const shopOff = requireFeature(gated, "shipping");
   if (shopOff) return shopOff;
   const { store } = gated;
   const lang = adminLangOf(gated.account.adminLocale);

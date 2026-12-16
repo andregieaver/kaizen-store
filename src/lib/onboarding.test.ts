@@ -22,13 +22,14 @@ const features = (answers: OnboardingAnswers) => {
 
 describe("What will you sell? (D178 step 6)", () => {
   it("maps each kind of thing sold to the online shop and what that kind needs", () => {
-    expect(features({ sells: ["goods"], extras: [] })).toEqual(["shop"]);
+    // Products to ship and boxes are sent (D1025): Ship goods; downloads, appointments, stays and subscriptions alone are not.
+    expect(features({ sells: ["goods"], extras: [] })).toEqual(["shop", "shipping"]);
     expect(features({ sells: ["downloads"], extras: [] })).toEqual(["shop"]);
     expect(features({ sells: ["appointments"], extras: [] })).toEqual(["shop", "appointments"]);
     expect(features({ sells: ["stays"], extras: [] })).toEqual(["shop", "bookings"]);
     expect(features({ sells: ["subscriptions"], extras: [] })).toEqual(["shop", "subscriptions"]);
-    expect(features({ sells: ["boxes"], extras: [] })).toEqual(["shop", "boxes"]);
-    expect(features({ sells: ["goods", "appointments", "stays", "boxes"], extras: [] })).toEqual(["shop", "boxes", "appointments", "bookings"]);
+    expect(features({ sells: ["boxes"], extras: [] })).toEqual(["shop", "shipping", "boxes"]);
+    expect(features({ sells: ["goods", "appointments", "stays", "boxes"], extras: [] })).toEqual(["shop", "shipping", "boxes", "appointments", "bookings"]);
   });
 
   it("makes a website the shop off, alone, keeping countries and languages but never currencies or businesses", () => {
@@ -38,8 +39,8 @@ describe("What will you sell? (D178 step 6)", () => {
   });
 
   it("adds Several currencies with Several languages only with a shop, and the other extras as they are", () => {
-    expect(features({ sells: ["goods"], extras: ["languages"] })).toEqual(["shop", "languages", "currencies"]);
-    expect(features({ sells: ["goods"], extras: ["countries", "business"] })).toEqual(["shop", "countries", "business"]);
+    expect(features({ sells: ["goods"], extras: ["languages"] })).toEqual(["shop", "shipping", "languages", "currencies"]);
+    expect(features({ sells: ["goods"], extras: ["countries", "business"] })).toEqual(["shop", "shipping", "countries", "business"]);
   });
 
   it("refuses no answer, and a website with something sold", () => {
@@ -73,12 +74,16 @@ describe("What will you sell? (D178 step 6)", () => {
   });
 
   it("is pre-filled from what is on, and the pre-filled answers give the same features back", () => {
-    expect(answersForFeatures(["shop"])).toEqual({ sells: ["goods"], extras: [] });
+    expect(answersForFeatures(["shop", "shipping"])).toEqual({ sells: ["goods"], extras: [] });
+    // A shop that sends nothing sells downloads, or what its features say.
+    expect(answersForFeatures(["shop"])).toEqual({ sells: ["downloads"], extras: [] });
     expect(answersForFeatures([])).toEqual({ sells: ["website"], extras: [] });
     expect(answersForFeatures(["shop", "appointments", "countries", "business"])).toEqual({ sells: ["appointments"], extras: ["countries", "business"] });
+    expect(answersForFeatures(["shop", "shipping", "appointments"])).toEqual({ sells: ["goods", "appointments"], extras: [] });
+    expect(answersForFeatures(["shop", "shipping", "boxes"])).toEqual({ sells: ["boxes"], extras: [] });
     // A feature asleep (its need off) is not on: a website with a sleeping business switch is a website.
     expect(answersForFeatures(["business", "languages"])).toEqual({ sells: ["website"], extras: ["languages"] });
-    for (const kept of [["shop"], ["shop", "bookings", "subscriptions"], ["countries"], ["shop", "countries", "languages", "currencies", "business"]]) {
+    for (const kept of [["shop"], ["shop", "shipping"], ["shop", "shipping", "boxes", "subscriptions"], ["shop", "bookings", "subscriptions"], ["countries"], ["shop", "countries", "languages", "currencies", "business"]]) {
       expect(features(answersForFeatures(kept)), kept.join()).toEqual(normaliseFeatures(kept));
     }
   });
@@ -122,6 +127,7 @@ describe("What will you sell? (D178 step 6)", () => {
 
   it("says in a few words what a template switches on", () => {
     expect(featureSummary(["shop"])).toBe("Online shop");
+    expect(featureSummary(["shop", "shipping"])).toBe("Online shop");
     expect(featureSummary(["shop", "appointments", "countries"])).toBe("Online shop with Appointments and Several countries");
     expect(featureSummary(["shop", "appointments", "bonus", "countries"])).toBe("Online shop with Appointments, Several countries and Bonus program");
     expect(featureSummary([])).toBe("Website (no online shop)");

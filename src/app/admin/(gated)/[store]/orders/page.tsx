@@ -7,6 +7,7 @@ import { OrderListView } from "@/components/admin/orders/order-list-view";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { tableRowsOf } from "@/lib/order-list-admin";
 import { staffStoreHref } from "@/lib/paths";
+import { featureOn } from "@/lib/store-features";
 import { ordersListReads } from "@/server/admin-screens";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { AdminLink, PageHeader } from "@/components/admin/ui";
@@ -102,6 +103,7 @@ async function OrderListBody({ storeSlug, query, toSend, anyOrder }: { storeSlug
       params={resolved.params}
       rows={tableRowsOf(page.rows, { locale, timeZone: store.timeZone }).map((row) => ({ ...row, pictures: pictures.get(row.id) }))}
       toSend={toSend}
+      shipping={featureOn(store, "shipping")}
       // No order at all yet (D941): the empty list leads to the next real step, a test order in the store's own shop while payments are
       // test payments, or switching checkout on.
       first={anyOrder ? null : { checkout: store.paymentsOn, test: store.paymentsTest, storefront: staffStoreHref(store) }}

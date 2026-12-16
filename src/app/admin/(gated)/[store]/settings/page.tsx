@@ -88,7 +88,8 @@ export default async function StoreSettingsPage({ params }: PageProps<"/admin/[s
     ...(selling
       ? [
           { done: progress.paymentsOn, fix: { href: `${base}/settings/payments`, label: t.fix.payments } },
-          { done: progress.shipping, fix: { href: `${base}/settings/shipping`, label: t.fix.shipping } },
+          // Delivery prices only while the store sends goods (D1025).
+          ...(featureOn(store, "shipping") ? [{ done: progress.shipping, fix: { href: `${base}/settings/shipping`, label: t.fix.shipping } }] : []),
         ]
       : []),
     ...(store.house ? [] : [{ done: progress.plan, fix: { href: `${base}/billing`, label: t.fix.plan } }]),

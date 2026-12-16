@@ -71,10 +71,10 @@ afterAll(async () => {
 });
 
 describe("a new store's features (D178)", () => {
-  it("starts with the shop alone, and the store says what is on", async () => {
-    expect((await kept()).features).toEqual(["shop"]);
+  it("starts with the shop and Ship goods alone, and the store says what is on", async () => {
+    expect((await kept()).features).toEqual(["shipping", "shop"]);
     const s = (await getStore(store.slug))!;
-    expect(s).toMatchObject({ features: ["shop"], bookingsOn: false, deliveriesOn: false });
+    expect(s).toMatchObject({ features: ["shop", "shipping"], bookingsOn: false, deliveriesOn: false });
   });
 });
 
@@ -84,13 +84,13 @@ describe("switching features (D178)", () => {
     await addMember(store.id, staff.id, "admin");
     const member = await membershipOf(store.slug, staff, "admin");
     expect(await features.setFeature(member, "bonus", true)).toEqual({ ok: false, problems: ["Only an owner can switch features on or off."] });
-    expect((await kept()).features).toEqual(["shop"]);
+    expect((await kept()).features).toEqual(["shipping", "shop"]);
   });
 
   it("refuses a feature whose needs are off, and audits each change with its area and before and after", async () => {
     expect(await features.setFeature(await owner(), "referrals", true)).toMatchObject({ ok: false, problems: [expect.stringContaining("needs the bonus program")] });
-    expect(await features.setFeature(await owner(), "bonus", true)).toMatchObject({ ok: true, changed: true, features: ["shop", "bonus"] });
-    expect(await features.setFeature(await owner(), "referrals", true)).toMatchObject({ ok: true, features: ["shop", "bonus", "referrals"] });
+    expect(await features.setFeature(await owner(), "bonus", true)).toMatchObject({ ok: true, changed: true, features: ["shop", "shipping", "bonus"] });
+    expect(await features.setFeature(await owner(), "referrals", true)).toMatchObject({ ok: true, features: ["shop", "shipping", "bonus", "referrals"] });
     // Switching on what is on changes nothing and writes nothing.
     expect(await features.setFeature(await owner(), "bonus", true)).toMatchObject({ ok: true, changed: false });
     const rows = await auditRows(store.id, "store.feature");
@@ -100,21 +100,21 @@ describe("switching features (D178)", () => {
       area: "settings",
       target_type: "store",
       details: { feature: "referrals", on: true },
-      changes: { features: { from: ["shop", "bonus"], to: ["shop", "bonus", "referrals"] } },
+      changes: { features: { from: ["shop", "shipping", "bonus"], to: ["shop", "shipping", "bonus", "referrals"] } },
     });
   });
 
   it("asks to confirm switching off over warnings, and the feature that needs it goes to sleep with its switch kept", async () => {
     const asked = await features.setFeature(await owner(), "bonus", false);
     expect(asked).toMatchObject({ ok: false, needsConfirmation: true, warnings: [expect.stringContaining("Referral program needs it")] });
-    expect((await kept()).features).toEqual(["bonus", "referrals", "shop"]);
-    expect(await features.setFeature(await owner(), "bonus", false, { confirmed: true })).toMatchObject({ ok: true, features: ["shop", "referrals"] });
+    expect((await kept()).features).toEqual(["bonus", "referrals", "shipping", "shop"]);
+    expect(await features.setFeature(await owner(), "bonus", false, { confirmed: true })).toMatchObject({ ok: true, features: ["shop", "shipping", "referrals"] });
     const s = (await getStore(store.slug))!;
-    expect(s.features).toEqual(["shop", "referrals"]);
+    expect(s.features).toEqual(["shop", "shipping", "referrals"]);
     const { featureOn } = await import("@/lib/store-features");
     expect(featureOn(s, "referrals")).toBe(false);
     // A sleeping feature touches no customer: its switch goes down without a question.
-    expect(await features.setFeature(await owner(), "referrals", false)).toMatchObject({ ok: true, features: ["shop"] });
+    expect(await features.setFeature(await owner(), "referrals", false)).toMatchObject({ ok: true, features: ["shop", "shipping"] });
     const last = (await auditRows(store.id, "store.feature")).at(-2);
     expect(last).toMatchObject({ details: { feature: "bonus", on: false, alsoAffected: ["referrals"] } });
   });
@@ -150,11 +150,12 @@ describe("switching features (D178)", () => {
     expect(await features.storeFeatureBlockers(store.id, "shop")).toEqual([expect.objectContaining({ path: "/orders" })]);
     expect(await features.setFeature(await owner(), "shop", false, { confirmed: true })).toMatchObject({ ok: false, problems: expect.arrayContaining([expect.stringContaining("goods still to send")]) });
     await db().execute(sql`update commerce.orders set status = 'fulfilled' where id = ${id}::uuid`);
-    expect(await features.setFeature(await owner(), "shop", false, { confirmed: true })).toMatchObject({ ok: true, features: [] });
+    // Ship goods' switch is kept, asleep with the shop.
+    expect(await features.setFeature(await owner(), "shop", false, { confirmed: true })).toMatchObject({ ok: true, features: ["shipping"] });
     // Nothing needs the shop to switch countries and languages, and nothing else can come on without it.
-    expect(await features.setFeature(await owner(), "languages", true)).toMatchObject({ ok: true, features: ["languages"] });
+    expect(await features.setFeature(await owner(), "languages", true)).toMatchObject({ ok: true, features: ["shipping", "languages"] });
     expect(await features.setFeature(await owner(), "boxes", true)).toMatchObject({ ok: false, problems: [expect.stringContaining("needs the online shop")] });
-    expect(await features.setFeature(await owner(), "shop", true)).toMatchObject({ ok: true, features: ["shop", "languages"] });
+    expect(await features.setFeature(await owner(), "shop", true)).toMatchObject({ ok: true, features: ["shop", "shipping", "languages"] });
     // Each country's own language stays shown: only English, which the store chose besides them, is hidden, and that is confirmed (D178 step 4).
     expect(await features.storeFeatureWarnings(store.id, "languages", ["shop", "languages"])).toEqual([]);
     await db().execute(sql`update commerce.stores set locales = array['nb-NO', 'en-GB'] where id = ${store.id}::uuid`);
@@ -170,15 +171,15 @@ describe("switching features (D178)", () => {
     expect(await features.setFeature(await owner(), "boxes", true)).toMatchObject({ ok: true });
     expect((await getStore(store.slug))!).toMatchObject({ bookingsOn: true, deliveriesOn: true });
     expect(await features.setFeature(await owner(), "shop", false, { confirmed: true })).toMatchObject({ ok: true });
-    expect(await kept()).toEqual({ features: ["appointments", "boxes"], modules: [] });
+    expect(await kept()).toEqual({ features: ["appointments", "boxes", "shipping"], modules: [] });
     expect((await getStore(store.slug))!).toMatchObject({ bookingsOn: false, deliveriesOn: false });
     expect(await features.setFeature(await owner(), "shop", true)).toMatchObject({ ok: true });
     expect((await getStore(store.slug))!).toMatchObject({ bookingsOn: true, deliveriesOn: true });
     expect(await features.setFeature(await owner(), "appointments", false, { confirmed: true })).toMatchObject({ ok: true });
-    expect(await kept()).toEqual({ features: ["boxes", "shop"], modules: [] });
+    expect(await kept()).toEqual({ features: ["boxes", "shipping", "shop"], modules: [] });
     expect((await getStore(store.slug))!).toMatchObject({ bookingsOn: false, deliveriesOn: true });
     expect(await features.setFeature(await owner(), "boxes", false, { confirmed: true })).toMatchObject({ ok: true });
-    expect(await kept()).toEqual({ features: ["shop"], modules: [] });
+    expect(await kept()).toEqual({ features: ["shipping", "shop"], modules: [] });
   });
 
   it("refuses switching appointments off while one is still to come", async () => {
@@ -192,7 +193,7 @@ describe("switching features (D178)", () => {
   it("saves the time zone and reminder without touching the switches", async () => {
     await bookings.saveBookingSettings(await owner(), { timeZone: "Europe/Stockholm", reminderHours: 48 });
     const [row] = await db().execute<Row>(sql`select time_zone, booking_reminder_hours, features from commerce.stores where id = ${store.id}::uuid`);
-    expect(row).toEqual({ time_zone: "Europe/Stockholm", booking_reminder_hours: 48, features: ["shop"] });
+    expect(row).toEqual({ time_zone: "Europe/Stockholm", booking_reminder_hours: 48, features: ["shipping", "shop"] });
     expect(await auditRows(store.id, "bookings.settings")).toHaveLength(1);
   });
 });

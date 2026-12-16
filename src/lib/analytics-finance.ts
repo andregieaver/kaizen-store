@@ -179,7 +179,9 @@ export function financeStatement(totals: Totals, settings: AnalyticsSettings, da
           : N.feesEstimated,
   });
   push("platformFees", L.platformFees, -totals.platformFeesMinor, { note: N.platformFees });
-  const shippingUnset = orders > 0 && settings.shippingCostMinor === 0;
+  // The setting is missing only where it would price something: a parcel with no booked label's price. A store that sent nothing, or booked
+  // every label, has no estimate to make.
+  const shippingUnset = (totals.estimatedLabels ?? orders) > 0 && settings.shippingCostMinor === 0;
   push("shippingCosts", L.shippingCosts, -totals.shippingCostsMinor, {
     estimated: true,
     missing: shippingUnset,

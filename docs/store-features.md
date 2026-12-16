@@ -19,8 +19,9 @@ link or tool until the line is there.
 | Id | Label | Group | Needs | Today (before D178) |
 |---|---|---|---|---|
 | `shop` | Online shop | (master switch) | — | always on |
+| `shipping` | Ship goods | Selling | `shop` | always on (D1025: switched on wherever the shop was) |
 | `subscriptions` | Subscriptions | Selling | `shop` | always on (selling plans, D25, D29) |
-| `boxes` | Subscription boxes | Selling | `shop` | module `deliveries` (D102) |
+| `boxes` | Subscription boxes | Selling | `shop`, `shipping` | module `deliveries` (D102) |
 | `appointments` | Appointments | Selling | `shop` | module `bookings` (D65) |
 | `bookings` | Stays and rentals (and hosts) | Selling | `shop` | module `bookings` (D67, D71) |
 | `gift_cards` | Gift cards | Selling | `shop` | new (D300) |

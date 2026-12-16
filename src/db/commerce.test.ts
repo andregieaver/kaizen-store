@@ -1650,10 +1650,10 @@ describe("new stores from the template", () => {
     expect(kinds.rows.map((r) => r.kind)).toEqual(["appointment", "goods"]);
 
     const { store_id: store } = await approve(await request("mia@example.com"), "mias-massasje");
-    // A new store starts with the shop alone (D178): its demo appointment is there, booked once the owner switches appointments on.
+    // A new store starts with the shop and Ship goods alone (D178, D1025): its demo appointment is there, booked once the owner switches appointments on.
     expect(await one("select modules, features, time_zone, booking_reminder_hours from commerce.stores where id = $1", [store])).toEqual({
       modules: [],
-      features: ["shop"],
+      features: ["shipping", "shop"],
       time_zone: "Europe/Oslo",
       booking_reminder_hours: 24,
     });

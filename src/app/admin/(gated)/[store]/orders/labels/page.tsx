@@ -31,7 +31,7 @@ export default async function LabelsPage({ params, searchParams }: PageProps<"/a
   const { store: slug } = await params;
   const gated = await requirePermission(slug, "orders:read");
   // Part of the online shop (D178 step 5): hidden while it is off, the store being a website.
-  const shopOff = requireFeature(gated, "shop");
+  const shopOff = requireFeature(gated, "shipping");
   if (shopOff) return shopOff;
   const { store } = gated;
   const words = ORDERS_WORDS[adminLangOf(gated.account.adminLocale)];

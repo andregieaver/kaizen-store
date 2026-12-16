@@ -1338,7 +1338,8 @@ export async function ProductJsonLd({
   const origin = storeSiteUrl(store.slug);
   const m = t(market.lang);
   const labels = m.options as Record<string, string>;
-  const shipping = await getShippingFacts(store.id, market);
+  // A store that sends nothing (D1025) states no shipping price.
+  const shipping = featureOn(store, "shipping") ? await getShippingFacts(store.id, market) : null;
   return (
     <JsonLdScript
       data={productJsonLd({

@@ -52,7 +52,10 @@ export function FilterBar({
   tagSuggestions,
   words: w,
   columnWords = COLUMN_LABELS,
+  shipping = true,
 }: {
+  /** The store sends goods (D1025): off, no filter by sending. */
+  shipping?: boolean;
   base: string;
   params: OrderListParams;
   markets: { code: string; name: string }[];
@@ -97,7 +100,7 @@ export function FilterBar({
           <div className="flex flex-col gap-4 p-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Group legend={w.payment} name="pay" values={PAY_FILTERS} labels={w.pay} checked={state.pay} />
-              <Group legend={w.fulfilment} name="ship" values={SHIP_FILTERS} labels={w.ship} checked={state.ship} />
+              {shipping && <Group legend={w.fulfilment} name="ship" values={SHIP_FILTERS} labels={w.ship} checked={state.ship} />}
               <Group legend={w.status} name="status" values={STATUS_FILTERS} labels={w.statuses} checked={state.status} />
               <fieldset className="flex flex-col gap-1 text-sm">
                 <legend className="mb-1 font-medium">{w.columns}</legend>

@@ -45,7 +45,10 @@ export function OrderListView({
   locale = "en",
   toSend = 0,
   first = null,
+  shipping = true,
 }: {
+  /** The store sends goods (D1025): off, no To send tab, no sending filter and no sending in the bulk bar. */
+  shipping?: boolean;
   /**
    * The store has had no order at all (D941): whether shoppers can pay, whether with test payments, and the store's address. The list then
    * shows no search, filters or saved views (there is nothing to find), and its empty state leads to the next real step.
@@ -83,13 +86,13 @@ export function OrderListView({
   const none = first !== null && rows.length === 0 && !filtered && params.show === null && params.view === null && params.q === "";
   return (
     <div className="flex flex-col gap-4">
-      <ViewBar base={base} params={params} views={views} openViewId={openView?.id ?? null} toSend={toSend} words={words.views} />
+      <ViewBar base={base} params={params} views={views} openViewId={openView?.id ?? null} toSend={toSend} shipping={shipping} words={words.views} />
       {openView && ignoredInView && (
         <p role="status" className="rounded-panel bg-sunken p-3 text-sm">
           {fillWords(words.views.ignored, { title: openView.title })}
         </p>
       )}
-      {!none && <FilterBar base={base} params={params} markets={markets} tagSuggestions={tagSuggestions} words={words.filters} columnWords={words.table.columns} />}
+      {!none && <FilterBar base={base} params={params} markets={markets} tagSuggestions={tagSuggestions} words={words.filters} columnWords={words.table.columns} shipping={shipping} />}
       {truncatedSearch && <p className={hint}>{w.truncated}</p>}
       {!none && canWrite && viewActions && <ViewTools views={views} query={stateQuery(params)} actions={viewActions} words={words.saved} />}
 
@@ -159,6 +162,7 @@ export function OrderListView({
           words={words}
           statusWords={statusWords}
           locale={locale}
+          shipping={shipping}
         />
       )}
 

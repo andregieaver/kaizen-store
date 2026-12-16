@@ -225,7 +225,7 @@ export async function legalOverview(member: Membership): Promise<LegalOverview> 
         starter: isStarterRole(role),
         page: page ? { id: String(page.id), title: String(page.title), slug: String(page.slug) } : null,
         draft: draft && (!page || String(page.id) !== String(draft.id)) ? { id: String(draft.id), title: String(draft.title), slug: String(draft.slug), published: Boolean(draft.published) } : null,
-        needed: legalRoleNeeded(role, shopOn, afterSale),
+        needed: legalRoleNeeded(role, shopOn, afterSale, featureOn(store, "shipping")),
       };
     }),
     // A page already holding another role cannot be given a second (one place each); front and All products pages are taken.

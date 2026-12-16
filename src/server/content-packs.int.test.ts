@@ -88,7 +88,7 @@ describe("setting up the content packs", () => {
       const storeId = String(store.id);
       expect(store.locales).toEqual(["en-GB"]);
       // It sells where the template does, in one language; only the packs of services (the salon, the consultancy) book appointments.
-      expect([...(store.features as string[])].sort()).toEqual(pack.products.some((p) => p.minutes) ? ["appointments", "countries", "shop"] : ["countries", "shop"]);
+      expect([...(store.features as string[])].sort()).toEqual(pack.products.some((p) => p.minutes) ? ["appointments", "countries", "shipping", "shop"] : ["countries", "shipping", "shop"]);
       const markets = await all(sql`select code, default_locale from commerce.markets where store_id = ${storeId}::uuid order by code`);
       expect(markets.length).toBeGreaterThan(0);
       expect(markets.every((m) => m.default_locale === "en-GB")).toBe(true);

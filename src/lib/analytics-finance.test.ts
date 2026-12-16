@@ -284,6 +284,13 @@ describe("financeStatement", () => {
     expect(line(s, "fixedCosts").missing).toBe(true);
   });
 
+  it("does not ask for a shipping cost where nothing was sent, or every label's price is known (D1025)", () => {
+    const sent = (estimatedLabels: number) =>
+      line(financeStatement(totals({ estimatedLabels }), DEFAULT_ANALYTICS_SETTINGS, 30, FINANCE_STATEMENT_EN), "shippingCosts").missing;
+    expect(sent(0)).toBe(false);
+    expect(sent(3)).toBe(true);
+  });
+
   it("with nothing sold, shows the fixed costs as a loss", () => {
     const s = financeStatement({ ...EMPTY_TOTALS }, settings, 30, FINANCE_STATEMENT_EN);
     expect(s.hasCosts).toBe(true);

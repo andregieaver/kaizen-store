@@ -8,13 +8,20 @@ areas: [api, webhooks, mcp]
 features: []
 plans: []
 order: 1000
-checked: 2026-12-15
-sources: [D1018, D1016, D1015, D1009, D1004, D1002, D1001, D1000, D995, D993, D990, D988, D954, D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
+checked: 2026-12-16
+sources: [D1025, D1018, D1016, D1015, D1009, D1004, D1002, D1001, D1000, D995, D993, D990, D988, D954, D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
 ---
 
 Every change to a published contract gets a version here, newest first: the Admin API (`/api/admin/v1/openapi.json`), the storefront API
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
+
+## 1.93 — 2026-12-16
+
+Ship goods (D1025). The store features gain `shipping` (Ship goods, needing `shop`): wherever a feature id is taken or listed (`set_feature`,
+the store's `features`), `shipping` is one more value, and Subscription boxes now need it. The MCP tools of sending goods (`shipping_overview`,
+`set_flat_shipping`, `save_shipping_method`, `pickup_orders`, `parcel_tracking`, `pick_list`, `customs_duties`, `list_supplier_orders`,
+`answer_supplier_order`) are listed for a store only while it is on. Every store that sold goods has it on. Nothing was renamed or removed.
 
 ## 1.92 — 2026-12-15
 

@@ -33,7 +33,7 @@ describe("the store features registry (D178)", () => {
     expect(STORE_FEATURES.map((f) => f.id)).toEqual([...FEATURE_IDS]);
     expect(STORE_FEATURES.filter((f) => f.group === null).map((f) => f.id)).toEqual(["shop"]);
     for (const group of FEATURE_GROUPS) expect(featuresIn(group.id).length, group.id).toBeGreaterThan(0);
-    expect(COUNTED_FEATURES).toHaveLength(15);
+    expect(COUNTED_FEATURES).toHaveLength(16);
     expect(isFeatureId("bonus")).toBe(true);
     expect(isFeatureId("work")).toBe(false);
   });
@@ -68,7 +68,10 @@ describe("the store features registry (D178)", () => {
     expect(featureOn({ features: ["shop", "bonus", "referrals"] }, "referrals")).toBe(true);
     expect(featureOn(["languages"], "languages")).toBe(true);
     expect(effectiveFeatures(["referrals", "bonus", "countries", "boxes"])).toEqual(["countries"]);
-    expect(effectiveFeatures(["referrals", "bonus", "countries", "boxes", "shop"])).toEqual(["shop", "boxes", "countries", "bonus", "referrals"]);
+    // Subscription boxes are delivered: they need Ship goods (D1025).
+    expect(effectiveFeatures(["referrals", "bonus", "countries", "boxes", "shop"])).toEqual(["shop", "countries", "bonus", "referrals"]);
+    expect(effectiveFeatures(["referrals", "bonus", "countries", "boxes", "shop", "shipping"])).toEqual(["shop", "shipping", "boxes", "countries", "bonus", "referrals"]);
+    expect(dependentsOf("shipping")).toEqual(["boxes"]);
     expect(normaliseFeatures(["bonus", "nope", "shop", "bonus"])).toEqual(["shop", "bonus"]);
     expect(missingNeeds(["shop"], "referrals")).toEqual(["bonus"]);
     expect(missingNeeds([], "referrals")).toEqual(["shop", "bonus"]);
@@ -82,12 +85,12 @@ describe("the store features registry (D178)", () => {
     expect(requirementLabel(["appointments", "bookings"], FEATURE_COMMON_EN)).toBe("Appointments or Stays and rentals");
   });
 
-  it("counts the features on of the fifteen, or of those shown", () => {
-    expect(featureCount(["shop"])).toEqual({ on: 0, total: 15 });
-    expect(featureCount(["shop", "bonus", "languages"])).toEqual({ on: 2, total: 15 });
-    expect(featureCount(["bonus", "languages"])).toEqual({ on: 1, total: 15 });
-    expect(featureCount([...FEATURE_IDS])).toEqual({ on: 15, total: 15 });
-    expect(featureCount(["shop", "bonus"], (id) => id !== "sales")).toEqual({ on: 1, total: 14 });
+  it("counts the features on of the sixteen, or of those shown", () => {
+    expect(featureCount(["shop"])).toEqual({ on: 0, total: 16 });
+    expect(featureCount(["shop", "bonus", "languages"])).toEqual({ on: 2, total: 16 });
+    expect(featureCount(["bonus", "languages"])).toEqual({ on: 1, total: 16 });
+    expect(featureCount([...FEATURE_IDS])).toEqual({ on: 16, total: 16 });
+    expect(featureCount(["shop", "bonus"], (id) => id !== "sales")).toEqual({ on: 1, total: 15 });
   });
 
   it("offers Deals only to a pilot or once it is open to all, and every other feature always (D464)", () => {
@@ -116,6 +119,11 @@ describe("what blocks switching a feature off, and what is confirmed", () => {
     const shop = featureBlockers("shop", { ...NO_FACTS, paidUnshipped: 1, runningSubscriptions: 1, runningBoxes: 1, futureAppointments: 1, futureStays: 1 });
     expect(shop.map((b) => b.path)).toEqual(["/orders", "/subscriptions", "/deliveries", "/bookings", "/bookings/stays"]);
     expect(featureBlockers("shop", NO_FACTS)).toEqual([]);
+    // Ship goods (D1025): goods paid for and not sent, products sent by post, and the boxes that need it.
+    const shipping = featureBlockers("shipping", { ...NO_FACTS, paidUnshipped: 2, physicalProducts: 3, runningBoxes: 1, futureAppointments: 4 });
+    expect(shipping.map((b) => b.path)).toEqual(["/orders", "/products", "/deliveries"]);
+    expect(shipping[1]?.text).toBe("3 products are sent by post. Make them downloads or services, or archive them, first.");
+    expect(featureBlockers("shipping", { ...NO_FACTS, openCheckouts: 2, futureAppointments: 1 })).toEqual([]);
   });
 
   it("never blocks the bonus or referral program, selling to businesses, currencies or languages: it warns", () => {
@@ -161,6 +169,9 @@ describe("the AI manager's tools behind a feature", () => {
     expect(toolOffered(["shop", "appointments"], "list_bookings")).toBe(true);
     expect(toolOffered(["shop", "bonus"], "set_affiliate_program")).toBe(false);
     expect(toolOffered(["shop"], "list_orders")).toBe(true);
+    // Shipping's tools go with Ship goods (D1025).
+    expect(toolOffered(["shop"], "set_flat_shipping")).toBe(false);
+    expect(toolOffered(["shop", "shipping"], "set_flat_shipping")).toBe(true);
     expect(toolFeatureRefusal("list_bookings")).toContain("Appointments or Stays and rentals is switched off");
   });
 });

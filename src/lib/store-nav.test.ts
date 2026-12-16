@@ -97,7 +97,10 @@ describe("the store admin's sections (D147)", () => {
     const labels = (flags: { features: string[] }) => storeSections(flags).flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.label)));
     expect(labels(NONE)).not.toContain("Subscription boxes");
     expect(labels(NONE)).not.toContain("Calendar");
-    expect(labels({ features: ["shop", "boxes"] })).toContain("Subscription boxes");
+    expect(labels({ features: ["shop", "shipping", "boxes"] })).toContain("Subscription boxes");
+    // Shipping and its settings go with Ship goods (D1025).
+    expect(labels({ features: ["shop"] })).not.toContain("Shipping");
+    expect(labels({ features: ["shop", "shipping"] })).toContain("Shipping");
     expect(labels({ features: ["shop", "appointments"] })).toEqual(expect.arrayContaining(["Calendar", "Staff and hours"]));
     expect(labels({ features: ["shop", "appointments"] })).not.toContain("Rooms and items");
     expect(labels({ features: ["shop", "bookings"] })).toEqual(expect.arrayContaining(["Calendar", "Rooms and items", "Stays and rentals", "Hosts"]));

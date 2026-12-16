@@ -53,11 +53,12 @@ export const LEGAL_ROLE_COPY: Record<LegalRole, { name: string; hint: string }> 
  * `afterSale`: also while the online shop is off and an order can still be withdrawn from or returned, as the footer's withdrawal link.
  * The store feature is written as its id (no imports here); `src/lib/legal-roles.test.ts` holds it to the registry.
  */
-export const LEGAL_ROLE_NEEDS: Record<LegalRole, { feature?: "shop"; afterSale?: boolean }> = {
+export const LEGAL_ROLE_NEEDS: Record<LegalRole, { feature?: "shop" | "shipping"; afterSale?: boolean }> = {
   terms: { feature: "shop" },
   privacy: {},
   returns_policy: { feature: "shop", afterSale: true },
-  shipping_policy: { feature: "shop" },
+  // The shipping policy only while the store sends goods (D1025).
+  shipping_policy: { feature: "shipping" },
   withdrawal_info: { feature: "shop", afterSale: true },
   imprint: {},
   accessibility: {},
@@ -67,9 +68,9 @@ export const LEGAL_ROLE_NEEDS: Record<LegalRole, { feature?: "shop"; afterSale?:
  * Whether a store needs (and the footer links) a legal page now: always for privacy, imprint and accessibility; the checkout's while the
  * online shop is on, and the withdrawal information and returns policy also while after-sale is open with the shop off.
  */
-export function legalRoleNeeded(role: LegalRole, shopOn: boolean, afterSaleOpen = false): boolean {
+export function legalRoleNeeded(role: LegalRole, shopOn: boolean, afterSaleOpen = false, shippingOn = shopOn): boolean {
   const needs = LEGAL_ROLE_NEEDS[role];
-  if (!needs.feature || shopOn) return true;
+  if (!needs.feature || (shopOn && (needs.feature !== "shipping" || shippingOn))) return true;
   return Boolean(needs.afterSale && afterSaleOpen);
 }
 

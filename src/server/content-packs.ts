@@ -286,8 +286,9 @@ export async function syncContentPacks(admin: Account, deps: PackDeps = {}): Pro
 
 /** Writes a pack into its store template: everything the store shows, from the pack's data and the pictures made so far. */
 async function writePack(admin: Account, row: PackRow, pack: ContentPack, deps: PackDeps): Promise<void> {
-  // It sells where the default template does (several countries, each in its own currency), in one language; services book appointments.
-  const features = pack.products.some((p) => p.minutes) ? ["shop", "countries", "appointments"] : ["shop", "countries"];
+  // It sells where the default template does (several countries, each in its own currency), in one language; services book appointments,
+  // goods are sent (D1025).
+  const features = pack.products.some((p) => p.minutes) ? ["shop", "shipping", "countries", "appointments"] : ["shop", "shipping", "countries"];
   const switched = await setStarterFeatures(admin, row.starterId, features, { confirmed: true });
   if (!switched.ok) throw new Error(switched.problems.join(" "));
   const handles = pack.products.map((p) => p.handle);

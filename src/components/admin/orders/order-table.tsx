@@ -23,6 +23,8 @@ import { releaseDate } from "@/lib/stock-words";
 export type OrderTableRow = OrderListItem & { placedText: string; totalText: string; pictures?: { title: string; picture: string | null }[] };
 
 export type OrderTableProps = {
+  /** The store sends goods (D1025): only then are marking sent, labels, slips and pick lists offered. Absent: it does. */
+  shipping?: boolean;
   slug: string;
   rows: OrderTableRow[];
   columns: readonly OrderColumn[];
@@ -64,6 +66,7 @@ export function OrderTable({
   words,
   statusWords = ORDER_STATUS_LABELS,
   locale = "en",
+  shipping = true,
 }: OrderTableProps) {
   const b = words.bulk;
   const t = words.table;
@@ -187,6 +190,9 @@ export function OrderTable({
             <button type="button" disabled={working} onClick={() => run("unarchive")} className={secondary}>
               {b.actions.unarchive}
             </button>
+            {/* Sending (D1025): marking sent, labels, slips and pick lists only while the store sends goods. */}
+            {shipping && (
+            <>
             <button type="button" disabled={working} onClick={() => setConfirming(confirming === "mark_sent" ? null : "mark_sent")} className={secondary} aria-expanded={confirming === "mark_sent"}>
               {b.actions.mark_sent}
             </button>
@@ -210,6 +216,8 @@ export function OrderTable({
               <span className="text-xs text-muted">
                 {allMatching ? b.printOnPage : fillWords(b.printAtMost, { max: BULK_PRINT_MAX })}
               </span>
+            )}
+            </>
             )}
           </div>
           {(confirming === "mark_sent" || confirming === "book_labels") && (

@@ -426,7 +426,7 @@ export const STORE_SECTIONS: StoreSection[] = [
         items: [
           // A workspace that teaches takes its learners' payments here (D1008).
           item("/settings/payments", "Payments", "Take payments through Stripe, and the methods shoppers can use.", { area: "settings", feature: "shop", icon: "credit-card", basic: true, workspace: "courses" }),
-          item("/settings/shipping", "Shipping", "Flat rates, shipping methods with zones and profiles, pickup at your places, local delivery and carriers.", { area: "settings", feature: "shop", icon: "truck", basic: true }),
+          item("/settings/shipping", "Shipping", "Flat rates, shipping methods with zones and profiles, pickup at your places, local delivery and carriers.", { area: "settings", feature: "shipping", icon: "truck", basic: true }),
           // Named apart from the sections they set (ecosystem plan E3.7, D718).
           item("/settings/products", "Product settings", "What product tiles in your grids show: how many are left, and a quantity chooser with Add to cart.", { area: "settings", feature: "shop", icon: "package" }),
           item("/settings/orders", "Order settings", "Gift messages at checkout, automatic archiving, how long a draft order's pay link lasts and who may record a payment taken outside Kaizena Flow.", { area: "settings", feature: "shop", icon: "clipboard-list" }),
@@ -440,7 +440,7 @@ export const STORE_SECTIONS: StoreSection[] = [
           item("/settings/returns", "Return settings", "How long customers have to return goods, who pays for sending them back, when refunds are made and the instructions they get.", { area: "settings", feature: "shop", icon: "undo" }),
           item("/settings/legal", "Legal pages", "Starter drafts of the terms, privacy statement, returns and shipping policies, withdrawal information and imprint, and what checkout says about the terms.", { area: "settings", icon: "scale", basic: true }),
           item("/settings/tax", "Tax", "VAT registration and number, OSS and IOSS, and how the store charges VAT.", { area: "settings", feature: "shop", icon: "percent", basic: true }),
-          item("/settings/customs", "Duties and import VAT", "Who pays duties and import VAT in each country outside your customs area: your customer to the carrier on delivery, or with the order at checkout.", { area: "settings", feature: "shop", icon: "container" }),
+          item("/settings/customs", "Duties and import VAT", "Who pays duties and import VAT in each country outside your customs area: your customer to the carrier on delivery, or with the order at checkout.", { area: "settings", feature: "shipping", icon: "container" }),
           item("/settings/invoices", "Invoicing", "Switch on invoices, the numbering, the note printed on every invoice and credit note.", { area: "settings", feature: "shop", icon: "file-text" }),
           item("/settings/producer-responsibility", "Producer responsibility", "Registrations for packaging, electrical equipment, batteries and other schemes in each country, and what is not sold without one.", { area: "settings", feature: "shop", icon: "recycle" }),
           item("/integrations", "Integrations", "Connect shipping carriers, Slack, accounting and other services.", { area: "settings", icon: "puzzle", workspace: true }),

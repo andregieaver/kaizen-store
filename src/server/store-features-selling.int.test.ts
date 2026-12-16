@@ -82,9 +82,9 @@ afterAll(async () => {
 });
 
 describe("a new store's demo bookings (D178)", () => {
-  it("starts with the shop alone: the demo appointment, stay and rental are offered nowhere until their feature is on", async () => {
+  it("starts with the shop and Ship goods alone: the demo appointment, stay and rental are offered nowhere until their feature is on", async () => {
     const s = await fresh();
-    expect(s.features).toEqual(["shop"]);
+    expect(s.features).toEqual(["shop", "shipping"]);
     const listed = await handles();
     expect(listed).toContain("demo-keramikkopp");
     for (const handle of ["demo-massasje", "demo-hytte", "demo-sykkelutleie"]) {

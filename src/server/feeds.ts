@@ -5,6 +5,7 @@ import type { Market } from "@/lib/markets";
 import { marketUrl } from "@/lib/paths";
 import { absoluteUrl } from "@/lib/seo";
 import { availabilityOf } from "@/lib/stock-availability";
+import { featureOn } from "@/lib/store-features";
 
 import { getProduct, getVariantStock, listProducts } from "./catalog";
 import { getShippingFacts } from "./seo";
@@ -35,7 +36,8 @@ export async function storeFeed(store: Store, market: Market): Promise<StoreFeed
     store.id,
     products.flatMap((p) => p.variants.map((v) => v.id)),
   );
-  const shipping = await getShippingFacts(store.id, market);
+  // A store that sends nothing (D1025) gives no shipping price.
+  const shipping = featureOn(store, "shipping") ? await getShippingFacts(store.id, market) : null;
   const items: FeedItem[] = [];
   const leftOut: LeftOut[] = [];
   for (const product of products) {

@@ -35,6 +35,12 @@ export const settingsNb: SettingsMessages = {
         offWords:
           "Butikken blir et nettsted: produkter, priser, handlekurven, kassen og Min konto forsvinner fra nettstedet, og Bestillinger, Produkter, Kunder, markedsføring for salg og salgsanalyser forsvinner fra administrasjonen, sammen med alle salgsfunksjonene nedenfor. Bestillinger kan fortsatt åpnes så lenge en av dem ennå kan angres eller returneres. Ingenting slettes: slå den på, så er alt som før.",
       },
+      shipping: {
+        words:
+          "Send fysiske produkter med post eller transportør: fraktpriser, henting, lokal levering, transportører, pakker og toll. Av, selger butikken bare nedlastinger, tjenester og bookinger.",
+        offWords:
+          "Frakt forsvinner fra kassen, og Frakt, Toll og transportørene forsvinner fra administrasjonen; produkter kan ikke lenger sendes med post. Priser, soner og transportører beholdes til du slår den på igjen.",
+      },
       subscriptions: {
         words: "Produkter som kjøpes fast, hver uke, måned eller år, med rabatt for å abonnere.",
         offWords: "Abonnement forsvinner fra produktsidene, og Abonnementer forsvinner fra administrasjonen. Tidligere abonnementer blir stående på bestillingene sine.",
@@ -102,6 +108,10 @@ export const settingsNb: SettingsMessages = {
     },
     blockers: {
       paidUnshipped: { one: "{n} betalt bestilling har varer som ennå skal sendes. Send eller refunder den først.", many: "{n} betalte bestillinger har varer som ennå skal sendes. Send eller refunder dem først." },
+      physicalProducts: {
+        one: "{n} produkt sendes med post. Gjør det til en nedlasting eller en tjeneste, eller arkiver det, først.",
+        many: "{n} produkter sendes med post. Gjør dem til nedlastinger eller tjenester, eller arkiver dem, først.",
+      },
       subscriptions: { one: "{n} abonnement løper fortsatt. Avslutt det først.", many: "{n} abonnementer løper fortsatt. Avslutt dem først." },
       boxLists: {
         one: "{n} abonnementskasseliste er fortsatt aktiv eller satt på pause. Avslutt den først.",

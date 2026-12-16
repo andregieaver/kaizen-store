@@ -32,7 +32,7 @@ type Props = PageProps<"/admin/[store]/inventory/suppliers">;
  */
 export default async function SuppliersPage({ params }: Props) {
   const gated = await requirePermission((await params).store, "products:read");
-  const shopOff = requireFeature(gated, "shop");
+  const shopOff = requireFeature(gated, "shipping");
   if (shopOff) return shopOff;
   const { store } = gated;
   const lang = adminLangOf(gated.account.adminLocale);

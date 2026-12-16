@@ -108,6 +108,17 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   free above a basket value; a store with a carrier connected can also offer its
   services at checkout next to it (D135).
 
+## Ship goods (D1025, `shipping` in `src/lib/store-features.ts`)
+
+- Everything about sending goods by post (shipping rates and methods, pickup, local delivery, carriers, labels, suppliers, customs, free
+  shipping, the To send tab, the shipping policy) stands behind the store feature `shipping`, which needs the shop: a new page, tool,
+  builder part or storefront note of sending carries `feature: "shipping"` or asks `featureOn(store, "shipping")`, never `"shop"`.
+- Off, `saveProduct()` refuses a physical variant or a bundle, and a new product starts as a download; it is refused off while a paid
+  order has goods to send or a product is sent by post (`physicalProducts`). Checkout keeps asking shipping by the basket's lines, not by
+  the feature.
+- `setFeatures()` judges a feature that goes off with one it needs by that one (a website's answer takes Ship goods off with the shop, demo
+  goods and all), as `setFeature()` lets it sleep; the wizard's answers keep Ship goods while its blockers stand.
+
 ## Stripe Connect (`src/server/connect.ts`, `src/server/stripe.ts`)
 
 - Stripe Connect (`src/server/connect.ts`, `src/server/stripe.ts`): Kaizen's
