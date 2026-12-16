@@ -122,7 +122,8 @@ export const PERSONAL_DATA_REASONS_NB: Readonly<Record<string, string>> = {
   gift_card_entries: "Et gavekorts posteringer (D300): beløp og bestillingene de betalte, ingen felt med personopplysninger. " + KEEP_ORDER,
   discount_code_items:
     "Koden til en bonusbelønning en kunde løste inn (D401): eksporteres med bonusopplysningene; når kontoen slettes, brytes koblingen (fremmednøkkelen setter den til null), og koden og bruken av den forblir butikkens.",
-  course_progress: "Hvilke leksjoner i butikkens kurs en innlogget deltaker har merket som ferdige, og når (D995): eksporteres, og slettes med kontoen (og med kurset eller leksjonen).",
+  course_progress: "Leksjoner en deltaker har merket som ferdige, og når (D995): eksporteres, slettes med kontoen.",
+  course_certificates: "En deltakers kursbevis, med navnet (D1019): eksporteres, slettes med kontoen.",
   course_quiz_results: "En deltakers beste forsøk på en leksjons quiz, om og når de besto og antall forsøk, aldri svarene (D1018): eksporteres, slettes med kontoen.",
   course_starts: "Når en deltaker startet et kurs, e-postenes marked, språk og av eller på, og nøkkelen i stopp-lenken (D1016): eksporteres, slettes med kontoen.",
   bonus_entries: "Posteringene slettes med kontoen: bonuskreditten går tapt (personen får vite det før de bekrefter).",

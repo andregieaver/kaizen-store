@@ -1021,7 +1021,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1016 | **Courses C5.2: lessons that open over time, from the learner's start or on a date, with an email the morning one opens** | 2026-12-15 | [text](decisions/D1016.md) |
 | D1017 | **The platform's TV board: Kaizena Flow's day of plans and sign-ups on a screen** | 2026-12-15 | [text](decisions/D1017.md) |
 | D1018 | **Courses C5.3: a quiz at a lesson's end, checked on the server, practice unless the owner makes it a step, questions written by the…** | 2026-12-15 | [text](decisions/D1018.md) |
-| D1019 | **Courses C5.4: a certificate on finishing a course, printed or saved as PDF, with a link to share; the learner corrects t** | 2026-12-16 | [text](decisions/D1019.md) |
+| D1019 | **Courses C5.4: a certificate on finishing a course, printed or saved as PDF, with a link to share; the learner corrects their name,…** | 2026-12-16 | [text](decisions/D1019.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

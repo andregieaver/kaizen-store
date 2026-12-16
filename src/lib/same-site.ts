@@ -5,7 +5,11 @@
  */
 export function sameSite(request: Request): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return request.headers.get("sec-fetch-site") !== "cross-site";
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (!origin) return fetchSite !== "cross-site";
+  // A page whose referrer policy is `no-referrer` (a course certificate's, D1019) posts its forms with `Origin: null`: then the browser must
+  // say the request is this site's own (`Sec-Fetch-Site`, which no page can set). A sandboxed frame or another site's null is refused.
+  if (origin === "null") return fetchSite === "same-origin";
   try {
     return new URL(origin).host === (request.headers.get("x-forwarded-host") ?? request.headers.get("host"));
   } catch {

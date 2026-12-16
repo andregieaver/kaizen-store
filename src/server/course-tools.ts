@@ -124,6 +124,8 @@ export async function coursesOverviewTool(ctx: Ctx, input: CoursesOverviewInput)
     slides: course.slides ? "shown above each lesson" : "off",
     learners: course.learners,
     finished: course.finished,
+    // Certificates (D1019): on by default, switched on the course's page; the owner withdraws one on its Students tab.
+    certificates: course.certificates ? `given on finishing, ${course.certified} held` : "off",
     ...(students && {
       bought_not_started: students.students.filter((s) => s.boughtAt && s.done === 0).length,
       ...(students.total > students.students.length && { counted_of: `the latest ${students.students.length} of ${students.total} students` }),

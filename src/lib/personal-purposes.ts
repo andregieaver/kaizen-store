@@ -253,6 +253,7 @@ export const PURPOSE_OF: Readonly<Record<string, PurposeKey>> = {
   course_progress: "account",
   course_starts: "account",
   course_quiz_results: "account",
+  course_certificates: "account",
   signup_incentives: "marketing",
   customer_notes: "support",
   deals: "sales",

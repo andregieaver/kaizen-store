@@ -9,6 +9,7 @@ import type { RowGate } from "@/lib/content-lock";
 import { randomBytes } from "node:crypto";
 
 import { zonedDate } from "@/lib/booking-slots";
+import { certificateDue } from "@/lib/course-certificates";
 import { courseMinutes, lessonOpen, lessonSections, openingOf, progressOf, readGate, readLessonBody, type CourseProgress, type LessonOpening } from "@/lib/courses";
 import type { RichTextDoc } from "@/lib/rich-text-doc";
 import { readSlides, type Slide } from "@/lib/slides";
@@ -55,8 +56,8 @@ export type SiteLesson = {
 /** A section of a course (D1015): its heading. */
 export type SiteSection = { id: string; title: string };
 
-/** A course with its lessons, and whether each shows its slides (D1002). */
-export type SiteCourse = SiteCourseCard & { lessonList: SiteLesson[]; slides: boolean };
+/** A course with its lessons, whether each shows its slides (D1002) and whether a learner who finishes gets a certificate (D1019). */
+export type SiteCourse = SiteCourseCard & { lessonList: SiteLesson[]; slides: boolean; certificates: boolean };
 
 /**
  * A lesson's text, video, own slides (null: made from its headings and lists) and quiz (D1018). The quiz holds the right choices: the page
@@ -85,8 +86,8 @@ export async function siteCourses(storeId: string): Promise<SiteCourseCard[]> {
 export async function siteCourse(storeId: string, slug: string): Promise<SiteCourse | null> {
   await connection();
   const course = await typedRow(
-    z.object({ id: col.uuid, slug: col.text, title: col.text, summary: col.textOrNull, image_url: col.textOrNull, gate: z.unknown(), slides: col.bool }),
-    sql`select c.id, c.slug, c.title, c.summary, c.image_url, c.gate, c.slides from commerce.courses c
+    z.object({ id: col.uuid, slug: col.text, title: col.text, summary: col.textOrNull, image_url: col.textOrNull, gate: z.unknown(), slides: col.bool, certificates: col.bool }),
+    sql`select c.id, c.slug, c.title, c.summary, c.image_url, c.gate, c.slides, c.certificates from commerce.courses c
          where c.store_id = ${storeId}::uuid and c.slug = ${slug} and c.status = 'published'`,
   );
   if (!course) return null;
@@ -137,6 +138,7 @@ export async function siteCourse(storeId: string, slug: string): Promise<SiteCou
     minutes: courseMinutes(lessonList),
     lessonList,
     slides: course.slides,
+    certificates: course.certificates,
   };
 }
 
@@ -278,7 +280,7 @@ export async function markLesson(store: { id: string; timeZone: string }, course
   if (done) {
     // A lesson not open to them yet (D1016) is not marked, nor one whose quiz must be passed first (D1018); the first lesson marked done
     // starts the course.
-    const { start, today, passed } = await learnerProgress(store, course);
+    const { start, today, passed, done: before } = await learnerProgress(store, course);
     if (!lessonOpen(lesson, start, today).open) return null;
     if (lesson.quiz === "step" && !passed.has(lesson.id)) return null;
     if (!start) await writeStart(storeId, course.id, customer.id, place);
@@ -287,6 +289,8 @@ export async function markLesson(store: { id: string; timeZone: string }, course
       values (${storeId}::uuid, ${course.id}::uuid, ${lesson.id}::uuid, ${customer.id}::uuid)
       on conflict (lesson_id, customer_id) do nothing
     `);
+    // The lesson that finishes the course makes the learner's certificate (D1019) when every quiz is passed too.
+    if (certificateDue(course, new Set(before).add(lesson.id), passed).due) await (await import("./course-certificates")).issueIfDue(store, course, customer);
   } else {
     await db().execute(sql`delete from commerce.course_progress where store_id = ${storeId}::uuid and lesson_id = ${lesson.id}::uuid and customer_id = ${customer.id}::uuid`);
   }
@@ -294,7 +298,7 @@ export async function markLesson(store: { id: string; timeZone: string }, course
   return { course, learner: customer.id };
 }
 
-export type LearnerCourse = { slug: string; title: string; done: number; total: number; next: string | null; lastAt: string };
+export type LearnerCourse = { slug: string; title: string; done: number; total: number; next: string | null; lastAt: string; certificate: string | null };
 
 /**
  * The courses a customer has started on the store's site (My account), and the paid ones they bought and may still take (D998: paid, not
@@ -302,7 +306,7 @@ export type LearnerCourse = { slug: string; title: string; done: number; total: 
  */
 export async function learnerCourses(storeId: string, customerId: string): Promise<LearnerCourse[]> {
   const rows = await typedRows(
-    z.object({ id: col.uuid, slug: col.text, title: col.text, last_at: col.timestamp, lessons: z.array(z.object({ id: z.string(), slug: z.string() })), done: z.array(z.string()) }),
+    z.object({ id: col.uuid, slug: col.text, title: col.text, last_at: col.timestamp, certificate: col.textOrNull, lessons: z.array(z.object({ id: z.string(), slug: z.string() })), done: z.array(z.string()) }),
     sql`
       with started as (
         select p.course_id, max(p.done_at) as last_at, array_agg(p.lesson_id::text) as done
@@ -330,17 +334,19 @@ export async function learnerCourses(storeId: string, customerId: string): Promi
         select coalesce(s.course_id, b.course_id) as course_id, coalesce(s.last_at, b.at) as last_at, coalesce(s.done, '{}') as done
           from started s full join (select * from bought where at is not null) b on b.course_id = s.course_id
       )
-      select c.id, c.slug, c.title, m.last_at,
+      select c.id, c.slug, c.title, m.last_at, cc.token as certificate,
              coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'slug', l.slug) order by l.position, l.created_at)
                          from commerce.course_lessons l where l.store_id = c.store_id and l.course_id = c.id), '[]'::jsonb) as lessons,
              m.done
         from mine m
         join commerce.courses c on c.store_id = ${storeId}::uuid and c.id = m.course_id and c.status = 'published'
+        left join commerce.course_certificates cc
+          on cc.store_id = c.store_id and cc.course_id = c.id and cc.customer_id = ${customerId}::uuid and cc.withdrawn_at is null
        order by m.last_at desc
     `,
   );
   return rows.map((r) => {
     const progress = progressOf(r.lessons, new Set(r.done));
-    return { slug: r.slug, title: r.title, done: progress.done, total: progress.total, next: r.lessons.find((l) => l.id === progress.next)?.slug ?? null, lastAt: r.last_at };
+    return { slug: r.slug, title: r.title, done: progress.done, total: progress.total, next: r.lessons.find((l) => l.id === progress.next)?.slug ?? null, lastAt: r.last_at, certificate: r.certificate };
   });
 }

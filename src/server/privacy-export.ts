@@ -20,6 +20,7 @@ import {
   type BonusSource,
   type CartRow,
   type CourseExportRow,
+  type CourseCertificateExportRow,
   type CourseQuizExportRow,
   type CourseStartExportRow,
   type DraftExportRow,
@@ -125,6 +126,7 @@ async function countRows(s: PrivacySubject): Promise<number> {
       (select count(*) from commerce.course_progress where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       (select count(*) from commerce.course_starts where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       (select count(*) from commerce.course_quiz_results where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
+      (select count(*) from commerce.course_certificates where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       ${s.orderIds.length}::bigint + ${s.subscriptionIds.length}::bigint as n
   `);
   return num(row?.n);
@@ -1042,6 +1044,21 @@ async function loadCourseQuizzes(s: PrivacySubject): Promise<CourseQuizExportRow
   return rows.map((r) => ({ course: r.course, lesson: r.lesson, bestRight: r.best_right, total: r.total, passed: r.passed, tries: r.tries, firstAt: r.first_at, lastAt: r.last_at }));
 }
 
+/** The person's certificates (D1019): the course as it was named, the name on it, its page's token and when it was made, renamed or withdrawn. */
+async function loadCourseCertificates(s: PrivacySubject): Promise<CourseCertificateExportRow[]> {
+  if (!s.customerId) return [];
+  const rows = await typedRows(
+    z.object({ course_title: col.text, name: col.textOrNull, token: col.text, issued_at: col.timestamp, renamed_at: col.timestampOrNull, withdrawn_at: col.timestampOrNull }),
+    sql`
+      select k.course_title, k.name, k.token, k.issued_at, k.renamed_at, k.withdrawn_at
+        from commerce.course_certificates k
+       where k.store_id = ${s.storeId}::uuid and k.customer_id = ${s.customerId}::uuid
+       order by k.issued_at
+    `,
+  );
+  return rows.map((r) => ({ course: r.course_title, name: r.name, token: r.token, issuedAt: r.issued_at, renamedAt: r.renamed_at, withdrawnAt: r.withdrawn_at }));
+}
+
 /** The person's topic choices (D882): the topic's name in the store's main language, in or out, from where, the words and when. */
 async function loadTopicChoices(s: PrivacySubject): Promise<{ topic: string; optedIn: boolean; source: string; words: string; at: string }[]> {
   const rows = await typedRows(
@@ -1290,7 +1307,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     loadForms(s),
     loadCompany(s),
   ]);
-  const [consents, customFields, support, marketing, customerTags, customerNotes, customerDeals, customerContracts, customerActivities, broadcasts, automations, stockRequests, reviews, savedAddresses, signupCodes, comments, smsNumbers, productViews, emailClicks, flowRuns, topicChoices, courses, courseStarts, courseQuizzes] = await Promise.all([
+  const [consents, customFields, support, marketing, customerTags, customerNotes, customerDeals, customerContracts, customerActivities, broadcasts, automations, stockRequests, reviews, savedAddresses, signupCodes, comments, smsNumbers, productViews, emailClicks, flowRuns, topicChoices, courses, courseStarts, courseQuizzes, courseCertificates] = await Promise.all([
     loadConsents(s, orders),
     loadCustomFields(s, orders, store.mainLocale),
     loadSupport(s),
@@ -1316,6 +1333,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     loadCourses(s),
     loadCourseStarts(s),
     loadCourseQuizzes(s),
+    loadCourseCertificates(s),
   ]);
   const today = now.toISOString().slice(0, 10);
   return {
@@ -1367,6 +1385,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     courses,
     courseStarts,
     courseQuizzes,
+    courseCertificates,
   };
 }
 

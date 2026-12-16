@@ -121,6 +121,7 @@ export const TABLE_LABELS: Record<string, string> = {
   course_progress: "Lessons done",
   course_starts: "Courses started",
   course_quiz_results: "Quiz results",
+  course_certificates: "Certificates",
   support_conversations: "Support conversations",
   support_messages: "Support messages",
   unanswered_questions: "Questions kept for the chat assistant",

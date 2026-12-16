@@ -12,6 +12,7 @@ import {
   type CourseSaleView,
 } from "@/components/admin/courses/course-forms";
 import { courseViews, openCourse } from "@/components/admin/courses/course-screen";
+import { CourseCertificatesCard } from "@/components/admin/courses/certificate-cards";
 import { CourseNarrationCard, lessonNarrationMark } from "@/components/admin/courses/narration-cards";
 import { CoursePresenterCard, lessonPresenterMark } from "@/components/admin/courses/presenter-cards";
 import { CourseSlidesCard } from "@/components/admin/courses/slide-cards";
@@ -248,6 +249,8 @@ export default async function CoursePage({ params }: PageProps<"/admin/[store]/c
       )}
 
       {canChange && course.lessons.length > 0 && <CourseSlidesCard w={w.slides} on={course.slides} act={act} ids={ids} />}
+
+      {canChange && course.lessons.length > 0 && <CourseCertificatesCard w={w.certificates} on={course.certificates} given={course.certified} act={act} ids={ids} />}
 
       {canChange && sale && (
         <>

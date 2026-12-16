@@ -6,7 +6,8 @@
 /**
  * Kept in step with the `pages_store_slug_not_reserved` check: a store's own
  * routes inside each of its markets (`/s/{store}/{market}/…`), D53. `blogs`
- * (the store's other blogs, D341), `courses` (a store's courses, D995) and
+ * (the store's other blogs, D341), `courses` (a store's courses, D995),
+ * `certificates` (their certificates, D1019) and
  * `from-app` (the store's own app's hand-off, D922) are refused here only, not
  * by the check, so a page a store already has at that address is not refused by
  * the database.
@@ -17,6 +18,7 @@ export const RESERVED_STORE_PAGE_SLUGS: readonly string[] = [
   "blogs",
   "cart",
   "category",
+  "certificates",
   "checkout",
   "cookies",
   "courses",

@@ -7,12 +7,14 @@ import { UnlockBox } from "@/components/lazy/blocks";
 import { buttonLook } from "@/components/button-look";
 import { PlansSection } from "@/components/plans-section";
 import { lockKind } from "@/lib/content-lock";
+import { certificateDue } from "@/lib/course-certificates";
 import { fill } from "@/lib/course-text";
 import { countsDays, lessonOpen, type LessonOpen } from "@/lib/courses";
 import { calendarDate } from "@/lib/dates";
 import { lockText } from "@/lib/lock-text";
 import { marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
+import { learnerCertificate, type LearnerCertificate } from "@/server/course-certificates";
 import { courseStopOf, learnerProgress, mayTake, siteCourse, type SiteCourse, type SiteLesson } from "@/server/course-site";
 import type { Market } from "@/lib/markets";
 import type { Store } from "@/server/stores";
@@ -20,7 +22,7 @@ import type { CourseMessages } from "@/lib/messages/en-course";
 import { resolveCourseShop } from "@/server/shop";
 import { pageCourseShopOrMoved } from "@/server/shop-page";
 
-import { accessWord, courseShop, ProgressBar, sizeWords } from "../course-parts";
+import { accessWord, CourseFormFields, courseShop, ProgressBar, sizeWords } from "../course-parts";
 
 type Props = PageProps<"/s/[store]/[market]/courses/[course]">;
 
@@ -63,11 +65,15 @@ async function Course({ params, searchParams }: Pick<Props, "params" | "searchPa
   const { store, market, w } = shop;
   const query = await searchParams;
   const stopToken = typeof query.stop === "string" ? query.stop : null;
-  const [open, { learner, done, progress, start, emails, today }, stop] = await Promise.all([
+  const [open, { learner, done, passed, progress, start, emails, today }, stop] = await Promise.all([
     mayTake(store.id, course.gate),
     learnerProgress(store, course),
     stopToken ? courseStopOf(store.id, course.id, stopToken) : null,
   ]);
+  const certificate = learner && course.certificates ? await learnerCertificate(store.id, course.id, learner) : null;
+  const due = certificateDue(course, done, passed);
+  // A finished course's main action is its certificate (D1019): going through it again is the quieter one beside it.
+  const certificateFirst = progress.finished && course.certificates && (certificate ? !certificate.withdrawn : due.due);
   const coursePath = marketPath(store.slug, market.slug, `/courses/${course.slug}`);
   const lessonPath = (lessonSlug: string) => `${coursePath}/${lessonSlug}`;
   const opens = new Map(course.lessonList.map((lesson) => [lesson.id, lessonOpen(lesson, start, today)]));
@@ -100,6 +106,9 @@ async function Course({ params, searchParams }: Pick<Props, "params" | "searchPa
       </div>
       {learner && progress.done > 0 && <ProgressBar done={progress.done} total={progress.total} w={w} />}
       {progress.finished && <p className="font-medium">{w.finished}</p>}
+      {learner && course.certificates && (
+        <CertificateBox form={form} course={course} due={due} certificate={certificate} coursePath={coursePath} certificatePath={(token) => marketPath(store.slug, market.slug, `/certificates/${token}`)} w={w} />
+      )}
       {stopToken && <StopBox form={form} token={stopToken} stop={stop} stopped={query.stopped === "1"} title={course.title} coursePath={coursePath} w={w} />}
       {open ? (
         (next || waiting) && (
@@ -113,7 +122,11 @@ async function Course({ params, searchParams }: Pick<Props, "params" | "searchPa
                 <p className="text-sm text-muted">{w.startNote}</p>
               </form>
             ) : next ? (
-              <PolicyLink policy="intent" href={lessonPath(next.slug)} className="button-primary rounded-button inline-flex min-h-11 items-center px-6">
+              <PolicyLink
+                policy="intent"
+                href={lessonPath(next.slug)}
+                className={`${certificateFirst ? "border border-border" : "button-primary"} rounded-button inline-flex min-h-11 items-center px-6`}
+              >
                 {action}
               </PolicyLink>
             ) : (
@@ -189,16 +202,60 @@ async function Course({ params, searchParams }: Pick<Props, "params" | "searchPa
   );
 }
 
-/** The fields every form on a course's page sends (`/api/courses/done`): the store, market and course by their addresses, what it does and where to go after. */
-function CourseFormFields({ form, kind, to }: { form: { store: string; market: string; course: string }; kind: "start" | "emails"; to: string }) {
+/**
+ * A course's certificate on its page (D1019), for a signed-in learner of a course that gives them: the link to theirs; the quizzes still to
+ * pass once every lesson is done; or *Get your certificate* when it is due and they have none yet (finished before certificates were made).
+ * A withdrawn one, and a learner with lessons left, show nothing here.
+ */
+function CertificateBox({
+  form,
+  course,
+  due,
+  certificate,
+  coursePath,
+  certificatePath,
+  w,
+}: {
+  form: { store: string; market: string; course: string };
+  course: SiteCourse;
+  due: ReturnType<typeof certificateDue>;
+  certificate: LearnerCertificate | null;
+  coursePath: string;
+  certificatePath: (token: string) => string;
+  w: CourseMessages;
+}) {
+  if (certificate) {
+    return certificate.withdrawn ? null : (
+      <PolicyLink policy="intent" href={certificatePath(certificate.token)} className="button-primary rounded-button inline-flex min-h-11 items-center self-start px-6" data-course-certificate="see">
+        🎓 {w.certificateSee}
+      </PolicyLink>
+    );
+  }
+  if (!due.finished) return null;
+  if (due.due) {
+    return (
+      <form method="post" action="/api/courses/done" className="flex flex-col items-start gap-2" data-course-certificate="get">
+        <CourseFormFields form={form} kind="certificate" to={coursePath} />
+        <button type="submit" className="button-primary rounded-button min-h-11 px-6">
+          🎓 {w.certificateGet}
+        </button>
+      </form>
+    );
+  }
+  const left = course.lessonList.filter((lesson) => due.quizzesLeft.includes(lesson.id));
   return (
-    <>
-      <input type="hidden" name="kind" value={kind} />
-      <input type="hidden" name="store" value={form.store} />
-      <input type="hidden" name="market" value={form.market} />
-      <input type="hidden" name="course" value={form.course} />
-      <input type="hidden" name="to" value={to} />
-    </>
+    <div className="flex flex-col gap-2 rounded-lg border border-border p-4" data-course-certificate="quizzes">
+      <p className="font-medium">{w.certificateQuizzes}</p>
+      <ul className="flex flex-col gap-1">
+        {left.map((lesson) => (
+          <li key={lesson.id}>
+            <PolicyLink policy="intent" href={`${coursePath}/${lesson.slug}#quiz`} className="underline">
+              {lesson.title}
+            </PolicyLink>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

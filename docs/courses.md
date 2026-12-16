@@ -45,9 +45,10 @@ one lock (the pages' lock of `docs/locked-content.md`), each learner's place kep
 | `course_sections` | A heading over the lessons that follow it (C5.1), placed in the course's one order with them |
 | `course_starts` | A learner's start of a course (C5.2): when, the market and language of its emails, whether they go, the day one last went, the stop link's token |
 | `course_quiz_results` | A learner's result in a lesson's quiz (C5.3): their best try, whether they passed and when, how many tries; never their answers |
+| `course_certificates` | A learner's certificate of a course (C5.4): its page's token, the name on it, the course's title then, when made, renamed, withdrawn |
 
 Every row carries `store_id`, with foreign keys on `(store_id, id)`, so a course, a lesson and a progress row stay in one store. Deleting a
-course takes its lessons and their progress; deleting a customer takes their progress, starts and quiz results.
+course takes its lessons and their progress; deleting a customer takes their progress, starts, quiz results and certificates.
 
 ## 4. Steps
 
@@ -58,7 +59,7 @@ course takes its lessons and their progress; deleting a customer takes their pro
 | C3 | The AI manager's tools (list, write and publish courses and lessons, read progress); courses in the sitemap, llms.txt and the site's search (D1000) | none |
 | C3b | The AI course studio: the AI manager writes a course, with narration, slides and an optional presenter from a vendor that processes in the EU. Research (vendors, prices, EU processing, consent, AI Act article 50): section 10. C3b.1 lessons read aloud (D1001); C3b.2 slides (D1002); C3b.3 a stock presenter (D1004) | `course_narrations`, `course_audio_bucket`, `course_presenters`, `course_video_bucket` |
 | C4 | Courses on its own (section 11). C4.1 a workspace's course site: the extension standalone, every workspace with the feature, its learners signed in, a new workspace named from its business (D1005); C4.2 selling courses from it (payments in the workspace, a checkout for course passes only, Course sales); C4.3 the product page on kaizenaflow.com (`/online-courses`, a draft for the owner) and sign-up `?with=courses` | `courses_workspace_site`, `course_site_orders` |
-| C5 | What a course is made of (the owner, 15 December 2026). C5.1 sections: headings in the course's one order with its lessons (D1015); C5.2 lessons that open over time, counted from the learner's start or on a date, with an email the morning one opens (D1016); C5.3 quizzes at a lesson's end, checked on the server (D1018); C5.4 a certificate on finishing, printed or saved as PDF, with a link the learner gives | `course_sections`, `course_openings`, `course_quizzes` |
+| C5 | What a course is made of (the owner, 15 December 2026). C5.1 sections in the course's one order (D1015); C5.2 lessons that open over time, from the learner's start or on a date, with an email the morning one opens (D1016); C5.3 quizzes at a lesson's end, checked on the server (D1018); C5.4 a certificate on finishing, printed or saved as PDF, its link the learner's (D1019) | `course_sections`, `course_openings`, `course_quizzes`, `course_certificates` |
 
 ## 5. Kaizena Flow's own academy
 
@@ -116,6 +117,9 @@ starts in the export and a merge in `courses.int.test.ts`, and `opensAfterDays` 
 C5.3 (D1018): reading, checking and the forms in `src/lib/course-quiz.test.ts`, the column's and results' checks in `src/db/courses.test.ts`,
 `src/server/course-quiz.int.test.ts` (the owner's questions and rules; the AI's whole, new and shuffled ones; a guest's try kept nowhere,
 a learner's best kept and passed for good; Done held back; *Students*; a merge and the export) and `course_quiz` in `course-tools.int.test.ts`.
+C5.4 (D1019): the token, the name and when one is due in `src/lib/course-certificates.test.ts`, the table's checks in `src/db/courses.test.ts`,
+`src/server/course-certificates.int.test.ts` (made by the last lesson, the last quiz or the button, never twice; the page by its token; the
+switch; the name corrected by the learner only; withdrawn and given back; *Students*; a merge and the export).
 
 ## 9. Built
 
@@ -148,6 +152,9 @@ a learner's best kept and passed for good; Done held back; *Students*; a merge a
 - **C5.3** (15 December 2026): a quiz at a lesson's end, checked on the server in a plain form (the right choices never in the page),
   practice or a step before Done, its questions written by the store's AI from the lesson and changed one by one; *Students*' quizzes
   passed; the AI manager's `course_quiz`, see D1018. Migration `course_quizzes`.
+- **C5.4** (16 December 2026): a certificate on finishing (every lesson done, every quiz passed), its own page by a token to share, printed
+  or saved as PDF on one landscape page; the learner corrects the name; the owner's switch (on by default) and *Withdraw* on *Students*,
+  see D1019. Migration `course_certificates`.
 
 ## 10. The studio (C3b): what the research found
 

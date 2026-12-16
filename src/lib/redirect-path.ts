@@ -30,6 +30,7 @@ export const MARKET_SEGMENT = /^[a-z]{2}(?:-[a-z0-9]{2,8}){0,2}$/;
 export const WORKING_SEGMENTS: readonly string[] = [
   "account",
   "cart",
+  "certificates",
   "checkout",
   "cookies",
   "deliveries",

@@ -1,6 +1,6 @@
 {
-  "id": "a3b0dcb0-3191-4d59-9dd3-e0bce93e294b",
-  "prevId": "7d7e1ce6-552e-4aa5-8d23-5a957705519c",
+  "id": "be75e86f-b26a-4615-a84b-664b0883faf5",
+  "prevId": "a3b0dcb0-3191-4d59-9dd3-e0bce93e294b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -23933,6 +23933,186 @@
       },
       "isRLSEnabled": false
     },
+    "commerce.course_certificates": {
+      "name": "course_certificates",
+      "schema": "commerce",
+      "columns": {
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "course_title": {
+          "name": "course_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issued_at": {
+          "name": "issued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "renamed_at": {
+          "name": "renamed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "course_certificates_token_idx": {
+          "name": "course_certificates_token_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "course_certificates_learner_idx": {
+          "name": "course_certificates_learner_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "course_certificates_store_id_stores_id_fk": {
+          "name": "course_certificates_store_id_stores_id_fk",
+          "tableFrom": "course_certificates",
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "course_certificates_course_fk": {
+          "name": "course_certificates_course_fk",
+          "tableFrom": "course_certificates",
+          "tableTo": "courses",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id",
+            "course_id"
+          ],
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "course_certificates_customer_fk": {
+          "name": "course_certificates_customer_fk",
+          "tableFrom": "course_certificates",
+          "tableTo": "customers",
+          "schemaTo": "commerce",
+          "columnsFrom": [
+            "store_id",
+            "customer_id"
+          ],
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "course_certificates_store_id_course_id_customer_id_pk": {
+          "name": "course_certificates_store_id_course_id_customer_id_pk",
+          "columns": [
+            "store_id",
+            "course_id",
+            "customer_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "course_certificates_token": {
+          "name": "course_certificates_token",
+          "value": "\"commerce\".\"course_certificates\".\"token\" ~ '^crt_[A-Za-z0-9_-]{22}$'"
+        },
+        "course_certificates_name": {
+          "name": "course_certificates_name",
+          "value": "\"commerce\".\"course_certificates\".\"name\" is null or (\"commerce\".\"course_certificates\".\"name\" = btrim(\"commerce\".\"course_certificates\".\"name\") and char_length(\"commerce\".\"course_certificates\".\"name\") between 1 and 120)"
+        },
+        "course_certificates_title": {
+          "name": "course_certificates_title",
+          "value": "\"commerce\".\"course_certificates\".\"course_title\" = btrim(\"commerce\".\"course_certificates\".\"course_title\") and char_length(\"commerce\".\"course_certificates\".\"course_title\") between 1 and 120"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "commerce.course_lessons": {
       "name": "course_lessons",
       "schema": "commerce",
@@ -25496,6 +25676,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "certificates": {
+          "name": "certificates",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "sort_order": {
           "name": "sort_order",

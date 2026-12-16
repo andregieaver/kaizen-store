@@ -29,6 +29,8 @@ export type CourseStudent = {
   startedAt: string | null;
   /** The course's quizzes they passed (D1018), of those its lessons have now. */
   quizzes: number;
+  /** Their certificate (D1019): when it was made, its page (only for a member who may see customers: it carries their name) and whether it is withdrawn. */
+  certificate: { issuedAt: string; token: string | null; withdrawn: boolean } | null;
 };
 
 const STUDENT = z.object({
@@ -41,6 +43,9 @@ const STUDENT = z.object({
   bought_at: col.timestampOrNull,
   started_at: col.timestampOrNull,
   quizzes: col.int,
+  certificate_at: col.timestampOrNull,
+  certificate_token: col.textOrNull,
+  certificate_withdrawn: col.bool,
 });
 
 /** A course's students, the latest first (`STUDENTS_SHOWN` at most), and how many there are in all. */
@@ -88,9 +93,12 @@ export async function courseStudents(
                     order by cp.done_at desc limit 1) as last_lesson,
                  (select count(*)::int from commerce.course_quiz_results r
                     join commerce.course_lessons l on l.store_id = r.store_id and l.id = r.lesson_id and l.quiz is not null
-                    where r.store_id = ${storeId}::uuid and r.customer_id = x.customer_id and r.course_id = ${course.id}::uuid and r.passed) as quizzes
+                    where r.store_id = ${storeId}::uuid and r.customer_id = x.customer_id and r.course_id = ${course.id}::uuid and r.passed) as quizzes,
+                 k.issued_at as certificate_at, ${seeCustomers ? sql`k.token` : sql`null::text`} as certificate_token,
+                 k.withdrawn_at is not null as certificate_withdrawn
           from people x
           join commerce.customers cu on cu.store_id = ${storeId}::uuid and cu.id = x.customer_id
+          left join commerce.course_certificates k on k.store_id = ${storeId}::uuid and k.course_id = ${course.id}::uuid and k.customer_id = x.customer_id
           order by greatest(x.last_at, x.bought_at, x.started_at) desc nulls last, x.customer_id
           limit ${STUDENTS_SHOWN}`,
     ),
@@ -107,6 +115,7 @@ export async function courseStudents(
       boughtAt: row.bought_at,
       startedAt: row.started_at,
       quizzes: row.quizzes,
+      certificate: row.certificate_at ? { issuedAt: row.certificate_at, token: row.certificate_token, withdrawn: row.certificate_withdrawn } : null,
     })),
     total: count?.total ?? 0,
   };

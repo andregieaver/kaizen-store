@@ -349,6 +349,23 @@ export const coursesEn = {
     bought: "Bought {date}",
     more: "And {n} more, not shown.",
   },
+  /** Certificates (D1019): the course's switch, and each student's on the Students tab, withdrawn or given back. */
+  certificates: {
+    title: "Certificates",
+    intro: "A learner who does every lesson and passes every quiz gets a certificate: a page of their own to print, save as a PDF or share.",
+    on: "Learners who finish get a certificate.",
+    off: "Learners who finish get no certificate.",
+    given: { one: "{n} has one.", many: "{n} have one." },
+    turnOn: "Give certificates",
+    turnOff: "Stop giving certificates",
+    offNote: "Certificates already given stay. Withdraw one on the Students tab.",
+    chip: "Certificate",
+    withdrawn: "Certificate withdrawn",
+    see: "See the certificate",
+    withdraw: "Withdraw",
+    withdrawQuestion: "Withdraw {who}'s certificate? Its page then says only that it was withdrawn.",
+    restore: "Give it back",
+  },
   /** Course sales (D1008): each order that bought a course, and a refund of the whole order. */
   sales: {
     title: "Course sales",

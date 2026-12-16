@@ -329,6 +329,8 @@ export type CourseExportRow = { course: string; lesson: string; doneAt: Ts };
 export type CourseStartExportRow = { course: string; startedAt: Ts; emails: boolean };
 /** The person's result in a lesson's quiz (D1018): their best try of how many questions, whether they passed, their tries and when. */
 export type CourseQuizExportRow = { course: string; lesson: string; bestRight: number; total: number; passed: boolean; tries: number; firstAt: Ts; lastAt: Ts };
+/** A certificate of a course (D1019): the course as it was named, the name on it, when it was made, renamed or withdrawn, and its page's token. */
+export type CourseCertificateExportRow = { course: string; name: string | null; token: string; issuedAt: Ts; renamedAt: Ts | null; withdrawnAt: Ts | null };
 
 export type ReviewExportRow = {
   product: string;
@@ -392,6 +394,7 @@ export type ExportInput = {
   courseStarts?: CourseStartExportRow[];
   /** The person's quiz results (D1018), in the courses section; absent is none. */
   courseQuizzes?: CourseQuizExportRow[];
+  courseCertificates?: CourseCertificateExportRow[];
   /** Staff's tags on the person (D296); absent is none. */
   customerTags?: string[];
   /** Staff's notes on the person (D366): the words and when, never who wrote them; absent is none. */
@@ -810,7 +813,7 @@ export function countsOf(input: ExportInput): ExportCounts {
     support: (input.support ?? []).length,
     reviews: (input.reviews ?? []).length,
     comments: (input.comments ?? []).length,
-    courses: (input.courses ?? []).length + (input.courseStarts ?? []).length + (input.courseQuizzes ?? []).length,
+    courses: (input.courses ?? []).length + (input.courseStarts ?? []).length + (input.courseQuizzes ?? []).length + (input.courseCertificates ?? []).length,
     marketing: (input.marketing ?? []).length + ((input.customerTags ?? []).length > 0 ? 1 : 0) + (input.customerNotes ?? []).length + (input.customerDeals ?? []).length + (input.customerContracts ?? []).length + (input.customerActivities ?? []).length + (input.broadcasts ?? []).length + (input.emailClicks ?? []).length + (input.flowRuns ?? []).length + (input.topicChoices ?? []).length + (input.automations ?? []).length + (input.stockRequests ?? []).length + (input.productViews ?? []).length + (input.signupCodes ?? []).length + (input.smsNumbers ?? []).length,
   };
 }
@@ -891,6 +894,15 @@ export function shapeExport(input: ExportInput): ExportFile {
         tries: c.tries,
         firstAt: iso(c.firstAt),
         lastAt: iso(c.lastAt),
+      })),
+      ...(input.courseCertificates ?? []).map((c) => ({
+        kind: "certificate",
+        course: c.course,
+        name: text(c.name),
+        token: c.token,
+        issuedAt: iso(c.issuedAt),
+        renamedAt: iso(c.renamedAt),
+        withdrawnAt: iso(c.withdrawnAt),
       })),
     ],
     reviews: (input.reviews ?? []).map((r) => ({

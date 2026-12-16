@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { StudentCertificate } from "@/components/admin/courses/certificate-cards";
 import { courseViews, openCourse } from "@/components/admin/courses/course-screen";
 import { requireExtension } from "@/components/admin/extension-off";
 import { requireFeature } from "@/components/admin/feature-off";
@@ -7,14 +8,18 @@ import { ViewSwitch } from "@/components/admin/projects/parts";
 import { Card, Chip, EmptyState, List, ListRow, PageHeader, RowFact, RowLead } from "@/components/admin/ui";
 import { adminDate } from "@/lib/admin-date";
 import { fillWords } from "@/lib/admin-fill";
+import { marketPath, staffStoreHref, storeHref } from "@/lib/paths";
 import { courseStudents, STUDENTS_SHOWN } from "@/server/course-students";
 import { memberCan, requirePermission } from "@/server/permissions";
+
+import { courseAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Students" };
 
 /**
  * A course's students (D998, `docs/courses.md`): everyone who started it or bought it, the latest first, with how far each is, since when,
- * the last lesson they did and when they bought it. Who they are shows only to a member who may see customers (and links to the customer).
+ * the last lesson they did, when they bought it and their certificate (D1019: its page, Withdraw or Give it back). Who they are shows only to a
+ * member who may see customers (and links to the customer).
  */
 export default async function CourseStudentsPage({ params }: PageProps<"/admin/[store]/courses/[courseId]/students">) {
   const { store: slug, courseId } = await params;
@@ -31,6 +36,10 @@ export default async function CourseStudentsPage({ params }: PageProps<"/admin/[
   const quizzes = course.lessons.filter((lesson) => lesson.quiz > 0).length;
   const date = (iso: string) => adminDate(store, iso, "day", lang);
   const base = `/admin/${store.slug}/courses`;
+  // A student's certificate (D1019): its page on the store's first market, and Withdraw or Give it back for a member who may change courses.
+  const market = store.markets[0];
+  const certificateHref = (token: string | null) => (token && market ? staffStoreHref(store, storeHref(store.slug, marketPath(store.slug, market.slug, `/certificates/${token}`))) : null);
+  const act = memberCan(member, "courses:write") ? (op: string) => courseAction.bind(null, store.slug, op) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -57,13 +66,23 @@ export default async function CourseStudentsPage({ params }: PageProps<"/admin/[
                       {student.done === 0 ? (student.startedAt ? s.startedNone : s.notStarted) : fillWords(s.progress, { done: student.done, total: lessons })}
                     </RowFact>
                     {quizzes > 0 && <RowFact>{fillWords(s.quizzes, { passed: student.quizzes, total: quizzes })}</RowFact>}
-                    <span className="flex shrink-0 flex-wrap gap-2">
+                    <span className="flex shrink-0 flex-wrap items-center gap-2">
                       {finished && (
                         <Chip signal="positive" dot>
                           {s.finished}
                         </Chip>
                       )}
                       {student.boughtAt && <Chip>{fillWords(s.bought, { date: date(student.boughtAt) })}</Chip>}
+                      {student.certificate && (
+                        <StudentCertificate
+                          w={w.certificates}
+                          certificate={student.certificate}
+                          href={certificateHref(student.certificate.token)}
+                          who={student.who ?? s.hidden}
+                          act={act}
+                          ids={{ course: course.id, customer: student.customerId }}
+                        />
+                      )}
                     </span>
                   </ListRow>
                 );

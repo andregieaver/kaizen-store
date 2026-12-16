@@ -19,7 +19,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /**
  * Your courses in My account (D995, `docs/courses.md`): the courses the signed-in customer has started, the latest first, each with how far
- * they are and a link to the lesson to take next. A plain page inside My account, like Refer a friend: signed out, or in a store without
+ * they are, a link to the lesson to take next and to their certificate (D1019). A plain page inside My account, like Refer a friend: signed out, or in a store without
  * courses, it is My account's own page instead.
  */
 export default async function AccountCoursesPage({ params }: Props) {
@@ -77,6 +77,11 @@ async function AccountCourses({ params }: { params: Props["params"] }) {
                 {!finished && course.next && (
                   <PolicyLink policy="intent" href={`${coursePath(course.slug)}/${course.next}`} className="button-primary rounded-button inline-flex min-h-11 items-center px-5">
                     {course.done === 0 ? w.start : w.continue}
+                  </PolicyLink>
+                )}
+                {course.certificate && (
+                  <PolicyLink policy="intent" href={marketPath(store.slug, market.slug, `/certificates/${course.certificate}`)} className="inline-flex min-h-11 items-center underline" data-account-certificate>
+                    🎓 {w.certificateSee}
                   </PolicyLink>
                 )}
               </li>

@@ -108,6 +108,25 @@ export const enCourse = {
   quizStep: "Pass the quiz to mark this lesson done.",
   quizKeep: "Sign in to keep your result.",
   quizBadge: "Quiz",
+  /** A course's certificate (D1019): the course page's link and button, what is left before it, its page, the name, print and withdrawn. */
+  certificate: "Certificate",
+  certificateSee: "See your certificate",
+  certificateGet: "Get your certificate",
+  certificateQuizzes: "Pass the quizzes in these lessons to get your certificate:",
+  certificateTitle: "Certificate of completion",
+  certificateGiven: "This is to certify that",
+  certificateCompleted: "has completed the course",
+  certificateOn: "on {date}",
+  certificateBy: "Given by {store}",
+  certificatePrint: "Print or save as PDF",
+  certificateShare: "The address of this page is your certificate: share it with whoever should see it.",
+  certificateName: "Your name on the certificate",
+  certificateNameFirst: "Add the name your certificate should carry.",
+  certificateNameChange: "Change the name",
+  certificateNameSave: "Save the name",
+  certificateNameBad: "The name was not saved: give one of at most 120 characters.",
+  certificateNoName: "Your name",
+  certificateWithdrawn: "This certificate was withdrawn by {store}.",
 };
 
 export type CourseMessages = typeof enCourse;

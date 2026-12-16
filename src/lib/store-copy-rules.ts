@@ -570,6 +570,7 @@ export const COPY_RULES: Record<string, CopyRule> = {
   course_progress: never("Each learner's lessons done (D995): the original's customers' own progress."),
   course_starts: never("Each learner's start of a course and their stop link (D1016): the original's customers' own."),
   course_quiz_results: never("Each learner's result in a lesson's quiz (D1018): the original's customers' own."),
+  course_certificates: never("Each learner's certificate (D1019): the original's customers' own."),
   course_narrations: never("Lessons read aloud (D1001): files of the original's lessons, which are not copied either."),
   course_presenters: never("Lessons presented by an AI presenter (D1004): videos of the original's lessons, which are not copied either."),
   checklist_item_comments: never("The team's comments on a task (D903 P4.4): their own words, with the lists."),

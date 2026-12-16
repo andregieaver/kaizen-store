@@ -81,6 +81,9 @@ export type CourseDetail = {
   gate: RowGate | null;
   /** Whether each lesson shows its slides on the site (D1002). */
   slides: boolean;
+  /** Whether a learner who finishes it gets a certificate (D1019), and how many have one (not withdrawn). */
+  certificates: boolean;
+  certified: number;
   publishedAt: string | null;
   lessons: LessonSummary[];
   /** Its sections (D1015) in order; a lesson is under the one above it (`courseOutline()`). */
@@ -171,13 +174,17 @@ export async function getCourse(storeId: string, courseId: string): Promise<Cour
         status,
         gate: z.unknown(),
         slides: col.bool,
+        certificates: col.bool,
+        certified: col.int,
         published_at: col.timestampOrNull,
         learners: col.int,
         finished: col.int,
       }),
       sql`
         with ${learnersSql(storeId)}
-        select c.id, c.slug, c.title, c.summary, c.image_url, c.status, c.gate, c.slides, c.published_at,
+        select c.id, c.slug, c.title, c.summary, c.image_url, c.status, c.gate, c.slides, c.certificates, c.published_at,
+               (select count(*)::int from commerce.course_certificates k
+                 where k.store_id = c.store_id and k.course_id = c.id and k.withdrawn_at is null) as certified,
                (select count(*)::int from learners x where x.course_id = c.id) as learners,
                (select count(*)::int from learners x join sizes s on s.course_id = x.course_id where x.course_id = c.id and x.done >= s.n) as finished
           from commerce.courses c
@@ -197,6 +204,8 @@ export async function getCourse(storeId: string, courseId: string): Promise<Cour
     status: course.status,
     gate: readGate(course.gate),
     slides: course.slides,
+    certificates: course.certificates,
+    certified: course.certified,
     publishedAt: course.published_at,
     lessons,
     sections,
@@ -361,6 +370,15 @@ export async function setCourseSlides(storeId: string, courseId: string, on: boo
   const done = await typedRow(
     z.object({ id: col.uuid }),
     sql`update commerce.courses set slides = ${on}, updated_at = now() where store_id = ${storeId}::uuid and id = ${courseId}::uuid returning id`,
+  );
+  return done ? { ok: true } : { ok: false, problem: "not_found" };
+}
+
+/** Whether a learner who finishes the course gets a certificate (D1019); those already made stay. */
+export async function setCourseCertificates(storeId: string, courseId: string, on: boolean): Promise<CourseResult> {
+  const done = await typedRow(
+    z.object({ id: col.uuid }),
+    sql`update commerce.courses set certificates = ${on}, updated_at = now() where store_id = ${storeId}::uuid and id = ${courseId}::uuid returning id`,
   );
   return done ? { ok: true } : { ok: false, problem: "not_found" };
 }

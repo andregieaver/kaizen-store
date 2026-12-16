@@ -2220,6 +2220,13 @@
       "when": 1797374887374,
       "tag": "20261215224807_course_quizzes",
       "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1797381284366,
+      "tag": "20261216003444_course_certificates",
+      "breakpoints": true
     }
   ]
 }

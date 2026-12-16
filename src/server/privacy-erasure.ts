@@ -121,6 +121,7 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
         (select count(*) from commerce.course_progress where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_progress,
         (select count(*) from commerce.course_starts where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_starts,
         (select count(*) from commerce.course_quiz_results where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_quiz_results,
+        (select count(*) from commerce.course_certificates where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_certificates,
         (select count(*) from commerce.carts where store_id = ${sid}::uuid and id = any(${cartIds})
            and (customer_id is not null or company_name is not null or organisation_number is not null or vat_number is not null
                 or vat_check_id is not null or affiliate_code is not null or is_gift or delivery_postal_code is not null or delivery_note is not null))::int as carts,
@@ -217,6 +218,7 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
       course_progress: n(c.course_progress),
       course_starts: n(c.course_starts),
       course_quiz_results: n(c.course_quiz_results),
+      course_certificates: n(c.course_certificates),
       carts: n(c.carts),
       draft_orders: n(c.draft_orders),
       delivery_quotes: n(c.delivery_quotes),

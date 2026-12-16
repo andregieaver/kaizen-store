@@ -58,6 +58,7 @@ import {
   PRESENTER_PROBLEMS,
   PRESENTER_STATES,
 } from "../lib/courses-model";
+import { CERTIFICATE_NAME_MAX, CERTIFICATE_TOKEN } from "../lib/course-certificates";
 import { USAGE_METRIC_IDS } from "../lib/usage-metrics";
 import { AUDIT_AREA_KEYS } from "../lib/audit";
 import { MOVEMENT_REASONS, MOVEMENT_SOURCES } from "../lib/inventory";
@@ -24797,6 +24798,8 @@ export const courses = commerce
       gate: jsonb("gate"),
       /** Whether each lesson shows its slides above its text (D1002): its own, else made from its headings and lists. */
       slides: boolean("slides").notNull().default(false),
+      /** Whether a learner who finishes gets a certificate (D1019): on unless the owner turns it off. */
+      certificates: boolean("certificates").notNull().default(true),
       sortOrder: integer("sort_order").notNull().default(0),
       publishedAt: timestamp("published_at", { withTimezone: true }),
       createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
@@ -25120,6 +25123,39 @@ export const courseQuizResults = commerce
       index("course_quiz_results_course_idx").on(t.storeId, t.courseId),
       check("course_quiz_results_counts", sql`${t.total} between 1 and 100 and ${t.bestRight} between 0 and ${t.total} and ${t.tries} >= 1`),
       check("course_quiz_results_passed", sql`${t.passed} = (${t.passedAt} is not null)`),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A learner's certificate of a course (D1019, `docs/courses.md` C5.4): made once a signed-in learner has done every lesson and passed every
+ * quiz of a course that gives them (`courses.certificates`), one a learner and course. `token` is the whole access to its page
+ * (`/certificates/{token}`, not indexed), which the learner shares; `name` is theirs to correct (null until given, when their account has
+ * none); `course_title` is the course's name when it was made. The owner withdraws one (`withdrawn_at`): its page then shows nothing of it.
+ */
+export const courseCertificates = commerce
+  .table(
+    "course_certificates",
+    {
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      courseId: uuid("course_id").notNull(),
+      customerId: uuid("customer_id").notNull(),
+      token: text("token").notNull(),
+      name: text("name"),
+      courseTitle: text("course_title").notNull(),
+      issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+      renamedAt: timestamp("renamed_at", { withTimezone: true }),
+      withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+    },
+    (t) => [
+      primaryKey({ columns: [t.storeId, t.courseId, t.customerId] }),
+      foreignKey({ name: "course_certificates_course_fk", columns: [t.storeId, t.courseId], foreignColumns: [courses.storeId, courses.id] }).onDelete("cascade"),
+      foreignKey({ name: "course_certificates_customer_fk", columns: [t.storeId, t.customerId], foreignColumns: [customers.storeId, customers.id] }).onDelete("cascade"),
+      uniqueIndex("course_certificates_token_idx").on(t.storeId, t.token),
+      index("course_certificates_learner_idx").on(t.storeId, t.customerId),
+      check("course_certificates_token", sql`${t.token} ~ ${sql.raw(`'${CERTIFICATE_TOKEN}'`)}`),
+      check("course_certificates_name", sql`${t.name} is null or (${t.name} = btrim(${t.name}) and char_length(${t.name}) between 1 and ${checkNumber(CERTIFICATE_NAME_MAX)})`),
+      check("course_certificates_title", trimmedText(t.courseTitle, COURSE_LIMITS.title)),
     ],
   )
   .enableRLS();

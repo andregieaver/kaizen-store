@@ -97,5 +97,7 @@ export async function takeQuiz(
       last_at = now()
   `);
   log("info", "course.quiz_taken", { storeId: store.id, courseId: course.id, passed: grade.passed });
+  // The quiz passed that was the last thing left makes the learner's certificate (D1019).
+  if (grade.passed && course.certificates) await (await import("./course-certificates")).issueIfDue(store, course, customer);
   return { grade, answers, kept: true };
 }

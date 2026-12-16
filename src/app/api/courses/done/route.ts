@@ -16,13 +16,16 @@ const place = {
  * The forms on a course's pages (D995, D1016, D1018), each a plain form: the store and market by their addresses, the course by its, and where to
  * go after. `done` (the default, sent without `kind`) marks a lesson done or not done; `start` is *Start the course*; `emails` switches the
  * email the morning a lesson opens off or on for the signed-in learner, or off by a stop link's `token`, signed in or not; `quiz` sends a
- * lesson's quiz answered (`q0`, `q1`, …, read apart).
+ * lesson's quiz answered (`q0`, `q1`, …, read apart); `certificate` asks for the learner's certificate (D1019) and `name` corrects the name
+ * on it, by its token.
  */
 const courseForm = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("done"), ...place, lesson: z.uuid(), done: z.enum(["1", "0"]) }),
   z.object({ kind: z.literal("start"), ...place }),
   z.object({ kind: z.literal("emails"), ...place, on: z.enum(["1", "0"]), token: z.string().max(64).optional() }),
   z.object({ kind: z.literal("quiz"), ...place, lesson: z.uuid() }),
+  z.object({ kind: z.literal("certificate"), ...place }),
+  z.object({ kind: z.literal("name"), ...place, token: z.string().max(64), name: z.string().max(400) }),
 ]);
 
 /**
@@ -52,6 +55,19 @@ export async function POST(request: Request) {
     if (taken) {
       back.searchParams.set("a", answersParam(taken.answers));
       back.hash = "quiz";
+    }
+  } else if (form.kind === "certificate" || form.kind === "name") {
+    const certificates = await import("@/server/course-certificates");
+    if (form.kind === "name") {
+      if (!(await certificates.renameCertificate(shop.store.id, form.token, form.name))) back.searchParams.set("name", "0");
+    } else {
+      // Made (or already there): the learner goes to it; not due, they stay on the course's page, which says what is left.
+      const made = await certificates.claimCertificate(shop.store, form.course);
+      if (made && !made.withdrawn) {
+        const { marketPath } = await import("@/lib/paths");
+        back.pathname = marketPath(shop.store.slug, shop.market.slug, `/certificates/${made.token}`);
+        back.search = "";
+      }
     }
   } else if (form.kind === "done") await site.markLesson(shop.store, form.course, form.lesson, form.done === "1", where);
   else if (form.kind === "start") await site.startCourse(shop.store, form.course, where);

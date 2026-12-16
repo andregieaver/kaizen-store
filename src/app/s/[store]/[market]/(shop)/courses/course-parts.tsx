@@ -43,3 +43,16 @@ export function ProgressBar({ done, total, w }: { done: number; total: number; w
     </div>
   );
 }
+
+/** The fields every form on a course's pages sends (`/api/courses/done`): the store, market and course by their addresses, what it does and where to go after. */
+export function CourseFormFields({ form, kind, to }: { form: { store: string; market: string; course: string }; kind: "start" | "emails" | "certificate" | "name"; to: string }) {
+  return (
+    <>
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="store" value={form.store} />
+      <input type="hidden" name="market" value={form.market} />
+      <input type="hidden" name="course" value={form.course} />
+      <input type="hidden" name="to" value={to} />
+    </>
+  );
+}

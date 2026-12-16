@@ -141,6 +141,7 @@
     "src/db/schema.ts#cookieNotes",
     "src/db/schema.ts#cookieScans",
     "src/db/schema.ts#countryMemberships",
+    "src/db/schema.ts#courseCertificates",
     "src/db/schema.ts#courseNarrations",
     "src/db/schema.ts#coursePresenters",
     "src/db/schema.ts#courseProgress",

@@ -26,6 +26,8 @@ export const PRIVATE_SEGMENTS: readonly string[] = [
   "cookies",
   // A request's confirmation link holds its secret token (D685).
   "request",
+  // A course certificate's address is its token (D1019).
+  "certificates",
 ];
 
 /** Copy of `RESERVED_STORE_PAGE_SLUGS` (`page-content.ts`): the store's own routes, never one of its pages. */
@@ -35,6 +37,7 @@ export const RESERVED_PAGE_SEGMENTS: readonly string[] = [
   "blogs",
   "cart",
   "category",
+  "certificates",
   "checkout",
   "cookies",
   "courses",

@@ -191,6 +191,37 @@ describe("a lesson's quiz (D1018)", () => {
   });
 });
 
+describe("certificates (D1019)", () => {
+  const token = (c: string) => `crt_${c.repeat(22)}`;
+  it("gives them by default, keeps one a learner and course in the course's store with a token of the right shape, a tidy name and the course's title, and lets it go with the course or the customer", async () => {
+    const own = await course(shop, "certified");
+    expect(await one("select certificates from commerce.courses where id = $1", [own])).toEqual({ certificates: true });
+    const learner = await customer(shop, "certified@example.com");
+    const elsewhere = await customer(other, "certified@example.com");
+    const add = (storeId: string, customerId: string, key: string, name: string | null = "Ada Lovelace", title = "Sourdough") =>
+      db.query("insert into commerce.course_certificates (store_id, course_id, customer_id, token, name, course_title) values ($1, $2, $3, $4, $5, $6)", [storeId, own, customerId, key, name, title]);
+    await add(shop, learner, token("a"));
+    expect(await one("select withdrawn_at, renamed_at, issued_at is not null as issued from commerce.course_certificates where customer_id = $1", [learner])).toEqual({
+      withdrawn_at: null,
+      renamed_at: null,
+      issued: true,
+    });
+    await expect(add(shop, learner, token("b"))).rejects.toThrow(/course_certificates_store_id_course_id_customer_id_pk/);
+    await expect(add(other, elsewhere, token("c"))).rejects.toThrow(/course_certificates_course_fk/);
+    const second = await customer(shop, "second-certified@example.com");
+    await expect(add(shop, second, token("a"))).rejects.toThrow(/course_certificates_token_idx/);
+    await expect(add(shop, second, "crt_short")).rejects.toThrow(/course_certificates_token/);
+    await expect(add(shop, second, token("d"), " Ada ")).rejects.toThrow(/course_certificates_name/);
+    await expect(add(shop, second, token("d"), "x".repeat(121))).rejects.toThrow(/course_certificates_name/);
+    await expect(add(shop, second, token("d"), "Ada", "")).rejects.toThrow(/course_certificates_title/);
+    await add(shop, second, token("d"), null);
+    await db.query("delete from commerce.customers where id = $1", [learner]);
+    expect(await one("select count(*)::int as n from commerce.course_certificates where course_id = $1", [own])).toEqual({ n: 1 });
+    await db.query("delete from commerce.courses where id = $1", [own]);
+    expect(await one("select count(*)::int as n from commerce.course_certificates where customer_id = $1", [second])).toEqual({ n: 0 });
+  });
+});
+
 describe("lessons read aloud (D1001)", () => {
   const ask = "insert into commerce.course_narrations (store_id, lesson_id, voice) values ($1, $2, $3)";
   it("keeps one narration a lesson, in the lesson's store, with a stock neural voice, a sane pace and a problem only when it failed", async () => {

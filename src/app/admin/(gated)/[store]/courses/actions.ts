@@ -29,6 +29,7 @@ import {
   publishCourse,
   renameSection,
   setCourseGate,
+  setCourseCertificates,
   setCourseSlides,
   setLessonPreview,
   setLessonSlides,
@@ -64,6 +65,10 @@ const OPS = [
   "presenter.place",
   "slides.show",
   "slides.hide",
+  "certificates.on",
+  "certificates.off",
+  "certificate.withdraw",
+  "certificate.restore",
   "lesson.add",
   "lesson.save",
   "lesson.preview",
@@ -308,6 +313,17 @@ export async function courseAction(store: string, raw: string, _state: FormState
         case "slides.show":
         case "slides.hide":
           return answer(w, await setCourseSlides(storeId, course, op === "slides.show"));
+        case "certificates.on":
+        case "certificates.off":
+          return answer(w, await setCourseCertificates(storeId, course, op === "certificates.on"));
+        case "certificate.withdraw":
+        case "certificate.restore": {
+          // A learner's certificate of this course (D1019), withdrawn or given back; the Students tab names the learner.
+          const customer = field(form, "customer");
+          if (!isUuid(customer)) return refused(w.problems.not_found);
+          const { withdrawCertificate } = await import("@/server/course-certificates");
+          return (await withdrawCertificate(storeId, course, customer, op === "certificate.withdraw")) ? { status: "ok", messages: [] } : refused(w.problems.not_found);
+        }
         case "lesson.slides": {
           const parsed = parseSlidesOutline(field(form, "outline"));
           if (!parsed.ok) return refused(w.slides.problems[parsed.problem], "outline");
