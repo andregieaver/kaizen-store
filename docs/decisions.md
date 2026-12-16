@@ -1034,6 +1034,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1029 | **Guide on a phone: its own welcome, the bottom bar in the rail's place** | 2026-12-16 | [text](decisions/D1029.md) |
 | D1030 | **Listings ask each VAT rate once, lists have bounds, a product has its own cache tag** | 2026-12-16 | [text](decisions/D1030.md) |
 | D1031 | **Company insight: Visiting companies and Find companies as a paid extension every store can have** | 2026-12-16 | [text](decisions/D1031.md) |
+| D1032 | **A website's enquiries per visit: an A/B goal and an autopilot target and test goal for every store** | 2026-12-16 | [text](decisions/D1032.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
