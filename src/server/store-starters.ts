@@ -85,7 +85,7 @@ export const starterPreviewHref = (slug: string): string => storeHref(slug, stor
  */
 export async function starterCards(): Promise<StarterCard[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(STARTERS_TAG);
   const [template, offered] = await Promise.all([templateStoreSlug(), listOfferedStarters()]);
   return [

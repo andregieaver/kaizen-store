@@ -107,7 +107,7 @@ export async function getFieldGroup(storeId: string, id: string): Promise<FieldG
 /** The active groups of a store that can be on a kind of thing, for editors and the site (cached). */
 export async function activeFieldGroups(storeId: string, entity: FieldEntity): Promise<FieldGroup[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(fieldsTag(storeId));
   const rows = await readDb().execute<Row>(sql`
     select * from commerce.field_groups
@@ -120,7 +120,7 @@ export async function activeFieldGroups(storeId: string, entity: FieldEntity): P
 /** The active groups of a store on any kind of thing, for the page builder's field components. */
 export async function allActiveFieldGroups(storeId: string): Promise<FieldGroup[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(fieldsTag(storeId));
   const rows = await readDb().execute<Row>(sql`
     select * from commerce.field_groups

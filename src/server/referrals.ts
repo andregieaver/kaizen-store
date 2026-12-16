@@ -59,7 +59,7 @@ export async function getReferralSettings(): Promise<ReferralSettings> {
  */
 export async function referralPublicSettings(): Promise<{ enabled: boolean; cookieDays: number }> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(REFERRALS_TAG);
   const [row] = await readDb().execute<Row>(sql`select enabled, cookie_days from commerce.referral_program()`);
   return { enabled: Boolean(row?.enabled), cookieDays: Number(row?.cookie_days ?? REFERRAL_DEFAULTS.cookieDays) };

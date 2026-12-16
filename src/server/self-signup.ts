@@ -59,7 +59,7 @@ export const SIGNUP_TAG = "self-signup";
 /** The switch for the sign-up page's words, cached under `SIGNUP_TAG` (the page stays prerendered); `selfServeOn()` decides. */
 export async function selfServeShown(): Promise<boolean> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(SIGNUP_TAG);
   return selfServeOn();
 }

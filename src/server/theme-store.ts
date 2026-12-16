@@ -83,7 +83,7 @@ const cardOf = (
 /** Every theme in the store, as the list shows them. */
 export async function themeStoreCards(): Promise<ThemeStoreCard[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(DESIGNS_TAG, STARTERS_TAG);
   return loadCards();
 }
@@ -94,7 +94,7 @@ export async function themeStoreCards(): Promise<ThemeStoreCard[]> {
  */
 export async function themePreviewNeighbours(slug: string): Promise<{ previous: { slug: string; title: string }; next: { slug: string; title: string } } | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(DESIGNS_TAG, STARTERS_TAG);
   // Read here, not from `themeStoreCards()`: a theme published after the shared list was cached would have no neighbours on its first
   // visit (bloat review step 0.20 tried the shared list; e2e/theme-store.spec.ts:118 and :146 failed in CI on afc6d749).
@@ -173,7 +173,7 @@ export function themePageIn(page: ThemeStorePage, lang: PlatformLang): ThemeStor
 
 export async function themeStorePage(slug: string): Promise<ThemeStorePage | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(DESIGNS_TAG, STARTERS_TAG);
   const [row] = await readDb().execute<Row>(sql`
     select p.id, p.slug, p.title, p.summary, p.description, p.picture_url, p.listing, p.snapshot, p.published_at, p.author_name,

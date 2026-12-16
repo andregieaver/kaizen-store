@@ -138,7 +138,7 @@ export async function gridData(block: ContentGridBlock, place: GridPlace): Promi
  */
 async function customWhere(owner: string | null, marketCode: string | null): Promise<{ base: string | null; lang: string; locale: string } | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   if (!owner) return { base: null, lang: "en", locale: "en-GB" };
   const slug = await storeSlugOf(owner);
   if (!slug) return null;

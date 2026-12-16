@@ -149,7 +149,7 @@ export type ShownComment = { id: string; name: string; body: string; createdAt: 
 /** An article's approved comments, oldest first: the only comments a visitor ever sees. Cached until one is decided or deleted. */
 export async function approvedComments(storeId: string, pageId: string): Promise<ShownComment[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(commentsTag(storeId));
   const rows = await typedRows(
     z.object({ id: col.uuid, name: col.text, body: col.text, created_at: col.timestamp }),

@@ -83,7 +83,7 @@ export async function affiliateSite(
   storeId: string,
 ): Promise<{ on: boolean; cookieDays: number; friendPercent: number; capture: boolean; captureDays: number }> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(affiliateTag(storeId));
   const [row] = await readDb().execute<Row>(sql`
     select commerce.affiliate_program_on(${storeId}::uuid) as on, coalesce(a.cookie_days, 30) as cookie_days,

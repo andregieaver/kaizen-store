@@ -12,7 +12,7 @@
     ]
   },
   "src/server/affiliates.ts#affiliateSite": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "affiliateTag(storeId)"
     ]
@@ -24,25 +24,25 @@
     ]
   },
   "src/server/blog-comments.ts#approvedComments": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "commentsTag(storeId)"
     ]
   },
   "src/server/blogs.ts#storeBlogs": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(storeId)"
     ]
   },
   "src/server/blogs.ts#storeAuthors": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(storeId)"
     ]
   },
   "src/server/blogs.ts#blogCategoryIds": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(storeId)"
     ]
@@ -94,7 +94,7 @@
     ]
   },
   "src/server/chat-agent.ts#getChatAgent": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "chatTag(storeId)"
     ]
@@ -106,7 +106,7 @@
     ]
   },
   "src/server/content-grid.ts#customWhere": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "storeTag(slug)"
     ]
@@ -132,32 +132,32 @@
     ]
   },
   "src/server/content-site.ts#gridEntries": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "contentTag(owner)"
     ]
   },
   "src/server/content-site.ts#findEntryPage": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "contentTag(owner), pagesTag(owner)",
       "pageTag(type.layoutId)"
     ]
   },
   "src/server/content-site.ts#listIndexedEntries": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "contentTag(owner)"
     ]
   },
   "src/server/custom-fields.ts#activeFieldGroups": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "fieldsTag(storeId)"
     ]
   },
   "src/server/custom-fields.ts#allActiveFieldGroups": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "fieldsTag(storeId)"
     ]
@@ -196,13 +196,13 @@
     ]
   },
   "src/server/design-presets.ts#designChoices": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "DESIGNS_TAG, STARTERS_TAG"
     ]
   },
   "src/server/design-presets.ts#publicDesignPreview": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "DESIGNS_TAG, STARTERS_TAG"
     ]
@@ -226,7 +226,7 @@
     ]
   },
   "src/server/experiments-read.ts#siteVersionContent": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "experimentsTag(storeId), `pages:${storeId}`",
       "pageTag(String(row.page_id))"
@@ -251,7 +251,7 @@
     ]
   },
   "src/server/form-site.ts#siteForm": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "formsTag(owner)"
     ]
@@ -349,7 +349,7 @@
     ]
   },
   "src/server/product-layouts.ts#productLayoutById": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(storeId), pageTag(layoutId)"
     ]
@@ -362,7 +362,7 @@
     ]
   },
   "src/server/product-settings.ts#productSettingsCached": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "productSettingsTag(storeId)"
     ]
@@ -374,7 +374,7 @@
     ]
   },
   "src/server/public-extensions.ts#publicUpsellPercent": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "EXTENSIONS_TAG"
     ]
@@ -393,7 +393,7 @@
     ]
   },
   "src/server/recommend-settings.ts#getRecommendSettings": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "recommendTag(storeId)"
     ]
@@ -412,7 +412,7 @@
     ]
   },
   "src/server/referrals.ts#referralPublicSettings": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "REFERRALS_TAG"
     ]
@@ -430,7 +430,7 @@
     ]
   },
   "src/server/self-signup.ts#selfServeShown": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "SIGNUP_TAG"
     ]
@@ -466,7 +466,7 @@
     ]
   },
   "src/server/seo.ts#storeClosedToAi": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "pagesTag(storeId)"
     ]
@@ -493,7 +493,7 @@
     ]
   },
   "src/server/site-store.ts#siteStoreCached": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "SITE_STORE_TAG"
     ]
@@ -505,7 +505,7 @@
     ]
   },
   "src/server/store-starters.ts#starterCards": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "STARTERS_TAG"
     ]
@@ -517,13 +517,13 @@
     ]
   },
   "src/server/stores.ts#loadStore": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "storeTag(slug)"
     ]
   },
   "src/server/stores.ts#templateStoreSlug": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "TEMPLATE_TAG"
     ]
@@ -545,19 +545,19 @@
     ]
   },
   "src/server/theme-store.ts#themeStoreCards": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "DESIGNS_TAG, STARTERS_TAG"
     ]
   },
   "src/server/theme-store.ts#themePreviewNeighbours": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "DESIGNS_TAG, STARTERS_TAG"
     ]
   },
   "src/server/theme-store.ts#themeStorePage": {
-    "life": "\"hours\"",
+    "life": "\"tagged\"",
     "tags": [
       "DESIGNS_TAG, STARTERS_TAG"
     ]
