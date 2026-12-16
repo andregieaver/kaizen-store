@@ -482,33 +482,23 @@ describe("the owner assistant (D94)", () => {
     await assistant.deleteConversation(member, (events.find((e) => e.type === "conversation") as { id: string }).id);
   });
 
-  it("asks a failed question again with Try again: kept and read once when the failed turn kept only the question (FA4)", async () => {
+  it("keeps a failed turn's question and its error, so the question asked again from the box follows them (FA4)", async () => {
     const busy = () => new Response(JSON.stringify({ error: { message: "Overloaded" } }), { status: 503 });
     fakeModel(busy(), busy());
     const failed = await turn("Hvor mange ordre i dag?");
     const conversationId = (failed.find((e) => e.type === "conversation") as { id: string }).id;
-    const again = (message: string) =>
-      assistant.runTurn({ member, conversationId, message, emit: () => {}, invalidate: () => {}, connection, retry: true });
-    const kept = async () => (await assistant.getConversation(member, conversationId))?.messages.map((m) => [m.role, m.content]);
-
-    // The model's failure was kept as an answer, so the question asked again is kept again after it, as it was asked.
-    fakeModel(says("Tre ordre."));
-    await again("Hvor mange ordre i dag?");
-    expect(await kept()).toEqual([
+    const requests = fakeModel(says("Tre ordre."));
+    await turn("Hvor mange ordre i dag?", conversationId);
+    expect(requests[0].messages.filter((m) => m.role !== "system").map((m) => [m.role, m.content])).toEqual([
       ["user", "Hvor mange ordre i dag?"],
       ["assistant", "The AI did not answer: Overloaded"],
       ["user", "Hvor mange ordre i dag?"],
-      ["assistant", "Tre ordre."],
     ]);
-
-    // A turn that failed after keeping the question and before any answer: asked again, it is kept once and the model reads it once.
-    await assistant.addMessage(member, conversationId, "user", "Og i går?");
-    const requests = fakeModel(says("To ordre."));
-    await again("Og i går?");
-    expect(requests[0].messages.filter((m) => m.role === "user" && m.content === "Og i går?")).toHaveLength(1);
-    expect((await kept())?.slice(4)).toEqual([
-      ["user", "Og i går?"],
-      ["assistant", "To ordre."],
+    expect((await assistant.getConversation(member, conversationId))?.messages.map((m) => m.content)).toEqual([
+      "Hvor mange ordre i dag?",
+      "The AI did not answer: Overloaded",
+      "Hvor mange ordre i dag?",
+      "Tre ordre.",
     ]);
     expect(await assistant.deleteConversation(member, conversationId)).toBe(true);
   });
