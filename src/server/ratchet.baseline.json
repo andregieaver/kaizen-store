@@ -16,7 +16,7 @@
     "src/server/activities.ts": 3,
     "src/server/activity.ts": 8,
     "src/server/ad-connections.ts": 4,
-    "src/server/ad-conversions.ts": 8,
+    "src/server/ad-conversions.ts": 7,
     "src/server/affiliate-emails.ts": 3,
     "src/server/affiliates.ts": 20,
     "src/server/after-sale.ts": 2,

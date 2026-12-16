@@ -90,38 +90,35 @@ const FORM_ELIGIBLE = sql`(f.ad_consent_at is not null and (
   (f.kind in ('message', 'quote') and f.status in ('sent', 'logged', 'failed'))
   or (f.kind = 'subscription' and f.token_hash is null and f.status in ('sent', 'logged', 'failed'))))`;
 
-/** Queues each eligible order's events for every connection that is on; a row once made is never made again. Then the forms' (D1027). */
+/**
+ * Queues each eligible order's events for every connection that is on, and each eligible form's enquiry or sign-up (D1027); a row once
+ * made is never made again. One statement for both, as the five-minute route counts them (`query-budget.int.test.ts`).
+ */
 export async function queueAdConversions(): Promise<number> {
-  return (await queueOrderConversions()) + (await queueFormConversions());
-}
-
-async function queueFormConversions(): Promise<number> {
-  const rows = await typedRows(z.object({ one: col.int }), sql`
-    insert into commerce.ad_conversions (store_id, submission_id, platform, event)
-    select ${FORM_STORE}, f.id, c.platform, case f.kind when 'subscription' then 'sign_up' else 'lead' end
-    from commerce.form_submissions f
-    join commerce.ad_connections c on c.store_id = ${FORM_STORE} and c."on"
-    where f.created_at > now() - interval '7 days' and ${FORM_ELIGIBLE} and commerce.store_is_active(${FORM_STORE})
-    on conflict (submission_id, platform, event) do nothing
-    returning 1 as one
+  const row = await typedRow(z.object({ queued: col.int }), sql`
+    with orders as (
+      insert into commerce.ad_conversions (store_id, order_id, platform, event)
+      select o.store_id, o.id, c.platform, e.event
+      from commerce.orders o
+      join commerce.ad_connections c on c.store_id = o.store_id and c."on"
+      cross join (values ('begin_checkout'), ('purchase')) as e(event)
+      where o.created_at > now() - interval '7 days' and ${ELIGIBLE}
+        and (e.event = 'begin_checkout' or ${PURCHASED})
+        and commerce.store_is_active(o.store_id)
+      on conflict (store_id, order_id, platform, event) do nothing
+      returning 1
+    ), forms as (
+      insert into commerce.ad_conversions (store_id, submission_id, platform, event)
+      select ${FORM_STORE}, f.id, c.platform, case f.kind when 'subscription' then 'sign_up' else 'lead' end
+      from commerce.form_submissions f
+      join commerce.ad_connections c on c.store_id = ${FORM_STORE} and c."on"
+      where f.created_at > now() - interval '7 days' and ${FORM_ELIGIBLE} and commerce.store_is_active(${FORM_STORE})
+      on conflict (submission_id, platform, event) do nothing
+      returning 1
+    )
+    select ((select count(*) from orders) + (select count(*) from forms))::int as queued
   `);
-  return rows.length;
-}
-
-async function queueOrderConversions(): Promise<number> {
-  const rows = await db().execute<Row>(sql`
-    insert into commerce.ad_conversions (store_id, order_id, platform, event)
-    select o.store_id, o.id, c.platform, e.event
-    from commerce.orders o
-    join commerce.ad_connections c on c.store_id = o.store_id and c."on"
-    cross join (values ('begin_checkout'), ('purchase')) as e(event)
-    where o.created_at > now() - interval '7 days' and ${ELIGIBLE}
-      and (e.event = 'begin_checkout' or ${PURCHASED})
-      and commerce.store_is_active(o.store_id)
-    on conflict (store_id, order_id, platform, event) do nothing
-    returning 1
-  `);
-  return rows.length;
+  return row?.queued ?? 0;
 }
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
