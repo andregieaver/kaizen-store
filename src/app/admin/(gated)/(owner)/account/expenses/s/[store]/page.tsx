@@ -55,6 +55,20 @@ export default async function ExpensesOverviewPage({ params, searchParams }: Pag
   const items = lines.length > 0 && view.budgets.length > 0 ? await expenseBudgetItems(member.store.id, period.year) : [];
   const itemsOf = new Map(items.length > 0 ? budgetLeft(view.expenses, view.budgets, items, period).categories.map((c) => [c.category, c.items]) : []);
   const l = w.list.left;
+  // What is left of the whole year's budget (D1011), on the Budget tile: a month's view reads the year's expenses as Expenses does.
+  const yearLeft =
+    view.budgets.length === 0
+      ? null
+      : budgetLeft(period.month === null ? view.expenses : (await storeExpenses(store, undefined, String(period.year))).view.expenses, view.budgets, items, {
+          year: period.year,
+          month: null,
+        }).total;
+  const budgetContext =
+    yearLeft === null ? (total.budgetMinor === null ? o.noBudget : undefined) : yearLeft.leftMinor < 0 ? (
+      <span className="text-danger-text">{fillWords(o.yearOver, { amount: money(-yearLeft.leftMinor), year: period.year })}</span>
+    ) : (
+      fillWords(o.yearLeft, { amount: money(yearLeft.leftMinor), year: period.year })
+    );
   const standing: Standing | null = total.budgetMinor === null ? null : standingOf({ budgetMinor: total.budgetMinor, spentMinor: total.spentMinor, forecastMinor: total.totalMinor });
 
   if (nothing) {
@@ -91,7 +105,7 @@ export default async function ExpensesOverviewPage({ params, searchParams }: Pag
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiTile label={o.spent} value={money(total.spentMinor)} context={label} />
         <KpiTile label={o.forecast} value={money(total.totalMinor)} context={due.length > 0 ? due.join(" · ") : undefined} />
-        <KpiTile label={o.budget} value={total.budgetMinor === null ? null : money(total.budgetMinor)} context={total.budgetMinor === null ? o.noBudget : undefined} href={`${base}/budget?year=${period.year}`} />
+        <KpiTile label={o.budget} value={total.budgetMinor === null ? null : money(total.budgetMinor)} context={budgetContext} href={`${base}/budget?year=${period.year}`} />
       </div>
 
       {left && (

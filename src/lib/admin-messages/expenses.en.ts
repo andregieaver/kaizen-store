@@ -44,6 +44,8 @@ export const expensesEn = {
     budget: "Budget",
     category: "Category",
     noBudget: "No budget",
+    yearLeft: "Left for {year}: {amount}",
+    yearOver: "{amount} over the budget for {year}",
     onTrack: "On track: {amount} left of the budget.",
     headingOver: "Heading over the budget by {amount}.",
     over: "Over the budget by {amount}.",

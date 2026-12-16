@@ -1064,6 +1064,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   total from the year's view. Nothing is stored for it.
 - The overview's categories show their budget items under them with what each spent and what is left for the period, from the same
   `budgetLeft()` (read only when the store keeps a budget).
+- The overview's Budget tile says what is left of the whole year's budget, or how far over it the year is, in a month's view too
+  (`budgetLeft()` for the year: a month's view reads the year's expenses once more).
 
 ## Money left, bills and heads-ups (D954, `src/lib/money-left.ts`, `src/lib/expense-heads-ups.ts`, `src/lib/platform-costs.ts`)
 
