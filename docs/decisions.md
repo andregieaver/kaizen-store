@@ -1032,6 +1032,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1027 | **Websites measure what brings enquiries: cost per enquiry, form and sign-up conversions for ad platforms, and site search of pages** | 2026-12-16 | [text](decisions/D1027.md) |
 | D1028 | **The TV board on a phone: an app manifest, upright layout and the board an installed app reopens** | 2026-12-16 | [text](decisions/D1028.md) |
 | D1029 | **Guide on a phone: its own welcome, the bottom bar in the rail's place** | 2026-12-16 | [text](decisions/D1029.md) |
+| D1030 | **Listings ask each VAT rate once, lists have bounds, a product has its own cache tag** | 2026-12-16 | [text](decisions/D1030.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
