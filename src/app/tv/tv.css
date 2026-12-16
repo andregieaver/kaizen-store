@@ -69,6 +69,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 .tv-bar-now.tv-now { background: var(--hot); }
 
 .tv-middle { height: 380px; flex: none; display: grid; grid-template-columns: 760px 700px minmax(0, 1fr); gap: 18px; }
+.tv-middle-two { grid-template-columns: 760px minmax(0, 1fr); }
 .tv-steps { display: grid; height: 108px; gap: 0; }
 .tv-step { display: flex; flex-direction: column; gap: 4px; padding-right: 12px; min-width: 0; }
 .tv-step-n { font-family: var(--num); font-size: calc(var(--k) * 52px); font-weight: 800; line-height: 56px; }

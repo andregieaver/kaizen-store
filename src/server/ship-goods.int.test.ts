@@ -13,6 +13,7 @@ const features = await import("./store-features");
 const { getStore } = await import("./stores");
 const { getEditorContext, emptyProduct, getProductForEdit, saveProduct } = await import("./products");
 const { answerFeatureQuestion } = await import("./setup");
+const { boardFigures } = await import("./tv-board");
 
 /**
  * Ship goods (D1025): a new store sends goods; the switch is refused while a product is sent by post, and once off a product is a download
@@ -58,5 +59,9 @@ describe("Ship goods (D1025)", () => {
     expect(saved).toMatchObject({ ok: true });
     if (!saved.ok) return;
     expect((await getProductForEdit(s, context, saved.productId))?.variants.map((v) => v.delivery)).toEqual(["digital"]);
+  });
+
+  it("leaves the parcels off the TV board while it is off", async () => {
+    expect((await boardFigures(await fresh())).pipeline).toBeNull();
   });
 });

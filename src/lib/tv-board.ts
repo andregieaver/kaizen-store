@@ -155,7 +155,8 @@ export type BoardFigures = {
   unconverted: number;
   /** What today needs to keep the month's sales target, or null when the store set none. */
   dayGoalMinor: number | null;
-  pipeline: PipelineCounts;
+  /** The parcels on their way; null while the store does not ship goods (Ship goods off, D1025), and the panel is left out. */
+  pipeline: PipelineCounts | null;
   feed: FeedEvent[];
   list: {
     subscribers: number;

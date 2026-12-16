@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { addDays, todayIn } from "@/lib/analytics-period";
 import { mainCurrency } from "@/lib/markets";
+import { featureOn } from "@/lib/store-features";
 import {
   attributeOrder,
   CARRIER_DAYS,
@@ -64,7 +65,7 @@ async function readBoard(store: Store, now: Date): Promise<BoardFigures> {
     readToday(store, today, now),
     readRace(store, today, now),
     readFunnel(store, today, now),
-    readPipeline(store, today),
+    featureOn(store, "shipping") ? readPipeline(store, today) : null,
     readFeed(store, today),
     readList(store, today),
     readCountdown(store, now),

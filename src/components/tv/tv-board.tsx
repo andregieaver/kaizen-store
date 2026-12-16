@@ -63,9 +63,10 @@ export function TvBoard({ figures, theme, lang, words: w, now, fresh, party, ban
   return (
     <BoardStage theme={theme} figures={figures} head={{ name: figures.storeName, headline, hot: figures.countdown !== null }} sales={sales} now={now} lang={lang} words={w} party={party} banner={banner}>
 
-      <section className="tv-middle">
+      {/* A store that sends nothing (D1025) has no parcels: the funnel and the feed share the row. */}
+      <section className={figures.pipeline ? "tv-middle" : "tv-middle tv-middle-two"}>
         <Funnel figures={figures} words={w} lang={lang} />
-        <Pipeline figures={figures} words={w} lang={lang} />
+        {figures.pipeline && <Pipeline pipeline={figures.pipeline} words={w} lang={lang} />}
         <FeedPanel title={w.feed} quiet={w.feedQuiet}>
           {figures.feed.slice(0, 6).map((event) => (
             <FeedRow key={event.id} event={event} fresh={fresh.has(event.id)} now={now} lang={lang} words={w} currency={figures.currency} />
@@ -451,8 +452,7 @@ export function Flow({ title, headline, steps, off, rates, lang }: { title: stri
   );
 }
 
-function Pipeline({ figures, words: w, lang }: { figures: BoardFigures; words: TvWords; lang: TvLang }) {
-  const p = figures.pipeline;
+function Pipeline({ pipeline: p, words: w, lang }: { pipeline: NonNullable<BoardFigures["pipeline"]>; words: TvWords; lang: TvLang }) {
   const stages: BoxStage[] = [
     { key: "pack", n: p.toPack, label: w.stages.toPack },
     { key: "carrier", n: p.withCarrier, label: w.stages.withCarrier },
@@ -702,7 +702,7 @@ function Ticker({ figures, words: w, lang }: { figures: BoardFigures; words: TvW
     [w.year, money(figures.year.minor)],
     ...(figures.day.minor > 0 ? ([[`${String(best).padStart(2, "0")}:00`, money(figures.day.hours[best])]] as [string, string][]) : []),
     [w.list, `${formatCount(figures.list.subscribers, lang)} ${w.subscribers}`],
-    [w.stages.deliveredToday, formatCount(figures.pipeline.deliveredToday, lang)],
+    ...(figures.pipeline ? ([[w.stages.deliveredToday, formatCount(figures.pipeline.deliveredToday, lang)]] as [string, string][]) : []),
     ...(figures.race[0] ? ([[w.race, `${figures.race[0].kind === "automation" ? (w.automations[figures.race[0].label] ?? w.kinds.automation) : figures.race[0].label || w.unnamed}`]] as [string, string][]) : []),
   ];
   return <TickerRun facts={facts} />;
