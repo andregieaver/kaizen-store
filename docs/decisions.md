@@ -1033,6 +1033,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1028 | **The TV board on a phone: an app manifest, upright layout and the board an installed app reopens** | 2026-12-16 | [text](decisions/D1028.md) |
 | D1029 | **Guide on a phone: its own welcome, the bottom bar in the rail's place** | 2026-12-16 | [text](decisions/D1029.md) |
 | D1030 | **Listings ask each VAT rate once, lists have bounds, a product has its own cache tag** | 2026-12-16 | [text](decisions/D1030.md) |
+| D1031 | **Company insight: Visiting companies and Find companies as a paid extension every store can have** | 2026-12-16 | [text](decisions/D1031.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
