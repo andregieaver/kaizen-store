@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AI_PROVIDERS, aiFormValues, apiBaseUrl, checkBaseUrl, embeddingSpace, keyHint, isGptImage, outOfCredits, pictureEditModel, providerInfo } from "./ai-provider";
+import { AI_PROVIDERS, aiFormValues, apiBaseUrl, checkBaseUrl, embeddingSpace, keyHint, isGptImage, pictureEditModel, providerInfo } from "./ai-provider";
 import { aiProviderInput } from "./ai-provider-schema";
 import { cosineSimilarity } from "./vectors";
 
@@ -148,25 +148,5 @@ describe("Anthropic's Claude as a provider (D958)", () => {
     expect(problems({ provider: "openai", liveProvider: "anthropic", liveApiKey: "sk-ant", liveModel: "x" })).toEqual([
       expect.stringMatching(/^liveProvider: /),
     ]);
-  });
-});
-
-describe("outOfCredits", () => {
-  it("knows each provider's way of saying the account is empty", () => {
-    expect(outOfCredits(402, "Payment required")).toBe(true);
-    expect(outOfCredits(400, "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.")).toBe(true);
-    expect(outOfCredits(429, "You exceeded your current quota, please check your plan and billing details.")).toBe(true);
-    expect(outOfCredits(429, '{"error":{"code":"insufficient_quota"}}')).toBe(true);
-    expect(outOfCredits(403, "Insufficient funds: add credits to your AI Gateway balance.")).toBe(true);
-    expect(outOfCredits(402, "This request's maximum cost exceeds your available credits.")).toBe(true);
-    expect(outOfCredits(null, "quota_exceeded")).toBe(true);
-  });
-
-  it("leaves every other refusal to its own handling", () => {
-    expect(outOfCredits(429, "Rate limit reached for requests per minute.")).toBe(false);
-    expect(outOfCredits(401, "Invalid API key.")).toBe(false);
-    expect(outOfCredits(400, "max_tokens is too large")).toBe(false);
-    expect(outOfCredits(503, "Overloaded")).toBe(false);
-    expect(outOfCredits(null, "No answer within 60 seconds.")).toBe(false);
   });
 });

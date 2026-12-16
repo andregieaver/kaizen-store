@@ -5,11 +5,10 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { OUT_OF_CREDITS_MESSAGE, outOfCredits } from "@/lib/ai-provider";
 import { zoneOf } from "@/lib/dates";
 import { clipForLive, readLiveTurns, type LiveTurn } from "@/lib/speech-text";
 
-import { aiFor, type LiveConnection } from "./ai";
+import { aiFor, OUT_OF_CREDITS_MESSAGE, outOfCredits, type LiveConnection } from "./ai";
 import { recordLiveSeconds, recordUsage, type UsageContext } from "./ai-usage";
 import { log } from "./log";
 import { addMessage, runTurn, type Approval, type AssistantEvent, type Principal } from "./owner-assistant";

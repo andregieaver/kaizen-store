@@ -12,8 +12,6 @@ import {
   embeddingSpace,
   isGptImage,
   keyHint,
-  outOfCredits,
-  OUT_OF_CREDITS_MESSAGE,
   pictureEditModel,
   providerInfo,
   AI_KEY_SLOTS,
@@ -674,10 +672,26 @@ export async function countStoresWithOwnAi(): Promise<number> {
 
 // The client --------------------------------------------------------------
 
+/**
+ * Whether a provider's refusal means its account is out of credits: Vercel AI Gateway's and OpenRouter's 402, Anthropic's "credit
+ * balance is too low", OpenAI's `insufficient_quota` (a 429 that waiting never fixes). It is nobody's bug and no retry helps: only
+ * whoever holds the account can top it up, so the AI manager says who that is (`outOfCreditsWords()` in `src/server/owner-assistant.ts`)
+ * and every other screen shows `OUT_OF_CREDITS_MESSAGE` in place of the provider's billing text. Server-only on purpose: in `src/lib` it would ship to every admin page (the route budget's bytes).
+ */
+
+const SAID = /credit balance is too low|insufficient[ _-]?(?:funds|quota|credits?|balance)|exceeded your current quota|out of credits|exceeds your available credits|quota[ _]exceeded/i;
+
+export function outOfCredits(status: number | null, message: string): boolean {
+  return status === 402 || SAID.test(message);
+}
+
+/** What a screen shows for it, whoever's account it is: calm, true for every provider, and no billing advice meant for someone else. */
+export const OUT_OF_CREDITS_MESSAGE = "The AI provider's account is out of credits, so the AI can't do this right now.";
+
 /** A provider did not answer as asked; `status` is its HTTP status, when there was one. */
 export class AiError extends Error {
   /**
-   * The provider's account is out of credits (`src/lib/ai-provider.ts`): no retry helps, and the message is the calm
+   * The provider's account is out of credits (`src/server/ai.ts`): no retry helps, and the message is the calm
    * `OUT_OF_CREDITS_MESSAGE` every screen that shows an AI error can show, not the provider's billing text.
    */
   readonly outOfCredits: boolean;

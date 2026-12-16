@@ -1,7 +1,7 @@
 import type { AdminLang } from "./admin-lang";
 
 /**
- * What the AI manager says when the AI provider's account is out of credits (`outOfCredits()` in `src/lib/ai-provider.ts`), by whose
+ * What the AI manager says when the AI provider's account is out of credits (`outOfCredits()` in `src/server/ai.ts`), by whose
  * account it is: the store's own key (its owner tops it up), Kaizena Flow's for a store (nothing to do but wait), or the platform
  * admin's own view (they top it up). Its own file, loaded with import() only when it happens, so the admin's pages never carry it.
  */
