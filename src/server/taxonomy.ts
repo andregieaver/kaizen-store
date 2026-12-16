@@ -68,7 +68,7 @@ export async function listTerms(scope: TermScope): Promise<Term[]> {
 /** The same for the site, cached until the scope's categories or tags change. */
 export async function siteTerms(storeId: string | null, contentType: ContentType): Promise<Term[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(termsTag({ storeId, contentType }));
   const rows = await readDb().execute<Row>(sql`
     select ${TERM_COLUMNS} from commerce.terms

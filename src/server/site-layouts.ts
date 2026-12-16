@@ -30,7 +30,7 @@ export type SiteLayout = { id: string; content: PageContent };
  */
 export async function siteLayoutFor(storeId: string | null, type: SiteLayoutType): Promise<SiteLayout | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(storeId));
   const column = type === "header" ? sql.raw("header_id") : sql.raw("footer_id");
   const [row] = await readDb().execute<Row>(
@@ -55,7 +55,7 @@ export async function siteLayoutFor(storeId: string | null, type: SiteLayoutType
  */
 export async function headerLayoutById(storeId: string | null, id: string): Promise<SiteLayout | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(pagesTag(storeId));
   cacheTag(pageTag(id));
   const row = await typedRow(

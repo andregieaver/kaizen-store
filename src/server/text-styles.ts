@@ -49,7 +49,7 @@ export async function listTextStyles(owner: string | null): Promise<TextStyle[]>
 /** A site's styles as its pages draw them, cached under `textStylesTag(owner)`. */
 export async function textStylesFor(owner: string | null): Promise<TextStyle[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(textStylesTag(owner));
   try {
     const rows = await typedRows(ROW, sql`select slug, name, kind, settings, css from commerce.text_styles where ${ownerIs(owner)} order by position, created_at, slug`, readDb());

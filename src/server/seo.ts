@@ -104,7 +104,7 @@ export const PLATFORM_DEFAULTS = {
 
 export async function getPlatformSeo(): Promise<StoreSeo> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("tagged");
   cacheTag(PLATFORM_SEO_TAG);
   const [row] = await readDb().execute<Row>(sql`select seo from commerce.platform_settings`);
   return parseStoreSeo(row?.seo);
