@@ -93,6 +93,8 @@ test.describe("an owner", () => {
     // The overview shows the category's item under it with what is left of it this month.
     await page.goto(base);
     await expect(page.getByRole("listitem").filter({ has: page.getByText("Paper", { exact: true }) })).toContainText("Left: NOK 500.00", { timeout: 30_000 });
+    // And on the Budget tile, what is left of the whole year's budget (or how far over it is).
+    await expect(page.getByRole("link", { name: /^Budget NOK/ })).toContainText(/Left for \d{4}:\sNOK\s[\d,.]+|NOK\s[\d,.]+\sover the budget for \d{4}/);
     await page.goto(`${base}/list`);
     const left = page.locator("section").filter({ has: page.getByRole("heading", { name: "Left of the budget" }) });
     await expect(left.getByRole("row").filter({ hasText: "Office supplies" })).toContainText("500.00", { timeout: 30_000 });

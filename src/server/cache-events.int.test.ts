@@ -8,15 +8,22 @@ vi.mock("next/cache", () => ({
   },
   revalidateTag: () => {},
 }));
+// A draw is written under Vercel's waitUntil, never Next's after() (D1024): the promises it is handed are kept here to be awaited.
+const waited: Promise<unknown>[] = [];
+vi.mock("@vercel/functions", async (original) => ({
+  ...(await original<typeof import("@vercel/functions")>()),
+  waitUntil: (promise: Promise<unknown>) => void waited.push(promise),
+}));
 
 const { closeDb, db } = await import("@/db/client");
 const { tracked } = await import("./cron-runs");
 const { refreshTag } = await import("./refresh");
 const { cacheEventsWeek, countCacheEvent, flushCacheEvents, tagParts } = await import("./cache-events");
+const { countDraw } = await import("./draw-count");
 
 const JOB = "test.cache-events";
 const clean = async () => {
-  await db().execute(sql`delete from commerce.cache_events_daily where subject in ('cache-events-test', 'cache-events-ten') or family = 'platform-chrome-test' or subject = 'cache-events-build'`);
+  await db().execute(sql`delete from commerce.cache_events_daily where subject in ('cache-events-test', 'cache-events-ten', 'cache-events-draw') or family = 'platform-chrome-test' or subject = 'cache-events-build'`);
   await db().execute(sql`delete from commerce.cron_jobs where job = ${JOB}`);
 };
 
@@ -76,5 +83,26 @@ describe("cache events (bloat review step 1.25)", () => {
     await flushCacheEvents();
     const { rows } = await cacheEventsWeek();
     expect(rows.find((r) => r.subject === "cache-events-build")).toBeUndefined();
+  });
+
+  it("writes a frame's draws without after(): two draws in one turn are one row of 2, under waitUntil", async () => {
+    waited.length = 0;
+    countDraw("store", "cache-events-draw");
+    countDraw("store", "cache-events-draw");
+    expect(waited).toHaveLength(1);
+    await Promise.all(waited);
+    const { rows } = await cacheEventsWeek();
+    expect(rows.find((r) => r.kind === "draw" && r.subject === "cache-events-draw")).toMatchObject({ family: "store", source: "render", count: 2 });
+  });
+
+  it("counts no draw while Next builds", async () => {
+    waited.length = 0;
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    try {
+      countDraw("store", "cache-events-build");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(waited).toHaveLength(0);
   });
 });

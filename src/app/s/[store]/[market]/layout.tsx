@@ -31,6 +31,7 @@ import { footerHasWithdrawal } from "@/lib/site-layout";
 import { featureOn, showsWithdrawalLink } from "@/lib/store-features";
 import { themeAttributes } from "@/lib/theme";
 import { afterSaleOpenCached } from "@/server/after-sale";
+import { countDraw } from "@/server/draw-count";
 import { siteFontStyle } from "@/server/fonts";
 import { storeShareImage, storeShareTags, verificationTags } from "@/server/seo";
 import { prerenderedShops, resolveAfterSaleShop, resolveShop } from "@/server/shop";
@@ -114,8 +115,9 @@ export default async function MarketLayout({ children, params }: Props) {
   }
   const { store, market, ab } = shop;
   // No `after()` here (bloat review step 1.25, 17 November 2026): one in this layout kept a miss's 404 from being drawn again in the background, so a
-  // redirect added behind the application's back was never followed (`e2e/redirects.spec.ts`, failed in CI runs 1552 to 1555). A store's draws are counted
-  // elsewhere, or not at all.
+  // redirect added behind the application's back was never followed (`e2e/redirects.spec.ts`, failed in CI runs 1552 to 1555). The draw is counted with
+  // Vercel's `waitUntil` instead (D1024).
+  countDraw("store", store.id);
   const m = t(market.lang);
   // A website (D178 step 5: the online shop off) keeps the withdrawal link, and the checkout's legal pages, while an order can still be
   // withdrawn from or returned (asked only of a website, cached for an hour).

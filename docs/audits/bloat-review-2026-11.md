@@ -172,8 +172,8 @@ commit as the fix.
 | 2.11 | Give the storefront a stylesheet of its own | SC-5, CS-1, BN-12, GAP-styles-s5 | M | review | 1.21, 1.23, 1.3, 0.35, 0.34, 0.12 | Done | D997, 15 Dec, 3a4ae6ea (14 Dec try reverted: Vercel OOM): site sheet 224,929 to 133,063 B, no admin-only class. Admin's 246,277, no site preload. |
 | 2.12 | Draw a listing's grid once and read its list once | PL-6, PM-8 | M | review | 2.10, 2.2 | Done | D861, live 20 Nov: /products 128,622 to 97,856 B, each tile once per copy; 0 list queries unfiltered. |
 | 2.13 | Ask the database for stock only on a product view | SD-2, GAP-server-s5 | M | review | 1.11, 1.12, 0.22 | Done | 19 Nov, 4cc84650, D779: product page 12 to 1 statements; buy facts one cached read. |
-| 2.14 | Let a publish make only its own page stale | PM-15, PM-16, GAP-page-model-2, GAP-page-model-s3 | M | strong | 0.24, 1.11, 0.28, 1.9 | In progress | D866, live 20 Nov: a body publish refreshes its own page; list facts or a date grid, the site. Prod: refresh counts. |
-| 2.15 | Let tagged reads live until their tag is refreshed | SD-8, CA-10 | M | strong | 2.14, 1.11, 1.25 | Open | |
+| 2.14 | Let a publish make only its own page stale | PM-15, PM-16, GAP-page-model-2, GAP-page-model-s3 | M | strong | 0.24, 1.11, 0.28, 1.9 | Done | 16 Dec, D866: live publishes refreshed their page alone (28 Nov, 1, 11 Dec); jobs a store's pages tag at most 2 a day. |
+| 2.15 | Let tagged reads live until their tag is refreshed | SD-8, CA-10 | M | strong | 2.14, 1.11, 1.25 | In progress | D1024: commit 0 counts site draws again (none since 17 Nov). |
 | 2.16 | Keep a page's title and flags in columns | DS-4, PM-6 | M | review | 0.24, 0.23 | Done | 18 Nov, 64e5b620, D775: title, titles by language and remembered modal in generated columns. |
 | 2.17 | Let page lists, pickers and grids open no document | AD-14, PM-5, GAP-page-model-1, GAP-page-model-s1 | M | strong | 2.16, 0.24, 1.9, 0.19 | In progress | 18 Nov, 13522625, D778: lists 100 a page from columns, grids from SQL; a week's statistics to read. |
 | 2.18 | Read a cold store page's frame in one wave | SD-5, SD-9, DQ-7 | M | strong | 2.16, 0.24, 1.10, 1.11, 1.12, 2.2 | Done | 19 Nov, 38759d01, D780: platform frame 17 to 11 statements, cookie scan 14 to 7. |
@@ -359,6 +359,8 @@ Change log:
   words handed nb 199,739 to 158,563 and en 186,820 to 147,293 bytes, script by idle 2,883,713 to 2,794,097; see the step's notes.
 - 16 Dec 2026: step 1.23's first reading (48f0594): 44 % of store pages draw motion; step 2.49 Done (464a865, D1021): motion.css
   links only where a page draws motion, the site's sheet 132,545 to 113,817 bytes.
+- 16 Dec 2026: step 2.14 Done on its production reading; step 2.15 started (D1024): draws of a site's frame counted again, by Vercel's
+  waitUntil (Next's after() had been taken out of the store layout on 17 November, and no draw was counted since).
 
 
 **Notes on the steps**

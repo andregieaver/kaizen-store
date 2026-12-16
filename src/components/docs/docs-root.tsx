@@ -8,6 +8,7 @@ import { platformText } from "@/lib/platform-text";
 import { siteUrl } from "@/lib/site";
 import { siteIcons } from "@/lib/site-icons";
 import { themeAttributes } from "@/lib/theme";
+import { countDraw } from "@/server/draw-count";
 import { siteFontStyle } from "@/server/fonts";
 import { getPlatformFavicon, getPlatformTheme } from "@/server/platform-navigation";
 
@@ -30,6 +31,7 @@ export async function docsRootMetadata(lang: PlatformLang): Promise<Metadata> {
  * else the device's). Each language is a root of its own, for its `<html lang>`.
  */
 export async function DocsRoot({ lang, children }: { lang: PlatformLang; children: React.ReactNode }) {
+  countDraw("docs", "");
   const theme = await getPlatformTheme();
   const fonts = theme.settings.fonts;
   return (

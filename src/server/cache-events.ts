@@ -61,20 +61,25 @@ type Pending = { kind: CacheEventKind; family: string; subject: string; source: 
 const pending = new Map<string, Pending>();
 let flushScheduled = false;
 
+/** Adds one event to the buffer, unwritten: `countDraw()` (`draw-count.ts`) writes its own. */
+export function add(kind: CacheEventKind, family: string, subject: string, source: CacheEventSource, statements: number): void {
+  const key = `${kind}|${family}|${subject}|${source}`;
+  const entry = pending.get(key);
+  if (entry) {
+    entry.count += 1;
+    entry.statements += statements;
+  } else {
+    pending.set(key, { kind, family, subject, source, count: 1, statements });
+  }
+}
+
 /** Adds one event to the buffer and makes sure it is written after the response. Never throws. */
 export function countCacheEvent(kind: CacheEventKind, family: string, subject: string, source: CacheEventSource, statements = 0): void {
   // Not while Next builds: the build prerenders every store page against production's database, and those draws are no visitor's
   // (17 November 2026: the first deploy counted about 2,000 build draws in an hour of about 60 real ones).
   if (process.env.NEXT_PHASE === "phase-production-build") return;
   try {
-    const key = `${kind}|${family}|${subject}|${source}`;
-    const entry = pending.get(key);
-    if (entry) {
-      entry.count += 1;
-      entry.statements += statements;
-    } else {
-      pending.set(key, { kind, family, subject, source, count: 1, statements });
-    }
+    add(kind, family, subject, source, statements);
     if (!flushScheduled) {
       try {
         after(() => flushCacheEvents());

@@ -193,7 +193,7 @@ export function HomeCard({ title, link, children, compact = false }: { title: st
 /** A list row that is a link: a picture or icon, two lines, and a word on the right. */
 export function LinkRow({ href, start, title, sub, end, className }: { href: string; start: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; className?: string }) {
   return (
-    <li className={`border-t border-line first:border-t-0${className ? ` ${className}` : ""}`}>
+    <li className={`border-t border-line first:border-t-0 ${className ?? ""}`}>
       <AdminLink href={href} className="flex min-h-14 items-center gap-3 py-2.5 hover:[&_.row-title]:underline">
         {start}
         <span className="flex min-w-0 flex-1 flex-col">

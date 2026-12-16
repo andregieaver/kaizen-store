@@ -1251,7 +1251,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   (`data-tab-cycle`, CSS alone: `CYCLE_CSS`, a `<style>` drawn only beside tabs with a cycle) and moves on when it ends. It never runs with reduced motion, waits while the tabs are out of view
   and while the pointer or focus is on them (WCAG 2.2.2), and stops for good once a visitor picks a tab. The server draws no cycle
   (the first tab, as without it). Its panels share one grid cell, the others unseen (`invisible`, out of the tab order and the
-  accessibility tree as `hidden` is), so the block keeps its tallest panel's height and the page never jumps as it moves on. `src/lib/panel-children.test.ts` holds the limits and the server's markup.
+  accessibility tree as `hidden` is), so the block keeps its tallest panel's height and the page never jumps as it moves on. Each of those classes is written as a whole word (a space before any `${`): Tailwind skipped `row-start-1` written against `${` and the panels stood one under another (16 December 2026); `src/lib/stylesheet-sources.scan.test.ts` holds that for every `className` template. `src/lib/panel-children.test.ts` holds the limits and the server's markup.
 - Its tab row scrolls sideways when wider than the page, with no scrollbar drawn, and draws the line under the tabs inside its own
   box (an inset shadow the tabs cover), so nothing reaches below it and a scrollbar that takes room (Windows) never shows.
 

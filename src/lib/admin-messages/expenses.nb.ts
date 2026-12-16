@@ -42,6 +42,8 @@ export const expensesNb: ExpensesMessages = {
     budget: "Budsjett",
     category: "Kategori",
     noBudget: "Uten budsjett",
+    yearLeft: "Igjen for {year}: {amount}",
+    yearOver: "{amount} over budsjettet for {year}",
     onTrack: "I rute: {amount} igjen av budsjettet.",
     headingOver: "På vei over budsjettet med {amount}.",
     over: "Over budsjettet med {amount}.",
