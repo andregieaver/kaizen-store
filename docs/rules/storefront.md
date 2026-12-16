@@ -156,6 +156,10 @@ the path, component or table you change, or list the rules with a search for lin
   `<Suspense>`. What only an owner sets about buying is `buyFacts()`
   (`src/server/buy-facts.ts`), cached with tags `buy:{store}` and `buy-platform`
   and carried in the product page's prerender; stock stays per request.
+- A listing (`listProducts()`, `listGridProducts()`) asks each VAT rate once, in a rates CTE over the store's active products'
+  categories (still `commerce.vat_rate(country, products.vat_category)`), and reads a picture's library row once: it never calls
+  `commerce.vat_rate()` or `commerce.media_alt()` per card. A card's picture and price reads name the product's store, so the
+  `(store_id, product_id)` indexes serve them (D1030; `catalog-scale.int.test.ts` holds both on 2,000 products).
 
 ## A page has two cache tags (bloat review step 2.14, `src/server/page-refresh.ts`, `src/lib/page-list-facts.ts`)
 
@@ -842,6 +846,9 @@ the path, component or table you change, or list the rules with a search for lin
   must agree with what `placeOrder()` charges; `checkout-kinds.int.test.ts`
   takes every kind of product from the cart to a paid order and holds the
   two together, so a new kind of product gets a scenario there.
+  A render reads each of the cart's facts once (D1030): the summary through `requestCartSummary()`, the payment and shipping facts
+  through `getCheckoutInfo()` (one row a render; a currency view is applied after it) and the questions through
+  `shownCheckoutFields()`. `scripts/server-budget.mjs` fails a request that sends the same statement twice with the same values.
   A line's quantity is `CartQuantity` (D430): the − and + chooser (`QuantityStepper`), saved through `updateCartLine` a
   moment after the last change; its Update button is drawn only without a script, so the form still works without one.
   A claim link (D932, `/cart/code/{CODE}`, `src/lib/claim-link.ts`) is a GET that writes a cart, as a reminder's restore link is: it

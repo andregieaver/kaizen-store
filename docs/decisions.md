@@ -1032,7 +1032,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1027 | **Websites measure what brings enquiries: cost per enquiry, form and sign-up conversions for ad platforms, and site search of pages** | 2026-12-16 | [text](decisions/D1027.md) |
 | D1028 | **The TV board on a phone: an app manifest, upright layout and the board an installed app reopens** | 2026-12-16 | [text](decisions/D1028.md) |
 | D1029 | **Guide on a phone: its own welcome, the bottom bar in the rail's place** | 2026-12-16 | [text](decisions/D1029.md) |
-| D1030 | **Listings ask each VAT rate once, lists have bounds, a product has its own cache tag** | 2026-12-16 | [text](decisions/D1030.md) |
+| D1030 | **Listings ask each VAT rate once, lists have bounds, no request asks a statement twice** | 2026-12-16 | [text](decisions/D1030.md) |
 | D1031 | **Company insight: Visiting companies and Find companies as a paid extension every store can have** | 2026-12-16 | [text](decisions/D1031.md) |
 | D1032 | **A website's enquiries per visit: an A/B goal and an autopilot target and test goal for every store** | 2026-12-16 | [text](decisions/D1032.md) |
 | D1033 | **A website's way from visit to customer: visitors, who asked, deals made from them and won, with what a customer costs** | 2026-12-16 | [text](decisions/D1033.md) |
