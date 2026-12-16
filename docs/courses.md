@@ -143,7 +143,7 @@ switch; the name corrected by the learner only; withdrawn and given back; *Stude
   refund of the whole order (a store's too), see D1008. Migration `course_site_orders`: a workspace with Courses takes orders.
 - **C4.3** (15 December 2026): the product page `/online-courses` on kaizenaflow.com in ink (`docs/site-pages/online-courses.test.ts`),
   saved as a draft (`d882ae76`) for the owner to publish once the Azure Speech key is in production; its main action, `/sign-up/extensions?with=courses`,
-  ticks Courses. No migration.
+  ticks Courses. No migration. On 16 December the draft gained C5: a row on the shape of a course and a question on certificates.
 - **C5.1** (15 December 2026): sections, headings among a course's lessons in its one order (`course_sections`); on the course's
   page, the site's course and lesson pages and the AI manager's `write_course`, `write_lesson` and `courses_overview`, see D1015.
 - **C5.2** (15 December 2026): lessons that open days after the learner starts (Start pressed or a first lesson done, not buying) or on

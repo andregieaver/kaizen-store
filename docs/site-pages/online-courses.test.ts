@@ -8,8 +8,9 @@
 // (C4.1, `commerce.extensions.standalone`, STANDALONE_SIGNUP_OPEN), and every workspace has the `courses` feature. The words stay *Get
 // Started with Flow*, as every page's. Read aloud, slides and the presenter (C3b, D1001, D1002, D1004) work once the owner's Azure Speech key
 // is in production's settings: the owner publishes this page after that. Held back: members-only courses in a workspace (it sells no plans),
-// the course site's own domain and look, moving a workspace's courses into a store, sections, drip, quizzes and certificates (all *Later*),
-// the sitemap and search (C3, a store's site), and prices (the plans page has them).
+// the course site's own domain and look, moving a workspace's courses into a store (both *Later*), the sitemap and search (C3, a store's
+// site), and prices (the plans page has them). On 16 December 2026 the shape of a course came in (C5, D1015 to D1019): its own row, a
+// question on certificates and the search description.
 import { expect, it } from "vitest";
 
 import { inkChecks } from "./ink-check";
@@ -195,7 +196,54 @@ const learn = () =>
   });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 5. Works with: in a store, a course can be for members with a plan (D912, the store's subscriptions), and a page or an article can be
+// 5. The shape of a course (C5): sections, headings over the lessons that follow them (D1015); lessons that open days after the learner
+// starts or on a date, with an email the morning one opens (D1016); a quiz at a lesson's end, its questions written by the AI from the
+// lesson and changed one by one, practice or a step to pass (D1018); a certificate for every lesson done and every quiz passed, its own
+// page to print, save as a PDF or share by its link (D1019).
+const SHAPE = (): Item[] => [
+  {
+    icon: "book",
+    name: L("Sections", "Deler"),
+    line: L("Group the lessons under headings, such as Week 1 and Week 2.", "Del leksjonene inn under overskrifter, for eksempel Uke 1 og Uke 2."),
+  },
+  {
+    icon: "calendar",
+    name: L("Lessons that open over time", "Leksjoner som åpner etter hvert"),
+    line: L(
+      "Open a lesson days after a learner starts, or on a date. They get an email the morning it opens.",
+      "La en leksjon åpne noen dager etter at eleven starter, eller på en dato. Eleven får en e-post den morgenen den åpner.",
+    ),
+  },
+  {
+    icon: "listChecks",
+    name: L("Quizzes", "Quizer"),
+    line: L(
+      "End a lesson with a quiz. AI writes the questions from the lesson, and you change any of them. Make it practice, or a step they pass to go on.",
+      "Avslutt en leksjon med en quiz. KI skriver spørsmålene ut fra leksjonen, og du endrer de du vil. Gjør den til øving, eller til et steg de må bestå for å gå videre.",
+    ),
+  },
+  {
+    icon: "award",
+    name: L("A certificate at the end", "Et kursbevis til slutt"),
+    line: L(
+      "Learners who finish every lesson and pass every quiz get a certificate to print, save as a PDF or share by its link.",
+      "Elever som fullfører alle leksjonene og består alle quizene, får et kursbevis de kan skrive ut, lagre som PDF eller dele med en lenke.",
+    ),
+  },
+];
+
+const shape = () =>
+  k.list({
+    title: L(`Lead them to the end. ${quiet("Give them proof they got there.")}`, `Led dem helt i mål. ${quiet("Gi dem bevis på at de kom dit.")}`),
+    under: [
+      { text: L("A course with a shape.", "Et kurs med en form."), bold: true },
+      { text: L(" Sections, lessons that open over time, quizzes and a certificate at the end.", " Deler, leksjoner som åpner etter hvert, quizer og et kursbevis til slutt.") },
+    ],
+    items: SHAPE(),
+  });
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 6. Works with: in a store, a course can be for members with a plan (D912, the store's subscriptions), and a page or an article can be
 // locked the same way (locked content, D974 to D994). The AI manager: `courses_overview` reads how far the students are, `narrate_course`.
 const works = () =>
   k.worksWith({
@@ -222,8 +270,9 @@ const works = () =>
   });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 6. Questions: no store (C4.1), how learners pay (D1008: the account's own Stripe, Stripe's own page), free courses (C1), refunds (D1008),
-// how long a bought course stays theirs (C2: for good, or the days the owner sets).
+// 7. Questions: no store (C4.1), how learners pay (D1008: the account's own Stripe, Stripe's own page), free courses (C1), refunds (D1008),
+// how long a bought course stays theirs (C2: for good, or the days the owner sets), certificates (D1019: on unless the owner turns them off
+// for a course, withdrawn from *Students*).
 const questions = () =>
   k.questions({
     items: [
@@ -255,11 +304,23 @@ const questions = () =>
           { text: L(" Course sales refunds the whole purchase, and the learner's access ends.", " Kurssalg refunderer hele kjøpet, og tilgangen til eleven avsluttes.") },
         ],
       },
+      {
+        q: L("Do learners get a certificate?", "Får elevene et kursbevis?"),
+        a: [
+          { text: L("Yes, when they finish.", "Ja, når de er ferdige."), bold: true },
+          {
+            text: L(
+              " Every lesson done and every quiz passed gives them a certificate with their name. Turn it off for a course, or withdraw one, whenever you like.",
+              " Når alle leksjonene er gjort og alle quizene bestått, får de et kursbevis med navnet sitt. Du kan slå det av for et kurs, eller trekke tilbake et kursbevis, når du vil.",
+            ),
+          },
+        ],
+      },
     ],
   });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 7. The end: the Courses sign-up, and the plans (the kit's default link).
+// 8. The end: the Courses sign-up, and the plans (the kit's default link).
 const end = () =>
   k.end({
     title: L(`Make the first course. ${quiet("Sell it when it's ready.")}`, `Lag det første kurset. ${quiet("Selg det når det er klart.")}`),
@@ -294,11 +355,11 @@ function build() {
     seo: {
       title: L("Sell online courses on your own course site | Kaizena Flow", "Selg nettkurs på en egen kursside | Kaizena Flow"),
       description: L(
-        "Online courses of lessons with video and text, a free first lesson and one price, paid on Stripe. No online store needed. 14 days free.",
-        "Nettkurs med leksjoner i video og tekst, en gratis første leksjon og én pris, betalt med Stripe. Ingen nettbutikk trengs. 14 dager gratis.",
+        "Online courses with video lessons, quizzes and a certificate at the end, for one price paid on Stripe. No online store needed. 14 days free.",
+        "Nettkurs med videoleksjoner, quizer og kursbevis til slutt, for én pris betalt med Stripe. Ingen nettbutikk trengs. 14 dager gratis.",
       ),
     },
-    rows: [hero(), stage(), make(), learn(), works(), questions(), end()],
+    rows: [hero(), stage(), make(), learn(), shape(), works(), questions(), end()],
     css: inkCss(...OWN),
   });
 }
