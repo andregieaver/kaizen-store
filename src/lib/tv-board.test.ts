@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   attributeOrder,
+  boardToRemember,
   changePercent,
   crossedMilestone,
   crossedVisitors,
@@ -22,6 +23,7 @@ import {
   tvCodeFrom,
   tvLinkHref,
   tvLinkOf,
+  tvManifest,
   type ChannelRaceRow,
   type RaceRow,
   type VisitRaceRow,
@@ -204,5 +206,26 @@ describe("a website's board (D1023)", () => {
     expect(crossedVisitors(180, 230)).toBe(200);
     expect(crossedVisitors(480, 1_020)).toBe(1_000);
     expect(crossedVisitors(40, 60)).toBeNull();
+  });
+});
+
+describe("the board on a phone's home screen (D1028)", () => {
+  const token = `tvl_${"a".repeat(43)}`;
+
+  it("remembers a link's token, a store's view with its look, or Kaizena Flow's, and nothing for a TV waiting for its code", () => {
+    expect(boardToRemember(`#${token}`, "")).toBe(`#${token}`);
+    expect(boardToRemember("", "?store=demo-shop&theme=stadium")).toBe("?store=demo-shop&theme=stadium");
+    expect(boardToRemember("", "?platform=1&theme=nope")).toBe("?platform=1");
+    expect(boardToRemember("", "")).toBeNull();
+    expect(boardToRemember("#not-a-link", "?store=Bad Store")).toBeNull();
+    // A link wins over the address's query, as the page asks with the link alone.
+    expect(boardToRemember(`#${token}`, "?store=demo-shop")).toBe(`#${token}`);
+  });
+
+  it("makes /tv an app of its own: full screen, starting inside its scope, which is /tv alone", () => {
+    const manifest = tvManifest({ url: "https://cdn.example/icon.png", smallUrl: "https://cdn.example/icon-64.png" });
+    expect(manifest).toMatchObject({ id: "/tv", start_url: "/tv", scope: "/tv", display: "fullscreen" });
+    expect(manifest.icons.some((icon) => icon.sizes === "512x512")).toBe(true);
+    expect(tvManifest(null).icons).toHaveLength(1);
   });
 });

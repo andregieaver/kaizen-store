@@ -333,11 +333,16 @@ export function adminManifest(favicon: { url: string; smallUrl: string } | null)
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#ffffff",
-    icons: favicon
-      ? [
-          { src: favicon.smallUrl, sizes: "64x64", type: "image/png" },
-          { src: favicon.url, sizes: "512x512", type: "image/png", purpose: "any" },
-        ]
-      : [{ src: "/kaizen/favicon.ico", sizes: "48x48", type: "image/x-icon" }],
+    icons: manifestIcons(favicon),
   };
+}
+
+/** A web app manifest's icons from Kaizena Flow's own (D361): the admin's and the TV board's (D1028). */
+export function manifestIcons(favicon: { url: string; smallUrl: string } | null) {
+  return favicon
+    ? [
+        { src: favicon.smallUrl, sizes: "64x64", type: "image/png" },
+        { src: favicon.url, sizes: "512x512", type: "image/png", purpose: "any" },
+      ]
+    : [{ src: "/kaizen/favicon.ico", sizes: "48x48", type: "image/x-icon" }];
 }

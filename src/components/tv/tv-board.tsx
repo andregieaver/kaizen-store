@@ -406,7 +406,8 @@ export function Flow({ title, headline, steps, off, rates, lang }: { title: stri
         {headline !== null ? <span className="tv-small tv-num">{headline}</span> : null}
       </div>
       {steps ? (
-        <>
+        // One box of 700 px, so a screen standing upright can shrink the drawing whole (D1028).
+        <div className="tv-flow-box">
           <div className="tv-steps" style={{ width: 700, gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
             {steps.map((step) => {
               const text = step.n === null ? "–" : formatCount(step.n, lang);
@@ -444,7 +445,7 @@ export function Flow({ title, headline, steps, off, rates, lang }: { title: stri
               })}
             </div>
           ) : null}
-        </>
+        </div>
       ) : (
         <div className="tv-off">{off}</div>
       )}

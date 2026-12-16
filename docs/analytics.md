@@ -424,6 +424,8 @@ and counted. The stores are owners' stores as the platform home counts them: no 
 
 Kaizena Flow's own store (`stores.house`) shows this board under Analytics › TV board too (D1023): the same TVs and links as Plans › TV board.
 
+On a phone (D1028), every board is added to the home screen from its link and reopens as that board, full screen; held upright, its panels stand one under another and scroll. The figures are the same.
+
 ### A website's board (D1023, `siteBoardFigures()` in `src/server/tv-site.ts`)
 
 The board of a store whose shop is off, by the store's day, read every 5 seconds: counts only, never money.

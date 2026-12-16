@@ -6,7 +6,14 @@ import type { Metadata, Viewport } from "next";
 import { FontLinks } from "@/components/font-links";
 import { TV_FONTS } from "@/lib/tv-board";
 
-export const metadata: Metadata = { title: "Kaizena Flow TV", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = {
+  title: "Kaizena Flow TV",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+  // An app on a phone's home screen (D1028): full screen, reopening the board it was added from.
+  manifest: "/tv/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "TV board", statusBarStyle: "black-translucent" },
+};
 
 export const viewport: Viewport = { themeColor: "#0c0d12", colorScheme: "dark" };
 
