@@ -23,6 +23,7 @@ import { PLATFORM_LANG_FACTS, platformPath, type PlatformLang } from "@/lib/plat
 import { platformText } from "@/lib/platform-text";
 import { siteUrl } from "@/lib/site";
 import { siteIcons } from "@/lib/site-icons";
+import { countDraw } from "@/server/draw-count";
 import { siteFontStyle } from "@/server/fonts";
 import { getPlatformChrome, getPlatformFavicon } from "@/server/platform-navigation";
 import { getPlatformSeo, PLATFORM_DEFAULTS, verificationTags } from "@/server/seo";
@@ -60,6 +61,8 @@ export async function platformRootMetadata(lang: PlatformLang): Promise<Metadata
 /** Kaizen's own pages, with its header and footer (D42), built like a store's, in the language `lang` (D312). */
 export async function PlatformRoot({ lang, children }: { lang: PlatformLang; children: React.ReactNode }) {
   const facts = PLATFORM_LANG_FACTS[lang];
+  // Counted with Vercel's `waitUntil`, never `after()` (D1024).
+  countDraw("platform", "");
   // Kaizen's own header and footer built in the page builder (D80), else the standard ones.
   const [chrome, site] = await Promise.all([getPlatformChrome(), siteStoreCached()]);
   // While Kaizena Flow's site is served from its own store (D484), the platform's own routes on its host (sign-up, the theme store, status)
