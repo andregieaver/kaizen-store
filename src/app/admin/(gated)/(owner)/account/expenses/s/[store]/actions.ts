@@ -229,19 +229,6 @@ export async function removeBudgetAction(slug: string, year: number, category: s
   });
 }
 
-/**
- * *Add* on the budget (D956): with *What for* written, an item of the category (the category's budget is then the sum of its items), else
- * the category's amount per month.
- */
-export async function addToBudgetAction(slug: string, year: number, _state: FormState, formData: FormData): Promise<FormState> {
-  const name = formData.get("name");
-  if (typeof name === "string" && name.trim() !== "") {
-    formData.set("every", formData.get("per") === "year" ? "year" : "month");
-    return saveBudgetItemAction(slug, year, null, _state, formData);
-  }
-  return saveBudgetAction(slug, year, _state, formData);
-}
-
 /** Adds an item to a category's budget for a year, or changes one (`id`) (D956). */
 export async function saveBudgetItemAction(slug: string, year: number, id: string | null, _state: FormState, formData: FormData): Promise<FormState> {
   return asOwner(slug, "expenses.save_budget_item", async (member, w) => {
