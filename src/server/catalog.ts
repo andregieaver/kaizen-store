@@ -341,7 +341,7 @@ const cardColumns = (storeId: string, locale: string) => sql`
       pr.prior_30d, pr.measure_amount, pr.measure_unit, pr.measure_base, pr.preorder_until::text as preorder_until,
       case when p.subscription_only then (
         select coalesce(max(sp.discount_percent) filter (where sp.variant_id is null), min(sp.discount_percent))
-        from commerce.selling_plans sp where sp.product_id = p.id and sp.active
+        from commerce.selling_plans sp where sp.store_id = p.store_id and sp.product_id = p.id and sp.active
       ) end as subscriber_discount,
       p.audience, p.price_words, p.price_on_request, coalesce(p.zero_free, zf.zero_free, (select zero_free from commerce.product_settings where store_id = ${storeId}::uuid), true) as zero_free,
       ${STORE_AUDIENCE} as store_audience,
@@ -544,7 +544,7 @@ export async function getProduct(storeId: string, market: Market, handle: string
       select id, variant_id, interval, interval_count, discount_percent, trial_days, min_cycles,
         coalesce((signup_fee ->> ${marketCode})::bigint, 0) as signup_fee
       from commerce.selling_plans sp
-      where sp.product_id = ${product.id} and sp.active and ${plansOffered(sql`sp.store_id`)}
+      where sp.store_id = ${storeId}::uuid and sp.product_id = ${product.id} and sp.active and ${plansOffered(sql`sp.store_id`)}
       order by sp.position, sp.created_at
     `,
       readDb(),
