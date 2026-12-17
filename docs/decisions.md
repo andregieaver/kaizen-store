@@ -1045,6 +1045,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1040 | **A checklist is shown as a list or as a board of its statuses, each person choosing for themselves** | 2026-12-17 | [text](decisions/D1040.md) |
 | D1041 | **A store's own domain is looked up when the request arrives** | 2026-12-17 | [text](decisions/D1041.md) |
 | D1042 | **E-invoices go through Recommand, for each seller registered there** | 2026-12-17 | [text](decisions/D1042.md) |
+| D1043 | **Human Web's books start over on 1 January 2027** | 2026-12-17 | [text](decisions/D1043.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
