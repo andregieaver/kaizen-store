@@ -1039,6 +1039,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1034 | **A store's record of processing, with how long each kind of data is kept in its country** | 2026-12-16 | [text](decisions/D1034.md) |
 | D1035 | **A product's pictures and variants are looked up with its store** | 2026-12-17 | [text](decisions/D1035.md) |
 | D1036 | **A listing asks once per store whether a price of nothing says Free** | 2026-12-17 | [text](decisions/D1036.md) |
+| D1037 | **A checklist task carries one-sentence status updates, the newest under its title** | 2026-12-17 | [text](decisions/D1037.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
