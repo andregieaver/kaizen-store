@@ -2318,6 +2318,13 @@
       "when": 1797506986015,
       "tag": "20261217112945_checklist_views_carry",
       "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "7",
+      "when": 1797513684628,
+      "tag": "20261217132124_checklists_drop_view",
+      "breakpoints": true
     }
   ]
 }
