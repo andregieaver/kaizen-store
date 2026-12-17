@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { describeFindings, violationsOn } from "../a11y";
+import { awake } from "../awake";
 import { ADMIN, E2E_STORE, OWNER } from "./accounts";
 
 /**
@@ -39,12 +40,15 @@ test.describe("the owner's admin", () => {
   test("the account menu and the level switcher, open, have no serious accessibility findings", async ({ page }) => {
     await page.goto(`/admin/${E2E_STORE}`);
     await expect(page.locator("#admin-main")).toBeVisible();
-    // Each opened as a person does; a press before the page has hydrated opens nothing, so press until it says it is open.
-    for (const opener of [page.getByRole("button", { name: /account menu/ }).first(), page.getByRole("button", { name: /^Kaizena Flow/ }).first()]) {
-      await expect(async () => {
-        if ((await opener.getAttribute("aria-expanded")) !== "true") await opener.click();
-        await expect(opener).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
-      }).toPass({ timeout: 15_000 });
+    // Each opened as a person does, once it answers presses (`awake`, incident 5d86f488).
+    const menus = [
+      { opener: page.getByRole("button", { name: /account menu/ }).first(), part: "account-menu" },
+      { opener: page.getByRole("button", { name: /^Kaizena Flow/ }).first(), part: "switcher" },
+    ] as const;
+    for (const { opener, part } of menus) {
+      await awake(page, part);
+      await opener.click();
+      await expect(opener).toHaveAttribute("aria-expanded", "true");
       expect(describeFindings(await violationsOn(page))).toEqual([]);
       await page.keyboard.press("Escape");
       await expect(opener).toHaveAttribute("aria-expanded", "false");

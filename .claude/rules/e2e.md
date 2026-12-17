@@ -28,3 +28,8 @@ beacon in ten sent while its page is replaced (`page.goto`); a test that waits f
 tab (`hide()` in `e2e/heatmaps.spec.ts`: headless Chromium cannot hide one itself). Playwright never reports a request sent while its page
 goes away (`page.on("request")` and CDP miss it), so a test that asserts nothing was sent hides the tab or follows a link, never leaves by
 `page.goto` or `close()`: otherwise it passes whatever the page sends.
+
+A press before React has taken a part over opens nothing. Parts that tests press as soon as the page shows name themselves on
+`<html data-ready>` once they answer (`useReadyMark`, `src/components/admin/ready-mark.ts`: the account menu, the level switcher and the
+builder); a test waits with `awake(page, part)` (`e2e/awake.ts`) and presses once, never presses in a loop until something opens. A part a
+new test must press at once gets a name there the same way.

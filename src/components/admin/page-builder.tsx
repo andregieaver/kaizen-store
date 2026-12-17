@@ -40,6 +40,7 @@ import { MenuHoverFields } from "./menu-hover-fields";
 import { DualSplitter, dualBareTemplate, dualRailTemplate, FoldButton, Rail, RailHeader, RailResizer, RailTabsHeader, railTemplate, useDualSplit, useFolded, useRailWidth, type RailSide } from "./builder-rails";
 import { SharingBadge, SharingChoice, SharingSelect } from "./templates-sharing";
 import { TemplatesTab } from "./templates-tab";
+import { useReadyMark } from "./ready-mark";
 import { useTemplateLists, type TemplateController } from "./templates-lists";
 import type { LiveCanvas } from "./page-live";
 import type { PendingLayout } from "./templates-apply";
@@ -784,6 +785,8 @@ export function PageBuilder({
   const w = useAdminText("builder");
   const adminLang = useAdminLang();
   const partCopy = usePartCopy();
+  // Says on <html> when the canvas answers presses (incident 5d86f488): the browser tests wait for it rather than pressing until a panel opens.
+  useReadyMark("builder");
   const fw = w.frame;
   // One of two (D412): the frame's drag and drop, sidebars and screen size are shared; a page alone has its own.
   const hub = useContext(DualHubContext);

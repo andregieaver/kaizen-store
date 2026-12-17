@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 import { fillWords } from "@/lib/admin-fill";
 import { switchHref } from "@/lib/store-switch";
 import { useAdminText } from "./admin-text";
+import { useReadyMark } from "./ready-mark";
 
 /**
  * The two menus every admin header has (D107): the level switcher on the
@@ -115,6 +116,7 @@ export function AdminSwitcher({
   platform: { waiting: number } | null;
 }) {
   const { open, toggle, box, button } = useMenu();
+  useReadyMark("switcher");
   const pathname = usePathname();
   const w = useAdminText("shell").switcher;
   const shown = stores.slice(0, 12);
@@ -234,6 +236,7 @@ export function AccountMenu({
   children: ReactNode;
 }) {
   const { open, toggle, box, button } = useMenu();
+  useReadyMark("account-menu");
   const w = useAdminText("shell").switcher;
   return (
     <div ref={box} className="relative">

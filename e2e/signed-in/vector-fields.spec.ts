@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { testDb } from "../db";
 import { E2E_STORE, OWNER } from "./accounts";
+import { openBlockSettings } from "./builder-tools";
 
 /**
  * A Lottie or Spline in the Animation component's settings (D972). Homer sees what is there and when it plays, four plain choices with a
@@ -63,17 +64,10 @@ test.afterAll(async () => {
   }
 });
 
-/** Opens a block's settings: a press before the builder has hydrated opens nothing, so press until the panel is open. */
+/** Opens a block's settings once the builder answers presses. */
 async function openBlock(page: Page, id: string) {
   const block = page.locator(`[data-builder-item="block"][data-builder-id="${id}"]`);
-  // The click has its own short limit (CI run 49189129389): when the page moved after the hover, the pointer was no longer over the part, its
-  // tools took no clicks and the row under them did, and a click without a limit waited there for the test's whole time instead of
-  // letting the next try hover again.
-  await expect(async () => {
-    await block.hover();
-    await block.locator(":scope > [data-builder-tools]").getByRole("button", { name: /^Edit \(/ }).click({ timeout: 2_000 });
-    await expect(page.locator("[data-settings-panel]")).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  await openBlockSettings(page, block);
   return block;
 }
 

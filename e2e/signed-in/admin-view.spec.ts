@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { awake } from "../awake";
 import { testDb } from "../db";
 
 import { ADMIN, E2E_STORE, OWNER } from "./accounts";
@@ -14,15 +15,14 @@ test.use({ storageState: OWNER.state });
 test.describe.configure({ mode: "serial" });
 
 /**
- * The switch (D938): a row of the account menu, on every page of every level. Opened as a person does; a press before the page has
- * hydrated opens nothing, so press until the menu says it is open. It stays open while the view is chosen.
+ * The switch (D938): a row of the account menu, on every page of every level. Opened as a person does, once the menu answers presses
+ * (`awake`, incident 5d86f488). It stays open while the view is chosen.
  */
 async function viewSwitch(page: Page) {
   const opener = page.getByRole("button", { name: /account menu/ }).first();
-  await expect(async () => {
-    if ((await opener.getAttribute("aria-expanded")) !== "true") await opener.click();
-    await expect(opener).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
-  }).toPass({ timeout: 15_000 });
+  await awake(page, "account-menu");
+  await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
   return page.locator("header").getByRole("group", { name: "How much the admin shows" });
 }
 
