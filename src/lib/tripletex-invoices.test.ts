@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { invoicesFrom, nameKey, planTripletexInvoices, readTripletexInvoice, summarisePlan, type HereClient, type HereInvoice, type PlanInput, type TxInvoice } from "./tripletex-invoices";
+import {
+  chosenIds,
+  invoicesFrom,
+  invoicesPeriod,
+  nameKey,
+  onlyChosen,
+  planTripletexInvoices,
+  previewRows,
+  readTripletexInvoice,
+  summarisePlan,
+  withinPeriod,
+  type HereClient,
+  type HereInvoice,
+  type PlanInput,
+  type TxInvoice,
+} from "./tripletex-invoices";
 
 const STORE = "6f1c2a7e-0b3d-4c5e-9a8b-1c2d3e4f5a6b";
 
@@ -213,7 +228,7 @@ describe("the plan of what comes into Work (D494)", () => {
   it("leaves out an invoice whose number an invoice here already has", () => {
     const plan = planTripletexInvoices(input({ here: [life({ imported: false, documentNumber: "2154" })] }));
     expect(plan.invoices).toEqual([]);
-    expect(plan.skipped).toEqual([{ number: "2154", issuedOn: "2026-06-08", reason: "number_taken" }]);
+    expect(plan.skipped).toEqual([{ theirId: 501, number: "2154", issuedOn: "2026-06-08", reason: "number_taken" }]);
   });
 
   it("makes a wholly credited invoice void, and leaves out one credited in part with its credit note", () => {
@@ -232,7 +247,7 @@ describe("the plan of what comes into Work (D494)", () => {
     ]);
 
     const alone = planTripletexInvoices(input({ invoices: [tx({ id: 504, invoiceNumber: 2170, isCreditNote: true, creditedInvoice: 400, amountCurrency: -10 })] }));
-    expect(alone.skipped).toEqual([{ number: "2170", issuedOn: "2026-06-08", reason: "credit_alone" }]);
+    expect(alone.skipped).toEqual([expect.objectContaining({ number: "2170", issuedOn: "2026-06-08", reason: "credit_alone" })]);
   });
 
   it("shows a discount line's invoice as one line per VAT rate, and a part payment as part", () => {
@@ -298,5 +313,69 @@ describe("the plan of what comes into Work (D494)", () => {
     expect(invoicesFrom("1999-12-31", "2026-11-08")).toBeNull();
     expect(invoicesFrom("2026-02-30x", "2026-11-08")).toBeNull();
     expect(invoicesFrom(null, "2026-11-08")).toBeNull();
+  });
+});
+
+describe("a period, each invoice chosen (D1044)", () => {
+  const invoice = (id: number, number: number, day: string, over: Record<string, unknown> = {}) => tx({ id, invoiceNumber: number, invoiceDate: day, invoiceDueDate: day, ...over });
+  const credit = (id: number, number: number, day: string, credits: number) =>
+    tx({ id, invoiceNumber: number, invoiceDate: day, isCreditNote: true, creditedInvoice: credits, amountCurrency: -23467.51, amountExcludingVatCurrency: -18774.01, postings: [] });
+
+  it("takes a first day from 2000 to today and a last day from it to today, today when left empty", () => {
+    expect(invoicesPeriod("2026-01-01", "2026-06-30", "2026-11-08")).toEqual({ from: "2026-01-01", to: "2026-06-30" });
+    expect(invoicesPeriod("2026-01-01", "", "2026-11-08")).toEqual({ from: "2026-01-01", to: "2026-11-08" });
+    expect(invoicesPeriod("2026-01-01", null, "2026-11-08")).toEqual({ from: "2026-01-01", to: "2026-11-08" });
+    expect(invoicesPeriod("2026-06-30", "2026-06-30", "2026-11-08")).toEqual({ from: "2026-06-30", to: "2026-06-30" });
+    expect(invoicesPeriod("2026-07-01", "2026-06-30", "2026-11-08")).toBeNull();
+    expect(invoicesPeriod("2026-01-01", "2026-11-09", "2026-11-08")).toBeNull();
+    expect(invoicesPeriod("", "2026-06-30", "2026-11-08")).toBeNull();
+  });
+
+  it("reads the ticked ids as whole numbers, each once", () => {
+    expect(chosenIds(["501", " 600 ", "501", "0", "-3", "1.5", "x", 7, "12345678901234567"])).toEqual([501, 600]);
+    expect(chosenIds(["1", "2", "3"], 2)).toEqual([1, 2]);
+  });
+
+  it("keeps the period's invoices with their credit notes, even one made after the last day", () => {
+    const all = [invoice(1, 3001, "2026-06-08"), invoice(2, 3002, "2026-07-01"), credit(3, 3003, "2026-07-02", 1), credit(4, 3004, "2026-08-01", 2), credit(5, 3005, "2026-06-20", 99)];
+    expect(withinPeriod(all, "2026-06-30").map((t) => t.id)).toEqual([1, 3, 5]);
+    expect(withinPeriod(all, "2026-07-01").map((t) => t.id)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("brings in only the invoices chosen, with the credit notes for them; a credit note is never chosen alone", () => {
+    const all = [invoice(1, 3001, "2026-06-08"), invoice(2, 3002, "2026-07-01"), credit(3, 3003, "2026-07-02", 1)];
+    expect(onlyChosen(all, new Set([1])).map((t) => t.id)).toEqual([1, 3]);
+    expect(onlyChosen(all, new Set([2])).map((t) => t.id)).toEqual([2]);
+    expect(onlyChosen(all, new Set([3]))).toEqual([]);
+    // The chosen invoice is planned as it would be among all: credited in full, it comes in void.
+    const plan = planTripletexInvoices(input({ invoices: onlyChosen(all, new Set([1])) }));
+    expect(plan.invoices.map((i) => [i.number, i.status])).toEqual([["3001", "void"]]);
+  });
+
+  it("lists each invoice with what comes of it, newest first: new, adds, here or left out and why", () => {
+    const all = [
+      invoice(1, 3001, "2026-06-08"),
+      invoice(2, 3002, "2026-07-01", { amountCurrencyOutstanding: 23467.51 }),
+      invoice(3, 3003, "2026-07-02"),
+      credit(4, 3004, "2026-07-03", 3),
+      invoice(5, 3005, "2026-07-04"),
+      invoice(6, 3006, "2026-07-05", { customer: null }),
+      credit(7, 3007, "2026-07-06", 99),
+    ];
+    const here = [
+      life({ id: "h5", legacyNumber: "3005", documentNumber: "3005", issuedOn: "2026-07-04", paidMinor: 0 }),
+      life({ id: "h1", legacyNumber: "3001", documentNumber: "3001", status: "paid", paidMinor: 2_346_751 }),
+    ];
+    const plan = planTripletexInvoices(input({ invoices: all, clients: [client()], here }));
+    const rows = previewRows(all, plan);
+    expect(rows.map((r) => [r.number, r.state, r.reason, r.voided, r.paid])).toEqual([
+      ["3007", "left", "credit_alone", false, false],
+      ["3006", "left", "no_customer", false, true],
+      ["3005", "adds", null, false, true],
+      ["3003", "new", null, true, false],
+      ["3002", "new", null, false, false],
+      ["3001", "here", null, false, true],
+    ]);
+    expect(rows[0]).toMatchObject({ creditNote: true, totalMinor: -2_346_751, customer: "Acme Norge AS" });
   });
 });

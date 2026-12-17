@@ -26,6 +26,10 @@ type Row = Record<string, unknown>;
  */
 
 const run = Date.now().toString(36);
+/** The period the earlier tests read (D1044): the year to the day the tests stand on. */
+const PERIOD = { from: "2026-01-01", to: "2026-11-08" };
+/** Every Tripletex id the tests make: all of them chosen. */
+const ALL = [1, 2, 3, 4, 5, 10];
 let counter = 0;
 const BASE = 300_000 + Math.floor(Math.random() * 600_000) * 10;
 const token = (label: string) => ["test-tlxr", `eyJhbGciOiJIUzI1NiJ9.${label}.signature0123456789`].join("_");
@@ -213,14 +217,14 @@ describe("invoices brought in from Tripletex (D494)", () => {
     const life = await lifeInvoice(storeId, acme, "2026-06-05", 1_500_000);
     const deps = { fetch: tx.fetch, now: () => new Date("2026-11-08T12:00:00Z") };
 
-    const preview = await previewTripletexInvoices(member, "2026-01-01", deps);
+    const preview = await previewTripletexInvoices(member, PERIOD, deps);
     expect(preview.ok).toBe(true);
     if (!preview.ok) return;
     expect(preview.summary).toMatchObject({ invoices: 2, lines: 3, voided: 1, clients: 1, filled: 1, numbered: 1, paymentsHere: 1, alreadyHere: 1, skipped: [], totals: [{ currency: "NOK", minor: 3_125_000 }] });
     // A look writes nothing.
     expect(await invoicesOf(storeId)).toHaveLength(1);
 
-    const done = await importTripletexInvoices(member, "2026-01-01", deps);
+    const done = await importTripletexInvoices(member, PERIOD, ALL, deps);
     expect(done).toMatchObject({ ok: true, made: { invoices: 2, clients: 1, payments: 1, numbered: 1, linked: 2 } });
     const rows = await invoicesOf(storeId);
     expect(rows.map((r) => [r.document_number, r.legacy_number, r.status, r.imported, r.number, Number(r.total_minor), r.lines, Number(r.paid), r.client])).toEqual([
@@ -257,7 +261,7 @@ describe("invoices brought in from Tripletex (D494)", () => {
     ]);
 
     // Pressed again: nothing more.
-    expect(await importTripletexInvoices(member, "2026-01-01", deps)).toMatchObject({ ok: true, made: { invoices: 0, clients: 0, payments: 0, numbered: 0 }, summary: { invoices: 0, alreadyHere: 3 } });
+    expect(await importTripletexInvoices(member, PERIOD, ALL, deps)).toMatchObject({ ok: true, made: { invoices: 0, clients: 0, payments: 0, numbered: 0 }, summary: { invoices: 0, alreadyHere: 3 } });
     expect(await invoicesOf(storeId)).toHaveLength(3);
 
     // And the sync sends none of it back: imported invoices are history, and the customers are the cards Tripletex has.
@@ -302,16 +306,16 @@ describe("invoices brought in from Tripletex (D494)", () => {
       },
     ];
     const deps = { fetch: tx.fetch, now: () => new Date("2026-11-08T12:00:00Z") };
-    const preview = await previewTripletexInvoices(member, "2026-01-01", deps);
+    const preview = await previewTripletexInvoices(member, PERIOD, deps);
     expect(preview).toMatchObject({ ok: true, summary: { invoices: 0, merged: 1, alreadyHere: 1 } });
-    expect(await importTripletexInvoices(member, "2026-01-01", deps)).toMatchObject({ ok: true, made: { invoices: 0, merged: 1, numbered: 1 } });
+    expect(await importTripletexInvoices(member, PERIOD, ALL, deps)).toMatchObject({ ok: true, made: { invoices: 0, merged: 1, numbered: 1 } });
     const rows = await invoicesOf(storeId);
     expect(rows.map((r) => [r.id, r.document_number, r.legacy_number, r.status])).toEqual([[life, "3010", "3010", "sent"]]);
     expect(await db().execute<Row>(sql`select 1 from commerce.work_invoice_lines where invoice_id = ${copy}::uuid`)).toHaveLength(0);
     const [merged] = await db().execute<Row>(sql`select data from commerce.work_events where store_id = ${storeId}::uuid and type = 'invoice.merged'`);
     expect(merged.data).toMatchObject({ legacy_number: "3010", removed_copy: copy });
     // Pressed again: the one invoice is here, nothing more.
-    expect(await importTripletexInvoices(member, "2026-01-01", deps)).toMatchObject({ ok: true, made: { invoices: 0, merged: 0 }, summary: { alreadyHere: 1 } });
+    expect(await importTripletexInvoices(member, PERIOD, ALL, deps)).toMatchObject({ ok: true, made: { invoices: 0, merged: 0 }, summary: { alreadyHere: 1 } });
   }, 60_000);
 
   it("reads a store whose invoice was written off as lost, and brings in no payment for it", async () => {
@@ -326,21 +330,52 @@ describe("invoices brought in from Tripletex (D494)", () => {
       values (${storeId}::uuid, ${life}::uuid, 1500000, 'NOK', '2026-09-01', 'Konkurs')`);
     const deps = { fetch: tx.fetch, now: () => new Date("2026-11-08T12:00:00Z") };
 
-    const preview = await previewTripletexInvoices(member, "2026-01-01", deps);
+    const preview = await previewTripletexInvoices(member, PERIOD, deps);
     expect(preview).toMatchObject({ ok: true, summary: { invoices: 0, numbered: 1, paymentsHere: 0, alreadyHere: 1, skipped: [] } });
-    expect(await importTripletexInvoices(member, "2026-01-01", deps)).toMatchObject({ ok: true });
+    expect(await importTripletexInvoices(member, PERIOD, ALL, deps)).toMatchObject({ ok: true });
     const rows = await invoicesOf(storeId);
     expect(rows.map((r) => [r.document_number, r.status, Number(r.paid)])).toEqual([["3001", "lost", 0]]);
   });
 
   it("brings in nothing without Work, without a connection, or when Tripletex cannot be read", async () => {
     const { storeId, accountId, org, member } = await workStore();
-    expect(await previewTripletexInvoices(member, "2026-01-01")).toEqual({ ok: false, problem: "connection" });
+    expect(await previewTripletexInvoices(member, PERIOD)).toEqual({ ok: false, problem: "connection" });
     const tx = await connected(storeId, accountId, org, BASE + 2);
     tx.failNext("GET", /^\/invoice$/, 500, { status: 500, message: "Feil" }, {}, 5);
-    expect(await previewTripletexInvoices(member, "2026-01-01", { fetch: tx.fetch })).toEqual({ ok: false, problem: "read" });
+    expect(await previewTripletexInvoices(member, PERIOD, { fetch: tx.fetch })).toEqual({ ok: false, problem: "read" });
     await db().execute(sql`update commerce.stores set modules = '{}' where id = ${storeId}::uuid`);
-    expect(await importTripletexInvoices(member, "2026-01-01", { fetch: tx.fetch })).toEqual({ ok: false, problem: "work" });
+    expect(await importTripletexInvoices(member, PERIOD, ALL, { fetch: tx.fetch })).toEqual({ ok: false, problem: "work" });
     expect(await invoicesOf(storeId)).toHaveLength(0);
   });
+});
+
+describe("invoices for a period, each chosen (D1044)", () => {
+  it("lists the period's invoices without writing, and brings in only those ticked", async () => {
+    const { storeId, accountId, org, member } = await workStore();
+    const tx = await connected(storeId, accountId, org, BASE + 5);
+    tx.invoices = theirInvoices();
+    const deps = { fetch: tx.fetch, now: () => new Date("2026-11-08T12:00:00Z") };
+    // 1 to 5 July: 3002 and 3003; 3003's credit note (6 July) comes after the period and still makes it void.
+    const period = { from: "2026-07-01", to: "2026-07-05" };
+    const preview = await previewTripletexInvoices(member, period, deps);
+    expect(preview.ok).toBe(true);
+    if (!preview.ok) return;
+    expect(preview.rows.map((r) => [r.number, r.state, r.voided])).toEqual([
+      ["3003", "new", true],
+      ["3002", "new", false],
+    ]);
+    expect(await invoicesOf(storeId)).toHaveLength(0);
+
+    // Only 3003 ticked; 3001, before the period, is never written though it is sent.
+    expect(await importTripletexInvoices(member, period, [3, 1], deps)).toMatchObject({ ok: true, made: { invoices: 1, clients: 1 } });
+    expect((await invoicesOf(storeId)).map((r) => [r.document_number, r.status])).toEqual([["3003", "void"]]);
+    const again = await previewTripletexInvoices(member, period, deps);
+    expect(again.ok && again.rows.map((r) => [r.number, r.state])).toEqual([
+      ["3003", "here"],
+      ["3002", "new"],
+    ]);
+    // Nothing ticked: nothing read or written.
+    expect(await importTripletexInvoices(member, period, [], deps)).toEqual({ ok: false, problem: "none_chosen" });
+    expect(await invoicesOf(storeId)).toHaveLength(1);
+  }, 60_000);
 });

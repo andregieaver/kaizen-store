@@ -378,6 +378,7 @@ export const homeNb: HomeMessages = {
     paymentsLive: "Ekte betalinger",
     paymentsSetup: "Betalinger må settes opp",
     staff: "Ansatt",
+    demo: "Demo",
     suspended: "Stengt midlertidig",
     notOpenYet: "Ikke åpnet ennå",
     noPlan: "Ikke noe abonnement",

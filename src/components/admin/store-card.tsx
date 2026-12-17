@@ -57,6 +57,7 @@ export function StoreCard({
           </Link>
         </h3>
         {store.role === "admin" && <Chip>{w.staff}</Chip>}
+        {store.demo && <Chip>{w.demo}</Chip>}
         {store.suspended && (
           <Chip signal="warning" dot>
             {w.suspended}

@@ -217,6 +217,12 @@ export const platformNb: PlatformMessages = {
     dealsCloseStore: "Steng Avtaler for denne butikken",
     dealsOpenAll: "Åpne Avtaler for alle butikker",
     dealsCloseAll: "Åpne Avtaler bare for valgte butikker",
+    demo: "Demobutikk",
+    demoOn: "Dette er en demobutikk: tallene holdes utenfor plattformens tall, eierens sum på tvers av butikkene og AI-sjefens summer.",
+    demoOff: "Dette er en ekte butikk: tallene teller overalt.",
+    demoMark: "Merk som demobutikk",
+    demoUnmark: "Merk som ekte butikk",
+    demoNote: "Butikkens eget dashbord viser alltid tallene, og abonnementet, faktureringen og grensene endres ikke.",
     closedNote: "Butikken er ikke åpen, så utseendet kan ikke endres.",
     migration: "Temaflytting (prøvekjøring)",
     migrationNote:
@@ -1290,6 +1296,7 @@ export const platformNb: PlatformMessages = {
       "I Resend: legg til domenet i regionen Irland (eu-west-1) og legg DNS-postene inn hos domenets DNS-leverandør.",
   },
   stores: {
+    demo: "Demo",
     shownOf: "{shown} av {total}",
     next: "Neste 100 butikker",
     previous: "Forrige 100 butikker",

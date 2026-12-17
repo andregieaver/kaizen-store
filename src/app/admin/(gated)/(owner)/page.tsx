@@ -78,8 +78,10 @@ export default async function ControlCenterPage() {
   const sales = totalSales(center.stores);
   const orders = sales.reduce((sum, f) => sum + f.orders, 0);
   const priorOrders = sales.reduce((sum, f) => sum + f.priorOrders, 0);
-  const toSend = center.stores.reduce((sum, s) => sum + s.toSend, 0);
-  const low = center.stores.reduce((sum, s) => sum + s.lowStock + s.belowLevel, 0);
+  // The totals count real stores only (D1045): a demo store's card still shows its own.
+  const real = center.stores.filter((s) => !s.demo);
+  const toSend = real.reduce((sum, s) => sum + s.toSend, 0);
+  const low = real.reduce((sum, s) => sum + s.lowStock + s.belowLevel, 0);
 
   return (
     <div className="flex flex-col gap-8">

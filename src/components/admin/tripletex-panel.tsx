@@ -125,7 +125,7 @@ export function TripletexAccountingCard({ lang, storeSlug, connection, needYou }
       </Link>
       {connection && (connection.state === "on" || connection.state === "paused") && (
         <Link href={`${href}#invoices`} className="ml-3 text-sm underline">
-          {w.invoices.cardLink}
+          {w.invoicesLink}
         </Link>
       )}
     </section>

@@ -90,7 +90,7 @@ const ORDER_COUNTS = z.object({
  */
 export async function controlCenter(account: Account, onlyStore?: string): Promise<ControlCenter> {
   const storeRows = await db().execute<Row>(sql`
-    select s.id, s.slug, s.name, s.status, s.setup_completed_at, s.modules, s.features, s.time_zone, s.house, m.role, m.kind, m.role_id, sr.permissions as role_permissions,
+    select s.id, s.slug, s.name, s.status, s.setup_completed_at, s.modules, s.features, s.time_zone, s.house, s.demo, m.role, m.kind, m.role_id, sr.permissions as role_permissions,
            p.name as plan_name, b.status as billing_status, b.current_period_end, coalesce(b.cancel_at_period_end, false) as cancelling,
            pr.enabled as payments_on, pr.active_mode,
            exists (select 1 from commerce.stripe_accounts a where a.store_id = s.id and a.mode = 'live' and a.card_payments = 'active') as live_ready,
@@ -123,6 +123,9 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
   // Kaizena Flow's own store has no plan (D466): its plan is hidden as from a role that does not read it, so nobody is asked to choose one.
   const billingIds = new Set(idsWith(storeRows.filter((r) => !r.house), "billing:read"));
   const orderSet = new Set(orderIds);
+  // The latest orders across the stores leave demo stores out (D1045): their orders are not real; a demo store's own Home shows its own.
+  const demoIds = new Set(storeRows.filter((r) => r.demo === true).map((r) => String(r.id)));
+  const latestIds = onlyId ? orderIds : orderIds.filter((id) => !demoIds.has(id));
   const productSet = new Set(productIds);
 
   // Work's own attention items, for the stores that have it switched on (D122): one set of queries for them all.
@@ -223,12 +226,12 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
       where o.store_id in (${idList(productIds)}) and ${OWED_LINE}
       group by o.store_id
     `),
-    orderIds.length === 0 ? none<Row>() : db().execute<Row>(sql`
+    latestIds.length === 0 ? none<Row>() : db().execute<Row>(sql`
       select o.id, o.number, o.status, o.total_minor, o.currency, o.placed_at, s.slug, s.name as store_name, s.time_zone,
              nullif(o.shipping_address ->> 'name', '') as name
       from commerce.orders o
       join commerce.stores s on s.id = o.store_id
-      where o.store_id in (${idList(orderIds)}) and o.status not in ('pending_payment', 'cancelled') and o.copied_from is null
+      where o.store_id in (${idList(latestIds)}) and o.status not in ('pending_payment', 'cancelled') and o.copied_from is null
       order by o.placed_at desc
       limit 8
     `),
@@ -449,6 +452,7 @@ export async function controlCenter(account: Account, onlyStore?: string): Promi
       // A website (D178 step 5: the online shop off) has no sales or stock to show: left out, as a figure a role does not open.
       ...(website ? { website: true } : {}),
       ...(r.house ? { house: true } : {}),
+      ...(r.demo === true ? { demo: true } : {}),
       ...(orderSet.has(id) && productSet.has(id) && billingIds.has(id) && !website
         ? {}
         : { hides: [...(orderSet.has(id) && !website ? [] : (["sales"] as const)), ...(productSet.has(id) && !website ? [] : (["stock"] as const)), ...(billingIds.has(id) ? [] : (["plan"] as const))] }),

@@ -26,7 +26,7 @@ import { col, typedRows } from "./typed-rows";
  */
 
 /** Requests of real owners only: never a demo store, a template, a sandbox or Kaizena Flow's own. */
-const REAL_STORE = sql`not (s.is_template or s.starter) and not s.sandbox and not s.house`;
+const REAL_STORE = sql`not (s.is_template or s.starter) and not s.sandbox and not s.house and not s.demo`;
 
 /**
  * Queues what may send, for every connection of Kaizena Flow's store that is on: a sign-up made in the last 7 days, and the first live plan

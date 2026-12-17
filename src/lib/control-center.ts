@@ -52,6 +52,8 @@ export type StoreFigures = {
   website?: boolean;
   /** Kaizena Flow's own store (`stores.house`): it sells plans and needs none of its own, so it is never asked to choose or pay for one. */
   house?: boolean;
+  /** A demo store (D1045): its own figures show on its card, and none of them counts in the totals across the stores. */
+  demo?: boolean;
   /**
    * What needs attention in the Work area (D122, docs/work.md 6.5), only for a store with the module on: the Work
    * overview's own items (`workOverview().attention`, worded with the store's name and pointing at its Work pages).
@@ -539,9 +541,11 @@ export function storeAttentionItems(s: QueueFigures, now: number, w: AttentionWo
 }
 
 /** The sales of all stores added up per currency, biggest first (amounts of different currencies are never added). */
-export function totalSales(stores: Pick<StoreFigures, "sales">[]): SalesFigure[] {
+export function totalSales(stores: Pick<StoreFigures, "sales" | "demo">[]): SalesFigure[] {
   const totals = new Map<string, SalesFigure>();
   for (const s of stores) {
+    // A demo store's sales are not real (D1045).
+    if (s.demo) continue;
     for (const f of s.sales) {
       const t = totals.get(f.currency) ?? { currency: f.currency, week: 0, prior: 0, orders: 0, priorOrders: 0 };
       t.week += f.week;

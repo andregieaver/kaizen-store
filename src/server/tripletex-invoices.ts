@@ -6,15 +6,20 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { todayIn } from "@/lib/analytics-period";
 import {
+  onlyChosen,
   planTripletexInvoices,
+  previewRows,
   readTripletexInvoice,
   summarisePlan,
   TRIPLETEX_INVOICE_FIELDS,
   type HereClient,
   type HereInvoice,
+  type InvoicesPeriod,
   type PlanSummary,
+  type PreviewRow,
   type TripletexInvoicePlan,
   type TxInvoice,
+  withinPeriod,
 } from "@/lib/tripletex-invoices";
 
 import { audit, type Membership } from "./auth";
@@ -26,18 +31,22 @@ import { col, typedRow, typedRows } from "./typed-rows";
 
 /**
  * Invoices brought in from Tripletex into Work (D494): the owner's preview and import on the Tripletex page. Tripletex's invoice list is
- * read with each invoice's customer, lines and postings (`GET /invoice`, a page of 100 at a time), planned against the store's Work
- * clients and invoices by `planTripletexInvoices()`, and written in one transaction that says it is importing (the Work rules let only
- * such a transaction make imported invoices, `work_imported_invoices`), so nothing of a failed run stays. Nothing is sent to Tripletex
- * but the reads; the clients found or made are linked to their Tripletex cards afterwards, so the sync uses the same cards.
+ * read for the period the owner chose (D1044) with each invoice's customer, lines and postings (`GET /invoice`, a page of 100 at a time),
+ * planned against the store's Work clients and invoices by `planTripletexInvoices()`, and written in one transaction that says it is
+ * importing (the Work rules let only such a transaction make imported invoices, `work_imported_invoices`), so nothing of a failed run
+ * stays. The preview writes nothing and lists every invoice of the period; the import writes only the invoices the owner ticked (with the
+ * credit notes that credit them, `onlyChosen()`). Nothing is sent to Tripletex but the reads; the clients found or made are linked to
+ * their Tripletex cards afterwards, so the sync uses the same cards.
  */
 
 /** Tripletex's list stops here; more than this asks the owner for a later first day. */
 const MOST = 5000;
 
-export type TripletexInvoicesProblem = "connection" | "work" | "session" | "read" | "too_many";
+export type TripletexInvoicesProblem = "connection" | "work" | "session" | "read" | "too_many" | "none_chosen";
 
-export type TripletexInvoicesRead = { ok: true; plan: TripletexInvoicePlan; summary: PlanSummary } | { ok: false; problem: TripletexInvoicesProblem };
+export type TripletexInvoicesRead =
+  | { ok: true; plan: TripletexInvoicePlan; summary: PlanSummary; rows: PreviewRow[] }
+  | { ok: false; problem: TripletexInvoicesProblem };
 
 export type TripletexImportResult =
   | { ok: true; summary: PlanSummary; made: { invoices: number; clients: number; payments: number; numbered: number; merged: number; linked: number } }
@@ -45,9 +54,10 @@ export type TripletexImportResult =
 
 const dayAfter = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
-/** Every invoice Tripletex has from `from` to today, read into plain shapes (one that cannot be read is logged and left out). */
-async function readInvoices(session: TripletexSession, storeId: string, from: string, today: string): Promise<{ ok: true; invoices: TxInvoice[] } | { ok: false; problem: "read" | "too_many" }> {
-  const read = await listAll<unknown>(session, "/invoice", { invoiceDateFrom: from, invoiceDateTo: dayAfter(today), fields: TRIPLETEX_INVOICE_FIELDS }, MOST, 100);
+/** Every invoice Tripletex has dated from `from` to `to`, both days in, read into plain shapes (one that cannot be read is logged and left out). */
+async function readInvoices(session: TripletexSession, storeId: string, from: string, to: string): Promise<{ ok: true; invoices: TxInvoice[] } | { ok: false; problem: "read" | "too_many" }> {
+  // Tripletex's last day is not included [spec]: the day after the owner's.
+  const read = await listAll<unknown>(session, "/invoice", { invoiceDateFrom: from, invoiceDateTo: dayAfter(to), fields: TRIPLETEX_INVOICE_FIELDS }, MOST, 100);
   if (!read.ok) {
     log("warn", "tripletex.invoices_read", { storeId, key: read.failure.key });
     return { ok: false, problem: "read" };
@@ -149,12 +159,16 @@ async function storeFacts(storeId: string): Promise<{ work: boolean; country: st
   return { work: store.work, country: store.country ?? "NO", timeZone: store.time_zone, countries: new Set(countries.map((c) => c.code)) };
 }
 
-/** Reads Tripletex and plans: the preview, and the first half of the import. */
+/**
+ * Reads Tripletex from the period's first day to today and plans the period's invoices (`withinPeriod()`): the preview (every one of them,
+ * `chosen` null), and the first half of the import (only those chosen, with their credit notes). A last day after today is today.
+ */
 async function readAndPlan(
   storeId: string,
-  from: string,
+  period: InvoicesPeriod,
+  chosen: ReadonlySet<number> | null,
   deps: TripletexDeps,
-): Promise<{ ok: true; plan: TripletexInvoicePlan; session: TripletexSession } | { ok: false; problem: TripletexInvoicesProblem }> {
+): Promise<{ ok: true; plan: TripletexInvoicePlan; invoices: TxInvoice[]; session: TripletexSession } | { ok: false; problem: TripletexInvoicesProblem }> {
   const connection = await getTripletexConnection(storeId);
   const credential = connection && connection.state !== "auth_failed" ? await tripletexCredential(storeId) : null;
   if (!connection || !credential) return { ok: false, problem: "connection" };
@@ -166,40 +180,50 @@ async function readAndPlan(
     return { ok: false, problem: "session" };
   }
   const today = todayIn((deps.now ?? (() => new Date()))(), store.timeZone);
-  const read = await readInvoices(opened.session, storeId, from, today);
+  // Read to today, so a credit note made after the period still finds its invoice; only the period's invoices are listed or written.
+  const read = await readInvoices(opened.session, storeId, period.from, today);
   if (!read.ok) return read;
+  const ofPeriod = withinPeriod(read.invoices, period.to < today ? period.to : today);
+  const invoices = chosen ? onlyChosen(ofPeriod, chosen) : ofPeriod;
   const { clients, here } = await hereOf(storeId);
   const plan = planTripletexInvoices({
     storeId,
     companyId: connection.company.id,
-    invoices: read.invoices,
+    invoices,
     clients,
     here,
     storeCountry: store.country,
     countries: store.countries,
     today,
   });
-  return { ok: true, plan, session: opened.session };
+  return { ok: true, plan, invoices, session: opened.session };
 }
 
-/** What would come in from `from` (an owner's look before pressing Bring in). */
-export async function previewTripletexInvoices(member: Membership, from: string, deps: TripletexDeps = {}): Promise<TripletexInvoicesRead> {
-  const planned = await readAndPlan(member.store.id, from, deps);
+/** What would come in for the period (the dry run: an owner's look before choosing and pressing Bring in; nothing is written). */
+export async function previewTripletexInvoices(member: Membership, period: InvoicesPeriod, deps: TripletexDeps = {}): Promise<TripletexInvoicesRead> {
+  const planned = await readAndPlan(member.store.id, period, null, deps);
   if (!planned.ok) return planned;
-  return { ok: true, plan: planned.plan, summary: summarisePlan(planned.plan) };
+  return { ok: true, plan: planned.plan, summary: summarisePlan(planned.plan), rows: previewRows(planned.invoices, planned.plan) };
 }
 
 const values = (rows: SQL[]) => sql.join(rows, sql`, `);
 
 /**
- * Brings the invoices in: reads and plans again (so what is written is what Tripletex and the store say now), then writes the plan in one
- * transaction that says it is importing, under the store's lock, and links the clients to their Tripletex cards. A second press adds
- * nothing: every row has the id the plan gives it, and an invoice brought in is one already here the next time.
+ * Brings the chosen invoices in (D1044): reads the period and plans again for only those (so what is written is what Tripletex and the
+ * store say now), then writes the plan in one transaction that says it is importing, under the store's lock, and links the clients to
+ * their Tripletex cards. A second press adds nothing: every row has the id the plan gives it, and an invoice brought in is one already
+ * here the next time. An invoice chosen that is not in the period is not read, so it is never written.
  */
-export async function importTripletexInvoices(member: Membership, from: string, deps: TripletexDeps = {}): Promise<TripletexImportResult> {
+export async function importTripletexInvoices(
+  member: Membership,
+  period: InvoicesPeriod,
+  chosen: readonly number[],
+  deps: TripletexDeps = {},
+): Promise<TripletexImportResult> {
   const storeId = member.store.id;
   const accountId = member.account.id;
-  const planned = await readAndPlan(storeId, from, deps);
+  if (chosen.length === 0) return { ok: false, problem: "none_chosen" };
+  const planned = await readAndPlan(storeId, period, new Set(chosen), deps);
   if (!planned.ok) return planned;
   const { plan } = planned;
 
@@ -356,6 +380,6 @@ export async function importTripletexInvoices(member: Membership, from: string, 
     log("warn", "tripletex.invoices_link", { storeId }, error);
   }
   log("info", "tripletex.invoices_imported", { storeId, ...made, linked, skipped: plan.skipped.length });
-  await audit(accountId, storeId, "integration.tripletex_invoices_imported", { from, ...made, linked, skipped: plan.skipped.length });
+  await audit(accountId, storeId, "integration.tripletex_invoices_imported", { from: period.from, to: period.to, chosen: chosen.length, ...made, linked, skipped: plan.skipped.length });
   return { ok: true, summary: summarisePlan(plan), made: { ...made, linked } };
 }

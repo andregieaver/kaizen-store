@@ -446,6 +446,8 @@ export type StoreBilling = {
   timeZone: string;
   /** The store's own status (D171): open, suspended or closed. */
   storeStatus: "active" | "suspended" | "closed";
+  /** A demo store (D1045): left out of the platform's figures; its billing is not changed. */
+  demo: boolean;
   /**
    * The store's account is billed through its account (D748 step E4): the plan, price, subscription and trial here are the account's, and
    * the store's own plan actions refuse (`ACCOUNT_BILLED`).
@@ -476,7 +478,7 @@ export type StoreBilling = {
 
 /** The stores' billing rows, ordered by name and id; `extra` adds columns after the owner's (the Stores page's count). */
 const billingQuery = (where: SQL, extra: SQL = sql``) => sql`
-  select s.id as store_id, s.slug, s.name, s.country, s.time_zone, s.status as store_status, b.by_account,
+  select s.id as store_id, s.slug, s.name, s.country, s.time_zone, s.status as store_status, s.demo, b.by_account,
          b.plan_id, p.name as plan_name, p.sale_fee_bps as plan_fee_bps, b.price_id,
          pp.currency, pp.interval, pp.amount_minor, b.mode, b.subscription_id, b.status,
          b.current_period_end, coalesce(b.cancel_at_period_end, false) as cancel_at_period_end,
@@ -511,6 +513,7 @@ function toBilling(row: Row, defaultBps: number): StoreBilling {
     timeZone: row.time_zone ? String(row.time_zone) : PLATFORM_TIME_ZONE,
     status,
     storeStatus: row.store_status === "closed" ? "closed" : row.store_status === "suspended" ? "suspended" : "active",
+    demo: row.demo === true,
     byAccount: row.by_account === true,
     planId: row.plan_id ? String(row.plan_id) : null,
     planName: row.plan_name ? String(row.plan_name) : null,

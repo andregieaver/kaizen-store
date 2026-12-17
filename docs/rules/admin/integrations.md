@@ -370,7 +370,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 ## Tripletex (D453, `docs/tripletex.md`, `src/lib/tripletex*.ts`, `src/server/tripletex.ts`, `src/server/tripletex-client.ts`, `src/server/tripletex-sync.ts`)
 
 - **Tripletex (D453, `docs/tripletex.md`, `src/lib/tripletex*.ts`, `src/server/tripletex.ts`, `src/server/tripletex-client.ts`, `src/server/tripletex-sync.ts`)**: being built
-  (`docs/tripletex.md`, "Plan as of 4 November 2026", says what is). A store connects with the one token its owner pastes, read only by
+  (`docs/tripletex.md` says what is). A store connects with the one token its owner pastes, read only by
   `readPastedToken()`: its kind (`tlxr_` the company's own API token, else an employee token used with Kaizena Flow's consumer token,
   `tripletexConsumerToken()`, an environment variable) and its environment (`test-`) come from the token, never from a choice. Tripletex is
   called only through `openSession()` and its session (`src/server/tripletex-client.ts`): one of the two addresses in `TRIPLETEX_BASE`, a
@@ -401,12 +401,13 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   next external number). The page (`/admin/{store}/integrations/tripletex`, owners act, `settings:read` sees) is
   Homer's: one paste, then only the questions Tripletex would refuse (`checkTripletexSettings()` before Start), then Start; the card
   speaks only when something needs the owner; every account, code, the start day and the switches are under Customise. Invoices made in
-  Tripletex come into Work only through `importTripletexInvoices()` (D494, the page's *Your invoices in Tripletex*, owners, audited), planned
+  Tripletex come into Work only through `importTripletexInvoices()` (D494, owners, audited), planned
   by `planTripletexInvoices()`: as imported invoices in a transaction that says it is importing, never numbered from the store's series,
   never sent back; posted to the books only when issued in their days (D498); one already here (by Tripletex's number, or Life's unnumbered one for the same client and amount within a
   week, or within two months with as many lines) is never doubled, and one here twice is kept once (D495: Life's copy takes the number,
   the import's copy is taken back, only while importing and only when nothing hangs on it); a found client is only filled where empty;
-  every client is linked to its Tripletex card by `adoptTripletexCustomers()`. Tests run against `fakeTripletex()`
+  every client is linked to its Tripletex card by `adoptTripletexCustomers()`; only the ticked invoices of a period, previewed first
+  (D1044). Tests run against `fakeTripletex()`
   (`src/server/tripletex-test-support.ts`), which must answer as Tripletex's spec does and never refuses a repeated external number;
   nothing in CI calls Tripletex.
 
@@ -589,9 +590,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`commerce.ledger_books`, one open a store; a change of the business behind the store closes one and opens the next). Entries are written
   only by `commerce.ledger_post()`: balanced to the øre, on active accounts of their own book, within its days and after its lock (a book's
   first day moves only back, by the owner, through `openLedgerBookEarlier()`, D498: not while locked, past an earlier book, or once an
-  opening balance stands; never forward), numbered
+  opening balance stands; never forward, but once by a migration at the owner's word: Human Web's books start on 1 January 2027 with
+  what was dated before deleted, D1043), numbered
   in their series and year without gaps, and posted once for what they were posted from (`source_kind`, `source_id`). Nothing posted is
-  ever changed or deleted: a mistake is put right by `commerce.ledger_reverse()`, once. Amounts are the book's currency's minor units, a
+  ever changed or deleted (the one exception is D1043's migration, which switched the rules off inside its own transaction): a mistake is
+  put right by `commerce.ledger_reverse()`, once. Amounts are the book's currency's minor units, a
   debit positive. Norway's chart and VAT codes are Skatteetaten's published SAF-T files, kept as they are; an account reports as a standard
   account (or a sub-account of one). A document is posted where the store's Tripletex settings book it (`postingOfTripletex()`), so the
   books can be compared account by account. Never post around the function, and never post a document's amounts but through `entryOfDoc()`,

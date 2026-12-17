@@ -52,7 +52,7 @@ export async function planAnalytics(days = 30): Promise<PlanAnalytics> {
                b.status, b.mode::text as mode, p.name as plan_name, pp.currency, pp.interval, pp.amount_minor::int as amount_minor,
                b.cancel_at_period_end as cancelling
         from commerce.store_plans b
-        join commerce.stores s on s.id = b.store_id and s.status <> 'closed' and not (s.is_template or s.starter or s.sandbox or s.house)
+        join commerce.stores s on s.id = b.store_id and s.status <> 'closed' and not (s.is_template or s.starter or s.sandbox or s.house or s.demo)
         left join commerce.plans p on p.id = b.plan_id
         left join commerce.plan_prices pp on pp.id = b.price_id
         where b.status is not null or b.plan_id is not null
@@ -64,7 +64,7 @@ export async function planAnalytics(days = 30): Promise<PlanAnalytics> {
       sql`
         select m.kind, m.mode, m.currency, (m.mrr_after_minor - m.mrr_before_minor)::int as delta
         from commerce.plan_moves m
-        join commerce.stores s on s.id = m.store_id and not (s.is_template or s.starter or s.sandbox or s.house)
+        join commerce.stores s on s.id = m.store_id and not (s.is_template or s.starter or s.sandbox or s.house or s.demo)
         where m.at >= now() - make_interval(days => ${period})
       `,
     ),
@@ -78,7 +78,7 @@ export async function planAnalytics(days = 30): Promise<PlanAnalytics> {
         from commerce.access_requests r
         left join commerce.stores s on s.id = r.store_id
         left join commerce.store_plans b on b.store_id = r.store_id
-        where r.created_at >= now() - make_interval(days => ${period})
+        where r.created_at >= now() - make_interval(days => ${period}) and not coalesce(s.demo, false)
           and (not r.self_serve or r.confirmed_at is not null) and r.email not like '%.invalid'
       `,
     ),

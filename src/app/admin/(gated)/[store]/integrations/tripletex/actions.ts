@@ -8,10 +8,11 @@ import { countWords, fillWords } from "@/lib/admin-fill";
 import { adminLangOf } from "@/lib/admin-lang";
 import { todayIn } from "@/lib/analytics-period";
 import { failureWords } from "@/lib/tripletex-errors";
-import { invoicesFrom } from "@/lib/tripletex-invoices";
+import { chosenIds, invoicesPeriod } from "@/lib/tripletex-invoices";
 import { BOOKING_KEYS, DEFAULT_BOOKING, isBookingKey, readSettings, type TripletexSettings } from "@/lib/tripletex-settings";
 import type { SettingsProblem } from "@/lib/tripletex-setup";
 import { NOTIFICATIONS_WORDS } from "@/lib/admin-words/notifications";
+import { TRIPLETEX_INVOICES_WORDS } from "@/lib/admin-words/tripletex-invoices";
 import { actionAdminLang } from "@/server/admin-request-lang";
 import type { Membership } from "@/server/auth";
 import { checkOwnerRole } from "@/server/permissions";
@@ -202,16 +203,18 @@ export async function postTripletexAgainAction(storeSlug: string, kind: string, 
 }
 
 /**
- * Bring in: Tripletex's invoices from the chosen day into Work (D494), as history (imported, never sent back, never posted). Only an owner,
- * as for every Tripletex action; read and planned again on the press, so what is written is what both sides say now.
+ * Bring in: the invoices the owner ticked of the period's (D494, D1044) into Work, as history (imported, never sent back, never posted).
+ * Only an owner, as for every Tripletex action; read and planned again on the press, so what is written is what both sides say now.
  */
 export async function importTripletexInvoicesAction(storeSlug: string, _state: FormState, form: FormData): Promise<FormState> {
   const owner = await asOwner(storeSlug);
   if (typeof owner === "string") return refused(owner);
-  const w = wordsOf(owner).invoices;
-  const from = invoicesFrom(form.get("from"), todayIn(new Date(), owner.store.timeZone));
-  if (!from) return refused(w.badDay);
-  const result = await importTripletexInvoices(owner, from);
+  const w = TRIPLETEX_INVOICES_WORDS[adminLangOf(owner.account.adminLocale)];
+  const period = invoicesPeriod(form.get("from"), form.get("to"), todayIn(new Date(), owner.store.timeZone));
+  if (!period) return refused(w.badDay);
+  const chosen = chosenIds(form.getAll("invoice"));
+  if (chosen.length === 0) return refused(w.problems.none_chosen);
+  const result = await importTripletexInvoices(owner, period, chosen);
   if (!result.ok) return refused(w.problems[result.problem]);
   refresh();
   const said = fillWords(w.done, {

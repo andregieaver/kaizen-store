@@ -325,7 +325,7 @@ export type Merge = { keepId: string; dropId: string; theirId: number; number: s
 
 export type SkipReason = "credited_part" | "credit_alone" | "credited_here" | "number_taken" | "no_customer" | "amounts" | "lines" | "unreadable";
 
-export type Skipped = { number: string | null; issuedOn: string | null; reason: SkipReason };
+export type Skipped = { theirId: number; number: string | null; issuedOn: string | null; reason: SkipReason };
 
 export type TripletexInvoicePlan = {
   clients: NewClient[];
@@ -455,7 +455,7 @@ export function planTripletexInvoices(input: PlanInput): TripletexInvoicePlan {
   const { storeId, companyId, today } = input;
   const idOf = (kind: string, ...parts: (string | number)[]) => uuidV5(`tripletex:${kind}:${companyId}:${parts.join(":")}`, storeId);
   const skipped: Skipped[] = [];
-  const skip = (t: TxInvoice, reason: SkipReason) => skipped.push({ number: t.number === null ? null : String(t.number), issuedOn: t.issuedOn, reason });
+  const skip = (t: TxInvoice, reason: SkipReason) => skipped.push({ theirId: t.id, number: t.number === null ? null : String(t.number), issuedOn: t.issuedOn, reason });
 
   // Credit notes: one for the whole of an invoice read makes it void; any other is left out (with its invoice, when that is part-credited).
   const byId = new Map(input.invoices.map((t) => [t.id, t]));
@@ -668,6 +668,101 @@ export function planTripletexInvoices(input: PlanInput): TripletexInvoicePlan {
 export function invoicesFrom(value: unknown, today: string): string | null {
   const day = typeof value === "string" ? value.trim() : "";
   return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) && day >= "2000-01-01" && day <= today ? day : null;
+}
+
+/** The days the invoices are read for (D1044): both inclusive, the invoice's own date. */
+export type InvoicesPeriod = { from: string; to: string };
+
+/**
+ * The period the owner chose (D1044): a first day from 2000 to today, and a last day from it to today; a last day left empty is today.
+ * Anything else is null.
+ */
+export function invoicesPeriod(fromValue: unknown, toValue: unknown, today: string): InvoicesPeriod | null {
+  const from = invoicesFrom(fromValue, today);
+  if (!from) return null;
+  const empty = toValue === null || toValue === undefined || (typeof toValue === "string" && toValue.trim() === "");
+  const to = empty ? today : invoicesFrom(toValue, today);
+  return to && to >= from ? { from, to } : null;
+}
+
+/** The Tripletex ids the owner ticked (D1044): whole positive numbers, each once, at most `most` of them. */
+export function chosenIds(values: readonly unknown[], most = 5000): number[] {
+  const ids = new Set<number>();
+  for (const v of values) {
+    const n = typeof v === "string" && /^[1-9][0-9]{0,15}$/.test(v.trim()) ? Number(v.trim()) : NaN;
+    if (Number.isSafeInteger(n)) ids.add(n);
+    if (ids.size >= most) break;
+  }
+  return [...ids];
+}
+
+/**
+ * The invoices of a period (D1044), from what was read from its first day to today: those dated up to its last day, and the credit notes
+ * for them, whenever they were made (an invoice credited after the period still comes in void), with any other credit note of the period.
+ */
+export function withinPeriod(invoices: readonly TxInvoice[], to: string): TxInvoice[] {
+  const kept = new Set(invoices.filter((t) => !t.creditNote && t.issuedOn <= to).map((t) => t.id));
+  return invoices.filter((t) => (t.creditNote ? (t.credits !== null && kept.has(t.credits)) || t.issuedOn <= to : kept.has(t.id)));
+}
+
+/**
+ * Only the invoices the owner chose (D1044), with the credit notes that credit them: a credit note is never chosen on its own, so an
+ * invoice credited in full comes in void, and one credited in part is left out, as when everything is brought in.
+ */
+export function onlyChosen(invoices: readonly TxInvoice[], chosen: ReadonlySet<number>): TxInvoice[] {
+  return invoices.filter((t) => (t.creditNote ? t.credits !== null && chosen.has(t.credits) : chosen.has(t.id)));
+}
+
+/**
+ * One invoice of the period as the preview lists it (D1044): `new` comes in; `adds` is here already and gets a payment, a number or is
+ * kept once from Tripletex; `here` is here already with nothing to add; `left` is left out, and why. Only `new` and `adds` can be chosen.
+ */
+export type PreviewRow = {
+  theirId: number;
+  number: string | null;
+  issuedOn: string;
+  customer: string | null;
+  currency: string;
+  totalMinor: number;
+  state: "new" | "adds" | "here" | "left";
+  reason: SkipReason | null;
+  /** Credited in full in Tripletex: comes in void. */
+  voided: boolean;
+  /** Tripletex has it paid in full. */
+  paid: boolean;
+  creditNote: boolean;
+};
+
+/** The preview's list (D1044): every invoice and lone credit note of the period with what the plan does with it, newest first. */
+export function previewRows(invoices: readonly TxInvoice[], plan: TripletexInvoicePlan): PreviewRow[] {
+  const made = new Map(plan.invoices.map((i) => [i.theirId, i]));
+  const matched = new Map(plan.matched.map((m) => [m.theirId, m]));
+  const merged = new Set(plan.merges.map((m) => m.theirId));
+  const skipped = new Map(plan.skipped.map((k) => [k.theirId, k.reason]));
+  const rows: PreviewRow[] = [];
+  for (const t of invoices) {
+    const reason = skipped.get(t.id) ?? null;
+    // A credit note shows only when it is left out on its own; one that voids its invoice is that invoice's row.
+    if (t.creditNote && reason === null) continue;
+    const m = matched.get(t.id);
+    const n = made.get(t.id);
+    const state: PreviewRow["state"] = n ? "new" : merged.has(t.id) || (m && (m.payment || m.giveNumber)) ? "adds" : m ? "here" : "left";
+    rows.push({
+      theirId: t.id,
+      number: t.number === null ? null : String(t.number),
+      issuedOn: t.issuedOn,
+      customer: t.customer?.name ?? null,
+      currency: t.currency,
+      totalMinor: t.totalMinor,
+      // A row both here and left out (credited in Tripletex, not here) is here: nothing is written for it but what it adds.
+      state: state === "left" && reason === null ? "here" : state,
+      reason: state === "left" ? (reason ?? null) : null,
+      voided: n?.status === "void",
+      paid: t.totalMinor > 0 && t.outstandingMinor === 0 && !t.creditNote && n?.status !== "void",
+      creditNote: t.creditNote,
+    });
+  }
+  return rows.sort((a, b) => b.issuedOn.localeCompare(a.issuedOn) || b.theirId - a.theirId);
 }
 
 /** What the plan does, counted for the owner (the preview and the answer after). */

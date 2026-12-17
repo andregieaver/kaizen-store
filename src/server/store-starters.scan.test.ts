@@ -17,6 +17,8 @@ const READERS: Record<string, "real" | "template" | "both"> = {
   "src/app/api/feeds/[token]/[file]/route.ts": "real",
   "src/app/admin/(gated)/[store]/settings/seo/page.tsx": "real",
   "src/app/s/[store]/(chooser)/layout.tsx": "real",
+  // A store marked demo (D1045): only an owner's store can be one, so a template's, a store template's, a sandbox's or Kaizena Flow's own page offers no switch.
+  "src/app/admin/(gated)/platform/stores/[store]/page.tsx": "real",
   "src/app/s/[store]/[market]/layout.tsx": "real",
   // What shoppers are told above the header (`storeNotice()`): a store not yet set up, which a template never is, is a preview.
   "src/components/store-layout.tsx": "real",
@@ -272,7 +274,6 @@ const HOUSE_COUNTS: Record<string, string> = {
   "src/server/design-presets.ts": "Theme updates reach its installed themes as any store's (D245).",
   "src/server/experiments-running.ts": "The proxy's store for A/B tests: Kaizena Flow tests its own pages (step 5).",
   "src/server/platform-unit-tests.ts": AS_ANY_STORE,
-  "src/server/store-features.ts": "Deals open for it as a pilot, as for any store (D464).",
   "src/server/style-reading.ts": "The style text its own store adds is read as any store's (step 1.23); Kaizena Flow's site is the row besides.",
   "src/server/vat-admin.ts": "A country its market is in is in use, as any store's.",
   "src/server/wordpress.ts": AS_ANY_STORE,

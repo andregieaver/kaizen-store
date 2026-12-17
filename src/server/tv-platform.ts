@@ -29,8 +29,8 @@ import { col, typedRow, typedRows } from "./typed-rows";
 const OSLO = PLATFORM_TIME_ZONE;
 const HISTORY_MS = 5 * 60_000;
 const PLANS_MS = 30_000;
-/** The stores of owners, as the platform home counts them (templates, starters, sandboxes, the house and workspaces are not). */
-const OWNERS = sql`not (s.is_template or s.starter or s.sandbox or s.house or s.workspace)`;
+/** The stores of owners, as the platform home counts them (templates, starters, sandboxes, the house, workspaces and demo stores, D1045, are not). */
+const OWNERS = sql`not (s.is_template or s.starter or s.sandbox or s.house or s.workspace or s.demo)`;
 /** The start of an Oslo day, as a moment. */
 const startOf = (day: string): SQL => sql`(${day}::date)::timestamp at time zone ${OSLO}`;
 const osloDay = (at: SQL): SQL => sql`((${at}) at time zone ${OSLO})::date`;
@@ -206,7 +206,7 @@ async function readPlans(today: string, currency: string): Promise<PlatformFigur
         select
           (select coalesce(sum(m.mrr_after_minor - m.mrr_before_minor), 0) from commerce.plan_moves m join commerce.stores s on s.id = m.store_id
             where m.mode = 'live' and m.currency = ${currency} and m.at >= ${startOf(startOfMonth(today))}
-              and not (s.is_template or s.starter or s.sandbox or s.house)) as moved,
+              and not (s.is_template or s.starter or s.sandbox or s.house or s.demo)) as moved,
           (select count(distinct b.subscription_id) from commerce.store_plans b
             where b.mode::text = 'live' and b.status = 'trialing' and b.trial_ends_at between now() and now() + interval '3 days') as trials_ending
       `,

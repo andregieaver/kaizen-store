@@ -79,6 +79,7 @@ the start day, "send the client's email", "attach PDFs", Pause, Disconnect, and 
 | Setup from the company's chart | `src/lib/tripletex-setup.ts` | built, tested |
 | Documents to vouchers, customer cards | `src/lib/tripletex-map.ts` | built, tested |
 | Invoices made in Tripletex brought into Work (D494): read, planned, imported once | `src/lib/tripletex-invoices.ts`, `src/server/tripletex-invoices.ts` | built, tested |
+| A period (From, To) and each invoice chosen; a preview that saves nothing; a link from Income → Invoices (D1044) | `invoicesPeriod()`, `previewRows()`, `onlyChosen()`, `TripletexInvoicePicker` | built, tested against the fake |
 | Failures and their words | `src/lib/tripletex-errors.ts` | built, tested |
 | Tables | `commerce.tripletex_connections`, `commerce.tripletex_sync` (`20261104230740_tripletex.sql`), `src/db/tripletex.test.ts` | built, tested |
 | HTTP client | `src/server/tripletex-client.ts`, `tripletex-client.int.test.ts` | built, tested against the fake |
@@ -102,6 +103,11 @@ required, with `customer(...)`, `orderLines(...)` and `postings(date,amountCurre
 invoices, history as Life's were. Kaizena Flow's own documents are vouchers in Tripletex, never invoices, so nothing the sync sent comes
 back. The fields asked are `TRIPLETEX_INVOICE_FIELDS`; that Tripletex expands `postings` and `orderLines` on the list as the spec says is
 [U] until the first live read (a refusal shows as *could not be read*, and nothing is written).
+
+The owner chooses a period and each invoice of it (D1044). *See what comes in* reads from the period's first day to today (so a credit
+note dated later still credits its invoice), cuts to the period and plans: nothing is saved. Every invoice is listed as new, adds to one
+here (a payment, a number, a merge), here already, or left out with its reason; the new ones start ticked. *Bring in N invoices* reads and
+plans again and imports only the ticked ones, each with the credit notes that credit it (a credit note never comes alone).
 
 ### Still to find out in Tripletex's sandbox (Appendix A, plus)
 

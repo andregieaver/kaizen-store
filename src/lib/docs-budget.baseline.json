@@ -1,10 +1,10 @@
 {
   "claudeOutsideIndex": 13164,
   "claude": {
-    "bytes": 10495,
+    "bytes": 10491,
     "lines": 136
   },
-  "loaded": 11174,
+  "loaded": 11170,
   "imports": [
     "AGENTS.md"
   ],
@@ -131,7 +131,7 @@
     "docs/rules/admin/integrations.md#The Admin API (wave 9 unit B, D355, `src/lib/admin-api.ts`, `src/server/api-tokens.ts`, `src/server/admin-api.ts`)": 11490,
     "docs/rules/admin/integrations.md#Kaizena Flow's authorization server and the open owner MCP (wave 14 unit B, D439, `src/lib/oauth.ts`, `src/server/oauth.ts`, `src/server/oauth-clients.ts`)": 4595,
     "docs/rules/admin/integrations.md#Moving from Shopify (D445, `docs/moving-from-shopify.md`, `src/lib/old-shop.ts`, `src/lib/shopify.ts`, `src/server/shopify-connect.ts`)": 6678,
-    "docs/rules/admin/integrations.md#Tripletex (D453, `docs/tripletex.md`, `src/lib/tripletex*.ts`, `src/server/tripletex.ts`, `src/server/tripletex-client.ts`, `src/server/tripletex-sync.ts`)": 5606,
+    "docs/rules/admin/integrations.md#Tripletex (D453, `docs/tripletex.md`, `src/lib/tripletex*.ts`, `src/server/tripletex.ts`, `src/server/tripletex-client.ts`, `src/server/tripletex-sync.ts`)": 5599,
     "docs/rules/admin/integrations.md#Kaizen Life (D95, `src/server/kaizen-life.ts`; the account link and Work summary D511, `docs/life-work-summary.md`; the assistants together D517, D519 and D521, `docs/assistants-together.md`)": 8553,
     "docs/rules/admin/integrations.md#Bank statements in the books (B4, D486, `src/lib/bank-statement.ts`, `src/lib/xml-read.ts`, `src/server/bank-statements.ts`)": 5317,
     "docs/rules/admin/marketing.md#A/B tests of pages (D148, `docs/ab-testing.md`, `src/lib/experiments.ts`, `src/server/experiments.ts`, `experiment-admin.ts`,…": 9057,

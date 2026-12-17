@@ -220,6 +220,12 @@ export const platformEn = {
     dealsCloseStore: "Close Deals to this store",
     dealsOpenAll: "Open Deals to every store",
     dealsCloseAll: "Open Deals to chosen stores only",
+    demo: "Demo store",
+    demoOn: "This is a demo store: its figures are left out of the platform's figures, the owner's total across stores and the AI manager's totals.",
+    demoOff: "This is a real store: its figures count everywhere.",
+    demoMark: "Mark as a demo store",
+    demoUnmark: "Mark as a real store",
+    demoNote: "The store's own dashboard always shows its figures, and its plan, billing and limits are not changed.",
     closedNote: "The store is not open, so its look cannot be changed.",
     migration: "Theme migration (dry run)",
     migrationNote:
@@ -1302,6 +1308,7 @@ export const platformEn = {
       "In Resend: add the domain in the Ireland (eu-west-1) region and put its DNS records at the domain's DNS host.",
   },
   stores: {
+    demo: "Demo",
     shownOf: "{shown} of {total}",
     next: "Next 100 stores",
     previous: "Previous 100 stores",

@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."stores" ADD COLUMN "demo" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."stores" ADD CONSTRAINT "stores_demo_kind" CHECK (not "commerce"."stores"."demo" or not ("commerce"."stores"."is_template" or "commerce"."stores"."starter" or "commerce"."stores"."sandbox" or "commerce"."stores"."house"));
