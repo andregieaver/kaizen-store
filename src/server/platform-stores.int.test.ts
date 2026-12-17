@@ -31,7 +31,11 @@ const account = async (who: string, name: string) =>
   (await one(z.object({ id: col.uuid }), sql`insert into commerce.accounts (email, name) values (${`d847-${who}-${run}@example.com`}, ${name}) returning id`)).id;
 
 beforeAll(async () => {
-  planId = (await one(z.object({ id: col.uuid }), sql`insert into commerce.plans (name, position) values (${`D847 Plan ${run}`}, 99) returning id`)).id;
+  // Not offered (inactive), so it is never the largest active plan, which a complimentary account's store anywhere in the database is on
+  // (D1046): only this run's stores are on it. The filter lists every plan, offered or not.
+  planId = (
+    await one(z.object({ id: col.uuid }), sql`insert into commerce.plans (name, position, active) values (${`D847 Plan ${run}`}, 99, false) returning id`)
+  ).id;
   const ada = await account("ada", `Ada Owner ${run}`);
   const bob = await account("bob", "Bob Owner");
   const staff = await account("staff", "Sam Staff");
