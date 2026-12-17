@@ -92,8 +92,10 @@ import { purchaseInput } from "./purchase-input";
 
 /**
  * The Projects tools' inputs (D904 P8.3c), written here so no route that reaches the tool list loads Projects' own modules. Their limits
- * are `PROJECT_LIMITS`' (a task title 500, a list title 200), which the database's checks hold as well.
+ * are `PROJECT_LIMITS`' (a task title 500, a list title 200, a status update 200), which the database's checks hold as well.
  */
+/** A task's status update (D1037): one sentence, written as the person the manager acts for, newest shown under the task's title. */
+const statusNote = z.string().trim().min(1).max(200).optional();
 export const projectsOverviewInput = z.object({
   who: z.enum(["team", "me"]).default("team").describe("team (the default): every open task; me: only those given to the person who asks."),
 });
@@ -107,10 +109,12 @@ export const addTaskInput = z.object({
     .max(200)
     .optional()
     .describe("The checklist it goes in: its title as projects_overview gives it, or its id. Left out: the store's list for follow-ups."),
+  status_note: statusNote.describe("Its status update: where it stands, in one sentence."),
 });
 export type AddTaskInput = z.output<typeof addTaskInput>;
 export const tickTaskInput = z.object({
   task: z.string().trim().min(1).max(500).describe("The open task: its id as projects_overview gives it, or its title."),
+  status_note: statusNote.describe("Its status update: how it ended, in one sentence."),
 });
 export type TickTaskInput = z.output<typeof tickTaskInput>;
 

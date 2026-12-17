@@ -773,6 +773,29 @@ describe("the AI manager's Projects tools (D904 P8.3c)", () => {
     expect(await tools.tickTaskTool(ctx, { task: "book the electrician" })).toMatchObject({ done: 'Ticked off "Book the electrician" in Opening the new shop.' });
     await expect(tools.tickTaskTool(ctx, { task: "book the electrician" })).rejects.toThrow(/No open task called/);
   });
+
+  it("writes a status update with a task it adds or ticks, as the person it acts for, and changes nothing for one refused (D1037)", async () => {
+    const ctx = { account: store.member.account, store: store.member.store };
+    const { id: list } = ok(await lists.createChecklist(store.member, { title: "Supplier follow-ups" }));
+    const added = await tools.addTaskTool(ctx, { title: "Chase the invoice", list: "Supplier follow-ups", status_note: "Asked them\non Monday." });
+    expect(added.done).toBe('Added "Chase the invoice" to Supplier follow-ups. Its status now reads: "Asked them on Monday.".');
+    const taskOf = async () => {
+      const entry = (await lists.checklistDetail(store.storeId, list, store.accountId))?.entries.find((e) => e.kind === "item" && e.item.title === "Chase the invoice");
+      if (entry?.kind !== "item") throw new Error("no task");
+      return entry.item;
+    };
+    expect(await taskOf()).toMatchObject({ statusNote: { body: "Asked them on Monday." }, statusNotes: [{ body: "Asked them on Monday.", writtenBy: store.accountId }] });
+
+    // One too long is refused before anything changes: no task added, the open one stays open.
+    await expect(tools.addTaskTool(ctx, { title: "Never added", list: "Supplier follow-ups", status_note: "x".repeat(201) })).rejects.toThrow(/one sentence/);
+    await expect(tools.tickTaskTool(ctx, { task: "Chase the invoice", status_note: "x".repeat(201) })).rejects.toThrow(/one sentence/);
+    expect((await lists.checklistDetail(store.storeId, list, store.accountId))?.entries.filter((e) => e.kind === "item")).toHaveLength(1);
+
+    expect((await tools.tickTaskTool(ctx, { task: "Chase the invoice", status_note: "Paid in full." })).done).toMatch(/Its status now reads: "Paid in full."/);
+    const done = (await lists.checklistDetail(store.storeId, list, store.accountId))?.done.find((i) => i.title === "Chase the invoice");
+    expect(done).toMatchObject({ statusNote: { body: "Paid in full." } });
+    expect(done?.statusNotes.map((n) => n.body)).toEqual(["Paid in full.", "Asked them on Monday."]);
+  });
 });
 
 

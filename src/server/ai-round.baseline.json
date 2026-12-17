@@ -171,9 +171,9 @@
     "all|projects": {
       "promptChars": 17582,
       "toolCount": 128,
-      "toolChars": 151988,
+      "toolChars": 152247,
       "alwaysSentChars": 36709,
-      "totalChars": 169570
+      "totalChars": 169829
     },
     "all|courses": {
       "promptChars": 17582,
@@ -296,7 +296,7 @@
     "add_recommendation_rule": 1114,
     "add_redirect": 1229,
     "add_support_note": 526,
-    "add_task": 652,
+    "add_task": 783,
     "add_theme": 902,
     "adjust_customer_credits": 1056,
     "ai_usage": 586,
@@ -704,7 +704,7 @@
     "tag_orders": 1207,
     "tax_readiness": 435,
     "tell_customer_about_order": 1191,
-    "tick_task": 494,
+    "tick_task": 622,
     "try_theme": 676,
     "undo_dns_change": 905,
     "unit_price_gaps": 1148,
