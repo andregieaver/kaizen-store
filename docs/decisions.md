@@ -1044,6 +1044,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1039 | **A subtask is dragged from one task of a checklist to another** | 2026-12-17 | [text](decisions/D1039.md) |
 | D1040 | **A checklist is shown as a list or as a board of its statuses, the same for everyone** | 2026-12-17 | [text](decisions/D1040.md) |
 | D1041 | **A store's own domain is looked up when the request arrives** | 2026-12-17 | [text](decisions/D1041.md) |
+| D1042 | **E-invoices go through Recommand, for each seller registered there** | 2026-12-17 | [text](decisions/D1042.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
