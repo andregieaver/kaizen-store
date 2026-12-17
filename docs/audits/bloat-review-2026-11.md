@@ -177,7 +177,7 @@ commit as the fix.
 | 2.16 | Keep a page's title and flags in columns | DS-4, PM-6 | M | review | 0.24, 0.23 | Done | 18 Nov, 64e5b620, D775: title, titles by language and remembered modal in generated columns. |
 | 2.17 | Let page lists, pickers and grids open no document | AD-14, PM-5, GAP-page-model-1, GAP-page-model-s1 | M | strong | 2.16, 0.24, 1.9, 0.19 | Done | 16 Dec 2026 (13522625, D778): the unbounded list gone from pg_stat_statements since 20 Nov; the paged list reads 7 rows a call. |
 | 2.18 | Read a cold store page's frame in one wave | SD-5, SD-9, DQ-7 | M | strong | 2.16, 0.24, 1.10, 1.11, 1.12, 2.2 | Done | 19 Nov, 38759d01, D780: platform frame 17 to 11 statements, cookie scan 14 to 7. |
-| 2.19 | Read nothing that grows with the catalogue, and read the cart and checkout in one wave | GAP-server-1, GAP-server-s7, DQ-14, DQ-16 | M | strong | 1.11, 1.9, 0.22, 2.13, 2.17, 2.15 | In progress | 16 Dec 2026, D1030: home and metadata done in code review 3.9, the pay waves in FF4. |
+| 2.19 | Read nothing that grows with the catalogue, and read the cart and checkout in one wave | GAP-server-1, GAP-server-s7, DQ-14, DQ-16 | M | strong | 1.11, 1.9, 0.22, 2.13, 2.17, 2.15 | In progress | 16 Dec 2026, D1030: listings, bounds, no repeated reads (0ed1706); product tag held (notes). |
 | 2.20 | Turn the proxy's readers into leaf modules | SD-1, SD-6, SG-2, SF-2, SG-8 | L | review | 1.8, 0.4, 0.6, 0.7 | In progress | D816: proxy files 321 to 57, chunk 2,253,770 to 585,983 B, trace 60.7 to 2.1 MB; live 19 Nov, smoke clean. Cold-start p50 reading due. |
 | 2.21 | Read a page without importing the code that saves pages | PM-12 | M | strong | 2.20, 0.24, 2.17, 1.8, 0.6 | Done | D824: page reader 72 files; article 467 to 431; live 19 Nov. Admin chunk follow-up 980e481ef, 20 Nov: 481 of 482 admin routes -10.5 KB median. |
 | 2.22 | Read a store without the Stripe SDK and without the whole page model | SG-9, DP-12 | M | strong | 1.8, 0.4, 0.5, 0.6, 2.21 | In progress | D840, 20 Nov: stores.ts 102 to 72 files; beacons 426-477 modules, no Stripe; store home over bar. Prod: beacon cold-start p50, test-store checkout. |
@@ -366,6 +366,8 @@ Change log:
 - 16 Dec 2026: step 2.17 Done on its production reading: since the 20 November reset no statement reads the unbounded page list; the
   paged list reads 7 rows a call and the grids read titles from columns. The sitemaps' and llms.txt's eight listPublishedPages() calls
   stand as at 13522625, named in the ratchet. Step 2.19 started (D1030).
+- 16 Dec 2026: step 2.19's listings, bounds and once-only reads are live (D1030, 3871627 to 0ed1706): a listing of 2,006 cards
+  scans countries 3 times (2,005 before), the cart with three lines sends 27 statements (29). Its product tag (commit 4) is held.
 
 
 **Notes on the steps**
@@ -659,6 +661,19 @@ can be wrapped; 27 one-code-span lines and 715 table rows left. rg --files: docs
 
 **Step 0.43.** 16 Nov: Done (D668). Baseline 13,252 bytes outside the index (the owner's word: 12,555 in the brief, four sentences
 added since); the one index line over 200 characters shortened.
+
+**Step 2.19.** 16 Dec: commits 1, 2 and 5 live (3871627, adfec33, 2dd8c1d; 7383ff4 with 00bc5e5 and e70b4b9; a5f69e6, 0ed1706;
+D1030); commit 3's done-when holds (one `listProducts()` left in the two pages, in the product page's `generateStaticParams`).
+Commit 4 (a product's own tag and a lists tag; 81a47dc on branch `c4-held`) is held. On its build the signed-in combined listings
+beside collections failed 7 of 10 runs (main 2 of 14; without the product tag 2 of 10; the tag by handle 5 of 10), always on the
+product page without its colour chooser. With NEXT_PRIVATE_DEBUG_CACHE=1, a prefetch from the collections test began to
+regenerate /s/e2e-shop/no/p/demo-keramikkopp after *Show together* and before *Add*, and saved it after *Add* refreshed the tag:
+Next's FileSystemCache.set stamps `lastModified` at the save, so the stale route counted as fresh (a `'use cache'` entry is
+stamped at its start). Next: a patch that stamps the render's start, or a guard on the writer's side, checked against Vercel's own
+cache too. Found on the way: `commerce.zero_shows_free()` runs once per card (4,992 calls, about 83 ms of a 2,006-card listing);
+about 40 reads look up `product_media` or `product_variants` by `product_id` alone (listing, search, recommend, cart, seo,
+wishlists, product conditions, redirects, `getProduct()`'s markets, admin reads), which the `(store_id, product_id)` indexes
+cannot serve.
 
 **Step 2.27.** 11 Dec: the builder's settings panel's words come when it opens, not with the page (`src/lib/builder-panel-groups.ts`,
 `builderPanelTexts()`, `LaterWords`; rule in `docs/rules/admin/website.md`, *The settings panel*). The panel-only groups of `builder` (9)

@@ -112,9 +112,9 @@ This report is a working document: the plan below is the list of work, and this 
 | 3.5 | Split the product editor | FB10 | M | Open | |
 | 3.6 | A ceiling for page files | FS10 | L | Open | |
 | 3.7 | Stage `placeOrder` | FV3 | L | Open | |
-| 3.8 | Cut the repeated round trips | FF4, FV8 | S | In progress | FF4 done 4 Dec 2026 (incident b2c53cfd): cart and checkout read in waves. FV8 (two-step cache in `auth.ts`) is sign-in: with the owner. |
+| 3.8 | Cut the repeated round trips | FF4, FV8 | S | In progress | FF4 done 4 Dec 2026 (b2c53cfd); 16 Dec, D1030: the cart reads each fact once, CI fails a statement sent twice. FV8 (`auth.ts`) is bloat step 2.33. |
 | 3.9 | Stop reading the whole catalogue for one page | FF2, FF5 | S | Done | 3 Dec 2026, incident 9719be26 |
-| 3.10 | Cache tags per product | FF3 | M | Open | Pages have their own tag, page:{id}, since bloat review step 2.14. |
+| 3.10 | Cache tags per product | FF3 | M | Open | Pages have their own tag, page:{id}, since step 2.14. Product tags built 16 Dec and held: a Next route cache race (D1030). |
 | 3.11 | One card query; smaller storefront files | FF10 | M | In progress | 20 Nov 2026, D833: the card query part is done (one column list, joins and mapper in `catalog.ts`); the file splits stay open |
 | 3.12 | One accounting adapter, one `afterOrNow` | FV10 | M | Open | |
 | 3.13 | Domain folders | FV4, FH6 | L | Open || the cycle of src/server cut from 229 to 15 files (bloat step 0.6, 12 Nov); `src/server/route-load.graph.test.ts` (step 1.8) holds what 18 entries reach; when a feature gets its folder, its reads and writes become two files (bloat step 2.20) |
@@ -201,6 +201,7 @@ This report is a working document: the plan below is the list of work, and this 
 - 23 November 2026: step 2.3 done (D884, finding FN4): the platform's Settings in six groups and the owner's Account in three; every platform sidebar and Account have a Basic view (24 of 57 platform pages, 5 of 15), with the switch in the top bar and the phone's menu at all three levels and one choice per person; `platform-nav.test.ts` holds the cap; the row in `docs/platform-parity.md` added.
 - 23 November 2026: step 4.3 done (D885, finding FN11): `docs/admin-navigation.md`'s tables of each level's tabs and every page are written from the three nav files (`pnpm nav:write`); `src/lib/admin-navigation.test.ts` fails in CI while they differ; the hand tables and the words that contradicted the menu went.
 - 3 December 2026: step 3.9 done (incident 9719be26, findings FF2 and FF5): the default front page is the standard listing's first page with Show more, as *All products* (its structured data lists that page, not the catalogue); a product's markets come with `getProduct()`, so its page's metadata no longer calls `listIndexedProducts`, and `productsPageOf` runs inside the page's `Promise.all`.
+- 16 December 2026: step 3.8's cart reads each of its facts once a render and CI fails a request that sends a statement twice (D1030); step 3.10's product tags were built and are held, as they widen a stale-page race in Next's route cache (D1030).
 
 **Notes on the steps**
 
