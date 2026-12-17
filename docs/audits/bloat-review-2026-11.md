@@ -178,7 +178,7 @@ commit as the fix.
 | 2.17 | Let page lists, pickers and grids open no document | AD-14, PM-5, GAP-page-model-1, GAP-page-model-s1 | M | strong | 2.16, 0.24, 1.9, 0.19 | Done | 16 Dec 2026 (13522625, D778): the unbounded list gone from pg_stat_statements since 20 Nov; the paged list reads 7 rows a call. |
 | 2.18 | Read a cold store page's frame in one wave | SD-5, SD-9, DQ-7 | M | strong | 2.16, 0.24, 1.10, 1.11, 1.12, 2.2 | Done | 19 Nov, 38759d01, D780: platform frame 17 to 11 statements, cookie scan 14 to 7. |
 | 2.19 | Read nothing that grows with the catalogue, and read the cart and checkout in one wave | GAP-server-1, GAP-server-s7, DQ-14, DQ-16 | M | strong | 1.11, 1.9, 0.22, 2.13, 2.17, 2.15 | In progress | 16 Dec 2026, D1030: listings, bounds, no repeated reads (0ed1706); product tag held (notes). |
-| 2.20 | Turn the proxy's readers into leaf modules | SD-1, SD-6, SG-2, SF-2, SG-8 | L | review | 1.8, 0.4, 0.6, 0.7 | In progress | D816: proxy files 321 to 57, chunk 2,253,770 to 585,983 B, trace 60.7 to 2.1 MB; live 19 Nov, smoke clean. Cold-start p50 reading due. |
+| 2.20 | Turn the proxy's readers into leaf modules | SD-1, SD-6, SG-2, SF-2, SG-8 | L | review | 1.8, 0.4, 0.6, 0.7 | Done | 17 Dec (D816): proxy files 321 to 57. 7 days of cold starts: p50 6,832 ms, health 107,000; p05 745 to 3,122. |
 | 2.21 | Read a page without importing the code that saves pages | PM-12 | M | strong | 2.20, 0.24, 2.17, 1.8, 0.6 | Done | D824: page reader 72 files; article 467 to 431; live 19 Nov. Admin chunk follow-up 980e481ef, 20 Nov: 481 of 482 admin routes -10.5 KB median. |
 | 2.22 | Read a store without the Stripe SDK and without the whole page model | SG-9, DP-12 | M | strong | 1.8, 0.4, 0.5, 0.6, 2.21 | In progress | D840, 20 Nov: stores.ts 102 to 72 files; beacons 426-477 modules, no Stripe; store home over bar. Prod: beacon cold-start p50, test-store checkout. |
 | 2.23 | Trace the product taxonomy only beside routes that can read it | SF-8, SG-13, AS-2 | M | review | 1.8, 0.6, 0.5, 2.20, 1.10 | In progress | D839: taxonomy traced only where read, guard in trace-sizes; traces with it 883 to 747, health 15.4 to 2.2 MB. Prod: sizes, ENOENT, advisors. |
@@ -368,6 +368,9 @@ Change log:
   stand as at 13522625, named in the ratchet. Step 2.19 started (D1030).
 - 16 Dec 2026: step 2.19's listings, bounds and once-only reads are live (D1030, 3871627 to 0ed1706): a listing of 2,006 cards
   scans countries 3 times (2,005 before), the cart with three lines sends 27 statements (29). Its product tag (commit 4) is held.
+- 17 Dec 2026: step 2.20 Done on its production reading: in 7 days of cold starts the proxy's p50 is 6,832 ms (6,061 starts), the health
+  check's 107,000 (460), and at p05, nearest a start with no wait, 745 against 3,122 ms. `first_ms` is the time from an instance's
+  start to its first answer, so its medians hold the wait before a first call, not a load (see the step's notes). Step 2.35 may start.
 
 
 **Notes on the steps**
@@ -674,6 +677,13 @@ cache too. Found on the way: `commerce.zero_shows_free()` runs once per card (4,
 about 40 reads look up `product_media` or `product_variants` by `product_id` alone (listing, search, recommend, cart, seo,
 wishlists, product conditions, redirects, `getProduct()`'s markets, admin reads), which the `(store_id, product_id)` indexes
 cannot serve: done 17 Dec, 79 reads name the store (D1035), and purchase options' two and a missed one (D1038).
+
+**Step 2.20.** 17 Dec: Done on its production reading, Platform, Usage and limits over 7 days (11 to 17 Dec): the proxy's
+cold-start p50 6,832 ms over 6,061 starts, the health check's 107,000 over 460 (the card's proxy row: 100,168 ms under health). At p05,
+nearest a start that waited for nothing, 745 against 3,122 ms; the minimum 416 against 997. `first_ms` is `process.uptime()` at the
+first answer, so a median holds the wait between an instance's start and its first call, not a load; for the proxy `register()`
+runs at that first call (register_ms p50 6,824, the answer 3 ms after it). Step 1.16's card needs a figure without the wait before it
+can rank a cold load.
 
 **Step 2.27.** 11 Dec: the builder's settings panel's words come when it opens, not with the page (`src/lib/builder-panel-groups.ts`,
 `builderPanelTexts()`, `LaterWords`; rule in `docs/rules/admin/website.md`, *The settings panel*). The panel-only groups of `builder` (9)
