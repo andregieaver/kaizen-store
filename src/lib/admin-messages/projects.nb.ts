@@ -146,6 +146,24 @@ export const projectsNb: ProjectsMessages = {
     subtasks: "{done} av {total} deloppgaver",
   },
 
+  /** A checklist shown as a board of its statuses (D1040). */
+  checklistBoard: {
+    show: "Vis som",
+    list: "Liste",
+    board: "Tavle",
+    label: "Listens tavle",
+    dragHint: "Dra en oppgave til en annen status, eller velg hvor den skal. Åpne en oppgave for å endre den.",
+    moveLabel: "Flytt {title} til",
+    moveTo: "Flytt til …",
+    emptyColumn: "Ingenting her",
+    picked: "Plukket opp {title}.",
+    over: "Over {status}.",
+    dropped: "{title} flyttet til {status}.",
+    cancelled: "Flyttingen er avbrutt.",
+    addLabel: "Legg til en oppgave i {status}",
+    add: "Legg til",
+  },
+
   projectSettings: {
     title: "Tilpass {name}",
     details: "Detaljer",
@@ -233,8 +251,8 @@ export const projectsNb: ProjectsMessages = {
     deleteSectionConfirm: "Slette seksjonen {title}? Oppgavene blir værende.",
     blocked: "Blokkert",
     subtasks: "{done}/{total}",
-    showSubtasks: "Vis deloppgavene til {title}",
-    hideSubtasks: "Skjul deloppgavene til {title}",
+    showSubtasks: "{count} – vis deloppgavene til {title}",
+    hideSubtasks: "{count} – skjul deloppgavene til {title}",
     subtaskMoved: "Flyttet til «{title}».",
     comments: { one: "{n} kommentar", many: "{n} kommentarer" },
     left: "{time} igjen",

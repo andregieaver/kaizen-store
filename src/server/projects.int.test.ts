@@ -185,6 +185,37 @@ describe("a checklist", () => {
   });
 });
 
+describe("a checklist's view (D1040)", () => {
+  it("is a list until set to a board, for everyone, kept by a copy, and refuses another word or another store", async () => {
+    const { id } = ok(await lists.createChecklist(store.member, { title: "Sprint" }));
+    expect((await detail(id)).view).toBe("list");
+    ok(await lists.setChecklistView(store.member, id, "board"));
+    const board = await detail(id);
+    expect(board.view).toBe("board");
+    const other_ = await lists.checklistDetail(store.storeId, id, other.accountId);
+    expect(other_?.view).toBe("board");
+    const { id: copy } = ok(await lists.duplicateChecklist(store.member, id, "Sprint 2"));
+    expect((await detail(copy)).view).toBe("board");
+    expect(await lists.setChecklistView(other.member, id, "list")).toMatchObject({ ok: false, problem: "not_found" });
+    const refused = await db()
+      .execute(sql`update commerce.checklists set view = 'grid' where id = ${id}::uuid`)
+      .then(
+        () => "",
+        (e: Error) => String(e.cause ?? e),
+      );
+    expect(refused).toMatch(/checklists_view/);
+  });
+
+  it("adds a task in a board's column with that status", async () => {
+    const { id } = ok(await lists.createChecklist(store.member, { title: "Board adds" }));
+    ok(await lists.setChecklistMode(store.member, id, { isAdvanced: true }));
+    const doing = (await detail(id)).statuses.find((s) => s.slug === "doing");
+    const { id: task } = ok(await items.addItem(store.member, id, { title: "Write the copy", statusId: doing?.id }));
+    const entry = (await detail(id)).entries.find((e) => e.kind === "item" && e.item.id === task);
+    expect(entry?.kind === "item" && entry.item.statusId).toBe(doing?.id);
+  });
+});
+
 describe("a task's status updates (D1037)", () => {
   it("adds one sentence, shows the newest with the list and its history newest first, and lets only who wrote one delete it", async () => {
     const { id } = ok(await lists.createChecklist(store.member, { title: "Website" }));

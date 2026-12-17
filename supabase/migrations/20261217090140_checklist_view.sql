@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."checklists" ADD COLUMN "view" text DEFAULT 'list' NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."checklists" ADD CONSTRAINT "checklists_view" CHECK ("commerce"."checklists"."view" in ('list', 'board'));

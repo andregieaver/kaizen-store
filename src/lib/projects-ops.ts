@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { checklistInput, itemFields, labelInput, projectInput, statusInput, subtaskInput } from "./projects";
 import { ADVANCED_FEATURES } from "./projects-features";
-import { LABEL_KINDS } from "./projects-model";
+import { CHECKLIST_VIEWS, LABEL_KINDS } from "./projects-model";
 import { LINK_KINDS } from "./projects-sources";
 
 const id = z.uuid();
@@ -66,12 +66,14 @@ export const projectsOp = z.discriminatedUnion("op", [
     asTemplate: z.boolean().optional(),
     primaryProjectId: scope.optional(),
   }),
+  z.object({ op: z.literal("list.view"), id, view: z.enum(CHECKLIST_VIEWS) }),
   z.object({ op: z.literal("list.reset"), id }),
   z.object({ op: z.literal("list.duplicate"), id, title: z.string().max(200) }),
   z.object({ op: z.literal("list.delete"), id }),
   z.object({ op: z.literal("list.reorder"), ids }),
   z.object({ op: z.literal("list.fold"), id, sectionId: scope, folded: z.boolean() }),
-  z.object({ op: z.literal("item.add"), checklistId: id, titles: z.array(z.string().max(500)).min(1).max(500) }),
+  /** `statusId`: a board's column the one task is added in (D1040). */
+  z.object({ op: z.literal("item.add"), checklistId: id, titles: z.array(z.string().max(500)).min(1).max(500), statusId: id.optional() }),
   // A task from an order, a return, a review or a conversation (D904 P8.3a); no list: the store's list for follow-ups.
   z.object({ op: z.literal("item.addFrom"), kind: z.enum(LINK_KINDS), sourceId: id, title: z.string().max(500), checklistId: id.nullable() }),
   z.object({ op: z.literal("item.update"), id, patch: itemFields.partial() }),

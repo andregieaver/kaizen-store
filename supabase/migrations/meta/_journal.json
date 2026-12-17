@@ -2297,6 +2297,13 @@
       "when": 1797496271093,
       "tag": "20261217083111_checklist_status_notes_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 328,
+      "version": "7",
+      "when": 1797498100407,
+      "tag": "20261217090140_checklist_view",
+      "breakpoints": true
     }
   ]
 }

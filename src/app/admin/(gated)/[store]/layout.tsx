@@ -49,9 +49,10 @@ import { findStorePagesAction } from "./finder-actions";
 
 /**
  * Tools drawn in the `workspace` layout (D230): the page editor (a page's own address, or a new page, D53) and the media library use the
- * whole width beside a narrowed rail, without the section's sidebar; the support inbox too, with its section's pages in the top bar.
+ * whole width beside a narrowed rail, without the section's sidebar, as does a checklist shown as a board (D1040); the support inbox too,
+ * with its section's pages in the top bar.
  */
-const FULL_WIDTH = String.raw`^/admin/[^/]+/((pages|articles|product-layouts|headers|footers)/(new|[0-9a-f-]{36})|media|analytics/recordings/[0-9a-f-]{36})$`;
+const FULL_WIDTH = String.raw`^/admin/[^/]+/((pages|articles|product-layouts|headers|footers)/(new|[0-9a-f-]{36})|media|analytics/recordings/[0-9a-f-]{36}|checklists/[0-9a-f-]{36}/board)$`;
 const INBOX = String.raw`^/admin/[^/]+/support$`;
 
 /** The setup wizard is drawn in the `focus` layout (D229): one step at a time, nothing of the store's navigation beside it. */

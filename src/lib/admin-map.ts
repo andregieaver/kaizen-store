@@ -681,6 +681,11 @@ const PAGES: readonly MapEntry[] = [
     extension: "projects",
     feature: "projects",
   }),
+  store("checklist.board", "/checklists/[checklistId]/board", "Checklist board", "A checklist shown as a board (D1040): a column per status, a card per task, dragged or sent to another status; drawn the whole width.", {
+    tasks: ["Show a checklist as a board", "Move a task to another status"],
+    extension: "projects",
+    feature: "projects",
+  }),
   store("checklist.settings", "/checklists/[checklistId]/settings", "Customise checklist", "A checklist's title, notes, due date, assignee, goal and state; Advanced list and its fields, Routine, its projects and its own statuses.", {
     tasks: ["Make a checklist advanced", "Give a checklist its own statuses"],
     extension: "projects",

@@ -350,6 +350,7 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:projects.statuses": { title: "Statuser", keywords: ["statuser", "faser", "arbeidsflyt", "kolonner", "tavlekolonner"] },
   "store:checklists": { title: "Sjekklister", keywords: ["huskeliste", "rutine", "åpningsrutine", "oppgaver"] },
   "store:checklist": { title: "Sjekkliste", keywords: ["oppgaver", "krysse av", "seksjoner", "deloppgaver"] },
+  "store:checklist.board": { title: "Sjekklistetavle", keywords: ["tavle", "kanban", "statuser", "kolonner"] },
   "store:checklist.settings": { title: "Tilpass sjekkliste", keywords: ["sjekkliste", "avansert liste", "rutine", "statuser", "felter"] },
   "store:courses": { title: "Kurs", keywords: ["kurs", "nettkurs", "leksjoner", "akademi", "undervisning"] },
   "store:course": { title: "Kurs", keywords: ["leksjoner", "publisere", "tilgang", "forhåndsvisning", "betalt kurs", "kurspris", "selge kurs"] },

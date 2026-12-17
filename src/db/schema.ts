@@ -44,7 +44,7 @@ import {
 import { FLOW_TRIGGERS } from "../lib/flow-triggers";
 import { AUTO_APPROVE_WAITS, AUTOPILOT_GAPS, AUTOPILOT_REASONS, ENHANCEMENT_ONLY, INCIDENT_KINDS, INCIDENT_LIMITS, INCIDENT_SOURCES, INCIDENT_STATUSES, PROBLEM_ONLY } from "../lib/incidents";
 import { CHANNEL_KEYS } from "../lib/analytics-channels";
-import { CHECKLIST_STATES, LABEL_KINDS, PRIORITIES, PROJECT_COLOURS, PROJECT_HEALTHS, PROJECT_LIMITS, PROJECT_STATUSES, REMINDER_CHANNELS, STATUS_BUCKETS } from "../lib/projects-model";
+import { CHECKLIST_STATES, CHECKLIST_VIEWS, LABEL_KINDS, PRIORITIES, PROJECT_COLOURS, PROJECT_HEALTHS, PROJECT_LIMITS, PROJECT_STATUSES, REMINDER_CHANNELS, STATUS_BUCKETS } from "../lib/projects-model";
 import { LIMIT_KEYS } from "../lib/limits";
 import { EXTENSION_IDS, EXTENSION_SOURCES } from "../lib/extensions";
 import {
@@ -14408,6 +14408,8 @@ export const checklists = commerce
        * assignment, the list staying. Projects holds the link, so Work's tables know nothing of Projects.
        */
       assignmentId: uuid("assignment_id"),
+      /** `list` or `board` (D1040): how its page shows it, the same for everyone; a board only while the list uses statuses. */
+      view: text("view").notNull().default("list"),
       sortOrder: integer("sort_order").notNull().default(0),
       createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
       createdAt: createdAt(),
@@ -14424,6 +14426,7 @@ export const checklists = commerce
       check("checklists_texts", sql`(${shortText(t.description, PROJECT_LIMITS.description)}) and (${shortText(t.goal, PROJECT_LIMITS.goal)})`),
       check("checklists_status", sql`${t.status} in (${wordList(CHECKLIST_STATES)})`),
       check("checklists_features", sql`jsonb_typeof(${t.advancedFeatures}) = 'object'`),
+      check("checklists_view", sql`${t.view} in (${wordList(CHECKLIST_VIEWS)})`),
     ],
   )
   .enableRLS();

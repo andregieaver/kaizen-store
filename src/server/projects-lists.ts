@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { checklistInput, problemFields } from "@/lib/projects";
 import { effectiveFeatures, storedFeatures, type ChecklistFeatures } from "@/lib/projects-features";
-import { CHECKLIST_STATES, PRIORITIES, PROJECT_COLOURS, type ChecklistState } from "@/lib/projects-model";
+import { CHECKLIST_STATES, CHECKLIST_VIEWS, PRIORITIES, PROJECT_COLOURS, type ChecklistState, type ChecklistView } from "@/lib/projects-model";
 import { parseRecurrence, type Recurrence } from "@/lib/projects-recurrence-schema";
 import { sourceOf, type TaskSource } from "@/lib/projects-sources";
 
@@ -120,6 +120,8 @@ export type ChecklistDetail = {
   goal: string | null;
   primaryProjectId: string | null;
   features: ChecklistFeatures;
+  /** As stored (D1040); the page shows a board only while the list uses statuses (`boardOffered()`). */
+  view: ChecklistView;
   /** The open items and the sections, in their one order. */
   entries: ChecklistEntry[];
   /** The ticked items, below the Done line. */
@@ -196,6 +198,7 @@ const listRow = z.object({
   advanced_features: z.unknown(),
   goal: col.textOrNull,
   primary_project_id: col.uuid.nullable(),
+  view: z.enum(CHECKLIST_VIEWS),
 });
 
 const itemRow = z.object({
@@ -252,7 +255,7 @@ export async function checklistDetail(storeId: string, checklistId: string, acco
   const list = await typedRow(
     listRow,
     sql`
-      select id, title, description, status, due_at, all_day, assigned_to, is_routine, as_template, is_advanced, advanced_features, goal, primary_project_id
+      select id, title, description, status, due_at, all_day, assigned_to, is_routine, as_template, is_advanced, advanced_features, goal, primary_project_id, view
       from commerce.checklists where store_id = ${storeId}::uuid and id = ${checklistId}::uuid
     `,
   );
@@ -389,6 +392,7 @@ export async function checklistDetail(storeId: string, checklistId: string, acco
     goal: list.goal,
     primaryProjectId: list.primary_project_id,
     features: effectiveFeatures({ isAdvanced: list.is_advanced, advancedFeatures: list.advanced_features, isRoutine: list.is_routine }),
+    view: list.view,
     entries,
     done: live.filter((i) => i.done),
     archived: items.length - live.length,
@@ -553,8 +557,8 @@ export async function duplicateChecklist(member: Membership, id: string, title: 
       const made = await typedRow(
         z.object({ id: col.uuid }),
         sql`
-          insert into commerce.checklists (store_id, title, description, assigned_to, primary_project_id, is_routine, is_advanced, advanced_features, goal, sort_order, created_by)
-          select store_id, ${input.data.title}, description, assigned_to, primary_project_id, is_routine, is_advanced, advanced_features, goal,
+          insert into commerce.checklists (store_id, title, description, assigned_to, primary_project_id, is_routine, is_advanced, advanced_features, goal, view, sort_order, created_by)
+          select store_id, ${input.data.title}, description, assigned_to, primary_project_id, is_routine, is_advanced, advanced_features, goal, view,
             (select coalesce(max(sort_order) + 1, 0) from commerce.checklists where store_id = ${storeId}::uuid), ${member.account.id}::uuid
           from commerce.checklists where store_id = ${storeId}::uuid and id = ${id}::uuid
           returning id
@@ -654,6 +658,18 @@ export async function setChecklistMode(
   if (!set) return { ok: true };
   return projectsGuard(async () => {
     const changed = await typedRows(z.object({ id: col.uuid }), sql`update commerce.checklists set ${set} where store_id = ${member.store.id}::uuid and id = ${id}::uuid returning id`);
+    return changed.length > 0 ? { ok: true } : { ok: false, problem: "not_found" };
+  });
+}
+
+/** How the list is shown (D1040), for everyone who opens it. A board is stored even while the list has no statuses; it shows once it has. */
+export async function setChecklistView(member: Membership, id: string, view: ChecklistView): Promise<ProjectsResult> {
+  if (!memberCan(member, WRITE)) return { ok: false, problem: "forbidden" };
+  return projectsGuard(async () => {
+    const changed = await typedRows(
+      z.object({ id: col.uuid }),
+      sql`update commerce.checklists set view = ${view}, updated_at = now() where store_id = ${member.store.id}::uuid and id = ${id}::uuid returning id`,
+    );
     return changed.length > 0 ? { ok: true } : { ok: false, problem: "not_found" };
   });
 }

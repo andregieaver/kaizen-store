@@ -13,6 +13,9 @@ export type ProjectHealth = (typeof PROJECT_HEALTHS)[number];
 
 /** A checklist's own state: archived lists leave the list of lists, done ones are finished. */
 export const CHECKLIST_STATES = ["open", "done", "archived"] as const;
+/** How a checklist is shown (D1040): its tasks in a list, or on a board with a column per status. The same for everyone who opens it. */
+export const CHECKLIST_VIEWS = ["list", "board"] as const;
+export type ChecklistView = (typeof CHECKLIST_VIEWS)[number];
 export type ChecklistState = (typeof CHECKLIST_STATES)[number];
 
 /**

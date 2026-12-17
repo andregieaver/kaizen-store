@@ -22,6 +22,7 @@ import { isFiltering, matches, NO_FILTER, type TaskFilter } from "@/lib/projects
 import { formatDuration } from "@/lib/work-time";
 import type { ProjectColour, StatusBucket } from "@/lib/projects-model";
 
+import { ChecklistBoard } from "./checklist-board";
 import { DragHandle } from "./drag-handle";
 import { ItemEditor, type EditorItem, type TimeWords } from "./item-editor";
 import type { TaskCustomerChoice } from "./task-customer";
@@ -35,15 +36,20 @@ import { useAct, type ProjectsAct } from "./use-act";
 export type ViewItem = EditorItem &
   ItemMoment & { subtasks: ViewStep[] };
 type ViewStep = EditorItem["subtasks"][number] & { sortOrder?: number };
+/** Subtasks as shown, by task, where a move or a tick has not reached the page yet. */
+type StepsShown = Record<string, ViewStep[]>;
 export type ViewEntry = { kind: "section"; section: { id: string; title: string } } | { kind: "item"; item: ViewItem };
 export type ViewStatus = { id: string; name: string; colour: ProjectColour; bucket: StatusBucket };
 /** One of the store's categories or tags (P4.6). */
 export type ViewLabel = { id: string; kind: "category" | "tag"; name: string; colour: ProjectColour };
 
-export type ChecklistWords = Pick<ProjectsMessages, "checklist" | "item" | "repeat" | "filter" | "priorities" | "cancel" | "save" | "delete" | "none" | "nobody" | "due"> & TimeWords;
+export type ChecklistWords = Pick<ProjectsMessages, "checklist" | "checklistBoard" | "board" | "item" | "repeat" | "filter" | "priorities" | "cancel" | "save" | "delete" | "none" | "nobody" | "due"> &
+  TimeWords;
 
 type Props = {
   list: { id: string; title: string; isRoutine: boolean; features: ChecklistFeatures };
+  /** A board of the list's statuses instead of its list (D1040), where the list chose one and uses statuses. */
+  board?: boolean;
   entries: ViewEntry[];
   done: ViewItem[];
   statuses: ViewStatus[];
@@ -106,6 +112,8 @@ export function ChecklistView(props: Props) {
   const { run, said } = useAct(props.act);
   const [entries, reorder] = useOptimistic(props.entries, (_state, next: ViewEntry[]) => next);
   const [ticked, tick] = useOptimistic(new Map<string, boolean>(), (state, change: { id: string; done: boolean }) => new Map(state).set(change.id, change.done));
+  // A card moved to another column of the board (D1040): its status, and its tick as its status's bucket says, show at once.
+  const [moved_, setStatusShown] = useOptimistic(new Map<string, string>(), (state, change: { id: string; statusId: string }) => new Map(state).set(change.id, change.statusId));
   const [folds, fold] = useOptimistic(new Set(props.folds), (state, change: { key: string; folded: boolean }) => {
     const next = new Set(state);
     if (change.folded) next.add(change.key);
@@ -127,7 +135,7 @@ export function ChecklistView(props: Props) {
   }, [undo]);
   // An opened task shows its subtasks, which can be dragged onto another task (D1039); what moved shows at once.
   const [opened, setOpened] = useState<Set<string>>(new Set());
-  const [steps, setSteps] = useOptimistic<Record<string, ViewStep[]>, Record<string, ViewStep[]>>({}, (state, next) => ({ ...state, ...next }));
+  const [steps, setSteps] = useOptimistic<StepsShown, StepsShown>({}, (state, next) => ({ ...state, ...next }));
   const [dragStep, setDragStep] = useState<{ id: string; title: string; from: string } | null>(null);
   const [overItem, setOverItem] = useState<string | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
@@ -143,7 +151,12 @@ export function ChecklistView(props: Props) {
   );
 
   const allItems = [...props.entries.flatMap((e) => (e.kind === "item" ? [e.item] : [])), ...props.done];
-  const isDone = (item: ViewItem) => ticked.get(item.id) ?? item.done;
+  const statusShown = (item: ViewItem) => moved_.get(item.id) ?? item.statusId;
+  const isDone = (item: ViewItem) => {
+    const status = moved_.get(item.id);
+    if (status) return statuses.find((s) => s.id === status)?.bucket === "done";
+    return ticked.get(item.id) ?? item.done;
+  };
   const editingItem = allItems.find((i) => i.id === editing) ?? null;
   const statusOf = (id: string | null) => statuses.find((s) => s.id === id) ?? null;
   const personOf = (id: string | null) => team.find((p) => p.id === id)?.name ?? null;
@@ -378,7 +391,7 @@ export function ChecklistView(props: Props) {
       {allItems.length > 0 && (canChange || filterable) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted">
-            {selecting ? countWords(selected.size, w.selected) : filtering ? fillWords(words.filter.showing, { shown: matching, total: allItems.length }) : canChange ? w.dragHint : ""}
+            {selecting ? countWords(selected.size, w.selected) : filtering ? fillWords(words.filter.showing, { shown: matching, total: allItems.length }) : canChange && !props.board ? w.dragHint : ""}
           </p>
           <span className="flex flex-wrap items-center gap-1">
             {filterable && (
@@ -386,7 +399,7 @@ export function ChecklistView(props: Props) {
                 {filtering ? countWords(Object.values(filter).flat().length, words.filter.active) : words.filter.open}
               </Button>
             )}
-            {canChange && (
+            {canChange && !props.board && (
               <Button
                 kind="quiet"
                 size="dense"
@@ -450,7 +463,27 @@ export function ChecklistView(props: Props) {
         </div>
       )}
 
-      {filtering && matching === 0 ? (
+      {props.board ? (
+        <ChecklistBoard
+          tasks={[...props.entries.flatMap((e) => (e.kind === "item" ? [e.item] : [])), ...props.done].filter(visible).map((item) => ({
+            ...item,
+            statusId: statusShown(item),
+            done: isDone(item),
+          }))}
+          statuses={statuses}
+          features={list.features}
+          team={team}
+          labels={props.labels}
+          canChange={canChange}
+          timeZone={props.timeZone}
+          lang={props.lang}
+          now={now}
+          words={words}
+          onOpen={setEditing}
+          onMove={(task, statusId) => run({ op: "item.update", id: task.id, patch: { statusId } }, undefined, () => setStatusShown({ id: task.id, statusId }))}
+          onAdd={(statusId, title, done) => run({ op: "item.add", checklistId: list.id, titles: [title], statusId }, (answer) => answer.ok && done())}
+        />
+      ) : filtering && matching === 0 ? (
         <EmptyState compact title={words.filter.nothing} />
       ) : openCount === 0 && entries.every((e) => e.kind === "item") ? (
         <EmptyState compact title={allItems.length === 0 ? w.empty : w.allDone} />
@@ -488,6 +521,7 @@ export function ChecklistView(props: Props) {
       )}
 
       {canChange &&
+        !props.board &&
         (sectionDraft === null ? (
           <Button kind="quiet" size="dense" className="self-start" onClick={() => setSectionDraft("")}>
             {w.addSection}
@@ -510,7 +544,7 @@ export function ChecklistView(props: Props) {
           </form>
         ))}
 
-      {doneItems.length > 0 && (
+      {!props.board && doneItems.length > 0 && (
         <section aria-labelledby={`done-${list.id}`} className="flex flex-col gap-2">
           <h2 id={`done-${list.id}`}>
             <button
@@ -621,7 +655,7 @@ function ItemFacts({
         key="steps"
         type="button"
         aria-expanded={steps.open}
-        aria-label={`${count}, ${fillWords(steps.open ? w.checklist.hideSubtasks : w.checklist.showSubtasks, { title: item.title })}`}
+        aria-label={fillWords(steps.open ? w.checklist.hideSubtasks : w.checklist.showSubtasks, { count, title: item.title })}
         onClick={steps.toggle}
         className="inline-flex items-center gap-0.5 rounded-sm text-chip text-ink-2 tabular-nums hover:text-ink"
       >

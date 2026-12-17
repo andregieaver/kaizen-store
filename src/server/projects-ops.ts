@@ -46,6 +46,8 @@ export async function runProjectsOp(
       return lists.updateChecklist(member, op.id, op.patch);
     case "list.mode":
       return lists.setChecklistMode(member, op.id, { isAdvanced: op.isAdvanced, features: op.features, isRoutine: op.isRoutine, asTemplate: op.asTemplate, primaryProjectId: op.primaryProjectId });
+    case "list.view":
+      return lists.setChecklistView(member, op.id, op.view);
     case "list.reset": {
       const result = await lists.resetChecklist(member, op.id);
       return result.ok ? { ok: true, count: result.reset } : result;
@@ -72,7 +74,7 @@ export async function runProjectsOp(
     case "item.addFrom":
       return sources.addSourceTask(member, op, context.followUps);
     case "item.add": {
-      if (op.titles.length === 1) return items.addItem(member, op.checklistId, { title: op.titles[0] });
+      if (op.titles.length === 1) return items.addItem(member, op.checklistId, { title: op.titles[0], statusId: op.statusId });
       const result = await items.addItems(member, op.checklistId, op.titles);
       return result.ok ? { ok: true, count: result.added } : result;
     }

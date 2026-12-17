@@ -155,6 +155,24 @@ export const projectsEn = {
     subtasks: "{done} of {total} subtasks",
   },
 
+  /** A checklist shown as a board of its statuses (D1040). */
+  checklistBoard: {
+    show: "Show as",
+    list: "List",
+    board: "Board",
+    label: "The list's board",
+    dragHint: "Drag a task to another status, or choose where it goes. Open a task to change it.",
+    moveLabel: "Move {title} to",
+    moveTo: "Move to …",
+    emptyColumn: "Nothing here",
+    picked: "Picked up {title}.",
+    over: "Over {status}.",
+    dropped: "{title} moved to {status}.",
+    cancelled: "Moving cancelled.",
+    addLabel: "Add a task to {status}",
+    add: "Add",
+  },
+
   projectSettings: {
     title: "Customise {name}",
     details: "Details",
@@ -242,8 +260,8 @@ export const projectsEn = {
     deleteSectionConfirm: "Delete the section {title}? Its tasks stay.",
     blocked: "Blocked",
     subtasks: "{done}/{total}",
-    showSubtasks: "Show the subtasks of {title}",
-    hideSubtasks: "Hide the subtasks of {title}",
+    showSubtasks: "{count} – show the subtasks of {title}",
+    hideSubtasks: "{count} – hide the subtasks of {title}",
     subtaskMoved: "Moved to «{title}».",
     inProjects: "In {projects}",
     comments: { one: "{n} comment", many: "{n} comments" },
