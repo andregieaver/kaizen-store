@@ -1038,6 +1038,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1033 | **A website's way from visit to customer: visitors, who asked, deals made from them and won, with what a customer costs** | 2026-12-16 | [text](decisions/D1033.md) |
 | D1034 | **A store's record of processing, with how long each kind of data is kept in its country** | 2026-12-16 | [text](decisions/D1034.md) |
 | D1035 | **A product's pictures and variants are looked up with its store** | 2026-12-17 | [text](decisions/D1035.md) |
+| D1036 | **A listing asks once per store whether a price of nothing says Free** | 2026-12-17 | [text](decisions/D1036.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
