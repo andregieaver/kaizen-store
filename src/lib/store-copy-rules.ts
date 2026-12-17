@@ -562,6 +562,7 @@ export const COPY_RULES: Record<string, CopyRule> = {
   project_item_stages: never("Where an item sits in a project (D903), with the lists."),
   checklist_subtasks: never("An item's subtasks (D903), with the lists."),
   checklist_folds: never("What one person folded in a list (D903): theirs, not the store's."),
+  checklist_views: never("Who looks at a list as a board (D1040): each person's own, not the store's."),
   project_labels: never("A store's categories and tags for tasks (D903 P4.6), with its lists: a copy starts without them."),
   checklist_item_tags: never("A task's tags (D903 P4.6), with the lists."),
   courses: never("A store's courses (D995) are not copied yet: a copy starts without them, and the owner can make them again or ask for them in a later step (docs/courses.md)."),

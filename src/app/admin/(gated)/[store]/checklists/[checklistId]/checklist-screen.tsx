@@ -41,8 +41,8 @@ export const checklistMetadata: Metadata = { title: "Checklist" };
  * list (untick everything, duplicate it, mark it done or archive it, delete it), Customise how it works.
  *
  * Drawn at two addresses (D1040): the list's own, and `/board` for a list shown as a board of its statuses, which the admin draws the whole
- * width (the `workspace` layout, decided by the address). Each sends a list to the other when its stored view says so, and a board that the
- * list can no longer show (it stopped using statuses) is drawn as the list.
+ * width (the `workspace` layout, decided by the address). Each sends a list to the other when the person's own view says so (`checklist_views`), and
+ * a board that the list can no longer show (it stopped using statuses) is drawn as the list.
  */
 export async function ChecklistPage({ member, checklistId, view }: { member: Membership; checklistId: string; view: ListView }) {
   const { store } = member;
@@ -116,7 +116,7 @@ export async function ChecklistPage({ member, checklistId, view }: { member: Mem
         ]}
         actions={
           <>
-            {boardable && canChange && <ChecklistViewSwitch listId={list.id} view={shown} hrefs={hrefs} words={w.checklistBoard} act={act} />}
+            {boardable && <ChecklistViewSwitch listId={list.id} view={shown} hrefs={hrefs} words={w.checklistBoard} act={act} />}
             <ButtonLink kind="quiet" href={`${base}/checklists/${list.id}/settings`}>
               {w.checklist.customise}
             </ButtonLink>

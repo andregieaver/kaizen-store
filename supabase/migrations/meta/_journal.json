@@ -2304,6 +2304,20 @@
       "when": 1797498100407,
       "tag": "20261217090140_checklist_view",
       "breakpoints": true
+    },
+    {
+      "idx": 329,
+      "version": "7",
+      "when": 1797506977621,
+      "tag": "20261217112937_checklist_views_personal",
+      "breakpoints": true
+    },
+    {
+      "idx": 330,
+      "version": "7",
+      "when": 1797506986015,
+      "tag": "20261217112945_checklist_views_carry",
+      "breakpoints": true
     }
   ]
 }

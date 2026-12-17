@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { checklistInput, problemFields } from "@/lib/projects";
 import { effectiveFeatures, storedFeatures, type ChecklistFeatures } from "@/lib/projects-features";
-import { CHECKLIST_STATES, CHECKLIST_VIEWS, PRIORITIES, PROJECT_COLOURS, type ChecklistState, type ChecklistView } from "@/lib/projects-model";
+import { CHECKLIST_STATES, PRIORITIES, PROJECT_COLOURS, type ChecklistState, type ChecklistView } from "@/lib/projects-model";
 import { parseRecurrence, type Recurrence } from "@/lib/projects-recurrence-schema";
 import { sourceOf, type TaskSource } from "@/lib/projects-sources";
 
@@ -120,7 +120,7 @@ export type ChecklistDetail = {
   goal: string | null;
   primaryProjectId: string | null;
   features: ChecklistFeatures;
-  /** As stored (D1040); the page shows a board only while the list uses statuses (`boardOffered()`). */
+  /** This person's own (D1040, `checklist_views`); the page shows a board only while the list uses statuses (`boardOffered()`). */
   view: ChecklistView;
   /** The open items and the sections, in their one order. */
   entries: ChecklistEntry[];
@@ -198,7 +198,7 @@ const listRow = z.object({
   advanced_features: z.unknown(),
   goal: col.textOrNull,
   primary_project_id: col.uuid.nullable(),
-  view: z.enum(CHECKLIST_VIEWS),
+  board: col.bool,
 });
 
 const itemRow = z.object({
@@ -255,8 +255,13 @@ export async function checklistDetail(storeId: string, checklistId: string, acco
   const list = await typedRow(
     listRow,
     sql`
-      select id, title, description, status, due_at, all_day, assigned_to, is_routine, as_template, is_advanced, advanced_features, goal, primary_project_id, view
-      from commerce.checklists where store_id = ${storeId}::uuid and id = ${checklistId}::uuid
+      select c.id, c.title, c.description, c.status, c.due_at, c.all_day, c.assigned_to, c.is_routine, c.as_template, c.is_advanced, c.advanced_features,
+        c.goal, c.primary_project_id,
+        exists (
+          select 1 from commerce.checklist_views v
+          where v.store_id = c.store_id and v.checklist_id = c.id and v.account_id = ${accountId}::uuid
+        ) as board
+      from commerce.checklists c where c.store_id = ${storeId}::uuid and c.id = ${checklistId}::uuid
     `,
   );
   if (!list) return null;
@@ -392,7 +397,7 @@ export async function checklistDetail(storeId: string, checklistId: string, acco
     goal: list.goal,
     primaryProjectId: list.primary_project_id,
     features: effectiveFeatures({ isAdvanced: list.is_advanced, advancedFeatures: list.advanced_features, isRoutine: list.is_routine }),
-    view: list.view,
+    view: list.board ? "board" : "list",
     entries,
     done: live.filter((i) => i.done),
     archived: items.length - live.length,
@@ -557,8 +562,8 @@ export async function duplicateChecklist(member: Membership, id: string, title: 
       const made = await typedRow(
         z.object({ id: col.uuid }),
         sql`
-          insert into commerce.checklists (store_id, title, description, assigned_to, primary_project_id, is_routine, is_advanced, advanced_features, goal, view, sort_order, created_by)
-          select store_id, ${input.data.title}, description, assigned_to, primary_project_id, is_routine, is_advanced, advanced_features, goal, view,
+          insert into commerce.checklists (store_id, title, description, assigned_to, primary_project_id, is_routine, is_advanced, advanced_features, goal, sort_order, created_by)
+          select store_id, ${input.data.title}, description, assigned_to, primary_project_id, is_routine, is_advanced, advanced_features, goal,
             (select coalesce(max(sort_order) + 1, 0) from commerce.checklists where store_id = ${storeId}::uuid), ${member.account.id}::uuid
           from commerce.checklists where store_id = ${storeId}::uuid and id = ${id}::uuid
           returning id
@@ -567,6 +572,12 @@ export async function duplicateChecklist(member: Membership, id: string, title: 
       );
       if (!made) return { ok: false, problem: "not_found" };
       const copy = made.id;
+      // Whoever copies a list they look at as a board looks at the copy as one too (D1040); everyone else starts on the list.
+      await tx.execute(sql`
+        insert into commerce.checklist_views (store_id, checklist_id, account_id)
+        select store_id, ${copy}::uuid, account_id from commerce.checklist_views
+        where store_id = ${storeId}::uuid and checklist_id = ${id}::uuid and account_id = ${member.account.id}::uuid
+      `);
       await tx.execute(sql`
         insert into commerce.project_checklists (store_id, project_id, checklist_id, sort_order)
         select pc.store_id, pc.project_id, ${copy}::uuid, (select coalesce(max(o.sort_order) + 1, 0) from commerce.project_checklists o where o.store_id = pc.store_id and o.project_id = pc.project_id)
@@ -662,15 +673,29 @@ export async function setChecklistMode(
   });
 }
 
-/** How the list is shown (D1040), for everyone who opens it. A board is stored even while the list has no statuses; it shows once it has. */
+/**
+ * How the person looks at the list (D1040): their own view, as folds are, so a teammate's list stays a list. Anyone who may read the list
+ * may choose. A board is kept even while the list has no statuses; it shows once it has.
+ */
 export async function setChecklistView(member: Membership, id: string, view: ChecklistView): Promise<ProjectsResult> {
-  if (!memberCan(member, WRITE)) return { ok: false, problem: "forbidden" };
-  return projectsGuard(async () => {
-    const changed = await typedRows(
-      z.object({ id: col.uuid }),
-      sql`update commerce.checklists set view = ${view}, updated_at = now() where store_id = ${member.store.id}::uuid and id = ${id}::uuid returning id`,
-    );
-    return changed.length > 0 ? { ok: true } : { ok: false, problem: "not_found" };
+  if (!memberCan(member, "projects:read")) return { ok: false, problem: "forbidden" };
+  const storeId = member.store.id;
+  const accountId = member.account.id;
+  return projectsGuard(async (): Promise<ProjectsResult> => {
+    const known = await typedRows(z.object({ id: col.uuid }), sql`select id from commerce.checklists where store_id = ${storeId}::uuid and id = ${id}::uuid`);
+    if (known.length === 0) return { ok: false, problem: "not_found" };
+    if (view === "board") {
+      await db().execute(sql`
+        insert into commerce.checklist_views (store_id, checklist_id, account_id)
+        values (${storeId}::uuid, ${id}::uuid, ${accountId}::uuid)
+        on conflict do nothing
+      `);
+    } else {
+      await db().execute(sql`
+        delete from commerce.checklist_views where store_id = ${storeId}::uuid and checklist_id = ${id}::uuid and account_id = ${accountId}::uuid
+      `);
+    }
+    return { ok: true };
   });
 }
 

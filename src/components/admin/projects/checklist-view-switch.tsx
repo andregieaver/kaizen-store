@@ -9,8 +9,8 @@ import type { ChecklistView } from "@/lib/projects-model";
 import { useAct, type ProjectsAct } from "./use-act";
 
 /**
- * List or Board (D1040), in a checklist's header: the choice is stored on the list, so everyone who opens it sees the same, and the page
- * goes to the view's own address (a board's is drawn the whole width). Offered only where the list uses statuses.
+ * List or Board (D1040), in a checklist's header: each person's own choice, so a teammate's page stays as they left it, and the page goes
+ * to the view's own address (a board's is drawn the whole width). Offered only where the list uses statuses, to anyone who can open it.
  */
 export function ChecklistViewSwitch({
   listId,

@@ -258,6 +258,8 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   work_invoice_payments: "record",
   work_tasks: "record",
   checklist_folds: "people",
+  // Who looks at which list as a board (D1040): each person's own choice, as their folds.
+  checklist_views: "people",
   checklist_item_comments: "people",
   // A task's status updates (D1037): the team's own sentences, with who wrote them, as its comments.
   checklist_item_status_notes: "people",

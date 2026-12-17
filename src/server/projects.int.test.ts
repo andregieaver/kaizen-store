@@ -186,24 +186,29 @@ describe("a checklist", () => {
 });
 
 describe("a checklist's view (D1040)", () => {
-  it("is a list until set to a board, for everyone, kept by a copy, and refuses another word or another store", async () => {
+  it("is each person's own: a list until they set a board, kept by their copy, never another store's", async () => {
     const { id } = ok(await lists.createChecklist(store.member, { title: "Sprint" }));
     expect((await detail(id)).view).toBe("list");
     ok(await lists.setChecklistView(store.member, id, "board"));
-    const board = await detail(id);
-    expect(board.view).toBe("board");
-    const other_ = await lists.checklistDetail(store.storeId, id, other.accountId);
-    expect(other_?.view).toBe("board");
+    ok(await lists.setChecklistView(store.member, id, "board"));
+    expect((await detail(id)).view).toBe("board");
+    // A teammate who may only read still sees the list, and chooses for themselves.
+    const teammate = { ...store.member, account: { ...store.member.account, id: other.accountId }, role: "admin" as const, permissions: ["projects:read"] };
+    const seenBy = async () => (await lists.checklistDetail(store.storeId, id, other.accountId))?.view;
+    expect(await seenBy()).toBe("list");
+    ok(await lists.setChecklistView(teammate, id, "board"));
+    expect(await seenBy()).toBe("board");
+    ok(await lists.setChecklistView(teammate, id, "list"));
+    expect(await seenBy()).toBe("list");
+    expect((await detail(id)).view).toBe("board");
+    // The copier's board comes with the copy; nobody else's does.
     const { id: copy } = ok(await lists.duplicateChecklist(store.member, id, "Sprint 2"));
     expect((await detail(copy)).view).toBe("board");
-    expect(await lists.setChecklistView(other.member, id, "list")).toMatchObject({ ok: false, problem: "not_found" });
-    const refused = await db()
-      .execute(sql`update commerce.checklists set view = 'grid' where id = ${id}::uuid`)
-      .then(
-        () => "",
-        (e: Error) => String(e.cause ?? e),
-      );
-    expect(refused).toMatch(/checklists_view/);
+    expect((await lists.checklistDetail(store.storeId, copy, other.accountId))?.view).toBe("list");
+    // Another store's member does not find the list.
+    expect(await lists.setChecklistView(other.member, id, "board")).toMatchObject({ ok: false, problem: "not_found" });
+    ok(await lists.setChecklistView(store.member, id, "list"));
+    expect((await detail(id)).view).toBe("list");
   });
 
   it("adds a task in a board's column with that status", async () => {

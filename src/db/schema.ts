@@ -14408,7 +14408,10 @@ export const checklists = commerce
        * assignment, the list staying. Projects holds the link, so Work's tables know nothing of Projects.
        */
       assignmentId: uuid("assignment_id"),
-      /** `list` or `board` (D1040): how its page shows it, the same for everyone; a board only while the list uses statuses. */
+      /**
+       * No longer read (D1040, 17 December 2026): each person's view is in `checklist_views`. Dropped in a later push, as a column the
+       * running code reads may not go in the push that stops reading it (`docs/ci-migrations.md`).
+       */
       view: text("view").notNull().default("list"),
       sortOrder: integer("sort_order").notNull().default(0),
       createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
@@ -14839,6 +14842,30 @@ export const checklistReminders = commerce
       check("checklist_reminders_offset", sql`${t.offsetMinutes} is null or ${t.offsetMinutes} between 0 and ${checkNumber(PROJECT_LIMITS.reminderOffset)}`),
       check("checklist_reminders_recurrence", sql`${t.recurrence} is null or jsonb_typeof(${t.recurrence}) = 'object'`),
       check("checklist_reminders_channels", sql`cardinality(${t.channels}) between 1 and 2 and ${t.channels} <@ array[${wordList(REMINDER_CHANNELS)}]::text[]`),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A list someone looks at as a board (D1040): one row per person per list, none for the list view, so one person's board never changes
+ * the list for a teammate. Read with the list's page, as folds are; offered only while the list uses statuses.
+ */
+export const checklistViews = commerce
+  .table(
+    "checklist_views",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      checklistId: uuid("checklist_id").notNull(),
+      accountId: uuid("account_id")
+        .notNull()
+        .references(() => accounts.id, { onDelete: "cascade" }),
+      createdAt: createdAt(),
+    },
+    (t) => [
+      foreignKey({ name: "checklist_views_checklist_fk", columns: [t.storeId, t.checklistId], foreignColumns: [checklists.storeId, checklists.id] }).onDelete("cascade"),
+      unique("checklist_views_key").on(t.storeId, t.checklistId, t.accountId),
+      index("checklist_views_account_idx").on(t.accountId),
     ],
   )
   .enableRLS();
