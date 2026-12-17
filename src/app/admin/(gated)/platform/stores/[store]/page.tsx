@@ -41,7 +41,7 @@ import { storeOverrides } from "@/server/limits-admin";
 import { removeLimitOverrideAction, setLimitOverrideAction } from "./limit-actions";
 
 import { applyDesignToStoreAction, restoreDesignForStoreAction } from "../../themes/actions";
-import { closeStoreForPlatformAction, detachDryRunAction, reopenStoreForPlatformAction, salesOpenAction, salesPilotAction, storeDemoAction, suspendStoreAction } from "./actions";
+import { closeStoreForPlatformAction, detachDryRunAction, reopenStoreForPlatformAction, salesOpenAction, storeSwitchAction, suspendStoreAction } from "./actions";
 
 export const metadata: Metadata = { title: "Store plan" };
 
@@ -352,19 +352,19 @@ export default async function PlatformStorePage({ params }: PageProps<"/admin/pl
         <Card title={w.demo} className="flex flex-col gap-3 text-sm" compact>
           <p>{store.demo ? w.demoOn : w.demoOff}</p>
           <div>
-            <ActionForm action={storeDemoAction.bind(null, store.id)}>
+            <ActionForm action={storeSwitchAction.bind(null, store.id)}>
+              <input type="hidden" name="switch" value="demo" />
               {!store.demo && <input type="hidden" name="on" value="on" />}
               <SubmitButton variant="secondary">{store.demo ? w.demoUnmark : w.demoMark}</SubmitButton>
             </ActionForm>
           </div>
-          <p className="text-muted">{w.demoNote}</p>
         </Card>
       )}
       <Card title={w.deals} className="flex flex-col gap-3 text-sm" compact>
         <p>{offer.salesOpen ? w.dealsAll : offer.salesPilot ? w.dealsPilot : w.dealsClosed}</p>
         <div className="flex flex-wrap gap-3">
           {!offer.salesOpen && (
-            <ActionForm action={salesPilotAction.bind(null, store.id)}>
+            <ActionForm action={storeSwitchAction.bind(null, store.id)}>
               {!offer.salesPilot && <input type="hidden" name="on" value="on" />}
               <SubmitButton variant="secondary">{offer.salesPilot ? w.dealsCloseStore : w.dealsOpenStore}</SubmitButton>
             </ActionForm>

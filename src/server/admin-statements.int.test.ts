@@ -22,6 +22,7 @@ process.env.SETTINGS_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
 const { makeCapacityStore } = await import("./capacity-test-support");
 const { getStore } = await import("./stores");
 const screens = await import("./admin-screens");
+const platformScreens = await import("./platform-screens");
 
 /**
  * The statements of five admin screens (bloat review step 1.9, AD-12): the store shell, the store Home, the orders list, the products list
@@ -57,8 +58,8 @@ const measures: Record<(typeof SCREENS)[number], () => Promise<unknown>> = {
   ordersList: () => screens.ordersListReads(member.store, {}),
   productsList: () => screens.productsListReads(member, { show: "all", q: "", page: 1, needsFilter: false, canWrite: true, locale: "en" }),
   platformHome: async () => {
-    await screens.platformShellReads();
-    await screens.platformHomeReads();
+    await platformScreens.platformShellReads();
+    await platformScreens.platformHomeReads();
   },
 };
 

@@ -485,7 +485,7 @@ export function managerPrompt(
         `It is ${today} in the store's time zone (${timeZone}). The store sells in ${store.markets.map((m) => `${m.name} (${m.currency}, ${m.lang})`).join(", ") || "no countries yet"}${store.status === "active" ? "" : "; it is not open yet"}.`,
         // A demo store (D1045): its figures are for showing and trying Kaizena Flow, so the manager never reads them as a business's.
         ...(store.demo
-          ? ["This is a demo store: its orders, customers and figures are for showing and trying Kaizena Flow, not a real business's. Say so when you report its figures or advise on them."]
+          ? ["This is a demo store: its figures are not a real business's. Say so when you report them."]
           : []),
       ]
     : [

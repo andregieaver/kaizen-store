@@ -22,7 +22,7 @@ import { PLATFORM_FINDER_WORDS } from "@/lib/admin-words/platform-finder";
 import { SHELL_WORDS } from "@/lib/admin-words/shell";
 import { requirePlatformReader } from "@/server/auth";
 import { noteFirstRequest } from "@/server/instance-start";
-import { platformShellReads } from "@/server/admin-screens";
+import { platformShellReads } from "@/server/platform-screens";
 
 import {
   decidePlatformApprovalAction,

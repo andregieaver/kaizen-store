@@ -1,7 +1,6 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
-import { z } from "zod";
 
 import { db } from "@/db/client";
 import { homeMarket } from "@/lib/markets";
@@ -35,7 +34,6 @@ import { cookiesTag } from "./site-cookies";
 import { STORES_TAG } from "./seo";
 import { storeObligations } from "./store-obligations";
 import { storeTag } from "./stores";
-import { col, typedRow } from "./typed-rows";
 
 /**
  * Switching a store's features on and off (D178, `docs/store-features.md`). The registry and the rules of what blocks or warns are pure
@@ -199,29 +197,12 @@ export async function setSalesOpen(account: Account, open: boolean): Promise<voi
 
 /** Opens or closes Deals for one store, a pilot before it opens to all (D464); a store that switched it on keeps it. */
 export async function setSalesPilot(account: Account, storeId: string, on: boolean): Promise<boolean> {
-  // Kaizena Flow's own store may be a pilot, as any store may (D464): only templates, store templates and sandboxes are left out.
   const rows = await db().execute<Row>(sql`
     update commerce.stores set sales_pilot = ${on} where id = ${storeId}::uuid and not (is_template or starter or sandbox) returning slug
   `);
   if (rows.length === 0) return false;
   await audit(account.id, storeId, "platform.sales_pilot_set", { on });
   refreshTag(storeTag(String(rows[0].slug)));
-  return true;
-}
-
-/**
- * Marks a store as a demo store, or as real again (D1045): only a platform admin, on Platform → Stores. A demo store's
- * figures stay on its own dashboard but leave the platform's figures and the owner's total across stores; starters,
- * sandboxes, templates and the house store are left out already and cannot be marked.
- */
-export async function setStoreDemo(account: Account, storeId: string, on: boolean): Promise<boolean> {
-  const row = await typedRow(
-    z.object({ slug: col.text }),
-    sql`update commerce.stores set demo = ${on} where id = ${storeId}::uuid and not (is_template or starter or sandbox or house) returning slug`,
-  );
-  if (!row) return false;
-  await audit(account.id, storeId, "platform.store_demo_set", { on });
-  refreshTag(storeTag(row.slug));
   return true;
 }
 

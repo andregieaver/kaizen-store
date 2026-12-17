@@ -395,7 +395,7 @@ async function declineRequest(ctx: ManagerContext, { request }: PlatformToolInpu
  * What a demo store is, said where the AI manager meets one (D1045): on the store's row, so the platform's prompt stays as it was. The
  * platform's figures (platform_overview, the briefing) already leave demo stores out.
  */
-const DEMO_NOTE = "A demo store: its figures are not a real business's. The platform's figures leave it out; never count it as a customer or add it to the real stores' figures.";
+const DEMO_NOTE = "A demo store, not a real business: never count it or add its figures to the real stores'.";
 
 async function listStores(_ctx: ManagerContext, { search, limit }: PlatformToolInput<"list_stores">) {
   const q = search?.toLowerCase() ?? "";

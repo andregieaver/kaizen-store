@@ -61,6 +61,8 @@ const READERS: Record<string, "real" | "template" | "both"> = {
   "src/server/domain-admin.ts": "real",
   // Deals (D464): a template or a store template is never opened as a pilot.
   "src/server/store-features.ts": "real",
+  // A demo store (D1045): only an owner's store is marked one, never a template's, a store template's, a sandbox's or Kaizena Flow's own.
+  "src/server/store-demo.ts": "real",
   "src/server/domain-account.ts": "real",
   // Design profiles (D176): the Standard store a preview is drawn on, and the default template named among the stores a snapshot is taken from.
   "src/server/design-presets.ts": "template",
@@ -274,6 +276,7 @@ const HOUSE_COUNTS: Record<string, string> = {
   "src/server/design-presets.ts": "Theme updates reach its installed themes as any store's (D245).",
   "src/server/experiments-running.ts": "The proxy's store for A/B tests: Kaizena Flow tests its own pages (step 5).",
   "src/server/platform-unit-tests.ts": AS_ANY_STORE,
+  "src/server/store-features.ts": "Deals open for it as a pilot, as for any store (D464).",
   "src/server/style-reading.ts": "The style text its own store adds is read as any store's (step 1.23); Kaizena Flow's site is the row besides.",
   "src/server/vat-admin.ts": "A country its market is in is in use, as any store's.",
   "src/server/wordpress.ts": AS_ANY_STORE,

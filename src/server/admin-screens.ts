@@ -4,31 +4,27 @@ import { storesOf } from "@/components/admin/admin-shell-parts";
 import type { OrderListInput } from "@/lib/order-list";
 import type { Membership } from "@/server/auth";
 import { controlCenter } from "@/server/control-center";
-import { cronJobRows } from "@/server/cron-runs";
 import { listJobs } from "@/server/data-jobs";
 import { orderPreviews } from "@/server/home";
 import { listOrdersPage, resolveOrderList } from "@/server/order-list";
 import { tagSuggestions } from "@/server/order-tags";
 import { listOrderViews } from "@/server/order-views";
 import { memberCan } from "@/server/permissions";
-import { countPendingRequests } from "@/server/platform";
-import { platformBriefingSetting, platformSnapshot } from "@/server/platform-briefing";
-import { platformOverview } from "@/server/platform-overview";
 import type { ProductShow } from "@/server/product-list";
 import { getSetupProgress } from "@/server/setup";
 import { starterOfStore } from "@/server/store-starters";
 import { pausedAfter } from "@/server/store-trial";
 import type { Store } from "@/server/stores";
-import { failedWebhookEvents } from "@/server/stripe-webhooks";
 import { waitingCount } from "@/server/support";
 import { openRequestCount } from "@/server/support-actions";
-import { kaizenDesk, memberDesk, type Desk } from "@/server/support-desk";
+import { memberDesk, type Desk } from "@/server/support-desk";
 import { listTerms } from "@/server/taxonomy";
 import { countProductsNeedingMeasure, productsNeedingMeasure } from "@/server/unit-price-gaps";
 
 /**
  * One function per admin screen: the reads it runs after the member is known, in the same order, the same Promise.all groups and under
- * the same conditions (bloat review step 1.9). `src/server/admin-statements.int.test.ts` counts them, and the screens call these, so the
+ * the same conditions (bloat review step 1.9). The platform's screens are in `platform-screens.ts`, so a store's pages never load the
+ * platform's briefing and its words (D1045). `src/server/admin-statements.int.test.ts` counts them, and the screens call these, so the
  * count is what they run; never keep a mirror copy.
  */
 
@@ -105,25 +101,4 @@ export async function productsListReads(
     canWrite && !archived && !needsFilter ? listJobs(member, "product_import", 5) : Promise.resolve([]),
   ]);
   return { products: list.rows, total: list.total, counts, needingCount, needing, terms, imports };
-}
-
-/** The platform's shell (`platform/layout.tsx`): Kaizena Flow's desk, then the requests, the conversations and the requests passed on. */
-export async function platformShellReads() {
-  const { desk } = await kaizenDesk();
-  // Support: owners waiting for a person and the requests Kaizena Flow's chat assistant passed on (ecosystem plan E1.7), as a store counts them.
-  const [waiting, supportWaiting, supportRequests] = await Promise.all([countPendingRequests(), waitingCount([desk]), openRequestCount(desk)]);
-  return { waiting, supportWaiting, supportRequests };
-}
-
-/** The platform Home (`platform/page.tsx`), first group. */
-export async function platformHomeReads() {
-  const [o, jobs, snapshot, briefing, failedEvents] = await Promise.all([
-    platformOverview(),
-    cronJobRows(),
-    // With what Kaizena Flow's own site raises (ecosystem plan E5.2, D757): its store's heat, speed and domains, and kaizenaflow.com.
-    platformSnapshot(new Date(), { house: true }),
-    platformBriefingSetting(),
-    failedWebhookEvents(),
-  ]);
-  return { o, jobs, snapshot, briefing, failedEvents };
 }

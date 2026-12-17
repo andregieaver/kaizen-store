@@ -10,7 +10,8 @@ import { adminLangOf } from "@/lib/admin-lang";
 import { PLATFORM_WORDS } from "@/lib/admin-words/platform";
 import { requireAccount, type Account } from "@/server/auth";
 import { closeStore, reopenStore, suspendStore, type ClosureResult } from "@/server/store-closure";
-import { setSalesOpen, setSalesPilot, setStoreDemo } from "@/server/store-features";
+import { setStoreDemo } from "@/server/store-demo";
+import { setSalesOpen, setSalesPilot } from "@/server/store-features";
 import { detachDryRun } from "@/server/theme-detach";
 
 async function requirePlatformAdmin(): Promise<Account> {
@@ -76,26 +77,19 @@ export async function detachDryRunAction(storeId: string): Promise<FormState> {
   };
 }
 
-/** Opens or closes Deals for this store before it opens to all (D464): a pilot. */
-export async function salesPilotAction(storeId: string, _state: FormState, form: FormData): Promise<FormState> {
+/**
+ * A store's two switches on its platform page, one action so the page adds no reference to the server's manifest: Deals as a pilot (D464),
+ * or a demo store (D1045), whose figures leave the platform's and the owner's totals. The form names which (`switch`) and whether on.
+ */
+export async function storeSwitchAction(storeId: string, _state: FormState, form: FormData): Promise<FormState> {
   const admin = await requirePlatformAdmin();
   if (!z.uuid().safeParse(storeId).success) return unknown;
   const on = form.get("on") === "on";
-  if (!(await setSalesPilot(admin, storeId, on))) return unknown;
+  const demo = form.get("switch") === "demo";
+  if (!(await (demo ? setStoreDemo : setSalesPilot)(admin, storeId, on))) return unknown;
   refresh();
   const w = PLATFORM_WORDS[adminLangOf(admin.adminLocale)].store;
-  return { status: "ok", messages: [on ? w.dealsPilot : w.dealsClosed] };
-}
-
-/** Marks the store as a demo store, or as real again (D1045): its figures leave the platform's and the owner's totals. */
-export async function storeDemoAction(storeId: string, _state: FormState, form: FormData): Promise<FormState> {
-  const admin = await requirePlatformAdmin();
-  if (!z.uuid().safeParse(storeId).success) return unknown;
-  const on = form.get("on") === "on";
-  if (!(await setStoreDemo(admin, storeId, on))) return unknown;
-  refresh();
-  const w = PLATFORM_WORDS[adminLangOf(admin.adminLocale)].store;
-  return { status: "ok", messages: [on ? w.demoOn : w.demoOff] };
+  return { status: "ok", messages: [demo ? (on ? w.demoOn : w.demoOff) : on ? w.dealsPilot : w.dealsClosed] };
 }
 
 /** Opens Deals to every store, or back to the pilots alone (D464). */

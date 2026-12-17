@@ -14,7 +14,7 @@ import { ADMIN_LANG_FACTS } from "@/lib/admin-lang";
 import { formatMoney } from "@/lib/money";
 import { platformAlertsFor } from "@/lib/platform-briefing";
 import { platformCan, requirePlatformReader } from "@/server/auth";
-import { platformHomeReads } from "@/server/admin-screens";
+import { platformHomeReads } from "@/server/platform-screens";
 import { alertText } from "@/server/platform-briefing";
 import { jobsNeedingLook } from "@/lib/cron-health";
 import { AdminLink } from "@/components/admin/ui";

@@ -413,7 +413,7 @@ under *What the router fetches ahead*.
   and *Show every store* beside the bar is the way back. The page builder sandbox's funnel is beside its switch on Access requests.
   The AI manager's tool and the account's billing page read every store through `listStoreBilling()`.
 
-## Demo stores (D1045, `stores.demo`, `setStoreDemo()` in `src/server/store-features.ts`)
+## Demo stores (D1045, `stores.demo`, `setStoreDemo()` in `src/server/store-demo.ts`)
 
 - A store a platform admin marks as a demo (Platform → Stores → the store, *Demo store*; audited `platform.store_demo_set`) is an
   owner's store that is no real business. Only an owner's store can be one (`stores_demo_kind`: never a template, a theme's starter, a
