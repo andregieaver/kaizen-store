@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { STORE_ROOT_FILES } from "@/lib/own-domain";
 import { STORE_MATCHER } from "@/lib/store-address";
 
 
@@ -131,13 +132,25 @@ describe("the proxy", () => {
       // Held domains (D317 8) answer from the proxy too: `holdingFor()`, read for a host that is no one else's. Private mode (D339) reads
       // the visitor's pass with the key it was signed with. Kaizena Flow's site served from its own store (D484) reads the switch. An A/B
       // test's preview link (D148 phase 20) is read with its own key, as the private pass is. The first answer of an instance is noted once (bloat review step 1.16). Its readers are leaf files that import no writer (bloat review step 2.20).
-      ["@/lib/ab-preview", "@/lib/ab-preview-sign", "@/lib/ab-routing", "@/lib/ab-site", "@/lib/experiments", "@/lib/holding", "@/lib/house-routing", "@/lib/paths", "@/lib/site", "@/lib/unlock-pass", "@/server/experiments-running", "@/server/holding-read", "@/server/instance-start", "@/server/not-found-record", "@/server/private-secret", "@/server/redirect-resolve", "@/server/site-switch-read", "@/server/store-facts", "next/server"].sort(),
+      // A store's own domain the build does not know is looked up by host (bloat review step 2.35).
+      ["@/lib/ab-preview", "@/lib/ab-preview-sign", "@/lib/ab-routing", "@/lib/ab-site", "@/lib/experiments", "@/lib/holding", "@/lib/house-routing", "@/lib/own-domain", "@/lib/paths", "@/lib/site", "@/lib/unlock-pass", "@/server/experiments-running", "@/server/holding-read", "@/server/host-store", "@/server/instance-start", "@/server/not-found-record", "@/server/private-secret", "@/server/redirect-resolve", "@/server/site-switch-read", "@/server/store-facts", "next/server"].sort(),
     );
   });
 
   it("has the store matcher written out as the literal of `STORE_MATCHER` (a matcher cannot use a constant)", () => {
     expect(source).toContain(JSON.stringify(STORE_MATCHER.source));
     expect(source).toContain('key: "kaizen_ab"');
+  });
+
+  it("names in its third matcher entry every file of a store's with an extension that the page matcher leaves out (bloat review step 2.35)", () => {
+    // The routes at the root of a store's pages whose names have an extension (`robots.txt`), as on disk; a folder of its own (`.well-known`), a
+    // group or a parameter is none. Those the page matcher lets through (`agents.md`) need no entry of their own.
+    const pageMatcher = new RegExp(`^${STORE_MATCHER.source}$`);
+    const dotted = (dir: string) => readdirSync(join(root, dir)).filter((name) => /^[^.[(][^/]*\.[a-z0-9]+$/i.test(name) && statSync(join(root, dir, name)).isDirectory());
+    const onDisk = [...dotted("src/app/s/[store]"), ...dotted("src/app/s/[store]/[market]")].filter((name) => !pageMatcher.test(`/${name}`)).sort();
+    expect([...STORE_ROOT_FILES].sort()).toEqual(onDisk);
+    const literal = `/(${STORE_ROOT_FILES.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`;
+    expect(source).toContain(`{ source: ${JSON.stringify(literal)} }`);
   });
 
   it("answers an address with no country with a 308 and counts the rest after the response", () => {

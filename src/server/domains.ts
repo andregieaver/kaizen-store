@@ -80,6 +80,12 @@ export function routedAsSaved(storeSlug: string, domains: StoreDomain[]): boolea
 }
 
 /** Deploys again so routing follows the domains (P8), noting when it was asked for. */
+/** The proxy's memory of looked-up hosts (bloat review step 2.35), loaded where it is used: the jobs that reach this file stay as small. */
+async function forgetLookedUpHosts(): Promise<void> {
+  const { forgetOwnHosts } = await import("./host-store");
+  forgetOwnHosts();
+}
+
 async function requestDeploy(services: DomainServices): Promise<void> {
   await db().execute(sql`update commerce.platform_settings set domains_deploy_requested_at = now()`);
   await services.deploy();
@@ -187,6 +193,8 @@ export async function connectOwnedDomain(
       `);
   const domain = toDomain(row);
   await audit(account?.id ?? null, storeId, "store.domain_activated", { hostname, primary: domain.isPrimary, registered: true });
+  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
+  await forgetLookedUpHosts();
   await requestDeploy(services).catch(() => {});
   return { ok: true, domain };
 }
@@ -263,6 +271,8 @@ export async function checkStoreDomain(
   const result = toDomain(updated);
   if (result.status === "active") {
     await audit(null, storeId, "store.domain_activated", { hostname: result.hostname, primary: result.isPrimary });
+    // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
+    await forgetLookedUpHosts();
     await requestDeploy(services).catch(() => {});
   }
   return { ok: true, domain: result };
@@ -302,6 +312,8 @@ export async function setPrimaryDomain(
   });
   if (!changed) return { ok: false, problems: ["Only an active domain for every language and country can be the store's address."] };
   await audit(account.id, storeId, "store.domain_primary", { domainId });
+  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
+  await forgetLookedUpHosts();
   await requestDeploy(services).catch(() => {});
   return { ok: true };
 }
@@ -322,6 +334,8 @@ export async function removeStoreDomain(
   const [claimed] = await db().execute<Row>(sql`select 1 as claimed from commerce.store_domains where hostname = ${hostname}`);
   if (!claimed) await services.remove(hostname).catch(() => {});
   await audit(account.id, storeId, "store.domain_removed", { hostname });
+  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
+  await forgetLookedUpHosts();
   if (removed.status === "active") await requestDeploy(services).catch(() => {});
   return { ok: true };
 }
@@ -359,6 +373,8 @@ export async function setDomainLanguage(
   }
   await db().execute(sql`update commerce.store_domains set language = ${language} where id = ${domainId}::uuid`);
   await audit(account.id, storeId, "store.domain_language", { hostname: String(row.hostname), language });
+  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
+  await forgetLookedUpHosts();
   if (row.status === "active") await requestDeploy(services).catch(() => {});
   return { ok: true };
 }
@@ -396,6 +412,8 @@ export async function setDomainCountry(
   }
   await db().execute(sql`update commerce.store_domains set market = ${market} where id = ${domainId}::uuid`);
   await audit(account.id, storeId, "store.domain_country", { hostname: String(row.hostname), market });
+  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
+  await forgetLookedUpHosts();
   if (row.status === "active") await requestDeploy(services).catch(() => {});
   return { ok: true };
 }

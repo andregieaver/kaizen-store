@@ -4,13 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const storeRequestAnswer = vi.fn();
 const recordNotFound = vi.fn();
 vi.mock("@/server/redirect-resolve", () => ({ storeRequestAnswer: (...args: unknown[]) => storeRequestAnswer(...args) }));
-vi.mock("@/server/store-facts", () => ({ privateGate: async () => null }));
+const privateGate = vi.fn(async (): Promise<{ storeId: string; version: number; landing: string } | null> => null);
+vi.mock("@/server/store-facts", () => ({ privateGate: (...args: unknown[]) => privateGate(...(args as [])) }));
 vi.mock("@/server/not-found-record", () => ({ recordNotFound: (...args: unknown[]) => recordNotFound(...args) }));
-vi.mock("@/server/holding-read", () => ({ holdingFor: async () => null }));
+const holdingFor = vi.fn(async (): Promise<unknown> => null);
+vi.mock("@/server/holding-read", () => ({ holdingFor: (...args: unknown[]) => holdingFor(...(args as [])) }));
 vi.mock("@/server/instance-start", () => ({ noteFirstRequest: () => undefined }));
 vi.mock("@/server/experiments-running", () => ({ runningExperiments: async () => [], storeIdOfSlug: async () => null }));
 const siteStore = vi.fn(async (): Promise<string | null> => null);
 vi.mock("@/server/site-switch-read", () => ({ siteStore: () => siteStore() }));
+type OwnHost = { slug: string; storeId: string; primary: boolean; primaryHost: string | null; language: string | null; market: string | null };
+const storeOfOwnHost = vi.fn(async (): Promise<OwnHost | null> => null);
+vi.mock("@/server/host-store", () => ({ storeOfOwnHost: (...args: unknown[]) => storeOfOwnHost(...(args as [])) }));
 
 import { proxy } from "./proxy";
 
@@ -146,5 +151,102 @@ describe("Kaizena Flow's site served from its own store (D484, job 6)", () => {
     expect(response.headers.get("location")).toBe("http://localhost:3000/about-us?a=1");
     siteStore.mockResolvedValue(null);
     expect((await own("/about-us")).status).toBe(200);
+  });
+});
+
+describe("a store's own domain the deployment was not built with (bloat review step 2.35, job 7)", () => {
+  const HOST = "butikk.ny.example";
+  const found: OwnHost = { slug: "ny", storeId: "s-ny", primary: true, primaryHost: HOST, language: null, market: null };
+
+  beforeEach(() => {
+    storeRequestAnswer.mockReset();
+    storeRequestAnswer.mockResolvedValue(null);
+    siteStore.mockReset();
+    siteStore.mockResolvedValue(null);
+    storeOfOwnHost.mockReset();
+    storeOfOwnHost.mockResolvedValue(found);
+    privateGate.mockReset();
+    privateGate.mockResolvedValue(null);
+    holdingFor.mockReset();
+    holdingFor.mockResolvedValue(null);
+    vi.unstubAllEnvs();
+    vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "kaizenstore.site");
+  });
+
+  const on = (host: string, path: string, method = "GET") => proxy(new NextRequest(`https://${host}${path}`, { method, headers: { host } }), event);
+
+  it("serves the store's pages under /s/{store}, decided as on the store's own host", async () => {
+    const response = await on(HOST, "/about-us?a=1");
+    expect(storeOfOwnHost).toHaveBeenCalledWith(HOST);
+    expect(storeRequestAnswer).toHaveBeenCalledWith("/about-us", "?a=1", "ny", true, HOST, expect.objectContaining({ bot: false }));
+    expect(response.headers.get("x-middleware-rewrite")).toBe(`https://${HOST}/s/ny/about-us?a=1`);
+    expect((await on(HOST, "/")).headers.get("x-middleware-rewrite")).toBe(`https://${HOST}/s/ny`);
+    storeRequestAnswer.mockResolvedValue({ rewrite: "/no/home" });
+    expect((await on(HOST, "/home")).headers.get("x-middleware-rewrite")).toBe(`https://${HOST}/s/ny/no/home`);
+  });
+
+  it("serves a server action's POST from the store too, and a language's or a country's domain as the primary", async () => {
+    expect((await on(HOST, "/no/p/kopp", "POST")).headers.get("x-middleware-rewrite")).toBe(`https://${HOST}/s/ny/no/p/kopp`);
+    storeOfOwnHost.mockResolvedValue({ ...found, primary: false, language: "en" });
+    expect((await on("english.ny.example", "/en")).headers.get("x-middleware-rewrite")).toBe("https://english.ny.example/s/ny/en");
+    storeOfOwnHost.mockResolvedValue({ ...found, primary: false, market: "se" });
+    expect((await on("ny.se", "/")).headers.get("x-middleware-rewrite")).toBe("https://ny.se/s/ny");
+  });
+
+  it("sends the store's other domains to its primary (307), with the path and the query", async () => {
+    storeOfOwnHost.mockResolvedValue({ ...found, primary: false });
+    const response = await on("gammel.ny.example", "/no/p/kopp?a=1");
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(`https://${HOST}/no/p/kopp?a=1`);
+    expect(storeRequestAnswer).not.toHaveBeenCalled();
+    // Without a primary, to its host under the store domain.
+    storeOfOwnHost.mockResolvedValue({ ...found, primary: false, primaryHost: null });
+    expect((await on("gammel.ny.example", "/")).headers.get("location")).toBe("https://ny.kaizenstore.site/");
+  });
+
+  it("serves the store's root files from the store there, and leaves them to their routes on every other host", async () => {
+    for (const file of ["/robots.txt", "/store-sitemap.xml", "/llms.txt", "/og.png", "/favicon.ico"]) {
+      expect((await on(HOST, file)).headers.get("x-middleware-rewrite")).toBe(`https://${HOST}/s/ny${file}`);
+    }
+    expect(storeRequestAnswer).not.toHaveBeenCalled();
+    storeOfOwnHost.mockClear();
+    for (const host of ["localhost:3000", "kari.kaizenstore.site", "www.kaizenstore.site"]) {
+      const response = await on(host, "/robots.txt");
+      expect(response.headers.get("x-middleware-rewrite"), host).toBeNull();
+      expect(response.headers.get("x-middleware-next"), host).toBe("1");
+    }
+    storeOfOwnHost.mockResolvedValue(null);
+    expect((await on("parkert.example", "/robots.txt")).headers.get("x-middleware-next")).toBe("1");
+    expect(holdingFor).not.toHaveBeenCalled();
+    expect(storeOfOwnHost).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a private store's pages behind its pass on a looked-up domain (D339)", async () => {
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+    privateGate.mockResolvedValue({ storeId: "s-ny", version: 1, landing: "/no/private" });
+    const response = await on(HOST, "/no/p/kopp");
+    expect(privateGate).toHaveBeenCalledWith("/no/p/kopp", "ny");
+    expect(response.headers.get("x-middleware-rewrite")).toBe(`https://${HOST}/s/ny/no/private?to=%2Fno%2Fp%2Fkopp`);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("goes on as for an unknown host when the lookup finds nothing, and leaves the request alone when it fails", async () => {
+    storeOfOwnHost.mockResolvedValue(null);
+    const unknown = await on("ukjent.example", "/about-us");
+    expect(storeRequestAnswer).toHaveBeenLastCalledWith("/about-us", "", null, true, "ukjent.example", expect.objectContaining({ bot: false }));
+    expect(holdingFor).toHaveBeenCalledWith("ukjent.example");
+    expect(unknown.headers.get("x-middleware-rewrite")).toBeNull();
+    storeOfOwnHost.mockRejectedValue(new Error("down"));
+    const failed = await on(HOST, "/about-us");
+    expect(failed.status).toBe(200);
+    expect(failed.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(storeRequestAnswer).toHaveBeenLastCalledWith("/about-us", "", null, true, HOST, expect.objectContaining({ bot: false }));
+  });
+
+  it("never looks up Kaizena Flow's own hosts, a preview, or a host the build routes", async () => {
+    for (const host of ["localhost:3000", "kari.kaizenstore.site", "kaizenstore.site", "www.kaizenstore.site", "kaizen-abc.vercel.app", "10.0.0.1"]) {
+      await on(host, "/about-us");
+    }
+    expect(storeOfOwnHost).not.toHaveBeenCalled();
   });
 });

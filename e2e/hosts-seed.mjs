@@ -59,6 +59,21 @@ const SWEDEN_HOST = "sverige.lars.localhost";
   }
 }
 
+// A store with no domain when the site is built (bloat review step 2.35): e2e/store-hosts.spec.ts gives it one after the build, which the
+// proxy finds by looking the host up, with no deployment.
+{
+  const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
+  try {
+    const [request] = await sql`
+      insert into commerce.access_requests (email, name, store_name)
+      values ('etter-bygg@example.com', 'Etter', 'Etters Bygg') returning id`;
+    await sql`select commerce.approve_access_request(${request.id}, 'etter-bygg', 'Etters Bygg', null)`;
+    console.log("etter-bygg has no domain of its own when the site is built");
+  } finally {
+    await sql.end();
+  }
+}
+
 // Kaizena Flow's site from its own store (D484), read when the site is built: prerenderedShops() then builds its markets (bloat review
 // step 0.3). Only this job has the switch on; the e2e and signed-in jobs test the platform's own pages.
 {
