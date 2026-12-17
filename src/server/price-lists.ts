@@ -580,7 +580,7 @@ export async function buyerCatalogue(storeId: string, customerId: string, market
     join commerce.current_prices cp on cp.variant_id = v.id and cp.market_code = ${marketCode}
     left join commerce.variant_availability va on va.store_id = v.store_id and va.variant_id = v.id
     left join commerce.product_translations tl on tl.product_id = p.id and tl.locale = ${locale}
-    left join lateral (select url, thumbnail_url from commerce.product_media where product_id = p.id order by position limit 1) m on true
+    left join lateral (select url, thumbnail_url from commerce.product_media where store_id = p.store_id and product_id = p.id order by position limit 1) m on true
     left join lateral commerce.buyer_price(p.store_id, ${customerId}::uuid, v.id, ${marketCode}, cp.amount_minor) bp on true
     left join lateral commerce.quantity_rule(p.store_id, ${customerId}::uuid, v.id) qr on true
     where p.store_id = ${storeId}::uuid and p.status = 'active' and p.kind in ('goods', 'bundle') and not p.subscription_only

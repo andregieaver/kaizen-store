@@ -414,7 +414,7 @@ async function withPictures(storeId: string, storeSlug: string, lines: ReminderL
   const rows = await db().execute<Row>(sql`
     select v.id,
       (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m
-        where m.product_id = v.product_id order by m.position limit 1) as image
+        where m.store_id = v.store_id and m.product_id = v.product_id order by m.position limit 1) as image
     from commerce.product_variants v
     where v.store_id = ${storeId}::uuid and v.id = any(${`{${ids.join(",")}}`}::uuid[])
   `);

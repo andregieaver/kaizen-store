@@ -16,6 +16,8 @@ paths:
   (`and store_id = …`, or the file's `owned()`); the ratchet lets the count of those that do not, per file, only fall (code review
   1.3). A read of a store's or the platform's rows filters with `owned(storeId)` (`src/server/owned.ts`), never `store_id is not
   distinct from`: the ratchet counts that wording per file and only lets it fall (D622).
+  A read of `product_media` or `product_variants` by product names the store too (`v.store_id = p.store_id and v.product_id = p.id`),
+  so the `(store_id, product_id)` indexes serve it (D1035, `product-lookups.scan.test.ts`).
 - New server code logs through `log(level, event, fields, error)` (`src/server/log.ts`: one JSON line, ids and counts, never a
   person's data or a secret, D400: no `console.error` is left in `src/server` but `log.ts`). Every cron route has a `maxDuration`
   and runs inside `trackedRoute()`/`tracked()`, and the five-minute dispatcher runs each job through `runJobs()`

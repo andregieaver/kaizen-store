@@ -116,7 +116,7 @@ export async function recommendationReport(storeId: string, days: number): Promi
       join commerce.orders o on o.store_id = a.store_id and o.cart_id = a.cart_id and o.status in ${PAID} and o.copied_from is null
         and o.placed_at >= a.created_at and o.placed_at < a.created_at + make_interval(days => ${ATTRIBUTION_DAYS})
       join commerce.order_lines l on l.store_id = o.store_id and l.order_id = o.id
-      join commerce.product_variants v on v.id = l.variant_id and v.product_id = a.product_id
+      join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id and v.product_id = a.product_id
       where a.store_id = ${storeId}::uuid and a.created_at > ${since}
       group by a.arm, o.currency order by a.arm, o.currency
     `),

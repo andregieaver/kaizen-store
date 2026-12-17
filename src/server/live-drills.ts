@@ -201,7 +201,7 @@ async function pilotProduct(storeId: string, name: string): Promise<(PilotProduc
     sql`
       select p.id, p.status,
         coalesce((select array_agg(k.amount_minor::int) from commerce.kept_prices k join commerce.product_variants v on v.id = k.variant_id
-          where k.store_id = p.store_id and v.product_id = p.id), '{}') as prices
+          where k.store_id = p.store_id and v.store_id = p.store_id and v.product_id = p.id), '{}') as prices
       from commerce.products p
       where p.store_id = ${storeId}::uuid and exists (select 1 from commerce.product_translations t where t.product_id = p.id and t.title = ${name})
       order by p.created_at desc limit 1

@@ -137,7 +137,7 @@ export async function copyChoices(
     db().execute<Row>(sql`
       select p.id, p.handle, p.status,
         coalesce((select t.title from commerce.product_translations t where t.product_id = p.id and btrim(t.title) <> '' order by t.locale limit 1), p.handle) as title,
-        (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.product_id = p.id order by m.position limit 1) as image
+        (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id order by m.position limit 1) as image
       from commerce.products p where p.store_id = ${source.id}::uuid and p.status <> 'archived'
       order by p.created_at desc, p.id limit ${list}
     `),

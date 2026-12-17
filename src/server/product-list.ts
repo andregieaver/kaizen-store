@@ -61,9 +61,9 @@ function marked(storeId: string, { show = "all", q = "" }: ProductListFilter): S
   return sql`
     listed as (
       select p.id, p.handle, p.status, p.kind, p.subscription_only, p.vat_category, p.updated_at, ${isUntouchedDemo(sql`p`)} as demo,
-        (select count(*)::int from commerce.product_variants v where v.product_id = p.id and v.active) as variants,
-        (select count(*)::int from commerce.product_variants v where v.product_id = p.id and v.active and v.delivery = 'digital') as digital_variants,
-        (select count(*)::int from commerce.product_variants v where v.product_id = p.id and v.active and v.delivery = 'physical') as shipped_variants,
+        (select count(*)::int from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id and v.active) as variants,
+        (select count(*)::int from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id and v.active and v.delivery = 'digital') as digital_variants,
+        (select count(*)::int from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id and v.active and v.delivery = 'physical') as shipped_variants,
         case when p.kind = 'bundle' then (
           select coalesce(sum(va.in_stock), 0)::int from commerce.variant_availability va
           join commerce.product_variants v on v.store_id = va.store_id and v.id = va.variant_id
@@ -72,14 +72,14 @@ function marked(storeId: string, { show = "all", q = "" }: ProductListFilter): S
           select coalesce(sum(greatest(l.on_hand, 0)), 0)::int
            from commerce.inventory_levels l
            join commerce.product_variants v on v.id = l.variant_id
-          where v.product_id = p.id and v.active
+          where v.store_id = p.store_id and v.product_id = p.id and v.active
         ) end as stock
       from commerce.products p
       -- A page's pass (D981) is its page's, changed in the page's lock: the products list leaves it out.
       where p.store_id = ${storeId}::uuid and ${state} and p.kind <> 'pass'
         ${search ? sql`and (lower(p.handle) like ${like}
           or exists (select 1 from commerce.product_translations t where t.product_id = p.id and lower(t.title) like ${like})
-          or exists (select 1 from commerce.product_variants v where v.product_id = p.id and lower(v.sku) like ${like}))` : sql``}
+          or exists (select 1 from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id and lower(v.sku) like ${like}))` : sql``}
     ),
     kept as (
       select l.*, (l.kind in ('goods', 'bundle') and (l.variants = 0 or l.shipped_variants > 0)) as keeps_stock from listed l
@@ -157,7 +157,7 @@ export async function adminProductPage(
     )
     select pg.id, pg.handle, pg.status, pg.kind, pg.subscription_only, pg.variants, pg.digital_variants, pg.keeps_stock, pg.demo, pg.stock, pg.total,
       coalesce(tl.title, tf.title, pg.handle) as title,
-      (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.product_id = pg.id order by m.position limit 1) as image,
+      (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.store_id = ${store.id}::uuid and m.product_id = pg.id order by m.position limit 1) as image,
       pr.min_amount, pr.max_amount, pr.currency,
       commerce.vat_rate(${market?.code ?? ""}, pg.vat_category) as vat_rate
     from page pg
@@ -169,7 +169,7 @@ export async function adminProductPage(
       select min(c.amount_minor) as min_amount, max(c.amount_minor) as max_amount, min(c.currency) as currency
       from commerce.kept_prices c
       join commerce.product_variants v on v.id = c.variant_id and v.active
-      where v.product_id = pg.id and c.market_code = ${market?.code ?? ""}
+      where v.store_id = ${store.id}::uuid and v.product_id = pg.id and c.market_code = ${market?.code ?? ""}
     ) pr on true
     order by pg.n
   `);

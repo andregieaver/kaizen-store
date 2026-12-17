@@ -1154,7 +1154,7 @@ async function productData(storeId: string, storeSlug: string, productId: string
         order by (t.locale = (select m.default_locale from commerce.markets m join commerce.stores s on s.id = m.store_id
           where s.id = p.store_id and m.active order by (m.code = s.country) desc nulls last, m.created_at limit 1)) desc, t.locale limit 1) as title,
       coalesce((select json_agg(json_build_object('id', v.id, 'sku', v.sku, 'active', v.active) order by v.created_at, v.id)
-        from commerce.product_variants v where v.product_id = p.id), '[]'::json) as variants
+        from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id), '[]'::json) as variants
     from commerce.products p where p.store_id = ${storeId}::uuid and p.id = ${productId}::uuid
   `);
   if (!row) return null;

@@ -178,16 +178,16 @@ export async function getStoreWishlist(
     select i.id, i.product_id, i.quantity, i.created_at, p.status as product_status,
       coalesce(tl.title, tf.title, p.handle) as title,
       (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m
-        where m.product_id = p.id order by m.position limit 1) as image,
+        where m.store_id = p.store_id and m.product_id = p.id order by m.position limit 1) as image,
       v.sku, v.options,
-      (select count(*)::int from commerce.product_variants pv where pv.product_id = p.id and pv.active) as variants,
+      (select count(*)::int from commerce.product_variants pv where pv.store_id = p.store_id and pv.product_id = p.id and pv.active) as variants,
       (select min(cp.amount_minor) from commerce.current_prices cp
         join commerce.product_variants pv on pv.id = cp.variant_id and pv.active
-        where pv.product_id = p.id and (i.variant_id is null or pv.id = i.variant_id)
+        where pv.store_id = p.store_id and pv.product_id = p.id and (i.variant_id is null or pv.id = i.variant_id)
           and cp.market_code = ${market?.code ?? ""}) as price_minor,
       (select min(cp.currency) from commerce.current_prices cp
         join commerce.product_variants pv on pv.id = cp.variant_id
-        where pv.product_id = p.id and cp.market_code = ${market?.code ?? ""}) as currency,
+        where pv.store_id = p.store_id and pv.product_id = p.id and cp.market_code = ${market?.code ?? ""}) as currency,
       (select case when bool_and(pv.delivery <> 'physical') then null else coalesce(sum(va.in_stock) filter (where pv.delivery = 'physical'), 0) end::int
         from commerce.product_variants pv
         left join commerce.variant_availability va on va.store_id = pv.store_id and va.variant_id = pv.id

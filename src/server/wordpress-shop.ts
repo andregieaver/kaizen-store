@@ -224,7 +224,7 @@ export async function quoteCart(store: Store, marketRef: string | null, lines: C
     join commerce.current_prices cp on cp.variant_id = v.id and cp.market_code = ${market.code}
     left join commerce.product_translations tl on tl.product_id = p.id and tl.locale = ${market.locale}
     left join lateral (select title from commerce.product_translations where product_id = p.id order by locale limit 1) tf on true
-    left join lateral (select url, thumbnail_url, alt from commerce.product_media where product_id = p.id order by position limit 1) m on true
+    left join lateral (select url, thumbnail_url, alt from commerce.product_media where store_id = p.store_id and product_id = p.id order by position limit 1) m on true
     where v.store_id = ${store.id}::uuid and v.active and v.id = any(${`{${ids.join(",")}}`}::uuid[])
   `);
   const found = new Map(rows.map((row) => [String(row.variant_id), row]));

@@ -81,7 +81,7 @@ async function loadFacts(storeId: string, market: Market, ids: readonly string[]
       coalesce(tl.title, tf.title, '') as title,
       coalesce(nullif(tl.description, ''), tf.description, '') as description,
       (select min(${price}) from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-        where v.product_id = p.id and v.active and cp.market_code = ${market.code}) as price,
+        where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code}) as price,
       ${termsOf("category", sql`pt.term_id::text`)} as categories,
       ${termsOf("tag", sql`pt.term_id::text`)} as tags,
       ${termsOf("category", sql`te.name`)} as category_names
@@ -117,7 +117,7 @@ function recommendable(storeId: string, market: Market, viewer: { buyer: "privat
       : sql`exists (select 1 from commerce.product_terms pt where pt.store_id = p.store_id and pt.product_id = p.id and pt.term_id = any(${uuidArray(termIds)}))`;
   return sql`p.status = 'active' and ${OFFERED}
     and exists (select 1 from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-      where v.product_id = p.id and v.active and cp.market_code = ${market.code})
+      where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code})
     and ${inStockNow()}
     and ${viewer.audienceBoth ? sql`p.audience in ('all', ${viewer.buyer === "business" ? "businesses" : "consumers"})` : sql`true`}
     and not exists (select 1 from commerce.recommendation_rules r where r.store_id = ${storeId}::uuid and r.kind = 'hide' and r.product_id = p.id)
@@ -193,7 +193,7 @@ async function boughtTogetherLists(storeId: string, anchors: string[], exceptOrd
   const rows = await readDb().execute<Row>(sql`
     select a.anchor_id, v2.product_id, count(distinct o.id) as together
     from unnest(${uuidArray(anchors)}) as a(anchor_id)
-    join commerce.product_variants v1 on v1.product_id = a.anchor_id
+    join commerce.product_variants v1 on v1.store_id = ${storeId}::uuid and v1.product_id = a.anchor_id
     join commerce.order_lines l1 on l1.store_id = ${storeId}::uuid and l1.variant_id = v1.id
     join commerce.orders o on o.store_id = l1.store_id and o.id = l1.order_id
       and o.status in ${PAID} and o.copied_from is null and o.placed_at > now() - make_interval(days => ${TOGETHER_DAYS})

@@ -43,7 +43,7 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
         v.min_quantity, v.max_quantity, v.quantity_step,
         (count(*) over (partition by p.id))::int as variants
       from commerce.products p
-      join commerce.product_variants v on v.product_id = p.id and v.active
+      join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
       where p.store_id = ${storeId}::uuid and p.status = 'active'
         and p.id = any(${`{${ids.join(",")}}`}::uuid[])
         and exists (select 1 from commerce.current_prices cp where cp.variant_id = v.id and cp.market_code = ${marketCode})

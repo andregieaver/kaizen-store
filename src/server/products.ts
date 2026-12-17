@@ -351,7 +351,7 @@ export async function getProductForEdit(
     `),
     db().execute<Row>(sql`
       select kind, source, media_url, url, thumbnail_url, alt from commerce.product_media
-      where product_id = ${productId}::uuid order by position
+      where store_id = ${store.id}::uuid and product_id = ${productId}::uuid order by position
     `),
     db().execute<Row>(sql`
       select scheme from commerce.product_schemes where product_id = ${productId}::uuid
@@ -376,7 +376,7 @@ export async function getProductForEdit(
       -- Every current price, also in a country the product is switched off in (D335): the editor keeps it.
       from commerce.kept_prices c
       join commerce.product_variants v on v.id = c.variant_id
-      where v.product_id = ${productId}::uuid
+      where v.store_id = ${store.id}::uuid and v.product_id = ${productId}::uuid
     `),
     db().execute<Row>(sql`
       select f.id, f.name, f.path, f.size_bytes, f.content_type, v.sku as variant_sku
@@ -960,7 +960,7 @@ export async function saveProduct(
       // And each variant's own (by SKU; one that is gone or not sold has nothing to keep).
       if (typeof variantFields === "object" && variantFields !== null && !Array.isArray(variantFields)) {
         const rows = await tx.execute<Row>(sql`
-          select id, sku from commerce.product_variants where product_id = ${saved}::uuid and active
+          select id, sku from commerce.product_variants where store_id = ${store.id}::uuid and product_id = ${saved}::uuid and active
         `);
         const bySku = new Map(rows.map((row) => [String(row.sku), String(row.id)]));
         for (const [sku, raw] of Object.entries(variantFields as Record<string, unknown>)) {
@@ -1224,7 +1224,7 @@ async function saveMedia(
   context: EditorContext,
   input: ProductInput,
 ) {
-  await tx.execute(sql`delete from commerce.product_media where product_id = ${productId}::uuid`);
+  await tx.execute(sql`delete from commerce.product_media where store_id = ${storeId}::uuid and product_id = ${productId}::uuid`);
   const titles = new Map(input.translations.map((t) => [t.locale, t.title]));
   const primaryTitle = titles.get(context.primaryLocale) ?? "";
   for (const [position, media] of input.media.entries()) {

@@ -49,7 +49,7 @@ export async function seedContent(storeId: string, pages: number, products: numb
   await db().execute(sql`
     insert into commerce.product_media (store_id, product_id, url)
     select p.store_id, p.id, m.url from commerce.products p,
-      (select url from commerce.product_media where product_id = (select id from ${lamp} l) order by position limit 1) m
+      (select pm.url from ${lamp} l join commerce.product_media pm on pm.store_id = l.store_id and pm.product_id = l.id order by pm.position limit 1) m
     where p.store_id = ${storeId}::uuid and p.handle like 'product-%'
   `);
   await db().execute(sql`

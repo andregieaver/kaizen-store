@@ -319,7 +319,7 @@ export async function getCart(
     ) tf on true
     left join lateral (
       select url, thumbnail_url, alt from commerce.product_media
-      where product_id = p.id order by position limit 1
+      where store_id = p.store_id and product_id = p.id order by position limit 1
     ) m on true
     left join commerce.current_prices cp
       on cp.variant_id = v.id and cp.market_code = c.market_code

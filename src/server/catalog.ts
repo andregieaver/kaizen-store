@@ -481,7 +481,7 @@ export async function getProduct(storeId: string, market: Market, handle: string
       (select pp.id::text from commerce.product_passports pp where pp.store_id = p.store_id and pp.product_id = p.id and pp.published_at is not null) as passport_id,
       (select coalesce(json_agg(distinct cp.market_code), '[]')
         from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-        where v.product_id = p.id and v.active) as markets,
+        where v.store_id = p.store_id and v.product_id = p.id and v.active) as markets,
       (select json_build_object('slug', t.slug, 'name', coalesce(nullif(t.texts -> ${locale} ->> 'name', ''), t.name))
         from commerce.product_terms pt join commerce.terms t on t.store_id = pt.store_id and t.id = pt.term_id
         where pt.store_id = p.store_id and pt.product_id = p.id and t.kind = 'category'
@@ -515,7 +515,7 @@ export async function getProduct(storeId: string, market: Market, handle: string
         (select md.medium_url from commerce.media md where md.url = product_media.url) as medium,
         coalesce(nullif(alt ->> ${locale}, ''), commerce.media_alt(url, ${locale}), '') as alt
       from commerce.product_media
-      where product_id = ${product.id}
+      where store_id = ${storeId}::uuid and product_id = ${product.id}
       order by position
     `,
       readDb(),
@@ -530,7 +530,7 @@ export async function getProduct(storeId: string, market: Market, handle: string
       from commerce.product_variants v
       join commerce.current_prices cp
         on cp.variant_id = v.id and cp.market_code = ${marketCode}
-      where v.product_id = ${product.id} and v.active
+      where v.store_id = ${storeId}::uuid and v.product_id = ${product.id} and v.active
       order by cp.amount_minor, v.sku
     `,
       readDb(),

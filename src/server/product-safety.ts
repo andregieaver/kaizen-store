@@ -39,7 +39,7 @@ const lacking = (storeId: string): SQL => sql`
   join need on need.country = mo.country
   left join commerce.economic_operators rp on rp.store_id = p.store_id and rp.id = p.responsible_person_id
   where p.store_id = ${storeId}::uuid and p.status = 'active'
-    and exists (select 1 from commerce.product_variants v where v.product_id = p.id and v.active and v.delivery = 'physical')
+    and exists (select 1 from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id and v.active and v.delivery = 'physical')
     and exists (select 1 from unnest(need.areas) a(area) where not commerce.is_established_in(a.area, rp.country))`;
 
 /**

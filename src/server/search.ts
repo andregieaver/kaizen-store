@@ -64,7 +64,7 @@ function filterClause(filters: SearchFilters | null, market: Market): SQL {
   if (filters.minPriceMinor !== null || filters.maxPriceMinor !== null) {
     parts.push(sql`exists (
       select 1 from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-      where v.product_id = p.id and v.active and cp.market_code = ${market.code}
+      where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code}
         and ${convertedSql(sql`cp.amount_minor`, market)} >= ${filters.minPriceMinor ?? 0}
         and ${convertedSql(sql`cp.amount_minor`, market)} <= ${filters.maxPriceMinor ?? Number.MAX_SAFE_INTEGER}
     )`);
@@ -146,7 +146,7 @@ export async function matchingIds(
       ) fd on true
       left join lateral (
         select bool_or(lower(v.sku) = q.text) as exact, bool_or(length(q.text) >= 3 and lower(v.sku) like q.text || '%') as near
-        from commerce.product_variants v where v.product_id = p.id and v.active
+        from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id and v.active
       ) sku on true
       left join lateral (
         select true as hit
@@ -160,7 +160,7 @@ export async function matchingIds(
         and exists (
           select 1 from commerce.current_prices cp
           join commerce.product_variants v on v.id = cp.variant_id
-          where v.product_id = p.id and v.active and cp.market_code = ${market.code}
+          where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code}
         )
         and ${filterClause(filters, market)}
       group by p.id, p.created_at
@@ -220,7 +220,7 @@ export async function meaningMatches(
       and exists (
         select 1 from commerce.current_prices cp
         join commerce.product_variants v on v.id = cp.variant_id
-        where v.product_id = p.id and v.active and cp.market_code = ${market.code}
+        where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code}
       )
       and ${filterClause(filters, market)}
     group by e.product_id
@@ -247,7 +247,7 @@ export async function filteredIds(shop: Shop, filters: SearchFilters, limit: num
       and exists (
         select 1 from commerce.current_prices cp
         join commerce.product_variants v on v.id = cp.variant_id
-        where v.product_id = p.id and v.active and cp.market_code = ${market.code}
+        where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code}
       )
       and ${filterClause(filters, market)}
     order by p.created_at desc, p.id

@@ -75,7 +75,7 @@ async function dayPriceOf(
       select cp.amount_minor, commerce.prior_price(v.id, ${market.code}, ${opensAt.toISOString()}::timestamptz) as lowest
       from commerce.current_prices cp
       join commerce.product_variants v on v.id = cp.variant_id and v.active
-      where v.product_id = ${door.productId}::uuid and cp.market_code = ${market.code}
+      where v.store_id = ${storeId}::uuid and v.product_id = ${door.productId}::uuid and cp.market_code = ${market.code}
       order by cp.amount_minor, v.sku limit 1
     `,
   );

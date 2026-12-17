@@ -600,8 +600,8 @@ async function swapPackPicture(row: PackRow, slot: string, from: StoredPicture, 
     await tx.execute(sql`
       update commerce.products p set updated_at = now()
       where p.store_id = ${row.storeId}::uuid
-        and (exists (select 1 from commerce.product_media m where m.product_id = p.id and m.url = ${to.url})
-          or exists (select 1 from commerce.product_variants v where v.product_id = p.id and v.image_url = ${to.url}))
+        and (exists (select 1 from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id and m.url = ${to.url})
+          or exists (select 1 from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id and v.image_url = ${to.url}))
     `);
     await tx.execute(sql`
       update commerce.store_starters set pack_pictures = pack_pictures || ${JSON.stringify({ [slot]: kept })}::jsonb where id = ${row.starterId}::uuid

@@ -835,11 +835,11 @@ async function catalogueCheck(store: Store, brief: DreamBrief, target: number = 
       select
         (select count(*)::int from own o join commerce.products p on p.id = o.id
           where p.status = 'active'
-            and exists (select 1 from commerce.product_media m where m.product_id = p.id)
+            and exists (select 1 from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id)
             and not exists (
               select 1 from markets mk where not exists (
                 select 1 from commerce.kept_prices k join commerce.product_variants v on v.id = k.variant_id
-                where k.store_id = ${store.id}::uuid and v.product_id = p.id and k.market_code = mk.code))) as ready,
+                where k.store_id = ${store.id}::uuid and v.store_id = p.store_id and v.product_id = p.id and k.market_code = mk.code))) as ready,
         (select count(*)::int from own) as own,
         (select count(*)::int from markets) as markets
     `,
@@ -1358,11 +1358,11 @@ export async function preparedProducts(store: Store, run: Pick<DreamRun, "create
       select p.id, p.handle, p.status, coalesce(
           (select t.title from commerce.product_translations t where t.product_id = p.id and t.title <> '' order by t.locale = ${locale} desc, t.locale limit 1),
           p.handle) as title,
-        (exists (select 1 from commerce.product_media m where m.product_id = p.id)
+        (exists (select 1 from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id)
           and not exists (
             select 1 from markets mk where not exists (
               select 1 from commerce.kept_prices k join commerce.product_variants v on v.id = k.variant_id
-              where k.store_id = p.store_id and v.product_id = p.id and k.market_code = mk.code))) as complete
+              where k.store_id = p.store_id and v.store_id = p.store_id and v.product_id = p.id and k.market_code = mk.code))) as complete
       from commerce.products p
       where p.store_id = ${store.id}::uuid and p.created_at >= ${run.createdAt.toISOString()}::timestamptz and p.status <> 'archived' and not ${isDemoProduct(sql`p`)}
       order by p.created_at

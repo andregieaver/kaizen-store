@@ -714,7 +714,7 @@ export async function getVariantFieldData(storeId: string, productId: string, ru
   const rows = await run.execute<Row>(sql`
     select fv.entity_id, fv.locale, fv.values
     from commerce.field_values fv
-    join commerce.product_variants v on v.id = fv.entity_id
+    join commerce.product_variants v on v.store_id = fv.store_id and v.id = fv.entity_id
     where fv.store_id = ${storeId}::uuid and fv.entity = 'variant' and v.product_id = ${productId}::uuid
   `);
   const out: Record<string, FieldData> = {};
@@ -864,7 +864,7 @@ export async function shownFieldsForVariants(
   const rows = await run.execute<Row>(sql`
     select fv.entity_id, fv.locale, fv.values
     from commerce.field_values fv
-    join commerce.product_variants v on v.id = fv.entity_id
+    join commerce.product_variants v on v.store_id = fv.store_id and v.id = fv.entity_id
     where fv.store_id = ${storeId}::uuid and fv.entity = 'variant' and v.product_id = ${productId}::uuid and v.active
   `);
   const data = new Map<string, FieldData>();
@@ -989,7 +989,7 @@ async function resolveRelations(
   if (wanted.product.size > 0) {
     const rows = await run.execute<Row>(sql`
       select p.id, p.handle, coalesce(tl.title, tf.title) as title,
-        (select coalesce(thumbnail_url, url) from commerce.product_media where product_id = p.id order by position limit 1) as image
+        (select coalesce(thumbnail_url, url) from commerce.product_media where store_id = p.store_id and product_id = p.id order by position limit 1) as image
       from commerce.products p
       left join commerce.product_translations tl on tl.product_id = p.id and tl.locale = ${locale}
       left join lateral (select title from commerce.product_translations where product_id = p.id order by locale limit 1) tf on true

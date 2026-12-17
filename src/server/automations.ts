@@ -405,7 +405,7 @@ const inWindow = (moment: ReturnType<typeof sql>, enabledAt: string, delayDays: 
  */
 const rebought = (storeId: string, productId: ReturnType<typeof sql>) => sql`exists (
   select 1 from commerce.order_lines rl
-  join commerce.product_variants rv on rv.id = rl.variant_id
+  join commerce.product_variants rv on rv.store_id = rl.store_id and rv.id = rl.variant_id
   join commerce.orders o on o.store_id = rl.store_id and o.id = rl.order_id
   where rl.store_id = ${storeId}::uuid and rv.product_id = ${productId} and not rl.gift
     and o.placed_at > now() - interval '2 years' and ${SOLD}
@@ -564,7 +564,7 @@ export async function picksFor(storeId: string, kind: PickKind, orderId: string 
           and not exists (
             select 1 from commerce.orders o join commerce.order_lines l on l.store_id = o.store_id and l.order_id = o.id
             join commerce.product_variants v on v.id = l.variant_id
-            where o.store_id = cv.store_id and lower(o.email) = lower(c.email) and o.restricted_at is null and v.product_id = p.id
+            where o.store_id = cv.store_id and lower(o.email) = lower(c.email) and o.restricted_at is null and v.store_id = p.store_id and v.product_id = p.id
               and o.placed_at > cv.viewed_at - interval '1 day' and ${SOLD}
           )
         order by cv.viewed_at desc, p.id limit ${PICKS_SHOWN}
@@ -599,7 +599,7 @@ export async function picksFor(storeId: string, kind: PickKind, orderId: string 
       select p.id, p.handle from (
         select v2.product_id, count(distinct o.id) as together
         from commerce.order_lines l1
-        join commerce.product_variants v1 on v1.id = l1.variant_id and v1.product_id in ${ordered}
+        join commerce.product_variants v1 on v1.store_id = l1.store_id and v1.id = l1.variant_id and v1.product_id in ${ordered}
         join commerce.orders o on o.store_id = l1.store_id and o.id = l1.order_id and o.id <> ${orderId}::uuid
           and o.placed_at > now() - interval '1 year' and ${SOLD}
         join commerce.order_lines l2 on l2.store_id = o.store_id and l2.order_id = o.id and not l2.gift
@@ -612,7 +612,7 @@ export async function picksFor(storeId: string, kind: PickKind, orderId: string 
         and not exists (
           select 1 from commerce.orders o join commerce.order_lines l on l.store_id = o.store_id and l.order_id = o.id
           join commerce.product_variants v on v.id = l.variant_id
-          where o.store_id = ${storeId}::uuid and lower(o.email) = lower(${email}) and o.restricted_at is null and v.product_id = p.id and ${SOLD}
+          where o.store_id = ${storeId}::uuid and lower(o.email) = lower(${email}) and o.restricted_at is null and v.store_id = p.store_id and v.product_id = p.id and ${SOLD}
         )
       order by t.together desc, p.id limit ${PICKS_SHOWN}
     `,

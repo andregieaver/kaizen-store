@@ -195,7 +195,7 @@ export async function readProducts(storeId: string, where: SQL, limit: number) {
         coalesce((select json_agg(json_build_object('id', v.id, 'sku', v.sku, 'active', v.active, 'options', v.options,
             'prices', coalesce((select json_agg(json_build_object('market', kp.market_code, 'currency', trim(kp.currency), 'amount_minor', kp.amount_minor) order by kp.market_code)
               from commerce.kept_prices kp where kp.variant_id = v.id), '[]'::json)) order by v.created_at, v.id)
-          from commerce.product_variants v where v.product_id = p.id), '[]'::json) as variants
+          from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id), '[]'::json) as variants
       from commerce.products p
       -- A page's pass (D981) is its page's, as the admin's Products list leaves it out.
       where p.store_id = ${storeId}::uuid and p.kind <> 'pass' and ${where}

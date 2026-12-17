@@ -115,7 +115,7 @@ export async function toggleSavedProduct(
   if (removed.length === 0) {
     const [product] = await db().execute<Row>(sql`
       select p.id, (select case when count(*) = 1 then min(v.id::text) end from commerce.product_variants v
-                    where v.product_id = p.id and v.active) as only_variant
+                    where v.store_id = p.store_id and v.product_id = p.id and v.active) as only_variant
       from commerce.products p where p.store_id = ${storeId}::uuid and p.id = ${productId}::uuid and p.status = 'active' and ${OFFERED}
     `);
     if (product) {
@@ -346,7 +346,7 @@ export async function addWishlistToCart(
     select i.id, i.quantity, p.subscription_only, p.kind,
       coalesce(i.variant_id, (
         select case when count(*) = 1 then min(v.id::text)::uuid end from commerce.product_variants v
-        where v.product_id = p.id and v.active
+        where v.store_id = p.store_id and v.product_id = p.id and v.active
       )) as variant_id,
       w.keep_after_cart
     from commerce.wishlist_items i

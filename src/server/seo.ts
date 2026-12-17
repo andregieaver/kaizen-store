@@ -239,10 +239,10 @@ export async function listIndexedProducts(storeId: string): Promise<IndexedProdu
           'description', coalesce(nullif(t.seo_description, ''), t.description))), '{}')
         from commerce.product_translations t where t.product_id = p.id) as text,
       (select coalesce(json_agg(m.url order by m.position), '[]')
-        from commerce.product_media m where m.product_id = p.id) as images,
+        from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id) as images,
       (select coalesce(json_agg(distinct cp.market_code), '[]')
         from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-        where v.product_id = p.id and v.active) as markets
+        where v.store_id = p.store_id and v.product_id = p.id and v.active) as markets
     from commerce.products p
     where p.store_id = ${storeId}::uuid and p.status = 'active' and ${OFFERED}
     order by p.created_at, p.handle
@@ -299,7 +299,7 @@ export async function listIndexedTerms(storeId: string): Promise<IndexedTerm[]> 
     from commerce.terms t
     join members pt on pt.root_id = t.id
     join commerce.products p on p.store_id = ${storeId}::uuid and p.id = pt.product_id and p.status = 'active' and ${OFFERED}
-    join commerce.product_variants v on v.product_id = p.id and v.active
+    join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
     join commerce.current_prices cp on cp.variant_id = v.id
     where t.store_id = ${storeId}::uuid and t.content_type = 'product'
     group by t.id

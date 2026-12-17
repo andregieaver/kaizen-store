@@ -72,9 +72,9 @@ export async function dreamShowcase(store: Store, run: Pick<DreamRun, "createdAt
         select p.id, coalesce(
             (select t.title from commerce.product_translations t where t.product_id = p.id and t.title <> '' order by t.locale = ${locale} desc, t.locale limit 1),
             p.handle) as title,
-          (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.product_id = p.id and m.kind = 'image' order by m.position limit 1) as picture,
+          (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id and m.kind = 'image' order by m.position limit 1) as picture,
           (select min(k.amount_minor) from commerce.kept_prices k join commerce.product_variants v on v.id = k.variant_id
-            where k.store_id = p.store_id and v.product_id = p.id and k.market_code = ${market?.code ?? ""}) as amount,
+            where k.store_id = p.store_id and v.store_id = p.store_id and v.product_id = p.id and k.market_code = ${market?.code ?? ""}) as amount,
           ${market?.currency ?? null}::text as currency,
           p.created_at
         from commerce.products p

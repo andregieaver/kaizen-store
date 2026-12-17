@@ -64,8 +64,8 @@ export async function countProductExportRows(storeId: string, o: ProductExportOp
     select count(*)::int as products,
       coalesce(sum(greatest(v.n, 1) + ${o.pictures ? sql`greatest(0, m.n - greatest(v.n, 1))` : sql`0`}), 0)::bigint as rows
     from commerce.products p
-    left join lateral (select count(*) as n from commerce.product_variants v where v.product_id = p.id) v on true
-    left join lateral (select count(*) as n from commerce.product_media m where m.product_id = p.id) m on true
+    left join lateral (select count(*) as n from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id) v on true
+    left join lateral (select count(*) as n from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id) m on true
     where ${filterOf(storeId, o)}
   `);
   return { products: Number(row?.products ?? 0), rows: Number(row?.rows ?? 0) };

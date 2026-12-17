@@ -356,9 +356,9 @@ export async function mediaUses(owner: MediaOwner, ids: string[]): Promise<Map<s
       p.handle as slug, p.status = 'active' as live
     from m join commerce.products p on ${owned(storeId, sql`p.store_id`)} and p.status <> 'archived'
     where exists (
-      select 1 from commerce.product_media pm where pm.product_id = p.id and (pm.url in (m.url, m.thumbnail_url) or pm.thumbnail_url in (m.url, m.thumbnail_url) or pm.media_url = m.url)
+      select 1 from commerce.product_media pm where pm.store_id = p.store_id and pm.product_id = p.id and (pm.url in (m.url, m.thumbnail_url) or pm.thumbnail_url in (m.url, m.thumbnail_url) or pm.media_url = m.url)
     ) or exists (
-      select 1 from commerce.product_variants v where v.product_id = p.id and (v.image_url in (m.url, m.thumbnail_url) or v.image_thumbnail_url in (m.url, m.thumbnail_url))
+      select 1 from commerce.product_variants v where v.store_id = p.store_id and v.product_id = p.id and (v.image_url in (m.url, m.thumbnail_url) or v.image_thumbnail_url in (m.url, m.thumbnail_url))
     )
     union all
     select m.id, 'page', pg.id::text, coalesce(nullif(pg.draft ->> 'title', ''), pg.slug), pg.type, pg.slug,

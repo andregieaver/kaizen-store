@@ -67,7 +67,7 @@ function scopeClause(storeId: string, marketCode: string, scope: ListingScope, v
     return sql`p.store_id = ${storeId}::uuid and p.status = 'active' and ${OFFERED}
     and exists (
       select 1 from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-      where v.product_id = p.id and v.active and cp.market_code = ${marketCode}
+      where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${marketCode}
     )
     and ${inTerms(scope.categoryIds ?? [])} and ${inTerms(scope.tagIds ?? [])}
     and ${scope.ids ? sql`p.id = any(${uuids(scope.ids)}::uuid[])` : sql`true`}
@@ -166,7 +166,7 @@ function filtersClause(filters: ListingFilters, market: Market, viewer: Viewer, 
     const each = filters.options.map((option) => sql`(v.options ->> ${option.name}) = any(${textList(option.values)})`);
     parts.push(sql`exists (
       select 1 from commerce.product_variants v
-      where v.product_id = p.id and v.active and ${sql.join(each, sql` and `)}
+      where v.store_id = p.store_id and v.product_id = p.id and v.active and ${sql.join(each, sql` and `)}
     )`);
   }
   parts.push(...fieldsClause(filters, fieldDefs));
@@ -178,7 +178,7 @@ function filtersClause(filters: ListingFilters, market: Market, viewer: Viewer, 
     parts.push(sql`not p.price_on_request`);
     parts.push(sql`exists (
       select 1 from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-      where v.product_id = p.id and v.active and cp.market_code = ${market.code}
+      where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code}
         and ${convertedSql(shownPrice(market.code, viewer.buyer === "business"), market)} between ${toMinorUnits(filters.minPrice, digits) ?? 0}
           and ${toMinorUnits(filters.maxPrice, digits) ?? Number.MAX_SAFE_INTEGER}
     )`);
@@ -232,7 +232,7 @@ export async function listingPage(
   // A product priced on request (D431) sorts after the priced ones either way, its hidden price telling nothing.
   const lowest = sql`(case when p.price_on_request then null else (select min(${shownPrice(market.code, viewer.buyer === "business")})
     from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-    where v.product_id = p.id and v.active and cp.market_code = ${market.code}) end)`;
+    where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code}) end)`;
   const title = sql`(select lower(title) from commerce.product_translations tr
     where tr.product_id = p.id order by tr.locale = ${market.locale} desc, tr.locale limit 1)`;
   const order =
@@ -333,9 +333,9 @@ export async function listingFacets(
     select p.id, p.kind,
       -- A product priced on request (D431) adds nothing to the price range a shopper is offered.
       (select min(${shownPrice(market.code, business)}) from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-        where v.product_id = p.id and v.active and cp.market_code = ${market.code} and not p.price_on_request) as low,
+        where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code} and not p.price_on_request) as low,
       (select max(${shownPrice(market.code, business)}) from commerce.current_prices cp join commerce.product_variants v on v.id = cp.variant_id
-        where v.product_id = p.id and v.active and cp.market_code = ${market.code} and not p.price_on_request) as high
+        where v.store_id = p.store_id and v.product_id = p.id and v.active and cp.market_code = ${market.code} and not p.price_on_request) as high
     from commerce.products p
     where ${scopeClause(storeId, market.code, scope, viewer)}
     limit ${FACET_LIMIT}
@@ -369,7 +369,7 @@ export async function listingFacets(
       sql`
       select o.key as name, o.value, count(distinct v.product_id)::int as count
       from commerce.product_variants v, jsonb_each_text(v.options) o
-      where v.product_id = any(${ids}::uuid[]) and v.active
+      where v.store_id = ${storeId}::uuid and v.product_id = any(${ids}::uuid[]) and v.active
       group by o.key, o.value
     `,
       readDb(),

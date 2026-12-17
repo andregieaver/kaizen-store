@@ -395,7 +395,7 @@ export async function getOrder(storeId: string, orderId: string): Promise<OrderV
         ol.measure_amount, ol.measure_unit, ol.measure_base, ol.backorder_quantity, ol.backorder_days, ol.preorder_until::text as preorder_until,
         (select coalesce(m.thumbnail_url, m.url)
           from commerce.product_variants v
-          join commerce.product_media m on m.product_id = v.product_id
+          join commerce.product_media m on m.store_id = v.store_id and m.product_id = v.product_id
           where v.store_id = ol.store_id and v.id = ol.variant_id
           order by m.position limit 1) as image,
         b.id as booking_id, b.starts_at, b.ends_at, b.status as booking_status, b.staff, b.place, s.time_zone,

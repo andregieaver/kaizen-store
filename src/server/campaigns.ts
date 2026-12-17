@@ -528,7 +528,7 @@ async function giftItems(runner: Runner, storeId: string, market: Market, earned
     join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
     left join commerce.product_translations tl on tl.product_id = p.id and tl.locale = ${market.locale}
     left join lateral (select title from commerce.product_translations where product_id = p.id order by locale limit 1) tf on true
-    left join lateral (select url, thumbnail_url from commerce.product_media where product_id = p.id order by position limit 1) m on true
+    left join lateral (select url, thumbnail_url from commerce.product_media where store_id = p.store_id and product_id = p.id order by position limit 1) m on true
     left join commerce.current_prices cp on cp.variant_id = v.id and cp.market_code = ${market.code}
     where v.store_id = ${storeId}::uuid and v.id in (${sql.join([...new Set(earned.map((g) => g.variantId))].map((id) => sql`${id}::uuid`), sql`, `)})
       and v.active and v.delivery = 'physical'

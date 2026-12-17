@@ -423,7 +423,7 @@ export async function termProducts(storeId: string, termId: string): Promise<Ter
     const rows = await db().execute<Row>(sql`
       select p.id, p.status,
         coalesce((select title from commerce.product_translations tr where tr.product_id = p.id order by tr.locale limit 1), p.handle) as title,
-        (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.product_id = p.id order by m.position limit 1) as image_url
+        (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id order by m.position limit 1) as image_url
       from commerce.products p where p.store_id = ${storeId}::uuid and p.id = any(${`{${ruled.join(",")}}`}::uuid[])
       order by array_position(${`{${ruled.join(",")}}`}::uuid[], p.id)
     `);
@@ -438,7 +438,7 @@ export async function termProducts(storeId: string, termId: string): Promise<Ter
   const rows = await db().execute<Row>(sql`
     select p.id, p.status, pt.position,
       coalesce((select title from commerce.product_translations tr where tr.product_id = p.id order by tr.locale limit 1), p.handle) as title,
-      (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.product_id = p.id order by m.position limit 1) as image_url
+      (select coalesce(m.thumbnail_url, m.url) from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id order by m.position limit 1) as image_url
     from commerce.product_terms pt
     join commerce.products p on p.store_id = pt.store_id and p.id = pt.product_id
     where pt.store_id = ${storeId}::uuid and pt.content_type = 'product' and pt.term_id = ${termId}::uuid

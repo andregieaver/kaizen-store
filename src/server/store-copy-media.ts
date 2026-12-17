@@ -356,7 +356,7 @@ async function rewriteAll(ctx: MediaCopyContext, mapped: Map<string, string | nu
   await db().execute(sql`
     update commerce.products p set status = 'draft'
     where p.store_id = ${ctx.newId}::uuid and p.status = 'active'
-      and not exists (select 1 from commerce.product_media m where m.product_id = p.id)
+      and not exists (select 1 from commerce.product_media m where m.store_id = p.store_id and m.product_id = p.id)
   `);
 }
 

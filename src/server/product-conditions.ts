@@ -121,7 +121,7 @@ export function inStockNow(): SQL {
   // A bundle (D322) is in stock as its components allow, worked out inside `variant_availability`.
   return sql`(p.kind not in ('goods', 'bundle') or exists (
     select 1 from commerce.product_variants v
-    where v.product_id = p.id and v.active and (v.delivery = 'digital' or exists (
+    where v.store_id = p.store_id and v.product_id = p.id and v.active and (v.delivery = 'digital' or exists (
       select 1 from commerce.variant_availability va
       where va.store_id = p.store_id and va.variant_id = v.id and va.in_stock > 0
     ))
