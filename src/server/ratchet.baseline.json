@@ -947,7 +947,7 @@
       },
       "route.subscription-reminders": {
         "statements": 183,
-        "rowsRead": 2746
+        "rowsRead": 3023
       },
       "route.theme-shots": {
         "statements": 10,
