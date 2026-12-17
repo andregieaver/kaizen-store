@@ -106,6 +106,8 @@ export async function runProjectsOp(
       return items.updateSubtask(member, op.id, op.patch);
     case "subtask.reorder":
       return items.reorderSubtasks(member, op.itemId, op.ids);
+    case "subtask.move":
+      return items.moveSubtaskToItem(member, op.id, op.toItemId, op.ids);
     case "subtask.delete":
       return items.deleteSubtask(member, op.id);
     case "subtask.promote":

@@ -1,9 +1,9 @@
 "use client";
 
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Bell, ChevronDown, ChevronRight, Clock, Handshake, Pencil, Repeat, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, ChevronDown, ChevronRight, Clock, GripVertical, Handshake, Pencil, Repeat, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useOptimistic, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/admin/ui/button";
@@ -27,12 +27,14 @@ import { ItemEditor, type EditorItem, type TimeWords } from "./item-editor";
 import type { TaskCustomerChoice } from "./task-customer";
 import type { ReminderView } from "./task-reminders";
 import { repeatSummary } from "./repeat-field";
+import { isItemDrag, isSubtaskDrag, listCollisions, ownSorting, SUBTASK_DRAG, subtaskDragId, subtaskDrop } from "./subtask-drag";
 import { taskFacts } from "./task-facts";
 import { TaskFilterPanel } from "./task-filter";
 import { useAct, type ProjectsAct } from "./use-act";
 
 export type ViewItem = EditorItem &
-  ItemMoment & { subtasks: (EditorItem["subtasks"][number] & { sortOrder?: number })[] };
+  ItemMoment & { subtasks: ViewStep[] };
+type ViewStep = EditorItem["subtasks"][number] & { sortOrder?: number };
 export type ViewEntry = { kind: "section"; section: { id: string; title: string } } | { kind: "item"; item: ViewItem };
 export type ViewStatus = { id: string; name: string; colour: ProjectColour; bucket: StatusBucket };
 /** One of the store's categories or tags (P4.6). */
@@ -123,6 +125,17 @@ export function ChecklistView(props: Props) {
     const timer = setTimeout(() => setUndo(null), UNDO_MS);
     return () => clearTimeout(timer);
   }, [undo]);
+  // An opened task shows its subtasks, which can be dragged onto another task (D1039); what moved shows at once.
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const [steps, setSteps] = useOptimistic<Record<string, ViewStep[]>, Record<string, ViewStep[]>>({}, (state, next) => ({ ...state, ...next }));
+  const [dragStep, setDragStep] = useState<{ id: string; title: string; from: string } | null>(null);
+  const [overItem, setOverItem] = useState<string | null>(null);
+  const [moved, setMoved] = useState<string | null>(null);
+  useEffect(() => {
+    if (!moved) return;
+    const timer = setTimeout(() => setMoved(null), 5000);
+    return () => clearTimeout(timer);
+  }, [moved]);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
@@ -155,11 +168,59 @@ export function ChecklistView(props: Props) {
   const setDone = (item: ViewItem, done: boolean) =>
     run({ op: "item.done", id: item.id, done }, done ? offerUndo(item, words.repeat.doneSaid) : undefined, () => tick({ id: item.id, done }));
   const skip = (item: ViewItem) => run({ op: "item.skip", id: item.id }, offerUndo(item, words.repeat.skippedSaid));
+  const stepsOf = (item: ViewItem) => steps[item.id] ?? item.subtasks;
+  const stepsByItem = () => Object.fromEntries(entries.flatMap((e) => (e.kind === "item" ? [[e.item.id, stepsOf(e.item)] as const] : [])));
+  const toggleOpened = (id: string) =>
+    setOpened((state) => {
+      const next = new Set(state);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const tickStep = (item: ViewItem, stepId: string, done: boolean) =>
+    run({ op: "subtask.update", id: stepId, patch: { done } }, undefined, () => setSteps({ [item.id]: stepsOf(item).map((s) => (s.id === stepId ? { ...s, done } : s)) }));
+  const ownerOf = (stepId: string) => Object.entries(stepsByItem()).find(([, list]) => list.some((s) => s.id === stepId))?.[0] ?? null;
+  const onDragStart = (event: DragStartEvent) => {
+    const active = String(event.active.id);
+    if (!isSubtaskDrag(active)) return;
+    const id = active.slice(SUBTASK_DRAG.length);
+    const from = ownerOf(id);
+    if (from) setDragStep({ id, from, title: stepsByItem()[from].find((s) => s.id === id)?.title ?? "" });
+  };
+  const onDragOver = (event: DragOverEvent) => {
+    if (!dragStep) return;
+    const over = event.over ? String(event.over.id) : null;
+    const target = !over ? null : isSubtaskDrag(over) ? ownerOf(over.slice(SUBTASK_DRAG.length)) : isItemDrag(over) ? over.slice("item:".length) : null;
+    setOverItem(target && target !== dragStep.from ? target : null);
+  };
+  const endStepDrag = () => {
+    setDragStep(null);
+    setOverItem(null);
+  };
+  // A subtask dropped on a subtask takes its place; dropped on a task, open or folded, it goes to its end (D1039).
+  const dropStep = (event: DragEndEvent) => {
+    endStepDrag();
+    if (!event.over) return;
+    const id = String(event.active.id).slice(SUBTASK_DRAG.length);
+    const drop = subtaskDrop(stepsByItem(), id, String(event.over.id));
+    if (!drop) return;
+    if (drop.to === drop.from) {
+      run({ op: "subtask.reorder", itemId: drop.to, ids: drop.ids }, undefined, () => setSteps(drop.next));
+      return;
+    }
+    const title = allItems.find((i) => i.id === drop.to)?.title ?? "";
+    run(
+      { op: "subtask.move", id, toItemId: drop.to, ids: drop.ids },
+      (answer) => answer.ok && setMoved(fillWords(w.subtaskMoved, { title })),
+      () => setSteps(drop.next),
+    );
+  };
   const toggleFold = (key: string, sectionId: string | null) => {
     const folded = !folds.has(key);
     run({ op: "list.fold", id: list.id, sectionId, folded }, undefined, () => fold({ key, folded }));
   };
   const onDragEnd = (event: DragEndEvent) => {
+    if (isSubtaskDrag(String(event.active.id))) return dropStep(event);
     if (!event.over || event.active.id === event.over.id) return;
     const from = entries.findIndex((e) => keyOf(e) === event.active.id);
     const to = entries.findIndex((e) => keyOf(e) === event.over?.id);
@@ -218,31 +279,63 @@ export function ChecklistView(props: Props) {
   const matching = allItems.filter(visible).length;
   const openCount = allItems.filter((i) => !isDone(i)).length;
 
-  const row = (item: ViewItem, sortable: boolean) => (
-    <ItemRow
-      key={item.id}
-      item={item}
-      done={isDone(item)}
-      sortable={sortable && canChange && !selecting && !filtering}
-      selecting={selecting}
-      selected={selected.has(item.id)}
-      onSelect={() => toggleSelected(item.id)}
-      onDone={(done) => setDone(item, done)}
-      onSkip={canChange && repeating(item) && !isDone(item) && !selecting ? () => skip(item) : undefined}
-      onOpen={() => setEditing(item.id)}
-      canChange={canChange}
-      words={w}
-      skipWords={words.repeat}
-    >
-      {/* Its newest status update (D1037): one line, the rest on hover and in the editor's history. */}
-      {list.features.statusUpdates && item.statusNote && (
-        <span className="block truncate text-sm text-muted" title={item.statusNote.body} data-task-status-note>
-          {item.statusNote.body} · <span className="tabular-nums">{adminDate(props.timeZone, item.statusNote.at, "short", props.lang)}</span>
-        </span>
-      )}
-      <ItemFacts item={item} features={list.features} status={statusOf(item.statusId)} person={personOf(item.assignedTo)} props={props} now={now} />
-    </ItemRow>
-  );
+  const row = (item: ViewItem, sortable: boolean) => {
+    const movable = sortable && canChange && !selecting && !filtering;
+    const shownSteps = stepsOf(item);
+    const open = list.features.subtasks && shownSteps.length > 0 && opened.has(item.id);
+    return (
+      <ItemRow
+        key={item.id}
+        item={item}
+        done={isDone(item)}
+        sortable={movable}
+        target={overItem === item.id}
+        selecting={selecting}
+        selected={selected.has(item.id)}
+        onSelect={() => toggleSelected(item.id)}
+        onDone={(done) => setDone(item, done)}
+        onSkip={canChange && repeating(item) && !isDone(item) && !selecting ? () => skip(item) : undefined}
+        onOpen={() => setEditing(item.id)}
+        canChange={canChange}
+        words={w}
+        skipWords={words.repeat}
+      >
+        {/* Its newest status update (D1037): one line, the rest on hover and in the editor's history. */}
+        {list.features.statusUpdates && item.statusNote && (
+          <span className="block truncate text-sm text-muted" title={item.statusNote.body} data-task-status-note>
+            {item.statusNote.body} · <span className="tabular-nums">{adminDate(props.timeZone, item.statusNote.at, "short", props.lang)}</span>
+          </span>
+        )}
+        <ItemFacts
+          item={{ ...item, subtasks: shownSteps }}
+          features={list.features}
+          status={statusOf(item.statusId)}
+          person={personOf(item.assignedTo)}
+          props={props}
+          now={now}
+          steps={{ open, toggle: () => toggleOpened(item.id) }}
+        />
+        {open &&
+          (movable ? (
+            <SortableContext items={shownSteps.map((s) => subtaskDragId(s.id))} strategy={ownSorting}>
+              <ul className="flex flex-col gap-0.5" data-task-steps>
+                {shownSteps.map((step) => (
+                  <SortableStep key={step.id} step={step} canChange={canChange} onTick={(done) => tickStep(item, step.id, done)} words={words} />
+                ))}
+              </ul>
+            </SortableContext>
+          ) : (
+            <ul className="flex flex-col gap-0.5" data-task-steps>
+              {shownSteps.map((step) => (
+                <li key={step.id} className="flex items-center gap-2">
+                  <StepBody step={step} canChange={canChange && !selecting} onTick={(done) => tickStep(item, step.id, done)} words={words} />
+                </li>
+              ))}
+            </ul>
+          ))}
+      </ItemRow>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -362,8 +455,8 @@ export function ChecklistView(props: Props) {
       ) : openCount === 0 && entries.every((e) => e.kind === "item") ? (
         <EmptyState compact title={allItems.length === 0 ? w.empty : w.allDone} />
       ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext items={shown.map(keyOf)} strategy={verticalListSortingStrategy}>
+        <DndContext sensors={sensors} collisionDetection={listCollisions} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={endStepDrag}>
+          <SortableContext items={shown.map(keyOf)} strategy={ownSorting}>
             <ul className="flex flex-col rounded-panel border border-line bg-card">
               {shown.map((entry) =>
                 entry.kind === "section" ? (
@@ -383,6 +476,14 @@ export function ChecklistView(props: Props) {
               )}
             </ul>
           </SortableContext>
+          <DragOverlay dropAnimation={null}>
+            {dragStep && (
+              <span className="inline-flex max-w-xs items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-sm text-ink shadow-lg">
+                <GripVertical className="size-4 shrink-0 text-faint" aria-hidden />
+                <span className="truncate">{dragStep.title}</span>
+              </span>
+            )}
+          </DragOverlay>
         </DndContext>
       )}
 
@@ -444,6 +545,9 @@ export function ChecklistView(props: Props) {
         </p>
       )}
 
+      <p role="status" aria-live="polite" className="text-sm text-ink-2">
+        {moved}
+      </p>
       <p role="status" aria-live="polite" className="text-sm text-danger-text">
         {said}
       </p>
@@ -476,7 +580,24 @@ export function ChecklistView(props: Props) {
 }
 
 /** What a task's row says besides its title: only the fields its list uses. */
-function ItemFacts({ item, features, status, person, props, now }: { item: ViewItem; features: ChecklistFeatures; status: ViewStatus | null; person: string | null; props: Props; now: Date }) {
+function ItemFacts({
+  item,
+  features,
+  status,
+  person,
+  props,
+  now,
+  steps,
+}: {
+  item: ViewItem;
+  features: ChecklistFeatures;
+  status: ViewStatus | null;
+  person: string | null;
+  props: Props;
+  now: Date;
+  /** Whether the task's subtasks are shown under it, and the chip that shows or hides them (D1039). */
+  steps: { open: boolean; toggle: () => void };
+}) {
   const w = props.words;
   const r = w.repeat;
   const between: ReactNode[] = [];
@@ -494,10 +615,19 @@ function ItemFacts({ item, features, status, person, props, now }: { item: ViewI
   }
   const facts = taskFacts({ task: item, features, status, person, labels: props.labels, timeZone: props.timeZone, lang: props.lang, now, words: w, between });
   if (features.subtasks && item.subtasks.length > 0) {
+    const count = fillWords(w.checklist.subtasks, { done: item.subtasks.filter((s) => s.done).length, total: item.subtasks.length });
     facts.push(
-      <span key="steps" className="text-chip text-ink-2 tabular-nums">
-        {fillWords(w.checklist.subtasks, { done: item.subtasks.filter((s) => s.done).length, total: item.subtasks.length })}
-      </span>,
+      <button
+        key="steps"
+        type="button"
+        aria-expanded={steps.open}
+        aria-label={`${count}, ${fillWords(steps.open ? w.checklist.hideSubtasks : w.checklist.showSubtasks, { title: item.title })}`}
+        onClick={steps.toggle}
+        className="inline-flex items-center gap-0.5 rounded-sm text-chip text-ink-2 tabular-nums hover:text-ink"
+      >
+        {steps.open ? <ChevronDown className="size-3.5" aria-hidden /> : <ChevronRight className="size-3.5" aria-hidden />}
+        {count}
+      </button>,
     );
   }
   if (features.cost && item.cost) facts.push(<span key="cost" className="text-chip text-ink-2 tabular-nums">{formatMoney(item.cost.minor, item.cost.currency, props.locale)}</span>);
@@ -545,6 +675,7 @@ function ItemRow({
   item,
   done,
   sortable,
+  target,
   selecting,
   selected,
   onSelect,
@@ -559,6 +690,8 @@ function ItemRow({
   item: ViewItem;
   done: boolean;
   sortable: boolean;
+  /** Where a dragged subtask would land (D1039): drawn as the target. */
+  target: boolean;
   selecting: boolean;
   selected: boolean;
   onSelect: () => void;
@@ -576,7 +709,7 @@ function ItemRow({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex items-start gap-3 border-b border-line px-3 py-2.5 last:border-b-0 ${isDragging ? "relative z-10 bg-card shadow-lg" : ""}`}
+      className={`flex items-start gap-3 border-b border-line px-3 py-2.5 last:border-b-0 ${isDragging ? "relative z-10 bg-card shadow-lg" : ""} ${target ? "ring-2 ring-brand ring-inset" : ""}`}
     >
       {sortable && (
         <DragHandle handle={setActivatorNodeRef} {...attributes} {...listeners} label={fillWords(words.drag, { title: item.title })} className="mt-0.5" />
@@ -688,5 +821,32 @@ function SectionRow({
         </span>
       )}
     </li>
+  );
+}
+
+/** A subtask under its opened task (D1039): ticked here, and dragged by its handle within the task or onto another task of the list. */
+function SortableStep({ step, canChange, onTick, words }: { step: ViewStep; canChange: boolean; onTick: (done: boolean) => void; words: ChecklistWords }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: subtaskDragId(step.id) });
+  return (
+    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={`flex items-center gap-2 ${isDragging ? "opacity-40" : ""}`}>
+      <DragHandle handle={setActivatorNodeRef} {...attributes} {...listeners} label={fillWords(words.checklist.drag, { title: step.title })} />
+      <StepBody step={step} canChange={canChange} onTick={onTick} words={words} />
+    </li>
+  );
+}
+
+function StepBody({ step, canChange, onTick, words }: { step: ViewStep; canChange: boolean; onTick: (done: boolean) => void; words: ChecklistWords }) {
+  return (
+    <>
+      <input
+        type="checkbox"
+        checked={step.done}
+        disabled={!canChange}
+        onChange={(e) => onTick(e.target.checked)}
+        aria-label={fillWords(words.item.subtaskDone, { title: step.title })}
+        className="size-3.5 shrink-0 accent-brand"
+      />
+      <span className={`min-w-0 truncate text-sm ${step.done ? "text-muted line-through" : "text-ink-2"}`}>{step.title}</span>
+    </>
   );
 }

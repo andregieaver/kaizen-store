@@ -15,7 +15,7 @@ import { memberCan } from "./permissions";
 import { assignable } from "./projects";
 import { projectsGuard, type ProjectsResult } from "./projects-errors";
 import { replaceTags } from "./projects-labels";
-import { at, reorderSql, setList } from "./projects-sql";
+import { at, everyOnce, reorderSql, setList } from "./projects-sql";
 import { uuidList } from "./sql-arrays";
 import { col, typedRow, typedRows, type Executor } from "./typed-rows";
 
@@ -505,6 +505,41 @@ export async function reorderSubtasks(member: Membership, itemId: string, subtas
   if (!memberCan(member, WRITE)) return { ok: false, problem: "forbidden" };
   await db().execute(reorderSql(sql`commerce.checklist_subtasks`, member.store.id, subtaskIds, sql`t.item_id = ${itemId}::uuid`));
   return { ok: true };
+}
+
+/**
+ * A subtask dragged onto another item of its list (D1039), in the order given for that item's subtasks (the moved one among them). Only
+ * within one list: an item of another list, or of another store, is not found. The step keeps its tick, date, person and status, which
+ * belong to the same list.
+ */
+export async function moveSubtaskToItem(member: Membership, subtaskId: string, toItemId: string, orderedIds: readonly string[]): Promise<ProjectsResult> {
+  if (!memberCan(member, WRITE)) return { ok: false, problem: "forbidden" };
+  const storeId = member.store.id;
+  return projectsGuard(() =>
+    db().transaction(async (tx): Promise<ProjectsResult> => {
+      const found = await typedRow(
+        z.object({ from_item: col.uuid, steps: z.array(z.string()) }),
+        sql`
+          select s.item_id as from_item,
+            coalesce((select array_agg(o.id::text) from commerce.checklist_subtasks o where o.store_id = t.store_id and o.item_id = t.id), '{}') as steps
+          from commerce.checklist_subtasks s
+          join commerce.checklist_items f on f.store_id = s.store_id and f.id = s.item_id
+          join commerce.checklist_items t on t.store_id = f.store_id and t.checklist_id = f.checklist_id and t.id = ${toItemId}::uuid
+          where s.store_id = ${storeId}::uuid and s.id = ${subtaskId}::uuid
+          for update of s
+        `,
+        tx,
+      );
+      if (!found) return { ok: false, problem: "not_found" };
+      const known = found.steps.includes(subtaskId) ? found.steps : [...found.steps, subtaskId];
+      if (!everyOnce(orderedIds, known)) return { ok: false, problem: "invalid", fields: ["ids"] };
+      if (found.from_item !== toItemId) {
+        await tx.execute(sql`update commerce.checklist_subtasks set item_id = ${toItemId}::uuid, updated_at = now() where store_id = ${storeId}::uuid and id = ${subtaskId}::uuid`);
+      }
+      await tx.execute(reorderSql(sql`commerce.checklist_subtasks`, storeId, orderedIds, sql`t.item_id = ${toItemId}::uuid`));
+      return { ok: true };
+    }),
+  );
 }
 
 export async function deleteSubtask(member: Membership, subtaskId: string): Promise<ProjectsResult> {

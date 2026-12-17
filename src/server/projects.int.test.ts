@@ -20,6 +20,7 @@ const tools = await import("./projects-tools");
 const work = await import("./projects-work");
 const notices = await import("./projects-notices");
 const reminders = await import("./projects-reminders");
+const statusNotes = await import("./projects-status-notes");
 const attention = await import("./attention");
 const { dayIn, addCalendarDays, noonOf } = await import("@/lib/work-dates");
 const { newStore } = await import("./inventory-test-support");
@@ -151,6 +152,65 @@ describe("a checklist", () => {
     const { id: second } = ok(await items.addSubtask(store.member, studio.id, { title: "Pick a date" }));
     ok(await items.promoteSubtask(store.member, second));
     expect((await detail(id)).entries.flatMap((e) => (e.kind === "item" ? [e.item.title] : []))).toEqual(["Book the studio", "Pick a date", "Edit"]);
+  });
+
+  it("moves a subtask to another task of its list at the place given, never to another list's (D1039)", async () => {
+    const { id } = ok(await lists.createChecklist(store.member, { title: "Moving house" }));
+    ok(await items.addItems(store.member, id, ["Pack", "Clean"]));
+    const [pack, clean] = (await detail(id)).entries.flatMap((e) => (e.kind === "item" ? [e.item] : []));
+    const { id: boxes } = ok(await items.addSubtask(store.member, pack.id, { title: "Boxes" }));
+    const { id: books } = ok(await items.addSubtask(store.member, pack.id, { title: "Books" }));
+    const { id: oven } = ok(await items.addSubtask(store.member, clean.id, { title: "Oven" }));
+    ok(await items.updateSubtask(store.member, books, { done: true }));
+    ok(await items.moveSubtaskToItem(store.member, books, clean.id, [books, oven]));
+    const stepsOf = async (itemId: string) => {
+      const entry = (await detail(id)).entries.find((e) => e.kind === "item" && e.item.id === itemId);
+      return entry?.kind === "item" ? entry.item.subtasks.map((s) => [s.title, s.done]) : [];
+    };
+    expect(await stepsOf(pack.id)).toEqual([["Boxes", false]]);
+    expect(await stepsOf(clean.id)).toEqual([
+      ["Books", true],
+      ["Oven", false],
+    ]);
+    // An order that leaves one out or names a stranger is refused, and nothing moves.
+    expect(await items.moveSubtaskToItem(store.member, boxes, clean.id, [boxes, books])).toMatchObject({ ok: false, problem: "invalid" });
+    expect(await items.moveSubtaskToItem(store.member, boxes, clean.id, [boxes, books, oven, pack.id])).toMatchObject({ ok: false, problem: "invalid" });
+    expect(await stepsOf(pack.id)).toEqual([["Boxes", false]]);
+    // Another list's task, or another store's, is not found.
+    const { id: elsewhere } = ok(await lists.createChecklist(store.member, { title: "Elsewhere" }));
+    const { id: far } = ok(await items.addItem(store.member, elsewhere, { title: "Far" }));
+    expect(await items.moveSubtaskToItem(store.member, boxes, far, [boxes])).toMatchObject({ ok: false, problem: "not_found" });
+    expect(await items.moveSubtaskToItem(other.member, boxes, clean.id, [boxes, books, oven])).toMatchObject({ ok: false, problem: "not_found" });
+    expect(await stepsOf(pack.id)).toEqual([["Boxes", false]]);
+  });
+});
+
+describe("a task's status updates (D1037)", () => {
+  it("adds one sentence, shows the newest with the list and its history newest first, and lets only who wrote one delete it", async () => {
+    const { id } = ok(await lists.createChecklist(store.member, { title: "Website" }));
+    ok(await lists.setChecklistMode(store.member, id, { isAdvanced: true }));
+    const { id: itemId } = ok(await items.addItem(store.member, id, { title: "New photos" }));
+    const itemOf = async () => {
+      const entry = (await detail(id)).entries.find((e) => e.kind === "item" && e.item.id === itemId);
+      if (entry?.kind !== "item") throw new Error("no item");
+      return entry.item;
+    };
+    const { id: first } = ok(await statusNotes.addStatusNote(store.member, itemId, "Booked the photographer."));
+    const { id: second } = ok(await statusNotes.addStatusNote(store.member, itemId, "  Shoot on\nFriday.  "));
+    const item = await itemOf();
+    expect(item.statusNote?.body).toBe("Shoot on Friday.");
+    expect(item.statusNotes.map((n) => [n.id, n.body, n.writtenBy])).toEqual([
+      [second, "Shoot on Friday.", store.accountId],
+      [first, "Booked the photographer.", store.accountId],
+    ]);
+    expect(await statusNotes.addStatusNote(store.member, itemId, "   ")).toMatchObject({ ok: false, problem: "invalid" });
+    expect(await statusNotes.addStatusNote(store.member, itemId, "x".repeat(201))).toMatchObject({ ok: false, problem: "invalid" });
+    expect(await statusNotes.addStatusNote(other.member, itemId, "Not yours.")).toMatchObject({ ok: false, problem: "not_found" });
+    expect(await statusNotes.deleteStatusNote(other.member, second)).toMatchObject({ ok: false, problem: "not_found" });
+    ok(await statusNotes.deleteStatusNote(store.member, second));
+    expect((await itemOf()).statusNote?.body).toBe("Booked the photographer.");
+    ok(await statusNotes.deleteStatusNote(store.member, first));
+    expect((await itemOf()).statusNote).toBeNull();
   });
 });
 

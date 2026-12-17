@@ -96,6 +96,8 @@ export const projectsOp = z.discriminatedUnion("op", [
   z.object({ op: z.literal("subtask.add"), itemId: id, title: z.string().max(500) }),
   z.object({ op: z.literal("subtask.update"), id, patch: subtaskInput.partial().extend({ done: z.boolean().optional() }) }),
   z.object({ op: z.literal("subtask.reorder"), itemId: id, ids }),
+  /** A subtask dragged onto another item of its list (D1039): `ids` is that item's subtasks in their new order, the moved one among them. */
+  z.object({ op: z.literal("subtask.move"), id, toItemId: id, ids }),
   z.object({ op: z.literal("subtask.delete"), id }),
   z.object({ op: z.literal("subtask.promote"), id }),
   z.object({ op: z.literal("status.add"), kind, scopeId: scope, input: statusInput }),
