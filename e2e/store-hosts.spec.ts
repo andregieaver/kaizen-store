@@ -201,6 +201,42 @@ test("a country on a domain of its own is served there without its code, and its
   expect(await page.locator('link[rel=alternate][hreflang="sv-SE"]').getAttribute("href")).toBe(sweden);
 });
 
+test("a domain activated after the build answers without a deployment (bloat review step 2.35)", async ({ page }) => {
+  test.skip(!process.env.E2E_CUSTOM_HOSTS, "needs e2e/hosts-seed.mjs before the build");
+  test.slow();
+  const port = new URL(storeUrl("x")).port;
+  // `e2e/hosts-seed.mjs` makes the store with no domain before the build: this one is the database's alone.
+  const own = `http://sent.etter.localhost:${port}`;
+  const sql = testDb();
+  try {
+    await sql`
+      insert into commerce.store_domains (store_id, hostname, token, status, is_primary, activated_at)
+      select id, 'sent.etter.localhost', 'e2e-late', 'active', true, now() from commerce.stores where slug = 'etter-bygg'`;
+    const response = await page.goto(`${own}/`);
+    expect(response?.status()).toBe(200);
+    const storeName = page.getByRole("banner").getByRole("link", { name: "Etters Bygg" });
+    await expect(storeName).toBeVisible();
+    // Its files at the root are the store's, as on its host under the store domain, never Kaizena Flow's. Through the browser, which sends
+    // every `*.localhost` to this machine.
+    const text = async (url: string) => (await (await page.goto(url))?.text()) ?? "";
+    const platformRobots = await text("/robots.txt");
+    const robots = await text(`${own}/robots.txt`);
+    expect(robots).toBe(await text(storeUrl("etter-bygg", "/robots.txt")));
+    expect(robots).not.toBe(platformRobots);
+
+    // Removed, the domain answers as the store's until the proxy's memory of it lapses: a minute. The hosts job runs one app process
+    // (`pnpm start`, playwright.config.ts), so the request that read the host before is answered by the same memory.
+    await sql`delete from commerce.store_domains where hostname = 'sent.etter.localhost'`;
+    await page.waitForTimeout(61_000);
+    expect(await text(`${own}/robots.txt`)).toBe(platformRobots);
+    await page.goto(`${own}/`);
+    await expect(storeName).toHaveCount(0);
+  } finally {
+    await sql`delete from commerce.store_domains where hostname = 'sent.etter.localhost'`;
+    await sql.end();
+  }
+});
+
 test("staff who came from the admin get their way back, and the page's editor, on the store's own host", async ({ page }) => {
   await page.goto(storeUrl("demo", "/no/cart"));
   await expect(page.getByRole("link", { name: "← Back to admin" })).toHaveCount(0);
