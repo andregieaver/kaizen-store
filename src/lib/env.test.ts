@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { avatarEnv, publicEnv, sendcloudPartnerId, serverEnv, speechEnv } from "./env";
+import { avatarEnv, publicEnv, recommandEnv, sendcloudPartnerId, serverEnv, speechEnv } from "./env";
 
 describe("publicEnv", () => {
   it("returns the Supabase settings when both are present", () => {
@@ -61,6 +61,17 @@ describe("speechEnv (D1001)", () => {
     expect(speechEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "http://127.0.0.1:3914/speak" })?.url).toBe("http://127.0.0.1:3914/speak");
     expect(() => speechEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "https://speech.example.com/" })).toThrow(/this machine/);
     expect(() => speechEnv({ AZURE_SPEECH_KEY: "k", SPEECH_TEST_URL: "http://10.0.0.1/" })).toThrow(/this machine/);
+  });
+});
+
+describe("recommandEnv (D1042)", () => {
+  it("is null without both the key's id and its secret, and talks to Recommand, or to a stand-in on this machine only", () => {
+    expect(recommandEnv({})).toBeNull();
+    expect(recommandEnv({ RECOMMAND_API_KEY_ID: "key_1" })).toBeNull();
+    expect(recommandEnv({ RECOMMAND_API_KEY_ID: " ", RECOMMAND_API_SECRET: "s" })).toBeNull();
+    expect(recommandEnv({ RECOMMAND_API_KEY_ID: " key_1 ", RECOMMAND_API_SECRET: " s " })).toEqual({ keyId: "key_1", secret: "s", url: "https://app.recommand.eu" });
+    expect(recommandEnv({ RECOMMAND_API_KEY_ID: "key_1", RECOMMAND_API_SECRET: "s", RECOMMAND_TEST_URL: "http://127.0.0.1:3915/x" })?.url).toBe("http://127.0.0.1:3915");
+    expect(() => recommandEnv({ RECOMMAND_API_KEY_ID: "key_1", RECOMMAND_API_SECRET: "s", RECOMMAND_TEST_URL: "https://recommand.example.com/" })).toThrow(/this machine/);
   });
 });
 

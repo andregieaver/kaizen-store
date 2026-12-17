@@ -9,6 +9,7 @@ vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTa
 
 const fx = await import("./invoice-test-fixture");
 const { runEinvoiceSending, einvoiceStates } = await import("./einvoice-sending");
+const { withReport } = await import("./cache-events");
 
 /**
  * Sending documents as e-invoices (B1, D463) against a real database, with the Peppol network and the access point as stand-ins: an invoice
@@ -122,5 +123,50 @@ describe("e-invoices through Peppol (D463)", () => {
     `);
     expect(row).toMatchObject({ attempts: 2, access_point: "stand-in" });
     expect(row.message_id).toMatch(/^msg-/);
+  });
+
+  it("waits for a seller the access point does not send for, and asks again next run when it could not tell (D1042)", async () => {
+    const { store, invoice } = await storeWithBusinessInvoice("einv-seller");
+    const asked: string[] = [];
+    let registered: boolean | null = null;
+    const accessPoint = {
+      name: "stand-in",
+      sendsFor: async (sender: string) => {
+        asked.push(sender);
+        return registered;
+      },
+      send: async () => ({ ok: true as const, messageId: "never" }),
+    };
+    // Recommand could not say whether the seller is a company of its: the document stays new.
+    await runEinvoiceSending({ from: today, lookup: receives(true), accessPoint });
+    expect(await stateOf(store.storeId, invoice.id)).toBeNull();
+    expect(asked).toContain("0192:923609016");
+    // Not registered there: it went by email and waits, never sent later.
+    registered = false;
+    await runEinvoiceSending({ from: today, lookup: receives(true), accessPoint });
+    expect(await stateOf(store.storeId, invoice.id)).toEqual({ state: "waiting", problem: null });
+    registered = true;
+    await runEinvoiceSending({ from: today, lookup: receives(true), accessPoint });
+    expect(await stateOf(store.storeId, invoice.id)).toEqual({ state: "waiting", problem: null });
+  });
+
+  it("leaves every due document untouched while the access point cannot be used, and reports the run (D1042)", async () => {
+    const { store, invoice } = await storeWithBusinessInvoice("einv-hold");
+    const reported: { message: string; part?: string }[] = [];
+    const accessPoint = {
+      name: "stand-in",
+      sendsFor: async () => true,
+      send: async () => ({ ok: false as const, problem: "access_point_key", retry: true, hold: true as const }),
+    };
+    const counts = await withReport(
+      (error, part) => reported.push({ message: error instanceof Error ? error.message : String(error), part }),
+      () => runEinvoiceSending({ from: today, lookup: receives(true), accessPoint }),
+    );
+    expect(counts.held).toBe(1);
+    expect(reported).toEqual([{ message: "The access point stand-in could not be used: access_point_key.", part: "access-point" }]);
+    const [row] = await db().execute<{ state: string; attempts: number; problem: string | null }>(sql`
+      select state, attempts, problem from commerce.einvoice_sends where document_id = ${invoice.id}::uuid and store_id = ${store.storeId}::uuid
+    `);
+    expect(row).toEqual({ state: "pending", attempts: 0, problem: null });
   });
 });

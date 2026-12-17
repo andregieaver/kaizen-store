@@ -178,7 +178,7 @@ buckets each goes to (`src/lib/accounting-docs.ts`, `src/server/accounting-docum
 
 ### 4.3 The units
 
-**B1. EHF out through a Peppol access point (by 1 January 2027; everything but the vendor built 6 November 2026, D463).** Before an invoice or credit note to a business is sent, the buyer's
+**B1. EHF out through a Peppol access point (by 1 January 2027; everything but the vendor built 6 November 2026, D463; Recommand connected 17 December 2026, D1042).** Before an invoice or credit note to a business is sent, the buyer's
 organisation number is looked up in the Peppol directory (ELMA in Norway): one that can receive gets the D403 document through the
 access point, the others the email and PDF as today. Each document shows *Sent as e-invoice*, *Delivered* or *Refused* with the reason.
 Work invoices and shop invoices alike. Also: the organisation number on every sales document to a business (2028). The access point is a
@@ -347,6 +347,7 @@ Work's reports and the ledger split with B2.*
 ## 6. What only a person can do
 
 1. **Choose a Peppol access point and sign with it** (EU processing, API, price, the countries it serves). Needed now for 1 January.
+   *Done 17 December 2026: Recommand, connected by D1042 (its key in Vercel; each seller registered and verified there).*
 2. **Apply to Skatteetaten for API access** (test, then production) as a supplier of an end-user system.
 3. **Bank access** (B4): put B4's questions to two or three account-information providers and sign with one; ask DNB's technical
    integration team (tci@dnb.no) how an accounting system becomes one DNB offers bank integration for, on what terms and how soon.
@@ -367,7 +368,7 @@ the dates more than the code does, so section 6's items 1 to 3 start now.
 
 | Order | Sales track | Books track |
 |---|---|---|
-| Now | S1 timeline (built, D462) | **B1 EHF out** (deadline 1 January 2027; built but the access point's adapter, D463) |
+| Now | S1 timeline (built, D462) | **B1 EHF out** (deadline 1 January 2027; built, D463, and Recommand connected, D1042; Kaizena Flow's own plan invoices next) |
 | Next | S3 activities (built, D468) | B8 (built, D473) before the AS issues its first invoice; B2 the ledger in shadow (its journal built, D478) on the AS's books from their opening balance, with B4's statement upload |
 | Then | S4 leads (built, D475), S5 email (forwarding address built, D476), S7 import; Human Web leaves Pipedrive | B3 purchases, B4 bank |
 | Then | S6 reports (built, D520); `sales` opens to every store after the pilot's exit (section 3.3) | B5 the VAT return, SAF-T, year-end; Human Web leaves Tripletex after a full year |

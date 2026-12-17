@@ -43,7 +43,7 @@ and a button on its site claims a plan's code through sign-up (D934; see *Built 
 
 | Store page | Kaizena Flow today | Comes by |
 |---|---|---|
-| E-invoices (EHF, D463) | Kaizena Flow's plan invoices are Stripe's and go by email; from 1 January 2027 an owner's business registered in ELMA is owed EHF, which needs Kaizena Flow's own documents sent through B1's sender | Console, C3, with the books |
+| E-invoices (EHF, D463) | Kaizena Flow's plan invoices are Stripe's and go by email; from 1 January 2027 an owner's business registered in ELMA is owed EHF, which needs Kaizena Flow's own documents sent through B1's sender. The sender is connected (Recommand, D1042) and sends for Kaizena Flow's business once it is registered there; the plan invoices' EHF copies are its next step | Console, C3, with the books |
 | The language a visitor sees first (D479) | Kaizena Flow's site suggests a visitor's language and never sends them to it (D312); no choice of rule. The switcher's look (by name, code or flag, side by side, one under another or a list, by screen size) is built for both | Console: the same rule on `platform_settings`, read by the proxy at `/` (next of D479) |
 
 ### Home

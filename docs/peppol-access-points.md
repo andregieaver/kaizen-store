@@ -1,6 +1,7 @@
 # Choosing a Peppol access point for Kaizena Flow
 
-Read 7 November 2026. Answers question 4 in section 8 of `docs/own-books-and-sales.md`. Only the vendor's adapter is missing (D463).
+Read 7 November 2026. Answers question 4 in section 8 of `docs/own-books-and-sales.md`. The owner signed with Recommand on 17 December
+2026; its adapter is `src/server/recommand.ts` (D1042).
 
 ## 1. What the deadline really is
 
