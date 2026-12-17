@@ -264,7 +264,7 @@ export const screensNb: ScreensMessages = {
     delivered: "Levert som e-faktura.",
     refused: "E-fakturaen ble avvist: {problems}",
     failed: "Ikke sendt som e-faktura ennå: det prøves igjen snart.",
-    waiting: "Kjøperen tar imot e-faktura (EHF). Den gikk på e-post: Kaizena Flows sending av e-faktura er ikke slått på ennå.",
+    waiting: "Kjøperen tar imot e-faktura (EHF). Den gikk på e-post: e-faktura er ikke slått på for denne virksomheten ennå.",
     not_receiver: "Sendt på e-post: kjøperen tar ikke imot e-faktura.",
     not_valid: "Kan ikke sendes som e-faktura: {problems}",
     problems: {

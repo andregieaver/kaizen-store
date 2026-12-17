@@ -294,7 +294,7 @@ export const screensEn = {
     delivered: "Delivered as an e-invoice.",
     refused: "The e-invoice was refused: {problems}",
     failed: "Not sent as an e-invoice yet: it is tried again soon.",
-    waiting: "The buyer receives e-invoices (EHF). It went by email: Kaizena Flow's e-invoice sending is not switched on yet.",
+    waiting: "The buyer receives e-invoices (EHF). It went by email: e-invoices are not switched on for this business yet.",
     not_receiver: "Sent by email: the buyer does not receive e-invoices.",
     not_valid: "Cannot be sent as an e-invoice: {problems}",
     problems: {

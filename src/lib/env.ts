@@ -39,6 +39,30 @@ export function autopilotWakeEnv(
   return { token, triggerId };
 }
 
+/**
+ * Recommand, Kaizena Flow's Peppol access point (D1042, `docs/peppol-access-points.md`): an API key of Kaizena Flow's team there, its id and
+ * its secret (HTTP Basic). Null without both: documents to buyers who receive e-invoices then wait and go by email (D463).
+ * `RECOMMAND_TEST_URL` points the calls at a stand-in, and only at one on this machine, so no setting can send a document anywhere else.
+ */
+export function recommandEnv(
+  source: Record<string, string | undefined> = {
+    RECOMMAND_API_KEY_ID: process.env.RECOMMAND_API_KEY_ID,
+    RECOMMAND_API_SECRET: process.env.RECOMMAND_API_SECRET,
+    RECOMMAND_TEST_URL: process.env.RECOMMAND_TEST_URL,
+  },
+): { keyId: string; secret: string; url: string } | null {
+  const keyId = source.RECOMMAND_API_KEY_ID?.trim();
+  const secret = source.RECOMMAND_API_SECRET?.trim();
+  if (!keyId || !secret) return null;
+  const test = source.RECOMMAND_TEST_URL?.trim();
+  if (test) {
+    const url = new URL(test);
+    if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname)) throw new Error("RECOMMAND_TEST_URL must be a stand-in on this machine.");
+    return { keyId, secret, url: url.origin };
+  }
+  return { keyId, secret, url: "https://app.recommand.eu" };
+}
+
 /** The Azure regions narrations may be made in (D1001): the EU's and the EEA's, so the lessons' words are processed there (D10). */
 export const SPEECH_REGIONS = ["northeurope", "westeurope", "swedencentral", "germanywestcentral", "francecentral", "italynorth", "polandcentral", "spaincentral", "norwayeast"] as const;
 

@@ -12,7 +12,8 @@ import { SCREENS_WORDS } from "@/lib/admin-words/screens";
 import { participantOf, type PeppolDocument } from "@/lib/peppol";
 import { workDocumentUbl } from "@/lib/work-einvoice";
 
-import { configuredAccessPoint, type AccessPoint } from "./access-point";
+import { configuredAccessPoint, type AccessPoint, type AccessPointSent } from "./access-point";
+import { jobReport } from "./cache-events";
 import { documentUbl } from "./einvoices";
 import { log } from "./log";
 import { prunePeppolReceivers, receiverOf, type Lookup } from "./peppol-lookup";
@@ -26,7 +27,8 @@ import { creditNoteDocumentData, invoiceDocumentData } from "./work-invoices";
  * `workDocumentUbl()`), and the network asked whether the buyer receives that document (`receiverOf()`). Then it is
  * - `not_valid` when EN 16931 would reject it (the reasons kept, for staff to see),
  * - `not_receiver` when the buyer does not receive it on Peppol (it went by email, as every document does today),
- * - `waiting` when the buyer does but no access point is connected (also by email; never sent later, so nothing goes twice), or
+ * - `waiting` when the buyer does but no access point is connected, or the one connected does not send for the seller (D1042: the seller is
+ *   not a company registered and verified there); also by email, and never sent later, so nothing goes twice, or
  * - `pending`, then handed to the access point (`sent`), tried again with a growing wait when it fails, and `refused` when the access
  *   point or the receiver turns it down; an access point that reports deliveries moves it to `delivered`.
  * A document issued before `EINVOICES_FROM` is never looked at. A lookup that could not finish leaves the document for the next run.
@@ -36,6 +38,8 @@ export const EINVOICES_FROM = "2026-11-07";
 const WINDOW_DAYS = 2;
 const MAX_ATTEMPTS = 6;
 const BATCH = 50;
+/** How long a run hands documents over: the rest wait for the next run, so the job keeps within its lane (`JOB_LANE_MS`). */
+const SEND_MS = 40_000;
 /** Batches a run looks at, at most: 20 of up to 50 of each kind of document. */
 const PAGES = 20;
 
@@ -132,7 +136,13 @@ async function decide(c: Candidate, deps: { lookup?: Lookup; accessPoint: Access
     // The network could not tell: the document stays new and is asked about again on the next run.
     if (answer.problem) return null;
     const receives = peppolDocument(c.type) === "invoice" ? answer.invoice : answer.creditNote;
-    const state = !receives ? "not_receiver" : deps.accessPoint ? "pending" : "waiting";
+    let state = receives ? "waiting" : "not_receiver";
+    if (receives && deps.accessPoint) {
+      // Sent only for a seller the access point sends for (D1042); when it could not tell, the document is asked about on the next run.
+      const sends = deps.accessPoint.sendsFor ? await deps.accessPoint.sendsFor(participantOf(c.seller_country, c.seller_org)!) : true;
+      if (sends === null) return null;
+      if (sends) state = "pending";
+    }
     await record(c, state, null, deps.now);
     return state;
   } catch (error) {
@@ -144,9 +154,13 @@ async function decide(c: Candidate, deps: { lookup?: Lookup; accessPoint: Access
 const due = z.object({ id: col.uuid, store_id: col.uuid, document_type: candidate.shape.type, document_id: col.uuid, attempts: col.int });
 const waitAfter = (attempts: number) => Math.min(6 * 3600, 60 * 2 ** attempts) * 1000;
 
-/** Hands the documents that are due to the access point, each once at a time. */
-async function sendDue(accessPoint: AccessPoint, now: Date): Promise<{ sent: number; failed: number; refused: number }> {
-  const out = { sent: 0, failed: 0, refused: 0 };
+/**
+ * Hands the documents that are due to the access point, each once at a time, for up to `SEND_MS`. When the access point itself cannot be
+ * used (`hold`), the run stops handing over and leaves the rest as they are; `held` names why.
+ */
+async function sendDue(accessPoint: AccessPoint, now: Date): Promise<{ sent: number; failed: number; refused: number; held: string | null }> {
+  const out: { sent: number; failed: number; refused: number; held: string | null } = { sent: 0, failed: 0, refused: 0, held: null };
+  const started = Date.now();
   const rows = await typedRows(
     due,
     sql`select id, store_id, document_type, document_id, attempts from commerce.einvoice_sends
@@ -154,6 +168,7 @@ async function sendDue(accessPoint: AccessPoint, now: Date): Promise<{ sent: num
         order by next_attempt_at limit ${BATCH}`,
   );
   for (const row of rows) {
+    if (Date.now() - started > SEND_MS) break;
     const parties = await typedRows(
       candidate.pick({ buyer_country: true, buyer_org: true, seller_country: true, seller_org: true }),
       row.document_type === "invoice" || row.document_type === "credit_note"
@@ -177,10 +192,14 @@ async function sendDue(accessPoint: AccessPoint, now: Date): Promise<{ sent: num
     }
     const result = await accessPoint
       .send({ xml: ubl.xml, document: peppolDocument(row.document_type), sender, receiver, reference: row.id })
-      .catch((error: unknown): { ok: false; problem: string; retry: boolean } => {
+      .catch((error: unknown): AccessPointSent => {
         log("warn", "einvoice.send_threw", { storeId: row.store_id, accessPoint: accessPoint.name }, error);
         return { ok: false, problem: "network", retry: true };
       });
+    if (!result.ok && result.hold) {
+      out.held = result.problem;
+      break;
+    }
     if (result.ok) {
       await db().execute(sql`
         update commerce.einvoice_sends
@@ -238,6 +257,7 @@ async function followUp(accessPoint: AccessPoint, now: Date): Promise<number> {
 export async function runEinvoiceSending(
   deps: { now?: Date; lookup?: Lookup; accessPoint?: AccessPoint | null; from?: string } = {},
 ): Promise<Record<string, number>> {
+  const report = jobReport();
   const now = deps.now ?? new Date();
   const accessPoint = deps.accessPoint === undefined ? configuredAccessPoint() : deps.accessPoint;
   const windowStart = new Date(now.getTime() - WINDOW_DAYS * 24 * 3600_000).toISOString().slice(0, 10);
@@ -261,6 +281,9 @@ export async function runEinvoiceSending(
     counts.sent = sent.sent;
     counts.failed = sent.failed;
     counts.refused = sent.refused;
+    // The access point refused its key or was down: nothing was changed, and the run is counted as failing until it answers (D1042).
+    if (sent.held) report(new Error(`The access point ${accessPoint.name} could not be used: ${sent.held}.`), "access-point");
+    counts.held = sent.held ? 1 : 0;
     counts.followed = await followUp(accessPoint, now);
   }
   counts.forgotten = await prunePeppolReceivers(now);
@@ -299,7 +322,7 @@ export function einvoiceLine(state: EinvoiceState, words: ScreensMessages["einvo
 export async function einvoiceLines(storeId: string, documents: readonly { type: DocType; id: string }[], lang: AdminLang): Promise<Record<string, string>> {
   const states = await einvoiceStates(storeId, documents);
   const words = SCREENS_WORDS[lang].einvoiceState;
-  const problems = INVOICES_WORDS[lang].einvoice.problems as Record<string, string>;
+  const problems: Record<string, string> = { ...INVOICES_WORDS[lang].einvoice.refusals, ...INVOICES_WORDS[lang].einvoice.problems };
   return Object.fromEntries([...states].map(([key, state]) => [key, einvoiceLine(state, words, problems)]));
 }
 

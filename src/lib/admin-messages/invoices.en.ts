@@ -176,6 +176,18 @@ export const invoicesEn = {
       totals: "The document's totals do not add up to its lines, so the format would refuse it.",
       currency: "The document's currency cannot be written in the format.",
     },
+    /** Why the access point did not carry a document (D1042, `recommand.ts`), in a document's e-invoice line after "refused:". */
+    refusals: {
+      access_point_validation: "it does not meet the e-invoice rules",
+      recipient_not_found: "the buyer is no longer registered to receive e-invoices",
+      document_not_supported: "the buyer does not receive this kind of document",
+      duplicate: "the buyer's system already had it",
+      transport: "it could not be carried to the buyer's access point",
+      outcome_unknown: "it is not known whether it arrived, so check with the buyer before sending it again",
+      seller_not_registered: "the business is no longer registered for e-invoices",
+      access_point_request: "the access point did not accept the request",
+      access_point_error: "the access point had an error",
+    },
   },
   forms: {
     checked: "Checked.",

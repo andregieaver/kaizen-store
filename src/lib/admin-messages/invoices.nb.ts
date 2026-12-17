@@ -166,6 +166,17 @@ export const invoicesNb: InvoicesMessages = {
       totals: "Summene på dokumentet stemmer ikke med linjene, så formatet ville avvist det.",
       currency: "Valutaen på dokumentet kan ikke skrives i formatet.",
     },
+    refusals: {
+      access_point_validation: "den oppfyller ikke reglene for e-faktura",
+      recipient_not_found: "kjøperen er ikke lenger registrert for å ta imot e-faktura",
+      document_not_supported: "kjøperen tar ikke imot denne typen dokument",
+      duplicate: "kjøperens system hadde den allerede",
+      transport: "den kunne ikke bringes fram til kjøperens aksesspunkt",
+      outcome_unknown: "det er ukjent om den kom fram, så sjekk med kjøperen før den sendes igjen",
+      seller_not_registered: "virksomheten er ikke lenger registrert for e-faktura",
+      access_point_request: "aksesspunktet godtok ikke forespørselen",
+      access_point_error: "aksesspunktet fikk en feil",
+    },
   },
   forms: {
     checked: "Sjekket.",

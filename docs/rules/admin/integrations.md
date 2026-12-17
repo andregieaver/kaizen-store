@@ -454,8 +454,11 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   document issued to a business in the last two days once (never one issued before `EINVOICES_FROM`) and records its state in
   `commerce.einvoice_sends`: `not_valid` (with the reasons), `not_receiver`, `waiting` (receives, but no access point is connected: it went
   by email and is never sent later, so nothing reaches a buyer twice), or `pending`, then `sent`, `failed` (tried again with a growing wait,
-  at most six times), `refused` or `delivered`. The access point is one adapter of `AccessPoint` (`src/server/access-point.ts`); none is
-  configured until the owner signs with a vendor. The row never holds the buyer: the document does. Each document shows its line
+  at most six times), `refused` or `delivered`. The access point is one adapter of `AccessPoint` (`src/server/access-point.ts`): Recommand
+  (D1042, `src/server/recommand.ts`) once `RECOMMAND_API_KEY_ID` and `RECOMMAND_API_SECRET` are set. It sends only for a seller that is a
+  verified company in Kaizena Flow's Recommand team, found by its organisation number (`sendsFor`); another seller's documents wait. The UBL
+  goes unchanged, the row's id as the `Idempotency-Key`; a refusal keeps its rule codes, never its words; a refused key or an outage holds
+  the run (nothing changed, the job reported failing). The row never holds the buyer: the document does. Each document shows its line
   (`einvoiceLines()`, `screens.einvoiceState`) on the order page and on a Work invoice, where the XML is also downloaded
   (`…/work/s/{store}/invoices/{id}/xml`, `…/credit-notes/{id}/xml`). Email is unchanged in this step.
 

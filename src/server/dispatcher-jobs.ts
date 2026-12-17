@@ -41,7 +41,7 @@ export const DISPATCHER_JOBS = {
   // Tripletex (D453): the issued invoices and credit notes of stores whose connection is on, booked as vouchers, within 40 seconds.
   tripletex: async () => (await import("@/server/tripletex-sync")).syncDueTripletex(),
   // E-invoices (B1, D463): documents issued to businesses in the last two days looked at once, the buyer asked of the Peppol network, and
-  // those it receives handed to the access point when one is connected (none yet: they are marked waiting and went by email).
+  // those it receives handed to the access point (Recommand, D1042) for a seller registered there; otherwise marked waiting, gone by email.
   einvoices: async () => (await import("@/server/einvoice-sending")).runEinvoiceSending(),
   activities: async () => (await import("@/server/activities")).runActivityPushes(),
   // A task's person told by email that it is theirs (D904 P8.3d): tasks given by someone else, two minutes settled, one email a person a run.
