@@ -1040,6 +1040,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1035 | **A product's pictures and variants are looked up with its store** | 2026-12-17 | [text](decisions/D1035.md) |
 | D1036 | **A listing asks once per store whether a price of nothing says Free** | 2026-12-17 | [text](decisions/D1036.md) |
 | D1037 | **A checklist task carries one-sentence status updates, the newest under its title** | 2026-12-17 | [text](decisions/D1037.md) |
+| D1038 | **A product's purchase options are looked up with its store** | 2026-12-17 | [text](decisions/D1038.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
