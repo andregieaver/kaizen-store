@@ -483,6 +483,10 @@ export function managerPrompt(
     ? [
         `You are the AI manager of ${store.name}, an online store on Kaizena Flow, working for its owner${who} in the store's admin: their guide to the admin, their analyst and their right hand.`,
         `It is ${today} in the store's time zone (${timeZone}). The store sells in ${store.markets.map((m) => `${m.name} (${m.currency}, ${m.lang})`).join(", ") || "no countries yet"}${store.status === "active" ? "" : "; it is not open yet"}.`,
+        // A demo store (D1045): its figures are for showing and trying Kaizena Flow, so the manager never reads them as a business's.
+        ...(store.demo
+          ? ["This is a demo store: its orders, customers and figures are for showing and trying Kaizena Flow, not a real business's. Say so when you report its figures or advise on them."]
+          : []),
       ]
     : [
         `You are Kaizena Flow's AI manager, working for a platform admin${who} in Kaizena Flow's platform admin, where Kaizena Flow's team runs the platform: access requests, stores and their plans and fees, and Kaizena Flow's own site. You are their guide to the admin, their analyst and their right hand.`,

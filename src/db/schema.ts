@@ -796,6 +796,13 @@ export const stores = commerce.table(
      * never marked or unmarked after.
      */
     workspace: boolean("workspace").notNull().default(false),
+    /**
+     * A demo store (D1045): a store of the platform's own people kept to show or try things, whose orders, sales and visits are not real.
+     * Left out of the platform's figures (its home, briefing, TV, sign-up channels and ad conversions) and of the total across an owner's
+     * stores; its own pages still show its own numbers, and the AI manager is told. Marked and unmarked only by a platform admin
+     * (`setStoreDemo()`); never a template, store template, sandbox or Kaizena Flow's own store. Billing and limits do not read it.
+     */
+    demo: boolean("demo").notNull().default(false),
     /** The store template this store was made from (D175), for the platform's counts; nothing behaves differently by it. */
     madeFromStarter: uuid("made_from_starter").references((): AnyPgColumn => storeStarters.id),
     /** The account that owns the store (D748 E1, `docs/extensions.md` 8.1), set by the database (`commerce.place_store()`). */
@@ -1019,6 +1026,7 @@ export const stores = commerce.table(
     check("stores_custom_css", sql`length(${t.customCss}) <= 50000`),
     check("stores_price_decimals", sql`${t.priceDecimals} in ('always', 'hide_whole')`),
     check("stores_workspace_alone", sql`not ${t.workspace} or not (${t.isTemplate} or ${t.starter} or ${t.sandbox} or ${t.house})`),
+    check("stores_demo_kind", sql`not ${t.demo} or not (${t.isTemplate} or ${t.starter} or ${t.sandbox} or ${t.house})`),
     check("stores_quantity_picker", sql`${t.quantityPicker} in ('buttons', 'box', 'hidden')`),
     check("stores_language_rule", sql`${t.languageRule} in ('own', 'location', 'location-browser', 'browser')`),
     check("stores_front_door", sql`${t.frontDoor} in ('chooser', 'main', 'international')`),

@@ -413,6 +413,18 @@ under *What the router fetches ahead*.
   and *Show every store* beside the bar is the way back. The page builder sandbox's funnel is beside its switch on Access requests.
   The AI manager's tool and the account's billing page read every store through `listStoreBilling()`.
 
+## Demo stores (D1045, `stores.demo`, `setStoreDemo()` in `src/server/store-features.ts`)
+
+- A store a platform admin marks as a demo (Platform → Stores → the store, *Demo store*; audited `platform.store_demo_set`) is an
+  owner's store that is no real business. Only an owner's store can be one (`stores_demo_kind`: never a template, a theme's starter, a
+  sandbox or Kaizena Flow's own, which are left out already). It is not a theme's demo store (a starter, D175, D273). Its own dashboard
+  shows its figures as always; the platform's figures leave it out wherever the owners' stores are counted or summed (the platform home,
+  the briefing and the TV board: `platformSnapshot()`, `tv-platform.ts`'s `OWNERS`, `plan-analytics.ts`, `platform-channels.ts`,
+  `platform-ad-conversions.ts`, `platformOverview()`), and so does an owner's total across their stores and its lists of what to send and
+  what runs low (`totalSales()`, the account home). Its plan, billing, limits, usage and support are unchanged. The AI manager reads a
+  demo on `list_stores`' and `get_store`'s rows (`DEMO_NOTE`) and, inside a demo store, a line of its prompt; the platform's prompt is
+  unchanged. A new reader that counts or sums owners' stores for the platform adds `or s.demo` to its real-store condition.
+
 ## Accounts that own stores (D748, `docs/extensions.md`)
 
 - **Accounts (E1)**: plans, billing and paid extensions belong to the account that owns a store, `commerce.organisations` (steps E1 to E11;

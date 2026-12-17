@@ -333,10 +333,10 @@ async function platformOverview() {
         count(*) filter (where s.status = 'active')::int as open,
         count(*) filter (where s.status = 'setup')::int as in_setup,
         count(*) filter (where s.status not in ('active', 'setup', 'closed'))::int as other,
-        (select count(*)::int from commerce.store_plans b where b.status in ('active', 'trialing')) as on_plan,
-        (select count(*)::int from commerce.store_plans b where b.status in ('past_due', 'unpaid')) as plan_overdue,
+        (select count(*)::int from commerce.store_plans b join commerce.stores d on d.id = b.store_id and not d.demo where b.status in ('active', 'trialing')) as on_plan,
+        (select count(*)::int from commerce.store_plans b join commerce.stores d on d.id = b.store_id and not d.demo where b.status in ('past_due', 'unpaid')) as plan_overdue,
         (select count(*)::int from commerce.access_requests r where r.status = 'pending') as requests_waiting
-      from commerce.stores s where not (s.is_template or s.starter or s.sandbox or s.house or s.workspace)
+      from commerce.stores s where not (s.is_template or s.starter or s.sandbox or s.house or s.workspace or s.demo)
     `),
     listPlans(),
     countStoresWithOwnAi(),
@@ -391,6 +391,12 @@ async function declineRequest(ctx: ManagerContext, { request }: PlatformToolInpu
   return { done: `Declined ${found.email}'s request.` };
 }
 
+/**
+ * What a demo store is, said where the AI manager meets one (D1045): on the store's row, so the platform's prompt stays as it was. The
+ * platform's figures (platform_overview, the briefing) already leave demo stores out.
+ */
+const DEMO_NOTE = "A demo store: its figures are not a real business's. The platform's figures leave it out; never count it as a customer or add it to the real stores' figures.";
+
 async function listStores(_ctx: ManagerContext, { search, limit }: PlatformToolInput<"list_stores">) {
   const q = search?.toLowerCase() ?? "";
   const rows = await listStoreBilling();
@@ -404,6 +410,7 @@ async function listStores(_ctx: ManagerContext, { search, limit }: PlatformToolI
       plan: s.planName ?? "none",
       plan_status: s.status,
       fee: percent(s.feeBps),
+      ...(s.demo ? { demo: DEMO_NOTE } : {}),
       admin: `/admin/platform/stores/${s.slug}`,
     }));
 }
@@ -434,6 +441,7 @@ async function getStoreTool(_ctx: ManagerContext, { store: slug }: PlatformToolI
     fee: billing ? percent(billing.feeBps) : null,
     discount: billing?.discount?.code ?? null,
     owner: billing?.ownerEmail ?? null,
+    ...(store.demo ? { demo: DEMO_NOTE } : {}),
     admin: `/admin/platform/stores/${store.slug}`,
   };
 }

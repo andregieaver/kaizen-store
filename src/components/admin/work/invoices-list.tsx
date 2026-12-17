@@ -18,7 +18,7 @@ import { InvoiceExportSlot } from "./invoice-export-slot";
 import { InvoiceStatusChip } from "./invoice-status";
 import { control, secondaryButton, smallButton } from "./work-parts";
 import { workBase } from "@/lib/work-paths";
-import { Card, EmptyState, List, ListRow, PageHeader, RowAmount, RowFact, RowLead } from "@/components/admin/ui";
+import { ButtonLink, Card, EmptyState, List, ListRow, PageHeader, RowAmount, RowFact, RowLead } from "@/components/admin/ui";
 import { workText } from "@/lib/work-text";
 
 
@@ -31,6 +31,8 @@ export type InvoicesListProps = {
   choices: NewInvoiceChoices;
   /** Open the New invoice dialog at once (`?new=1`, where the overview's "Invoice time" leads). */
   openNew?: boolean;
+  /** Where the owner brings invoices in from Tripletex (D1044), shown while it is connected; its words. */
+  bringIn?: { href: string; label: string };
 };
 
 /** The count each status tab shows: what is in the store, whatever the filters say. */
@@ -65,6 +67,7 @@ export function InvoicesListView({
   clients,
   choices,
   openNew = false,
+  bringIn,
 }: InvoicesListProps) {
   const tw = workText().invoicesList;
   const base = `${workBase(storeSlug)}/invoices`;
@@ -77,6 +80,9 @@ export function InvoicesListView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeader title={tw.invoices} />
         <div className="flex flex-wrap items-center gap-2">
+          {bringIn && (
+            <ButtonLink href={bringIn.href}>{bringIn.label}</ButtonLink>
+          )}
           <InvoiceExportSlot storeSlug={storeSlug} query={invoiceListQuery(params)} />
           <NewInvoiceButton storeSlug={storeSlug} choices={choices} defaultOpen={openNew} />
         </div>

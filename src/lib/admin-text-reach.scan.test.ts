@@ -245,9 +245,11 @@ const MEDIAN_BYTES_MAX = 900_000;
  * Projects and Courses, which open Kaizena Flow's own store, read their words from those areas, not the platform's, which made room for
  * the name of Courses: 1 475 459 bytes. On 15 December (D1005) a workspace's Home took its cards' names from the common words' extension
  * names, not a copy of its own, which made room for Courses' card: 1 475 226 bytes. On 16 December (D1030) six words of the home that no
- * code read went, which made room for the AI manager's Show earlier messages: 1 474 811 bytes.
+ * code read went, which made room for the AI manager's Show earlier messages: 1 474 811 bytes. On 17 December (D1044) the words of bringing
+ * in Tripletex's invoices got a catalogue of their own (`tripletex-invoices.{en,nb}.ts`), read by the Tripletex page alone, which made room
+ * for choosing each invoice and for demo stores (D1045): the largest is now the sandbox's keep page, 1 471 580 bytes.
  */
-const LARGEST_MAX = { areas: 22, bytes: 1_474_811 };
+const LARGEST_MAX = { areas: 22, bytes: 1_471_580 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

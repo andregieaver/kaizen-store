@@ -384,6 +384,7 @@ export const homeEn = {
     paymentsLive: "Live payments",
     paymentsSetup: "Payments need setup",
     staff: "Staff",
+    demo: "Demo",
     suspended: "Suspended",
     notOpenYet: "Not open yet",
     noPlan: "No plan",

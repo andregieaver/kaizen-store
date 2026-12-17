@@ -39,7 +39,7 @@ export async function platformOverview(): Promise<PlatformOverview> {
       from commerce.stores s
       left join commerce.store_plans b on b.store_id = s.id
       -- A workspace (D748 E7) is no store: counted on its own.
-      where s.status <> 'closed' and not (s.is_template or s.starter or s.sandbox or s.house) and not s.workspace
+      where s.status <> 'closed' and not (s.is_template or s.starter or s.sandbox or s.house or s.demo) and not s.workspace
     `),
     db().execute<Row>(sql`
       select count(*) filter (where status in ('failed', 'bounced', 'complained'))::int as failed,

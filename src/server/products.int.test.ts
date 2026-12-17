@@ -49,6 +49,7 @@ async function createStore(slug: string): Promise<Store> {
     sandbox: false,
     house: false,
     workspace: false,
+    demo: false,
     onSite: false,
     setupCompletedAt: null,
     paymentsOn: false,

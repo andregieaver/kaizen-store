@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { DeleteDiscountButton } from "@/components/admin/delete-discount-button";
 import { IntegrationMark } from "@/components/admin/integration-mark";
+import { TripletexInvoicePicker, type PickRow } from "@/components/admin/tripletex-invoice-picker";
 import { Chip, List, ListRow, PageHeader, RowDate, RowLead } from "@/components/admin/ui";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, adminLangOf, type AdminLang } from "@/lib/admin-lang";
@@ -12,10 +13,11 @@ import { todayIn } from "@/lib/analytics-period";
 import { formatMoney } from "@/lib/money";
 import { norwegianOrgNumber } from "@/lib/tripletex";
 import { failureWords } from "@/lib/tripletex-errors";
-import { invoicesFrom } from "@/lib/tripletex-invoices";
+import { invoicesPeriod, type InvoicesPeriod } from "@/lib/tripletex-invoices";
 import { BOOKING_KEYS, DEFAULT_BOOKING, type BookingKey } from "@/lib/tripletex-settings";
 import { bookingProblem, receivableProblem, type Chart, type SettingsProblem } from "@/lib/tripletex-setup";
 import { NOTIFICATIONS_WORDS } from "@/lib/admin-words/notifications";
+import { TRIPLETEX_INVOICES_WORDS } from "@/lib/admin-words/tripletex-invoices";
 import type { Membership } from "@/server/auth";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { checkTripletexSettings, getTripletexConnection, storeOrgNumber, tripletexCounts, tripletexProblems } from "@/server/tripletex";
@@ -50,14 +52,16 @@ function optionsFor(problem: SettingsProblem, chart: Chart): { number: number; n
 }
 
 /**
- * What would come in from Tripletex (D494), read when the owner asks (the page's `invoicesFrom`): the counts in words, what is left out and
- * why, and one button that brings it in. Reading Tripletex takes a moment, so it streams in under the card.
+ * What would come in from Tripletex (D494, D1044), read when the owner asks for a period (the page's `invoicesFrom` and `invoicesTo`): the
+ * dry run, which writes nothing. The counts in words, then every invoice that would bring something, each ticked, for the owner to untick
+ * and bring in; what is here already and what is left out (and why) are folded away. Reading Tripletex takes a moment, so it streams in
+ * under the card.
  */
-async function InvoicesPreview({ member, from, lang }: { member: Membership; from: string; lang: AdminLang }) {
-  const w = NOTIFICATIONS_WORDS[lang].integrations.tripletex.invoices;
+async function InvoicesPreview({ member, period, lang }: { member: Membership; period: InvoicesPeriod; lang: AdminLang }) {
+  const w = TRIPLETEX_INVOICES_WORDS[lang];
   const locale = ADMIN_LANG_FACTS[lang].locale;
   const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" });
-  const read = await previewTripletexInvoices(member, from);
+  const read = await previewTripletexInvoices(member, period);
   if (!read.ok) {
     return (
       <p role="alert" className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-text">
@@ -67,7 +71,20 @@ async function InvoicesPreview({ member, from, lang }: { member: Membership; fro
   }
   const s = read.summary;
   const work = `${workBase(member.store.slug)}/invoices`;
-  const changesHere = s.numbered + s.paymentsHere + s.filled + s.merged;
+  const titleOf = (number: string | null, creditNote: boolean) => (number ? fillWords(creditNote ? w.creditNote : w.invoiceNumber, { number }) : w.noNumber);
+  const pick: PickRow[] = read.rows
+    .filter((r) => r.state === "new" || r.state === "adds")
+    .map((r) => ({
+      id: r.theirId,
+      title: titleOf(r.number, r.creditNote),
+      day: day(r.issuedOn),
+      customer: r.customer ?? w.noCustomer,
+      amount: formatMoney(r.totalMinor, r.currency, locale),
+      state: r.state === "new" ? "new" : "adds",
+      tags: [r.voided && w.voidTag, r.paid && w.paidTag].filter((t): t is string => typeof t === "string"),
+    }));
+  const here = read.rows.filter((r) => r.state === "here");
+  const left = read.rows.filter((r) => r.state === "left");
   const facts = [
     s.invoices > 0 && countWords(s.lines, w.lines),
     s.paid > 0 && countWords(s.paid, w.paid),
@@ -75,14 +92,14 @@ async function InvoicesPreview({ member, from, lang }: { member: Membership; fro
     s.joined > 0 && countWords(s.joined, w.joined),
     s.clients > 0 && countWords(s.clients, w.newClients),
     s.filled > 0 && countWords(s.filled, w.filled),
+    s.numbered > 0 && countWords(s.numbered, w.numbered),
+    s.paymentsHere > 0 && countWords(s.paymentsHere, w.paymentsHere),
+    s.merged > 0 && countWords(s.merged, w.merged),
   ].filter((f): f is string => typeof f === "string");
-  const here = [s.alreadyHere > 0 && countWords(s.alreadyHere, w.alreadyHere), s.numbered > 0 && countWords(s.numbered, w.numbered), s.paymentsHere > 0 && countWords(s.paymentsHere, w.paymentsHere), s.merged > 0 && countWords(s.merged, w.merged)].filter(
-    (f): f is string => typeof f === "string",
-  );
   return (
     <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 text-sm">
-      {s.invoices === 0 && changesHere === 0 ? (
-        <p>{fillWords(w.nothing, { date: day(from) })}</p>
+      {pick.length === 0 ? (
+        <p>{fillWords(w.nothing, { date: day(period.from), to: day(period.to) })}</p>
       ) : (
         <>
           {s.invoices > 0 && (
@@ -96,39 +113,53 @@ async function InvoicesPreview({ member, from, lang }: { member: Membership; fro
             </div>
           )}
           {facts.length > 0 && (
-            <ul className="flex list-disc flex-col gap-0.5 pl-5">
+            <ul className="flex list-disc flex-col gap-0.5 pl-5 text-muted">
               {facts.map((f) => (
                 <li key={f}>{f}</li>
               ))}
             </ul>
           )}
-          {here.length > 0 && <p className="text-muted">{here.join(" · ")}</p>}
+          <TripletexInvoicePicker
+            action={importTripletexInvoicesAction.bind(null, member.store.slug)}
+            from={period.from}
+            to={period.to}
+            rows={pick}
+            words={{ preview: w.preview, chosen: w.chosen, all: w.all, none: w.none, search: w.search, stateNew: w.state.new, stateAdds: w.state.adds, bring: w.bring, chooseOne: w.chooseOne }}
+          />
         </>
       )}
-      {s.skipped.length > 0 && (
+      {here.length > 0 && (
         <details>
-          <summary className="w-fit cursor-pointer text-muted underline underline-offset-2">{countWords(s.skipped.length, w.leftOut)}</summary>
+          <summary className="w-fit cursor-pointer text-muted underline underline-offset-2">{countWords(here.length, w.alreadyHere)}</summary>
           <ul className="mt-2 flex flex-col gap-1">
-            {s.skipped.slice(0, 50).map((k, n) => (
-              <li key={`${k.number ?? "none"}-${n}`}>
-                {k.number ? fillWords(w.invoiceNumber, { number: k.number }) : w.noNumber}
-                {k.issuedOn && <span className="text-muted"> · {day(k.issuedOn)}</span>}: {w.reasons[k.reason]}
+            {here.slice(0, 200).map((r) => (
+              <li key={r.theirId}>
+                {titleOf(r.number, r.creditNote)}
+                <span className="text-muted">
+                  {" "}
+                  · {day(r.issuedOn)} · {r.customer ?? w.noCustomer}
+                </span>
               </li>
             ))}
           </ul>
         </details>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        {(s.invoices > 0 || changesHere > 0) && (
-          <ActionForm action={importTripletexInvoicesAction.bind(null, member.store.slug)}>
-            <input type="hidden" name="from" value={from} />
-            <SubmitButton>{s.invoices > 0 ? countWords(s.invoices, w.bring) : w.bringAll}</SubmitButton>
-          </ActionForm>
-        )}
-        <Link href={work} className="underline">
-          {w.openWork}
-        </Link>
-      </div>
+      {left.length > 0 && (
+        <details>
+          <summary className="w-fit cursor-pointer text-muted underline underline-offset-2">{countWords(left.length, w.leftOut)}</summary>
+          <ul className="mt-2 flex flex-col gap-1">
+            {left.slice(0, 200).map((r) => (
+              <li key={r.theirId}>
+                {titleOf(r.number, r.creditNote)}
+                <span className="text-muted"> · {day(r.issuedOn)}</span>: {r.reason ? w.reasons[r.reason] : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <Link href={work} className="w-fit underline">
+        {w.openWork}
+      </Link>
     </div>
   );
 }
@@ -139,7 +170,8 @@ async function InvoicesPreview({ member, from, lang }: { member: Membership; fro
  */
 export default async function TripletexPage({ params, searchParams }: PageProps<"/admin/[store]/integrations/tripletex">) {
   const { store: slug } = await params;
-  const asked = (await searchParams).invoicesFrom;
+  const query = await searchParams;
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const current = await requirePermission(slug, "settings:read");
   const { store } = current;
   const lang = adminLangOf(current.account.adminLocale);
@@ -158,10 +190,11 @@ export default async function TripletexPage({ params, searchParams }: PageProps<
   const ours = norwegianOrgNumber(connection ? await storeOrgNumber(store.id) : null);
   const theirs = norwegianOrgNumber(connection?.company.organizationNumber);
   const needYou = (counts?.blocked ?? 0) + (counts?.failed ?? 0);
-  const wi = w.invoices;
-  // Bring in (D494): the first day the owner asked about, or ten years back for the field's first value.
-  const invoicesFromAsked = invoicesFrom(Array.isArray(asked) ? asked[0] : asked, today);
-  const invoicesFromField = invoicesFromAsked ?? `${Number(today.slice(0, 4)) - 10}-01-01`;
+  const wi = TRIPLETEX_INVOICES_WORDS[lang];
+  // Bring in (D494, D1044): the period the owner asked about; the fields start at the year's first day and today.
+  const periodAsked = invoicesPeriod(first(query.invoicesFrom), first(query.invoicesTo), today);
+  const invoicesFromField = periodAsked?.from ?? `${today.slice(0, 4)}-01-01`;
+  const invoicesToField = periodAsked?.to ?? today;
 
   const connectForm = (
     <ActionForm action={connectTripletexAction.bind(null, store.slug)} className="flex flex-col gap-4">
@@ -351,15 +384,19 @@ export default async function TripletexPage({ params, searchParams }: PageProps<
             <form method="get" action={`/admin/${store.slug}/integrations/tripletex#invoices`} className="flex flex-wrap items-end gap-3">
               <label className="flex flex-col gap-1 text-sm font-medium">
                 {wi.from}
-                <input name="invoicesFrom" type="date" min="2000-01-01" max={today} defaultValue={invoicesFromField} className={`${field} max-w-48`} />
+                <input name="invoicesFrom" type="date" min="2000-01-01" max={today} defaultValue={invoicesFromField} required className={`${field} max-w-48`} />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {wi.to}
+                <input name="invoicesTo" type="date" min="2000-01-01" max={today} defaultValue={invoicesToField} className={`${field} max-w-48`} />
               </label>
               <button type="submit" className="min-h-10 rounded-pill border border-edge px-4 text-sm font-medium hover:bg-sunken">
                 {wi.look}
               </button>
             </form>
-            {invoicesFromAsked && (
-              <Suspense fallback={<p className="mt-4 text-sm text-muted" role="status">{wi.looking}</p>}>
-                <InvoicesPreview member={current} from={invoicesFromAsked} lang={lang} />
+            {periodAsked && (
+              <Suspense key={`${periodAsked.from}:${periodAsked.to}`} fallback={<p className="mt-4 text-sm text-muted" role="status">{wi.looking}</p>}>
+                <InvoicesPreview member={current} period={periodAsked} lang={lang} />
               </Suspense>
             )}
           </section>

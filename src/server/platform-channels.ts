@@ -20,7 +20,7 @@ import { col, typedRows } from "./typed-rows";
  * a demo store, a template, a sandbox or Kaizena Flow's own.
  */
 
-const OWNERS_STORES = sql`not (s.is_template or s.starter) and not s.sandbox and not s.house`;
+const OWNERS_STORES = sql`not (s.is_template or s.starter) and not s.sandbox and not s.house and not s.demo`;
 const CHANNEL_KEYS = new Set<string>(CHANNELS.map((c) => c.key));
 const isChannel = (value: string): value is Channel => CHANNEL_KEYS.has(value);
 

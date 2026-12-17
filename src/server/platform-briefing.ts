@@ -117,6 +117,9 @@ async function houseSignals(now: Date, siteWatch: Promise<unknown>): Promise<Pla
   }
 }
 
+/** A plan move of a demo store (D1045) is no move of the platform's: its plan is not real revenue. */
+const NOT_DEMO_PLAN = sql`not exists (select 1 from commerce.stores d where d.id = plan_moves.store_id and d.demo)`;
+
 /**
  * The platform's figures now: recurring revenue and how it moved, paying and trying stores, sales this month, sign-ups today, requests,
  * targets; with `house`, what Kaizena Flow's own site raises too (the home and the briefing).
@@ -130,8 +133,8 @@ export async function platformSnapshot(now = new Date(), options: { house?: bool
     FIGURES,
     sql`select
           (select count(*)::int from commerce.access_requests where (created_at at time zone ${OSLO})::date = ${today}::date) as asked_today,
-          (select count(*)::int from commerce.stores s where (s.setup_completed_at at time zone ${OSLO})::date = ${today}::date and not (s.is_template or s.starter or s.sandbox or s.house or s.workspace)) as opened_today,
-          (select count(*)::int from commerce.stores s where (s.setup_completed_at at time zone ${OSLO})::date >= ${month}::date and not (s.is_template or s.starter or s.sandbox or s.house or s.workspace)) as new_stores,
+          (select count(*)::int from commerce.stores s where (s.setup_completed_at at time zone ${OSLO})::date = ${today}::date and not (s.is_template or s.starter or s.sandbox or s.house or s.workspace or s.demo)) as opened_today,
+          (select count(*)::int from commerce.stores s where (s.setup_completed_at at time zone ${OSLO})::date >= ${month}::date and not (s.is_template or s.starter or s.sandbox or s.house or s.workspace or s.demo)) as new_stores,
           (select count(distinct b.subscription_id)::int from commerce.store_plans b where b.mode::text = 'live' and b.status = 'trialing' and b.trial_ends_at between now() and now() + interval '3 days') as trials_ending,
           (select count(*)::int from commerce.access_requests where status = 'pending') as waiting,
           (select extract(epoch from now() - min(created_at)) / 3600 from commerce.access_requests where status = 'pending')::float8 as oldest_hours,
@@ -139,7 +142,7 @@ export async function platformSnapshot(now = new Date(), options: { house?: bool
           (select count(*)::int from commerce.unanswered_questions q where ${owned(null, sql`q.store_id`)} and ${OPEN_QUESTION}) as questions_open,
           -- D891: open stores whose own business Brønnøysundregistrene flags (bankrupt, being wound up, dissolved, deleted).
           (select count(*)::int from commerce.stores s join commerce.register_companies rc on rc.organisation_number = ${orgNumberSql(sql`s.organisation_number`)}
-            where s.status = 'active' and s.country = 'NO' and rc.red_flag is not null and not (s.is_template or s.starter or s.sandbox or s.house or s.workspace)) as businesses_flagged,
+            where s.status = 'active' and s.country = 'NO' and rc.red_flag is not null and not (s.is_template or s.starter or s.sandbox or s.house or s.workspace or s.demo)) as businesses_flagged,
           -- E5.2 (D757): what the domain watch last found of kaizenaflow.com.
           (select p.domain_watch from commerce.platform_settings p) as site_watch`,
   );
@@ -150,7 +153,7 @@ export async function platformSnapshot(now = new Date(), options: { house?: bool
       sql`select currency,
                  coalesce(sum(mrr_after_minor - mrr_before_minor) filter (where (at at time zone ${OSLO})::date >= ${month}::date), 0) as month_moved,
                  coalesce(sum(mrr_after_minor - mrr_before_minor) filter (where at >= ${now.toISOString()}::timestamptz - interval '7 days'), 0) as week_moved
-            from commerce.plan_moves where mode = 'live' and currency is not null and at >= ${lastMonth}::date
+            from commerce.plan_moves where mode = 'live' and currency is not null and at >= ${lastMonth}::date and ${NOT_DEMO_PLAN}
            group by currency`,
     ),
     typedRows(
@@ -159,6 +162,7 @@ export async function platformSnapshot(now = new Date(), options: { house?: bool
                  coalesce(sum(net_minor) filter (where (paid_at at time zone ${OSLO})::date >= ${month}::date), 0) as this_month,
                  coalesce(sum(net_minor) filter (where (paid_at at time zone ${OSLO})::date between ${lastMonth}::date and least(${sameDayLastMonth}::date, (${month}::date - 1))), 0) as last_month
             from commerce.platform_sales where mode = 'live' and (paid_at at time zone ${OSLO})::date >= ${lastMonth}::date
+             and not exists (select 1 from commerce.stores d where d.id = platform_sales.buyer_store_id and d.demo)
            group by currency`,
     ),
     figuresRead,
@@ -246,9 +250,9 @@ async function periodFigures(from: string, to: string) {
     sql`select
           (select count(*)::int from commerce.access_requests where (created_at at time zone ${OSLO})::date between ${from}::date and ${to}::date) as asked,
           (select count(*)::int from commerce.stores s where (s.setup_completed_at at time zone ${OSLO})::date between ${from}::date and ${to}::date
-              and not (s.is_template or s.starter or s.sandbox or s.house or s.workspace)) as opened,
-          (select count(*)::int from commerce.plan_moves where mode = 'live' and kind = 'started' and (at at time zone ${OSLO})::date between ${from}::date and ${to}::date) as started,
-          (select count(*)::int from commerce.plan_moves where mode = 'live' and kind = 'cancelled' and (at at time zone ${OSLO})::date between ${from}::date and ${to}::date) as cancelled`,
+              and not (s.is_template or s.starter or s.sandbox or s.house or s.workspace or s.demo)) as opened,
+          (select count(*)::int from commerce.plan_moves where mode = 'live' and kind = 'started' and (at at time zone ${OSLO})::date between ${from}::date and ${to}::date and ${NOT_DEMO_PLAN}) as started,
+          (select count(*)::int from commerce.plan_moves where mode = 'live' and kind = 'cancelled' and (at at time zone ${OSLO})::date between ${from}::date and ${to}::date and ${NOT_DEMO_PLAN}) as cancelled`,
   );
 }
 

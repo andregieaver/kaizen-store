@@ -179,6 +179,7 @@ export default async function PlatformStoresPage({ searchParams }: PageProps<"/a
                     {store.planName ? `${store.planName}${store.price ? `, ${priceLabel(store.price.amountMinor, store.price.currency, store.price.interval, billingWords.intervals)}` : ""}` : w.noPlan}
                   </RowFact>
                 </span>
+                {store.demo && <Chip>{w.demo}</Chip>}
                 {store.storeStatus !== "active" && (
                   <Chip signal={store.storeStatus === "closed" ? "neutral" : "danger"} dot>
                     {store.storeStatus === "closed" ? w.closed : w.suspended}

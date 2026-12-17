@@ -10,7 +10,7 @@ import { adminLangOf } from "@/lib/admin-lang";
 import { PLATFORM_WORDS } from "@/lib/admin-words/platform";
 import { requireAccount, type Account } from "@/server/auth";
 import { closeStore, reopenStore, suspendStore, type ClosureResult } from "@/server/store-closure";
-import { setSalesOpen, setSalesPilot } from "@/server/store-features";
+import { setSalesOpen, setSalesPilot, setStoreDemo } from "@/server/store-features";
 import { detachDryRun } from "@/server/theme-detach";
 
 async function requirePlatformAdmin(): Promise<Account> {
@@ -85,6 +85,17 @@ export async function salesPilotAction(storeId: string, _state: FormState, form:
   refresh();
   const w = PLATFORM_WORDS[adminLangOf(admin.adminLocale)].store;
   return { status: "ok", messages: [on ? w.dealsPilot : w.dealsClosed] };
+}
+
+/** Marks the store as a demo store, or as real again (D1045): its figures leave the platform's and the owner's totals. */
+export async function storeDemoAction(storeId: string, _state: FormState, form: FormData): Promise<FormState> {
+  const admin = await requirePlatformAdmin();
+  if (!z.uuid().safeParse(storeId).success) return unknown;
+  const on = form.get("on") === "on";
+  if (!(await setStoreDemo(admin, storeId, on))) return unknown;
+  refresh();
+  const w = PLATFORM_WORDS[adminLangOf(admin.adminLocale)].store;
+  return { status: "ok", messages: [on ? w.demoOn : w.demoOff] };
 }
 
 /** Opens Deals to every store, or back to the pilots alone (D464). */

@@ -249,6 +249,10 @@ describe("the control center (D107)", () => {
       { currency: "EUR", week: 9000, prior: 9000, orders: 3, priorOrders: 3 },
       { currency: "NOK", week: 1500, prior: 500, orders: 3, priorOrders: 1 },
     ]);
+    // A demo store's sales (D1045) stay on its own card, never in the total across stores.
+    expect(totalSales([{ sales: [{ currency: "NOK", week: 1000, prior: 0, orders: 1, priorOrders: 0 }] }, { demo: true, sales: [{ currency: "NOK", week: 7000, prior: 0, orders: 9, priorOrders: 0 }] }])).toEqual([
+      { currency: "NOK", week: 1000, prior: 0, orders: 1, priorOrders: 0 },
+    ]);
     expect(changeText(1500, 500, homeEn.common)).toBe("+200 % on the week before");
     expect(changeText(90, 100, homeEn.common)).toBe("−10 % on the week before");
     expect(changeText(100, 100, homeEn.common)).toBe("Same as the week before");

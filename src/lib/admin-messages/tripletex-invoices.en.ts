@@ -1,0 +1,71 @@
+import type { Widen } from "./common.en";
+
+/**
+ * The words of bringing in the invoices made in Tripletex (D494, D1044): a period, a preview that saves nothing, each invoice chosen, and
+ * what came in. Their own catalogue, so only the Tripletex page and its actions reach them, not every page that reads the notifications'
+ * words. `{name}` placeholders are filled by `fillWords()`; a count is a `{ one, many }` pair read by `countWords()`.
+ */
+export const tripletexInvoicesEn = {
+  title: "Your invoices in Tripletex",
+  lead: "Bring the invoices you made in Tripletex into Income, with their lines, clients and payments, so each client's history is in one place. They come in as history: never sent again and never booked twice.",
+  from: "From",
+  to: "To",
+  look: "See what comes in",
+  looking: "Reading Tripletex …",
+  nothing: "Nothing new: every invoice Tripletex has from {date} to {to} is here already.",
+  preview: "A preview: nothing is saved until you press Bring in.",
+  chosen: "{n} of {total} chosen",
+  all: "Choose all",
+  none: "Choose none",
+  search: "Find by number or customer",
+  state: { new: "New", adds: "Gets Tripletex's payment or number", here: "Here already" },
+  voidTag: "Credited in full, comes in void",
+  paidTag: "Paid",
+  creditNote: "Credit note {number}",
+  noCustomer: "No customer",
+  chooseOne: "Choose an invoice to bring in",
+  found: { one: "{n} invoice to bring in", many: "{n} invoices to bring in" },
+  range: "{first} to {last} · {total}",
+  lines: { one: "{n} line", many: "{n} lines" },
+  paid: { one: "{n} paid", many: "{n} paid" },
+  voided: { one: "{n} credited in full, comes in as void", many: "{n} credited in full, come in as void" },
+  joined: { one: "{n} has a discount line, shown as one line per VAT rate", many: "{n} have a discount line, shown as one line per VAT rate" },
+  newClients: { one: "{n} new client", many: "{n} new clients" },
+  filled: { one: "{n} client gets the details it lacks", many: "{n} clients get the details they lack" },
+  alreadyHere: { one: "{n} is here already", many: "{n} are here already" },
+  numbered: { one: "{n} of them gets its Tripletex number", many: "{n} of them get their Tripletex numbers" },
+  paymentsHere: { one: "{n} of them gets the payment Tripletex has", many: "{n} of them get the payments Tripletex has" },
+  merged: { one: "{n} is here twice and is kept once, with Tripletex's number", many: "{n} are here twice and are kept once, with Tripletex's numbers" },
+  leftOut: { one: "{n} left out", many: "{n} left out" },
+  reasons: {
+    credited_part: "credited in part: add it by hand if you need it",
+    credit_alone: "a credit note for an invoice before the first day",
+    credited_here: "credited in Tripletex; here it stays as it is",
+    number_taken: "an invoice here already has this number",
+    no_customer: "no customer on it",
+    amounts: "its amounts do not add up",
+    lines: "its lines cannot be shown",
+    unreadable: "it cannot be read",
+  },
+  invoiceNumber: "Invoice {number}",
+  noNumber: "Invoice without a number",
+  bring: { one: "Bring in {n} invoice", many: "Bring in {n} invoices" },
+  done: "Brought in from Tripletex: {invoices}, {clients}, {payments}.",
+  doneInvoices: { one: "{n} invoice", many: "{n} invoices" },
+  doneClients: { one: "{n} new client", many: "{n} new clients" },
+  donePayments: { one: "{n} payment", many: "{n} payments" },
+  doneNumbered: { one: "{n} invoice got its Tripletex number.", many: "{n} invoices got their Tripletex numbers." },
+  doneMerged: { one: "{n} invoice that was here twice is now here once.", many: "{n} invoices that were here twice are now here once." },
+  openWork: "Open the invoices in Income",
+  badDay: "Choose a first day from 2000 to today, and a last day from it to today.",
+  problems: {
+    connection: "Connect Tripletex first.",
+    work: "Switch on Income for this store first: the invoices come into Income.",
+    session: "Tripletex did not let us in. Check the token on this page.",
+    read: "Tripletex's invoices could not be read just now. Try again in a minute.",
+    too_many: "More than 5 000 invoices: choose a later first day.",
+    none_chosen: "Choose at least one invoice to bring in.",
+  },
+};
+
+export type TripletexInvoicesMessages = Widen<typeof tripletexInvoicesEn>;
