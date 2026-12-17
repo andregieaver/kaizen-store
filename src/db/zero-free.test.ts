@@ -96,6 +96,55 @@ describe("a price of nothing says Free (D913)", () => {
     expect(await free(p)).toBe(false);
   });
 
+  it("gives a listing the same answer in one pass: the product's own, then commerce.zero_free_by_terms(), then the store's (D1036)", async () => {
+    // A tree deeper than one level, a category that says nothing up to the top, and products in two categories or with tags that disagree.
+    const top = await term("category", false);
+    const middle = await term("category", null, top);
+    const leaf = await term("category", null, middle);
+    const loud = await term("category", true);
+    const silent = await term("category", null);
+    const yes = await term("tag", true);
+    const quiet = await term("tag", null);
+    const cases: Array<[boolean | null, string[]]> = [
+      [null, [leaf]],
+      [null, [leaf, loud]],
+      [null, [loud]],
+      [null, [silent]],
+      [null, [silent, quiet]],
+      [null, [leaf, yes]],
+      [false, [loud, yes]],
+      [true, [leaf]],
+      [null, []],
+    ];
+    const made: string[] = [];
+    for (const [own, terms] of cases) {
+      const p = await product(own);
+      made.push(p);
+      for (const t of terms) await place(p, t);
+    }
+    const other = (await one<{ id: string }>("insert into commerce.stores (slug, name, country) values ('zero-free-2', 'Zero 2', 'NO') returning id")).id;
+    for (const says of [true, false]) {
+      await storeSays(says);
+      const { rows } = await db.query<{ id: string; one: boolean; all: boolean | null }>(
+        `select p.id, commerce.zero_shows_free($1, p.id) as one, coalesce(p.zero_free, t.zero_free, ps.zero_free, true) as all
+           from commerce.products p
+           left join commerce.zero_free_by_terms($1) t on t.product_id = p.id
+           left join commerce.product_settings ps on ps.store_id = p.store_id
+          where p.store_id = $1`,
+        [store],
+      );
+      expect(rows.length).toBeGreaterThan(cases.length);
+      for (const row of rows) expect(row.all, `product ${row.id}, the store saying ${says}`).toBe(row.one);
+      expect(new Set(rows.map((row) => row.one)).size, "both answers occur").toBe(2);
+    }
+    // Only products whose tags or categories say something: not one in silent terms or in none, nor any of another store.
+    const said = new Set((await db.query<{ product_id: string }>("select product_id from commerce.zero_free_by_terms($1)", [store])).rows.map((r) => r.product_id));
+    expect([made[3], made[4], made[8]].filter((p) => said.has(p))).toEqual([]);
+    expect([made[0], made[1], made[2], made[5]].every((p) => said.has(p))).toBe(true);
+    expect((await db.query("select * from commerce.zero_free_by_terms($1)", [other])).rows).toEqual([]);
+    await storeSays(true);
+  });
+
   it("is a choice for products' categories and tags only", async () => {
     await expect(
       db.query("insert into commerce.terms (store_id, content_type, kind, name, slug, zero_free) values ($1, 'page', 'category', 'p', 'p', true)", [store]),

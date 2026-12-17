@@ -19,7 +19,8 @@ type Row = Record<string, unknown>;
  * A listing of a large store (bloat review step 2.19, D1030): one `listProducts()` of 2,000 products asks each VAT rate once, not once per
  * product (before, `commerce.vat_rate()` ran per row and scanned `commerce.countries` at least 2,000 times), and the picture's alt text,
  * width and 800 px copy come from one lateral read of the library. The cards of twenty fixed products keep their VAT rate, alt text,
- * picture and price exactly as they were before the statement changed.
+ * picture and price exactly as they were before the statement changed. Whether a price of nothing says Free is asked once for the store
+ * (D1036): `commerce.zero_shows_free()` per card read the store's settings once each; every card still gets its answer.
  */
 const PRODUCTS = 2_000;
 const handle = (n: number) => `scale-p-${String(n).padStart(4, "0")}`;
@@ -107,6 +108,27 @@ beforeAll(async () => {
   for (const [n, category] of [[11, "accommodation"], [12, "accommodation"], [13, "accommodation"], [14, "exempt"], [15, "books"]] as const) {
     await db().execute(sql`update commerce.products set vat_category = ${category} where store_id = ${storeId}::uuid and handle = ${handle(n)}`);
   }
+
+  // Whether a price of nothing says Free (D913), decided at each level: the product (16), a tag (17), a subcategory's parent (18 to 20,
+  // with 19 also in a category saying Free, so the amount wins), the store for the rest.
+  const term = async (kind: "category" | "tag", slug: string, zeroFree: boolean | null, parent: string | null = null) => {
+    const [row] = await db().execute<Row>(sql`
+      insert into commerce.terms (store_id, content_type, kind, name, slug, parent_id, zero_free)
+      values (${storeId}::uuid, 'product', ${kind}, ${slug}, ${slug}, ${parent}::uuid, ${zeroFree}) returning id
+    `);
+    return String(row.id);
+  };
+  const place = (n: number, termId: string) =>
+    db().execute(sql`
+      insert into commerce.product_terms (store_id, product_id, term_id)
+      select store_id, id, ${termId}::uuid from commerce.products where store_id = ${storeId}::uuid and handle = ${handle(n)}
+    `);
+  await db().execute(sql`update commerce.products set zero_free = false where store_id = ${storeId}::uuid and handle = ${handle(16)}`);
+  await place(17, await term("tag", "scale-amount", false));
+  const parent = await term("category", "scale-parent", false);
+  const child = await term("category", "scale-child", null, parent);
+  for (const n of [18, 19, 20]) await place(n, child);
+  await place(19, await term("category", "scale-free", true));
 }, 180_000);
 
 afterAll(async () => {
@@ -121,15 +143,16 @@ async function scans(table: string): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-/** Runs a read and gives the scans of `commerce.countries` it caused, read once `commerce.product_media` (which only the listing reads) shows it. */
-async function countriesScansOf(read: () => Promise<unknown>): Promise<number> {
+/** Runs a read and gives the scans of a table it caused, read once `commerce.product_media` (which only the listing reads) shows it. */
+async function scansOf(table: string, read: () => Promise<unknown>): Promise<number> {
   const sentinel = await scans("product_media");
-  const before = await scans("countries");
+  const before = await scans(table);
   await read();
   for (let i = 0; i < 60 && (await scans("product_media")) === sentinel; i++) await new Promise((r) => setTimeout(r, 250));
   expect(await scans("product_media"), "the listing's statistics were flushed").toBeGreaterThan(sentinel);
-  return (await scans("countries")) - before;
+  return (await scans(table)) - before;
 }
+const countriesScansOf = (read: () => Promise<unknown>) => scansOf("countries", read);
 
 /** What a card shows of the fields the statement change touches. */
 const shown = (card: { handle: string; image: unknown; price: { amountMinor: number; vat: unknown } }) => ({
@@ -179,6 +202,24 @@ describe("a listing of 2,000 products", () => {
   it("asks each VAT rate once in a grid of 960 cards too", async () => {
     const n = await countriesScansOf(() => listGridProducts(storeId, market, { categoryIds: [], tagIds: [], sort: "oldest", limit: 960 }));
     expect(n).toBeLessThanOrEqual(10);
+  }, 60_000);
+
+  it("asks the store once whether a price of nothing says Free: one listProducts() reads its settings at most 10 times (D1036)", async () => {
+    const n = await scansOf("product_settings", () => listProducts(storeId, market));
+    expect(n).toBeLessThanOrEqual(10);
+  }, 60_000);
+
+  it("gives every card the answer commerce.zero_shows_free() gives for its product, at each level (D1036)", async () => {
+    const rows = await db().execute<Row>(sql`
+      select handle, commerce.zero_shows_free(store_id, id) as free from commerce.products where store_id = ${storeId}::uuid and status = 'active'
+    `);
+    const want = new Map(rows.map((r) => [String(r.handle), Boolean(r.free)]));
+    const cards = await listProducts(storeId, market);
+    expect(cards.length).toBeGreaterThanOrEqual(PRODUCTS);
+    expect(cards.filter((c) => c.price.free !== want.get(c.handle)).map((c) => c.handle)).toEqual([]);
+    expect([16, 17, 18, 19, 20, 21].map((n) => want.get(handle(n)))).toEqual([false, false, false, false, false, true]);
+    const grid = await listGridProducts(storeId, market, { categoryIds: [], tagIds: [], sort: "oldest", limit: 24 });
+    expect(grid.filter((c) => c.price.free !== want.get(c.handle)).map((c) => c.handle)).toEqual([]);
   }, 60_000);
 
   it("keeps each card's VAT rate, alt text, picture and price", async () => {

@@ -670,7 +670,7 @@ product page without its colour chooser. With NEXT_PRIVATE_DEBUG_CACHE=1, a pref
 regenerate /s/e2e-shop/no/p/demo-keramikkopp after *Show together* and before *Add*, and saved it after *Add* refreshed the tag:
 Next's FileSystemCache.set stamps `lastModified` at the save, so the stale route counted as fresh (a `'use cache'` entry is
 stamped at its start). Next: a patch that stamps the render's start, or a guard on the writer's side, checked against Vercel's own
-cache too. Found on the way: `commerce.zero_shows_free()` runs once per card (4,992 calls, about 83 ms of a 2,006-card listing);
+cache too. Found on the way: `commerce.zero_shows_free()` runs once per card (4,992 calls, 86 ms, in the scale test's four listings: done 17 Dec, D1036);
 about 40 reads look up `product_media` or `product_variants` by `product_id` alone (listing, search, recommend, cart, seo,
 wishlists, product conditions, redirects, `getProduct()`'s markets, admin reads), which the `(store_id, product_id)` indexes
 cannot serve: done 17 Dec, 79 reads name the store (D1035).

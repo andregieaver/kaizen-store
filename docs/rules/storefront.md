@@ -158,7 +158,7 @@ the path, component or table you change, or list the rules with a search for lin
   and carried in the product page's prerender; stock stays per request.
 - A listing (`listProducts()`, `listGridProducts()`) asks each VAT rate once, in a rates CTE over the store's active products'
   categories (still `commerce.vat_rate(country, products.vat_category)`), and reads a picture's library row once: it never calls
-  `commerce.vat_rate()` or `commerce.media_alt()` per card. A card's picture and price reads name the product's store, so the
+  `commerce.vat_rate()`, `commerce.media_alt()` or `commerce.zero_shows_free()` per card (D1036: `commerce.zero_free_by_terms()` once). A card's picture and price reads name the product's store, so the
   `(store_id, product_id)` indexes serve them (D1030; `catalog-scale.int.test.ts` holds both on 2,000 products).
 
 ## A page has two cache tags (bloat review step 2.14, `src/server/page-refresh.ts`, `src/lib/page-list-facts.ts`)

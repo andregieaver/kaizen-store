@@ -325,7 +325,7 @@ const vatRates = (storeId: string, marketCode: string) => sql`
  * every variant reach the cheapest, so their best discount is real; options each for one variant (D911) are counted at their smallest
  * discount, so the price shown is never below what a subscriber can pay.
  */
-const cardColumns = (locale: string) => sql`
+const cardColumns = (storeId: string, locale: string) => sql`
       p.id,
       p.handle,
       p.group_id::text as group_id,
@@ -343,7 +343,7 @@ const cardColumns = (locale: string) => sql`
         select coalesce(max(sp.discount_percent) filter (where sp.variant_id is null), min(sp.discount_percent))
         from commerce.selling_plans sp where sp.product_id = p.id and sp.active
       ) end as subscriber_discount,
-      p.audience, p.price_words, p.price_on_request, commerce.zero_shows_free(p.store_id, p.id) as zero_free,
+      p.audience, p.price_words, p.price_on_request, coalesce(p.zero_free, zf.zero_free, (select zero_free from commerce.product_settings where store_id = ${storeId}::uuid), true) as zero_free,
       ${STORE_AUDIENCE} as store_audience,
       (select r.rate from rates r where r.cat = p.vat_category) as vat_rate`;
 
@@ -353,9 +353,12 @@ const cardColumns = (locale: string) => sql`
  * Postgres scanned the whole table once per card (the foreign keys are (store_id, product_id), so no row is lost). The library row is the
  * one commerce.media_alt() finds (its where, order and limit), read once for the alt text, and for the width and the 800 px copy when it
  * is the picture's own row (by its address, not as another's small copy): two lookups, one per index (url, thumbnail_url), since one
- * with "or" was read, in a plan without bitmap scans, as every store's media for each card.
+ * with "or" was read, in a plan without bitmap scans, as every store's media for each card. Whether a price of nothing says Free (D913)
+ * is `commerce.zero_shows_free()`'s order, the product's own, then its tags' and categories' (`zf`, the store's answers read once, empty
+ * where its terms say nothing), then the store's (asked once), then Free (D1036): the function per card took 17 µs each, 34 ms of 2,000 cards.
  */
-const cardJoins = (locale: string, marketCode: string) => sql`
+const cardJoins = (storeId: string, locale: string, marketCode: string) => sql`
+    left join commerce.zero_free_by_terms(${storeId}::uuid) zf on zf.product_id = p.id
     left join lateral (
       select url, thumbnail_url, alt from commerce.product_media
       where store_id = p.store_id and product_id = p.id order by position limit 1
@@ -420,7 +423,7 @@ export async function listProducts(storeId: string, market: Market): Promise<Pro
     sql`
     ${vatRates(storeId, marketCode)}
     select
-      ${cardColumns(locale)}
+      ${cardColumns(storeId, locale)}
     from commerce.products p
     join commerce.stores s on s.id = p.store_id
     left join commerce.product_translations tl
@@ -429,7 +432,7 @@ export async function listProducts(storeId: string, market: Market): Promise<Pro
       select title from commerce.product_translations
       where product_id = p.id order by locale limit 1
     ) tf on true
-    ${cardJoins(locale, marketCode)}
+    ${cardJoins(storeId, locale, marketCode)}
     where p.store_id = ${storeId}::uuid and p.status = 'active' and ${OFFERED}
     order by p.created_at, p.handle
   `,
@@ -765,7 +768,7 @@ export async function listGridProducts(
     sql`
     ${vatRates(storeId, marketCode)}
     select
-      ${cardColumns(locale)},
+      ${cardColumns(storeId, locale)},
       coalesce(nullif(tl.description, ''), tf.description, '') as description,
       coalesce(nullif(tl.excerpt, ''), tf.excerpt, '') as excerpt
     from commerce.products p
@@ -776,7 +779,7 @@ export async function listGridProducts(
       select title, description, excerpt from commerce.product_translations
       where product_id = p.id order by locale limit 1
     ) tf on true
-    ${cardJoins(locale, marketCode)}
+    ${cardJoins(storeId, locale, marketCode)}
     where p.store_id = ${storeId}::uuid and p.status = 'active' and ${OFFERED}
       and ${inTerms(filter.categoryIds)}
       and ${inTerms(filter.tagIds)}
