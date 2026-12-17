@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  EXTENSION_IDS,
   extensionBanners,
   extensionChangesAt,
   extensionLife,
@@ -11,6 +12,7 @@ import {
   extensionOfPath,
   extensionState,
   readAllowances,
+  readExtensionFacts,
   TAGGED_LIFE,
   TOPIC_EXTENSIONS,
   topicOffered,
@@ -32,6 +34,16 @@ describe("extensionState", () => {
   it("gives Kaizena Flow's own account every extension, launched or not", () => {
     expect(extensionState(facts({ platform: true }), now)).toEqual({ state: "platform", source: "platform" });
     expect(extensionState(facts({ platform: true, launchedAt: null }), now)).toEqual({ state: "platform", source: "platform" });
+  });
+
+  it("gives a complimentary account every extension, before any plan, trial or row of its own (D1046)", () => {
+    expect(extensionState(facts({ complimentary: true }), now)).toEqual({ state: "active", source: "complimentary" });
+    expect(extensionState(facts({ complimentary: true, launchedAt: null }), now)).toEqual({ state: "active", source: "complimentary" });
+    const ended = row({ source: "trial", trialEndsAt: days(-30), graceEndsAt: days(-16) });
+    expect(extensionState(facts({ complimentary: true, row: ended }), now)).toEqual({ state: "active", source: "complimentary" });
+    const read = readExtensionFacts({ platform: false, complimentary: true, launchedAt: launched.toISOString(), included: [], rows: [] });
+    expect(EXTENSION_IDS.every((id) => extensionOn(read, id, now))).toBe(true);
+    expect(EXTENSION_IDS.map((id) => extensionChangesAt(read, id, now))).toEqual(EXTENSION_IDS.map(() => null));
   });
 
   it("gives every account every extension until extensions are sold", () => {

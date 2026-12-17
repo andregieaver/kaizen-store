@@ -71,6 +71,18 @@ export default async function BillingPage({ params, searchParams }: PageProps<"/
   if (typeof checkout === "string") await completePlanCheckout(store.id, checkout);
   // A store whose account is billed through its account (D748 E4) has the account's plan: changed on the account's Billing page.
   const own = await getStoreBilling(store.id);
+  // A complimentary account's store (D1046) is on the largest plan with every extension, for nothing: no plan to choose.
+  if (own?.complimentary) {
+    const words = BILLING_WORDS[adminLangOf(account.adminLocale)];
+    return (
+      <div className="flex flex-col gap-8">
+        <PageHeader title={words.page.title} description={fillWords(words.page.description, { store: store.name })} />
+        <Card title={words.statuses.complimentary} className="text-sm" compact>
+          <p>{fillWords(words.page.complimentary, { name: store.name, plan: own.planName ?? "" })}</p>
+        </Card>
+      </div>
+    );
+  }
   if (own?.byAccount) {
     const w = BILLING_WORDS[adminLangOf(account.adminLocale)].page;
     return (

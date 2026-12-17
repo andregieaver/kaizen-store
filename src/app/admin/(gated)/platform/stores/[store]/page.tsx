@@ -162,7 +162,7 @@ export default async function PlatformStorePage({ params }: PageProps<"/admin/pl
             </dd>
             <dt className="text-muted">{w.status}</dt>
             <dd>
-              {billingWords.statuses[billing.status] ?? billing.status}
+              {billing.complimentary ? billingWords.statuses.complimentary : (billingWords.statuses[billing.status] ?? billing.status)}
               {billing.cancelAtPeriodEnd && w.endsAtPeriodEnd}
               {billing.mode === "test" && w.testMode}
             </dd>
@@ -193,59 +193,62 @@ export default async function PlatformStorePage({ params }: PageProps<"/admin/pl
         )}
       </Card>
 
-      <Card title={onPlan ? w.changePlan : w.startAPlan} compact>
-        {!mode ? (
-          <p className="text-sm text-muted">{w.noKeys}</p>
-        ) : offered.length === 0 ? (
-          <p className="text-sm text-muted">
-            {w.noPlans}{" "}
-            <Link href="/admin/platform/plans" className="underline">
-              {w.createOne}
-            </Link>
-            .
-          </p>
-        ) : (
-          <ActionForm action={assignPlanAction.bind(null, store.slug)} className="flex flex-col gap-4">
+      {/* A complimentary account's store (D1046) is on the largest plan already: no plan to assign. */}
+      {!billing.complimentary && (
+        <Card title={onPlan ? w.changePlan : w.startAPlan} compact>
+          {!mode ? (
+            <p className="text-sm text-muted">{w.noKeys}</p>
+          ) : offered.length === 0 ? (
             <p className="text-sm text-muted">
-              {onPlan
-                ? w.changeNow
-                : !store.details.country
-                  ? w.planNeedsCountry
-                  : store.details.country === "NO"
-                    ? w.invoiceNo
-                    : w.invoiceAbroad}
-              {mode === "test" && w.testNote}
+              {w.noPlans}{" "}
+              <Link href="/admin/platform/plans" className="underline">
+                {w.createOne}
+              </Link>
+              .
             </p>
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              {w.planAndPrice}
-              <select name="priceId" required defaultValue={suggested} className={control}>
-                {offered.map((plan) => (
-                  <optgroup key={plan.id} label={fillWords(w.perSale, { plan: plan.name, fee: formatBps(plan.saleFeeBps, locale) })}>
-                    {plan.prices
-                      .filter((price) => price.active)
-                      .map((price) => (
-                        <option key={price.id} value={price.id}>
-                          {plan.name} · {priceLabel(price.amountMinor, price.currency, price.interval, billingWords.intervals)}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-            {!onPlan && (
+          ) : (
+            <ActionForm action={assignPlanAction.bind(null, store.slug)} className="flex flex-col gap-4">
+              <p className="text-sm text-muted">
+                {onPlan
+                  ? w.changeNow
+                  : !store.details.country
+                    ? w.planNeedsCountry
+                    : store.details.country === "NO"
+                      ? w.invoiceNo
+                      : w.invoiceAbroad}
+                {mode === "test" && w.testNote}
+              </p>
               <label className="flex flex-col gap-1 text-sm font-medium">
-                {w.trialDays}
-                <input name="trialDays" type="number" min={0} max={730} defaultValue={0} className={`${control} w-32`} />
+                {w.planAndPrice}
+                <select name="priceId" required defaultValue={suggested} className={control}>
+                  {offered.map((plan) => (
+                    <optgroup key={plan.id} label={fillWords(w.perSale, { plan: plan.name, fee: formatBps(plan.saleFeeBps, locale) })}>
+                      {plan.prices
+                        .filter((price) => price.active)
+                        .map((price) => (
+                          <option key={price.id} value={price.id}>
+                            {plan.name} · {priceLabel(price.amountMinor, price.currency, price.interval, billingWords.intervals)}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
               </label>
-            )}
-            <div>
-              <SubmitButton>{onPlan ? w.changePlan : w.startPlan}</SubmitButton>
-            </div>
-          </ActionForm>
-        )}
-      </Card>
+              {!onPlan && (
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  {w.trialDays}
+                  <input name="trialDays" type="number" min={0} max={730} defaultValue={0} className={`${control} w-32`} />
+                </label>
+              )}
+              <div>
+                <SubmitButton>{onPlan ? w.changePlan : w.startPlan}</SubmitButton>
+              </div>
+            </ActionForm>
+          )}
+        </Card>
+      )}
 
-      {onPlan && (
+      {onPlan && !billing.complimentary && (
         <Card title={w.cancelPlan} compact>
           <ActionForm action={cancelPlanAction.bind(null, store.id)} className="flex flex-wrap gap-3">
             {billing.cancelAtPeriodEnd ? (

@@ -9,6 +9,8 @@ import { ROLE_TEMPLATES } from "@/lib/permissions";
 import { HOUSE_ROLE_TEMPLATE, isMemberRole, isTeamRole, type MemberRole, type TeamRole } from "@/lib/platform-access";
 
 import { audit, type Account } from "./auth";
+import { refreshExtensionFacts } from "./extensions";
+import { forgetLimits } from "./limits";
 import { col, typedRow, typedRows } from "./typed-rows";
 import { sendPlatformTeamInvite } from "./team-invite";
 
@@ -90,6 +92,19 @@ const columnsOf = (role: TeamRole | null) => ({
 
 const emailShape = z.email().max(254);
 
+/**
+ * An account a platform owner owns is complimentary (D1046, `commerce.organisation_complimentary()`): the largest plan and every extension.
+ * After a change to someone's place on the team, the accounts they own are read again: their stores' extension facts and their limits.
+ */
+async function refreshOwnedAccounts(accountId: string): Promise<void> {
+  const owned = await typedRows(
+    z.object({ organisation_id: col.uuid }),
+    sql`select organisation_id from commerce.organisation_members where account_id = ${accountId}::uuid and role = 'owner'`,
+  );
+  for (const { organisation_id } of owned) await refreshExtensionFacts({ organisationId: organisation_id });
+  forgetLimits();
+}
+
 /** Puts a person on the platform's team in a role (an owner by default): their account if they have one, else a new account they sign in to with this email. */
 export async function addPlatformAdmin(actor: Account, rawEmail: string, rawName: string, role: TeamRole = "owner"): Promise<TeamResult> {
   const email = normaliseEmail(rawEmail);
@@ -110,6 +125,7 @@ export async function addPlatformAdmin(actor: Account, rawEmail: string, rawName
     return made;
   });
   await audit(actor.id, null, "platform.admin_added", { account: id, made: !found, role }, { target: { type: "account", id } });
+  await refreshOwnedAccounts(id);
   // They are told, with the way in (D907): best effort, the addition stands whatever the email does.
   await sendPlatformTeamInvite(actor, { id, email }, role);
   return { ok: true, email };
@@ -143,7 +159,10 @@ export async function setPlatformRole(actor: Account, accountId: string, role: T
     }
     return { ok: true as const, email: target.email };
   });
-  if (result.ok) await audit(actor.id, null, "platform.role_changed", { account: accountId, role }, { target: { type: "account", id: accountId } });
+  if (result.ok) {
+    await audit(actor.id, null, "platform.role_changed", { account: accountId, role }, { target: { type: "account", id: accountId } });
+    await refreshOwnedAccounts(accountId);
+  }
   return result;
 }
 
@@ -151,7 +170,7 @@ export async function setPlatformRole(actor: Account, accountId: string, role: T
 export async function removePlatformAdmin(actor: Account, accountId: string): Promise<TeamResult> {
   if (!actor.platformAdmin) return { ok: false, problem: "invalid" };
   if (accountId === actor.id) return { ok: false, problem: "self" };
-  return db().transaction(async (tx) => {
+  const result = await db().transaction(async (tx) => {
     // One change at a time, so two admins removing each other cannot leave the platform with none.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('platform_team'))`);
     const target = await typedRow(
@@ -169,4 +188,6 @@ export async function removePlatformAdmin(actor: Account, accountId: string): Pr
     await audit(actor.id, null, "platform.admin_removed", { account: accountId }, { target: { type: "account", id: accountId } });
     return { ok: true as const, email: target.email };
   });
+  if (result.ok) await refreshOwnedAccounts(accountId);
+  return result;
 }

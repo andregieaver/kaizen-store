@@ -67,6 +67,8 @@ const BILLING_ROW = z.object({
   trial_ends_at: col.timestampOrNull,
   customer_account: col.textOrNull,
   moved_at: col.timestampOrNull,
+  complimentary: col.bool,
+  complimentary_plan: col.textOrNull,
 });
 
 /** The account's billing: the plan and subscription fields as a store's (`feeBps` its override, else its plan's while on it), and its own. */
@@ -79,7 +81,17 @@ export type AccountBilling = Pick<
   trialEndsAt: string | null;
   customerAccount: string | null;
   movedAt: string | null;
+  /**
+   * An owner of the platform owns the account (D1046, `commerce.organisation_complimentary()`): its stores are on the largest plan
+   * (`complimentaryPlan`, as `commerce.store_plans` gives it) with every extension, for nothing, and choosing a plan or buying refuses
+   * (`COMPLIMENTARY_ACCOUNT`). The fields above stay the account's own row, so a subscription it still has can be ended.
+   */
+  complimentary: boolean;
+  complimentaryPlan: string | null;
 };
+
+/** Why an account's plan and purchase actions refuse when it is complimentary (D1046). */
+export const COMPLIMENTARY_ACCOUNT = "Your account is complimentary: every store is on the largest plan with every extension, and pays nothing.";
 
 /** The account's billing, or null while it is billed store by store. */
 export async function getAccountBilling(organisationId: string): Promise<AccountBilling | null> {
@@ -89,7 +101,10 @@ export async function getAccountBilling(organisationId: string): Promise<Account
       sql`
         select ob.organisation_id, o.name, ob.plan_id, p.name as plan_name, p.sale_fee_bps as plan_fee_bps, ob.price_id,
                pp.currency, pp.interval, pp.amount_minor, ob.mode::text as mode, ob.subscription_id, ob.status, ob.current_period_end,
-               ob.cancel_at_period_end, ob.sale_fee_bps_override, ob.trial_ends_at, ob.customer_account, ob.moved_at
+               ob.cancel_at_period_end, ob.sale_fee_bps_override, ob.trial_ends_at, ob.customer_account, ob.moved_at,
+               commerce.organisation_complimentary(ob.organisation_id) as complimentary,
+               (select cp.name from commerce.store_plans sp join commerce.plans cp on cp.id = sp.plan_id
+                 where sp.organisation_id = ob.organisation_id and sp.complimentary limit 1) as complimentary_plan
           from commerce.organisation_billing ob
           join commerce.organisations o on o.id = ob.organisation_id
           left join commerce.plans p on p.id = ob.plan_id
@@ -115,6 +130,8 @@ export async function getAccountBilling(organisationId: string): Promise<Account
     trialEndsAt: row.trial_ends_at,
     customerAccount: row.customer_account,
     movedAt: row.moved_at,
+    complimentary: row.complimentary,
+    complimentaryPlan: row.complimentary_plan,
     feeBps: effectiveFeeBps({ overrideBps: row.sale_fee_bps_override, planFeeBps: row.plan_fee_bps, status: row.status, defaultBps }),
   };
 }
@@ -470,6 +487,7 @@ async function prepareAccount(actor: Account, organisationId: string, items: Acc
   if (!mode || !stripe) return { ok: false as const, problems: ["Plans cannot be chosen right now."] };
   const billing = await getAccountBilling(organisationId);
   if (!billing) return { ok: false as const, problems: [NOT_BILLED_BY_ACCOUNT] };
+  if (billing.complimentary) return { ok: false as const, problems: [COMPLIMENTARY_ACCOUNT] };
   const resolved = await resolveItems(organisationId, items, mode);
   if (!resolved.ok) return resolved;
   const customer = await accountCustomer(actor, organisationId, mode, origin);

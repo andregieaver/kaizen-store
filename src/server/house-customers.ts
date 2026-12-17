@@ -132,16 +132,29 @@ function people(runner: Tx): Promise<Person[]> {
   return typedRows(
     personRow,
     sql`
-      -- A store's plan is commerce.store_plans' rule (D748 E4: the account's row when it has one, else the store's own), written out
-      -- beside the store this read already holds: through the view each owned store would be read a second time (query budget).
-      with owned as (
+      -- A store's plan is commerce.store_plans' rule (D748 E4: the account's row when it has one, else the store's own; D1046: a
+      -- complimentary account's stores on the largest plan, paying nothing), written out beside the store this read already holds: through
+      -- the view each owned store would be read a second time (query budget). The complimentary accounts are found once, not per store.
+      with complimentary as (
+        select distinct cm.organisation_id
+        from commerce.accounts pa
+        join commerce.organisation_members cm on cm.account_id = pa.id and cm.role = 'owner'
+        join commerce.organisations co on co.id = cm.organisation_id and not co.platform
+        where pa.platform_admin
+      ),
+      owned as (
         select a.id as account_id, lower(a.email) as email, coalesce(a.name, '') as name, a.admin_locale as lang, s.id as store_id,
                s.setup_completed_at is not null as opened,
-               case when ob.organisation_id is not null then ob.status else sb.status end as status,
-               case when ob.organisation_id is not null then ob.trial_ends_at else sb.trial_ends_at end as trial_ends_at, p.name as plan
+               case when c.organisation_id is not null then 'active' when ob.organisation_id is not null then ob.status else sb.status end as status,
+               case when c.organisation_id is not null then null when ob.organisation_id is not null then ob.trial_ends_at else sb.trial_ends_at end
+                 as trial_ends_at,
+               case when c.organisation_id is not null
+                    then (select cp.name from commerce.plans cp where cp.active order by cp.position desc, cp.created_at, cp.id limit 1)
+                    else p.name end as plan
         from commerce.accounts a
         join commerce.store_members m on m.account_id = a.id and m.role = 'owner' and m.disabled_at is null
         join commerce.stores s on s.id = m.store_id and s.status <> 'closed' and not (s.is_template or s.starter or s.sandbox or s.house)
+        left join complimentary c on c.organisation_id = s.organisation_id
         left join commerce.organisation_billing ob on ob.organisation_id = s.organisation_id
         left join commerce.store_billing sb on sb.store_id = s.id
         left join commerce.plans p on p.id = case when ob.organisation_id is not null then ob.plan_id else sb.plan_id end
@@ -163,7 +176,8 @@ function people(runner: Tx): Promise<Person[]> {
         -- The request's store, read once for both: opened, and paying (store_plans' rule, as above).
         left join lateral (
           select s.setup_completed_at is not null as opened,
-                 case when ob.organisation_id is not null then ob.status in ('active', 'past_due') and ob.mode = 'live'
+                 case when s.organisation_id in (select organisation_id from complimentary) then false
+                      when ob.organisation_id is not null then ob.status in ('active', 'past_due') and ob.mode = 'live'
                       else sb.status in ('active', 'past_due') and sb.mode = 'live' end as paid
             from commerce.stores s
             left join commerce.organisation_billing ob on ob.organisation_id = s.organisation_id

@@ -47,6 +47,7 @@ export const billingEn = {
     accountNoPlan: "Your account has no plan yet",
     accountBilled: "Every store in your account shares one plan, changed in one place.",
     accountLink: "Your account's billing",
+    complimentary: "{name} has {plan} and every extension, at no cost.",
     houseTitle: "No plan needed",
     house: "This is Kaizena Flow's own store: it needs no plan and pays no fee per sale. The plans it sells are edited under Platform.",
     houseLink: "Kaizena Flow's plans",
@@ -84,6 +85,7 @@ export const billingEn = {
     incomplete_expired: "Never started",
     canceled: "Cancelled",
     paused: "Paused",
+    complimentary: "Complimentary",
   } as Record<string, string>,
   intervals: { month: "month", year: "year" },
   card: {

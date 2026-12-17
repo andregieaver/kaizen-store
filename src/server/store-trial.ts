@@ -39,19 +39,21 @@ export async function grantTrial(
 
 /**
  * Writes a trial where the store's plan is kept: on the store's own row while extensions are not sold, and on its account's row once they
- * are (D748 E5: an account made after the launch is billed through its account from its first day), never for Kaizena Flow's own. Either
- * row is left alone once it had a trial or is on a plan.
+ * are (D748 E5: an account made after the launch is billed through its account from its first day), never for Kaizena Flow's own nor for a
+ * complimentary account (D1046), which is on the largest plan already. Either row is left alone once it had a trial or is on a plan.
  */
 export async function writeTrial(storeId: string): Promise<boolean> {
   const placed = await typedRow(
-    z.object({ organisation_id: col.uuid.nullable(), launched: col.bool }),
+    z.object({ organisation_id: col.uuid.nullable(), launched: col.bool, complimentary: col.bool }),
     sql`
       select s.organisation_id,
              coalesce((select ps.extensions_launched_at <= now() from commerce.platform_settings ps), false)
-               and not coalesce((select o.platform from commerce.organisations o where o.id = s.organisation_id), true) as launched
+               and not coalesce((select o.platform from commerce.organisations o where o.id = s.organisation_id), true) as launched,
+             s.organisation_id is not null and commerce.organisation_complimentary(s.organisation_id) as complimentary
         from commerce.stores s where s.id = ${storeId}::uuid
     `,
   );
+  if (placed?.complimentary) return false;
   if (placed?.launched && placed.organisation_id) {
     const started = await typedRow(
       z.object({ organisation_id: col.uuid }),
@@ -113,7 +115,8 @@ const PER_RUN = 50;
 
 /**
  * The trials' ends (the five-minute dispatcher): an open store whose trial has ended with no plan is made private, and one the job made
- * private whose plan has started is made public again. A store template or demo store is never touched.
+ * private whose plan has started is made public again. A store template or demo store is never touched, nor a complimentary account's
+ * store (D1046), which is on the largest plan (`store_plans` says so, and the second half makes one the job had made private public again).
  */
 export async function settleTrials(): Promise<{ paused: number; reopened: number }> {
   const ended = await typedRows(
@@ -121,14 +124,15 @@ export async function settleTrials(): Promise<{ paused: number; reopened: number
     // The two kinds of billing asked apart (D748 E4), each from its own small table: through `store_plans` every store would be read.
     sql`
       select x.id, x.slug from (
-        select s.id, s.slug, b.trial_ends_at from commerce.store_billing b join commerce.stores s on s.id = b.store_id
+        select s.id, s.slug, s.organisation_id, b.trial_ends_at from commerce.store_billing b join commerce.stores s on s.id = b.store_id
         where b.trial_ends_at <= now() and coalesce(b.status, '') not in ('trialing', 'active', 'past_due')
           and not exists (select 1 from commerce.organisation_billing ob where ob.organisation_id = s.organisation_id)
           and ${OPEN_STORE}
         union all
-        select s.id, s.slug, ob.trial_ends_at from commerce.organisation_billing ob join commerce.stores s on s.organisation_id = ob.organisation_id
+        select s.id, s.slug, s.organisation_id, ob.trial_ends_at from commerce.organisation_billing ob join commerce.stores s on s.organisation_id = ob.organisation_id
         where ob.trial_ends_at <= now() and coalesce(ob.status, '') not in ('trialing', 'active', 'past_due') and ${OPEN_STORE}
       ) x
+      where x.organisation_id is null or not commerce.organisation_complimentary(x.organisation_id)
       order by x.trial_ends_at limit ${PER_RUN}
     `,
   );

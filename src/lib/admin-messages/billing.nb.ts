@@ -41,6 +41,7 @@ export const billingNb: BillingMessages = {
     accountNoPlan: "Kontoen din har ikke noe abonnement ennå",
     accountBilled: "Alle butikkene i kontoen din deler ett abonnement, som endres ett sted.",
     accountLink: "Kontoens abonnement og faktura",
+    complimentary: "{name} har {plan} og alle utvidelser, uten kostnad.",
     houseTitle: "Trenger ikke abonnement",
     house: "Dette er Kaizena Flows egen butikk: den betaler verken abonnement eller gebyr per salg. Abonnementene den selger, endres under Plattform.",
     houseLink: "Kaizena Flows abonnementer",
@@ -76,6 +77,7 @@ export const billingNb: BillingMessages = {
     incomplete_expired: "Kom aldri i gang",
     canceled: "Avsluttet",
     paused: "Satt på pause",
+    complimentary: "Kostnadsfritt",
   },
   intervals: { month: "måned", year: "år" },
   card: {

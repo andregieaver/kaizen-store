@@ -79,6 +79,24 @@ describe("limitFor", () => {
     limits.forgetLimitMemos();
     expect(await limits.limitFor(String(template.id), "products")).toBeNull();
   });
+
+  it("gives a complimentary account's store the largest plan's limits, whatever its own plan (D1046)", async () => {
+    const [largest] = await db().execute<Row>(sql`insert into commerce.plans (name, position) values (${`Limits largest ${run}`}, 100000) returning id`);
+    const largestId = String(largest.id);
+    try {
+      await db().execute(sql`insert into commerce.plan_limits (plan_id, key, value) values (${largestId}::uuid, 'products', 5000)`);
+      await onPlan(plan);
+      limits.forgetLimitMemos();
+      expect(await limits.limitFor(store.id, "products")).toBe(50);
+      await db().execute(sql`update commerce.accounts set platform_admin = true where id = ${store.owner}::uuid`);
+      limits.forgetLimitMemos();
+      expect(await limits.limitFor(store.id, "products")).toBe(5000);
+    } finally {
+      await db().execute(sql`update commerce.accounts set platform_admin = false where id = ${store.owner}::uuid`);
+      await db().execute(sql`delete from commerce.plan_limits where plan_id = ${largestId}::uuid`);
+      await db().execute(sql`delete from commerce.plans where id = ${largestId}::uuid`);
+    }
+  });
 });
 
 describe("checkLimit", () => {

@@ -8,6 +8,7 @@ import { fillWords } from "@/lib/admin-fill";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { EXTENSION_TRIAL_DAYS, foundingOpen } from "@/lib/extensions";
 import { formatMoney } from "@/lib/money";
+import { BILLING_WORDS } from "@/lib/admin-words/billing";
 import { SCREENS_WORDS } from "@/lib/admin-words/screens";
 import { accountCurrency, getAccountBilling } from "@/server/account-billing";
 import { bundleHints } from "@/server/account-cover";
@@ -46,10 +47,12 @@ export default async function ExtensionsPage() {
   ]);
   const foundingOffered = foundingOpen(founding.until, new Date());
   const extensions = await accountExtensions(own.id, currency);
+  const complimentary = extensions.some((e) => e.source === "complimentary");
   const launched = launchedAt !== null && launchedAt <= new Date();
-  // Paid for now, on its own or in a bundle: ended from here; anything else not in the plan can be added.
+  // Paid for now, on its own or in a bundle: ended from here; anything else not in the plan can be added. A complimentary account (D1046)
+  // has every one already, for nothing.
   const paid = (e: AccountExtension) => (e.source === "bought" || e.source === "bundle") && e.state === "active";
-  const addable = (e: AccountExtension) => e.source !== "plan" && e.state !== "platform" && !paid(e);
+  const addable = (e: AccountExtension) => e.source !== "plan" && e.source !== "complimentary" && e.state !== "platform" && !paid(e);
   // When the cheapest way to add one is a bundle, the row says so (E6: the checkout buys that answer).
   const hints =
     launched && billing && currency
@@ -58,42 +61,50 @@ export default async function ExtensionsPage() {
   const money = (minor: number) => formatMoney(minor, currency ?? "EUR", locale);
   const day = (iso: string | null) => adminDate(PLATFORM_TIME_ZONE, iso, "long", lang);
   const stateLine = (e: AccountExtension) =>
-    e.source === "legacy"
-      ? w.states.legacy
-      : e.source === "plan"
-        ? w.states.included
-        : e.state === "trial"
-          ? fillWords(w.states.trial, { date: day(e.trialEndsAt) })
-          : e.state === "grace"
-            ? fillWords(w.states.grace, { date: day(e.graceEndsAt) })
-            : w.states[e.state];
+    e.source === "complimentary"
+      ? BILLING_WORDS[lang].statuses.complimentary
+      : e.source === "legacy"
+        ? w.states.legacy
+        : e.source === "plan"
+          ? w.states.included
+          : e.state === "trial"
+            ? fillWords(w.states.trial, { date: day(e.trialEndsAt) })
+            : e.state === "grace"
+              ? fillWords(w.states.grace, { date: day(e.graceEndsAt) })
+              : w.states[e.state];
+
+  // What it costs, or the cheapest way to add it; nothing for a complimentary account, which pays for none.
+  const priceLine = (e: AccountExtension) =>
+    hints[e.id]
+      ? fillWords(w.bundleHint, { bundle: hints[e.id]!.bundle, price: money(hints[e.id]!.amountMinor), saving: money(hints[e.id]!.savingMinor) })
+      : paid(e) && e.foundingEndsAt
+        ? fillWords(w.foundingUntil, { date: day(e.foundingEndsAt) })
+        : e.priceFrom && foundingOffered && e.priceFrom.foundingMinor !== null
+          ? fillWords(w.foundingFrom, {
+              founding: formatMoney(e.priceFrom.foundingMinor, e.priceFrom.currency, locale),
+              months: String(founding.months),
+              price: formatMoney(e.priceFrom.amountMinor, e.priceFrom.currency, locale),
+            })
+          : e.priceFrom
+            ? fillWords(w.from, { price: formatMoney(e.priceFrom.amountMinor, e.priceFrom.currency, locale) })
+            : undefined;
 
   return (
     <>
       <PageHeader title={w.title} description={fillWords(w.description, { days: EXTENSION_TRIAL_DAYS })} />
-      {!launched && <p className="rounded-panel border border-line bg-card p-4 text-sm">{w.notLaunched}</p>}
+      {complimentary ? (
+        <p className="rounded-panel border border-line bg-card p-4 text-sm">
+          {fillWords(BILLING_WORDS[lang].page.complimentary, { name: own.name, plan: billing?.complimentaryPlan ?? "" })}
+        </p>
+      ) : (
+        !launched && <p className="rounded-panel border border-line bg-card p-4 text-sm">{w.notLaunched}</p>
+      )}
       <SendAllowanceNotice allowance={allowance} words={SEND_ALLOWANCE_WORDS[lang]} locale={locale} moveUp={moveUpEmailAction} always />
       <List label={w.title}>
         {extensions.map((e) => (
           <ListRow key={e.id}>
             <RowLead title={e.name} sub={e.description} />
-            <RowFact
-              sub={
-                hints[e.id]
-                  ? fillWords(w.bundleHint, { bundle: hints[e.id]!.bundle, price: money(hints[e.id]!.amountMinor), saving: money(hints[e.id]!.savingMinor) })
-                  : paid(e) && e.foundingEndsAt
-                    ? fillWords(w.foundingUntil, { date: day(e.foundingEndsAt) })
-                    : e.priceFrom && foundingOffered && e.priceFrom.foundingMinor !== null
-                      ? fillWords(w.foundingFrom, {
-                          founding: formatMoney(e.priceFrom.foundingMinor, e.priceFrom.currency, locale),
-                          months: String(founding.months),
-                          price: formatMoney(e.priceFrom.amountMinor, e.priceFrom.currency, locale),
-                        })
-                      : e.priceFrom
-                        ? fillWords(w.from, { price: formatMoney(e.priceFrom.amountMinor, e.priceFrom.currency, locale) })
-                        : undefined
-              }
-            >
+            <RowFact sub={complimentary ? undefined : priceLine(e)}>
               <Chip signal={e.state === "read_only" || e.state === "grace" ? "warning" : e.state === "absent" ? "neutral" : "positive"} dot>
                 {stateLine(e)}
               </Chip>

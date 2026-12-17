@@ -10,8 +10,8 @@ import { col, typedRow, type Executor } from "./typed-rows";
 
 /**
  * The size of an extension an account has (D876, D748 E10 part three): the biggest of what it bought on its own, in a bundle or on trial
- * (a bundle or a trial without a size is the smallest), and what its plan includes while it is on the plan. What the send allowance and the
- * contact limit are read from, and what moving up starts from.
+ * (a bundle or a trial without a size is the smallest), and what its plan includes while it is on the plan; a complimentary account
+ * (D1046) has the largest size offered. What the send allowance and the contact limit are read from, and what moving up starts from.
  */
 
 const onPlan = sql.join(
@@ -32,7 +32,10 @@ export const accountSizeSql = (organisation: SQL, extensionId: ExtensionId): SQL
      union
      select g.size_id from commerce.plan_extension_grants g
        join commerce.organisation_billing ob on ob.plan_id = g.plan_id and ob.status in (${onPlan})
-      where ob.organisation_id = ${organisation} and g.extension_id = ${extensionId})
+      where ob.organisation_id = ${organisation} and g.extension_id = ${extensionId}
+     union
+     select cs.id from commerce.extension_sizes cs
+      where cs.extension_id = ${extensionId} and cs.active and commerce.organisation_complimentary(${organisation}))
    order by es.position desc, es.created_at desc
    limit 1`;
 

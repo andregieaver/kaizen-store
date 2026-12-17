@@ -136,7 +136,8 @@ export type ExtensionSource = (typeof EXTENSION_SOURCES)[number];
 /**
  * An account's standing with one extension (section 4.1 of the spec):
  * - `platform`: Kaizena Flow's own account, which has every extension;
- * - `active`: the plan includes it, it is paid for, or extensions are not yet sold (`legacy`: until launch every account has every one);
+ * - `active`: the plan includes it, it is paid for, the account is complimentary (D1046: an owner of the platform owns it, and it has every
+ *   one, never billed), or extensions are not yet sold (`legacy`: until launch every account has every one);
  * - `trial`: in its trial; `grace`: the trial or the payment ended, and everything still runs for the grace period;
  * - `read_only`: after the grace period, readable and exportable, nothing faces customers;
  * - `absent`: never had it; its screens and connections are not there.
@@ -144,8 +145,8 @@ export type ExtensionSource = (typeof EXTENSION_SOURCES)[number];
 export const EXTENSION_STATES = ["absent", "trial", "active", "grace", "read_only", "platform"] as const;
 export type ExtensionState = (typeof EXTENSION_STATES)[number];
 
-/** Where an account's standing comes from: the platform, extensions not yet sold, the plan, or its own row. */
-export type StateSource = "platform" | "legacy" | "plan" | ExtensionSource | null;
+/** Where an account's standing comes from: the platform, a complimentary account (D1046), extensions not yet sold, the plan, or its own row. */
+export type StateSource = "platform" | "complimentary" | "legacy" | "plan" | ExtensionSource | null;
 
 /** One row of `organisation_extensions`, as the state needs it. */
 export type ExtensionRow = {
@@ -159,6 +160,8 @@ export type ExtensionRow = {
 export type StateFacts = {
   /** The account is Kaizena Flow's own. */
   platform: boolean;
+  /** An owner of the platform owns the account (D1046, `commerce.organisation_complimentary()`): every extension, never billed. */
+  complimentary?: boolean;
   /** When extensions started being sold (`platform_settings.extensions_launched_at`); null until step E5. */
   launchedAt: Date | null;
   /** The account's plan includes the extension. */
@@ -169,6 +172,7 @@ export type StateFacts = {
 /** An account's standing with one extension at `now`. */
 export function extensionState(facts: StateFacts, now: Date): { state: ExtensionState; source: StateSource } {
   if (facts.platform) return { state: "platform", source: "platform" };
+  if (facts.complimentary) return { state: "active", source: "complimentary" };
   if (!facts.launchedAt || facts.launchedAt > now) return { state: "active", source: "legacy" };
   if (facts.included) return { state: "active", source: "plan" };
   const row = facts.row;
@@ -185,13 +189,15 @@ export function extensionState(facts: StateFacts, now: Date): { state: Extension
 /** An account's facts as the store read carries them (`commerce.organisation_extension_facts()`): cached, and read against the clock. */
 export type ExtensionFacts = {
   platform: boolean;
+  /** An owner of the platform owns the account (D1046): every extension, never billed. Absent is false. */
+  complimentary?: boolean;
   launchedAt: Date | null;
   included: readonly ExtensionId[];
   rows: readonly { extensionId: ExtensionId; row: ExtensionRow }[];
 };
 
 /** Every account has every extension: the facts of a store not yet placed before launch, and what code without facts assumes. */
-export const ALL_EXTENSIONS: ExtensionFacts = { platform: false, launchedAt: null, included: [], rows: [] };
+export const ALL_EXTENSIONS: ExtensionFacts = { platform: false, complimentary: false, launchedAt: null, included: [], rows: [] };
 
 const date = (value: unknown): Date | null => {
   if (typeof value !== "string" && !(value instanceof Date)) return null;
@@ -206,6 +212,7 @@ export function readExtensionFacts(value: unknown): ExtensionFacts {
   const rows = Array.isArray(v.rows) ? v.rows : [];
   return {
     platform: v.platform === true,
+    complimentary: v.complimentary === true,
     launchedAt: date(v.launchedAt),
     included: (Array.isArray(v.included) ? v.included : []).filter(isExtensionId),
     rows: rows.flatMap((r) => {
@@ -220,7 +227,7 @@ export function readExtensionFacts(value: unknown): ExtensionFacts {
 /** The account's standing with one extension at `now`, from its facts. */
 export function standingOf(facts: ExtensionFacts, id: ExtensionId, now: Date): { state: ExtensionState; source: StateSource } {
   return extensionState(
-    { platform: facts.platform, launchedAt: facts.launchedAt, included: facts.included.includes(id), row: facts.rows.find((r) => r.extensionId === id)?.row ?? null },
+    { platform: facts.platform, complimentary: facts.complimentary, launchedAt: facts.launchedAt, included: facts.included.includes(id), row: facts.rows.find((r) => r.extensionId === id)?.row ?? null },
     now,
   );
 }
@@ -233,12 +240,13 @@ export function extensionOn(facts: ExtensionFacts, id: ExtensionId, now: Date): 
 
 /**
  * The first moment after `now` at which `extensionOn(facts, id, …)` can change by the clock alone: extensions launching, a trial, a bought
- * extension or its grace period ending. Null when none is ahead: Kaizena Flow's own account, before a launch date is set, an extension the
- * plan includes, or nothing dated. A cached read that asks `commerce.extension_on()` lives no longer than this (D1024); a write of the
- * facts (a plan, a purchase, the launch) refreshes it sooner (`refreshExtensionFacts()`, `refreshEveryStore()`).
+ * extension or its grace period ending. Null when none is ahead: Kaizena Flow's own account, a complimentary one, before a launch date is
+ * set, an extension the plan includes, or nothing dated. A cached read that asks `commerce.extension_on()` lives no longer than this
+ * (D1024); a write of the facts (a plan, a purchase, the launch, the platform's owners) refreshes it sooner (`refreshExtensionFacts()`,
+ * `refreshEveryStore()`).
  */
 export function extensionChangesAt(facts: ExtensionFacts, id: ExtensionId, now: Date): Date | null {
-  if (facts.platform || !facts.launchedAt) return null;
+  if (facts.platform || facts.complimentary || !facts.launchedAt) return null;
   if (facts.launchedAt > now) return facts.launchedAt;
   if (facts.included.includes(id)) return null;
   const row = facts.rows.find((r) => r.extensionId === id)?.row;

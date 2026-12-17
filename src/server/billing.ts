@@ -453,6 +453,11 @@ export type StoreBilling = {
    * the store's own plan actions refuse (`ACCOUNT_BILLED`).
    */
   byAccount: boolean;
+  /**
+   * An owner of the platform owns the store's account (D1046): it is on the largest plan, billed for nothing (no price, mode, subscription
+   * or trial), with every extension, and its plan actions refuse (`COMPLIMENTARY`).
+   */
+  complimentary: boolean;
   planId: string | null;
   planName: string | null;
   priceId: string | null;
@@ -479,6 +484,7 @@ export type StoreBilling = {
 /** The stores' billing rows, ordered by name and id; `extra` adds columns after the owner's (the Stores page's count). */
 const billingQuery = (where: SQL, extra: SQL = sql``) => sql`
   select s.id as store_id, s.slug, s.name, s.country, s.time_zone, s.status as store_status, s.demo, b.by_account,
+         coalesce(b.complimentary, false) as complimentary,
          b.plan_id, p.name as plan_name, p.sale_fee_bps as plan_fee_bps, b.price_id,
          pp.currency, pp.interval, pp.amount_minor, b.mode, b.subscription_id, b.status,
          b.current_period_end, coalesce(b.cancel_at_period_end, false) as cancel_at_period_end,
@@ -515,6 +521,7 @@ function toBilling(row: Row, defaultBps: number): StoreBilling {
     storeStatus: row.store_status === "closed" ? "closed" : row.store_status === "suspended" ? "suspended" : "active",
     demo: row.demo === true,
     byAccount: row.by_account === true,
+    complimentary: row.complimentary === true,
     planId: row.plan_id ? String(row.plan_id) : null,
     planName: row.plan_name ? String(row.plan_name) : null,
     priceId: row.price_id ? String(row.price_id) : null,
@@ -563,7 +570,8 @@ export async function listStoreBilling({ includeClosed = false }: { includeClose
 /** The subscription filters of the Stores page (D847), read from the plan the store counts (`store_plans`, its account's or its own). */
 const BILLING_FILTERS: Record<StoreBillingFilter, SQL> = {
   trialing: sql`b.status = 'trialing'`,
-  paying: sql`b.status = 'active'`,
+  // A complimentary store (D1046) is on its plan but pays nothing.
+  paying: sql`b.status = 'active' and not coalesce(b.complimentary, false)`,
   overdue: sql`b.status in ('past_due', 'unpaid')`,
   cancelling: sql`b.cancel_at_period_end and b.status not in ('canceled', 'incomplete_expired')`,
   cancelled: sql`b.status = 'canceled'`,
@@ -771,6 +779,9 @@ async function refreshPlanFacts(storeId: string): Promise<void> {
   await refreshExtensionFacts({ organisationId: row.organisation_id });
 }
 
+/** Why a store's plan actions refuse when its account is complimentary (D1046): it is on the largest plan already, for nothing. */
+export const COMPLIMENTARY = "This store's account is complimentary: it is on the largest plan with every extension, and pays nothing.";
+
 /** Why a store's own plan actions refuse once its account is billed through its account (D748 step E4). */
 export const ACCOUNT_BILLED = "This store is billed through its account: its plan is the account's, changed on the account's Billing page.";
 
@@ -808,7 +819,9 @@ async function prepare(
   if (!mode || !stripe) return { ok: false, problems: ["Plans cannot be chosen right now."] };
   const store = await getStore(storeSlug);
   if (!store) return { ok: false, problems: ["Unknown store."] };
-  if ((await getStoreBilling(store.id))?.byAccount) return { ok: false, problems: [ACCOUNT_BILLED] };
+  const billing = await getStoreBilling(store.id);
+  if (billing?.complimentary) return { ok: false, problems: [COMPLIMENTARY] };
+  if (billing?.byAccount) return { ok: false, problems: [ACCOUNT_BILLED] };
   // The country decides the plan's VAT: never assumed (a store gives it with its business details).
   if (!store.details.country) return { ok: false, problems: [NO_COUNTRY] };
 
@@ -922,6 +935,7 @@ export async function applyPlanDiscount(actor: Account, storeId: string, text: s
   const stripe = mode && platformStripe(mode);
   if (!mode || !stripe) return { ok: false, problems: ["Discount codes cannot be used right now."] };
   const { billing, live } = await currentSubscription(storeId);
+  if (billing?.complimentary) return { ok: false, problems: [COMPLIMENTARY] };
   if (billing?.byAccount) return { ok: false, problems: [ACCOUNT_BILLED] };
   const running = live && billing?.mode === mode && billing.subscriptionId ? billing.subscriptionId : null;
   const found = await findPlatformDiscount(text, mode, running ? (billing?.price?.currency ?? null) : null, running ? (billing?.price?.interval ?? null) : null);

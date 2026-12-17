@@ -86,7 +86,9 @@ export default async function OwnerBillingPage({ searchParams }: PageProps<"/adm
                     <span className="block font-medium">{row.name}</span>
                     <span className="block text-muted">{row.planName ?? w.noPlan}{row.price ? ` · ${per(row.price)}` : ""}</span>
                   </span>
-                  <span className={row.status && ["past_due", "unpaid"].includes(row.status) ? "font-medium text-danger-text" : "text-muted"}>{row.status ? (b.statuses[row.status] ?? row.status) : w.noPlan}</span>
+                  <span className={row.status && ["past_due", "unpaid"].includes(row.status) ? "font-medium text-danger-text" : "text-muted"}>
+                    {row.complimentary ? b.statuses.complimentary : row.status ? (b.statuses[row.status] ?? row.status) : w.noPlan}
+                  </span>
                   <span className="text-muted">
                     {row.currentPeriodEnd ? fillWords(row.cancelAtPeriodEnd ? w.ends : w.renews, { date: adminDate(row, row.currentPeriodEnd, "day", lang) }) : ""}
                   </span>
@@ -130,14 +132,25 @@ async function AccountPlan({
     accountExtrasNow(billing.organisationId),
   ]);
   const running = ["trialing", "active", "past_due"].includes(billing.status ?? "");
-  const offered = plans.filter((plan) => plan.active).flatMap((plan) => {
-    const prices = plan.prices.filter((price) => price.active && price.currency === currency);
-    return prices.length > 0 ? [{ plan, prices }] : [];
-  });
+  // A complimentary account (D1046) is on the largest plan for nothing: no plan to choose, nothing beyond to bill. A subscription it had
+  // before can still be ended here.
+  const complimentary = billing.complimentary;
+  const offered = plans
+    .filter((plan) => plan.active && !complimentary)
+    .flatMap((plan) => {
+      const prices = plan.prices.filter((price) => price.active && price.currency === currency);
+      return prices.length > 0 ? [{ plan, prices }] : [];
+    });
   return (
     <>
-      <Card title={running && billing.planName ? fillWords(words.title, { plan: billing.planName }) : words.none} className="text-sm" compact>
+      <Card
+        title={complimentary ? b.statuses.complimentary : running && billing.planName ? fillWords(words.title, { plan: billing.planName }) : words.none}
+        className="text-sm"
+        compact
+      >
         <div className="flex flex-col gap-3">
+          {complimentary && <p>{fillWords(b.page.complimentary, { name: billing.name, plan: billing.complimentaryPlan ?? "" })}</p>}
+          {/* A subscription from before still runs for a complimentary account: shown, so it can be ended below. */}
           {running && billing.price && (
             <p>
               {fillWords(words.line, { price: money(billing.price.amountMinor, billing.price.currency), interval: b.intervals[billing.price.interval] })}
@@ -146,7 +159,7 @@ async function AccountPlan({
               {billing.currentPeriodEnd && ` · ${billing.cancelAtPeriodEnd ? b.page.ends : b.page.renews} ${adminDate(PLATFORM_TIME_ZONE, billing.currentPeriodEnd, "day", lang)}`}
             </p>
           )}
-          <p className="text-muted">{words.stores}</p>
+          {!complimentary && <p className="text-muted">{words.stores}</p>}
           {extensions.length > 0 && (
             <div>
               <p className="font-medium">{words.extensions}</p>
@@ -178,7 +191,7 @@ async function AccountPlan({
           </div>
         </div>
       </Card>
-      {extras && (
+      {extras && !complimentary && (
         <ExtrasCard
           lines={extras.lines}
           currency={extras.currency}

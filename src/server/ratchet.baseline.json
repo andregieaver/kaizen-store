@@ -1855,10 +1855,12 @@
   "shopJourney": {
     "tables": {
       "frame": [
+        "accounts",
         "markets",
         "menus",
         "organisation_billing",
         "organisation_extensions",
+        "organisation_members",
         "organisations",
         "page_roles",
         "pages",
@@ -1872,6 +1874,7 @@
         "text_styles"
       ],
       "home": [
+        "accounts",
         "campaigns",
         "countries",
         "experiments",
@@ -1881,6 +1884,7 @@
         "menus",
         "organisation_billing",
         "organisation_extensions",
+        "organisation_members",
         "organisations",
         "page_roles",
         "pages",
@@ -1903,11 +1907,13 @@
         "vat_rates"
       ],
       "listing": [
+        "accounts",
         "experiments",
         "markets",
         "menus",
         "organisation_billing",
         "organisation_extensions",
+        "organisation_members",
         "organisations",
         "page_roles",
         "pages",
@@ -1920,6 +1926,7 @@
         "stores"
       ],
       "product": [
+        "accounts",
         "bundle_components",
         "campaigns",
         "countries",
@@ -1935,6 +1942,7 @@
         "menus",
         "organisation_billing",
         "organisation_extensions",
+        "organisation_members",
         "organisations",
         "page_roles",
         "pages",
@@ -1961,6 +1969,7 @@
         "vat_rates"
       ],
       "search": [
+        "accounts",
         "ai_providers",
         "countries",
         "field_search",
@@ -1970,6 +1979,7 @@
         "menus",
         "organisation_billing",
         "organisation_extensions",
+        "organisation_members",
         "organisations",
         "page_roles",
         "payment_providers",
@@ -1995,6 +2005,7 @@
         "vat_rates"
       ],
       "cart": [
+        "accounts",
         "appointment_settings",
         "booking_resources",
         "bundle_components",
@@ -2017,6 +2028,7 @@
         "order_settings",
         "organisation_billing",
         "organisation_extensions",
+        "organisation_members",
         "organisations",
         "page_roles",
         "payment_methods",
@@ -2053,6 +2065,7 @@
         "vat_rates"
       ],
       "checkout": [
+        "accounts",
         "bookings",
         "cart_gift_cards",
         "cart_lines",
@@ -2069,6 +2082,7 @@
         "orders",
         "organisation_billing",
         "organisation_extensions",
+        "organisation_members",
         "organisations",
         "page_roles",
         "payment_providers",
@@ -2143,6 +2157,7 @@
         "workflows"
       ],
       "ownerHome": [
+        "accounts",
         "assistant_approvals",
         "assistant_plan_steps",
         "audit_log",
@@ -2163,6 +2178,7 @@
         "orders",
         "organisation_billing",
         "organisation_extensions",
+        "organisation_members",
         "organisations",
         "payment_disputes",
         "payment_providers",

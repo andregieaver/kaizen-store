@@ -116,6 +116,29 @@ describe("the free trial (D420)", () => {
   });
 });
 
+describe("a complimentary account's store (D1046)", () => {
+  it("is given no trial, and no trial's end makes it private", async () => {
+    const comp = await makeStore("store-trial-comp");
+    await db().execute(sql`update commerce.accounts set platform_admin = true where id = ${comp.ownerId}::uuid`);
+    try {
+      expect(await grantTrial(comp.storeId, comp.ownerId, "self_signup")).toBe(false);
+      // A trial from before its owner was an owner of the platform, ended with no plan, leaves the open store public.
+      await db().execute(sql`
+        insert into commerce.store_billing (store_id, trial_ends_at) values (${comp.storeId}::uuid, now() - interval '1 minute')
+        on conflict (store_id) do update set trial_ends_at = excluded.trial_ends_at, status = null
+      `);
+      await db().execute(sql`update commerce.stores set setup_completed_at = now(), private_mode = false where id = ${comp.storeId}::uuid`);
+      await settleTrials();
+      expect((await privateState(comp.storeId))?.private).toBe(false);
+      expect(await trialPausedAt(comp.storeId)).toBeNull();
+      const [plan] = await db().execute<Row>(sql`select status, trial_ends_at, complimentary from commerce.store_plans where store_id = ${comp.storeId}::uuid`);
+      expect(plan).toMatchObject({ status: "active", trial_ends_at: null, complimentary: true });
+    } finally {
+      await db().execute(sql`update commerce.accounts set platform_admin = false where id = ${comp.ownerId}::uuid`);
+    }
+  });
+});
+
 describe("the Dream Factory drill's store (D420)", () => {
   it("lets the platform admin who asked work in it for a while as an owner, and nobody else", async () => {
     const [admin] = await db().execute<Row>(sql`

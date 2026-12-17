@@ -459,6 +459,21 @@ under *What the router fetches ahead*.
 - **The cheapest way (E6)**: an account buys `accountCover()`'s answer, never a list made elsewhere: each extension once, never one
   the plan includes, a founding price only while offered or kept.
 
+## Complimentary accounts (D1046, `commerce.organisation_complimentary()`, `src/db/complimentary-accounts.test.ts`)
+
+An account one of whose owners is an owner of the platform (`accounts.platform_admin`; never Kaizena Flow's own, which is `platform`)
+needs no plan and no subscription, with nothing written: the rule follows the role.
+
+- `commerce.store_plans` puts its stores on the largest active plan (the last by `position`) as `active` with no price, mode,
+  subscription, period, discount or trial, and says so (`complimentary`): its limits and fee are that plan's, and nothing counts it as
+  paid (the Stores list's *paying* leaves it out). Its own billing row is kept, unread there, so a subscription from before can be ended.
+- `extensionState()` gives it every extension (source `complimentary`, after the platform's, before any plan or row), at its largest size
+  in `accountSizeSql()`; `commerce.extension_on()` agrees, and `extraLines()` bills nothing beyond.
+- No trial is written for it and none ends it (`writeTrial()`, `settleTrials()`). Its plan and purchase actions refuse (`COMPLIMENTARY`,
+  `COMPLIMENTARY_ACCOUNT`); its screens say *Complimentary* and offer nothing to buy.
+- `platform-team.ts` reads the accounts a person owns again after a change to their place on the team (`refreshExtensionFacts()`,
+  `forgetLimits()`).
+
 ## Use beyond the allowances (D880, D748 E11, `src/lib/extras.ts`, `src/server/extras.ts`, `src/server/extras-billing.ts`)
 
 - **Use beyond the allowances (E11, D880)**: AI-handled conversations and

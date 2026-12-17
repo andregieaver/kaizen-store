@@ -45,6 +45,7 @@ when it is built.
 | Pricing table | A new block, **on any of Kaizena Flow's pages and in the admin**, from one source (section 11) |
 | Standalone pages | Each standalone product gets **its own landing page** (for search), and there is one combined sign-up where you pick what you want |
 | The platform | The platform admin **always has every extension** |
+| The platform's owners | An account an owner of the platform owns is **complimentary** (D1046): the largest plan and every extension, never billed |
 
 ## 3. The extensions and where their edges are
 
@@ -91,8 +92,9 @@ Each pair below lights up only when both arms are there; with one arm gone, the 
 
 `extensionState(organisationId, extensionId)` returns one of `absent`, `trial`, `active`, `grace`, `read_only`, `platform`
 (`src/lib/extensions.ts` pure, `src/server/extensions.ts` reading it, cached per account and refreshed by every writer of
-entitlement). Active comes from the plan's grant, a bought extension or a bought bundle. The platform's own rows answer
-`platform` always.
+entitlement). Active comes from the plan's grant, a bought extension or a bought bundle, or a complimentary account (D1046, source
+`complimentary`: an owner of the platform owns it, `commerce.organisation_complimentary()`). The platform's own rows answer `platform`
+always.
 
 ### 4.2 What is absent
 

@@ -6,7 +6,7 @@ import { formatBps, isOnPlan } from "@/lib/plans";
 import { siteUrl } from "@/lib/site";
 
 import { passMembership, type Account } from "./auth";
-import { billingMode, cancelPlan, choosePlan, getStoreBilling, listPlans, type Plan, type StoreBilling } from "./billing";
+import { billingMode, cancelPlan, choosePlan, COMPLIMENTARY, getStoreBilling, listPlans, type Plan, type StoreBilling } from "./billing";
 import { OwnerToolError } from "./owner-tool-error";
 import { memberCan } from "./permissions";
 import type { Store } from "./stores";
@@ -71,6 +71,16 @@ export async function billingOverviewTool(ctx: Ctx) {
   }));
   // Kaizena Flow's own store: the plans it sells, and no plan or fee of its own to tell.
   if (ctx.store.house) return { plan: null, offered: offers, note: HOUSE, link: "/admin/platform/plans" };
+  // A complimentary account's store (D1046): the largest plan, paid for by nobody, and nothing to choose.
+  if (billing?.complimentary) {
+    return {
+      plan: { name: billing.planName, price: null, status: "Complimentary", period_ends: null, ends_at_period_end: false },
+      fee_on_sales: formatBps(billing.feeBps),
+      offered: [],
+      note: COMPLIMENTARY,
+      link: billingLink(ctx.store),
+    };
+  }
   return {
     plan: onPlan(billing)
       ? {
@@ -94,6 +104,7 @@ type ChangeInput = { plan: string; interval: "month" | "year" };
 async function priceFor(ctx: Ctx, input: ChangeInput) {
   notHouse(ctx);
   const [billing, plans] = await Promise.all([getStoreBilling(ctx.store.id), listPlans()]);
+  if (billing?.complimentary) return fail(COMPLIMENTARY);
   if (!onPlan(billing)) return fail("The store has no plan yet: the first one is chosen and paid by card on the Billing page, which only the owner can do.");
   const offered = plans.filter((plan) => plan.active && plan.prices.some((p) => p.active));
   const wanted = input.plan.trim().toLowerCase();
@@ -134,6 +145,7 @@ export async function preflightEndPlan(ctx: Ctx, { when }: EndInput): Promise<vo
   await owner(ctx);
   notHouse(ctx);
   const billing = await getStoreBilling(ctx.store.id);
+  if (billing?.complimentary) fail(COMPLIMENTARY);
   if (!onPlan(billing)) fail("The store has no plan to end.");
   if (when === "period_end" && billing!.cancelAtPeriodEnd) fail("The plan already ends at the end of its period.");
   if (when === "undo" && !billing!.cancelAtPeriodEnd) fail("The plan is not set to end.");

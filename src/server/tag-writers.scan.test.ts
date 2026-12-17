@@ -65,7 +65,9 @@ const FAMILIES: Family[] = [
     // The chat widget, the consent facts and the running tests ask extension_on(): their life ends by the next date too (extensionLife()).
     reads: ["src/server/stores.ts#loadStore", "src/server/chat-agent.ts#chatWidgetFor", "src/server/experiments-read.ts#runningTests", "src/server/site-facts.ts#siteFacts"],
     tables: ["store_billing", "organisation_extensions", "plan_extension_grants"],
-    writes: /\bextensions_launched_at\s*=/,
+    // An account is complimentary while a platform owner owns it (D1046): a write that may make someone an owner of the platform. Erasure
+    // writes false alone, to an account it has refused to erase while it was one (`account-erasure.ts`).
+    writes: /\bextensions_launched_at\s*=|\bplatform_admin\s*=\s*\$\{/,
     refreshes: /\brefreshExtensionFacts\(|\brefreshEveryStore\(/,
     held: {
       "src/server/plan-claim.ts": "writes a plan code's discount alone, which the facts do not read",

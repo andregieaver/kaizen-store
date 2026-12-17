@@ -168,7 +168,7 @@ export default async function PlatformStoresPage({ searchParams }: PageProps<"/a
                 <span className="contents max-sm:hidden">
                   <RowFact
                     sub={[
-                      store.status ? (billingWords.statuses[store.status] ?? store.status) : null,
+                      store.complimentary ? billingWords.statuses.complimentary : store.status ? (billingWords.statuses[store.status] ?? store.status) : null,
                       store.cancelAtPeriodEnd && w.endsAtPeriodEnd,
                       store.mode === "test" && w.testMode,
                       store.currentPeriodEnd && !store.cancelAtPeriodEnd && store.status !== "canceled" && fillWords(w.nextInvoice, { date: adminDate(store, store.currentPeriodEnd, "day", lang) }),
