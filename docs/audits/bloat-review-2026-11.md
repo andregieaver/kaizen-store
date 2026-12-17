@@ -673,7 +673,7 @@ stamped at its start). Next: a patch that stamps the render's start, or a guard 
 cache too. Found on the way: `commerce.zero_shows_free()` runs once per card (4,992 calls, 86 ms, in the scale test's four listings: done 17 Dec, D1036);
 about 40 reads look up `product_media` or `product_variants` by `product_id` alone (listing, search, recommend, cart, seo,
 wishlists, product conditions, redirects, `getProduct()`'s markets, admin reads), which the `(store_id, product_id)` indexes
-cannot serve: done 17 Dec, 79 reads name the store (D1035).
+cannot serve: done 17 Dec, 79 reads name the store (D1035), and purchase options' two and a missed one (D1038).
 
 **Step 2.27.** 11 Dec: the builder's settings panel's words come when it opens, not with the page (`src/lib/builder-panel-groups.ts`,
 `builderPanelTexts()`, `LaterWords`; rule in `docs/rules/admin/website.md`, *The settings panel*). The panel-only groups of `builder` (9)

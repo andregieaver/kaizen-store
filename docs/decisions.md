@@ -1041,6 +1041,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1036 | **A listing asks once per store whether a price of nothing says Free** | 2026-12-17 | [text](decisions/D1036.md) |
 | D1037 | **A checklist task carries one-sentence status updates, the newest under its title** | 2026-12-17 | [text](decisions/D1037.md) |
 | D1038 | **A product's purchase options are looked up with its store** | 2026-12-17 | [text](decisions/D1038.md) |
+| D1039 | **A subtask is dragged from one task of a checklist to another** | 2026-12-17 | [text](decisions/D1039.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

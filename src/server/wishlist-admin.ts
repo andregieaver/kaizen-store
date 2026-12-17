@@ -191,7 +191,7 @@ export async function getStoreWishlist(
       (select case when bool_and(pv.delivery <> 'physical') then null else coalesce(sum(va.in_stock) filter (where pv.delivery = 'physical'), 0) end::int
         from commerce.product_variants pv
         left join commerce.variant_availability va on va.store_id = pv.store_id and va.variant_id = pv.id
-        where pv.product_id = p.id and pv.active and (i.variant_id is null or pv.id = i.variant_id)) as available
+        where pv.store_id = p.store_id and pv.product_id = p.id and pv.active and (i.variant_id is null or pv.id = i.variant_id)) as available
     from commerce.wishlist_items i
     join commerce.products p on p.store_id = i.store_id and p.id = i.product_id
     left join commerce.product_variants v on v.store_id = i.store_id and v.id = i.variant_id
