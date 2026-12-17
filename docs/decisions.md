@@ -1047,6 +1047,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1042 | **E-invoices go through Recommand, for each seller registered there** | 2026-12-17 | [text](decisions/D1042.md) |
 | D1043 | **Human Web's books start over on 1 January 2027** | 2026-12-17 | [text](decisions/D1043.md) |
 | D1044 | **Tripletex invoices brought in for a period, each chosen** | 2026-12-17 | [text](decisions/D1044.md) |
+| D1045 | **Demo stores are left out of the platform's figures** | 2026-12-17 | [text](decisions/D1045.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
