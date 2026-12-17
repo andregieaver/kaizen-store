@@ -1,6 +1,6 @@
 {
-  "id": "59925523-d26a-4211-b09c-c018d89ba360",
-  "prevId": "475fd1fc-929b-4427-938b-321b950a6d0c",
+  "id": "6f4e1f4c-514c-4eca-a4d5-c3dbe6657851",
+  "prevId": "00e7a79a-2210-43de-8328-8e9bdd4859fa",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17292,6 +17292,150 @@
       },
       "isRLSEnabled": true
     },
+    "commerce.checklist_item_status_notes": {
+      "name": "checklist_item_status_notes",
+      "schema": "commerce",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "written_by": {
+          "name": "written_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "checklist_item_status_notes_item_idx": {
+          "name": "checklist_item_status_notes_item_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "checklist_item_status_notes_written_by_idx": {
+          "name": "checklist_item_status_notes_written_by_idx",
+          "columns": [
+            {
+              "expression": "written_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "checklist_item_status_notes_store_id_stores_id_fk": {
+          "name": "checklist_item_status_notes_store_id_stores_id_fk",
+          "tableFrom": "checklist_item_status_notes",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "checklist_item_status_notes_written_by_accounts_id_fk": {
+          "name": "checklist_item_status_notes_written_by_accounts_id_fk",
+          "tableFrom": "checklist_item_status_notes",
+          "columnsFrom": [
+            "written_by"
+          ],
+          "tableTo": "accounts",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "checklist_item_status_notes_item_fk": {
+          "name": "checklist_item_status_notes_item_fk",
+          "tableFrom": "checklist_item_status_notes",
+          "columnsFrom": [
+            "store_id",
+            "item_id"
+          ],
+          "tableTo": "checklist_items",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "checklist_item_status_notes_body": {
+          "name": "checklist_item_status_notes_body",
+          "value": "\"commerce\".\"checklist_item_status_notes\".\"body\" = btrim(\"commerce\".\"checklist_item_status_notes\".\"body\") and char_length(\"commerce\".\"checklist_item_status_notes\".\"body\") between 1 and 200 and \"commerce\".\"checklist_item_status_notes\".\"body\" !~ '[[:cntrl:]]'"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "commerce.checklist_item_tags": {
       "name": "checklist_item_tags",
       "schema": "commerce",
@@ -17724,6 +17868,18 @@
         },
         "assignee_told_at": {
           "name": "assignee_told_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_note": {
+          "name": "status_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_note_at": {
+          "name": "status_note_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

@@ -285,6 +285,16 @@ export const projectsNb: ProjectsMessages = {
     commentEdited: "endret",
     commentBy: "{name}, {date}",
     someone: "En som har sluttet",
+    /** Statusoppdateringer (D1037): én setning om hvor oppgaven står, den nyeste under tittelen. */
+    tabDetails: "Detaljer",
+    tabStatusNotes: "Statusoppdateringer ({n})",
+    statusNote: "Statusoppdatering",
+    statusNotePlaceholder: "Hvor står dette nå? Én setning.",
+    statusNoteAdd: "Legg til",
+    statusNoteAdded: "Statusoppdatering lagt til.",
+    statusNotesEmpty: "Ingen statusoppdateringer ennå.",
+    statusNoteDelete: "Slett statusoppdateringen",
+    statusNoteDeleteConfirm: "Slette statusoppdateringen din?",
   },
 
   repeat: {
@@ -352,6 +362,7 @@ export const projectsNb: ProjectsMessages = {
     fields: "Felt",
     fieldNames: {
       status: "Status",
+      statusUpdates: "Statusoppdateringer",
       priority: "Prioritet",
       category: "Kategori",
       tags: "Etiketter",

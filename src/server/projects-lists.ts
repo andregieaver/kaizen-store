@@ -90,9 +90,15 @@ export type ChecklistItem = {
   subtasks: Subtask[];
   /** The team's comments on it (P4.4), oldest first. */
   comments: ItemComment[];
+  /** Its newest status update (D1037), shown under its title; null when it has none. */
+  statusNote: { body: string; at: string } | null;
+  /** Every status update on it (D1037), newest first. */
+  statusNotes: ItemStatusNote[];
 };
 
 export type ItemComment = { id: string; body: string; writtenBy: string | null; author: string | null; createdAt: string; editedAt: string | null };
+
+export type ItemStatusNote = { id: string; body: string; writtenBy: string | null; author: string | null; createdAt: string };
 
 export type ChecklistSection = { id: string; title: string; sortOrder: number };
 
@@ -195,6 +201,8 @@ const listRow = z.object({
 const itemRow = z.object({
   id: col.uuid,
   title: col.text,
+  status_note: col.textOrNull,
+  status_note_at: col.timestampOrNull,
   description: col.textOrNull,
   done_at: col.timestampOrNull,
   archived_at: col.timestampOrNull,
@@ -249,13 +257,13 @@ export async function checklistDetail(storeId: string, checklistId: string, acco
     `,
   );
   if (!list) return null;
-  const [items, sections, subtasks, statuses, projects, folds, tags, comments] = await Promise.all([
+  const [items, sections, subtasks, statuses, projects, folds, tags, comments, statusNotes] = await Promise.all([
     typedRows(
       itemRow,
       sql`
         select id, title, description, done_at, archived_at, sort_order, status_id, assigned_to, start_at, due_at, all_day, priority, recurrence,
           streak, next_due_at, last_completed_at, skipped_at, blocked_reason, blocked_by_item_id, cost_minor, cost_currency, category_id,
-          order_id, return_id, review_id, conversation_id, customer_id, deal_id
+          order_id, return_id, review_id, conversation_id, customer_id, deal_id, status_note, status_note_at
         from commerce.checklist_items where store_id = ${storeId}::uuid and checklist_id = ${checklistId}::uuid
         order by sort_order, created_at
       `,
@@ -305,6 +313,16 @@ export async function checklistDetail(storeId: string, checklistId: string, acco
         order by c.created_at
       `,
     ),
+    typedRows(
+      z.object({ id: col.uuid, item_id: col.uuid, body: col.text, written_by: col.uuid.nullable(), author: col.textOrNull, created_at: col.timestamp }),
+      sql`
+        select n.id, n.item_id, n.body, n.written_by, coalesce(nullif(btrim(a.name), ''), a.email) as author, n.created_at
+        from commerce.checklist_item_status_notes n join commerce.checklist_items i on i.store_id = n.store_id and i.id = n.item_id
+        left join commerce.accounts a on a.id = n.written_by
+        where n.store_id = ${storeId}::uuid and i.checklist_id = ${checklistId}::uuid
+        order by n.created_at desc, n.id desc
+      `,
+    ),
   ]);
   const due = timeZone ? items.filter((i) => isDue(i)) : [];
   if (timeZone && due.length > 0 && (await rollOver(storeId, timeZone, due)).length > 0) return checklistDetail(storeId, checklistId, accountId);
@@ -345,6 +363,10 @@ export async function checklistDetail(storeId: string, checklistId: string, acco
     comments: comments
       .filter((c) => c.item_id === r.id)
       .map((c) => ({ id: c.id, body: c.body, writtenBy: c.written_by, author: c.author, createdAt: c.created_at, editedAt: c.edited_at })),
+    statusNote: r.status_note !== null && r.status_note_at !== null ? { body: r.status_note, at: r.status_note_at } : null,
+    statusNotes: statusNotes
+      .filter((n) => n.item_id === r.id)
+      .map((n) => ({ id: n.id, body: n.body, writtenBy: n.written_by, author: n.author, createdAt: n.created_at })),
   });
   const live = items.filter((i) => i.archived_at === null).map(toItem);
   const entries: ChecklistEntry[] = [
@@ -380,7 +402,7 @@ export async function checklistDetail(storeId: string, checklistId: string, acco
 const sortOf = (e: ChecklistEntry): number => (e.kind === "section" ? e.section.sortOrder : e.item.sortOrder);
 
 /**
- * What a list's page was drawn from, in a few characters (P4.10): when any of its tasks, sections, subtasks or comments last changed, and
+ * What a list's page was drawn from, in a few characters (P4.10): when any of its tasks, sections, subtasks, comments or status updates last changed, and
  * how many there are. Its page asks every twenty seconds while it is shown and is drawn again only when this changed, so a teammate's
  * change appears without a reload. Null when the list is not the store's.
  */
@@ -396,6 +418,8 @@ export async function listFingerprint(storeId: string, checklistId: string): Pro
             join commerce.checklist_items i on i.store_id = s.store_id and i.id = s.item_id where s.store_id = ${storeId}::uuid and i.checklist_id = ${checklistId}::uuid),
           (select count(*) || '/' || coalesce(max(greatest(c.created_at, c.edited_at))::text, '') from commerce.checklist_item_comments c
             join commerce.checklist_items i on i.store_id = c.store_id and i.id = c.item_id where c.store_id = ${storeId}::uuid and i.checklist_id = ${checklistId}::uuid),
+          (select count(*) || '/' || coalesce(max(n.created_at)::text, '') from commerce.checklist_item_status_notes n
+            join commerce.checklist_items i on i.store_id = n.store_id and i.id = n.item_id where n.store_id = ${storeId}::uuid and i.checklist_id = ${checklistId}::uuid),
           (select updated_at::text from commerce.checklists where store_id = ${storeId}::uuid and id = ${checklistId}::uuid)
         ) as mark
     `,

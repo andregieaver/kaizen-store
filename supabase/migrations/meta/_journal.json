@@ -2283,6 +2283,20 @@
       "when": 1797493878698,
       "tag": "20261217075118_zero_free_by_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1797496268899,
+      "tag": "20261217083108_checklist_status_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 327,
+      "version": "7",
+      "when": 1797496271093,
+      "tag": "20261217083111_checklist_status_notes_rules",
+      "breakpoints": true
     }
   ]
 }

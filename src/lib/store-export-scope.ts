@@ -259,6 +259,8 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   work_tasks: "record",
   checklist_folds: "people",
   checklist_item_comments: "people",
+  // A task's status updates (D1037): the team's own sentences, with who wrote them, as its comments.
+  checklist_item_status_notes: "people",
   // Which Work time entry a task logged (D904 P8.3d): a link by ids to time the file does not hold.
   checklist_item_time: "record",
   // Reminders on tasks and lists (D903 P4.3): who set them and when they come, for the team.

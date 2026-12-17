@@ -130,7 +130,7 @@ const FEATURE_TABLES: Record<Exclude<FeatureId, "shop"> | "work", readonly strin
   referrals: ["affiliate_settings", "affiliates", "affiliate_attributions"],
   reviews: ["product_reviews", "review_pictures", "review_requests", "review_settings"],
   sales: ["deals", "deal_links", "deal_moves", "deal_pipelines", "deal_stages", "lead_decisions", "contracts", "contract_templates", "contract_signers", "contract_events", "contract_codes"],
-  projects: ["projects", "project_statuses", "checklists", "project_checklists", "checklist_statuses", "checklist_sections", "checklist_items", "project_item_stages", "checklist_subtasks", "checklist_folds", "project_labels", "checklist_item_tags", "checklist_item_comments"],
+  projects: ["projects", "project_statuses", "checklists", "project_checklists", "checklist_statuses", "checklist_sections", "checklist_items", "project_item_stages", "checklist_subtasks", "checklist_folds", "project_labels", "checklist_item_tags", "checklist_item_comments", "checklist_item_status_notes"],
   courses: ["courses", "course_lessons", "course_progress"],
   work: [
     "work_settings",

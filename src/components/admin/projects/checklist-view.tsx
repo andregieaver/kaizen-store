@@ -234,6 +234,12 @@ export function ChecklistView(props: Props) {
       words={w}
       skipWords={words.repeat}
     >
+      {/* Its newest status update (D1037): one line, the rest on hover and in the editor's history. */}
+      {list.features.statusUpdates && item.statusNote && (
+        <span className="block truncate text-sm text-muted" title={item.statusNote.body} data-task-status-note>
+          {item.statusNote.body} · <span className="tabular-nums">{adminDate(props.timeZone, item.statusNote.at, "short", props.lang)}</span>
+        </span>
+      )}
       <ItemFacts item={item} features={list.features} status={statusOf(item.statusId)} person={personOf(item.assignedTo)} props={props} now={now} />
     </ItemRow>
   );

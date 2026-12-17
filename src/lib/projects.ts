@@ -242,6 +242,15 @@ export const labelInput = z.object({
 /** A comment on a task (P4.4). */
 export const commentBody = trimmed(PROJECT_LIMITS.comment);
 
+/**
+ * A status update on a task (D1037): one sentence on where it stands. Line breaks and runs of spaces become one space (a sentence pasted
+ * from an email arrives as one line), then it is trimmed and held to 200 characters, as the database holds it.
+ */
+export const statusNoteBody = z
+  .string()
+  .transform((v) => v.replace(/[\s\p{Cc}]+/gu, " "))
+  .pipe(trimmed(PROJECT_LIMITS.statusNote));
+
 /** The fields a zod issue names, as the forms show their problems: one per field, the first. */
 export function problemFields(error: z.ZodError): string[] {
   return [

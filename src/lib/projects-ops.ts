@@ -111,6 +111,8 @@ export const projectsOp = z.discriminatedUnion("op", [
   z.object({ op: z.literal("comment.add"), itemId: id, body: z.string().max(4000) }),
   z.object({ op: z.literal("comment.edit"), id, body: z.string().max(4000) }),
   z.object({ op: z.literal("comment.delete"), id }),
+  z.object({ op: z.literal("statusNote.add"), itemId: id, body: z.string().max(1000) }),
+  z.object({ op: z.literal("statusNote.delete"), id }),
 ]);
 
 export type ProjectsOp = z.infer<typeof projectsOp>;

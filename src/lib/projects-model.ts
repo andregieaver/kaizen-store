@@ -46,6 +46,8 @@ export const PROJECT_LIMITS = {
   blockedReason: 500,
   labelName: 40,
   comment: 4000,
+  /** A status update (D1037): one sentence. */
+  statusNote: 200,
   /** Reminders on one task or one list (P4.3). */
   reminders: 5,
   /** How long before a task's due time a reminder may come: four weeks, in minutes. */

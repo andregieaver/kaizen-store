@@ -13,6 +13,8 @@
 
 export const ADVANCED_FEATURES = [
   "status",
+  /** One sentence on where a task stands (D1037), the newest under its title, every one in its editor. */
+  "statusUpdates",
   "priority",
   "category",
   "tags",
@@ -37,7 +39,7 @@ export type ChecklistFeatures = Record<AdvancedFeature, boolean>;
  * The fields whose editors are built so far (`docs/projects.md` section 5): the list's settings offer a switch for these only. A field joins
  * when its step lands, and appears at once on every advanced list that never switched it off.
  */
-export const BUILT_FEATURES: readonly AdvancedFeature[] = ["status", "priority", "category", "tags", "subtasks", "assignment", "startDate", "dueDate", "recurrence", "contacts", "cost", "goal"];
+export const BUILT_FEATURES: readonly AdvancedFeature[] = ["status", "statusUpdates", "priority", "category", "tags", "subtasks", "assignment", "startDate", "dueDate", "recurrence", "contacts", "cost", "goal"];
 
 /** Everything on: an advanced list before it is trimmed. */
 export const ALL_FEATURES: ChecklistFeatures = Object.fromEntries(ADVANCED_FEATURES.map((f) => [f, true])) as ChecklistFeatures;
@@ -72,11 +74,11 @@ export function checklistFeatures(list: Pick<FeatureSource, "isAdvanced" | "adva
 }
 
 /**
- * A routine's own exclusions on top: a routine is a habit, not work handed out, so it hides status, assignment, category and labels
- * whatever the switches say. The two compose: what either switches off stays off.
+ * A routine's own exclusions on top: a routine is a habit, not work handed out, so it hides status, status updates, assignment, category
+ * and labels whatever the switches say. The two compose: what either switches off stays off.
  */
 export function effectiveFeatures(list: FeatureSource): ChecklistFeatures {
   const features = checklistFeatures(list);
   if (!list.isRoutine) return features;
-  return { ...features, status: false, assignment: false, category: false, tags: false };
+  return { ...features, status: false, statusUpdates: false, assignment: false, category: false, tags: false };
 }

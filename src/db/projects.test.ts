@@ -356,6 +356,40 @@ describe("labels and comments (P4.6, P4.4)", () => {
     await db.query("delete from commerce.checklist_items where id = $1", [task]);
     expect(await one("select count(*)::int as n from commerce.checklist_item_comments where item_id = $1", [task])).toEqual({ n: 0 });
   });
+
+  it("keep a task's newest status update on the task, through additions and deletions (D1037)", async () => {
+    const list = await checklist(shop);
+    const task = await item(shop, list);
+    const note = (body: string, at: string) =>
+      id("insert into commerce.checklist_item_status_notes (store_id, item_id, written_by, body, created_at) values ($1, $2, $3, $4, $5) returning id", [shop, task, account, body, at]);
+    const line = () => one("select status_note, status_note_at::text as at from commerce.checklist_items where id = $1", [task]);
+
+    // One sentence: trimmed, one line, at most 200 characters.
+    for (const body of ["", "  Padded  ", "Two\nlines", "Tab\there", "x".repeat(201)]) {
+      await rejects("insert into commerce.checklist_item_status_notes (store_id, item_id, written_by, body) values ($1, $2, $3, $4)", [shop, task, account, body], /checklist_item_status_notes_body/);
+    }
+    expect(await line()).toEqual({ status_note: null, at: null });
+
+    const first = await note("Waiting for the supplier's answer.", "2026-12-01 09:00:00+00");
+    const second = await note("Supplier answered; ordering today.", "2026-12-02 09:00:00+00");
+    // Written out of order, the newest still wins.
+    await note("x".repeat(200), "2026-11-01 09:00:00+00");
+    expect(await line()).toEqual({ status_note: "Supplier answered; ordering today.", at: "2026-12-02 09:00:00+00" });
+
+    await db.query("delete from commerce.checklist_item_status_notes where id = $1", [second]);
+    expect(await line()).toEqual({ status_note: "Waiting for the supplier's answer.", at: "2026-12-01 09:00:00+00" });
+    await db.query("delete from commerce.checklist_item_status_notes where id = $1", [first]);
+    expect((await line()).status_note).toBe("x".repeat(200));
+    await db.query("delete from commerce.checklist_item_status_notes where item_id = $1", [task]);
+    expect(await line()).toEqual({ status_note: null, at: null });
+
+    // Another store's task cannot be given one, and a task deleted takes its updates with it.
+    const theirs = await item(other, await checklist(other));
+    await rejects("insert into commerce.checklist_item_status_notes (store_id, item_id, body) values ($1, $2, 'Nope.')", [shop, theirs], /checklist_item_status_notes_item_fk/);
+    await note("About to go.", "2026-12-03 09:00:00+00");
+    await db.query("delete from commerce.checklist_items where id = $1", [task]);
+    expect(await one("select count(*)::int as n from commerce.checklist_item_status_notes where item_id = $1", [task])).toEqual({ n: 0 });
+  });
 });
 
 describe("where a task came from (D904 P8.3a)", () => {

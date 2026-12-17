@@ -295,6 +295,16 @@ export const projectsEn = {
     commentEdited: "edited",
     commentBy: "{name}, {date}",
     someone: "Someone who left",
+    /** Status updates (D1037): one sentence on where the task stands, the newest under its title. */
+    tabDetails: "Details",
+    tabStatusNotes: "Status updates ({n})",
+    statusNote: "Status update",
+    statusNotePlaceholder: "Where does it stand now? One sentence.",
+    statusNoteAdd: "Add",
+    statusNoteAdded: "Status update added.",
+    statusNotesEmpty: "No status updates yet.",
+    statusNoteDelete: "Delete the status update",
+    statusNoteDeleteConfirm: "Delete your status update?",
   },
 
   /** A repeating task (P4.1): its rule in the editor, and on its row its run, its next time and the skip. */
@@ -364,6 +374,7 @@ export const projectsEn = {
     fields: "Fields",
     fieldNames: {
       status: "Status",
+      statusUpdates: "Status updates",
       priority: "Priority",
       category: "Category",
       tags: "Tags",

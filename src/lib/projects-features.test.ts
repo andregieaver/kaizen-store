@@ -21,9 +21,15 @@ describe("a checklist's fields (D903, from Kaizen Life's advanced lists)", () =>
 
   it("hides status, assignment and labels on a routine, whatever the switches say", () => {
     const routine = effectiveFeatures({ isAdvanced: true, advancedFeatures: {}, isRoutine: true });
-    expect(routine).toMatchObject({ status: false, assignment: false, category: false, tags: false, dueDate: true, subtasks: true });
+    expect(routine).toMatchObject({ status: false, statusUpdates: false, assignment: false, category: false, tags: false, dueDate: true, subtasks: true });
   });
 
+
+  it("gives an advanced list status updates (D1037) unless switched off, and a plain list none", () => {
+    expect(checklistFeatures({ isAdvanced: true, advancedFeatures: { cost: false } }).statusUpdates).toBe(true);
+    expect(checklistFeatures({ isAdvanced: true, advancedFeatures: { statusUpdates: false } }).statusUpdates).toBe(false);
+    expect(checklistFeatures({ isAdvanced: false, advancedFeatures: {} }).statusUpdates).toBe(false);
+  });
 
   it("offers switches only for fields that exist", () => {
     for (const feature of BUILT_FEATURES) expect(ADVANCED_FEATURES).toContain(feature);

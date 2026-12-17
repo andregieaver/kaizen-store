@@ -14568,6 +14568,12 @@ export const checklistItems = commerce
       assignedBy: uuid("assigned_by").references(() => accounts.id, { onDelete: "set null" }),
       assignedAt: timestamp("assigned_at", { withTimezone: true }),
       assigneeToldAt: timestamp("assignee_told_at", { withTimezone: true }),
+      /**
+       * Its newest status update (D1037), copied from `checklist_item_status_notes` by that table's trigger on every insert and delete, so
+       * a list reads the line under each title without a join. Never written by the app.
+       */
+      statusNote: text("status_note"),
+      statusNoteAt: timestamp("status_note_at", { withTimezone: true }),
       createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
       createdAt: createdAt(),
       updatedAt: updatedAt(),
@@ -14736,6 +14742,32 @@ export const checklistItemComments = commerce
       index("checklist_item_comments_item_idx").on(t.storeId, t.itemId, t.createdAt),
       index("checklist_item_comments_written_by_idx").on(t.writtenBy),
       check("checklist_item_comments_body", trimmedText(t.body, PROJECT_LIMITS.comment)),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A task's status updates (D1037): one sentence each on where it stands, newest shown under its title (`checklist_items.status_note`, kept
+ * by this table's trigger). Never edited; who wrote one may delete it, and the task then shows the newest left. An account deleted leaves
+ * its words without a name.
+ */
+export const checklistItemStatusNotes = commerce
+  .table(
+    "checklist_item_status_notes",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      itemId: uuid("item_id").notNull(),
+      writtenBy: uuid("written_by").references(() => accounts.id, { onDelete: "set null" }),
+      body: text("body").notNull(),
+      createdAt: createdAt(),
+    },
+    (t) => [
+      foreignKey({ name: "checklist_item_status_notes_item_fk", columns: [t.storeId, t.itemId], foreignColumns: [checklistItems.storeId, checklistItems.id] }).onDelete("cascade"),
+      index("checklist_item_status_notes_item_idx").on(t.storeId, t.itemId, t.createdAt),
+      index("checklist_item_status_notes_written_by_idx").on(t.writtenBy),
+      // One sentence: trimmed, one line (no control characters), at most 200 characters.
+      check("checklist_item_status_notes_body", sql`${trimmedText(t.body, PROJECT_LIMITS.statusNote)} and ${t.body} !~ '[[:cntrl:]]'`),
     ],
   )
   .enableRLS();

@@ -18,6 +18,7 @@ import { PRIORITIES, type Priority, type ProjectColour, type StatusBucket } from
 import type { Recurrence } from "@/lib/projects-recurrence";
 
 import { ItemComments, type EditorComment } from "./item-comments";
+import { StatusNoteAdd, StatusNoteHistory, type EditorStatusNote } from "./item-status-notes";
 import { TaskCustomer, type TaskCustomerChoice, type TaskCustomerValue } from "./task-customer";
 import { TaskReminders, type ReminderView } from "./task-reminders";
 import { TaskTime, type TaskTimeFacts } from "./task-time";
@@ -48,6 +49,10 @@ export type EditorItem = {
   customerId: string | null;
   subtasks: { id: string; title: string; done: boolean; isGoal: boolean }[];
   comments: EditorComment[];
+  /** Its newest status update (D1037), the line under its title. */
+  statusNote: { body: string; at: string } | null;
+  /** Every status update on it (D1037), newest first. */
+  statusNotes: EditorStatusNote[];
 };
 
 /** The words of a task's time (D904 P8.3d), given only on a list whose time goes to a Work assignment. */
@@ -130,6 +135,9 @@ export function ItemEditor({
   const categories = labels.filter((l) => l.kind === "category");
   const tags = labels.filter((l) => l.kind === "tag");
   const [repeat, setRepeat] = useState(() => draftOf(item.recurrence));
+  // Status updates (D1037) get a tab of their own: the task's fields, and its history of where it stood.
+  const [tab, setTab] = useState<"details" | "notes">("details");
+  const tabs = features.statusUpdates;
   const rule = ruleOf(repeat, item.recurrence);
   // Sent only when it changed: a task given a rule is open again.
   const ruleChanged = JSON.stringify(rule) !== JSON.stringify(ruleOf(draftOf(item.recurrence), item.recurrence));
@@ -208,195 +216,247 @@ export function ItemEditor({
       }
     >
       <div className="flex flex-col gap-4 p-5">
-        <Field label={w.name} required>
-          {(control) => <TextInput {...control} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} disabled={!canChange} full />}
-        </Field>
-        <Field label={w.description}>
-          {(control) => <TextArea {...control} value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={10000} disabled={!canChange} full />}
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {features.status && (
-            <Field label={w.status}>
-              {(control) => (
-                <Select {...control} value={statusId} onChange={(e) => setStatusId(e.target.value)} disabled={!canChange} full>
-                  <option value="">{w.noStatus}</option>
-                  {statuses.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
-          {features.priority && (
-            <Field label={w.priority}>
-              {(control) => (
-                <Select {...control} value={priority} onChange={(e) => setPriority(e.target.value)} disabled={!canChange} full>
-                  <option value="">{words.none}</option>
-                  {PRIORITIES.map((p) => (
-                    <option key={p} value={p}>
-                      {words.priorities[p]}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
-          {features.assignment && (
-            <Field label={w.assignee}>
-              {(control) => (
-                <Select {...control} value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} disabled={!canChange} full>
-                  <option value="">{words.nobody}</option>
-                  {team.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
-          {withCustomer && customer && <TaskCustomer value={about} onChange={setAbout} find={customer.find} words={w} disabled={!canChange} />}
-          {features.cost && (
-            <Field label={`${w.cost} (${item.cost?.currency ?? currency})`}>
-              {(control) => <TextInput {...control} value={cost} onChange={(e) => setCost(e.target.value)} inputMode="decimal" disabled={!canChange} full />}
-            </Field>
-          )}
-          {features.startDate && (
-            <DayAndTime label={w.startAt} day={startDay} time={startTime} onDay={setStartDay} onTime={setStartTime} disabled={!canChange} />
-          )}
-          {features.dueDate && <DayAndTime label={w.dueAt} day={dueDay} time={dueTime} onDay={setDueDay} onTime={setDueTime} disabled={!canChange} />}
-          {features.recurrence && <RepeatField draft={repeat} onChange={setRepeat} words={words.repeat} locale={locale} disabled={!canChange} />}
-          {features.category && categories.length > 0 && (
-            <Field label={w.category}>
-              {(control) => (
-                <Select {...control} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={!canChange} full>
-                  <option value="">{w.noCategory}</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
-          {features.tags && tags.length > 0 && (
-            <div role="group" aria-label={w.tags} className="flex flex-wrap items-center gap-1.5 sm:col-span-2">
-              <span className="text-sm font-medium text-ink">{w.tags}</span>
-              {tags.map((t) => (
-                <Toggle key={t.id} on={tagIds.includes(t.id)} disabled={!canChange} onClick={() => setTagIds((ids) => (ids.includes(t.id) ? ids.filter((x) => x !== t.id) : [...ids, t.id]))}>
-                  <ColourDot colour={t.colour} size="size-2" />
-                  {t.name}
-                </Toggle>
-              ))}
-            </div>
-          )}
-          {(features.category || features.tags) && labels.length === 0 && <p className="text-sm text-muted sm:col-span-2">{w.labelsWhere}</p>}
-          {features.status && (
-            <>
-              <Field label={w.blockedReason} hint={w.blockedReasonHint}>
-                {(control) => <TextInput {...control} value={blockedReason} onChange={(e) => setBlockedReason(e.target.value)} maxLength={500} disabled={!canChange} full />}
-              </Field>
-              <Field label={w.blockedBy}>
+        {tabs && (
+          <div
+            role="tablist"
+            aria-label={w.title}
+            className="flex gap-1 border-b border-line"
+            onKeyDown={(e) => {
+              // The arrows move between the two tabs, as a tab list's do.
+              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+              e.preventDefault();
+              const next = tab === "details" ? "notes" : "details";
+              setTab(next);
+              document.getElementById(`tab-${next}-${item.id}`)?.focus();
+            }}
+          >
+            {(
+              [
+                ["details", w.tabDetails],
+                ["notes", fillWords(w.tabStatusNotes, { n: item.statusNotes.length })],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                id={`tab-${key}-${item.id}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                aria-controls={`panel-${key}-${item.id}`}
+                tabIndex={tab === key ? 0 : -1}
+                onClick={() => setTab(key)}
+                className="-mb-px min-h-10 border-b-2 border-transparent px-3 text-body text-ink-2 aria-selected:border-brand aria-selected:text-ink"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {tabs && (
+          <div id={`panel-notes-${item.id}`} role="tabpanel" aria-labelledby={`tab-notes-${item.id}`} hidden={tab !== "notes"}>
+            <StatusNoteHistory notes={item.statusNotes} me={me} canChange={canChange} timeZone={timeZone} lang={lang} words={w} deleteWord={words.delete} run={run} />
+          </div>
+        )}
+        {/* Kept drawn while the other tab is shown, hidden, so nothing typed here is lost by looking at the history. */}
+        <div
+          className="flex flex-col gap-4"
+          {...(tabs && { id: `panel-details-${item.id}`, role: "tabpanel", "aria-labelledby": `tab-details-${item.id}`, hidden: tab !== "details" })}
+        >
+          <Field label={w.name} required>
+            {(control) => <TextInput {...control} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} disabled={!canChange} full />}
+          </Field>
+          <Field label={w.description}>
+            {(control) => <TextArea {...control} value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={10000} disabled={!canChange} full />}
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {features.status && (
+              <Field label={w.status}>
                 {(control) => (
-                  <Select {...control} value={blockedBy} onChange={(e) => setBlockedBy(e.target.value)} disabled={!canChange} full>
-                    <option value="">{words.none}</option>
-                    {others.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.title}
+                  <Select {...control} value={statusId} onChange={(e) => setStatusId(e.target.value)} disabled={!canChange} full>
+                    <option value="">{w.noStatus}</option>
+                    {statuses.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
                       </option>
                     ))}
                   </Select>
                 )}
               </Field>
-            </>
-          )}
-        </div>
-        {features.subtasks && (
-          <section aria-labelledby={`steps-${item.id}`} className="flex flex-col gap-2">
-            <h3 id={`steps-${item.id}`} className="text-body-strong text-ink">
-              {w.subtasks}
-            </h3>
-            {item.subtasks.length > 0 && (
-              <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
-                {item.subtasks.map((step) => (
-                  <li key={step.id} className="flex items-center gap-3 px-3 py-2">
-                    <input
-                      type="checkbox"
-                      checked={step.done}
-                      disabled={!canChange || pending}
-                      aria-label={fillWords(w.subtaskDone, { title: step.title })}
-                      onChange={(e) => run({ op: "subtask.update", id: step.id, patch: { done: e.target.checked } })}
-                      className="size-4 shrink-0 accent-brand"
-                    />
-                    <span className={`min-w-0 flex-1 truncate text-body ${step.done ? "text-muted line-through" : "text-ink"}`}>{step.title}</span>
-                    {step.isGoal && <span className="text-chip text-ink-2">{w.goal}</span>}
-                    {canChange && (
-                      <span className="flex shrink-0 items-center gap-1">
-                        <Button kind="icon" size="dense" aria-label={fillWords(w.goalOn, { title: step.title })} aria-pressed={step.isGoal} onClick={() => run({ op: "subtask.update", id: step.id, patch: { isGoal: !step.isGoal } })}>
-                          <Star />
-                        </Button>
-                        <Button kind="icon" size="dense" aria-label={fillWords(w.promote, { title: step.title })} onClick={() => run({ op: "subtask.promote", id: step.id })}>
-                          <ArrowUpRight />
-                        </Button>
-                        <Button kind="icon" size="dense" aria-label={fillWords(w.deleteSubtask, { title: step.title })} onClick={() => run({ op: "subtask.delete", id: step.id })}>
-                          <Trash2 />
-                        </Button>
-                      </span>
-                    )}
-                  </li>
+            )}
+            {features.priority && (
+              <Field label={w.priority}>
+                {(control) => (
+                  <Select {...control} value={priority} onChange={(e) => setPriority(e.target.value)} disabled={!canChange} full>
+                    <option value="">{words.none}</option>
+                    {PRIORITIES.map((p) => (
+                      <option key={p} value={p}>
+                        {words.priorities[p]}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            )}
+            {features.statusUpdates && canChange && (
+              <div className="sm:col-span-2">
+                <StatusNoteAdd itemId={item.id} words={w} run={run} pending={pending} />
+              </div>
+            )}
+            {features.assignment && (
+              <Field label={w.assignee}>
+                {(control) => (
+                  <Select {...control} value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} disabled={!canChange} full>
+                    <option value="">{words.nobody}</option>
+                    {team.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            )}
+            {withCustomer && customer && <TaskCustomer value={about} onChange={setAbout} find={customer.find} words={w} disabled={!canChange} />}
+            {features.cost && (
+              <Field label={`${w.cost} (${item.cost?.currency ?? currency})`}>
+                {(control) => <TextInput {...control} value={cost} onChange={(e) => setCost(e.target.value)} inputMode="decimal" disabled={!canChange} full />}
+              </Field>
+            )}
+            {features.startDate && (
+              <DayAndTime label={w.startAt} day={startDay} time={startTime} onDay={setStartDay} onTime={setStartTime} disabled={!canChange} />
+            )}
+            {features.dueDate && <DayAndTime label={w.dueAt} day={dueDay} time={dueTime} onDay={setDueDay} onTime={setDueTime} disabled={!canChange} />}
+            {features.recurrence && <RepeatField draft={repeat} onChange={setRepeat} words={words.repeat} locale={locale} disabled={!canChange} />}
+            {features.category && categories.length > 0 && (
+              <Field label={w.category}>
+                {(control) => (
+                  <Select {...control} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} disabled={!canChange} full>
+                    <option value="">{w.noCategory}</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            )}
+            {features.tags && tags.length > 0 && (
+              <div role="group" aria-label={w.tags} className="flex flex-wrap items-center gap-1.5 sm:col-span-2">
+                <span className="text-sm font-medium text-ink">{w.tags}</span>
+                {tags.map((t) => (
+                  <Toggle key={t.id} on={tagIds.includes(t.id)} disabled={!canChange} onClick={() => setTagIds((ids) => (ids.includes(t.id) ? ids.filter((x) => x !== t.id) : [...ids, t.id]))}>
+                    <ColourDot colour={t.colour} size="size-2" />
+                    {t.name}
+                  </Toggle>
                 ))}
-              </ul>
+              </div>
             )}
-            {canChange && (
-              <form
-                className="flex gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  addStep();
-                }}
-              >
-                <TextInput aria-label={w.addSubtask} value={newStep} onChange={(e) => setNewStep(e.target.value)} maxLength={500} full />
-                <Button type="submit" disabled={pending || !newStep.trim()}>
-                  {w.addSubtask}
-                </Button>
-              </form>
+            {(features.category || features.tags) && labels.length === 0 && <p className="text-sm text-muted sm:col-span-2">{w.labelsWhere}</p>}
+            {features.status && (
+              <>
+                <Field label={w.blockedReason} hint={w.blockedReasonHint}>
+                  {(control) => <TextInput {...control} value={blockedReason} onChange={(e) => setBlockedReason(e.target.value)} maxLength={500} disabled={!canChange} full />}
+                </Field>
+                <Field label={w.blockedBy}>
+                  {(control) => (
+                    <Select {...control} value={blockedBy} onChange={(e) => setBlockedBy(e.target.value)} disabled={!canChange} full>
+                      <option value="">{words.none}</option>
+                      {others.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.title}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              </>
             )}
-          </section>
-        )}
-        {reminders && words.reminders && (
-          <TaskReminders
+          </div>
+          {features.subtasks && (
+            <section aria-labelledby={`steps-${item.id}`} className="flex flex-col gap-2">
+              <h3 id={`steps-${item.id}`} className="text-body-strong text-ink">
+                {w.subtasks}
+              </h3>
+              {item.subtasks.length > 0 && (
+                <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
+                  {item.subtasks.map((step) => (
+                    <li key={step.id} className="flex items-center gap-3 px-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={step.done}
+                        disabled={!canChange || pending}
+                        aria-label={fillWords(w.subtaskDone, { title: step.title })}
+                        onChange={(e) => run({ op: "subtask.update", id: step.id, patch: { done: e.target.checked } })}
+                        className="size-4 shrink-0 accent-brand"
+                      />
+                      <span className={`min-w-0 flex-1 truncate text-body ${step.done ? "text-muted line-through" : "text-ink"}`}>{step.title}</span>
+                      {step.isGoal && <span className="text-chip text-ink-2">{w.goal}</span>}
+                      {canChange && (
+                        <span className="flex shrink-0 items-center gap-1">
+                          <Button kind="icon" size="dense" aria-label={fillWords(w.goalOn, { title: step.title })} aria-pressed={step.isGoal} onClick={() => run({ op: "subtask.update", id: step.id, patch: { isGoal: !step.isGoal } })}>
+                            <Star />
+                          </Button>
+                          <Button kind="icon" size="dense" aria-label={fillWords(w.promote, { title: step.title })} onClick={() => run({ op: "subtask.promote", id: step.id })}>
+                            <ArrowUpRight />
+                          </Button>
+                          <Button kind="icon" size="dense" aria-label={fillWords(w.deleteSubtask, { title: step.title })} onClick={() => run({ op: "subtask.delete", id: step.id })}>
+                            <Trash2 />
+                          </Button>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canChange && (
+                <form
+                  className="flex gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addStep();
+                  }}
+                >
+                  <TextInput aria-label={w.addSubtask} value={newStep} onChange={(e) => setNewStep(e.target.value)} maxLength={500} full />
+                  <Button type="submit" disabled={pending || !newStep.trim()}>
+                    {w.addSubtask}
+                  </Button>
+                </form>
+              )}
+            </section>
+          )}
+          {reminders && words.reminders && (
+            <TaskReminders
+              itemId={item.id}
+              dueAt={item.dueAt}
+              reminders={reminders}
+              canChange={canChange}
+              timeZone={timeZone}
+              lang={lang}
+              locale={locale}
+              words={{ reminders: words.reminders, repeat: words.repeat }}
+              run={run}
+              pending={pending}
+            />
+          )}
+          {time && words.work && words.fieldProblems && (
+            <TaskTime itemId={item.id} facts={time} words={words.work} fieldWords={words.fieldProblems} run={run} pending={pending} />
+          )}
+          <ItemComments
             itemId={item.id}
-            dueAt={item.dueAt}
-            reminders={reminders}
+            comments={item.comments}
+            me={me}
             canChange={canChange}
             timeZone={timeZone}
             lang={lang}
-            locale={locale}
-            words={{ reminders: words.reminders, repeat: words.repeat }}
+            words={w}
+            delete={words.delete}
+            save={words.save}
+            cancel={words.cancel}
             run={run}
             pending={pending}
           />
-        )}
-        {time && words.work && words.fieldProblems && (
-          <TaskTime itemId={item.id} facts={time} words={words.work} fieldWords={words.fieldProblems} run={run} pending={pending} />
-        )}
-        <ItemComments
-          itemId={item.id}
-          comments={item.comments}
-          me={me}
-          canChange={canChange}
-          timeZone={timeZone}
-          lang={lang}
-          words={w}
-          delete={words.delete}
-          save={words.save}
-          cancel={words.cancel}
-          run={run}
-          pending={pending}
-        />
+        </div>
         <p role="status" aria-live="polite" className="text-sm text-danger-text">
           {said}
         </p>

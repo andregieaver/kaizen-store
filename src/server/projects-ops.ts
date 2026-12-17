@@ -5,6 +5,7 @@ import type { ProjectsOp } from "@/lib/projects-ops";
 import type { Membership } from "./auth";
 import * as projects from "./projects";
 import * as comments from "./projects-comments";
+import * as statusNotes from "./projects-status-notes";
 import * as deals from "./projects-deals";
 import type { ProjectsResult } from "./projects-errors";
 import * as items from "./projects-items";
@@ -135,6 +136,10 @@ export async function runProjectsOp(
       return comments.editComment(member, op.id, op.body);
     case "comment.delete":
       return comments.deleteComment(member, op.id);
+    case "statusNote.add":
+      return statusNotes.addStatusNote(member, op.itemId, op.body);
+    case "statusNote.delete":
+      return statusNotes.deleteStatusNote(member, op.id);
   }
 }
 
