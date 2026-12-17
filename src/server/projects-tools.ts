@@ -73,6 +73,7 @@ const LIST_ROW = z.object({ id: col.uuid, title: col.text });
 /** Adds a task at the end of a list named by its title or id, or of the store's list for follow-ups, made the first time. */
 export async function addTaskTool(ctx: Ctx, input: AddTaskInput) {
   const me = await member(ctx);
+  const note = await statusNoteOf(input.status_note);
   const { addItem, createChecklist } = await projectsModules();
   const storeId = ctx.store.id;
   let list: { id: string; title: string } | null = null;
@@ -101,12 +102,14 @@ export async function addTaskTool(ctx: Ctx, input: AddTaskInput) {
   const target = list as { id: string; title: string };
   const added = await addItem(me, target.id, { title: input.title });
   if (!added.ok) fail(problemWords(added.problem));
-  return { done: `Added "${input.title}" to ${target.title}.`, page: `/admin/${ctx.store.slug}/checklists/${target.id}` };
+  const noted = note === null ? "" : await writeStatusNote(me, (added as { id: string }).id, note);
+  return { done: `Added "${input.title}" to ${target.title}.${noted}`, page: `/admin/${ctx.store.slug}/checklists/${target.id}` };
 }
 
 /** Ticks off one open task named by its id or its title; several with that title are listed to choose from. */
 export async function tickTaskTool(ctx: Ctx, input: TickTaskInput) {
   const me = await member(ctx);
+  const note = await statusNoteOf(input.status_note);
   const { openTasks, setItemDone } = await projectsModules();
   const ref = input.task.trim();
   const open = await openTasks(ctx.store.id);
@@ -118,5 +121,25 @@ export async function tickTaskTool(ctx: Ctx, input: TickTaskInput) {
   const task = found[0];
   const done = await setItemDone(me, task.id, true);
   if (!done.ok) fail(problemWords(done.problem));
-  return { done: `Ticked off "${task.title}" in ${task.checklistTitle}.`, page: `/admin/${ctx.store.slug}/checklists/${task.checklistId}` };
+  const noted = note === null ? "" : await writeStatusNote(me, task.id, note);
+  return { done: `Ticked off "${task.title}" in ${task.checklistTitle}.${noted}`, page: `/admin/${ctx.store.slug}/checklists/${task.checklistId}` };
+}
+
+/**
+ * A status update the tool was given (D1037), as the list's field takes it: line breaks folded into spaces, one sentence of at most 200
+ * characters. Checked before anything changes, so a refused one leaves the task as it was.
+ */
+async function statusNoteOf(raw: string | undefined): Promise<string | null> {
+  if (raw === undefined) return null;
+  const { statusNoteBody } = await import("@/lib/projects");
+  const body = statusNoteBody.safeParse(raw);
+  if (!body.success) fail("A status update is one sentence of at most 200 characters.");
+  return (body as { data: string }).data;
+}
+
+/** The status update written on the task, as the person the manager acts for: who wrote it shows in its history. */
+async function writeStatusNote(me: Membership, itemId: string, body: string): Promise<string> {
+  const { addStatusNote } = await import("./projects-status-notes");
+  const made = await addStatusNote(me, itemId, body);
+  return made.ok ? ` Its status now reads: "${body}".` : ` The status update was not kept (${problemWords(made.problem)}).`;
 }
