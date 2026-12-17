@@ -85,7 +85,7 @@ async function hereOf(storeId: string): Promise<{ clients: HereClient[]; here: H
       imported: col.bool,
       legacy_number: col.textOrNull,
       document_number: col.textOrNull,
-      status: z.enum(["draft", "sent", "paid", "void"]),
+      status: z.enum(["draft", "sent", "paid", "void", "lost"]),
       issued_on: col.textOrNull,
       currency: col.currency,
       total_minor: col.minor,

@@ -211,7 +211,7 @@ export type HereInvoice = {
   imported: boolean;
   legacyNumber: string | null;
   documentNumber: string | null;
-  status: "draft" | "sent" | "paid" | "void";
+  status: "draft" | "sent" | "paid" | "void" | "lost";
   issuedOn: string | null;
   currency: string;
   totalMinor: number;

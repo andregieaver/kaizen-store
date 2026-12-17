@@ -314,6 +314,25 @@ describe("invoices brought in from Tripletex (D494)", () => {
     expect(await importTripletexInvoices(member, "2026-01-01", deps)).toMatchObject({ ok: true, made: { invoices: 0, merged: 0 }, summary: { alreadyHere: 1 } });
   }, 60_000);
 
+  it("reads a store whose invoice was written off as lost, and brings in no payment for it", async () => {
+    const { storeId, accountId, org, member } = await workStore();
+    const tx = await connected(storeId, accountId, org, BASE + 4);
+    tx.invoices = theirInvoices().slice(0, 1).map((i) => ({ ...i, amountCurrencyOutstanding: 15000, postings: [{ date: "2026-06-08", amountCurrency: 15000 }] }));
+    const acme = await lifeClient(storeId, "Acme Norge");
+    const life = await lifeInvoice(storeId, acme, "2026-06-05", 1_500_000);
+    // Written off in full (D500): the database marks it lost.
+    await db().execute(sql`
+      insert into commerce.work_invoice_losses (store_id, invoice_id, amount_minor, currency, written_off_on, reason)
+      values (${storeId}::uuid, ${life}::uuid, 1500000, 'NOK', '2026-09-01', 'Konkurs')`);
+    const deps = { fetch: tx.fetch, now: () => new Date("2026-11-08T12:00:00Z") };
+
+    const preview = await previewTripletexInvoices(member, "2026-01-01", deps);
+    expect(preview).toMatchObject({ ok: true, summary: { invoices: 0, numbered: 1, paymentsHere: 0, alreadyHere: 1, skipped: [] } });
+    expect(await importTripletexInvoices(member, "2026-01-01", deps)).toMatchObject({ ok: true });
+    const rows = await invoicesOf(storeId);
+    expect(rows.map((r) => [r.document_number, r.status, Number(r.paid)])).toEqual([["3001", "lost", 0]]);
+  });
+
   it("brings in nothing without Work, without a connection, or when Tripletex cannot be read", async () => {
     const { storeId, accountId, org, member } = await workStore();
     expect(await previewTripletexInvoices(member, "2026-01-01")).toEqual({ ok: false, problem: "connection" });
