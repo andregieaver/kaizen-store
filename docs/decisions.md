@@ -1058,6 +1058,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1053 | **Showroom: dates the works can be bought between, held in the cart and at checkout too** | 2026-12-18 | [text](decisions/D1053.md) |
 | D1054 | **CI's browser builds write no Turbopack build cache** | 2026-12-18 | [text](decisions/D1054.md) |
 | D1055 | **A showroom sold by auction: the lots, the bids and the hold on its works** | 2026-12-18 | [text](decisions/D1055.md) |
+| D1056 | **A migration Supabase's GitHub integration applied first is recorded, never run twice** | 2026-12-18 | [text](decisions/D1056.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
