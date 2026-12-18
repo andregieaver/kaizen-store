@@ -247,3 +247,25 @@ No commit made a jump (0.3% more types between the two): a cold check of the who
 it. The two type check steps now set a 12 GB heap of their own; GitHub's standard runner for a public repository has 16 GB. The builds keep
 7 GB (`scripts/next-build.mjs`), and Vercel's build runs no type check (above). If a cold check nears 12 GB, the program's types are the
 thing to cut, not the heap.
+
+## The browser jobs' builds on a runner, 18 December 2026 (D1054)
+
+CI's three browser jobs (`e2e`, `hosts`, `signed-in`) each run `pnpm build` on a GitHub runner, in Playwright's container beside a
+Postgres service: three workers, source maps and, until this day, Turbopack's build cache. A runner has 16,077,528 or 16,366,632 kB
+(15.3 or 15.6 GB as the `Build:` line counts) and 2 GB of swap. The line reads the container's own peak (`memory.peak`), which counts
+the files the build reads and writes as well as its processes, so it reads higher than the memory in use.
+
+| Job | Builds | Lowest peak | Median | Highest | Seconds (median) |
+| --- | --- | --- | --- | --- | --- |
+| `e2e` | 16 (runs 2473 to 2490) | 13.5 GB | 14.1 GB | 14.3 GB | 236 |
+| `hosts` | 16 | 13.6 GB | 14.1 GB | 14.6 GB | 237 |
+| `signed-in` | 16 | 13.7 GB | 14.2 GB | 14.7 GB | 254 |
+
+Run 2491's `hosts` build (`d7d29f8d`) stopped 204 s in, between 440 and 880 of 1,761 static pages and 11 s after "Finished writing
+to filesystem cache in 45s". Next printed nothing: the log ends with "Build: 204 s, peak memory 13.7 GB (cgroup)" and exit code 1,
+as the builds killed on Vercel's machine ended. A job cannot read the runner's kernel log, so the kill is read from that ending and
+was not seen. The commit built in the run's other two jobs (`signed-in` at 14.7 GB), and the job's own steps passed on it on a
+session's machine: a `VERCEL=1` build of the same 1,761 pages (212 s), the routing rules and the 30 tests of its five specs.
+
+Since D1054 a build on a runner writes no build cache (`NO_BUILD_CACHE` in `next.config.ts`). No job keeps `.next/cache`, and the
+cache held about 1.7 GB in the production build's trials above.

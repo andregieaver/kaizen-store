@@ -55,6 +55,14 @@ describe("CI runs each check once", () => {
     expect(nextConfig).toContain("ignoreBuildErrors: SKIP_TYPECHECK");
   });
 
+  it("writes no Turbopack build cache where no later build reads it (D1054)", () => {
+    // No job keeps `.next/cache` between runs, so a build on a runner that wrote the cache would hold about 1.7 GB for nothing
+    // (docs/build-memory.md). A job that starts keeping that folder changes NO_BUILD_CACHE with it.
+    expect(ci).not.toContain(".next/cache");
+    expect(nextConfig).toContain("const NO_BUILD_CACHE = ON_VERCEL || Boolean(process.env.GITHUB_ACTIONS);");
+    expect(nextConfig).toContain("...(NO_BUILD_CACHE ? { turbopackFileSystemCacheForBuild: false } : {}),");
+  });
+
   it("sets SKIP_BUILD_TYPECHECK in no job but the three that build", () => {
     expect(jobsOf(ci).filter((job) => job.text.includes("SKIP_BUILD_TYPECHECK: ")).map((job) => job.name).sort()).toEqual(["e2e", "hosts", "signed-in"]);
   });
