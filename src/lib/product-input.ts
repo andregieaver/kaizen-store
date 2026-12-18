@@ -260,6 +260,12 @@ export function productProblems(input: ProductInput, context: PublishContext): s
   if (input.soldByMeasure && input.kind !== "goods") {
     problems.push("Only goods can be sold by measure: take the tick away for appointments, stays and rentals.");
   }
+  // A unit's own size (D1050): a width and a height together, as the database holds it (`product_variants_size`).
+  for (const variant of input.variants) {
+    if (variant.size && (variant.size.widthMm === null) !== (variant.size.heightMm === null)) {
+      problems.push(`${variantLabel(variant.options)}: give both a width and a height, or neither.`);
+    }
+  }
   // Price on request (D431): goods bought once, as a quote is a draft order of goods (D173).
   if (input.priceOnRequest && input.kind !== "goods") problems.push("Only goods can be priced on request: take the tick away.");
   if (input.priceOnRequest && (input.plans.length > 0 || input.subscriptionOnly)) {

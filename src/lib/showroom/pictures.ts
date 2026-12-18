@@ -29,6 +29,8 @@ export function pictureLoader({
 }) {
   const fetching: FetchJob[] = [];
   let fetchingNow = 0;
+  // A work hung without a frame has no lip to shade its edges and no glass over it, whatever the room gives the others.
+  const bare = { uLip: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlass: { value: new THREE.Vector2(0, 0) } };
 
   function pump() {
     while (fetchingNow < 3 && fetching.length > 0) {
@@ -56,7 +58,7 @@ export function pictureLoader({
       const material = new THREE.MeshBasicMaterial({ toneMapped: false });
       const size = { value: new THREE.Vector2(work.width, work.height) };
       material.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, ...uniforms, { uWorkSize: size });
+        Object.assign(shader.uniforms, ...uniforms, { uWorkSize: size }, work.bare ? bare : null);
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", "#include <common>\nvarying vec3 vWorkAt;\nvarying vec3 vWorkMiddle;\nvarying vec3 vWorkFace;\nvarying vec2 vWorkUv;")
           .replace("#include <project_vertex>", `#include <project_vertex>\n${WORK_PLACE}`);

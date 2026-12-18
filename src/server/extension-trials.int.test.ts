@@ -75,7 +75,7 @@ describe("an extension's trial (D748 E5)", () => {
     const [store] = await db().execute<Row>(sql`select id from commerce.stores where slug = ${`trial-${run}`}`);
     const storeId = String(store.id);
     // Extensions are sold and this account has not got it: the page shows the works as a product grid, and nothing more is read.
-    expect(await showroomFacts(storeId, true, [], [])).toEqual({ open: false, shapes: {}, tagIds: {} });
+    expect(await showroomFacts(storeId, true, [], [])).toEqual({ open: false, shapes: {}, tagIds: {}, sizes: {}, framed: {} });
     // A page of Kaizena Flow's own hangs a store's works and asks for no extension.
     expect((await showroomFacts(storeId, false, [], [])).open).toBe(true);
 
@@ -88,7 +88,13 @@ describe("an extension's trial (D748 E5)", () => {
       values (${storeId}::uuid, 'image', ${picture}, 'media', ${`showroom-${run}.jpg`}, 'work.jpg', 'image/jpeg', 1600, 1200)`);
     try {
       // The account has it: the room opens. A picture in the library has its shape; one that is not is left for the browser to measure.
-      expect(await showroomFacts(storeId, true, [picture, "https://example.com/elsewhere.jpg"], [])).toEqual({ open: true, shapes: { [picture]: 1600 / 1200 }, tagIds: {} });
+      expect(await showroomFacts(storeId, true, [picture, "https://example.com/elsewhere.jpg"], [])).toEqual({
+        open: true,
+        shapes: { [picture]: 1600 / 1200 },
+        tagIds: {},
+        sizes: {},
+        framed: {},
+      });
     } finally {
       await db().execute(sql`delete from commerce.organisation_extensions where organisation_id = ${organisation}::uuid and extension_id = 'showroom'`);
       await db().execute(sql`delete from commerce.media where url = ${picture}`);
@@ -104,8 +110,47 @@ describe("an extension's trial (D748 E5)", () => {
     const single = products.filter((row) => Number(row.variants) === 1);
     expect(single.length).toBeGreaterThan(0);
     expect(products.length).toBeGreaterThan(single.length);
-    const facts = await showroomFacts(String(products[0].store_id), false, [], products.map((row) => String(row.id)));
+    const demo = String(products[0].store_id);
+    const ids = products.map((row) => String(row.id));
+    const facts = await showroomFacts(demo, false, [], ids);
     expect(facts.tagIds).toEqual(Object.fromEntries(single.map((row) => [String(row.id), String(row.sku || row.variant_id)])));
+    // The demo catalogue's goods have no size of their own: a work hangs by its picture's shape.
+    expect(facts.sizes).toEqual({});
+    expect(facts.framed).toEqual({});
+
+    // A product's own size and frame (D1050), from the same read: what every variant on sale shares, and nothing where they differ.
+    const one = String(single[0].id);
+    const several = String(products.find((row) => Number(row.variants) > 1)!.id);
+    const size = (product: string, set: ReturnType<typeof sql>, only = sql`true`) =>
+      db().execute(sql`update commerce.product_variants v set ${set} where v.store_id = ${demo}::uuid and v.product_id = ${product}::uuid and ${only}`);
+    const [{ id: firstId }] = await db().execute<Row>(sql`
+      select v.id from commerce.product_variants v where v.store_id = ${demo}::uuid and v.product_id = ${several}::uuid and v.active order by v.sku limit 1`);
+    const first = sql`v.id = ${String(firstId)}::uuid`;
+    try {
+      await size(one, sql`width_mm = 297, height_mm = 420, framed = true`);
+      await size(several, sql`width_mm = 500, height_mm = 700, framed = false`);
+      let read = await showroomFacts(demo, false, [], ids);
+      expect(read.sizes).toEqual({ [one]: { widthMm: 297, heightMm: 420 }, [several]: { widthMm: 500, heightMm: 700 } });
+      expect(read.framed).toEqual({ [one]: true, [several]: false });
+
+      // One variant in another size (a print in two sizes): the product states no size, and still that it comes without a frame.
+      await size(several, sql`width_mm = 700, height_mm = 1000`, first);
+      read = await showroomFacts(demo, false, [], ids);
+      expect(read.sizes).toEqual({ [one]: { widthMm: 297, heightMm: 420 } });
+      expect(read.framed).toEqual({ [one]: true, [several]: false });
+
+      // One variant that does not say: the product does not say either. A variant that is switched off is not asked.
+      await size(several, sql`framed = null`, first);
+      expect((await showroomFacts(demo, false, [], ids)).framed).toEqual({ [one]: true });
+      await size(several, sql`active = false`, first);
+      read = await showroomFacts(demo, false, [], ids);
+      expect(read.sizes[several]).toEqual({ widthMm: 500, heightMm: 700 });
+      expect(read.framed[several]).toBe(false);
+    } finally {
+      await size(several, sql`active = true`, first);
+      await size(one, sql`width_mm = null, height_mm = null, framed = null`);
+      await size(several, sql`width_mm = null, height_mm = null, framed = null`);
+    }
   });
 
   it("is listed on the Extensions page with the account's standing and a price from", async () => {

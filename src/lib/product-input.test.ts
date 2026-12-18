@@ -11,6 +11,7 @@ import {
   type ProductInput,
 } from "./product-input";
 import { productInput } from "./product-input-schema";
+import { SIZE_MM_MAX } from "./shipping-limits";
 
 describe("parsePrice", () => {
   it("reads prices the way people type them", () => {
@@ -234,6 +235,30 @@ describe("productProblems", () => {
     );
     expect(problems).toContain("Give the product a title.");
     expect(problems).toContain("Two variants have the same SKU.");
+  });
+
+  it("asks for a width and a height together (D1050): a size left out, empty or whole is fine, one side alone is not", () => {
+    const sized = (size: { widthMm: number | null; heightMm: number | null; framed: boolean | null } | undefined) =>
+      productProblems({ ...base, variants: [{ ...base.variants[0], size }] }, context);
+    // An import, the AI manager or an older editor sends no size at all: the variant keeps what it has.
+    expect(base.variants[0].size).toBeUndefined();
+    expect(sized(undefined)).toEqual([]);
+    expect(sized({ widthMm: null, heightMm: null, framed: null })).toEqual([]);
+    expect(sized({ widthMm: 500, heightMm: 700, framed: true })).toEqual([]);
+    expect(sized({ widthMm: 500, heightMm: null, framed: null })).toEqual(["Default: give both a width and a height, or neither."]);
+    expect(sized({ widthMm: null, heightMm: 700, framed: false })).toEqual(["Default: give both a width and a height, or neither."]);
+  });
+
+  it("takes a side from one millimetre to twenty metres, in whole millimetres (D1050)", () => {
+    const parsed = (widthMm: number, heightMm: number) =>
+      productInput.safeParse({ ...base, variants: [{ ...base.variants[0], size: { widthMm, heightMm, framed: null } }] });
+    expect(parsed(1, SIZE_MM_MAX).success).toBe(true);
+    expect(parsed(297, 420).success).toBe(true);
+    expect(parsed(0, 420).success).toBe(false);
+    expect(parsed(297.5, 420).success).toBe(false);
+    const over = parsed(297, SIZE_MM_MAX + 1);
+    expect(over.success).toBe(false);
+    expect(over.error?.issues[0].message).toBe("A width or a height is at most 2,000 cm.");
   });
 
   describe("purchase options", () => {

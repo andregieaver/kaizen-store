@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 
-import { arrival, FRAMES, HANGING, inRoom, matWidth, onFloor, outerSize, planHanging, regionOf, roundedPath, route, standpoint, wallSegments, wallsOf } from "./hanging";
+import { arrival, BARE, FRAMES, HANGING, inRoom, matWidth, onFloor, outerSize, planHanging, regionOf, roundedPath, route, standpoint, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
 import { fittingMaterials } from "./materials";
@@ -830,8 +830,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const lampsFirst = 8 * rooms.length; // each room's four rails and their slots come before what the lamps hang by
 
     const bars = gathered({ aMitre: 2, aLit: 1 });
-    const mounts = frame.mat ? gathered({ color: 3 }) : null;
-    const sunk = frame.depth - FRAME_SINK; // how far off the wall a work lies, or the face of its mount
+    // A mount's card, and the sides of a work that hangs without a frame, are one shape of painted card.
+    const card = gathered({ color: 3 });
+    const framedSunk = frame.depth - FRAME_SINK; // how far off the wall a framed work lies, or the face of its mount
     const toLamp = new THREE.Vector3();
     const glareAt = new Float32Array(count * 3);
     const glareAim = new Float32Array(count * 3);
@@ -869,7 +870,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     placements.forEach((p, i) => {
       const work = shown[i];
       const item = items[i];
-      const mat = matWidth(work.width, work.height, frame);
+      const mat = work.bare ? 0 : matWidth(work.width, work.height, frame);
+      const sunk = work.bare ? BARE.depth : framedSunk;
       placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
       const room = rooms[p.room];
       const hy = room.h - 0.21; // the height of the lamp over this work
@@ -877,18 +879,24 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       // The frame: four bars cut on the mitre, each face shaded by how it lies to the lamp.
       const b = frame.bar;
       toLamp.set(0, hy - p.y, RAIL_OFFSET).normalize();
-      frameBars(bars, item.w, item.h, frame, sunk, toLamp, i);
+      if (work.bare) {
+        // Sold without a frame (D1050): the work as it is, a canvas on its stretcher. Its sides catch the light from above.
+        const face = { l: -item.w / 2, r: item.w / 2, b: -item.h / 2, t: item.h / 2, z: sunk };
+        band(card, face, { ...face, z: 0 }, { top: [1, 0.94], side: [0.8, 0.72], foot: [0.52, 0.44] }, true);
+      } else {
+        frameBars(bars, item.w, item.h, frame, sunk, toLamp, i);
+      }
 
       // The mount: card with a window cut on the slant. The frame's lip shades its edge, most along the top;
       // the slant shows the card's white core, lit from above.
-      if (mounts) {
+      if (mat) {
         const opening = { l: -item.w / 2 + b - 0.001, r: item.w / 2 - b + 0.001, b: -item.h / 2 + b - 0.001, t: item.h / 2 - b + 0.001, z: sunk };
         const shade = { l: opening.l + 0.0045, r: opening.r - 0.0045, b: opening.b + 0.003, t: opening.t - 0.013, z: sunk };
         const cut = { l: -work.width / 2 - MOUNT_CARD, r: work.width / 2 + MOUNT_CARD, b: -work.height / 2 - MOUNT_CARD, t: work.height / 2 + MOUNT_CARD, z: sunk };
         const back = { l: -work.width / 2, r: work.width / 2, b: -work.height / 2, t: work.height / 2, z: sunk - MOUNT_CARD };
-        band(mounts, opening, shade, { top: [0.56, 1], side: [0.8, 1], foot: [0.88, 1] });
-        band(mounts, shade, cut, { top: [1, 1], side: [1, 1], foot: [1, 1] });
-        band(mounts, cut, back, { top: [0.74, 0.74], side: [0.9, 0.9], foot: [1, 1] });
+        band(card, opening, shade, { top: [0.56, 1], side: [0.8, 1], foot: [0.88, 1] });
+        band(card, shade, cut, { top: [1, 1], side: [1, 1], foot: [1, 1] });
+        band(card, cut, back, { top: [0.74, 0.74], side: [0.9, 0.9], foot: [1, 1] });
       }
 
       // The picture itself, with a copy under the floor.
@@ -980,12 +988,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     plaqueShape.setAttribute("uv", new THREE.BufferAttribute(plaqueUv, 2));
     plaqueShape.setIndex(plaqueIndex);
 
-    // Every frame is one shape and every mount another, each drawn once in the room and once under the floor.
-    const barsShape = bars.shape();
-    addBoth(new THREE.Mesh(barsShape, frameMat), new THREE.Mesh(barsShape, frameMat));
-    if (mounts) {
-      const mountsShape = mounts.shape();
-      addBoth(new THREE.Mesh(mountsShape, mountMat), new THREE.Mesh(mountsShape, mountMat));
+    // Every frame is one shape and all the card another, each drawn once in the room and once under the floor.
+    if (shown.some((work) => !work.bare)) {
+      const barsShape = bars.shape();
+      addBoth(new THREE.Mesh(barsShape, frameMat), new THREE.Mesh(barsShape, frameMat));
+    }
+    if (frame.mat || shown.some((work) => work.bare)) {
+      const cardShape = card.shape();
+      addBoth(new THREE.Mesh(cardShape, mountMat), new THREE.Mesh(cardShape, mountMat));
     }
     // The glare of each lamp's lens: a disc that turns to the visitor.
     const glareShape = keep(new THREE.InstancedBufferGeometry().copy(unitPlane as THREE.BufferGeometry as THREE.InstancedBufferGeometry));
@@ -1016,7 +1026,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   function build() {
     shown = Array.from({ length: options.count }, (_, i) => setup.works[i % setup.works.length]);
     const frame = FRAMES[options.frames];
-    const items = shown.map((work) => outerSize(work.width, work.height, frame));
+    const items = shown.map((work) => outerSize(work.width, work.height, work.bare ? BARE : frame));
     plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms });
     clearBuild();
     buildShell();

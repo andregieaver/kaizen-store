@@ -4,6 +4,7 @@ import type { ShowroomMessages } from "./en-showroom";
 export const svShowroom: ShowroomMessages = {
   title: "Kliv in i visningsrummet",
   text: "Gå genom rummet och se varje verk som det hänger, med titel och pris på väggen bredvid.",
+  textSized: "Gå genom rummet och se varje verk i verklig storlek, med titel, mått och pris på väggen bredvid.",
   enter: "Gå in i visningsrummet",
   workOne: "{n} verk på väggen",
   workMany: "{n} verk på väggarna",
@@ -16,6 +17,7 @@ export const svShowroom: ShowroomMessages = {
   hint: "Dra för att se dig omkring. Tryck på ett verk för att gå fram till det.",
   around: "Se dig omkring",
   aroundText: "Gå fram till ett verk för att se dess titel och pris.",
+  aroundTextSized: "Gå fram till ett verk för att se dess titel, mått och pris.",
   first: "Börja med det första",
   count: "{i} av {n}",
   previous: "Föregående verk",
@@ -25,4 +27,6 @@ export const svShowroom: ShowroomMessages = {
   no3d: "Den här webbläsaren kan inte visa rummet i 3D. Alla verk finns i listan nedan.",
   failed: "Rummet kunde inte laddas just nu. Alla verk finns i listan nedan.",
   lost: "Webbläsaren stängde rummet för att frigöra minne. Alla verk finns i listan nedan.",
+  framed: "Inramad",
+  unframed: "Utan ram",
 };

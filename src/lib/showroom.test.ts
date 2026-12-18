@@ -8,6 +8,7 @@ import { WIDTHS, partStyleAt } from "./part-css.testing";
 import {
   fillWords,
   hungSize,
+  SHOWROOM_HUNG_CM,
   isDrawing,
   mixColours,
   pictureSteps,
@@ -107,8 +108,24 @@ describe("the three rooms and the passage", () => {
 });
 
 describe("how a work hangs", () => {
-  it("hangs a product's own size as it is", () => {
-    expect(hungSize({ widthCm: 50, heightCm: 70 }, 2, 90)).toEqual({ width: 0.5, height: 0.7 });
+  it("hangs a product's own size, its picture keeping its own shape (D1050)", () => {
+    const near = (hung: { width: number; height: number }, width: number, height: number) => {
+      expect(hung.width).toBeCloseTo(width, 6);
+      expect(hung.height).toBeCloseTo(height, 6);
+    };
+    // The picture and the size agree: the size as it is, whatever the showroom's usual side.
+    near(hungSize({ widthCm: 50, heightCm: 70 }, 50 / 70, 90), 0.5, 0.7);
+    // The sides typed the other way round: the picture says which way it hangs, and its longest side is the product's.
+    near(hungSize({ widthCm: 70, heightCm: 50 }, 50 / 70), 0.5, 0.7);
+    // A picture of another shape is never stretched to the size.
+    near(hungSize({ widthCm: 50, heightCm: 70 }, 2), 0.7, 0.35);
+    // A picture whose shape nobody knows hangs in the shape of its size.
+    near(hungSize({ widthCm: 50, heightCm: 70 }, null), 0.5, 0.7);
+  });
+
+  it("keeps a sized work within what a room can take", () => {
+    expect(hungSize({ widthCm: 2, heightCm: 3 }, null).height).toBe(SHOWROOM_HUNG_CM.min / 100);
+    expect(hungSize({ widthCm: 900, heightCm: 600 }, 1.5)).toEqual({ width: SHOWROOM_HUNG_CM.max / 100, height: SHOWROOM_HUNG_CM.max / 150 });
   });
 
   it("hangs a work without a size by its picture's shape, its longest side as set", () => {
@@ -132,10 +149,14 @@ describe("how a work hangs", () => {
     expect(pictureSteps([{ url: "a", width: 480 }, { url: "c", width: null }])).toEqual([480, 800]);
   });
 
-  it("says a size as a label does", () => {
-    expect(sizeWords({ widthCm: 50, heightCm: 70 })).toBe("50 × 70 cm");
-    expect(sizeWords({ widthCm: 29.7, heightCm: 42.04 })).toBe("29.7 × 42 cm");
-    expect(sizeWords(null)).toBe("");
+  it("says a size as a label does, its decimal as the page's language writes it", () => {
+    expect(sizeWords({ widthCm: 50, heightCm: 70 }, "en-GB")).toBe("50 × 70 cm");
+    expect(sizeWords({ widthCm: 29.7, heightCm: 42.04 }, "en-GB")).toBe("29.7 × 42 cm");
+    expect(sizeWords({ widthCm: 29.7, heightCm: 42.04 }, "nb-NO")).toBe("29,7 × 42 cm");
+    // No thousands separator in a long side, and a locale nobody knows reads as English.
+    expect(sizeWords({ widthCm: 1200, heightCm: 2000 }, "nb-NO")).toBe("1200 × 2000 cm");
+    expect(sizeWords({ widthCm: 29.7, heightCm: 42 }, "not a locale")).toBe("29.7 × 42 cm");
+    expect(sizeWords(null, "en-GB")).toBe("");
   });
 });
 

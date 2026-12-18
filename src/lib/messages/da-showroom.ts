@@ -4,6 +4,7 @@ import type { ShowroomMessages } from "./en-showroom";
 export const daShowroom: ShowroomMessages = {
   title: "Træd ind i showroomet",
   text: "Gå gennem rummet og se hvert værk, som det hænger, med titel og pris på væggen ved siden af.",
+  textSized: "Gå gennem rummet og se hvert værk i virkelig størrelse, med titel, mål og pris på væggen ved siden af.",
   enter: "Gå ind i showroomet",
   workOne: "{n} værk på væggen",
   workMany: "{n} værker på væggene",
@@ -16,6 +17,7 @@ export const daShowroom: ShowroomMessages = {
   hint: "Træk for at se dig omkring. Tryk på et værk for at gå hen til det.",
   around: "Se dig omkring",
   aroundText: "Gå hen til et værk for at se dets titel og pris.",
+  aroundTextSized: "Gå hen til et værk for at se dets titel, mål og pris.",
   first: "Start med det første",
   count: "{i} af {n}",
   previous: "Forrige værk",
@@ -25,4 +27,6 @@ export const daShowroom: ShowroomMessages = {
   no3d: "Denne browser kan ikke vise rummet i 3D. Alle værkerne står i listen nedenfor.",
   failed: "Rummet kunne ikke indlæses lige nu. Alle værkerne står i listen nedenfor.",
   lost: "Browseren lukkede rummet for at frigøre hukommelse. Alle værkerne står i listen nedenfor.",
+  framed: "Indrammet",
+  unframed: "Uden ramme",
 };

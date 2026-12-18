@@ -21,9 +21,13 @@ export type ShowroomFacts = {
   shapes: Record<string, number>;
   /** What the store's tags call each product that has one variant, by product id. */
   tagIds: Record<string, string>;
+  /** Each product's own size in millimetres, by product id, where every variant on sale has the same width and height (D1050). */
+  sizes: Record<string, { widthMm: number; heightMm: number }>;
+  /** Whether a product comes framed, by product id, where every variant on sale says the same. */
+  framed: Record<string, boolean>;
 };
 
-const CLOSED: ShowroomFacts = { open: false, shapes: {}, tagIds: {} };
+const CLOSED: ShowroomFacts = { open: false, shapes: {}, tagIds: {}, sizes: {}, framed: {} };
 /** The `hours` cache profile's revalidate, in seconds. */
 const HOUR_SECONDS = 3600;
 
@@ -37,11 +41,14 @@ const HOUR_SECONDS = 3600;
  *   nothing more is read here.
  * - `shapes`: the room hangs a work by its picture's shape, and a product's card says only how wide its picture is. A picture that is
  *   not in the library (one given by address, a demo's) is left out, and the room measures it in the browser as it loads.
- * - `tagIds`, for `productIds` (a store with a tag names them, any other none): the one variant's SKU, else its id, as the product's own
- *   page and the store's feeds name it (D303 I1), so a work stepped up to in the room and one added from its label are the same item to
- *   an ad platform as on its page. A product with several variants is left out: which one is meant is chosen on its page.
+ * - `tagIds`, for `productIds` (the products hung): the one variant's SKU, else its id, as the product's own page and the store's feeds
+ *   name it (D303 I1), so a work stepped up to in the room and one added from its label are the same item to an ad platform as on its
+ *   page. A product with several variants is left out: which one is meant is chosen on its page. Only a store with a tag uses them.
+ * - `sizes` and `framed` (D1050), from the same read of the products' variants on sale: the size the room hangs a work at and names on
+ *   its label, and whether it comes framed. A product whose variants differ (a print in three sizes) states neither: the room hangs it by
+ *   its picture's shape, and its own page says which size is which.
  *
- * The shapes and the ids are kept with the catalogue, for the hour its cards are kept.
+ * The shapes, the ids and the sizes are kept with the catalogue, for the hour its cards are kept: saving a product refreshes them.
  */
 export async function showroomFacts(storeId: string, gated: boolean, urls: readonly string[], productIds: readonly string[]): Promise<ShowroomFacts> {
   "use cache";
@@ -77,11 +84,28 @@ export async function showroomFacts(storeId: string, gated: boolean, urls: reado
     ids.length === 0
       ? []
       : typedRows(
-          z.object({ product_id: col.uuid, variant_id: col.uuid, sku: col.text, variants: col.int }),
+          z.object({
+            product_id: col.uuid,
+            variants: col.int,
+            sku: col.text,
+            variant_id: col.text,
+            width_mm: col.int.nullable(),
+            height_mm: col.int.nullable(),
+            framed: col.bool.nullable(),
+          }),
+          // One row a product: its variants on sale counted, the first's SKU and id (the one variant's, where there is one), the size
+          // they all share and whether they all come framed, or all without a frame.
           sql`
-            select v.product_id, v.id as variant_id, v.sku, (count(*) over (partition by v.product_id))::int as variants
+            select v.product_id, count(*)::int as variants, min(v.sku) as sku, min(v.id::text) as variant_id,
+                   case when count(v.width_mm) = count(*) and min(v.width_mm) = max(v.width_mm) and min(v.height_mm) = max(v.height_mm)
+                        then min(v.width_mm) end as width_mm,
+                   case when count(v.width_mm) = count(*) and min(v.width_mm) = max(v.width_mm) and min(v.height_mm) = max(v.height_mm)
+                        then min(v.height_mm) end as height_mm,
+                   case when count(*) filter (where v.framed) = count(*) then true
+                        when count(*) filter (where not v.framed) = count(*) then false end as framed
               from commerce.product_variants v
              where v.store_id = ${storeId}::uuid and v.product_id = any(${uuidList(ids)}) and v.active
+             group by v.product_id
           `,
           readDb(),
         ),
@@ -90,5 +114,9 @@ export async function showroomFacts(storeId: string, gated: boolean, urls: reado
     open: true,
     shapes: Object.fromEntries(media.map((row) => [row.url, row.width / row.height])),
     tagIds: Object.fromEntries(variants.filter((row) => row.variants === 1).map((row) => [row.product_id, row.sku || row.variant_id])),
+    sizes: Object.fromEntries(
+      variants.flatMap((row) => (row.width_mm !== null && row.height_mm !== null ? [[row.product_id, { widthMm: row.width_mm, heightMm: row.height_mm }]] : [])),
+    ),
+    framed: Object.fromEntries(variants.flatMap((row) => (row.framed === null ? [] : [[row.product_id, row.framed]]))),
   };
 }

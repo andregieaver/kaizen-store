@@ -8,6 +8,9 @@ import { OWNER } from "./accounts";
  * saved through the editor's own save, kept as the variant's measure, and drawn on the storefront as the price per litre beside the price.
  * The arithmetic and the rules are held by the unit and integration tests; this holds the screen that feeds them. The owner works in a
  * store of their own, so the other specs' store is not touched.
+ *
+ * The same folded details hold what one unit measures (D1050): its width and height typed in centimetres, and whether it comes framed,
+ * which a showroom hangs the work by (`e2e/showroom.spec.ts` reads them on the wall label).
  */
 
 const STORE = "e2e-unit";
@@ -45,7 +48,7 @@ test("an owner types a variant's content, saves, and the storefront shows the pr
   await page.goto(`/admin/${STORE}/products/${product.id}`);
 
   // The content is in the first variant's details, folded away until opened.
-  await page.getByText(/^Barcode, cost, weight, content and customs for /).first().click();
+  await page.getByText(/^Barcode, cost, weight, size, content and customs for /).first().click();
   const total = page.getByLabel(/^Total content of /).first();
   await total.fill("350");
   await page.getByRole("combobox", { name: /^Unit of the content of / }).first().selectOption("ml");
@@ -62,7 +65,7 @@ test("an owner types a variant's content, saves, and the storefront shows the pr
 
   // The editor shows what was kept after a reload.
   await page.reload();
-  await page.getByText(/^Barcode, cost, weight, content and customs for /).first().click();
+  await page.getByText(/^Barcode, cost, weight, size, content and customs for /).first().click();
   await expect(page.getByLabel(/^Total content of /).first()).toHaveValue(/^350/);
   await context.close();
 
@@ -75,4 +78,49 @@ test("an owner types a variant's content, saves, and the storefront shows the pr
   // 249,00 kr for 350 ml is 711,43 kr per litre.
   await expect(unit).toContainText("711,43 kr/l");
   await visitor.close();
+});
+
+test("an owner types a work's width and height in centimetres and says it comes framed; the editor keeps them", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: OWNER.state });
+  const page = await context.newPage();
+  await page.goto(`/admin/${STORE}/products/${product.id}`);
+
+  await page.getByText(/^Barcode, cost, weight, size, content and customs for /).first().click();
+  const width = page.getByLabel("Width in cm").first();
+  const height = page.getByLabel("Height in cm").first();
+  // Whether it comes framed is asked once the unit has a size.
+  await expect(page.getByRole("combobox", { name: "Frame", exact: true })).toHaveCount(0);
+  await width.fill("29.7");
+  await height.fill("42");
+  await page.getByRole("combobox", { name: "Frame", exact: true }).first().selectOption({ label: "Framed" });
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  await expect(page.getByText(/^Saved\./).first()).toBeVisible();
+
+  const sql = testDb();
+  try {
+    // Kept in whole millimetres, on the one variant that was typed in.
+    const saved = await sql`select width_mm, height_mm, framed from commerce.product_variants where product_id = ${product.id} and width_mm is not null`;
+    expect(saved).toEqual([{ width_mm: 297, height_mm: 420, framed: true }]);
+  } finally {
+    await sql.end();
+  }
+
+  await page.reload();
+  await page.getByText(/^Barcode, cost, weight, size, content and customs for /).first().click();
+  await expect(page.getByLabel("Width in cm").first()).toHaveValue("29.7");
+  await expect(page.getByLabel("Height in cm").first()).toHaveValue("42");
+  await expect(page.getByRole("combobox", { name: "Frame", exact: true }).first()).toHaveValue("yes");
+
+  // Emptied again, the size goes and takes the frame with it.
+  await page.getByLabel("Width in cm").first().fill("");
+  await page.getByLabel("Height in cm").first().fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  await expect(page.getByText(/^Saved\./).first()).toBeVisible();
+  const after = testDb();
+  try {
+    expect(await after`select 1 from commerce.product_variants where product_id = ${product.id} and (width_mm is not null or framed is not null)`).toEqual([]);
+  } finally {
+    await after.end();
+  }
+  await context.close();
 });

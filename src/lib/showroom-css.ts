@@ -27,6 +27,7 @@ background:radial-gradient(closest-side,var(--kfs-lamp),transparent);opacity:cal
 .kfs-spot img{position:relative;display:block;box-sizing:border-box;width:auto;height:auto;max-width:100%;max-height:var(--kfs-h);
 border:max(3px,.5cqi) solid var(--kfs-frame);background:var(--kfs-frame);box-shadow:0 .08rem .18rem rgb(0 0 0/.32),0 1rem 1.7rem -.45rem rgb(0 0 0/.42)}
 .kfs-still[data-mount] .kfs-spot img{padding:max(5px,1.1cqi);background:#f6f3ec}
+.kfs-still .kfs-spot[data-bare] img{padding:0;border:0}
 .kfs-spot[data-drawn]{flex-basis:var(--kfs-h)}
 .kfs-spot[data-drawn] img{margin-inline:auto}
 .kfs-floor{display:block;height:clamp(1.5rem,6cqi,4rem);background:linear-gradient(var(--kfs-far),var(--kfs-floor) 70%);box-shadow:inset 0 2px 0 rgb(0 0 0/.16)}

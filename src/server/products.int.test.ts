@@ -7,6 +7,7 @@ import { toMarket } from "@/lib/markets";
 import { EMPTY_NAVIGATION } from "@/lib/navigation";
 import { DEFAULT_STAY, type ProductInput } from "@/lib/product-input";
 import { productInput, seasonInput } from "@/lib/product-input-schema";
+import { SIZE_MM_MAX } from "@/lib/shipping-limits";
 import { parseStoreSeo } from "@/lib/seo-schema";
 import { DEFAULT_RETURN_POLICY } from "@/lib/structured-data";
 import { templateSettings } from "@/lib/theme";
@@ -304,6 +305,53 @@ describe("saving a product", () => {
     expect((await getProductForEdit(store, context, productId))!.variants.every((v) => v.image === null)).toBe(true);
   });
 
+  it("keeps each variant's own size and frame (D1050): typed, kept when left out, refused by halves and cleared with its frame", async () => {
+    const none = { widthMm: null, heightMm: null, framed: null };
+    const black = { widthMm: 297, heightMm: 420, framed: true };
+    const input = { ...(await getProductForEdit(store, context, productId))! };
+    expect(input.variants.map((v) => v.size)).toEqual([none, none]);
+    input.variants = input.variants.map((v) => (v.options.Farge === "Svart" ? { ...v, size: black } : v));
+    expect(await saveProduct(store, context, productId, productInput.parse(input))).toMatchObject({ ok: true });
+    const sizes = async () => (await getProductForEdit(store, context, productId))!.variants.map((v) => [v.options.Farge, v.size]);
+    expect(await sizes()).toEqual([
+      ["Hvit", none],
+      ["Svart", black],
+    ]);
+
+    // Left out (an import, the AI manager, an older editor): each variant keeps what it has.
+    const saved = (await getProductForEdit(store, context, productId))!;
+    const older = { ...saved, variants: saved.variants.map(({ size, ...v }) => (void size, v)) };
+    expect(await saveProduct(store, context, productId, productInput.parse(older))).toMatchObject({ ok: true });
+    expect(await sizes()).toEqual([
+      ["Hvit", none],
+      ["Svart", black],
+    ]);
+
+    // One side alone is refused by name, and a side out of range is no product at all.
+    const half = { ...saved, variants: saved.variants.map((v) => ({ ...v, size: { widthMm: 500, heightMm: null, framed: null } })) };
+    expect(await saveProduct(store, context, productId, productInput.parse(half))).toEqual({
+      ok: false,
+      problems: ["Hvit: give both a width and a height, or neither.", "Svart: give both a width and a height, or neither."],
+    });
+    const sized = (size: { widthMm: number; heightMm: number }) => ({ ...saved, variants: saved.variants.map((v) => ({ ...v, size: { ...size, framed: null } })) });
+    expect(productInput.safeParse(sized({ widthMm: SIZE_MM_MAX, heightMm: 1 })).success).toBe(true);
+    expect(productInput.safeParse(sized({ widthMm: SIZE_MM_MAX + 1, heightMm: 10 })).success).toBe(false);
+    expect(productInput.safeParse(sized({ widthMm: 0, heightMm: 10 })).success).toBe(false);
+    expect(productInput.safeParse(sized({ widthMm: 29.7, heightMm: 42 })).success).toBe(false);
+    expect(await sizes()).toEqual([
+      ["Hvit", none],
+      ["Svart", black],
+    ]);
+
+    // Framed is said only of a unit with a size: sides cleared take the frame with them.
+    const cleared = { ...saved, variants: saved.variants.map((v) => ({ ...v, size: { widthMm: null, heightMm: null, framed: true } })) };
+    expect(await saveProduct(store, context, productId, productInput.parse(cleared))).toMatchObject({ ok: true });
+    expect(await sizes()).toEqual([
+      ["Hvit", none],
+      ["Svart", none],
+    ]);
+  });
+
   it("switches off variants taken out, instead of deleting them", async () => {
     const current = await getProductForEdit(store, context, productId);
     const { archived, ...input } = current!;
@@ -475,7 +523,7 @@ describe("digital products (D24)", () => {
       handle: `e-bok-${run}`,
       options: [],
       delivery: "digital",
-      variants: [{ ...base.variants[0], options: {}, sku: `EBOK-${run}`, stock: 0, delivery: "digital", weightGrams: 300 }],
+      variants: [{ ...base.variants[0], options: {}, sku: `EBOK-${run}`, stock: 0, delivery: "digital", weightGrams: 300, size: { widthMm: 500, heightMm: 700, framed: true } }],
       files: [
         {
           id: null,
@@ -494,7 +542,7 @@ describe("digital products (D24)", () => {
     });
   };
 
-  it("puts a download on sale without a manufacturer, stock or weight", async () => {
+  it("puts a download on sale without a manufacturer, stock, weight or size", async () => {
     const result = await saveProduct(store, context, null, ebook());
     expect(result).toMatchObject({ ok: true });
     if (!result.ok) return;
@@ -504,7 +552,7 @@ describe("digital products (D24)", () => {
       delivery: "digital",
       downloadLimit: 3,
       downloadDays: null,
-      variants: [{ delivery: "digital", weightGrams: null }],
+      variants: [{ delivery: "digital", weightGrams: null, size: { widthMm: null, heightMm: null, framed: null } }],
       files: [{ name: "Boken.pdf", sizeBytes: 2048, variantSku: null }],
     });
     const levels = await db().execute(sql`

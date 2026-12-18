@@ -36,6 +36,8 @@ export const ESTIMATE_DAYS_MAX = 60;
 export const DEFAULT_WEIGHT_GRAMS = 500;
 /** The store's default weight may be set between 1 g and this. */
 export const WEIGHT_GRAMS_MAX = 35_000;
+/** One unit's own width and height in millimetres, here beside its weight (D1050, `product_variants.width_mm`): 1 mm to this, 20 metres. */
+export const SIZE_MM_MAX = 20_000;
 /** Names of methods, zones, profiles and areas, in characters. */
 export const NAME_MAX = 60;
 /** The delivery postal code a cart keeps (`carts.delivery_postal_code`). */

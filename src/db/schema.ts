@@ -135,6 +135,7 @@ import {
   RADIUS_KM_MAX,
   RADIUS_KM_MIN,
   READY_HOURS_MAX,
+  SIZE_MM_MAX,
   WEIGHT_GRAMS_MAX,
 } from "../lib/shipping-limits";
 
@@ -3815,6 +3816,13 @@ export const productVariants = commerce.table(
     imageThumbnailUrl: text("image_thumbnail_url"),
     weightGrams: integer("weight_grams"),
     /**
+     * What one unit measures (D1050): its own width and height in millimetres, both or neither, and whether it comes framed, said only
+     * of a unit with a size (null: not said). A showroom hangs a work at this size and names it on the label (`showroomFacts()`).
+     */
+    widthMm: integer("width_mm"),
+    heightMm: integer("height_mm"),
+    framed: boolean("framed"),
+    /**
      * What one unit costs the store, in its main currency (D152); null while unknown. Copied onto each order line
      * when it is sold (`order_lines.unit_cost_minor`), so a later change never rewrites history.
      */
@@ -3887,6 +3895,11 @@ export const productVariants = commerce.table(
     check("product_variants_rental_period", sql`${t.rentalPeriod} in ('day', 'half_day', 'hour')`),
     check("product_variants_image", sql`${t.imageThumbnailUrl} is null or ${t.imageUrl} is not null`),
     check("product_variants_weight_positive", sql`${t.weightGrams} > 0`),
+    check(
+      "product_variants_size",
+      sql`(${t.widthMm} is null) = (${t.heightMm} is null) and (${t.framed} is null or ${t.widthMm} is not null)
+        and ${t.widthMm} between 1 and ${lit(SIZE_MM_MAX)} and ${t.heightMm} between 1 and ${lit(SIZE_MM_MAX)}`,
+    ),
     check("product_variants_cost_minor", sql`${t.costMinor} >= 0`),
     check("product_variants_hs_code_digits", sql`${t.hsCode} ~ '^[0-9]{6,10}$'`),
     check("product_variants_measure_pair", sql`(${t.measureAmount} is null) = (${t.measureUnit} is null)`),

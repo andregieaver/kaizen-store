@@ -2367,6 +2367,27 @@
       "when": 1797583641877,
       "tag": "20261218084721_showroom_extension",
       "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1797603357700,
+      "tag": "20261218141557_colossal_madame_web",
+      "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1797603372306,
+      "tag": "20261218141612_validate_variant_size",
+      "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1797606592495,
+      "tag": "20261218150952_copy_variant_size",
+      "breakpoints": true
     }
   ]
 }

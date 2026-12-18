@@ -21,6 +21,14 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `commerce.product_safety_rules`, by `src/lib/product-safety.ts` in code and `commerce.responsible_person_areas()` in the publish
   trigger; read them through `productSafety()`, never `countries.in_eu`, and change a rule only by a migration of those rows.
   EEA establishment never satisfies an `eu` rule.
+- What one unit measures (D1050, `product_variants.width_mm`, `height_mm`, `framed`): a shipped variant's own width and height, typed
+  in centimetres with one decimal under the variant's details and kept as whole millimetres (1 to `SIZE_MM_MAX`), and whether it comes
+  framed, asked once both sides are typed. `VariantInput.size` is left out by an import, the AI manager or an older editor, so a variant
+  that is kept keeps what it has (`saveVariants()`); given, its three facts are written, the frame only with a size. `productProblems()`
+  and the check `product_variants_size` hold a width and a height together. A download or a service has none. Its one reader is the
+  showroom (`showroomFacts()`); the product's own page, the feeds and the product file do not carry it yet. A copied store keeps it:
+  `clone_store()` and `duplicate_store()` name every column they copy, so a new column of a variant is added to both (or, as here, to
+  the wrappers round them) in the migration that adds it.
 - The list (D597, D834, `src/server/product-list.ts`): `adminProductPage()` reads a hundred a page with the count of what the view (`show`: all, active,
   draft, stock, archived) and the search (name, handle or SKU, on the server) find, All putting the sold out and the drafts first;
   `adminProductCounts()` gives the views' figures. The table's head chooses the page; *Choose all … that match, on every page* is offered only when

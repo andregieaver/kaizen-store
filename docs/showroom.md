@@ -11,13 +11,16 @@ designs come later.
 - **The owner.** *Showroom* among the builder's components. Adding one hangs the store's products at once: nothing has to be chosen.
   The settings ask three things: which works hang (categories and tags, none for all of them), one of three rooms (*Gallery*, *Evening*,
   *Dark*) and the heading and words on the page. The canvas shows a still picture of the room as chosen, with the store's own works.
+- **A work's own size** (D1050) is its product's: width and height typed in centimetres in the product editor, under the variant's
+  details, and whether it comes framed. The work then hangs at its real size and its label says so; one said to come without a frame
+  hangs without one.
 - **Lisa's depth**, under *Customise*: the order and how many works, when a second room opens, how large a work hangs, the light, the
   walls, the ceiling and the floor (material, own colour, shine and grain; a mirror its tint), the frames and what a work is seen
   through, each lamp's dimmer and colour, the glow, the camera's lens, and *Back to the room as it comes*.
 - **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
   as an ordinary product list under it. In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
-  the first*), a look around by dragging, and beside the work in front its label: title, price, stock, *Add to cart* or *View product*,
-  *Copy link*. Escape steps back from a work, then leaves.
+  the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock, *Add to cart*
+  or *View product*, *Copy link*. Escape steps back from a work, then leaves.
 - **Kaizena Flow's own pages.** The same component with a store and a market chosen first; its labels link to the product in its store.
 
 ## 2. Rules
@@ -35,8 +38,16 @@ designs come later.
   shopper's market, so the works are prerendered with the page. Only products with a picture hang, at most 30. Up to 8 hang in one room;
   more open a second through a passage, unless the owner chose.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, at least 1.1 m of
-  wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape with its longest side 70 cm
-  (the owner's 20 to 200); step S2 gives a product its own width and height.
+  wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
+  (`hungSize()`): its longest side is its product's longest side (D1050; on the wall at least 10 cm and at most 3 m,
+  `SHOWROOM_HUNG_CM`), or 70 cm for a work without a size (the owner's 20 to 200).
+- **A work's own size (D1050)** is `product_variants.width_mm`, `height_mm` and `framed`, typed in the product editor. The room states
+  what every variant on sale shares (`showroomFacts().sizes`, `.framed`): a print sold in three sizes states none and hangs by its
+  picture's shape, and its own page says which size is which. The label says "50 × 70 cm · Framed", the decimal as the page's
+  language writes it (`sizeWords()`); the plaque the size alone. The door's own words promise a size on the wall only where every work
+  hung has one. A download has no size. A work whose every variant comes without a frame hangs bare (`ShowroomWork.bare`, the
+  engine's `BARE`): no bars, no mount and no glass, its sides a canvas's on its stretcher, in the room and on the still picture,
+  whatever frame the look gives the others. The builder's canvas draws the look's frame round every work.
 - **The label is the page's, the plaque the room's.** The label's price is drawn by the server as the store shows it; its stock and
   whether it can be bought from here are asked as the room opens (`/api/shop/tiles`, never cached). *Add to cart* is for a product that
   needs no choice; any other links to its page. The plaque painted on the wall names a price only where every shopper is shown the same.
@@ -51,8 +62,8 @@ designs come later.
   (`src/lib/admin-words/showroom-settings.ts`), answered by the editor's own words action when a showroom's settings first open
   (`panelWords("showroom")`).
 - **One cached read, no server action of its own.** The platform counts every cached read and every action (the server-reference
-  budget, `scripts/route-budget.json`). A showroom has one read, `showroomFacts()`: whether the room opens, its pictures' shapes and
-  the ids its store's tags take. A new fact joins it; a new word for the settings joins their catalogue.
+  budget, `scripts/route-budget.json`). A showroom has one read, `showroomFacts()`: whether the room opens, its pictures' shapes,
+  the ids its store's tags take and its works' own sizes. A new fact joins it; a new word for the settings joins their catalogue.
 - **The builder's first scripts carry the lists alone.** The page model reads `src/lib/showroom-choices.ts` (the names a setting
   takes, the limits, `showroomList()`); the still picture's tables and what the room is handed are `src/lib/showroom.ts`, which only
   the showroom's own parts load.
@@ -69,7 +80,8 @@ designs come later.
 | `src/components/showroom-section.tsx` | The server's part: the works, the prices, the door and the list |
 | `src/components/showroom-door.tsx`, `showroom-still.tsx` | The door on the page and its still picture |
 | `src/components/showroom-room.tsx` | The room over the page: the dialog, the label, the keys, the tags |
-| `src/server/showroom.ts` | `showroomFacts()`: whether the room opens, the pictures' shapes, the tags' ids |
+| `src/server/showroom.ts` | `showroomFacts()`: whether the room opens, the pictures' shapes, the tags' ids, the works' sizes |
+| `src/components/admin/product-editor.tsx` | A variant's width, height and frame, under its details (D1050) |
 | `src/components/admin/showroom-fields.tsx`, `showroom-stand-in.tsx` | The builder's settings and its canvas |
 
 ## 4. Steps
@@ -77,11 +89,15 @@ designs come later.
 | Step | What | Migration |
 |---|---|---|
 | S1 | The component, the room, the label, the list, the builder's settings and canvas, Kaizena Flow's own pages, the extension's row (not offered) (D1047) | `bright_vector`, `showroom_extension` |
-| S2 | Artwork size on products: width, height and framed or not, on the label, the plaque and the wall, and named in the door's words (today they promise a title and a price) | |
+| S2 | Artwork size on products: width, height and framed or not, on the label, the plaque and the wall, and named in the door's words; a work without a frame hangs bare (D1050) | `colossal_madame_web`, `validate_variant_size`, `copy_variant_size` |
 | S3 | The extension offered: its price and plans, the marker, the landing page and the help article | |
 | S4 | The AI manager's tool: hang a collection, with wall texts written only from product facts | |
+| S5 | A sale window: a start and an end date for when the works can be bought; outside it the room stays open to look at (the owner, 18 December 2026) | |
+| S6 | A sticker on a work already bought, in the owner's own words ("Bought", "Acquired"); it keeps hanging, and how many there are to sell is its stock (the owner, 18 December 2026) | |
+| S7 | A true auction: bids from the label, the highest bid beside the work. A bidder is signed in with a card kept, and the winner is charged when it ends (the owner, 18 December 2026) | |
 
-Later: objects on plinths, AR, room styles sold as designs, sound.
+Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on
+the product's own page, in the product file and from the AI manager's product tools.
 
 ## 5. Still open
 

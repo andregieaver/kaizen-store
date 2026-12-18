@@ -407,6 +407,8 @@ function newVariant(template: VariantInput, fields: Partial<VariantInput>): Vari
     quantityStep: 1,
     active: true,
     weightGrams: null,
+    // A new variant has no size of its own (D1050): the first variant's is not copied onto it.
+    size: { widthMm: null, heightMm: null, framed: null },
     hsCode: null,
     originCountry: null,
     delivery: "physical",
