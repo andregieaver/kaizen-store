@@ -14,7 +14,7 @@ import { withPageAlts } from "./media-alts";
 import { pageTag, pagesTag } from "@/lib/cache-tags";
 import { refreshStoreById } from "./stores";
 import { termsTag } from "./taxonomy";
-import { col, typedRow, typedRows } from "./typed-rows";
+import { col, typedRow } from "./typed-rows";
 
 type Row = Record<string, unknown>;
 
