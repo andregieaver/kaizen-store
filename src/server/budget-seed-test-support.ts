@@ -14,6 +14,7 @@ import { fakeFiken } from "./fiken-test-support";
 import { side } from "./query-budget-test-support";
 import { getStore } from "./stores";
 import { fakeTripletex } from "./tripletex-test-support";
+import { envVar } from "@/lib/env";
 
 /**
  * Stores for the budgets that count per store (bloat review steps 1.10 and 1.12): open stores with pages and products made by set-based SQL,
@@ -129,7 +130,7 @@ async function switchEverythingOn(member: Membership, run: string, n: number, or
     const deps = { fetch: fk.fetch, app: () => ({ clientId: fk.clientId, clientSecret: fk.clientSecret }), sleep: async () => {} };
     const { code, verifier } = fk.issueCode();
     const state = randomBytes(36).toString("base64url");
-    const cookie = sealFikenState(parseKey(process.env.SETTINGS_ENCRYPTION_KEY)!, { state, store: member.store.slug, account: accountId, verifier });
+    const cookie = sealFikenState(parseKey(envVar("SETTINGS_ENCRYPTION_KEY"))!, { state, store: member.store.slug, account: accountId, verifier });
     const back = await finishFikenConnect(new URLSearchParams({ code, state }), cookie, { ...deps, owner: async () => member });
     if (!back.endsWith("fiken=connected")) fail("Fiken", back);
     const started = await startFiken(accountId, storeId);

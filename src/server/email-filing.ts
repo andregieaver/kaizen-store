@@ -14,6 +14,7 @@ import { getStore, storeSlugOf } from "./stores";
 import { textList, uuidList } from "./sql-arrays";
 import { col, typedRows } from "./typed-rows";
 import { dealsOn } from "@/lib/extensions";
+import { processEnv } from "@/lib/env";
 
 /**
  * Email on the timeline (S5 of `docs/own-books-and-sales.md`, D476): a store's filing address, and the mail its team copies or forwards to
@@ -24,7 +25,7 @@ import { dealsOn } from "@/lib/extensions";
  */
 
 /** The store's filing address, made the first time it is asked for; null while receiving is not set up. */
-export async function filingAddressOf(storeId: string, env: Record<string, string | undefined> = process.env): Promise<string | null> {
+export async function filingAddressOf(storeId: string, env: Record<string, string | undefined> = processEnv()): Promise<string | null> {
   const domain = inboundDomain(env.SUPPORT_INBOUND_DOMAIN);
   if (!domain) return null;
   const key = Array.from(randomBytes(20), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
@@ -43,7 +44,7 @@ export type ReceivedMail = { from: string; to: string[]; cc: string[]; subject: 
 export type FilingOutcome = { status: "done" | "refused"; reason?: string };
 
 /** A received mail filed (or refused, with the reason): see the module. */
-export async function fileReceived(storeId: string, mail: ReceivedMail, env: Record<string, string | undefined> = process.env): Promise<FilingOutcome> {
+export async function fileReceived(storeId: string, mail: ReceivedMail, env: Record<string, string | undefined> = processEnv()): Promise<FilingOutcome> {
   const domain = inboundDomain(env.SUPPORT_INBOUND_DOMAIN);
   if (!domain) return { status: "refused", reason: "not_set_up" };
   const slug = await storeSlugOf(storeId);

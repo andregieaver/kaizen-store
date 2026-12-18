@@ -6,6 +6,7 @@ import { LiveDraft, pageHash, type Wire } from "@/lib/page-live";
 import type { EditablePage } from "@/server/pages";
 
 import type { LiveCanvas, LiveHost, LivePeer } from "./page-live";
+import { publicVar } from "@/lib/public-env";
 
 /** Changes made here go out at most this often (typing is many changes): five times a second. */
 const SEND_EVERY_MS = 200;
@@ -71,8 +72,8 @@ export class LiveSession {
   constructor(topic: string, host: () => LiveHost, show: (canvas: LiveCanvas | null) => void) {
     this.host = host;
     this.show = show;
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const url = publicVar.supabaseUrl();
+    const key = publicVar.supabaseKey();
     const { saved, content } = host();
     if (!url || !key || !saved) return;
     // The shared draft starts from the page as last saved, and what this editor changed since is its own first change.

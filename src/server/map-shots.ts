@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { consentVersion } from "@/lib/cookie-consent";
 import { liveCustomCode } from "@/lib/custom-code";
-import { publicEnv } from "@/lib/env";
+import { envVar, publicEnv } from "@/lib/env";
 import type { MapLayout } from "@/lib/heat-read";
 import { mapCookies, mapViewport, pageOfKey } from "@/lib/map-shot-url";
 import type { MapCookie, MapShot, MapViewport } from "@/lib/map-shoot";
@@ -59,7 +59,7 @@ export const mapPathOf = (storeId: string, id: string) => `${storeId}/${id}.jpg`
 
 /** The bucket behind the secret key, or null when this server has none (no picture is then taken). */
 export function mapFiles(): MapFiles | null {
-  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const key = envVar("SUPABASE_SECRET_KEY")?.trim();
   if (!key || supabaseKeyKind(key) === "publishable") return null;
   let url: string;
   try {

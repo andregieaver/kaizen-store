@@ -22,6 +22,7 @@ import type { PaymentModeName } from "@/lib/stripe-account";
 import { audit } from "./auth";
 import { refreshBuyFacts } from "./buy-facts";
 import { encryptionKey } from "./encryption-key";
+import { envVar } from "@/lib/env";
 
 type Row = Record<string, unknown>;
 
@@ -43,8 +44,8 @@ export function setMollieFetch(fake: typeof fetch | null): void {
 type MollieApp = { clientId: string; clientSecret: string; key: Buffer };
 
 function mollieApp(): MollieApp | null {
-  const clientId = process.env.MOLLIE_CLIENT_ID?.trim();
-  const clientSecret = process.env.MOLLIE_CLIENT_SECRET?.trim();
+  const clientId = envVar("MOLLIE_CLIENT_ID")?.trim();
+  const clientSecret = envVar("MOLLIE_CLIENT_SECRET")?.trim();
   const key = encryptionKey();
   if (!clientId || !clientSecret || !key) return null;
   return { clientId, clientSecret, key };

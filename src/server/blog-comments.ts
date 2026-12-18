@@ -35,6 +35,7 @@ import { refreshTagNow } from "./refresh";
 import { resolveShop } from "./shop";
 import { col, typedRow, typedRows, type Executor } from "./typed-rows";
 import { normaliseEmail } from "@/lib/email-address";
+import { envVar } from "@/lib/env";
 
 /**
  * Visitors' comments on a store's articles (wave 7 unit G, D341, decision 3): the only writer of `commerce.blog_comments`. A comment is
@@ -56,7 +57,7 @@ const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 export const bodyHash = (body: string): string => hash(normalisedBody(body)).slice(0, 40);
 
 /** The visitor's bucket for a store: a keyed hash of their address and the store, never the address (a plain hash without the key, in tests). */
-export function visitorBucket(address: string, storeId: string, env: string | undefined = process.env.SETTINGS_ENCRYPTION_KEY): string {
+export function visitorBucket(address: string, storeId: string, env: string | undefined = envVar("SETTINGS_ENCRYPTION_KEY")): string {
   const key = parseKey(env);
   const digest = key
     ? createHmac("sha256", createHmac("sha256", key).update("kaizen:blog-comments").digest()).update(`${storeId}|${address}`).digest("hex")

@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { gravatarSignatureOk, gravatarSource } from "@/lib/gravatar";
 import { parseKey } from "@/lib/secret-box";
+import { envVar } from "@/lib/env";
 
 /**
  * Someone's Gravatar (D97), asked for by the server so visitors' browsers
@@ -21,7 +22,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/grava
   await connection();
   const { hash } = await params;
   const signature = new URL(request.url).searchParams.get("k") ?? "";
-  const key = parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+  const key = parseKey(envVar("SETTINGS_ENCRYPTION_KEY"));
   if (!key || !gravatarSignatureOk(hash, signature, key)) {
     return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
   }

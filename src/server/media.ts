@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { publicEnv } from "@/lib/env";
+import { envVar, publicEnv } from "@/lib/env";
 import { supabaseKeyKind } from "@/lib/supabase-key";
 import { VECTOR_FILE_MAX_BYTES } from "@/lib/animation-model";
 import type { VectorExtension } from "@/lib/animation-vector";
@@ -20,7 +20,7 @@ const TYPES = new Set(["image/webp", "image/jpeg", "image/png", "image/avif"]);
  * environment. Without it, the editor asks for picture addresses instead.
  */
 export function uploadsEnabled(): boolean {
-  return Boolean(process.env.SUPABASE_SECRET_KEY);
+  return Boolean(envVar("SUPABASE_SECRET_KEY"));
 }
 
 /**
@@ -29,7 +29,7 @@ export function uploadsEnabled(): boolean {
  * that mistake is named rather than reported as a failed upload.
  */
 function secretKey(): { key: string } | { problem: string } {
-  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const key = envVar("SUPABASE_SECRET_KEY")?.trim();
   if (!key) return { problem: "Uploads are not set up on this server." };
   if (supabaseKeyKind(key) === "publishable") {
     log("error", "media.secret_key_is_publishable");

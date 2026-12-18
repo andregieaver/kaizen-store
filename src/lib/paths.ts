@@ -1,6 +1,7 @@
 import { siteUrl } from "./site";
 import { parseMarketSlug } from "./market-slug";
 import { addressSegment, storeAddress, type StoreAddress } from "./store-address";
+import { publicVar } from "./public-env";
 
 /**
  * Where stores live (P2, P7). Once `NEXT_PUBLIC_STORE_DOMAIN` is set (e.g.
@@ -12,7 +13,7 @@ import { addressSegment, storeAddress, type StoreAddress } from "./store-address
  * Read at build time: the host routing in `next.config.ts` is built from it.
  */
 export function storeDomain(): string | null {
-  const value = process.env.NEXT_PUBLIC_STORE_DOMAIN?.trim().toLowerCase();
+  const value = publicVar.storeDomain()?.trim().toLowerCase();
   if (!value) return null;
   if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::\d{2,5})?$/.test(value)) {
     throw new Error(`NEXT_PUBLIC_STORE_DOMAIN must be a host name such as kaizenstores.com, not "${value}".`);
@@ -38,7 +39,7 @@ let parsedFrom: string | null = null;
 let parsedHosts: StoreHosts = {};
 
 export function storeHosts(): StoreHosts {
-  const raw = process.env.NEXT_PUBLIC_STORE_HOSTS || "{}";
+  const raw = publicVar.storeHosts() || "{}";
   if (raw === parsedFrom) return parsedHosts;
   let next: StoreHosts = {};
   try {

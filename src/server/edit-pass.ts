@@ -4,9 +4,9 @@ import { cookies } from "next/headers";
 
 import { readGrant, signGrant, type Grant, type GrantKind } from "@/lib/edit-grant";
 import { EDIT_MINUTES } from "@/lib/edit-link";
-import { parseKey } from "@/lib/secret-box";
 
 import { passMembership, type Membership } from "./auth";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * The pass for changing a page's words on a store's own domain (D193, `src/lib/edit-grant.ts`): made by the admin for a person who may
@@ -19,7 +19,7 @@ export const EDIT_COOKIE = "kaizen_edit";
 export const EDIT_COOKIE_PATH = "/api/platform/editor";
 
 /** The server's own secret, the one that encrypts what is kept in the database (`encryptionKey()` in `settings.ts`, read here without its imports). */
-const signingKey = (): Buffer | null => parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+const signingKey = (): Buffer | null => encryptionKey();
 
 /** A token for a person of a store, or null when this server has no key to sign with, which leaves the pass off. */
 export function mintPass(kind: GrantKind, member: { store: { id: string; slug: string }; account: { id: string } }): string | null {

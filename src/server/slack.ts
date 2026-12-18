@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { siteUrl } from "@/lib/site";
 
 import { encryptionKey } from "./encryption-key";
+import { envVar } from "@/lib/env";
 
 /**
  * "Add to Slack" (D101): Kaizen's own Slack app, with only the
@@ -26,8 +27,8 @@ export const PLATFORM_SLACK = "~platform";
 type SlackApp = { clientId: string; clientSecret: string };
 
 function slackApp(): SlackApp | null {
-  const clientId = process.env.SLACK_CLIENT_ID?.trim();
-  const clientSecret = process.env.SLACK_CLIENT_SECRET?.trim();
+  const clientId = envVar("SLACK_CLIENT_ID")?.trim();
+  const clientSecret = envVar("SLACK_CLIENT_SECRET")?.trim();
   if (!clientId || !clientSecret || !encryptionKey()) return null;
   return { clientId, clientSecret };
 }

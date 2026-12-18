@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { shopifyEnv } from "@/lib/env";
-import { decryptSecret, encryptSecret, parseKey } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 import {
   SHOPIFY_API_VERSION,
   isMyshopify,
@@ -28,6 +28,7 @@ import { audit, type Membership } from "./auth";
 import { log } from "./log";
 import { checkPermission, memberCan } from "./permissions";
 import { safeFetch, type Fetched } from "./replicate-fetch";
+import { encryptionKey } from "@/server/encryption-key";
 
 type Row = Record<string, unknown>;
 
@@ -63,7 +64,7 @@ function client(): { clientId: string; clientSecret: string; allOrders: boolean;
     log("error", "shopify.misconfigured", {}, error);
     return null;
   }
-  const key = parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+  const key = encryptionKey();
   return env && key ? { ...env, key } : null;
 }
 

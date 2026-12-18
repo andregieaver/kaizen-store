@@ -132,7 +132,7 @@ This report is a working document: the plan below is the list of work, and this 
 | Step | What | Closes | Effort | Status | Notes |
 |---|---|---|---|---|---|
 | 4.1 | Lint rules for the boundaries | FH7, FH8 | M | Open || the cycle of src/server cut from 229 to 15 files (bloat step 0.6, 12 Nov); `src/server/route-load.graph.test.ts` (step 1.8) holds what 18 entries reach |
-| 4.2 | All environment reads through `env.ts` | FD12 | S | Open || `src/server/encryption-key.ts` now holds `encryptionKey()`, a reader of `SETTINGS_ENCRYPTION_KEY` (bloat review step 0.6) |
+| 4.2 | All environment reads through `env.ts` | FD12 | S | Done | 18 Dec 2026, incident 1d0031a4: `envVar("NAME")` (`env.ts`), `publicVar` and `encryptionKey()`; `env.scan.test.ts` holds it; see Notes below |
 | 4.3 | Generate the navigation doc | FN11 | S | Done | 23 Nov 2026, c8a378012, 13aacd242, D885: `pnpm nav:write` writes each level's tabs and every page (group, address, Basic, needs); `admin-navigation.test.ts` fails CI while they differ; see Notes below |
 | 4.4 | The small ones | severity 1 findings | S to M | Open | |
 | 4.5 | Check that each guard exists | - | S | Done 9 Dec, 55571f43, incident c06880b9: `src/lib/ci-guards.scan.test.ts` | Guards of bloat review step 1.8: `src/server/route-load.graph.test.ts`, `src/lib/dependencies.scan.test.ts`, `scripts/trace-sizes.mjs`, `scripts/route-budget.mjs` |
@@ -972,3 +972,9 @@ scale. `statement_timeout` on a role behind the transaction pooler (FD9) needs a
 - 19 November 2026: bloat review step 2.21: page reads live in `src/server/page-reads.ts`, apart from the writers in `pages.ts`, and the content types' reads in `content-types-read.ts`; steps 3.13 and 3.14 say so in their notes.
 - 20 November 2026: bloat review step 2.14: pages have their own cache tag, `page:{id}`; step 3.10's note says so.
 - 15 December 2026: bloat review step 1.29 (D999): production is built on the runner and deployed prebuilt, so the deployed build is the run's own commit, the one the gate type-checked; row 1.8 stays Open while CI builds the app three times.
+- 18 December 2026: step 4.2 done (incident 1d0031a4). `src/lib/env-read.ts` holds one literal reader per name behind
+  `envVar("NAME")` (typed names; it imports nothing, so `site.ts`, `next.config.ts` and light routes read through it without zod),
+  `publicVar` in `public-env.ts` reads the public ones, and `encryptionKey()` is the reader of `SETTINGS_ENCRYPTION_KEY` in the
+  server files that parsed it themselves. `src/lib/env.scan.test.ts` fails a `process.env` anywhere else in `src`; kept are the
+  build's constants (`NODE_ENV`, `NEXT_PHASE`, `NEXT_RUNTIME`) `docs-api-samples.ts`, which only writes the words, and three files that load before anything else (the start hook, the statement log, the build's read of the stores' hosts). No value is
+  trimmed or checked differently than before.

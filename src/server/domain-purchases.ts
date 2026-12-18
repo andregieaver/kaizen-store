@@ -34,7 +34,7 @@ import { serveHolding } from "./holding";
 import { checkVatNumber } from "./vies";
 import { limitRefusal } from "@/lib/usage-format";
 import { LIMIT_REFUSALS } from "@/lib/usage-labels";
-import { decryptSecret, encryptSecret, parseKey } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
 import { checkLimit } from "./limits";
 import { registrarById, registrarFor } from "./registrars";
@@ -42,6 +42,7 @@ import { RegistrarError, type DomainRegistrar } from "./registrars/types";
 import { platformStripe } from "./stripe";
 import { billedAccount, collectionFor, type ThemeBillingStripe } from "./theme-prices";
 import { jobReport } from "./cache-events";
+import { encryptionKey } from "@/server/encryption-key";
 
 type Row = Record<string, unknown>;
 type Result<T = object> = ({ ok: true } & T) | { ok: false; problems: string[] };
@@ -359,7 +360,7 @@ export type TransferInput = { domain: string; authCode: string; agreed: string; 
 export async function startDomainTransfer(account: Account, holder: HolderRef, input: TransferInput, deps: GateDeps = {}): Promise<Result<{ purchase: DomainPurchase; quote: Quote }>> {
   const code = input.authCode.trim();
   if (!AUTH_CODE.test(code)) return { ok: false, problems: ["Paste the transfer code exactly as your current registrar gave it."] };
-  const key = parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+  const key = encryptionKey();
   if (!key) return { ok: false, problems: ["Transfers can't be taken just now."] };
   const registrant = registrantInput.safeParse(input.registrant);
   if (!registrant.success) return { ok: false, problems: [...new Set(registrant.error.issues.map((i) => i.message))] };
@@ -779,7 +780,7 @@ async function transferOne(row: Row, registrar: DomainRegistrar, deps: DomainBil
   const accountId = row.account_id ? String(row.account_id) : null;
   const apex = String(row.apex);
   if (row.status === "paid") {
-    const key = parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+    const key = encryptionKey();
     if (!row.auth_code_box || !key) return fail(id, "The transfer code is no longer here, so the payment is refunded. Start the transfer again with a new code.");
     let authCode: string;
     try {

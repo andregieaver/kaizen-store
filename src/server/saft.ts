@@ -28,6 +28,7 @@ import { type LedgerBook } from "./ledger";
 import { log } from "./log";
 import { col, typedRows } from "./typed-rows";
 import { vatReturnOrgNumber } from "./vat-return";
+import { envVar } from "@/lib/env";
 
 /**
  * SAF-T Financial (B5 step 2, D497): a year of the store's own books as Skatteetaten's file, read from the ledger. Each account with its
@@ -274,7 +275,7 @@ export async function saftFile(member: Membership, book: LedgerBook, year: numbe
     createdOn: today,
     from,
     to,
-    software: { name: "Kaizena Flow", version: (process.env.VERCEL_GIT_COMMIT_SHA ?? "dev").slice(0, 12) },
+    software: { name: "Kaizena Flow", version: (envVar("VERCEL_GIT_COMMIT_SHA") ?? "dev").slice(0, 12) },
     accounts,
     customers,
     suppliers,

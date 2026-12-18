@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { z } from "zod";
 
-import { parseKey } from "@/lib/secret-box";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * A checked hand-off (D922), remembered in this browser while the shopper chooses a plan: the store's own app and its reference for its
@@ -18,7 +18,7 @@ const cookieName = (storeId: string) => `app_${storeId}`;
 const SEALED = z.object({ app: z.string(), ref: z.string(), exp: z.number() });
 
 function mac(storeId: string, body: string): string | null {
-  const key = parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+  const key = encryptionKey();
   if (!key) return null;
   const derived = createHmac("sha256", key).update("kaizen:app-handoff").digest();
   return createHmac("sha256", derived).update(`${storeId}.${body}`).digest("base64url");

@@ -20,6 +20,7 @@ import { encryptionKey } from "./encryption-key";
 import { col, typedRows } from "./typed-rows";
 import { owned } from "./owned";
 import { jobReport } from "./cache-events";
+import { envVar } from "@/lib/env";
 
 /**
  * The Instagram feed's connection (D560, pure parts in `src/lib/instagram.ts`): Kaizena Flow's Instagram app (`INSTAGRAM_APP_ID`,
@@ -46,8 +47,8 @@ export const instagramTag = (storeId: string | null) => `instagram:${storeId ?? 
 type App = { appId: string; appSecret: string };
 
 function instagramApp(): App | null {
-  const appId = process.env.INSTAGRAM_APP_ID?.trim();
-  const appSecret = process.env.INSTAGRAM_APP_SECRET?.trim();
+  const appId = envVar("INSTAGRAM_APP_ID")?.trim();
+  const appSecret = envVar("INSTAGRAM_APP_SECRET")?.trim();
   if (!appId || !appSecret || !encryptionKey()) return null;
   return { appId, appSecret };
 }

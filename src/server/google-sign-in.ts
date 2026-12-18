@@ -19,13 +19,13 @@ import {
   type GoogleOutcome,
 } from "@/lib/google-sign-in";
 import { marketOrigin, marketPath } from "@/lib/paths";
-import { parseKey } from "@/lib/secret-box";
 import { siteUrl } from "@/lib/site";
 
 import { consumeSignInLink } from "./companies";
 import { sha256, startSession } from "./customers";
 import { log } from "./log";
 import { resolveShop } from "./shop";
+import { encryptionKey } from "@/server/encryption-key";
 
 type Row = Record<string, unknown>;
 
@@ -40,7 +40,7 @@ type Row = Record<string, unknown>;
 
 export type GoogleDeps = { fetch?: typeof fetch; authorize?: string; token?: string; issuers?: readonly string[]; now?: number };
 
-const signingKey = (): Buffer | null => parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+const signingKey = (): Buffer | null => encryptionKey();
 const random = () => randomBytes(32).toString("base64url");
 export const googleRedirectUri = (): string => `${siteUrl()}/api/auth/google/callback`;
 

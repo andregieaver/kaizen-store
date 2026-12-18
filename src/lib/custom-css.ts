@@ -1,3 +1,5 @@
+import { publicVar } from "./public-env";
+
 /**
  * Owners' own CSS (D100): for one page (`PageContent.css`, saved with it)
  * and for the whole site (`stores.custom_css`, `platform_settings.custom_css`).
@@ -24,7 +26,7 @@ const BANNED_FUNCTIONS = new Set(["image-set", "-webkit-image-set", "element", "
 
 /** Where the media library's files are: Kaizen's public storage. */
 function storagePrefix(): string | null {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const base = publicVar.supabaseUrl();
   return base ? `${base.replace(/\/+$/, "")}/storage/v1/object/public/` : null;
 }
 

@@ -6,6 +6,7 @@ import https from "node:https";
 import net from "node:net";
 
 import { isBlockedAddress, parseReplicaUrl } from "@/lib/replicate-url";
+import { envVar } from "@/lib/env";
 
 /**
  * Everything the page replicator (D150) fetches from other websites goes through here. Kaizen's server asks for what a
@@ -16,7 +17,7 @@ import { isBlockedAddress, parseReplicaUrl } from "@/lib/replicate-url";
  * `REPLICATE_ALLOW_PRIVATE=1`, which is ignored on Vercel.
  */
 
-export const allowPrivate = (): boolean => process.env.REPLICATE_ALLOW_PRIVATE === "1" && !process.env.VERCEL;
+export const allowPrivate = (): boolean => envVar("REPLICATE_ALLOW_PRIVATE") === "1" && !envVar("VERCEL");
 
 const USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 

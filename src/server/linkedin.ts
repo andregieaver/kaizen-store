@@ -26,6 +26,7 @@ import { dropConnection, keepProblem, keepTokens } from "./social-connect-tokens
 import type { Connection } from "./social-connect-routes";
 import { ConnectError, connectStart, connectStarted } from "./social-connect-state";
 import { col, typedRow } from "./typed-rows";
+import { envVar } from "@/lib/env";
 
 /**
  * A store's LinkedIn connection (D870 S3.6, pure parts in `src/lib/linkedin.ts`): Kaizena Flow's LinkedIn app (`LINKEDIN_CLIENT_ID`,
@@ -44,9 +45,9 @@ export const LINKEDIN_COOKIE_PATH = "/api/integrations/linkedin";
 type App = { id: string; secret: string; pages: boolean };
 
 function linkedinApp(): App | null {
-  const id = process.env.LINKEDIN_CLIENT_ID?.trim();
-  const secret = process.env.LINKEDIN_CLIENT_SECRET?.trim();
-  return id && secret && encryptionKey() ? { id, secret, pages: process.env.LINKEDIN_PAGES?.trim() === "1" } : null;
+  const id = envVar("LINKEDIN_CLIENT_ID")?.trim();
+  const secret = envVar("LINKEDIN_CLIENT_SECRET")?.trim();
+  return id && secret && encryptionKey() ? { id, secret, pages: envVar("LINKEDIN_PAGES")?.trim() === "1" } : null;
 }
 
 /** Kaizena Flow's LinkedIn app is set up here, so owners can connect. */
@@ -86,7 +87,7 @@ export async function linkedinCall(url: string, init: RequestInit = {}): Promise
 /** The headers LinkedIn's versioned API wants with a token. */
 export const restHeaders = (token: string, extra: Record<string, string> = {}): Record<string, string> => ({
   Authorization: `Bearer ${token}`,
-  "LinkedIn-Version": process.env.LINKEDIN_API_VERSION?.trim() || LINKEDIN_VERSION,
+  "LinkedIn-Version": envVar("LINKEDIN_API_VERSION")?.trim() || LINKEDIN_VERSION,
   "X-Restli-Protocol-Version": "2.0.0",
   ...extra,
 });

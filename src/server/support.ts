@@ -41,6 +41,7 @@ import { avatarPictureUrl } from "@/lib/avatar";
 import { aiRoomFor } from "./extras";
 import type { Desk } from "./support-desk";
 import { owned } from "./owned";
+import { publicVar } from "@/lib/public-env";
 
 /** Kaizen's own desk keeps Norway's time (its company's). */
 export const KAIZEN_TIME_ZONE = PLATFORM_TIME_ZONE;
@@ -936,7 +937,7 @@ export async function agentIdentity(desk: Desk, accountId: string, settings?: Pi
   const naming = settings?.agentNaming ?? (row?.naming === "desk" ? "desk" : "first_name");
   const first = String(row?.name ?? "").trim().split(/\s+/)[0] ?? "";
   const name = row?.display_name ? String(row.display_name) : naming === "desk" ? deskName : first || deskName;
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseUrl = publicVar.supabaseUrl();
   const picture = naming !== "desk" && row?.avatar_path && supabaseUrl ? avatarPictureUrl(supabaseUrl, String(row.avatar_path)) : null;
   return { name: name.slice(0, 40), picture };
 }

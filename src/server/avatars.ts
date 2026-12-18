@@ -5,9 +5,10 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { avatarPictureUrl, initials, type AvatarView } from "@/lib/avatar";
 import { gravatarPath } from "@/lib/gravatar";
-import { parseKey } from "@/lib/secret-box";
 
 import { removeAvatarFiles, uploadAvatarFile, type AvatarUpload } from "./media";
+import { encryptionKey } from "@/server/encryption-key";
+import { publicVar } from "@/lib/public-env";
 
 /**
  * Profile pictures (D97) for accounts (Kaizen's admin: owners, staff, hosts,
@@ -19,12 +20,12 @@ type Person = { name?: string | null; email: string; avatarPath?: string | null 
 
 /** The key Gravatar addresses are signed with; without it, no Gravatar. */
 function signingKey(): Buffer | null {
-  return parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+  return encryptionKey();
 }
 
 /** What `<Avatar>` draws for someone. */
 export function avatarFor(person: Person): AvatarView {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseUrl = publicVar.supabaseUrl();
   const key = signingKey();
   const src =
     person.avatarPath && supabaseUrl

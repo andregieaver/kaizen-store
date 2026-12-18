@@ -27,6 +27,7 @@ import {
 import { log } from "./log";
 import { visitStoreOf } from "./store-facts";
 import { col, typedRow, typedRows } from "./typed-rows";
+import { envVar } from "@/lib/env";
 
 type Row = Record<string, unknown>;
 type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -65,7 +66,7 @@ export type VisitOutcome = { recorded: true; company: CompanyVisitInput | null }
  * The secret the daily keys come from: the settings key, kept apart from its other use (encrypting secrets) by deriving a
  * key for this purpose from it. Validated when used, so a build or a test without it still works; null when the server has none.
  */
-export function visitSecret(env: string | undefined = process.env.SETTINGS_ENCRYPTION_KEY): string | null {
+export function visitSecret(env: string | undefined = envVar("SETTINGS_ENCRYPTION_KEY")): string | null {
   const key = parseKey(env);
   return key ? createHmac("sha256", key).update("kaizen:visit-counting").digest("hex") : null;
 }

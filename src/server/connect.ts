@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import { capabilityStates, PAYMENT_CAPABILITIES as ALL_CAPABILITIES } from "@/lib/payment-methods";
-import { decryptSecret, encryptSecret, parseKey } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 import { accountStatus, requirementNotes, type AccountStatus, type PaymentModeName } from "@/lib/stripe-account";
 
 import { audit, type Account, type Membership } from "./auth";
@@ -17,10 +17,10 @@ import { refreshBuyFacts, refreshBuyPlatform } from "./buy-facts";
 import { log } from "./log";
 import { perRequest } from "./request-memo";
 import { col, typedRow } from "./typed-rows";
+import { encryptionKey } from "@/server/encryption-key";
 
 type Row = Record<string, unknown>;
 
-const encryptionKey = () => parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
 
 export type StripeAccount = AccountStatus & { mode: PaymentModeName; accountId: string };
 

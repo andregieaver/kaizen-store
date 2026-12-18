@@ -7,6 +7,7 @@ import { changesProblem, diffOf, type AuditChanges, type AuditKind, type AuditTa
 
 import { audit, type Membership } from "./auth";
 import { log } from "./log";
+import { envVar } from "@/lib/env";
 
 /**
  * The writes of the activity log (wave 1, 1f, docs/wave-1-trust.md 2.10). `audit()` (in `auth.ts`, 224 callers) keeps its
@@ -27,7 +28,7 @@ const actorOf = (who: AuditActor | Pick<Membership, "account" | "store">): Audit
   "account" in who ? { accountId: who.account.id, storeId: who.store.id } : who;
 
 /** Under test a refused field is a mistake of the caller's, found at once; in production it is dropped and logged. */
-const strict = () => process.env.VITEST !== undefined || process.env.NODE_ENV === "test";
+const strict = () => envVar("VITEST") !== undefined || process.env.NODE_ENV === "test";
 
 /**
  * Writes an entry about a change with its allowlisted before and after. An update that changed nothing writes nothing; a creation

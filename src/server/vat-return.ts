@@ -11,6 +11,7 @@ import { ledgerVatByCode, type LedgerBook } from "./ledger";
 import { log } from "./log";
 import { getTripletexConnection, tripletexCredential } from "./tripletex";
 import { listAll, openSession, type TripletexDeps } from "./tripletex-client";
+import { envVar } from "@/lib/env";
 
 /**
  * The VAT return (B5, D496): a term's return from the store's own ledger (`vatReturnOf()` over VAT by code), Tripletex's for the same
@@ -127,7 +128,7 @@ export function vatReturnXml(organisationNumber: string, ours: OurVatReturn, sto
     term: ours.term,
     ret: ours.ret,
     reference: `kf-${storeId.slice(0, 8)}-${ours.term.key}`,
-    system: { name: "Kaizena Flow", version: (process.env.VERCEL_GIT_COMMIT_SHA ?? "dev").slice(0, 12) },
+    system: { name: "Kaizena Flow", version: (envVar("VERCEL_GIT_COMMIT_SHA") ?? "dev").slice(0, 12) },
   });
 }
 

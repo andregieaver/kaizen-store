@@ -4,9 +4,10 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { ACCOUNT_SHAPES, AD_PLATFORMS, type AdPlatform } from "@/lib/ad-payloads";
-import { decryptSecret, encryptSecret, parseKey, secretHint } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret, secretHint } from "@/lib/secret-box";
 
 import { audit } from "./auth";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * A store's server-side connections to ad platforms (wave 5 unit I2, D303, `docs/wave-5-marketing.md` 12.3): the only writer of
@@ -16,7 +17,7 @@ import { audit } from "./auth";
 
 type Row = Record<string, unknown>;
 
-const key = () => parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+const key = () => encryptionKey();
 
 /** A connection as the settings page shows it: never the token. */
 export type AdConnectionView = {

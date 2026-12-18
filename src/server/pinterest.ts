@@ -14,6 +14,7 @@ import { dropConnection, keepProblem, keepTokens } from "./social-connect-tokens
 import type { Connection } from "./social-connect-routes";
 import { ConnectError, connectStart, connectStarted } from "./social-connect-state";
 import { col, typedRow } from "./typed-rows";
+import { envVar } from "@/lib/env";
 
 /**
  * A store's Pinterest account (D870 S3.4, pure parts in `src/lib/pinterest.ts`): Kaizena Flow's Pinterest app (`PINTEREST_APP_ID`,
@@ -31,8 +32,8 @@ export const PINTEREST_COOKIE_PATH = "/api/integrations/pinterest";
 type App = { appId: string; appSecret: string };
 
 function pinterestApp(): App | null {
-  const appId = process.env.PINTEREST_APP_ID?.trim();
-  const appSecret = process.env.PINTEREST_APP_SECRET?.trim();
+  const appId = envVar("PINTEREST_APP_ID")?.trim();
+  const appSecret = envVar("PINTEREST_APP_SECRET")?.trim();
   return appId && appSecret && encryptionKey() ? { appId, appSecret } : null;
 }
 

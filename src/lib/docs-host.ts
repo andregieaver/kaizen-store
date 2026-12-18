@@ -21,12 +21,13 @@
 
 import { PLATFORM_LANG_FACTS, type PlatformLang } from "./platform-lang";
 import { siteUrl } from "./site";
+import { publicVar } from "./public-env";
 
 const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::\d{2,5})?$/;
 
 /** The docs' host (with a port only where one is used), or null while they have none. */
 export function docsHost(): string | null {
-  const value = process.env.NEXT_PUBLIC_DOCS_HOST?.trim().toLowerCase();
+  const value = publicVar.docsHost()?.trim().toLowerCase();
   if (!value) return null;
   if (!HOST.test(value)) throw new Error(`NEXT_PUBLIC_DOCS_HOST must be a host name such as docs.kaizenaflow.com, not "${value}".`);
   return value;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PING_DEBOUNCE_MS, isTopic, maySendTyping, readTyping, type Typist } from "@/lib/support-realtime";
+import { publicVar } from "@/lib/public-env";
 
 type Channel = { send: (message: { type: "broadcast"; event: string; payload: Record<string, unknown> }) => Promise<unknown> };
 
@@ -24,8 +25,8 @@ export function useSupportChannel(topics: readonly string[], handlers: { onPing:
 
   const wanted = topics.filter(isTopic).sort().join(",");
   useEffect(() => {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const url = publicVar.supabaseUrl();
+    const key = publicVar.supabaseKey();
     if (!wanted || !url || !key) return;
     const open = channels.current;
     let stopped = false;

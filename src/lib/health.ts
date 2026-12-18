@@ -1,6 +1,7 @@
 import { emailEventsSetup, emailSetup } from "@/lib/email-settings";
 import { publicEnv, type PublicEnv } from "@/lib/env";
 import { supabaseKeyKind } from "@/lib/supabase-key";
+import { envVar, processEnv } from "./env";
 
 type CheckResult = "ok" | "unreachable" | "not_configured";
 
@@ -86,9 +87,9 @@ export async function checkHealth(
     buildCommit?: string | null;
   } = {},
 ): Promise<HealthReport> {
-  const region = deps.region ?? process.env.VERCEL_REGION ?? "local";
+  const region = deps.region ?? envVar("VERCEL_REGION") ?? "local";
   // A prebuilt deployment has no VERCEL_GIT_COMMIT_SHA: the build wrote the commit itself.
-  const commit = deps.commit ?? process.env.VERCEL_GIT_COMMIT_SHA ?? deps.buildCommit ?? null;
+  const commit = deps.commit ?? envVar("VERCEL_GIT_COMMIT_SHA") ?? deps.buildCommit ?? null;
 
   const [supabase, database] = await Promise.all([
     checkSupabase(deps.fetch ?? fetch, deps.env ?? publicEnv),
@@ -103,9 +104,9 @@ export async function checkHealth(
     database: database.result,
     databaseError: database.error,
     activeMarkets: database.activeMarkets,
-    uploadKey: uploadKeyKind(deps.uploadKey ?? process.env.SUPABASE_SECRET_KEY),
-    email: emailSetup(deps.emailEnv ?? process.env),
-    emailEvents: emailEventsSetup(deps.emailEnv ?? process.env),
+    uploadKey: uploadKeyKind(deps.uploadKey ?? envVar("SUPABASE_SECRET_KEY")),
+    email: emailSetup(deps.emailEnv ?? processEnv()),
+    emailEvents: emailEventsSetup(deps.emailEnv ?? processEnv()),
     ...(deps.build ? { build: deps.build } : {}),
   };
 }

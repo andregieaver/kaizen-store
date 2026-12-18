@@ -7,10 +7,10 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import { CLICK_DAYS, personRef, readPersonRef } from "@/lib/email-clicks";
-import { parseKey } from "@/lib/secret-box";
 import { log } from "@/server/log";
 import { textList } from "@/server/sql-arrays";
 import { col, typedRows } from "@/server/typed-rows";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * Clicks kept per person (email plan M1.3, D754): the only writer of `commerce.email_clicks`. A press is kept only for a subscriber still on the
@@ -20,7 +20,7 @@ import { col, typedRows } from "@/server/typed-rows";
 
 /** The key the references are signed with, derived from the settings key; null without it (presses are then counted per link only). */
 const clickKey = (): Buffer | null => {
-  const secret = parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+  const secret = encryptionKey();
   return secret ? createHmac("sha256", secret).update("kaizen:email-click").digest() : null;
 };
 

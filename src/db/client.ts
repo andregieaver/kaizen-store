@@ -8,7 +8,7 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PgTransactionConfig } from "drizzle-orm/pg-core";
 import { Pool, type PoolConfig } from "pg";
 
-import { serverEnv } from "@/lib/env";
+import { envVar, serverEnv } from "@/lib/env";
 
 import { noteStatement } from "./statement-count";
 import { logStatement } from "./statement-log";
@@ -167,7 +167,7 @@ export function db(): Db {
  * never anything read after a write in the same request, a cache refilled after `updateTag()`, checkout, stock, payments or tax reports.
  */
 export function replicaDb(): Db {
-  const url = process.env.READ_DATABASE_URL?.trim();
+  const url = envVar("READ_DATABASE_URL")?.trim();
   if (!url || !url.startsWith("postgres")) return db();
   replica ??= create(url);
   return replica.database;

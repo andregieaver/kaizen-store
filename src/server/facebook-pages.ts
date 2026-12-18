@@ -32,6 +32,7 @@ import { ConnectError, connectStart, connectStarted } from "./social-connect-sta
 import { log } from "./log";
 import type { InsightPost } from "./social-insights";
 import { col, typedRow, typedRows } from "./typed-rows";
+import { envVar } from "@/lib/env";
 
 /**
  * A store's Facebook Page and its posts' figures (D870 S1.2b, pure parts in `src/lib/facebook-pages.ts`): Kaizena Flow's Facebook app
@@ -51,11 +52,11 @@ export const FACEBOOK_COOKIE_PATH = "/api/integrations/facebook";
 type App = { appId: string; appSecret: string; configId: string | null };
 
 function facebookApp(): App | null {
-  const appId = process.env.FACEBOOK_APP_ID?.trim();
-  const appSecret = process.env.FACEBOOK_APP_SECRET?.trim();
+  const appId = envVar("FACEBOOK_APP_ID")?.trim();
+  const appSecret = envVar("FACEBOOK_APP_SECRET")?.trim();
   if (!appId || !appSecret || !encryptionKey()) return null;
   // Facebook Login for Business: the configuration made in Meta's dashboard, which holds the permissions (D870 S1.2b).
-  const configId = process.env.FACEBOOK_LOGIN_CONFIG_ID?.trim();
+  const configId = envVar("FACEBOOK_LOGIN_CONFIG_ID")?.trim();
   return { appId, appSecret, configId: configId && /^[0-9]{1,40}$/.test(configId) ? configId : null };
 }
 

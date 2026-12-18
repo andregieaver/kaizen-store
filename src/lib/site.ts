@@ -1,3 +1,5 @@
+import { siteVar } from "./public-env";
+
 /** Kaizen's own domain, where its pages and the admin live. */
 const KAIZEN_HOST = "kaizenaflow.com";
 
@@ -11,9 +13,9 @@ const KAIZEN_HOST = "kaizenaflow.com";
  * `vercel.app` address.
  */
 export function siteUrl(): string {
-  const explicit = process.env.SITE_URL?.trim().replace(/\/+$/, "");
+  const explicit = siteVar.siteUrl()?.trim().replace(/\/+$/, "");
   if (explicit) return explicit;
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim().toLowerCase();
+  const host = siteVar.productionHost()?.trim().toLowerCase();
   if (!host) return "http://localhost:3000";
   return `https://${host.endsWith(".vercel.app") ? host : KAIZEN_HOST}`;
 }

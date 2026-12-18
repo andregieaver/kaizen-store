@@ -6,6 +6,7 @@ import { after, connection } from "next/server";
 import { countActiveMarkets } from "@/db/health";
 import { checkHealth, readBuildStats } from "@/lib/health";
 import { noteFirstRequest } from "@/server/instance-start";
+import { envVar } from "@/lib/env";
 
 export async function GET() {
   await connection();
@@ -15,7 +16,7 @@ export async function GET() {
   const report = await checkHealth({
     build: stats.build,
     buildCommit: stats.commit,
-    countActiveMarkets: process.env.DATABASE_URL ? countActiveMarkets : null,
+    countActiveMarkets: envVar("DATABASE_URL") ? countActiveMarkets : null,
   });
   return Response.json(report, {
     status: report.status === "ok" ? 200 : 503,

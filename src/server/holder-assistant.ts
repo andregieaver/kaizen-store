@@ -21,6 +21,7 @@ import type { DnsHostApi } from "./vercel-dns";
 export type HolderDeps = { host?: DnsHostApi; take?: (bucket: string) => Promise<number>; connection?: AiConnection | null; chat?: typeof chatWithTools };
 import { storeRegistrations } from "./domain-registrations";
 import { UNTRUSTED_TEXT } from "@/lib/prompt-safety";
+import { envVar } from "@/lib/env";
 
 /**
  * The AI manager for a domain's holder (D317 phase 5, decision 9): on *Your domains*, for anyone holding a domain, with or without a store.
@@ -72,7 +73,7 @@ const SYSTEM = [
 
 /** A proposal's token: the plan and the records it was planned on, signed so the page can't change it (HMAC, with the settings key). */
 function sign(payload: string): string {
-  const key = process.env.SETTINGS_ENCRYPTION_KEY;
+  const key = envVar("SETTINGS_ENCRYPTION_KEY");
   if (!key) throw new Error("SETTINGS_ENCRYPTION_KEY is not set.");
   return createHmac("sha256", `holder-proposal:${key}`).update(payload).digest("base64url");
 }

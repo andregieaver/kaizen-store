@@ -13,7 +13,6 @@ import { renderEmail, type EmailBlock, type RenderedEmail } from "@/lib/email-la
 import type { Logo } from "@/lib/navigation";
 import { parseNavigation } from "@/lib/navigation-schema";
 import { emailPictureUrl } from "@/lib/email-picture";
-import { parseKey } from "@/lib/secret-box";
 import { EMAIL_CHANNEL_MAX, EMAIL_SETTLE_SECONDS, answerSubject, inboundDomain, replyAddress } from "@/lib/inbound-email";
 import { marketOrigin, marketUrl } from "@/lib/paths";
 import { can } from "@/lib/permissions";
@@ -33,6 +32,8 @@ import { systemDesk } from "./support-desk";
 import { owned } from "./owned";
 import { typedRow } from "./typed-rows";
 import { z } from "zod";
+import { encryptionKey } from "@/server/encryption-key";
+import { envVar } from "@/lib/env";
 
 type Row = Record<string, unknown>;
 
@@ -167,7 +168,7 @@ export async function assistantSignature(
   if (!agent?.name.trim()) return null;
   const site = logoOf ? await logoOf().catch(() => null) : null;
   // Through the converter, so WebP and AVIF reach every mail program as PNG: the picture is drawn at 56 pixels, the logo 32 high.
-  const key = parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+  const key = encryptionKey();
   const logo = site?.logo;
   const logoWide = logo ? Math.min(200, Math.round((32 * logo.width) / Math.max(1, logo.height))) : 0;
   const logoUrl = logo ? emailPictureUrl(logo.url, logoWide * 2, siteUrl(), key) : null;
@@ -239,7 +240,7 @@ async function sendReply(row: Row, now: Date): Promise<SendOutcome | null> {
     logoOf = async () => ({ logo: (await getPlatformChrome()).navigation.logo, name: "Kaizena Flow" });
   }
   // While receiving is set up (D332), replying to the email continues the conversation.
-  const domain = admin ? null : inboundDomain(process.env.SUPPORT_INBOUND_DOMAIN);
+  const domain = admin ? null : inboundDomain(envVar("SUPPORT_INBOUND_DOMAIN"));
   const replyKey = domain ? await ensureReplyKey(id, row.reply_key ? String(row.reply_key) : null) : null;
   if (domain && replyKey) replyTo = replyAddress(replyKey, domain);
 

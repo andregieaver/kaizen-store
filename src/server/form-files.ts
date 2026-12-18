@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { publicEnv } from "@/lib/env";
+import { envVar, publicEnv } from "@/lib/env";
 import { FORM_FILES_BYTES, formFileKind, formFilePath, pdfProblem, safeFileName, type FormFile, type FormFileType } from "@/lib/form-files";
 import { supabaseKeyKind } from "@/lib/supabase-key";
 
@@ -40,7 +40,7 @@ export function standInFormFiles(storage: FormFileStorage | null | undefined): v
 /** The bucket behind the secret key, or null when this server has none (a form with a file question then takes no files). */
 export function formFileStorage(): FormFileStorage | null {
   if (stand !== undefined) return stand;
-  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const key = envVar("SUPABASE_SECRET_KEY")?.trim();
   if (!key || supabaseKeyKind(key) === "publishable") return null;
   let url: string;
   try {

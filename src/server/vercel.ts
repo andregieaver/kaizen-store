@@ -1,6 +1,7 @@
 import "server-only";
 
 import { resolveTxt } from "node:dns/promises";
+import { envVar } from "@/lib/env";
 
 /**
  * Kaizen's Vercel project, for stores' own domains (P8): adding a domain to
@@ -39,10 +40,10 @@ export class VercelError extends Error {
 }
 
 function settings() {
-  const token = process.env.VERCEL_API_TOKEN;
-  const projectId = process.env.VERCEL_PROJECT_ID;
-  const teamId = process.env.VERCEL_TEAM_ID;
-  const deployHook = process.env.VERCEL_DEPLOY_HOOK_URL;
+  const token = envVar("VERCEL_API_TOKEN");
+  const projectId = envVar("VERCEL_PROJECT_ID");
+  const teamId = envVar("VERCEL_TEAM_ID");
+  const deployHook = envVar("VERCEL_DEPLOY_HOOK_URL");
   return token && projectId && deployHook ? { token, projectId, teamId, deployHook } : null;
 }
 

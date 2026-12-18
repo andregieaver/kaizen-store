@@ -13,7 +13,7 @@ import { jobsCheck } from "@/lib/cron-health";
 import { fingerprintOf } from "@/lib/incidents";
 import { renderEmail } from "@/lib/email-layout";
 import { emailSetup } from "@/lib/email-settings";
-import { publicEnv } from "@/lib/env";
+import { envVar, processEnv, publicEnv } from "@/lib/env";
 import { platformPath, PLATFORM_LANG_FACTS, type PlatformLang } from "@/lib/platform-lang";
 import { platformText } from "@/lib/platform-text";
 import { siteUrl } from "@/lib/site";
@@ -97,7 +97,7 @@ const failed = (error: unknown): Probe => ({ ok: false, reason: error instanceof
 /** The probes as built: the database read behind every page, Supabase's auth, Stripe, the email log, the job ledger and the platform's model. */
 export const PROBES: Probes = {
   async website() {
-    if (!process.env.DATABASE_URL) return null;
+    if (!envVar("DATABASE_URL")) return null;
     try {
       await within(countActiveMarkets());
     } catch (error) {
@@ -140,7 +140,7 @@ export const PROBES: Probes = {
     }
   },
   async email() {
-    if (emailSetup(process.env) !== "ok") return null;
+    if (emailSetup(processEnv()) !== "ok") return null;
     const [row] = await db().execute<Row>(sql`
       select count(*) filter (where status = 'failed')::int as failed, count(*) filter (where status in ('sent', 'failed'))::int as tried
       from commerce.email_messages where created_at > now() - interval '1 hour'
@@ -151,7 +151,7 @@ export const PROBES: Probes = {
   },
   async ai() {
     // The platform's own model answering a one-word request (PSI AST-10): `testAi()`, as Platform → AI's *Test* does, once a day.
-    if (!process.env.DATABASE_URL) return null;
+    if (!envVar("DATABASE_URL")) return null;
     const connection = await ownConnection(null);
     if (!connection?.textModel) return null;
     const [last] = await typedRows(

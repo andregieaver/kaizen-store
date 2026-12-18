@@ -8,7 +8,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { DATA_JOB_CLAIM_MINUTES, DATA_JOB_MAX_ATTEMPTS } from "@/lib/data-limits";
 import { isEnded, type Finding, type ItemOutcome, type JobKind, type JobPhase, type JobStatus } from "@/lib/data-job";
-import { publicEnv } from "@/lib/env";
+import { envVar, publicEnv } from "@/lib/env";
 import { supabaseKeyKind } from "@/lib/supabase-key";
 
 import { log } from "./log";
@@ -327,7 +327,7 @@ export type DataStorage = {
 };
 
 export function dataStorage(): DataStorage | null {
-  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const key = envVar("SUPABASE_SECRET_KEY")?.trim();
   if (!key || supabaseKeyKind(key) === "publishable") return null;
   let url: string;
   try {

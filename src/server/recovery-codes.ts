@@ -7,6 +7,8 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { generateRecoveryCodes, normaliseRecoveryCode, RECOVERY_CODES_PER_SET, type RandomBytes } from "@/lib/recovery-codes";
 import { parseKey } from "@/lib/secret-box";
+import { encryptionKey } from "@/server/encryption-key";
+import { envVar } from "@/lib/env";
 
 type Row = Record<string, unknown>;
 
@@ -23,9 +25,9 @@ type Row = Record<string, unknown>;
  * neither (codes cannot then be made or checked).
  */
 function hashKey(): Buffer | null {
-  const own = parseKey(process.env.RECOVERY_CODE_HASH_KEY);
+  const own = parseKey(envVar("RECOVERY_CODE_HASH_KEY"));
   if (own) return own;
-  const base = parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+  const base = encryptionKey();
   return base ? createHmac("sha256", base).update("kaizen.recovery-codes.v1").digest() : null;
 }
 

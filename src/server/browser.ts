@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Browser } from "playwright-core";
+import { envVar } from "@/lib/env";
 
 /**
  * Chromium for what needs a real browser (the cookie scan, D58; the page replicator, D150): the sandbox's own when
@@ -9,9 +10,9 @@ import type { Browser } from "playwright-core";
  */
 export async function launchBrowser(): Promise<Browser> {
   const { chromium } = await import("playwright-core");
-  const local = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+  const local = envVar("PLAYWRIGHT_CHROMIUM_PATH");
   if (local) return chromium.launch({ executablePath: local, headless: true });
-  if (process.env.VERCEL) {
+  if (envVar("VERCEL")) {
     const { default: serverless } = await import("@sparticuz/chromium");
     serverless.setGraphicsMode = false;
     return chromium.launch({ executablePath: await serverless.executablePath(), args: serverless.args, headless: true });

@@ -23,6 +23,7 @@ import { assuranceOf, heldPath, KILL_SWITCH_ACTION, mayUseAdmin, twoStepKillSwit
 import { getStore, type Store } from "./stores";
 import { col, typedRows } from "./typed-rows";
 import { currentActor } from "./actor";
+import { envVar } from "@/lib/env";
 
 export type Role = "owner" | "admin";
 
@@ -124,7 +125,7 @@ const toAccount = (row: Row): Account => ({
 });
 
 /** The kill switch (`ADMIN_TWO_STEP=off`) is read per call, so a test or a redeploy changes it at once. */
-const killSwitchOn = (): boolean => twoStepKillSwitch(process.env.ADMIN_TWO_STEP);
+const killSwitchOn = (): boolean => twoStepKillSwitch(envVar("ADMIN_TWO_STEP"));
 
 /**
  * The session's account with what the gate needs, or null when nobody is signed in (no valid session, or no active account).

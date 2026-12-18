@@ -5,6 +5,7 @@ import { timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
+import { envVar } from "@/lib/env";
 
 type Row = Record<string, unknown>;
 
@@ -40,7 +41,7 @@ function same(given: string, secret: string | null | undefined): boolean {
 export async function cronAuthorised(request: Request): Promise<boolean> {
   const given = request.headers.get("authorization") ?? "";
   if (!given.startsWith("Bearer ")) return false;
-  return same(given, process.env.CRON_SECRET) || same(given, await scheduledSecret());
+  return same(given, envVar("CRON_SECRET")) || same(given, await scheduledSecret());
 }
 
 /**
@@ -48,6 +49,6 @@ export async function cronAuthorised(request: Request): Promise<boolean> {
  * D310): the same token the scheduler sends. Null where there is none (local databases without Vault and no `CRON_SECRET`).
  */
 export async function cronBearer(): Promise<string | null> {
-  const secret = process.env.CRON_SECRET || (await scheduledSecret());
+  const secret = envVar("CRON_SECRET") || (await scheduledSecret());
   return secret ? `Bearer ${secret}` : null;
 }

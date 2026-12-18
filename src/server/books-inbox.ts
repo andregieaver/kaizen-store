@@ -15,6 +15,7 @@ import { documentStorage, type DocumentStorage } from "./invoice-storage";
 import { log } from "./log";
 import { VOUCHER_BYTES } from "./purchases";
 import { col, typedRow, typedRows } from "./typed-rows";
+import { processEnv } from "@/lib/env";
 
 /**
  * The books' inbox (D504, subscriptions step 3): a store's books address (`books-{key}@` the receiving domain, D332), to which the owner
@@ -33,7 +34,7 @@ const RESEND_RECEIVING = "https://api.resend.com/emails/receiving";
 const newKey = () => Array.from(randomBytes(20), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 
 /** The store's books address, made the first time it is asked for; null while receiving is not set up. */
-export async function booksAddressOf(storeId: string, env: Record<string, string | undefined> = process.env): Promise<string | null> {
+export async function booksAddressOf(storeId: string, env: Record<string, string | undefined> = processEnv()): Promise<string | null> {
   const domain = inboundDomain(env.SUPPORT_INBOUND_DOMAIN);
   if (!domain) return null;
   await db().execute(sql`insert into commerce.books_email (store_id, key) values (${storeId}::uuid, ${newKey()}) on conflict (store_id) do nothing`);
@@ -54,7 +55,7 @@ export type InboxDeps = { fetch?: typeof fetch; env?: Record<string, string | un
 
 /** One attachment's bytes from Resend: its download address first, then the file; null when Resend has none for it. */
 async function attachmentBytes(providerId: string, attachmentId: string, deps: InboxDeps): Promise<Uint8Array | null> {
-  const env = deps.env ?? process.env;
+  const env = deps.env ?? processEnv();
   const key = (env.RESEND_RECEIVING_KEY ?? env.RESEND_API_KEY)?.trim();
   if (!key?.startsWith("re_")) return null;
   const go = deps.fetch ?? fetch;

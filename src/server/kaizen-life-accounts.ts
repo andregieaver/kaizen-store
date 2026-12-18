@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { kaizenLifeLinkKeys } from "@/lib/env";
+import { envVar, kaizenLifeLinkKeys } from "@/lib/env";
 import { FLOW_ISSUER, LIFE_ISSUER, linkEmail, signLinkRequest } from "@/lib/kaizen-life-jwt";
 
 import { audit } from "./auth";
@@ -52,7 +52,7 @@ const ASK_TIMEOUT_MS = 5_000;
 /** How long Kaizena Flow's AI manager waits for Kaizen Life's assistant to answer (a run of a few tool rounds). */
 const ASSISTANT_TIMEOUT_MS = 90_000;
 
-const lifeUrl = () => (process.env.KAIZEN_LIFE_URL?.trim() || "https://kaizenalife.com").replace(/\/$/, "");
+const lifeUrl = () => (envVar("KAIZEN_LIFE_URL")?.trim() || "https://kaizenalife.com").replace(/\/$/, "");
 
 /** The keys, or null when linking is not set up (a malformed key is logged, and counts as not set up). */
 export function linkKeys(): ReturnType<typeof kaizenLifeLinkKeys> {

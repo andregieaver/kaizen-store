@@ -13,6 +13,7 @@ import {
   type ViesAnswer,
 } from "@/lib/vies";
 import { cappedText } from "./capped-text";
+import { envVar } from "@/lib/env";
 
 /**
  * The call to VIES, the Commission's VAT number service (D157, docs/wave-1a-tax.md section 4.3): one `POST` to a host
@@ -37,7 +38,7 @@ export type ViesDeps = {
 
 /** The address requests go to now: VIES, or the test server where the switch allows it. */
 export const viesAddress = (): string =>
-  viesEndpoint({ testUrl: process.env.VIES_TEST_URL, allowTest: process.env.VIES_ALLOW_TEST_URL, vercel: process.env.VERCEL });
+  viesEndpoint({ testUrl: envVar("VIES_TEST_URL"), allowTest: envVar("VIES_ALLOW_TEST_URL"), vercel: envVar("VERCEL") });
 
 /** The body of an answer as text, at most `VIES_MAX_BODY_BYTES` of it. */
 const readText = (response: Response): Promise<string> => cappedText(response, VIES_MAX_BODY_BYTES);

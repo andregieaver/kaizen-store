@@ -4,6 +4,7 @@ import { EMAIL_PICTURE_WIDTHS, emailPictureSignatureOk } from "@/lib/email-pictu
 import { parseKey } from "@/lib/secret-box";
 import { log } from "@/server/log";
 import { loadSharp } from "@/server/sharp-load";
+import { envVar } from "@/lib/env";
 
 /**
  * A picture for an email, as a PNG at the width the email asks (D332, `src/lib/email-picture.ts`): WebP and AVIF from the media library
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   const url = params.get("u") ?? "";
   const width = Number(params.get("w"));
   const square = params.get("s") === "1";
-  const key = parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+  const key = parseKey(envVar("SETTINGS_ENCRYPTION_KEY"));
   if (!key || !/^https:\/\//.test(url) || !(EMAIL_PICTURE_WIDTHS as readonly number[]).includes(width) || !emailPictureSignatureOk(url, width, params.get("k") ?? "", key, square)) {
     return notFound();
   }

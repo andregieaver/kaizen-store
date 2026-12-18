@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { publicEnv } from "@/lib/env";
+import { envVar, publicEnv } from "@/lib/env";
 import { supabaseKeyKind } from "@/lib/supabase-key";
 import { log } from "./log";
 
@@ -17,7 +17,7 @@ export type AdminAuth = SupabaseClient["auth"]["admin"];
 export type AdminClient = { ok: true; admin: AdminAuth } | { ok: false; problem: string };
 
 export function adminAuth(): AdminClient {
-  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const key = envVar("SUPABASE_SECRET_KEY")?.trim();
   if (!key) return { ok: false, problem: "Recovery is not available on this server. Ask a platform admin to reset your two-step." };
   if (supabaseKeyKind(key) === "publishable") {
     log("error", "two_step.secret_key_is_publishable");
@@ -38,7 +38,7 @@ export function adminAuth(): AdminClient {
  * same client the older buckets each make for themselves (`form-files.ts`, `map-shots.ts`): a new private bucket uses this one.
  */
 export function secretBucket(name: string): ReturnType<SupabaseClient["storage"]["from"]> | null {
-  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const key = envVar("SUPABASE_SECRET_KEY")?.trim();
   if (!key || supabaseKeyKind(key) === "publishable") return null;
   let url: string;
   try {

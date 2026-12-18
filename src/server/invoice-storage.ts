@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import type { DocumentKind } from "@/lib/document-token";
-import { publicEnv } from "@/lib/env";
+import { envVar, publicEnv } from "@/lib/env";
 import { supabaseKeyKind } from "@/lib/supabase-key";
 import { log } from "./log";
 
@@ -35,7 +35,7 @@ export const isOwnDocumentPath = (storeId: string, path: string): boolean =>
 
 /** The bucket behind the secret key, or null when this server has none (no PDF is then stored, and the print page is the fallback). */
 export function documentStorage(): DocumentStorage | null {
-  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const key = envVar("SUPABASE_SECRET_KEY")?.trim();
   if (!key || supabaseKeyKind(key) === "publishable") return null;
   let url: string;
   try {

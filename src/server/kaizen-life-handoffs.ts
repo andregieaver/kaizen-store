@@ -35,6 +35,7 @@ import { refreshTag } from "./refresh";
 import { callerOfLink } from "./store-mcp";
 import { getStore, storeSlugOf } from "./stores";
 import { col, typedRow, typedRows } from "./typed-rows";
+import { envVar } from "@/lib/env";
 
 /**
  * Tasks the assistants hand each other over the account link (docs/assistants-together.md, step 2), Kaizena Flow's side. Written only
@@ -227,7 +228,7 @@ const UPDATE = z.object({
 function lifeLinkOk(link: string | null | undefined): string | null {
   if (!link) return null;
   try {
-    const life = new URL(process.env.KAIZEN_LIFE_URL?.trim() || "https://kaizenalife.com");
+    const life = new URL(envVar("KAIZEN_LIFE_URL")?.trim() || "https://kaizenalife.com");
     const url = new URL(link);
     return url.origin === life.origin && url.protocol === "https:" ? url.toString() : null;
   } catch {

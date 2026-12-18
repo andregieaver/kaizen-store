@@ -16,7 +16,7 @@ import {
   type MoverRoute,
   type ShopPlugin,
 } from "@/lib/woocommerce-mover";
-import { decryptSecret, encryptSecret, parseKey } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 import { siteUrl } from "@/lib/site";
 import { marketUrl } from "@/lib/paths";
 import {
@@ -39,6 +39,7 @@ import { log } from "./log";
 import { memberCan } from "./permissions";
 import { safeFetch, type Fetched } from "./replicate-fetch";
 import { col, typedRow } from "./typed-rows";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * Connecting a store to the WooCommerce shop it moves from (D446 step 1, `docs/moving-from-woocommerce.md` 4.2, 10), the plain path: the
@@ -61,7 +62,7 @@ const SOURCE = "woocommerce";
 /** The most one REST page may weigh (50 orders with their lines, or 50 products with their texts). */
 const PAGE_MAX_BYTES = 12 * 1024 * 1024;
 
-const key = (): Buffer | null => parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+const key = (): Buffer | null => encryptionKey();
 
 /** Whether *Connect WooCommerce* can work on this server. */
 export const wooOffered = (): boolean => key() !== null;

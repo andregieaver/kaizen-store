@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import { voucherTypeOf } from "@/lib/purchases";
-import { decryptSecret, encryptSecret, parseKey, secretHint } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret, secretHint } from "@/lib/secret-box";
 import {
   anthropicCostPage,
   anthropicSpendOf,
@@ -35,6 +35,7 @@ import { owned } from "./owned";
 import { VOUCHER_BYTES } from "./purchases";
 import { safeFetch } from "./replicate-fetch";
 import { col, typedRow, typedRows } from "./typed-rows";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * Vendors connected to a store's Expenses (D957): the only code that keeps their keys (`commerce.expense_connections`, in the secret box) and
@@ -68,7 +69,7 @@ const realDownload: Download = async (url) => {
   return got.ok ? got.bytes : null;
 };
 
-const secretKeyOf = (deps: VendorDeps) => (deps.secretKey === undefined ? parseKey(process.env.SETTINGS_ENCRYPTION_KEY) : deps.secretKey);
+const secretKeyOf = (deps: VendorDeps) => (deps.secretKey === undefined ? encryptionKey() : deps.secretKey);
 
 /** A vendor's answer: its JSON or text, or the problem its status says. Throws only when the vendor cannot be reached at all. */
 async function ask(deps: VendorDeps, url: string, headers: Record<string, string>, as: "json" | "text"): Promise<{ ok: true; body: unknown } | { ok: false; problem: VendorProblem; status: number }> {

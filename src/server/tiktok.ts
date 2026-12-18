@@ -14,6 +14,7 @@ import { dropConnection, keepProblem, keepTokens } from "./social-connect-tokens
 import type { Connection } from "./social-connect-routes";
 import { ConnectError, connectStart, connectStarted } from "./social-connect-state";
 import { col, typedRow } from "./typed-rows";
+import { envVar } from "@/lib/env";
 
 /**
  * A store's TikTok account (D870 S3.5, pure parts in `src/lib/tiktok.ts`): Kaizena Flow's TikTok app (`TIKTOK_CLIENT_KEY`,
@@ -32,8 +33,8 @@ export const TIKTOK_COOKIE_PATH = "/api/integrations/tiktok";
 type App = { key: string; secret: string };
 
 function tiktokApp(): App | null {
-  const key = process.env.TIKTOK_CLIENT_KEY?.trim();
-  const secret = process.env.TIKTOK_CLIENT_SECRET?.trim();
+  const key = envVar("TIKTOK_CLIENT_KEY")?.trim();
+  const secret = envVar("TIKTOK_CLIENT_SECRET")?.trim();
   return key && secret && encryptionKey() ? { key, secret } : null;
 }
 
@@ -41,7 +42,7 @@ function tiktokApp(): App | null {
 export const tiktokAppOn = () => tiktokApp() !== null;
 
 /** TikTok has audited Kaizena Flow's app, so posts may be public (`TIKTOK_PUBLIC=1`); until then they are private to the account. */
-export const tiktokAudited = () => process.env.TIKTOK_PUBLIC?.trim() === "1";
+export const tiktokAudited = () => envVar("TIKTOK_PUBLIC")?.trim() === "1";
 
 export class TiktokError extends ConnectError {}
 

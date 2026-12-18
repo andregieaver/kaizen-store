@@ -4,6 +4,7 @@ import postgres from "postgres";
 
 import { closeDb } from "@/db/client";
 import { countStatements, type StatementRecord } from "@/db/statement-count";
+import { envVar } from "@/lib/env";
 
 /**
  * Test support for the query budget (bloat review step 1.10, `query-budget.int.test.ts`): what a piece of work sends to the database and
@@ -22,7 +23,7 @@ const FILE = new URL("./ratchet.baseline.json", import.meta.url);
  */
 let sideConnection: postgres.Sql | null = null;
 export function side(): postgres.Sql {
-  sideConnection ??= postgres(process.env.DATABASE_URL ?? "", { max: 1, onnotice: () => {} });
+  sideConnection ??= postgres(envVar("DATABASE_URL") ?? "", { max: 1, onnotice: () => {} });
   return sideConnection;
 }
 

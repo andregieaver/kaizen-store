@@ -12,6 +12,7 @@ import { pgTextArray } from "@/server/pg-arrays";
 
 import { audit, type Account } from "./auth";
 import { col, typedRows } from "./typed-rows";
+import { envVar } from "@/lib/env";
 
 /**
  * Do not contact, everywhere (email plan P5.6, D893): one list for every store and the platform, of addresses and company domains that said
@@ -25,7 +26,7 @@ import { col, typedRows } from "./typed-rows";
  * by anyone without the key. Without a settings key (tests, a fresh machine) a plain SHA-256. The settings key must never be replaced while
  * the list holds entries: a no kept under the old key would no longer be found.
  */
-export function entryHash(kind: "address" | "domain", value: string, env: string | undefined = process.env.SETTINGS_ENCRYPTION_KEY): string {
+export function entryHash(kind: "address" | "domain", value: string, env: string | undefined = envVar("SETTINGS_ENCRYPTION_KEY")): string {
   const key = parseKey(env);
   const text = `${kind}:${value}`;
   return key ? createHmac("sha256", createHmac("sha256", key).update("kaizen:do-not-contact").digest()).update(text).digest("hex") : createHash("sha256").update(`kaizen-dnc:${text}`).digest("hex");

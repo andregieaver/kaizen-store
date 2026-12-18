@@ -4,11 +4,12 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { decryptSecret, encryptSecret, keyId, parseKey, previousKeys } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret, keyId, previousKeys } from "@/lib/secret-box";
 
 import { log } from "./log";
 import { col, typedRows } from "./typed-rows";
 import { jobReport } from "./cache-events";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * Moving every kept secret to the current settings key (PSI SEC-06, `docs/runbooks/key-rotation.md`). While
@@ -71,7 +72,7 @@ export async function secretsToMove(key: Buffer, older: Buffer[], columns?: Colu
  * counted as failed (the runbook says what then). Outside a rotation (no previous key, or no current one) it reads nothing.
  */
 export async function reencryptSecrets(
-  key: Buffer | null = parseKey(process.env.SETTINGS_ENCRYPTION_KEY),
+  key: Buffer | null = encryptionKey(),
   older: Buffer[] = previousKeys(),
   batch = BATCH,
 ): Promise<{ moved: number; failed: number; left: number }> {

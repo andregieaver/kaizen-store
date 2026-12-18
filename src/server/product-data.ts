@@ -14,6 +14,7 @@ import { pgTextArray } from "./pg-arrays";
 import { getEditorContext, getProductForEdit, type EditorContext } from "./products";
 import { getStore, storeSlugOf, type Store } from "./stores";
 import { taxonomy, taxonomyPaths, taxonomyWords } from "./product-taxonomy";
+import { publicVar } from "@/lib/public-env";
 
 type Row = Record<string, unknown>;
 
@@ -103,7 +104,7 @@ export function ownPictureTest(storeId: string, known: ReadonlySet<string>): (ur
   let prefix: string | null = null;
   try {
     // The public bucket's address of the store's folder; a test or local setup may have none.
-    const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+    const base = publicVar.supabaseUrl()?.replace(/\/$/, "");
     prefix = base ? `${base}/storage/v1/object/public/product-media/${storeId}/` : null;
   } catch {
     prefix = null;

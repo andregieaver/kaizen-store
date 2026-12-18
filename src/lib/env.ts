@@ -413,3 +413,75 @@ export function sesEnv(
   if (topicArn && !/^arn:aws:sns:eu-[a-z]+-\d:\d{12}:[A-Za-z0-9_-]{1,256}$/.test(topicArn)) throw new Error("AWS_SES_EVENTS_TOPIC_ARN must be the ARN of an SNS topic inside the EU.");
   return { accessKeyId, secretAccessKey, region, configurationSet, topicArn };
 }
+
+/**
+ * The variables read as they are written, one reader per name (code review step 4.2, FD12). Code asks `envVar("NAME")` and never
+ * `process.env` itself, so the names the app reads are one list, a misspelt name is a type error, and `env.scan.test.ts` fails a read
+ * written anywhere else. Each read stays the literal words (`process.env`, a dot, the name), which `env-example.scan.test.ts` looks for.
+ * Read when called, not at import, so builds and tests run without secrets. A variable with a shape to check (a pair of keys, a url
+ * that must be a stand-in) gets a reader of its own below instead of a line here.
+ */
+const READERS = {
+  ADMIN_TWO_STEP: () => process.env.ADMIN_TWO_STEP,
+  CRON_SECRET: () => process.env.CRON_SECRET,
+  DATABASE_URL: () => process.env.DATABASE_URL,
+  FACEBOOK_APP_ID: () => process.env.FACEBOOK_APP_ID,
+  FACEBOOK_APP_SECRET: () => process.env.FACEBOOK_APP_SECRET,
+  FACEBOOK_LOGIN_CONFIG_ID: () => process.env.FACEBOOK_LOGIN_CONFIG_ID,
+  GIFT_CARD_HASH_KEY: () => process.env.GIFT_CARD_HASH_KEY,
+  INSTAGRAM_APP_ID: () => process.env.INSTAGRAM_APP_ID,
+  INSTAGRAM_APP_SECRET: () => process.env.INSTAGRAM_APP_SECRET,
+  KAIZEN_LIFE_SSO: () => process.env.KAIZEN_LIFE_SSO,
+  KAIZEN_LIFE_URL: () => process.env.KAIZEN_LIFE_URL,
+  LINKEDIN_API_VERSION: () => process.env.LINKEDIN_API_VERSION,
+  LINKEDIN_CLIENT_ID: () => process.env.LINKEDIN_CLIENT_ID,
+  LINKEDIN_CLIENT_SECRET: () => process.env.LINKEDIN_CLIENT_SECRET,
+  LINKEDIN_PAGES: () => process.env.LINKEDIN_PAGES,
+  MOLLIE_CLIENT_ID: () => process.env.MOLLIE_CLIENT_ID,
+  MOLLIE_CLIENT_SECRET: () => process.env.MOLLIE_CLIENT_SECRET,
+  PINTEREST_APP_ID: () => process.env.PINTEREST_APP_ID,
+  PINTEREST_APP_SECRET: () => process.env.PINTEREST_APP_SECRET,
+  PLAYWRIGHT_CHROMIUM_PATH: () => process.env.PLAYWRIGHT_CHROMIUM_PATH,
+  READ_DATABASE_URL: () => process.env.READ_DATABASE_URL,
+  RECOVERY_CODE_HASH_KEY: () => process.env.RECOVERY_CODE_HASH_KEY,
+  REPLICATE_ALLOW_PRIVATE: () => process.env.REPLICATE_ALLOW_PRIVATE,
+  RESEND_WEBHOOK_SECRET: () => process.env.RESEND_WEBHOOK_SECRET,
+  SETTINGS_ENCRYPTION_KEY: () => process.env.SETTINGS_ENCRYPTION_KEY,
+  SETTINGS_ENCRYPTION_KEY_PREVIOUS: () => process.env.SETTINGS_ENCRYPTION_KEY_PREVIOUS,
+  SLACK_CLIENT_ID: () => process.env.SLACK_CLIENT_ID,
+  SLACK_CLIENT_SECRET: () => process.env.SLACK_CLIENT_SECRET,
+  STATEMENT_LOG: () => process.env.STATEMENT_LOG,
+  STRIPE_ALLOW_TEST_URL: () => process.env.STRIPE_ALLOW_TEST_URL,
+  STRIPE_PUBLISHABLE_KEY_LIVE: () => process.env.STRIPE_PUBLISHABLE_KEY_LIVE,
+  STRIPE_PUBLISHABLE_KEY_TEST: () => process.env.STRIPE_PUBLISHABLE_KEY_TEST,
+  STRIPE_SECRET_KEY_LIVE: () => process.env.STRIPE_SECRET_KEY_LIVE,
+  STRIPE_SECRET_KEY_TEST: () => process.env.STRIPE_SECRET_KEY_TEST,
+  STRIPE_TEST_URL: () => process.env.STRIPE_TEST_URL,
+  SUPABASE_SECRET_KEY: () => process.env.SUPABASE_SECRET_KEY,
+  SUPPORT_INBOUND_DOMAIN: () => process.env.SUPPORT_INBOUND_DOMAIN,
+  TIKTOK_CLIENT_KEY: () => process.env.TIKTOK_CLIENT_KEY,
+  TIKTOK_CLIENT_SECRET: () => process.env.TIKTOK_CLIENT_SECRET,
+  TIKTOK_PUBLIC: () => process.env.TIKTOK_PUBLIC,
+  VERCEL: () => process.env.VERCEL,
+  VERCEL_API_TOKEN: () => process.env.VERCEL_API_TOKEN,
+  VERCEL_DEPLOY_HOOK_URL: () => process.env.VERCEL_DEPLOY_HOOK_URL,
+  VERCEL_GIT_COMMIT_SHA: () => process.env.VERCEL_GIT_COMMIT_SHA,
+  VERCEL_PROJECT_ID: () => process.env.VERCEL_PROJECT_ID,
+  VERCEL_REGION: () => process.env.VERCEL_REGION,
+  VERCEL_TEAM_ID: () => process.env.VERCEL_TEAM_ID,
+  VIES_ALLOW_TEST_URL: () => process.env.VIES_ALLOW_TEST_URL,
+  VIES_TEST_URL: () => process.env.VIES_TEST_URL,
+  VITEST: () => process.env.VITEST,
+} as const;
+
+type EnvName = keyof typeof READERS;
+
+/** One variable by name, as written in the environment (not trimmed), or undefined when it is not set. */
+export function envVar(name: EnvName): string | undefined {
+  return READERS[name]();
+}
+
+/** The whole environment, for the readers that take one as their source (`emailSettings(env)`), so a test can hand them its own. */
+export function processEnv(): Record<string, string | undefined> {
+  return process.env;
+}

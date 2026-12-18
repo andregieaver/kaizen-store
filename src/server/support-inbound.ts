@@ -55,6 +55,7 @@ import { z } from "zod";
 import { normaliseEmail } from "@/lib/email-address";
 import { emailLanguage } from "@/lib/email-language";
 import { PLATFORM_LANG_FACTS, PLATFORM_LANGS, isPlatformLang } from "@/lib/platform-lang";
+import { processEnv } from "@/lib/env";
 
 type Row = Record<string, unknown>;
 
@@ -123,7 +124,7 @@ export async function receiveInboundEvent(event: InboundEvent, deps: InboundDeps
   const providerId = typeof data.email_id === "string" ? data.email_id.slice(0, 200) : "";
   const from = bareAddress(typeof data.from === "string" ? data.from : "");
   if (!providerId || !from) return { id: null, status: "ignored" };
-  const domain = inboundDomain((deps.env ?? process.env).SUPPORT_INBOUND_DOMAIN);
+  const domain = inboundDomain((deps.env ?? processEnv()).SUPPORT_INBOUND_DOMAIN);
   const route = domain ? routeOf([...strings(data.to), ...strings(data.cc), ...strings(data.bcc), ...strings(data.received_for)], domain) : null;
 
   let storeId: string | null = null;
@@ -270,7 +271,7 @@ const refused = (reason: string): Outcome => ({ status: "refused", reason });
  * sending-only key: `RESEND_RECEIVING_KEY` needs full access), or throws (tried again).
  */
 async function fetchEmail(providerId: string, deps: InboundDeps): Promise<ReceivedEmail | null | "key_refused"> {
-  const env = deps.env ?? process.env;
+  const env = deps.env ?? processEnv();
   const key = (env.RESEND_RECEIVING_KEY ?? env.RESEND_API_KEY)?.trim();
   if (!key?.startsWith("re_")) return null;
   const response = await (deps.fetch ?? fetch)(`${RESEND_RECEIVING}/${encodeURIComponent(providerId)}`, {
@@ -287,7 +288,7 @@ const fails = (value: unknown) => String((value as { result?: unknown } | null)?
 
 /** A mail to a store's filing address (S5, D476): read as every received email is, then filed on its people (`fileReceived()`). */
 async function fileOne(row: Row, storeId: string | null, deps: InboundDeps): Promise<Outcome> {
-  const env = deps.env ?? process.env;
+  const env = deps.env ?? processEnv();
   if (!storeId) return refused("unknown_address");
   const email = await fetchEmail(String(row.provider_id), deps);
   if (email === "key_refused") return { status: "failed", reason: "key_refused" };
@@ -339,7 +340,7 @@ async function booksOne(row: Row, storeId: string | null, deps: InboundDeps): Pr
 }
 
 async function processOne(row: Row, deps: InboundDeps): Promise<Outcome> {
-  const env = deps.env ?? process.env;
+  const env = deps.env ?? processEnv();
   if (!inboundDomain(env.SUPPORT_INBOUND_DOMAIN)) return refused("not_set_up");
   const storeId = row.store_id ? String(row.store_id) : null;
   const from = String(row.from_address);
@@ -593,7 +594,7 @@ export async function emailAccount(desk: Desk, settings: DeskSettings, conversat
  * The desk's address to forward a store's support email to (made on first ask), or null while receiving is not set up. Shown on the
  * desk's settings page to the people who may read it.
  */
-export async function deskEmailAddress(desk: Desk, env: Record<string, string | undefined> = process.env): Promise<string | null> {
+export async function deskEmailAddress(desk: Desk, env: Record<string, string | undefined> = processEnv()): Promise<string | null> {
   const domain = inboundDomain(env.SUPPORT_INBOUND_DOMAIN);
   if (!domain) return null;
   const [row] = await db().execute<Row>(sql`

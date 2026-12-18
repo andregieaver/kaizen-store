@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { publicEnv } from "@/lib/env";
+import { envVar, publicEnv } from "@/lib/env";
 import { pictureIdOfFile, picturePaths } from "@/lib/review-pictures";
 import type { ReviewPictureType } from "@/lib/review-status";
 import { supabaseKeyKind } from "@/lib/supabase-key";
@@ -32,7 +32,7 @@ export type ReviewPictureStorage = {
 
 /** The bucket behind the secret key, or null when this server has none (no picture can then be added, and none is shown). */
 export function reviewPictureStorage(): ReviewPictureStorage | null {
-  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const key = envVar("SUPABASE_SECRET_KEY")?.trim();
   if (!key || supabaseKeyKind(key) === "publishable") return null;
   let url: string;
   try {

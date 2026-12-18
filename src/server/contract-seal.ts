@@ -11,9 +11,10 @@ import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { decryptSecret, encryptSecret, parseKey } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
 import { col, typedRow } from "./typed-rows";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * Kaizena Flow's seal on a signed contract (D695 step 3, `docs/contracts.md` 5): a PAdES signature over the whole file with a certificate
@@ -25,7 +26,7 @@ import { col, typedRow } from "./typed-rows";
 export type Seal = { certificatePem: string; keyPem: string; fingerprint: string };
 
 const sealRow = z.object({ certificate_pem: col.text, key_encrypted: col.text, fingerprint: col.text });
-const settingsKey = () => parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+const settingsKey = () => encryptionKey();
 
 /** A new self-made certificate: RSA 2048, ten years, for signing documents only. */
 export function makeSeal(now: Date = new Date()): Seal {

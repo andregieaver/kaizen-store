@@ -8,6 +8,7 @@ import { db } from "@/db/client";
 import { afterAnswer } from "./after-answer";
 import { audit, linkAccount, type Account } from "./auth";
 import { lifeLinkOf, linkBySignIn } from "./kaizen-life-accounts";
+import { envVar } from "@/lib/env";
 
 type Row = Record<string, unknown>;
 
@@ -26,7 +27,7 @@ type Row = Record<string, unknown>;
 export const KAIZEN_LIFE_PROVIDER = "custom:kaizen-life" as const;
 
 /** Signing in with Kaizen Life is set up in Supabase (both projects) and switched on here. */
-export const kaizenLifeSignInOn = () => process.env.KAIZEN_LIFE_SSO === "on";
+export const kaizenLifeSignInOn = () => envVar("KAIZEN_LIFE_SSO") === "on";
 
 /** Whether the account owns a store (active) or runs the platform. */
 export async function isOwner(account: Pick<Account, "id" | "platformAdmin">): Promise<boolean> {

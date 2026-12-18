@@ -1,3 +1,5 @@
+import { publicVar } from "./public-env";
+
 /**
  * Where a custom grid item's picture may come from (D155): the site's own library or the site itself, never another site.
  * A picture on a third party's server is fetched straight from it by every visitor's browser, with no consent: it tells
@@ -38,7 +40,7 @@ export const isCustomPicture = (value: string, library?: string | null): boolean
 
 /** This project's media library's origin, or null where it is not set (a unit test): the check then falls back to the path alone. */
 function ownLibraryOrigin(): string | null {
-  const configured = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const configured = publicVar.supabaseUrl();
   if (!configured) return null;
   try {
     return new URL(configured).origin;

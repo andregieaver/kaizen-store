@@ -6,9 +6,10 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { AGENT_FEED_CHANNELS, type AgentFeedChannel } from "@/lib/feeds";
-import { decryptSecret, encryptSecret, parseKey } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
 import { audit } from "./auth";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * A store's product feeds (wave 5 unit H, D302, `docs/wave-5-marketing.md` 13): the only writer of `commerce.feed_settings`. The secret
@@ -18,7 +19,7 @@ import { audit } from "./auth";
 
 type Row = Record<string, unknown>;
 
-const key = () => parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+const key = () => encryptionKey();
 
 export const feedTokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 

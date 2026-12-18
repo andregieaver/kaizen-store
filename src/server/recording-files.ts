@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
 
-import { publicEnv } from "@/lib/env";
+import { envVar, publicEnv } from "@/lib/env";
 import { RECORDING_BUCKET, recordingFolder } from "@/lib/recording";
 import { supabaseKeyKind } from "@/lib/supabase-key";
 
@@ -36,7 +36,7 @@ export function alreadyThere(error: unknown): boolean {
  * recordings (D895 phase 3b) pass `admin-recordings`.
  */
 export function recordingFiles(bucketName: string = RECORDING_BUCKET): RecordingFiles | null {
-  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const key = envVar("SUPABASE_SECRET_KEY")?.trim();
   if (!key || supabaseKeyKind(key) === "publishable") return null;
   let url: string;
   try {

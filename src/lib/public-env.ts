@@ -32,3 +32,26 @@ export function publicEnv(
   }
   return { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key };
 }
+
+/**
+ * The public variables as they are written, for the code that reads one by itself (code review step 4.2, FD12). Each read is the literal
+ * words (`process.env`, a dot, the name): Next replaces exactly that text when it builds the browser's code (and `NEXT_PUBLIC_STORE_HOSTS` is written
+ * by `next.config.ts` only that way), so a public variable is never read by a computed name.
+ */
+export const publicVar = {
+  supabaseUrl: () => process.env.NEXT_PUBLIC_SUPABASE_URL,
+  supabaseKey: () => process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  themesHost: () => process.env.NEXT_PUBLIC_THEMES_HOST,
+  docsHost: () => process.env.NEXT_PUBLIC_DOCS_HOST,
+  storeDomain: () => process.env.NEXT_PUBLIC_STORE_DOMAIN,
+  storeHosts: () => process.env.NEXT_PUBLIC_STORE_HOSTS,
+};
+
+/**
+ * The site's own address as it is written: two names of the server's that `site.ts` reads, here because modules the browser loads
+ * import `site.ts` and must not load `env.ts` with it. In the browser both are undefined.
+ */
+export const siteVar = {
+  siteUrl: () => process.env.SITE_URL,
+  productionHost: () => process.env.VERCEL_PROJECT_PRODUCTION_URL,
+};

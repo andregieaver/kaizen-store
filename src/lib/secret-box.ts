@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { envVar } from "./env";
 
 /**
  * Authenticated encryption (AES-256-GCM) for secrets stored in the database,
@@ -22,7 +23,7 @@ export function parseKey(base64: string | undefined): Buffer | null {
 export const keyId = (key: Buffer): string => createHash("sha256").update(key).digest("hex").slice(0, 8);
 
 /** The key kept for reading during a rotation (`SETTINGS_ENCRYPTION_KEY_PREVIOUS`), when one is set. */
-export function previousKeys(env: string | undefined = process.env.SETTINGS_ENCRYPTION_KEY_PREVIOUS): Buffer[] {
+export function previousKeys(env: string | undefined = envVar("SETTINGS_ENCRYPTION_KEY_PREVIOUS")): Buffer[] {
   const key = parseKey(env);
   return key ? [key] : [];
 }

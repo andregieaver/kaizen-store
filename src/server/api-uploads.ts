@@ -15,6 +15,7 @@ import { log } from "./log";
 import { describeMedia, storePicture } from "./media-library";
 import { pictureKind } from "./replicate-images";
 import { col, typedRow, typedRows } from "./typed-rows";
+import { publicVar } from "@/lib/public-env";
 
 /**
  * Pictures sent over the Admin API (wave 14 unit C1, D440): the only writer of `commerce.api_uploads`. `POST /media/uploads` keeps a row and
@@ -33,7 +34,7 @@ const FORMATS = new Set(["jpeg", "png", "webp", "heif"]);
 /** Where a signed upload is sent: the address Storage gave, or the one its token makes (also the product file's, D165, in `imports`). */
 export function uploadUrl(path: string, started: { token: string; url?: string }, bucket: string = IMPORTS_BUCKET): string {
   if (started.url) return started.url;
-  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
+  const base = (publicVar.supabaseUrl() ?? "").replace(/\/+$/, "");
   return `${base}/storage/v1/object/upload/sign/${bucket}/${path}?token=${encodeURIComponent(started.token)}`;
 }
 

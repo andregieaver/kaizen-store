@@ -32,7 +32,7 @@ import {
   type CampaignResult,
 } from "@/lib/ad-budgets";
 import { parseAmount } from "@/lib/field-money";
-import { decryptSecret, encryptSecret, parseKey, secretHint } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret, secretHint } from "@/lib/secret-box";
 
 import { audit } from "./auth";
 import { log } from "./log";
@@ -42,6 +42,7 @@ import { toMainOne } from "./analytics-sql";
 import { pgTextArray } from "./pg-arrays";
 import { storeOf } from "./product-data";
 import { jobReport } from "./cache-events";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * A store's ad account, connected for its budgets (D585, step 1 of `docs/agent-spending.md`): the only writer of `commerce.ad_accounts` and
@@ -52,7 +53,7 @@ import { jobReport } from "./cache-events";
  * here, with Meta's error number.
  */
 
-const key = () => parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+const key = () => encryptionKey();
 
 type Answer = { ok: boolean; status: number; json(): Promise<unknown> };
 /** `fetch`, or a stand-in in tests. */

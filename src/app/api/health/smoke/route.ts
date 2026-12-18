@@ -7,6 +7,7 @@ import { readBuildStats } from "@/lib/health";
 
 import { challengeSmokePages, warmStorePages } from "@/server/challenge-smoke";
 import { log } from "@/server/log";
+import { envVar } from "@/lib/env";
 
 /**
  * The pages a deploy's smoke requests beyond its own list (`docs/100-day-challenge.md` F5, `scripts/await-deploy.mjs`): every store in
@@ -19,9 +20,9 @@ export async function GET() {
   await connection();
   // A prebuilt deployment has no VERCEL_GIT_COMMIT_SHA: the build wrote the commit itself (as `/api/health` reads it).
   const stats = readBuildStats(await readFile(path.join(process.cwd(), "build-stats.json"), "utf8").catch(() => ""));
-  const commit = process.env.VERCEL_GIT_COMMIT_SHA ?? stats.commit ?? null;
+  const commit = envVar("VERCEL_GIT_COMMIT_SHA") ?? stats.commit ?? null;
   try {
-    const [pages, warm] = process.env.DATABASE_URL ? await Promise.all([challengeSmokePages(), warmStorePages()]) : [[], []];
+    const [pages, warm] = envVar("DATABASE_URL") ? await Promise.all([challengeSmokePages(), warmStorePages()]) : [[], []];
     return Response.json({ commit, pages, warm }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     log("error", "health.smoke_pages_failed", {}, error);

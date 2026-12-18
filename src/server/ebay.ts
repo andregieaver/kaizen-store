@@ -21,7 +21,7 @@ import {
 import { ebayOrderSchema, ebaySettingsInput } from "@/lib/ebay-schema";
 import { ebayApp } from "@/lib/env";
 import { openFikenState, randomToken, sealFikenState } from "@/lib/fiken";
-import { decryptSecret, encryptSecret, parseKey } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
 import { audit, type Membership } from "./auth";
 import { log } from "./log";
@@ -29,6 +29,7 @@ import { NO_ACCESS, checkPermission, memberCan } from "./permissions";
 import { setStockContext } from "./stock-context";
 import { col, typedRow, typedRows } from "./typed-rows";
 import { jobReport } from "./cache-events";
+import { encryptionKey } from "@/server/encryption-key";
 
 /**
  * eBay as a sales channel (D555, `src/lib/ebay.ts`): the owner connects the store's eBay seller account on eBay's consent page; Kaizena Flow keeps
@@ -42,7 +43,7 @@ import { jobReport } from "./cache-events";
 export type EbayDeps = { fetch?: typeof fetch; now?: () => Date; app?: ReturnType<typeof ebayApp> };
 
 const OWNER = "owner" as const;
-const key = () => parseKey(process.env.SETTINGS_ENCRYPTION_KEY);
+const key = () => encryptionKey();
 const appOf = (deps: EbayDeps) => (deps.app !== undefined ? deps.app : ebayApp());
 const nowOf = (deps: EbayDeps) => (deps.now ?? (() => new Date()))();
 const fetchOf = (deps: EbayDeps) => deps.fetch ?? fetch;

@@ -1,5 +1,6 @@
 import { applyEmailEvent, verifyEmailEvent } from "@/server/email-events";
 import { receiveInboundEvent, type InboundEvent } from "@/server/support-inbound";
+import { envVar } from "@/lib/env";
 
 /** Room for an email received to be answered by the AI after the reply (D332). */
 export const maxDuration = 60;
@@ -11,7 +12,7 @@ export const maxDuration = 60;
  * RESEND_WEBHOOK_SECRET are trusted.
  */
 export async function POST(request: Request) {
-  const secret = process.env.RESEND_WEBHOOK_SECRET?.trim();
+  const secret = envVar("RESEND_WEBHOOK_SECRET")?.trim();
   if (!secret) return new Response("Not set up", { status: 503 });
   const body = await request.text();
   const signed = verifyEmailEvent(

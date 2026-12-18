@@ -19,12 +19,13 @@
 
 import { PLATFORM_LANG_FACTS, PLATFORM_LANGS, type PlatformLang } from "./platform-lang";
 import { siteUrl } from "./site";
+import { publicVar } from "./public-env";
 
 const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::\d{2,5})?$/;
 
 /** The theme store's host (with a port only where one is used), or null while it has none. */
 export function themesHost(): string | null {
-  const value = process.env.NEXT_PUBLIC_THEMES_HOST?.trim().toLowerCase();
+  const value = publicVar.themesHost()?.trim().toLowerCase();
   if (!value) return null;
   if (!HOST.test(value)) throw new Error(`NEXT_PUBLIC_THEMES_HOST must be a host name such as themes.kaizenaflow.com, not "${value}".`);
   return value;

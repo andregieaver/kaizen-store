@@ -24,6 +24,7 @@ import { col, typedRow } from "./typed-rows";
 import { adminAuth } from "./supabase-admin";
 import { approveAccessRequest, createAccessRequest, isSlugTaken, sendAccessEmail, type AccessRequestInput } from "./platform";
 import { sameEmail } from "@/lib/email-address";
+import { envVar } from "@/lib/env";
 
 type Row = Record<string, unknown>;
 
@@ -72,7 +73,7 @@ export async function setSelfServe(admin: Account, on: boolean): Promise<void> {
 }
 
 /** A counter's bucket: an HMAC with a key made from the settings key for this use alone, else (tests, a build) a plain hash. */
-export function signupBucket(kind: "address" | "network", value: string, env: string | undefined = process.env.SETTINGS_ENCRYPTION_KEY): string {
+export function signupBucket(kind: "address" | "network", value: string, env: string | undefined = envVar("SETTINGS_ENCRYPTION_KEY")): string {
   const plain = value.trim().toLowerCase();
   const key = parseKey(env);
   const digest = key
