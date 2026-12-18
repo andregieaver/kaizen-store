@@ -1,10 +1,10 @@
 import { siteFontFamilies } from "@/lib/fonts";
 import { type SiteFonts } from "@/lib/fonts-schema";
 import { pageMoveCss } from "@/lib/page-move";
-import { boxCss, STORE_THEME_SELECTOR, themeCss, type StoreTheme } from "@/lib/theme";
+import { STORE_THEME_SELECTOR, themeCss, type StoreTheme } from "@/lib/theme";
 
 import { breakpointsOf, type Breakpoints } from "@/lib/breakpoints";
-import { breakpointClassCss } from "@/lib/part-css";
+import { boxCss, breakpointClassCss } from "@/lib/part-css";
 
 import { FontLinks } from "./font-links";
 import { BreakpointSheet } from "./part-styles";

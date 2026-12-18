@@ -15,7 +15,7 @@ import { localizePage } from "@/lib/page-translation";
 import { marketMetaPath, marketPath } from "@/lib/paths";
 import { DEFAULT_PRODUCT_LAYOUT } from "@/lib/product-layout";
 import { headerOverlays } from "@/lib/site-layout";
-import { boxMark, ownBoxCss } from "@/lib/theme";
+import { boxMark, ownBoxCss } from "@/lib/part-css";
 import { featureOn } from "@/lib/store-features";
 import { schemaPrice, summarize } from "@/lib/seo";
 import { getProduct, listProducts } from "@/server/catalog";

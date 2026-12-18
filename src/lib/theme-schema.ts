@@ -7,10 +7,6 @@ import { CONTENT_MAX_MAX, CONTENT_MAX_MIN } from "./content-width";
 import { colourLibrarySchema } from "./colour-library-schema";
 import { sectionStylesSchema, themeElementsSchema } from "./theme-elements";
 import {
-  BOX_KINDS,
-  BOX_RULES_MAX,
-  BOX_WIDTH,
-  type BoxChoice,
   BUTTON_CORNERS,
   BUTTON_STYLES,
   CARD_ALIGNS,
@@ -37,13 +33,13 @@ import {
   SITE_CURSORS,
   PALETTE_KEYS,
   type PaletteKey,
-  type SiteBox,
   type StoreTheme,
   THEME_TEMPLATE_KEYS,
   type ThemeSettings,
   type ThemeTemplate,
   templateSettings,
 } from "./theme";
+import type { BoxChoice, SiteBox } from "./part-css";
 
 /**
  * A store's theme as it is checked and read (bloat review step 2.46): the settings' schemas and parseStoreTheme(), apart from the
@@ -76,7 +72,8 @@ export const consentLookSchema = z.object({
   shadow: z.enum(keys(CONSENT_SHADOWS)).optional(),
 }) satisfies z.ZodType<ConsentLook, unknown>;
 
-const boxWidth = z.number().int().min(BOX_WIDTH.min).max(BOX_WIDTH.max);
+/** `BOX_WIDTH`, `BOX_KINDS` and `BOX_RULES_MAX` (part-css.ts) as literals, so the store's pages that check a theme reach no more files; `theme-box.test.ts` holds them equal. */
+const boxWidth = z.number().int().min(CONTENT_MAX_MIN).max(CONTENT_MAX_MAX);
 
 /** A page's own choice (D1051): boxed or not, and the box's width. */
 export const boxChoiceSchema = z.object({ boxed: z.boolean(), width: boxWidth.optional() }) satisfies z.ZodType<BoxChoice, unknown>;
@@ -87,10 +84,10 @@ export const siteBoxSchema = boxChoiceSchema.extend({
   rules: z
     .array(
       boxChoiceSchema
-        .extend({ kind: z.enum(BOX_KINDS).optional(), term: z.uuid().optional() })
+        .extend({ kind: z.enum(["page", "article", "product", "listing"]).optional(), term: z.uuid().optional() })
         .refine((rule) => (rule.kind === undefined) !== (rule.term === undefined)),
     )
-    .max(BOX_RULES_MAX)
+    .max(40)
     .optional(),
 }) satisfies z.ZodType<SiteBox, unknown>;
 

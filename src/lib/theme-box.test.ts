@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { BOX_KINDS, BOX_RULES_MAX, BOX_WIDTH, boxCss, boxMark, ownBoxCss } from "./part-css";
 import { siteBoxSchema } from "./theme-schema";
-import { boxCss, boxMark, cleanBox, ownBoxCss, templateSettings, THEME_TEMPLATE_KEYS, themeTabValue, withThemeTab } from "./theme";
+import { boxTabValue as themeTabValue, cleanBox, withBoxTab as withThemeTab } from "./site-box-tab";
+import { templateSettings, THEME_TEMPLATE_KEYS } from "./theme";
 
 const CAT = "0b6f4c1e-3f7a-4c5e-9a1d-2b3c4d5e6f70";
 
@@ -87,5 +89,15 @@ describe("a boxed site (D1051)", () => {
     expect(siteBoxSchema.safeParse({ boxed: true, rules: [{ boxed: false }] }).success).toBe(false);
     expect(siteBoxSchema.safeParse({ boxed: true, rules: [{ kind: "page", term: CAT, boxed: false }] }).success).toBe(false);
     expect(siteBoxSchema.safeParse({ boxed: true, outside: "red" }).success).toBe(false);
+  });
+
+  it("checks a box with the same bounds part-css.ts keeps", () => {
+    const rules = Array.from({ length: BOX_RULES_MAX }, () => ({ kind: BOX_KINDS[3], boxed: true }));
+    expect(siteBoxSchema.safeParse({ boxed: true, width: BOX_WIDTH.min, rules }).success).toBe(true);
+    expect(siteBoxSchema.safeParse({ boxed: true, width: BOX_WIDTH.max }).success).toBe(true);
+    expect(siteBoxSchema.safeParse({ boxed: true, width: BOX_WIDTH.max + 1 }).success).toBe(false);
+    expect(siteBoxSchema.safeParse({ boxed: true, width: BOX_WIDTH.min - 1 }).success).toBe(false);
+    expect(siteBoxSchema.safeParse({ boxed: true, rules: [...rules, rules[0]] }).success).toBe(false);
+    for (const kind of BOX_KINDS) expect(siteBoxSchema.safeParse({ boxed: true, rules: [{ kind, boxed: false }] }).success).toBe(true);
   });
 });

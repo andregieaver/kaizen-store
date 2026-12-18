@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { boxMark } from "@/lib/theme";
+import { boxMark } from "@/lib/part-css";
 import { cacheLife, cacheTag } from "next/cache";
 import { Suspense } from "react";
 

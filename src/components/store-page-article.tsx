@@ -1,6 +1,7 @@
 import type { Market } from "@/lib/markets";
 import type { PageContent } from "@/lib/page-content";
-import { boxMark, ownBoxCss, type BoxKind } from "@/lib/theme";
+import { boxMark, ownBoxCss } from "@/lib/part-css";
+import type { BoxKind } from "@/lib/part-css";
 import { headerOverlays } from "@/lib/site-layout";
 import type { GridPlace } from "@/server/content-grid";
 import { bindForPlace } from "@/server/field-binding";

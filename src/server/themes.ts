@@ -5,7 +5,8 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import { CONTENT_MAX_MAX, CONTENT_MAX_MIN } from "@/lib/page-content";
-import { THEME_TEMPLATE_KEYS, withThemeTab, type StoreTheme, type ThemeSettings, type ThemeTemplate } from "@/lib/theme";
+import { withBoxTab } from "@/lib/site-box-tab";
+import { THEME_TEMPLATE_KEYS, type StoreTheme, type ThemeSettings, type ThemeTemplate } from "@/lib/theme";
 import { siteBoxSchema, storeThemeInput, themeSettingsSchema } from "@/lib/theme-schema";
 import { colourLibrarySchema } from "@/lib/colour-library-schema";
 import { sectionStylesSchema, themeElementsSchema, themeFontFamilies } from "@/lib/theme-elements";
@@ -130,7 +131,7 @@ function themeTabSettings(current: ThemeSettings, input: unknown): { ok: true; s
   const parsed = themeTabInput.safeParse(input);
   if (!parsed.success) return { ok: false, problems: problemsOf(parsed.error) };
   const { elements, sections, maxWidth, background, hover, box } = parsed.data;
-  return { ok: true, settings: withThemeTab(current, { elements: elements ?? {}, sections: sections ?? {}, maxWidth, background, hover, box }) };
+  return { ok: true, settings: withBoxTab(current, { elements: elements ?? {}, sections: sections ?? {}, maxWidth, background, hover, box }) };
 }
 
 /** A theme's settings with its saved colours and gradients replaced (D183): the same for a store and for Kaizen (D235). */

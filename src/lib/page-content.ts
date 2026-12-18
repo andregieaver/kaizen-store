@@ -81,7 +81,7 @@ import { ICONS, type IconName } from "./icons";
 import { SOCIAL_NETWORKS, socialHref, type SocialNetwork } from "./social-links";
 import { embedUrl } from "./video-embed";
 import type { FeatureRequirement } from "./store-features";
-import type { BoxChoice } from "./theme";
+import type { BoxChoice } from "./part-css";
 
 /**
  * A page built from blocks (D42): its title, address, picture, search texts,
@@ -2393,10 +2393,10 @@ export type ColumnJustify = keyof typeof COLUMN_JUSTIFY;
 /**
  * Where a column's components sit from its top to its bottom, one under another, when it is taller than they are (a `minHeight`,
  * or a row of equal columns): at its top (the default), its middle, its bottom, or spread out from top to bottom, the first at
- * the top and the last at the bottom (a heading over a picture and a button at its foot).
+ * the top and the last at the bottom (a heading over a picture and a button at its foot). Its words are the builder's (`justify`).
  */
-export const COLUMN_VERTICAL = { top: "Top", middle: "Middle", bottom: "Bottom", spread: "Spread out" } as const;
-export type ColumnVertical = keyof typeof COLUMN_VERTICAL;
+export const COLUMN_VERTICAL = ["top", "middle", "bottom", "spread"] as const;
+export type ColumnVertical = (typeof COLUMN_VERTICAL)[number];
 
 export type PageColumn = PartBase & {
   id: string;
@@ -4692,7 +4692,7 @@ function columnSchemaOf<B extends z.ZodType>(blocks: B) {
   sticky: z.boolean().optional(),
   stickyTop,
   minHeight: columnMinHeight,
-  vertical: z.enum(Object.keys(COLUMN_VERTICAL) as [ColumnVertical, ...ColumnVertical[]]).optional(),
+  vertical: z.enum(COLUMN_VERTICAL).optional(),
   area: gridArea.optional(),
   layer: gridLayer,
   ...partBase,
@@ -4861,7 +4861,7 @@ export const pageInput = z.preprocess(
       footerReveal: z.boolean().optional(),
       // Checked against the owner's own headers when saved (`savePage`): one that is not theirs is left out.
       header: z.uuid("Choose one of the site's headers.").optional(),
-      box: z.object({ boxed: z.boolean(), width: z.number().int().min(320).max(3200).optional() }).optional(), // `BOX_WIDTH`, theme.ts
+      box: z.object({ boxed: z.boolean(), width: contentMaxWidth.optional() }).optional(), // a row's bounds, `BOX_WIDTH` in part-css.ts
       overlay: z
         .object({
           where: z.enum(["everywhere", "front", "terms"]),

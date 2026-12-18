@@ -5,7 +5,8 @@ import { OPTIONS_FROM } from "@/lib/variant-options";
 import { QUANTITY_PICKERS, isQuantityPicker } from "@/lib/quantity-stepper";
 import { DEFAULT_BREAKPOINTS, PAGE_CONTAINER, type Breakpoints, type Size } from "@/lib/breakpoints";
 import { breakpointClassCss, canvasHiddenCss, partCss, rowCarousel, rowCarouselAt } from "@/lib/part-css";
-import { themeAttributes, themeCss, themeTabValue, withThemeTab, type StoreTheme, type ThemeSettings, type ThemeTabValue } from "@/lib/theme";
+import { boxTabValue, withBoxTab } from "@/lib/site-box-tab";
+import { themeAttributes, themeCss, type StoreTheme, type ThemeSettings, type ThemeTabValue } from "@/lib/theme";
 import { ROW_GAP, meetsAbove } from "@/lib/row-join";
 import { themedRows } from "@/lib/theme-elements";
 import { columnSlotAt, slotAnchor, type Box, type ColumnSlot, type SlotLine } from "@/lib/column-slot";
@@ -969,9 +970,9 @@ export function PageBuilder({
   const columnsRef = useRef<HTMLDivElement>(null);
   useStandaloneColumns(columnsRef);
   // The theme the Theme tab edits (D182): what it holds, what is saved, and the canvas drawn with it before it is saved.
-  const [themeValue, setThemeValue] = useState<ThemeTabValue | null>(() => (themeTab ? themeTabValue(themeTab.settings) : null));
+  const [themeValue, setThemeValue] = useState<ThemeTabValue | null>(() => (themeTab ? boxTabValue(themeTab.settings) : null));
   const [themeSaved, setThemeSaved] = useState<ThemeTabValue | null>(themeValue);
-  const themeNow = useMemo(() => (themeTab && themeValue ? withThemeTab(themeTab.settings, themeValue) : null), [themeTab, themeValue]);
+  const themeNow = useMemo(() => (themeTab && themeValue ? withBoxTab(themeTab.settings, themeValue) : null), [themeTab, themeValue]);
   const shownRows = useMemo(() => themedRows(rows, themeValue?.elements, themeValue?.sections), [rows, themeValue]);
   const saveTheme = async (): Promise<string[] | null> => {
     if (!themeTab || !themeValue) return null;

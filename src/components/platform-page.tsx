@@ -1,5 +1,5 @@
 import { lockOf } from "@/lib/content-lock";
-import { boxMark, ownBoxCss } from "@/lib/theme";
+import { boxMark, ownBoxCss } from "@/lib/part-css";
 import type { Metadata } from "next";
 
 import { JsonLdScript } from "@/components/json-ld";
