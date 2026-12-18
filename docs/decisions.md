@@ -1053,6 +1053,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1048 | **Column height and where its components sit top to bottom** | 2026-12-18 | [text](decisions/D1048.md) |
 | D1049 | **A row's columns as a carousel** | 2026-12-18 | [text](decisions/D1049.md) |
 | D1050 | **Artwork size on products: width, height and framed or not, read by the showroom** | 2026-12-18 | [text](decisions/D1050.md) |
+| D1051 | **A boxed site: the whole site in a centred box of so many pixels, with exceptions by kind of page, category, tag and the** | 2026-12-18 | [text](decisions/D1051.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
