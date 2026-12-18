@@ -6,7 +6,7 @@ import { adminDate } from "@/lib/admin-date";
 import { fillWords } from "@/lib/admin-fill";
 import { LOOK_VERSIONS_KEPT, type LookVersionActions, type LookVersionItem } from "@/lib/look-versions";
 import type { StoreTheme } from "@/lib/theme";
-import { compareLooks, type LookArea } from "@/lib/version-compare";
+import { compareLooks, type LookArea } from "@/lib/look-compare";
 
 import { useAdminLang, useAdminText } from "./admin-text";
 import { Modal } from "./modal";

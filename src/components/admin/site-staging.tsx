@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
-import type { LookArea, PageDifference } from "@/lib/version-compare";
+import type { LookArea } from "@/lib/look-compare";
+import type { PageDifference } from "@/lib/version-compare";
 
 import { useAdminText } from "./admin-text";
 import { Button, ButtonLink } from "./ui/button";

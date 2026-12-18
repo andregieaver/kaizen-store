@@ -41,7 +41,7 @@ export function ColumnHeightFields({ column, onChange }: { column: PageColumn; r
       {!column.inline && (
         <Choices
           legend={w.dialogs.whereTheySit}
-          options={(Object.keys(COLUMN_VERTICAL) as ColumnVertical[]).map((value) => ({ value, label: w.dialogs.justify[WORDS[value]] }))}
+          options={COLUMN_VERTICAL.map((value) => ({ value, label: w.dialogs.justify[WORDS[value]] }))}
           value={column.vertical ?? "top"}
           onChange={(next) => onChange({ vertical: next === "top" ? undefined : next })}
         />

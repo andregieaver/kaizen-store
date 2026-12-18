@@ -13,7 +13,7 @@ import {
   type BoxChoice,
   type BoxRule,
   type SiteBox,
-} from "@/lib/theme";
+} from "@/lib/part-css";
 
 import { useAdminLang } from "./admin-text";
 import { Check } from "./check-field";

@@ -275,7 +275,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
 
 ## Versions compared and staging (wave 9 unit E, D358, `src/lib/version-compare.ts`, `src/server/site-staging.ts`)
 
-- **Versions compared and staging (wave 9 unit E, D358, `src/lib/version-compare.ts`, `src/server/site-staging.ts`)**: what
+- **Versions compared and staging (wave 9 unit E, D358, `src/lib/version-compare.ts`, looks in `src/lib/look-compare.ts` so the Design pages load no page schema, `src/server/site-staging.ts`)**: what
   differs between two Since D385 a staged page is a COPY (`site_staging_pages.content`, with `base`, what visitors saw when
   copied): the builder edits it at `?staging=1` only through `saveStagedPage()` (draft-only, the page's own draft untouched),
   and *Make live* refuses while a copy's live page changed since (`liveChanges()`) until `keepStagedCopy()`; a new way into a
@@ -1299,7 +1299,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   (`data-carousel-track`) inside the grid's own `Carousel`, on the site and on the canvas; `rowGridStyle()` names the track to beat
   its base rules, lays it still where it is no carousel and hides its controls there, and sticks no column while it scrolls. On the canvas the track keeps room above its columns for their tools (`builder.css`). The
   settings are on the row's Layout tab in the content grid's words. `src/lib/row-carousel.test.ts` holds it.
-- A boxed site (D1051, `boxCss()`, `ownBoxCss()`, `boxMark()` in `src/lib/theme.ts`, `SiteBoxFields`, `PageBoxField`): the whole site
+- A boxed site (D1051, `boxCss()`, `ownBoxCss()`, `boxMark()` in `src/lib/part-css.ts`, the settings there too, never in `theme.ts`, which the Design page loads whole, `SiteBoxFields`, `PageBoxField`): the whole site
   (header, page, footer) in a box of so many pixels in the middle of the window, a colour around it, and no row wider than the box, a
   full-width one included. Set in the builder's Theme tab (`ThemeSettings.layout.box`: Homer's one check, its width and colour; Lisa's
   exceptions by kind of page, category or tag) and on a page, article or product layout itself (`PageContent.box`: as the site, boxed,
