@@ -6,6 +6,7 @@ import {
   type PageBlock,
   type PageColumn,
   type ColumnJustify,
+  type ColumnVertical,
   type GradientBackground,
   type PageRow,
   type RowBackground,
@@ -48,6 +49,13 @@ const JUSTIFY: Record<VerticalAlign, string> = {
   top: "[justify-content:start]",
   middle: "[justify-content:center]",
   bottom: "[justify-content:end]",
+};
+/** Where a column's components sit from its top to its bottom (`PageColumn.vertical`). */
+const VERTICAL: Record<ColumnVertical, string> = {
+  top: "[justify-content:start]",
+  middle: "[justify-content:center]",
+  bottom: "[justify-content:end]",
+  spread: "[justify-content:space-between]",
 };
 const INLINE_JUSTIFY: Record<ColumnJustify, string> = {
   start: "justify-start",
@@ -146,7 +154,8 @@ export function columnBox(column: PageColumn, row: PageRow, mode: PartsMode): Bo
             INLINE_JUSTIFY[column.justify ?? "start"],
           )
         : "relative isolate flex min-w-0 flex-col gap-6",
-      !column.inline && row.equalHeight && JUSTIFY[row.align ?? "top"],
+      // Its own place from top to bottom, else the row's where its columns are equally tall.
+      !column.inline && (column.vertical ? VERTICAL[column.vertical] : row.equalHeight && JUSTIFY[row.align ?? "top"]),
       // In the canvas the column sits inside its pointing band, which it fills.
       mode === "canvas" && "flex-1",
       clipsAnywhere(column) && "overflow-clip",

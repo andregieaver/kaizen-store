@@ -30,10 +30,10 @@ export { RESERVED_STORE_PAGE_SLUGS, RESERVED_ARTICLE_SLUGS } from "./reserved-sl
 import { RESERVED_ARTICLE_SLUGS, RESERVED_STORE_PAGE_SLUGS } from "./reserved-slugs";
 export { CONTENT_MAX_MIN, CONTENT_MAX_MAX } from "./content-width";
 export { focusCss, pictureMark, type Focus, type PictureAt, type PicturesAt } from "./part-styles";
-export { BACKDROP_BLUR_MAX, BORDER_MAX, BORDER_STYLES, COLUMN_SHARE_MAX, STICKY_TOP_MAX, GRID_COLUMNS_MAX, GRID_GAP_MAX, IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, RADIUS_MAX, ROW_HEIGHT_VH, SHADOWS, SPACING_MAX, themeElementSchema, type Border, type BorderStyle, type Color, type ColorBackground, type PartSizeSettings, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
+export { BACKDROP_BLUR_MAX, BORDER_MAX, BORDER_STYLES, COLUMN_SHARE_MAX, STICKY_TOP_MAX, COLUMN_MIN_HEIGHT_MAX, GRID_COLUMNS_MAX, GRID_GAP_MAX, IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, RADIUS_MAX, ROW_HEIGHT_VH, SHADOWS, SPACING_MAX, themeElementSchema, type Border, type BorderStyle, type Color, type ColorBackground, type PartSizeSettings, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 // What a content grid's tiles read, in a module with no schema (bloat review step 2.10).
 export { contentSides, gridImageShape, shadowCss, shadowOpacityOf } from "./grid-view";
-import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, fluid, focusSchema, picturesAtSchema, type Focus, type PicturesAt, gridArea, gridCellHeight, gridLayer, gridTracks, isGridRow, type GridArea, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
+import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, columnMinHeight, fluid, focusSchema, picturesAtSchema, type Focus, type PicturesAt, gridArea, gridCellHeight, gridLayer, gridTracks, isGridRow, type GridArea, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 import { holdsPanels } from "./block-walk";
 export { holdsPanels, mapChildBlocks, mapInnerColumns } from "./block-walk";
 import { customPictureProblem } from "./custom-picture";
@@ -2377,6 +2377,14 @@ export type ColumnLink = { href: string; label: string };
 export const COLUMN_JUSTIFY = { start: "Start", center: "Centre", end: "End", between: "Spread out" } as const;
 export type ColumnJustify = keyof typeof COLUMN_JUSTIFY;
 
+/**
+ * Where a column's components sit from its top to its bottom, one under another, when it is taller than they are (a `minHeight`,
+ * or a row of equal columns): at its top (the default), its middle, its bottom, or spread out from top to bottom, the first at
+ * the top and the last at the bottom (a heading over a picture and a button at its foot).
+ */
+export const COLUMN_VERTICAL = { top: "Top", middle: "Middle", bottom: "Bottom", spread: "Spread out" } as const;
+export type ColumnVertical = keyof typeof COLUMN_VERTICAL;
+
 export type PageColumn = PartBase & {
   id: string;
   blocks: PageBlock[];
@@ -2406,6 +2414,10 @@ export type PageColumn = PartBase & {
   sticky?: boolean;
   /** How far under the top of the screen it rests, in pixels (12 December 2026, per size): `--kz-sticky-top` unless set. */
   stickyTop?: number;
+  /** How tall it is at least, in pixels (per size in `at`): as tall as what it holds, or its row lets it be, unless set. */
+  minHeight?: number;
+  /** Where its components sit from top to bottom, one under another (`COLUMN_VERTICAL`): the row's place unless set. */
+  vertical?: ColumnVertical;
   /** Its area on its row's grid, where the row is a grid row (D969, per size in `at`): the next free cell unless set. */
   area?: GridArea;
   /** Its layer there (D969, per size): where areas overlap, the higher is on top; the later column unless set. */
@@ -4633,6 +4645,8 @@ function columnSchemaOf<B extends z.ZodType>(blocks: B) {
   order: columnOrder,
   sticky: z.boolean().optional(),
   stickyTop,
+  minHeight: columnMinHeight,
+  vertical: z.enum(Object.keys(COLUMN_VERTICAL) as [ColumnVertical, ...ColumnVertical[]]).optional(),
   area: gridArea.optional(),
   layer: gridLayer,
   ...partBase,

@@ -1285,6 +1285,12 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   (`stickyTop` pixels, per size, under *Distance from the top*; else `var(--kz-sticky-top, 6rem)`) with `align-self: start`, and
   only where the row's columns sit side by side: a stacked row draws no sticky column, whatever is set. Rows clip with `overflow: clip`, which keeps sticky working.
   `src/lib/sticky-column.test.ts` holds it.
+- A column's height and where its components sit (D1048, `ColumnHeightFields`): a column may be at least so many pixels tall (`minHeight`, per screen size; 0 at a smaller size takes a larger size's back,
+  `columnStyle()` writes `min-height`), and its components, one under another, sit at its top (the default), middle or bottom,
+  or spread from top to bottom (`vertical`, `COLUMN_VERTICAL`; `spread` is `space-between`: a heading at the top of a picture
+  card and a button at its foot). The column's own place beats the row's for equal columns (`columnBox()`); a column of
+  components side by side keeps its `justify`. Both are on the column's Layout tab (`column-height-fields.tsx`, in the row's height's
+  words and a side-by-side column's places). `src/lib/column-height.test.ts` holds it.
 
 ## Gallery (D209, `src/lib/gallery.ts`, `src/components/gallery-view.tsx`, `src/components/gallery-lightbox.tsx`)
 

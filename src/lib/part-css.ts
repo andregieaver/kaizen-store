@@ -408,6 +408,16 @@ export function columnStyle(column: PageColumn, mode: PartsMode = "site"): Eleme
       where: true,
       sizes: perSize((size) => ({ ...spacingDeclAt(column, size), ...frameAt(column, size), ...colorDecl(column, size) })),
     },
+    // How tall it is at least, where set (per size; 0 at a smaller size takes a larger size's back).
+    {
+      selector: "&",
+      important: false,
+      where: true,
+      sizes: perSize((size) => {
+        const height = valueAt(column, "minHeight", size);
+        return height === undefined ? ({} as Decl) : { "min-height": `${height}px` };
+      }),
+    },
     ...typographyRules(column),
     ...stateRules(column.motion),
   ]);

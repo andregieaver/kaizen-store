@@ -95,6 +95,7 @@ export const SIZE_KEYS = [
   "order",
   "sticky",
   "stickyTop",
+  "minHeight",
   "tracks",
   "cellHeight",
   "area",

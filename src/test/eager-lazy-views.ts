@@ -126,6 +126,7 @@ vi.mock("@/components/admin/lazy/builder-fields", async () => ({
   RowContentMaxField: await pick(() => import("@/components/admin/page-builder-fields"), "RowContentMaxField"),
   SectionStyleField: await pick(() => import("@/components/admin/page-builder-fields"), "SectionStyleField"),
   ColumnSizeFields: await pick(() => import("@/components/admin/page-builder-fields"), "ColumnSizeFields"),
+  ColumnHeightFields: await pick(() => import("@/components/admin/column-height-fields"), "ColumnHeightFields"),
   BackgroundAtSize: await pick(() => import("@/components/admin/page-builder-fields"), "BackgroundAtSize"),
   ColumnLinkFields: await pick(() => import("@/components/admin/page-builder-fields"), "ColumnLinkFields"),
   ShapeChoice: await pick(() => import("@/components/admin/page-builder-fields"), "ShapeChoice"),
