@@ -2,7 +2,8 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from "react";
 
-import { workInHash, type ShowroomWork } from "@/lib/showroom";
+import type { TileFactsAnswer } from "@/lib/shop-tiles";
+import { isSold, workInHash, type ShowroomWork } from "@/lib/showroom";
 import type { ShowroomLook } from "@/lib/showroom-choices";
 
 import type { ShowroomClosed, ShowroomRoomProps, ShowroomShop, ShowroomWords } from "./showroom-room";
@@ -30,6 +31,10 @@ export type ShowroomDoorProps = {
   count: string;
   words: ShowroomWords;
   shop: ShowroomShop | null;
+  /** Where the works' stock is asked: the store and its market, as their addresses name them. */
+  stockAt: { store: string; market: string } | null;
+  /** What the sticker on a sold work says (D1052); null where the owner hangs none. */
+  sticker: string | null;
   track: string | null;
   /** It may be on the first screen: the still picture's works load at once. */
   eager?: boolean;
@@ -41,14 +46,56 @@ export type ShowroomDoorProps = {
  * loads no 3D until a visitor asks for it. A link to one work (`#showroom=moon-jar`, copied from its label) opens the room in front of it.
  * Where the room cannot be shown (no 3D in the browser, a fetch that failed, graphics memory taken back) a line says so and points to the
  * list of the same works under the door, which is always there.
+ *
+ * The works' stock is asked here and never kept (`/api/shop/tiles`): once as the still picture is first seen, where a sold work gets a
+ * sticker (D1052), and each time the room opens, for its labels.
  */
-export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, text, count, words, shop, track, eager = false }: ShowroomDoorProps) {
+export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, text, count, words, shop, stockAt, sticker, track, eager = false }: ShowroomDoorProps) {
   const root = useRef<HTMLDivElement>(null);
   const [Room, setRoom] = useState<ComponentType<ShowroomRoomProps> | null>(null);
   // The room is open, or on its way: the work it starts at, by key, or the door.
   const [at, setAt] = useState<{ start: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [facts, setFacts] = useState<TileFactsAnswer | null>(null);
+  const asked = useRef(0);
+
+  // An answer that comes after a later ask's is let go: the later one is the fresher.
+  const ask = useEffectEvent(() => {
+    if (!stockAt || works.length === 0) return;
+    asked.current += 1;
+    const mine = asked.current;
+    const query = new URLSearchParams({ store: stockAt.store, market: stockAt.market, ids: works.map((work) => work.id).join(",") });
+    fetch(`/api/shop/tiles?${query}`, { headers: { accept: "application/json" } })
+      .then((response) => (response.ok ? (response.json() as Promise<TileFactsAnswer>) : null))
+      .then(
+        (answer) => {
+          if (answer && mine === asked.current) setFacts(answer);
+        },
+        () => {},
+      );
+  });
+  // Each time the room opens: what was true when the page arrived may be sold by now.
+  const open = at !== null;
+  useEffect(() => {
+    if (open) ask();
+  }, [open]);
+  // For the still picture's stickers, once, when it is first seen: a showroom far down a page asks nothing until then.
+  const stickers = sticker !== null && stockAt !== null;
+  useEffect(() => {
+    const box = root.current;
+    if (!stickers || !box || typeof IntersectionObserver !== "function") return;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        seen.disconnect();
+        ask();
+      },
+      { rootMargin: "240px" },
+    );
+    seen.observe(box);
+    return () => seen.disconnect();
+  }, [stickers]);
 
   const enter = async (start: string | null) => {
     // On the builder's canvas and in a theme's preview a press opens nothing.
@@ -96,7 +143,8 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
     <div ref={root} className="kfs" data-showroom="">
       <ShowroomStill
         look={look}
-        works={works.map((work) => ({ key: work.key, url: work.pictures[0].url, aspect: work.aspect, only: work.only, bare: work.bare }))}
+        works={works.map((work) => ({ key: work.key, url: work.pictures[0].url, aspect: work.aspect, only: work.only, bare: work.bare, sold: isSold(facts?.facts[work.id]) }))}
+        sticker={sticker}
         eager={eager}
         onEnter={() => void enter(null)}
       />
@@ -123,6 +171,8 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
           line={line}
           words={words}
           shop={shop}
+          facts={facts}
+          sticker={sticker}
           track={track}
           onShown={() => setBusy(false)}
           onClose={closed}

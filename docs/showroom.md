@@ -14,13 +14,16 @@ designs come later.
 - **A work's own size** (D1050) is its product's: width and height typed in centimetres in the product editor, under the variant's
   details, and whether it comes framed. The work then hangs at its real size and its label says so; one said to come without a frame
   hangs without one.
+- **A work that is sold** (D1052) keeps hanging, with a red sticker: *Sold* in each visitor's language, or the owner's own words
+  ("Acquired"), typed under *Selling*, where the sticker can also be switched off. How many there are of a work is its product's
+  stock: 1 for a one-off.
 - **Lisa's depth**, under *Customise*: the order and how many works, when a second room opens, how large a work hangs, the light, the
   walls, the ceiling and the floor (material, own colour, shine and grain; a mirror its tint), the frames and what a work is seen
   through, each lamp's dimmer and colour, the glow, the camera's lens, and *Back to the room as it comes*.
 - **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
   as an ordinary product list under it. In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
-  the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock, *Add to cart*
-  or *View product*, *Copy link*. Escape steps back from a work, then leaves.
+  the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
+  work's sticker), *Add to cart* or *View product*, *Copy link*. Escape steps back from a work, then leaves.
 - **Kaizena Flow's own pages.** The same component with a store and a market chosen first; its labels link to the product in its store.
 
 ## 2. Rules
@@ -49,8 +52,14 @@ designs come later.
   engine's `BARE`): no bars, no mount and no glass, its sides a canvas's on its stretcher, in the room and on the still picture,
   whatever frame the look gives the others. The builder's canvas draws the look's frame round every work.
 - **The label is the page's, the plaque the room's.** The label's price is drawn by the server as the store shows it; its stock and
-  whether it can be bought from here are asked as the room opens (`/api/shop/tiles`, never cached). *Add to cart* is for a product that
-  needs no choice; any other links to its page. The plaque painted on the wall names a price only where every shopper is shown the same.
+  whether it can be bought from here are asked by the door (`/api/shop/tiles`, never cached or prerendered): once as its still picture
+  is first seen, and each time the room opens. *Add to cart* is for a product that needs no choice; any other links to its page. The
+  plaque painted on the wall names a price only where every shopper is shown the same.
+- **A work that is sold (D1052)** is one the store's stock calls sold out (`isSold()`). It keeps hanging, with a red sticker
+  (`SHOWROOM_STICKER_RED`) under it on the still picture, over its plaque in the room (`Room.setSold()`, one draw for all of them) and
+  on its label in place of the stock's sentence. The words are `stickerWords()`: the owner's (`ShowroomBlock.stickerText`, translated
+  with the page) or the page's language's word for sold; `sticker: false` hangs none. On Kaizena Flow's own pages the sticker hangs
+  too; the stock's own sentence, which is in the store's language, is said only where the label sells.
 - **A link to one work** is the page's address with `#showroom=<the product's handle>`: it opens the room in front of that work.
 - **The store's tags** hear `view_item_list` once, `view_item` for each work stepped up to and `add_to_cart`, with the ids the
   product's own page uses (`showroomFacts().tagIds`), and only in a store that has a tag.
@@ -93,7 +102,7 @@ designs come later.
 | S3 | The extension offered: its price and plans, the marker, the landing page and the help article | |
 | S4 | The AI manager's tool: hang a collection, with wall texts written only from product facts | |
 | S5 | A sale window: a start and an end date for when the works can be bought; outside it the room stays open to look at (the owner, 18 December 2026) | |
-| S6 | A sticker on a work already bought, in the owner's own words ("Bought", "Acquired"); it keeps hanging, and how many there are to sell is its stock (the owner, 18 December 2026) | |
+| S6 | A sticker on a work that is sold, in the owner's own words ("Bought", "Acquired"); it keeps hanging, and how many there are to sell is its stock (the owner, 18 December 2026; D1052) | none |
 | S7 | A true auction: bids from the label, the highest bid beside the work. A bidder is signed in with a card kept, and the winner is charged when it ends (the owner, 18 December 2026) | |
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on

@@ -29,4 +29,5 @@ export const daShowroom: ShowroomMessages = {
   lost: "Browseren lukkede rummet for at frigøre hukommelse. Alle værkerne står i listen nedenfor.",
   framed: "Indrammet",
   unframed: "Uden ramme",
+  sold: "Solgt",
 };

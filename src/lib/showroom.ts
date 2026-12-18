@@ -5,6 +5,7 @@
  * `src/lib/showroom/room.ts`, which loads Three.js and is fetched only when a visitor enters; nothing here imports it, so the server and
  * the builder know a showroom without loading 3D. `showroom.test.ts` holds the names below to the room's tables.
  */
+import type { TileFact } from "./shop-tiles";
 import {
   SHOWROOM_SIDE_CM,
   type SHOWROOM_CEILINGS,
@@ -15,6 +16,18 @@ import {
   type ShowroomLook,
   type ShowroomMood,
 } from "./showroom-choices";
+
+/**
+ * Whether a work is sold (D1052): its product's stock, asked as the page is seen and never kept (`/api/shop/tiles`), says nothing is
+ * left to buy. A work on backorder or pre-order can still be bought; a download never sells out.
+ */
+export const isSold = (fact: Pick<TileFact, "stock"> | null | undefined): boolean => fact?.stock?.kind === "out";
+
+/**
+ * The sticker a sold work gets: the owner's own words, else the page language's ("Sold"); null where the owner hangs none.
+ */
+export const stickerWords = (block: { sticker?: false; stickerText?: string }, usual: string): string | null =>
+  block.sticker === false ? null : block.stickerText?.trim() || usual;
 
 /** Up to this many works hang in one room; more open a second, through a passage, unless the owner chose (`ShowroomLook.passage`). */
 export const SHOWROOM_ONE_ROOM_MAX = 8;

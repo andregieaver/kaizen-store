@@ -29,4 +29,5 @@ export const svShowroom: ShowroomMessages = {
   lost: "Webbläsaren stängde rummet för att frigöra minne. Alla verk finns i listan nedan.",
   framed: "Inramad",
   unframed: "Utan ram",
+  sold: "Såld",
 };

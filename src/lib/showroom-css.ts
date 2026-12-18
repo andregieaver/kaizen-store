@@ -1,3 +1,5 @@
+import { SHOWROOM_STICKER_RED } from "./showroom-choices";
+
 /**
  * A showroom's stylesheet (D1047), drawn once a page beside the showroom that needs it (`ShowroomSection`: React 19 hoists a `<style>`
  * with `href` and `precedence`), so no other page carries it and the site's global stylesheet stays as it was.
@@ -8,7 +10,7 @@
  * (`dialog.kfs-room`): the 3D picture edge to edge, and over it dark glass that reads on any wall: Leave and the cart at the top, the
  * work's label at the foot of a phone and as a card beside the work on a wide screen. Inside the room the theme's accent is the glass's
  * light ink, so the store's own button (filled or outlined) reads on it. A visitor who asks for less motion gets no moving grain and no
- * fades.
+ * fades. A work that is sold has a red sticker with the owner's words (D1052): under it on the still picture, in its label in the room.
  */
 export const SHOWROOM_CSS = `
 .kfs{container-type:inline-size;width:100%;display:flex;flex-direction:column;gap:1.5rem}
@@ -28,6 +30,8 @@ background:radial-gradient(closest-side,var(--kfs-lamp),transparent);opacity:cal
 border:max(3px,.5cqi) solid var(--kfs-frame);background:var(--kfs-frame);box-shadow:0 .08rem .18rem rgb(0 0 0/.32),0 1rem 1.7rem -.45rem rgb(0 0 0/.42)}
 .kfs-still[data-mount] .kfs-spot img{padding:max(5px,1.1cqi);background:#f6f3ec}
 .kfs-still .kfs-spot[data-bare] img{padding:0;border:0}
+.kfs-sticker,.kfs-body>.kfs-sold{box-sizing:border-box;max-width:100%;border-radius:999px;background:${SHOWROOM_STICKER_RED};color:#fff;font-weight:600;line-height:1.2;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kfs-sticker{position:absolute;z-index:1;inset-inline-end:0;top:calc(100% + .4rem);padding:.24em .7em;font-size:clamp(.56rem,1.5cqi,.72rem);box-shadow:0 .06rem .16rem rgb(0 0 0/.3)}
 .kfs-spot[data-drawn]{flex-basis:var(--kfs-h)}
 .kfs-spot[data-drawn] img{margin-inline:auto}
 .kfs-floor{display:block;height:clamp(1.5rem,6cqi,4rem);background:linear-gradient(var(--kfs-far),var(--kfs-floor) 70%);box-shadow:inset 0 2px 0 rgb(0 0 0/.16)}
@@ -82,6 +86,7 @@ padding:.9rem calc(.4rem + env(safe-area-inset-right)) calc(.95rem + env(safe-ar
 .kfs-price{margin-top:.15rem;font-size:1.02rem;font-variant-numeric:tabular-nums}
 .kfs-price p{margin:0}
 .kfs-stock{margin-top:.15rem;font-size:.86rem;color:var(--kfs-soft)}
+.kfs-body>.kfs-sold{display:inline-block;margin-top:.5rem;padding:.3em .85em;font-size:.74rem;vertical-align:top}
 .kfs-acts{margin-top:.7rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.3rem 1rem}
 .kfs-acts form{align-items:center}
 .kfs-acts form>div{justify-content:center}

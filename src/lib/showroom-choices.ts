@@ -11,6 +11,10 @@ export const SHOWROOM_WORKS_MAX = 30;
 export const SHOWROOM_WORKS_DEFAULT = 12;
 /** The owner's heading and words on the still picture, at most this long. */
 export const SHOWROOM_TEXT_MAX = 300;
+/** The owner's own words on a sold work's sticker (D1052), at most this long: a sticker says one thing. */
+export const SHOWROOM_STICKER_MAX = 24;
+/** The red of a sold work's sticker, on the page and in the room: a gallery's red dot. */
+export const SHOWROOM_STICKER_RED = "#c3222b";
 
 /** The order the works hang in, the first by the door: a product grid's orders (`GridSort`), of which a showroom offers these. */
 export const SHOWROOM_SORTS = ["newest", "oldest", "title", "priceLow", "priceHigh", "manual"] as const;

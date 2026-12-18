@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_BREAKPOINTS } from "./breakpoints";
-import { pageBlockSchema, type ShowroomBlock } from "./page-content";
-import { newBlock } from "./page-rows";
+import { pageBlockSchema, type PageText, type ShowroomBlock } from "./page-content";
+import { findBlock, newBlock, newRow, patchBlock } from "./page-rows";
+import { mapBlockTexts } from "./page-translation";
 import { gridListStyle, partCss } from "./part-css";
 import { WIDTHS, partStyleAt } from "./part-css.testing";
 import {
@@ -10,6 +11,7 @@ import {
   hungSize,
   SHOWROOM_HUNG_CM,
   isDrawing,
+  isSold,
   mixColours,
   pictureSteps,
   roomChoices,
@@ -20,6 +22,7 @@ import {
   showroomPassage,
   showroomRoomOf,
   sizeWords,
+  stickerWords,
   STILL_FLOORS,
   STILL_WALLS,
   stillOf,
@@ -32,6 +35,8 @@ import {
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
   SHOWROOM_SIDE_CM,
+  SHOWROOM_STICKER_MAX,
+  SHOWROOM_STICKER_RED,
   SHOWROOM_SURFACES,
   SHOWROOM_TINTS,
   SHOWROOM_WALLS,
@@ -40,7 +45,8 @@ import {
   showroomList,
   type ShowroomLook,
 } from "./showroom-choices";
-import { CEILING_FINISH, CEILINGS, FLOOR_GRAIN, FLOORS, FRAMES, LAMPS, MOODS, PASSAGES, SURFACES, TINTS, WALL_FINISH, WALLS, type RoomChoices } from "./showroom/options";
+import { SHOWROOM_CSS } from "./showroom-css";
+import { CEILING_FINISH, CEILINGS, FLOOR_GRAIN, FLOORS, FRAMES, LAMPS, MOODS, PASSAGES, PLAQUE, STICKER, SURFACES, TINTS, WALL_FINISH, WALLS, type RoomChoices } from "./showroom/options";
 
 const keys = (table: object) => Object.keys(table).sort();
 const sorted = (names: readonly string[]) => [...names].sort();
@@ -236,6 +242,38 @@ describe("a showroom on a page", () => {
     expect(pageBlockSchema.safeParse(showroomList({ ...block, categories: [], tags: [], from }, false, false)).success).toBe(true);
   });
 
+  it("keeps a sold work's sticker: its words short and the owner's own, its switch only when it is off (D1052)", () => {
+    const block = newBlock("showroom", nextId);
+    expect(block).not.toHaveProperty("sticker");
+    expect(pageBlockSchema.parse({ ...block, sticker: false, stickerText: "  Acquired " })).toMatchObject({ sticker: false, stickerText: "Acquired" });
+    expect((pageBlockSchema.parse({ ...block, stickerText: "   " }) as ShowroomBlock).stickerText).toBeUndefined();
+    expect(pageBlockSchema.safeParse({ ...block, sticker: true }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, stickerText: "x".repeat(SHOWROOM_STICKER_MAX + 1) }).success).toBe(false);
+  });
+
+  it("keeps the sticker switched off through the builder's merge, and takes the key out when it is switched on again", () => {
+    const row = newRow("1", nextId);
+    const block = newBlock("showroom", nextId) as ShowroomBlock;
+    const rows = [{ ...row, columns: [{ ...row.columns[0], blocks: [block] }] }];
+    const off = patchBlock<ShowroomBlock>(rows, block.id, { sticker: false });
+    expect(findBlock(off, block.id)?.block).toMatchObject({ sticker: false });
+    expect(findBlock(patchBlock<ShowroomBlock>(off, block.id, { sticker: undefined }), block.id)?.block).not.toHaveProperty("sticker");
+  });
+
+  it("has the sticker's own words translated with the page's, and none to translate where the owner wrote none", () => {
+    const seen: string[] = [];
+    const visit = (key: string, value: PageText): PageText => {
+      seen.push(key.split(".").pop() ?? key);
+      return typeof value === "string" ? `${value}!` : value;
+    };
+    const block = { ...newBlock("showroom", nextId), title: "Winter", stickerText: "Acquired" } as ShowroomBlock;
+    expect(mapBlockTexts(block, visit)).toMatchObject({ title: "Winter!", stickerText: "Acquired!" });
+    expect(seen).toContain("stickerText");
+    seen.length = 0;
+    expect(mapBlockTexts({ ...block, stickerText: undefined }, visit)).not.toHaveProperty("stickerText", expect.any(String));
+    expect(seen).not.toContain("stickerText");
+  });
+
   it("has its list's columns written by the page's stylesheet, as a product grid's are: three across, two on a tablet and a phone", () => {
     const block = newBlock("showroom", nextId) as ShowroomBlock;
     const css = partCss([], "site", DEFAULT_BREAKPOINTS, "media", [block]);
@@ -245,6 +283,35 @@ describe("a showroom on a page", () => {
     expect(lists[0]).not.toBe("");
     const columns = (width: number) => partStyleAt(css, lists[0].split(" "), width)["--grid-cols"];
     expect([columns(WIDTHS.xl), columns(WIDTHS.md), columns(WIDTHS.sm)]).toEqual(["3", "2", "2"]);
+  });
+});
+
+describe("a work that is sold (D1052)", () => {
+  it("is one whose stock says none is left: a backorder, a pre-order and a download are not", () => {
+    expect(isSold({ stock: { kind: "out", text: "Sold out" } })).toBe(true);
+    for (const kind of ["in_stock", "low", "backorder", "preorder"] as const) expect(isSold({ stock: { kind, text: "" } })).toBe(false);
+    expect(isSold({ stock: null })).toBe(false);
+    expect(isSold(undefined)).toBe(false);
+  });
+
+  it("gets a sticker in the owner's words, the page language's without any, and none where the owner hangs none", () => {
+    expect(stickerWords({}, "Sold")).toBe("Sold");
+    expect(stickerWords({ stickerText: " Acquired " }, "Sold")).toBe("Acquired");
+    expect(stickerWords({ stickerText: "  " }, "Solgt")).toBe("Solgt");
+    expect(stickerWords({ sticker: false, stickerText: "Acquired" }, "Sold")).toBeNull();
+  });
+
+  it("is the one red on the page, in the label and in the room", () => {
+    expect(SHOWROOM_STICKER_RED).toMatch(/^#[0-9a-f]{6}$/);
+    expect(SHOWROOM_CSS).toContain(`.kfs-sticker,.kfs-body>.kfs-sold{`);
+    expect(SHOWROOM_CSS).toContain(`background:${SHOWROOM_STICKER_RED}`);
+  });
+
+  it("hangs over the plaque without reaching the next work or a corner", () => {
+    // From the plaque's left edge, at most this far from the frame; the least wall between two works is 1.1 m and to a corner 0.9 m.
+    const reach = PLAQUE.off - PLAQUE.wide / 2 + STICKER.wide;
+    expect(reach).toBeLessThan(0.45);
+    expect(STICKER.high).toBeLessThan(PLAQUE.wide / 1.6);
   });
 });
 
