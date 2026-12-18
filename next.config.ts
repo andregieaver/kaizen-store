@@ -1,14 +1,12 @@
 import type { NextConfig } from "next";
-import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 
 import { baseRouteHeaders, oauthRouteHeaders, payRouteHeaders, PUBLIC_FILE_HEADERS, replayRouteHeaders } from "./src/lib/csp";
-import { storeDomain, storeHosts } from "./src/lib/paths";
+import { storeDomain } from "./src/lib/paths";
 import { siteUrl } from "./src/lib/site";
 import { embedFrameHeaders } from "./src/lib/support-embed";
 import { storeHostRoutes } from "./src/lib/store-hosts";
 import { themeHostRoutes, themesHost, themesOrigin } from "./src/lib/theme-host";
 import { docsHost, docsHostRoutes } from "./src/lib/docs-host";
-import { readStoreHosts } from "./src/lib/store-hosts-build";
 import { WORK_REDIRECTS } from "./src/lib/work-paths";
 
 const CHROMIUM_FILES = [
@@ -125,19 +123,16 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default async function config(phase: string): Promise<NextConfig> {
-  // Stores on their own hosts once the store domain is set (P7), and on domains of their own (P8):
-  // read when building, and built into the deployment's routing and its code together.
-  const building = phase === PHASE_PRODUCTION_BUILD || phase === PHASE_DEVELOPMENT_SERVER;
-  const hosts = storeDomain() && building ? await readStoreHosts() : storeHosts();
-  const routes = storeHostRoutes(storeDomain(), siteUrl(), hosts, [themesHost(), docsHost()]);
+export default async function config(): Promise<NextConfig> {
+  // Stores on their own hosts once the store domain is set (P7). A store's own domains (P8) are no rule: the proxy looks them up when a
+  // request arrives (bloat review step 2.35, D1041), so the build reads no domain and a domain's change asks for no deployment.
+  const routes = storeHostRoutes(storeDomain(), siteUrl(), [themesHost(), docsHost()]);
   // The theme store on its own host (docs/theme-phase-3.md step 3): before the stores' rules, which leave its host alone.
   const themes = themeHostRoutes(themesHost(), siteUrl());
   // The docs on their own host (D442), as the theme store's; their Markdown twins (`….md`) on every host.
   const docs = docsHostRoutes(docsHost(), siteUrl());
   return {
     ...nextConfig,
-    ...(building ? { env: { NEXT_PUBLIC_STORE_HOSTS: JSON.stringify(hosts) } } : {}),
     // `nosniff` and a Report-Only policy everywhere (D389) and frame protection on the admin (PSI 2026-10-24, SEC-07), then a strict Content-Security-Policy on the
     // cart, checkout and order of every store, on both shapes of address (wave 1, 1e, docs/pci.md): later entries win where both match.
     headers: async () => [

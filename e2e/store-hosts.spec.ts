@@ -216,8 +216,18 @@ test("a domain activated after the build answers without a deployment (bloat rev
     expect(response?.status()).toBe(200);
     const storeName = page.getByRole("banner").getByRole("link", { name: "Etters Bygg" });
     await expect(storeName).toBeVisible();
-    // Its files at the root are the store's, as on its host under the store domain, never Kaizena Flow's. Through the browser, which sends
-    // every `*.localhost` to this machine.
+    // Its links are on the new domain too: the store's facts, not the build, say where it is (the store is first drawn now).
+    expect(await page.locator("link[rel=canonical]").getAttribute("href")).toBe(own);
+    const headerLinks = await page.getByRole("banner").locator("a[href]").evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href));
+    expect(headerLinks.length).toBeGreaterThan(0);
+    for (const href of headerLinks) expect(new URL(href).origin, href).toBe(own);
+    // Its other addresses lead there: its host under the store domain, and its old address on Kaizena Flow's (through that host).
+    await page.goto(storeUrl("etter-bygg", "/"));
+    await expect(page).toHaveURL(`${own}/`);
+    await page.goto("/s/etter-bygg");
+    await expect(page).toHaveURL(`${own}/`);
+    // Its files at the root are the store's (its host under the store domain now leads here too), never Kaizena Flow's. Through the browser,
+    // which sends every `*.localhost` to this machine.
     const text = async (url: string) => (await (await page.goto(url))?.text()) ?? "";
     const platformRobots = await text("/robots.txt");
     const robots = await text(`${own}/robots.txt`);

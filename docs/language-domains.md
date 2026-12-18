@@ -27,9 +27,9 @@ On a language's own domain a market without a language is in that language, so i
 A request for a market whose language lives on another origin moves there (308, GET and HEAD only): English on the
 store's address to its domain, another language or the store's main one on a language's domain to the store's address.
 
-- **Routing.** `storeHostRoutes()` (`src/lib/store-hosts.ts`) rewrites a language's domain to the store as it does the
-  primary, and never moves it to the primary as it does the store's other domains. The domains reach the code as
-  `NEXT_PUBLIC_STORE_HOSTS` (`StoreHosts[slug].languages`, read at build by `readStoreHosts()`).
+- **Routing.** The proxy (job 7, D1041) serves a language's domain under the store as it does the primary, and never
+  moves it to the primary as it does the store's other domains. The domains reach the links with the store's facts
+  (`rememberStoreHosts()`, `StoreHosts[slug].languages`).
 - **The proxy** (`storeRequestAnswer()`, `src/server/redirect-resolve.ts`) knows the host asked and asks
   `languageHostDecision()` (`src/lib/store-address.ts`, pure) first; anything it leaves (`undefined`) goes to D181's
   `addressDecision()` as before. A country's own language comes from `StoreAddress.owns`.

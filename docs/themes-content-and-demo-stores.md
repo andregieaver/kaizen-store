@@ -153,10 +153,10 @@ colours; photographs of demo stores are not made yet.
 ### How it works
 
 - **A new setting**: `NEXT_PUBLIC_DEMO_DOMAIN` (`kaizenaflow.com`).
-- **A rule per published demo store**, read from the database when building, as a store's own domain is (P8):
+- **A published demo store is looked up when a request arrives**, as a store's own domain is (P8, D1041):
   - `{address}.kaizenaflow.com` serves the demo store;
   - its `/s/{address}` moves there.
-  - Publishing, unpublishing or renaming a demo store deploys again (`requestDeploy()`), so a new address answers within a few minutes.
+  - Publishing, unpublishing or renaming a demo store needs no deployment: a new address answers within a minute.
 - **Only published demo stores are routed. There is never a catch-all for `*.kaizenaflow.com`.** Any other name is not found, and a real
   store is never served there: real stores stay on the store domain (P7).
 - **The platform's own names are unchanged**: the bare domain is the platform, `www.` goes to it, and `themes.` is the theme store.

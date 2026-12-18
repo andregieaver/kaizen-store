@@ -35,8 +35,8 @@ export function publicEnv(
 
 /**
  * The public variables as they are written, for the code that reads one by itself (code review step 4.2, FD12). Each read is the literal
- * words (`process.env`, a dot, the name): Next replaces exactly that text when it builds the browser's code (and `NEXT_PUBLIC_STORE_HOSTS` is written
- * by `next.config.ts` only that way), so a public variable is never read by a computed name.
+ * words (`process.env`, a dot, the name): Next replaces exactly that text when it builds the browser's code, so a public variable is never
+ * read by a computed name.
  */
 export const publicVar = {
   supabaseUrl: () => process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -44,7 +44,6 @@ export const publicVar = {
   themesHost: () => process.env.NEXT_PUBLIC_THEMES_HOST,
   docsHost: () => process.env.NEXT_PUBLIC_DOCS_HOST,
   storeDomain: () => process.env.NEXT_PUBLIC_STORE_DOMAIN,
-  storeHosts: () => process.env.NEXT_PUBLIC_STORE_HOSTS,
 };
 
 /**

@@ -140,16 +140,16 @@ export async function startAddress(member: Membership, deps: AddressDeps = {}): 
     const made = ours ? await connectOwnedDomain(member.account, member.store.id, hostname, services) : await addStoreDomain(member.account, member.store.id, { hostname }, services, deps.configured);
     if (!made.ok) problems.push(...made.problems);
   }
-  await makePrimary(member, names[0], services);
+  await makePrimary(member, names[0]);
   log("info", "shopify.address_started", { storeId: member.store.id, ours, problems: problems.length });
   return problems.length > 0 ? { ok: false, problems: [...new Set(problems)] } : { ok: true };
 }
 
 /** Shopify's own primary address becomes the store's once it works (the domains page's rule makes the first one so; this one, rather). */
-async function makePrimary(member: Membership, hostname: string, services: DomainServices): Promise<void> {
+async function makePrimary(member: Membership, hostname: string): Promise<void> {
   const domain = (await listStoreDomains(member.store.id)).find((d: StoreDomain) => d.hostname === hostname);
   if (domain && domain.status === "active" && !domain.isPrimary && domain.language === null && domain.market === null) {
-    await setPrimaryDomain(member.account, member.store.id, domain.id, services);
+    await setPrimaryDomain(member.account, member.store.id, domain.id);
   }
 }
 
@@ -160,7 +160,7 @@ export async function checkAddress(member: Membership, deps: AddressDeps = {}): 
   const services = deps.services ?? vercelDomains;
   const domains = (await listStoreDomains(member.store.id)).filter((d) => names.includes(d.hostname));
   for (const d of domains) if (d.status !== "active") await checkStoreDomain(member.store.id, d.id, services);
-  if (names[0]) await makePrimary(member, names[0], services);
+  if (names[0]) await makePrimary(member, names[0]);
   const after = (await listStoreDomains(member.store.id)).filter((d) => names.includes(d.hostname));
   return { done: names.length > 0 && after.length === names.length && after.every((d) => d.status === "active") };
 }

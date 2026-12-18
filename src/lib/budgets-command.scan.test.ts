@@ -21,6 +21,7 @@ const NOT_BUDGETS: Record<string, string> = {
   e2e: "the end-to-end tests, not a budget",
   "cold-loads": "a route that does not load, not a figure",
   hosts: "the end-to-end tests on the stores' own hosts",
+  "route-rules-hosts": "the hosts job's rules against a build of its own settings and seed (D1041), which pnpm build does not make",
   "signed-in": "the signed-in end-to-end tests (their figures are held inside Playwright)",
 };
 const isNotBudget = (label: string) =>

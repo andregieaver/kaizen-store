@@ -14,7 +14,6 @@ const READERS = ["src/lib/env.ts", "src/lib/public-env.ts"];
 const KEPT: Record<string, string> = {
   "src/instrumentation.ts": "the start hook runs on every runtime and loads nothing until it knows which; one more import is one more file every instance loads first",
   "src/db/statement-log.ts": "a script's switch (STATEMENT_LOG), read once at import by a file that imports only node:crypto",
-  "src/lib/store-hosts-build.ts": "next.config.ts loads it to read the stores' hosts before anything is built",
   "src/lib/docs-api-samples.ts": "writes `process.env.NAME` into the sample code the docs show a developer; it reads nothing",
 };
 

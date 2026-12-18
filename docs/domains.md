@@ -142,7 +142,7 @@ Registration cannot be undone, so the money comes first. A domain purchase is `c
    * adds the domain to the project;
    * writes the store's records (4.6);
    * inserts the `store_domains` row as already proven (we registered it, so no TXT challenge is needed);
-   * makes it the primary address if the store has none, and asks for the deployment as `requestDeploy()` does.
+   * makes it the primary address if the store has none; it answers within a minute (D1041).
 
    Stripe's payment-method domain (`ensurePaymentDomain()`) follows as it does for any active domain.
 

@@ -21,7 +21,7 @@ In Vercel → project `kaizen-store` → Settings → Environment Variables (Pro
 
 * `VERCEL_API_TOKEN`: a token of the team that holds the project, with access to domains and DNS.
 * `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`.
-* `VERCEL_DEPLOY_HOOK_URL`: a deploy hook on `main` (store domains are routed at build time).
+* `VERCEL_DEPLOY_HOOK_URL`: a deploy hook on `main` (CI's way back, `docs/ci-migrations.md`; store domains need no deployment since D1041).
 * `SETTINGS_ENCRYPTION_KEY`: already used across the app; transfer codes and the holder assistant's proposals depend on it.
 * `STRIPE_SECRET_KEY_LIVE` (and `_TEST`), and the billing webhook (`/api/stripe/billing/live`) subscribed to `invoice.paid` and
   `invoice.voided`: a domain is registered only when its invoice is paid.

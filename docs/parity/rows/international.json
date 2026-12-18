@@ -214,7 +214,7 @@
         "src/lib/custom-domains.ts",
         "src/lib/paths.ts",
         "src/lib/store-address.ts",
-        "src/lib/store-hosts-build.ts",
+        "src/server/host-store.ts",
         "src/lib/store-hosts.ts",
         "src/server/domains.ts",
         "src/server/redirect-resolve.ts"

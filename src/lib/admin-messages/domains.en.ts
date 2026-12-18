@@ -41,9 +41,9 @@ export const domainsEn = {
   save: "Save",
   address: "Your store's address",
   leadsThere: "{host} leads there too",
-  deploying: "Your domains changed. Kaizena Flow is putting the change live, which takes a few minutes; this page updates by itself.",
   useHost: "Use {host} as the address instead",
   ownDomains: "Your own domains",
+  answersSoon: "Your domain answers within a minute of becoming active.",
   ownDomainsNote:
     "Use a domain you own, like butikk.example.no or example.no. Add it here, then create the DNS records shown at the company where you manage the domain's DNS. When they are in place, the domain becomes your store's address, with a certificate for https, and your other addresses lead there. Up to {max} domains.",
   notConfigured: "Custom domains are not set up on Kaizena Flow yet.",

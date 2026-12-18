@@ -5,7 +5,11 @@ const storeRequestAnswer = vi.fn();
 const recordNotFound = vi.fn();
 vi.mock("@/server/redirect-resolve", () => ({ storeRequestAnswer: (...args: unknown[]) => storeRequestAnswer(...args) }));
 const privateGate = vi.fn(async (): Promise<{ storeId: string; version: number; landing: string } | null> => null);
-vi.mock("@/server/store-facts", () => ({ privateGate: (...args: unknown[]) => privateGate(...(args as [])) }));
+const storeFactsOf = vi.fn(async (): Promise<{ primaryHost: string | null } | null> => null);
+vi.mock("@/server/store-facts", () => ({
+  privateGate: (...args: unknown[]) => privateGate(...(args as [])),
+  storeFactsOf: (...args: unknown[]) => storeFactsOf(...(args as [])),
+}));
 vi.mock("@/server/not-found-record", () => ({ recordNotFound: (...args: unknown[]) => recordNotFound(...args) }));
 const holdingFor = vi.fn(async (): Promise<unknown> => null);
 vi.mock("@/server/holding-read", () => ({ holdingFor: (...args: unknown[]) => holdingFor(...(args as [])) }));
@@ -154,7 +158,7 @@ describe("Kaizena Flow's site served from its own store (D484, job 6)", () => {
   });
 });
 
-describe("a store's own domain the deployment was not built with (bloat review step 2.35, job 7)", () => {
+describe("a store's own domain, looked up when the request arrives (bloat review step 2.35, job 7)", () => {
   const HOST = "butikk.ny.example";
   const found: OwnHost = { slug: "ny", storeId: "s-ny", primary: true, primaryHost: HOST, language: null, market: null };
 
@@ -169,6 +173,8 @@ describe("a store's own domain the deployment was not built with (bloat review s
     privateGate.mockResolvedValue(null);
     holdingFor.mockReset();
     holdingFor.mockResolvedValue(null);
+    storeFactsOf.mockReset();
+    storeFactsOf.mockResolvedValue(null);
     vi.unstubAllEnvs();
     vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "kaizenstore.site");
   });
@@ -243,7 +249,24 @@ describe("a store's own domain the deployment was not built with (bloat review s
     expect(storeRequestAnswer).toHaveBeenLastCalledWith("/about-us", "", null, true, HOST, expect.objectContaining({ bot: false }));
   });
 
-  it("never looks up Kaizena Flow's own hosts, a preview, or a host the build routes", async () => {
+  it("sends a store's host under the store domain to its primary (307), for every method and file, and leaves it alone without one", async () => {
+    storeFactsOf.mockResolvedValue({ primaryHost: HOST });
+    for (const [path, method] of [["/no/p/kopp?a=1", "GET"], ["/no/cart", "POST"], ["/robots.txt", "GET"]]) {
+      const response = await on("ny.kaizenstore.site", path, method);
+      expect(response.status, path).toBe(307);
+      expect(response.headers.get("location"), path).toBe(`https://${HOST}${path}`);
+    }
+    expect(storeFactsOf).toHaveBeenCalledWith("ny");
+    expect(storeOfOwnHost).not.toHaveBeenCalled();
+    // Without a primary, or with facts that cannot be read, the host under the store domain serves the store as ever.
+    storeFactsOf.mockResolvedValue({ primaryHost: null });
+    expect((await on("ny.kaizenstore.site", "/no")).status).toBe(200);
+    storeFactsOf.mockRejectedValue(new Error("down"));
+    expect((await on("ny.kaizenstore.site", "/no")).status).toBe(200);
+    expect(storeRequestAnswer).toHaveBeenLastCalledWith("/no", "", "ny", true, "ny.kaizenstore.site", expect.objectContaining({ bot: false }));
+  });
+
+  it("never looks up Kaizena Flow's own hosts, a preview, or a host under the store domain", async () => {
     for (const host of ["localhost:3000", "kari.kaizenstore.site", "kaizenstore.site", "www.kaizenstore.site", "kaizen-abc.vercel.app", "10.0.0.1"]) {
       await on(host, "/about-us");
     }

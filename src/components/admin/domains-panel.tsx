@@ -4,7 +4,6 @@ import type { DomainsMessages } from "@/lib/admin-messages/domains.en";
 import { dnsRecords, MAX_DOMAINS } from "@/lib/custom-domains";
 import type { StoreDomain } from "@/server/domains";
 
-import { RefreshWhile } from "./refresh-while";
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
@@ -118,7 +117,6 @@ export function DomainsPanel({
   address,
   hostAddress,
   domains,
-  deploying,
   owner,
   configured,
   languages,
@@ -133,8 +131,6 @@ export function DomainsPanel({
   /** Its `{store}.{domain}` address, which always leads to it. */
   hostAddress: string;
   domains: StoreDomain[];
-  /** The domains changed and a deployment with them is on its way. */
-  deploying: boolean;
   owner: boolean;
   /** Kaizen's Vercel settings are there, so domains can be added. */
   configured: boolean;
@@ -173,12 +169,6 @@ export function DomainsPanel({
             </span>
           )}
         </p>
-        {deploying && (
-          <p role="status" className="rounded-md border border-line bg-sunken p-3 text-sm">
-            {words.deploying}
-            <RefreshWhile seconds={20} />
-          </p>
-        )}
         {owner && primary && (
           <DomainButton action={actions.primary} id="" label={named(words.useHost, hostAddress.replace(/^https?:\/\//, ""), "host")} />
         )}
@@ -192,6 +182,8 @@ export function DomainsPanel({
           <p className="text-sm text-muted">
             {named(words.ownDomainsNote, String(MAX_DOMAINS), "max")}
           </p>
+          {/* No deployment waits: the proxy looks a domain up when a request arrives (bloat review step 2.35). */}
+          <p className="text-sm text-muted">{words.answersSoon}</p>
         </div>
         {!configured ? (
           <p className="text-sm">{words.notConfigured}</p>

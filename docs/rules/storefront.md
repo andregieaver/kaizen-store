@@ -17,9 +17,9 @@ the path, component or table you change, or list the rules with a search for lin
   store (empty base on its own host; `storeHome()` where a URL can't be
   empty), `storeHref()` to a store from the admin or Kaizen's pages, and
   `storeSiteUrl()` for full addresses (emails, Stripe, search engines).
-  A store's primary domain of its own (P8, `src/server/domains.ts`) is read
-  when building, so routing and `storeOrigin()` follow it; a change deploys
-  again, and until then the proxy looks the host up (job 7, D1041). A language may have a domain of its
+  A store's primary domain of its own (P8, `src/server/domains.ts`) is looked
+  up by the proxy as a request arrives (job 7, D1041); `storeOrigin()` reads
+  it with the store's facts, so a change answers in a minute. A language may have a domain of its
   own, as an option (D313, `docs/language-domains.md`: `store_domains.language`,
   `setDomainLanguage()`), where its addresses leave the language out and the
   proxy reads it from the host (`languageHostDecision()`); so a full address is

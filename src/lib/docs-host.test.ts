@@ -41,7 +41,7 @@ function all(storeDomain: string | null, docs: string | null, themes: string | n
   const site = "https://kaizenaflow.com";
   const t = themeHostRoutes(themes, site);
   const d = docsHostRoutes(docs, site);
-  const s = storeHostRoutes(storeDomain, site, {}, [themes, docs]);
+  const s = storeHostRoutes(storeDomain, site, [themes, docs]);
   return { redirects: [...t.redirects, ...d.redirects, ...s.redirects], rewrites: [...t.rewrites, ...d.rewrites, ...s.rewrites] };
 }
 
@@ -136,8 +136,8 @@ describe("the docs on their own host (D442)", () => {
     expect(route(routes, "docsx.localhost", "/")).toEqual({ rewrite: "/s/docsx" });
     expect(route(routes, "docs.localhost", "/sign-up")).toEqual({ redirect: "https://kaizenaflow.com/sign-up" });
     vi.stubEnv("NEXT_PUBLIC_DOCS_HOST", "docs.localhost:3000");
-    expect(storeOfHost("docs.localhost:3000", "localhost:3000", {})).toBeNull();
-    expect(storeOfHost("demo.localhost:3000", "localhost:3000", {})).toBe("demo");
+    expect(storeOfHost("docs.localhost:3000", "localhost:3000")).toBeNull();
+    expect(storeOfHost("demo.localhost:3000", "localhost:3000")).toBe("demo");
   });
 
   it("links within the host from its root, and to Kaizena Flow in full", () => {

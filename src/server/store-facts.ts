@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { db } from "@/db/client";
 import type { Market } from "@/lib/markets";
-import { rememberSiteStore } from "@/lib/paths";
+import { rememberSiteStore, rememberStoreHosts, storeHostsFrom } from "@/lib/paths";
 import { privateDecision } from "@/lib/private-mode";
 import { storePathOf, type StoreAddress } from "@/lib/store-address";
 import { normaliseFeatures, type FeatureId } from "@/lib/store-features";
@@ -34,6 +34,8 @@ export type StoreFacts = {
   privateVersion: number | null;
   /** The store's own apps that keep paths on its domains (D922): a request under one goes to the app's address. */
   apps: { origin: string; paths: string[] }[];
+  /** Its primary domain (P8), else null: its `{store}.{store domain}` host leads there (bloat review step 2.35). */
+  primaryHost: string | null;
 } | null;
 
 /** How long an instance keeps a store's facts: a switch of Several countries, languages or currencies reaches other instances within it (`forgetStoreFacts()` for this one). */
@@ -60,7 +62,10 @@ const factsStatement = (slug: string) => sql`
        order by a.active desc, (a.code = s.country) desc nulls last, a.created_at, a.code), '[]')
        from commerce.markets a where a.store_id = s.id) as all_markets,
     (select coalesce(json_agg(json_build_object('origin', x.app_url, 'paths', x.app_paths) order by x.created_at), '[]')
-       from commerce.store_apps x where x.store_id = s.id and cardinality(x.app_paths) > 0) as apps
+       from commerce.store_apps x where x.store_id = s.id and cardinality(x.app_paths) > 0) as apps,
+    -- Its own domains (P8): the proxy's languages' and countries' own hosts and its primary (bloat review step 2.35).
+    (select coalesce(json_agg(json_build_object('hostname', d.hostname, 'primary', d.is_primary, 'language', d.language, 'market', lower(d.market)) order by d.hostname), '[]')
+       from commerce.store_domains d where d.store_id = s.id and d.status = 'active') as domains
   from commerce.stores s where s.slug = ${slug} and s.status = 'active'
 `;
 
@@ -68,17 +73,22 @@ const factsStatement = (slug: string) => sql`
  * What the proxy needs of a store: its id, its main market's address and the shape of its addresses (D181), read as `getStore()` reads them
  * (`localized()`); null for a store that is not open or has no market. A workspace's are read too (D1005): the short addresses its emails
  * and its course site link to are served from its market as a store's are. Remembered for a few seconds (the proxy does not use `'use cache'`), so a
- * visitor's request reads the database at most once per store and instance in `FACTS_MS`.
+ * visitor's request reads the database at most once per store and instance in `FACTS_MS`. The store's own domains read with them are told to
+ * `rememberStoreHosts()`, as `getStore()` tells it, so the proxy's decisions by a language's or a country's own host follow the database.
  */
 export async function storeFactsOf(slug: string): Promise<StoreFacts> {
   return remembered(factsKey(slug), async () => {
     const [row] = await db().execute<Row>(factsStatement(slug));
+    const hosts = row ? storeHostsFrom(row.domains) : null;
+    rememberStoreHosts(slug, hosts);
     if (!row) return null;
     const { markets, address } = localized(row);
     const main = markets[0];
     const privateVersion = row.private_version === null || row.private_version === undefined ? null : Number(row.private_version);
     const apps = APPS.safeParse(row.apps);
-    return main ? { id: String(row.id), slug: String(row.slug), mainMarket: main.slug, address, privateVersion, apps: apps.success ? apps.data : [] } : null;
+    return main
+      ? { id: String(row.id), slug: String(row.slug), mainMarket: main.slug, address, privateVersion, apps: apps.success ? apps.data : [], primaryHost: hosts?.primary ?? null }
+      : null;
   }, FACTS_MS);
 }
 

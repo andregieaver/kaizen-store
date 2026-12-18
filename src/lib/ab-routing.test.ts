@@ -39,16 +39,15 @@ describe("which requests are a store's pages", () => {
     expect(pageSlugOf({ rest: ["Om%20Oss"] })).toBeNull();
   });
 
-  it("finds the store of a host", () => {
-    const custom = { shop: { primary: "www.butikk.no", hosts: ["butikk.no"] } };
-    expect(storeOfHost("demo.kaizen.store", "kaizen.store", custom)).toBe("demo");
-    expect(storeOfHost("demo.kaizen.store:3000", "kaizen.store", custom)).toBe("demo");
-    expect(storeOfHost("www.butikk.no", "kaizen.store", custom)).toBe("shop");
-    expect(storeOfHost("butikk.no", null, custom)).toBe("shop");
-    expect(storeOfHost("www.kaizen.store", "kaizen.store", custom)).toBeNull();
-    expect(storeOfHost("kaizen.store", "kaizen.store", custom)).toBeNull();
-    expect(storeOfHost("evil.com", "kaizen.store", custom)).toBeNull();
-    expect(storeOfHost("demo.kaizen.store.evil.com", "kaizen.store", custom)).toBeNull();
+  it("finds the store of a host under the store domain, never a store's own domain (the proxy looks those up)", () => {
+    expect(storeOfHost("demo.kaizen.store", "kaizen.store")).toBe("demo");
+    expect(storeOfHost("demo.kaizen.store:3000", "kaizen.store")).toBe("demo");
+    expect(storeOfHost("www.butikk.no", "kaizen.store")).toBeNull();
+    expect(storeOfHost("butikk.no", null)).toBeNull();
+    expect(storeOfHost("www.kaizen.store", "kaizen.store")).toBeNull();
+    expect(storeOfHost("kaizen.store", "kaizen.store")).toBeNull();
+    expect(storeOfHost("evil.com", "kaizen.store")).toBeNull();
+    expect(storeOfHost("demo.kaizen.store.evil.com", "kaizen.store")).toBeNull();
   });
 });
 

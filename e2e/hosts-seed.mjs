@@ -1,6 +1,7 @@
-// A store with a domain of its own (P8), for e2e/store-hosts.spec.ts. Routing
-// to stores' domains is read when the site is built, so this runs before
-// `pnpm build` in CI's `hosts` job:
+// A store with a domain of its own (P8), for e2e/store-hosts.spec.ts. The
+// proxy looks a store's domain up when a request arrives (bloat review step
+// 2.35); this runs before `pnpm build` in CI's `hosts` job, which builds from
+// the seeded database:
 //
 //   DATABASE_URL=postgres://... node e2e/hosts-seed.mjs
 import postgres from "postgres";

@@ -15,7 +15,7 @@ import type { Localization } from "@/lib/localization";
 import { isTermsMode, type TermsMode } from "@/lib/checkout-terms";
 import { isLegalRole, type LegalRole } from "@/lib/legal-roles";
 import { isPageRole, type PageRole } from "@/lib/page-role-copy";
-import { isStoreSlug, rememberSiteStore } from "@/lib/paths";
+import { isStoreSlug, rememberSiteStore, rememberStoreHosts, storeHostsFrom, type StoreHosts } from "@/lib/paths";
 import { type TrackingSettings } from "@/lib/cookie-consent";
 import { parseTracking } from "@/lib/cookie-consent-schema";
 import { type CustomCode } from "@/lib/custom-code";
@@ -64,6 +64,11 @@ export type Store = {
    * Flow's own host (`storeOrigin()`, remembered by `getStore()`).
    */
   onSite: boolean;
+  /**
+   * Its own active domains (P8), null for none: links to it are on its primary and its languages' and countries' own domains
+   * (`storeOrigin()`, `marketUrl()`, remembered by `getStore()`; bloat review step 2.35). Optional only for stores made by hand in tests.
+   */
+  hosts?: StoreHosts[string] | null;
   setupCompletedAt: string | null;
   /** Stripe is switched on with keys for its mode, so shoppers can pay. */
   paymentsOn: boolean;
@@ -252,6 +257,8 @@ export async function getStore(slug: string): Promise<Store | null> {
   if (store) rememberStoreAddress(store.slug, store.address);
   // Kaizena Flow's own store while its site is served from it (D484): its addresses are on Kaizena Flow's own host.
   if (store) rememberSiteStore(store.slug, store.onSite);
+  // Its own domains (P8): links to it are on them, no deployment holding them (bloat review step 2.35).
+  if (store) rememberStoreHosts(store.slug, store.hosts ?? null);
   return store;
 }
 
@@ -283,6 +290,10 @@ async function readStore(slug: string): Promise<Store | null> {
     select
       s.id, s.slug, s.name, s.status, s.closed_at, s.is_template, s.starter, s.sandbox, s.house, s.workspace, s.demo, s.setup_completed_at,
       (s.house and coalesce((select p.site_from_store from commerce.platform_settings p), false)) as on_site,
+      (
+        select coalesce(json_agg(json_build_object('hostname', d.hostname, 'primary', d.is_primary, 'language', d.language, 'market', lower(d.market)) order by d.hostname), '[]')
+        from commerce.store_domains d where d.store_id = s.id and d.status = 'active'
+      ) as domains,
       s.legal_name, s.organisation_number, s.contact_email, s.postal_address, s.country, s.seo, s.navigation, s.header_menu_id, s.footer_menu_id, s.front_page_id, s.products_page_id, s.tracking, s.custom_code, s.custom_css, s.theme,
       s.terms_at_checkout, s.customer_accounts, s.checkout_phone, s.checkout_name, s.audience, s.business_popup, s.open_cart_on_add, s.fly_to_cart, s.visit_counting, s.heatmaps, s.recordings, s.recording_share, s.recording_mask, s.company_recognition, s.private_mode, s.shopping_agents, s.private_password is not null as private_password, s.modules, s.features, s.time_zone, s.booking_reminder_hours,
       s.organisation_id, commerce.store_extension_facts(s.id) as extension_facts,
@@ -345,6 +356,7 @@ async function readStore(slug: string): Promise<Store | null> {
     workspace: Boolean(row.workspace),
     demo: Boolean(row.demo),
     onSite: row.on_site === true,
+    hosts: storeHostsFrom(row.domains),
     setupCompletedAt: row.setup_completed_at
       ? new Date(String(row.setup_completed_at)).toISOString()
       : null,

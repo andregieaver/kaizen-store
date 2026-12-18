@@ -82,6 +82,11 @@ exists only for a statement, table, job or index present in both readings. Two w
 reason (both empty): tables allowed to be read whole (at most 5) and statements allowed to cost more, with a ceiling (at most 3). Each
 flag is also one line of the platform's morning briefing.
 
+### Stores' own domains (D1041, 18 December 2026)
+
+A store's own domain is no routing rule: the proxy looks it up when a request arrives. A build with CI's hosts settings holds 1,168 of Vercel's 2,048 rules
+for the app's own routes, as many with 304 store domains as with none; before, each domain took 4 to 8, a ceiling near 270 stores.
+
 ### Waiting on the owner
 
 1. ~~The numbers per plan~~: decided 2026-10-23 (section 9, question 1), seeded by migration `20261023122903_capacity_plan_limits`.
@@ -985,8 +990,8 @@ point, not decisions.
    (`src/server/kaizen-life.ts`), and the cell admits only the store's members.
 4. **Addresses.**
    - A store's own domains are attached to the cell's Vercel project.
-   - `{slug}.{store domain}` and `/s/{slug}` on the control plane redirect (308) to the cell. Extend
-     `src/lib/store-hosts.ts`'s build-time routing with the store's cell origin.
+   - `{slug}.{store domain}` and `/s/{slug}` on the control plane redirect (308) to the cell. The proxy looks the
+     store's cell origin up, as it looks up a store's own domain (D1041), so a move needs no deployment.
    - The admin's links to a store's pages go through `storeHref()`, which then names the cell.
 5. **Webhooks and scheduled jobs.**
    - Stripe Connect events name the store's account (`event.account`), so the control plane can forward each event

@@ -1278,7 +1278,7 @@
       "Every store is served at `{store}.{store domain}` with a wildcard certificate, and `/s/{store}/…` redirects there (P7 in `docs/platform.md`).",
       "An owner adds a domain of their own; it becomes active only when its DNS carries Kaizen's TXT record with the claim's token and points at Vercel, so no one can claim a domain they do not hold (P8).",
       "The first active domain becomes the store's primary address, routing and `storeOrigin()` follow it, and removing a domain leaves Vercel's copy only until no store claims it.",
-      "A routing change asks for a new deployment at most every 15 minutes and the admin says while it is on its way."
+      "A domain's change asks for no deployment: the proxy looks a host up when a request arrives, so an active domain answers within a minute (D1041)."
     ],
     "evidence": {
       "files": [
@@ -1286,7 +1286,7 @@
         "src/lib/custom-domains.ts",
         "src/server/vercel.ts",
         "src/lib/store-hosts.ts",
-        "src/lib/store-hosts-build.ts",
+        "src/server/host-store.ts",
         "src/lib/paths.ts"
       ],
       "tests": [

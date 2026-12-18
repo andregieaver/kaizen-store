@@ -8,7 +8,7 @@ import config from "../../next.config";
  * `nosniff` is on every path and the admin's frame rule on the admin only (PSI 2026-10-24, SEC-07).
  */
 describe("next.config headers (wave 1, 1e)", async () => {
-  const resolved = await config("phase-production-server");
+  const resolved = await config();
   const entries = (await resolved.headers?.()) ?? [];
   const forPath = (path: string) => entries.filter((entry) => pathToRegexp(entry.source).test(path));
   /** The entries carrying the pay routes' full policy (the only one with `script-src`). */

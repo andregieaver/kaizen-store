@@ -12,7 +12,7 @@ Each is done by a person in the service's own dashboard; none is in the reposito
    or check that the redirect is a 308 (which keeps the method and body) and that WordPress follows it for POST.
 3. **Stores' own addresses stay on a domain of their own** (P7): never `kaizenaflow.com`. A store's pages, and code its owner adds to them,
    must be a different site from the admin, so they can neither read its session cookies nor send requests the browser would sign in. Keep
-   `NEXT_PUBLIC_STORE_DOMAIN=kaizenstore.site` (and `NEXT_PUBLIC_STORE_HOSTS` if used). Moving stores to a branded store domain later
+   `NEXT_PUBLIC_STORE_DOMAIN=kaizenstore.site`. Moving stores to a branded store domain later
    (for example `kaizenaflow.shop`) means: buy it, put it on Vercel's name servers, add it and `*.{it}` to the project (Vercel issues the
    wildcard certificate only then), set `NEXT_PUBLIC_STORE_DOMAIN` to it, redeploy, and redirect `*.kaizenstore.site` to the same store
    there. This changes every store's address: do it at a quiet time, and tell owners.

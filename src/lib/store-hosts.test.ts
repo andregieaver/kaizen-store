@@ -4,8 +4,10 @@ import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
 import { matchHas, prepareDestination } from "next/dist/shared/lib/router/utils/prepare-destination";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { marketPath, storeBase, storeDomain, storeFileUrl, storeHome, storeHosts, storeHref, storeOrigin, storeSiteUrl } from "./paths";
+import { marketPath, rememberStoreHosts, storeBase, storeDomain, storeFileUrl, storeHome, storeHostsFrom, storeHref, storeOrigin, storeOrigins, storeSiteUrl } from "./paths";
 import { storeOfHost } from "./ab-routing";
+import { houseServedPath } from "./house-routing";
+import { STORE_ROOT_FILES } from "./own-domain";
 import { agentProfileUrl } from "./shopping-agents";
 import { siteUrl } from "./site";
 import { STORE_MATCHER, storePathOf } from "./store-address";
@@ -117,61 +119,76 @@ describe("stores on their own hosts (P7)", () => {
     expect(route(routes, "demo.localhost:3000", "/no")).toEqual({ rewrite: "/s/demo/no" });
   });
 
-  it("serves a store on its primary domain, and leads its other addresses there (P8)", () => {
-    const hosts = { kari: { primary: "butikk.example.no", hosts: ["butikk.example.no", "example.no"] }, ola: { primary: null, hosts: ["ola.no"] } };
-    const routes = storeHostRoutes("kaizenstore.site", "https://kaizenaflow.com", hosts);
-    expect(route(routes, "butikk.example.no", "/")).toEqual({ rewrite: "/s/kari" });
-    expect(route(routes, "butikk.example.no", "/no/p/kopp")).toEqual({ rewrite: "/s/kari/no/p/kopp" });
-    expect(route(routes, "butikk.example.no", "/api/consent")).toEqual({});
-    expect(route(routes, "butikk.example.no", "/admin")).toEqual({ rewrite: "/s/kari/admin" });
-    // Its other domain, its host on the store domain and its old address all lead to the primary.
-    expect(route(routes, "example.no", "/no")).toEqual({ redirect: "https://butikk.example.no/no" });
-    expect(route(routes, "kari.kaizenstore.site", "/no")).toEqual({ redirect: "https://butikk.example.no/no" });
-    expect(route(routes, "kaizenaflow.com", "/s/kari/no")).toEqual({ redirect: "https://butikk.example.no/no" });
-    // Without a primary, the store stays on its host and its domain leads there.
-    expect(route(routes, "ola.no", "/no")).toEqual({ redirect: "https://ola.kaizenstore.site/no" });
-    expect(route(routes, "ola.kaizenstore.site", "/no")).toEqual({ rewrite: "/s/ola/no" });
-    // Other stores as before; an unknown domain is nobody's.
-    expect(route(routes, "demo.kaizenstore.site", "/no")).toEqual({ rewrite: "/s/demo/no" });
-    expect(route(routes, "notbutikk.example.no", "/no")).toEqual({});
-
-    vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "kaizenstore.site");
-    vi.stubEnv("NEXT_PUBLIC_STORE_HOSTS", JSON.stringify(hosts));
-    expect(storeOrigin("kari")).toBe("https://butikk.example.no");
-    expect(storeOrigin("ola")).toBe("https://ola.kaizenstore.site");
-    vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "localhost:3000");
-    expect(storeOrigin("kari")).toBe("http://butikk.example.no:3000");
-    const local = storeHostRoutes("localhost:3000", "http://localhost:3000", hosts);
-    expect(route(local, "kari.localhost:3000", "/no")).toEqual({ redirect: "http://butikk.example.no:3000/no" });
+  it("holds no rule for a store's own domain: the proxy looks it up (P8, bloat review step 2.35)", () => {
+    const routes = storeHostRoutes("kaizenstore.site", "https://kaizenaflow.com");
+    // The build's rules are the same whatever the stores' domains: a store's own domain reaches the proxy as it came.
+    expect(route(routes, "butikk.example.no", "/")).toEqual({});
+    expect(route(routes, "butikk.example.no", "/no/p/kopp")).toEqual({});
+    // Its host on the store domain is served there (the proxy sends it to the store's primary), and its old address goes to that host.
+    expect(route(routes, "kari.kaizenstore.site", "/no")).toEqual({ rewrite: "/s/kari/no" });
+    expect(route(routes, "kaizenaflow.com", "/s/kari/no")).toEqual({ redirect: "https://kari.kaizenstore.site/no" });
+    expect(route(routes, "butikk.example.no", "/s/kari/no")).toEqual({ redirect: "https://kari.kaizenstore.site/no" });
+    expect(routes.redirects).toHaveLength(2);
+    expect(routes.rewrites).toHaveLength(2);
   });
 
-  it("the hosts list is parsed once", () => {
-    const list = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`s${i}`, { primary: `shop${i}.example.no`, hosts: [`shop${i}.example.no`] }]));
+  it("puts links on a store's primary as getStore() last read its domains (P8)", () => {
     vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "kaizenstore.site");
-    vi.stubEnv("NEXT_PUBLIC_STORE_HOSTS", JSON.stringify(list));
-    const spy = vi.spyOn(JSON, "parse");
     try {
-      for (let i = 0; i < 1000; i++) marketPath("s1", "no", "/cart");
-      expect(spy.mock.calls.length).toBeLessThanOrEqual(1);
+      rememberStoreHosts("kari", storeHostsFrom([{ hostname: "butikk.example.no", primary: true }, { hostname: "example.no", primary: false }]));
+      rememberStoreHosts("ola", storeHostsFrom([{ hostname: "ola.no", primary: false }]));
+      expect(storeOrigin("kari")).toBe("https://butikk.example.no");
+      expect(storeOrigin("ola")).toBe("https://ola.kaizenstore.site");
+      expect(storeOrigins("kari")).toEqual(["https://kari.kaizenstore.site", "https://butikk.example.no", "https://example.no"]);
+      vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "localhost:3000");
+      expect(storeOrigin("kari")).toBe("http://butikk.example.no:3000");
+      // A store read again without its domain is on its host under the store domain.
+      rememberStoreHosts("kari", null);
+      expect(storeOrigin("kari")).toBe("http://kari.localhost:3000");
     } finally {
-      spy.mockRestore();
+      rememberStoreHosts("kari", null);
+      rememberStoreHosts("ola", null);
     }
-    // A changed text is seen by the next call: the memory is keyed on the text, not on first use.
-    vi.stubEnv("NEXT_PUBLIC_STORE_HOSTS", JSON.stringify({ s1: { primary: "other.example.no", hosts: ["other.example.no"] } }));
-    expect(storeOrigin("s1")).toBe("https://other.example.no");
+  });
+
+  it("reads a store's active domains as its reads select them", () => {
+    const kari = storeHostsFrom([
+      { hostname: "butikk.example.no", primary: true, language: null, market: null },
+      { hostname: "english.example.com", primary: false, language: "en", market: null },
+      { hostname: "butikk.example.se", primary: false, language: null, market: "SE" },
+      { hostname: "", primary: true },
+      null,
+    ]);
+    expect(kari).toEqual({
+      primary: "butikk.example.no",
+      hosts: ["butikk.example.no", "english.example.com", "butikk.example.se"],
+      languages: { en: "english.example.com" },
+      countries: { se: "butikk.example.se" },
+    });
+    // One answer is shared by every caller: nobody can change it.
+    expect(Object.isFrozen(kari) && Object.isFrozen(kari?.hosts) && Object.isFrozen(kari?.languages)).toBe(true);
+    expect(storeHostsFrom([])).toBeNull();
+    expect(storeHostsFrom(null)).toBeNull();
+    expect(storeHostsFrom("[]")).toBeNull();
   });
 });
 
 describe("a store's own files where they are served (D353)", () => {
   /**
    * The route an address reaches in this deployment: the host routing, after the proxy, which sees the path as asked with the host's store
-   * (`src/proxy.ts`) and would serve a page's address from another path (D181). Throws where the address is moved or taken for a page.
+   * (`src/proxy.ts`) and would serve a page's address from another path (D181). On a store's own domain (`own`, what the proxy's lookup
+   * answers, job 7) the proxy serves what its matcher lets through from `/s/{store}`. Throws where the address is moved or taken for a page.
    */
-  function servedAt(address: string): string {
+  function servedAt(address: string, own: Record<string, string> = {}): string {
     const url = new URL(address);
-    const routed = route(storeHostRoutes(storeDomain(), siteUrl(), storeHosts()), url.host, url.pathname);
+    const looked = own[url.hostname];
+    if (looked) {
+      if (!matched(url.pathname) && !STORE_ROOT_FILES.includes(url.pathname.slice(1))) throw new Error(`${address} never reaches the proxy`);
+      return houseServedPath(looked, url.pathname);
+    }
+    const routed = route(storeHostRoutes(storeDomain(), siteUrl()), url.host, url.pathname);
     if ("redirect" in routed) throw new Error(`${address} moves to ${routed.redirect}`);
-    if (matched(url.pathname) && storePathOf(url.pathname, storeOfHost(url.host, storeDomain(), storeHosts()))) throw new Error(`${address} is taken for a page`);
+    if (matched(url.pathname) && storePathOf(url.pathname, storeOfHost(url.host, storeDomain()))) throw new Error(`${address} is taken for a page`);
     return "rewrite" in routed && routed.rewrite ? routed.rewrite : url.pathname;
   }
   const matched = (pathname: string): boolean => Boolean(match(STORE_MATCHER.source)(pathname));
@@ -179,26 +196,30 @@ describe("a store's own files where they are served (D353)", () => {
 
   it("advertises the profile under /s/{store} on Kaizena Flow's host while stores have no host of their own", () => {
     expect(agentProfileUrl("demo")).toBe("http://localhost:3000/s/demo/.well-known/ucp");
-    expect(files("demo").map(servedAt)).toEqual(["/s/demo/.well-known/ucp", "/s/demo/agents.md", "/s/demo/llms.txt"]);
+    expect(files("demo").map((file) => servedAt(file))).toEqual(["/s/demo/.well-known/ucp", "/s/demo/agents.md", "/s/demo/llms.txt"]);
   });
 
   it("advertises it at the root of the store's host on the store domain", () => {
     vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "kaizenstore.site");
     expect(agentProfileUrl("demo")).toBe("https://demo.kaizenstore.site/.well-known/ucp");
-    expect(files("demo").map(servedAt)).toEqual(["/s/demo/.well-known/ucp", "/s/demo/agents.md", "/s/demo/llms.txt"]);
+    expect(files("demo").map((file) => servedAt(file))).toEqual(["/s/demo/.well-known/ucp", "/s/demo/agents.md", "/s/demo/llms.txt"]);
   });
 
   it("advertises it at the root of the store's own domain (P8)", () => {
     vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "kaizenstore.site");
-    vi.stubEnv("NEXT_PUBLIC_STORE_HOSTS", JSON.stringify({ kari: { primary: "butikk.example.no", hosts: ["butikk.example.no", "example.no"] } }));
-    expect(agentProfileUrl("kari")).toBe("https://butikk.example.no/.well-known/ucp");
-    expect(files("kari").map(servedAt)).toEqual(["/s/kari/.well-known/ucp", "/s/kari/agents.md", "/s/kari/llms.txt"]);
+    rememberStoreHosts("kari", storeHostsFrom([{ hostname: "butikk.example.no", primary: true }, { hostname: "example.no", primary: false }]));
+    try {
+      expect(agentProfileUrl("kari")).toBe("https://butikk.example.no/.well-known/ucp");
+      expect(files("kari").map((file) => servedAt(file, { "butikk.example.no": "kari" }))).toEqual(["/s/kari/.well-known/ucp", "/s/kari/agents.md", "/s/kari/llms.txt"]);
+    } finally {
+      rememberStoreHosts("kari", null);
+    }
   });
 });
 
 describe("the theme store on its own host (docs/theme-phase-3.md step 3)", () => {
   const both = (domain: string | null, themes: string | null) => {
-    const s = storeHostRoutes(domain, "https://kaizenaflow.com", {}, themes);
+    const s = storeHostRoutes(domain, "https://kaizenaflow.com", themes);
     const t = themeHostRoutes(themes, "https://kaizenaflow.com");
     return { redirects: [...t.redirects, ...s.redirects], rewrites: [...t.rewrites, ...s.rewrites] };
   };
@@ -268,8 +289,8 @@ describe("the theme store on its own host (docs/theme-phase-3.md step 3)", () =>
     expect(route(routes, "demo.localhost", "/no")).toEqual({ rewrite: "/s/demo/no" });
     expect(route(routes, "themesx.localhost", "/")).toEqual({ rewrite: "/s/themesx" });
     vi.stubEnv("NEXT_PUBLIC_THEMES_HOST", "themes.localhost:3000");
-    expect(storeOfHost("themes.localhost:3000", "localhost:3000", {})).toBeNull();
-    expect(storeOfHost("demo.localhost:3000", "localhost:3000", {})).toBe("demo");
+    expect(storeOfHost("themes.localhost:3000", "localhost:3000")).toBeNull();
+    expect(storeOfHost("demo.localhost:3000", "localhost:3000")).toBe("demo");
   });
 
   it("links within the host from its root, and to Kaizena Flow in full", () => {

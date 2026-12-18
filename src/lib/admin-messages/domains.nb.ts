@@ -36,9 +36,9 @@ export const domainsNb: DomainsMessages = {
   save: "Lagre",
   address: "Butikkens adresse",
   leadsThere: "{host} fører dit også",
-  deploying: "Domenene dine er endret. Kaizena Flow legger endringen ut, noe som tar noen minutter; siden oppdaterer seg selv.",
   useHost: "Bruk {host} som adresse i stedet",
   ownDomains: "Dine egne domener",
+  answersSoon: "Domenet ditt svarer innen ett minutt etter at det er blitt aktivt.",
   ownDomainsNote:
     "Bruk et domene du eier, som butikk.example.no eller example.no. Legg det til her, og lag deretter DNS-postene som vises, hos selskapet der du styrer domenets DNS. Når de er på plass, blir domenet butikkens adresse, med sertifikat for https, og de andre adressene dine fører dit. Opptil {max} domener.",
   notConfigured: "Egne domener er ikke satt opp på Kaizena Flow ennå.",

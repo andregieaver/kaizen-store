@@ -193,7 +193,7 @@ commit as the fix.
 | 2.32 | Lighten the admin's shell and the store Home | AD-2, AD-4, AD-8 | M | review | 1.9, 0.17 | In progress | Local (kz-c), 5 commits: controlCenter 26 to 16 statements, 3 to 2 waves (bound 16, not 14: five reads since); storeHome 33 to 22; shell 1 wave; settled store 0 after render. |
 | 2.33 | Make no Supabase Auth call per request for an account without a second factor | AD-3 | S | review |  | In progress | 19 Nov, 00d7bddd, D781: mirror set at sign-in and for all; commit 2 waits for the owner. |
 | 2.34 | Let an untouched tab ask for notices less often | AC-13, PL-11, AI-12 | S | cheap | 0.17 | Done | 19 Nov, c30c7d23, D783: untouched tab 60 to 6 asks an hour; production 21 Nov: 275 counts in 27 h across all tabs, 0.03-0.08 ms each. |
-| 2.35 | Answer a store's own domain without a deployment | SF-13 | L | strong | 2.20, 1.8, 1.29 | In progress | 17 Dec, D1041: first push, own domains looked up beside the compiled rules. Second push after a day of logs. |
+| 2.35 | Answer a store's own domain without a deployment | SF-13 | L | strong | 2.20, 1.8, 1.29 | Done | 18 Dec, D1041, 445f288 + second push: 304 active domains build 17 redirects and 17 rewrites, as none do (4 to 8 each before); a change asks for no deployment. |
 | 2.36 | Send the AI manager a lean default round | AI-1, AI-9, AI-11, FT-4, AI-6, GAP-ai-s1, GAP-ai-2 | M | strong | 1.19, 0.5, 0.11 | Open | |
 | 2.37 | Slim the tool schemas, so no first round is over 56,000 characters | AI-8 | M | strong | 1.19, 2.36 | Open | |
 | 2.38 | Use cached input | AI-3 | M | strong | 1.19, 2.36, 2.37 | Done | 15 Dec, 100b00c2, incident 14b1764e: Claude's tool rounds mark the instructions and the request for the cache; single calls mark nothing. Cached input is still priced at the full rate in usage costs. |
@@ -373,6 +373,8 @@ Change log:
   start to its first answer, so its medians hold the wait before a first call, not a load (see the step's notes). Step 2.35 may start.
 - 17 Dec 2026: step 2.35's first push (D1041): the proxy looks up a store's own domain the build does not know (job 7), beside the
   compiled rules; a domain added after the build serves its store, its root files included. The second push waits a day of logs.
+- 18 Dec 2026: step 2.35 Done (D1041): after a day of logs with no `[own-host] proxy` error, the per-store rules, the build's list of
+  domains and the deploy request are gone; links read the domains with the store. CI's hosts job holds the rules to a build without any.
 
 
 **Notes on the steps**

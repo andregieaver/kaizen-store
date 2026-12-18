@@ -11,7 +11,6 @@ const SET_ELSEWHERE: Record<string, string> = {
   NODE_ENV: "Node and Next",
   NEXT_PHASE: "Next",
   NEXT_RUNTIME: "Next",
-  NEXT_PUBLIC_STORE_HOSTS: "next.config.ts writes it at build time from the hosts in the database",
   VERCEL: "Vercel",
   VERCEL_GIT_COMMIT_SHA: "Vercel",
   VERCEL_PROJECT_PRODUCTION_URL: "Vercel",

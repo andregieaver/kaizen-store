@@ -3,9 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { domainLanguages } from "./custom-domains";
 import { localizationOf } from "./localization";
 import { toMarket } from "./markets";
-import { marketHost, marketLink, marketPath, marketUrl, withoutLanguage } from "./paths";
+import { marketHost, marketLink, marketPath, marketUrl, rememberStoreHosts, storeHostsFrom, withoutLanguage } from "./paths";
 import { languageHostDecision, storeAddressOf, storePathOf, type LanguageHostFacts, type StoreAddress } from "./store-address";
-import { storeHostRoutes } from "./store-hosts";
 
 /** A language's own domain (D313, `docs/language-domains.md`). */
 
@@ -74,12 +73,13 @@ describe("requests on a language's own domain (D313)", () => {
 describe("links to a language's own domain (D313)", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "kaizenstore.site");
-    vi.stubEnv(
-      "NEXT_PUBLIC_STORE_HOSTS",
-      JSON.stringify({ nordic: { primary: "nordic.com", hosts: ["nordic.com", "nordic-en.com"], languages: { en: "nordic-en.com" } } }),
-    );
+    // As getStore() remembers what it read (bloat review step 2.35).
+    rememberStoreHosts("nordic", storeHostsFrom([{ hostname: "nordic.com", primary: true }, { hostname: "nordic-en.com", primary: false, language: "en" }]));
   });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rememberStoreHosts("nordic", null);
+  });
 
   it("writes a market on its language's domain without the language", () => {
     expect(withoutLanguage("no-en-eur", "en")).toBe("no-eur");
@@ -101,17 +101,6 @@ describe("links to a language's own domain (D313)", () => {
     expect(marketLink("nordic", "no-en", "no", "", single)).toBe("https://nordic.com");
     expect(marketLink("nordic", "no-en", "no-en-eur", "", single)).toBe("/eur");
     expect(marketLink("nordic", "no", "no-eur", "", single)).toBe("/eur");
-  });
-
-  it("routes a language's domain as the store's address, never moving it there", () => {
-    const { redirects, rewrites } = storeHostRoutes("kaizenstore.site", "https://kaizenaflow.com", {
-      nordic: { primary: "nordic.com", hosts: ["nordic.com", "nordic-en.com", "old-nordic.com"], languages: { en: "nordic-en.com" } },
-    });
-    const moved = redirects.flatMap((r) => r.has?.map((h) => h.value) ?? []);
-    expect(moved).toContain("old-nordic\\.com");
-    expect(moved).not.toContain("nordic-en\\.com");
-    const served = rewrites.flatMap((r) => r.has.map((h) => h.value));
-    expect(served).toContain("nordic-en\\.com");
   });
 });
 

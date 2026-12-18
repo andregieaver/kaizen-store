@@ -18,7 +18,7 @@ const { getStore } = await import("./stores");
 const { blankSpec } = await import("@/lib/report-catalogue");
 const { agentEndpoint, agentProfileUrl, variantGid } = await import("@/lib/shopping-agents");
 const { storeOfHost } = await import("@/lib/ab-routing");
-const { storeDomain, storeFileUrl, storeHosts } = await import("@/lib/paths");
+const { storeDomain, storeFileUrl } = await import("@/lib/paths");
 const { forgetStoreFacts, storeRequestAnswer } = await import("./redirect-resolve");
 
 type Row = Record<string, unknown>;
@@ -90,7 +90,7 @@ describe("the store's switch", () => {
 describe("where the profile is", () => {
   /** The store an address names and its route's path there, as the host routing reads it: `/s/{store}/…` on Kaizena Flow's host, `/…` on a store's own. */
   const named = (address: URL) => {
-    const hostStore = storeOfHost(address.host, storeDomain(), storeHosts());
+    const hostStore = storeOfHost(address.host, storeDomain());
     if (hostStore) return { slug: hostStore, path: address.pathname, hostStore };
     const [, slug, path] = /^\/s\/([^/]+)(\/.*)$/.exec(address.pathname) ?? [];
     return { slug, path, hostStore: null };

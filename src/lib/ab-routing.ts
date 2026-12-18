@@ -49,12 +49,12 @@ export const pageSlugOf = (request: Pick<StoreRequest, "rest">): string | null =
 const atSegment = (request: Pick<StoreRequest, "rest">, segment: string | null | undefined): boolean =>
   segment === null || segment === undefined ? false : segment === "" ? request.rest.length === 0 : request.rest[0] === segment;
 
-/** The store a host belongs to: `{store}.{domain}` on the store domain, or one of a store's own domains. */
-export function storeOfHost(host: string, domain: string | null, customHosts: Record<string, { primary: string | null; hosts: string[] }>): string | null {
+/**
+ * The store a host belongs to by its name: `{store}.{domain}` on the store domain. A store's own domain (P8) is the database's, looked up by
+ * the proxy when a request arrives (`storeOfOwnHost()`, bloat review step 2.35).
+ */
+export function storeOfHost(host: string, domain: string | null): string | null {
   const bare = host.toLowerCase().replace(/:\d+$/, "");
-  for (const [slug, { primary, hosts }] of Object.entries(customHosts)) {
-    if (primary === bare || hosts.includes(bare)) return slug;
-  }
   if (!domain) return null;
   // The theme store's own host and the docs' are never a store's, whatever their names (docs/theme-phase-3.md step 3, D442).
   if (isThemesHost(host) || isDocsHost(host)) return null;

@@ -70,7 +70,7 @@ const PACKAGES: Record<string, { why: string; loads: Loads }> = {
   pg: { why: "The pooled Postgres driver of the app (db/client.ts).", loads: "server" },
   "playwright-core": { why: "Drives Chromium for page looks, map shots, replication and scripts.", loads: "server" },
   postcss: { why: "Parses the built stylesheet in stylesheet-audiences.mjs.", loads: "build" },
-  postgres: { why: "The direct Postgres connection of migrations and scripts (store-hosts-build.ts, scripts/).", loads: "server" },
+  postgres: { why: "The direct Postgres connection of migrations and scripts (scripts/, query-budget-test-support.ts).", loads: "server" },
   "qrcode-generator": { why: "QR codes for a product passport (qr.ts).", loads: "server" },
   react: { why: "The UI library.", loads: "both" },
   "react-dom": { why: "Renders the UI in the browser and on the server.", loads: "both" },

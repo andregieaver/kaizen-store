@@ -120,7 +120,7 @@
     "src/server/domain-purchases.ts": 25,
     "src/server/domain-registrations.ts": 2,
     "src/server/domain-search.ts": 1,
-    "src/server/domains.ts": 20,
+    "src/server/domains.ts": 19,
     "src/server/draft-emails.ts": 1,
     "src/server/draft-pay.ts": 5,
     "src/server/draft-sessions.ts": 1,
@@ -1870,6 +1870,7 @@
         "return_settings",
         "store_billing",
         "store_currencies",
+        "store_domains",
         "stores",
         "text_styles"
       ],
@@ -1902,6 +1903,7 @@
         "return_settings",
         "store_billing",
         "store_currencies",
+        "store_domains",
         "stores",
         "terms",
         "vat_rates"
@@ -1923,6 +1925,7 @@
         "return_settings",
         "store_billing",
         "store_currencies",
+        "store_domains",
         "stores"
       ],
       "product": [
@@ -1965,6 +1968,7 @@
         "selling_plans",
         "store_billing",
         "store_currencies",
+        "store_domains",
         "stores",
         "vat_rates"
       ],
@@ -2000,6 +2004,7 @@
         "search_synonyms",
         "store_billing",
         "store_currencies",
+        "store_domains",
         "stores",
         "terms",
         "vat_rates"
@@ -2058,6 +2063,7 @@
         "shipping_zones",
         "store_billing",
         "store_currencies",
+        "store_domains",
         "store_tax_profile",
         "stores",
         "stripe_accounts",
@@ -2102,6 +2108,7 @@
         "sms_settings",
         "store_billing",
         "store_currencies",
+        "store_domains",
         "stores",
         "stripe_accounts",
         "subscriptions"

@@ -9,15 +9,11 @@
  * - `/s/{store}/…` anywhere else moves to the store's host, so the store's
  *   pages, and what the store adds to them, only run there.
  * - The domain itself and `www.` go to Kaizen.
- * - A store's primary custom domain (P8) serves its pages as its host does;
- *   its `{store}.{domain}` host and its other domains move there. The
- *   domains come from the database when the deployment is built.
- * - A language's own domain (D313), or a country's (D338), serves the store's
- *   pages as the primary does (never moved there); the proxy reads its
- *   language or country from the host.
+ *
+ * A store's own domains (P8, D313, D338) are no rule here: the proxy looks a domain up when a request arrives and serves the store's pages
+ * there, or sends the request to the store's primary (`src/proxy.ts` job 7, bloat review step 2.35), so no deployment is asked for when a
+ * domain changes and the rules' count does not grow with the stores' domains.
  */
-
-import type { StoreHosts } from "./paths";
 
 type Match = { type: "host"; value: string };
 export type HostRedirect = { source: string; destination: string; permanent: boolean; has?: Match[]; missing?: Match[] };
@@ -35,14 +31,12 @@ const SHARED = "_next/|api/|demo/|kaizen/";
 export function storeHostRoutes(
   domain: string | null,
   platformUrl: string,
-  customHosts: StoreHosts = {},
   platformHosts: string | null | readonly (string | null)[] = null,
 ): { redirects: HostRedirect[]; rewrites: HostRewrite[] } {
   if (!domain) return { redirects: [], rewrites: [] };
-  const [hostname, port] = domain.split(":");
+  const [hostname] = domain.split(":");
   const host = escape(hostname);
   const scheme = /^localhost$/.test(hostname) ? "http" : "https";
-  const origin = (name: string) => `${scheme}://${name}${port ? `:${port}` : ""}`;
   // Kaizena Flow's own hosts besides its site, the theme store's (`themes.{domain}`, docs/theme-phase-3.md step 3) and the docs' (D442), may
   // be names under the store domain: they are never a store's.
   const labels = (Array.isArray(platformHosts) ? platformHosts : [platformHosts])
@@ -52,32 +46,8 @@ export function storeHostRoutes(
     .filter((label) => /^[a-z0-9-]+$/.test(label));
   const notPlatform = labels.length > 0 ? `(?!(?:${labels.map(escape).join("|")})\\.)` : "";
   const storeHost: Match = { type: "host", value: `(?<store>${notPlatform}[a-z0-9-]+)\\.${host}` };
-  const exactly = (name: string): Match => ({ type: "host", value: escape(name) });
-
-  // Stores with a primary domain of their own: every other address of theirs leads there.
-  // A language's own domain (D313) serves the store's pages as its primary does; the proxy reads the language from the host.
-  // A country's own domain (D338) is served the same way; the proxy reads the country from the host.
-  const custom = Object.entries(customHosts).map(([slug, { primary, hosts, languages = {}, countries = {} }]) => {
-    const own = [...Object.values(languages), ...Object.values(countries)];
-    return {
-      slug,
-      primary,
-      served: [...(primary ? [primary] : []), ...own.filter((name) => name !== primary && hosts.includes(name))],
-      canonical: origin(primary ?? `${slug}.${hostname}`),
-      others: [...(primary ? [`${slug}.${hostname}`] : []), ...hosts.filter((name) => name !== primary && !own.includes(name))],
-    };
-  });
-  const everywhere = (destination: string) => `${destination}/:path*`;
   return {
     redirects: [
-      ...custom.flatMap(({ canonical, others }) =>
-        others.map((name) => ({ source: "/:path*", has: [exactly(name)], destination: everywhere(canonical), permanent: false })),
-      ),
-      ...custom.map(({ slug, canonical }) => ({
-        source: `/s/${slug}/:path*`,
-        destination: everywhere(canonical),
-        permanent: false,
-      })),
       {
         source: "/:path*",
         // Kaizen itself on the domain (trying it on localhost) keeps it; `www.` still goes.
@@ -96,11 +66,7 @@ export function storeHostRoutes(
     // comes last, so its `/s/{store}` is not rewritten again.
     rewrites: [
       { source: `/:path((?!${SHARED}).+)`, has: [storeHost], destination: "/s/:store/:path" },
-      ...custom.flatMap(({ slug, served }) =>
-        served.map((name) => ({ source: `/:path((?!${SHARED}).+)`, has: [exactly(name)], destination: `/s/${slug}/:path` })),
-      ),
       { source: "/", has: [storeHost], destination: "/s/:store" },
-      ...custom.flatMap(({ slug, served }) => served.map((name) => ({ source: "/", has: [exactly(name)], destination: `/s/${slug}` }))),
     ],
   };
 }

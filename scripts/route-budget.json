@@ -53,6 +53,10 @@
   "routingRules": {
     "max": 1600
   },
+  "withoutStoreDomains": {
+    "redirects": 17,
+    "beforeFiles": 17
+  },
   "coldMs": {},
   "coldMsNote": "not held yet: the medians wobbled by up to 30% between runs, the distance from /api/health by more than 100%; held at first figure + 25% once a runner shows steady figures",
   "coldBarMs": {

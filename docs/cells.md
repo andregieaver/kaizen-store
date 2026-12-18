@@ -53,8 +53,8 @@ between Kaizena Flow and Kaizen Life (`src/server/kaizen-life.ts`, `/auth/callba
 - A store's own domains are attached to the cell's Vercel project, not to `eu-1`'s. *Verify* that a domain moves between projects
   without a new certificate gap, and that the move can be timed.
 - `{slug}.{store domain}` and `/s/{slug}` on the control plane redirect (308) to the cell:
-  - `src/lib/store-hosts.ts` builds its routing at build time and gains each store's cell origin;
-  - a store that moves then needs a deploy of `eu-1`, as a domain change does today (P8).
+  - the proxy looks the store's cell up when a request arrives, as it looks up a store's own domain (P8, D1041);
+  - a store that moves then needs no deploy of `eu-1`: another instance follows within a minute.
 - The admin's links to a store's pages already go through `storeHref()` and `storeSiteUrl()`, which then name the cell.
 
 ## 5. Webhooks and jobs

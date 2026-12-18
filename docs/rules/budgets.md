@@ -151,6 +151,11 @@ scripts/route-budget.mjs holds the chunk bytes the largest route of each kind li
 entry's list: only an import taken away lowers the figure. When `--write` refuses because another kind stands above its recorded
 bytes and inside its limit, lower the kind that fell by hand in scripts/route-budget.json (`bytes`, and `max` 4 % above it).
 
+### Store domains are no routing rule (D1041)
+
+CI's hosts job runs `route-budget.mjs --store-domains` after its build: the redirects and rewrites before files must be as many as
+`withoutStoreDomains` in scripts/route-budget.json, read from a build with that job's settings on a database with no store domain.
+
 ### A store page's first scripts (step 1.27)
 
 src/lib/storefront-bundle.scan.test.ts holds by name the client modules the server code of the market layout, a built page, the

@@ -3,6 +3,8 @@
 //   node scripts/route-budget.mjs                 print six parts as Markdown tables and hold them to scripts/route-budget.json
 //   node scripts/route-budget.mjs --write         lower the budgets to this build; it refuses to raise any figure unless --first is given
 //   node scripts/route-budget.mjs --references    print the manifest's references per source file and per route kind (step 2.24), then exit
+//   node scripts/route-budget.mjs --store-domains print the redirects and the rewrites before files and hold them to `withoutStoreDomains`
+//                                                 (step 2.35, CI's hosts job: its seed has store domains, and none may be a rule), then exit
 //
 // A: the bytes of the chunks a built entry lists at start (the strings of R.c("…")), the largest route of each kind held. B: the
 // server-reference manifest's bytes, entries, entries per route and the milliseconds to read it. C: bytes of server chunk files that
@@ -192,6 +194,25 @@ const routing = JSON.parse(readFileSync(path.join(next, "routes-manifest.json"),
 const rewrites = Array.isArray(routing.rewrites) ? routing.rewrites.length : Object.values(routing.rewrites ?? {}).reduce((sum, list) => sum + list.length, 0);
 const rules = (routing.headers?.length ?? 0) + (routing.redirects?.length ?? 0) + rewrites + (routing.dynamicRoutes?.length ?? 0) + (routing.staticRoutes?.length ?? 0);
 
+// --store-domains (bloat review step 2.35, D1041): the proxy looks a store's own domain up when a request arrives, so the build's redirects
+// and rewrites before files are as many with store domains in the database as without. CI's hosts job builds on a seed that has some, with
+// its own hosts' settings; `withoutStoreDomains` holds the two numbers from a build of those settings on a database with none.
+if (process.argv.includes("--store-domains")) {
+  const before = Array.isArray(routing.rewrites) ? routing.rewrites : (routing.rewrites?.beforeFiles ?? []);
+  const counts = { redirects: routing.redirects?.length ?? 0, beforeFiles: before.length };
+  const held = JSON.parse(readFileSync(budgetFile, "utf8")).withoutStoreDomains;
+  console.log(`Redirects ${counts.redirects}, rewrites before files ${counts.beforeFiles}; without store domains ${held?.redirects}, ${held?.beforeFiles}.`);
+  if (!held || counts.redirects !== held.redirects || counts.beforeFiles !== held.beforeFiles) {
+    console.error(
+      "The build's routing rules differ from scripts/route-budget.json's withoutStoreDomains. A store's own domain is never a rule (D1041): " +
+        "if next.config.ts reads the stores' domains again, take it out. If the app's own redirects or rewrites changed on purpose, set " +
+        "withoutStoreDomains to these numbers, read from a build with the hosts job's settings (.github/workflows/ci.yml, job hosts).",
+    );
+    process.exit(1);
+  }
+  process.exit(0);
+}
+
 // ---- E: cold loads -----------------------------------------------------------------------------------------------------------------
 
 const app = (rel) => path.join(".next", "server", "app", rel);
@@ -287,7 +308,8 @@ if (process.argv.includes("--write")) {
     stored.manifest = now.manifest;
     writeFileSync(budgetFile, `${JSON.stringify(stored, null, 2)}\n`);
   } else {
-    writeFileSync(budgetFile, `${JSON.stringify(now, null, 2)}\n`);
+    // The hosts job's two numbers (--store-domains) come from another build's settings: a first write keeps them.
+    writeFileSync(budgetFile, `${JSON.stringify(stored?.withoutStoreDomains ? { ...now, withoutStoreDomains: stored.withoutStoreDomains } : now, null, 2)}\n`);
   }
   console.log(`Wrote ${path.relative(root, budgetFile)}.`);
   process.exit(0);

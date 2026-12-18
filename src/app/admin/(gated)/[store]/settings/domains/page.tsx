@@ -10,7 +10,7 @@ import { dnsAuto, dnsHistory, storeZones, zoneRecords } from "@/server/domain-dn
 import { DomainsPanel } from "@/components/admin/domains-panel";
 import { hostOrigin, storeBase, storeDomain, storeHref } from "@/lib/paths";
 import { checkPermission, memberCan, requireOwnerRole } from "@/server/permissions";
-import { checkWaitingDomains, deployIfBehind, listStoreDomains, routedAsSaved, type StoreDomain } from "@/server/domains";
+import { checkWaitingDomains, listStoreDomains, type StoreDomain } from "@/server/domains";
 import { storeDomainHealth } from "@/server/domain-health";
 import { buyingOpen, renewalOffer, storeDomainPurchases } from "@/server/domain-purchases";
 import { suggestedRegistrant } from "@/server/domain-registrant";
@@ -88,11 +88,9 @@ export default async function DomainsPage({ params, searchParams }: PageProps<"/
       </div>
     );
   }
-  // Waiting domains are checked as the owner looks; a deployment that did not happen is asked for again.
+  // Waiting domains are checked as the owner looks; an active one answers within a minute, no deployment asked for (bloat review step 2.35).
   await checkWaitingDomains(store.id);
   const domains = await listStoreDomains(store.id);
-  const deploying = !routedAsSaved(store.slug, domains);
-  if (deploying) await deployIfBehind(store.slug, domains).catch(() => false);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={page.title} description={page.description} />
@@ -117,7 +115,6 @@ export default async function DomainsPage({ params, searchParams }: PageProps<"/
         address={storeHref(store.slug, storeBase(store.slug))}
         hostAddress={hostOrigin(`${store.slug}.${domain.split(":")[0]}`)}
         domains={domains}
-        deploying={deploying}
         owner={memberCan(current, "owner")}
         configured={domainsConfigured()}
         languages={domainLanguages(store, ADMIN_LANG_FACTS[lang].locale)}

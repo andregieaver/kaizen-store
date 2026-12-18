@@ -57,7 +57,7 @@ export async function storeResolver(now = Date.now()): Promise<(host: string, pa
   return (host, path) => {
     const custom = known.byHost.get(host);
     if (custom) return custom;
-    const slug = storeOfHost(host, domain, {});
+    const slug = storeOfHost(host, domain);
     if (slug) return known.bySlug.get(slug);
     if (known.own.has(host) || host.endsWith(".vercel.app")) {
       const inPath = slugInPath(path);

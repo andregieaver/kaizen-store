@@ -3,9 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { domainCountries } from "./custom-domains";
 import { localizationOf } from "./localization";
 import { toMarket } from "./markets";
-import { marketHost, marketLink, marketMetaPath, marketPath, marketUrl, withoutCountry } from "./paths";
+import { marketHost, marketLink, marketMetaPath, marketPath, marketUrl, rememberStoreHosts, storeHostsFrom, withoutCountry } from "./paths";
 import { countryHostDecision, storeAddressOf, storePathOf, type CountryHostFacts, type StoreAddress } from "./store-address";
-import { storeHostRoutes } from "./store-hosts";
 
 /** A country's own domain (D338, `docs/wave-7-storefront.md` D2): requests both ways, links, routing and the countries offered. */
 
@@ -65,9 +64,13 @@ describe("requests on a country's own domain (D338)", () => {
 describe("links to a country's own domain (D338)", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_STORE_DOMAIN", "kaizenstore.site");
-    vi.stubEnv("NEXT_PUBLIC_STORE_HOSTS", JSON.stringify({ nordic: { primary: "nordic.com", hosts: ["nordic.com", "nordic.se"], countries: { se: "nordic.se" } } }));
+    // As getStore() remembers what it read (bloat review step 2.35).
+    rememberStoreHosts("nordic", storeHostsFrom([{ hostname: "nordic.com", primary: true }, { hostname: "nordic.se", primary: false, market: "se" }]));
   });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rememberStoreHosts("nordic", null);
+  });
 
   it("writes a market on its country's domain without the country", () => {
     expect(withoutCountry("se-en-eur")).toBe("en-eur");
@@ -89,16 +92,6 @@ describe("links to a country's own domain (D338)", () => {
     expect(marketLink("nordic", "no", "se", "", nordic)).toBe("https://nordic.se");
     expect(marketLink("nordic", "se", "se-en", "", nordic)).toBe("/en");
     expect(marketLink("nordic", "se", "dk", "/x", nordic)).toBe("https://nordic.com/dk/x");
-  });
-
-  it("routes a country's domain as the store's address, never moving it there", () => {
-    const { redirects, rewrites } = storeHostRoutes("kaizenstore.site", "https://kaizenaflow.com", {
-      nordic: { primary: "nordic.com", hosts: ["nordic.com", "nordic.se", "old-nordic.com"], countries: { se: "nordic.se" } },
-    });
-    const moved = redirects.flatMap((r) => r.has?.map((h) => h.value) ?? []);
-    expect(moved).toContain("old-nordic\\.com");
-    expect(moved).not.toContain("nordic\\.se");
-    expect(rewrites.flatMap((r) => r.has.map((h) => h.value))).toContain("nordic\\.se");
   });
 });
 

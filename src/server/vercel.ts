@@ -5,9 +5,11 @@ import { envVar } from "@/lib/env";
 
 /**
  * Kaizen's Vercel project, for stores' own domains (P8): adding a domain to
- * the project, asking how its DNS stands, and deploying again so the new
- * routing takes effect. Needs `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`,
- * `VERCEL_TEAM_ID` and `VERCEL_DEPLOY_HOOK_URL` (a deploy hook on `main`).
+ * the project and asking how its DNS stands. A domain's change asks for no
+ * deployment since bloat review step 2.35 (D1041: the proxy looks it up);
+ * `deploy()` and the hook stay until a later step removes them. Needs
+ * `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID` and
+ * `VERCEL_DEPLOY_HOOK_URL` (a deploy hook on `main`).
  */
 
 type Verification = { type: string; domain: string; value: string };

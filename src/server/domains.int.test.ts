@@ -8,8 +8,10 @@ import type { DomainServices } from "./vercel";
 
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {} }));
 
-const { addStoreDomain, checkStoreDomain, deployIfBehind, listStoreDomains, removeStoreDomain, routedAsSaved, setDomainCountry, setDomainLanguage, setPrimaryDomain } =
-  await import("./domains");
+const { addStoreDomain, checkStoreDomain, listStoreDomains, removeStoreDomain, setDomainCountry, setDomainLanguage, setPrimaryDomain } = await import("./domains");
+const { storeOfOwnHost } = await import("./host-store");
+const { getStore } = await import("./stores");
+const { countryHosts, languageHosts, storeOrigin } = await import("@/lib/paths");
 
 type Row = Record<string, unknown>;
 
@@ -90,47 +92,49 @@ describe("stores' own domains (P8)", () => {
 
     txt.set(`_kaizen.${hostname}`, [`kaizen-verify=${added.domain.token}`]);
     expect((await checkStoreDomain(ola.id, claim.domain.id, services)).ok && (await listStoreDomains(ola.id))[0].status).toBe("pending");
+    // Not the store's yet: the proxy's lookup finds nobody, and remembers that for a minute.
+    expect(await storeOfOwnHost(hostname)).toBeNull();
     checked = await checkStoreDomain(kari.id, added.domain.id, services);
     expect(checked).toMatchObject({ ok: true, domain: { status: "active", isPrimary: true, checks: { txt: true } } });
-    expect(calls.at(-1)).toBe("deploy");
+    // Active: it answers as the store's at once in this process, and no deployment is asked for (bloat review step 2.35).
+    expect(await storeOfOwnHost(hostname)).toMatchObject({ slug: kari.slug, primary: true, primaryHost: hostname });
+    expect(calls).not.toContain("deploy");
     // Now it is Kaizen's for this store: others cannot add it.
     expect(await addStoreDomain(owner, ola.id, { hostname: `x-${hostname}` }, services, true)).toMatchObject({ ok: true });
     const again = await addStoreDomain(owner, ola.id, { hostname }, services, true);
     expect(again).toMatchObject({ ok: false });
   });
 
-  it("routes as saved only once a deployment has the store's domains, and asks for one at most every 15 minutes", async () => {
-    const { services, calls } = fakeServices();
-    const domains = await listStoreDomains(kari.id);
-    expect(routedAsSaved(kari.slug, domains)).toBe(false);
-    await db().execute(sql`update commerce.platform_settings set domains_deploy_requested_at = null`);
-    expect(await deployIfBehind(kari.slug, domains, services)).toBe(true);
-    expect(await deployIfBehind(kari.slug, domains, services)).toBe(false);
-    expect(calls).toEqual(["deploy"]);
-
-    const hostname = domains[0].hostname;
-    vi.stubEnv("NEXT_PUBLIC_STORE_HOSTS", JSON.stringify({ [kari.slug]: { primary: hostname, hosts: [hostname] } }));
-    expect(routedAsSaved(kari.slug, domains)).toBe(true);
+  it("puts the store's links on its primary once it is read, with no deployment between (bloat review step 2.35)", async () => {
+    const [domain] = await listStoreDomains(kari.id);
+    await getStore(kari.slug);
+    expect(storeOrigin(kari.slug)).toBe(`https://${domain.hostname}`);
   });
 
   it("changes the store's address and removes domains, leaving Vercel's until no store claims it", async () => {
     const { services, calls } = fakeServices();
     const [domain] = await listStoreDomains(kari.id);
     const [pending] = (await listStoreDomains(ola.id)).filter((d) => d.status === "pending" && d.hostname === domain.hostname);
-    expect(await setPrimaryDomain(owner, kari.id, pending.id, services)).toMatchObject({ ok: false });
-    expect(await setPrimaryDomain(owner, kari.id, null, services)).toEqual({ ok: true });
+    expect(await setPrimaryDomain(owner, kari.id, pending.id)).toMatchObject({ ok: false });
+    expect(await setPrimaryDomain(owner, kari.id, null)).toEqual({ ok: true });
     expect((await listStoreDomains(kari.id))[0].isPrimary).toBe(false);
-    expect(await setPrimaryDomain(owner, kari.id, domain.id, services)).toEqual({ ok: true });
+    // With no primary, the domain leads to the store's host under the store domain; the store's links are there.
+    expect(await storeOfOwnHost(domain.hostname)).toMatchObject({ slug: kari.slug, primary: false, primaryHost: null });
+    await getStore(kari.slug);
+    expect(storeOrigin(kari.slug)).toBe(`https://${kari.slug}.kaizenstore.site`);
+    expect(await setPrimaryDomain(owner, kari.id, domain.id)).toEqual({ ok: true });
 
     // Ola still claims it, so Vercel keeps it; then Ola lets go.
     expect(await removeStoreDomain(owner, kari.id, domain.id, services)).toEqual({ ok: true });
-    expect(calls).toEqual(["deploy", "deploy", "deploy"]);
+    // Removed, this process forgets the host at once (another within a minute), and asks for no deployment.
+    expect(await storeOfOwnHost(domain.hostname)).toBeNull();
+    expect(calls).toEqual([]);
     expect(await removeStoreDomain(owner, ola.id, pending.id, services)).toEqual({ ok: true });
     expect(calls.at(-1)).toBe(`remove ${domain.hostname}`);
     expect(await removeStoreDomain(owner, ola.id, pending.id, services)).toMatchObject({ ok: false });
   });
 
-  it("makes an active domain one language's own address, never the store's address, and routes it as saved (D313)", async () => {
+  it("makes an active domain one language's own address, never the store's address, and serves it so (D313)", async () => {
     const { services, txt, pointed, calls } = fakeServices();
     const add = async (hostname: string) => {
       const added = await addStoreDomain(owner, ola.id, { hostname }, services, true);
@@ -144,29 +148,24 @@ describe("stores' own domains (P8)", () => {
     const domains = await listStoreDomains(ola.id);
     expect(domains.find((d) => d.id === main)?.isPrimary).toBe(true);
 
-    expect(await setDomainLanguage(owner, ola.id, english, "de", ["en"], services)).toMatchObject({ ok: false });
-    expect(await setDomainLanguage(owner, ola.id, main, "en", ["en"], services)).toMatchObject({ ok: false });
+    expect(await setDomainLanguage(owner, ola.id, english, "de", ["en"])).toMatchObject({ ok: false });
+    expect(await setDomainLanguage(owner, ola.id, main, "en", ["en"])).toMatchObject({ ok: false });
     calls.length = 0;
-    expect(await setDomainLanguage(owner, ola.id, english, "en", ["en"], services)).toEqual({ ok: true });
-    expect(calls).toEqual(["deploy"]);
-    expect(await setDomainLanguage(owner, ola.id, main, null, ["en"], services)).toEqual({ ok: true });
+    expect(await setDomainLanguage(owner, ola.id, english, "en", ["en"])).toEqual({ ok: true });
+    expect(await setDomainLanguage(owner, ola.id, main, null, ["en"])).toEqual({ ok: true });
+    expect(calls).toEqual([]);
     const saved = await listStoreDomains(ola.id);
     expect(saved.find((d) => d.id === english)?.language).toBe("en");
     // A language's own domain is never the store's address.
-    expect(await setPrimaryDomain(owner, ola.id, english, services)).toMatchObject({ ok: false });
+    expect(await setPrimaryDomain(owner, ola.id, english)).toMatchObject({ ok: false });
 
-    // Routed as saved only with the language in the deployment's hosts.
-    const hosts = saved.filter((d) => d.status === "active").map((d) => d.hostname);
-    vi.stubEnv("NEXT_PUBLIC_STORE_HOSTS", JSON.stringify({ [ola.slug]: { primary: `ola-${run}.example.no`, hosts } }));
-    expect(routedAsSaved(ola.slug, saved)).toBe(false);
-    vi.stubEnv(
-      "NEXT_PUBLIC_STORE_HOSTS",
-      JSON.stringify({ [ola.slug]: { primary: `ola-${run}.example.no`, hosts, languages: { en: `ola-en-${run}.example.com` } } }),
-    );
-    expect(routedAsSaved(ola.slug, saved)).toBe(true);
+    // The proxy serves English's domain as the store's, and links to English are on it once the store is read.
+    expect(await storeOfOwnHost(`ola-en-${run}.example.com`)).toMatchObject({ slug: ola.slug, primary: false, language: "en", primaryHost: `ola-${run}.example.no` });
+    await getStore(ola.slug);
+    expect(languageHosts(ola.slug)).toEqual({ en: `ola-en-${run}.example.com` });
   });
 
-  it("makes an active domain one country's own address, never with a language's, and routes it as saved (D338)", async () => {
+  it("makes an active domain one country's own address, never with a language's, and serves it so (D338)", async () => {
     const { services, txt, pointed, calls } = fakeServices();
     const shop = await (async () => {
       const [row] = await db().execute<Row>(sql`insert into commerce.stores (slug, name) values (${`domains-per-${run}`}, 'Store') returning id`);
@@ -184,29 +183,28 @@ describe("stores' own domains (P8)", () => {
     const english = await add(`per-en-${run}.example.com`);
 
     // Only a country the store offers for it, never the store's address.
-    expect(await setDomainCountry(owner, shop.id, swedish, "DK", ["SE"], services)).toMatchObject({ ok: false });
-    expect(await setDomainCountry(owner, shop.id, main, "SE", ["SE"], services)).toMatchObject({ ok: false });
+    expect(await setDomainCountry(owner, shop.id, swedish, "DK", ["SE"])).toMatchObject({ ok: false });
+    expect(await setDomainCountry(owner, shop.id, main, "SE", ["SE"])).toMatchObject({ ok: false });
     calls.length = 0;
-    expect(await setDomainCountry(owner, shop.id, swedish, "SE", ["SE"], services)).toEqual({ ok: true });
-    expect(calls).toEqual(["deploy"]);
+    expect(await setDomainCountry(owner, shop.id, swedish, "SE", ["SE"])).toEqual({ ok: true });
+    expect(calls).toEqual([]);
     // Countries or languages on domains of their own, never both: the writer says so, and the database holds it.
-    expect(await setDomainLanguage(owner, shop.id, english, "en", ["en"], services)).toMatchObject({ ok: false });
+    expect(await setDomainLanguage(owner, shop.id, english, "en", ["en"])).toMatchObject({ ok: false });
     await expect(db().execute(sql`update commerce.store_domains set language = 'en' where id = ${english}::uuid`)).rejects.toThrow();
     await expect(db().execute(sql`update commerce.store_domains set market = 'DK', language = 'da' where id = ${english}::uuid`)).rejects.toThrow();
     // A country's own domain is never the store's address.
-    expect(await setPrimaryDomain(owner, shop.id, swedish, services)).toMatchObject({ ok: false });
+    expect(await setPrimaryDomain(owner, shop.id, swedish)).toMatchObject({ ok: false });
 
     const saved = await listStoreDomains(shop.id);
     expect(saved.find((d) => d.id === swedish)?.market).toBe("SE");
-    const hosts = saved.filter((d) => d.status === "active").map((d) => d.hostname);
-    vi.stubEnv("NEXT_PUBLIC_STORE_HOSTS", JSON.stringify({ [shop.slug]: { primary: `per-${run}.example.no`, hosts } }));
-    expect(routedAsSaved(shop.slug, saved)).toBe(false);
-    vi.stubEnv("NEXT_PUBLIC_STORE_HOSTS", JSON.stringify({ [shop.slug]: { primary: `per-${run}.example.no`, hosts, countries: { se: `per-${run}.example.se` } } }));
-    expect(routedAsSaved(shop.slug, saved)).toBe(true);
+    // The proxy serves Sweden's domain as the store's, and links to Sweden are on it once the store is read.
+    expect(await storeOfOwnHost(`per-${run}.example.se`)).toMatchObject({ slug: shop.slug, primary: false, market: "se" });
+    await getStore(shop.slug);
+    expect(countryHosts(shop.slug)).toEqual({ se: `per-${run}.example.se` });
 
     // Back to every country: then a language may have its own.
-    expect(await setDomainCountry(owner, shop.id, swedish, null, ["SE"], services)).toEqual({ ok: true });
-    expect(await setDomainLanguage(owner, shop.id, english, "en", ["en"], services)).toEqual({ ok: true });
-    expect(await setDomainCountry(owner, shop.id, swedish, "SE", ["SE"], services)).toMatchObject({ ok: false });
+    expect(await setDomainCountry(owner, shop.id, swedish, null, ["SE"])).toEqual({ ok: true });
+    expect(await setDomainLanguage(owner, shop.id, english, "en", ["en"])).toEqual({ ok: true });
+    expect(await setDomainCountry(owner, shop.id, swedish, "SE", ["SE"])).toMatchObject({ ok: false });
   });
 });

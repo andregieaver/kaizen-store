@@ -8,7 +8,7 @@ import { dataCookieName } from "@/lib/experiments";
 import { mayBeHeld } from "@/lib/holding";
 import { mayBeOwnDomain, STORE_ROOT_FILES } from "@/lib/own-domain";
 import { HOUSE_SLUG, houseHostStore, houseServedPath, hostnameOf } from "@/lib/house-routing";
-import { hostOrigin, storeDomain, storeHosts, storeSiteUrl } from "@/lib/paths";
+import { hostOrigin, storeDomain, storeSiteUrl } from "@/lib/paths";
 import { siteUrl } from "@/lib/site";
 import { holdingFor } from "@/server/holding-read";
 import { storeOfOwnHost } from "@/server/host-store";
@@ -17,7 +17,7 @@ import { noteFirstRequest } from "@/server/instance-start";
 import { recordNotFound } from "@/server/not-found-record";
 import { unlockCookieName, unlocks } from "@/lib/unlock-pass";
 import { unlockSecret } from "@/server/private-secret";
-import { privateGate } from "@/server/store-facts";
+import { privateGate, storeFactsOf } from "@/server/store-facts";
 import { storeRequestAnswer } from "@/server/redirect-resolve";
 import { runningExperiments, storeIdOfSlug } from "@/server/experiments-running";
 
@@ -54,12 +54,14 @@ import { runningExperiments, storeIdOfSlug } from "@/server/experiments-running"
  *    routing of `next.config.ts` knows nothing of the switch). The store's own host sends its visitors to Kaizena Flow's (307: the switch can
  *    go back). Off, nothing of this runs.
  *
- * 7. A store's own domain the deployment was not built with (bloat review step 2.35): a host that is no store's by the build's list, not
- *    Kaizena Flow's own and no `{store}.{store domain}` (`mayBeOwnDomain()`) is looked up (`storeOfOwnHost()`, one indexed read a host and
- *    instance a minute). A store's domain that serves no pages (neither its primary nor a language's or a country's) sends the request to the
- *    store's primary, as the build's rules do (307); one that serves them is the store's, as on a store's own host: jobs 1, 3 and 5 decide on
- *    it so, and what they serve is under `/s/{store}`, as for job 6. The store's files with an extension at the root (`STORE_ROOT_FILES`, the
- *    third matcher entry) are served from `/s/{store}` there and left alone on every other host. A lookup that fails leaves the request alone.
+ * 7. A store's own domain (P8, bloat review step 2.35, D1041): no deployment holds the stores' domains, so a host that is not Kaizena Flow's
+ *    own and no `{store}.{store domain}` (`mayBeOwnDomain()`) is looked up (`storeOfOwnHost()`, one indexed read a host and instance a
+ *    minute). A store's domain that serves no pages (neither its primary nor a language's or a country's) sends the request to the store's
+ *    primary (307); one that serves them is the store's, as on a store's own host: jobs 1, 3 and 5 decide on it so, and what they serve is
+ *    under `/s/{store}`, as for job 6. The store's files with an extension at the root (`STORE_ROOT_FILES`, the third matcher entry) are
+ *    served from `/s/{store}` there and left alone on every other host. The `{store}.{store domain}` host of a store with a primary sends
+ *    its requests there (307), read from the store's few-second facts (`primaryHost`); `/s/{store}/…` on any other host reaches that host
+ *    first by `next.config.ts`'s rule. A lookup that fails leaves the request alone: never another store's pages, never an error page.
  *
  * Anything unexpected leaves the request alone.
  */
@@ -79,7 +81,17 @@ export const config = {
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
   noteFirstRequest("proxy", (work) => event.waitUntil(work()));
   const host = request.headers.get("host") ?? "";
-  const ownHostStore = storeOfHost(host, storeDomain(), storeHosts());
+  // A store's host under the store domain, by its name alone; a store's own domain is looked up (job 7).
+  const ownHostStore = storeOfHost(host, storeDomain());
+  // Job 7: a store with a primary domain is served there; its host under the store domain leads there (307), for every method, as its domain's do.
+  if (ownHostStore !== null) {
+    try {
+      const primary = (await storeFactsOf(ownHostStore))?.primaryHost;
+      if (primary) return NextResponse.redirect(new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, hostOrigin(primary)), 307);
+    } catch (error) {
+      console.error("[own-host] proxy", error);
+    }
+  }
   const site = new URL(siteUrl()).hostname;
   // A store's file at the root (the third matcher entry) is the proxy's only on a domain job 7 may find: on every other host, its route.
   const rootFile = STORE_ROOT_FILES.includes(request.nextUrl.pathname.slice(1));
@@ -99,13 +111,13 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
       console.error("[house] proxy", error);
     }
   }
-  // Job 7: a store's own domain the build does not know, looked up.
+  // Job 7: a store's own domain, looked up.
   let ownDomain: string | null = null;
   if (mayBeOwn && house === null) {
     try {
       const found = await storeOfOwnHost(host);
       if (found && !found.primary && found.language === null && found.market === null) {
-        // Another of the store's domains: to its primary, else to its host under the store domain, as the build's rules send it (307).
+        // Another of the store's domains: to its primary, else to its host under the store domain (307).
         const to = found.primaryHost ? hostOrigin(found.primaryHost) : storeSiteUrl(found.slug);
         return NextResponse.redirect(new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, to), 307);
       }
@@ -122,7 +134,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     return NextResponse.rewrite(url);
   }
   // The store whose pages the proxy serves under `/s/{store}` itself: Kaizena Flow's while the switch is on (job 6), or the one a looked-up
-  // domain belongs to (job 7). On a store's host the build knows, the host routing puts them there.
+  // domain belongs to (job 7). On a store's host under the store domain, the host routing of `next.config.ts` puts them there.
   const servedUnderS = house ?? ownDomain;
   const hostStore = ownHostStore ?? servedUnderS;
   if (!hostStore && mayBeHeld(host, { site: new URL(siteUrl()).hostname, storeDomain: storeDomain() })) {
@@ -172,8 +184,8 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   } catch (error) {
     console.error("[addresses] proxy", error);
   }
-  // On Kaizena Flow's own host (job 6) and a looked-up domain (job 7) the store's pages are under `/s/{store}`; on a store's own host the
-  // build knows, the host routing puts them there.
+  // On Kaizena Flow's own host (job 6) and a store's own domain (job 7) the store's pages are under `/s/{store}`; on its host under the
+  // store domain, the host routing puts them there.
   const out = (pathname: string) => (servedUnderS ? houseServedPath(servedUnderS, pathname) : pathname);
   const rewrite = (pathname: string) => {
     const url = request.nextUrl.clone();

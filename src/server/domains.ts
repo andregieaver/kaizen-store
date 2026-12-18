@@ -8,18 +8,19 @@ import { db } from "@/db/client";
 import { limitRefusal } from "@/lib/usage-format";
 import { LIMIT_REFUSALS } from "@/lib/usage-labels";
 import { domainInput, MAX_DOMAINS, verifyName, verifyValue, type DomainChecks } from "@/lib/custom-domains";
-import { storeHosts } from "@/lib/paths";
 
 import { checkLimit } from "./limits";
 import { audit, type Account } from "./auth";
+import { refreshStoreById } from "./stores";
 import { domainsConfigured, vercelDomains, VercelError, type DomainServices } from "./vercel";
 
 /**
  * Stores' own domains (P8). An owner adds one; it waits until its DNS
  * carries our TXT record with the claim's token (so a domain is only ever
  * the store's that proves it holds it) and points at Vercel, then it is
- * active and, if the store has none, its primary address. Routing to
- * domains is built into each deployment, so a change asks for a new one.
+ * active and, if the store has none, its primary address. No deployment
+ * holds the domains: the proxy looks a host up when a request arrives
+ * (bloat review step 2.35, D1041), so a change answers within a minute.
  */
 
 type Row = Record<string, unknown>;
@@ -63,49 +64,14 @@ export async function listStoreDomains(storeId: string): Promise<StoreDomain[]> 
 }
 
 /**
- * Whether the running deployment routes the store as the database says:
- * its active domains and its primary. Otherwise a deployment is on its way.
+ * After a change of the store's active domains (bloat review step 2.35): the proxy's memory of looked-up hosts is forgotten in this
+ * instance (another follows within a minute, `storeOfOwnHost()`), and the store's tag is refreshed, so its links are on its domains as
+ * they are now (`getStore()` remembers them). The host lookup is loaded where it is used: the jobs that reach this file stay as small.
  */
-export function routedAsSaved(storeSlug: string, domains: StoreDomain[]): boolean {
-  const routed = storeHosts()[storeSlug] ?? { primary: null, hosts: [] };
-  const active = domains.filter((d) => d.status === "active");
-  const primary = domains.find((d) => d.isPrimary)?.hostname ?? null;
-  const languages = (list: [string, string][]) => list.sort().map(([lang, host]) => `${lang}=${host}`).join(" ");
-  return (
-    routed.primary === primary &&
-    [...routed.hosts].sort().join(" ") === active.map((d) => d.hostname).sort().join(" ") &&
-    languages(Object.entries(routed.languages ?? {})) === languages(active.flatMap((d) => (d.language ? [[d.language, d.hostname] as [string, string]] : []))) &&
-    languages(Object.entries(routed.countries ?? {})) === languages(active.flatMap((d) => (d.market ? [[d.market.toLowerCase(), d.hostname] as [string, string]] : [])))
-  );
-}
-
-/** Deploys again so routing follows the domains (P8), noting when it was asked for. */
-/** The proxy's memory of looked-up hosts (bloat review step 2.35), loaded where it is used: the jobs that reach this file stay as small. */
-async function forgetLookedUpHosts(): Promise<void> {
+async function domainsChanged(storeId: string): Promise<void> {
   const { forgetOwnHosts } = await import("./host-store");
   forgetOwnHosts();
-}
-
-async function requestDeploy(services: DomainServices): Promise<void> {
-  await db().execute(sql`update commerce.platform_settings set domains_deploy_requested_at = now()`);
-  await services.deploy();
-}
-
-/**
- * Deploys again when the store's domains and the running deployment's
- * routing differ and no deployment was asked for in the last 15 minutes:
- * one that failed or was replaced is tried again, never more often.
- */
-export async function deployIfBehind(storeSlug: string, domains: StoreDomain[], services = vercelDomains): Promise<boolean> {
-  if (routedAsSaved(storeSlug, domains) || !domainsConfigured()) return false;
-  const [claim] = await db().execute<Row>(sql`
-    update commerce.platform_settings set domains_deploy_requested_at = now()
-    where domains_deploy_requested_at is null or domains_deploy_requested_at < now() - interval '15 minutes'
-    returning 1 as claimed
-  `);
-  if (!claim) return false;
-  await services.deploy();
-  return true;
+  await refreshStoreById(storeId);
 }
 
 const problemText = (error: unknown) =>
@@ -155,8 +121,8 @@ export async function addStoreDomain(
 
 /**
  * Connects a domain Kaizena Flow registered for the store, or whose DNS it keeps (D315 4.4): no TXT proof is needed (the registration or the
- * zone is the store's), so it is added to the project and is active at once, the store's address if it has none, and a deployment is asked
- * for. The plan's domain limit was checked before anything was charged; it is not checked again here, so a paid domain always connects.
+ * zone is the store's), so it is added to the project and is active at once, the store's address if it has none, answering within a
+ * minute. The plan's domain limit was checked before anything was charged; it is not checked again here, so a paid domain always connects.
  */
 export async function connectOwnedDomain(
   account: Account | null,
@@ -193,16 +159,14 @@ export async function connectOwnedDomain(
       `);
   const domain = toDomain(row);
   await audit(account?.id ?? null, storeId, "store.domain_activated", { hostname, primary: domain.isPrimary, registered: true });
-  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
-  await forgetLookedUpHosts();
-  await requestDeploy(services).catch(() => {});
+  await domainsChanged(storeId);
   return { ok: true, domain };
 }
 
 /**
  * Checks a waiting domain's DNS: our TXT record, Vercel's verification and
  * where it points. With all three in place it becomes active, the store's
- * primary if it has none, and a deployment is asked for.
+ * primary if it has none, answering within a minute.
  */
 export async function checkStoreDomain(
   storeId: string,
@@ -271,9 +235,7 @@ export async function checkStoreDomain(
   const result = toDomain(updated);
   if (result.status === "active") {
     await audit(null, storeId, "store.domain_activated", { hostname: result.hostname, primary: result.isPrimary });
-    // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
-    await forgetLookedUpHosts();
-    await requestDeploy(services).catch(() => {});
+    await domainsChanged(storeId);
   }
   return { ok: true, domain: result };
 }
@@ -290,12 +252,7 @@ export async function checkWaitingDomains(storeId: string, services: DomainServi
 }
 
 /** Makes an active domain the store's address, or none (its `{store}.{domain}` host). */
-export async function setPrimaryDomain(
-  account: Account,
-  storeId: string,
-  domainId: string | null,
-  services: DomainServices = vercelDomains,
-): Promise<Result> {
+export async function setPrimaryDomain(account: Account, storeId: string, domainId: string | null): Promise<Result> {
   const changed = await db().transaction(async (tx) => {
     if (domainId) {
       const [target] = await tx.execute<Row>(sql`
@@ -312,9 +269,7 @@ export async function setPrimaryDomain(
   });
   if (!changed) return { ok: false, problems: ["Only an active domain for every language and country can be the store's address."] };
   await audit(account.id, storeId, "store.domain_primary", { domainId });
-  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
-  await forgetLookedUpHosts();
-  await requestDeploy(services).catch(() => {});
+  await domainsChanged(storeId);
   return { ok: true };
 }
 
@@ -334,25 +289,16 @@ export async function removeStoreDomain(
   const [claimed] = await db().execute<Row>(sql`select 1 as claimed from commerce.store_domains where hostname = ${hostname}`);
   if (!claimed) await services.remove(hostname).catch(() => {});
   await audit(account.id, storeId, "store.domain_removed", { hostname });
-  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
-  await forgetLookedUpHosts();
-  if (removed.status === "active") await requestDeploy(services).catch(() => {});
+  if (removed.status === "active") await domainsChanged(storeId);
   return { ok: true };
 }
 
 /**
  * Makes a domain the address of one of the store's languages (D313, `docs/language-domains.md`), or of every language again (`null`): owners
  * only, checked by the action. `allowed` are the languages a domain may be for (`domainLanguages()`); the store's address (its primary) stays
- * for every language, and a language has at most one domain. Routing follows with a deployment when the domain is active.
+ * for every language, and a language has at most one domain. An active domain answers so within a minute.
  */
-export async function setDomainLanguage(
-  account: Account,
-  storeId: string,
-  domainId: string,
-  language: string | null,
-  allowed: readonly string[],
-  services: DomainServices = vercelDomains,
-): Promise<Result> {
+export async function setDomainLanguage(account: Account, storeId: string, domainId: string, language: string | null, allowed: readonly string[]): Promise<Result> {
   if (language !== null && !allowed.includes(language)) return { ok: false, problems: ["Choose one of the store's languages."] };
   const [row] = await db().execute<Row>(sql`
     select hostname, status, is_primary, language from commerce.store_domains where store_id = ${storeId}::uuid and id = ${domainId}::uuid
@@ -373,9 +319,7 @@ export async function setDomainLanguage(
   }
   await db().execute(sql`update commerce.store_domains set language = ${language} where id = ${domainId}::uuid`);
   await audit(account.id, storeId, "store.domain_language", { hostname: String(row.hostname), language });
-  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
-  await forgetLookedUpHosts();
-  if (row.status === "active") await requestDeploy(services).catch(() => {});
+  if (row.status === "active") await domainsChanged(storeId);
   return { ok: true };
 }
 
@@ -383,16 +327,9 @@ export async function setDomainLanguage(
  * Makes a domain the address of one of the store's countries (D338, `docs/wave-7-storefront.md` D2), or of every country again (`null`): owners
  * only, checked by the action. `allowed` are the countries a domain may be for (`domainCountries()`: a store that sells in several, never its
  * own, whose address is the store's); the primary stays for every country, a country has at most one domain, and a store gives domains to its
- * countries or to its languages, never both. Routing follows with a deployment when the domain is active.
+ * countries or to its languages, never both. An active domain answers so within a minute.
  */
-export async function setDomainCountry(
-  account: Account,
-  storeId: string,
-  domainId: string,
-  market: string | null,
-  allowed: readonly string[],
-  services: DomainServices = vercelDomains,
-): Promise<Result> {
+export async function setDomainCountry(account: Account, storeId: string, domainId: string, market: string | null, allowed: readonly string[]): Promise<Result> {
   if (market !== null && !allowed.includes(market)) return { ok: false, problems: ["Choose one of the store's other countries."] };
   const [row] = await db().execute<Row>(sql`
     select hostname, status, is_primary, language, market from commerce.store_domains where store_id = ${storeId}::uuid and id = ${domainId}::uuid
@@ -412,8 +349,6 @@ export async function setDomainCountry(
   }
   await db().execute(sql`update commerce.store_domains set market = ${market} where id = ${domainId}::uuid`);
   await audit(account.id, storeId, "store.domain_country", { hostname: String(row.hostname), market });
-  // This instance's proxy follows at once; another within a minute (bloat review step 2.35).
-  await forgetLookedUpHosts();
-  if (row.status === "active") await requestDeploy(services).catch(() => {});
+  if (row.status === "active") await domainsChanged(storeId);
   return { ok: true };
 }

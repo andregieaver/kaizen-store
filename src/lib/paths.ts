@@ -10,7 +10,7 @@ import { publicVar } from "./public-env";
  * nothing a store adds can reach the admin. Until then stores are served
  * under `/s/{slug}` on Kaizen's own host.
  *
- * Read at build time: the host routing in `next.config.ts` is built from it.
+ * Read at build time: the host routing of `{store}.{domain}` in `next.config.ts` is built from it.
  */
 export function storeDomain(): string | null {
   const value = publicVar.storeDomain()?.trim().toLowerCase();
@@ -22,44 +22,49 @@ export function storeDomain(): string | null {
 }
 
 /**
- * Each store's own domains this deployment routes (P8): its primary, if any, and every active one; `languages` names the domains that are a
- * language's own (D313, `docs/language-domains.md`: a language, two letters, to its domain) and `countries` a country's own (D338: a market
- * code in lower case to its domain; a store has one kind or the other), each also in `hosts`.
+ * A store's own domains (P8): its primary, if any, and every active one; `languages` names the domains that are a language's own (D313,
+ * `docs/language-domains.md`: a language, two letters, to its domain) and `countries` a country's own (D338: a market code in lower case to
+ * its domain; a store has one kind or the other), each also in `hosts`.
  */
 export type StoreHosts = Record<string, { primary: string | null; hosts: string[]; languages?: Record<string, string>; countries?: Record<string, string> }>;
 
 /**
- * The stores' custom domains as they were when this deployment was built
- * (`next.config.ts` reads them into `NEXT_PUBLIC_STORE_HOSTS`), so links
- * and routing always agree. A change takes a new deployment. Parsed once per
- * instance (again only when the text changes, as tests do) and frozen,
- * because the one list is now shared by every caller.
+ * The stores' own domains as this process last read them (bloat review step 2.35, D1041): `getStore()` and the proxy's few-second facts
+ * tell it what they read (`rememberStoreHosts()`), as `getStore()` tells `rememberStoreAddress()` a store's address shape, so links made
+ * after are on the store's primary and its languages' and countries' own domains. A store not read yet in this process has none: its
+ * links are on `{store}.{store domain}`, which leads to its primary. No deployment holds them any more: the proxy looks a domain up when
+ * a request arrives (`storeOfOwnHost()`).
  */
-let parsedFrom: string | null = null;
-let parsedHosts: StoreHosts = {};
+const knownHosts = new Map<string, StoreHosts[string]>();
 
-export function storeHosts(): StoreHosts {
-  const raw = publicVar.storeHosts() || "{}";
-  if (raw === parsedFrom) return parsedHosts;
-  let next: StoreHosts = {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === "object") next = parsed as StoreHosts;
-  } catch {
-    next = {};
+/** Notes a store's own domains as just read (`storeHostsFrom()` of its active domains), or that it has none. */
+export function rememberStoreHosts(storeSlug: string, hosts: StoreHosts[string] | null): void {
+  if (hosts) knownHosts.set(storeSlug, hosts);
+  else knownHosts.delete(storeSlug);
+}
+
+/**
+ * A store's active domains, as its reads select them (a JSON array of `{ hostname, primary, language, market }`, the market in lower
+ * case), into what links read (frozen, as one answer is shared by every caller); null for a store without one. Anything else in the list
+ * is skipped.
+ */
+export function storeHostsFrom(rows: unknown): StoreHosts[string] | null {
+  if (!Array.isArray(rows)) return null;
+  const entry: { primary: string | null; hosts: string[]; languages?: Record<string, string>; countries?: Record<string, string> } = { primary: null, hosts: [] };
+  for (const row of rows as Record<string, unknown>[]) {
+    if (!row || typeof row.hostname !== "string" || row.hostname === "") continue;
+    entry.hosts.push(row.hostname);
+    if (row.primary === true) entry.primary = row.hostname;
+    // A language's own domain (D313).
+    if (typeof row.language === "string" && row.language) entry.languages = { ...entry.languages, [row.language]: row.hostname };
+    // A country's own domain (D338), keyed by its market code in lower case, as addresses write it.
+    if (typeof row.market === "string" && row.market) entry.countries = { ...entry.countries, [row.market.toLowerCase()]: row.hostname };
   }
-  for (const entry of Object.values(next)) {
-    if (entry && typeof entry === "object") {
-      if (Array.isArray(entry.hosts)) Object.freeze(entry.hosts);
-      if (entry.languages && typeof entry.languages === "object") Object.freeze(entry.languages);
-      if (entry.countries && typeof entry.countries === "object") Object.freeze(entry.countries);
-      Object.freeze(entry);
-    }
-  }
-  Object.freeze(next);
-  parsedFrom = raw;
-  parsedHosts = next;
-  return next;
+  if (entry.hosts.length === 0) return null;
+  Object.freeze(entry.hosts);
+  if (entry.languages) Object.freeze(entry.languages);
+  if (entry.countries) Object.freeze(entry.countries);
+  return Object.freeze(entry);
 }
 
 /** A host's origin: plain http with the local port when trying hosts on localhost. */
@@ -91,7 +96,7 @@ export function storeOrigin(storeSlug: string): string | null {
   if (onSite.has(storeSlug)) return siteUrl();
   const domain = storeDomain();
   if (!domain) return null;
-  const primary = storeHosts()[storeSlug]?.primary;
+  const primary = knownHosts.get(storeSlug)?.primary;
   return hostOrigin(primary ?? `${storeSlug}.${domain.split(":")[0]}`);
 }
 
@@ -111,12 +116,12 @@ export function storeHome(storeSlug: string): string {
 
 /** The domains of a store that are a language's own (D313), language (two letters) to host name; empty for most stores. */
 export function languageHosts(storeSlug: string): Record<string, string> {
-  return storeDomain() ? (storeHosts()[storeSlug]?.languages ?? {}) : {};
+  return storeDomain() ? (knownHosts.get(storeSlug)?.languages ?? {}) : {};
 }
 
 /** The domains of a store that are a country's own (D338), market code (lower case) to host name; empty for most stores. */
 export function countryHosts(storeSlug: string): Record<string, string> {
-  return storeDomain() ? (storeHosts()[storeSlug]?.countries ?? {}) : {};
+  return storeDomain() ? (knownHosts.get(storeSlug)?.countries ?? {}) : {};
 }
 
 /** Whether a store has a language or a country on a domain of its own (D313, D338): its markets are then on more than one origin. */
@@ -234,13 +239,13 @@ export function staffStoreHref(store: { slug: string; privateMode: boolean; work
   return page ?? storeHref(store.slug, storeBase(store.slug));
 }
 
-/** Every origin the store answers on in this deployment: its host on the store domain and its own domains (P7, P8). */
+/** Every origin the store answers on: its host on the store domain and its own domains as this process last read them (P7, P8). */
 export function storeOrigins(storeSlug: string): string[] {
   const domain = storeDomain();
   // Kaizena Flow's own store while its pages are the site (D484): on Kaizena Flow's own host too.
   const site = onSite.has(storeSlug) ? [siteUrl()] : [];
   if (!domain) return site;
-  return [...site, ...[`${storeSlug}.${domain.split(":")[0]}`, ...(storeHosts()[storeSlug]?.hosts ?? [])].map(hostOrigin)];
+  return [...site, ...[`${storeSlug}.${domain.split(":")[0]}`, ...(knownHosts.get(storeSlug)?.hosts ?? [])].map(hostOrigin)];
 }
 
 /**

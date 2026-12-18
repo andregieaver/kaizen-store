@@ -289,6 +289,9 @@ jobs:
       - name: Create the database with the demo catalogue, a store on a domain of its own, and Kaizena Flow's site served from its store
         run: node scripts/db-setup.mjs --seed && node e2e/hosts-seed.mjs
       - run: node scripts/timed.mjs build-hosts -- pnpm build
+      # The seed gives stores domains of their own, and none may be a routing rule: the proxy looks them up (bloat review step 2.35, D1041).
+      - name: The routing rules are as many as without store domains
+        run: node scripts/timed.mjs route-rules-hosts -- node scripts/route-budget.mjs --store-domains
       - run: pnpm exec playwright install chromium
       - run: node scripts/timed.mjs hosts --playwright-report=playwright-report.json -- pnpm exec playwright test e2e/store-hosts.spec.ts e2e/inline-edit-hosts.spec.ts e2e/theme-host.spec.ts e2e/docs-host.spec.ts e2e/house-site.spec.ts
         env:
