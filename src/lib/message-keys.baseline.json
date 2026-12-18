@@ -12,8 +12,6 @@
     "admin-messages/experiments.en.ts#experimentsEn.draft.startIntro",
     "admin-messages/experiments.en.ts#experimentsEn.form.step4",
     "admin-messages/experiments.en.ts#experimentsEn.results.trendRange",
-    "admin-messages/experiments.en.ts#experimentsEn.run.decidePart",
-    "admin-messages/experiments.en.ts#experimentsEn.run.decideText",
     "admin-messages/experiments.en.ts#experimentsEn.run.keepRunning",
     "admin-messages/experiments.en.ts#experimentsEn.run.replacePage",
     "admin-messages/experiments.en.ts#experimentsEn.run.runningText",

@@ -28,6 +28,7 @@ import { copyWithUses } from "./global-parts";
 import { GRID_PRESETS, isGridRow, type GridArea, type GridPreset } from "./part-styles";
 import { clearAt, setAt, withAt } from "./responsive";
 import { modalDomId, slugifyKey, uniqueKey } from "./page-modal";
+import { SHOWROOM_WORKS_DEFAULT } from "./showroom-choices";
 import { isShopPart, type ShopPart } from "./store-parts";
 import { isThemeStorePart, THEME_STORE_PART_COPY, type ThemeStorePart } from "./theme-store-parts";
 
@@ -196,6 +197,9 @@ export function newBlock(type: BlockType, id: NewId, part: ProductPart | SitePar
     case "spots":
       // A picture to upload, then spots to put on it (D964).
       return { id: id(), type, image: null, spots: [] };
+    case "showroom":
+      // The store's newest works in the gallery as it comes (D1047); the owner picks a collection and a room.
+      return { id: id(), type, categories: [], tags: [], sort: "newest", limit: SHOWROOM_WORKS_DEFAULT, title: "", text: "" };
     case "ticker":
       // Three lines to write over (D963); a dot between them, at the normal speed.
       return { id: id(), type, items: [{ id: id(), text: "Free shipping" }, { id: id(), text: "New this week" }, { id: id(), text: "Made to last" }] };

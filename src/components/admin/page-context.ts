@@ -42,6 +42,7 @@ import type { TextStyle } from "@/lib/text-styles";
 import type { SavedResult } from "@/server/saved-parts";
 import type { TermsResult } from "@/server/taxonomy";
 import type { AdventChoices, AdventPricesAnswer } from "@/server/advent-admin";
+import type { ShowroomSettingsMessages } from "@/lib/admin-messages/showroom-settings.en";
 import type { ClaimChoices } from "@/server/claim-codes";
 
 import type { StartFieldFile } from "./field-file-upload";
@@ -99,6 +100,11 @@ export type ScheduleAnswer = { ok: true; view: ScheduleView; message: string } |
  * differs, filled in by each owner's routes with its server actions
  * (bound to the store, which each checks the editor belongs to).
  */
+/** A component whose settings words an editor's words action answers on their own (`PageOwnerContext.panelWords`). */
+export type LaterPart = "showroom";
+/** What an editor's words action answers: the settings panel's words, or the words of the part it was asked for. */
+export type LaterWordsAnswer = Partial<AdminAreaMessages> & { showroomSettings?: ShowroomSettingsMessages };
+
 export type PageOwnerContext = {
   /** Null for Kaizen, else the store's id. */
   owner: string | null;
@@ -210,8 +216,11 @@ export type PageOwnerContext = {
   /**
    * The words only the settings panel reads (`builderPanelTexts()`, `src/server/builder-panel-words.ts`), asked when the builder is idle after its
    * first paint or when the panel first opens (`LaterWords`); null where nothing answers, as in a unit test (the panel then reads English).
+   * Asked with `"showroom"` it answers a showroom's settings words alone (D1047, `showroom-settings.{en,nb}.ts`), when those settings first
+   * open: no editor carries them for a component few pages hold, and they are no server function of their own. An editor where a showroom
+   * cannot be (a sandbox, a theme's workspace) answers the panel's words whatever it is asked.
    */
-  panelWords?: (() => Promise<Partial<AdminAreaMessages> | null>) | null;
+  panelWords?: ((part?: LaterPart) => Promise<LaterWordsAnswer | null>) | null;
   /** The owner's forms (D705), for a `form` component, and where they are made; absent where an editor has none (a theme's workspace). */
   forms?: BuilderForms | null;
   /** Starts a row's background video upload from the browser; null where uploads are not set up. */
@@ -239,6 +248,11 @@ export type PageOwnerContext = {
   plans: PlanChoice[] | null;
   /** The plans are the store's own (D912): only the Plans component is offered of the plan parts, and its button is the cart's. */
   ownPlans?: boolean;
+  /**
+   * A showroom (D1047) is offered: on a page or an article of a store with its shop on whose account has the Showroom extension, and on
+   * Kaizena Flow's own pages and articles. Absent or false, the palette leaves it out and one already on the page says what opens it.
+   */
+  showroom?: boolean;
   /** The store's product categories holding plans (D914), for a Plans component that shows one category's; absent or empty offers no choice. */
   planGroups?: PlanGroup[];
   /** The extensions and bundles the Extensions component can switch off (D748 E8), where it is offered; absent elsewhere. */

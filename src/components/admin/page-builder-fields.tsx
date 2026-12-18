@@ -1735,8 +1735,8 @@ export function GridPreview({ block, grid, lang }: { block: ContentGridBlock; gr
   );
 }
 
-/** Categories and tags to show, as checkboxes: none chosen shows all. */
-function TermChecks({
+/** Categories and tags to show, as checkboxes: none chosen shows all. A content grid's, and a showroom's (D1047). */
+export function TermChecks({
   terms,
   value,
   onChange,

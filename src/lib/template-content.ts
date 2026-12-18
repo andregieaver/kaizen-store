@@ -78,6 +78,7 @@ export const BLOCK_WORDS: Record<BlockType, string> = {
   story: "scroll story",
   spin: "spin",
   spots: "shoppable picture",
+  showroom: "showroom",
 };
 
 /** The blocks a saved part holds, in reading order. */

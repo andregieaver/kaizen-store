@@ -63,7 +63,14 @@ const FAMILIES: Family[] = [
   {
     name: "extension facts",
     // The chat widget, the consent facts and the running tests ask extension_on(): their life ends by the next date too (extensionLife()).
-    reads: ["src/server/stores.ts#loadStore", "src/server/chat-agent.ts#chatWidgetFor", "src/server/experiments-read.ts#runningTests", "src/server/site-facts.ts#siteFacts"],
+    // A showroom's facts (D1047) say whether the store's showrooms open, from the store's own facts, and end by their next date the same way.
+    reads: [
+      "src/server/stores.ts#loadStore",
+      "src/server/chat-agent.ts#chatWidgetFor",
+      "src/server/experiments-read.ts#runningTests",
+      "src/server/showroom.ts#showroomFacts",
+      "src/server/site-facts.ts#siteFacts",
+    ],
     tables: ["store_billing", "organisation_extensions", "plan_extension_grants"],
     // An account is complimentary while a platform owner owns it (D1046): a write that may make someone an owner of the platform. Erasure
     // writes false alone, to an account it has refused to erase while it was one (`account-erasure.ts`).

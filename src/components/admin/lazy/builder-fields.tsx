@@ -66,6 +66,9 @@ export const PictureSizes = lazyView(dynamic(() => import("../picture-sizes-fiel
 // in the first scripts) joined on 13 December 2026 (D971), to keep the builder within its first-scripts budget.
 export const AdventFields = lazyView(dynamic(() => import("../advent-fields").then((m) => m.AdventFields)));
 export const ExtensionsFields = lazyView(dynamic(() => import("../extensions-block-fields").then((m) => m.ExtensionsFields)));
+// A showroom's settings (D1047, showroom-fields.tsx), and the categories and tags it chooses its works by: a content grid's own tick boxes.
+export const ShowroomFields = lazyView(dynamic(() => import("../showroom-fields").then((m) => m.ShowroomFields)));
+export const TermChecks = lazyView(dynamic(() => import("../page-builder-fields").then((m) => m.TermChecks)));
 // The page's *Who may read it* fields (page-reader-fields.tsx: its countries and its lock) joined on 14 December 2026 (D974), to keep the
 // builder within its first-scripts budget.
 export const CountriesField = lazyView(dynamic(() => import("../page-reader-fields").then((m) => m.CountriesField)));

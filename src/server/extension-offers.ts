@@ -116,7 +116,8 @@ export async function preflightExtensionTrial(ctx: OfferContext, input: { extens
   if (!isExtensionId(input.extension)) return "There is no such extension.";
   const extensions = await accountExtensions(place.organisationId, await accountCurrency(place.organisationId));
   const e = extensions.find((x) => x.id === input.extension);
-  if (!e || e.state !== "absent") return "The account already has it.";
+  if (!e) return "It is not for sale yet."; // Only the extensions the catalogue offers are listed (D1047).
+  if (e.state !== "absent") return "The account already has it.";
   if (e.source !== null) return "The account has had its free trial of it.";
   return null;
 }
@@ -129,7 +130,7 @@ export async function startTrialOnYes(ctx: OfferContext, args: Record<string, un
   const result = await startExtensionTrial(ctx.account, place.organisationId, args.extension);
   if (!result.ok) {
     throw new OwnerToolError(
-      { not_owner: "Only the account's owner starts a trial.", platform: "Kaizena Flow has every extension.", not_launched: "Every account has every extension for now.", has_it: "The account already has it.", had_trial: "The account has had its free trial of it." }[result.refusal],
+      { not_owner: "Only the account's owner starts a trial.", platform: "Kaizena Flow has every extension.", not_launched: "Every account has every extension for now.", not_offered: "It is not for sale yet.", has_it: "The account already has it.", had_trial: "The account has had its free trial of it." }[result.refusal],
     );
   }
   return { done: `The free trial has started: ${EXTENSION_TRIAL_DAYS} days.` };

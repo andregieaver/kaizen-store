@@ -35,11 +35,11 @@ const sizeOf = async (extension: string, position = 0) =>
   (await one<{ id: string }>("select id from commerce.extension_sizes where extension_id = $1 and position = $2", [extension, position])).id;
 
 describe("the extension catalogue (D748 E2)", () => {
-  it("has the nine extensions in code's order, A/B testing, the social media manager and Company insight only with a store and the other six, Courses (D1005) among them, also on their own", async () => {
+  it("has the ten extensions in code's order, A/B testing, the social media manager, Company insight and the showroom only with a store and the other six, Courses (D1005) among them, also on their own", async () => {
     const found = await rows<{ id: string; standalone: boolean; store_only: boolean }>("select id, standalone, store_only from commerce.extensions order by position");
     expect(found.map((e) => e.id)).toEqual([...EXTENSION_IDS]);
     expect(found.filter((e) => e.standalone).map((e) => e.id)).toEqual(["support_desk", "email_automation", "work", "deals", "projects", "courses"]);
-    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social", "companies"]);
+    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social", "companies", "showroom"]);
     // A workspace (D748 E7) is never offered one: the code's list is the catalogue's.
     expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual([...STORE_ONLY_EXTENSIONS]);
   });
@@ -148,6 +148,18 @@ describe("the extension catalogue (D748 E2)", () => {
     ]);
     expect(await rows("select plan_id from commerce.plan_extension_grants where extension_id = 'companies'")).toEqual([]);
     expect(await one("select standalone, store_only from commerce.extensions where id = 'companies'")).toEqual({ standalone: false, store_only: true });
+  });
+
+  // D1047: its price, the plans that include it and its bundles are the platform admin's to set at Platform -> Plans -> Extensions.
+  it("keeps the showroom (D1047) off sale until it is priced: one size, no price, in no plan and no bundle, only with a store", async () => {
+    expect(await one("select active, standalone, store_only from commerce.extensions where id = 'showroom'")).toEqual({ active: false, standalone: false, store_only: true });
+    expect(await rows("select allowances, label, position from commerce.extension_sizes where extension_id = 'showroom'")).toEqual([{ allowances: {}, label: "Every showroom", position: 0 }]);
+    expect(await rows("select p.id from commerce.extension_prices p join commerce.extension_sizes s on s.id = p.size_id where s.extension_id = 'showroom'")).toEqual([]);
+    expect(await rows("select unit from commerce.extension_extra_prices where extension_id = 'showroom'")).toEqual([]);
+    expect(await rows("select plan_id from commerce.plan_extension_grants where extension_id = 'showroom'")).toEqual([]);
+    expect(await rows("select bundle_id from commerce.extension_bundle_members where extension_id = 'showroom'")).toEqual([]);
+    // The catalogue still refuses an id the code does not know.
+    await expect(db.query("insert into commerce.extensions (id, name) values ('gallery', 'Gallery')")).rejects.toThrow(/extensions_known/);
   });
 
   it("refuses an unknown extension, a store-only one sold on its own, and a second price on offer", async () => {

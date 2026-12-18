@@ -1,0 +1,503 @@
+// The hanging plan: how big the rooms are, where each work hangs, where a visitor stands to see it and which
+// way they walk from one place to another.
+// Pure arithmetic in metres: no three.js and no page, so it can be tested alone and carried into the platform.
+//
+// The floor is y = 0 and north is -z. The first room is centred on the origin, and a visitor arrives at its
+// south wall looking north. A second room, when there is one, lies north of the first and is the same size;
+// a passage through the middle of the wall between them joins the two. Works hang in the order of a walk
+// round the walls: west, north and east (and the south wall when there are many), each wall read from left
+// to right as a visitor faces it. The two walls the passage goes through are left bare.
+
+export const HANGING = {
+  eyeHeight: 1.5, // the centre line of the works, and the height of the visitor's eyes
+  minBottom: 0.45, // a tall work is raised until its lower edge clears this
+  gap: 1.1, // the least wall between two works
+  gapMax: 2.3, // the most wall between two works; with more to spare the group is centred
+  corner: 0.9, // the least wall between a work and a corner
+  minWidth: 6.5, // the smallest room, across
+  proportion: 1.35, // a single room's depth over its width
+  proportionOfTwo: 1.15, // the same for each of two rooms: squarer, so the walk between them stays short
+  southFrom: 15, // the wall behind the arriving visitor is hung only from this many works
+  grow: 0.25, // the rooms grow by this much until every wall fits its works
+  growForAxis: 2.5, // and by no more than this on top, for a work to hang on the line of sight through the passage
+  wallClearance: 0.7, // a visitor stays this far from every wall
+  passageWidth: 2.2,
+  passageHeight: 2.6,
+  passageLength: 3,
+  passageClearance: 0.7, // and this far from the walls of the passage
+  gate: 0.3, // a walk through the passage turns into it this far inside each room
+};
+
+// What a frame adds around a work. `mat` is the width of the card border inside the frame.
+export const FRAMES = {
+  black: { label: "Black", bar: 0.02, depth: 0.034, mat: 0 },
+  oak: { label: "Oak", bar: 0.034, depth: 0.04, mat: 0 },
+  white: { label: "White, with mount", bar: 0.022, depth: 0.034, mat: 0.07 },
+} satisfies Record<string, Frame>;
+
+export type HangingSettings = typeof HANGING;
+export type HangingOptions = Partial<HangingSettings> & { rooms?: 1 | 2 };
+export interface Frame { label: string; bar: number; depth: number; mat: number }
+export type FrameKey = keyof typeof FRAMES;
+export interface Work { w: number; h: number }
+export interface Point { x: number; z: number }
+export interface Vec3 { x: number; y: number; z: number }
+export type WallName = "west" | "north" | "east" | "south";
+export interface Wall { name: WallName; ox: number; oz: number; dx: number; dz: number; nx: number; nz: number; length: number }
+export interface RoomBounds { x: number; z: number; cx?: number; cz?: number }
+export interface PlanRoom { index: number; cx: number; cz: number; x: number; z: number; h: number }
+export interface Passage { x: number; h: number; length: number; south: number; north: number }
+export interface HangingRun extends Wall { room: number; count?: number }
+export interface HungWork { index: number; room: number; run: WallName; s: number; x: number; y: number; z: number; nx: number; nz: number; yaw: number; w: number; h: number }
+export interface HangingPlan { rooms: PlanRoom[]; passage: Passage | null; runs: HangingRun[]; placements: HungWork[]; focal: number | null }
+export type FloorPlan = Pick<HangingPlan, "rooms" | "passage">;
+export interface Pose { x: number; y: number; z: number; tx: number; ty: number; tz: number }
+export interface Standpoint extends Pose { distance: number }
+export interface StandView { focal: number; safeWidth: number; safeHeight: number; pad?: number }
+export interface Rect { x0: number; x1: number; z0: number; z1: number }
+export interface Segment { x0: number; z0: number; x1: number; z1: number }
+export interface WorkHit { index: number; t: number }
+export interface FloorHit extends Point { t: number }
+export interface Heading extends Point { yaw: number }
+export interface RoundedPath { length: number; at: (distance: number) => Heading; points: Point[] }
+interface Layout { rooms: PlanRoom[]; passage: Passage | null; runs: HangingRun[]; axis: number }
+interface Attempt { made: Layout; groups: number[][]; x: number }
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const sum = (list: readonly number[]) => list.reduce((total, value) => total + value, 0);
+const shortTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+/** The width of the card border for one work: wider on a larger work, as a framer would cut it. */
+export function matWidth(widthM: number, heightM: number, frame: Frame): number {
+  if (!frame.mat) return 0;
+  return frame.mat * clamp(Math.min(widthM, heightM) / 0.6, 0.8, 1.3);
+}
+
+/** A work's size on the wall, frame included, in metres. */
+export function outerSize(widthM: number, heightM: number, frame: Frame): Work {
+  const border = frame.bar + matWidth(widthM, heightM, frame);
+  return { w: widthM + 2 * border, h: heightM + 2 * border };
+}
+
+/** The four walls of a room, each read from left to right as a visitor faces it: west, north, east, south. */
+export function wallsOf(room: RoomBounds): [Wall, Wall, Wall, Wall] {
+  const { x, z } = room;
+  const cx = room.cx ?? 0;
+  const cz = room.cz ?? 0;
+  return [
+    { name: "west", ox: cx - x / 2, oz: cz + z / 2, dx: 0, dz: -1, nx: 1, nz: 0, length: z },
+    { name: "north", ox: cx - x / 2, oz: cz - z / 2, dx: 1, dz: 0, nx: 0, nz: 1, length: x },
+    { name: "east", ox: cx + x / 2, oz: cz - z / 2, dx: 0, dz: 1, nx: -1, nz: 0, length: z },
+    { name: "south", ox: cx + x / 2, oz: cz + z / 2, dx: -1, dz: 0, nx: 0, nz: -1, length: x },
+  ];
+}
+
+// The rooms of one size, and the walls that take works in the order they are walked. `axis` is the wall seen
+// from the first room through the passage, or -1.
+function layout(x: number, count: number, o: HangingSettings, two: boolean): Layout {
+  const z = x * (two ? o.proportionOfTwo : o.proportion);
+  const first = { index: 0, cx: 0, cz: 0, x, z } satisfies Omit<PlanRoom, "h"> as PlanRoom;
+  const tagged = (wall: Wall, room: number): HangingRun => ({ ...wall, room });
+  if (!two) {
+    const walls = wallsOf(first).slice(0, count >= o.southFrom ? 4 : 3);
+    return { rooms: [first], passage: null, runs: walls.map((wall) => tagged(wall, 0)), axis: -1 };
+  }
+  const second = { index: 1, cx: 0, cz: -(z + o.passageLength), x, z } satisfies Omit<PlanRoom, "h"> as PlanRoom;
+  const [aWest, , aEast, aSouth] = wallsOf(first);
+  const [bWest, bNorth, bEast] = wallsOf(second);
+  const runs = [tagged(aWest, 0), tagged(bWest, 1), tagged(bNorth, 1), tagged(bEast, 1), tagged(aEast, 0)];
+  if (count >= o.southFrom) runs.push(tagged(aSouth, 0));
+  // `south` and `north` are where the passage opens into the first and the second room.
+  const passage = { x: o.passageWidth, h: o.passageHeight, length: o.passageLength, south: -z / 2, north: -z / 2 - o.passageLength };
+  return { rooms: [first, second], passage, runs, axis: 2 };
+}
+
+// Works are shared out in order, each wall taking a share in proportion to its hangable length.
+function share(items: readonly Work[], runs: readonly HangingRun[], o: HangingSettings): number[][] {
+  const room = runs.map((run) => Math.max(0, run.length - 2 * o.corner));
+  const roomTotal = sum(room);
+  const need = items.map((item) => item.w + o.gap);
+  const needTotal = sum(need);
+  const groups = runs.map((): number[] => []);
+  let before = 0;
+  let k = 0;
+  let edge = (room[0] / roomTotal) * needTotal;
+  items.forEach((item, i) => {
+    const middle = before + need[i] / 2;
+    while (k < runs.length - 1 && middle > edge) {
+      k += 1;
+      edge += (room[k] / roomTotal) * needTotal;
+    }
+    groups[k].push(i);
+    before += need[i];
+  });
+  return groups;
+}
+
+function fits(group: readonly number[], items: readonly Work[], run: HangingRun, o: HangingSettings): boolean {
+  const used = sum(group.map((i) => items[i].w)) + Math.max(0, group.length - 1) * o.gap;
+  return used <= run.length - 2 * o.corner + 1e-9;
+}
+
+// The wall seen through the passage takes an odd number of works where the walls beside it allow, so that
+// one work hangs on the line of sight: it hands a work to a neighbour, or takes one.
+function oneOnTheAxis(groups: number[][], items: readonly Work[], runs: readonly HangingRun[], k: number, o: HangingSettings): number[][] {
+  if (k < 0 || groups[k].length % 2 === 1) return groups;
+  const after = k + 1 < groups.length;
+  const before = k > 0;
+  const moves: ((g: number[][]) => void)[] = [];
+  if (groups[k].length > 0 && after) moves.push((g) => g[k + 1].unshift(g[k].pop()!));
+  if (groups[k].length > 0 && before) moves.push((g) => g[k - 1].push(g[k].shift()!));
+  if (after && groups[k + 1].length > 0) moves.push((g) => g[k].push(g[k + 1].shift()!));
+  if (before && groups[k - 1].length > 0) moves.push((g) => g[k].unshift(g[k - 1].pop()!));
+  for (const move of moves) {
+    const tried = groups.map((group) => group.slice());
+    move(tried);
+    if (tried.every((group, n) => fits(group, items, runs[n], o))) return tried;
+  }
+  return groups;
+}
+
+// Where each work of one wall sits along it: evenly when that keeps the gaps sensible, else as a centred group.
+function spread(group: readonly number[], items: readonly Work[], run: HangingRun, o: HangingSettings): number[] {
+  const widths = sum(group.map((i) => items[i].w));
+  const n = group.length;
+  if (n === 0) return [];
+  let gap = (run.length - widths) / (n + 1);
+  if (gap < o.gap) gap = n > 1 ? (run.length - 2 * o.corner - widths) / (n - 1) : 0;
+  gap = Math.min(gap, o.gapMax);
+  let at = (run.length - widths - gap * (n - 1)) / 2;
+  return group.map((i) => {
+    const centre = at + items[i].w / 2;
+    at += items[i].w + gap;
+    return centre;
+  });
+}
+
+// The same with the middle work exactly in the middle of the wall and the others set out from it, or null
+// when the wider side would not fit that way.
+function spreadAbout(group: readonly number[], items: readonly Work[], run: HangingRun, o: HangingSettings): number[] | null {
+  const n = group.length;
+  if (n % 2 === 0) return null;
+  const m = (n - 1) / 2;
+  const widths = group.map((i) => items[i].w);
+  const half = run.length / 2 - widths[m] / 2;
+  let gap = Math.min(o.gapMax, (run.length - sum(widths)) / (n + 1));
+  if (m > 0) {
+    const sides = [sum(widths.slice(0, m)), sum(widths.slice(m + 1))];
+    gap = Math.min(gap, ...sides.map((side) => (half - o.corner - side) / m));
+    if (gap < o.gap - 1e-9) return null;
+  }
+  const centres = new Array<number>(n);
+  centres[m] = run.length / 2;
+  let left = run.length / 2 - widths[m] / 2;
+  for (let i = m - 1; i >= 0; i -= 1) {
+    left -= gap + widths[i];
+    centres[i] = left + widths[i] / 2;
+  }
+  let right = run.length / 2 + widths[m] / 2;
+  for (let i = m + 1; i < n; i += 1) {
+    right += gap;
+    centres[i] = right + widths[i] / 2;
+    right += widths[i];
+  }
+  return centres;
+}
+
+/**
+ * Plans the rooms for a list of works.
+ * @param {{w: number, h: number}[]} items each work's size on the wall, frame included, in metres
+ * @param {{rooms?: 1 | 2}} options one room, or two joined by a passage
+ * @returns {{rooms: object[], passage: object | null, runs: object[], placements: object[], focal: number | null}}
+ *   `focal` is the work on the line of sight through the passage, when one hangs there.
+ */
+export function planHanging(items: readonly Work[], options: HangingOptions = {}): HangingPlan {
+  const o = { ...HANGING, ...options };
+  const two = options.rooms === 2;
+  // The smallest rooms whose walls fit their works. With a passage they may grow a little further, until
+  // one work can hang on the line of sight through it.
+  let x = o.minWidth;
+  let chosen: Attempt | null = null;
+  let fitting: Attempt | null = null;
+  let last: Attempt | null = null;
+  for (let tries = 0; tries < 400 && !chosen; tries += 1) {
+    const made = layout(x, items.length, o, two);
+    let groups = share(items, made.runs, o);
+    last = { made, groups, x };
+    if (groups.every((group, k) => fits(group, items, made.runs[k], o))) {
+      groups = oneOnTheAxis(groups, items, made.runs, made.axis, o);
+      const found: Attempt = { made, groups, x };
+      fitting ??= found;
+      if (made.axis < 0 || spreadAbout(groups[made.axis], items, made.runs[made.axis], o)) chosen = found;
+      else if (x - fitting.x >= o.growForAxis) chosen = fitting;
+    }
+    x += o.grow;
+  }
+  chosen ??= fitting ?? last!;
+  x = chosen.x;
+  const { rooms, passage, runs, axis } = chosen.made;
+  const groups = chosen.groups;
+  const tallest = items.reduce((most, item) => Math.max(most, item.h), 0);
+  const h = Math.max(clamp(3.6 + (x - o.minWidth) * 0.125, 3.6, 4.6), tallest + o.minBottom + 1.2);
+  for (const room of rooms) room.h = h;
+
+  const placements: HungWork[] = [];
+  let focal: number | null = null;
+  runs.forEach((run, k) => {
+    const group = groups[k];
+    const about = k === axis ? spreadAbout(group, items, run, o) : null;
+    const centres = about ?? spread(group, items, run, o);
+    if (about) focal = group[(group.length - 1) / 2];
+    run.count = group.length;
+    group.forEach((i, n) => {
+      const item = items[i];
+      const s = centres[n];
+      placements[i] = {
+        index: i,
+        room: run.room,
+        run: run.name,
+        s,
+        x: run.ox + run.dx * s,
+        y: Math.max(o.eyeHeight, item.h / 2 + o.minBottom),
+        z: run.oz + run.dz * s,
+        nx: run.nx,
+        nz: run.nz,
+        // The turn about the upright axis that makes a flat shape facing +z face into the room.
+        yaw: Math.atan2(run.nx, run.nz),
+        w: item.w,
+        h: item.h,
+      };
+    });
+  });
+  return { rooms, passage, runs, placements, focal };
+}
+
+/** Keeps a point inside one room, clear of its walls. */
+export function inRoom(x: number, z: number, room: RoomBounds, options: HangingOptions = {}): Point {
+  const o = { ...HANGING, ...options };
+  const cx = room.cx ?? 0;
+  const cz = room.cz ?? 0;
+  return {
+    x: clamp(x, cx - room.x / 2 + o.wallClearance, cx + room.x / 2 - o.wallClearance),
+    z: clamp(z, cz - room.z / 2 + o.wallClearance, cz + room.z / 2 - o.wallClearance),
+  };
+}
+
+/**
+ * Where a visitor stands to see one work whole. `room` is the room the work hangs in.
+ * @param view {{focal: number, safeWidth: number, safeHeight: number, pad?: number}} `focal` is the screen's
+ *   pixels for one unit of tangent (half the height over the tangent of half the upright field of view);
+ *   the safe size is the part of the screen the label leaves free, in the same pixels.
+ */
+export function standpoint(p: HungWork, room: RoomBounds, view: StandView, options: HangingOptions = {}): Standpoint {
+  const o = { ...HANGING, ...options };
+  const pad = view.pad ?? 1.22;
+  const whole = Math.max((p.w * view.focal) / view.safeWidth, (p.h * view.focal) / view.safeHeight) * pad;
+  const across = p.nx !== 0 ? room.x : room.z;
+  const distance = clamp(whole, 1.15, across - o.wallClearance);
+  const stand = inRoom(p.x + p.nx * distance, p.z + p.nz * distance, room, o);
+  return { x: stand.x, y: p.y, z: stand.z, tx: p.x, ty: p.y, tz: p.z, distance };
+}
+
+/** Where a visitor arrives: by the south wall of the first room, looking north. */
+export function arrival(room: RoomBounds, options: HangingOptions = {}): Pose {
+  const o = { ...HANGING, ...options };
+  const cx = room.cx ?? 0;
+  const cz = room.cz ?? 0;
+  return { x: cx, y: o.eyeHeight, z: cz + room.z / 2 - 1.1, tx: cx, ty: o.eyeHeight - 0.05, tz: cz - room.z / 2 };
+}
+
+/**
+ * The floor a visitor may stand on, as rectangles that overlap where they meet: each room kept clear of
+ * its walls, and a strip down the middle of the passage.
+ */
+export function walkable(plan: FloorPlan, options: HangingOptions = {}): Rect[] {
+  const o = { ...HANGING, ...options };
+  const c = o.wallClearance;
+  const rects = plan.rooms.map((room): Rect => ({ x0: room.cx - room.x / 2 + c, x1: room.cx + room.x / 2 - c, z0: room.cz - room.z / 2 + c, z1: room.cz + room.z / 2 - c }));
+  if (plan.passage) {
+    const half = Math.max(0.05, plan.passage.x / 2 - o.passageClearance);
+    rects.push({ x0: -half, x1: half, z0: plan.passage.north - c, z1: plan.passage.south + c });
+  }
+  return rects;
+}
+
+/** The nearest point of that floor. */
+export function onFloor(x: number, z: number, plan: FloorPlan, options: HangingOptions = {}): Point {
+  let best: (Point & { far: number }) | null = null;
+  for (const rect of walkable(plan, options)) {
+    const px = clamp(x, rect.x0, rect.x1);
+    const pz = clamp(z, rect.z0, rect.z1);
+    const far = (px - x) ** 2 + (pz - z) ** 2;
+    if (!best || far < best.far) best = { x: px, z: pz, far };
+  }
+  return { x: best!.x, z: best!.z };
+}
+
+/** Where a point is: the number of its room, -1 in the passage, or null outside the walls. */
+export function regionOf(plan: FloorPlan, x: number, z: number): number | null {
+  const p = plan.passage;
+  if (p && Math.abs(x) <= p.x / 2 && z < p.south && z > p.north) return -1;
+  for (const room of plan.rooms) {
+    if (Math.abs(x - room.cx) <= room.x / 2 && Math.abs(z - room.cz) <= room.z / 2) return room.index;
+  }
+  return null;
+}
+
+/**
+ * Whether one point can be seen from another, both inside the walls ({x, y, z}). Each room and the passage
+ * is a plain box, so the line between the two is clear when it goes through the opening wherever it
+ * passes from one box to the next.
+ */
+export function sees(plan: FloorPlan, from: Vec3, to: Vec3): boolean {
+  const p = plan.passage;
+  if (!p) return true;
+  for (const wall of [p.south, p.north]) {
+    if ((from.z - wall) * (to.z - wall) >= 0) continue;
+    const t = (wall - from.z) / (to.z - from.z);
+    const x = from.x + (to.x - from.x) * t;
+    const y = from.y + (to.y - from.y) * t;
+    if (Math.abs(x) > p.x / 2 || y > p.h || y < 0) return false;
+  }
+  return true;
+}
+
+/** The work a ray from the eye lands on, or null. `origin` and `direction` are {x, y, z}. */
+export function workAt(plan: HangingPlan, origin: Vec3, direction: Vec3, reach = 0.04): WorkHit | null {
+  let best: WorkHit | null = null;
+  for (const p of plan.placements) {
+    if (!p) continue;
+    const facing = direction.x * p.nx + direction.z * p.nz;
+    if (facing >= -1e-6) continue;
+    const t = ((p.x - origin.x) * p.nx + (p.z - origin.z) * p.nz) / facing;
+    if (t <= 0 || (best && t >= best.t)) continue;
+    const hit = { x: origin.x + direction.x * t, y: origin.y + direction.y * t, z: origin.z + direction.z * t };
+    // Along the wall, left to right: the turned x axis is (cos yaw, 0, -sin yaw).
+    const along = (hit.x - p.x) * Math.cos(p.yaw) - (hit.z - p.z) * Math.sin(p.yaw);
+    if (Math.abs(along) > p.w / 2 + reach || Math.abs(hit.y - p.y) > p.h / 2 + reach) continue;
+    if (sees(plan, origin, hit)) best = { index: p.index, t };
+  }
+  return best;
+}
+
+/** The point of the floor a ray from the eye lands on, where it can be seen, or null. */
+export function floorAt(plan: FloorPlan, origin: Vec3, direction: Vec3): FloorHit | null {
+  if (direction.y >= -1e-4) return null;
+  const t = -origin.y / direction.y;
+  const x = origin.x + direction.x * t;
+  const z = origin.z + direction.z * t;
+  if (regionOf(plan, x, z) === null || !sees(plan, origin, { x, y: 0, z })) return null;
+  return { x, z, t };
+}
+
+/** Every wall as a line on the floor plan ({x0, z0, x1, z1}), the openings left out. */
+export function wallSegments(plan: FloorPlan): Segment[] {
+  const walls: Segment[] = [];
+  const p = plan.passage;
+  for (const room of plan.rooms) {
+    for (const wall of wallsOf(room)) {
+      const end = { x: wall.ox + wall.dx * wall.length, z: wall.oz + wall.dz * wall.length };
+      const opened = p && wall.dz === 0 && (Math.abs(wall.oz - p.south) < 1e-6 || Math.abs(wall.oz - p.north) < 1e-6);
+      if (!opened) {
+        walls.push({ x0: wall.ox, z0: wall.oz, x1: end.x, z1: end.z });
+        continue;
+      }
+      const side = wall.dx * (p.x / 2);
+      walls.push({ x0: wall.ox, z0: wall.oz, x1: -side, z1: wall.oz }, { x0: side, z0: wall.oz, x1: end.x, z1: wall.oz });
+    }
+  }
+  if (p) {
+    for (const x of [-p.x / 2, p.x / 2]) walls.push({ x0: x, z0: p.south, x1: x, z1: p.north });
+  }
+  return walls;
+}
+
+/** Whether a visitor can walk straight from one point to another without leaving the floor they may stand on. */
+export function clearWalk(plan: FloorPlan, a: Point, b: Point, options: HangingOptions = {}): boolean {
+  const rects = walkable(plan, options);
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1));
+  for (let i = 0; i <= steps; i += 1) {
+    const x = a.x + ((b.x - a.x) * i) / steps;
+    const z = a.z + ((b.z - a.z) * i) / steps;
+    if (!rects.some((r) => x >= r.x0 - 1e-6 && x <= r.x1 + 1e-6 && z >= r.z0 - 1e-6 && z <= r.z1 + 1e-6)) return false;
+  }
+  return true;
+}
+
+/**
+ * The points to walk by on the way from `a` to `b`, in order, or none when the straight line is clear.
+ * Between the rooms the way leads down the middle of the passage.
+ */
+export function route(plan: FloorPlan, a: Point, b: Point, options: HangingOptions = {}): Point[] {
+  const o = { ...HANGING, ...options };
+  const p = plan.passage;
+  if (!p || clearWalk(plan, a, b, o)) return [];
+  const south = { x: 0, z: p.south + o.wallClearance + o.gate };
+  const north = { x: 0, z: p.north - o.wallClearance - o.gate };
+  const [near, far] = a.z >= b.z ? [south, north] : [north, south];
+  if (clearWalk(plan, a, far, o) && clearWalk(plan, far, b, o)) return [far];
+  if (clearWalk(plan, a, near, o) && clearWalk(plan, near, b, o)) return [near];
+  return [near, far];
+}
+
+/**
+ * A walk through the given points with its corners rounded. Returns its length and `at(distance)`: the
+ * place that far along it and the way the walk heads there (a turn about the upright axis, 0 is north),
+ * which runs on smoothly from the start instead of jumping by a full turn.
+ */
+export function roundedPath(points: readonly Point[], radius = 0.9): RoundedPath {
+  const line: Point[] = [];
+  const add = (x: number, z: number) => {
+    const last = line[line.length - 1];
+    if (!last || Math.hypot(x - last.x, z - last.z) > 1e-6) line.push({ x, z });
+  };
+  add(points[0].x, points[0].z);
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const before = points[i - 1];
+    const corner = points[i];
+    const after = points[i + 1];
+    const inLength = Math.hypot(corner.x - before.x, corner.z - before.z);
+    const outLength = Math.hypot(after.x - corner.x, after.z - corner.z);
+    const r = Math.min(radius, inLength / 2, outLength / 2);
+    if (r < 1e-6) {
+      add(corner.x, corner.z);
+      continue;
+    }
+    const enter = { x: corner.x + ((before.x - corner.x) / inLength) * r, z: corner.z + ((before.z - corner.z) / inLength) * r };
+    const leave = { x: corner.x + ((after.x - corner.x) / outLength) * r, z: corner.z + ((after.z - corner.z) / outLength) * r };
+    for (let step = 0; step <= 12; step += 1) {
+      const t = step / 12;
+      const u = 1 - t;
+      add(u * u * enter.x + 2 * t * u * corner.x + t * t * leave.x, u * u * enter.z + 2 * t * u * corner.z + t * t * leave.z);
+    }
+  }
+  add(points[points.length - 1].x, points[points.length - 1].z);
+
+  const along = [0];
+  const legYaw: number[] = [];
+  for (let i = 1; i < line.length; i += 1) {
+    const dx = line[i].x - line[i - 1].x;
+    const dz = line[i].z - line[i - 1].z;
+    along.push(along[i - 1] + Math.hypot(dx, dz));
+    const yaw = Math.atan2(-dx, -dz);
+    legYaw.push(i === 1 ? yaw : legYaw[i - 2] + shortTurn(yaw - legYaw[i - 2]));
+  }
+  // The heading at each point is half way between the stretch before it and the one after.
+  const yawAt = line.map((_, i) => (legYaw.length === 0 ? 0 : (legYaw[Math.max(0, i - 1)] + legYaw[Math.min(legYaw.length - 1, i)]) / 2));
+  const length = along[along.length - 1];
+
+  function at(distance: number): Heading {
+    if (line.length === 1) return { x: line[0].x, z: line[0].z, yaw: 0 };
+    const d = clamp(distance, 0, length);
+    let i = 1;
+    while (i < along.length - 1 && along[i] < d) i += 1;
+    const span = along[i] - along[i - 1];
+    const f = span > 0 ? (d - along[i - 1]) / span : 0;
+    return {
+      x: line[i - 1].x + (line[i].x - line[i - 1].x) * f,
+      z: line[i - 1].z + (line[i].z - line[i - 1].z) * f,
+      yaw: yawAt[i - 1] + (yawAt[i] - yawAt[i - 1]) * f,
+    };
+  }
+
+  return { length, at, points: line };
+}

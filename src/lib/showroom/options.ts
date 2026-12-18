@@ -1,0 +1,405 @@
+// The room's choices: what a visitor or an owner may set, the tables each choice is looked up in, the measures the room is built
+// to, and the types the room's own files share. Nothing here draws: it loads no three.js, so the page's model can be held to these
+// tables in a unit test (`src/lib/showroom.test.ts`).
+
+import type * as THREE from "three";
+import { FRAMES } from "./hanging";
+import type { FloorHit, FrameKey, HangingPlan, RoundedPath } from "./hanging";
+import type { Bench, Fonts } from "./textures";
+
+export { FRAMES };
+export type Pair = [number, number];
+export type Triple = [number, number, number];
+export interface Choice { label: string }
+export interface ColourChoice extends Choice { colour: string }
+export interface PassageChoice extends Choice { rooms: 1 | 2 }
+export interface Mood extends Choice { sky: string; ground: string; light: number; glass: string; glassPower: number; glow: number; picture: number; shadow: number; envSky: number; wash: number; day: number; clear: [string, number]; cloud: [string, number]; low: [string, number]; well: number }
+export interface Lamp extends ColourChoice { level: number }
+export interface WallPaint extends ColourChoice { ink: string }
+export interface CeilingChoice extends Choice { colour?: string }
+export type FloorPaint = "concrete" | "oak" | "stone" | "marble" | "tiles" | "parquet" | "flat";
+export interface Floor extends Choice { paint: FloorPaint; tile: number; turn?: number; rough: number; gloss: Triple; env: number; tone: string; cloud: number; shine: number; veins?: boolean; mirror?: boolean }
+export interface Finish { shine: number; grain: number }
+export type PassageKey = keyof typeof PASSAGES;
+export type MoodKey = keyof typeof MOODS;
+export type LampKey = keyof typeof LAMPS;
+export type LampColourKey = `${LampKey}Colour`;
+export type WallKey = keyof typeof WALLS;
+export type CeilingKey = "white" | "clay" | "ink" | "mirror";
+export type CeilingTable = Record<Exclude<CeilingKey, "mirror">, ColourChoice> & { mirror: CeilingChoice };
+export type TintKey = keyof typeof TINTS;
+export type SurfaceKey = keyof typeof SURFACES;
+export type FloorKey = "concrete" | "oak" | "stone" | "marble" | "tiles" | "parquet" | "mirror";
+export type Quality = "auto" | "high" | "low";
+export type LampSettings = { [K in LampKey]: number } & { [K in LampColourKey]: string };
+export type RoomOptions = LampSettings & {
+  mood: MoodKey;
+  walls: WallKey;
+  wallColour: string;
+  wallShine: number;
+  wallGrain: number;
+  ceiling: CeilingKey;
+  ceilingColour: string;
+  ceilingShine: number;
+  ceilingGrain: number;
+  ceilingTint: TintKey;
+  floor: FloorKey;
+  floorColour: string;
+  floorShine: number;
+  floorGrain: number;
+  floorTint: TintKey;
+  frames: FrameKey;
+  surface: SurfaceKey;
+  passage: PassageKey;
+  count: number;
+  quality: Quality;
+  stats: boolean;
+  glow: boolean;
+};
+export type RoomChoices = Partial<RoomOptions>;
+export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[] }
+export interface RoomStats {
+  fps: number | null;
+  ratio: number;
+  level: string;
+  mirror: boolean;
+  mirrorCeiling: boolean;
+  quality: Quality;
+  draws: number;
+  triangles: number;
+  pixels: Pair;
+  works: number;
+  rooms: { x: number; z: number; h: number }[];
+  passage: { x: number; h: number; length: number } | null;
+  eye: { x: number; z: number; yaw: number; open: number };
+  pictures: Record<number, number>;
+}
+export interface RoomMeasure extends RoomStats { frames: number; seconds: number; average: number; usual: number; slow: number; slowest: number; card: string; screenRatio: number }
+export interface RoomSetup {
+  works: RoomWork[];
+  name: string;
+  line?: string;
+  fonts: Fonts;
+  reducedMotion?: boolean;
+  options?: RoomChoices;
+  onFocus?: (index: number | null, work: RoomWork | null) => void;
+  onStats?: (stats: RoomStats) => void;
+  onLevel?: (stats: RoomStats) => void;
+  onLost?: () => void;
+}
+export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; zoom: number; ox: number; oy: number }
+export type StandPose = Partial<Eye>;
+export interface MoveOptions { instant?: boolean; length?: number | null }
+export interface SafeArea { left: number; right: number; top: number; bottom: number }
+export interface ScreenPoint { x: number; y: number }
+export interface Room {
+  ready: Promise<void>;
+  set(patch: RoomChoices): void;
+  focus(index: number, how?: MoveOptions): Promise<void>;
+  overview(how?: MoveOptions): Promise<void>;
+  stand(pose: StandPose, how?: MoveOptions): Promise<void>;
+  back(how?: MoveOptions): Promise<void>;
+  pointOf(index: number): ScreenPoint | null;
+  next(): Promise<void>;
+  previous(): Promise<void>;
+  setSafeArea(next: Partial<SafeArea>): void;
+  resize(): void;
+  measure(): Promise<RoomMeasure | null>;
+  describe(): RoomStats;
+  setActive(on: boolean): void;
+  dispose(): void;
+  options(): RoomOptions;
+  focused(): number | null;
+  count(): number;
+  rooms(): number;
+  workAtIndex(index: number): RoomWork | undefined;
+  redraw(): void;
+  plan(): HangingPlan | null;
+}
+export interface FrameLook { colour: string; rough: number; grain: boolean; joint: number }
+export interface Polish { gloss: Triple; rough: number; env: number }
+export type Shader = THREE.WebGLProgramParametersWithUniforms;
+export type Look = {
+  sky: THREE.Color;
+  ground: THREE.Color;
+  light: number;
+  wall: THREE.Color;
+  wallPlain: THREE.Color;
+  ceiling: THREE.Color;
+  ceilMirror: number;
+  ceilTint: THREE.Color;
+  ink: THREE.Color;
+  glass: THREE.Color;
+  glassTint: THREE.Color;
+  skyClear: THREE.Color;
+  skyCloud: THREE.Color;
+  skyLow: THREE.Color;
+  well: number;
+  envSky: number;
+  shadow: number;
+  glow: number;
+  picture: number;
+  day: number;
+};
+export type LookValue = number | THREE.Color | (THREE.Vector3 & { isColor?: false });
+export type LookValues = Record<string, LookValue>;
+export interface LookFade { from: Look; to: Look; start: number; length: number }
+export interface TextureOptions { colour?: boolean; repeat?: boolean; aniso?: number }
+export type CornerValues = Record<string, (number | number[])[]>;
+export interface Gatherer {
+  face(corners: Triple[], hint: Triple, matrix: THREE.Matrix4, uv?: Pair[] | null, values?: CornerValues): void;
+  shape(): THREE.BufferGeometry;
+}
+export interface Box { l: number; r: number; b: number; t: number; z: number }
+export type BandSide = "top" | "foot" | "side";
+export interface Picture { work: RoomWork; material: THREE.MeshBasicMaterial; textures: Map<number, THREE.Texture>; loading: Set<number>; want: number; shown: number; top: number }
+export interface FetchJob { url: string; done: (image: HTMLImageElement | null) => void }
+export interface RoomBench extends Bench { inTheWay: boolean }
+export interface Disposable { dispose(): void }
+export interface Glide { from: Eye; to: Eye; path: RoundedPath | null; heading: number; walk: boolean; start: number; length: number; resolve: () => void }
+export interface Drag { x: number; y: number; startX: number; startY: number; moved: boolean; time: number }
+export interface AimHit { work?: number; floor?: FloorHit }
+export type OpeningKey = "mood" | "frames" | "passage";
+
+// The way to a second room, by what lines the passage; "none" keeps everything in one room.
+export const PASSAGES = {
+  black: { label: "Piano black", rooms: 2 },
+  slats: { label: "Oak slats", rooms: 2 },
+  none: { label: "None", rooms: 1 },
+} satisfies Record<string, PassageChoice>;
+
+// The light of the room itself. `light` is how strongly the room is lit, `glow` how much of a work's own
+// brightness comes from the spot over it rather than from the room, `wash` how much colour dim light takes
+// out of a painted wall (without it a clay wall turns orange at dusk), `day` how much of the light comes
+// straight down from the skylight, so that it pools under the glass and thins out into the corners.
+// `clear`, `cloud` and `low` are the sky as it is seen through the skylight: its open blue, its clouds and
+// what it gains towards the horizon, each a colour and how bright. `well` is how much of that sky's light
+// the sides of the skylight's well take: at dusk the sky is far brighter beside the lamps than a screen
+// shows it, and it turns the plaster up there blue.
+export const MOODS = {
+  daylight: { label: "Daylight", sky: "#ffffff", ground: "#e6e2da", light: 3.65, glass: "#ffffff", glassPower: 1.6, glow: 0, picture: 1, shadow: 0.4, envSky: 2.4, wash: 0, day: 1, clear: ["#dfeaff", 1.5], cloud: ["#ffffff", 1.85], low: ["#000000", 0], well: 1 },
+  evening: { label: "Evening", sky: "#fff0df", ground: "#a59c91", light: 1.3, glass: "#4d5a74", glassPower: 0.42, glow: 0.42, picture: 0.98, shadow: 0.44, envSky: 0.3, wash: 0.38, day: 0.3, clear: ["#4d5a74", 0.42], cloud: ["#444c5f", 0.36], low: ["#5c5f6e", 0.9], well: 3.5 },
+  spotlight: { label: "Spotlight", sky: "#ffead4", ground: "#746c63", light: 0.33, glass: "#0d0f14", glassPower: 0.4, glow: 0.8, picture: 1, shadow: 0.5, envSky: 0.03, wash: 0.46, day: 0, clear: ["#0d0f14", 0.4], cloud: ["#14161d", 0.4], low: ["#1c1d25", 0.5], well: 2 },
+} satisfies Record<string, Mood>;
+
+// The lamps, each with a dimmer (0 to 1) and a colour of its own: LED strips where the walls meet the
+// ceiling, along the four long edges of the passage and under the benches; a strip behind every frame; and
+// the spot over each work. They are the same lamps in every light: by day they hardly show, at dusk they
+// carry the room. A lamp's colour says which colour it is, its dimmer how bright.
+export const LAMPS = {
+  strips: { label: "LED strips", level: 0.7, colour: "#ffe6cc" },
+  halo: { label: "Behind the frames", level: 0.6, colour: "#ffe6cc" },
+  spots: { label: "Ceiling spots", level: 0.8, colour: "#ffe6cc" },
+} satisfies Record<string, Lamp>;
+
+// How strong each lamp is with its dimmer full up, in the measure the room's own light is counted in: what
+// a strip adds to the wall right beside it, the strip itself, what the strips add to the light of the whole
+// room, the wall at the edge of a frame, and the middle of a spot's pool.
+export const LAMP_POWER = { wash: 1.1, line: 5, fill: 0.1, halo: 1.35, spot: 0.69 };
+export const LAMP_NAMES = Object.keys(LAMPS) as LampKey[];
+export const HEX = /^#[0-9a-f]{6}$/i;
+export const PICTURE_GAP = 50; // milliseconds: the lacquer's picture is taken again this often at most while a light changes
+
+// `ink` is the colour of the lettering on that wall. The three are paints to start from: the wall's own
+// colour, how much it shines and how coarse its plaster is can each be set besides (`WALL_FINISH`).
+export const WALLS = {
+  chalk: { label: "Chalk", colour: "#eeeae3", ink: "#2b2622" },
+  clay: { label: "Clay", colour: "#b47d64", ink: "#f6efe4" },
+  ink: { label: "Ink", colour: "#2f2d2b", ink: "#e6ddce" },
+} satisfies Record<string, WallPaint>;
+
+// A wall's finish, each from 0 to 1. `shine`: 0 is matt paint, 1 a gloss that mirrors the skylight and the
+// LED strips. `grain`: 0 is paint as smooth as glass, 1 coarse plaster that every grazing light shows up.
+export const WALL_FINISH: Finish = { shine: 0, grain: 0.5 };
+
+// The ceiling: painted plaster as the walls are, with the same finish to set besides, or a mirror. The
+// sides of the skylights' wells stay plaster whatever the ceiling is.
+export const CEILINGS: CeilingTable = {
+  white: { label: "White", colour: "#e8e5df" },
+  clay: { label: "Clay", colour: "#b47d64" },
+  ink: { label: "Ink", colour: "#2f2d2b" },
+  mirror: { label: "Mirror" },
+};
+export const CEILING_FINISH: Finish = { shine: 0, grain: 0.5 };
+
+// What a mirror is tinted with, on the ceiling or on the floor: the share of each colour of light it gives
+// back, written as the colour a white wall has in it.
+export const TINTS = {
+  clear: { label: "Clear", colour: "#f3f5f4" },
+  smoke: { label: "Smoke", colour: "#92959b" },
+  amber: { label: "Amber", colour: "#dc9a50" },
+  gold: { label: "Gold", colour: "#ffd98c" },
+} satisfies Record<string, ColourChoice>;
+export const INK_ON_LIGHT = "#2b2622";
+export const INK_ON_DARK = "#f6efe4";
+
+// What a work is seen through. Behind glass it mirrors a little of the room: the skylight and the LED strips
+// slide across it as the visitor moves. On canvas it shows its weave close up and a sheen from its spot.
+export const SURFACES = {
+  glass: { label: "Behind glass" },
+  canvas: { label: "On canvas" },
+} satisfies Record<string, Choice>;
+
+// How much of the daylight has a direction with `day` at 1: so much more under the skylight, so much less in a corner.
+export const DAY_SHARE = 0.13;
+// How much of its colour one surface throws on the next.
+export const BOUNCE = 0.6;
+// Glass over a work mirrors this share of what is in front of it, seen straight on and seen along it.
+export const GLASS_SHARE = [0.014, 0.4];
+// How much brighter the skylight and an LED strip are in a mirror than the screen shows them head on.
+export const SEEN_BRIGHT = { sky: 6, line: 3 };
+// Stepping into the passage the eye opens up by this much, by what lines it.
+export const EYE_LIFT: Partial<Record<PassageKey, number>> = { black: 0.32, slats: 0.16 };
+
+// `tile` is the side of one repeat in metres, `turn` how far the pattern is turned on the floor. `gloss` is
+// how the floor mirrors the room: the share it mirrors when looked at from straight above, how polished it
+// is (the share when looked along it), and how blurred the mirror image is (each step halves its
+// sharpness). `cloud` is how unevenly it is polished: no floor shines the same all over, and the mirror
+// image breaks up where it shines less. `tone` is the floor's colour taken as a whole, and `shine` where on
+// the way from matt (0) to all but a mirror (1) the floor is as it comes: its colour, its shine and how
+// strongly its pattern shows (`FLOOR_GRAIN`) can each be set besides. The last one is all mirror.
+export const FLOORS: Record<FloorKey, Floor> = {
+  concrete: { label: "Polished concrete", paint: "concrete", tile: 4, rough: 0.4, gloss: [0.04, 0.85, 1.8], env: 0.5, tone: "#a9a59e", cloud: 1, shine: 0.5 },
+  oak: { label: "Oak boards", paint: "oak", tile: 2.4, rough: 0.5, gloss: [0.03, 0.55, 2.8], env: 0.42, tone: "#b8956a", cloud: 0.55, shine: 0.35 },
+  stone: { label: "Dark stone", paint: "stone", tile: 2.4, rough: 0.3, gloss: [0.06, 0.95, 0.9], env: 0.7, tone: "#383735", cloud: 0.8, shine: 0.65 },
+  marble: { label: "Marble", paint: "marble", tile: 2.4, rough: 0.28, gloss: [0.05, 0.92, 1], env: 0.65, tone: "#eae9e5", cloud: 0.5, shine: 0.65, veins: true },
+  tiles: { label: "Tiles", paint: "tiles", tile: 3.2, turn: Math.PI / 4, rough: 0.3, gloss: [0.05, 0.9, 1], env: 0.65, tone: "#adaba6", cloud: 0.5, shine: 0.6 },
+  parquet: { label: "Parquet", paint: "parquet", tile: 2.4, turn: Math.PI / 4, rough: 0.48, gloss: [0.03, 0.6, 2.4], env: 0.45, tone: "#b99670", cloud: 0.5, shine: 0.4 },
+  mirror: { label: "Mirror", paint: "flat", tile: 1, rough: 0.1, gloss: [1, 1, 0], env: 0, tone: "#b8b8b4", cloud: 0, shine: 1, mirror: true },
+};
+export const FLOOR_GRAIN = 0.5; // a floor's pattern as it is painted; 0 takes it away, 1 shows it twice as strongly
+export const FLOOR_REFERENCE = "#a9a59e"; // the floor the room's own light was set by: it throws back no colour to speak of
+export const CLOUD_SIZE = 5; // metres: one repeat of the floor's cloudiness
+
+// `joint` is how dark the hairline shows where two bars of a frame meet in a corner.
+export const FRAME_LOOKS: Record<FrameKey, FrameLook> = {
+  black: { colour: "#161514", rough: 0.42, grain: false, joint: 0.35 },
+  oak: { colour: "#ffffff", rough: 0.62, grain: true, joint: 0.5 },
+  white: { colour: "#f1eee8", rough: 0.5, grain: false, joint: 0.45 },
+};
+export const FRAME_SINK = 0.008; // a work lies this far behind the face of its frame
+export const MOUNT_CARD = 0.0015; // a mount is card this thick, cut on the slant round its window
+export const REVEAL = 0.14; // the plaster of a wall is seen this deep in the doorway before the passage's lining starts
+export const PROUD = 0.004; // and stands this far proud of that lining
+export const WELL_DEEP = 0.28; // the glass of a skylight lies this far above the ceiling, at the top of a plastered well
+export const RAIL_WIDE = 0.036; // the lamp rail, a metal profile that lies against the ceiling
+export const RAIL_HIGH = 0.034;
+export const FIXTURE_COLOUR = "#555452"; // the rails and the spots: black anodised metal, as light as it mirrors
+export const BAR_COLOUR = "#8f9092"; // the glazing bars of the skylights
+// A spot's head as it is turned on a lathe, each point its radius, how far along the head it is (the lens
+// end is the lower one) and how much of the lens's light it has: from the middle of the lens out, down the
+// baffle to the rim, back along the body with its two cooling grooves, and over the back to the middle.
+export const HEAD_PROFILE: Triple[] = [
+  [0, -0.036, 1.25],
+  [0.0235, -0.036, 1],
+  [0.0245, -0.0368, 0.5],
+  [0.0305, -0.066, 0],
+  [0.0335, -0.066, 0],
+  [0.036, -0.0625, 0],
+  [0.036, 0.022, 0],
+  [0.0335, 0.024, 0],
+  [0.0335, 0.03, 0],
+  [0.036, 0.032, 0],
+  [0.036, 0.038, 0],
+  [0.0335, 0.04, 0],
+  [0.0335, 0.046, 0],
+  [0.036, 0.048, 0],
+  [0.036, 0.059, 0],
+  [0.031, 0.064, 0],
+  [0, 0.064, 0],
+];
+export const HEAD_RADIUS = 0.036;
+export const HEAD_BACK = 0.064;
+
+// Sharpness steps, best first: the share of the screen's own pixels drawn (at most `ratio` per point) and
+// whether the floor mirrors the room. "Auto" starts at the top and steps down while the room is not smooth.
+// A mirror that has to be sharp (a mirror ceiling, a mirror floor) is shown a picture of the room with this
+// share of the screen's pixels each way.
+export const SHARP_SHARE = 0.75;
+export const LEVELS = [
+  { ratio: 2, mirror: true, name: "full" },
+  { ratio: 1.5, mirror: true, name: "three quarters" },
+  { ratio: 1.25, mirror: false, name: "reduced" },
+  { ratio: 1, mirror: false, name: "lowest" },
+];
+
+export const RAIL_OFFSET = 1.25; // the lamp rail hangs this far out from each wall
+export const CEILING_COLOUR = "#e8e5df";
+export const MOUNT_COLOUR = "#f4f1e9";
+export const PANEL_WIDTH = 0.6; // one lacquer panel of the passage
+export const LOOK_AHEAD = 2.2; // metres along a walk: how far in front of their feet the visitor looks
+export const LACQUER_COLOUR = "#0b0b0d";
+export const PASSAGE_PICTURE = 512; // the side of the picture the lacquer mirrors, in pixels
+
+
+// As three.js counts them (`MathUtils`), so a number worked out here is the number the room works out.
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+const lerp = (x: number, y: number, t: number) => (1 - t) * x + t * y;
+
+export class RoomError extends Error {
+  declare reason: string;
+  constructor(reason: string, cause?: unknown) {
+    super(reason);
+    this.name = "RoomError";
+    this.reason = reason;
+    this.cause = cause;
+  }
+}
+
+// How a floor's polish goes with the shine it is given. At its own shine it is as it comes; with less the
+// mirror image fades and blurs, down to none; with more it comes out and sharpens, up to all but a mirror.
+export function floorPolish(floor: Floor, shine: number): Polish {
+  const [facing, along, blur] = floor.gloss;
+  if (shine <= floor.shine) {
+    const t = floor.shine > 0 ? shine / floor.shine : 1;
+    return { gloss: [facing * t, along * t, blur + (1 - t) * 1.6], rough: lerp(0.95, floor.rough, t), env: floor.env * t };
+  }
+  const t = (shine - floor.shine) / (1 - floor.shine);
+  return { gloss: [lerp(facing, 0.3, t * t), lerp(along, 1, t), lerp(blur, 0.2, t)], rough: lerp(floor.rough, 0.12, t), env: lerp(floor.env, 0.9, t) };
+}
+
+// The lamps' dimmers and colours out of a list of choices, leaving out whatever is not one: a dimmer is a
+// number from 0 to 1, a colour six hexadecimal digits after a #.
+export function lampChoices(from: RoomChoices): RoomChoices {
+  const found: RoomChoices = {};
+  for (const name of LAMP_NAMES) {
+    const level = from[name];
+    const colour = from[`${name}Colour`];
+    if (typeof level === "number" && Number.isFinite(level)) found[name] = clamp(level, 0, 1);
+    if (typeof colour === "string" && HEX.test(colour)) found[`${name}Colour`] = colour.toLowerCase();
+  }
+  return found;
+}
+
+// The same for the colour and finish of the walls, the ceiling and the floor, the works' surface and the
+// glow: whatever is not a choice is left out. Choosing a paint again without a colour puts the wall (or the
+// ceiling) back to that paint's colour; choosing a floor puts its colour, shine and grain back to its own.
+export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "glow"];
+export function finishChoices(from: RoomChoices): RoomChoices {
+  const found: RoomChoices = {};
+  const known = (key: keyof RoomOptions, table: Record<string, Choice>) => typeof from[key] === "string" && Object.hasOwn(table, from[key]);
+  if (known("walls", WALLS)) {
+    found.walls = from.walls;
+    found.wallColour = WALLS[from.walls!].colour;
+  }
+  if (known("ceiling", CEILINGS)) {
+    found.ceiling = from.ceiling;
+    if (CEILINGS[from.ceiling!].colour) found.ceilingColour = CEILINGS[from.ceiling!].colour;
+  }
+  if (known("floor", FLOORS)) {
+    found.floor = from.floor;
+    found.floorColour = FLOORS[from.floor!].tone;
+    found.floorShine = FLOORS[from.floor!].shine;
+    found.floorGrain = FLOOR_GRAIN;
+  }
+  for (const key of ["wallColour", "ceilingColour", "floorColour"] as const) {
+    if (typeof from[key] === "string" && HEX.test(from[key])) found[key] = from[key].toLowerCase();
+  }
+  for (const key of ["wallShine", "wallGrain", "ceilingShine", "ceilingGrain", "floorShine", "floorGrain"] as const) {
+    if (typeof from[key] === "number" && Number.isFinite(from[key])) found[key] = clamp(from[key], 0, 1);
+  }
+  for (const key of ["ceilingTint", "floorTint"] as const) if (known(key, TINTS)) found[key] = from[key];
+  if (known("surface", SURFACES)) found.surface = from.surface;
+  if (typeof from.glow === "boolean") found.glow = from.glow;
+  return found;
+}

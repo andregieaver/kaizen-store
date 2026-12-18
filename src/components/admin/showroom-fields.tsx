@@ -1,0 +1,399 @@
+"use client";
+
+import { useEffect, useEffectEvent, useState, type CSSProperties } from "react";
+
+import { fillWords } from "@/lib/admin-fill";
+import type { AdminLang } from "@/lib/admin-lang";
+import type { ShowroomSettingsMessages } from "@/lib/admin-messages/showroom-settings.en";
+import type { ShowroomBlock } from "@/lib/page-content";
+import {
+  SHOWROOM_AS_IT_COMES,
+  SHOWROOM_LAMPS,
+  SHOWROOM_ONE_ROOM_MAX,
+  SHOWROOM_ROOMS,
+  STILL_FLOORS,
+  STILL_WALLS,
+  showroomRoomOf,
+  stillOf,
+  type ShowroomRoomKey,
+} from "@/lib/showroom";
+import {
+  SHOWROOM_CEILINGS,
+  SHOWROOM_FLOORS,
+  SHOWROOM_FRAMES,
+  SHOWROOM_MOODS,
+  SHOWROOM_PASSAGES,
+  SHOWROOM_SIDE_CM,
+  SHOWROOM_SORTS,
+  SHOWROOM_SURFACES,
+  SHOWROOM_TEXT_MAX,
+  SHOWROOM_TINTS,
+  SHOWROOM_WALLS,
+  SHOWROOM_WORKS_MAX,
+  type ShowroomLook,
+  type ShowroomSort,
+} from "@/lib/showroom-choices";
+import type { Term } from "@/lib/taxonomy";
+
+import { useAdminLang, useAdminText } from "./admin-text";
+import { Choices, ColorField, NumberField, TextField } from "./block-fields";
+import { Check } from "./check-field";
+import { TermChecks } from "./lazy/builder-fields";
+import type { GridContext } from "./page-builder";
+import { PixelRange } from "./pixel-range";
+import { Button } from "./ui/button";
+import { EmptyState } from "./ui/empty-state";
+import { Field, Select } from "./ui/field";
+
+type Look = ShowroomLook;
+type Words = ShowroomSettingsMessages;
+type LoadWords = GridContext["showroomWords"];
+
+/**
+ * The settings' words (`showroom-settings.{en,nb}.ts`), asked of the editor's own words action once per language and page load, when a
+ * showroom's settings first open: they ride with no page and no other panel. A refusal or a failure is asked again at the next open.
+ */
+const asked = new Map<AdminLang, Promise<Words | null>>();
+const came = new Map<AdminLang, Words>();
+
+/** The words as already here, so settings drawn on their own (a unit test's `renderToStaticMarkup()`) read them at once. */
+export function settleShowroomWords(lang: AdminLang, words: Words): void {
+  came.set(lang, words);
+}
+
+/** The words; null while they are on their way; false where there are none to read (nothing to ask, a refusal, an editor a showroom cannot be in). */
+function useShowroomWords(load: LoadWords): Words | null | false {
+  const lang = useAdminLang();
+  const [got, setGot] = useState<{ lang: AdminLang; words: Words | null } | null>(null);
+  useEffect(() => {
+    if (!load || came.has(lang)) return;
+    let live = true;
+    let ask = asked.get(lang);
+    if (!ask) {
+      ask = load("showroom").then(
+        (answer) => answer?.showroomSettings ?? null,
+        () => null,
+      );
+      asked.set(lang, ask);
+      void ask.then((words) => {
+        if (words) came.set(lang, words);
+        else asked.delete(lang);
+      });
+    }
+    void ask.then((words) => {
+      if (live) setGot({ lang, words });
+    });
+    return () => {
+      live = false;
+    };
+  }, [lang, load]);
+  const here = came.get(lang);
+  if (here) return here;
+  if (!load) return false;
+  return got?.lang === lang ? (got.words ?? false) : null;
+}
+
+/**
+ * A showroom's settings (D1047). For Homer: which works hang (the store's categories and tags, none for all of them), one of three rooms,
+ * and the heading and words on the page. For Lisa, under *Customise*: the order and number of works, when a second room opens, the light,
+ * the walls, the ceiling and the floor (each its material, its own colour, its shine and its grain; a mirror its tint), the frames, what a
+ * work is seen through, how large a work hangs, each lamp's dimmer and colour, the glow and the camera's lens. A key is kept only where it
+ * differs from the room as it comes, so a showroom nobody customised stays the three words it started as. On Kaizena Flow's own pages the
+ * store and the market are chosen first, as a product grid's are.
+ */
+export function ShowroomFields({ block, grid, onChange }: { block: ShowroomBlock; grid: GridContext; onChange: (patch: Partial<ShowroomBlock>) => void }) {
+  const w = useShowroomWords(grid.showroomWords);
+  const bw = useAdminText("builder");
+  // Where there are no words to read (a sandbox, a theme's workspace: a showroom cannot be added there; a refusal) the settings say what it is.
+  if (w === false) return <EmptyState compact title={bw.blockNames.showroom}>{bw.emptyBlock.showroom}</EmptyState>;
+  if (!w) return null;
+  return <Fields block={block} grid={grid} w={w} onChange={onChange} />;
+}
+
+function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: GridContext; w: Words; onChange: (patch: Partial<ShowroomBlock>) => void }) {
+  const gw = useAdminText("builder").grid;
+  const own = grid.owner !== null;
+  const store = own ? undefined : grid.stores.find((s) => s.id === block.from?.storeId);
+  const storeId = grid.owner ?? block.from?.storeId ?? null;
+  const [storeTerms, setStoreTerms] = useState<{ storeId: string; terms: Term[] } | null>(null);
+  const loadTerms = useEffectEvent((forStore: string) => {
+    void grid.actions.gridTerms(forStore).then((terms) => setStoreTerms({ storeId: forStore, terms }));
+  });
+  useEffect(() => {
+    if (storeId) loadTerms(storeId);
+  }, [storeId]);
+  const terms = storeId && storeTerms?.storeId === storeId ? storeTerms.terms : [];
+
+  const look: Look = block.look ?? {};
+  /** Sets keys of the look; one set to undefined goes back to the room's own, and a look with none left is no look. */
+  const setLook = (patch: Partial<Look>) => {
+    const next: Record<string, unknown> = { ...look, ...patch };
+    for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
+    onChange({ look: Object.keys(next).length > 0 ? (next as Look) : undefined });
+  };
+  const room = showroomRoomOf(block.look);
+  const walls = look.walls ?? "chalk";
+  const ceiling = look.ceiling ?? "white";
+  const floor = look.floor ?? "concrete";
+  const wallPaint = STILL_WALLS[walls];
+  const ceilingPaint = ceiling === "mirror" ? null : SHOWROOM_AS_IT_COMES.ceilings[ceiling];
+  const floorTone = STILL_FLOORS[floor];
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-sm text-muted">{own ? w.intro : w.platformIntro}</p>
+      {/* A showroom left on a page whose account does not have the extension: the site shows its works as a grid. */}
+      {own && grid.showroom !== true && <p className="rounded-md bg-sunken p-3 text-sm text-muted">{w.closed}</p>}
+
+      {!own &&
+        (grid.stores.length === 0 ? (
+          <p className="text-sm text-muted">{gw.noStore}</p>
+        ) : (
+          <div className="flex flex-wrap gap-4">
+            <Field label={gw.store}>
+              {(control) => (
+                <Select
+                  {...control}
+                  value={store?.id ?? ""}
+                  onChange={(event) => {
+                    const next = grid.stores.find((s) => s.id === event.target.value);
+                    // Another store's categories and tags are not this one's.
+                    onChange({ from: next?.markets[0] ? { storeId: next.id, market: next.markets[0].code } : undefined, categories: [], tags: [] });
+                  }}
+                >
+                  {!store && <option value="">{gw.chooseStore}</option>}
+                  {grid.stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            {store && (
+              <Field label={gw.market} hint={gw.marketHint}>
+                {(control) => (
+                  <Select {...control} value={block.from?.market ?? ""} onChange={(event) => onChange({ from: { storeId: store.id, market: event.target.value } })}>
+                    {store.markets.map((m) => (
+                      <option key={m.code} value={m.code}>
+                        {m.code} · {m.currency}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            )}
+          </div>
+        ))}
+
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">{w.works}</p>
+        <p className="text-xs text-muted">{w.worksHint}</p>
+        <TermChecks terms={terms} value={{ categories: block.categories, tags: block.tags }} onChange={(ids) => onChange(ids)} />
+      </div>
+
+      <Choices
+        legend={w.room}
+        hint={w.roomHints[room ?? "own"]}
+        options={[
+          ...(Object.keys(SHOWROOM_ROOMS) as ShowroomRoomKey[]).map((key) => ({ value: key as ShowroomRoomKey | "own", label: w.rooms[key], picture: <RoomSwatch look={SHOWROOM_ROOMS[key]} /> })),
+          // A room of the owner's own shows as chosen while it is one; it is made under Customise, never picked here.
+          ...(room === null ? [{ value: "own" as const, label: w.rooms.own, picture: <RoomSwatch look={look} /> }] : []),
+        ]}
+        value={room ?? "own"}
+        onChange={(key) => {
+          if (key !== "own") onChange({ look: Object.keys(SHOWROOM_ROOMS[key]).length > 0 ? { ...SHOWROOM_ROOMS[key] } : undefined });
+        }}
+      />
+
+      <TextField label={w.title} hint={w.wordsHint} value={block.title} max={SHOWROOM_TEXT_MAX} placeholder={w.titleExample} onChange={(title) => onChange({ title })} />
+      <TextField label={w.text} value={block.text} max={SHOWROOM_TEXT_MAX} placeholder={w.textExample} multiline onChange={(text) => onChange({ text })} />
+
+      <details className="group rounded-md border border-line">
+        <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">{w.customise}</summary>
+        <div className="flex flex-col gap-5 border-t border-line p-3">
+          <div className="flex flex-wrap items-end gap-4">
+            <Field label={gw.order}>
+              {(control) => (
+                <Select {...control} value={block.sort} onChange={(event) => onChange({ sort: event.target.value as ShowroomSort })}>
+                  {SHOWROOM_SORTS.map((sort) => (
+                    <option key={sort} value={sort}>
+                      {gw.sorts[sort]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <NumberField label={gw.howMany} value={block.limit} min={1} max={SHOWROOM_WORKS_MAX} onChange={(limit) => onChange({ limit })} />
+          </div>
+          <p className="-mt-3 text-xs text-muted">
+            {fillWords(gw.atMost, { max: SHOWROOM_WORKS_MAX })}. {fillWords(w.howManyHint, { one: SHOWROOM_ONE_ROOM_MAX })}
+          </p>
+          <Choices
+            legend={w.passage}
+            hint={w.passageHint}
+            options={(["auto", ...SHOWROOM_PASSAGES] as const).map((value) => ({ value, label: w.passages[value] }))}
+            value={look.passage ?? "auto"}
+            onChange={(value) => setLook({ passage: value === "auto" ? undefined : value })}
+          />
+          <NumberField
+            label={w.side}
+            value={block.sideCm ?? SHOWROOM_SIDE_CM.usual}
+            min={SHOWROOM_SIDE_CM.min}
+            max={SHOWROOM_SIDE_CM.max}
+            unit="cm"
+            onChange={(side) => onChange({ sideCm: side === SHOWROOM_SIDE_CM.usual ? undefined : side })}
+          />
+          <p className="-mt-3 text-xs text-muted">{w.sideHint}</p>
+
+          <Choices
+            legend={w.light}
+            options={SHOWROOM_MOODS.map((value) => ({ value, label: w.moods[value] }))}
+            value={look.mood ?? "daylight"}
+            onChange={(value) => setLook({ mood: value === "daylight" ? undefined : value })}
+          />
+
+          <Choices
+            legend={w.walls}
+            options={SHOWROOM_WALLS.map((value) => ({ value, label: w.wallKinds[value], picture: <Dot colour={STILL_WALLS[value]} /> }))}
+            value={walls}
+            // A paint is a colour to start from: choosing one takes the owner's own colour away.
+            onChange={(value) => setLook({ walls: value === "chalk" ? undefined : value, wallColour: undefined })}
+          />
+          <ColorField
+            label={fillWords(w.ownColour, { part: w.walls })}
+            value={look.wallColour ?? wallPaint}
+            onChange={(colour) => setLook({ wallColour: colour === wallPaint ? undefined : colour })}
+          />
+          <Share label={fillWords(w.shine, { part: w.walls })} value={look.wallShine} usual={SHOWROOM_AS_IT_COMES.wall.shine} onChange={(wallShine) => setLook({ wallShine })} />
+          <Share label={fillWords(w.grain, { part: w.walls })} value={look.wallGrain} usual={SHOWROOM_AS_IT_COMES.wall.grain} onChange={(wallGrain) => setLook({ wallGrain })} />
+
+          <Choices
+            legend={w.ceiling}
+            options={SHOWROOM_CEILINGS.map((value) => ({ value, label: w.ceilings[value] }))}
+            value={ceiling}
+            onChange={(value) => setLook({ ceiling: value === "white" ? undefined : value, ceilingColour: undefined })}
+          />
+          {ceilingPaint ? (
+            <>
+              <ColorField
+                label={fillWords(w.ownColour, { part: w.ceiling })}
+                value={look.ceilingColour ?? ceilingPaint}
+                onChange={(colour) => setLook({ ceilingColour: colour === ceilingPaint ? undefined : colour })}
+              />
+              <Share label={fillWords(w.shine, { part: w.ceiling })} value={look.ceilingShine} usual={SHOWROOM_AS_IT_COMES.ceiling.shine} onChange={(ceilingShine) => setLook({ ceilingShine })} />
+              <Share label={fillWords(w.grain, { part: w.ceiling })} value={look.ceilingGrain} usual={SHOWROOM_AS_IT_COMES.ceiling.grain} onChange={(ceilingGrain) => setLook({ ceilingGrain })} />
+            </>
+          ) : (
+            <Choices
+              legend={w.tint}
+              options={SHOWROOM_TINTS.map((value) => ({ value, label: w.tints[value] }))}
+              value={look.ceilingTint ?? "clear"}
+              onChange={(value) => setLook({ ceilingTint: value === "clear" ? undefined : value })}
+            />
+          )}
+
+          <Choices
+            legend={w.floor}
+            options={SHOWROOM_FLOORS.map((value) => ({ value, label: w.floors[value], picture: <Dot colour={STILL_FLOORS[value]} /> }))}
+            value={floor}
+            // A floor comes with its own shine: another floor starts from its own again.
+            onChange={(value) => setLook({ floor: value === "concrete" ? undefined : value, floorColour: undefined, floorShine: undefined })}
+          />
+          {floor === "mirror" ? (
+            <Choices
+              legend={w.tint}
+              options={SHOWROOM_TINTS.map((value) => ({ value, label: w.tints[value] }))}
+              value={look.floorTint ?? "clear"}
+              onChange={(value) => setLook({ floorTint: value === "clear" ? undefined : value })}
+            />
+          ) : (
+            <>
+              <ColorField
+                label={fillWords(w.ownColour, { part: w.floor })}
+                value={look.floorColour ?? floorTone}
+                onChange={(colour) => setLook({ floorColour: colour === floorTone ? undefined : colour })}
+              />
+              <Share label={fillWords(w.shine, { part: w.floor })} value={look.floorShine} usual={SHOWROOM_AS_IT_COMES.floorShine[floor]} onChange={(floorShine) => setLook({ floorShine })} />
+              <Share label={fillWords(w.grain, { part: w.floor })} value={look.floorGrain} usual={SHOWROOM_AS_IT_COMES.floorGrain} onChange={(floorGrain) => setLook({ floorGrain })} />
+            </>
+          )}
+
+          <Choices
+            legend={w.frames}
+            options={SHOWROOM_FRAMES.map((value) => ({ value, label: w.frameKinds[value] }))}
+            value={look.frames ?? "black"}
+            onChange={(value) => setLook({ frames: value === "black" ? undefined : value })}
+          />
+          <Choices
+            legend={w.surface}
+            options={SHOWROOM_SURFACES.map((value) => ({ value, label: w.surfaces[value] }))}
+            value={look.surface ?? "glass"}
+            onChange={(value) => setLook({ surface: value === "glass" ? undefined : value })}
+          />
+
+          <fieldset className="flex flex-col gap-4">
+            <legend className="float-left mb-2 w-full text-sm font-medium">{w.lamps}</legend>
+            {SHOWROOM_LAMPS.map((lamp) => {
+              const colourKey = `${lamp}Colour` as const;
+              return (
+                <div key={lamp} className="flex flex-col gap-3 rounded-md bg-sunken p-3">
+                  <Share label={fillWords(w.dimmer, { lamp: w.lampNames[lamp] })} value={look[lamp]} usual={SHOWROOM_AS_IT_COMES.lamps[lamp]} onChange={(level) => setLook({ [lamp]: level })} />
+                  <ColorField
+                    label={fillWords(w.lampColour, { lamp: w.lampNames[lamp] })}
+                    value={look[colourKey] ?? SHOWROOM_AS_IT_COMES.lampColour}
+                    noSwatches
+                    onChange={(colour) => setLook({ [colourKey]: colour === SHOWROOM_AS_IT_COMES.lampColour ? undefined : colour })}
+                  />
+                </div>
+              );
+            })}
+          </fieldset>
+          <Check label={w.glow} checked={look.glow !== false} onChange={(on) => setLook({ glow: on ? undefined : false })} />
+          <Check label={w.lens} checked={look.lens !== false} onChange={(on) => setLook({ lens: on ? undefined : false })} />
+
+          {block.look !== undefined && (
+            <div>
+              <Button kind="secondary" size="dense" onClick={() => onChange({ look: undefined })}>
+                {w.asItComes}
+              </Button>
+            </div>
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/** A share from nothing to all of it, as a slider in per cent: unset while it is what the room comes with. */
+function Share({ label, value, usual, onChange }: { label: string; value: number | undefined; usual: number; onChange: (value: number | undefined) => void }) {
+  const percent = Math.round((value ?? usual) * 100);
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="flex items-baseline justify-between gap-2 text-sm font-medium">
+        {label}
+        <span className="font-normal text-muted tabular-nums">{percent} %</span>
+      </span>
+      <PixelRange value={percent} min={0} max={100} step={5} unit=" %" label={label} onChange={(next) => onChange(next / 100 === usual ? undefined : next / 100)} className="max-w-64" />
+    </div>
+  );
+}
+
+/** A paint or a floor as a dot of its colour: the room's own colour, data, not the admin's look. */
+function Dot({ colour }: { colour: string }) {
+  return <span aria-hidden className="size-3 rounded-full border border-line" style={{ backgroundColor: colour }} />;
+}
+
+/** A room's little picture: its wall over its floor with a frame on it, in the colours its still picture is painted in. */
+function RoomSwatch({ look }: { look: ShowroomLook }) {
+  const still = stillOf(look);
+  const frame: CSSProperties = { borderColor: still.frame, backgroundColor: "#f6f3ec" };
+  return (
+    <span aria-hidden className="flex h-5 w-7 flex-col overflow-hidden rounded-sm border border-line">
+      <span className="flex flex-1 items-center justify-center" style={{ backgroundColor: still.wall }}>
+        <span className="h-2 w-2.5 border" style={frame} />
+      </span>
+      <span className="h-1" style={{ backgroundColor: still.floor }} />
+    </span>
+  );
+}

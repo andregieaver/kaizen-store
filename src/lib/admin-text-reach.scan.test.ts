@@ -247,9 +247,12 @@ const MEDIAN_BYTES_MAX = 900_000;
  * names, not a copy of its own, which made room for Courses' card: 1 475 226 bytes. On 16 December (D1030) six words of the home that no
  * code read went, which made room for the AI manager's Show earlier messages: 1 474 811 bytes. On 17 December (D1044) the words of bringing
  * in Tripletex's invoices got a catalogue of their own (`tripletex-invoices.{en,nb}.ts`), read by the Tripletex page alone, which made room
- * for choosing each invoice and for demo stores (D1045): the largest is now the sandbox's keep page, 1 471 580 bytes.
+ * for choosing each invoice and for demo stores (D1045): the largest is now the sandbox's keep page, 1 471 580 bytes. On 18 December (D1047)
+ * a showroom's settings got a catalogue of their own (`showroom-settings.{en,nb}.ts`) that no entry reaches: an editor asks for it when the
+ * settings open (import() behind an action), and two sentences of an experiment's end that no code read went, which made room for the
+ * builder's two names for a showroom: 1 471 271 bytes.
  */
-const LARGEST_MAX = { areas: 22, bytes: 1_471_580 };
+const LARGEST_MAX = { areas: 22, bytes: 1_471_271 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

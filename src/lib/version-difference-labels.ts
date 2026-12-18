@@ -78,6 +78,7 @@ export const BLOCK_NAMES_EN = {
   story: "Scroll story",
   spin: "Spin the product",
   spots: "Shoppable picture",
+  showroom: "Showroom",
 };
 
 /** Both, as `differenceLine()` reads them. */

@@ -62,6 +62,52 @@ describe("an extension's trial (D748 E5)", () => {
     expect(await extensions.startExtensionTrial(owner, organisation, "deals")).toEqual({ ok: false, refusal: "had_trial" });
   });
 
+  it("never starts for an extension the catalogue does not offer (D1047: the showroom, built and not yet priced)", async () => {
+    const [row] = await db().execute<Row>(sql`select active from commerce.extensions where id = 'showroom'`);
+    expect(row).toEqual({ active: false });
+    expect(await extensions.startExtensionTrial(owner, organisation, "showroom")).toEqual({ ok: false, refusal: "not_offered" });
+    const listed = await extensions.accountExtensions(organisation, "NOK");
+    expect(listed.map((e) => e.id)).not.toContain("showroom");
+  });
+
+  it("opens a showroom's room only while the store's account has the extension, and reads a picture's shape and the tags' ids (D1047)", async () => {
+    const { showroomFacts } = await import("./showroom");
+    const [store] = await db().execute<Row>(sql`select id from commerce.stores where slug = ${`trial-${run}`}`);
+    const storeId = String(store.id);
+    // Extensions are sold and this account has not got it: the page shows the works as a product grid, and nothing more is read.
+    expect(await showroomFacts(storeId, true, [], [])).toEqual({ open: false, shapes: {}, tagIds: {} });
+    // A page of Kaizena Flow's own hangs a store's works and asks for no extension.
+    expect((await showroomFacts(storeId, false, [], [])).open).toBe(true);
+
+    const picture = `https://example.com/showroom-${run}.jpg`;
+    await db().execute(sql`
+      insert into commerce.organisation_extensions (organisation_id, extension_id, source, size_id)
+      values (${organisation}::uuid, 'showroom', 'bought', (select id from commerce.extension_sizes where extension_id = 'showroom' order by position limit 1))`);
+    await db().execute(sql`
+      insert into commerce.media (store_id, kind, url, bucket, path, file_name, content_type, width, height)
+      values (${storeId}::uuid, 'image', ${picture}, 'media', ${`showroom-${run}.jpg`}, 'work.jpg', 'image/jpeg', 1600, 1200)`);
+    try {
+      // The account has it: the room opens. A picture in the library has its shape; one that is not is left for the browser to measure.
+      expect(await showroomFacts(storeId, true, [picture, "https://example.com/elsewhere.jpg"], [])).toEqual({ open: true, shapes: { [picture]: 1600 / 1200 }, tagIds: {} });
+    } finally {
+      await db().execute(sql`delete from commerce.organisation_extensions where organisation_id = ${organisation}::uuid and extension_id = 'showroom'`);
+      await db().execute(sql`delete from commerce.media where url = ${picture}`);
+    }
+
+    // The tags' ids, in the demo catalogue: a product with one variant is named as its own page names it, one with several is left out.
+    const products = await db().execute<Row>(sql`
+      select p.id, p.store_id, count(*)::int as variants, min(v.id::text) as variant_id, min(v.sku) as sku
+        from commerce.products p
+        join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
+       where p.store_id = (select id from commerce.stores where slug = 'demo')
+       group by p.id, p.store_id`);
+    const single = products.filter((row) => Number(row.variants) === 1);
+    expect(single.length).toBeGreaterThan(0);
+    expect(products.length).toBeGreaterThan(single.length);
+    const facts = await showroomFacts(String(products[0].store_id), false, [], products.map((row) => String(row.id)));
+    expect(facts.tagIds).toEqual(Object.fromEntries(single.map((row) => [String(row.id), String(row.sku || row.variant_id)])));
+  });
+
   it("is listed on the Extensions page with the account's standing and a price from", async () => {
     const listed = await extensions.accountExtensions(organisation, "NOK");
     expect(listed.find((e) => e.id === "deals")).toMatchObject({ state: "read_only", source: "trial" });

@@ -962,3 +962,38 @@ is in `docs/performance.md` under *What the router fetches ahead*. A listing dra
   cart drawer, which comes in with its slot's template); a new fixed part that must stay above a move joins that rule.
 - The rules (`pageMoveCss()`) end the theme's sheet where the routes have templates (`StoreThemeStyles` with `moves`), never a template's
   style (one copy per slot in the payload) nor the shared sheet (`src/app/_styles/base.css`). Nothing is named for less motion or None. `e2e/page-move.spec.ts` holds it.
+
+## Showroom (D1047, `docs/showroom.md`, `src/lib/showroom.ts`, `showroom-choices.ts`, `src/lib/showroom/`, `ShowroomSection`, `ShowroomDoor`, `ShowroomRoom`)
+
+A store's products hung as works in a 3D gallery room on a page (block `showroom`), each with a label that sells it.
+
+- **No 3D until a visitor presses Enter.** The page holds a still picture, the words and the list in the server's HTML. `ShowroomDoor`
+  comes through its stand-in (`src/components/lazy/blocks.tsx`) and fetches `ShowroomRoom` with `import()`; the room fetches
+  `src/lib/showroom/room.ts` and Three.js the same way as it first opens. Never import `three` or `showroom/room` statically from
+  anything a page or the admin loads. `e2e/showroom.spec.ts` holds a page to no 3D before the press.
+- **Two pure files.** The page model reads `src/lib/showroom-choices.ts` alone (the names a setting takes, the limits,
+  `showroomList()`): every builder screen loads it with its first scripts, so the still's tables and what the room is handed stay in
+  `src/lib/showroom.ts`.
+- **What opens the room.** On a store's page: the shop on and `showroomFacts().open` (the Showroom extension, D748). Otherwise the
+  page draws `showroomList()` as a product grid: never nothing, so what an owner published stays when a trial ends. On Kaizena Flow's
+  own pages (`block.from`: a store and a market) no extension is asked and the labels link to the product, selling nothing.
+- **The works are a product grid's** (`gridData(showroomList())`): no read of products or prices of its own. `showroomFacts()` is its
+  one cached read (whether the room opens, the pictures' shapes, the tags' ids), kept with the store's and the catalogue's tags: a new
+  fact joins it, never a second read (each is an entry of the server-reference budget). Stock, and whether a work can be bought from
+  its label, are asked as the room opens (`/api/shop/tiles`): never put them in the prerendered page. The plaque painted on the wall
+  names a price only where every shopper is shown the same one; the label's price is the server's `<Price>`.
+- **The list under the door** is a derived grid, so the page's part stylesheet writes its columns (`blockRules()` in
+  `src/lib/part-css.ts`): a change to `showroomList()`'s columns needs nothing more, a new derived grid needs its rules written there.
+- **Styles and words ride with the showroom.** `SHOWROOM_CSS` (`src/lib/showroom-css.ts`, classes `kfs-`) is sent by a page that has
+  one, never from a shared sheet. A visitor's words are `showroomText(lang)`, never keys of `t()`. The settings' words are
+  `src/lib/admin-words/showroom-settings.ts`, answered by the editor's words action (`panelWords("showroom")`, no action of its own)
+  through `import()` (`src/server/showroom-words.ts`) when the settings open.
+- **The look.** `ShowroomLook` keeps only what differs from the room as it comes, under the room's own names. A new choice is added in
+  the room's tables (`src/lib/showroom/options.ts`), `ShowroomLook`, the schema (`page-content.ts`) and the settings together;
+  `showroom.test.ts` holds the names, the still picture's colours and the as-it-comes values to the room's. The room cleans what it is
+  handed (`createRoom()`): never remove a name a saved page may hold without mapping it.
+- **A drawing** (an SVG address, `isDrawing()`) is given room on the still and a size in the room (`sizedDrawing()`); a picture whose
+  shape cannot be read is never hung in a guessed one.
+- **In the builder** the canvas draws the still (`ShowroomStandIn`), never the room; Homer's settings are which works, one of three
+  rooms and the words, everything else under *Customise* (`ShowroomFields`).
+- **Tests press once.** The door writes `data-ready` on `[data-showroom]` when it answers presses; a browser test waits for it.

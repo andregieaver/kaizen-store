@@ -326,6 +326,9 @@ export function mapBlockTexts(b: PageBlock, visit: Visit): PageBlock {
           text: str(`${spot.id}.text`, spot.text, 300, `Spot ${n + 1}: words`),
         })),
       };
+    // A showroom's own heading and words (D1047); its works' titles are the catalogue's, translated there.
+    case "showroom":
+      return { ...b, title: str("title", b.title, 300, "Showroom's heading"), text: str("text", b.text, 300, "Showroom's words") };
     // Hashtags are the owner's keys to their posts, never translated (D560).
     case "instagram":
       return b;

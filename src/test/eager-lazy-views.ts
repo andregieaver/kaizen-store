@@ -36,6 +36,7 @@ vi.mock("@/components/lazy/blocks", async () => ({
   CarouselControls: await pick(() => import("@/components/carousel-controls"), "CarouselControls"),
   CardsFilter: await pick(() => import("@/components/cards-filter"), "CardsFilter"),
   MovingPart: await pick(() => import("@/components/moving-parts"), "MovingPart"),
+  ShowroomDoor: await pick(() => import("@/components/showroom-door"), "ShowroomDoor"),
 }));
 
 // The shop's stand-ins, one module per group (bloat review step 2.9, commit 3).
@@ -140,6 +141,7 @@ vi.mock("@/components/admin/lazy/builder-fields", async () => ({
   ContentGridFields: await pick(() => import("@/components/admin/page-builder-fields"), "ContentGridFields"),
   GridStyleFields: await pick(() => import("@/components/admin/page-builder-fields"), "GridStyleFields"),
   ColumnsFields: await pick(() => import("@/components/admin/page-builder-fields"), "ColumnsFields"),
+  TermChecks: await pick(() => import("@/components/admin/page-builder-fields"), "TermChecks"),
   TermPicker: await pick(() => import("@/components/admin/terms"), "TermPicker"),
   EntityFields: await pick(() => import("@/components/admin/entity-fields"), "EntityFields"),
   ThemeSectionsList: await pick(() => import("@/components/admin/theme-sections-list"), "ThemeSectionsList"),

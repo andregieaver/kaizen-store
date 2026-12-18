@@ -93,6 +93,9 @@ export function BlockIcon({ type }: { type: BlockType }) {
     case "advent":
       // A calendar of doors, one a day.
       return <StrokeIcon d={["M4 5h16v15H4z", "M4 10h16", "M9.3 10v10", "M14.7 10v10", "M4 15h16", "M8 3v4", "M16 3v4"]} />;
+    case "showroom":
+      // A room seen from its door: the far wall with a work on it, and the floor and ceiling running to it.
+      return <StrokeIcon d={["M7 7h10v8H7z", "M2 3l5 4", "M22 3l-5 4", "M2 20l5-5", "M22 20l-5-5", "M10 9.5h4v3h-4z"]} />;
     case "stats":
       return <StrokeIcon d={["M4 20V12", "M10 20V6", "M16 20v-9", "M22 20H2"]} />;
     case "story":

@@ -918,6 +918,8 @@ export function PageEditor({
           plans: context.plans,
           ownPlans: context.ownPlans,
           planGroups: context.planGroups ?? [],
+          showroom: context.showroom === true,
+          showroomWords: context.panelWords ?? null,
           extensionChoices: context.extensionChoices ?? null,
           themeStore: context.themeStore ?? null,
           features: context.features ?? null,

@@ -310,8 +310,6 @@ export const experimentsEn = {
     stop: "Stop the test",
     keepRunning: "Keep it running",
     decide: "Decide",
-    decideText: "The test is stopped and visitors see your page as it was. Choose a version to make it your page, or keep the original.",
-    decidePart: "A version replaces {part} in the page at once, and nothing else: anything you changed on the page since stays.",
     decidePage: "A version replaces the page's content at once; the address stays.",
     guardrail: " Kaizena Flow stopped it because a version was clearly selling less.",
     plannedStop: " It stopped itself at its planned end.",

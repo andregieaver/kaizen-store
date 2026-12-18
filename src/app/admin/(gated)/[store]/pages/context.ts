@@ -209,7 +209,8 @@ export async function storePageContext(
     // A button can claim one of the store's shared codes (D932) while its shop is on: the codes and their words come when the field opens.
     // A button's *Discount* (D932): the store's codes while its shop is on; Kaizena Flow's own store claims its plans' codes (D934).
     claimChoices: featureOn(store, "shop") || store.slug === HOUSE_STORE_SLUG ? bind(claimChoicesAction) : null,
-    // The settings panel's words come when the builder is idle after its first paint, or when the panel first opens (not with the page).
+    // The settings panel's words come when the builder is idle after its first paint, or when the panel first opens (not with the page);
+    // a showroom's settings ask the same action for their own words when they open (D1047).
     panelWords: bind(storePanelWordsAction),
     // The store's forms (D705), for a form component.
     forms: await builderForms(store.id, store.markets[0]?.lang ?? "en", `/admin/${store.slug}/forms`),
@@ -230,6 +231,8 @@ export async function storePageContext(
         ? planChoices(storePlansData((await getStorePlans(store.id, store.markets[0])).plans))
         : null,
     ownPlans: !store.house,
+    // A showroom (D1047) hangs the store's products on a page or an article (a version of one too), while its account has the extension.
+    showroom: ["page", "article"].includes(variantOf ?? type) && featureOn(store, "shop") && storeExtensionOn(store, "showroom"),
     // The product categories holding the store's plans (D914), for a Plans component that shows one product's plans.
     planGroups: !store.house && featureOn(store, "subscriptions") && store.markets[0]
       ? planGroups((await getStorePlans(store.id, store.markets[0])).plans, await listTerms({ storeId: store.id, contentType: "product" }))

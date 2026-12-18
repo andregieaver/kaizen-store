@@ -63,6 +63,7 @@ deliver, invoice an order and report its VAT stays.
 | **Courses** (D995, `docs/courses.md`) | Courses, their lessons and each learner's progress (`courses`, `course_lessons`, `course_progress`) | The pages' locks and their keys (D974, D979), customers and their accounts | Yes: a workspace teaches from a course site of its own (D1005, `docs/courses.md` 11) |
 | **Company insight** (D1031) | Which companies visited (`company_visits`, D890, through Kaizena Flow's Leadfeeder connection) and Find companies (D893, nothing kept) | The do-not-contact list every store and the platform share (`platform_do_not_contact`), company facts from the register (D891) | No: it finds companies in a site's counted visits |
 | **Social media manager** (D870 S1.6) | Social posts and their pictures (`social_posts`), the adviser and its weekly review (`social_advice`, `social_reviews`), the Facebook Page and the posts' figures (`facebook_pages`, `social_post_insights`), and the AI manager's social tools | The Instagram feed on a store's pages (D560) and tagged links' visits in analytics | No: it writes from a store's products, pages and figures |
+| **Showroom** (D1047, `docs/showroom.md`) | The 3D gallery room a `showroom` page component opens, its wall labels and its settings; no table of its own: the works are the store's products | The same works as a product grid on the page (what shows without the extension), the products, their prices and the cart | No: it hangs a store's products |
 
 The store features (D178) stay as they are, **under** the entitlement: an extension decides whether a switch exists at all; the
 store's own switch (such as `sales` for Deals, or Work switched on per store) still says whether that store uses it.
@@ -233,6 +234,7 @@ Prices are per month, excluding VAT; NOK is ×10 and yearly is 10× monthly, as 
 | Deals and contracts | €35 | **€29** | 3 people | €8 per person |
 | Projects (D904, 26 November 2026) | €25 | **€19** | 5 people | €4 per person |
 | Social media manager (D870 S1.6) | €39 | — | Every channel | — |
+| Showroom (D1047) | not set (14.6) | — | Every showroom | — |
 | Bundle **Customers** (Support + Email + Deals) | €85 | **€59** | as each part | — |
 | Bundle **Everything** | €119 | **€89** | as each part | — |
 
@@ -605,3 +607,5 @@ Settled by the owner when the step that needs it starts:
 4. How long read-only data is kept for an account that never comes back: while the account lives (proposed), then the usual
    closing rules (D171, D377).
 5. ~~A store's own sending domain: core or Email automation?~~ Settled 23 November 2026: every plan (it sends the order emails too).
+6. The Showroom's price, and which plans include it (D1047, `docs/showroom.md` 5). Until the owner sets them its catalogue row is
+   not offered: no account is asked to pay, no trial starts, and it is in no plan.

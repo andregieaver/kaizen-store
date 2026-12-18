@@ -56,7 +56,7 @@ import { rowRoll } from "@/lib/motion-attrs";
 import { isGridRow } from "@/lib/part-styles";
 import { menuHoverStyle } from "@/lib/menu-hover";
 import { findPart as findPagePart } from "@/lib/experiment-parts";
-import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowBackground, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
+import { BLOCKS_MAX, LINE_COLUMNS_MAX, ROW_LAYOUT_KEYS, ROW_LAYOUTS, ROWS_MAX, rowLayouts, BUTTON_LABEL_MAX, HEADING_MAX, ROW_PADDING, blockFonts, pageFonts, bindingOf, blockHasContent, blockOwnContent, blockText, pageBlocks, ownProducts, nestedColumns, pageParts, columnsAsRow, richTextPlain, ALT_MAX, type BlockType, type ButtonBlock, type HeadingBlock, type RichTextBlock, type ContentGridBlock, type PartBase, type PageBlock, type PageColumn, type ImageBlock, type PageContent, type PageRow, type PageTranslation, type RowBackground, type RowLayout, PRODUCT_PARTS, COLUMN_JUSTIFY, LOGO_HEIGHT, RELATED_MAX, type ProductBlock, type ProductPart, type MenuBlock, type FormBlock, type PlansBlock, type AdventBlock, type ShowroomBlock, type ExtensionsBlock, type DomainSearchBlock, type ThemeStoreBlock, type SearchBlock, type CustomFieldBlock, type FieldLoopBlock, type StorePartBlock, type SiteBlock, type SitePart, type ColumnJustify, type PageType, type MenuDrawer, MENU_TYPES, MENU_SIDES } from "@/lib/page-content";
 import { DRAWER_PARTS, isDrawerPart, menuLook, ownDrawer, type DrawerPart } from "@/lib/menu-drawer";
 import { applyPageLayout, isBlankPage, type ApplyMode } from "@/lib/page-layout-apply";
 import { hasMotion, type EnterMotion } from "@/lib/motion";
@@ -108,7 +108,7 @@ import { type Term } from "@/lib/taxonomy";
 import type { GridStore } from "@/server/content-grid";
 import type { MenuPreview } from "@/server/menus";
 import { ExtensionsStandIn } from "./extensions-block-stand-in";
-import { AdventStandIn, LockLine, SpotsCanvas, UnlockStandIn } from "./lazy/block-editors";
+import { AdventStandIn, LockLine, ShowroomStandIn, SpotsCanvas, UnlockStandIn } from "./lazy/block-editors";
 import { CanvasGate } from "./canvas-gate";
 import { BindBadge, BindEntitiesContext, BindFields, Check, Choices, ColorField, editorFor, FieldGroupsContext, FormsContext, FieldsSettingsFields, FieldsStandIn, LoopSettingsFields, LoopStandIn, TextAlignFields } from "./block-fields";
 import { type InstallFont } from "./font-picker";
@@ -127,7 +127,7 @@ import { InlineMarkupEditor, InlineRichEditor, RichTextEditor, warmEditors } fro
 import { DisplayBadge, DisplayFields, DisplayLegend, ScheduleFields, showPatch, type DisplaySetup } from "./display-fields";
 import { displayLocked, factsOffered, type Show } from "@/lib/visibility";
 import { AnimationFields, InteractionFields, ModalFields, ModalPicker, MotionFields } from "./lazy/builder-fields";
-import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields, GridChoice, GridTrackFields, GridPlaceFields, PictureSizes, AdventFields, ExtensionsFields, warmBuilderFields } from "./lazy/builder-fields";
+import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields, GridChoice, GridTrackFields, GridPlaceFields, PictureSizes, AdventFields, ExtensionsFields, ShowroomFields, warmBuilderFields } from "./lazy/builder-fields";
 import { ThemeRowWidths, ThemeSections, linkKindOf } from "./page-builder-fields-base";
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
@@ -338,6 +338,10 @@ export type GridContext = {
   ownPlans?: boolean;
   /** The store's product categories holding plans (D914): a Plans component may show one category's plans. */
   planGroups?: PlanGroup[];
+  /** A showroom (D1047) is offered here: the palette has it, and one on the page opens its room on the site. */
+  showroom?: boolean;
+  /** The editor's words action, which a showroom's settings ask their words of when they first open (`PageOwnerContext.panelWords`). */
+  showroomWords?: PageOwnerContext["panelWords"];
   /** The extensions and bundles the Extensions component can switch off (D748 E8); absent where it is not offered. */
   extensionChoices?: ExtensionChoice[] | null;
   /** The theme store's components the page may hold (D285); absent or null on a store's pages and Kaizena Flow's other kinds of page. */
@@ -1091,7 +1095,14 @@ export function PageBuilder({
     if (columnId === null && rowIndex !== undefined && rowsFull) return;
     const made = newBlock(type, newId, part);
     // A header or footer has no page of its own: its Custom fields component shows the store's (D120).
-    const block: PageBlock = siteParts && made.type === "customField" ? { ...made, source: "store" } : made;
+    // On Kaizena Flow's own pages a showroom (D1047) starts with the first store's works in its first market, as a product grid does.
+    const first = grid.stores.find((store) => store.markets.length > 0);
+    const block: PageBlock =
+      siteParts && made.type === "customField"
+        ? { ...made, source: "store" }
+        : made.type === "showroom" && grid.owner === null && first
+          ? { ...made, from: { storeId: first.id, market: first.markets[0].code } }
+          : made;
     onRows((current) => {
       if (columnId && current.some((r) => r.columns.some((c) => c.id === columnId))) {
         return insertBlock(current, columnId, block, index);
@@ -1452,6 +1463,8 @@ export function PageBuilder({
             features={grid.features ?? null}
             // A store's own pages can hold its search (D112); a header, footer or product layout has its own components.
             search={grid.owner !== null && !productParts && !siteParts}
+            // A showroom (D1047): where the page's owner is offered one, never in a header, a footer or a product's layout.
+            showroom={grid.showroom === true && !productParts && !siteParts}
             // Plans: Kaizena Flow's on its own pages (D142), a store's own on its pages (D912).
             plans={grid.plans !== null && !productParts && !siteParts}
             ownPlans={grid.ownPlans === true}
@@ -1936,6 +1949,7 @@ function Sidebar({
   productParts,
   siteParts,
   search,
+  showroom,
   plans,
   ownPlans,
   themeStoreParts,
@@ -1981,6 +1995,8 @@ function Sidebar({
   siteParts: SitePart[] | null;
   /** The store's search can be added (D112). */
   search: boolean;
+  /** A showroom can be added (D1047): the page's owner is offered one (`GridContext.showroom`). */
+  showroom: boolean;
   /** The Plans component can be added (D142, D912). */
   plans: boolean;
   /** It shows the store's own plans (D912): Kaizena Flow's own parts (extensions, the domain search) are not offered. */
@@ -2223,7 +2239,7 @@ function Sidebar({
                 <h3 className="text-xs font-medium tracking-wide text-muted uppercase">{sw.more}</h3>
               )}
               <div className="grid grid-cols-2 gap-3">
-                {[...BLOCK_TYPES, ...(search && partFeatureOn({ type: "search" }, features) ? (["search"] as const) : []), ...(search && (pageType === "page" || pageType === "article") && partFeatureOn({ type: "advent" }, features) ? (["advent"] as const) : []), ...(plans ? (ownPlans ? (["plans"] as const) : (["plans", "extensions", "domainSearch"] as const)) : []), ...(customFields ? (["customField", "fieldLoop"] as const) : [])].map((type) => (
+                {[...BLOCK_TYPES, ...(search && partFeatureOn({ type: "search" }, features) ? (["search"] as const) : []), ...(search && (pageType === "page" || pageType === "article") && partFeatureOn({ type: "advent" }, features) ? (["advent"] as const) : []), ...(showroom ? (["showroom"] as const) : []), ...(plans ? (ownPlans ? (["plans"] as const) : (["plans", "extensions", "domainSearch"] as const)) : []), ...(customFields ? (["customField", "fieldLoop"] as const) : [])].map((type) => (
                   <PaletteTile
                     key={type}
                     id={`palette:block:${type}`}
@@ -3606,6 +3622,8 @@ function BlockItem({
           <UnlockStandIn block={block} />
         ) : block.type === "advent" ? (
           <AdventStandIn block={block} />
+        ) : block.type === "showroom" ? (
+          <ShowroomStandIn block={block} grid={actions.grid} />
         ) : block.type === "spots" ? (
           <SpotsCanvas block={block} choices={actions.grid.actions.advent?.choices} />
         ) : block.type === "plans" ? (
@@ -4576,6 +4594,21 @@ function Dialogs({
         {block?.type === "advent" && (
           partTabs({ kind: "block", id: block.id }, {
             content: (<AdventFields block={block} actions={grid.actions.advent} onChange={(patch) => onRows((current) => patchBlock<AdventBlock>(current, block.id, patch))} />),
+            font: dw.fonts.site,
+          })
+        )}
+      </SettingsPanel>
+
+      <SettingsPanel
+        open={block?.type === "showroom"}
+        onClose={onClose}
+        title={w.blockNames.showroom}
+        {...(block ? chrome({ kind: "block", id: block.id }) : {})}
+        wide
+      >
+        {block?.type === "showroom" && (
+          partTabs({ kind: "block", id: block.id }, {
+            content: (<ShowroomFields block={block} grid={grid} onChange={(patch) => onRows((current) => patchBlock<ShowroomBlock>(current, block.id, patch))} />),
             font: dw.fonts.site,
           })
         )}
@@ -5817,6 +5850,7 @@ function SavedPartDialog({
                     ) : block.type === "menu" ||
                       block.type === "search" ||
                       block.type === "advent" ||
+                      block.type === "showroom" ||
                       block.type === "plans" ||
                       block.type === "extensions" ||
                       block.type === "domainSearch" ||

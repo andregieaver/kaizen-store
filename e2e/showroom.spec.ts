@@ -1,0 +1,182 @@
+import path from "node:path";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import { newBlock } from "../src/lib/page-rows";
+
+import { storePageWith } from "./db";
+
+/**
+ * A showroom (D1047): a store's products hung as works in a 3D gallery room, entered from a still picture on the page. The page loads no
+ * 3D: Three.js and the room come on the press of Enter. The same works stand under the door as an ordinary product grid, which is all a
+ * browser without 3D gets. The test store hangs the demo catalogue, whose pictures are drawings (SVG files that say no size of their
+ * own): the room reads each file and gives it one, so they hang as photographs do.
+ *
+ * With `E2E_SHOTS` set to a folder, each step is also kept there as a picture.
+ */
+
+// The room is drawn in 3D and the test browser has no graphics card: it is told to draw 3D in software, which a browser does not do unasked.
+test.use({
+  launchOptions: {
+    ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
+    args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"],
+  },
+});
+
+// Software 3D is slow: a room that a phone opens in a second takes this browser many.
+const ROOM_MS = 90_000;
+const STEP_MS = 30_000;
+
+async function shot(page: Page, name: string) {
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join(process.env.E2E_SHOTS, `${name}.png`) });
+}
+
+const showroom = (id: string) => ({ ...newBlock("showroom", () => id) });
+
+/** The door once it answers presses (it says so on itself), and the room it opens. */
+function parts(page: Page) {
+  const door = page.locator("[data-showroom]");
+  const room = page.locator("dialog[data-showroom-room]");
+  return { door, room, enter: door.getByRole("button", { name: "Gå inn i visningsrommet" }), label: room.locator(".kfs-label") };
+}
+
+/** Presses Enter once the door answers, and waits until the room is shown: its veil lifted, the works hung. */
+async function enterRoom(page: Page) {
+  const { door, room, enter } = parts(page);
+  await expect(page.locator("[data-showroom][data-ready]")).toBeAttached({ timeout: STEP_MS });
+  await enter.click();
+  await expect(room).toBeVisible({ timeout: STEP_MS });
+  await expect(room.locator(".kfs-veil[data-gone]")).toBeAttached({ timeout: ROOM_MS });
+  return { door, room };
+}
+
+test("a showroom's page loads no 3D until Enter is pressed; the room opens, the arrow keys walk the works and Escape steps back and out", async ({ page }) => {
+  test.setTimeout(240_000);
+  const url = await storePageWith("visningsrom", [showroom("visning")]);
+  const failed: string[] = [];
+  page.on("pageerror", (error) => failed.push(String(error)));
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") scripts.push(request.url());
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(url);
+  const { door, room, enter, label } = parts(page);
+
+  // The door is the server's HTML: a still picture with the first works on its wall, how many hang, the heading and Enter.
+  await expect(door.getByRole("heading", { level: 2, name: "Gå inn i visningsrommet" })).toBeVisible();
+  await expect(door.locator(".kfs-count")).toHaveText(/^\d+ verk/);
+  await expect(enter).toBeVisible();
+  // A drawing on the still picture is given room, so it never shrinks to its frame alone.
+  const first = await door.locator(".kfs-spot img").first().boundingBox();
+  expect(first!.width).toBeGreaterThan(60);
+  expect(Math.abs(first!.width - first!.height)).toBeLessThan(2);
+
+  // Under it, the same works as an ordinary product grid: three across on a computer.
+  await expect(page.getByRole("heading", { level: 3, name: "Alle verkene" })).toBeVisible();
+  const tiles = page.locator(".kfs-list + * li, .kfs-list ~ * article").filter({ has: page.locator("a[href*='/p/']") });
+  const hung = await tiles.count();
+  expect(hung).toBeGreaterThanOrEqual(3);
+  const boxes = await Promise.all([0, 1, 2].map((index) => tiles.nth(index).boundingBox()));
+  expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(2);
+  expect(Math.abs(boxes[1]!.y - boxes[2]!.y)).toBeLessThan(2);
+  expect(boxes[1]!.x).toBeGreaterThan(boxes[0]!.x + boxes[0]!.width - 1);
+  await shot(page, "showroom-1-door");
+
+  // No 3D has been fetched or run: the room's code and Three.js come on the press.
+  await expect(page.locator("[data-showroom][data-ready]")).toBeAttached({ timeout: STEP_MS });
+  expect(await page.evaluate(() => "__THREE__" in window)).toBe(false);
+  const before = scripts.length;
+
+  await enterRoom(page);
+  expect(await page.evaluate(() => typeof (window as unknown as { __THREE__?: string }).__THREE__)).toBe("string");
+  expect(scripts.length).toBeGreaterThan(before);
+  await shot(page, "showroom-2-room");
+
+  // The room starts by the door, looking around; the label says how many works hang and offers the first.
+  await expect(label.getByRole("heading", { level: 2 })).toHaveText("Se deg rundt");
+  await label.getByRole("button", { name: "Start med det første" }).click();
+  await expect(label.locator(".kfs-of")).toHaveText(`1 av ${hung}`, { timeout: STEP_MS });
+  const firstTitle = await label.getByRole("heading", { level: 2 }).innerText();
+  expect(firstTitle).toMatch(/^Demo: /);
+  await expect(label.getByRole("link", { name: "Se produktet" })).toBeVisible();
+  await shot(page, "showroom-3-work");
+
+  // The arrow keys walk the works, wherever the focus is in the room.
+  await page.keyboard.press("ArrowRight");
+  await expect(label.locator(".kfs-of")).toHaveText(`2 av ${hung}`, { timeout: STEP_MS });
+  await expect(label.getByRole("heading", { level: 2 })).not.toHaveText(firstTitle);
+  await page.keyboard.press("ArrowLeft");
+  await expect(label.locator(".kfs-of")).toHaveText(`1 av ${hung}`, { timeout: STEP_MS });
+
+  // Look around steps back from the work; Escape does too, and leaves the room the next time.
+  await label.getByRole("button", { name: "Se deg rundt" }).click();
+  await expect(label.getByRole("heading", { level: 2 })).toHaveText("Se deg rundt", { timeout: STEP_MS });
+  await page.keyboard.press("ArrowRight");
+  await expect(label.locator(".kfs-of")).toHaveText(/^\d+ av \d+$/, { timeout: STEP_MS });
+  await page.keyboard.press("Escape");
+  await expect(label.getByRole("heading", { level: 2 })).toHaveText("Se deg rundt", { timeout: STEP_MS });
+  await expect(room).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(room).toBeHidden();
+  await expect(enter).toBeVisible();
+  expect(failed).toEqual([]);
+});
+
+test("a link to one work opens the room in front of it, and its label adds it to the cart and copies its link", async ({ page }) => {
+  test.setTimeout(240_000);
+  const url = await storePageWith("visningsrom-lenke", [showroom("visning")]);
+  // What the label's link copies, kept where the test can read it (a headless browser's clipboard cannot be read).
+  await page.addInitScript(() => {
+    const kept: string[] = [];
+    (window as unknown as { copied: string[] }).copied = kept;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => void kept.push(text) } });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${url}#showroom=demo-handlenett`);
+  const { room, label } = parts(page);
+  await expect(room).toBeVisible({ timeout: STEP_MS });
+  await expect(room.locator(".kfs-veil[data-gone]")).toBeAttached({ timeout: ROOM_MS });
+
+  // The work the link names is in front, with its price as the store shows it.
+  await expect(label.getByRole("heading", { level: 2 })).toHaveText("Demo: Handlenett i lerret");
+  await expect(label.locator(".kfs-price")).toContainText("kr");
+
+  // A product that needs no choosing is sold from the wall.
+  const buy = label.getByRole("button", { name: "Legg i handlekurven", disabled: false });
+  await expect(buy).toBeVisible({ timeout: STEP_MS });
+  await buy.click();
+  await expect(label.getByRole("link", { name: "Gå til handlekurven" })).toBeVisible({ timeout: STEP_MS });
+  await expect(room.locator(".kfs-top a")).toContainText("1");
+  await shot(page, "showroom-4-added");
+
+  await label.getByRole("button", { name: "Kopier lenke" }).click();
+  await expect(room.locator(".kfs-toast")).toHaveText("Lenken er kopiert.");
+  const copied = await page.evaluate(() => (window as unknown as { copied: string[] }).copied);
+  expect(copied).toEqual([`${new URL(url, page.url()).href}#showroom=demo-handlenett`]);
+});
+
+test("in a browser without 3D the door says so and the works stay in the list under it", async ({ page }) => {
+  const url = await storePageWith("visningsrom-uten-3d", [showroom("visning")]);
+  // A browser that gives no 3D drawing surface, as an old phone or a locked-down computer.
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return /webgl/i.test(kind) ? null : (real as (...given: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof real;
+  });
+
+  await page.goto(url);
+  const { door, room, enter } = parts(page);
+  await expect(page.locator("[data-showroom][data-ready]")).toBeAttached({ timeout: STEP_MS });
+  await enter.click();
+  // The door's own line (the room, while it tries, has lines of its own).
+  await expect(door.locator(".kfs-note")).toHaveText("Denne nettleseren kan ikke vise rommet i 3D. Alle verkene står i listen under.", { timeout: ROOM_MS });
+  await expect(door.locator(".kfs-note")).toHaveRole("status");
+  await expect(room).toBeHidden();
+  await expect(enter).toBeEnabled();
+  await expect(page.getByRole("heading", { level: 3, name: "Alle verkene" })).toBeVisible();
+  await expect(page.locator(".kfs-list ~ * a[href*='/p/']").first()).toBeVisible();
+});

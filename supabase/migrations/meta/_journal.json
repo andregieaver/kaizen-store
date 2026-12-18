@@ -2353,6 +2353,20 @@
       "when": 1797519337698,
       "tag": "20261217145537_complimentary_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1797583622505,
+      "tag": "20261218084702_bright_vector",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1797583641877,
+      "tag": "20261218084721_showroom_extension",
+      "breakpoints": true
     }
   ]
 }

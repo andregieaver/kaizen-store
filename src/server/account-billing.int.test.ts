@@ -163,10 +163,12 @@ afterAll(async () => {
 describe("an account's one subscription (D748 E4 part two)", () => {
   it("copies every extension to Stripe as a product with its prices, once", async () => {
     expect(await accounts.syncExtensions("test")).toEqual({ ok: true });
-    // Every extension has its product and every offered price its Stripe price (made now, or by an earlier run on this database).
+    // Every extension with a price has its product and every offered price its Stripe price (made now, or by an earlier run on this
+    // database). One without a price has nothing to sell and no product: the Showroom until its price is set (D1047).
     const missing = await db().execute<Row>(sql`
       select e.id from commerce.extensions e
-       where not exists (select 1 from commerce.stripe_sync s where s.mode = 'test' and s.kind = 'product' and s.local_id = 'extension:' || e.id and s.stripe_id is not null)
+       where exists (select 1 from commerce.extension_sizes es join commerce.extension_prices ep on ep.size_id = es.id where es.extension_id = e.id)
+         and not exists (select 1 from commerce.stripe_sync s where s.mode = 'test' and s.kind = 'product' and s.local_id = 'extension:' || e.id and s.stripe_id is not null)
       union all
       select ep.id::text from commerce.extension_prices ep
        where ep.active and not exists (select 1 from commerce.stripe_sync s where s.mode = 'test' and s.kind = 'price' and s.local_id = ep.id::text and s.stripe_id is not null)`);

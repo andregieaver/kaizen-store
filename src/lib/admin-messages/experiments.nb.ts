@@ -300,8 +300,6 @@ export const experimentsNb: ExperimentsMessages = {
     stop: "Stopp testen",
     keepRunning: "La den fortsette",
     decide: "Avgjør",
-    decideText: "Testen er stoppet, og besøkende ser siden din slik den var. Velg en versjon for å gjøre den til siden din, eller behold originalen.",
-    decidePart: "En versjon erstatter {part} på siden med en gang, og ingenting annet: det du har endret på siden siden, beholdes.",
     decidePage: "En versjon erstatter sidens innhold med en gang; adressen blir den samme.",
     guardrail: " Kaizena Flow stoppet den fordi en versjon tydelig solgte mindre.",
     plannedStop: " Den stoppet av seg selv ved planlagt slutt.",

@@ -24,5 +24,7 @@ export const VectorFields = lazyView(dynamic(() => import("../vector-fields").th
 export const LockLine = lazyView(dynamic(() => import("../lock-canvas").then((m) => m.LockLine)));
 export const UnlockStandIn = lazyView(dynamic(() => import("../lock-canvas").then((m) => m.UnlockStandIn)));
 export const AdventStandIn = lazyView(dynamic(() => import("../advent-stand-in").then((m) => m.AdventStandIn)));
+/** A showroom's still picture on the canvas (D1047): drawn only on a page that has one. */
+export const ShowroomStandIn = lazyView(dynamic(() => import("../showroom-stand-in").then((m) => m.ShowroomStandIn)));
 /** A lock's email box's settings (D974): `block-fields.tsx` names them for the unlock component. */
 export const UnlockFields = lazyView(dynamic(() => import("../unlock-fields").then((m) => m.UnlockFields)));

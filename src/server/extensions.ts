@@ -392,21 +392,23 @@ export async function extensionCurrencies(): Promise<string[]> {
 }
 
 /** Why an extension's trial cannot start (the owner's words are the action's). */
-export type TrialRefusal = "not_owner" | "platform" | "not_launched" | "has_it" | "had_trial";
+export type TrialRefusal = "not_owner" | "platform" | "not_launched" | "not_offered" | "has_it" | "had_trial";
 
 /**
  * Starts an extension's trial for an account (D748 step E5, section 2 of the spec): 14 days (`EXTENSION_TRIAL_DAYS`) at its smallest size,
  * once per account per extension, with its grace period set at once. Only the account's owner starts one; never before extensions are sold
- * (until then every account has every extension), never for Kaizena Flow's own account, and not for an extension the account has.
+ * (until then every account has every extension), never for Kaizena Flow's own account, never for an extension the catalogue does not offer
+ * (its row is not active: one that is built and not yet priced, D1047), and not for an extension the account has.
  */
 export async function startExtensionTrial(actor: Account, organisationId: string, extensionId: ExtensionId, now = new Date()): Promise<{ ok: true } | { ok: false; refusal: TrialRefusal }> {
   const facts = await typedRow(
-    z.object({ owner: col.bool, platform: col.bool, launched_at: col.timestampOrNull, had: col.bool, size_id: col.uuid.nullable() }),
+    z.object({ owner: col.bool, platform: col.bool, launched_at: col.timestampOrNull, offered: col.bool, had: col.bool, size_id: col.uuid.nullable() }),
     sql`
       select exists (select 1 from commerce.organisation_members m
                       where m.organisation_id = ${organisationId}::uuid and m.account_id = ${actor.id}::uuid and m.role = 'owner') as owner,
              coalesce((select o.platform from commerce.organisations o where o.id = ${organisationId}::uuid), false) as platform,
              (select ps.extensions_launched_at from commerce.platform_settings ps) as launched_at,
+             coalesce((select x.active from commerce.extensions x where x.id = ${extensionId}), false) as offered,
              exists (select 1 from commerce.organisation_extensions e where e.organisation_id = ${organisationId}::uuid and e.extension_id = ${extensionId}) as had,
              (select es.id from commerce.extension_sizes es where es.extension_id = ${extensionId} and es.active order by es.position, es.created_at limit 1) as size_id
     `,
@@ -414,6 +416,7 @@ export async function startExtensionTrial(actor: Account, organisationId: string
   if (!facts?.owner) return { ok: false, refusal: "not_owner" };
   if (facts.platform) return { ok: false, refusal: "platform" };
   if (!facts.launched_at || new Date(facts.launched_at) > now) return { ok: false, refusal: "not_launched" };
+  if (!facts.offered) return { ok: false, refusal: "not_offered" };
   const standing = (await organisationExtensionStandings(organisationId, now))[extensionId];
   if (standing.state !== "absent") return { ok: false, refusal: standing.source === "trial" ? "had_trial" : "has_it" };
   if (facts.had) return { ok: false, refusal: "had_trial" };

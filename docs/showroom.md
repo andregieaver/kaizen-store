@@ -1,0 +1,89 @@
+# Showroom (D1047)
+
+Written 18 December 2026. The working plan for the Showroom: a store's products hung as works in a 3D gallery room on its own pages, each
+with a wall label that sells it. The owner's words: "display a store's products (think an artist's paintings) in a 3d interactive gallery
+setting", and, after five rounds on a prototype (rooms, a passage, lamps with dimmers and colours, walls, ceiling and floor with their own
+colour, shine and grain, mirrors): "start phase 1 in the store's code". Flat works first; objects on plinths, AR and room styles sold as
+designs come later.
+
+## 1. What Homer sees
+
+- **The owner.** *Showroom* among the builder's components. Adding one hangs the store's products at once: nothing has to be chosen.
+  The settings ask three things: which works hang (categories and tags, none for all of them), one of three rooms (*Gallery*, *Evening*,
+  *Dark*) and the heading and words on the page. The canvas shows a still picture of the room as chosen, with the store's own works.
+- **Lisa's depth**, under *Customise*: the order and how many works, when a second room opens, how large a work hangs, the light, the
+  walls, the ceiling and the floor (material, own colour, shine and grain; a mirror its tint), the frames and what a work is seen
+  through, each lamp's dimmer and colour, the glow, the camera's lens, and *Back to the room as it comes*.
+- **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
+  as an ordinary product list under it. In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
+  the first*), a look around by dragging, and beside the work in front its label: title, price, stock, *Add to cart* or *View product*,
+  *Copy link*. Escape steps back from a work, then leaves.
+- **Kaizena Flow's own pages.** The same component with a store and a market chosen first; its labels link to the product in its store.
+
+## 2. Rules
+
+- **No 3D until a visitor asks.** The page holds the still picture, the words and the list, all in the server's HTML, a script of 7 kB
+  for the door and 9 kB of styles, and only on a page that has a showroom: any other store page carries the door's name alone, in its
+  list of lazy parts (123 bytes). The room (`ShowroomRoom`, 31 kB) is fetched as a pointer, a touch or the keyboard reaches *Enter*,
+  and Three.js with the engine (730 kB, 194 kB compressed) on the press, behind a dark veil. Three.js comes from the platform's own
+  build, never from another host. `e2e/showroom.spec.ts` holds a page to no 3D before the press.
+- **What opens the room.** On a store's page: the online shop is on and the store's account has the Showroom extension
+  (`showroomFacts().open`, kept with the store's tag and no longer than the extension lasts by date). Without it the page shows the same
+  works as a product grid, so nothing an owner published disappears when a trial ends. A browser without scripts or 3D, a fetch that failed
+  and graphics memory the browser took back leave the visitor at the list, with a line that says so.
+- **Which works.** A product grid's own choice (`showroomList()`: categories, tags, order, number), read where the page is shown in the
+  shopper's market, so the works are prerendered with the page. Only products with a picture hang, at most 30. Up to 8 hang in one room;
+  more open a second through a passage, unless the owner chose.
+- **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, at least 1.1 m of
+  wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape with its longest side 70 cm
+  (the owner's 20 to 200); step S2 gives a product its own width and height.
+- **The label is the page's, the plaque the room's.** The label's price is drawn by the server as the store shows it; its stock and
+  whether it can be bought from here are asked as the room opens (`/api/shop/tiles`, never cached). *Add to cart* is for a product that
+  needs no choice; any other links to its page. The plaque painted on the wall names a price only where every shopper is shown the same.
+- **A link to one work** is the page's address with `#showroom=<the product's handle>`: it opens the room in front of that work.
+- **The store's tags** hear `view_item_list` once, `view_item` for each work stepped up to and `add_to_cart`, with the ids the
+  product's own page uses (`showroomFacts().tagIds`), and only in a store that has a tag.
+- **A drawing** (an SVG picture, as the demo catalogue's are) may say no size: the still picture gives it room, and the room reads its
+  file, gives it a size and hangs it from a `blob:` address of the page's own (`sizedDrawing()`).
+- **Less motion.** A visitor who asked for less motion is moved from work to work at once, and the lens's grain stands still.
+- **Words.** A visitor's: `src/lib/messages/{en,nb,sv,da}-showroom.ts` through `showroomText()`, apart from `t()` so only a page with a
+  showroom loads them; a language translated by AI takes its `ui:showroom.*` texts. The settings': a catalogue of their own
+  (`src/lib/admin-words/showroom-settings.ts`), answered by the editor's own words action when a showroom's settings first open
+  (`panelWords("showroom")`).
+- **One cached read, no server action of its own.** The platform counts every cached read and every action (the server-reference
+  budget, `scripts/route-budget.json`). A showroom has one read, `showroomFacts()`: whether the room opens, its pictures' shapes and
+  the ids its store's tags take. A new fact joins it; a new word for the settings joins their catalogue.
+- **The builder's first scripts carry the lists alone.** The page model reads `src/lib/showroom-choices.ts` (the names a setting
+  takes, the limits, `showroomList()`); the still picture's tables and what the room is handed are `src/lib/showroom.ts`, which only
+  the showroom's own parts load.
+- **The platform.** On Kaizena Flow's own pages a showroom hangs a chosen store's works (`ShowroomBlock.from`), as a product grid
+  there shows a store's products, and sells nothing: Kaizena Flow has no cart of goods. It needs no extension there.
+
+## 3. Where it is
+
+| File | What |
+|---|---|
+| `src/lib/showroom-choices.ts` | Pure: what a page keeps (`ShowroomLook`, the names its settings take, its limits) and `showroomList()` |
+| `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
+| `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `room.ts` (`createRoom()`, Three.js), `textures.ts`, `shaders.ts`, `pictures.ts` |
+| `src/components/showroom-section.tsx` | The server's part: the works, the prices, the door and the list |
+| `src/components/showroom-door.tsx`, `showroom-still.tsx` | The door on the page and its still picture |
+| `src/components/showroom-room.tsx` | The room over the page: the dialog, the label, the keys, the tags |
+| `src/server/showroom.ts` | `showroomFacts()`: whether the room opens, the pictures' shapes, the tags' ids |
+| `src/components/admin/showroom-fields.tsx`, `showroom-stand-in.tsx` | The builder's settings and its canvas |
+
+## 4. Steps
+
+| Step | What | Migration |
+|---|---|---|
+| S1 | The component, the room, the label, the list, the builder's settings and canvas, Kaizena Flow's own pages, the extension's row (not offered) (D1047) | `bright_vector`, `showroom_extension` |
+| S2 | Artwork size on products: width, height and framed or not, on the label, the plaque and the wall, and named in the door's words (today they promise a title and a price) | |
+| S3 | The extension offered: its price and plans, the marker, the landing page and the help article | |
+| S4 | The AI manager's tool: hang a collection, with wall texts written only from product facts | |
+
+Later: objects on plinths, AR, room styles sold as designs, sound.
+
+## 5. Still open
+
+1. The price, and which plans include it: the owner's (`docs/extensions.md` 14). Until then the catalogue row is not offered: no account
+   is asked to pay, no trial starts, and the accounts that have every extension (Kaizena Flow's own, its owners', D1046) can use it.

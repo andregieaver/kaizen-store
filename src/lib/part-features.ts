@@ -31,6 +31,8 @@ export function partFeature(block: PartBlock): FeatureRequirement | undefined {
       return block.source && sourceTraits(block.source as GridSource).products ? "shop" : undefined;
     // A Christmas calendar (D928) sells products, one behind each door.
     case "advent":
+    // A showroom (D1047) hangs the store's products and sells them from the wall.
+    case "showroom":
       return "shop";
     default:
       return undefined;

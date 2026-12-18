@@ -472,6 +472,13 @@
       "pagesTag(storeId)"
     ]
   },
+  "src/server/showroom.ts#showroomFacts": {
+    "life": "\"tagged\" | until | \"hours\"",
+    "tags": [
+      "catalogTag(storeId)",
+      "storeTag(slug)"
+    ]
+  },
   "src/server/site-facts.ts#siteFacts": {
     "life": "\"tagged\" | life | \"tagged\"",
     "tags": [
@@ -510,6 +517,18 @@
     "life": "\"minutes\"",
     "tags": [
       "STATUS_TAG"
+    ]
+  },
+  "src/server/store-plans.ts#getStorePlans": {
+    "life": "\"hours\"",
+    "tags": [
+      "CATALOG_TAG, catalogTag(storeId)"
+    ]
+  },
+  "src/server/store-plans.ts#planPricingPath": {
+    "life": "\"hours\"",
+    "tags": [
+      "CATALOG_TAG, catalogTag(storeId), pagesTag(storeId)"
     ]
   },
   "src/server/store-starters.ts#starterCards": {

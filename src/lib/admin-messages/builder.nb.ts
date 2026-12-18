@@ -52,6 +52,7 @@ export const builderNb: BuilderMessages = {
     story: "Rullehistorie",
     spin: "Snu produktet",
     spots: "Handlebart bilde",
+    showroom: "Visningsrom",
   },
   blockThis: {
     richText: "denne teksten",
@@ -101,6 +102,7 @@ export const builderNb: BuilderMessages = {
     story: "denne rullehistorien",
     spin: "denne snurren",
     spots: "dette handlebare bildet",
+    showroom: "dette visningsrommet",
   },
   productParts: {
     back: "Tilbakelenke",
@@ -417,6 +419,7 @@ export const builderNb: BuilderMessages = {
     story: "En rullehistorie: skriv stegene og gi dem bilder.",
     spin: "Snu produktet: last opp bilder tatt rundt det.",
     spots: "Et handlebart bilde: last opp et bilde og sett punkter på det.",
+    showroom: "Et visningsrom: det trenger produkter med bilder å henge opp.",
     instagram: "Ingen Instagram-konto er koblet til ennå: koble den til under Integrasjoner, Instagram. Feeden viser da innleggene dine her.",
   },
   emptyHow: "Dobbeltklikk eller bruk skiftenøkkelen.",

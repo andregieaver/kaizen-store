@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 
-import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type AdventBlock, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type SpotsBlock, type StorePartBlock, type ThemeStoreBlock, type UnlockBlock } from "@/lib/page-content";
+import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type AdventBlock, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type ShowroomBlock, type SpotsBlock, type StorePartBlock, type ThemeStoreBlock, type UnlockBlock } from "@/lib/page-content";
 import { splitAtGate, type RowGate } from "@/lib/content-lock";
 import { phoneShare } from "@/lib/column-share";
 import { inlineMarkOf } from "@/lib/inline-edit";
@@ -273,6 +273,12 @@ async function AdventPart(props: { block: AdventBlock; place: GridPlace }) {
   return <AdventSection {...props} />;
 }
 
+/** A showroom (D1047): the server code that reads its works is loaded where one is drawn, as a calendar's (bloat review step 0.6). */
+async function ShowroomPart(props: { block: ShowroomBlock; place: GridPlace; eager: boolean }) {
+  const { ShowroomSection } = await import("./showroom-section");
+  return <ShowroomSection {...props} />;
+}
+
 /** A shoppable picture (D964): the server code that reads its products is loaded where one is drawn, as a calendar's (bloat review step 0.6). */
 async function SpotsPart(props: { block: SpotsBlock; place: GridPlace }) {
   const { SpotsSection } = await import("./spots-section");
@@ -504,6 +510,8 @@ function RowMarkup({
                 <UnlockPart block={block} place={place} preview={preview} />
               ) : block.type === "spots" ? (
                 <SpotsPart block={block} place={place} />
+              ) : block.type === "showroom" ? (
+                <ShowroomPart block={block} place={place} eager={eager} />
               ) : block.type === "plans" ? (
                 <PlansSection block={block} place={place} back={row.gate ? place.pageId : null} />
               ) : block.type === "extensions" ? (

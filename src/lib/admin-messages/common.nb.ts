@@ -37,6 +37,7 @@ export const commonNb: CommonMessages = {
       not_owner: "Bare kontoens eier kan starte en prøveperiode.",
       platform: "Kaizena Flows egen konto har alle utvidelsene.",
       not_launched: "Alle kontoer har alle utvidelsene til utvidelsene selges.",
+      not_offered: "Denne utvidelsen er ikke til salgs ennå.",
       has_it: "Kontoen din har allerede denne utvidelsen.",
       had_trial: "Kontoen din har hatt prøveperioden for denne utvidelsen.",
     },
@@ -50,6 +51,7 @@ export const commonNb: CommonMessages = {
       projects: "Prosjekter",
       courses: "Kurs",
       companies: "Bedriftsinnsikt",
+      showroom: "Visningsrom",
     },
   },
   features: {

@@ -482,6 +482,8 @@ export const TEXT_FIELDS: Record<string, Record<string, TextRole>> = {
   ticker: { "*.text": "text", mark: "text" },
   // A shoppable picture's cards (D964): a note's title and words, or a product's name and price.
   spots: { "*.title": "title", "*.text": "body", "the products' names and prices": "title" },
+  // A showroom (D1047): its heading and words on the still picture; the works' labels are drawn in the room's own look.
+  showroom: { title: "text", text: "text", "the works and their labels": "text" },
 };
 
 /**

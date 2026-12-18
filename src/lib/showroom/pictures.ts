@@ -1,0 +1,153 @@
+// The works' pictures, loaded by nearness: each work's smallest picture first, then the size the visitor's distance asks for, three
+// fetched at a time, and anything sharper than is wanted let go again, so thirty works never hold thirty full photographs.
+
+import * as THREE from "three";
+
+import type { FetchJob, Picture, RoomWork } from "./options";
+import { ROOM_SEEN, WORK_PARS, WORK_PLACE, WORK_SURFACE } from "./shaders";
+
+export function pictureLoader({
+  pictures,
+  uniforms,
+  sharp,
+  appeared,
+  changed,
+  firstDone,
+}: {
+  /** key -> a work's picture: the room keeps the list, and lets every picture go when it closes. */
+  pictures: Map<string, Picture>;
+  /** The uniforms a work's surface is drawn with, beside its own size. */
+  uniforms: Record<string, THREE.IUniform>[];
+  /** The finest filtering the graphics card offers. */
+  sharp: number;
+  /** A work has appeared on a wall: whatever mirrors the room shows it too. */
+  appeared: () => void;
+  /** What is drawn has changed. */
+  changed: () => void;
+  /** A work's smallest picture has come, or failed to. */
+  firstDone: () => void;
+}) {
+  const fetching: FetchJob[] = [];
+  let fetchingNow = 0;
+
+  function pump() {
+    while (fetchingNow < 3 && fetching.length > 0) {
+      const job = fetching.shift()!;
+      fetchingNow += 1;
+      const image = new Image();
+      image.decoding = "async";
+      // A store's pictures are kept at another address than its pages: only a picture asked for like this may be drawn in 3D.
+      image.crossOrigin = "anonymous";
+      image.src = job.url;
+      image
+        .decode()
+        .then(() => job.done(image))
+        .catch(() => job.done(null))
+        .finally(() => {
+          fetchingNow -= 1;
+          pump();
+        });
+    }
+  }
+
+  function pictureOf(work: RoomWork): Picture {
+    let picture = pictures.get(work.key);
+    if (!picture) {
+      const material = new THREE.MeshBasicMaterial({ toneMapped: false });
+      const size = { value: new THREE.Vector2(work.width, work.height) };
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, ...uniforms, { uWorkSize: size });
+        shader.vertexShader = shader.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vWorkAt;\nvarying vec3 vWorkMiddle;\nvarying vec3 vWorkFace;\nvarying vec2 vWorkUv;")
+          .replace("#include <project_vertex>", `#include <project_vertex>\n${WORK_PLACE}`);
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", `#include <common>\n${ROOM_SEEN}\n${WORK_PARS}`)
+          .replace("#include <opaque_fragment>", `${WORK_SURFACE}\n#include <opaque_fragment>`);
+      };
+      material.customProgramCacheKey = () => "a work's surface";
+      picture = { work, material, textures: new Map(), loading: new Set(), want: 0, shown: -1, top: Math.max(0, work.sizes.length - 1) };
+      pictures.set(work.key, picture);
+    }
+    return picture;
+  }
+
+  function show(picture: Picture) {
+    let best = -1;
+    if (picture.textures.has(picture.want)) {
+      best = picture.want;
+    } else if (picture.shown > picture.want && picture.textures.has(picture.shown)) {
+      return; // stepping back: keep the sharper picture until the wanted size has arrived
+    } else {
+      for (let lower = picture.want - 1; lower >= 0; lower -= 1) {
+        if (picture.textures.has(lower)) {
+          best = lower;
+          break;
+        }
+      }
+    }
+    if (best < 0 || best === picture.shown) return;
+    const hadMap = picture.material.map !== null;
+    picture.material.map = picture.textures.get(best)!;
+    if (!hadMap) {
+      picture.material.needsUpdate = true;
+      appeared();
+    }
+    picture.shown = best;
+    // The smallest size is always kept; anything sharper than wanted is let go.
+    for (const [held, texture] of picture.textures) {
+      if (held > picture.want && held !== 0) {
+        texture.dispose();
+        picture.textures.delete(held);
+      }
+    }
+    changed();
+  }
+
+  // A picture kept in one file only is far larger than the size asked for: it is drawn down to that size, so thirty works never hold
+  // thirty full photographs.
+  function fitted(image: HTMLImageElement, width: number): HTMLImageElement | HTMLCanvasElement {
+    if (image.naturalWidth <= width * 1.25) return image;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = Math.max(1, Math.round((image.naturalHeight / image.naturalWidth) * width));
+    const pen = canvas.getContext("2d");
+    if (!pen) return image;
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+
+  function want(picture: Picture, asked: number) {
+    const level = Math.min(asked, picture.top);
+    picture.want = level;
+    for (let step = 0; step <= level; step += 1) {
+      if (step !== 0 && step !== level) continue; // the smallest, then straight to the size wanted
+      if (picture.textures.has(step) || picture.loading.has(step)) continue;
+      picture.loading.add(step);
+      const sizes = picture.work.sizes;
+      const width = sizes[Math.min(step, sizes.length - 1)];
+      const url = picture.work.src(width);
+      fetching.push({
+        url,
+        done: (image) => {
+          picture.loading.delete(step);
+          if (image) {
+            // Where every size is the one file, a file no wider than was asked for is the sharpest there is: nothing sharper is fetched after it.
+            if (step < sizes.length - 1 && picture.work.src(sizes[step + 1]) === url && image.naturalWidth <= width * 1.25) picture.top = Math.min(picture.top, step);
+            const made = new THREE.Texture(fitted(image, width));
+            made.colorSpace = THREE.SRGBColorSpace;
+            made.anisotropy = Math.min(4, sharp);
+            made.needsUpdate = true;
+            picture.textures.set(step, made);
+          }
+          show(picture);
+          if (step === 0) firstDone();
+        },
+      });
+    }
+    pump();
+    show(picture);
+  }
+
+  return { pictureOf, want };
+}

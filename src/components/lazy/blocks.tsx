@@ -34,6 +34,11 @@ export const DomainSearchBox = lazyView(dynamic(() => import("../domain-search-b
 export const TileShop = lazyView(dynamic(() => import("../tile-shop").then((m) => m.TileShop)));
 /** A Christmas calendar (D928): its frame and numbered doors are in the server's HTML; what is behind them is asked once its script runs. */
 export const AdventCalendar = lazyView(dynamic(() => import("../advent-calendar").then((m) => m.AdventCalendar)));
+/**
+ * A showroom's door (D1047): the still picture, the heading and Enter are in the server's HTML. The 3D room is not here: the door fetches
+ * it on a press, and Three.js with it.
+ */
+export const ShowroomDoor = lazyView(dynamic(() => import("../showroom-door").then((m) => m.ShowroomDoor)));
 /** A countdown to a fixed moment (D561): drawn in the browser only, gone at zero. */
 export const CountdownView = lazyView(dynamic(() => import("../countdown-view").then((m) => m.CountdownView)));
 /** Cards' filter chips (D916): every card is in the server's HTML, shown, until the chips are here. */

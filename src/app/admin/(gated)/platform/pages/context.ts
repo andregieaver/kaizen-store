@@ -113,6 +113,8 @@ export async function platformPageContext(type: PageType = "page", author = ""):
     // A page's own header (21 November 2026): Kaizena Flow's headers, on pages only.
     headers: type === "page" ? { choices: await headerChoices(null) } : null,
     plans: planChoices(plans),
+    // A showroom (D1047) on Kaizena Flow's own pages and articles hangs a chosen store's products, as a product grid there shows them.
+    showroom: type === "page" || type === "article",
     // A button's *Discount* (D934): one of Kaizena Flow's plan codes, claimed at sign-up.
     claimChoices: platformClaimChoicesAction,
     panelWords: platformPanelWordsAction,

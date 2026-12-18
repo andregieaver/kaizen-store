@@ -27,6 +27,7 @@ import { hiddenAt, neverStacks, spacingAt, stackAt, valueAt } from "./responsive
 import { areaCss, areaOn, fluidSize, GRID_CELL, pictureMark, pictureSizeAt, type PicturesAt } from "./part-styles";
 import { sizesWhere, type SwitcherLook } from "./language-switch";
 import { gridListStyle, named, perSize, type Decl, type ElementStyle, type PartRule } from "./grid-list-style";
+import { showroomList } from "./showroom-choices";
 import { colourCss } from "./colour";
 import { shiftHue } from "./hue";
 import { brandColumns } from "./brands";
@@ -794,6 +795,8 @@ export function blockRules(blocks: PageBlock[], mode: PartsMode): PartRule[] {
   return blocks.flatMap((block) => [
     ...blockStyle(block, mode).rules,
     ...(block.type === "contentGrid" ? gridListStyle(block).rules : []),
+    // A showroom lists the same works as a product grid (D1047, `showroomList()`): that list's columns and gap are rules as any grid's are.
+    ...(block.type === "showroom" ? gridListStyle(showroomList(block, true, true)).rules : []),
     ...(block.type === "site" && block.part === "languages" ? languageSwitchStyle(block).rules : []),
     // A Columns component (D294): its columns laid out as a row's, and each column's own box (what they hold is in `blocks` too).
     ...(block.type === "columns" ? [...rowGridStyle(columnsAsRow(block)).rules, ...block.columns.flatMap((column) => columnStyle(column, mode).rules)] : []),

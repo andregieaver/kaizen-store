@@ -58,6 +58,22 @@ import { DESCRIPTION_MAX, EXCERPT_FIELD_MAX, TITLE_MAX, summarize } from "./seo"
 import { slugify } from "./slug";
 import type { ShopTiles } from "./shop-tiles";
 import { SHOP_PART_KEYS, type ShopPart } from "./store-parts";
+import {
+  SHOWROOM_CEILINGS,
+  SHOWROOM_FLOORS,
+  SHOWROOM_FRAMES,
+  SHOWROOM_MOODS,
+  SHOWROOM_PASSAGES,
+  SHOWROOM_SIDE_CM,
+  SHOWROOM_SORTS,
+  SHOWROOM_SURFACES,
+  SHOWROOM_TEXT_MAX,
+  SHOWROOM_TINTS,
+  SHOWROOM_WALLS,
+  SHOWROOM_WORKS_MAX,
+  type ShowroomLook,
+  type ShowroomSort,
+} from "./showroom-choices";
 import { THEME_PART_HEADING_MAX, THEME_PART_TEXT_MAX, THEME_STORE_PARTS, type ThemeStorePart } from "./theme-store-parts";
 import { termIdsSchema } from "./taxonomy-schema";
 import { ICONS, type IconName } from "./icons";
@@ -2222,6 +2238,36 @@ export type SpotsBlock = PartBase & {
   spots: Spot[];
 };
 
+/**
+ * A showroom (D1047, `src/lib/showroom-choices.ts`, `ShowroomSection`): the store's products hung as works in a 3D gallery room, each with a wall
+ * label that sells it. Which products is a product grid's own choice (`categories`, `tags`, `sort`, `limit`: those in one of the categories
+ * and one of the tags, all of them when neither is chosen), read where the page is shown, never written here. The page holds a still
+ * picture with the heading and a button, and the same works as a product grid under it; the room and Three.js load only when a visitor
+ * enters. On a store's page its own products hang, in the shopper's market; on Kaizena Flow's own pages, a chosen store's (`from`), as a
+ * product grid there shows a store's.
+ */
+export type ShowroomBlock = PartBase & {
+  id: string;
+  type: "showroom";
+  categories: string[];
+  tags: string[];
+  sort: ShowroomSort;
+  /** How many works hang at most (`SHOWROOM_WORKS_MAX`). */
+  limit: number;
+  /** The owner's heading and words on the still picture; the showroom's own in the page's language when empty. */
+  title: string;
+  text: string;
+  /** How the owner set the room; none is the gallery as it comes. */
+  look?: ShowroomLook;
+  /** The longest side a work without a size of its own hangs at, in centimetres; none: `SHOWROOM_SIDE_CM.usual`. */
+  sideCm?: number;
+  /**
+   * On Kaizena Flow's own pages: whose works hang, and in which market, as a product grid there names a store (`GridSource`). A store's own
+   * page hangs its own in the shopper's market, and keeps none.
+   */
+  from?: { storeId: string; market: string };
+};
+
 /** Whether a spin has photos enough to turn (D964). */
 export const spinTurns = (block: Pick<SpinBlock, "frames">): boolean => block.frames.length >= SPIN_FRAMES_MIN;
 
@@ -2320,6 +2366,7 @@ export type PageBlock =
   | StoryBlock
   | SpinBlock
   | SpotsBlock
+  | ShowroomBlock
   | ColumnsBlock;
 export type BlockType = PageBlock["type"];
 
@@ -2606,6 +2653,9 @@ export function blockOwnContent(block: PageBlock): boolean {
       return block.frames.length > 0;
     case "spots":
       return block.image !== null;
+    // Its works are looked up where the page is shown (D1047); a showroom of none draws nothing there.
+    case "showroom":
+      return true;
     case "testimonials":
       // Google's reviews are known only when the page is shown.
       return block.source === "google" || block.items.some(testimonialShows);
@@ -2720,6 +2770,9 @@ export function blockText(block: PageBlock): string {
       return block.alt.trim();
     case "spots":
       return [block.image?.alt ?? "", ...block.spots.map((spot) => `${spot.title} ${spot.text}`)].map((t) => t.trim()).filter(Boolean).join(" ");
+    // The owner's words on the still picture; the works' names and prices are the catalogue's, not the page's (D1047).
+    case "showroom":
+      return [block.title, block.text].map((t) => t.trim()).filter(Boolean).join(" ");
   }
 }
 
@@ -4387,6 +4440,65 @@ const spotsBlock = z.object({
   ...partBase,
 });
 
+// A showroom's heading and words, one rule for both.
+const showroomWords = (what: string) => z.string().trim().max(SHOWROOM_TEXT_MAX, `Keep the showroom's ${what} under ${SHOWROOM_TEXT_MAX} characters.`).default("");
+// What a look may say, each left out for the room as it comes: one of the room's own names (`src/lib/showroom-choices.ts`), a shine, a
+// grain or a lamp's dimmer from 0 to 1, a colour, and a switch that is only ever written when it is off.
+const showroomName = <const Names extends readonly [string, ...string[]]>(names: Names) => z.enum(names).optional();
+const showroomShare = z.number().min(0).max(1).optional();
+const showroomColour = color.optional();
+const showroomOff = z.literal(false).optional();
+
+const showroomBlock = z.object({
+  id: itemId,
+  type: z.literal("showroom"),
+  ...termIdsSchema.shape,
+  sort: z.enum(SHOWROOM_SORTS).default("newest"),
+  limit: z.number().int().min(1, "A showroom hangs at least one work.").max(SHOWROOM_WORKS_MAX, `A showroom hangs at most ${SHOWROOM_WORKS_MAX} works.`),
+  title: showroomWords("heading"),
+  text: showroomWords("words"),
+  look: z
+    .object({
+      mood: showroomName(SHOWROOM_MOODS),
+      walls: showroomName(SHOWROOM_WALLS),
+      wallColour: showroomColour,
+      wallShine: showroomShare,
+      wallGrain: showroomShare,
+      ceiling: showroomName(SHOWROOM_CEILINGS),
+      ceilingColour: showroomColour,
+      ceilingShine: showroomShare,
+      ceilingGrain: showroomShare,
+      ceilingTint: showroomName(SHOWROOM_TINTS),
+      floor: showroomName(SHOWROOM_FLOORS),
+      floorColour: showroomColour,
+      floorShine: showroomShare,
+      floorGrain: showroomShare,
+      floorTint: showroomName(SHOWROOM_TINTS),
+      frames: showroomName(SHOWROOM_FRAMES),
+      surface: showroomName(SHOWROOM_SURFACES),
+      passage: showroomName(SHOWROOM_PASSAGES),
+      strips: showroomShare,
+      stripsColour: showroomColour,
+      halo: showroomShare,
+      haloColour: showroomColour,
+      spots: showroomShare,
+      spotsColour: showroomColour,
+      glow: showroomOff,
+      lens: showroomOff,
+    })
+    .optional(),
+  sideCm: z
+    .number()
+    .int()
+    .min(SHOWROOM_SIDE_CM.min, `A work hangs at least ${SHOWROOM_SIDE_CM.min} cm wide or tall.`)
+    .max(SHOWROOM_SIDE_CM.max, `A work without a size hangs at most ${SHOWROOM_SIDE_CM.max} cm wide or tall.`)
+    .optional(),
+  from: z
+    .object({ storeId: z.uuid("Choose the store whose works hang in the showroom."), market: z.string().regex(/^[A-Z]{2}$/, "Choose the market whose prices the showroom shows.") })
+    .optional(),
+  ...partBase,
+});
+
 const newsletterBlock = z.object({
   id: itemId,
   type: z.literal("newsletter"),
@@ -4454,6 +4566,7 @@ const BLOCK_KINDS = [
   storyBlock,
   spinBlock,
   spotsBlock,
+  showroomBlock,
 ] as const;
 
 /**

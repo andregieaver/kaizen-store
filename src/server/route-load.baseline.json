@@ -12,17 +12,17 @@
     "shop-tiles": 334,
     "store-layout": 624,
     "store-home": 518,
-    "store-product": 762,
+    "store-product": 763,
     "store-category": 734,
     "store-search": 467,
     "store-cart": 760,
-    "store-checkout": 960,
+    "store-checkout": 961,
     "store-account": 938,
     "admin-store-layout": 987,
     "admin-orders": 998,
     "platform-admin-layout": 1016,
     "platform-admin-home": 979,
-    "site-front-page": 518,
+    "site-front-page": 519,
     "docs-feedback": 303,
     "page-reads": 86,
     "page-article": 458,
@@ -63,6 +63,10 @@
     "src/app/admin/(gated)/platform/ai/eval/[run]/recording/route.ts": {
       "files": 1501,
       "reason": "The eval's recording reads every agent's prompt and tools, and through them the webhook topics' payload shapes; Projects' events (D903 P5.2) brought projects-model.ts, its status and priority names, into those shapes, one file over 1,500."
+    },
+    "src/app/api/cron/autopilot/route.ts": {
+      "files": 1501,
+      "reason": "The autopilot's run reaches the AI manager's tools, and through them the page model; a showroom's model (D1047, src/lib/showroom-choices.ts: the choices the page model's schema reads) took it from 1,500 to 1,501."
     },
     "src/app/api/cron/cart-reminders/route.ts": {
       "files": 1502,

@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { FormState } from "@/components/admin/action-form";
-import type { PageSaveState } from "@/components/admin/page-context";
+import type { LaterPart, PageSaveState } from "@/components/admin/page-context";
 import { PAGE_TYPE_COPY } from "@/components/admin/page-type-copy";
 import type { GridData } from "@/lib/content-grid";
 import { PAGE_TYPES, pageBlockSchema, type PageType, termContentOf } from "@/lib/page-content";
@@ -19,6 +19,8 @@ import { BUILDER_READ, BUILDER_WRITE } from "@/lib/permissions";
 import { NO_ACCESS, checkAnyPermission, checkPageTypeAccess, checkPermission, memberCan, requireAnyPermission } from "@/server/permissions";
 import { adminLangOf } from "@/lib/admin-lang";
 import { builderPanelTexts, type BuilderPanelTexts } from "@/server/builder-panel-words";
+import type { ShowroomSettingsMessages } from "@/lib/admin-messages/showroom-settings.en";
+import { showroomSettingsWords } from "@/server/showroom-words";
 import type { VisibilityChoices } from "@/lib/visibility";
 import { ruleChoices } from "@/server/visibility";
 import { fieldsTag, pageFacts, saveFieldData } from "@/server/custom-fields";
@@ -383,11 +385,14 @@ export async function storeLinkTargetsAction(storeSlug: string): Promise<ItemLin
 /**
  * The builder's settings panel's words (`builderPanelTexts()`, bloat review step 2.27), bound to the store by its pages' context: asked when
  * the builder is idle after its first paint, or when the panel first opens. Null for someone who may open none of the builder's pages (the
- * panel then reads English).
+ * panel then reads English). Asked with `"showroom"` it answers a showroom's settings words alone (D1047, `showroomSettingsWords()`), when
+ * those settings first open: one action for both, so a component's own words are no server function more.
  */
-export async function storePanelWordsAction(storeSlug: string): Promise<BuilderPanelTexts | null> {
+export async function storePanelWordsAction(storeSlug: string, part?: LaterPart): Promise<BuilderPanelTexts | { showroomSettings: ShowroomSettingsMessages } | null> {
   const member = await checkAnyPermission(storeSlug, BUILDER_READ);
-  return member ? builderPanelTexts(adminLangOf(member.account.adminLocale)) : null;
+  if (!member) return null;
+  const lang = adminLangOf(member.account.adminLocale);
+  return part === "showroom" ? { showroomSettings: await showroomSettingsWords(lang) } : builderPanelTexts(lang);
 }
 
 /**

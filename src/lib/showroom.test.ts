@@ -1,0 +1,238 @@
+import { describe, expect, it } from "vitest";
+
+import { DEFAULT_BREAKPOINTS } from "./breakpoints";
+import { pageBlockSchema, type ShowroomBlock } from "./page-content";
+import { newBlock } from "./page-rows";
+import { gridListStyle, partCss } from "./part-css";
+import { WIDTHS, partStyleAt } from "./part-css.testing";
+import {
+  fillWords,
+  hungSize,
+  isDrawing,
+  mixColours,
+  pictureSteps,
+  roomChoices,
+  SHOWROOM_AS_IT_COMES,
+  SHOWROOM_LAMPS,
+  SHOWROOM_ONE_ROOM_MAX,
+  SHOWROOM_ROOMS,
+  showroomPassage,
+  showroomRoomOf,
+  sizeWords,
+  STILL_FLOORS,
+  STILL_WALLS,
+  stillOf,
+  workInHash,
+} from "./showroom";
+import {
+  SHOWROOM_CEILINGS,
+  SHOWROOM_FLOORS,
+  SHOWROOM_FRAMES,
+  SHOWROOM_MOODS,
+  SHOWROOM_PASSAGES,
+  SHOWROOM_SIDE_CM,
+  SHOWROOM_SURFACES,
+  SHOWROOM_TINTS,
+  SHOWROOM_WALLS,
+  SHOWROOM_WORKS_DEFAULT,
+  SHOWROOM_WORKS_MAX,
+  showroomList,
+  type ShowroomLook,
+} from "./showroom-choices";
+import { CEILING_FINISH, CEILINGS, FLOOR_GRAIN, FLOORS, FRAMES, LAMPS, MOODS, PASSAGES, SURFACES, TINTS, WALL_FINISH, WALLS, type RoomChoices } from "./showroom/options";
+
+const keys = (table: object) => Object.keys(table).sort();
+const sorted = (names: readonly string[]) => [...names].sort();
+
+describe("a showroom's names are the room's own (D1047)", () => {
+  it("offers every mood, wall, ceiling, floor, tint, frame, surface, passage and lamp the room has, and no other", () => {
+    expect(sorted(SHOWROOM_MOODS)).toEqual(keys(MOODS));
+    expect(sorted(SHOWROOM_WALLS)).toEqual(keys(WALLS));
+    expect(sorted(SHOWROOM_CEILINGS)).toEqual(keys(CEILINGS));
+    expect(sorted(SHOWROOM_FLOORS)).toEqual(keys(FLOORS));
+    expect(sorted(SHOWROOM_TINTS)).toEqual(keys(TINTS));
+    expect(sorted(SHOWROOM_FRAMES)).toEqual(keys(FRAMES));
+    expect(sorted(SHOWROOM_SURFACES)).toEqual(keys(SURFACES));
+    expect(sorted(SHOWROOM_PASSAGES)).toEqual(keys(PASSAGES));
+    expect(sorted(SHOWROOM_LAMPS)).toEqual(keys(LAMPS));
+  });
+
+  it("paints the still picture's walls and floors in the room's colours", () => {
+    for (const wall of SHOWROOM_WALLS) expect(STILL_WALLS[wall]).toBe(WALLS[wall].colour);
+    for (const floor of SHOWROOM_FLOORS) expect(STILL_FLOORS[floor]).toBe(FLOORS[floor].tone);
+  });
+
+  it("knows the room as it comes: what the settings show for a key nobody set", () => {
+    const { ceilings, wall, ceiling, floorShine, floorGrain, lamps, lampColour } = SHOWROOM_AS_IT_COMES;
+    for (const key of ["white", "clay", "ink"] as const) expect(ceilings[key]).toBe(CEILINGS[key].colour);
+    expect(wall).toEqual(WALL_FINISH);
+    expect(ceiling).toEqual(CEILING_FINISH);
+    for (const floor of SHOWROOM_FLOORS) expect(floorShine[floor]).toBe(FLOORS[floor].shine);
+    expect(floorGrain).toBe(FLOOR_GRAIN);
+    for (const lamp of SHOWROOM_LAMPS) {
+      expect(lamps[lamp]).toBe(LAMPS[lamp].level);
+      expect(LAMPS[lamp].colour).toBe(lampColour);
+    }
+  });
+
+  it("hands the room a look it takes: the owner's keys, the way to a second room and every work hung", () => {
+    const look: ShowroomLook = { mood: "evening", walls: "clay", wallColour: "#445566", floor: "oak", strips: 0.4, glow: false, lens: false };
+    // The type is the test: a look's keys are the room's options.
+    const choices: RoomChoices = roomChoices(look, 12);
+    expect(choices).toEqual({ mood: "evening", walls: "clay", wallColour: "#445566", floor: "oak", strips: 0.4, glow: false, passage: "black", count: 12, stats: false });
+    // The lens is the page's layer over the picture, not the room's.
+    expect(choices).not.toHaveProperty("lens");
+    expect(roomChoices(undefined, 3)).toEqual({ glow: true, passage: "none", count: 3, stats: false });
+  });
+});
+
+describe("the three rooms and the passage", () => {
+  it("names a look that is one of the three as it comes, and no other", () => {
+    expect(showroomRoomOf(undefined)).toBe("gallery");
+    expect(showroomRoomOf({})).toBe("gallery");
+    expect(showroomRoomOf({ ...SHOWROOM_ROOMS.evening })).toBe("evening");
+    expect(showroomRoomOf({ ...SHOWROOM_ROOMS.dark })).toBe("dark");
+    expect(showroomRoomOf({ ...SHOWROOM_ROOMS.dark, frames: "white" })).toBeNull();
+    expect(showroomRoomOf({ wallShine: 0.5 })).toBeNull();
+    // A key set to undefined is a key left out.
+    expect(showroomRoomOf({ mood: undefined })).toBe("gallery");
+  });
+
+  it("opens a second room once one is full, unless the owner chose", () => {
+    expect(showroomPassage(undefined, SHOWROOM_ONE_ROOM_MAX)).toBe("none");
+    expect(showroomPassage(undefined, SHOWROOM_ONE_ROOM_MAX + 1)).toBe("black");
+    expect(showroomPassage({ passage: "slats" }, 2)).toBe("slats");
+    expect(showroomPassage({ passage: "none" }, 30)).toBe("none");
+  });
+});
+
+describe("how a work hangs", () => {
+  it("hangs a product's own size as it is", () => {
+    expect(hungSize({ widthCm: 50, heightCm: 70 }, 2, 90)).toEqual({ width: 0.5, height: 0.7 });
+  });
+
+  it("hangs a work without a size by its picture's shape, its longest side as set", () => {
+    expect(hungSize(null, 2)).toEqual({ width: 0.7, height: 0.35 });
+    expect(hungSize(null, 0.5)).toEqual({ width: 0.35, height: 0.7 });
+    expect(hungSize(null, 1, 100)).toEqual({ width: 1, height: 1 });
+  });
+
+  it("keeps the side within what an owner may set, and a shape within what a wall can take", () => {
+    expect(hungSize(null, 1, 5)).toEqual({ width: SHOWROOM_SIDE_CM.min / 100, height: SHOWROOM_SIDE_CM.min / 100 });
+    expect(hungSize(null, 1, 900)).toEqual({ width: SHOWROOM_SIDE_CM.max / 100, height: SHOWROOM_SIDE_CM.max / 100 });
+    expect(hungSize(null, 40).height).toBeCloseTo(0.7 / 4);
+    // A shape nobody knows hangs upright, four to five.
+    expect(hungSize(null, null)).toEqual({ width: 0.7 * 0.8, height: 0.7 });
+    expect(hungSize({ widthCm: 0, heightCm: 70 }, null)).toEqual({ width: 0.7 * 0.8, height: 0.7 });
+  });
+
+  it("asks a picture by the widths its files have, and by the library's own where they are not known", () => {
+    expect(pictureSteps([{ url: "a", width: 480 }, { url: "b", width: 800 }, { url: "c", width: 1400 }])).toEqual([480, 800, 1400]);
+    expect(pictureSteps([{ url: "a", width: null }])).toEqual([480]);
+    expect(pictureSteps([{ url: "a", width: 480 }, { url: "c", width: null }])).toEqual([480, 800]);
+  });
+
+  it("says a size as a label does", () => {
+    expect(sizeWords({ widthCm: 50, heightCm: 70 })).toBe("50 × 70 cm");
+    expect(sizeWords({ widthCm: 29.7, heightCm: 42.04 })).toBe("29.7 × 42 cm");
+    expect(sizeWords(null)).toBe("");
+  });
+});
+
+describe("the still picture", () => {
+  it("is the gallery by day: chalk over concrete, black frames, no lamp's pool", () => {
+    expect(stillOf(undefined)).toEqual({ wall: "#eeeae3", floor: "#a9a59e", frame: "#161514", mount: false, pool: 0, lamp: "#ffe6cc" });
+  });
+
+  it("darkens with the light and pools a lamp on each work", () => {
+    const dark = stillOf({ ...SHOWROOM_ROOMS.dark });
+    expect(dark.pool).toBeGreaterThan(0.8);
+    expect(parseInt(dark.wall.slice(1, 3), 16)).toBeLessThan(0x2f);
+    // The spots turned down take the pool with them.
+    expect(stillOf({ mood: "spotlight", spots: 0 }).pool).toBe(0);
+  });
+
+  it("takes the owner's own colours, and only colours", () => {
+    expect(stillOf({ wallColour: "#102030", floorColour: "#AABBCC", spotsColour: "#ff0000" })).toMatchObject({ wall: "#102030", floor: "#aabbcc", lamp: "#ff0000" });
+    expect(stillOf({ wallColour: "red" }).wall).toBe("#eeeae3");
+    expect(stillOf({ frames: "white" }).mount).toBe(true);
+  });
+
+  it("mixes two colours by a share", () => {
+    expect(mixColours("#000000", "#ffffff", 0)).toBe("#000000");
+    expect(mixColours("#000000", "#ffffff", 1)).toBe("#ffffff");
+    expect(mixColours("#000000", "#ffffff", 0.5)).toBe("#808080");
+    expect(mixColours("#102030", "#102030", 7)).toBe("#102030");
+  });
+});
+
+describe("a link to one work", () => {
+  it("reads the work an address names", () => {
+    expect(workInHash("#showroom=moon-jar")).toBe("moon-jar");
+    expect(workInHash("showroom=bl%C3%A5-time")).toBe("blå-time");
+    expect(workInHash("#showroom=")).toBeNull();
+    expect(workInHash("#other=moon-jar")).toBeNull();
+    expect(workInHash("#showroom=%E0%A4%A")).toBeNull();
+    expect(workInHash("")).toBeNull();
+  });
+
+  it("fills a sentence's numbers and leaves what it was not given", () => {
+    expect(fillWords("{i} of {n}", { i: 2, n: 12 })).toBe("2 of 12");
+    expect(fillWords("{n} works, {name}", { n: 3 })).toBe("3 works, {name}");
+  });
+});
+
+describe("a showroom on a page", () => {
+  const nextId = (() => {
+    let n = 0;
+    return () => `s${(n += 1)}`;
+  })();
+
+  it("starts as every product, newest first, in the gallery", () => {
+    const block = newBlock("showroom", nextId);
+    expect(block).toMatchObject({ type: "showroom", categories: [], tags: [], sort: "newest", limit: SHOWROOM_WORKS_DEFAULT, title: "", text: "" });
+    expect(pageBlockSchema.safeParse(block).success).toBe(true);
+  });
+
+  it("keeps a look of the room's own names, and refuses any other", () => {
+    const block = { ...newBlock("showroom", nextId), look: { mood: "evening", floor: "parquet", floorTint: "gold", wallShine: 0.4, glow: false } };
+    expect(pageBlockSchema.safeParse(block).success).toBe(true);
+    expect(pageBlockSchema.safeParse({ ...block, look: { mood: "midnight" } }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, look: { wallShine: 2 } }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, look: { wallColour: "red" } }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, limit: SHOWROOM_WORKS_MAX + 1 }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, sideCm: 5 }).success).toBe(false);
+  });
+
+  it("is listed as a product grid of the same works: the store's own, or the store and market it names", () => {
+    const block = { ...newBlock("showroom", nextId), categories: ["c1"], tags: ["t1"], sort: "priceLow", limit: 9 } as ShowroomBlock;
+    const own = showroomList(block, true, true);
+    expect(own).toMatchObject({ type: "contentGrid", source: { type: "products" }, categories: ["c1"], tags: ["t1"], sort: "priceLow", limit: 9, headingLevel: 4 });
+    expect(own.show).toMatchObject({ image: true, heading: true, price: true, button: true });
+    const from = { storeId: "0b2f3d0e-6f1c-4b53-9f0e-1c2d3e4f5a6b", market: "NO" };
+    expect(showroomList({ ...block, from }, false, false)).toMatchObject({ source: { type: "products", ...from }, headingLevel: 3 });
+    // What the builder's canvas asks the works by is a grid the page model takes.
+    expect(pageBlockSchema.safeParse(showroomList({ ...block, categories: [], tags: [], from }, false, false)).success).toBe(true);
+  });
+
+  it("has its list's columns written by the page's stylesheet, as a product grid's are: three across, two on a tablet and a phone", () => {
+    const block = newBlock("showroom", nextId) as ShowroomBlock;
+    const css = partCss([], "site", DEFAULT_BREAKPOINTS, "media", [block]);
+    // Under the door and alone, on a store's page and on Kaizena Flow's, the list is the one class.
+    const lists = [showroomList(block, true, true), showroomList(block, true, false), showroomList(block, false, false)].map((list) => gridListStyle(list).className);
+    expect(new Set(lists).size).toBe(1);
+    expect(lists[0]).not.toBe("");
+    const columns = (width: number) => partStyleAt(css, lists[0].split(" "), width)["--grid-cols"];
+    expect([columns(WIDTHS.xl), columns(WIDTHS.md), columns(WIDTHS.sm)]).toEqual(["3", "2", "2"]);
+  });
+});
+
+describe("a drawing among the works", () => {
+  it("is known by its address, whatever follows the file's name", () => {
+    expect(isDrawing("/demo/lamp.svg")).toBe(true);
+    expect(isDrawing("https://pictures.example/store/print.SVG?v=2")).toBe(true);
+    expect(isDrawing("https://pictures.example/store/print.svg#frame")).toBe(true);
+    expect(isDrawing("https://pictures.example/store/svg.webp")).toBe(false);
+    expect(isDrawing("https://pictures.example/store/print.svg.png")).toBe(false);
+  });
+});
