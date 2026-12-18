@@ -15,7 +15,7 @@ import { SHOWROOM_CSS } from "@/lib/showroom-css";
 import { showroomText } from "@/lib/showroom-text";
 import { featureOn } from "@/lib/store-features";
 import { gridData, storeAndMarket, type GridPlace } from "@/server/content-grid";
-import { showroomFacts } from "@/server/showroom";
+import { showroomFacts, type ShowroomFacts } from "@/server/showroom";
 
 import { ContentGridSection } from "./content-grid-section";
 import { ShowroomDoor } from "./lazy/blocks";
@@ -31,8 +31,11 @@ function handleOf(href: string): string {
   }
 }
 
-/** A product as a work the room hangs: its picture in the sizes the library keeps, its shape where the library knows it, and what its plaque says. */
-function workOf(item: GridItem, shapes: Record<string, number>, tagIds: Record<string, string>, m: Messages, locale: string): ShowroomWork | null {
+/**
+ * A product as a work the room hangs: its picture in the sizes the library keeps, its shape where the library knows it, its own size and
+ * frame where its product says them (D1050), and what its plaque says. `tagged`: the store has a tag, which is told the work's SKU.
+ */
+function workOf(item: GridItem, facts: ShowroomFacts, tagged: boolean, m: Messages, s: ReturnType<typeof showroomText>, locale: string): ShowroomWork | null {
   const image = item.image;
   const key = handleOf(item.href);
   if (!image || !key) return null;
@@ -43,9 +46,12 @@ function workOf(item: GridItem, shapes: Record<string, number>, tagIds: Record<s
         { url: image.large, width: image.largeWidth ?? LARGEST_PICTURE_WIDTH },
       ]
     : [{ url: image.url, width: null }];
-  // Artwork sizes come with the product's own width and height (D1047 step 2); until then a work hangs by its picture's shape.
-  const size = null;
-  const plaque = [sizeWords(size)].filter(Boolean);
+  // The product's own size, in centimetres; without one the work hangs by its picture's shape, as large as the showroom's works usually are.
+  const own = facts.sizes[item.id];
+  const size = own ? { widthCm: own.widthMm / 10, heightCm: own.heightMm / 10 } : null;
+  const sized = sizeWords(size, locale);
+  const frame = facts.framed[item.id];
+  const plaque = [sized].filter(Boolean);
   // The plaque is painted in the room and cannot follow the shopper's kind: it names a price only where every shopper is shown the same one.
   if (item.price && item.price.view.vat.shown === "incl") {
     const { view, from } = item.price;
@@ -60,12 +66,14 @@ function workOf(item: GridItem, shapes: Record<string, number>, tagIds: Record<s
     href: item.href,
     pictures,
     alt: image.alt,
-    aspect: shapes[image.large ?? image.url] ?? null,
+    aspect: facts.shapes[image.large ?? image.url] ?? null,
     size,
+    sizeText: [sized, frame === true ? s.framed : frame === false ? s.unframed : ""].filter(Boolean).join(" · "),
+    ...(frame === false ? { bare: true as const } : {}),
     plaque,
     ...(only === "for-private" || only === "for-business" ? { only } : {}),
     amount: item.price ? majorAmount(item.price.view.amountMinor, item.price.view.currency) : null,
-    ...(tagIds[item.id] ? { sku: tagIds[item.id] } : {}),
+    ...(tagged && facts.tagIds[item.id] ? { sku: facts.tagIds[item.id] } : {}),
   };
 }
 
@@ -100,9 +108,9 @@ export async function ShowroomSection({ block, place, eager = false }: { block: 
     store.id,
     own,
     pictured.map((item) => item.image!.large ?? item.image!.url),
-    tagged ? pictured.map((item) => item.id) : [],
+    pictured.map((item) => item.id),
   );
-  const works = facts.open ? pictured.flatMap((item) => workOf(item, facts.shapes, facts.tagIds, m, data.locale) ?? []) : [];
+  const works = facts.open ? pictured.flatMap((item) => workOf(item, facts, tagged, m, s, data.locale) ?? []) : [];
   // The room does not open here, or nothing has a picture to hang: the grid alone (the same works, read once: a grid's read is kept by
   // what it asks for, not by where its tiles' titles stand), which says what a grid says of an empty collection.
   if (works.length === 0) return <ContentGridSection block={showroomList(block, own, false)} place={place} eager={eager} />;
@@ -114,6 +122,8 @@ export async function ShowroomSection({ block, place, eager = false }: { block: 
   }
   const currency = pictured.find((item) => item.price)?.price?.view.currency ?? null;
   const twoRooms = showroomPassage(block.look, works.length) !== "none";
+  // The door's own words promise a size on the wall only where every work hung has one (D1050).
+  const sized = works.every((work) => work.size !== null);
   return (
     <>
       <style href="kf-showroom" precedence="medium">
@@ -127,10 +137,11 @@ export async function ShowroomSection({ block, place, eager = false }: { block: 
         name={store.name}
         line={block.title.trim()}
         title={block.title.trim() || s.title}
-        text={block.text.trim() || s.text}
+        text={block.text.trim() || (sized ? s.textSized : s.text)}
         count={fillWords(twoRooms ? s.twoRooms : works.length === 1 ? s.workOne : s.workMany, { n: works.length })}
         words={{
           ...s,
+          aroundText: sized ? s.aroundTextSized : s.aroundText,
           view: m.viewProduct,
           cart: m.cart,
           buy: { addToCart: m.addToCart, adding: m.adding, added: m.added, capped: m.capped, unavailable: m.unavailable, planConflict: m.planConflict, tryAgain: m.tryAgain, goToCart: m.goToCart },

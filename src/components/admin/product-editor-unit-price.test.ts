@@ -84,7 +84,7 @@ const render = (initial: ProductInput) =>
 describe("the product editor's unit price", () => {
   it("offers a goods variant its content, inside the variant's details, with the preview", () => {
     const html = render(product({ variants: [{ ...product().variants[0], measure: { amount: "250", unit: "g", base: null } }] }));
-    expect(html).toContain("Barcode, cost, weight, content and customs for");
+    expect(html).toContain("Barcode, cost, weight, size, content and customs for");
     expect(html).toContain("Content, for the price per kg or litre");
     expect(html).toContain("Unit price in Norway (NOK): 199,60 kr/kg");
   });
@@ -119,5 +119,27 @@ describe("the product editor's unit price", () => {
     const html = render(booked);
     expect(html).not.toContain("Content, for the price per kg or litre");
     expect(html).not.toContain("Sold by measure");
+  });
+});
+
+describe("the product editor's size of one unit (D1050)", () => {
+  it("offers a shipped variant its width and height in centimetres, and the frame once both sides are typed", () => {
+    const bare = render(product());
+    expect(bare).toContain("Width in cm");
+    expect(bare).toContain("Height in cm");
+    expect(bare).not.toContain("Without frame");
+    const half = render(product({ variants: [{ ...product().variants[0], size: { widthMm: 297, heightMm: null, framed: null } }] }));
+    expect(half).toContain('value="29.7"');
+    expect(half).not.toContain("Without frame");
+    const whole = render(product({ variants: [{ ...product().variants[0], size: { widthMm: 297, heightMm: 420, framed: false } }] }));
+    expect(whole).toContain('value="29.7"');
+    expect(whole).toContain('value="42"');
+    expect(whole).toMatch(/<option value="no" selected="">Without frame<\/option>/);
+  });
+
+  it("has no size for a download", () => {
+    const digital = render(product({ delivery: "digital", variants: [{ ...product().variants[0], delivery: "digital", size: { widthMm: 297, heightMm: 420, framed: true } }] }));
+    expect(digital).not.toContain("Width in cm");
+    expect(digital).not.toContain("Framed");
   });
 });

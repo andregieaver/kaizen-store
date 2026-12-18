@@ -57,7 +57,8 @@ export type RoomOptions = LampSettings & {
   glow: boolean;
 };
 export type RoomChoices = Partial<RoomOptions>;
-export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[] }
+/** One work to hang. `bare`: it is sold without a frame, and hangs without the room's. */
+export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[]; bare?: boolean }
 export interface RoomStats {
   fps: number | null;
   ratio: number;

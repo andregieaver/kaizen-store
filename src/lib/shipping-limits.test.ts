@@ -24,6 +24,8 @@ describe("the shipping limits", () => {
       ESTIMATE_DAYS_MAX: 60,
       DEFAULT_WEIGHT_GRAMS: 500,
       WEIGHT_GRAMS_MAX: 35_000,
+      // Not the spec's: a unit's own size (D1050), which the product editor, the database's check and the showroom share.
+      SIZE_MM_MAX: 20_000,
       NAME_MAX: 60,
       POSTAL_CODE_MAX: 12,
       EARTH_RADIUS_KM: 6_371.0088,

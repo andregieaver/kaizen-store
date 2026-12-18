@@ -96,7 +96,7 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
     <div ref={root} className="kfs" data-showroom="">
       <ShowroomStill
         look={look}
-        works={works.map((work) => ({ key: work.key, url: work.pictures[0].url, aspect: work.aspect, only: work.only }))}
+        works={works.map((work) => ({ key: work.key, url: work.pictures[0].url, aspect: work.aspect, only: work.only, bare: work.bare }))}
         eager={eager}
         onEnter={() => void enter(null)}
       />

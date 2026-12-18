@@ -57,17 +57,28 @@ export function roomChoices(look: ShowroomLook | undefined, works: number) {
   return { ...own, glow: look?.glow !== false, passage: showroomPassage(look, works), count: works, stats: false };
 }
 
-/** A work's own size in centimetres, where its product has one. */
+/** A work's own size in centimetres, where its product has one (D1050: every variant on sale has the same width and height). */
 export type ShowroomSize = { widthCm: number; heightCm: number };
 
+/** The longest side a work hangs at, in centimetres: a smaller work hangs this large and a larger one this small, so a room stays a room. */
+export const SHOWROOM_HUNG_CM = { min: 10, max: 300 } as const;
+
+/** A picture's shape as a work hangs in it: its width over its height, never narrower than one to four. */
+const hungShape = (aspect: number | null | undefined): number | null =>
+  aspect && Number.isFinite(aspect) && aspect > 0 ? Math.min(4, Math.max(0.25, aspect)) : null;
+
 /**
- * The size a work hangs at, in metres: its product's own size where it has one, else its picture's shape with its longest side `sideCm`
- * long. `aspect` is the picture's width over its height; a picture whose shape is not known hangs as four to five, upright.
+ * The size a work hangs at, in metres. Its picture keeps its own shape, so it is never stretched: `aspect` is the picture's width over
+ * its height. With a product's own size (D1050) the picture's longest side is as long as the product's longest side, so a work hangs at
+ * its real size whichever way its sides were typed; without one its longest side is `sideCm`. A picture whose shape is not known hangs
+ * in the shape of its product's size, else as four to five, upright.
  */
 export function hungSize(size: ShowroomSize | null, aspect: number | null, sideCm: number = SHOWROOM_SIDE_CM.usual): { width: number; height: number } {
-  if (size && size.widthCm > 0 && size.heightCm > 0) return { width: size.widthCm / 100, height: size.heightCm / 100 };
-  const shape = aspect && Number.isFinite(aspect) && aspect > 0 ? Math.min(4, Math.max(0.25, aspect)) : 0.8;
-  const side = Math.min(SHOWROOM_SIDE_CM.max, Math.max(SHOWROOM_SIDE_CM.min, sideCm)) / 100;
+  const own = size && size.widthCm > 0 && size.heightCm > 0 ? size : null;
+  const shape = hungShape(aspect) ?? (own ? hungShape(own.widthCm / own.heightCm) : null) ?? 0.8;
+  const side = own
+    ? Math.min(SHOWROOM_HUNG_CM.max, Math.max(SHOWROOM_HUNG_CM.min, Math.max(own.widthCm, own.heightCm))) / 100
+    : Math.min(SHOWROOM_SIDE_CM.max, Math.max(SHOWROOM_SIDE_CM.min, sideCm)) / 100;
   return shape >= 1 ? { width: side, height: side / shape } : { width: side * shape, height: side };
 }
 
@@ -87,6 +98,10 @@ export type ShowroomWork = {
   /** The picture's width over its height, where the library knows it; the room measures the others as they load. */
   aspect: number | null;
   size: ShowroomSize | null;
+  /** Its size and whether it comes framed, in the page's words, for the label: "50 × 70 cm · Framed". Empty where its product says neither. */
+  sizeText: string;
+  /** Its product says it comes without a frame: it hangs bare, in the room and on the still picture, whatever frame the look gives the others. */
+  bare?: true;
   plaque: string[];
   /** In a store that sells to people and to businesses: the one kind of buyer it is for (the page's `for-private`, `for-business`). */
   only?: "for-private" | "for-business";
@@ -107,10 +122,29 @@ export function fillWords(text: string, values: Record<string, string | number>)
   return text.replace(/\{(\w+)\}/g, (all, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : all));
 }
 
-/** A work's size in words, as its label and its plaque say it: "50 × 70 cm". Empty without one. */
-export const sizeWords = (size: ShowroomSize | null): string => (size ? `${trimmed(size.widthCm)} × ${trimmed(size.heightCm)} cm` : "");
+/**
+ * A work's size in words, as its label and its plaque say it: "50 × 70 cm", width first, with at most one decimal written as `locale`
+ * writes it ("29,7 × 42 cm" in Norwegian). Empty without one.
+ */
+export function sizeWords(size: ShowroomSize | null, locale: string): string {
+  if (!size) return "";
+  const side = (cm: number) => sideFormat(locale).format(Math.round(cm * 10) / 10);
+  return `${side(size.widthCm)} × ${side(size.heightCm)} cm`;
+}
 
-const trimmed = (cm: number) => String(Math.round(cm * 10) / 10);
+const sideFormats = new Map<string, Intl.NumberFormat>();
+function sideFormat(locale: string): Intl.NumberFormat {
+  let made = sideFormats.get(locale);
+  if (!made) {
+    try {
+      made = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false });
+    } catch {
+      made = new Intl.NumberFormat("en", { maximumFractionDigits: 1, useGrouping: false });
+    }
+    sideFormats.set(locale, made);
+  }
+  return made;
+}
 
 /**
  * A still picture of the room, drawn in HTML where the page is shown and on the builder's canvas: what its wall, floor and frames are

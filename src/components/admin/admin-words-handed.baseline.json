@@ -30,6 +30,22 @@
       "whole": [],
       "unnamed": []
     },
+    "src/app/admin/(gated)/(owner)/account/income/layout.tsx#work+bookings": {
+      "areas": [
+        "work",
+        "bookings"
+      ],
+      "handed": {
+        "en": 106054,
+        "nb": 111395
+      },
+      "named": {
+        "en": 29548,
+        "nb": 30737
+      },
+      "whole": [],
+      "unnamed": []
+    },
     "src/app/admin/(gated)/(owner)/account/kaizen-support/page.tsx#support": {
       "areas": [
         "support"
@@ -108,22 +124,6 @@
       "whole": [
         "support"
       ],
-      "unnamed": []
-    },
-    "src/app/admin/(gated)/(owner)/account/income/layout.tsx#work+bookings": {
-      "areas": [
-        "work",
-        "bookings"
-      ],
-      "handed": {
-        "en": 106054,
-        "nb": 111395
-      },
-      "named": {
-        "en": 29548,
-        "nb": 30737
-      },
-      "whole": [],
       "unnamed": []
     },
     "src/app/admin/(gated)/(owner)/stores/copies/[copyId]/page.tsx#platformCopy": {
@@ -1680,25 +1680,27 @@
       "whole": [],
       "unnamed": []
     },
-    "src/app/admin/(gated)/[store]/products/[productId]/page.tsx#product+productsEditor+fieldsEditor+builderText+websitePick": {
+    "src/app/admin/(gated)/[store]/products/[productId]/page.tsx#product+productsEditor+fieldsEditor+builderText+websitePick+canvaField": {
       "areas": [
         "product",
         "productsEditor",
         "fieldsEditor",
         "builderText",
-        "websitePick"
+        "websitePick",
+        "canvaField"
       ],
       "handed": {
-        "en": 48129,
-        "nb": 49599
+        "en": 50065,
+        "nb": 51590
       },
       "named": {
-        "en": 46712,
-        "nb": 48025
+        "en": 48648,
+        "nb": 50016
       },
       "whole": [
         "product",
-        "fieldsEditor"
+        "fieldsEditor",
+        "canvaField"
       ],
       "unnamed": []
     },
@@ -1800,25 +1802,27 @@
       "whole": [],
       "unnamed": []
     },
-    "src/app/admin/(gated)/[store]/products/new/page.tsx#product+productsEditor+fieldsEditor+builderText+websitePick": {
+    "src/app/admin/(gated)/[store]/products/new/page.tsx#product+productsEditor+fieldsEditor+builderText+websitePick+canvaField": {
       "areas": [
         "product",
         "productsEditor",
         "fieldsEditor",
         "builderText",
-        "websitePick"
+        "websitePick",
+        "canvaField"
       ],
       "handed": {
-        "en": 48129,
-        "nb": 49599
+        "en": 50065,
+        "nb": 51590
       },
       "named": {
-        "en": 46712,
-        "nb": 48025
+        "en": 48648,
+        "nb": 50016
       },
       "whole": [
         "product",
-        "fieldsEditor"
+        "fieldsEditor",
+        "canvaField"
       ],
       "unnamed": []
     },

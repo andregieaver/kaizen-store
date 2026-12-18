@@ -7,6 +7,7 @@
 export const enShowroom = {
   title: "Step into the showroom",
   text: "Walk through the room and see every work as it hangs, with its title and price on the wall beside it.",
+  textSized: "Walk through the room and see every work at its real size, with its title, size and price on the wall beside it.",
   enter: "Enter the showroom",
   workOne: "{n} work on the wall",
   workMany: "{n} works on the walls",
@@ -19,6 +20,7 @@ export const enShowroom = {
   hint: "Drag to look around. Tap a work to step up to it.",
   around: "Look around",
   aroundText: "Step up to any work to see its title and price.",
+  aroundTextSized: "Step up to any work to see its title, size and price.",
   first: "Start with the first",
   count: "{i} of {n}",
   previous: "Previous work",
@@ -28,6 +30,8 @@ export const enShowroom = {
   no3d: "This browser cannot show the room in 3D. Every work is in the list below.",
   failed: "The room could not be loaded just now. Every work is in the list below.",
   lost: "The browser closed the room to free memory. Every work is in the list below.",
+  framed: "Framed",
+  unframed: "Without frame",
 };
 
 export type ShowroomMessages = typeof enShowroom;

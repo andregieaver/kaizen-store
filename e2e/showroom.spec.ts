@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { newBlock } from "../src/lib/page-rows";
 
-import { storePageWith } from "./db";
+import { storePageWith, testDb } from "./db";
 
 /**
  * A showroom (D1047): a store's products hung as works in a 3D gallery room, entered from a still picture on the page. The page loads no
@@ -124,9 +124,22 @@ test("a showroom's page loads no 3D until Enter is pressed; the room opens, the 
   expect(failed).toEqual([]);
 });
 
-test("a link to one work opens the room in front of it, and its label adds it to the cart and copies its link", async ({ page }) => {
+test("a link to one work opens the room in front of it, and its label says its size, adds it to the cart and copies its link", async ({ page }) => {
   test.setTimeout(240_000);
   const url = await storePageWith("visningsrom-lenke", [showroom("visning")]);
+  // Every product gets a size of its own (D1050), and the tote bag another, said to come without a frame: nothing of the new store is
+  // cached before the first request, so the page reads them.
+  const sql = testDb();
+  try {
+    const slug = url.split("/")[2];
+    await sql`update commerce.product_variants v set width_mm = 500, height_mm = 700 from commerce.stores s where s.slug = ${slug} and v.store_id = s.id`;
+    await sql`
+      update commerce.product_variants v set width_mm = 380, height_mm = 425, framed = false
+        from commerce.stores s, commerce.products p
+       where s.slug = ${slug} and p.store_id = s.id and p.handle = 'demo-handlenett' and v.store_id = s.id and v.product_id = p.id`;
+  } finally {
+    await sql.end();
+  }
   // What the label's link copies, kept where the test can read it (a headless browser's clipboard cannot be read).
   await page.addInitScript(() => {
     const kept: string[] = [];
@@ -136,13 +149,20 @@ test("a link to one work opens the room in front of it, and its label adds it to
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${url}#showroom=demo-handlenett`);
-  const { room, label } = parts(page);
+  const { door, room, label } = parts(page);
   await expect(room).toBeVisible({ timeout: STEP_MS });
   await expect(room.locator(".kfs-veil[data-gone]")).toBeAttached({ timeout: ROOM_MS });
 
   // The work the link names is in front, with its price as the store shows it.
   await expect(label.getByRole("heading", { level: 2 })).toHaveText("Demo: Handlenett i lerret");
   await expect(label.locator(".kfs-price")).toContainText("kr");
+  // Its own size and frame as its product says them, the decimal as Norwegian writes it; with a size on every work the door promises one.
+  await expect(label.locator(".kfs-meta")).toHaveText("38 × 42,5 cm · Uten ramme");
+  await expect(door).toContainText("med tittel, mål og pris på veggen");
+  // The one work said to come without a frame hangs bare, on the still picture as in the room; the others keep the room's frame.
+  await expect(door.locator(".kfs-spot[data-bare] img")).toHaveAttribute("src", /tote\.svg$/);
+  await expect(door.locator(".kfs-spot[data-bare]")).toHaveCount(1);
+  await shot(page, "showroom-4-sized");
 
   // A product that needs no choosing is sold from the wall.
   const buy = label.getByRole("button", { name: "Legg i handlekurven", disabled: false });
@@ -150,7 +170,7 @@ test("a link to one work opens the room in front of it, and its label adds it to
   await buy.click();
   await expect(label.getByRole("link", { name: "Gå til handlekurven" })).toBeVisible({ timeout: STEP_MS });
   await expect(room.locator(".kfs-top a")).toContainText("1");
-  await shot(page, "showroom-4-added");
+  await shot(page, "showroom-5-added");
 
   await label.getByRole("button", { name: "Kopier lenke" }).click();
   await expect(room.locator(".kfs-toast")).toHaveText("Lenken er kopiert.");

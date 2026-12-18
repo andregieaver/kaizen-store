@@ -3,8 +3,8 @@ import type { CSSProperties } from "react";
 import { isDrawing, mixColours, stillOf, STILL_WORKS } from "@/lib/showroom";
 import type { ShowroomLook } from "@/lib/showroom-choices";
 
-/** One work on a still picture: its picture's address, its shape where it is known, and who it is for in a store that sells to both. */
-export type StillWork = { key: string; url: string; aspect: number | null; only?: string };
+/** One work on a still picture: its picture's address, its shape where it is known, who it is for in a store that sells to both, and whether it hangs without a frame. */
+export type StillWork = { key: string; url: string; aspect: number | null; only?: string; bare?: boolean };
 
 /**
  * A still picture of a showroom (D1047), drawn in HTML: a wall in the room's own colours with the first works hung on it, their frames and
@@ -40,7 +40,7 @@ export function ShowroomStill({
     <>
       <span className="kfs-wall">
         {works.slice(0, STILL_WORKS).map((work) => (
-          <span key={work.key} className={work.only ? `kfs-spot ${work.only}` : "kfs-spot"} data-drawn={isDrawing(work.url) ? "" : undefined}>
+          <span key={work.key} className={work.only ? `kfs-spot ${work.only}` : "kfs-spot"} data-drawn={isDrawing(work.url) ? "" : undefined} data-bare={work.bare ? "" : undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the owner's own picture in its own shape, the file the list under it shows */}
             <img
               src={work.url}

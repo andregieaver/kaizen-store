@@ -978,12 +978,12 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   page draws `showroomList()` as a product grid: never nothing, so what an owner published stays when a trial ends. On Kaizena Flow's
   own pages (`block.from`: a store and a market) no extension is asked and the labels link to the product, selling nothing.
 - **The works are a product grid's** (`gridData(showroomList())`): no read of products or prices of its own. `showroomFacts()` is its
-  one cached read (whether the room opens, the pictures' shapes, the tags' ids), kept with the store's and the catalogue's tags: a new
-  fact joins it, never a second read (each is an entry of the server-reference budget). Stock, and whether a work can be bought from
-  its label, are asked as the room opens (`/api/shop/tiles`): never put them in the prerendered page. The plaque painted on the wall
-  names a price only where every shopper is shown the same one; the label's price is the server's `<Price>`.
+  one cached read (whether the room opens, the pictures' shapes, the tags' ids, the works' sizes), kept with the store's and the
+  catalogue's tags: a new fact joins it, never a second read (each an entry of the server-reference budget). Stock, and whether a work
+  can be bought from its label, are asked as the room opens (`/api/shop/tiles`): never put them in the prerendered page. The plaque
+  painted on the wall names a price only where every shopper is shown the same one; the label's price is the server's `<Price>`.
 - **The list under the door** is a derived grid, so the page's part stylesheet writes its columns (`blockRules()` in
-  `src/lib/part-css.ts`): a change to `showroomList()`'s columns needs nothing more, a new derived grid needs its rules written there.
+  `src/lib/part-css.ts`): a change to `showroomList()`'s columns needs nothing more, a new derived grid needs its rules there.
 - **Styles and words ride with the showroom.** `SHOWROOM_CSS` (`src/lib/showroom-css.ts`, classes `kfs-`) is sent by a page that has
   one, never from a shared sheet. A visitor's words are `showroomText(lang)`, never keys of `t()`. The settings' words are
   `src/lib/admin-words/showroom-settings.ts`, answered by the editor's words action (`panelWords("showroom")`, no action of its own)
@@ -992,8 +992,10 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   the room's tables (`src/lib/showroom/options.ts`), `ShowroomLook`, the schema (`page-content.ts`) and the settings together;
   `showroom.test.ts` holds the names, the still picture's colours and the as-it-comes values to the room's. The room cleans what it is
   handed (`createRoom()`): never remove a name a saved page may hold without mapping it.
+- **A work's size and frame** (D1050) are its product's, stated where every variant on sale shares them. `hungSize()` never
+  stretches a work; one sold without a frame hangs bare (`BARE`).
 - **A drawing** (an SVG address, `isDrawing()`) is given room on the still and a size in the room (`sizedDrawing()`); a picture whose
   shape cannot be read is never hung in a guessed one.
 - **In the builder** the canvas draws the still (`ShowroomStandIn`), never the room; Homer's settings are which works, one of three
   rooms and the words, everything else under *Customise* (`ShowroomFields`).
-- **Tests press once.** The door writes `data-ready` on `[data-showroom]` when it answers presses; a browser test waits for it.
+- **Tests press once.** The door writes `data-ready` on `[data-showroom]` once it answers presses; a test waits for it.

@@ -278,6 +278,7 @@ export function emptyProduct(context: EditorContext): ProductInput {
         quantityStep: 1,
         active: true,
         weightGrams: null,
+        size: { widthMm: null, heightMm: null, framed: null },
         hsCode: null,
         originCountry: null,
         delivery,
@@ -357,7 +358,7 @@ export async function getProductForEdit(
       select scheme from commerce.product_schemes where product_id = ${productId}::uuid
     `),
     db().execute<Row>(sql`
-      select v.id, v.sku, v.gtin, v.options, v.active, v.weight_grams, v.hs_code, v.origin_country, v.delivery, v.rental_period,
+      select v.id, v.sku, v.gtin, v.options, v.active, v.weight_grams, v.width_mm, v.height_mm, v.framed, v.hs_code, v.origin_country, v.delivery, v.rental_period,
              v.image_url, v.image_thumbnail_url, v.cost_minor, v.measure_amount, v.measure_unit, v.measure_base,
              v.stock_policy, v.backorder_days, v.preorder_until::text as preorder_until, v.low_stock_threshold, v.min_quantity, v.max_quantity, v.quantity_step,
              -- The stock the editor shows: the total over the active locations (with one, that location), never below zero.
@@ -522,6 +523,12 @@ export async function getProductForEdit(
       quantityStep: Number(v.quantity_step ?? 1),
       active: Boolean(v.active),
       weightGrams: v.weight_grams === null ? null : Number(v.weight_grams),
+      // A unit's own size (D1050), in millimetres, and whether it comes framed (null: not said).
+      size: {
+        widthMm: v.width_mm === null ? null : Number(v.width_mm),
+        heightMm: v.height_mm === null ? null : Number(v.height_mm),
+        framed: typeof v.framed === "boolean" ? v.framed : null,
+      },
       hsCode: v.hs_code ? String(v.hs_code) : null,
       originCountry: v.origin_country ? String(v.origin_country) : null,
       delivery: parseDelivery(v.delivery),
@@ -1416,6 +1423,11 @@ type VariantColumns = {
   delivery: string;
   rental_period: string;
   weight_grams: number | null;
+  /** Whether the size was sent (D1050): a variant kept without it keeps the size it has. */
+  sized: boolean;
+  width_mm: number | null;
+  height_mm: number | null;
+  framed: boolean | null;
   hs_code: string | null;
   origin_country: string | null;
   image_url: string | null;
@@ -1436,7 +1448,7 @@ type VariantColumns = {
 /** The record type `jsonb_to_recordset()` reads a variant's columns with. */
 const VARIANT_RECORD = sql.raw(`r(
   n integer, id uuid, sku text, gtin text, options jsonb, active boolean, delivery commerce.delivery, rental_period text, weight_grams integer,
-  hs_code text, origin_country text, image_url text, image_thumbnail_url text, cost_minor bigint, measure_amount numeric,
+  sized boolean, width_mm integer, height_mm integer, framed boolean, hs_code text, origin_country text, image_url text, image_thumbnail_url text, cost_minor bigint, measure_amount numeric,
   measure_unit text, measure_base text, stock_policy text, backorder_days integer, preorder_until date, low_stock_threshold integer,
   min_quantity integer, max_quantity integer, quantity_step integer
 )`);
@@ -1481,6 +1493,8 @@ async function saveVariants(
     if (content && content.amount === null) throw new Error("unit_price.invalid_amount");
     // Backorder and the low-stock level (wave 3, D172): goods that are shipped only; `productProblems()` refused the rest, the database checks it again.
     const keeps = physical && variant.stockPolicy === "continue";
+    // What one unit measures (D1050): shipped variants only, and a frame only with a size (`productProblems()` asked for both sides or neither).
+    const size = physical && variant.size?.widthMm && variant.size.heightMm ? variant.size : null;
     return {
       n,
       id: variant.id && current.has(variant.id) ? variant.id : (bySku.get(variant.sku) ?? null),
@@ -1491,6 +1505,11 @@ async function saveVariants(
       delivery: variant.delivery,
       rental_period: input.kind === "rental" ? variant.rentalPeriod : "day",
       weight_grams: physical ? variant.weightGrams : null,
+      // Left out by an import, the AI manager or an older editor, a variant that is kept keeps the size it has.
+      sized: variant.size !== undefined || !physical,
+      width_mm: size?.widthMm ?? null,
+      height_mm: size?.heightMm ?? null,
+      framed: size?.framed ?? null,
       hs_code: physical ? variant.hsCode : null,
       origin_country: physical ? variant.originCountry : null,
       image_url: variant.image?.url ?? null,
@@ -1519,6 +1538,8 @@ async function saveVariants(
       update commerce.product_variants v set
         sku = r.sku, gtin = r.gtin, options = r.options, active = r.active, delivery = r.delivery, rental_period = r.rental_period,
         weight_grams = r.weight_grams, hs_code = r.hs_code, origin_country = r.origin_country,
+        width_mm = case when r.sized then r.width_mm else v.width_mm end, height_mm = case when r.sized then r.height_mm else v.height_mm end,
+        framed = case when r.sized then r.framed else v.framed end,
         image_url = r.image_url, image_thumbnail_url = r.image_thumbnail_url, cost_minor = r.cost_minor,
         measure_amount = r.measure_amount, measure_unit = r.measure_unit, measure_base = r.measure_base,
         stock_policy = r.stock_policy, backorder_days = r.backorder_days, preorder_until = r.preorder_until, low_stock_threshold = r.low_stock_threshold,
@@ -1536,11 +1557,13 @@ async function saveVariants(
       insert into commerce.product_variants (
         store_id, product_id, sku, gtin, options, active, delivery, rental_period, weight_grams, hs_code, origin_country,
         image_url, image_thumbnail_url, cost_minor, measure_amount, measure_unit, measure_base,
-        stock_policy, backorder_days, preorder_until, low_stock_threshold, min_quantity, max_quantity, quantity_step
+        stock_policy, backorder_days, preorder_until, low_stock_threshold, min_quantity, max_quantity, quantity_step,
+        width_mm, height_mm, framed
       )
       select ${storeId}::uuid, ${productId}::uuid, r.sku, r.gtin, r.options, r.active, r.delivery, r.rental_period, r.weight_grams, r.hs_code,
              r.origin_country, r.image_url, r.image_thumbnail_url, r.cost_minor, r.measure_amount, r.measure_unit, r.measure_base,
-             r.stock_policy, r.backorder_days, r.preorder_until, null::integer, r.min_quantity, r.max_quantity, r.quantity_step
+             r.stock_policy, r.backorder_days, r.preorder_until, null::integer, r.min_quantity, r.max_quantity, r.quantity_step,
+             r.width_mm, r.height_mm, r.framed
       from jsonb_to_recordset(${JSON.stringify(fresh)}::jsonb) as ${VARIANT_RECORD}
       order by r.n
       returning id, sku

@@ -153,16 +153,18 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
 
   // A flat band between two rectangles, one inside the other, in the same coordinates: four faces, each
   // with a shade of its own at its outer and at its inner edge. The rectangles may lie at different depths.
-  function band(into: Gatherer, outer: Box, inner: Box, shades: Record<BandSide, Pair>) {
-    const faces: [BandSide, Triple[]][] = [
-      ["top", [[outer.l, outer.t, outer.z], [outer.r, outer.t, outer.z], [inner.r, inner.t, inner.z], [inner.l, inner.t, inner.z]]],
-      ["foot", [[outer.r, outer.b, outer.z], [outer.l, outer.b, outer.z], [inner.l, inner.b, inner.z], [inner.r, inner.b, inner.z]]],
-      ["side", [[outer.l, outer.b, outer.z], [outer.l, outer.t, outer.z], [inner.l, inner.t, inner.z], [inner.l, inner.b, inner.z]]],
-      ["side", [[outer.r, outer.t, outer.z], [outer.r, outer.b, outer.z], [inner.r, inner.b, inner.z], [inner.r, inner.t, inner.z]]],
+  // `upright`: the two are the same rectangle at two depths, so the band is the four sides of a block that
+  // stands on the wall, each looking away from its middle.
+  function band(into: Gatherer, outer: Box, inner: Box, shades: Record<BandSide, Pair>, upright = false) {
+    const faces: [BandSide, Triple[], Triple][] = [
+      ["top", [[outer.l, outer.t, outer.z], [outer.r, outer.t, outer.z], [inner.r, inner.t, inner.z], [inner.l, inner.t, inner.z]], [0, 1, 0]],
+      ["foot", [[outer.r, outer.b, outer.z], [outer.l, outer.b, outer.z], [inner.l, inner.b, inner.z], [inner.r, inner.b, inner.z]], [0, -1, 0]],
+      ["side", [[outer.l, outer.b, outer.z], [outer.l, outer.t, outer.z], [inner.l, inner.t, inner.z], [inner.l, inner.b, inner.z]], [-1, 0, 0]],
+      ["side", [[outer.r, outer.t, outer.z], [outer.r, outer.b, outer.z], [inner.r, inner.b, inner.z], [inner.r, inner.t, inner.z]], [1, 0, 0]],
     ];
-    for (const [name, corners] of faces) {
+    for (const [name, corners, away] of faces) {
       const [out, inn] = shades[name];
-      into.face(corners, [0, 0, 1], placed, null, { color: [[out, out, out], [out, out, out], [inn, inn, inn], [inn, inn, inn]] });
+      into.face(corners, upright ? away : [0, 0, 1], placed, null, { color: [[out, out, out], [out, out, out], [inn, inn, inn], [inn, inn, inn]] });
     }
   }
 

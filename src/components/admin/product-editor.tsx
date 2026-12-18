@@ -78,6 +78,7 @@ import {
   type PlanInterval,
   rhythmIn,
 } from "@/lib/subscriptions";
+import { SIZE_MM_MAX } from "@/lib/shipping-limits";
 import { slugify } from "@/lib/slug";
 import { BILLING_PERIODS, billingOf, renamedOptions, withBilling, type Billing, type BillingPeriod } from "@/lib/plan-billing";
 import { InheritChoice } from "@/components/admin/zero-free-choice";
@@ -1211,6 +1212,14 @@ function MediaSection({
   );
 }
 
+/** A variant without a size of its own (D1050). */
+const NO_SIZE: NonNullable<VariantInput["size"]> = { widthMm: null, heightMm: null, framed: null };
+/** A side typed in centimetres, with one decimal, as the whole millimetres a variant keeps; empty or nothing above zero is no side. */
+const sideMm = (typed: string): number | null => {
+  const mm = Math.round(Number(typed) * 10);
+  return typed.trim() !== "" && Number.isFinite(mm) && mm >= 1 ? Math.min(SIZE_MM_MAX, mm) : null;
+};
+
 const emptyVariant = (options: Record<string, string>, delivery: Delivery): VariantInput => ({
   id: null,
   options,
@@ -1229,6 +1238,7 @@ const emptyVariant = (options: Record<string, string>, delivery: Delivery): Vari
   quantityStep: 1,
   active: true,
   weightGrams: null,
+  size: NO_SIZE,
   hsCode: null,
   originCountry: null,
   delivery,
@@ -1945,6 +1955,7 @@ function VariantRow({
   const cell = "min-h-9 w-full rounded-md border border-line bg-card px-2 text-sm";
   // Nothing to weigh or send through customs for a download or an appointment.
   const digital = variant.delivery !== "physical";
+  const size = variant.size ?? NO_SIZE;
   // Round 4 (D612): on a phone the option's rarer settings open on its own button.
   const [more, setMore] = useState(false);
   // Round 19 (D661): on a phone a variant is one row (its stock and price) until Change opens its fields.
@@ -2173,6 +2184,32 @@ function VariantRow({
                       ))}
                     </select>
                   </label>
+                </>
+              )}
+              {!digital && (
+                <>
+                  {(["widthMm", "heightMm"] as const).map((side) => (
+                    <label key={side} className="flex flex-col gap-1 text-xs font-medium">
+                      {side === "widthMm" ? r.width : r.height}
+                      <input type="number" min={0.1} max={SIZE_MM_MAX / 10} step={0.1} value={size[side] === null ? "" : size[side] / 10} onChange={(e) => onChange({ size: { ...size, [side]: sideMm(e.target.value) } })} className={cell} />
+                    </label>
+                  ))}
+                  {/* Whether it comes framed is said of a unit with a size: the choice shows once both sides are typed. */}
+                  {size.widthMm !== null && size.heightMm !== null && (
+                    <label className="flex flex-col gap-1 text-xs font-medium">
+                      {r.frame}
+                      <Select
+                        dense
+                        full
+                        value={size.framed === null ? "" : size.framed ? "yes" : "no"}
+                        onChange={(e) => onChange({ size: { ...size, framed: e.target.value === "" ? null : e.target.value === "yes" } })}
+                      >
+                        <option value="">{r.notSet}</option>
+                        <option value="yes">{r.framed}</option>
+                        <option value="no">{r.unframed}</option>
+                      </Select>
+                    </label>
+                  )}
                 </>
               )}
               {!digital && content && (

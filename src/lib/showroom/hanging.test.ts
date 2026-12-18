@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BARE,
   FRAMES,
   HANGING,
   arrival,
@@ -178,6 +179,15 @@ describe("the hanging plan", () => {
     expect(one.placements).toHaveLength(1);
     expect(one.rooms).toHaveLength(1);
     expect(planHanging([]).placements).toEqual([]);
+  });
+
+  it("gives a work sold without a frame its own size on the wall, and a framed one its bars and mount besides (D1050)", () => {
+    expect(outerSize(0.5, 0.7, BARE)).toEqual({ w: 0.5, h: 0.7 });
+    expect(outerSize(0.5, 0.7, FRAMES.black)).toEqual({ w: 0.5 + 2 * FRAMES.black.bar, h: 0.7 + 2 * FRAMES.black.bar });
+    expect(outerSize(0.5, 0.7, FRAMES.white).w).toBeGreaterThan(0.5 + 2 * FRAMES.white.bar);
+    // It stands off the wall, as a canvas on its stretcher does, and is no choice of the room's.
+    expect(BARE.depth).toBeGreaterThan(0);
+    expect(Object.values(FRAMES)).not.toContain(BARE);
   });
 
   it("gives a larger room to more works, never a lower one", () => {

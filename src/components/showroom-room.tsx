@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import type { ShowroomMessages } from "@/lib/messages/en-showroom";
 import { LIST_ITEMS_MAX, trackShop } from "@/lib/shop-events";
 import type { TileFact, TileFactsAnswer } from "@/lib/shop-tiles";
-import { fillWords, hungSize, isDrawing, pictureSteps, roomChoices, SHOWROOM_HASH, sizeWords, type ShowroomWork } from "@/lib/showroom";
+import { fillWords, hungSize, isDrawing, pictureSteps, roomChoices, SHOWROOM_HASH, type ShowroomWork } from "@/lib/showroom";
 import type { ShowroomLook } from "@/lib/showroom-choices";
 import type { Room } from "@/lib/showroom/options";
 
@@ -248,6 +248,7 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
               sizes: steps,
               src: (width: number) => drawing ?? work.pictures[oneFile ? 0 : Math.max(0, steps.indexOf(width))].url,
               lines: work.plaque,
+              bare: work.bare,
             };
           }),
           name,
@@ -413,7 +414,7 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
   const buy = shop && fact?.buy ? fact.buy : null;
   // Sold out, on backorder and on pre-order are always said; "In stock" and "Only 3 left" where the store's tiles say them.
   const stock = fact?.stock && (fact.stock.kind === "out" || fact.stock.kind === "backorder" || fact.stock.kind === "preorder" || facts?.settings.tileStock) ? fact.stock.text : "";
-  const size = work ? sizeWords(work.size) : "";
+  const size = work?.sizeText ?? "";
 
   return (
     <dialog

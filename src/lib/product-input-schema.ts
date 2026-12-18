@@ -13,6 +13,7 @@ import { MAX_MEDIA, MEDIA_KINDS, VIDEO_SOURCES } from "./product-media";
 import { CATEGORY_ID, MAX_ATTRIBUTE_VALUES } from "./product-taxonomy";
 import { BASES, UNITS, baseFits, parseMeasureAmount } from "./unit-price";
 import { DESCRIPTION_MAX, EXCERPT_FIELD_MAX, TITLE_MAX } from "./seo";
+import { SIZE_MM_MAX } from "./shipping-limits";
 import { termIdsSchema } from "./taxonomy-schema";
 import { VAT_CATEGORY_CODE } from "./vat";
 import { MAX_DISCOUNT_PERCENT, MAX_MIN_CYCLES, MAX_PLANS, MAX_TRIAL_DAYS, PLAN_INTERVALS } from "./subscriptions";
@@ -41,6 +42,18 @@ const pictureAddress = z
   .trim()
   .max(1000)
   .refine(isPictureAddress, "A picture has an invalid address.");
+
+/**
+ * What one unit measures (D1050): its own width and height in whole millimetres (the editor types centimetres with one decimal) and
+ * whether it comes framed (null: not said). A side may be empty while the other is typed; `productProblems()` asks for both or neither.
+ */
+const sideMm = z
+  .number()
+  .int()
+  .min(1, "A width or a height must be more than 0 cm.")
+  .max(SIZE_MM_MAX, `A width or a height is at most ${(SIZE_MM_MAX / 10).toLocaleString("en")} cm.`)
+  .nullable();
+export const sizeInput = z.object({ widthMm: sideMm, heightMm: sideMm, framed: z.boolean().nullable() });
 
 /**
  * A variant's content for the unit price (D160): the pack's total as typed text ("0,75", "250"), its unit and what the
@@ -251,6 +264,11 @@ export const productInput = z.object({
         quantityStep: z.number().int().min(1).max(MAX_ORDER_QUANTITY).default(1),
         active: z.boolean(),
         weightGrams: z.number().int().positive("Weight must be more than 0 g.").max(1_000_000).nullable(),
+        /**
+         * What one unit measures (D1050), shipped variants only. Left out, the variant keeps what it has (an import, the AI manager, an
+         * older editor); given, its three facts are written, the frame only with a size.
+         */
+        size: sizeInput.optional(),
         hsCode: optionalText(10).refine((v) => v === null || /^[0-9]{6,10}$/.test(v), {
           message: "A customs tariff (HS) code is 6 to 10 digits.",
         }),

@@ -246,6 +246,26 @@ describe("mergeProduct", () => {
     expect(merged.input.variants[2]).toMatchObject({ options: { Size: "L" }, stock: 2 });
   });
 
+  it("keeps each stored variant's own size and gives a new variant none (D1050)", () => {
+    const sized = stored();
+    const a3 = { widthMm: 297, heightMm: 420, framed: true };
+    sized.variants = sized.variants.map((v) => ({ ...v, size: a3 }));
+    const merged = mergeProduct(
+      sized,
+      updateProductInput.parse({ product: "shirt", options: [{ name: "Size", values: ["S", "M", "L"] }], variants: [{ sku: "SHIRT-L", options: { size: "l" }, prices: { NO: "399" } }] }),
+      STORE,
+      {},
+    );
+    expect(merged.ok).toBe(true);
+    if (!merged.ok) return;
+    // The first variant is a new one's template, and its size is not the new variant's.
+    expect(merged.input.variants.map((v) => [v.sku, v.size])).toEqual([
+      ["SHIRT-S", a3],
+      ["SHIRT-M", a3],
+      ["SHIRT-L", { widthMm: null, heightMm: null, framed: null }],
+    ]);
+  });
+
   it("refuses to change an existing variant's stock, and a change that changes nothing", () => {
     const stock = mergeProduct(stored(), updateProductInput.parse({ product: "shirt", variants: [{ sku: "SHIRT-S", stock: 9 }] }), STORE, {});
     expect(!stock.ok && stock.problems[0]).toContain("set_stock");
