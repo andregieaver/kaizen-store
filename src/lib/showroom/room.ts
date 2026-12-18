@@ -9,7 +9,7 @@ import { arrival, BARE, FRAMES, HANGING, inRoom, matWidth, onFloor, outerSize, p
 import type { Frame, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
 import { fittingMaterials } from "./materials";
-import { BAR_COLOUR, BOUNCE, CEILING_COLOUR, CEILING_FINISH, CEILINGS, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, FLOORS, FRAME_LOOKS, FRAME_SINK, GLASS_SHARE, HEAD_BACK, HEAD_PROFILE, HEAD_RADIUS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LOOK_AHEAD, MOODS, MOUNT_CARD, MOUNT_COLOUR, PANEL_WIDTH, PASSAGE_PICTURE, PASSAGES, PICTURE_GAP, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, RoomError, SEEN_BRIGHT, SHARP_SHARE, TINTS, WALL_FINISH, WALLS, WELL_DEEP } from "./options";
+import { BAR_COLOUR, BOUNCE, CEILING_COLOUR, CEILING_FINISH, CEILINGS, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, FLOORS, FRAME_LOOKS, FRAME_SINK, GLASS_SHARE, HEAD_BACK, HEAD_PROFILE, HEAD_RADIUS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LOOK_AHEAD, MOODS, MOUNT_CARD, MOUNT_COLOUR, PANEL_WIDTH, PASSAGE_PICTURE, PASSAGES, PICTURE_GAP, PLAQUE, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, RoomError, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WALL_FINISH, WALLS, WELL_DEEP } from "./options";
 import type { Choice, Disposable, Eye, FloorKey, Glide, LampColourKey, LampKey, Look, LookFade, MoveOptions, OpeningKey, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, TextureOptions } from "./options";
 import { pictureLoader } from "./pictures";
 import { pointerInput } from "./pointer";
@@ -282,6 +282,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // The lamp rails and the spots, a frame's bars and a mount (`materials.ts`).
   const { trackMat, headGlow, headMat, frameMat, frameJoint, mountMat } = fittingMaterials(lamp.uStrip);
   const plaqueMat = new THREE.MeshLambertMaterial({ emissive: "#ffffff", emissiveIntensity: 0 });
+  // A sold work's sticker (D1052): one small picture, painted once, hung over the plaque of each work that is sold and lit as a plaque is.
+  const stickerPicture = setup.sticker ? paint.sticker(setup.sticker.text, setup.sticker.colour, setup.fonts) : null;
+  const stickerMap = stickerPicture ? textureOf(stickerPicture.canvas, { aniso: Math.min(4, sharp) }) : null;
+  const stickerMat = new THREE.MeshLambertMaterial({ map: stickerMap, emissiveMap: stickerMap, emissive: "#ffffff", emissiveIntensity: 0, transparent: true, depthWrite: false });
   const benchTopMat = new THREE.MeshStandardMaterial({ map: plankMap, roughness: 0.5, metalness: 0 });
   // The plaster of a wall where the doorway cuts through it: darker the deeper in, painted on its corners.
   const revealMat = new THREE.MeshLambertMaterial({ map: plasterMap, vertexColors: true, dithering: true });
@@ -526,6 +530,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       .multiplyScalar(look.glow * 0.5 * lift)
       .add(mixing.copy(spotsNow).multiplyScalar(spots * LAMP_POWER.spot * 0.3))
       .add(mixing.copy(haloNow).multiplyScalar(powerOf("halo") * LAMP_POWER.halo * 0.12));
+    stickerMat.emissiveIntensity = 1;
+    stickerMat.emissive.copy(plaqueMat.emissive);
     frameMat.emissive.set(FRAME_LOOKS[options.frames].colour).multiply(spotTint);
     frameMat.emissiveIntensity = look.glow * 0.5 * lift;
     // A work is a photograph, not a lit surface: it is given the share of its light that comes from the room
@@ -619,6 +625,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let shown: RoomWork[] = [];
   let benches: RoomBench[] = [];
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
+  let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
+  let outer: Work[] = []; // each work with its frame, as it was hung
+  let plaqueTop = 0; // how high a plaque's upper edge hangs
+  const sold = new Set<string>(); // the works that are sold, by key (`setSold()`)
   let floorMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null; // the floor, which is not in the picture a mirror floor shows
   let overCeiling: THREE.Object3D[] = []; // the ceilings, the glass over them and its bars, which are not in a mirror ceiling's
   const built: Disposable[] = []; // what one build made and the next must throw away
@@ -933,10 +943,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
       // The plaque to the right of the work, all plaques in one shape.
       const cell = plaqueSheet.cells[i];
-      const pw = 0.17;
+      const pw = PLAQUE.wide;
       const ph = pw / plaqueSheet.aspect;
-      const px = item.w / 2 + 0.2;
-      const py = 1.22 - p.y;
+      const px = item.w / 2 + PLAQUE.off;
+      const py = PLAQUE.y - p.y;
       [
         [px - pw / 2, py - ph / 2, cell.u0, cell.v0],
         [px + pw / 2, py - ph / 2, cell.u1, cell.v0],
@@ -1008,6 +1018,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     glareMesh.visible = options.glow;
     hanging.add(shadows, fixtures, heads, new THREE.Mesh(plaqueShape, plaqueMat), glareMesh);
 
+    // The stickers of the works that are sold: one shape, drawn once however many there are.
+    outer = items;
+    plaqueTop = PLAQUE.y + PLAQUE.wide / plaqueSheet.aspect / 2;
+    stickers = stickerPicture ? instanced(unitPlane, stickerMat, count) : null;
+    if (stickers) {
+      stickers.renderOrder = 12;
+      hanging.add(stickers);
+      hangStickers();
+    }
+
     // The store's name on the wall a visitor arrives by, unless works hang there.
     if (!hungSouth) {
       const words = paint.lettering(setup.name, setup.line, setup.fonts);
@@ -1021,6 +1041,24 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       sign.renderOrder = 12;
       hanging.add(sign);
     }
+  }
+
+  // A sold work's sticker hangs on the wall over its plaque, from the plaque's left edge.
+  function hangStickers() {
+    const mesh = stickers;
+    if (!mesh || !stickerPicture || !plan) return;
+    const wide = Math.min(STICKER.wide, STICKER.high * stickerPicture.aspect);
+    const high = wide / stickerPicture.aspect;
+    let hung = 0;
+    plan.placements.forEach((p, i) => {
+      if (!sold.has(shown[i].key)) return;
+      placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
+      const left = outer[i].w / 2 + PLAQUE.off - PLAQUE.wide / 2;
+      mesh.setMatrixAt(hung, at(left + wide / 2, plaqueTop + STICKER.gap + high / 2 - p.y, 0.006, wide, high, 1));
+      hung += 1;
+    });
+    mesh.count = hung;
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   function build() {
@@ -1709,6 +1747,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       picture.material.dispose();
     }
     for (const material of wallMats) material.dispose();
+    stickerMat.dispose();
+    stickerMap?.dispose();
     for (const map of [plasterMap, grainMap, plankMap, detailMap, ringMap, ...Object.values(floorMaps)]) map.dispose();
     if (aroundTarget) aroundTarget.dispose();
     if (passagePicture) passagePicture.dispose();
@@ -1769,6 +1809,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     count: () => (plan ? plan.placements.length : 0),
     rooms: () => (plan ? plan.rooms.length : 0),
     workAtIndex: (index) => shown[index],
+    setSold: (keys) => {
+      sold.clear();
+      for (const key of keys) sold.add(key);
+      hangStickers();
+      invalidate();
+    },
     redraw: invalidate,
     plan: () => plan,
   };

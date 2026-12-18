@@ -164,9 +164,10 @@ test("a link to one work opens the room in front of it, and its label says its s
   await expect(door.locator(".kfs-spot[data-bare]")).toHaveCount(1);
   await shot(page, "showroom-4-sized");
 
-  // A product that needs no choosing is sold from the wall.
+  // A product that needs no choosing is sold from the wall; with stock left it has no sticker (D1052).
   const buy = label.getByRole("button", { name: "Legg i handlekurven", disabled: false });
   await expect(buy).toBeVisible({ timeout: STEP_MS });
+  await expect(label.locator(".kfs-sold")).toHaveCount(0);
   await buy.click();
   await expect(label.getByRole("link", { name: "Gå til handlekurven" })).toBeVisible({ timeout: STEP_MS });
   await expect(room.locator(".kfs-top a")).toContainText("1");
@@ -176,6 +177,60 @@ test("a link to one work opens the room in front of it, and its label says its s
   await expect(room.locator(".kfs-toast")).toHaveText("Lenken er kopiert.");
   const copied = await page.evaluate(() => (window as unknown as { copied: string[] }).copied);
   expect(copied).toEqual([`${new URL(url, page.url()).href}#showroom=demo-handlenett`]);
+});
+
+test("a work that is sold keeps hanging with a sticker in the owner's words: on the still picture, and on its label in the room", async ({ page }) => {
+  test.setTimeout(240_000);
+  const url = await storePageWith("visningsrom-solgt", [{ ...showroom("visning"), stickerText: "Ervervet" }]);
+  // The mug has none left: its stock is asked as the page is seen, never kept with the page.
+  const sql = testDb();
+  try {
+    const slug = url.split("/")[2];
+    const emptied = await sql`
+      update commerce.inventory_levels l set on_hand = 0
+        from commerce.stores s, commerce.products p, commerce.product_variants v
+       where s.slug = ${slug} and p.store_id = s.id and p.handle = 'demo-keramikkopp' and v.store_id = s.id and v.product_id = p.id
+         and l.store_id = s.id and l.variant_id = v.id
+      returning l.variant_id`;
+    expect(emptied.length).toBeGreaterThan(0);
+  } finally {
+    await sql.end();
+  }
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/shop/tiles")) asked.push(request.url());
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(url);
+  const { door, room, label } = parts(page);
+  // On the still picture the sold work has the sticker under it, in the owner's words; a work with stock left has none.
+  const spot = (file: string) => door.locator(".kfs-spot", { has: page.locator(`img[src$="${file}"]`) });
+  await expect(spot("mug.svg").locator(".kfs-sticker")).toHaveText("Ervervet", { timeout: STEP_MS });
+  await expect(spot("mug.svg").locator(".kfs-sticker")).toBeVisible();
+  await expect(spot("tote.svg")).toHaveCount(1);
+  await expect(spot("tote.svg").locator(".kfs-sticker")).toHaveCount(0);
+  // Asked once, for every work of the room together.
+  expect(asked).toHaveLength(1);
+  // It still hangs: as many works as before, and it is in the list under the door.
+  await expect(door.locator(".kfs-count")).toHaveText(/^\d+ verk/);
+  await shot(page, "showroom-6-sold-door");
+
+  // In the room its label says so in the same words, in place of the stock's own sentence, and offers its page, not the cart.
+  await page.evaluate(() => {
+    window.location.hash = "showroom=demo-keramikkopp";
+  });
+  await expect(room).toBeVisible({ timeout: STEP_MS });
+  await expect(room.locator(".kfs-veil[data-gone]")).toBeAttached({ timeout: ROOM_MS });
+  await expect(label.getByRole("heading", { level: 2 })).toHaveText("Demo: Keramikkopp");
+  await expect(label.locator(".kfs-sold")).toHaveText("Ervervet", { timeout: STEP_MS });
+  await expect(label.locator(".kfs-stock")).toHaveCount(0);
+  await expect(label.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
+  await expect(label.getByRole("link", { name: "Se produktet" })).toBeVisible();
+  // The stock was asked again as the room opened: what was true when the page arrived may be sold by now.
+  expect(asked.length).toBeGreaterThanOrEqual(2);
+  await shot(page, "showroom-7-sold-label");
+
 });
 
 test("in a browser without 3D the door says so and the works stay in the list under it", async ({ page }) => {

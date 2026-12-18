@@ -32,6 +32,7 @@ export const enShowroom = {
   lost: "The browser closed the room to free memory. Every work is in the list below.",
   framed: "Framed",
   unframed: "Without frame",
+  sold: "Sold",
 };
 
 export type ShowroomMessages = typeof enShowroom;

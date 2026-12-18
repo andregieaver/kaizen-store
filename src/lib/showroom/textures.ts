@@ -1043,6 +1043,33 @@ export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "bod
   return { canvas, cells, aspect: cellW / cellH };
 }
 
+/**
+ * The sticker on a sold work (D1052): the owner's words in white on a pill of the sticker's colour, clear around it. As wide as its
+ * words need, so a long word is not squeezed.
+ */
+export function sticker(text: string, colour: string, fonts: Pick<Fonts, "body">): { canvas: HTMLCanvasElement; aspect: number } {
+  const height = 128;
+  const font = `500 60px ${fonts.body}`;
+  const probe = canvasOf(8).getContext("2d")!;
+  probe.font = font;
+  const width = Math.min(1536, Math.ceil(probe.measureText(text).width) + 124);
+  const canvas = canvasOf(width, height);
+  const g = canvas.getContext("2d")!;
+  const radius = height / 2 - 4;
+  g.fillStyle = colour;
+  g.beginPath();
+  g.arc(4 + radius, height / 2, radius, Math.PI / 2, Math.PI * 1.5);
+  g.arc(width - 4 - radius, height / 2, radius, -Math.PI / 2, Math.PI / 2);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#ffffff";
+  g.font = font;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, width / 2, height / 2 + 3, width - 64);
+  return { canvas, aspect: width / height };
+}
+
 /** The store's name as lettering for the wall a visitor arrives by: white on clear, to be tinted. */
 export function lettering(name: string, line: string | undefined, fonts: Fonts): Lettering {
   const width = 1536;

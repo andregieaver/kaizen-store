@@ -29,4 +29,5 @@ export const nbShowroom: ShowroomMessages = {
   lost: "Nettleseren lukket rommet for å frigjøre minne. Alle verkene står i listen under.",
   framed: "Innrammet",
   unframed: "Uten ramme",
+  sold: "Solgt",
 };

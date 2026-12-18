@@ -3,8 +3,11 @@ import type { CSSProperties } from "react";
 import { isDrawing, mixColours, stillOf, STILL_WORKS } from "@/lib/showroom";
 import type { ShowroomLook } from "@/lib/showroom-choices";
 
-/** One work on a still picture: its picture's address, its shape where it is known, who it is for in a store that sells to both, and whether it hangs without a frame. */
-export type StillWork = { key: string; url: string; aspect: number | null; only?: string; bare?: boolean };
+/**
+ * One work on a still picture: its picture's address, its shape where it is known, who it is for in a store that sells to both, whether
+ * it hangs without a frame, and whether it is sold (D1052).
+ */
+export type StillWork = { key: string; url: string; aspect: number | null; only?: string; bare?: boolean; sold?: boolean };
 
 /**
  * A still picture of a showroom (D1047), drawn in HTML: a wall in the room's own colours with the first works hung on it, their frames and
@@ -12,16 +15,19 @@ export type StillWork = { key: string; url: string; aspect: number | null; only?
  * on it enters) and on the builder's canvas, so an owner sees the look they chose without loading 3D. Hook-free. It says nothing to a
  * screen reader: the works are in the list under it, and Enter is a button of its own. Each picture keeps its own shape, so a work is
  * never cut or stretched, and a drawing, which may say no size of its own, is given a spot to fill (`data-drawn`); `showroom-css.ts` has
- * the rest.
+ * the rest. A work that is sold has its sticker on the wall under it (D1052).
  */
 export function ShowroomStill({
   look,
   works,
+  sticker,
   eager = false,
   onEnter,
 }: {
   look: ShowroomLook | undefined;
   works: readonly StillWork[];
+  /** What a sold work's sticker says; without it no work shows one. */
+  sticker?: string | null;
   /** It may be on the first screen: its pictures load at once. */
   eager?: boolean;
   /** A press on the picture enters the room; without it the picture is only a picture. */
@@ -50,6 +56,7 @@ export function ShowroomStill({
               draggable={false}
               {...(work.aspect ? { width: Math.round(600 * work.aspect), height: 600 } : {})}
             />
+            {work.sold && sticker && <span className="kfs-sticker">{sticker}</span>}
           </span>
         ))}
       </span>

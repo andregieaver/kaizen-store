@@ -9,7 +9,7 @@ import type { ShowroomBlock } from "@/lib/page-content";
 import { LARGEST_PICTURE_WIDTH, MEDIUM_COPY_WIDTH, SMALL_COPY_WIDTH } from "@/lib/picture-sizes";
 import { PLATFORM_LANG_FACTS } from "@/lib/platform-lang";
 import { majorAmount } from "@/lib/shop-events";
-import { fillWords, showroomPassage, sizeWords, type ShowroomWork } from "@/lib/showroom";
+import { fillWords, showroomPassage, sizeWords, stickerWords, type ShowroomWork } from "@/lib/showroom";
 import { showroomList } from "@/lib/showroom-choices";
 import { SHOWROOM_CSS } from "@/lib/showroom-css";
 import { showroomText } from "@/lib/showroom-text";
@@ -81,7 +81,7 @@ function workOf(item: GridItem, facts: ShowroomFacts, tagged: boolean, m: Messag
  * A showroom where a page is shown (D1047): a store's products hung as works in a 3D gallery room, entered from a still picture on the
  * page, with the same works as an ordinary product grid under it. Everything here is read as a product grid reads it (`gridData()`: the
  * shopper's market, the catalogue's cache), so the still picture, the grid and the works the room hangs are prerendered with the page; the
- * room asks only for stock as it opens.
+ * door asks only for stock, as it is seen and as the room opens, and a work that is sold keeps hanging with a sticker (D1052).
  *
  * On a store's own page it hangs the store's products and its labels sell them. The room opens while the store's account has the Showroom
  * extension (`showroomFacts()`); without it, and in a browser without scripts or 3D, the page shows the grid, so nothing an owner published
@@ -147,6 +147,8 @@ export async function ShowroomSection({ block, place, eager = false }: { block: 
           buy: { addToCart: m.addToCart, adding: m.adding, added: m.added, capped: m.capped, unavailable: m.unavailable, planConflict: m.planConflict, tryAgain: m.tryAgain, goToCart: m.goToCart },
         }}
         shop={place.owner && data.shop ? { ...data.shop, redraw: place.redraw === true } : null}
+        stockAt={data.shop ? { store: data.shop.store, market: data.shop.market } : null}
+        sticker={stickerWords(block, s.sold)}
         track={tagged ? currency : null}
         eager={eager}
       />

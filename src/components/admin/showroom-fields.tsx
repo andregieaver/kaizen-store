@@ -25,6 +25,8 @@ import {
   SHOWROOM_PASSAGES,
   SHOWROOM_SIDE_CM,
   SHOWROOM_SORTS,
+  SHOWROOM_STICKER_MAX,
+  SHOWROOM_STICKER_RED,
   SHOWROOM_SURFACES,
   SHOWROOM_TEXT_MAX,
   SHOWROOM_TINTS,
@@ -99,7 +101,8 @@ function useShowroomWords(load: LoadWords): Words | null | false {
  * the walls, the ceiling and the floor (each its material, its own colour, its shine and its grain; a mirror its tint), the frames, what a
  * work is seen through, how large a work hangs, each lamp's dimmer and colour, the glow and the camera's lens. A key is kept only where it
  * differs from the room as it comes, so a showroom nobody customised stays the three words it started as. On Kaizena Flow's own pages the
- * store and the market are chosen first, as a product grid's are.
+ * store and the market are chosen first, as a product grid's are. Under *Selling*: the sticker a sold work gets, on unless switched off,
+ * and its words (D1052).
  */
 export function ShowroomFields({ block, grid, onChange }: { block: ShowroomBlock; grid: GridContext; onChange: (patch: Partial<ShowroomBlock>) => void }) {
   const w = useShowroomWords(grid.showroomWords);
@@ -208,6 +211,29 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
 
       <TextField label={w.title} hint={w.wordsHint} value={block.title} max={SHOWROOM_TEXT_MAX} placeholder={w.titleExample} onChange={(title) => onChange({ title })} />
       <TextField label={w.text} value={block.text} max={SHOWROOM_TEXT_MAX} placeholder={w.textExample} multiline onChange={(text) => onChange({ text })} />
+
+      <details className="group rounded-md border border-line">
+        <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">{w.selling}</summary>
+        <div className="flex flex-col gap-4 border-t border-line p-3">
+          <Check label={w.sticker} hint={w.stickerHint} checked={block.sticker !== false} onChange={(on) => onChange({ sticker: on ? undefined : false })} />
+          {block.sticker !== false && (
+            <div className="flex flex-wrap items-center gap-3">
+              <TextField
+                label={w.stickerText}
+                hint={w.stickerTextHint}
+                value={block.stickerText ?? ""}
+                max={SHOWROOM_STICKER_MAX}
+                placeholder={w.stickerExample}
+                onChange={(text) => onChange({ stickerText: text || undefined })}
+              />
+              {/* The sticker as it will hang: the room's own red, data, not the admin's look. */}
+              <span aria-hidden className="rounded-full px-3 py-1 text-xs font-medium" style={{ backgroundColor: SHOWROOM_STICKER_RED, color: "#fff" }}>
+                {block.stickerText?.trim() || w.stickerExample}
+              </span>
+            </div>
+          )}
+        </div>
+      </details>
 
       <details className="group rounded-md border border-line">
         <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">{w.customise}</summary>

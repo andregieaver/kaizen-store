@@ -3,14 +3,16 @@ import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { awake } from "../awake";
+import { testDb } from "../db";
 import { ADMIN, E2E_STORE, OWNER } from "./accounts";
 
 /**
  * A showroom in the page builder (D1047). Homer adds it from the sidebar and is done: every product hangs in the gallery as it comes, and
  * the canvas shows a still picture of that room with the store's own works, without loading 3D. What he may want to change is in front of
- * him (which works, three rooms, a heading and words); Lisa's settings (order, how many, a second room, sizes, light, walls, ceiling,
- * floor, frames, lamps) are one press away under Customise. Published, the page shows the door as the owner set it. Kaizena Flow's own
- * builder has the same component, which names the store whose works hang (the platform has no products of its own).
+ * him (which works, three rooms, a heading and words); a sold work's sticker and its words are under Selling (D1052), and Lisa's settings
+ * (order, how many, a second room, sizes, light, walls, ceiling, floor, frames, lamps) are one press away under Customise. Published, the
+ * page shows the door as the owner set it. Kaizena Flow's own builder has the same component, which names the store whose works hang (the
+ * platform has no products of its own).
  *
  * With `E2E_SHOTS` set to a folder, each step is also kept there as a picture.
  */
@@ -37,7 +39,7 @@ async function addShowroom(page: Page) {
 test.describe("in a store's builder", () => {
   test.use({ storageState: OWNER.state });
 
-  test("a showroom is added with one press, set with a room, a heading and what is under Customise, and published as it was set", async ({ page }) => {
+  test("a showroom is added with one press, set with a room, a heading, a sold work's sticker and what is under Customise, and published as it was set", async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto(`/admin/${E2E_STORE}/pages/new`);
     const { block, panel, still } = await addShowroom(page);
@@ -64,6 +66,20 @@ test.describe("in a store's builder", () => {
     await panel.getByRole("textbox", { name: "Heading", exact: true }).fill("Vårens utstilling");
     await expect(block.locator(".kfs-title")).toHaveText("Vårens utstilling");
 
+    // Selling: a work that is sold keeps hanging with a sticker (D1052). It is on as it comes; its words are the owner's to give.
+    await panel.locator("details > summary").filter({ hasText: "Selling" }).first().click();
+    const sticker = panel.getByRole("checkbox", { name: "A sticker on a work that is sold" });
+    const stickerWords = panel.getByRole("textbox", { name: "The sticker's words" });
+    await expect(sticker).toBeChecked();
+    // Unticked it stays unticked, and there are no words to give.
+    await sticker.uncheck();
+    await expect(sticker).not.toBeChecked();
+    await expect(stickerWords).toBeHidden();
+    await sticker.check();
+    await stickerWords.fill("Ervervet");
+    await expect(panel.getByText("Ervervet", { exact: true })).toBeVisible();
+    await shot(page, "showroom-builder-2-selling");
+
     // Lisa: the rest is one press away.
     const frame = await property(still, "--kfs-frame");
     await panel.locator("details > summary").filter({ hasText: "Customise" }).first().click();
@@ -75,18 +91,29 @@ test.describe("in a store's builder", () => {
     await panel.getByText("Black", { exact: true }).click();
     await expect(panel.getByRole("radio", { name: "Black", exact: true })).toBeChecked();
     await expect.poll(() => property(still, "--kfs-frame")).not.toBe(frame);
-    await shot(page, "showroom-builder-2-customise");
+    await shot(page, "showroom-builder-3-customise");
     await panel.getByRole("button", { name: "Done" }).click();
 
     // On the canvas Enter is a picture of the button, not one: the room is the site's, and the builder loads no 3D.
     await expect(block.getByRole("button", { name: "Gå inn i visningsrommet" })).toHaveCount(0);
     expect(await page.evaluate(() => "__THREE__" in window)).toBe(false);
-    await shot(page, "showroom-builder-3-canvas");
+    await shot(page, "showroom-builder-4-canvas");
 
     const title = `Visningsrom ${Date.now()}`;
     await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await page.waitForURL(/saved=published/);
+    // The sticker's words went with the page as they were typed.
+    const sql = testDb();
+    try {
+      const kept = await sql`
+        select 1 from commerce.pages p join commerce.stores s on s.id = p.store_id
+         where s.slug = ${E2E_STORE} and p.slug = ${title.toLowerCase().replace(" ", "-")}
+           and jsonb_path_exists(p.published::jsonb, '$.** ? (@.type == "showroom" && @.stickerText == "Ervervet")')`;
+      expect(kept).toHaveLength(1);
+    } finally {
+      await sql.end();
+    }
 
     // As a visitor sees it: the door in the room the owner chose, under their heading, and the same works listed under it.
     await page.goto(`/s/${E2E_STORE}/${title.toLowerCase().replace(" ", "-")}`);
@@ -114,6 +141,6 @@ test.describe("in Kaizena Flow's own builder", () => {
     await store.selectOption({ label: "E2E Shop" });
     await expect(block.locator(".kfs-spot img").first()).toBeVisible();
     await expect(panel.getByRole("radio", { name: "Gallery" })).toBeChecked();
-    await shot(page, "showroom-builder-4-platform");
+    await shot(page, "showroom-builder-5-platform");
   });
 });

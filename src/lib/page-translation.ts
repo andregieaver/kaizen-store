@@ -9,6 +9,7 @@ import {
   type PanelItem,
 } from "./page-content";
 import { UNLOCK_BUTTON_MAX, UNLOCK_NEWS_TEXT_MAX, UNLOCK_NOTE_MAX } from "./content-lock";
+import { SHOWROOM_STICKER_MAX } from "./showroom-choices";
 
 /**
  * A page's texts in other languages (D55). A page is built once, in its
@@ -328,7 +329,12 @@ export function mapBlockTexts(b: PageBlock, visit: Visit): PageBlock {
       };
     // A showroom's own heading and words (D1047); its works' titles are the catalogue's, translated there.
     case "showroom":
-      return { ...b, title: str("title", b.title, 300, "Showroom's heading"), text: str("text", b.text, 300, "Showroom's words") };
+      return {
+        ...b,
+        title: str("title", b.title, 300, "Showroom's heading"),
+        text: str("text", b.text, 300, "Showroom's words"),
+        ...(b.stickerText ? { stickerText: str("stickerText", b.stickerText, SHOWROOM_STICKER_MAX, "Showroom: the sticker on a sold work") } : {}),
+      };
     // Hashtags are the owner's keys to their posts, never translated (D560).
     case "instagram":
       return b;

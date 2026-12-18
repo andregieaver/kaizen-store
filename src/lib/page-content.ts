@@ -66,6 +66,7 @@ import {
   SHOWROOM_PASSAGES,
   SHOWROOM_SIDE_CM,
   SHOWROOM_SORTS,
+  SHOWROOM_STICKER_MAX,
   SHOWROOM_SURFACES,
   SHOWROOM_TEXT_MAX,
   SHOWROOM_TINTS,
@@ -2262,6 +2263,10 @@ export type ShowroomBlock = PartBase & {
   look?: ShowroomLook;
   /** The longest side a work without a size of its own hangs at, in centimetres; none: `SHOWROOM_SIDE_CM.usual`. */
   sideCm?: number;
+  /** A work that is sold keeps hanging, with a sticker (D1052); `false` hangs none. */
+  sticker?: false;
+  /** The sticker's words, the owner's own ("Acquired"); none: the page language's "Sold". */
+  stickerText?: string;
   /**
    * On Kaizena Flow's own pages: whose works hang, and in which market, as a product grid there names a store (`GridSource`). A store's own
    * page hangs its own in the shopper's market, and keeps none.
@@ -4519,6 +4524,8 @@ const showroomBlock = z.object({
     .min(SHOWROOM_SIDE_CM.min, `A work hangs at least ${SHOWROOM_SIDE_CM.min} cm wide or tall.`)
     .max(SHOWROOM_SIDE_CM.max, `A work without a size hangs at most ${SHOWROOM_SIDE_CM.max} cm wide or tall.`)
     .optional(),
+  sticker: showroomOff,
+  stickerText: z.string().trim().max(SHOWROOM_STICKER_MAX, `Keep the sticker's words under ${SHOWROOM_STICKER_MAX} characters.`).optional().transform((v) => v || undefined),
   from: z
     .object({ storeId: z.uuid("Choose the store whose works hang in the showroom."), market: z.string().regex(/^[A-Z]{2}$/, "Choose the market whose prices the showroom shows.") })
     .optional(),

@@ -82,6 +82,8 @@ export interface RoomSetup {
   line?: string;
   fonts: Fonts;
   reducedMotion?: boolean;
+  /** What the sticker on a sold work says, and its colour (`setSold()`); none: no work gets one. */
+  sticker?: { text: string; colour: string };
   options?: RoomChoices;
   onFocus?: (index: number | null, work: RoomWork | null) => void;
   onStats?: (stats: RoomStats) => void;
@@ -114,6 +116,8 @@ export interface Room {
   count(): number;
   rooms(): number;
   workAtIndex(index: number): RoomWork | undefined;
+  /** Which works are sold, by their keys: each gets the sticker over its plaque, and any other loses it. */
+  setSold(keys: readonly string[]): void;
   redraw(): void;
   plan(): HangingPlan | null;
 }
@@ -327,6 +331,10 @@ export const LEVELS = [
 export const RAIL_OFFSET = 1.25; // the lamp rail hangs this far out from each wall
 export const CEILING_COLOUR = "#e8e5df";
 export const MOUNT_COLOUR = "#f4f1e9";
+/** A work's plaque, in metres: how wide, how far its middle is from the frame's right edge, and how high its middle hangs. */
+export const PLAQUE = { wide: 0.17, off: 0.2, y: 1.22 };
+/** A sold work's sticker (D1052), over the plaque from its left edge: how high, at most how wide (longer words make it lower), and the wall between the two. */
+export const STICKER = { high: 0.042, wide: 0.26, gap: 0.02 };
 export const PANEL_WIDTH = 0.6; // one lacquer panel of the passage
 export const LOOK_AHEAD = 2.2; // metres along a walk: how far in front of their feet the visitor looks
 export const LACQUER_COLOUR = "#0b0b0d";

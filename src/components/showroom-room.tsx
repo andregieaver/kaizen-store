@@ -5,8 +5,8 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import type { ShowroomMessages } from "@/lib/messages/en-showroom";
 import { LIST_ITEMS_MAX, trackShop } from "@/lib/shop-events";
 import type { TileFact, TileFactsAnswer } from "@/lib/shop-tiles";
-import { fillWords, hungSize, isDrawing, pictureSteps, roomChoices, SHOWROOM_HASH, type ShowroomWork } from "@/lib/showroom";
-import type { ShowroomLook } from "@/lib/showroom-choices";
+import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, SHOWROOM_HASH, type ShowroomWork } from "@/lib/showroom";
+import { SHOWROOM_STICKER_RED, type ShowroomLook } from "@/lib/showroom-choices";
 import type { Room } from "@/lib/showroom/options";
 
 import { AddToCart, type AddToCartLabels } from "./add-to-cart";
@@ -38,6 +38,10 @@ export type ShowroomRoomProps = {
   words: ShowroomWords;
   /** Absent on Kaizena Flow's own pages, where a label links to the product and sells nothing. */
   shop: ShowroomShop | null;
+  /** The works' stock and whether each can be bought from here, as the door asked them when the room opened; null until they come. */
+  facts: TileFactsAnswer | null;
+  /** What the sticker on a sold work says (D1052); null where the owner hangs none. */
+  sticker: string | null;
   /** The store has a tag (D303 I1): the currency its events carry. */
   track: string | null;
   onShown: () => void;
@@ -176,10 +180,11 @@ function grainPicture(): { image: string; size: string } {
  * at once; it is thrown away with the page, or when the browser takes its graphics memory back.
  *
  * The label is the page's own: the work's title, its price as the store shows it (drawn by the server), its stock as the product's tile
- * would say it and Add to cart for a product that can be bought without choosing anything (`/api/shop/tiles`, asked as the room opens and
- * never cached); any other work links to its page. Escape steps back from a work first and leaves next; the arrow keys walk the works.
+ * would say it and Add to cart for a product that can be bought without choosing anything (`/api/shop/tiles`, asked by the door as the room
+ * opens and never cached); any other work links to its page. A work that is sold keeps hanging: its label says so in the owner's words,
+ * and the same sticker hangs over its plaque (D1052). Escape steps back from a work first and leaves next; the arrow keys walk the works.
  */
-export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, line, words, shop, track, onShown, onClose }: ShowroomRoomProps) {
+export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, line, words, shop, facts, sticker, track, onShown, onClose }: ShowroomRoomProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLElement>(null);
@@ -196,7 +201,6 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
   const [lifted, setLifted] = useState(false);
   const [hint, setHint] = useState(false);
   const [toast, setToast] = useState("");
-  const [facts, setFacts] = useState<TileFactsAnswer | null>(null);
   // A fresh canvas after the browser took the graphics memory back: the old one can draw nothing more.
   const [stageKey, setStageKey] = useState(0);
   const cart = useCart();
@@ -255,6 +259,7 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
           line: line || undefined,
           fonts,
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          sticker: sticker ? { text: sticker, colour: SHOWROOM_STICKER_RED } : undefined,
           options: roomChoices(look, hanging.length),
           onFocus: (index, shown) => setFront(index !== null && shown ? { index, key: shown.key } : null),
           onLost: () => lost(),
@@ -365,25 +370,11 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
     layer.style.backgroundSize = size;
   }, [lifted, lens]);
 
-  // What each work's label says of its stock and whether it can be bought from here: asked each time the room opens, as stock is never kept.
-  const store = shop?.store;
-  const market = shop?.market;
+  // The works that are sold get their sticker in the room, as their stock is known (D1052): the room is made before `hung` is set.
   useEffect(() => {
-    if (!open || !store || !market || hung.length === 0) return;
-    let live = true;
-    const query = new URLSearchParams({ store, market, ids: hung.map(({ work }) => work.id).join(",") });
-    fetch(`/api/shop/tiles?${query}`, { headers: { accept: "application/json" } })
-      .then((response) => (response.ok ? (response.json() as Promise<TileFactsAnswer>) : null))
-      .then(
-        (answer) => {
-          if (live && answer) setFacts(answer);
-        },
-        () => {},
-      );
-    return () => {
-      live = false;
-    };
-  }, [open, store, market, hung]);
+    if (!sticker || hung.length === 0) return;
+    room.current?.setSold(hung.filter(({ work }) => isSold(facts?.facts[work.id])).map(({ work }) => work.key));
+  }, [sticker, facts, hung]);
 
   // The store's tags hear of the works as a list once, and of each work stepped up to once (D303 I1).
   useEffect(() => {
@@ -412,8 +403,12 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
 
   const fact: TileFact | null = work && facts ? (facts.facts[work.id] ?? null) : null;
   const buy = shop && fact?.buy ? fact.buy : null;
-  // Sold out, on backorder and on pre-order are always said; "In stock" and "Only 3 left" where the store's tiles say them.
-  const stock = fact?.stock && (fact.stock.kind === "out" || fact.stock.kind === "backorder" || fact.stock.kind === "preorder" || facts?.settings.tileStock) ? fact.stock.text : "";
+  // Sold out, on backorder and on pre-order are always said; "In stock" and "Only 3 left" where the store's tiles say them. The sentence
+  // is in the store's language, so it is said where the label sells: Kaizena Flow's own page, in its own language, has the sticker alone.
+  const stock =
+    shop && fact?.stock && (fact.stock.kind === "out" || fact.stock.kind === "backorder" || fact.stock.kind === "preorder" || facts?.settings.tileStock) ? fact.stock.text : "";
+  // A work that is sold says so in the owner's words, as its sticker on the wall does, in place of the stock's own sentence.
+  const sold = sticker !== null && isSold(fact);
   const size = work?.sizeText ?? "";
 
   return (
@@ -479,7 +474,7 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
               <h2>{work.title}</h2>
               {size && <p className="kfs-meta">{size}</p>}
               {prices[work.id] && <div className="kfs-price">{prices[work.id]}</div>}
-              {stock && <p className="kfs-stock">{stock}</p>}
+              {sold ? <p className="kfs-sold">{sticker}</p> : stock && <p className="kfs-stock">{stock}</p>}
               <div className="kfs-acts">
                 {shop && buy ? (
                   <TrackContext.Provider
