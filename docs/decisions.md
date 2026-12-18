@@ -1050,6 +1050,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1045 | **Demo stores are left out of the platform's figures** | 2026-12-17 | [text](decisions/D1045.md) |
 | D1046 | **The platform owner's own accounts are complimentary: the largest plan and every extension, never billed** | 2026-12-17 | [text](decisions/D1046.md) |
 | D1047 | **Showroom: a store's products hung in a 3D gallery room and sold from the wall** | 2026-12-18 | [text](decisions/D1047.md) |
+| D1048 | **Column height and where its components sit top to bottom** | 2026-12-18 | [text](decisions/D1048.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
