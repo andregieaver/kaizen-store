@@ -14,7 +14,7 @@ import { withPageAlts } from "./media-alts";
 import { pageTag, pagesTag } from "@/lib/cache-tags";
 import { refreshStoreById } from "./stores";
 import { termsTag } from "./taxonomy";
-import { col, typedRow } from "./typed-rows";
+import { col, typedRow, typedRows } from "./typed-rows";
 
 type Row = Record<string, unknown>;
 
@@ -70,6 +70,33 @@ async function productLayoutIdFor(storeId: string, productId: string): Promise<s
     readDb(),
   );
   return row?.id ?? null;
+}
+
+/**
+ * The ids of a product's categories, with every category above them, and of its tags: what its page says it is for the site's box
+ * (D1051, `boxMark()`), so a category's exception counts for the products below it too. Cached as the layout's choice is.
+ */
+export async function productTermIds(storeId: string, productId: string): Promise<string[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(CATALOG_TAG, catalogTag(storeId), termsTag({ storeId, contentType: "product" }));
+  const rows = await typedRows(
+    z.object({ id: col.uuid }),
+    sql`
+      with recursive up as (
+        select t.id, t.parent_id, 0 as depth
+        from commerce.product_terms pt join commerce.terms t on t.id = pt.term_id
+        where pt.store_id = ${storeId}::uuid and pt.product_id = ${productId}::uuid
+        union all
+        select t.id, t.parent_id, up.depth + 1
+        from commerce.terms t join up on t.id = up.parent_id
+        where up.depth < 20
+      )
+      select distinct id from up
+    `,
+    readDb(),
+  );
+  return rows.map((row) => row.id);
 }
 
 /**

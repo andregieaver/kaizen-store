@@ -139,7 +139,7 @@ export async function StoreBlog({ params, handle = null }: { params: ShopParams;
   if (page) {
     return (
       <>
-        <StorePageArticle
+        <StorePageArticle boxKind="listing"
           shop={{ store, market }}
           content={localizePage(page.content, market.locale)}
           place={{ pageId: page.id, owner: store.id, market: market.slug }}

@@ -1,5 +1,8 @@
 "use server";
 
+import type { LaterPart } from "@/components/admin/page-context";
+import type { SiteBoxMessages } from "@/lib/admin-messages/site-box.en";
+import { siteBoxWords } from "@/server/showroom-words";
 import { platformActionWords } from "@/server/platform-site-words";
 
 import { refresh, updateTag } from "next/cache";
@@ -154,10 +157,12 @@ export async function workspaceLinkTargetsAction(presetId: string, locale: strin
   return itemLinkTargets(found.workspace.store.id, locale);
 }
 
-/** The builder's settings panel's words (`builderPanelTexts()`), in the platform admin's language, or null. */
-export async function workspacePanelWordsAction(presetId: string): Promise<BuilderPanelTexts | null> {
+/** The builder's settings panel's words (`builderPanelTexts()`), in the platform admin's language, or null; with `"box"`, the boxed site's (D1051). */
+export async function workspacePanelWordsAction(presetId: string, part?: LaterPart): Promise<BuilderPanelTexts | { siteBox: SiteBoxMessages } | null> {
   const found = await workspace(presetId);
-  return found ? builderPanelTexts(adminLangOf(found.admin.adminLocale)) : null;
+  if (!found) return null;
+  const lang = adminLangOf(found.admin.adminLocale);
+  return part === "box" ? { siteBox: await siteBoxWords(lang) } : builderPanelTexts(lang);
 }
 
 /** The workspace's CSS for every page (D100): the profile's CSS, saved as its draft. */

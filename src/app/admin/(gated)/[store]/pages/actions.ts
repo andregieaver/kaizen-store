@@ -19,8 +19,9 @@ import { BUILDER_READ, BUILDER_WRITE } from "@/lib/permissions";
 import { NO_ACCESS, checkAnyPermission, checkPageTypeAccess, checkPermission, memberCan, requireAnyPermission } from "@/server/permissions";
 import { adminLangOf } from "@/lib/admin-lang";
 import { builderPanelTexts, type BuilderPanelTexts } from "@/server/builder-panel-words";
+import type { SiteBoxMessages } from "@/lib/admin-messages/site-box.en";
 import type { ShowroomSettingsMessages } from "@/lib/admin-messages/showroom-settings.en";
-import { showroomSettingsWords } from "@/server/showroom-words";
+import { showroomSettingsWords, siteBoxWords } from "@/server/showroom-words";
 import type { VisibilityChoices } from "@/lib/visibility";
 import { ruleChoices } from "@/server/visibility";
 import { fieldsTag, pageFacts, saveFieldData } from "@/server/custom-fields";
@@ -388,10 +389,14 @@ export async function storeLinkTargetsAction(storeSlug: string): Promise<ItemLin
  * panel then reads English). Asked with `"showroom"` it answers a showroom's settings words alone (D1047, `showroomSettingsWords()`), when
  * those settings first open: one action for both, so a component's own words are no server function more.
  */
-export async function storePanelWordsAction(storeSlug: string, part?: LaterPart): Promise<BuilderPanelTexts | { showroomSettings: ShowroomSettingsMessages } | null> {
+export async function storePanelWordsAction(
+  storeSlug: string,
+  part?: LaterPart,
+): Promise<BuilderPanelTexts | { showroomSettings: ShowroomSettingsMessages } | { siteBox: SiteBoxMessages } | null> {
   const member = await checkAnyPermission(storeSlug, BUILDER_READ);
   if (!member) return null;
   const lang = adminLangOf(member.account.adminLocale);
+  if (part === "box") return { siteBox: await siteBoxWords(lang) };
   return part === "showroom" ? { showroomSettings: await showroomSettingsWords(lang) } : builderPanelTexts(lang);
 }
 

@@ -1,5 +1,8 @@
 "use server";
 
+import type { LaterPart } from "@/components/admin/page-context";
+import type { SiteBoxMessages } from "@/lib/admin-messages/site-box.en";
+import { siteBoxWords } from "@/server/showroom-words";
 import { updateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -294,11 +297,15 @@ export async function sandboxLinkTargetsAction(sandboxId: string): Promise<ItemL
   return itemLinkTargets(sandbox.store.id, sandbox.store.localization.locales[0] ?? "en-GB");
 }
 
-/** The builder's settings panel's words (`builderPanelTexts()`), in the visitor's language as the sandbox's editor reads it, or null. */
-export async function sandboxPanelWordsAction(sandboxId: string): Promise<BuilderPanelTexts | null> {
+/**
+ * The builder's settings panel's words (`builderPanelTexts()`), in the visitor's language as the sandbox's editor reads it, or null; asked
+ * with `"box"`, the boxed site's settings words alone (D1051).
+ */
+export async function sandboxPanelWordsAction(sandboxId: string, part?: LaterPart): Promise<BuilderPanelTexts | { siteBox: SiteBoxMessages } | null> {
   const sandbox = await open(sandboxId);
   if (!sandbox) return null;
-  return builderPanelTexts(await actionAdminLang());
+  const lang = await actionAdminLang();
+  return part === "box" ? { siteBox: await siteBoxWords(lang) } : builderPanelTexts(lang);
 }
 
 /** What a part's conditions choose from; never the store's companies, which are customers. */

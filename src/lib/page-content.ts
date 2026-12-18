@@ -80,6 +80,7 @@ import { ICONS, type IconName } from "./icons";
 import { SOCIAL_NETWORKS, socialHref, type SocialNetwork } from "./social-links";
 import { embedUrl } from "./video-embed";
 import type { FeatureRequirement } from "./store-features";
+import type { BoxChoice } from "./theme";
 
 /**
  * A page built from blocks (D42): its title, address, picture, search texts,
@@ -2869,6 +2870,8 @@ export type PageContent = {
    * pages have it; one that is not the owner's, or no longer published, shows the site's.
    */
   header?: string;
+  /** A page's, article's or layout's own box (D1051, `ownBoxCss()`): boxed or not, over the site's and every exception; absent: the site's. */
+  box?: BoxChoice;
 };
 
 /**
@@ -4826,6 +4829,7 @@ export const pageInput = z.preprocess(
       footerReveal: z.boolean().optional(),
       // Checked against the owner's own headers when saved (`savePage`): one that is not theirs is left out.
       header: z.uuid("Choose one of the site's headers.").optional(),
+      box: z.object({ boxed: z.boolean(), width: z.number().int().min(320).max(3200).optional() }).optional(), // `BOX_WIDTH`, theme.ts
       overlay: z
         .object({
           where: z.enum(["everywhere", "front", "terms"]),

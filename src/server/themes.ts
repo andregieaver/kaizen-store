@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { CONTENT_MAX_MAX, CONTENT_MAX_MIN } from "@/lib/page-content";
 import { THEME_TEMPLATE_KEYS, withThemeTab, type StoreTheme, type ThemeSettings, type ThemeTemplate } from "@/lib/theme";
-import { storeThemeInput, themeSettingsSchema } from "@/lib/theme-schema";
+import { siteBoxSchema, storeThemeInput, themeSettingsSchema } from "@/lib/theme-schema";
 import { colourLibrarySchema } from "@/lib/colour-library-schema";
 import { sectionStylesSchema, themeElementsSchema, themeFontFamilies } from "@/lib/theme-elements";
 import { themeHoverSchema } from "@/lib/hover-timing-schema";
@@ -108,6 +108,7 @@ const themeTabInput = z.object({
   maxWidth: z.number().int().min(CONTENT_MAX_MIN).max(CONTENT_MAX_MAX).nullable(),
   background: z.object({ light: hexColour, dark: hexColour }),
   hover: themeHoverSchema,
+  box: siteBoxSchema.nullable().optional(),
 });
 
 /**
@@ -128,8 +129,8 @@ export async function saveThemeTab(
 function themeTabSettings(current: ThemeSettings, input: unknown): { ok: true; settings: ThemeSettings } | { ok: false; problems: string[] } {
   const parsed = themeTabInput.safeParse(input);
   if (!parsed.success) return { ok: false, problems: problemsOf(parsed.error) };
-  const { elements, sections, maxWidth, background, hover } = parsed.data;
-  return { ok: true, settings: withThemeTab(current, { elements: elements ?? {}, sections: sections ?? {}, maxWidth, background, hover }) };
+  const { elements, sections, maxWidth, background, hover, box } = parsed.data;
+  return { ok: true, settings: withThemeTab(current, { elements: elements ?? {}, sections: sections ?? {}, maxWidth, background, hover, box }) };
 }
 
 /** A theme's settings with its saved colours and gradients replaced (D183): the same for a store and for Kaizen (D235). */

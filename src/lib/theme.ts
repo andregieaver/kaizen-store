@@ -142,8 +142,11 @@ export type ThemeSettings = {
   headings: { weight: HeadingWeight; case: HeadingCase };
   buttons: { style: ButtonStyle; corners: ButtonCorners };
   corners: { cards: CardCorners; fields: FieldCorners };
-  /** `maxWidth`: the content's width in pixels, over the choice `width` (the page builder's Theme tab). */
-  layout: { width: ContentWidth; maxWidth?: number; headerAlign: HeaderAlign; headerBackground: HeaderBackground };
+  /**
+   * `maxWidth`: the content's width in pixels, over the choice `width` (the page builder's Theme tab). `box`: the whole site in a
+   * box of so many pixels, with exceptions (D1051, `boxCss()`).
+   */
+  layout: { width: ContentWidth; maxWidth?: number; headerAlign: HeaderAlign; headerBackground: HeaderBackground; box?: SiteBox };
   productCards: { image: CardImage; style: CardStyle; align: CardAlign };
   /**
    * Where the screen sizes start (D179, `src/lib/breakpoints.ts`): the part rules of every page, header, footer and
@@ -490,6 +493,8 @@ export type ThemeTabValue = {
   background: { light: string; dark: string };
   /** The site's hover timing and the buttons' default answer (D206); none set when empty. */
   hover?: ThemeHover;
+  /** The whole site in a box (D1051); null: not boxed; left out (a tab from before it): as it was. */
+  box?: SiteBox | null;
 };
 
 export const themeTabValue = (settings: ThemeSettings): ThemeTabValue => ({
@@ -498,6 +503,7 @@ export const themeTabValue = (settings: ThemeSettings): ThemeTabValue => ({
   maxWidth: settings.layout.maxWidth ?? null,
   background: { light: settings.light.background, dark: settings.dark.background },
   hover: settings.hover ? { ...settings.hover } : {},
+  box: settings.layout.box ? structuredClone(settings.layout.box) : null,
 });
 
 /** The theme with the tab's value in it, and nothing else changed. */
@@ -508,16 +514,122 @@ export function withThemeTab(settings: ThemeSettings, value: ThemeTabValue): The
   void _sections;
   const sections = Object.fromEntries(Object.entries(value.sections ?? {}).filter(([, style]) => style && Object.keys(style).length > 0));
   const hover = value.hover && Object.values(value.hover).some((v) => v !== undefined) ? value.hover : undefined;
-  const { maxWidth: _width, ...layout } = settings.layout;
+  const { maxWidth: _width, box: _box, ...layout } = settings.layout;
   void _width;
+  void _box;
+  const box = value.box === undefined ? settings.layout.box : cleanBox(value.box ?? undefined);
   return {
     ...rest,
-    layout: { ...layout, ...(value.maxWidth !== null && { maxWidth: value.maxWidth }) },
+    layout: { ...layout, ...(value.maxWidth !== null && { maxWidth: value.maxWidth }), ...(box && { box }) },
     light: { ...settings.light, background: value.background.light },
     dark: { ...settings.dark, background: value.background.dark },
     ...(Object.keys(value.elements).length > 0 && { elements: value.elements }),
     ...(Object.keys(sections).length > 0 && { sectionStyles: sections }),
     ...(hover && { hover }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// A boxed site (D1051)
+// ---------------------------------------------------------------------------
+
+/*
+ * The whole site (header, page and footer) in a box of so many pixels in the middle of the window, a colour around it, the box's
+ * width the most any row spreads, a full-width one too. Set for the site in the theme (`layout.box`), with exceptions for a kind of
+ * page, a category or a tag (`rules`), and on a page itself (`PageContent.box`): the page's own choice first, then a category's or a
+ * tag's, then its kind's, then the site's. Every choice is in the theme's stylesheet (`boxCss()`, drawn by `StoreThemeStyles` on a
+ * site's routes), never a lookup per page: a page only says what it is (`boxMark()`), and the rules ask that of `<body>` (`:has()`),
+ * each level a step more specific. A page's own choice is a rule the page draws itself (`ownBoxCss()`).
+ */
+
+/** The kinds of page an exception can name: pages, articles, products, and lists (a category's or tag's page, the blog). */
+export const BOX_KINDS = ["page", "article", "product", "listing"] as const;
+export type BoxKind = (typeof BOX_KINDS)[number];
+
+/** The box's width in pixels: the content's own bounds (`CONTENT_MAX_MIN`, `CONTENT_MAX_MAX`, written here so a site's pages load no more), 1280 unless set. */
+export const BOX_WIDTH = { min: 320, max: 3200, fallback: 1280 } as const;
+
+/** A choice: boxed or not, and the box's width where it is boxed (the site's unless set). */
+export type BoxChoice = { boxed: boolean; width?: number };
+
+/** An exception: for a kind of page, or for the pages, articles, products and lists of a category or tag (its id). */
+export type BoxRule = BoxChoice & { kind?: BoxKind; term?: string };
+
+/** The site's choice, the colour around the box (`#rrggbb`; a shade of the page's background unless set) and the exceptions. */
+export type SiteBox = BoxChoice & { outside?: string; rules?: BoxRule[] };
+
+/** At most this many exceptions. */
+export const BOX_RULES_MAX = 40;
+
+const BOX_HEX = /^#[0-9a-f]{6}$/i;
+const BOX_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A width as the stylesheet writes it: a whole number within the bounds, else none. */
+const boxPx = (width: number | undefined): string | null =>
+  typeof width === "number" && Number.isFinite(width) ? `${Math.min(BOX_WIDTH.max, Math.max(BOX_WIDTH.min, Math.round(width)))}px` : null;
+
+/** One level's rules: on `<html>` (the colour around the box: set, it stops the body's colour filling the window), on `<body>` (the box) and on a header that lies over the page. */
+function boxLevel(choice: BoxChoice, has: string, weight: string): string {
+  const html = `html${weight}${has ? `:has(${has})` : ""}`;
+  const body = `${weight ? `html${weight} ` : ""}body${has ? `:has(${has})` : ""}`;
+  if (!choice.boxed) return `${html}{background:none}\n${body},${body} [data-header-wrap]{max-width:none;margin-inline:0}`;
+  const width = boxPx(choice.width);
+  return [
+    `${html}{background:var(--kz-box-outside,color-mix(in oklab,var(--background) 88%,var(--foreground)))}`,
+    `${body}{${width ? `--kz-box:${width};` : ""}max-width:var(--kz-box,${BOX_WIDTH.fallback}px);margin-inline:auto;width:100%}`,
+    `${body} [data-header-wrap]{max-width:var(--kz-box,${BOX_WIDTH.fallback}px);margin-inline:auto}`,
+  ].join("\n");
+}
+
+/** What a rule asks of the page: its kind, or a category or tag it is in; none for a rule that names neither rightly. */
+function boxRuleMark(rule: BoxRule): string | null {
+  if (rule.term !== undefined) return BOX_ID.test(rule.term) ? `[data-box-terms~="${rule.term.toLowerCase()}"]` : null;
+  return rule.kind && (BOX_KINDS as readonly string[]).includes(rule.kind) ? `[data-box-kind="${rule.kind}"]` : null;
+}
+
+/**
+ * The theme's rules for the box: none where neither the site nor an exception boxes anything. The site's on `body`; a kind's a step
+ * more specific; a category's or tag's another (`:root`), so it wins over a kind's; within a level the later exception wins; a page's
+ * own the most (`ownBoxCss()`). Every value is a bounded number, a checked colour or a checked id, never free text.
+ */
+export function boxCss(box: SiteBox | undefined): string {
+  if (!box || !(box.boxed || box.rules?.some((rule) => rule.boxed))) return "";
+  const outside = box.outside && BOX_HEX.test(box.outside) ? `;--kz-box-outside:${box.outside}` : "";
+  const out = [`:root{--kz-box:${boxPx(box.width) ?? `${BOX_WIDTH.fallback}px`}${outside}}`];
+  if (box.boxed) out.push(boxLevel(box, "", ""));
+  const rules = box.rules ?? [];
+  for (const [terms, weight] of [[false, ""], [true, ":root"]] as const) {
+    for (const rule of rules.filter((r) => (r.term !== undefined) === terms)) {
+      const mark = boxRuleMark(rule);
+      if (mark) out.push(boxLevel(rule, mark, weight));
+    }
+  }
+  return out.join("\n");
+}
+
+/** The rules of a page's own choice (`PageContent.box`), drawn by the page: the most specific, over every exception. */
+export const ownBoxCss = (own: BoxChoice | undefined): string => (own ? boxLevel(own, "[data-box-own]", ":root:root") : "");
+
+/** The attributes that say what a page is, on its outermost element: its kind, its categories' and tags' ids, and whether it chose for itself. */
+export function boxMark(kind: BoxKind, terms: readonly string[] = [], own?: BoxChoice): Record<string, string> {
+  const ids = terms.filter((id) => BOX_ID.test(id)).map((id) => id.toLowerCase());
+  return {
+    "data-box-kind": kind,
+    ...(ids.length > 0 && { "data-box-terms": ids.join(" ") }),
+    ...(own && { "data-box-own": "" }),
+  };
+}
+
+/** A site's choice as kept: none when nothing is boxed and there is no exception; exceptions that name nothing rightly left out. */
+export function cleanBox(box: SiteBox | undefined): SiteBox | undefined {
+  if (!box) return undefined;
+  const rules = (box.rules ?? []).filter((rule) => boxRuleMark(rule) !== null).slice(0, BOX_RULES_MAX);
+  if (!box.boxed && rules.length === 0) return undefined;
+  return {
+    boxed: box.boxed,
+    ...(box.width !== undefined && { width: box.width }),
+    ...(box.outside && { outside: box.outside }),
+    ...(rules.length > 0 && { rules }),
   };
 }
 

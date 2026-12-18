@@ -11,6 +11,7 @@ import { LaterWords } from "@/components/admin/later-words";
 import { samePageLayout } from "@/lib/layout-lock";
 import { LayoutLockField, LayoutOpenBar } from "./layout-lock-note";
 import { HeaderOverlayFields, LanguageField, PageHeaderField } from "./page-editor-sections";
+import { PageBoxField } from "./site-box-fields";
 import { useLivePage } from "./page-live";
 import { usePagePresence } from "./page-presence";
 import { CoEditBar, CssPanel } from "@/components/admin/lazy/builder-panels";
@@ -1211,6 +1212,10 @@ export function PageEditor({
               >
                 <PageHeaderField headers={context.headers} value={content.header} onChange={(header) => change({ header })} />
               </PhoneRow>
+            )}
+            {(context.type === "page" || context.type === "article" || context.type === "product_layout") && (
+              // Its own layout (D1051): as the site, boxed or full width; a row of its own, drawn once its words come.
+              <PageBoxField value={content.box} onChange={(box) => change({ box })} load={context.panelWords ?? undefined} row={prow} card={card} />
             )}
             </>
             )}

@@ -1,4 +1,5 @@
 import { lockOf } from "@/lib/content-lock";
+import { boxMark, ownBoxCss } from "@/lib/theme";
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 
@@ -145,7 +146,8 @@ export async function StoreArticle({ params, handle }: { params: ArticleParams; 
 
   return (
     // Spans the window like a store's page (D54); its rows keep to the width themselves.
-    <div className="store-page kzq py-8">
+    <div className="store-page kzq py-8" {...boxMark("article", [...c.categories, ...c.tags], c.box)}>
+      {c.box && <style>{ownBoxCss(c.box)}</style>}
       <JsonLdScript
         data={articleJsonLd({
           origin,

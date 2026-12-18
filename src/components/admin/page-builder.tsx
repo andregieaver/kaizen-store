@@ -1495,6 +1495,14 @@ export function PageBuilder({
               themeTab && themeValue && themeSaved ? (
                 <LaterWords load={panelWords} open has="builderPanel">
                 <ThemePanel
+                  box={{
+                    load: panelWords,
+                    terms: {
+                      page: grid.pageTerms,
+                      article: grid.articleTerms,
+                      product: grid.owner ? () => grid.actions.gridTerms(grid.owner!) : null,
+                    },
+                  }}
                   value={themeValue}
                   saved={themeSaved}
                   settings={themeTab.settings}

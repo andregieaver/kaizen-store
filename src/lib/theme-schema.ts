@@ -7,6 +7,10 @@ import { CONTENT_MAX_MAX, CONTENT_MAX_MIN } from "./content-width";
 import { colourLibrarySchema } from "./colour-library-schema";
 import { sectionStylesSchema, themeElementsSchema } from "./theme-elements";
 import {
+  BOX_KINDS,
+  BOX_RULES_MAX,
+  BOX_WIDTH,
+  type BoxChoice,
   BUTTON_CORNERS,
   BUTTON_STYLES,
   CARD_ALIGNS,
@@ -33,6 +37,7 @@ import {
   SITE_CURSORS,
   PALETTE_KEYS,
   type PaletteKey,
+  type SiteBox,
   type StoreTheme,
   THEME_TEMPLATE_KEYS,
   type ThemeSettings,
@@ -71,6 +76,24 @@ export const consentLookSchema = z.object({
   shadow: z.enum(keys(CONSENT_SHADOWS)).optional(),
 }) satisfies z.ZodType<ConsentLook, unknown>;
 
+const boxWidth = z.number().int().min(BOX_WIDTH.min).max(BOX_WIDTH.max);
+
+/** A page's own choice (D1051): boxed or not, and the box's width. */
+export const boxChoiceSchema = z.object({ boxed: z.boolean(), width: boxWidth.optional() }) satisfies z.ZodType<BoxChoice, unknown>;
+
+/** The site's box (D1051) and its exceptions: each names a kind of page or a category or tag, not both. */
+export const siteBoxSchema = boxChoiceSchema.extend({
+  outside: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  rules: z
+    .array(
+      boxChoiceSchema
+        .extend({ kind: z.enum(BOX_KINDS).optional(), term: z.uuid().optional() })
+        .refine((rule) => (rule.kind === undefined) !== (rule.term === undefined)),
+    )
+    .max(BOX_RULES_MAX)
+    .optional(),
+}) satisfies z.ZodType<SiteBox, unknown>;
+
 export const themeSettingsSchema = z.object({
   mode: z.enum(keys(COLOR_MODES)),
   visitorSwitch: z.boolean().default(false),
@@ -85,6 +108,7 @@ export const themeSettingsSchema = z.object({
     maxWidth: z.number().int().min(CONTENT_MAX_MIN).max(CONTENT_MAX_MAX).optional(),
     headerAlign: z.enum(keys(HEADER_ALIGNS)),
     headerBackground: z.enum(keys(HEADER_BACKGROUNDS)),
+    box: siteBoxSchema.optional(),
   }),
   productCards: z.object({
     image: z.enum(keys(CARD_IMAGES)),

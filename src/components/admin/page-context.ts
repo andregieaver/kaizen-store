@@ -42,6 +42,7 @@ import type { TextStyle } from "@/lib/text-styles";
 import type { SavedResult } from "@/server/saved-parts";
 import type { TermsResult } from "@/server/taxonomy";
 import type { AdventChoices, AdventPricesAnswer } from "@/server/advent-admin";
+import type { SiteBoxMessages } from "@/lib/admin-messages/site-box.en";
 import type { ShowroomSettingsMessages } from "@/lib/admin-messages/showroom-settings.en";
 import type { ClaimChoices } from "@/server/claim-codes";
 
@@ -101,9 +102,9 @@ export type ScheduleAnswer = { ok: true; view: ScheduleView; message: string } |
  * (bound to the store, which each checks the editor belongs to).
  */
 /** A component whose settings words an editor's words action answers on their own (`PageOwnerContext.panelWords`). */
-export type LaterPart = "showroom";
+export type LaterPart = "showroom" | "box";
 /** What an editor's words action answers: the settings panel's words, or the words of the part it was asked for. */
-export type LaterWordsAnswer = Partial<AdminAreaMessages> & { showroomSettings?: ShowroomSettingsMessages };
+export type LaterWordsAnswer = Partial<AdminAreaMessages> & { showroomSettings?: ShowroomSettingsMessages; siteBox?: SiteBoxMessages };
 
 export type PageOwnerContext = {
   /** Null for Kaizen, else the store's id. */
@@ -218,7 +219,8 @@ export type PageOwnerContext = {
    * first paint or when the panel first opens (`LaterWords`); null where nothing answers, as in a unit test (the panel then reads English).
    * Asked with `"showroom"` it answers a showroom's settings words alone (D1047, `showroom-settings.{en,nb}.ts`), when those settings first
    * open: no editor carries them for a component few pages hold, and they are no server function of their own. An editor where a showroom
-   * cannot be (a sandbox, a theme's workspace) answers the panel's words whatever it is asked.
+   * cannot be (a sandbox, a theme's workspace) answers the panel's words whatever it is asked. Asked with `"box"`, every editor answers the
+   * boxed site's settings words alone (D1051, `site-box.{en,nb}.ts`), when the Theme tab's box or a page's layout first opens.
    */
   panelWords?: ((part?: LaterPart) => Promise<LaterWordsAnswer | null>) | null;
   /** The owner's forms (D705), for a `form` component, and where they are made; absent where an editor has none (a theme's workspace). */

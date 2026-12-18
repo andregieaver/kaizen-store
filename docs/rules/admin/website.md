@@ -1298,6 +1298,15 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   (`data-carousel-track`) inside the grid's own `Carousel`, on the site and on the canvas; `rowGridStyle()` names the track to beat
   its base rules, lays it still where it is no carousel and hides its controls there, and sticks no column while it scrolls. The
   settings are on the row's Layout tab in the content grid's words. `src/lib/row-carousel.test.ts` holds it.
+- A boxed site (D1051, `boxCss()`, `ownBoxCss()`, `boxMark()` in `src/lib/theme.ts`, `SiteBoxFields`, `PageBoxField`): the whole site
+  (header, page, footer) in a box of so many pixels in the middle of the window, a colour around it, and no row wider than the box, a
+  full-width one included. Set in the builder's Theme tab (`ThemeSettings.layout.box`: Homer's one check, its width and colour; Lisa's
+  exceptions by kind of page, category or tag) and on a page, article or product layout itself (`PageContent.box`: as the site, boxed,
+  full width). Order: the page's own, then a category's or tag's (a product's categories with those above them, `productTermIds()`),
+  then a kind's (page, article, product, list), then the site's. No lookup per page: a page says what it is (`data-box-kind`,
+  `data-box-terms`, `data-box-own`), the theme's sheet on a site's routes (`StoreThemeStyles` with `moves`) asks it of `<body>` with
+  `:has()`, each level more specific, and a page's own choice is a `<style>` it draws. Stores and Kaizena Flow's site alike. Its words
+  are answered by the editors' words action with `"box"` (`site-box.{en,nb}.ts`). `src/lib/theme-box.test.ts` holds it.
 
 ## Gallery (D209, `src/lib/gallery.ts`, `src/components/gallery-view.tsx`, `src/components/gallery-lightbox.tsx`)
 

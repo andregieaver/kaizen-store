@@ -1,4 +1,5 @@
 import { lockOf } from "@/lib/content-lock";
+import { boxMark, ownBoxCss } from "@/lib/theme";
 import type { Metadata } from "next";
 
 import { JsonLdScript } from "@/components/json-ld";
@@ -103,7 +104,13 @@ export async function PlatformPageView({
       </>
     )}
     {/* Room above the first row where it draws no box; none under the last, so the page meets the footer. */}
-    <main id="main" className={`w-full flex-1 ${pageRoomClass(c, "pt-10", "")}`} data-header-overlay={over ? "" : undefined}>
+    <main
+      id="main"
+      className={`w-full flex-1 ${pageRoomClass(c, "pt-10", "")}`}
+      data-header-overlay={over ? "" : undefined}
+      {...boxMark("page", [...c.categories, ...c.tags], c.box)}
+    >
+      {c.box && <style>{ownBoxCss(c.box)}</style>}
       {over && <HeaderOverlayMark />}
       {jsonLd && (
         <JsonLdScript

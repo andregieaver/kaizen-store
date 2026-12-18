@@ -1,7 +1,7 @@
 import { siteFontFamilies } from "@/lib/fonts";
 import { type SiteFonts } from "@/lib/fonts-schema";
 import { pageMoveCss } from "@/lib/page-move";
-import { STORE_THEME_SELECTOR, themeCss, type StoreTheme } from "@/lib/theme";
+import { boxCss, STORE_THEME_SELECTOR, themeCss, type StoreTheme } from "@/lib/theme";
 
 import { breakpointsOf, type Breakpoints } from "@/lib/breakpoints";
 import { breakpointClassCss } from "@/lib/part-css";
@@ -33,7 +33,9 @@ export function StoreThemeStyles({
   rowSizes?: Breakpoints;
   moves?: boolean;
 }) {
-  const css = themeCss(store.theme.settings, STORE_THEME_SELECTOR) + (moves ? pageMoveCss(store.theme.settings.pageMove) : "");
+  // On a site's routes (`moves`), its box too (D1051): the whole site in a box of so many pixels, with its exceptions.
+  const box = moves ? boxCss(store.theme.settings.layout.box) : "";
+  const css = themeCss(store.theme.settings, STORE_THEME_SELECTOR) + (moves ? pageMoveCss(store.theme.settings.pageMove) : "") + (box && `\n${box}`);
   return (
     <>
       <FontLinks families={siteFontFamilies(store.fonts)} />

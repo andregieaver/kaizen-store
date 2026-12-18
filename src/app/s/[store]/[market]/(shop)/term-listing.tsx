@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { boxMark } from "@/lib/theme";
 import { cacheLife, cacheTag } from "next/cache";
 import { Suspense } from "react";
 
@@ -125,7 +126,7 @@ export async function TermProducts({ kind, params, searchParams }: { kind: TermK
   // pointer (D973, `pageMoveCss()`); `contents` draws no box, and it is not `store-page`, which would give it the layout's whole width.
   return (
     <RolePage store={store} market={market} role={kind} route={{ part: kind, param: term.slug, query: searchParams }} place={{ term: { id: term.id, kind } }} storePart={termParts}>
-      <div className="kzq contents">
+      <div className="kzq contents" {...boxMark("listing", [term.id])}>
         <TermListing store={store} market={market} kind={kind} slug={term.slug} query={searchParams} />
       </div>
     </RolePage>

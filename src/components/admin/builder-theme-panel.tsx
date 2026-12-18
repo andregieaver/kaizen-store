@@ -15,7 +15,9 @@ import { type InstallFont } from "./font-picker";
 import { ButtonHoverField, HoverTimingFields } from "./hover-fields";
 import { BackgroundAtSize, FrameFields, RowWidthChoices, SpacingFields } from "./lazy/builder-fields";
 import { useStyleName } from "./page-builder-fields-base";
+import type { PageOwnerContext } from "./page-context";
 import { PixelRange } from "./pixel-range";
+import { SiteBoxFields, type BoxTerms } from "./site-box-fields";
 import { SizeSwitch, useSizeEdit } from "./responsive-edit";
 import { TypographyFields } from "./typography-fields";
 
@@ -55,7 +57,10 @@ export function ThemePanel({
   onChange,
   onSave,
   install,
+  box,
 }: {
+  /** The boxed site's words and the categories and tags its exceptions can name (D1051); absent: no box settings (a unit test). */
+  box?: { load: PageOwnerContext["panelWords"]; terms: BoxTerms };
   value: ThemeTabValue;
   saved: ThemeTabValue;
   settings: ThemeSettings;
@@ -132,6 +137,8 @@ export function ThemePanel({
           />
         )}
       </fieldset>
+
+      {box && <SiteBoxFields value={value.box} onChange={(next) => change({ ...value, box: next })} load={box.load} terms={box.terms} />}
 
       <fieldset className="flex flex-col gap-4 rounded-md border border-border p-3" data-theme-hover="">
         <legend className="px-1 text-sm font-medium">{tw.hover}</legend>

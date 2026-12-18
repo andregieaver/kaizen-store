@@ -15,6 +15,7 @@ import { localizePage } from "@/lib/page-translation";
 import { marketMetaPath, marketPath } from "@/lib/paths";
 import { DEFAULT_PRODUCT_LAYOUT } from "@/lib/product-layout";
 import { headerOverlays } from "@/lib/site-layout";
+import { boxMark, ownBoxCss } from "@/lib/theme";
 import { featureOn } from "@/lib/store-features";
 import { schemaPrice, summarize } from "@/lib/seo";
 import { getProduct, listProducts } from "@/server/catalog";
@@ -23,7 +24,7 @@ import { campaignNotices } from "@/server/campaign-notices";
 import { reviewFacts } from "@/server/review-facts";
 import { productsPageOf } from "@/server/page-reads";
 import { missOrRedirect } from "@/server/redirect-resolve";
-import { productLayoutForVisitor } from "@/server/product-layouts";
+import { productLayoutForVisitor, productTermIds } from "@/server/product-layouts";
 import { getRecommendSettings } from "@/server/recommend-settings";
 import { siteLayoutFor } from "@/server/site-layouts";
 import { storeShareImage, storeShareTags } from "@/server/seo";
@@ -125,7 +126,7 @@ export default async function ProductPage({ params }: Props) {
   }
   const { store, market, product, ab } = loaded;
   // The back link returns to the store's All products page (D83), by its title in the market's language.
-  const [productsPage, chosen, header, campaigns, recommendations, reviews, buy] = await Promise.all([
+  const [productsPage, chosen, header, campaigns, recommendations, reviews, buy, terms] = await Promise.all([
     productsPageOf(store),
     productLayoutForVisitor(store.id, product.id, ab),
     siteLayoutFor(store.id, "header"),
@@ -135,6 +136,8 @@ export default async function ProductPage({ params }: Props) {
     featureOn(store, "reviews") ? reviewFacts(store.id, product.id) : Promise.resolve(null),
     // What only an owner sets about buying (bloat review step 2.13): one cached read, carried in the prerendered page.
     buyFacts(store.id, market.code),
+    // Its categories (with those above them) and tags, which the site's box (D1051) may have exceptions for.
+    productTermIds(store.id, product.id),
   ]);
   const back = productsPage
     ? { href: marketPath(store.slug, market.slug, "/products"), title: localizePage(productsPage.content, market.locale).title }
@@ -146,7 +149,8 @@ export default async function ProductPage({ params }: Props) {
   const over = headerOverlays(header?.content.overlay, { front: false, categories: [], tags: [], rows: layout.rows });
 
   return (
-    <div className={`store-page kzq ${pageRoomClass(layout, "pt-8", "pb-8")}`} data-header-overlay={over ? "" : undefined}>
+    <div className={`store-page kzq ${pageRoomClass(layout, "pt-8", "pb-8")}`} data-header-overlay={over ? "" : undefined} {...boxMark("product", terms, layout.box)}>
+      {layout.box && <style>{ownBoxCss(layout.box)}</style>}
       {over && <HeaderOverlayMark />}
       {/* The tab remembers this product for the store's recommendations (D139). */}
       {recommendations.enabled && <RecommendTracker productId={product.id} />}

@@ -1,4 +1,5 @@
 import { lockOf } from "@/lib/content-lock";
+import { boxMark, ownBoxCss } from "@/lib/theme";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 
@@ -97,7 +98,8 @@ export async function ArticleRoute({ lang, slug }: { lang: PlatformLang; slug: s
 
   // `kzq`: one page, whose picture lets go while a card on it is under the pointer (D973, `pageMoveCss()`).
   return (
-    <main id="main" className="kzq w-full flex-1 py-10">
+    <main id="main" className="kzq w-full flex-1 py-10" {...boxMark("article", [...c.categories, ...c.tags], c.box)}>
+      {c.box && <style>{ownBoxCss(c.box)}</style>}
       <JsonLdScript
         data={articleJsonLd({
           origin,

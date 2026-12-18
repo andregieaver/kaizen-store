@@ -1,5 +1,6 @@
 import type { Market } from "@/lib/markets";
 import type { PageContent } from "@/lib/page-content";
+import { boxMark, ownBoxCss, type BoxKind } from "@/lib/theme";
 import { headerOverlays } from "@/lib/site-layout";
 import type { GridPlace } from "@/server/content-grid";
 import { bindForPlace } from "@/server/field-binding";
@@ -25,8 +26,11 @@ export async function StorePageArticle({
   editable = false,
   storePart,
   shop,
+  boxKind,
 }: {
   content: PageContent;
+  /** What the page is for the site's box (D1051): a list where it is a category's, a tag's or the shop's; else a page, an article or a product's. */
+  boxKind?: BoxKind;
   /** The store and market the page is drawn in, for a header of its own; without them the site's header shows. */
   shop?: { store: Store; market: Market };
   place: GridPlace;
@@ -45,11 +49,18 @@ export async function StorePageArticle({
   // The site's own header chosen as the page's is simply the site's.
   const own = shop && chosen && chosen.id !== site?.id ? chosen : null;
   const header = own ?? site;
+  const kind: BoxKind =
+    boxKind ?? (place.term || place.archive ? "listing" : place.pageType === "article" ? "article" : place.product ? "product" : "page");
   const over = headerOverlays(header?.content.overlay, { front, categories: content.categories, tags: content.tags, rows: content.rows });
   return (
     <>
       {own && shop && <OwnHeader shop={shop} layout={own} />}
-      <div className={`store-page kzq ${pageRoomClass(content, "pt-8", "pb-8")}`} data-header-overlay={over ? "" : undefined}>
+      <div
+        className={`store-page kzq ${pageRoomClass(content, "pt-8", "pb-8")}`}
+        data-header-overlay={over ? "" : undefined}
+        {...boxMark(kind, place.term ? [...content.categories, ...content.tags, place.term.id] : [...content.categories, ...content.tags], content.box)}
+      >
+        {content.box && <style>{ownBoxCss(content.box)}</style>}
         {over && <HeaderOverlayMark />}
         <PageArticle content={content} place={place} editable={editable} storePart={storePart} />
       </div>
