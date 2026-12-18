@@ -38,7 +38,7 @@ import { log } from "./log";
 import type { OrderActor } from "./order-actor";
 import { lockedOut } from "./private-mode";
 import { findProductPart } from "./product-questions";
-import { offeredTo } from "./product-conditions";
+import { WITHIN_BUYING_DATES, offeredTo } from "./product-conditions";
 import { emailContext, emailFooter } from "./shopper-emails";
 import { resolveSellingShop } from "./shop";
 import type { Store } from "./stores";
@@ -157,7 +157,9 @@ export async function requestQuote(raw: unknown, visitor: string, path = "/", co
         (p.status = 'active' and v.active and p.kind = 'goods' and v.delivery = 'physical' and p.host_id is null and not p.subscription_only
           and cp.amount_minor is not null and ${offeredTo(customer?.id ?? null)}
           and commerce.market_offered(p.store_id, ${market.code}, ${market.currency})
-          and not commerce.line_unregistered(v.store_id, ${market.code}, v.id)) as sellable
+          and not commerce.line_unregistered(v.store_id, ${market.code}, v.id)
+          -- Nor a work outside the dates its showroom says it can be bought between (D1053): asking for a quote is a way to buy.
+          and ${WITHIN_BUYING_DATES}) as sellable
       from commerce.product_variants v
       join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
       left join commerce.product_translations tl on tl.product_id = p.id and tl.locale = ${market.locale}

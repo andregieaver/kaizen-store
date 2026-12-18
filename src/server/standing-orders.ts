@@ -717,7 +717,7 @@ export async function prepareDelivery(storeId: string, listId: string, round: De
   for (let attempt = 0; attempt < 2; attempt++) {
     const lines = await db().execute<Row>(sql`
       select l.variant_id, l.quantity, coalesce(tl.title, tf.title, p.handle) as title,
-        -- A work outside the dates its showroom says it can be bought between (D1053) is left out of this round, as `placeOrder()` would refuse it.
+        -- A work outside the dates its showroom says it can be bought between (D1053) is left out of this round, as the checkout would refuse it.
         (${listable} and cp.amount_minor is not null and ${WITHIN_BUYING_DATES}) as sellable,
         coalesce((select va.in_stock from commerce.variant_availability va where va.store_id = v.store_id and va.variant_id = v.id), 0)::int as free
       from commerce.standing_order_lines l

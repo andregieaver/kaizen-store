@@ -3,8 +3,10 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { useAdminText } from "@/components/admin/admin-text";
+import { useBuyingState } from "@/components/buying-state";
 import { ShowroomStill } from "@/components/showroom-still";
 import { fillWords } from "@/lib/admin-fill";
+import { blockDates, doorDates } from "@/lib/buying-dates";
 import type { GridData } from "@/lib/content-grid";
 import type { ShowroomMessages } from "@/lib/messages/en-showroom";
 import type { ShowroomBlock } from "@/lib/page-content";
@@ -62,7 +64,8 @@ function useShowroomSiteWords(lang: string | null): ShowroomMessages | null {
  * A showroom on the canvas (D1047): the still picture the site shows where the room opens, in the look the owner chose, with the first of
  * the works its settings choose and the heading, words and button a visitor reads, in the page's language, so the owner sees the page's
  * shape without loading 3D. The works are asked of the server as a product grid's are (`gridPreview`, by the showroom's own list), again
- * only when what hangs changes, not how the room looks. Nothing here opens the room: that is the site's.
+ * only when what hangs changes, not how the room looks. Nothing here opens the room: that is the site's. The dates the works can be bought
+ * between (D1053) are said under the words as the site's door says them.
  *
  * It has no admin words of its own (the builder's first scripts carry none for a component few pages hold): its notes are the builder's,
  * and what a visitor reads is the site's. In a store whose account does not have the extension the site shows the works as a grid, so
@@ -82,6 +85,9 @@ export function ShowroomStandIn({ block, grid }: { block: ShowroomBlock; grid: G
   });
   useEffect(() => load(key), [key]);
   const site = useShowroomSiteWords(result && !("problem" in result.data) ? result.data.lang : null);
+  // The dates the works can be bought between (D1053), said as the site's door says them now, by this browser's clock.
+  const dates = own && grid.timeZone ? blockDates(block) : null;
+  const buying = useBuyingState(dates);
 
   if (!open) return <GridPreview block={showroomList(block, own, false)} grid={grid} lang={undefined} />;
   const note = (text: string) => <p className="rounded-md bg-sunken p-3 text-sm text-muted">{text}</p>;
@@ -93,6 +99,7 @@ export function ShowroomStandIn({ block, grid }: { block: ShowroomBlock; grid: G
   const title = block.title.trim() || site?.title;
   const text = block.text.trim() || site?.text;
   const twoRooms = showroomPassage(block.look, works.length) !== "none";
+  const said = dates && buying && site && data && grid.timeZone ? doorDates(dates, site, data.locale, grid.timeZone)[buying] : "";
   return (
     // Until the works come, the room's own wall, empty: the look shows at once and nothing jumps when they hang.
     <div className={result && result.key !== key ? "opacity-60 transition-opacity" : undefined} aria-busy={!data || undefined} data-showroom-stand-in="">
@@ -105,6 +112,7 @@ export function ShowroomStandIn({ block, grid }: { block: ShowroomBlock; grid: G
           {site && works.length > 0 && <p className="kfs-count">{fillWords(twoRooms ? site.twoRooms : works.length === 1 ? site.workOne : site.workMany, { n: works.length })}</p>}
           {title && <p className="kfs-title font-heading">{title}</p>}
           {text && <p className="kfs-text">{text}</p>}
+          {said && <p className="kfs-dates">{said}</p>}
           {site && (
             <span aria-hidden className="button-primary kfs-enter">
               {site.enter}

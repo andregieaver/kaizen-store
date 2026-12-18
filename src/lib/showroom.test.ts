@@ -260,6 +260,26 @@ describe("a showroom on a page", () => {
     expect(findBlock(patchBlock<ShowroomBlock>(off, block.id, { sticker: undefined }), block.id)?.block).not.toHaveProperty("sticker");
   });
 
+  it("keeps the dates its works can be bought between as moments in UTC, the last after the first (D1053)", () => {
+    const block = newBlock("showroom", nextId) as ShowroomBlock;
+    expect(block).not.toHaveProperty("buyFrom");
+    // A moment written with an offset is kept as the same moment in UTC: the one form the database compares.
+    expect(pageBlockSchema.parse({ ...block, buyFrom: "2026-12-20T18:00:00+01:00", buyUntil: "2026-12-23T17:00:00Z" })).toMatchObject({
+      buyFrom: "2026-12-20T17:00:00.000Z",
+      buyUntil: "2026-12-23T17:00:00.000Z",
+    });
+    expect(pageBlockSchema.safeParse({ ...block, buyUntil: "2026-12-23T17:00:00.000Z" }).success).toBe(true);
+    const same = pageBlockSchema.safeParse({ ...block, buyFrom: "2026-12-23T17:00:00.000Z", buyUntil: "2026-12-23T17:00:00.000Z" });
+    expect(same.success ? [] : same.error.issues.map((issue) => issue.message)).toEqual(["The last moment the works can be bought must come after the first."]);
+    // A day without a time, and a time on nobody's clock, are not moments.
+    expect(pageBlockSchema.safeParse({ ...block, buyFrom: "2026-12-20" }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, buyFrom: "2026-12-20T18:00" }).success).toBe(false);
+    // The builder takes a date out again by its key.
+    const row = newRow("1", nextId);
+    const rows = [{ ...row, columns: [{ ...row.columns[0], blocks: [{ ...block, buyFrom: "2026-12-20T17:00:00.000Z" }] }] }];
+    expect(findBlock(patchBlock<ShowroomBlock>(rows, block.id, { buyFrom: undefined }), block.id)?.block).not.toHaveProperty("buyFrom");
+  });
+
   it("has the sticker's own words translated with the page's, and none to translate where the owner wrote none", () => {
     const seen: string[] = [];
     const visit = (key: string, value: PageText): PageText => {

@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from "react";
 
-import { buyingState, nextChange, type BuyingState, type DoorDates } from "@/lib/buying-dates";
+import type { DoorDates } from "@/lib/buying-dates";
 import type { TileFactsAnswer } from "@/lib/shop-tiles";
 import { isSold, workInHash, type ShowroomWork } from "@/lib/showroom";
 import type { ShowroomLook } from "@/lib/showroom-choices";
 
+import { useBuyingState } from "./buying-state";
 import type { ShowroomClosed, ShowroomRoomProps, ShowroomShop, ShowroomWords } from "./showroom-room";
 import { ShowroomStill } from "./showroom-still";
 
@@ -42,38 +43,6 @@ export type ShowroomDoorProps = {
   /** It may be on the first screen: the still picture's works load at once. */
   eager?: boolean;
 };
-
-/** A timer rings within about 24 days at most: a change further off is planned again when this one rings. */
-const LONGEST_TIMER_MS = 2_000_000_000;
-
-/**
- * Where the visitor's clock is among a showroom's dates (D1053), told again as each date passes, so the door's line follows them while the
- * page stays open. None on the server and before the page wakes: the page is kept for hours, and what it would say could be past.
- */
-function useBuyingState(dates: DoorDates | null): BuyingState | null {
-  const subscribe = useCallback(
-    (tick: () => void) => {
-      if (!dates) return () => {};
-      let timer = 0;
-      const plan = () => {
-        const next = nextChange(dates, Date.now());
-        if (next === null) return;
-        timer = window.setTimeout(() => {
-          tick();
-          plan();
-        }, Math.min(next - Date.now() + 250, LONGEST_TIMER_MS));
-      };
-      plan();
-      return () => window.clearTimeout(timer);
-    },
-    [dates],
-  );
-  return useSyncExternalStore(
-    subscribe,
-    () => (dates ? buyingState(dates, Date.now()) : null),
-    () => null,
-  );
-}
 
 /**
  * A showroom's door on the page (D1047): a still picture of the room with the first works on its wall, the heading, the words and Enter,

@@ -4499,57 +4499,57 @@ const showroomMoment = (what: string) =>
 
 const showroomBlock = z
   .object({
-  id: itemId,
-  type: z.literal("showroom"),
-  ...termIdsSchema.shape,
-  sort: z.enum(SHOWROOM_SORTS).default("newest"),
-  limit: z.number().int().min(1, "A showroom hangs at least one work.").max(SHOWROOM_WORKS_MAX, `A showroom hangs at most ${SHOWROOM_WORKS_MAX} works.`),
-  title: showroomWords("heading"),
-  text: showroomWords("words"),
-  look: z
-    .object({
-      mood: showroomName(SHOWROOM_MOODS),
-      walls: showroomName(SHOWROOM_WALLS),
-      wallColour: showroomColour,
-      wallShine: showroomShare,
-      wallGrain: showroomShare,
-      ceiling: showroomName(SHOWROOM_CEILINGS),
-      ceilingColour: showroomColour,
-      ceilingShine: showroomShare,
-      ceilingGrain: showroomShare,
-      ceilingTint: showroomName(SHOWROOM_TINTS),
-      floor: showroomName(SHOWROOM_FLOORS),
-      floorColour: showroomColour,
-      floorShine: showroomShare,
-      floorGrain: showroomShare,
-      floorTint: showroomName(SHOWROOM_TINTS),
-      frames: showroomName(SHOWROOM_FRAMES),
-      surface: showroomName(SHOWROOM_SURFACES),
-      passage: showroomName(SHOWROOM_PASSAGES),
-      strips: showroomShare,
-      stripsColour: showroomColour,
-      halo: showroomShare,
-      haloColour: showroomColour,
-      spots: showroomShare,
-      spotsColour: showroomColour,
-      glow: showroomOff,
-      lens: showroomOff,
-    })
-    .optional(),
-  sideCm: z
-    .number()
-    .int()
-    .min(SHOWROOM_SIDE_CM.min, `A work hangs at least ${SHOWROOM_SIDE_CM.min} cm wide or tall.`)
-    .max(SHOWROOM_SIDE_CM.max, `A work without a size hangs at most ${SHOWROOM_SIDE_CM.max} cm wide or tall.`)
-    .optional(),
-  sticker: showroomOff,
-  stickerText: z.string().trim().max(SHOWROOM_STICKER_MAX, `Keep the sticker's words under ${SHOWROOM_STICKER_MAX} characters.`).optional().transform((v) => v || undefined),
-  buyFrom: showroomMoment("when the works can first be bought"),
-  buyUntil: showroomMoment("when the works can last be bought"),
-  from: z
-    .object({ storeId: z.uuid("Choose the store whose works hang in the showroom."), market: z.string().regex(/^[A-Z]{2}$/, "Choose the market whose prices the showroom shows.") })
-    .optional(),
-  ...partBase,
+    id: itemId,
+    type: z.literal("showroom"),
+    ...termIdsSchema.shape,
+    sort: z.enum(SHOWROOM_SORTS).default("newest"),
+    limit: z.number().int().min(1, "A showroom hangs at least one work.").max(SHOWROOM_WORKS_MAX, `A showroom hangs at most ${SHOWROOM_WORKS_MAX} works.`),
+    title: showroomWords("heading"),
+    text: showroomWords("words"),
+    look: z
+      .object({
+        mood: showroomName(SHOWROOM_MOODS),
+        walls: showroomName(SHOWROOM_WALLS),
+        wallColour: showroomColour,
+        wallShine: showroomShare,
+        wallGrain: showroomShare,
+        ceiling: showroomName(SHOWROOM_CEILINGS),
+        ceilingColour: showroomColour,
+        ceilingShine: showroomShare,
+        ceilingGrain: showroomShare,
+        ceilingTint: showroomName(SHOWROOM_TINTS),
+        floor: showroomName(SHOWROOM_FLOORS),
+        floorColour: showroomColour,
+        floorShine: showroomShare,
+        floorGrain: showroomShare,
+        floorTint: showroomName(SHOWROOM_TINTS),
+        frames: showroomName(SHOWROOM_FRAMES),
+        surface: showroomName(SHOWROOM_SURFACES),
+        passage: showroomName(SHOWROOM_PASSAGES),
+        strips: showroomShare,
+        stripsColour: showroomColour,
+        halo: showroomShare,
+        haloColour: showroomColour,
+        spots: showroomShare,
+        spotsColour: showroomColour,
+        glow: showroomOff,
+        lens: showroomOff,
+      })
+      .optional(),
+    sideCm: z
+      .number()
+      .int()
+      .min(SHOWROOM_SIDE_CM.min, `A work hangs at least ${SHOWROOM_SIDE_CM.min} cm wide or tall.`)
+      .max(SHOWROOM_SIDE_CM.max, `A work without a size hangs at most ${SHOWROOM_SIDE_CM.max} cm wide or tall.`)
+      .optional(),
+    sticker: showroomOff,
+    stickerText: z.string().trim().max(SHOWROOM_STICKER_MAX, `Keep the sticker's words under ${SHOWROOM_STICKER_MAX} characters.`).optional().transform((v) => v || undefined),
+    buyFrom: showroomMoment("when the works can first be bought"),
+    buyUntil: showroomMoment("when the works can last be bought"),
+    from: z
+      .object({ storeId: z.uuid("Choose the store whose works hang in the showroom."), market: z.string().regex(/^[A-Z]{2}$/, "Choose the market whose prices the showroom shows.") })
+      .optional(),
+    ...partBase,
   })
   .superRefine((block, ctx) => {
     if (block.buyFrom && block.buyUntil && block.buyUntil <= block.buyFrom) {

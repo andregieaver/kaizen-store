@@ -12,7 +12,7 @@ import { tileStockFact, tileStockText, type TileFact, type TileFactsAnswer, type
 import { UNLIMITED } from "@/lib/stock-availability";
 import { canOffer } from "@/lib/stock-words";
 
-import { getBuyingDates, getVariantStock } from "./catalog";
+import { getStockAndDates } from "./catalog";
 import { getProductSettings } from "./product-settings";
 import { col, typedRows } from "./typed-rows";
 
@@ -55,7 +55,7 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
   );
   const variantIds = rows.map((r) => r.variant_id);
   // The stock and, read with it, the dates a showroom says a product can be bought between (D1053): the two ask the database once.
-  const [stock, dates] = await Promise.all([getVariantStock(storeId, variantIds), getBuyingDates(storeId, variantIds)]);
+  const { stock, dates } = await getStockAndDates(storeId, variantIds);
   // A showroom's own words say them: loaded only where a product has dates.
   const words = dates.size > 0 ? (await import("@/lib/showroom-text")).showroomText(market.lang) : null;
   const byProduct = new Map<string, typeof rows>();

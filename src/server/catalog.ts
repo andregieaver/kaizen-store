@@ -681,6 +681,12 @@ export async function getBuyingDates(storeId: string, variantIds: string[]): Pro
   return (await stockOnce(storeId, variantIds)).dates;
 }
 
+/** Both at once, for a caller outside a page's render (a route's handler, where nothing is shared between reads): one statement. */
+export async function getStockAndDates(storeId: string, variantIds: string[]): Promise<{ stock: Map<string, VariantStock>; dates: Map<string, BuyingDates> }> {
+  await connection();
+  return stockOnce(storeId, variantIds);
+}
+
 const stockOnce = (storeId: string, variantIds: string[]) =>
   perRequest("variant-stock:" + storeId + ":" + [...variantIds].sort().join(","), () => stockAndDatesOf(db(), storeId, variantIds));
 

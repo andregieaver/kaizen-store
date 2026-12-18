@@ -342,6 +342,8 @@ export type GridContext = {
   showroom?: boolean;
   /** The editor's words action, which a showroom's settings ask their words of when they first open (`PageOwnerContext.panelWords`). */
   showroomWords?: PageOwnerContext["panelWords"];
+  /** The clock a showroom's buying dates are typed and shown on (D1053): the store's own zone (`PageOwnerContext.timeZone`). */
+  timeZone?: string;
   /** The extensions and bundles the Extensions component can switch off (D748 E8); absent where it is not offered. */
   extensionChoices?: ExtensionChoice[] | null;
   /** The theme store's components the page may hold (D285); absent or null on a store's pages and Kaizena Flow's other kinds of page. */
