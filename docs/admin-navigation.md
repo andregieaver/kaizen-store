@@ -42,6 +42,9 @@ opens a menu that reaches everywhere you may go:
 
 1. **Control center**, for owners.
 2. **Your stores**, each with its status, the current one marked.
+   In a store, its owner also gets **Rename this store**: Settings → Company
+   with the name field open and focused (`?rename=1`), in the row *Store name
+   and business*, which shows the name.
 3. **Platform**, for Kaizen's team, with the number of requests waiting.
 4. **Your account**, **AI usage**, **Billing**.
 
