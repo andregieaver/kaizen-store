@@ -269,3 +269,16 @@ session's machine: a `VERCEL=1` build of the same 1,761 pages (212 s), the routi
 
 Since D1054 a build on a runner writes no build cache (`NO_BUILD_CACHE` in `next.config.ts`). No job keeps `.next/cache`, and the
 cache held about 1.7 GB in the production build's trials above.
+
+The first two runs after:
+
+| Job | Run 2492 (`30cf2d4b`) | Run 2493 (`288b339f`) |
+| --- | --- | --- |
+| `e2e` | 165 s, 13.5 GB | 196 s, 12.1 GB |
+| `hosts` | 159 s, 12.8 GB | 231 s, 13.1 GB |
+| `signed-in` | 156 s, 14.0 GB | 153 s, 13.7 GB |
+
+Six builds took 153 to 231 s (median 162) where the medians were 236 to 254, and peaked at 12.1 to 14.0 GB (median 13.3) where the
+medians were 14.1 to 14.2. The time fell by a third. The peak fell by less than a gigabyte, and the highest after is above the lowest
+before: the room is wider, not wide. A build stopped the same way again is not this cache: the next thing to cut is a worker, as on
+Vercel's machine above.
