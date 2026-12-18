@@ -95,6 +95,42 @@ async function dropHalfBuilt(text) {
 }
 
 const sql = postgres(url, { max: 1, onnotice: () => {}, connect_timeout: 30 });
+
+/**
+ * Supabase's own history (`supabase_migrations.schema_migrations`), which its GitHub integration (the "Supabase Preview" check) compares
+ * with `supabase/migrations`, kept to the files on disk once they are all applied. A squash takes its files out of the folder, so the
+ * rows older than the oldest file on disk move to `schema_migrations_squashed` (kept, never dropped), and a baseline recorded without
+ * running gets its row (both left the check red from the squash of 11 November 2026, D572, until 18 December). Rows newer than the
+ * oldest file stay as they are. The ledger stays the record that matters: a failure here is printed and changes nothing else.
+ */
+async function alignSupabaseHistory(files) {
+  if (files.length === 0) return;
+  try {
+    const [{ present }] = await sql`select to_regclass('supabase_migrations.schema_migrations') is not null as present`;
+    if (!present) return;
+    const named = files.map((entry) => {
+      const [version, ...rest] = entry.file.replace(/\.sql$/, "").split("_");
+      return { version, name: rest.join("_") };
+    });
+    const oldest = named.map((entry) => entry.version).sort()[0];
+    const moved = await sql.begin(async (tx) => {
+      await tx.unsafe("CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations_squashed (LIKE supabase_migrations.schema_migrations)");
+      const gone = await tx.unsafe(
+        `WITH gone AS (DELETE FROM supabase_migrations.schema_migrations WHERE version < $1 RETURNING *)
+         INSERT INTO supabase_migrations.schema_migrations_squashed SELECT * FROM gone RETURNING version`,
+        [oldest],
+      );
+      for (const { version, name } of named) {
+        await tx.unsafe("INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ($1, $2) ON CONFLICT DO NOTHING", [version, name]);
+      }
+      return gone.length;
+    });
+    if (moved) console.log(`moved ${moved} squashed version(s) out of Supabase's migration history`);
+  } catch (error) {
+    console.log(`Supabase's migration history was not aligned: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
 let failed = false;
 
 try {
@@ -221,7 +257,10 @@ try {
     }
     console.log(`applied ${entry.file} in ${Date.now() - started} ms`);
   }
-  if (!failed) summary([...report, "", `Applied ${pending.length} migration(s).`]);
+  if (!failed) {
+    await alignSupabaseHistory(files);
+    summary([...report, "", `Applied ${pending.length} migration(s).`]);
+  }
 } finally {
   try {
     await sql`select pg_advisory_unlock(${LOCK})`;

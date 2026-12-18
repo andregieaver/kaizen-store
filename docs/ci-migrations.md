@@ -37,6 +37,13 @@ them (`applied_by = 'baseline'`) without running them. The squashed files are in
 path that applies migrations. Tests check the database the baseline and the newer files build; the archive is history that no
 test reads (bloat review step 0.39 removed `src/db/migration-files.ts`). The runner counts the archive as applied history.
 
+Supabase keeps its own history, `supabase_migrations.schema_migrations`, which its GitHub integration (the "Supabase Preview" check)
+compares with `supabase/migrations`. After a run that applied everything, `db-migrate.mjs` keeps it to the files on disk: versions older
+than the oldest file (a squash's) move to `supabase_migrations.schema_migrations_squashed`, kept and never read, and every file has its
+row, a baseline recorded without running included. The squash of 11 November left 841 such versions and no baseline rows, so the check
+was red on every push until they were moved by hand on 18 December 2026 (the same statements). The ledger stays the record; a failure to
+align is printed and changes nothing else.
+
 The script checks before it writes. It builds one database from the files and one from the baseline, and compares a `pg_dump` of each:
 the schema line by line (a line may differ only in a check's parentheses, which Postgres regroups on reading `(a AND b) AND c`; 63 did)
 and the data row by row. On 11 November 2026 both were the same.

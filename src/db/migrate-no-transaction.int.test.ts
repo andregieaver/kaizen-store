@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -105,5 +105,21 @@ suite("db-migrate.mjs: -- kaizen:no-transaction and baselines", () => {
     expect(result.out).toContain("recorded 20990105000000_baseline_1_schema.sql");
     expect(await ledger()).toEqual(expect.arrayContaining(["20990105000000_baseline_1_schema.sql", "20990105000001_baseline_of_elsewhere.sql"]));
     expect((await scratch.unsafe("SELECT to_regclass('public.ran') AS t"))[0].t).toBe("ran");
+  });
+
+  it("keeps Supabase's own history to the files on disk: squashed versions move aside, a baseline gets its row (D572)", async () => {
+    // Supabase's table as production has it, with a version a squash took out of the folder and none of the files on disk.
+    await scratch.unsafe(
+      "CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (version text PRIMARY KEY, statements text[], name text, created_by text, idempotency_key text, rollback text[])",
+    );
+    await scratch.unsafe("INSERT INTO supabase_migrations.schema_migrations (version, statements, name) VALUES ('20980101000000', '{select 1}', 'squashed')");
+    write("20990106000000_after.sql", "CREATE TABLE public.after_squash (id int);\n");
+    const result = await migrate();
+    expect(result.ok).toBe(true);
+    expect(result.out).toContain("moved 1 squashed version(s)");
+    const versions = (await scratch.unsafe("SELECT version FROM supabase_migrations.schema_migrations ORDER BY version")).map((row) => row.version as string);
+    expect(versions).toEqual(readdirSync(dir).filter((file) => file.endsWith(".sql")).map((file) => file.split("_")[0]).sort());
+    const kept = await scratch.unsafe("SELECT version, statements FROM supabase_migrations.schema_migrations_squashed");
+    expect(kept.map((row) => ({ version: row.version, statements: row.statements }))).toEqual([{ version: "20980101000000", statements: ["select 1"] }]);
   });
 });
