@@ -1,4 +1,6 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
+
+import { snapAttribute } from "@/lib/carousel-settings";
 
 import {
   blockText,
@@ -21,7 +23,9 @@ import { backgroundSources } from "@/lib/page-images";
 import type { BackgroundMotion } from "@/lib/motion";
 import { PICTURE_WIDTH_DEFAULT, huedBackground, layerDraw, type BackgroundLayer, type PictureLayer } from "@/lib/background-layers";
 import { backgroundFx, layerFx } from "@/lib/motion-attrs";
-import { blockStyle, clipsAnywhere, columnStyle, inlineNowrap, panelStyle, partClass, rowGridStyle, rowStyle, rowWidthStyle, type PartsMode } from "@/lib/part-css";
+import { blockStyle, clipsAnywhere, columnStyle, inlineNowrap, panelStyle, partClass, rowCarousel, rowGridStyle, rowStyle, rowWidthStyle, type PartsMode } from "@/lib/part-css";
+
+import { Carousel } from "./carousel";
 import { SIZES, SMALLER_SIZES } from "@/lib/breakpoints";
 import { valueAt } from "@/lib/responsive";
 import { summarize } from "@/lib/seo";
@@ -524,3 +528,19 @@ export function ColumnLinkCover({ column }: { column: PageColumn }) {
     />
   );
 }
+
+/**
+ * A row whose columns are a carousel at some size (D1049): its grid is the track (`data-carousel-track`, where a column rests
+ * `data-snap`), in the content grid's own frame and controls (`Carousel`: arrows, dots, going round, autoplay). Where it lies still,
+ * the row's stylesheet makes it the row it would be and hides the controls (`rowGridStyle()`). Any other row is drawn as it was.
+ */
+export function RowCarousel({ row, children }: { row: PageRow; children: ReactNode }) {
+  return rowCarousel(row) ? <Carousel settings={row.carousel}>{children}</Carousel> : children;
+}
+
+/** The track's attributes on the row's grid, where its columns are a carousel. */
+export const trackAttrs = (row: PageRow): Record<string, string> =>
+  rowCarousel(row) ? { "data-carousel-track": "", ...(snapAttribute(row.carousel) && { "data-snap": snapAttribute(row.carousel)! }) } : {};
+
+/** Part of the next column shows, so it is seen to scroll. */
+export const trackStyle = (row: PageRow): CSSProperties | undefined => (rowCarousel(row) && row.peek ? ({ "--peek": 0.25 } as CSSProperties) : undefined);

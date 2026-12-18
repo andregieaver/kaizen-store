@@ -78,6 +78,8 @@ export type PartSizeSettings = {
   stickyTop?: number;
   /** How tall a column is at least, in pixels; 0 at a smaller size: as tall as what it holds there. */
   minHeight?: number;
+  /** How many of a carousel row's columns are in view at once (D1049). */
+  inView?: number;
   /** A grid row's tracks (D969). */
   tracks?: number;
   /** How tall a grid row's rows are at least, in pixels (D969). */
@@ -212,6 +214,8 @@ export const columnOrder = z.number().int().min(-12).max(12, "A column's place i
 /** How far under the top of the screen a sticky column rests (12 December 2026): whole pixels, 0 to 400. */
 export const STICKY_TOP_MAX = 400;
 export const stickyTop = z.number().int().min(0).max(STICKY_TOP_MAX, `A sticky column rests at most ${STICKY_TOP_MAX} pixels under the top.`).optional();
+/** How many of a carousel row's columns are in view at once (`PageRow.inView`, D1049): 1 to a grid's most columns. */
+export const rowInView = z.number().int().min(1).max(GRID_COLUMNS_MAX.desktop, `A carousel shows at most ${GRID_COLUMNS_MAX.desktop} columns at once.`).optional();
 /** How tall a column is at least (`PageColumn.minHeight`): whole pixels, 0 (as tall as what it holds) to 2000. */
 export const COLUMN_MIN_HEIGHT_MAX = 2000;
 export const columnMinHeight = z
@@ -395,6 +399,7 @@ const sizeSettings = z.object({
   sticky: z.boolean().optional(),
   stickyTop,
   minHeight: columnMinHeight,
+  inView: rowInView,
   tracks: gridTracks,
   cellHeight: gridCellHeight,
   area: gridArea.or(z.null()).optional(),

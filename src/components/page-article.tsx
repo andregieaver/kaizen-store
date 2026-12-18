@@ -37,7 +37,7 @@ import { ExtensionsSection } from "./extensions-section";
 import { PlansSection } from "./plans-section";
 import { TableSection } from "./table-section";
 import { themePartDraws } from "@/lib/theme-store-parts";
-import { ColumnLinkCover, PartBackground, blockBox, columnBox, modalPanelClass, rowBox, rowGrid, rowInnerClass } from "./page-parts";
+import { ColumnLinkCover, PartBackground, RowCarousel, blockBox, columnBox, modalPanelClass, rowBox, rowGrid, rowInnerClass, trackAttrs, trackStyle } from "./page-parts";
 import { PartStyles } from "./part-styles";
 import { SearchSection } from "./search-section";
 import { VisiblePart } from "./visible-part";
@@ -582,7 +582,8 @@ function RowMarkup({
           <PartBackground part={row.id} background={row.background} motion={row.backgroundMotion} layers={row.backgroundLayers} hue={row.backgroundHue} firstRow={first} eager={eager} fixed={row.backgroundFixed} steady={row.backgroundSteady} align={row.backgroundAlign} />
         </div>
         <div className={rowInnerClass(row, "site")} data-row-inner="">
-          <div className={grid.className} style={grid.style} data-row-grid="">
+          <RowCarousel row={row}>
+          <div className={grid.className} style={{ ...grid.style, ...trackStyle(row) }} data-row-grid="" {...trackAttrs(row)}>
             {lines.length === 1
               ? row.columns.map((column, i) => renderColumn(column, i))
               : // A row of several lines (D187): each line is a box of its own in the row's grid.
@@ -590,6 +591,7 @@ function RowMarkup({
                   <div key={line[0]?.id ?? l}>{line.map((column, i) => renderColumn(column, lines.slice(0, l).reduce((n, earlier) => n + earlier.length, 0) + i))}</div>
                 ))}
           </div>
+          </RowCarousel>
         </div>
       </div>
     </div>

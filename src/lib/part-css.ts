@@ -23,8 +23,8 @@ import {
   withChildren,
   withParts,
 } from "./page-content";
-import { hiddenAt, neverStacks, spacingAt, stackAt, valueAt } from "./responsive";
-import { areaCss, areaOn, fluidSize, GRID_CELL, pictureMark, pictureSizeAt, type PicturesAt } from "./part-styles";
+import { carouselAnywhere, carouselAt, hiddenAt, neverStacks, spacingAt, stackAt, valueAt } from "./responsive";
+import { areaCss, areaOn, fluidSize, GRID_CELL, isGridRow, pictureMark, pictureSizeAt, type PicturesAt } from "./part-styles";
 import { sizesWhere, type SwitcherLook } from "./language-switch";
 import { gridListStyle, named, perSize, type Decl, type ElementStyle, type PartRule } from "./grid-list-style";
 import { showroomList } from "./showroom-choices";
@@ -259,6 +259,30 @@ export const panelStyle = (row: PageRow): ElementStyle =>
 /** A column's share of its row at a size: its own, else the layout's (0 is as wide as what it holds, D80). */
 const trackOf = (width: number) => (width === 0 ? "minmax(0, max-content)" : `minmax(0, ${width}fr)`);
 
+// ---------------------------------------------------------------------------
+// A row's columns as a carousel (D1049)
+// ---------------------------------------------------------------------------
+
+/**
+ * A row whose columns are a carousel (D1049): its columns in one row that scrolls sideways, as a content grid's tiles are (D155,
+ * `Carousel`, `CarouselSettings`, `display` per screen size), so each column can be a card. Pure, shared with the browser; here, in a module every page already loads, so the site's entries reach no new file.
+ */
+
+/** How many columns a carousel shows at once where the row sets none: three on a computer, two on a tablet, one on a phone. */
+export const ROW_IN_VIEW: Record<Size, number> = { xl: 3, lg: 3, md: 2, sm: 1 };
+
+/** Whether the row can be a carousel: one line of columns (D187), no grid row (D969), no modal (D121). */
+export const carouselFits = (row: Pick<PageRow, "moreLines" | "tracks" | "at" | "modal">): boolean => !row.moreLines?.length && !isGridRow(row) && !row.modal;
+
+/** Whether the row's columns are a carousel at some size, and can be. */
+export const rowCarousel = (row: PageRow): boolean => carouselFits(row) && carouselAnywhere(row);
+
+/** Whether the row's columns are a carousel at a size, and can be. */
+export const rowCarouselAt = (row: PageRow, size: Size): boolean => carouselFits(row) && carouselAt(row, size);
+
+/** How many columns are in view at once at a size: the row's, else `ROW_IN_VIEW`. */
+export const inViewAt = (row: PageRow, size: Size): number => valueAt(row, "inView", size) ?? ROW_IN_VIEW[size];
+
 /**
  * The row's columns: one under another where it stacks (on Small unless set), else side by side in its layout's widths; the
  * last first where reversed at a size, whichever way they lie (a column keeps its own width, and its own order where it sets
@@ -296,12 +320,28 @@ export function rowGridStyle(row: PageRow): ElementStyle {
       out["align-items"] = row.equalHeight ? "stretch" : ITEMS[align];
     }
   };
+  // A carousel at some sizes (D1049): the track's own rules (`base.css`, `[data-carousel-track]`) are beaten by naming the track too.
+  const carousel = rowCarousel(row);
   const grid: PartRule = {
-    selector: "&",
+    selector: carousel ? "&[data-carousel-track]" : "&",
     important: false,
-    where: true,
+    where: !carousel,
     sizes: perSize((size) => {
       const out: Decl = { gap: gapOf(size) };
+      if (carousel && rowCarouselAt(row, size)) {
+        // One row that scrolls sideways, so many columns in view (the track's `--cols` reads `--grid-cols`).
+        out.display = "flex";
+        out["flex-direction"] = "row";
+        out["--gap"] = gapOf(size);
+        out["--grid-cols"] = String(inViewAt(row, size));
+        out["align-items"] = row.equalHeight ? "stretch" : ITEMS[align];
+        return out;
+      }
+      if (carousel) {
+        // Not a carousel at this size: it lies still as the row would, its columns their own width.
+        out["overflow-x"] = "visible";
+        out["scroll-snap-type"] = "none";
+      }
       if (lines.length > 1) {
         // The lines one under another (the last first where the row stacks reversed); each is arranged by its own rule below.
         out.display = "flex";
@@ -314,6 +354,15 @@ export function rowGridStyle(row: PageRow): ElementStyle {
       return out;
     }),
   };
+  // Where the carousel lies still (D1049): its columns keep their own size, as in any row, and its arrows and dots are hidden.
+  const still = carousel ? SIZES.filter((size) => !rowCarouselAt(row, size)) : [];
+  const stillRules: PartRule[] =
+    still.length > 0
+      ? [
+          { selector: "&[data-carousel-track] > *", important: false, where: false, only: still, decl: { flex: "none" } },
+          { selector: "& ~ [data-carousel-controls]", important: false, where: false, only: still, decl: { display: "none" } },
+        ]
+      : [];
   // A line's own box, in a row of several (D187).
   const lineRules: PartRule[] =
     lines.length > 1
@@ -351,7 +400,7 @@ export function rowGridStyle(row: PageRow): ElementStyle {
           // It fills its area, so the row's Column content places what it holds: at the top, the middle or the bottom.
           if (align !== "top" && !column.inline) out["justify-content"] = JUSTIFY[align];
         }
-        if (valueAt(column, "sticky", size) && !stackAt(row, size)) {
+        if (valueAt(column, "sticky", size) && !stackAt(row, size) && !rowCarouselAt(row, size)) {
           out.position = "sticky";
           const top = valueAt(column, "stickyTop", size);
           out.top = top === undefined ? "var(--kz-sticky-top, 6rem)" : `${top}px`;
@@ -361,7 +410,7 @@ export function rowGridStyle(row: PageRow): ElementStyle {
       }),
     })),
   );
-  return named([grid, ...lineRules, ...order], "-g");
+  return named([grid, ...stillRules, ...lineRules, ...order], "-g");
 }
 
 /**

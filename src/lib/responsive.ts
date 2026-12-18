@@ -96,6 +96,7 @@ export const SIZE_KEYS = [
   "sticky",
   "stickyTop",
   "minHeight",
+  "inView",
   "tracks",
   "cellHeight",
   "area",

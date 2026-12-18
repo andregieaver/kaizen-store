@@ -33,7 +33,7 @@ export { focusCss, pictureMark, type Focus, type PictureAt, type PicturesAt } fr
 export { BACKDROP_BLUR_MAX, BORDER_MAX, BORDER_STYLES, COLUMN_SHARE_MAX, STICKY_TOP_MAX, COLUMN_MIN_HEIGHT_MAX, GRID_COLUMNS_MAX, GRID_GAP_MAX, IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, RADIUS_MAX, ROW_HEIGHT_VH, SHADOWS, SPACING_MAX, themeElementSchema, type Border, type BorderStyle, type Color, type ColorBackground, type PartSizeSettings, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 // What a content grid's tiles read, in a module with no schema (bloat review step 2.10).
 export { contentSides, gridImageShape, shadowCss, shadowOpacityOf } from "./grid-view";
-import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, columnMinHeight, fluid, focusSchema, picturesAtSchema, type Focus, type PicturesAt, gridArea, gridCellHeight, gridLayer, gridTracks, isGridRow, type GridArea, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
+import { BACKDROP_BLUR_MAX, backdropBlur, borderSchema, color, colorBackground, columnOrder, columnShare, stickyTop, columnMinHeight, rowInView, fluid, focusSchema, picturesAtSchema, type Focus, type PicturesAt, gridArea, gridCellHeight, gridLayer, gridTracks, isGridRow, type GridArea, contentMaxWidth, GRID_GAP_MAX, gridColumnCount, partGap, pictureWidth, radiusSchema, rowHeightVh, shadowOpacitySchema, shadowSchema, side, sizeOverrides, spacing, SPACING_MAX, textAlign, type Border, type Color, type ColorBackground, type Shadow, type Sides, type SizeOverrides, type Spacing, type SwitcherLayout, type SwitcherText, type TextAlign, type ThemeElement } from "./part-styles";
 import { holdsPanels } from "./block-walk";
 export { holdsPanels, mapChildBlocks, mapInnerColumns } from "./block-walk";
 import { customPictureProblem } from "./custom-picture";
@@ -2481,6 +2481,17 @@ export type PageRow = PartBase & {
   tracks?: number;
   /** How tall a grid row's rows are at least, in pixels (D969, per size): `GRID_CELL.default` unless set. */
   cellHeight?: number;
+  /**
+   * Its columns in one row that scrolls sideways, as a content grid's carousel (D1049, `src/lib/row-carousel.ts`), per size in `at`:
+   * side by side or stacked unless set. Only on a row of one line that is no grid row.
+   */
+  display?: "carousel";
+  /** How many columns a carousel shows at once (per size in `at`): `ROW_IN_VIEW` unless set. */
+  inView?: number;
+  /** A carousel shows part of the next column, so it is seen to scroll. */
+  peek?: boolean;
+  /** What a carousel does besides scrolling (D155): arrows, dots, where a column rests, going round, autoplay. Arrows only unless set. */
+  carousel?: CarouselSettings;
   /** Columns as tall as the tallest; what is in them sits at `align`. */
   equalHeight?: boolean;
   /** Where columns' content sits, top (the default), middle or bottom. */
@@ -4712,6 +4723,10 @@ export const pageRowSchema = z.preprocess(upgradeRow, z
     gap: partGap,
     tracks: gridTracks,
     cellHeight: gridCellHeight,
+    display: z.literal("carousel").optional(),
+    inView: rowInView,
+    peek: z.boolean().optional(),
+    carousel: carouselSettingsSchema.optional(),
     equalHeight: z.boolean().optional(),
     align: z.enum(["top", "middle", "bottom"]).optional(),
     background: rowBackground,

@@ -4,7 +4,7 @@ import { ButtonHoverField } from "./hover-fields";
 import { OPTIONS_FROM } from "@/lib/variant-options";
 import { QUANTITY_PICKERS, isQuantityPicker } from "@/lib/quantity-stepper";
 import { DEFAULT_BREAKPOINTS, PAGE_CONTAINER, type Breakpoints, type Size } from "@/lib/breakpoints";
-import { breakpointClassCss, canvasHiddenCss, partCss } from "@/lib/part-css";
+import { breakpointClassCss, canvasHiddenCss, partCss, rowCarousel, rowCarouselAt } from "@/lib/part-css";
 import { themeAttributes, themeCss, themeTabValue, withThemeTab, type StoreTheme, type ThemeSettings, type ThemeTabValue } from "@/lib/theme";
 import { ROW_GAP, meetsAbove } from "@/lib/row-join";
 import { themedRows } from "@/lib/theme-elements";
@@ -26,7 +26,7 @@ import { SiteForm } from "@/components/site-form";
 import { fieldStyleAttrs } from "@/lib/form-field-style";
 import { FormLookStyle } from "./lazy/form-look";
 import { publicForm } from "@/lib/forms";
-import { PartBackground, blockBox, columnBox, rowBox, rowFrame, rowGrid, rowInnerClass, rowInnerStyle } from "@/components/page-parts";
+import { PartBackground, RowCarousel, blockBox, columnBox, rowBox, rowFrame, rowGrid, rowInnerClass, rowInnerStyle, trackAttrs, trackStyle } from "@/components/page-parts";
 import { lockedRowIds } from "@/lib/content-lock";
 import { ColumnDividers, RowWidthHandles } from "./row-resize";
 import { useAdminLang, useAdminText, useHandedText } from "./admin-text";
@@ -127,7 +127,7 @@ import { InlineMarkupEditor, InlineRichEditor, RichTextEditor, warmEditors } fro
 import { DisplayBadge, DisplayFields, DisplayLegend, ScheduleFields, showPatch, type DisplaySetup } from "./display-fields";
 import { displayLocked, factsOffered, type Show } from "@/lib/visibility";
 import { AnimationFields, InteractionFields, ModalFields, ModalPicker, MotionFields } from "./lazy/builder-fields";
-import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, ColumnHeightFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields, GridChoice, GridTrackFields, GridPlaceFields, PictureSizes, AdventFields, ExtensionsFields, ShowroomFields, warmBuilderFields } from "./lazy/builder-fields";
+import { ThemeSectionsList, SpacingFields, ImageFields, ImageLinkFields, SettingsTabs, BackgroundFields, RowLayoutFields, RowColumnFields, RowContentMaxField, SectionStyleField, ColumnSizeFields, ColumnHeightFields, RowCarouselFields, BackgroundAtSize, ColumnLinkFields, ShapeChoice, AnchorField, ClassesField, NewTabField, NumberField, FrameFields, HeadingFields, ButtonFields, ButtonStyleFields, GridPreview, ColumnsFields, ContentGridFields, GridStyleFields, GridChoice, GridTrackFields, GridPlaceFields, PictureSizes, AdventFields, ExtensionsFields, ShowroomFields, warmBuilderFields } from "./lazy/builder-fields";
 import { ThemeRowWidths, ThemeSections, linkKindOf } from "./page-builder-fields-base";
 import { DesignSizeStrip, Fold, Folds, PanelTrail, PartMenu, SettingsMemoryProvider, VisibilitySentence, frameWords, spacingWords, typographyWords, useCopiedStyle, type Crumb, type MenuItem } from "./settings-panel-parts";
 import { canPaste, copyStyle, hasOwnStyle, pasteStylePatch, styleKindOf, type StyleKind } from "@/lib/style-copy";
@@ -3154,10 +3154,14 @@ function ColumnLinesView({
   // A grid row (D969): its columns sit in places on its own grid, so no dividers share a line's width and no column starts a line.
   const onGrid = isGridRow(holder);
   const [pointed, setPointed] = useState(false);
+  // Its columns a carousel at this size (D1049): no edges to drag between them, and no new line to start.
+  const rolling = rowCarouselAt(holder, size);
   return (
+    <RowCarousel row={holder}>
     <div
       className={`relative ${grid.className}`}
-      style={grid.style}
+      style={{ ...grid.style, ...trackStyle(holder) }}
+      {...trackAttrs(holder)}
       data-row-grid={nested ? undefined : ""}
       onPointerEnter={onGrid ? () => setPointed(true) : undefined}
       onPointerLeave={onGrid ? () => setPointed(false) : undefined}
@@ -3182,7 +3186,7 @@ function ColumnLinesView({
               />
             ))}
             {/* After the columns, so their places (`:nth-child`) are what they were. */}
-            {resizable && sideBySide && !onGrid && line.columns.length > 1 && (
+            {resizable && sideBySide && !onGrid && !rolling && line.columns.length > 1 && (
               <ColumnDividers
                 count={line.columns.length}
                 signature={line.columns.map((c) => valueAt(c, "width", size) ?? "").join(",") + `|${size}|${valueAt(holder, "gap", size) ?? ""}`}
@@ -3192,8 +3196,8 @@ function ColumnLinesView({
               />
             )}
             {/* While a column is dragged: where it can go on a line of its own, above the first line, between two, or under the last. */}
-            {dragColumn && !onGrid && l === 0 && <NewLineZone rowId={holder.id} at={0} place="before" height={20} />}
-            {dragColumn && !onGrid && <NewLineZone rowId={holder.id} at={l + 1} place="after" height={l === lines.length - 1 ? 20 : Math.min(Math.max(gapPx, 16), 48)} />}
+            {dragColumn && !onGrid && !rowCarousel(holder) && l === 0 && <NewLineZone rowId={holder.id} at={0} place="before" height={20} />}
+            {dragColumn && !onGrid && !rowCarousel(holder) && <NewLineZone rowId={holder.id} at={l + 1} place="after" height={l === lines.length - 1 ? 20 : Math.min(Math.max(gapPx, 16), 48)} />}
           </SortableContext>
         );
         return lines.length === 1 ? (
@@ -3207,6 +3211,7 @@ function ColumnLinesView({
       {/* A grid row's tracks (D969): after the columns, so their places are what they were. */}
       {onGrid && <GridGuides shown={pointed} signature={`${size}|${JSON.stringify([holder.tracks, holder.at, holder.gap])}`} />}
     </div>
+    </RowCarousel>
   );
 }
 
@@ -4875,6 +4880,7 @@ function Dialogs({
                   onLeave={() => onRows((current) => fromGrid(current, row.id))}
                 />
                 <RowLayoutFields row={row} onChange={(patch) => onRows((current) => patchRow(current, row.id, patch))} />
+                <RowCarouselFields row={row} onChange={(patch) => onRows((current) => patchRow(current, row.id, patch))} />
               </>
             ),
             contentFolds: (

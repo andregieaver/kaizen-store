@@ -24,6 +24,7 @@ export const RowLayoutFields = lazyView(dynamic(() => import("../page-builder-fi
 export const RowColumnFields = lazyView(dynamic(() => import("../page-builder-fields").then((m) => m.RowColumnFields)));
 export const RowContentMaxField = lazyView(dynamic(() => import("../page-builder-fields").then((m) => m.RowContentMaxField)));
 export const SectionStyleField = lazyView(dynamic(() => import("../page-builder-fields").then((m) => m.SectionStyleField)));
+export const RowCarouselFields = lazyView(dynamic(() => import("../row-carousel-fields").then((m) => m.RowCarouselFields)));
 export const ColumnHeightFields = lazyView(dynamic(() => import("../column-height-fields").then((m) => m.ColumnHeightFields)));
 export const ColumnSizeFields = lazyView(dynamic(() => import("../page-builder-fields").then((m) => m.ColumnSizeFields)));
 export const BackgroundAtSize = lazyView(dynamic(() => import("../page-builder-fields").then((m) => m.BackgroundAtSize)));

@@ -1291,6 +1291,13 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   card and a button at its foot). The column's own place beats the row's for equal columns (`columnBox()`); a column of
   components side by side keeps its `justify`. Both are on the column's Layout tab (`column-height-fields.tsx`, in the row's height's
   words and a side-by-side column's places). `src/lib/column-height.test.ts` holds it.
+- A row's columns as a carousel (D1049, `rowCarousel()` in `src/lib/part-css.ts`, `RowCarousel` in `page-parts.tsx`, `RowCarouselFields`): as a content grid's tiles
+  (D155), `display: "carousel"` per screen size (`"grid"` at a smaller size: columns there), `inView` columns at once per size
+  (`ROW_IN_VIEW`, 3, 3, 2, 1 unless set), `peek` and `carousel` (`CarouselSettings`: arrows, dots, rest, rewind, autoplay, with its
+  safety rules). Only on a row of one line that is no grid row and no modal (`carouselFits()`). The row's grid is the track
+  (`data-carousel-track`) inside the grid's own `Carousel`, on the site and on the canvas; `rowGridStyle()` names the track to beat
+  its base rules, lays it still where it is no carousel and hides its controls there, and sticks no column while it scrolls. The
+  settings are on the row's Layout tab in the content grid's words. `src/lib/row-carousel.test.ts` holds it.
 
 ## Gallery (D209, `src/lib/gallery.ts`, `src/components/gallery-view.tsx`, `src/components/gallery-lightbox.tsx`)
 

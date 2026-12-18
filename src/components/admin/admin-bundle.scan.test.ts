@@ -101,6 +101,8 @@ const ZOD_ALLOWED: Record<string, string> = {
   "components/admin/automation/rule-editor.tsx": "orderRuleInput: checks an order rule before the save",
   "components/admin/backdrop-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/block-fields.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
+  "components/admin/column-height-fields.tsx": "page-content.ts, through block-fields.tsx: the page model's schemas; page-model work, code review 3.1",
+  "components/admin/row-carousel-fields.tsx": "page-content.ts, through block-fields.tsx: the page model's schemas; page-model work, code review 3.1",
   "components/admin/bonus-settings-form.tsx": "readBonusForm: runs bonusSettingsInput on the bonus settings form",
   "components/admin/builder-rails.tsx": "page-content.ts: the page model's schemas; page-model work, code review 3.1",
   "components/admin/content-type-editor.tsx": "content-types.ts: a content type's and an entry's schemas, on the page model; page-model work, code review 3.1",
