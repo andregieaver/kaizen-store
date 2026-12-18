@@ -44,6 +44,13 @@ row, a baseline recorded without running included. The squash of 11 November lef
 was red on every push until they were moved by hand on 18 December 2026 (the same statements). The ledger stays the record; a failure to
 align is printed and changes nothing else.
 
+With that check green, the integration applies a pushed migration to production itself, seconds after the push and before any check here
+has run (its Deploy to production option; D1056). Its row holds the statements it ran, and `db-migrate.mjs` reads them: a pending file
+Supabase applied with the file's own text is recorded (`applied_by = 'supabase'`) and never run twice; one it applied with other
+statements was edited after its push, and is refused. So while that option is on, **a pushed migration file is never edited, even while
+its run is red**: the fix is a new file, and "add, never rename or drop" counts from the push. The owner can turn the option off in
+Supabase's dashboard (Project Settings, Integrations); then only CI applies, after the checks.
+
 The script checks before it writes. It builds one database from the files and one from the baseline, and compares a `pg_dump` of each:
 the schema line by line (a line may differ only in a check's parentheses, which Postgres regroups on reading `(a AND b) AND c`; 63 did)
 and the data row by row. On 11 November 2026 both were the same.

@@ -15,7 +15,9 @@
 // as `create index concurrently` must, its ledger row follows the last, and an index it left half
 // built when one fails is dropped again, so the next run starts clean; a baseline (first line
 // `-- kaizen:baseline-through=<file>`, code review FD3) is recorded without running where the ledger
-// has <file>, since it is the squashed files themselves; a file already applied and
+// has <file>, since it is the squashed files themselves; a file Supabase's GitHub integration applied
+// first (D1056: its history holds the statements it ran, and they are the file's) is recorded without
+// running, and one it applied with other words is refused; a file already applied and
 // edited since is refused (a new migration, never an edit of an applied one); one run at a time
 // (an advisory lock); MIGRATE_EXPECT, when set, must appear in the connection string, so a wrong
 // secret never reaches the wrong database.
@@ -131,7 +133,36 @@ async function alignSupabaseHistory(files) {
   }
 }
 
+/** A migration's text as Supabase keeps it: split at its semicolons, so compared without them and without white space. */
+const squeezed = (text) => text.replace(/[\s;]/g, "");
+const versionOf = (file) => file.split("_", 1)[0];
+
+/**
+ * What Supabase's own tooling has applied of the pending files (D1056): version to the statements it ran, squeezed. Its GitHub integration
+ * (the "Supabase Preview" check) runs a pushed migration on production itself, seconds after the push and before this script, and keeps in
+ * `supabase_migrations.schema_migrations` the statements it ran; a row this script writes has none. On 18 December 2026 that left six
+ * files applied and none in the ledger, and the release failed on the first (`column "width_mm" ... already exists`). A database without
+ * that table, or with one of another shape, has nothing applied this way.
+ */
+async function ranBySupabase(pending) {
+  try {
+    const [{ present }] = await sql`select to_regclass('supabase_migrations.schema_migrations') is not null as present`;
+    if (!present || pending.length === 0) return new Map();
+    const rows = await sql.unsafe(
+      `SELECT version, array_to_string(statements, '') AS ran FROM supabase_migrations.schema_migrations
+        WHERE version = ANY($1::text[]) AND cardinality(statements) > 0`,
+      [pending.map((entry) => versionOf(entry.file))],
+    );
+    return new Map(rows.map((row) => [row.version, squeezed(row.ran)]));
+  } catch (error) {
+    console.log(`Supabase's migration history was not read: ${error instanceof Error ? error.message : error}`);
+    return new Map();
+  }
+}
+
 let failed = false;
+/** How many pending files Supabase's integration had applied, so the closing line says what this run ran and what it only recorded. */
+let recordedOnly = 0;
 
 try {
   await sql`select pg_advisory_lock(${LOCK})`;
@@ -201,6 +232,7 @@ try {
     process.exit(0);
   }
 
+  const elsewhere = await ranBySupabase(pending);
   for (const entry of pending) {
     const started = Date.now();
     const record = (executor) =>
@@ -215,6 +247,24 @@ try {
       await sql.unsafe(`INSERT INTO ${LEDGER} (file, checksum, applied_by) VALUES ($1, $2, 'baseline')`, [entry.file, entry.checksum]);
       console.log(`recorded ${entry.file} (a baseline through ${cut}, which is applied) without running it`);
       continue;
+    }
+    const ran = elsewhere.get(versionOf(entry.file));
+    if (ran !== undefined && ran === squeezed(entry.sql)) {
+      // Supabase's GitHub integration applied this file's own text (D1056): recorded, never run a second time.
+      await sql.unsafe(`INSERT INTO ${LEDGER} (file, checksum, applied_by) VALUES ($1, $2, 'supabase')`, [entry.file, entry.checksum]);
+      console.log(`recorded ${entry.file} (Supabase's GitHub integration had applied it, statement for statement) without running it`);
+      recordedOnly += 1;
+      continue;
+    }
+    if (ran !== undefined) {
+      failed = true;
+      summary([
+        ...report,
+        "",
+        `FAILED ${entry.file} (not run): Supabase's GitHub integration applied this version with other statements than the file holds now, ` +
+          "so the database has what the file said when it was first pushed. Put the change in a new migration, and the file back as it was pushed.",
+      ]);
+      break;
     }
     if (runsOutsideTransaction(entry.sql)) {
       try {
@@ -259,7 +309,12 @@ try {
   }
   if (!failed) {
     await alignSupabaseHistory(files);
-    summary([...report, "", `Applied ${pending.length} migration(s).`]);
+    summary([
+      ...report,
+      "",
+      `Applied ${pending.length - recordedOnly} migration(s).` +
+        (recordedOnly ? ` Recorded ${recordedOnly} that Supabase's GitHub integration had applied (D1056), without running them.` : ""),
+    ]);
   }
 } finally {
   try {

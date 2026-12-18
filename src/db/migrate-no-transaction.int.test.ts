@@ -122,4 +122,36 @@ suite("db-migrate.mjs: -- kaizen:no-transaction and baselines", () => {
     const kept = await scratch.unsafe("SELECT version, statements FROM supabase_migrations.schema_migrations_squashed");
     expect(kept.map((row) => ({ version: row.version, statements: row.statements }))).toEqual([{ version: "20980101000000", statements: ["select 1"] }]);
   });
+
+  it("records a file Supabase's GitHub integration applied first without running it twice, and refuses one it applied with other words (D1056)", async () => {
+    // The integration runs a pushed file on the database itself, before this script, and keeps the statements it ran, split at their semicolons.
+    const text = "-- Made once.\nCREATE TABLE public.once (id int PRIMARY KEY);--> statement-breakpoint\nINSERT INTO public.once VALUES (1);\n";
+    write("20990107000000_once.sql", text);
+    await scratch.unsafe("CREATE TABLE public.once (id int PRIMARY KEY); INSERT INTO public.once VALUES (1);");
+    await scratch.unsafe("INSERT INTO supabase_migrations.schema_migrations (version, statements, name) VALUES ('20990107000000', $1, 'once')", [
+      ["-- Made once.\nCREATE TABLE public.once (id int PRIMARY KEY)", "--> statement-breakpoint\nINSERT INTO public.once VALUES (1)"],
+    ]);
+    const result = await migrate();
+    expect(result.out).toContain("recorded 20990107000000_once.sql (Supabase's GitHub integration had applied it");
+    expect(result.out).toContain("Applied 0 migration(s). Recorded 1 that Supabase's GitHub integration had applied");
+    expect(result.ok).toBe(true);
+    expect(await scratch.unsafe("SELECT file, applied_by FROM supabase_migrations.kaizen_files WHERE file = '20990107000000_once.sql'")).toMatchObject([{ applied_by: "supabase" }]);
+    expect((await scratch.unsafe("SELECT count(*)::int AS n FROM public.once"))[0].n).toBe(1);
+
+    // The file was edited after the integration ran it: what the database has is not what the file says, so it is neither run nor recorded.
+    write("20990108000000_edited.sql", "CREATE TABLE public.edited (id int, note text);\n");
+    await scratch.unsafe("INSERT INTO supabase_migrations.schema_migrations (version, statements, name) VALUES ('20990108000000', $1, 'edited')", [["CREATE TABLE public.edited (id int)"]]);
+    const refused = await migrate();
+    expect(refused.ok).toBe(false);
+    expect(refused.out).toContain("FAILED 20990108000000_edited.sql (not run)");
+    expect(await ledger()).not.toContain("20990108000000_edited.sql");
+    expect((await scratch.unsafe("SELECT to_regclass('public.edited') AS t"))[0].t).toBeNull();
+
+    // A row this script wrote itself holds no statements: such a file is still run.
+    await scratch.unsafe("UPDATE supabase_migrations.schema_migrations SET statements = NULL WHERE version = '20990108000000'");
+    const applied = await migrate();
+    expect(applied.out).toContain("applied 20990108000000_edited.sql");
+    expect(applied.ok).toBe(true);
+    expect((await scratch.unsafe("SELECT to_regclass('public.edited') AS t"))[0].t).toBe("edited");
+  });
 });
