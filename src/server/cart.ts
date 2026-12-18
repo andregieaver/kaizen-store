@@ -24,7 +24,7 @@ import { attachVisitToCart } from "./analytics-visits";
 import { audit, type Membership } from "./auth";
 import { getCustomer } from "./customers";
 import { markMine } from "./mine-marker";
-import { LIST_PRICED, STORE_AUDIENCE, offeredTo, plansOffered } from "./product-conditions";
+import { LIST_PRICED, STORE_AUDIENCE, WITHIN_BUYING_DATES, offeredTo, plansOffered } from "./product-conditions";
 import { checkRange, linePrice, rangePricing } from "./ranges";
 import { refreshTag } from "./refresh";
 import { perRequest } from "./request-memo";
@@ -296,7 +296,9 @@ export async function getCart(
       coalesce(bp.amount_minor, cp.amount_minor) as amount_minor, bp.list_id as price_list_id, bp.break_from,
       -- Only in a country and currency the store offers now (D178: Several countries and currencies).
       -- Never a product priced on request (D431): it is asked a quote of, not bought from a cart.
-      (p.status = 'active' and v.active and not p.price_on_request and ${bookable} and ${offeredTo(customerId)} and commerce.market_offered(c.store_id, c.market_code, ${market.currency})) as sellable,
+      -- And never a work outside the dates its showroom says it can be bought between (D1053): a line added while they held is unavailable after.
+      (p.status = 'active' and v.active and not p.price_on_request and ${bookable} and ${offeredTo(customerId)} and commerce.market_offered(c.store_id, c.market_code, ${market.currency})
+        and ${WITHIN_BUYING_DATES}) as sellable,
       -- Under a producer responsibility scheme with no valid registration in this country today (D342), as placeOrder() reads it.
       commerce.line_unregistered(cl.store_id, c.market_code, v.id) as unregistered,
       va.in_stock, va.raw_available, va.stock_policy, va.backorder_days, va.preorder_until::text as preorder_until, qr.min_quantity, qr.max_quantity, qr.quantity_step
@@ -644,6 +646,8 @@ export async function sellableQuantity(
       and commerce.market_offered(v.store_id, ${market.code}, ${market.currency})
       -- Not under a producer responsibility scheme with no valid registration in this country today (D342): nothing is put in the cart.
       and not commerce.line_unregistered(v.store_id, ${market.code}, v.id)
+      -- Not a work outside the dates its showroom says it can be bought between (D1053).
+      and ${WITHIN_BUYING_DATES}
       -- Appointments, stays and rentals are booked for a time (D65, D67), and goods, gift cards, bundles, plans (D912) and passes (D981) have none.
       and (p.kind in ('goods', 'gift_card', 'bundle', 'plan', 'pass')) = ${booking === null}
       -- A product is offered only where the store sells to its kind (D178: never a business-only one where it sells to consumers, Sell to

@@ -30,4 +30,10 @@ export const nbShowroom: ShowroomMessages = {
   framed: "Innrammet",
   unframed: "Uten ramme",
   sold: "Solgt",
+  buyFrom: "Kan kjøpes fra {date}",
+  buyUntil: "Kan kjøpes til {date}",
+  buyEnded: "Ikke lenger til salgs",
+  worksFrom: "Verkene kan kjøpes fra {date}",
+  worksUntil: "Verkene kan kjøpes til {date}",
+  worksEnded: "Verkene er ikke lenger til salgs",
 };

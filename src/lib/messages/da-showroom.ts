@@ -30,4 +30,10 @@ export const daShowroom: ShowroomMessages = {
   framed: "Indrammet",
   unframed: "Uden ramme",
   sold: "Solgt",
+  buyFrom: "Kan købes fra {date}",
+  buyUntil: "Kan købes indtil {date}",
+  buyEnded: "Ikke længere til salg",
+  worksFrom: "Værkerne kan købes fra {date}",
+  worksUntil: "Værkerne kan købes indtil {date}",
+  worksEnded: "Værkerne er ikke længere til salg",
 };

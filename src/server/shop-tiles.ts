@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { buyingSentence, withinDates } from "@/lib/buying-dates";
 import { LOW_STOCK_THRESHOLD } from "@/lib/pricing";
 import { ruleForKind } from "@/lib/quantity-rules";
 import { t } from "@/lib/i18n";
@@ -11,7 +12,7 @@ import { tileStockFact, tileStockText, type TileFact, type TileFactsAnswer, type
 import { UNLIMITED } from "@/lib/stock-availability";
 import { canOffer } from "@/lib/stock-words";
 
-import { getVariantStock } from "./catalog";
+import { getBuyingDates, getVariantStock } from "./catalog";
 import { getProductSettings } from "./product-settings";
 import { col, typedRows } from "./typed-rows";
 
@@ -37,11 +38,14 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
       max_quantity: col.int.nullable(),
       quantity_step: col.int,
       variants: col.int,
+      time_zone: col.text,
     }),
     sql`
       select p.id as product_id, v.id as variant_id, p.kind, p.subscription_only, p.price_on_request,
         v.min_quantity, v.max_quantity, v.quantity_step,
-        (count(*) over (partition by p.id))::int as variants
+        (count(*) over (partition by p.id))::int as variants,
+        -- The store's own time zone, in which a showroom's buying dates are said (D1053): read once, not once a row.
+        (select s.time_zone from commerce.stores s where s.id = ${storeId}::uuid) as time_zone
       from commerce.products p
       join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
       where p.store_id = ${storeId}::uuid and p.status = 'active'
@@ -49,7 +53,11 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
         and exists (select 1 from commerce.current_prices cp where cp.variant_id = v.id and cp.market_code = ${marketCode})
     `,
   );
-  const stock = await getVariantStock(storeId, rows.map((r) => r.variant_id));
+  const variantIds = rows.map((r) => r.variant_id);
+  // The stock and, read with it, the dates a showroom says a product can be bought between (D1053): the two ask the database once.
+  const [stock, dates] = await Promise.all([getVariantStock(storeId, variantIds), getBuyingDates(storeId, variantIds)]);
+  // A showroom's own words say them: loaded only where a product has dates.
+  const words = dates.size > 0 ? (await import("@/lib/showroom-text")).showroomText(market.lang) : null;
   const byProduct = new Map<string, typeof rows>();
   for (const row of rows) byProduct.set(row.product_id, [...(byProduct.get(row.product_id) ?? []), row]);
   const facts: Record<string, TileFact> = {};
@@ -63,10 +71,13 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
     // Bought from its tile only when nothing must be chosen first: one variant of goods or a bundle, no subscription it must have, a price shown.
     const simple = only && (only.kind === "goods" || only.kind === "bundle") && !only.subscription_only && !only.price_on_request;
     const said = tileStockFact(seen, LOW_STOCK_THRESHOLD);
+    const buying = dates.get(variants[0].variant_id);
     facts[productId] = {
       stock: said && { kind: said.kind, text: tileStockText(said, m, market.locale) },
       // A sold-out product says so and offers nothing to press: its tile still links to its page, where a back-in-stock request is.
-      buy: simple && seen[0].canOffer ? { variantId: only.variant_id, rule: ruleForKind(only.kind, only), canBuy: true } : null,
+      // Nor does a work outside the dates its showroom says it can be bought between: its sentence says when.
+      buy: simple && seen[0].canOffer && withinDates(buying) ? { variantId: only.variant_id, rule: ruleForKind(only.kind, only), canBuy: true } : null,
+      ...(buying && words ? { buying: { open: buying.open, text: buyingSentence(buying, words, market.locale, variants[0].time_zone) } } : {}),
     };
   }
   return { settings, facts, buttons };
