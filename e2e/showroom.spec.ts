@@ -59,6 +59,8 @@ async function datedShowroom(name: string, dates: { buyFrom?: string; buyUntil?:
         from commerce.stores s where s.slug = ${slug} and p.store_id = s.id and p.slug = 'side'
       returning p.id`;
     expect(changed).toHaveLength(1);
+    // Settings, Products: the store's tiles say the stock left and sell what needs no choosing, so the list under the door could sell too.
+    await sql`insert into commerce.product_settings (store_id, tile_stock, tile_quantity) select id, true, true from commerce.stores where slug = ${slug}`;
   } finally {
     await sql.end();
   }
@@ -66,7 +68,7 @@ async function datedShowroom(name: string, dates: { buyFrom?: string; buyUntil?:
 }
 
 /** The tote bag's tile in the list under the door. */
-const toteTile = (page: Page) => page.locator(".kfs-list ~ * li, .kfs-list ~ * article").filter({ has: page.locator("a[href*='/p/demo-handlenett']") }).first();
+const toteTile = (page: Page) => page.locator("li[data-item-id]").filter({ hasText: "Demo: Handlenett i lerret" });
 
 /** The door once it answers presses (it says so on itself), and the room it opens. */
 function parts(page: Page) {
@@ -302,6 +304,8 @@ test("before the date its works can be bought from, a showroom is open to look a
   // The work's own page says the same in place of its button: the dates hold wherever the work is sold.
   await page.goto(product);
   await expect(page.locator('[data-buying-dates="closed"]')).toHaveText(new RegExp(`^Kan kjøpes fra ${moment}$`, "u"), { timeout: STEP_MS });
+  // Shown, not only sent: the sentence has taken the place of the line that says the stock is being checked.
+  await expect(page.locator('[data-buying-dates="closed"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
   await shot(page, "showroom-10-dates-product");
 });
@@ -319,11 +323,13 @@ test("while its dates hold a work is sold with the last moment to buy said, and 
   await expect(toteTile(page).locator('[data-tile-stock="dates"]')).toHaveText("Ikke lenger til salgs", { timeout: STEP_MS });
   await page.goto(ended.product);
   await expect(page.locator('[data-buying-dates="closed"]')).toHaveText("Ikke lenger til salgs", { timeout: STEP_MS });
+  await expect(page.locator('[data-buying-dates="closed"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
 
   // While they hold: the work's page sells it and says the last moment to buy.
   await page.goto(open.product);
   await expect(page.locator('[data-buying-dates="open"]')).toHaveText(/^Kan kjøpes til \d/, { timeout: STEP_MS });
+  await expect(page.locator('[data-buying-dates="open"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Legg i handlekurven", disabled: false }).first()).toBeVisible();
   await shot(page, "showroom-11-dates-open-product");
 

@@ -48,7 +48,7 @@ test.describe("in a store's builder", () => {
     const { block, panel, still } = await addShowroom(page);
 
     // Homer's settings are all there is at first: which works, three rooms, a heading and words.
-    await expect(panel.getByText("Which works hang")).toBeVisible();
+    await expect(panel.getByText("Which works hang", { exact: true })).toBeVisible();
     await expect(panel.getByRole("radio", { name: "Gallery" })).toBeChecked();
     await expect(panel.getByRole("textbox", { name: "Heading", exact: true })).toBeVisible();
     await expect(panel.getByText("Frames", { exact: true })).toBeHidden();
