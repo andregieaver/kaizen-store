@@ -55,7 +55,7 @@ is one click from the control center.
 **One store, one level (D938).** A person with one store and nowhere else to
 go (no second store, workspace or hosting, not on Kaizena Flow's team:
 `onlyStore()` in `src/lib/one-store.ts`) has nothing to switch between, so no
-switcher is drawn: in the store its name stands alone, the rail's logo is the
+switcher is drawn: in the store its name stands alone (for its owner with a pencil, *Rename this store*), the rail's logo is the
 store's Home, and on their own pages (Stores, Account) the top bar is the way
 back to the store. The day a second place exists, the switcher is there.
 `LevelSwitcher` draws both (`PlaceName`, the way back); the owner's level has

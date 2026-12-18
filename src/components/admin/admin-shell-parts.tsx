@@ -5,6 +5,7 @@ import { SignOutForm } from "@/components/admin/admin-trail";
 import { AccountMenu, AdminSwitcher, MenuLink, MenuRow } from "@/components/admin/admin-menus";
 import { AdminViewRow } from "@/components/admin/admin-view";
 import { MenuNotices } from "@/components/admin/ai-notices";
+import { ButtonLink } from "@/components/admin/ui/button";
 import { AdminLink } from "@/components/admin/ui/link";
 import { Avatar } from "@/components/avatar";
 import { platformRoleOf } from "@/lib/platform-access";
@@ -18,6 +19,7 @@ import { AdminLanguageSwitch } from "@/components/admin/admin-text";
 import { adminLangOf } from "@/lib/admin-lang";
 import { ASSISTANT_WORDS } from "@/lib/admin-words/assistant";
 import { COMMON_WORDS } from "@/lib/admin-words/common";
+import { SHELL_WORDS } from "@/lib/admin-words/shell";
 
 import { adminLangAction, colorModeAction } from "@/app/admin/(gated)/(owner)/account/shell-actions";
 import { signOut } from "@/app/admin/(gated)/shell-actions";
@@ -59,7 +61,29 @@ export async function LevelSwitcher({ account, level, label, currentSlug }: { ac
   // Everyone on the platform's team reaches the platform (D510).
   const team = platformRoleOf(account) !== null;
   const [stores, workspaces, waiting, only] = await Promise.all([storesOf(account), workspacesOf(account), team ? waitingFor() : 0, onlyPlaceOf(account)]);
-  if (only && level === "store") return <PlaceName name={label} />;
+  if (only && level === "store") {
+    if (only.role !== "owner" || only.slug !== currentSlug) return <PlaceName name={label} />;
+    // No menu to hold Rename this store (the owner, 18 December 2026): a pencil beside the name opens Company with the name ready.
+    const rename = SHELL_WORDS[adminLangOf(account.adminLocale)].switcher.renameStore;
+    return (
+      <span className="flex min-w-0 items-center">
+        <PlaceName name={label} />
+        <ButtonLink
+          kind="quiet"
+          href={`/admin/${only.slug}/settings/company?rename=1#store-name`}
+          title={rename}
+          className="px-3"
+          icon={
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          }
+        >
+          <span className="sr-only">{rename}</span>
+        </ButtonLink>
+      </span>
+    );
+  }
   if (only && level === "control") {
     return (
       // A way back, drawn as the setup wizard's (`AdminFrame`'s `focus`): a chevron and where it leads.
