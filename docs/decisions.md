@@ -1056,6 +1056,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1051 | **A boxed site: the whole site in a centred box of so many pixels, with exceptions by kind of page, category, tag and the** | 2026-12-18 | [text](decisions/D1051.md) |
 | D1052 | **Showroom: a sticker on a sold work, in the owner's own words** | 2026-12-18 | [text](decisions/D1052.md) |
 | D1053 | **Showroom: dates the works can be bought between, held in the cart and at checkout too** | 2026-12-18 | [text](decisions/D1053.md) |
+| D1054 | **CI's browser builds write no Turbopack build cache** | 2026-12-18 | [text](decisions/D1054.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
