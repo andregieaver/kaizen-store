@@ -59,7 +59,7 @@ import { db } from "@/db/client";
 import { memberDiscountFor } from "@/server/customer-tiers";
 import { getCustomer } from "@/server/customers";
 import { appointmentSlots, getAppointmentOffer } from "@/server/appointments";
-import { getVariantStock, type EconomicOperator, type ProductDetail } from "@/server/catalog";
+import { datesSentence, getBuyingDates, getVariantStock, withinDates, type EconomicOperator, type ProductDetail } from "@/server/catalog";
 import { relatedProducts } from "@/server/listing";
 import { priceBreaksFor } from "@/server/price-breaks";
 import { expressAreaFor, klarnaMessaging } from "@/server/express-checkout";
@@ -722,11 +722,11 @@ const stockOnce = (storeId: string, ids: string[]) =>
 export async function ProductJsonLdSection({ store, market, product, reviews }: Omit<ProductPageContext, "m">) {
   if (product.kind !== "goods") return <ProductJsonLd store={store} market={market} product={product} availability={new Map()} bookable reviews={reviews} />;
   await connection();
-  const availability = await stockOnce(
-    store.id,
-    product.variants.map((v) => v.id),
-  );
-  return <ProductJsonLd store={store} market={market} product={product} availability={availability} reviews={reviews} />;
+  const ids = product.variants.map((v) => v.id);
+  const [availability, dates] = await Promise.all([stockOnce(store.id, ids), getBuyingDates(store.id, ids)]);
+  // Outside the dates its showroom says it can be bought between (D1053) it is offered to no one, and a search engine is told so too.
+  const held = !withinDates(dates.get(ids[0]));
+  return <ProductJsonLd store={store} market={market} product={product} availability={held ? new Map() : availability} reviews={reviews} />;
 }
 
 /** The price beside the title: the cheapest, or the best subscriber's price when only subscriptions are sold. */
@@ -1044,6 +1044,19 @@ async function VariantsWithStock({
   if ((!buy || buy.hasSchemes) && (await blockedSchemes(store.id, product.id, market.code)).length > 0) {
     return <p className="text-sm">{m.producer.notSoldHere}</p>;
   }
+  const ids = product.variants.map((v) => v.id);
+  // The dates a showroom says its works can be bought between (D1053), read with the stock for this request: outside them the sentence
+  // stands where everything that buys was, as the cart and checkout refuse the work; a product no showroom with dates lists has none.
+  const dates = (await getBuyingDates(store.id, ids)).get(ids[0]);
+  // A showroom's own words say them: loaded only for a product with dates (the storefront messages budget).
+  const datesSaid = dates ? (await datesSentence(market.lang, market.locale, store.timeZone))(dates) : "";
+  if (!withinDates(dates)) {
+    return (
+      <p className="text-sm" data-buying-dates="closed">
+        {datesSaid}
+      </p>
+    );
+  }
   // Request a quote (D431): where the store offers it to this shopper, beside Add to cart, or in its place (the buy part's choice).
   const quoteWay = quotable(product) ? quoteFor(product, await quotesOfferedHere(store, buy?.quoteMode), quote) : null;
   if (quoteWay === "instead") return <QuoteBuy store={store} product={product} market={market} m={m} primary />;
@@ -1051,7 +1064,6 @@ async function VariantsWithStock({
   // A signed-in buyer's price lists (D321) and the product's price breaks (D323): goods bought once only, never with purchase options, as the
   // cart prices them (`LIST_PRICED`).
   const buyer = product.plans.length === 0 ? getCustomer(store.id).then((customer) => customer?.id ?? null) : null;
-  const ids = product.variants.map((v) => v.id);
   // Express checkout and Klarna's line (D373): goods (a bundle reads as goods here) sent by post, bought once; whether this shopper is offered them
   // is read per request.
   const expressKind = product.kind === "goods" && product.plans.length === 0 && !product.subscriptionOnly;
@@ -1310,6 +1322,12 @@ async function VariantsWithStock({
           free: product.variants[0]?.price.free === false ? undefined : m.freeGift,
         }}
       />
+      {/* The last moment its showroom says it can be bought (D1053). */}
+      {datesSaid && (
+        <p className="text-sm text-muted" data-buying-dates="open">
+          {datesSaid}
+        </p>
+      )}
       </PurchaseOptions>
     </VariantChoice>
   );

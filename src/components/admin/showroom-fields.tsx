@@ -5,7 +5,9 @@ import { useEffect, useEffectEvent, useState, type CSSProperties } from "react";
 import { fillWords } from "@/lib/admin-fill";
 import type { AdminLang } from "@/lib/admin-lang";
 import type { ShowroomSettingsMessages } from "@/lib/admin-messages/showroom-settings.en";
+import { localInstant } from "@/lib/follow-ups";
 import type { ShowroomBlock } from "@/lib/page-content";
+import { wallClock } from "@/lib/page-schedules";
 import {
   SHOWROOM_AS_IT_COMES,
   SHOWROOM_LAMPS,
@@ -45,7 +47,7 @@ import type { GridContext } from "./page-builder";
 import { PixelRange } from "./pixel-range";
 import { Button } from "./ui/button";
 import { EmptyState } from "./ui/empty-state";
-import { Field, Select } from "./ui/field";
+import { Field, Select, TextInput } from "./ui/field";
 
 type Look = ShowroomLook;
 type Words = ShowroomSettingsMessages;
@@ -95,6 +97,19 @@ function useShowroomWords(load: LoadWords): Words | null | false {
   return got?.lang === lang ? (got.words ?? false) : null;
 }
 
+/** A kept moment as a `datetime-local` field shows it, on the store's clock (D786); empty for none. */
+function clockText(moment: string | undefined, timeZone: string): string {
+  if (!moment || Number.isNaN(Date.parse(moment))) return "";
+  const { day, time } = wallClock(moment, timeZone);
+  return `${day}T${time}`;
+}
+
+/** What a `datetime-local` field holds, read on the store's clock, as the moment that is kept; none for an empty or unfinished one. */
+function clockMoment(text: string, timeZone: string): string | undefined {
+  const at = localInstant(text, timeZone);
+  return at === null ? undefined : new Date(at).toISOString();
+}
+
 /**
  * A showroom's settings (D1047). For Homer: which works hang (the store's categories and tags, none for all of them), one of three rooms,
  * and the heading and words on the page. For Lisa, under *Customise*: the order and number of works, when a second room opens, the light,
@@ -102,7 +117,8 @@ function useShowroomWords(load: LoadWords): Words | null | false {
  * work is seen through, how large a work hangs, each lamp's dimmer and colour, the glow and the camera's lens. A key is kept only where it
  * differs from the room as it comes, so a showroom nobody customised stays the three words it started as. On Kaizena Flow's own pages the
  * store and the market are chosen first, as a product grid's are. Under *Selling*: the sticker a sold work gets, on unless switched off,
- * and its words (D1052).
+ * and its words (D1052); and on a store's own pages the times the works can be bought between (D1053), typed on the store's clock, which
+ * need a category or a tag chosen: a room of every product would close the whole store.
  */
 export function ShowroomFields({ block, grid, onChange }: { block: ShowroomBlock; grid: GridContext; onChange: (patch: Partial<ShowroomBlock>) => void }) {
   const w = useShowroomWords(grid.showroomWords);
@@ -135,6 +151,10 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
     onChange({ look: Object.keys(next).length > 0 ? (next as Look) : undefined });
   };
   const room = showroomRoomOf(block.look);
+  const zone = own ? grid.timeZone : undefined;
+  // The times hold only for a showroom of chosen works (`blockDates()`): until then they are shown but cannot be set.
+  const chosenWorks = block.categories.length > 0 || block.tags.length > 0;
+  const wrongOrder = block.buyFrom !== undefined && block.buyUntil !== undefined && block.buyUntil <= block.buyFrom;
   const walls = look.walls ?? "chalk";
   const ceiling = look.ceiling ?? "white";
   const floor = look.floor ?? "concrete";
@@ -231,6 +251,27 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
                 {block.stickerText?.trim() || w.stickerExample}
               </span>
             </div>
+          )}
+          {zone && (
+            <fieldset className="flex flex-col gap-3" data-showroom-dates="">
+              <legend className="float-left w-full text-sm font-medium">{w.dates}</legend>
+              <p className="text-xs text-muted">{chosenWorks ? fillWords(w.datesHint, { zone }) : w.datesNeedWorks}</p>
+              <div className="flex flex-wrap gap-4">
+                {(["buyFrom", "buyUntil"] as const).map((key) => (
+                  <Field key={key} label={w.dateNames[key]} problem={key === "buyUntil" && wrongOrder ? w.datesOrder : undefined}>
+                    {(control) => (
+                      <TextInput
+                        {...control}
+                        type="datetime-local"
+                        disabled={!chosenWorks}
+                        value={clockText(block[key], zone)}
+                        onChange={(event) => onChange({ [key]: clockMoment(event.target.value, zone) })}
+                      />
+                    )}
+                  </Field>
+                ))}
+              </div>
+            </fieldset>
           )}
         </div>
       </details>

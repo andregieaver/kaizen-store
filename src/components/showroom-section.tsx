@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { audienceClass } from "@/lib/b2b";
+import { blockDates, doorDates } from "@/lib/buying-dates";
 import type { GridItem } from "@/lib/content-grid";
 import { toolCategories } from "@/lib/cookie-consent";
 import { t, type Messages } from "@/lib/i18n";
@@ -81,7 +82,9 @@ function workOf(item: GridItem, facts: ShowroomFacts, tagged: boolean, m: Messag
  * A showroom where a page is shown (D1047): a store's products hung as works in a 3D gallery room, entered from a still picture on the
  * page, with the same works as an ordinary product grid under it. Everything here is read as a product grid reads it (`gridData()`: the
  * shopper's market, the catalogue's cache), so the still picture, the grid and the works the room hangs are prerendered with the page; the
- * door asks only for stock, as it is seen and as the room opens, and a work that is sold keeps hanging with a sticker (D1052).
+ * door asks only for stock, as it is seen and as the room opens, and a work that is sold keeps hanging with a sticker (D1052). A showroom
+ * may name the dates its works can be bought between (D1053): the room stays open to look at, the door says the dates, and outside them
+ * no label, tile, product page, cart or checkout sells the works (`commerce.buying_dates()`).
  *
  * On a store's own page it hangs the store's products and its labels sell them. The room opens while the store's account has the Showroom
  * extension (`showroomFacts()`); without it, and in a browser without scripts or 3D, the page shows the grid, so nothing an owner published
@@ -124,6 +127,8 @@ export async function ShowroomSection({ block, place, eager = false }: { block: 
   const twoRooms = showroomPassage(block.look, works.length) !== "none";
   // The door's own words promise a size on the wall only where every work hung has one (D1050).
   const sized = works.every((work) => work.size !== null);
+  // The dates the works can be bought between (D1053) are a store's own: a showroom on Kaizena Flow's page, which sells nothing, says none.
+  const dates = own ? blockDates(block) : null;
   return (
     <>
       <style href="kf-showroom" precedence="medium">
@@ -149,6 +154,7 @@ export async function ShowroomSection({ block, place, eager = false }: { block: 
         shop={place.owner && data.shop ? { ...data.shop, redraw: place.redraw === true } : null}
         stockAt={data.shop ? { store: data.shop.store, market: data.shop.market } : null}
         sticker={stickerWords(block, s.sold)}
+        dates={dates ? doorDates(dates, s, data.locale, store.timeZone) : null}
         track={tagged ? currency : null}
         eager={eager}
       />

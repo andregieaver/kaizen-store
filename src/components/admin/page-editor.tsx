@@ -921,6 +921,7 @@ export function PageEditor({
           planGroups: context.planGroups ?? [],
           showroom: context.showroom === true,
           showroomWords: context.panelWords ?? null,
+          timeZone: context.timeZone,
           extensionChoices: context.extensionChoices ?? null,
           themeStore: context.themeStore ?? null,
           features: context.features ?? null,

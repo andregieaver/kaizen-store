@@ -10109,6 +10109,11 @@ export const pages = commerce.table(
      * (`["email"]`), or null when nothing is locked. Cards say *Free with email* from it; customer accounts stay on while one is set.
      */
     lockKeys: jsonb("lock_keys").generatedAlwaysAs((): ReturnType<typeof sql> => sql`jsonb_path_query_first(published, '$.rows[*].gate.keys')`),
+    /**
+     * Derived by the database from 'published', never written (D1053): the dates its showrooms say their works can be bought between
+     * (`commerce.page_buy_windows()`), or null for a page with none. `commerce.buying_dates()` reads them for the cart, checkout and the stock read.
+     */
+    buyWindows: jsonb("buy_windows").generatedAlwaysAs((): ReturnType<typeof sql> => sql`commerce.page_buy_windows(published)`),
     /** When it was last published; null while it is not public. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
     /** When it was first published, kept when it is published again or taken off: an article's date (D57). */
@@ -10129,6 +10134,8 @@ export const pages = commerce.table(
     unique("pages_store_id_key").on(t.storeId, t.id),
     index("pages_created_by_idx").on(t.createdBy),
     index("pages_updated_by_idx").on(t.updatedBy),
+    // The few pages whose showrooms name buying dates (D1053): what a store's cart asks before it sells, nothing for a store with none.
+    index("pages_buy_windows_idx").on(t.storeId).where(sql`${t.buyWindows} is not null`),
     // A page's address may be nested under another page's (`projects/project-a`, at most four parts, each at most 80 characters); only pages nest.
     check(
       "pages_slug_format",

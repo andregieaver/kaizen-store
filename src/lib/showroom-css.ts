@@ -11,6 +11,7 @@ import { SHOWROOM_STICKER_RED } from "./showroom-choices";
  * work's label at the foot of a phone and as a card beside the work on a wide screen. Inside the room the theme's accent is the glass's
  * light ink, so the store's own button (filled or outlined) reads on it. A visitor who asks for less motion gets no moving grain and no
  * fades. A work that is sold has a red sticker with the owner's words (D1052): under it on the still picture, in its label in the room.
+ * A showroom with dates its works can be bought between says them under its words (`.kfs-dates`, D1053).
  */
 export const SHOWROOM_CSS = `
 .kfs{container-type:inline-size;width:100%;display:flex;flex-direction:column;gap:1.5rem}
@@ -39,6 +40,7 @@ border:max(3px,.5cqi) solid var(--kfs-frame);background:var(--kfs-frame);box-sha
 .kfs-count{margin:0;font-size:.72em;font-weight:500;letter-spacing:.2em;text-transform:uppercase;opacity:.72}
 .kfs-title{margin:0;font-size:clamp(1.6em,1.15em + 2.6cqi,2.6em);line-height:1.1;text-wrap:balance}
 .kfs-text{margin:0;max-width:40rem;opacity:.86;text-wrap:pretty}
+.kfs-dates{margin:.15rem 0 0;max-width:40rem;font-size:.92em;font-weight:500;text-wrap:balance}
 .kfs-enter{margin-top:.6rem;min-height:3rem;padding:.7rem 1.8rem;font-weight:500;cursor:pointer}
 .kfs-enter[aria-busy=true]{opacity:.7;cursor:progress}
 .kfs-note{margin:.2rem 0 0;max-width:40rem;font-size:.92em}

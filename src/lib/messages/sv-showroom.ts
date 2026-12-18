@@ -30,4 +30,10 @@ export const svShowroom: ShowroomMessages = {
   framed: "Inramad",
   unframed: "Utan ram",
   sold: "Såld",
+  buyFrom: "Kan köpas från {date}",
+  buyUntil: "Kan köpas till {date}",
+  buyEnded: "Inte längre till salu",
+  worksFrom: "Verken kan köpas från {date}",
+  worksUntil: "Verken kan köpas till {date}",
+  worksEnded: "Verken är inte längre till salu",
 };

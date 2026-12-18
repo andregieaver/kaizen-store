@@ -2268,6 +2268,13 @@ export type ShowroomBlock = PartBase & {
   /** The sticker's words, the owner's own ("Acquired"); none: the page language's "Sold". */
   stickerText?: string;
   /**
+   * The moments its works can be bought from and until (D1053), each an ISO moment in UTC as `Date.toISOString()` writes it; none: always.
+   * They hold for a showroom of chosen categories or tags only (`blockDates()`), and wherever its works are sold: the room stays open to
+   * look at, and the cart and checkout refuse the works outside the dates (`commerce.buying_dates()`).
+   */
+  buyFrom?: string;
+  buyUntil?: string;
+  /**
    * On Kaizena Flow's own pages: whose works hang, and in which market, as a product grid there names a store (`GridSource`). A store's own
    * page hangs its own in the shopper's market, and keeps none.
    */
@@ -4480,57 +4487,75 @@ const showroomShare = z.number().min(0).max(1).optional();
 const showroomColour = color.optional();
 const showroomOff = z.literal(false).optional();
 
-const showroomBlock = z.object({
-  id: itemId,
-  type: z.literal("showroom"),
-  ...termIdsSchema.shape,
-  sort: z.enum(SHOWROOM_SORTS).default("newest"),
-  limit: z.number().int().min(1, "A showroom hangs at least one work.").max(SHOWROOM_WORKS_MAX, `A showroom hangs at most ${SHOWROOM_WORKS_MAX} works.`),
-  title: showroomWords("heading"),
-  text: showroomWords("words"),
-  look: z
-    .object({
-      mood: showroomName(SHOWROOM_MOODS),
-      walls: showroomName(SHOWROOM_WALLS),
-      wallColour: showroomColour,
-      wallShine: showroomShare,
-      wallGrain: showroomShare,
-      ceiling: showroomName(SHOWROOM_CEILINGS),
-      ceilingColour: showroomColour,
-      ceilingShine: showroomShare,
-      ceilingGrain: showroomShare,
-      ceilingTint: showroomName(SHOWROOM_TINTS),
-      floor: showroomName(SHOWROOM_FLOORS),
-      floorColour: showroomColour,
-      floorShine: showroomShare,
-      floorGrain: showroomShare,
-      floorTint: showroomName(SHOWROOM_TINTS),
-      frames: showroomName(SHOWROOM_FRAMES),
-      surface: showroomName(SHOWROOM_SURFACES),
-      passage: showroomName(SHOWROOM_PASSAGES),
-      strips: showroomShare,
-      stripsColour: showroomColour,
-      halo: showroomShare,
-      haloColour: showroomColour,
-      spots: showroomShare,
-      spotsColour: showroomColour,
-      glow: showroomOff,
-      lens: showroomOff,
-    })
-    .optional(),
-  sideCm: z
-    .number()
-    .int()
-    .min(SHOWROOM_SIDE_CM.min, `A work hangs at least ${SHOWROOM_SIDE_CM.min} cm wide or tall.`)
-    .max(SHOWROOM_SIDE_CM.max, `A work without a size hangs at most ${SHOWROOM_SIDE_CM.max} cm wide or tall.`)
-    .optional(),
-  sticker: showroomOff,
-  stickerText: z.string().trim().max(SHOWROOM_STICKER_MAX, `Keep the sticker's words under ${SHOWROOM_STICKER_MAX} characters.`).optional().transform((v) => v || undefined),
-  from: z
-    .object({ storeId: z.uuid("Choose the store whose works hang in the showroom."), market: z.string().regex(/^[A-Z]{2}$/, "Choose the market whose prices the showroom shows.") })
-    .optional(),
-  ...partBase,
-});
+// A moment a showroom's works can be bought from or until (D1053), kept in the one form the database compares as text (`commerce.page_buy_windows()`).
+const showroomMoment = (what: string) =>
+  z.iso
+    .datetime({ offset: true, error: `Choose ${what} as a day and a time.` })
+    .optional()
+    .transform((at) => {
+      const moment = at ? new Date(at) : null;
+      return moment && !Number.isNaN(moment.getTime()) ? moment.toISOString() : undefined;
+    });
+
+const showroomBlock = z
+  .object({
+    id: itemId,
+    type: z.literal("showroom"),
+    ...termIdsSchema.shape,
+    sort: z.enum(SHOWROOM_SORTS).default("newest"),
+    limit: z.number().int().min(1, "A showroom hangs at least one work.").max(SHOWROOM_WORKS_MAX, `A showroom hangs at most ${SHOWROOM_WORKS_MAX} works.`),
+    title: showroomWords("heading"),
+    text: showroomWords("words"),
+    look: z
+      .object({
+        mood: showroomName(SHOWROOM_MOODS),
+        walls: showroomName(SHOWROOM_WALLS),
+        wallColour: showroomColour,
+        wallShine: showroomShare,
+        wallGrain: showroomShare,
+        ceiling: showroomName(SHOWROOM_CEILINGS),
+        ceilingColour: showroomColour,
+        ceilingShine: showroomShare,
+        ceilingGrain: showroomShare,
+        ceilingTint: showroomName(SHOWROOM_TINTS),
+        floor: showroomName(SHOWROOM_FLOORS),
+        floorColour: showroomColour,
+        floorShine: showroomShare,
+        floorGrain: showroomShare,
+        floorTint: showroomName(SHOWROOM_TINTS),
+        frames: showroomName(SHOWROOM_FRAMES),
+        surface: showroomName(SHOWROOM_SURFACES),
+        passage: showroomName(SHOWROOM_PASSAGES),
+        strips: showroomShare,
+        stripsColour: showroomColour,
+        halo: showroomShare,
+        haloColour: showroomColour,
+        spots: showroomShare,
+        spotsColour: showroomColour,
+        glow: showroomOff,
+        lens: showroomOff,
+      })
+      .optional(),
+    sideCm: z
+      .number()
+      .int()
+      .min(SHOWROOM_SIDE_CM.min, `A work hangs at least ${SHOWROOM_SIDE_CM.min} cm wide or tall.`)
+      .max(SHOWROOM_SIDE_CM.max, `A work without a size hangs at most ${SHOWROOM_SIDE_CM.max} cm wide or tall.`)
+      .optional(),
+    sticker: showroomOff,
+    stickerText: z.string().trim().max(SHOWROOM_STICKER_MAX, `Keep the sticker's words under ${SHOWROOM_STICKER_MAX} characters.`).optional().transform((v) => v || undefined),
+    buyFrom: showroomMoment("when the works can first be bought"),
+    buyUntil: showroomMoment("when the works can last be bought"),
+    from: z
+      .object({ storeId: z.uuid("Choose the store whose works hang in the showroom."), market: z.string().regex(/^[A-Z]{2}$/, "Choose the market whose prices the showroom shows.") })
+      .optional(),
+    ...partBase,
+  })
+  .superRefine((block, ctx) => {
+    if (block.buyFrom && block.buyUntil && block.buyUntil <= block.buyFrom) {
+      ctx.addIssue({ code: "custom", message: "The last moment the works can be bought must come after the first.", path: ["buyUntil"] });
+    }
+  });
 
 const newsletterBlock = z.object({
   id: itemId,

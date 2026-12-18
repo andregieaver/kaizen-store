@@ -52,7 +52,7 @@ import { refreshStaleCartCheck } from "./vat-checks";
 import { bookable, cartLinesFirst } from "./cart";
 import { checkoutPhoneRequired } from "./checkout-contact";
 import { askedFields, checkoutRuleOutcome } from "./checkout-rules";
-import { STORE_AUDIENCE, offeredTo, plansOffered, LIST_PRICED } from "./product-conditions";
+import { STORE_AUDIENCE, WITHIN_BUYING_DATES, offeredTo, plansOffered, LIST_PRICED } from "./product-conditions";
 import { ensureStorePaymentMethods, getCheckoutUi } from "./connect";
 import { memberDiscountFor } from "./customer-tiers";
 import { flagDeliveryMismatch, resolveDelivery } from "./delivery-options";
@@ -321,6 +321,8 @@ function orderLineRows(
         (p.status = 'active' and v.active and ${bookable} and ${offeredTo(customerId)}
           -- Never a product priced on request (D431), whatever a cart holds.
           and not p.price_on_request
+          -- Never a work outside the dates its showroom says it can be bought between (D1053), as the cart shows it.
+          and ${WITHIN_BUYING_DATES}
           -- A bundle whose component changed since it was added (archived, another VAT category, D322) cannot be bought.
           and (p.kind <> 'bundle' or coalesce((select va.can_buy from commerce.variant_availability va where va.store_id = v.store_id and va.variant_id = v.id), false))) as sellable,
         -- Under a producer responsibility scheme with no valid registration in this country today (D342), as the cart reads it.

@@ -18,6 +18,7 @@ import { planPrice, type PlanInterval } from "@/lib/subscriptions";
 import { ruleForKind, type QuantityRule } from "@/lib/quantity-rules";
 import type { ShownMeasure } from "@/lib/unit-price";
 import { shownMeasureFromColumns } from "@/lib/unit-price-rules";
+import type { BuyingDates } from "@/lib/buying-dates";
 import { stockOf, UNLIMITED, type VariantStock } from "@/lib/stock-availability";
 import type { MediaItemKind, VideoSource } from "@/lib/product-media";
 import { CATALOG_TAG, catalogTag } from "@/lib/cache-tags";
@@ -262,6 +263,10 @@ const AVAILABILITY_ROW = z.object({
   can_buy: col.bool,
   preorder_until: col.textOrNull,
   supplier_days: col.int.nullable(),
+  // The dates its product can be bought between (D1053): all null for a product no showroom with dates lists.
+  buy_open: col.bool.nullable(),
+  buy_opens: col.textOrNull,
+  buy_until: col.textOrNull,
 });
 
 // Postgres bigint arrives as a string; amounts in minor units fit a JS number.
@@ -663,8 +668,40 @@ function standardShown(category: unknown, attributes: unknown, stored: unknown, 
  */
 export async function getVariantStock(storeId: string, variantIds: string[]): Promise<Map<string, VariantStock>> {
   await connection();
-  return perRequest("variant-stock:" + storeId + ":" + [...variantIds].sort().join(","), () => variantStockOf(db(), storeId, variantIds));
+  return (await stockOnce(storeId, variantIds)).stock;
 }
+
+/**
+ * The dates each variant's product can be bought between (D1053, `commerce.buying_dates()`), by variant: absent for a product no showroom
+ * with dates lists, which is nearly every product. Read with the stock, in its one statement, so a page that asks both asks once; never
+ * cached, as the stock is not: a work opens and closes on the minute.
+ */
+export async function getBuyingDates(storeId: string, variantIds: string[]): Promise<Map<string, BuyingDates>> {
+  await connection();
+  return (await stockOnce(storeId, variantIds)).dates;
+}
+
+/** Whether a product can be bought as its dates say: one with none always can. */
+export const withinDates = (dates: BuyingDates | null | undefined): boolean => !dates || dates.open;
+
+/**
+ * The writer of a product's dates sentence, in a language and on the store's clock (D1053). The showroom's words and `buyingSentence()`
+ * are loaded here with import(), so a store without dates, which is nearly every store, loads neither (the route-load budget).
+ */
+export async function datesSentence(lang: string, locale: string, timeZone: string): Promise<(dates: BuyingDates) => string> {
+  const [{ buyingSentence }, { showroomText }] = await Promise.all([import("@/lib/buying-dates"), import("@/lib/showroom-text")]);
+  const words = showroomText(lang);
+  return (dates) => buyingSentence(dates, words, locale, timeZone);
+}
+
+/** Both at once, for a caller outside a page's render (a route's handler, where nothing is shared between reads): one statement. */
+export async function getStockAndDates(storeId: string, variantIds: string[]): Promise<{ stock: Map<string, VariantStock>; dates: Map<string, BuyingDates> }> {
+  await connection();
+  return stockOnce(storeId, variantIds);
+}
+
+const stockOnce = (storeId: string, variantIds: string[]) =>
+  perRequest("variant-stock:" + storeId + ":" + [...variantIds].sort().join(","), () => stockAndDatesOf(db(), storeId, variantIds));
 
 /**
  * The same read for a caller already in a request or a transaction (the cart, the chat agent, the WordPress routes). A drop-shipped
@@ -675,25 +712,50 @@ export async function variantStockOf(
   storeId: string,
   variantIds: readonly string[],
 ): Promise<Map<string, VariantStock>> {
-  if (variantIds.length === 0) return new Map();
+  return (await stockAndDatesOf(reader, storeId, variantIds)).stock;
+}
+
+/** The stock of each variant and, beside it, the dates its product can be bought between: one statement, the one reader of both. */
+export async function stockAndDatesOf(
+  reader: Pick<ReturnType<typeof db>, "execute">,
+  storeId: string,
+  variantIds: readonly string[],
+): Promise<{ stock: Map<string, VariantStock>; dates: Map<string, BuyingDates> }> {
+  if (variantIds.length === 0) return { stock: new Map(), dates: new Map() };
   const rows = await typedRows(
     AVAILABILITY_ROW,
     sql`
+    with stock as materialized (
     select va.variant_id, va.delivery, va.in_stock, va.raw_available, va.stock_policy, va.backorder_days, va.can_buy, va.preorder_until::text as preorder_until,
       (select s.dispatch_days from commerce.product_variants v
          join commerce.suppliers s on s.store_id = v.store_id and s.id = v.supplier_id and s.drop_ships
         where v.store_id = va.store_id and v.id = va.variant_id
           and not exists (select 1 from commerce.inventory_levels l
                             join commerce.inventory_locations loc on loc.store_id = l.store_id and loc.id = l.location_id and loc.active and loc.fulfils_online and loc.supplier_id is null
-                           where l.store_id = va.store_id and l.variant_id = va.variant_id and l.on_hand > 0)) as supplier_days
+                           where l.store_id = va.store_id and l.variant_id = va.variant_id and l.on_hand > 0)) as supplier_days,
+      (select v.product_id from commerce.product_variants v where v.store_id = va.store_id and v.id = va.variant_id) as product_id
     from commerce.variant_availability va
     where va.store_id = ${storeId}::uuid and va.variant_id in (${sql.join(
       variantIds.map((id) => sql`${id}::uuid`),
       sql`, `,
     )})
+    )
+    -- The dates the products can be bought between (D1053), asked once for them all: no row for a product with none.
+    select stock.variant_id, stock.delivery, stock.in_stock, stock.raw_available, stock.stock_policy, stock.backorder_days, stock.can_buy, stock.preorder_until,
+      stock.supplier_days, bd.open as buy_open, bd.opens as buy_opens, bd.until as buy_until
+    from stock
+    left join commerce.buying_dates(${storeId}::uuid, array(select distinct product_id from stock)) bd on bd.product_id = stock.product_id
   `,
     reader,
   );
+  const dates = new Map<string, BuyingDates>();
+  for (const r of rows) {
+    if (r.buy_open !== null && r.buy_open !== undefined) dates.set(str(r.variant_id), { open: Boolean(r.buy_open), opens: r.buy_opens ?? null, until: r.buy_until ?? null });
+  }
+  return { stock: stockMap(rows), dates };
+}
+
+function stockMap(rows: readonly z.infer<typeof AVAILABILITY_ROW>[]): Map<string, VariantStock> {
   return new Map(
     rows.map((r): [string, VariantStock] => {
       if (r.delivery !== "physical") return [str(r.variant_id), UNLIMITED];

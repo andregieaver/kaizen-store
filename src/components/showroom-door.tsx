@@ -2,10 +2,12 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from "react";
 
+import type { DoorDates } from "@/lib/buying-dates";
 import type { TileFactsAnswer } from "@/lib/shop-tiles";
 import { isSold, workInHash, type ShowroomWork } from "@/lib/showroom";
 import type { ShowroomLook } from "@/lib/showroom-choices";
 
+import { useBuyingState } from "./buying-state";
 import type { ShowroomClosed, ShowroomRoomProps, ShowroomShop, ShowroomWords } from "./showroom-room";
 import { ShowroomStill } from "./showroom-still";
 
@@ -35,6 +37,8 @@ export type ShowroomDoorProps = {
   stockAt: { store: string; market: string } | null;
   /** What the sticker on a sold work says (D1052); null where the owner hangs none. */
   sticker: string | null;
+  /** The dates its works can be bought between (D1053), each state's sentence written out; null for a showroom with none. */
+  dates: DoorDates | null;
   track: string | null;
   /** It may be on the first screen: the still picture's works load at once. */
   eager?: boolean;
@@ -48,10 +52,14 @@ export type ShowroomDoorProps = {
  * list of the same works under the door, which is always there.
  *
  * The works' stock is asked here and never kept (`/api/shop/tiles`): once as the still picture is first seen, where a sold work gets a
- * sticker (D1052), and each time the room opens, for its labels.
+ * sticker (D1052), and each time the room opens, for its labels. A showroom with dates its works can be bought between (D1053) says them
+ * under its words, by the visitor's own clock; whether a work can be bought is the answer's, never the door's.
  */
-export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, text, count, words, shop, stockAt, sticker, track, eager = false }: ShowroomDoorProps) {
+export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, eager = false }: ShowroomDoorProps) {
   const root = useRef<HTMLDivElement>(null);
+  // What the door says of its dates now: when buying opens, the last moment to buy, or that the works are no longer for sale.
+  const state = useBuyingState(dates);
+  const said = dates && state ? dates[state] : "";
   const [Room, setRoom] = useState<ComponentType<ShowroomRoomProps> | null>(null);
   // The room is open, or on its way: the work it starts at, by key, or the door.
   const [at, setAt] = useState<{ start: string | null } | null>(null);
@@ -75,11 +83,12 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
         () => {},
       );
   });
-  // Each time the room opens: what was true when the page arrived may be sold by now.
+  // Each time the room opens: what was true when the page arrived may be sold by now. And as a date passes while it is open, so the
+  // labels' buttons come and go on the minute.
   const open = at !== null;
   useEffect(() => {
     if (open) ask();
-  }, [open]);
+  }, [open, state]);
   // For the still picture's stickers, once, when it is first seen: a showroom far down a page asks nothing until then.
   const stickers = sticker !== null && stockAt !== null;
   useEffect(() => {
@@ -152,6 +161,11 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
         <p className="kfs-count">{count}</p>
         <h2 className="kfs-title font-heading">{title}</h2>
         {text && <p className="kfs-text">{text}</p>}
+        {said && (
+          <p className="kfs-dates" data-dates={state}>
+            {said}
+          </p>
+        )}
         <button type="button" className="button-primary kfs-enter" aria-busy={busy || undefined} onClick={() => void enter(null)} onPointerEnter={warm} onTouchStart={warm} onFocus={warm}>
           {busy ? words.loading : words.enter}
         </button>

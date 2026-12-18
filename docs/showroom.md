@@ -17,6 +17,9 @@ designs come later.
 - **A work that is sold** (D1052) keeps hanging, with a red sticker: *Sold* in each visitor's language, or the owner's own words
   ("Acquired"), typed under *Selling*, where the sticker can also be switched off. How many there are of a work is its product's
   stock: 1 for a one-off.
+- **Dates the works can be bought between** (D1053): *From* and *Until* under *Selling*, typed on the store's own clock, for a
+  showroom of chosen categories or tags. The room stays open to look at. Outside the dates the door, each label and the work's own
+  page say when in place of the button, and the cart and checkout refuse the work wherever it is found.
 - **Lisa's depth**, under *Customise*: the order and how many works, when a second room opens, how large a work hangs, the light, the
   walls, the ceiling and the floor (material, own colour, shine and grain; a mirror its tint), the frames and what a work is seen
   through, each lamp's dimmer and colour, the glow, the camera's lens, and *Back to the room as it comes*.
@@ -60,6 +63,16 @@ designs come later.
   on its label in place of the stock's sentence. The words are `stickerWords()`: the owner's (`ShowroomBlock.stickerText`, translated
   with the page) or the page's language's word for sold; `sticker: false` hangs none. On Kaizena Flow's own pages the sticker hangs
   too; the stock's own sentence, which is in the store's language, is said only where the label sells.
+- **The dates its works can be bought between (D1053)** are `ShowroomBlock.buyFrom` and `buyUntil`, moments in UTC, and hold only for
+  a showroom of chosen categories or tags (`blockDates()`): dates on a room of every product would close the whole store. Whether a
+  work can be bought is the database's answer, never the page's: `commerce.page_buy_windows()` reads the dates from the published
+  page into `pages.buy_windows`, and `commerce.buying_dates()` says for any product whether a showroom with dates lists it and
+  whether one of those showrooms' dates holds now. The cart's add, the cart's lines, `placeOrder()`, a quote request and a weekly
+  delivery ask it (`WITHIN_BUYING_DATES`), so a work is held wherever it is sold; what the owner sells by hand is not. It is read to
+  the shopper in the stock's own statement (`stockAndDatesOf()`): a label, a tile and the product's page say the work's sentence
+  (`buyingSentence()`) in place of the button, or the last moment beside it. The door says the showroom's own dates by the visitor's
+  clock (`useBuyingState()`), since the page is kept for hours. Moments are written in the store's time zone with the zone's name
+  (`momentWords()`). Held is not sold: the stock's facts and the sticker are untouched. A store's own: Kaizena Flow's pages set none.
 - **A link to one work** is the page's address with `#showroom=<the product's handle>`: it opens the room in front of that work.
 - **The store's tags** hear `view_item_list` once, `view_item` for each work stepped up to and `add_to_cart`, with the ids the
   product's own page uses (`showroomFacts().tagIds`), and only in a store that has a tag.
@@ -90,6 +103,8 @@ designs come later.
 | `src/components/showroom-door.tsx`, `showroom-still.tsx` | The door on the page and its still picture |
 | `src/components/showroom-room.tsx` | The room over the page: the dialog, the label, the keys, the tags |
 | `src/server/showroom.ts` | `showroomFacts()`: whether the room opens, the pictures' shapes, the tags' ids, the works' sizes |
+| `src/lib/buying-dates.ts`, `src/components/buying-state.ts` | Pure: the dates' shapes, sentences and moments (D1053); the door's clock |
+| `src/server/product-conditions.ts`, `catalog.ts` | `WITHIN_BUYING_DATES`, asked wherever a work is sold; `stockAndDatesOf()`, the dates read with the stock; `datesSentence()`, their words, loaded only for a product with dates |
 | `src/components/admin/product-editor.tsx` | A variant's width, height and frame, under its details (D1050) |
 | `src/components/admin/showroom-fields.tsx`, `showroom-stand-in.tsx` | The builder's settings and its canvas |
 
@@ -101,7 +116,7 @@ designs come later.
 | S2 | Artwork size on products: width, height and framed or not, on the label, the plaque and the wall, and named in the door's words; a work without a frame hangs bare (D1050) | `colossal_madame_web`, `validate_variant_size`, `copy_variant_size` |
 | S3 | The extension offered: its price and plans, the marker, the landing page and the help article | |
 | S4 | The AI manager's tool: hang a collection, with wall texts written only from product facts | |
-| S5 | A sale window: a start and an end date for when the works can be bought; outside it the room stays open to look at (the owner, 18 December 2026) | |
+| S5 | Dates the works can be bought between: outside them the room stays open to look at, and the cart and checkout refuse the works wherever they are found (the owner, 18 December 2026; D1053) | `page_buy_windows_fn`, `overjoyed_lethal_legion`, `buying_dates_fn` |
 | S6 | A sticker on a work that is sold, in the owner's own words ("Bought", "Acquired"); it keeps hanging, and how many there are to sell is its stock (the owner, 18 December 2026; D1052) | none |
 | S7 | A true auction: bids from the label, the highest bid beside the work. A bidder is signed in with a card kept, and the winner is charged when it ends (the owner, 18 December 2026) | |
 

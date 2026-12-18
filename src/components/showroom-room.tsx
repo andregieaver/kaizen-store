@@ -409,6 +409,9 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
     shop && fact?.stock && (fact.stock.kind === "out" || fact.stock.kind === "backorder" || fact.stock.kind === "preorder" || facts?.settings.tileStock) ? fact.stock.text : "";
   // A work that is sold says so in the owner's words, as its sticker on the wall does, in place of the stock's own sentence.
   const sold = sticker !== null && isSold(fact);
+  // The dates its showroom says it can be bought between (D1053): outside them, when it opens stands where its stock was (its button is
+  // gone with `fact.buy`); within them, the last moment to buy stands under its stock. In the store's language, so only where the label sells.
+  const dates = shop && !sold && fact?.buying?.text ? fact.buying : null;
   const size = work?.sizeText ?? "";
 
   return (
@@ -474,7 +477,12 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
               <h2>{work.title}</h2>
               {size && <p className="kfs-meta">{size}</p>}
               {prices[work.id] && <div className="kfs-price">{prices[work.id]}</div>}
-              {sold ? <p className="kfs-sold">{sticker}</p> : stock && <p className="kfs-stock">{stock}</p>}
+              {sold ? <p className="kfs-sold">{sticker}</p> : (!dates || dates.open) && stock && <p className="kfs-stock">{stock}</p>}
+              {dates && (
+                <p className="kfs-stock" data-dates={dates.open ? "open" : "closed"}>
+                  {dates.text}
+                </p>
+              )}
               <div className="kfs-acts">
                 {shop && buy ? (
                   <TrackContext.Provider

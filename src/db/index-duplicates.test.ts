@@ -43,6 +43,7 @@ const ALLOWED: Record<string, string> = {
   order_edits_documents_waiting_idx: "a selective condition: only changes whose documents wait (bloat review 3.6)",
   orders_list_placed_idx: "another sort order for the orders list",
   orders_list_archived_idx: "another sort order for the orders list",
+  pages_buy_windows_idx: "a selective condition: only pages whose showroom has buying dates, which nearly no store has (D1053)",
 };
 
 type Row = { tbl: string; redundant: string; covered_by: string };

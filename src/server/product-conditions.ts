@@ -50,6 +50,13 @@ export const offeredTo = (customerId: string | null): SQL => sql`((commerce.feat
   and commerce.buyer_sees(p.store_id, ${customerId}::uuid, p.id))`;
 
 /**
+ * The product `p` can be bought now as its showrooms' dates say (D1053, `commerce.buying_dates()`): one no showroom with dates lists always
+ * can. Asked wherever a shopper buys (the cart's add and its lines, `placeOrder()`), per request, never in a cached read: a work outside its
+ * dates is still listed and shown, with a sentence where its button was. An owner's own ways to sell (a draft order, the till) do not ask it.
+ */
+export const WITHIN_BUYING_DATES = sql`not exists (select 1 from commerce.buying_dates(p.store_id, array[p.id]) bd where not bd.open)`;
+
+/**
  * The product `p`'s place in the owner's order of the category or tag `termId` (wave 6 unit A, D319), as an ORDER BY term: placed products by
  * their place, then those not placed by hand (added since, or in a subcategory only). A collection filled by rules has no order of the owner's:
  * its products come newest first. Follow it with the reader's own tie-break.

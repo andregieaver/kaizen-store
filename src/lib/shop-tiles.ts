@@ -85,6 +85,11 @@ export type TileFact = {
   /** The stock in the shopper's language (the product page's own sentences, `tileStockText()`), with its kind; null when there is none to tell. */
   stock: { kind: TileStock["kind"]; text: string } | null;
   buy: { variantId: string; rule: { min: number; max: number | null; step: number }; canBuy: boolean } | null;
+  /**
+   * The dates a showroom says it can be bought between (D1053), only for a product one lists: whether they hold now, and what a shopper is
+   * told (when it opens, that it is no longer for sale, or the last moment to buy; empty while open with no end). Outside them `buy` is null.
+   */
+  buying?: { open: boolean; text: string };
 };
 
 export type TileFactsAnswer = {

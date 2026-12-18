@@ -76,13 +76,15 @@ export function TileShop({
   }, [store, market, productId, askStock, askQuantity]);
   if (!seen) return null;
   const { fact, shows, buttons } = seen;
-  const line = shows.stock ? (fact.stock?.text ?? null) : null;
+  // Outside the dates its showroom says it can be bought between (D1053): when it opens, in place of its stock and its button.
+  const held = fact.buying && !fact.buying.open ? fact.buying.text : null;
+  const line = held ?? (shows.stock ? (fact.stock?.text ?? null) : null);
   const buy = shows.quantity ? fact.buy : null;
   if (!line && !buy) return null;
   return (
     <div className="flex flex-col gap-2" data-tile-shop="">
       {line && (
-        <p className={`text-sm ${fact.stock?.kind === "out" ? "text-muted" : ""}`} data-kz-text="meta" data-tile-stock={fact.stock?.kind}>
+        <p className={`text-sm ${held || fact.stock?.kind === "out" ? "text-muted" : ""}`} data-kz-text="meta" data-tile-stock={held ? "dates" : fact.stock?.kind}>
           {line}
         </p>
       )}
