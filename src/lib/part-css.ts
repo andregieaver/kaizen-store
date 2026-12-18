@@ -27,6 +27,7 @@ import { carouselAnywhere, carouselAt, hiddenAt, neverStacks, spacingAt, stackAt
 import { areaCss, areaOn, fluidSize, GRID_CELL, isGridRow, pictureMark, pictureSizeAt, type PicturesAt } from "./part-styles";
 import { sizesWhere, type SwitcherLook } from "./language-switch";
 import { gridListStyle, named, perSize, type Decl, type ElementStyle, type PartRule } from "./grid-list-style";
+import { snapAttribute } from "./carousel-settings";
 import { showroomList } from "./showroom-choices";
 import { colourCss } from "./colour";
 import { shiftHue } from "./hue";
@@ -271,8 +272,11 @@ const trackOf = (width: number) => (width === 0 ? "minmax(0, max-content)" : `mi
 /** How many columns a carousel shows at once where the row sets none: three on a computer, two on a tablet, one on a phone. */
 export const ROW_IN_VIEW: Record<Size, number> = { xl: 3, lg: 3, md: 2, sm: 1 };
 
-/** Whether the row can be a carousel: one line of columns (D187), no grid row (D969), no modal (D121). */
-export const carouselFits = (row: Pick<PageRow, "moreLines" | "tracks" | "at" | "modal">): boolean => !row.moreLines?.length && !isGridRow(row) && !row.modal;
+/**
+ * Whether the row can be a carousel: no grid row (D969), no modal (D121). A row of several lines of columns (D187) is one track of every
+ * column, line after line, where it is a carousel (its lines' boxes `display: contents` there).
+ */
+export const carouselFits = (row: Pick<PageRow, "tracks" | "at" | "modal">): boolean => !isGridRow(row) && !row.modal;
 
 /** Whether the row's columns are a carousel at some size, and can be. */
 export const rowCarousel = (row: PageRow): boolean => carouselFits(row) && carouselAnywhere(row);
@@ -363,7 +367,8 @@ export function rowGridStyle(row: PageRow): ElementStyle {
           { selector: "& ~ [data-carousel-controls]", important: false, where: false, only: still, decl: { display: "none" } },
         ]
       : [];
-  // A line's own box, in a row of several (D187).
+  // A line's own box, in a row of several (D187); where the row is a carousel, no box: its columns are the track's tiles, line after line.
+  const rolling = carousel ? SIZES.filter((size) => rowCarouselAt(row, size)) : [];
   const lineRules: PartRule[] =
     lines.length > 1
       ? lines.map((line, l) => ({
@@ -371,11 +376,29 @@ export function rowGridStyle(row: PageRow): ElementStyle {
           important: false,
           where: true,
           sizes: perSize((size) => {
+            if (rolling.includes(size)) return { display: "contents" };
             const out: Decl = { gap: gapOf(size) };
             arrange(out, size, line, ROW_LAYOUTS[layouts[l]].widths);
             return out;
           }),
         }))
+      : [];
+  // The tiles of a carousel of several lines: each column takes a tile's width and rests where the track's do (`base.css`, `[data-carousel-track] > *`).
+  const snap = snapAttribute(row.carousel);
+  const tileRules: PartRule[] =
+    lines.length > 1 && rolling.length > 0
+      ? [
+          {
+            selector: "&[data-carousel-track] > * > *",
+            important: false,
+            where: false,
+            only: rolling,
+            decl: {
+              flex: "0 0 calc((100% - (var(--cols) - 1 + var(--peek, 0)) * var(--gap, 0px)) / (var(--cols) + var(--peek, 0)))",
+              "scroll-snap-align": snap === "center" ? "center" : "start",
+            },
+          },
+        ]
       : [];
   // A column's place among the others of its line, where set (D179), and a column that stays in view while the row scrolls past,
   // where the columns are side by side: it fits its content (a stretched column has nowhere to move) and rests under the header.
@@ -387,6 +410,8 @@ export function rowGridStyle(row: PageRow): ElementStyle {
       sizes: perSize((size) => {
         const out: Decl = {};
         const value = valueAt(column, "order", size);
+        // In a carousel of several lines a column's place in its line means nothing among the others: they keep the lines' order.
+        if (lines.length > 1 && rowCarouselAt(row, size)) return out;
         if (value !== undefined) out.order = String(value);
         // Side by side and reversed: the last column first in its line.
         else if (!stackAt(row, size) && valueAt(row, "reverse", size)) out.order = String(line.length - 1 - i);
@@ -410,7 +435,7 @@ export function rowGridStyle(row: PageRow): ElementStyle {
       }),
     })),
   );
-  return named([grid, ...stillRules, ...lineRules, ...order], "-g");
+  return named([grid, ...stillRules, ...lineRules, ...tileRules, ...order], "-g");
 }
 
 /**

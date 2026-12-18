@@ -20,14 +20,24 @@ import { usePageLanguage } from "./page-language";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const INITIAL: CarouselState = { atStart: true, atEnd: false, canPrev: false, canNext: true, pages: 0, page: 0, autoplay: "off" };
 
+/**
+ * The track's tiles: its children, and the children of a child that draws no box of its own (a row's line of columns, D1049, laid
+ * `display: contents` where the row is a carousel).
+ */
+function tilesOf(track: HTMLElement): HTMLElement[] {
+  return [...track.children].flatMap((child) =>
+    getComputedStyle(child).display === "contents" ? ([...child.children] as HTMLElement[]) : [child as HTMLElement],
+  );
+}
+
 /** The row as the controller moves it: positions from the start, whichever way the page reads. */
 function trackScroller(track: HTMLElement): Scroller {
   const sign = () => (getComputedStyle(track).direction === "rtl" ? -1 : 1);
   return {
     metrics() {
-      const tiles = track.children;
-      const first = tiles[0] as HTMLElement | undefined;
-      const second = tiles[1] as HTMLElement | undefined;
+      const tiles = tilesOf(track);
+      const first = tiles[0];
+      const second = tiles[1];
       const tileWidth = first?.getBoundingClientRect().width ?? 0;
       return {
         // Right-to-left pages scroll to negative positions.

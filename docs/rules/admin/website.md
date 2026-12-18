@@ -1294,9 +1294,10 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
 - A row's columns as a carousel (D1049, `rowCarousel()` in `src/lib/part-css.ts`, `RowCarousel` in `page-parts.tsx`, `RowCarouselFields`): as a content grid's tiles
   (D155), `display: "carousel"` per screen size (`"grid"` at a smaller size: columns there), `inView` columns at once per size
   (`ROW_IN_VIEW`, 3, 3, 2, 1 unless set), `peek` and `carousel` (`CarouselSettings`: arrows, dots, rest, rewind, autoplay, with its
-  safety rules). Only on a row of one line that is no grid row and no modal (`carouselFits()`). The row's grid is the track
+  safety rules). Only on a row that is no grid row and no modal (`carouselFits()`); a row of several lines is one track of
+  all its columns, line after line (its lines `display: contents` there, the controls measuring their columns as tiles). The row's grid is the track
   (`data-carousel-track`) inside the grid's own `Carousel`, on the site and on the canvas; `rowGridStyle()` names the track to beat
-  its base rules, lays it still where it is no carousel and hides its controls there, and sticks no column while it scrolls. The
+  its base rules, lays it still where it is no carousel and hides its controls there, and sticks no column while it scrolls. On the canvas the track keeps room above its columns for their tools (`builder.css`). The
   settings are on the row's Layout tab in the content grid's words. `src/lib/row-carousel.test.ts` holds it.
 - A boxed site (D1051, `boxCss()`, `ownBoxCss()`, `boxMark()` in `src/lib/theme.ts`, `SiteBoxFields`, `PageBoxField`): the whole site
   (header, page, footer) in a box of so many pixels in the middle of the window, a colour around it, and no row wider than the box, a

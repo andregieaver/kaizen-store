@@ -12,7 +12,7 @@ import { SizeMark, inheritedClass, useSizeEdit } from "./responsive-edit";
 /**
  * A row's columns as a carousel (D1049), as a content grid's tiles: shown as columns or as a carousel at the size edited, how many
  * in view at once, part of the next showing, and the carousel's own settings (`CarouselFields`). In the content grid's words. Only
- * on a row that can be one (`carouselFits()`: one line, no grid row, no modal).
+ * on a row that can be one (`carouselFits()`: no grid row, no modal; a row of several lines is one track of all its columns).
  */
 export function RowCarouselFields({ row, onChange }: { row: PageRow; onChange: (patch: RowPatch) => void }) {
   const { size } = useSizeEdit();

@@ -55,6 +55,17 @@
 [data-builder-dragging] [data-builder-tools] {
   display: none;
 }
+/*
+ * A row whose columns are a carousel (D1049) scrolls sideways, and a scroller clips what stands out above it: the columns' tools (50px
+ * above a column: 22px up, 28px high) get room inside the track, the track drawn as high up again, so the columns stay where they were.
+ * Its sides get the outlines' room too.
+ */
+[data-builder-item] [data-carousel-track][data-row-grid] {
+  padding-block-start: 52px;
+  margin-block-start: -52px;
+  padding-inline: 4px;
+  margin-inline: -4px;
+}
 [data-builder-dragging] [data-builder-item] {
   outline-color: transparent !important;
 }

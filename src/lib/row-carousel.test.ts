@@ -55,8 +55,25 @@ describe("a row's columns as a carousel", () => {
     expect(trackStyle(row)).toEqual({ "--peek": 0.25 });
   });
 
-  it("is only for a row of one line that is no grid row and no modal", () => {
-    expect(carouselFits(rowOf({ moreLines: ["2"] }))).toBe(false);
+  it("takes every column of a row of several lines, line after line, as one track", () => {
+    const row = rowOf({ layout: "2", moreLines: ["2"], display: "carousel" });
+    expect(carouselFits(row)).toBe(true);
+    const css = partCss([row], "site", DEFAULT_BREAKPOINTS);
+    const ruleAt = (width: number, tail: string) =>
+      partStyleAt(css, [], width, (s) => classes(row).some((c) => unwrap(s) === `.${c}${tail}`));
+    // The lines draw no box of their own, so their columns are the track's tiles, each a tile's width.
+    expect(ruleAt(WIDTHS.xl, " > :nth-child(1)").display).toBe("contents");
+    expect(ruleAt(WIDTHS.xl, "[data-carousel-track] > * > *")).toMatchObject({ "scroll-snap-align": "start" });
+    expect(ruleAt(WIDTHS.xl, "[data-carousel-track] > * > *").flex).toContain("var(--cols)");
+    // Where it lies still, each line is its own box again.
+    const still = rowOf({ layout: "2", moreLines: ["2"], ...setAt(rowOf(), "sm", { display: "carousel" }) });
+    const stillAt = (width: number) =>
+      partStyleAt(partCss([still], "site", DEFAULT_BREAKPOINTS), [], width, (s) => classes(still).some((c) => unwrap(s) === `.${c} > :nth-child(1)`));
+    expect(stillAt(WIDTHS.xl).display).toBe("grid");
+    expect(stillAt(WIDTHS.sm).display).toBe("contents");
+  });
+
+  it("is only for a row that is no grid row and no modal", () => {
     expect(carouselFits(rowOf({ tracks: 12 }))).toBe(false);
     expect(rowCarousel(rowOf({ display: "carousel", tracks: 12 }))).toBe(false);
   });
