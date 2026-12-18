@@ -970,34 +970,34 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - **No 3D until a visitor presses Enter.** The page holds a still picture, the words and the list in the server's HTML. `ShowroomDoor`
   comes through its stand-in (`src/components/lazy/blocks.tsx`) and fetches `ShowroomRoom` with `import()`; the room fetches
   `src/lib/showroom/room.ts` and Three.js the same way as it first opens. Never import `three` or `showroom/room` statically from
-  anything a page or the admin loads. `e2e/showroom.spec.ts` holds a page to no 3D before the press.
-- **Two pure files.** The page model reads `src/lib/showroom-choices.ts` alone (the names a setting takes, the limits,
-  `showroomList()`): every builder screen loads it with its first scripts, so the still's tables and what the room is handed stay in
-  `src/lib/showroom.ts`.
+  anything a page or the admin loads.
+- **Two pure files.** The page model reads `src/lib/showroom-choices.ts` alone (names, limits, `showroomList()`): every builder
+  screen loads it first, so the still's tables and what the room is handed stay in `src/lib/showroom.ts`.
 - **What opens the room.** On a store's page: the shop on and `showroomFacts().open` (the Showroom extension, D748). Otherwise the
-  page draws `showroomList()` as a product grid: never nothing, so what an owner published stays when a trial ends. On Kaizena Flow's
+  page draws `showroomList()` as a product grid, so what an owner published stays when a trial ends. On Kaizena Flow's
   own pages (`block.from`: a store and a market) no extension is asked and the labels link to the product, selling nothing.
 - **The works are a product grid's** (`gridData(showroomList())`): no read of products or prices of its own. `showroomFacts()` is its
-  one cached read (whether the room opens, the pictures' shapes, the tags' ids, the works' sizes), kept with the store's and the
-  catalogue's tags: a new fact joins it, never a second read. Stock, and whether a work can be bought from its label, are asked by
-  the door (`/api/shop/tiles`) as it is seen and as the room opens: never put them in the prerendered page. The plaque painted on the
-  wall names a price only where every shopper is shown the same one; the label's price is the server's `<Price>`.
+  one cached read, kept with the store's and the catalogue's tags: a new fact joins it, never a second read. Stock, and whether a work can be bought from its label, are asked by
+  the door (`/api/shop/tiles`) as it is seen and as the room opens: never put them in the prerendered page. The plaque
+  names a price only where every shopper is shown the same one; the label's price is the server's `<Price>`.
 - **A work that is sold** (D1052, `isSold()`: the stock's own word) keeps hanging, with a sticker in the owner's words
   (`stickerWords()`).
+- **Dates the works can be bought between** (D1053) are the database's to judge (`commerce.buying_dates()`, from the published
+  page): ask through `WITHIN_BUYING_DATES` wherever a work is sold and read them with the stock (`stockAndDatesOf()`), never from
+  the block. The door says its own by the visitor's clock (`useBuyingState()`). Held is not sold.
 - **The list under the door** is a derived grid: the page's part stylesheet writes its columns (`blockRules()` in
   `src/lib/part-css.ts`), and a new derived grid needs its rules there.
 - **Styles and words ride with the showroom.** `SHOWROOM_CSS` (`src/lib/showroom-css.ts`, classes `kfs-`) is sent by a page that has
-  one, never from a shared sheet. A visitor's words are `showroomText(lang)`, never keys of `t()`. The settings' words are
-  `src/lib/admin-words/showroom-settings.ts`, answered by the editor's words action (`panelWords("showroom")`, no action of its own)
+  one. A visitor's words are `showroomText(lang)`, never keys of `t()`. The settings' words are
+  `src/lib/admin-words/showroom-settings.ts`, answered by the editor's words action (`panelWords("showroom")`)
   when the settings open.
 - **The look.** `ShowroomLook` keeps only what differs from the room as it comes, under the room's own names. A new choice is added in
   the room's tables (`src/lib/showroom/options.ts`), `ShowroomLook`, the schema (`page-content.ts`) and the settings together;
-  `showroom.test.ts` holds the names, the still picture's colours and the as-it-comes values to the room's. The room cleans what it is
+  `showroom.test.ts` holds them to the room's. The room cleans what it is
   handed (`createRoom()`): never remove a name a saved page may hold without mapping it.
 - **A work's size and frame** (D1050) are its product's, stated where every variant on sale shares them. `hungSize()` never
   stretches a work; one that comes without a frame hangs bare (`BARE`).
-- **A drawing** (an SVG address, `isDrawing()`) is given room on the still and a size in the room (`sizedDrawing()`); a shape that
-  cannot be read is never guessed.
+- **A drawing** (an SVG address, `isDrawing()`) is given room on the still and a size in the room (`sizedDrawing()`).
 - **In the builder** the canvas draws the still (`ShowroomStandIn`), never the room; Homer's settings are which works, one of three
-  rooms and the words; a sold work's sticker is under *Selling*, everything else under *Customise* (`ShowroomFields`).
+  rooms and the words; the sticker and the buying dates are under *Selling*, the rest under *Customise* (`ShowroomFields`).
 - **Tests press once**, after the door writes `data-ready` on `[data-showroom]`.
