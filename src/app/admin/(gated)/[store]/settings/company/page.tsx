@@ -50,8 +50,10 @@ const card = "rounded-lg border border-line bg-card p-5";
  * Who the store is and where to find it (D40): the business that sells,
  * its office with opening hours, and any physical stores and pickup points.
  */
-export default async function CompanyPage({ params }: PageProps<"/admin/[store]/settings/company">) {
+export default async function CompanyPage({ params, searchParams }: PageProps<"/admin/[store]/settings/company">) {
   const member = await requirePermission((await params).store, "settings:read");
+  // Rename this store (the store switcher) opens the row with the store's name.
+  const rename = (await searchParams).rename === "1";
   const { store } = member;
   const [company, countries, changes, series] = await Promise.all([getCompany(store.id), listCountries(), businessChangesOf(store.id), businessSeriesNow(store.id)]);
   // Changing the business behind the store (B8, D473): the planned change with its checklist, and those that took effect.
@@ -68,7 +70,7 @@ export default async function CompanyPage({ params }: PageProps<"/admin/[store]/
   const missing = (["legalName", "postalAddress", "country"] as const).filter((key) => !store.details[key]?.trim());
   const businessForm = owner ? (
     <ActionForm action={saveBusinessAction.bind(null, store.slug)} className="flex flex-col gap-4">
-      <BusinessDetailsFields name={store.name} details={store.details} countries={countries} fallbackEmail={member.account.email} w={SETUP_WORDS[lang].businessFields} />
+      <BusinessDetailsFields name={store.name} focusName={rename} details={store.details} countries={countries} fallbackEmail={member.account.email} w={SETUP_WORDS[lang].businessFields} />
       <div>
         <SubmitButton>{w.saveBusiness}</SubmitButton>
       </div>
@@ -131,8 +133,9 @@ export default async function CompanyPage({ params }: PageProps<"/admin/[store]/
         <ul className="divide-y divide-line">
           <FoldRow
             title={missing.length === 0 ? w.businessRow : w.contactRow}
-            sub={[missing.length === 0 ? businessSummary : store.name, store.details.contactEmail || member.account.email].filter(Boolean).join(" · ")}
+            sub={[store.name, missing.length === 0 ? businessSummary : "", store.details.contactEmail || member.account.email].filter(Boolean).join(" · ")}
             action={owner ? w.change : null}
+            open={rename && owner}
           >
             {businessForm}
           </FoldRow>

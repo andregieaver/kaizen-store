@@ -129,6 +129,7 @@ export const shellNb: ShellMessages = {
     suspended: "Stengt midlertidig",
     staff: "Ansatt",
     allStores: "Alle {count} butikker",
+    renameStore: "Endre navnet på butikken",
     platform: "Plattform",
     waiting: "{count} venter",
     you: "Deg",

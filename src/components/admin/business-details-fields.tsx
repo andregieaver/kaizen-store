@@ -17,6 +17,7 @@ export function BusinessDetailsFields({
   fallbackEmail,
   only,
   w,
+  focusName,
 }: {
   /**
    * Only these of the three the law needs are asked (round 23, D688: the Company page's card of what is missing); the rest is sent as it
@@ -29,6 +30,8 @@ export function BusinessDetailsFields({
   fallbackEmail: string;
   /** The fields' words in the account's language (`SETUP_WORDS[lang].businessFields`). */
   w: SetupMessages["businessFields"];
+  /** Rename this store (the store switcher): the name field takes the focus. */
+  focusName?: boolean;
 }) {
   const asks = (key: "legalName" | "postalAddress" | "country") => !only || only.includes(key);
   if (only) {
@@ -50,7 +53,7 @@ export function BusinessDetailsFields({
     <>
       <div className={field}>
         <label htmlFor="store-name">{w.storeName}</label>
-        <input id="store-name" name="name" required maxLength={80} aria-describedby="store-name-hint" defaultValue={name} className={control} />
+        <input id="store-name" name="name" required maxLength={80} aria-describedby="store-name-hint" defaultValue={name} autoFocus={focusName} className={control} />
         <p id="store-name-hint" className="font-normal text-muted">
           {w.storeNameHint}
         </p>

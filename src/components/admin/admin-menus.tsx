@@ -166,6 +166,12 @@ export function AdminSwitcher({
                   {fillWords(w.allStores, { count: stores.length })}
                 </AdminLink>
               )}
+              {/* The store's name is changed where it is read (the owner, 18 December 2026): its owner opens Company with the name ready. */}
+              {level === "store" && stores.some((s) => s.slug === currentSlug && s.role === "owner") && (
+                <AdminLink role="menuitem" href={`/admin/${currentSlug}/settings/company?rename=1#store-name`} className={`${item} text-muted`}>
+                  {w.renameStore}
+                </AdminLink>
+              )}
             </Section>
           )}
           {workspaces.length > 0 && (

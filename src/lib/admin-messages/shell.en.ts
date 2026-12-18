@@ -144,6 +144,7 @@ export const shellEn = {
     suspended: "Suspended",
     staff: "Staff",
     allStores: "All {count} stores",
+    renameStore: "Rename this store",
     platform: "Platform",
     waiting: "{count} waiting",
     you: "You",

@@ -31,7 +31,7 @@ export const settingsEn = {
     fields: { legalName: "the legal name", postalAddress: "the registered address", country: "the country" },
     missingList: "Missing: {list}.",
     seen: "What shoppers see",
-    businessRow: "Business",
+    businessRow: "Store name and business",
     contactRow: "Store name and contact",
     officeNone: "Not shown: add it if shoppers can call or visit you",
     placesNone: "None",

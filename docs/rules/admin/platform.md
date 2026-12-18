@@ -12,7 +12,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`LevelSwitcher`, `AdminAccountMenu`; the account menu is a disclosure, its
   panel plain links and controls, never `role="menu"`, `a11y.spec.ts`), the level's daily sections as `tabs`,
   the rest as sidebar `groups`. The top bar's right side holds three things (D938): the page finder,
-  the AI manager, the account menu; a new control goes elsewhere, a level's own link (*View store*) beside its name. A level's
+  the AI manager, the account menu; a new control goes elsewhere, a level's own link (*View store*) beside its name. In a store the switcher's menu ends, for its owner, with *Rename this store*: Settings → Company with the name field open and focused (`?rename=1`; the row is *Store name and business* and shows the name). A level's
   layout supplies only those; a new
   page goes in exactly one level's tabs or groups and in `ADMIN_PAGES`. The
   platform's sections (D144) are one structure, `PLATFORM_SECTIONS` in `src/lib/platform-nav.ts` (D877, shaped as `STORE_SECTIONS`:

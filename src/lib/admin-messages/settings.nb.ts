@@ -238,7 +238,7 @@ export const settingsNb: SettingsMessages = {
     fields: { legalName: "det juridiske navnet", postalAddress: "forretningsadressen", country: "landet" },
     missingList: "Mangler: {list}.",
     seen: "Det kundene ser",
-    businessRow: "Virksomheten",
+    businessRow: "Butikknavn og virksomheten",
     contactRow: "Butikknavn og kontakt",
     officeNone: "Vises ikke: legg det til hvis kundene kan ringe eller besøke deg",
     placesNone: "Ingen",
