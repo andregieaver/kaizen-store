@@ -32,7 +32,7 @@ export const showroomSettingsEn = {
   stickerTextHint: "Empty says Sold, in each visitor's language.",
   dates: "When the works can be bought",
   datesHint: "Empty means always. Outside these times the room stays open to look at, and its works cannot be bought anywhere in your store. Times are in your store's time zone, {zone}.",
-  datesNeedWorks: "Choose a category or a tag under Which works hang first: times on a room of every product would close your whole store.",
+  datesNeedWorks: "First choose a category or a tag under Which works hang: times on a room of every product would close your whole store.",
   dateNames: { buyFrom: "From", buyUntil: "Until" },
   datesOrder: "The last time must come after the first.",
   customise: "Customise",

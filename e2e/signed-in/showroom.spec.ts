@@ -150,7 +150,7 @@ test.describe("in a store's builder, with the owner's browser on another clock t
       // A room of every product: times there would close the whole store, so they cannot be set, and the settings say what to choose first.
       await expect(from).toBeDisabled();
       await expect(until).toBeDisabled();
-      await expect(panel.getByText(/^Choose a category or a tag under Which works hang first/)).toBeVisible();
+      await expect(panel.getByText(/^First choose a category or a tag under Which works hang:/)).toBeVisible();
 
       // With a tag chosen they open, and say whose clock they are on.
       await panel.getByRole("group", { name: "Tags" }).getByRole("checkbox").first().check();
