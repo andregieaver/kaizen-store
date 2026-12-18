@@ -30,6 +30,14 @@ const KEY = "__kaizenUiState";
 export const BROWSER_KEYS = new Set(catalogOf("ui", enBrowser).map((e) => e.key));
 export const RETURNS_KEYS = new Set(catalogOf("ui", { returns: enReturns }).map((e) => e.key));
 
+/**
+ * The catalogue groups whose English is not in `t()`, kept by key in a language's `texts` for their readers: a Christmas calendar's
+ * (D928, `adventText()`), a lock's (D974, `lockText()`) and a course's (D995, `courseText()`). A reader that lays `registeredTexts()`
+ * over a group missing here shows English: `ui-text-groups.scan.test.ts` fails for one.
+ */
+export const KEPT_UI_GROUPS = ["advent", "lock", "course"] as const;
+const KEPT_PREFIXES = KEPT_UI_GROUPS.map((group) => `ui:${group}.`);
+
 /** How long an instance goes between looks at the version stamp. */
 export const POLL_MS = 600_000;
 
@@ -78,8 +86,8 @@ async function loadLanguages(langs: string[]): Promise<void> {
     registerMessages(lang, {
       makeUi: () => overlayMessages("ui", english.ui, ui, lang),
       makeEmail: () => overlayMessages("email", english.email, email, lang),
-      // The withdrawal page's texts, a Christmas calendar's (D928, `adventText()`) and a lock's (D974, `lockText()`): parts whose English is not in `t()`.
-      texts: { ...returns, ...Object.fromEntries([...ui].filter(([key]) => key.startsWith("ui:advent.") || key.startsWith("ui:lock."))) },
+      // The withdrawal page's texts and the kept groups' (`KEPT_UI_GROUPS`: a Christmas calendar's, a lock's and a course's, D995): parts whose English is not in `t()`.
+      texts: { ...returns, ...Object.fromEntries([...ui].filter(([key]) => KEPT_PREFIXES.some((prefix) => key.startsWith(prefix)))) },
     });
     state().browser.set(lang, pick(BROWSER_KEYS));
     state().returns.set(lang, returns);
