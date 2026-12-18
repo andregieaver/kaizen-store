@@ -192,6 +192,32 @@ describe("a product priced on request", () => {
   });
 });
 
+describe("a work outside the dates its showroom says it can be bought between (D1053)", () => {
+  it("is not asked a quote of, and is again once its dates hold", async () => {
+    const store = await quoteStore("quote-dates");
+    const variant = await support.variantId(store.storeId, "DEMO-MUG-WHITE");
+    const [term] = await db().execute<Row>(sql`
+      insert into commerce.terms (store_id, content_type, kind, name, slug) values (${store.storeId}::uuid, 'product', 'category', 'Works', 'works') returning id
+    `);
+    await db().execute(sql`
+      insert into commerce.product_terms (store_id, product_id, term_id)
+      select store_id, product_id, ${String(term.id)}::uuid from commerce.product_variants where store_id = ${store.storeId}::uuid and id = ${variant}::uuid
+    `);
+    const showroom = { id: "b1", type: "showroom", categories: [String(term.id)], tags: [], sort: "newest", limit: 24, title: "", text: "" };
+    const page = (days: number) =>
+      JSON.stringify({ title: "Show", rows: [{ id: "r1", columns: [{ id: "c1", blocks: [{ ...showroom, buyFrom: new Date(Date.now() + days * 86_400_000).toISOString() }] }] }] });
+    await db().execute(sql`
+      insert into commerce.pages (store_id, type, slug, draft, published, published_at)
+      values (${store.storeId}::uuid, 'page', 'show', ${page(2)}::jsonb, ${page(2)}::jsonb, now())
+    `);
+    expect(await ask(store)).toEqual({ status: 403, body: { ok: false, error: "not_offered" } });
+    expect(await quotes(store)).toHaveLength(0);
+    await db().execute(sql`update commerce.pages set published = ${page(-1)}::jsonb where store_id = ${store.storeId}::uuid and slug = 'show'`);
+    expect(await ask(store)).toEqual({ status: 200, body: { ok: true } });
+    expect(await quotes(store)).toHaveLength(1);
+  });
+});
+
 describe("staff working on a request", () => {
   it("save a request that named a company exactly as the draft page sends it", async () => {
     const store = await quoteStore("quote-company");

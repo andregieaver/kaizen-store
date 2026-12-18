@@ -12,6 +12,9 @@ import { storePageWith, testDb } from "./db";
  * browser without 3D gets. The test store hangs the demo catalogue, whose pictures are drawings (SVG files that say no size of their
  * own): the room reads each file and gives it one, so they hang as photographs do.
  *
+ * A showroom may name the dates its works can be bought between (D1053): the room stays open to look at, and outside the dates the door,
+ * each label, each tile and each work's own page say when in place of a button.
+ *
  * With `E2E_SHOTS` set to a folder, each step is also kept there as a picture.
  */
 
@@ -32,6 +35,38 @@ async function shot(page: Page, name: string) {
 }
 
 const showroom = (id: string) => ({ ...newBlock("showroom", () => id) });
+
+/** A moment so many days from now, as the builder keeps it. */
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+
+/**
+ * A store's page whose showroom hangs the works tagged Nyhet (the tote bag, sold from its label, and the notebook) and names the dates they
+ * can be bought between (D1053). The tag is the new store's own, so the showroom is written once the store is made: nothing of the store
+ * is cached before the first request. Returns the page's address and the tote bag's own page.
+ */
+async function datedShowroom(name: string, dates: { buyFrom?: string; buyUntil?: string }) {
+  const url = await storePageWith(name, [showroom("visning")]);
+  const slug = url.split("/")[2];
+  const sql = testDb();
+  try {
+    const [tag] = await sql`
+      select t.id from commerce.terms t join commerce.stores s on s.id = t.store_id
+       where s.slug = ${slug} and t.content_type = 'product' and t.kind = 'tag' and t.slug = 'nyhet'`;
+    const block = sql.json({ ...showroom("visning"), tags: [tag.id], ...dates });
+    const changed = await sql`
+      update commerce.pages p
+         set draft = jsonb_set(p.draft, '{rows,0,columns,0,blocks,0}', ${block}::jsonb), published = jsonb_set(p.published, '{rows,0,columns,0,blocks,0}', ${block}::jsonb)
+        from commerce.stores s where s.slug = ${slug} and p.store_id = s.id and p.slug = 'side'
+      returning p.id`;
+    expect(changed).toHaveLength(1);
+  } finally {
+    await sql.end();
+  }
+  return { url, product: `/s/${slug}/p/demo-handlenett` };
+}
+
+/** The tote bag's tile in the list under the door. */
+const toteTile = (page: Page) => page.locator(".kfs-list ~ * li, .kfs-list ~ * article").filter({ has: page.locator("a[href*='/p/demo-handlenett']") }).first();
 
 /** The door once it answers presses (it says so on itself), and the room it opens. */
 function parts(page: Page) {
@@ -231,6 +266,78 @@ test("a work that is sold keeps hanging with a sticker in the owner's words: on 
   expect(asked.length).toBeGreaterThanOrEqual(2);
   await shot(page, "showroom-7-sold-label");
 
+});
+
+test("before the date its works can be bought from, a showroom is open to look at and says the date on its door, labels, tiles and product pages in place of a button", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { url, product } = await datedShowroom("visningsrom-for", { buyFrom: inDays(3) });
+  // A moment in the store's own time zone, with the zone's name: "21. desember 2026 kl. 18:00 CET".
+  const moment = String.raw`\d{1,2}\. \p{L}+ \d{4} kl\. \d{2}:\d{2} \S+`;
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${url}#showroom=demo-handlenett`);
+  const { door, room, label } = parts(page);
+  await expect(room).toBeVisible({ timeout: STEP_MS });
+  await expect(room.locator(".kfs-veil[data-gone]")).toBeAttached({ timeout: ROOM_MS });
+
+  // The room opens as ever. The work's label says when it can be bought, and offers its page, not the cart.
+  await expect(label.getByRole("heading", { level: 2 })).toHaveText("Demo: Handlenett i lerret");
+  await expect(label.locator('.kfs-stock[data-dates="closed"]')).toHaveText(new RegExp(`^Kan kjøpes fra ${moment}$`, "u"), { timeout: STEP_MS });
+  await expect(label.locator(".kfs-sold")).toHaveCount(0);
+  await expect(label.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
+  await expect(label.getByRole("link", { name: "Se produktet" })).toBeVisible();
+  await shot(page, "showroom-8-dates-label");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(room).toBeHidden();
+
+  // The door says it of all its works, and the tile under it of its own: no sticker (it is not sold), and no button.
+  await expect(door.locator('.kfs-dates[data-dates="before"]')).toHaveText(new RegExp(`^Verkene kan kjøpes fra ${moment}$`, "u"));
+  await expect(door.locator(".kfs-sticker")).toHaveCount(0);
+  const tile = toteTile(page);
+  await expect(tile.locator('[data-tile-stock="dates"]')).toHaveText(new RegExp(`^Kan kjøpes fra ${moment}$`, "u"), { timeout: STEP_MS });
+  await expect(tile.getByRole("button")).toHaveCount(0);
+  await shot(page, "showroom-9-dates-door");
+
+  // The work's own page says the same in place of its button: the dates hold wherever the work is sold.
+  await page.goto(product);
+  await expect(page.locator('[data-buying-dates="closed"]')).toHaveText(new RegExp(`^Kan kjøpes fra ${moment}$`, "u"), { timeout: STEP_MS });
+  await expect(page.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
+  await shot(page, "showroom-10-dates-product");
+});
+
+test("while its dates hold a work is sold with the last moment to buy said, and after them it is no longer for sale", async ({ page }) => {
+  test.setTimeout(120_000);
+  const open = await datedShowroom("visningsrom-apent", { buyFrom: inDays(-1), buyUntil: inDays(3) });
+  const ended = await datedShowroom("visningsrom-slutt", { buyFrom: inDays(-3), buyUntil: inDays(-1) });
+  const { door } = parts(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // After the last moment: the door and the work's own page say so, and nothing sells it.
+  await page.goto(ended.url);
+  await expect(door.locator('.kfs-dates[data-dates="ended"]')).toHaveText("Verkene er ikke lenger til salgs");
+  await expect(toteTile(page).locator('[data-tile-stock="dates"]')).toHaveText("Ikke lenger til salgs", { timeout: STEP_MS });
+  await page.goto(ended.product);
+  await expect(page.locator('[data-buying-dates="closed"]')).toHaveText("Ikke lenger til salgs", { timeout: STEP_MS });
+  await expect(page.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
+
+  // While they hold: the work's page sells it and says the last moment to buy.
+  await page.goto(open.product);
+  await expect(page.locator('[data-buying-dates="open"]')).toHaveText(/^Kan kjøpes til \d/, { timeout: STEP_MS });
+  await expect(page.getByRole("button", { name: "Legg i handlekurven", disabled: false }).first()).toBeVisible();
+  await shot(page, "showroom-11-dates-open-product");
+
+  // The door says the last moment, and its tile sells the work. It follows the visitor's clock while the page stays open: days on, the
+  // same page says the works are no longer for sale without being loaded again.
+  await page.clock.install();
+  await page.goto(open.url);
+  await expect(door.locator('.kfs-dates[data-dates="open"]')).toHaveText(/^Verkene kan kjøpes til \d/);
+  const tile = toteTile(page);
+  await expect(tile.getByRole("button", { name: "Legg i handlekurven" })).toBeVisible({ timeout: STEP_MS });
+  await expect(tile.locator('[data-tile-stock="dates"]')).toHaveCount(0);
+  await shot(page, "showroom-12-dates-open-door");
+  await page.clock.fastForward(4 * 86_400_000);
+  await expect(door.locator('.kfs-dates[data-dates="ended"]')).toHaveText("Verkene er ikke lenger til salgs");
 });
 
 test("in a browser without 3D the door says so and the works stay in the list under it", async ({ page }) => {

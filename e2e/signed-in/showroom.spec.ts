@@ -2,6 +2,8 @@ import path from "node:path";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { momentWords } from "../../src/lib/buying-dates";
+import { localInstant } from "../../src/lib/follow-ups";
 import { awake } from "../awake";
 import { testDb } from "../db";
 import { ADMIN, E2E_STORE, OWNER } from "./accounts";
@@ -11,8 +13,9 @@ import { ADMIN, E2E_STORE, OWNER } from "./accounts";
  * the canvas shows a still picture of that room with the store's own works, without loading 3D. What he may want to change is in front of
  * him (which works, three rooms, a heading and words); a sold work's sticker and its words are under Selling (D1052), and Lisa's settings
  * (order, how many, a second room, sizes, light, walls, ceiling, floor, frames, lamps) are one press away under Customise. Published, the
- * page shows the door as the owner set it. Kaizena Flow's own builder has the same component, which names the store whose works hang (the
- * platform has no products of its own).
+ * page shows the door as the owner set it. Under Selling too are the times the works can be bought between (D1053): typed on the store's
+ * own clock wherever the owner sits, and only for a showroom of chosen works. Kaizena Flow's own builder has the same component, which
+ * names the store whose works hang (the platform has no products of its own, and sets no such times).
  *
  * With `E2E_SHOTS` set to a folder, each step is also kept there as a picture.
  */
@@ -123,6 +126,66 @@ test.describe("in a store's builder", () => {
     await expect(door.getByRole("button", { name: "Gå inn i visningsrommet" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 3, name: "Alle verkene" })).toBeVisible();
     await expect(page.locator(".kfs-list ~ * a[href*='/p/']").first()).toBeVisible();
+  });
+});
+
+test.describe("in a store's builder, with the owner's browser on another clock than the store", () => {
+  test.use({ storageState: OWNER.state, timezoneId: "America/New_York" });
+
+  test("the times a showroom's works can be bought between wait for chosen works, are typed on the store's clock and are kept as moments", async ({ page }) => {
+    test.setTimeout(90_000);
+    const sql = testDb();
+    try {
+      const [store] = await sql`select time_zone from commerce.stores where slug = ${E2E_STORE}`;
+      const zone = String(store.time_zone);
+      expect(zone).not.toBe("America/New_York");
+      const kept = (text: string) => new Date(localInstant(text, zone)!).toISOString();
+
+      await page.goto(`/admin/${E2E_STORE}/pages/new`);
+      const { block, panel } = await addShowroom(page);
+      await panel.locator("details > summary").filter({ hasText: "Selling" }).first().click();
+      const from = panel.getByLabel("From", { exact: true });
+      const until = panel.getByLabel("Until", { exact: true });
+
+      // A room of every product: times there would close the whole store, so they cannot be set, and the settings say what to choose first.
+      await expect(from).toBeDisabled();
+      await expect(until).toBeDisabled();
+      await expect(panel.getByText(/^Choose a category or a tag under Which works hang first/)).toBeVisible();
+
+      // With a tag chosen they open, and say whose clock they are on.
+      await panel.getByRole("group", { name: "Tags" }).getByRole("checkbox").first().check();
+      await expect(from).toBeEnabled();
+      await expect(panel.getByText(`Times are in your store's time zone, ${zone}.`, { exact: false })).toBeVisible();
+
+      // Six in the evening is six in the evening in the store, whatever this browser's clock says: the canvas says it as the site's door will.
+      await from.fill("2031-06-20T18:00");
+      await expect(from).toHaveValue("2031-06-20T18:00");
+      const line = block.locator(".kfs-dates");
+      await expect(line).toHaveText(`Verkene kan kjøpes fra ${momentWords(kept("2031-06-20 18:00"), "nb-NO", zone)}`);
+      await expect(line).toContainText("kl. 18:00");
+
+      // A last moment before the first is said at once; a later one is taken.
+      await until.fill("2031-06-19T18:00");
+      await expect(panel.getByText("The last time must come after the first.")).toBeVisible();
+      await until.fill("2031-06-27T20:30");
+      await expect(panel.getByText("The last time must come after the first.")).toBeHidden();
+      await shot(page, "showroom-builder-6-dates");
+
+      // Saved as a draft: published, the times would hold this shared store's products for every other test. The moments kept are the
+      // store's hours, and a draft holds nothing.
+      const title = `Visningsrom tider ${Date.now()}`;
+      await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
+      await page.getByRole("button", { name: "Save draft" }).click();
+      await expect(page.getByRole("status").filter({ hasText: "Draft saved." })).toBeVisible();
+      const [saved] = await sql`
+        select jsonb_path_query_first(p.draft, '$.** ? (@.type == "showroom")') as showroom, p.buy_windows
+          from commerce.pages p join commerce.stores s on s.id = p.store_id
+         where s.slug = ${E2E_STORE} and p.draft ->> 'title' = ${title}`;
+      expect(saved.showroom).toMatchObject({ buyFrom: kept("2031-06-20 18:00"), buyUntil: kept("2031-06-27 20:30") });
+      expect(saved.buy_windows).toBeNull();
+    } finally {
+      await sql.end();
+    }
   });
 });
 
