@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."pages" ADD COLUMN "buy_windows" jsonb GENERATED ALWAYS AS (commerce.page_buy_windows(published)) STORED;--> statement-breakpoint
+CREATE INDEX "pages_buy_windows_idx" ON "commerce"."pages" USING btree ("store_id") WHERE "commerce"."pages"."buy_windows" is not null;

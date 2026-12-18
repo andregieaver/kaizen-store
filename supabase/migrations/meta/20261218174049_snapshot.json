@@ -1,6 +1,6 @@
 {
-  "id": "6a7a2103-cd4c-4bc3-807b-0e0b2667a4e8",
-  "prevId": "77d085eb-0852-4b22-b182-ff99763e6619",
+  "id": "95a43c3d-1d0e-47c0-808d-c8e68245e51f",
+  "prevId": "b35241ca-5ea2-407d-8a6e-a4c368eb0deb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -66486,6 +66486,16 @@
             "as": "jsonb_path_query_first(published, '$.rows[*].gate.keys')"
           }
         },
+        "buy_windows": {
+          "name": "buy_windows",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "type": "stored",
+            "as": "commerce.page_buy_windows(published)"
+          }
+        },
         "published_at": {
           "name": "published_at",
           "type": "timestamp with time zone",
@@ -66554,6 +66564,22 @@
           "isUnique": false,
           "with": {},
           "method": "btree",
+          "concurrently": false
+        },
+        "pages_buy_windows_idx": {
+          "name": "pages_buy_windows_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"pages\".\"buy_windows\" is not null",
           "concurrently": false
         }
       },
