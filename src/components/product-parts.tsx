@@ -51,7 +51,6 @@ import { localizePage } from "@/lib/page-translation";
 import { marketPath, marketUrl, storeSiteUrl } from "@/lib/paths";
 import type { VariantStock } from "@/lib/stock-availability";
 import { canOffer, stockNote } from "@/lib/stock-words";
-import { buyingSentence, withinDates } from "@/lib/buying-dates";
 import { productJsonLd } from "@/lib/structured-data";
 import { lowestPlanPrice, planPrice } from "@/lib/subscriptions";
 import { checkoutConsents } from "@/lib/checkout-consents";
@@ -60,7 +59,7 @@ import { db } from "@/db/client";
 import { memberDiscountFor } from "@/server/customer-tiers";
 import { getCustomer } from "@/server/customers";
 import { appointmentSlots, getAppointmentOffer } from "@/server/appointments";
-import { getBuyingDates, getVariantStock, type EconomicOperator, type ProductDetail } from "@/server/catalog";
+import { datesSentence, getBuyingDates, getVariantStock, withinDates, type EconomicOperator, type ProductDetail } from "@/server/catalog";
 import { relatedProducts } from "@/server/listing";
 import { priceBreaksFor } from "@/server/price-breaks";
 import { expressAreaFor, klarnaMessaging } from "@/server/express-checkout";
@@ -1050,7 +1049,7 @@ async function VariantsWithStock({
   // stands where everything that buys was, as the cart and checkout refuse the work; a product no showroom with dates lists has none.
   const dates = (await getBuyingDates(store.id, ids)).get(ids[0]);
   // A showroom's own words say them: loaded only for a product with dates (the storefront messages budget).
-  const datesSaid = dates ? buyingSentence(dates, (await import("@/lib/showroom-text")).showroomText(market.lang), market.locale, store.timeZone) : "";
+  const datesSaid = dates ? (await datesSentence(market.lang, market.locale, store.timeZone))(dates) : "";
   if (!withinDates(dates)) {
     return (
       <p className="text-sm" data-buying-dates="closed">

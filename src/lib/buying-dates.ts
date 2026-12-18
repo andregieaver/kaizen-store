@@ -17,9 +17,6 @@ export type BuyingDates = {
   until: string | null;
 };
 
-/** Whether a product can be bought as its dates say: one with none always can. */
-export const withinDates = (dates: BuyingDates | null | undefined): boolean => !dates || dates.open;
-
 /**
  * A showroom's own dates, or null: none set, or a showroom of every product, whose dates hold nothing (a date there would close the whole
  * store, so the builder asks for a category or a tag first). `commerce.page_buy_windows()` reads a page the same way

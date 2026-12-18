@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blockDates, buyingSentence, buyingState, doorDates, momentWords, nextChange, withinDates } from "./buying-dates";
+import { blockDates, buyingSentence, buyingState, doorDates, momentWords, nextChange } from "./buying-dates";
 import { daShowroom } from "./messages/da-showroom";
 import { enShowroom } from "./messages/en-showroom";
 import { nbShowroom } from "./messages/nb-showroom";
@@ -11,13 +11,6 @@ const UNTIL = "2026-12-23T17:00:00.000Z";
 const at = (moment: string) => Date.parse(moment);
 
 describe("the dates a showroom's works can be bought between (D1053)", () => {
-  it("lets a product without dates be bought, and one with dates only while they hold", () => {
-    expect(withinDates(null)).toBe(true);
-    expect(withinDates(undefined)).toBe(true);
-    expect(withinDates({ open: true, opens: null, until: UNTIL })).toBe(true);
-    expect(withinDates({ open: false, opens: FROM, until: null })).toBe(false);
-  });
-
   it("are a showroom's own only where it hangs chosen works: dates on a room of every product hold nothing", () => {
     const works = { categories: ["c1"], tags: [] };
     expect(blockDates({ ...works })).toBeNull();

@@ -104,7 +104,7 @@ designs come later.
 | `src/components/showroom-room.tsx` | The room over the page: the dialog, the label, the keys, the tags |
 | `src/server/showroom.ts` | `showroomFacts()`: whether the room opens, the pictures' shapes, the tags' ids, the works' sizes |
 | `src/lib/buying-dates.ts`, `src/components/buying-state.ts` | Pure: the dates' shapes, sentences and moments (D1053); the door's clock |
-| `src/server/product-conditions.ts`, `catalog.ts` | `WITHIN_BUYING_DATES`, asked wherever a work is sold; `stockAndDatesOf()`, the dates read with the stock |
+| `src/server/product-conditions.ts`, `catalog.ts` | `WITHIN_BUYING_DATES`, asked wherever a work is sold; `stockAndDatesOf()`, the dates read with the stock; `datesSentence()`, their words, loaded only for a product with dates |
 | `src/components/admin/product-editor.tsx` | A variant's width, height and frame, under its details (D1050) |
 | `src/components/admin/showroom-fields.tsx`, `showroom-stand-in.tsx` | The builder's settings and its canvas |
 

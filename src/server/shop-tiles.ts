@@ -3,7 +3,6 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { buyingSentence, withinDates } from "@/lib/buying-dates";
 import { LOW_STOCK_THRESHOLD } from "@/lib/pricing";
 import { ruleForKind } from "@/lib/quantity-rules";
 import { t } from "@/lib/i18n";
@@ -12,7 +11,7 @@ import { tileStockFact, tileStockText, type TileFact, type TileFactsAnswer, type
 import { UNLIMITED } from "@/lib/stock-availability";
 import { canOffer } from "@/lib/stock-words";
 
-import { getStockAndDates } from "./catalog";
+import { datesSentence, getStockAndDates, withinDates } from "./catalog";
 import { getProductSettings } from "./product-settings";
 import { col, typedRows } from "./typed-rows";
 
@@ -57,7 +56,7 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
   // The stock and, read with it, the dates a showroom says a product can be bought between (D1053): the two ask the database once.
   const { stock, dates } = await getStockAndDates(storeId, variantIds);
   // A showroom's own words say them: loaded only where a product has dates.
-  const words = dates.size > 0 ? (await import("@/lib/showroom-text")).showroomText(market.lang) : null;
+  const say = dates.size > 0 && rows[0] ? await datesSentence(market.lang, market.locale, rows[0].time_zone) : null;
   const byProduct = new Map<string, typeof rows>();
   for (const row of rows) byProduct.set(row.product_id, [...(byProduct.get(row.product_id) ?? []), row]);
   const facts: Record<string, TileFact> = {};
@@ -77,7 +76,7 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
       // A sold-out product says so and offers nothing to press: its tile still links to its page, where a back-in-stock request is.
       // Nor does a work outside the dates its showroom says it can be bought between: its sentence says when.
       buy: simple && seen[0].canOffer && withinDates(buying) ? { variantId: only.variant_id, rule: ruleForKind(only.kind, only), canBuy: true } : null,
-      ...(buying && words ? { buying: { open: buying.open, text: buyingSentence(buying, words, market.locale, variants[0].time_zone) } } : {}),
+      ...(buying && say ? { buying: { open: buying.open, text: say(buying) } } : {}),
     };
   }
   return { settings, facts, buttons };

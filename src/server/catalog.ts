@@ -681,6 +681,19 @@ export async function getBuyingDates(storeId: string, variantIds: string[]): Pro
   return (await stockOnce(storeId, variantIds)).dates;
 }
 
+/** Whether a product can be bought as its dates say: one with none always can. */
+export const withinDates = (dates: BuyingDates | null | undefined): boolean => !dates || dates.open;
+
+/**
+ * The writer of a product's dates sentence, in a language and on the store's clock (D1053). The showroom's words and `buyingSentence()`
+ * are loaded here with import(), so a store without dates, which is nearly every store, loads neither (the route-load budget).
+ */
+export async function datesSentence(lang: string, locale: string, timeZone: string): Promise<(dates: BuyingDates) => string> {
+  const [{ buyingSentence }, { showroomText }] = await Promise.all([import("@/lib/buying-dates"), import("@/lib/showroom-text")]);
+  const words = showroomText(lang);
+  return (dates) => buyingSentence(dates, words, locale, timeZone);
+}
+
 /** Both at once, for a caller outside a page's render (a route's handler, where nothing is shared between reads): one statement. */
 export async function getStockAndDates(storeId: string, variantIds: string[]): Promise<{ stock: Map<string, VariantStock>; dates: Map<string, BuyingDates> }> {
   await connection();
