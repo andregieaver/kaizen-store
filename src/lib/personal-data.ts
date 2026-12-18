@@ -37,6 +37,7 @@ export const EXPORT_SECTIONS = [
   "reviews",
   "comments",
   "courses",
+  "bids",
 ] as const;
 export type ExportSection = (typeof EXPORT_SECTIONS)[number];
 
@@ -147,6 +148,8 @@ export const PERSONAL_DATA: PersonalEntry[] = [
   entry("standing_orders", "shopper", via("customer", "customer_id"), ["shipping_address", "card_label", "stripe_customer", "payment_method"], "deliveries", "delete", "The standing list is deleted and the saved card is detached at Stripe.", { also: ["addresses", "consents"] }),
   entry("standing_order_lines", "shopper", via("standing_order", "standing_order_id"), ["standing_order_id"], "deliveries", "delete", "The lines of the standing list go with it."),
   entry("standing_deliveries", "shopper", via("standing_order", "standing_order_id", "order_id"), ["standing_order_id"], "deliveries", "delete", "The record of each delivery goes with the standing list; the order it made is an order."),
+  // A showroom's auction (D1055): the bids are a person's; a work's lot is the store's (NOT_PERSONAL).
+  entry("auction_bids", "shopper", via("customer", "customer_id"), ["customer_id", "max_minor"], "bids", "anonymise", "A bid in a showroom's auction: the most the person said they would pay for a work, and when. On erasure the bid stays with nobody on it; a lot that is still open is worked out again without them, and one that has ended keeps its result (the order it made is an order)."),
   entry("checkout_accounts", "shopper", via("customer", "customer_id", "order_id"), ["customer_id", "password_hash"], null, "delete", "The password chosen at checkout; deleted (never exported: a secret)."),
 
   // Sign-in ---------------------------------------------------------------------------------------------------------------------------
@@ -343,6 +346,8 @@ export const PERSONAL_DATA: PersonalEntry[] = [
 
 /** Tables the detectors matched (by a column name such as `name`, `note` or `content`, or a foreign key) that hold no person's data, and why. */
 export const NOT_PERSONAL: Record<string, string> = {
+  auction_lots:
+    "A work's lot in a showroom's auction (D1055): what it stands at, when it ends, which bid leads (an id) and the order it made (an id); who bid, and how much they would pay, is in auction_bids.",
   tv_screens:
     "A TV that shows a store's board (D1014): hashes of its secret and its waiting code, its name, look and language, when it was seen, and the account that connected it (an id); the board itself shows no person.",
   extensions: "Kaizena Flow's paid extensions (D748): their names and lines are Kaizena Flow's words, and the account that last saved one (an id); no person's data.",

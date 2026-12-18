@@ -66,6 +66,9 @@ describe("a person with one of every kind of data (G1)", () => {
     expect(idsOf(file.sections.deliveries)).toEqual([ids.standingOrder]);
     expect(idsOf(file.sections.wishlists.lists)).toEqual([ids.wishlist]);
     expect(file.sections.wishlists.cartAdds).toHaveLength(1);
+    // Their own bid with their own limit (D1055): the lot's state, and never what the bidder who passed them would pay.
+    expect(file.sections.bids).toEqual([expect.objectContaining({ limit: { amountMinor: 15000, currency: "NOK" }, lot: "lapsed", leads: false, removedAt: null })]);
+    expect(JSON.stringify(file)).not.toContain("98765400");
     expect((file.sections.bonus as { entries: unknown[] } | null)?.entries.length).toBeGreaterThan(0);
     const referrals = file.sections.referrals as { affiliate: unknown; rewards: { count: number } | null };
     expect(referrals.affiliate).not.toBeNull();

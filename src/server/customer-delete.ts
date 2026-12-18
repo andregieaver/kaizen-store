@@ -12,8 +12,8 @@ import { col, typedRows } from "./typed-rows";
 
 /**
  * Deleting customers (`customers:write`): from a customer's page, or the people ticked on the list, such as test sign-ups (the Dream Factory's
- * drills on Kaizena Flow's own store). A customer with orders, a subscription, a subscription box or a creator profile is kept: those are the
- * business's records, and a person who wants to be forgotten asks under Privacy requests, which erases them properly. Of the others, the
+ * drills on Kaizena Flow's own store). A customer with orders, a subscription, a subscription box, a bid in an auction (D1055) or a creator
+ * profile is kept: those are the business's records, and a person who wants to be forgotten asks under Privacy requests, which erases them properly. Of the others, the
  * customer row goes, with their own deals (those about them and no company), their notes and their tags; carts and their marketing and text
  * consents are kept without them (a consent is the store's proof); everything else that names them goes with them or forgets them, as the
  * database's keys say.
@@ -41,6 +41,7 @@ export async function deleteCustomers(member: Membership, rawEmails: readonly st
           (exists (select 1 from commerce.orders o where o.store_id = c.store_id and o.customer_id = c.id)
             or exists (select 1 from commerce.subscriptions s where s.store_id = c.store_id and s.customer_id = c.id)
             or exists (select 1 from commerce.standing_orders so where so.store_id = c.store_id and so.customer_id = c.id)
+            or exists (select 1 from commerce.auction_bids ab where ab.store_id = c.store_id and ab.customer_id = c.id)
             or exists (select 1 from commerce.creators cr where cr.store_id = c.store_id and cr.customer_id = c.id)) as records
         from commerce.customers c
         where c.store_id = ${storeId}::uuid and lower(c.email) in (select jsonb_array_elements_text(${list}::jsonb))

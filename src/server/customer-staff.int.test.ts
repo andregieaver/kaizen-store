@@ -143,6 +143,21 @@ describe("merging two customers", () => {
     await addTag(store.storeId, store.accountId, mail("gone"), "wholesale");
     await staff.addNote(store.member, remove, "Called about an invoice");
     await db().execute(sql`select commerce.bonus_adjust(${store.storeId}::uuid, ${remove}::uuid, 5000, 'Test credits', ${store.accountId}::uuid, ${`test:${run}`})`);
+    // Both accounts bid on one work in an auction that is still open (D1055): the other account pushed the kept one's bid up.
+    const [work] = await db().execute<Row>(sql`insert into commerce.products (store_id, handle, tax_code) values (${store.storeId}::uuid, ${`lot-${run}`}, 'txcd_99999999') returning id`);
+    const [lot] = await db().execute<Row>(sql`
+      with v as (insert into commerce.product_variants (store_id, product_id, sku) values (${store.storeId}::uuid, ${String(work.id)}::uuid, ${`LOT-${run}`}) returning id)
+      insert into commerce.auction_lots (store_id, product_id, variant_id, market_code, currency, start_minor, price_minor, soft_seconds, ends_at)
+      select ${store.storeId}::uuid, ${String(work.id)}::uuid, v.id, 'NO', 'NOK', 10000, 10000, 180, now() + interval '1 day' from v returning id
+    `);
+    await db().execute(sql`
+      insert into commerce.auction_bids (store_id, lot_id, customer_id, max_minor, placed_at) values
+        (${store.storeId}::uuid, ${String(lot.id)}::uuid, ${keep}::uuid, 20000, now() - interval '2 minutes'),
+        (${store.storeId}::uuid, ${String(lot.id)}::uuid, ${remove}::uuid, 15000, now() - interval '1 minute')
+    `);
+    await db().execute(sql`select commerce.replay_lot(${String(lot.id)}::uuid)`);
+    const [pushed] = await db().execute<Row>(sql`select price_minor::int as price, bid_count from commerce.auction_lots where id = ${String(lot.id)}::uuid`);
+    expect(pushed).toEqual({ price: 15500, bid_count: 2 });
 
     const preview = await merge.mergePreview(store.member, keep, remove);
     expect(preview).toMatchObject({ ok: true, counts: { wishlists: 1, addresses: 1, tags: 1, notes: 1, bonusMinor: 5000, orders: 1 } });
@@ -169,6 +184,12 @@ describe("merging two customers", () => {
     expect((await staff.notesOf(store.storeId, mail("keep"))).map((n) => n.body)).toEqual(["Called about an invoice"]);
     const [balance] = await db().execute<Row>(sql`select available_minor from commerce.bonus_balance(${store.storeId}::uuid, ${keep}::uuid)`);
     expect(Number(balance.available_minor)).toBe(5000);
+    // Both bids are the kept customer's now, and the open lot is worked out again: nobody bids against themself.
+    const bids = await db().execute<Row>(sql`select customer_id from commerce.auction_bids where lot_id = ${String(lot.id)}::uuid`);
+    expect(bids.map((b) => b.customer_id)).toEqual([keep, keep]);
+    const [settled] = await db().execute<Row>(sql`select price_minor::int as price, bid_count from commerce.auction_lots where id = ${String(lot.id)}::uuid`);
+    expect(settled).toEqual({ price: 10000, bid_count: 1 });
+    await db().execute(sql`update commerce.auction_lots set status = 'cancelled' where id = ${String(lot.id)}::uuid`);
     const [entry] = (await auditOf(store.storeId, "customer.merged")).slice(-1);
     expect(entry.details).toMatchObject({ kept: keep, removed: remove, bonusMinor: 5000 });
     expect(JSON.stringify(entry.details)).not.toContain(mail("gone"));

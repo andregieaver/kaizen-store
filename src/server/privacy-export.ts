@@ -17,6 +17,7 @@ import {
   shapeExport,
   totalRows,
   type AbandonedRow,
+  type BidExportRow,
   type BonusSource,
   type CartRow,
   type CourseExportRow,
@@ -128,6 +129,7 @@ async function countRows(s: PrivacySubject): Promise<number> {
       (select count(*) from commerce.course_starts where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       (select count(*) from commerce.course_quiz_results where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       (select count(*) from commerce.course_certificates where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
+      (select count(*) from commerce.auction_bids where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       ${s.orderIds.length}::bigint + ${s.subscriptionIds.length}::bigint as n
   `);
   return num(row?.n);
@@ -995,6 +997,26 @@ async function loadBroadcasts(s: PrivacySubject): Promise<{ broadcast: string; s
   return rows.map((r) => ({ broadcast: strs(r.title), sentAt: r.sent_at ? new Date(String(r.sent_at)).toISOString() : null }));
 }
 
+/**
+ * The person's bids in the store's auctions (D1055), oldest first: the work, the most they said they would pay, when, whether staff took the
+ * bid out, and their lot's state, end and whether this bid leads it. Never another bidder's bid, and never what the others would pay.
+ */
+async function loadBids(s: PrivacySubject): Promise<BidExportRow[]> {
+  if (!s.customerId) return [];
+  const rows = await typedRows(
+    z.object({ work: col.text, max_minor: col.minor, currency: col.currency, placed_at: col.timestamp, removed_at: col.timestampOrNull, status: col.text, ends_at: col.timestamp, leads: col.bool }),
+    sql`
+      select ${titleOf("l")} as work, b.max_minor, l.currency, b.placed_at, b.removed_at, l.status, l.ends_at, l.leader_bid_id is not distinct from b.id as leads
+        from commerce.auction_bids b
+        join (select lot.*, v.sku from commerce.auction_lots lot
+                join commerce.product_variants v on v.store_id = lot.store_id and v.id = lot.variant_id) l on l.store_id = b.store_id and l.id = b.lot_id
+       where b.store_id = ${s.storeId}::uuid and b.customer_id = ${s.customerId}::uuid
+       order by b.placed_at, b.id
+    `,
+  );
+  return rows.map((r) => ({ work: r.work, limitMinor: r.max_minor, currency: r.currency, placedAt: r.placed_at, removedAt: r.removed_at, lot: r.status, lotEndsAt: r.ends_at, leads: r.leads }));
+}
+
 /** The lessons of the store's courses the person marked done (D995): the course's and the lesson's titles and when, oldest first. */
 async function loadCourses(s: PrivacySubject): Promise<CourseExportRow[]> {
   if (!s.customerId) return [];
@@ -1308,7 +1330,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     loadForms(s),
     loadCompany(s),
   ]);
-  const [consents, customFields, support, marketing, customerTags, customerNotes, customerDeals, customerContracts, customerActivities, broadcasts, automations, stockRequests, reviews, savedAddresses, signupCodes, comments, smsNumbers, productViews, emailClicks, flowRuns, topicChoices, courses, courseStarts, courseQuizzes, courseCertificates] = await Promise.all([
+  const [consents, customFields, support, marketing, customerTags, customerNotes, customerDeals, customerContracts, customerActivities, broadcasts, automations, stockRequests, reviews, savedAddresses, signupCodes, comments, smsNumbers, productViews, emailClicks, flowRuns, topicChoices, courses, courseStarts, courseQuizzes, courseCertificates, bids] = await Promise.all([
     loadConsents(s, orders),
     loadCustomFields(s, orders, store.mainLocale),
     loadSupport(s),
@@ -1335,6 +1357,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     loadCourseStarts(s),
     loadCourseQuizzes(s),
     loadCourseCertificates(s),
+    loadBids(s),
   ]);
   const today = now.toISOString().slice(0, 10);
   return {
@@ -1387,6 +1410,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     courseStarts,
     courseQuizzes,
     courseCertificates,
+    bids,
   };
 }
 

@@ -84,6 +84,23 @@ describe("deleting customers", () => {
     expect(await count(sql`select count(*) as n from commerce.customers where id = ${plain}::uuid`)).toBe(0);
   });
 
+  it("keeps a customer who bid in an auction: a bid holds them to what they offered (D1055)", async () => {
+    const bidder = await customer(store, "bidder");
+    const [work] = await db().execute<Row>(sql`insert into commerce.products (store_id, handle, tax_code) values (${store.storeId}::uuid, ${`lot-${run}`}, 'txcd_99999999') returning id`);
+    await db().execute(sql`
+      with v as (insert into commerce.product_variants (store_id, product_id, sku) values (${store.storeId}::uuid, ${String(work.id)}::uuid, ${`LOT-${run}`}) returning id),
+      lot as (
+        insert into commerce.auction_lots (store_id, product_id, variant_id, market_code, currency, start_minor, price_minor, soft_seconds, ends_at, status)
+        select ${store.storeId}::uuid, ${String(work.id)}::uuid, v.id, 'NO', 'NOK', 10000, 10000, 180, now() - interval '1 day', 'lapsed' from v returning id
+      )
+      insert into commerce.auction_bids (store_id, lot_id, customer_id, max_minor) select ${store.storeId}::uuid, lot.id, ${bidder}::uuid, 12000 from lot
+    `);
+    const result = await deleteCustomers(store.member, [mail("bidder")]);
+    expect(result).toMatchObject({ ok: true, deleted: 0, kept: [{ email: mail("bidder"), why: "records" }] });
+    expect(await count(sql`select count(*) as n from commerce.customers where id = ${bidder}::uuid`)).toBe(1);
+    expect(await count(sql`select count(*) as n from commerce.auction_bids where store_id = ${store.storeId}::uuid and customer_id = ${bidder}::uuid`)).toBe(1);
+  });
+
   it("refuses without customers:write, with nobody, and past one page", async () => {
     const readOnly = { ...store.member, role: "read_only" as const, permissions: [] };
     expect(await deleteCustomers(readOnly as never, [mail("x")])).toEqual({ ok: false, problem: "forbidden" });

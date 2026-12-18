@@ -98,6 +98,7 @@ function full(): ExportInput {
     carts: [{ id: "ca1", status: "converted", currency: "EUR", createdAt: "2026-03-01T07:00:00.000Z", updatedAt: "2026-03-01T08:00:00.000Z", lines: [{ sku: "A-1", title: "Tea", quantity: 3 }] }],
     abandoned: [{ capturedAt: "2026-02-01T00:00:00.000Z", remindersSent: 1, clickedAt: null, recoveredAt: null, optedOutAt: null }],
     forms: [{ kind: "form.subscription", createdAt: "2026-01-05T00:00:00.000Z", status: "confirmed" }],
+    bids: [{ work: "Fjord at dawn", limitMinor: 450000, currency: "NOK", placedAt: "2026-06-01T18:00:00.000Z", removedAt: null, lot: "lot-1", lotEndsAt: "2026-06-07T18:00:00.000Z", leads: true }],
     company: { company: { name: "Fjord AS", role: "employee" }, invites: [{ status: "accepted", createdAt: "2026-01-06T00:00:00.000Z", expiresAt: "2026-01-20T00:00:00.000Z", acceptedAt: "2026-01-07T00:00:00.000Z" }] },
     customFields: [{ entity: "customer", reference: null, group: "Notes", label: "Allergy", value: "Nuts", locale: null }, { entity: "order", reference: "1001", group: "Packing", label: "Gift note", value: "Happy birthday", locale: "nb" }],
     support: [
@@ -123,7 +124,7 @@ describe("shaping an export", () => {
     expect(validateExport(file)).toEqual([]);
     expect(Object.keys(file.sections).sort()).toEqual([...EXPORT_SECTIONS].sort());
     expect(file.counts).toEqual({
-      profile: 1, addresses: 3, orders: 2, invoices: 1, creditNotes: 1, returns: 2, subscriptions: 1, deliveries: 1, wishlists: 2, bonus: 1, referrals: 3, consents: 2, emails: 1, carts: 2, forms: 1, company: 2, customFields: 2, support: 1, marketing: 0, reviews: 0, comments: 0, courses: 0,
+      profile: 1, addresses: 3, orders: 2, invoices: 1, creditNotes: 1, returns: 2, subscriptions: 1, deliveries: 1, wishlists: 2, bonus: 1, referrals: 3, consents: 2, emails: 1, carts: 2, forms: 1, company: 2, customFields: 2, support: 1, marketing: 0, reviews: 0, comments: 0, courses: 0, bids: 1,
     });
     expect(totalRows(file.counts)).toBe(Object.values(file.counts).reduce((a, b) => a + b, 0));
     expect(file.generatedAt).toBe("2026-10-04T10:00:00.000Z");
@@ -168,6 +169,12 @@ describe("shaping an export", () => {
     expect(nok.total).toEqual({ amountMinor: 100000, currency: "NOK" });
     expect(nok.copied).toBe(true);
     expect(file.sections.bonus).toMatchObject({ balance: { amountMinor: 5000, currency: "NOK" } });
+  });
+
+  it("writes a bid as the person's own limit in the lot's currency, with whether it leads (D1055)", () => {
+    expect(shapeExport(full()).sections.bids).toEqual([
+      { work: "Fjord at dawn", limit: { amountMinor: 450000, currency: "NOK" }, placedAt: "2026-06-01T18:00:00.000Z", removedAt: null, lot: "lot-1", lotEndsAt: "2026-06-07T18:00:00.000Z", leads: true },
+    ]);
   });
 
   it("includes the internal staff note, the withdrawal's name and email, and the euro-view order as the rows they are", () => {

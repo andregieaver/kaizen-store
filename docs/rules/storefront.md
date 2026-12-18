@@ -1001,3 +1001,21 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - **In the builder** the canvas draws the still (`ShowroomStandIn`), never the room; Homer's settings are which works, one of three
   rooms and the words; the sticker and the buying dates are under *Selling*, the rest under *Customise* (`ShowroomFields`).
 - **Tests press once**, after the door writes `data-ready` on `[data-showroom]`.
+
+## Showroom sold by auction (D1055, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `src/db/auction.test.ts`)
+
+A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; no page
+can say `auction` before the builder's switch (S7.5).
+
+- **Only `commerce.place_bid()` takes a bid, and only it makes a lot.** Never insert into `auction_lots` or `auction_bids` from
+  code. Its caller has made sure the shopper may buy the work in the market and passes the price it starts at, read as any reader
+  that sells reads a price (`current_prices`). Whoever takes a bid out works the lot out again under its lock
+  (`commerce.replay_lot()`).
+- **A bid is a limit** (`max_minor`) and belongs to its bidder: it never reaches a page, a log or an email of anyone else. What a
+  page shows is `commerce.auction_state()`'s answer, and nothing read from the tables.
+- **A work on auction is held by `commerce.buying_dates()`** (`WITHIN_BUYING_DATES`): add no second gate. A winning bid is never
+  written as a price (`commerce.set_price`): it goes on the winner's order.
+- **The step and the three minutes are the database's** (`commerce.bid_step()`, the lot's `soft_seconds`): a page reads the
+  least the next bid must be from `commerce.auction_state()` and never works it out itself.
+- **A person's bids** are in their export, forgotten by `commerce.forget_bidder()` and moved by `commerce.move_bidder()`.
+- **Store-only:** Kaizena Flow sells plans, not goods, so its own pages hold no auction.

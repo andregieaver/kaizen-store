@@ -158,6 +158,8 @@ export async function mergeCustomers(member: Membership, keep: string, remove: s
     await tx.execute(sql`update commerce.carts set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     await tx.execute(sql`update commerce.wishlists set customer_id = ${keep}::uuid, updated_at = now() where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     await tx.execute(sql`update commerce.wishlist_cart_adds set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
+    // Their bids in the store's auctions (D1055) become the kept account's, and a lot still open is worked out again: nobody bids against themself.
+    await tx.execute(sql`select commerce.move_bidder(${storeId}::uuid, ${remove}::uuid, ${keep}::uuid)`);
     // Lessons done (D995): one the kept account has not done moves; one it has goes with the removed account.
     await tx.execute(sql`
       update commerce.course_progress p set customer_id = ${keep}::uuid

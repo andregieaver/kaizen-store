@@ -121,6 +121,7 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
         (select count(*) from commerce.wishlist_items i join commerce.wishlists w on w.store_id = i.store_id and w.id = i.wishlist_id
            where w.store_id = ${sid}::uuid and w.customer_id = ${cid}::uuid)::int as wishlist_items,
         (select count(*) from commerce.wishlist_cart_adds where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as wishlist_cart_adds,
+        (select count(*) from commerce.auction_bids where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as auction_bids,
         (select count(*) from commerce.course_progress where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_progress,
         (select count(*) from commerce.course_starts where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_starts,
         (select count(*) from commerce.course_quiz_results where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_quiz_results,
@@ -218,6 +219,7 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
       wishlists: n(c.wishlists),
       wishlist_items: n(c.wishlist_items),
       wishlist_cart_adds: n(c.wishlist_cart_adds),
+      auction_bids: n(c.auction_bids),
       course_progress: n(c.course_progress),
       course_starts: n(c.course_starts),
       course_quiz_results: n(c.course_quiz_results),
@@ -883,6 +885,8 @@ async function eraseRows(tx: Tx, s: PrivacySubject, store: PrivacyStore): Promis
         (select id from commerce.standing_orders where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)`);
     await tx.execute(sql`delete from commerce.standing_orders where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);
     await tx.execute(sql`update commerce.wishlist_cart_adds set wishlist_name = '', customer_id = null where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);
+    // Their bids in the store's auctions (D1055) stay with nobody on them; a lot still open is worked out again without them.
+    await tx.execute(sql`select commerce.forget_bidder(${sid}::uuid, ${cid}::uuid)`);
     await tx.execute(sql`delete from commerce.wishlists where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);
     // Saved addresses (D304).
     await tx.execute(sql`delete from commerce.customer_addresses where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);

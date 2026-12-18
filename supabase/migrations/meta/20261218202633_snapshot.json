@@ -1,6 +1,6 @@
 {
-  "id": "95a43c3d-1d0e-47c0-808d-c8e68245e51f",
-  "prevId": "b35241ca-5ea2-407d-8a6e-a4c368eb0deb",
+  "id": "d06d903e-b427-4ad2-bfce-3a584a06f596",
+  "prevId": "23b2f9fa-b060-4135-9bc7-e0e8512ffba8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7819,6 +7819,509 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "commerce.auction_bids": {
+      "name": "auction_bids",
+      "schema": "commerce",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_minor": {
+          "name": "max_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "placed_at": {
+          "name": "placed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "auction_bids_lot_idx": {
+          "name": "auction_bids_lot_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "placed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "auction_bids_customer_idx": {
+          "name": "auction_bids_customer_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"auction_bids\".\"customer_id\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "auction_bids_store_id_stores_id_fk": {
+          "name": "auction_bids_store_id_stores_id_fk",
+          "tableFrom": "auction_bids",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "auction_bids_lot_fk": {
+          "name": "auction_bids_lot_fk",
+          "tableFrom": "auction_bids",
+          "columnsFrom": [
+            "store_id",
+            "lot_id"
+          ],
+          "tableTo": "auction_lots",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "auction_bids_customer_fk": {
+          "name": "auction_bids_customer_fk",
+          "tableFrom": "auction_bids",
+          "columnsFrom": [
+            "store_id",
+            "customer_id"
+          ],
+          "tableTo": "customers",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "auction_bids_max": {
+          "name": "auction_bids_max",
+          "value": "\"commerce\".\"auction_bids\".\"max_minor\" > 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "commerce.auction_lots": {
+      "name": "auction_lots",
+      "schema": "commerce",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "market_code": {
+          "name": "market_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_minor": {
+          "name": "start_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_minor": {
+          "name": "price_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "soft_seconds": {
+          "name": "soft_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leader_bid_id": {
+          "name": "leader_bid_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bid_count": {
+          "name": "bid_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "order_id": {
+          "name": "order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "auction_lots_holding_idx": {
+          "name": "auction_lots_holding_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"auction_lots\".\"status\" in ('open', 'settling', 'unpaid')",
+          "concurrently": false
+        },
+        "auction_lots_due_idx": {
+          "name": "auction_lots_due_idx",
+          "columns": [
+            {
+              "expression": "ends_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"auction_lots\".\"status\" = 'open'",
+          "concurrently": false
+        },
+        "auction_lots_product_idx": {
+          "name": "auction_lots_product_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "auction_lots_variant_idx": {
+          "name": "auction_lots_variant_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "variant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "auction_lots_order_idx": {
+          "name": "auction_lots_order_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"auction_lots\".\"order_id\" is not null",
+          "concurrently": false
+        },
+        "auction_lots_page_idx": {
+          "name": "auction_lots_page_idx",
+          "columns": [
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"auction_lots\".\"page_id\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "auction_lots_store_id_stores_id_fk": {
+          "name": "auction_lots_store_id_stores_id_fk",
+          "tableFrom": "auction_lots",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "auction_lots_page_id_pages_id_fk": {
+          "name": "auction_lots_page_id_pages_id_fk",
+          "tableFrom": "auction_lots",
+          "columnsFrom": [
+            "page_id"
+          ],
+          "tableTo": "pages",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "auction_lots_product_fk": {
+          "name": "auction_lots_product_fk",
+          "tableFrom": "auction_lots",
+          "columnsFrom": [
+            "store_id",
+            "product_id"
+          ],
+          "tableTo": "products",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "auction_lots_variant_fk": {
+          "name": "auction_lots_variant_fk",
+          "tableFrom": "auction_lots",
+          "columnsFrom": [
+            "store_id",
+            "variant_id"
+          ],
+          "tableTo": "product_variants",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "auction_lots_order_fk": {
+          "name": "auction_lots_order_fk",
+          "tableFrom": "auction_lots",
+          "columnsFrom": [
+            "store_id",
+            "order_id"
+          ],
+          "tableTo": "orders",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "store_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "auction_lots_store_id_key": {
+          "name": "auction_lots_store_id_key",
+          "columns": [
+            "store_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "auction_lots_status": {
+          "name": "auction_lots_status",
+          "value": "\"commerce\".\"auction_lots\".\"status\" in ('open', 'settling', 'unpaid', 'sold', 'lapsed', 'cancelled')"
+        },
+        "auction_lots_amounts": {
+          "name": "auction_lots_amounts",
+          "value": "\"commerce\".\"auction_lots\".\"start_minor\" > 0 and \"commerce\".\"auction_lots\".\"price_minor\" >= \"commerce\".\"auction_lots\".\"start_minor\" and \"commerce\".\"auction_lots\".\"bid_count\" >= 0"
+        },
+        "auction_lots_soft": {
+          "name": "auction_lots_soft",
+          "value": "\"commerce\".\"auction_lots\".\"soft_seconds\" between 0 and 3600"
+        }
+      },
+      "isRLSEnabled": true
     },
     "commerce.audit_log": {
       "name": "audit_log",

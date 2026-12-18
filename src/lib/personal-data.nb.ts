@@ -97,6 +97,8 @@ export const PERSONAL_DATA_REASONS_NB: Readonly<Record<string, string>> = {
   standing_orders: "Den faste listen slettes, og det lagrede kortet kobles fra hos Stripe.",
   standing_order_lines: "Linjene i den faste listen slettes med den.",
   standing_deliveries: "Oppføringen om hver levering slettes med den faste listen; bestillingen den laget, er en bestilling.",
+  auction_bids:
+    "Et bud i en auksjon i et visningsrom: det høyeste personen sa de ville betale for et verk, og når. Ved sletting blir budet stående uten noen person; en auksjon som fortsatt er åpen, regnes ut på nytt uten dem, og en som er avsluttet, beholder resultatet (bestillingen den laget, er en bestilling).",
   checkout_accounts: "Passordet som ble valgt i kassen; slettes (eksporteres aldri: en hemmelighet).",
 
   // Pålogging

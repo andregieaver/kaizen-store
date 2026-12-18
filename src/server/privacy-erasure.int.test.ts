@@ -146,6 +146,12 @@ describe("erasing a person with one of every kind of data (G6)", () => {
     expect(cart).toMatchObject({ customer_id: null, company_name: null, organisation_number: null, vat_number: null });
     const [add] = await db().execute<Row>(sql`select customer_id, wishlist_name from commerce.wishlist_cart_adds where cart_id = ${subject.ids.cart}::uuid`);
     expect(add).toMatchObject({ customer_id: null, wishlist_name: "" });
+    // Their bid in an auction (D1055) keeps its row with nobody on it; the other bidder's is untouched, and the ended lot keeps its result.
+    const bids = await db().execute<Row>(sql`select customer_id is null as nobody, removed_at is not null as removed, max_minor::int as max from commerce.auction_bids where store_id = ${s}::uuid order by placed_at`);
+    expect(bids).toEqual([
+      { nobody: true, removed: true, max: 15000 },
+      { nobody: false, removed: false, max: 98765400 },
+    ]);
     const [reminder] = await db().execute<Row>(sql`select email, lines, opted_out_at from commerce.abandoned_checkouts where cart_id = ${subject.ids.cart}::uuid`);
     expect(reminder).toMatchObject({ email: null, lines: [] });
   });

@@ -25275,3 +25275,95 @@ export const courseCertificates = commerce
     ],
   )
   .enableRLS();
+
+/**
+ * What a lot goes through (D1055): `open` while it takes bids, `settling` once it has ended and its winner's order is being made, `unpaid`
+ * while that order waits for the winner to pay by link, `sold` once it is paid, `lapsed` when the winner did not pay in time, `cancelled` by
+ * the owner.
+ */
+const AUCTION_LOT_STATUSES = ["open", "settling", "unpaid", "sold", "lapsed", "cancelled"] as const;
+/** While a lot is in one of these its work is held: nobody buys it any other way (`commerce.buying_dates()`), and it has no second lot. */
+const AUCTION_LOT_HOLDING = ["open", "settling", "unpaid"] as const satisfies readonly (typeof AUCTION_LOT_STATUSES)[number][];
+
+/**
+ * A work being bid on (D1055, `docs/showroom.md` step S7): made by its first bid, from the showroom that sells it by auction, and from then on
+ * the auction of that work whatever becomes of the page. What its bidders were told is kept here and never read from the page again: the
+ * country and currency of its bids, where it started, how far a late bid moves its end, and its end, which only ever moves later.
+ * `price_minor` is what the work stands at (what its leader would pay now), never anybody's limit. A product has one lot at a time while the
+ * lot holds it (`AUCTION_LOT_HOLDING`), and is bought no other way meanwhile (`commerce.buying_dates()`). Written only by
+ * `commerce.place_bid()`, `commerce.replay_lot()` and the job that settles ended lots. Never copied with a store.
+ */
+export const auctionLots = commerce
+  .table(
+    "auction_lots",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      productId: uuid("product_id").notNull(),
+      /** The one variant sold: a work with several on sale is not put up for auction. */
+      variantId: uuid("variant_id").notNull(),
+      /** The showroom's page when the first bid came, for the owner's list; emptied when the page goes. */
+      pageId: uuid("page_id").references((): AnyPgColumn => pages.id, { onDelete: "set null" }),
+      marketCode: char("market_code", { length: 2 }).notNull(),
+      currency: char("currency", { length: 3 }).notNull(),
+      startMinor: money("start_minor"),
+      priceMinor: money("price_minor"),
+      softSeconds: integer("soft_seconds").notNull(),
+      endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+      /** The bid that leads (`auction_bids.id`); null only once every bid was taken out. */
+      leaderBidId: uuid("leader_bid_id"),
+      /** The bids that raised the work or tried to: a leader raising their own limit is not one. */
+      bidCount: integer("bid_count").notNull().default(0),
+      status: text("status").notNull().default("open"),
+      /** The winner's order, once the lot is settled. */
+      orderId: uuid("order_id"),
+      createdAt: createdAt(),
+      updatedAt: updatedAt(),
+    },
+    (t) => [
+      unique("auction_lots_store_id_key").on(t.storeId, t.id),
+      productRef("auction_lots_product_fk", t),
+      variantRef("auction_lots_variant_fk", t).onDelete("cascade"),
+      orderRef("auction_lots_order_fk", t),
+      uniqueIndex("auction_lots_holding_idx").on(t.storeId, t.productId).where(sql`${t.status} in (${sqlList(AUCTION_LOT_HOLDING)})`),
+      index("auction_lots_due_idx").on(t.endsAt).where(sql`${t.status} = 'open'`),
+      index("auction_lots_product_idx").on(t.storeId, t.productId, t.createdAt),
+      index("auction_lots_variant_idx").on(t.storeId, t.variantId),
+      index("auction_lots_order_idx").on(t.storeId, t.orderId).where(sql`${t.orderId} is not null`),
+      index("auction_lots_page_idx").on(t.pageId).where(sql`${t.pageId} is not null`),
+      check("auction_lots_status", sql`${t.status} in (${sqlList(AUCTION_LOT_STATUSES)})`),
+      check("auction_lots_amounts", sql`${t.startMinor} > 0 and ${t.priceMinor} >= ${t.startMinor} and ${t.bidCount} >= 0`),
+      check("auction_lots_soft", sql`${t.softSeconds} between 0 and 3600`),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A bid on a lot (D1055): who, when, and the most they said they would pay (`max_minor`), which nobody else is ever shown: the lot shows what
+ * the work stands at. A bid is binding, so it is never changed: one the owner takes out, or whose bidder's account is erased, keeps its row
+ * with `removed_at` (and no customer once erased) and the lot is worked out again from those left (`commerce.replay_lot()`). Personal data:
+ * exported, and anonymised at erasure. Never copied with a store. Written only by `commerce.place_bid()` and `commerce.forget_bidder()`.
+ */
+export const auctionBids = commerce
+  .table(
+    "auction_bids",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      lotId: uuid("lot_id").notNull(),
+      /** The bidder; null once their account was erased. */
+      customerId: uuid("customer_id"),
+      maxMinor: money("max_minor"),
+      placedAt: timestamp("placed_at", { withTimezone: true }).notNull().defaultNow(),
+      removedAt: timestamp("removed_at", { withTimezone: true }),
+    },
+    (t) => [
+      foreignKey({ name: "auction_bids_lot_fk", columns: [t.storeId, t.lotId], foreignColumns: [auctionLots.storeId, auctionLots.id] }).onDelete("cascade"),
+      customerRef("auction_bids_customer_fk", t),
+      index("auction_bids_lot_idx").on(t.storeId, t.lotId, t.placedAt),
+      index("auction_bids_customer_idx").on(t.storeId, t.customerId).where(sql`${t.customerId} is not null`),
+      check("auction_bids_max", sql`${t.maxMinor} > 0`),
+    ],
+  )
+  .enableRLS();
+
