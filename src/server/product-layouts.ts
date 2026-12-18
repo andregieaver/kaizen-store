@@ -28,20 +28,38 @@ type Row = Record<string, unknown>;
  * layout, per product, and the layout's document, once per store and layout.
  */
 export async function productLayoutFor(storeId: string, productId: string): Promise<{ id: string; content: PageContent } | null> {
-  const id = await productLayoutIdFor(storeId, productId);
+  const { id } = await productLayoutIdFor(storeId, productId);
   return id ? productLayoutById(storeId, id) : null;
 }
 
-/** The id of the published layout a product uses (`productLayoutFor()`'s order), or null for the built-in one. */
-async function productLayoutIdFor(storeId: string, productId: string): Promise<string | null> {
+/**
+ * The ids of a product's categories, with every category above them, and of its tags: what its page says it is for the site's box
+ * (D1051, `boxMark()`), so a category's exception counts for the products below it too. Read with its layout's choice, in the same
+ * cached read: a cached read of its own would be a server reference more in every route that reaches this file.
+ */
+export async function productTermIds(storeId: string, productId: string): Promise<string[]> {
+  return (await productLayoutIdFor(storeId, productId)).terms;
+}
+
+/** The id of the published layout a product uses (`productLayoutFor()`'s order), or null for the built-in one; and its terms' ids. */
+async function productLayoutIdFor(storeId: string, productId: string): Promise<{ id: string | null; terms: string[] }> {
   "use cache";
   cacheLife("hours");
   cacheTag(CATALOG_TAG, catalogTag(storeId), pagesTag(storeId), termsTag({ storeId, contentType: "product" }));
 
   const row = await typedRow(
-    z.object({ id: col.uuid }),
+    z.object({ id: col.uuid.nullable(), terms: z.array(z.string()) }),
     sql`
-      with recursive up as (
+      with recursive every as (
+        select t.id, t.parent_id, 0 as depth
+        from commerce.product_terms pt join commerce.terms t on t.id = pt.term_id
+        where pt.store_id = ${storeId}::uuid and pt.product_id = ${productId}::uuid
+        union all
+        select t.id, t.parent_id, every.depth + 1
+        from commerce.terms t join every on t.id = every.parent_id
+        where every.depth < 20
+      ),
+      up as (
         select t.id, t.parent_id, t.product_layout_id, t.name, 0 as depth
         from commerce.product_terms pt join commerce.terms t on t.id = pt.term_id
         where pt.store_id = ${storeId}::uuid and pt.product_id = ${productId}::uuid and t.kind = 'category'
@@ -54,7 +72,7 @@ async function productLayoutIdFor(storeId: string, productId: string): Promise<s
         select id from commerce.pages
         where store_id = ${storeId}::uuid and type = 'product_layout' and published_at is not null
       )
-      select p.id
+      select (select p.id
       from commerce.pages p
       where p.id = coalesce(
         (select product_layout_id from commerce.products
@@ -65,38 +83,12 @@ async function productLayoutIdFor(storeId: string, productId: string): Promise<s
             and t.product_layout_id in (select id from live)
           order by lower(t.name) limit 1),
         (select product_layout_id from commerce.stores where id = ${storeId}::uuid and product_layout_id in (select id from live))
-      )
+      )) as id,
+      coalesce((select array_agg(distinct id::text) from every), '{}') as terms
     `,
     readDb(),
   );
-  return row?.id ?? null;
-}
-
-/**
- * The ids of a product's categories, with every category above them, and of its tags: what its page says it is for the site's box
- * (D1051, `boxMark()`), so a category's exception counts for the products below it too. Cached as the layout's choice is.
- */
-export async function productTermIds(storeId: string, productId: string): Promise<string[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(CATALOG_TAG, catalogTag(storeId), termsTag({ storeId, contentType: "product" }));
-  const rows = await typedRows(
-    z.object({ id: col.uuid }),
-    sql`
-      with recursive up as (
-        select t.id, t.parent_id, 0 as depth
-        from commerce.product_terms pt join commerce.terms t on t.id = pt.term_id
-        where pt.store_id = ${storeId}::uuid and pt.product_id = ${productId}::uuid
-        union all
-        select t.id, t.parent_id, up.depth + 1
-        from commerce.terms t join up on t.id = up.parent_id
-        where up.depth < 20
-      )
-      select distinct id from up
-    `,
-    readDb(),
-  );
-  return rows.map((row) => row.id);
+  return { id: row?.id ?? null, terms: row?.terms ?? [] };
 }
 
 /**

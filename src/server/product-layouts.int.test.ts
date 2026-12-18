@@ -129,6 +129,13 @@ describe("product layouts (D79)", () => {
     expect(await usedFor("demo-bordlampe")).toBe("Lighting");
   });
 
+  it("reads a product's categories with those above them, and its tags, for the site's box (D1051)", async () => {
+    const terms = async (handle: string) => (await layouts.productTermIds(storeId, await id("products", handle))).sort();
+    // The lamp is in Belysning, below Hjem; the bag has only the tag Nyhet.
+    expect(await terms("demo-bordlampe")).toEqual([await id("terms", "belysning"), await id("terms", "hjem")].sort());
+    expect(await terms("demo-handlenett")).toEqual([await id("terms", "nyhet")]);
+  });
+
   it("chooses only the store's own layouts", async () => {
     expect(await layouts.assignLayout(owner, storeId, "00000000-0000-4000-8000-000000000000", { standard: true, termIds: [] })).toEqual({
       ok: false,

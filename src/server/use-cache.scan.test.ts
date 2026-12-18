@@ -111,7 +111,6 @@ const HOURLY: Record<string, string> = {
   "src/server/page-reads.ts#listPublishedPages": "every page's whole document, which a page's own publish refreshes only by its pageTag (step 2.14)",
   "src/server/page-reads.ts#articleCards": "every article's excerpt and dates, which a page's own publish refreshes only by its pageTag (step 2.14)",
   "src/server/product-layouts.ts#productLayoutIdFor": "a product's terms, from the catalogue",
-  "src/server/product-layouts.ts#productTermIds": "a product's terms for the site's box (D1051), as its layout's choice",
   "src/server/product-passports.ts#cachedPassport": "follows the catalogue",
   "src/server/public-extensions.ts#getPublicExtensions": "a price that changes by date: its life ends at the change",
   "src/server/public-plans.ts#getPublicPlans": "a price that changes by date: its life ends at the change",
