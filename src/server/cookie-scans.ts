@@ -31,7 +31,7 @@ type Row = Record<string, unknown>;
 const NO_STORE = "00000000-0000-0000-0000-000000000000";
 
 /** How often each open site is scanned without being asked. */
-const SCAN_EVERY = "7 days";
+export const SCAN_EVERY = "7 days";
 /** How long after a failed scan the schedule tries the site again. */
 const RETRY_AFTER = "1 hour";
 

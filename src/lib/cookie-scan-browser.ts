@@ -152,6 +152,15 @@ export type ScanBrowsers = Browser | { launch: () => Promise<Browser> };
  */
 const BROWSER_GONE = /has been closed|Target closed|Browser closed|crashed/i;
 
+/** Whether a scan's error says the browser under it died, rather than the site letting it down. */
+export const browserGone = (message: string): boolean => BROWSER_GONE.test(message);
+
+/**
+ * How a second death reads (incident 1ba470d6, reopened 19 December 2026): the log said only "has been closed", so nobody could tell
+ * whether the fresh browser had been tried. Now the error says it was.
+ */
+export const DIED_TWICE = " (a fresh browser died too)";
+
 /**
  * Runs one visit in its browser: the given one, or a fresh one closed after it, whatever happens. A fresh browser that dies under the visit
  * is replaced once and the visit run again while the scan has time; what the first try found is kept.
@@ -164,6 +173,7 @@ async function inBrowser<T>(browsers: ScanBrowsers, run: (browser: Browser) => P
       return await run(browser);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      if (attempt >= 2 && BROWSER_GONE.test(message)) throw new Error(`${message}${DIED_TWICE}`, { cause: error });
       if (attempt >= 2 || !BROWSER_GONE.test(message) || clock.now() >= clock.deadline) throw error;
     } finally {
       await within(browser.close().catch(() => {}), SCAN_CLOSE_MS);

@@ -137,6 +137,37 @@ describe("cookie scans (D58)", () => {
     expect(latest?.items).toEqual([item]);
   });
 
+  /**
+   * Incident 1ba470d6, reopened 19 December 2026: Chromium died under one site's weekly scan on 12 and 19 December, and the schedule's
+   * scan an hour later finished both times. A first such failure on a due site is left to that retry; a second in a row counts.
+   */
+  it("leaves a first dead browser on a due site to the schedule's retry, and counts a second", async () => {
+    await db().execute(sql`delete from commerce.cookie_scans where store_id = ${demoId}::uuid`);
+    await db().execute(sql`
+      insert into commerce.cookie_scans (store_id, status, created_at, started_at, finished_at)
+      values (${demoId}::uuid, 'done', now() - interval '8 days', now() - interval '8 days', now() - interval '8 days')
+    `);
+    const died = async () => {
+      // The demo store is open, so the scan reaches its browser.
+      throw new Error("browserContext.cookies: Target page, context or browser has been closed (a fresh browser died too)");
+    };
+    const start = async () => {
+      const [row] = await db().execute<Row>(sql`
+        insert into commerce.cookie_scans (store_id, status, started_at) values (${demoId}::uuid, 'running', now()) returning id
+      `);
+      return { id: String(row.id), storeId: demoId };
+    };
+    const first = await start();
+    expect(await runScan(first, died)).toMatchObject({ status: "failed", later: true });
+    const second = await start();
+    expect(await runScan(second, died)).not.toHaveProperty("later");
+    // A site the browser cannot open is not the browser's fault, so it counts at once.
+    await db().execute(sql`delete from commerce.cookie_scans where store_id = ${demoId}::uuid and status = 'failed'`);
+    const third = await start();
+    expect(await runScan(third, async () => Promise.reject(new Error("No browser here.")))).not.toHaveProperty("later");
+    await db().execute(sql`delete from commerce.cookie_scans where store_id = ${demoId}::uuid`);
+  });
+
   it("lists what the scan found that Kaizena Flow knows or the owner described, and asks about its categories", async () => {
     const found = (name: string, kind = "cookie", domain = "localhost") =>
       ({ kind, name, domain, thirdParty: domain !== "localhost", days: 90, beforeConsent: false, page: "/" });
