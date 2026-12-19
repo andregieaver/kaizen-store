@@ -11,7 +11,7 @@ import { tileStockFact, tileStockText, type TileFact, type TileFactsAnswer, type
 import { UNLIMITED } from "@/lib/stock-availability";
 import { canOffer } from "@/lib/stock-words";
 
-import { datesSentence, getStockAndDates, withinDates } from "./catalog";
+import { datesSentence, getStockAndDates, maybeOnAuction, withinDates } from "./catalog";
 import { getProductSettings } from "./product-settings";
 import { col, typedRows } from "./typed-rows";
 
@@ -59,6 +59,10 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
   const say = dates.size > 0 && rows[0] ? await datesSentence(market.lang, market.locale, rows[0].time_zone) : null;
   const byProduct = new Map<string, typeof rows>();
   for (const row of rows) byProduct.set(row.product_id, [...(byProduct.get(row.product_id) ?? []), row]);
+  // A work its dates hold with no date to say may be on auction (D1055): what it stands at is said in place of "No longer for sale". One more
+  // statement, and bidding's words, only for a page with such a work.
+  const held = [...byProduct].filter(([, variants]) => maybeOnAuction(dates.get(variants[0].variant_id))).map(([productId]) => productId);
+  const bidding = held.length > 0 && rows[0] ? await (await import("./auction-said")).auctionSaid(storeId, held, market, rows[0].time_zone) : null;
   const facts: Record<string, TileFact> = {};
   for (const [productId, variants] of byProduct) {
     const seen: TileVariant[] = variants.map((v) => {
@@ -76,7 +80,7 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
       // A sold-out product says so and offers nothing to press: its tile still links to its page, where a back-in-stock request is.
       // Nor does a work outside the dates its showroom says it can be bought between: its sentence says when.
       buy: simple && seen[0].canOffer && withinDates(buying) ? { variantId: only.variant_id, rule: ruleForKind(only.kind, only), canBuy: true } : null,
-      ...(buying && say ? { buying: { open: buying.open, text: say(buying) } } : {}),
+      ...(buying && say ? { buying: { open: buying.open, text: bidding?.get(productId) ?? say(buying) } } : {}),
     };
   }
   return { settings, facts, buttons };

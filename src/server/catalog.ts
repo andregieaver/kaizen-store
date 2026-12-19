@@ -685,6 +685,12 @@ export async function getBuyingDates(storeId: string, variantIds: string[]): Pro
 export const withinDates = (dates: BuyingDates | null | undefined): boolean => !dates || dates.open;
 
 /**
+ * Whether a product's dates are those of a work that may be on auction (D1055): `commerce.buying_dates()` holds such a work closed and
+ * says no date, as it does a work whose every date has passed. Its asker reads `commerce.auction_state()` to know which.
+ */
+export const maybeOnAuction = (dates: BuyingDates | null | undefined): boolean => Boolean(dates) && !dates!.open && !dates!.opens;
+
+/**
  * The writer of a product's dates sentence, in a language and on the store's clock (D1053). The showroom's words and `buyingSentence()`
  * are loaded here with import(), so a store without dates, which is nearly every store, loads neither (the route-load budget).
  */
