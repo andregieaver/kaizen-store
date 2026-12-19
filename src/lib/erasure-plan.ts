@@ -100,6 +100,8 @@ export const TABLE_LABELS: Record<string, string> = {
   subscriptions: "Subscriptions",
   standing_orders: "Standing lists",
   standing_deliveries: "Standing deliveries",
+  auction_bids: "Bids in an auction",
+  auction_bidders: "Address and card kept for bidding",
   customer_sessions: "Signed-in browsers",
   customer_codes: "Sign-in codes",
   customer_sign_in_links: "Sign-in links",

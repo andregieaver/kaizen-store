@@ -250,9 +250,11 @@ const MEDIAN_BYTES_MAX = 900_000;
  * for choosing each invoice and for demo stores (D1045): the largest is now the sandbox's keep page, 1 471 580 bytes. On 18 December (D1047)
  * a showroom's settings got a catalogue of their own (`showroom-settings.{en,nb}.ts`) that no entry reaches: an editor asks for it when the
  * settings open (import() behind an action), and two sentences of an experiment's end that no code read went, which made room for the
- * builder's two names for a showroom: 1 471 271 bytes.
+ * builder's two names for a showroom: 1 471 271 bytes. On 19 December (D1058) three words no code read went (a customer's account-since
+ * line, the companies' New company and an experiment's start text), which made room for a merge's refusal of two cards saved for bidding:
+ * 1 470 888 bytes.
  */
-const LARGEST_MAX = { areas: 22, bytes: 1_471_271 };
+const LARGEST_MAX = { areas: 22, bytes: 1_470_888 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

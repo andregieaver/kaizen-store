@@ -1930,6 +1930,7 @@
       ],
       "product": [
         "accounts",
+        "auction_lots",
         "bundle_components",
         "campaigns",
         "countries",
@@ -2012,6 +2013,7 @@
       "cart": [
         "accounts",
         "appointment_settings",
+        "auction_lots",
         "booking_resources",
         "bundle_components",
         "campaigns",
@@ -2117,6 +2119,7 @@
       "order": [
         "affiliate_settings",
         "appointment_settings",
+        "auction_lots",
         "bonus_settings",
         "bundle_components",
         "campaigns",

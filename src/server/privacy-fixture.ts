@@ -151,6 +151,19 @@ export async function buildSubject(fx: Fixture, label = "subject", opts: { email
     insert into commerce.wishlist_cart_adds (store_id, wishlist_id, wishlist_name, customer_id, cart_id, product_id, variant_id, title, sku, quantity, currency, unit_price_minor)
     values (${s}::uuid, ${String(wishlist.id)}::uuid, 'Christmas', ${customerId}::uuid, ${cart}::uuid, ${String(product.product_id)}::uuid, ${String(variant.id)}::uuid, 'Mug', 'DEMO-MUG-WHITE', 1, 'NOK', 10000)`);
 
+  // A bid in a showroom's auction (D1055) that ended with no sale, outbid by another customer whose limit must never reach this person's file.
+  const [rival] = await db().execute<Row>(sql`insert into commerce.customers (store_id, email) values (${s}::uuid, ${`rival-${customerId.slice(0, 8)}@example.com`}) returning id`);
+  const [lot] = await db().execute<Row>(sql`
+    insert into commerce.auction_lots (store_id, product_id, variant_id, market_code, currency, start_minor, price_minor, soft_seconds, ends_at, status)
+    values (${s}::uuid, ${String(product.product_id)}::uuid, ${String(variant.id)}::uuid, 'NO', 'NOK', 10000, 10000, 180, now() - interval '1 day', 'lapsed') returning id`);
+  await db().execute(sql`insert into commerce.auction_bids (store_id, lot_id, customer_id, max_minor, placed_at) values (${s}::uuid, ${String(lot.id)}::uuid, ${customerId}::uuid, 15000, now() - interval '3 days')`);
+  await db().execute(sql`insert into commerce.auction_bids (store_id, lot_id, customer_id, max_minor, placed_at) values (${s}::uuid, ${String(lot.id)}::uuid, ${String(rival.id)}::uuid, 98765400, now() - interval '2 days')`);
+  await db().execute(sql`select commerce.replay_lot(${String(lot.id)}::uuid)`);
+  // What they keep to bid with (D1058): a delivery address of its own, and a saved card they agreed to be charged.
+  await db().execute(sql`
+    insert into commerce.auction_bidders (store_id, customer_id, shipping_address, stripe_account, mode, stripe_customer, payment_method, card_label, consent_at)
+    values (${s}::uuid, ${customerId}::uuid, ${j({ name: "Kari Nordmann", line1: "Auksjonsveien 7", postalCode: "0368", city: "Oslo", country: "NO" })}::jsonb, ${fx.account}, 'test', 'cus_1g_bid', 'pm_1g_bid', 'Mastercard ••5454', now() - interval '4 days')`);
+
   // Bonus credits and a referral.
   await db().execute(sql`insert into commerce.bonus_settings (store_id, enabled, earn_bps, currency) values (${s}::uuid, true, 500, 'NOK') on conflict (store_id) do update set enabled = true`);
   await db().execute(sql`select commerce.bonus_grant(${s}::uuid, ${customerId}::uuid, 'adjust', 4000, null, null, now(), null, 'goodwill', null, ${`grant-${customerId}`})`);

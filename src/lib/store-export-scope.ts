@@ -269,4 +269,6 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   checklist_reminders: "people",
   work_timers: "people",
   workflow_runs: "record",
+  // A work being bid on and what became of it (D1055): an auction's record; the sale itself is the winner's order.
+  auction_lots: "record",
 };

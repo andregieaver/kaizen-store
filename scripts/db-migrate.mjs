@@ -15,10 +15,14 @@
 // as `create index concurrently` must, its ledger row follows the last, and an index it left half
 // built when one fails is dropped again, so the next run starts clean; a baseline (first line
 // `-- kaizen:baseline-through=<file>`, code review FD3) is recorded without running where the ledger
-// has <file>, since it is the squashed files themselves; a file already applied and
+// has <file>, since it is the squashed files themselves; a file Supabase's GitHub integration applied
+// first (D1056: its history holds the statements it ran, and they are the file's) is recorded without
+// running, and one it applied with other words is refused; a file already applied and
 // edited since is refused (a new migration, never an edit of an applied one); one run at a time
 // (an advisory lock); MIGRATE_EXPECT, when set, must appear in the connection string, so a wrong
-// secret never reaches the wrong database.
+// secret never reaches the wrong database; a file's limits are its own (30 s for a lock, 10 minutes a
+// statement), not the role's 60 s on a whole transaction; and once every pending file is applied and
+// recorded, nothing the run still does can fail it (D1057).
 import { appendFileSync, existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -59,6 +63,19 @@ if (process.env.MIGRATE_EXPECT && !url.includes(process.env.MIGRATE_EXPECT)) {
 }
 
 /**
+ * Production's `postgres` role ends any transaction at 60 s (`transaction_timeout`, from Postgres 17; D567), whatever limit its statements
+ * have, so the 10 and 30 minutes a file is given below were 60 s there (D1057). Zero lifts it for the file. A longer limit would not: set
+ * inside a transaction it leaves the 60 s that began with the transaction running (tried on Postgres 17.12). Each is written so that
+ * Postgres 16, which has no such setting, runs it as nothing.
+ */
+const ON_POSTGRES_17 = "current_setting('server_version_num')::int >= 170000";
+const LIFT_TRANSACTION_LIMIT = {
+  local: `SELECT set_config('transaction_timeout', '0', true) WHERE ${ON_POSTGRES_17}`,
+  session: `SELECT set_config('transaction_timeout', '0', false) WHERE ${ON_POSTGRES_17}`,
+};
+const RESTORE_TRANSACTION_LIMIT = `DO $$ BEGIN IF ${ON_POSTGRES_17} THEN RESET transaction_timeout; END IF; END $$`;
+
+/**
  * A marked file's statements, each on its own (outside a transaction, as `create index concurrently` must run). The limits are the
  * session's, set for these statements and put back after: a concurrent build blocks no writes, so it may take longer than a file in a
  * transaction, and it still gives up waiting for a lock after 30 s.
@@ -66,11 +83,13 @@ if (process.env.MIGRATE_EXPECT && !url.includes(process.env.MIGRATE_EXPECT)) {
 async function applyOutsideTransaction(text) {
   await sql.unsafe("SET lock_timeout = '30s'");
   await sql.unsafe("SET statement_timeout = '30min'");
+  await sql.unsafe(LIFT_TRANSACTION_LIMIT.session);
   try {
     for (const statement of statementsOf(text)) await sql.unsafe(statement);
   } finally {
     await sql.unsafe("RESET lock_timeout");
     await sql.unsafe("RESET statement_timeout");
+    await sql.unsafe(RESTORE_TRANSACTION_LIMIT);
   }
 }
 
@@ -96,12 +115,36 @@ async function dropHalfBuilt(text) {
 
 const sql = postgres(url, { max: 1, onnotice: () => {}, connect_timeout: 30 });
 
+/** Set once every pending file is applied and recorded: what the run says is decided then, and the handler below keeps it so. */
+let settled = false;
+
+/**
+ * postgres.js answers a statement that failed in a transaction with a ROLLBACK of its own. Down a connection the server has just closed
+ * (the role's 60 s on a transaction, a restart, the pooler) that write throws outside every promise, where no `catch` of this script
+ * reaches it: run 2494 (18 December 2026) ended on the driver's TypeError after both of its files were recorded, and a finished release
+ * failed (D1057). Whatever is thrown that way, a run whose files are in stays a run that passed, and any other fails as it would have.
+ */
+process.on("uncaughtException", (error) => {
+  const said = error instanceof Error ? error.message : String(error);
+  if (settled) {
+    console.log(`After the migrations, which are applied and recorded: ${said}`);
+    process.exit(0);
+  }
+  console.error(error);
+  console.error("The run ends here. A file run in a transaction is applied whole, with its ledger row, or not at all: the next run reads which.");
+  process.exit(1);
+});
+
 /**
  * Supabase's own history (`supabase_migrations.schema_migrations`), which its GitHub integration (the "Supabase Preview" check) compares
  * with `supabase/migrations`, kept to the files on disk once they are all applied. A squash takes its files out of the folder, so the
  * rows older than the oldest file on disk move to `schema_migrations_squashed` (kept, never dropped), and a baseline recorded without
  * running gets its row (both left the check red from the squash of 11 November 2026, D572, until 18 December). Rows newer than the
  * oldest file stay as they are. The ledger stays the record that matters: a failure here is printed and changes nothing else.
+ *
+ * The moving and the writing are one statement, whatever the folder holds (D1057). They were a transaction with a statement a file: 344
+ * round trips from CI's runner took 49 s of the 60 a transaction may last in production, and 346 a little slower were cut at 60
+ * (run 2494). One statement is as whole as that transaction was, and needs no ROLLBACK from the driver when the connection goes.
  */
 async function alignSupabaseHistory(files) {
   if (files.length === 0) return;
@@ -113,25 +156,51 @@ async function alignSupabaseHistory(files) {
       return { version, name: rest.join("_") };
     });
     const oldest = named.map((entry) => entry.version).sort()[0];
-    const moved = await sql.begin(async (tx) => {
-      await tx.unsafe("CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations_squashed (LIKE supabase_migrations.schema_migrations)");
-      const gone = await tx.unsafe(
-        `WITH gone AS (DELETE FROM supabase_migrations.schema_migrations WHERE version < $1 RETURNING *)
-         INSERT INTO supabase_migrations.schema_migrations_squashed SELECT * FROM gone RETURNING version`,
-        [oldest],
-      );
-      for (const { version, name } of named) {
-        await tx.unsafe("INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ($1, $2) ON CONFLICT DO NOTHING", [version, name]);
-      }
-      return gone.length;
-    });
+    await sql.unsafe("CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations_squashed (LIKE supabase_migrations.schema_migrations)");
+    const [{ moved }] = await sql.unsafe(
+      `WITH gone AS (DELETE FROM supabase_migrations.schema_migrations WHERE version < $1 RETURNING *),
+            kept AS (INSERT INTO supabase_migrations.schema_migrations_squashed SELECT * FROM gone RETURNING version),
+            written AS (INSERT INTO supabase_migrations.schema_migrations (version, name)
+                        SELECT * FROM unnest($2::text[], $3::text[]) ON CONFLICT DO NOTHING RETURNING version)
+       SELECT (SELECT count(*) FROM kept)::int AS moved, (SELECT count(*) FROM written)::int AS written`,
+      [oldest, named.map((entry) => entry.version), named.map((entry) => entry.name)],
+    );
     if (moved) console.log(`moved ${moved} squashed version(s) out of Supabase's migration history`);
   } catch (error) {
     console.log(`Supabase's migration history was not aligned: ${error instanceof Error ? error.message : error}`);
   }
 }
 
+/** A migration's text as Supabase keeps it: split at its semicolons, so compared without them and without white space. */
+const squeezed = (text) => text.replace(/[\s;]/g, "");
+const versionOf = (file) => file.split("_", 1)[0];
+
+/**
+ * What Supabase's own tooling has applied of the pending files (D1056): version to the statements it ran, squeezed. Its GitHub integration
+ * (the "Supabase Preview" check) runs a pushed migration on production itself, seconds after the push and before this script, and keeps in
+ * `supabase_migrations.schema_migrations` the statements it ran; a row this script writes has none. On 18 December 2026 that left six
+ * files applied and none in the ledger, and the release failed on the first (`column "width_mm" ... already exists`). A database without
+ * that table, or with one of another shape, has nothing applied this way.
+ */
+async function ranBySupabase(pending) {
+  try {
+    const [{ present }] = await sql`select to_regclass('supabase_migrations.schema_migrations') is not null as present`;
+    if (!present || pending.length === 0) return new Map();
+    const rows = await sql.unsafe(
+      `SELECT version, array_to_string(statements, '') AS ran FROM supabase_migrations.schema_migrations
+        WHERE version = ANY($1::text[]) AND cardinality(statements) > 0`,
+      [pending.map((entry) => versionOf(entry.file))],
+    );
+    return new Map(rows.map((row) => [row.version, squeezed(row.ran)]));
+  } catch (error) {
+    console.log(`Supabase's migration history was not read: ${error instanceof Error ? error.message : error}`);
+    return new Map();
+  }
+}
+
 let failed = false;
+/** How many pending files Supabase's integration had applied, so the closing line says what this run ran and what it only recorded. */
+let recordedOnly = 0;
 
 try {
   await sql`select pg_advisory_lock(${LOCK})`;
@@ -201,6 +270,7 @@ try {
     process.exit(0);
   }
 
+  const elsewhere = await ranBySupabase(pending);
   for (const entry of pending) {
     const started = Date.now();
     const record = (executor) =>
@@ -215,6 +285,24 @@ try {
       await sql.unsafe(`INSERT INTO ${LEDGER} (file, checksum, applied_by) VALUES ($1, $2, 'baseline')`, [entry.file, entry.checksum]);
       console.log(`recorded ${entry.file} (a baseline through ${cut}, which is applied) without running it`);
       continue;
+    }
+    const ran = elsewhere.get(versionOf(entry.file));
+    if (ran !== undefined && ran === squeezed(entry.sql)) {
+      // Supabase's GitHub integration applied this file's own text (D1056): recorded, never run a second time.
+      await sql.unsafe(`INSERT INTO ${LEDGER} (file, checksum, applied_by) VALUES ($1, $2, 'supabase')`, [entry.file, entry.checksum]);
+      console.log(`recorded ${entry.file} (Supabase's GitHub integration had applied it, statement for statement) without running it`);
+      recordedOnly += 1;
+      continue;
+    }
+    if (ran !== undefined) {
+      failed = true;
+      summary([
+        ...report,
+        "",
+        `FAILED ${entry.file} (not run): Supabase's GitHub integration applied this version with other statements than the file holds now, ` +
+          "so the database has what the file said when it was first pushed. Put the change in a new migration, and the file back as it was pushed.",
+      ]);
+      break;
     }
     if (runsOutsideTransaction(entry.sql)) {
       try {
@@ -236,6 +324,7 @@ try {
         await sql.begin(async (tx) => {
           await tx.unsafe("SET LOCAL lock_timeout = '30s'");
           await tx.unsafe("SET LOCAL statement_timeout = '10min'");
+          await tx.unsafe(LIFT_TRANSACTION_LIMIT.local);
           await tx.unsafe(entry.sql);
           await record(tx);
         });
@@ -258,8 +347,15 @@ try {
     console.log(`applied ${entry.file} in ${Date.now() - started} ms`);
   }
   if (!failed) {
+    // Every pending file is applied and recorded: the result is said, and nothing below may change it (D1057).
+    settled = true;
+    summary([
+      ...report,
+      "",
+      `Applied ${pending.length - recordedOnly} migration(s).` +
+        (recordedOnly ? ` Recorded ${recordedOnly} that Supabase's GitHub integration had applied (D1056), without running them.` : ""),
+    ]);
     await alignSupabaseHistory(files);
-    summary([...report, "", `Applied ${pending.length} migration(s).`]);
   }
 } finally {
   try {

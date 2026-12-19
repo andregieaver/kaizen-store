@@ -218,6 +218,10 @@ export const PURPOSE_OF: Readonly<Record<string, PurposeKey>> = {
   standing_orders: "orders",
   standing_order_lines: "orders",
   standing_deliveries: "orders",
+  // A bid in a showroom's auction (D1055): an offer to buy, taken at the person's own request.
+  auction_bids: "orders",
+  // The card and the address a bidder keeps (D1058): what a winning bid is charged to and sent to, kept at their own request.
+  auction_bidders: "orders",
   checkout_accounts: "account",
   customer_sessions: "security",
   customer_codes: "security",

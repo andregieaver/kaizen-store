@@ -79,6 +79,8 @@
     "src/db/schema.ts#assistantMessages",
     "src/db/schema.ts#assistantNotices",
     "src/db/schema.ts#assistantSkills",
+    "src/db/schema.ts#auctionBidders",
+    "src/db/schema.ts#auctionBids",
     "src/db/schema.ts#auditLog",
     "src/db/schema.ts#automationSends",
     "src/db/schema.ts#automationSteps",

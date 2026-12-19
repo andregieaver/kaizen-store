@@ -3,6 +3,7 @@ import { t } from "./i18n";
 import { enAdvent } from "./messages/en-advent";
 import { enCourse } from "./messages/en-course";
 import { enLock } from "./messages/en-lock";
+import { enAuction } from "./messages/en-auction";
 import { enShowroom } from "./messages/en-showroom";
 import { catalogOf, type CatalogEntry } from "./ui-catalog";
 
@@ -16,7 +17,7 @@ let memo: CatalogEntry[] | null = null;
  * `showroomText()`); they are translated with the rest.
  */
 export function fullCatalog(): CatalogEntry[] {
-  return (memo ??= [...catalogOf("ui", t("en")), ...catalogOf("ui", { advent: enAdvent }), ...catalogOf("ui", { lock: enLock }), ...catalogOf("ui", { course: enCourse }), ...catalogOf("ui", { showroom: enShowroom }), ...catalogOf("email", emailText("en"))]);
+  return (memo ??= [...catalogOf("ui", t("en")), ...catalogOf("ui", { advent: enAdvent }), ...catalogOf("ui", { lock: enLock }), ...catalogOf("ui", { course: enCourse }), ...catalogOf("ui", { showroom: enShowroom }), ...catalogOf("ui", { auction: enAuction }), ...catalogOf("email", emailText("en"))]);
 }
 
 let index: Map<string, CatalogEntry> | null = null;

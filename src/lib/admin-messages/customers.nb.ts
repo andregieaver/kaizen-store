@@ -92,7 +92,6 @@ export const customersNb: CustomersMessages = {
     deleteCustomerQuestion: "Slette {name}? Deres egne avtaler, notater og merker slettes også.",
     deleteCustomerKept: "{name} har ordre eller abonnement og beholdes. Bruk Personvernforespørsler for å slette dem helt.",
     firstOrder: "Første ordre {date}",
-    accountSince: "Konto siden {date}",
     lastSignIn: "Sist logget inn {date}",
     newThisMonth: "Ny denne måneden",
     emailThem: "Send e-post til {name}",
@@ -302,7 +301,6 @@ export const customersNb: CustomersMessages = {
     accounts: "{members} av {max} kontoer",
     active: "Aktiv",
     switchedOff: "Slått av",
-    newCompany: "Ny bedrift",
     make: "Lag bedrift",
   },
   company: {
@@ -636,6 +634,7 @@ export const customersNb: CustomersMessages = {
         gift_cards: "Den andre kontoen har gavekort. En sammenslåing ville flyttet penger; la begge kontoene være.",
         referrals: "Den andre kontoen er med i vervingsprogrammet, som følger én konto. La begge kontoene være.",
         bonus_pending: "Den andre kontoen har bonuspoeng som ikke er tilgjengelige ennå. Slå sammen når de er det.",
+        bidding_cards: "Begge kontoene har et kort lagret for budgivning. Be kunden fjerne det ene først, under kontoen sin.",
         addresses: "Sammen ville de ha flere lagrede adresser enn én person kan ha. Slett noen først.",
         tags: "Sammen ville de ha flere merker enn én person kan ha. Fjern noen først.",
       },

@@ -138,7 +138,8 @@ describe("the shopper deletes their own account (G10)", () => {
     const view = await shopper.shopperErasurePlan(store.storeId);
     if (!view.ok) throw new Error(view.problem);
     expect(view.fresh).toBe(true);
-    expect(view.plan.alsoHappens).toMatchObject({ subscriptionsCancelled: 1, savedCardsDetached: 1, emailOptOutKept: true });
+    // Two saved cards: the subscription box's, and the one they keep to bid with (D1058).
+    expect(view.plan.alsoHappens).toMatchObject({ subscriptionsCancelled: 1, savedCardsDetached: 2, emailOptOutKept: true });
     expect(view.plan.rows.find((r) => r.table === "orders" && r.action === "restricted")?.keptUntil).toBeDefined();
     await staleSession();
     expect(await shopper.shopperErase(store.storeId)).toEqual({ ok: false, problem: "stale" });

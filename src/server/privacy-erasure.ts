@@ -13,7 +13,6 @@ import { ERASED, tracePatterns } from "@/lib/erasure-traces";
 import { erasedEmailKey } from "@/lib/privacy-request";
 import { erasureConfirmationEmail, privacyLanguage } from "@/lib/privacy-text";
 import { reviewsTag } from "@/lib/reviews";
-import type { PaymentModeName } from "@/lib/stripe-account";
 
 import { audit } from "./auth";
 import type { DataDeps } from "./data-job-store";
@@ -27,6 +26,7 @@ import { notifyOwners } from "./privacy-notices";
 import { privacyStore, resolveSubject, type PrivacyStore, type PrivacySubject, type SubjectRef } from "./privacy-subject";
 import { retentionRules } from "./retention";
 import { textList, uuidList } from "./sql-arrays";
+import { detachCard } from "./saved-cards";
 import { platformStripe } from "./stripe";
 import { closeSession, completeOrderPayment } from "./checkout";
 import { getCheckoutAccount } from "./settings";
@@ -121,6 +121,8 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
         (select count(*) from commerce.wishlist_items i join commerce.wishlists w on w.store_id = i.store_id and w.id = i.wishlist_id
            where w.store_id = ${sid}::uuid and w.customer_id = ${cid}::uuid)::int as wishlist_items,
         (select count(*) from commerce.wishlist_cart_adds where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as wishlist_cart_adds,
+        (select count(*) from commerce.auction_bids where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as auction_bids,
+        (select count(*) from commerce.auction_bidders where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as auction_bidders,
         (select count(*) from commerce.course_progress where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_progress,
         (select count(*) from commerce.course_starts where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_starts,
         (select count(*) from commerce.course_quiz_results where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)::int as course_quiz_results,
@@ -180,7 +182,8 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
     db().execute<Row>(sql`
       select
         (select count(*) from commerce.subscriptions where store_id = ${sid}::uuid and id = any(${subIds}) and status in ('active', 'past_due', 'paused'))::int as live,
-        (select count(*) from commerce.standing_orders where store_id = ${sid}::uuid and customer_id = ${cid}::uuid and payment_method is not null)::int as cards,
+        ((select count(*) from commerce.standing_orders where store_id = ${sid}::uuid and customer_id = ${cid}::uuid and payment_method is not null)
+          + (select count(*) from commerce.auction_bidders where store_id = ${sid}::uuid and customer_id = ${cid}::uuid and payment_method is not null))::int as cards,
         (select count(*) from commerce.orders where store_id = ${sid}::uuid and id = any(${orderIds}) and status = 'paid' and copied_from is null)::int as open_orders,
         (select count(*) from commerce.orders where store_id = ${sid}::uuid and id = any(${orderIds}) and status = 'pending_payment' and copied_from is null)::int as orders_cancelled,
         (select count(*) from commerce.returns where store_id = ${sid}::uuid and order_id = any(${orderIds}) and closed_at is null)::int as open_returns,
@@ -218,6 +221,8 @@ export async function planErasure(subject: PrivacySubject, now: Date = new Date(
       wishlists: n(c.wishlists),
       wishlist_items: n(c.wishlist_items),
       wishlist_cart_adds: n(c.wishlist_cart_adds),
+      auction_bids: n(c.auction_bids),
+      auction_bidders: n(c.auction_bidders),
       course_progress: n(c.course_progress),
       course_starts: n(c.course_starts),
       course_quiz_results: n(c.course_quiz_results),
@@ -397,11 +402,6 @@ export const isUniqueViolation = (error: unknown): boolean => {
   return e?.code === "23505" || e?.cause?.code === "23505";
 };
 
-const isGone = (error: unknown): boolean => {
-  const e = error as { code?: string; raw?: { code?: string }; message?: string } | null;
-  return e?.code === "resource_missing" || e?.raw?.code === "resource_missing" || /No such PaymentMethod|not attached/i.test(e?.message ?? "");
-};
-
 /**
  * The Stripe Checkout sessions of the subject's orders that are still waiting for payment are expired, so nothing can be paid for an order that is about
  * to be cancelled (the same closing `startCheckout()` does for a shopper who checks out again). A session paid in the meantime completes its order (a sale,
@@ -474,19 +474,19 @@ async function endExternal(subject: PrivacySubject): Promise<{ subscriptions: nu
   await closeOpenCheckouts(subject);
   let cards = 0;
   if (subject.customerId) {
+    // The cards the person keeps with the store: a subscription box's, and the one they bid with (D1058).
     const lists = await db().execute<Row>(sql`
-      select id, stripe_account, mode, payment_method from commerce.standing_orders
+      select stripe_account, mode, payment_method from commerce.standing_orders
+      where store_id = ${subject.storeId}::uuid and customer_id = ${subject.customerId}::uuid and payment_method is not null
+      union all
+      select stripe_account, mode, payment_method from commerce.auction_bidders
       where store_id = ${subject.storeId}::uuid and customer_id = ${subject.customerId}::uuid and payment_method is not null
     `);
     for (const list of lists) {
-      const stripe = list.mode ? platformStripe(list.mode as PaymentModeName) : null;
-      if (!stripe || !list.stripe_account) throw new ExternalFailure("no Stripe client for a saved card");
-      try {
-        await stripe.paymentMethods.detach(String(list.payment_method), {}, { stripeAccount: String(list.stripe_account) });
-        cards++;
-      } catch (error) {
-        if (!isGone(error)) throw new ExternalFailure("a saved card could not be detached");
-      }
+      const done = await detachCard(list.mode, list.stripe_account, list.payment_method);
+      if (done === "no_client") throw new ExternalFailure("no Stripe client for a saved card");
+      if (done === "failed") throw new ExternalFailure("a saved card could not be detached");
+      if (done === "detached") cards++;
     }
   }
   return { subscriptions: cancelled, cards };
@@ -883,6 +883,10 @@ async function eraseRows(tx: Tx, s: PrivacySubject, store: PrivacyStore): Promis
         (select id from commerce.standing_orders where store_id = ${sid}::uuid and customer_id = ${cid}::uuid)`);
     await tx.execute(sql`delete from commerce.standing_orders where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);
     await tx.execute(sql`update commerce.wishlist_cart_adds set wishlist_name = '', customer_id = null where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);
+    // Their bids in the store's auctions (D1055) stay with nobody on them; a lot still open is worked out again without them.
+    await tx.execute(sql`select commerce.forget_bidder(${sid}::uuid, ${cid}::uuid)`);
+    // What they kept to bid (D1058): the address, and the card detached above.
+    await tx.execute(sql`delete from commerce.auction_bidders where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);
     await tx.execute(sql`delete from commerce.wishlists where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);
     // Saved addresses (D304).
     await tx.execute(sql`delete from commerce.customer_addresses where store_id = ${sid}::uuid and customer_id = ${cid}::uuid`);

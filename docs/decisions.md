@@ -1056,6 +1056,12 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1051 | **A boxed site: the whole site in a centred box of so many pixels, with exceptions by kind of page, category, tag and the** | 2026-12-18 | [text](decisions/D1051.md) |
 | D1052 | **Showroom: a sticker on a sold work, in the owner's own words** | 2026-12-18 | [text](decisions/D1052.md) |
 | D1053 | **Showroom: dates the works can be bought between, held in the cart and at checkout too** | 2026-12-18 | [text](decisions/D1053.md) |
+| D1054 | **CI's browser builds write no Turbopack build cache** | 2026-12-18 | [text](decisions/D1054.md) |
+| D1055 | **A showroom sold by auction: the lots, the bids and the hold on its works** | 2026-12-18 | [text](decisions/D1055.md) |
+| D1056 | **A migration Supabase's GitHub integration applied first is recorded, never run twice** | 2026-12-18 | [text](decisions/D1056.md) |
+| D1057 | **A release's bookkeeping after its migrations cannot fail it, and a migration is not cut at the role's 60 seconds** | 2026-12-19 | [text](decisions/D1057.md) |
+| D1058 | **An auction's bidder keeps a card and a delivery address, and what a person may ask of them** | 2026-12-19 | [text](decisions/D1058.md) |
+| D1059 | **Showroom auction: the bidding page under My account, where a bidder keeps a card and an address (S7.3)** | 2026-12-19 | [text](decisions/D1059.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

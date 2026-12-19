@@ -287,8 +287,6 @@ export const experimentsEn = {
     save: "Save settings",
     saved: "Saved.",
     step3: "3. Start the test",
-    startIntro:
-      "Visitors who have accepted statistics cookies will be shown the versions from the next page view. The test runs for at least {days} days and you can stop it at any time. The page itself does not change until you choose a winner.",
     startNow: "Start the test now",
     orAt: "Or start it at",
     schedule: "Schedule the start",

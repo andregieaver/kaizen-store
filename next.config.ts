@@ -34,6 +34,12 @@ const ON_VERCEL = Boolean(process.env.VERCEL);
  * deployed prebuilt), and the runner has room, so the limits that only save memory follow the machine; what the deployment holds does not.
  */
 const TIGHT_MACHINE = ON_VERCEL && !process.env.GITHUB_ACTIONS;
+/**
+ * Where no later build reads Turbopack's build cache: the build of every Vercel deployment, and every build on a GitHub runner (D1054),
+ * which starts without `.next/cache` and throws it away. There the cache only holds memory, about 1.7 GB on a runner
+ * (`docs/build-memory.md`). A local build keeps it.
+ */
+const NO_BUILD_CACHE = ON_VERCEL || Boolean(process.env.GITHUB_ACTIONS);
 
 /** The build skips its own type check on Vercel (memory, D378) and in CI's browser jobs, which set SKIP_BUILD_TYPECHECK: CI's `static` job and the quick gate run `pnpm typecheck` on the same project on every push (bloat review step 0.38). A local `pnpm build` checks as ever. */
 const SKIP_TYPECHECK = ON_VERCEL || process.env.SKIP_BUILD_TYPECHECK === "1";
@@ -106,9 +112,11 @@ const nextConfig: NextConfig = {
     // The one worker only saves memory, so it follows the machine that builds (`TIGHT_MACHINE`, step 1.29). On a GitHub runner (4 cores,
     // 16 GB) three workers peaked at 11.8 GB, over three quarters of it, and two with the build cache at 11.6 GB (14 and 15 December 2026).
     // The build cache stays off wherever a Vercel deployment is built: a runner starts without it and throws it away, so it only holds
-    // memory. The source maps stay off for every Vercel deployment too, so what production runs and logs is the same as before.
+    // memory. CI's browser jobs build without it too (`NO_BUILD_CACHE`, D1054: their builds peaked at 13.6 to 14.2 GB of the runner's
+    // 16, and one was killed on 18 December 2026). The source maps stay off for every Vercel deployment too, so what production runs
+    // and logs is the same as before.
     ...(TIGHT_MACHINE ? { cpus: 1 } : ON_VERCEL ? { cpus: 2 } : {}),
-    ...(ON_VERCEL ? { turbopackFileSystemCacheForBuild: false } : {}),
+    ...(NO_BUILD_CACHE ? { turbopackFileSystemCacheForBuild: false } : {}),
     ...(ON_VERCEL ? { turbopackSourceMaps: false, turbopackInputSourceMaps: false, serverSourceMaps: false } : {}),
     // Market pages each have their own root layout, so the 404 page is global.
     globalNotFound: true,

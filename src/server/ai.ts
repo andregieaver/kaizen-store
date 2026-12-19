@@ -952,6 +952,21 @@ async function completeTextOnce(
 /** Anthropic's own API (D958), loaded only for a call that goes to it (`src/server/ai-anthropic.ts`). */
 const claude = () => import("./ai-anthropic");
 
+/**
+ * A conversation as an OpenAI-style provider takes it: tool answers framed as data (`toolData()`), and system messages that follow one
+ * another joined into one (the AI manager sends its unchanging instructions and what changes between turns apart, for Claude's cache, FA1),
+ * since some providers take a single system message only.
+ */
+export function openAiMessages(messages: ToolChatMessage[]): ToolChatMessage[] {
+  const out: ToolChatMessage[] = [];
+  for (const m of messages) {
+    const last = out.at(-1);
+    if (m.role === "system" && last?.role === "system") out[out.length - 1] = { ...last, content: `${last.content}\n\n${m.content}` };
+    else out.push(m.role === "tool" ? { ...m, content: toolData(m.content) } : m);
+  }
+  return out;
+}
+
 /** Tool answers framed as data (`toolData()`), as every round sends them (and as the agents' safety eval tests them). */
 const framed = (messages: ToolChatMessage[]): ToolChatMessage[] => messages.map((m) => (m.role === "tool" ? { ...m, content: toolData(m.content) } : m));
 
@@ -1018,7 +1033,7 @@ async function chatWithToolsOnce(
     "/chat/completions",
     {
       model: connection.textModel,
-      messages: messages.map((m) => (m.role === "tool" ? { ...m, content: toolData(m.content) } : m)),
+      messages: openAiMessages(messages),
       tools: tools.map((tool) => ({ type: "function", function: tool })),
       tool_choice: "auto",
       ...(connection.provider === "openai" || connection.provider === "openai_eu" ? { max_completion_tokens: limit } : { max_tokens: limit }),
@@ -1113,7 +1128,7 @@ async function streamWithToolsOnce(
       body: JSON.stringify({
         model: connection.textModel,
         // Tool answers framed as data, as `chatWithTools()` sends them (and as the agents' safety eval tests them).
-        messages: messages.map((m) => (m.role === "tool" ? { ...m, content: toolData(m.content) } : m)),
+        messages: openAiMessages(messages),
         ...(tools.length > 0 && { tools: tools.map((tool) => ({ type: "function", function: tool })), tool_choice: "auto" }),
         stream: true,
         ...(STREAM_USAGE.has(connection.provider) && { stream_options: { include_usage: true } }),

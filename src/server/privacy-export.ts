@@ -17,6 +17,8 @@ import {
   shapeExport,
   totalRows,
   type AbandonedRow,
+  type BidExportRow,
+  type BidderExportRow,
   type BonusSource,
   type CartRow,
   type CourseExportRow,
@@ -62,7 +64,7 @@ import { retentionRules } from "./retention";
 import { clicksOf } from "./email-clicks";
 import { flowRunsOf } from "./flows";
 import { textList, uuidList } from "./sql-arrays";
-import { col, typedRows } from "./typed-rows";
+import { col, typedRow, typedRows } from "./typed-rows";
 import { questionsOfConversations } from "./unanswered-questions";
 
 type Row = Record<string, unknown>;
@@ -128,6 +130,8 @@ async function countRows(s: PrivacySubject): Promise<number> {
       (select count(*) from commerce.course_starts where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       (select count(*) from commerce.course_quiz_results where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       (select count(*) from commerce.course_certificates where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
+      (select count(*) from commerce.auction_bids where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
+      (select count(*) from commerce.auction_bidders where store_id = ${store}::uuid and customer_id = ${s.customerId}::uuid) +
       ${s.orderIds.length}::bigint + ${s.subscriptionIds.length}::bigint as n
   `);
   return num(row?.n);
@@ -702,7 +706,7 @@ async function loadReferrals(s: PrivacySubject): Promise<ReferralSource> {
 async function loadConsents(s: PrivacySubject, orders: OrderRow[]): Promise<ConsentRow[]> {
   const addresses = textList(s.addresses);
   const orderIds = uuidList(s.orderIds);
-  const [optOuts, signUps, terms, digital, acks, reminders, cards] = await Promise.all([
+  const [optOuts, signUps, terms, digital, acks, reminders, cards, bidding] = await Promise.all([
     db().execute<Row>(sql`select source, created_at from commerce.email_opt_outs where store_id = ${s.storeId}::uuid and lower(email) = any(${addresses})`),
     db().execute<Row>(sql`
       select kind, status, created_at, confirmed_at from commerce.form_submissions
@@ -724,6 +728,10 @@ async function loadConsents(s: PrivacySubject, orders: OrderRow[]): Promise<Cons
     db().execute<Row>(sql`
       select consent_at from commerce.standing_orders where store_id = ${s.storeId}::uuid and customer_id = ${s.customerId}::uuid and consent_at is not null
     `),
+    typedRows(
+      z.object({ consent_at: col.timestamp, card_label: col.text }),
+      sql`select consent_at, card_label from commerce.auction_bidders where store_id = ${s.storeId}::uuid and customer_id = ${s.customerId}::uuid and consent_at is not null`,
+    ),
   ]);
   void orders;
   const out: ConsentRow[] = [
@@ -734,6 +742,8 @@ async function loadConsents(s: PrivacySubject, orders: OrderRow[]): Promise<Cons
     ...acks.map((r) => ({ kind: "withdrawal_acknowledged", source: "withdrawal", at: iso(r.acknowledged_at), detail: strs(r.number) })),
     ...reminders.map((r) => ({ kind: "cart_reminder_opt_out", source: "cart_reminder", at: iso(r.opted_out_at), detail: null })),
     ...cards.map((r) => ({ kind: "standing_order_card_consent", source: "standing_order", at: iso(r.consent_at), detail: null })),
+    // The card a bid that wins is charged to (D1058), by its label: what the person agreed to when they saved it.
+    ...bidding.map((r) => ({ kind: "bidding_card_consent", source: "auction", at: r.consent_at, detail: r.card_label || null })),
   ];
   return out.sort((a, b) => String(a.at ?? "").localeCompare(String(b.at ?? "")));
 }
@@ -993,6 +1003,36 @@ async function loadBroadcasts(s: PrivacySubject): Promise<{ broadcast: string; s
     where r.store_id = ${s.storeId}::uuid and r.status = 'sent' and r.email = any(${textList(s.addresses)}) order by r.sent_at
   `);
   return rows.map((r) => ({ broadcast: strs(r.title), sentAt: r.sent_at ? new Date(String(r.sent_at)).toISOString() : null }));
+}
+
+/**
+ * The person's bids in the store's auctions (D1055), oldest first: the work, the most they said they would pay, when, whether staff took the
+ * bid out, and their lot's state, end and whether this bid leads it. Never another bidder's bid, and never what the others would pay.
+ */
+async function loadBids(s: PrivacySubject): Promise<BidExportRow[]> {
+  if (!s.customerId) return [];
+  const rows = await typedRows(
+    z.object({ work: col.text, max_minor: col.minor, currency: col.currency, placed_at: col.timestamp, removed_at: col.timestampOrNull, status: col.text, ends_at: col.timestamp, leads: col.bool }),
+    sql`
+      select ${titleOf("l")} as work, b.max_minor, l.currency, b.placed_at, b.removed_at, l.status, l.ends_at, l.leader_bid_id is not distinct from b.id as leads
+        from commerce.auction_bids b
+        join (select lot.*, v.sku from commerce.auction_lots lot
+                join commerce.product_variants v on v.store_id = lot.store_id and v.id = lot.variant_id) l on l.store_id = b.store_id and l.id = b.lot_id
+       where b.store_id = ${s.storeId}::uuid and b.customer_id = ${s.customerId}::uuid
+       order by b.placed_at, b.id
+    `,
+  );
+  return rows.map((r) => ({ work: r.work, limitMinor: r.max_minor, currency: r.currency, placedAt: r.placed_at, removedAt: r.removed_at, lot: r.status, lotEndsAt: r.ends_at, leads: r.leads }));
+}
+
+/** What the person keeps with the store to bid (D1058): their delivery address. The card is in the consents (`loadConsents()`). */
+async function loadBidder(s: PrivacySubject): Promise<BidderExportRow | null> {
+  if (!s.customerId) return null;
+  const row = await typedRow(
+    z.object({ shipping_address: z.unknown() }),
+    sql`select shipping_address from commerce.auction_bidders where store_id = ${s.storeId}::uuid and customer_id = ${s.customerId}::uuid`,
+  );
+  return row ? { shippingAddress: row.shipping_address } : null;
 }
 
 /** The lessons of the store's courses the person marked done (D995): the course's and the lesson's titles and when, oldest first. */
@@ -1308,7 +1348,7 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     loadForms(s),
     loadCompany(s),
   ]);
-  const [consents, customFields, support, marketing, customerTags, customerNotes, customerDeals, customerContracts, customerActivities, broadcasts, automations, stockRequests, reviews, savedAddresses, signupCodes, comments, smsNumbers, productViews, emailClicks, flowRuns, topicChoices, courses, courseStarts, courseQuizzes, courseCertificates] = await Promise.all([
+  const [consents, customFields, support, marketing, customerTags, customerNotes, customerDeals, customerContracts, customerActivities, broadcasts, automations, stockRequests, reviews, savedAddresses, signupCodes, comments, smsNumbers, productViews, emailClicks, flowRuns, topicChoices, courses, courseStarts, courseQuizzes, courseCertificates, bids, bidder] = await Promise.all([
     loadConsents(s, orders),
     loadCustomFields(s, orders, store.mainLocale),
     loadSupport(s),
@@ -1335,6 +1375,8 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     loadCourseStarts(s),
     loadCourseQuizzes(s),
     loadCourseCertificates(s),
+    loadBids(s),
+    loadBidder(s),
   ]);
   const today = now.toISOString().slice(0, 10);
   return {
@@ -1387,6 +1429,8 @@ export async function gatherExport(s: PrivacySubject, language: string, now: Dat
     courseStarts,
     courseQuizzes,
     courseCertificates,
+    bids,
+    bidder,
   };
 }
 

@@ -110,7 +110,9 @@ describe("erasing a person with one of every kind of data (G6)", () => {
     expect(anonymised.count).toBe(2);
     expect(restricted.keptUntil!.first).toMatch(/^20(31|32)-01-01$/);
     expect(plan.plan.alsoHappens).toMatchObject({ subscriptionsCancelled: 1, emailOptOutKept: true });
-    expect(plan.plan.alsoHappens.savedCardsDetached).toBe(1);
+    // Two saved cards: the subscription box's, and the one they keep to bid with (D1058).
+    expect(plan.plan.alsoHappens.savedCardsDetached).toBe(2);
+    expect(plan.plan.rows.find((r) => r.table === "auction_bidders")).toMatchObject({ count: 1 });
     expect(plan.plan.alsoHappens.bonusForfeited).toEqual([{ currency: "NOK", amountMinor: 4000 }]);
     // Restricted totals are per currency, never summed across them (the euro-view order is charged in euro).
     const currencies = plan.plan.alsoHappens.restrictedTotals.map((t) => t.currency).sort();
@@ -125,14 +127,17 @@ describe("erasing a person with one of every kind of data (G6)", () => {
     stripe.state.detached.length = 0;
     result = await eraseSubject(store.storeId, { customerId: subject.customerId }, { channel: "staff", accountId: store.ownerId });
     expect(result).toMatchObject({ ok: true, outcome: "erased" });
-    // The outside world: the subscription ended (no refund), the saved card detached on the store's own account.
+    // The outside world: the subscription ended (no refund), the saved cards detached on the store's own account, the bidder's too (D1058).
     expect(stripe.state.cancelled).toHaveLength(1);
-    expect(stripe.state.detached).toEqual([{ id: "pm_1g", account: store.account }]);
+    expect([...stripe.state.detached].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "pm_1g", account: store.account },
+      { id: "pm_1g_bid", account: store.account },
+    ]);
 
     const s = store.storeId;
     const c = subject.customerId;
     expect(await count(sql`select 1 from commerce.customers where id = ${c}::uuid`)).toBe(0);
-    for (const table of ["customer_sessions", "wishlists", "standing_orders", "bonus_entries", "affiliates", "customer_sign_in_links", "checkout_accounts"]) {
+    for (const table of ["customer_sessions", "wishlists", "standing_orders", "auction_bidders", "bonus_entries", "affiliates", "customer_sign_in_links", "checkout_accounts"]) {
       expect(await count(sql`select 1 from ${sql.raw(`commerce.${table}`)} where store_id = ${s}::uuid and customer_id = ${c}::uuid`), table).toBe(0);
     }
     expect(await count(sql`select 1 from commerce.customer_codes where store_id = ${s}::uuid and lower(email) = ${subject.email}`)).toBe(0);
@@ -146,6 +151,12 @@ describe("erasing a person with one of every kind of data (G6)", () => {
     expect(cart).toMatchObject({ customer_id: null, company_name: null, organisation_number: null, vat_number: null });
     const [add] = await db().execute<Row>(sql`select customer_id, wishlist_name from commerce.wishlist_cart_adds where cart_id = ${subject.ids.cart}::uuid`);
     expect(add).toMatchObject({ customer_id: null, wishlist_name: "" });
+    // Their bid in an auction (D1055) keeps its row with nobody on it; the other bidder's is untouched, and the ended lot keeps its result.
+    const bids = await db().execute<Row>(sql`select customer_id is null as nobody, removed_at is not null as removed, max_minor::int as max from commerce.auction_bids where store_id = ${s}::uuid order by placed_at`);
+    expect(bids).toEqual([
+      { nobody: true, removed: true, max: 15000 },
+      { nobody: false, removed: false, max: 98765400 },
+    ]);
     const [reminder] = await db().execute<Row>(sql`select email, lines, opted_out_at from commerce.abandoned_checkouts where cart_id = ${subject.ids.cart}::uuid`);
     expect(reminder).toMatchObject({ email: null, lines: [] });
   });

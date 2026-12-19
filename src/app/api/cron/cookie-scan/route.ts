@@ -5,6 +5,7 @@ import { runScan } from "@/server/cookie-scan-runner";
 import { claimScan } from "@/server/cookie-scans";
 import { cronAuthorised } from "@/server/cron-auth";
 import { trackedRoute, trackedWork } from "@/server/cron-runs";
+import { log } from "@/server/log";
 import { cookiesTag } from "@/server/site-cookies";
 
 /** A scan opens up to twelve pages in Chromium, which takes a while to start on a cold function. */
@@ -27,7 +28,10 @@ async function run(request: Request) {
         // The cookie page and banner follow what the scan found.
         revalidateTag(cookiesTag(scan.storeId), "max");
         // A broken scan is a failed run, so the platform home says the job is failing (incident 74c699bf); a closed site is not.
-        if (outcome.status === "failed") report(new Error(`The cookie scan failed: ${outcome.error}`), "scan");
+        // A browser that died once is tried again by the schedule within the hour (incident 1ba470d6): a warning, not yet a failure.
+        if (outcome.status === "failed" && outcome.later) {
+          log("warn", "cookie_scan.retry_later", { scanId: scan.id, storeId: scan.storeId, errorMessage: outcome.error.slice(0, 300) });
+        } else if (outcome.status === "failed") report(new Error(`The cookie scan failed: ${outcome.error}`), "scan");
       });
     });
   }

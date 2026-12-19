@@ -5,12 +5,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { addressOfForm } from "@/lib/delivery-address";
 import { marketPath } from "@/lib/paths";
 import { siteUrl } from "@/lib/site";
 import { getCustomer } from "@/server/customers";
 import { resolveShop } from "@/server/shop";
 import {
-  addressInput,
   setListAddress,
   setListQuantity,
   setListStatus,
@@ -46,22 +46,15 @@ export type StartState = { problem: StartProblem | null };
 export async function startDeliveryAction(storeSlug: string, marketSlug: string, _state: StartState, form: FormData): Promise<StartState> {
   const found = await signedIn(storeSlug, marketSlug);
   if (!found) return { problem: "schedule" };
-  const address = addressInput.safeParse({
-    name: form.get("name") ?? "",
-    line1: form.get("line1") ?? "",
-    line2: form.get("line2") ?? "",
-    postalCode: form.get("postalCode") ?? "",
-    city: form.get("city") ?? "",
-    phone: form.get("phone") ?? "",
-  });
-  if (!address.success) return { problem: "address" };
+  const address = addressOfForm(form);
+  if (!address) return { problem: "address" };
   const scheduleId = String(form.get("scheduleId") ?? "");
   if (!uuid.safeParse(scheduleId).success) return { problem: "schedule" };
   const { shop, customer } = found;
   const result = await startCardSetup(
     { storeId: shop.store.id, storeSlug: shop.store.slug, market: shop.market },
     customer,
-    { scheduleId, address: address.data, consent: form.get("consent") === "on" },
+    { scheduleId, address, consent: form.get("consent") === "on" },
     await origin(),
   );
   if (!result.ok) return { problem: result.problem };
@@ -94,16 +87,9 @@ export type AddressState = { ok: boolean | null };
 
 export async function deliveryAddressAction(storeSlug: string, marketSlug: string, _state: AddressState, form: FormData): Promise<AddressState> {
   const found = await signedIn(storeSlug, marketSlug);
-  const address = addressInput.safeParse({
-    name: form.get("name") ?? "",
-    line1: form.get("line1") ?? "",
-    line2: form.get("line2") ?? "",
-    postalCode: form.get("postalCode") ?? "",
-    city: form.get("city") ?? "",
-    phone: form.get("phone") ?? "",
-  });
-  if (!found || !address.success) return { ok: false };
-  const result = await setListAddress(found.shop.store.id, found.customer.id, address.data);
+  const address = addressOfForm(form);
+  if (!found || !address) return { ok: false };
+  const result = await setListAddress(found.shop.store.id, found.customer.id, address);
   refresh();
   return { ok: result.ok };
 }

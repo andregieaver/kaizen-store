@@ -126,6 +126,7 @@ export const MERGE_REFUSALS = [
   "gift_cards",
   "referrals",
   "bonus_pending",
+  "bidding_cards",
   "addresses",
   "tags",
 ] as const;

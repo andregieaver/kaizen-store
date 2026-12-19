@@ -102,7 +102,7 @@ function inputOf(call: ToolCall): Record<string, unknown> {
  * answers of one round in one turn), and turns of the same speaker joined. Thinking is never sent back: `ai.ts` keeps none, and a
  * history without it is one Claude takes from any model.
  */
-export function toClaude(messages: (ChatMessage | ToolChatMessage)[]): { system: string | null; messages: Turn[] } {
+export function toClaude(messages: (ChatMessage | ToolChatMessage)[]): { system: string | null; systemParts: string[]; messages: Turn[] } {
   const system: string[] = [];
   const turns: Turn[] = [];
   const add = (role: "user" | "assistant", blocks: Block[]) => {
@@ -131,7 +131,7 @@ export function toClaude(messages: (ChatMessage | ToolChatMessage)[]): { system:
   }
   // Claude's conversation starts with the person: an earlier answer kept first is put after a line saying so.
   if (turns[0]?.role === "assistant") turns.unshift({ role: "user", content: [{ type: "text", text: "(The conversation so far.)" }] });
-  return { system: system.length > 0 ? system.join("\n\n") : null, messages: turns };
+  return { system: system.length > 0 ? system.join("\n\n") : null, systemParts: system, messages: turns };
 }
 
 /** What a round sent without tools after tool calls says, so Claude answers in words rather than with nothing. */
@@ -280,13 +280,17 @@ export async function askClaude(
 ): Promise<ClaudeAnswer> {
   const model = connection.textModel;
   if (!model) throw new AiError("No text model is set.");
-  const { system, messages: turns } = toClaude(messages);
+  const { system, systemParts, messages: turns } = toClaude(messages);
   if (tools.length === 0) closeToolRounds(turns);
   const params = {
     model,
     max_tokens: options.maxTokens + THINKING_ROOM,
     messages: turns,
-    ...(system && { system: options.cache ? [{ type: "text", text: system, cache_control: CACHED }] : system }),
+    // Cached, each system message is its own block and the first carries the mark: a caller that puts what changes between turns (the
+    // time, the page, memories) in a later system message keeps the tools and the unchanging instructions cached across turns (FA1).
+    ...(system && {
+      system: options.cache ? systemParts.map((text, i) => ({ type: "text", text, ...(i === 0 && { cache_control: CACHED }) })) : system,
+    }),
     ...(options.cache && { cache_control: CACHED }),
     ...(tools.length > 0 && { tools: tools.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters })) }),
     ...(options.onText && { stream: true }),

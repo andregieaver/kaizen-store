@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { cookieNoteInput, parseScannedItems, reviewFindings, sameSite, type ScannedItem, type ScanTarget } from "./cookie-scan";
-import { scanSite, SCAN_BUDGET_MS, scanWithin } from "./cookie-scan-browser";
+import { browserGone, scanSite, SCAN_BUDGET_MS, scanWithin } from "./cookie-scan-browser";
 
 const item = (over: Partial<ScannedItem>): ScannedItem => ({
   kind: "cookie",
@@ -240,7 +240,14 @@ describe("a cookie scan whose browser dies", () => {
 
   it("fails the scan when the fresh browser dies too", async () => {
     const { launch, events } = launcher(2);
-    await expect(scanWithin(launch, target, 5000)).rejects.toThrow(/has been closed/);
+    // Reopened 19 December 2026: the log now says the fresh browser was tried, so a second death is told from a first.
+    await expect(scanWithin(launch, target, 5000)).rejects.toThrow(/has been closed \(a fresh browser died too\)$/);
     expect(events).toEqual(["launch 1", "close 1", "launch 2", "close 2"]);
+  });
+
+  it("tells a dead browser from a site that let the scan down", () => {
+    expect(browserGone("browserContext.cookies: Target page, context or browser has been closed")).toBe(true);
+    expect(browserGone("None of the site's pages opened at https://shop.example.")).toBe(false);
+    expect(browserGone("The scan did not finish within 100 seconds: a page of the site stopped answering.")).toBe(false);
   });
 });

@@ -331,6 +331,17 @@ export type CourseStartExportRow = { course: string; startedAt: Ts; emails: bool
 export type CourseQuizExportRow = { course: string; lesson: string; bestRight: number; total: number; passed: boolean; tries: number; firstAt: Ts; lastAt: Ts };
 /** A certificate of a course (D1019): the course as it was named, the name on it, when it was made, renamed or withdrawn, and its page's token. */
 export type CourseCertificateExportRow = { course: string; name: string | null; token: string; issuedAt: Ts; renamedAt: Ts | null; withdrawnAt: Ts | null };
+/**
+ * A bid the person made in a showroom's auction (D1055): the work, the most they said they would pay (theirs alone to know), when, whether
+ * staff took it out, and what became of the lot: its state, its end, and whether this bid is the one that leads it.
+ */
+export type BidExportRow = { work: string; limitMinor: number; currency: string; placedAt: Ts; removedAt: Ts | null; lot: string; lotEndsAt: Ts; leads: boolean };
+
+/**
+ * What the person keeps with the store to bid (D1058): the delivery address, which the file lists with their other addresses. The card
+ * they agreed to be charged is in the consents, by its label.
+ */
+export type BidderExportRow = { shippingAddress: unknown };
 
 export type ReviewExportRow = {
   product: string;
@@ -395,6 +406,10 @@ export type ExportInput = {
   /** The person's quiz results (D1018), in the courses section; absent is none. */
   courseQuizzes?: CourseQuizExportRow[];
   courseCertificates?: CourseCertificateExportRow[];
+  /** The person's bids in the store's auctions (D1055); absent is none. */
+  bids?: BidExportRow[];
+  /** What the person keeps to bid with (D1058); absent or null is nothing. */
+  bidder?: BidderExportRow | null;
   /** Staff's tags on the person (D296); absent is none. */
   customerTags?: string[];
   /** Staff's notes on the person (D366): the words and when, never who wrote them; absent is none. */
@@ -438,7 +453,7 @@ export type ExportInput = {
 
 export type AddressEntry = {
   address: Json;
-  sources: { source: "account" | "saved" | "order_billing" | "order_shipping" | "subscription" | "standing_list"; reference: string | null }[];
+  sources: { source: "account" | "saved" | "order_billing" | "order_shipping" | "subscription" | "standing_list" | "bidder"; reference: string | null }[];
 };
 
 export type ExportSections = {
@@ -464,6 +479,7 @@ export type ExportSections = {
   reviews: Json[];
   comments: Json[];
   courses: Json[];
+  bids: Json[];
 };
 
 export type ExportCounts = Record<ExportSection, number>;
@@ -540,8 +556,11 @@ const canonical = (v: Json): string => {
   return typeof v === "string" ? JSON.stringify(v.trim().toLowerCase()) : JSON.stringify(v);
 };
 
-/** The distinct addresses, with where each came from (the account, an order's billing or delivery address, a subscription, a standing list). */
-export function collectAddresses(input: Pick<ExportInput, "profile" | "savedAddresses" | "orders" | "subscriptions" | "standingLists">): AddressEntry[] {
+/**
+ * The distinct addresses, with where each came from (the account, an order's billing or delivery address, a subscription, a standing list,
+ * what the person keeps to bid with).
+ */
+export function collectAddresses(input: Pick<ExportInput, "profile" | "savedAddresses" | "orders" | "subscriptions" | "standingLists" | "bidder">): AddressEntry[] {
   const found = new Map<string, AddressEntry>();
   const add = (raw: unknown, source: AddressEntry["sources"][number]["source"], reference: string | null) => {
     const address = addressOf(raw);
@@ -559,6 +578,7 @@ export function collectAddresses(input: Pick<ExportInput, "profile" | "savedAddr
   }
   for (const s of input.subscriptions) add(s.shippingAddress, "subscription", s.number);
   for (const l of input.standingLists) add(l.shippingAddress, "standing_list", l.scheduleName);
+  if (input.bidder) add(input.bidder.shippingAddress, "bidder", null);
   return [...found.values()];
 }
 
@@ -814,6 +834,7 @@ export function countsOf(input: ExportInput): ExportCounts {
     reviews: (input.reviews ?? []).length,
     comments: (input.comments ?? []).length,
     courses: (input.courses ?? []).length + (input.courseStarts ?? []).length + (input.courseQuizzes ?? []).length + (input.courseCertificates ?? []).length,
+    bids: (input.bids ?? []).length,
     marketing: (input.marketing ?? []).length + ((input.customerTags ?? []).length > 0 ? 1 : 0) + (input.customerNotes ?? []).length + (input.customerDeals ?? []).length + (input.customerContracts ?? []).length + (input.customerActivities ?? []).length + (input.broadcasts ?? []).length + (input.emailClicks ?? []).length + (input.flowRuns ?? []).length + (input.topicChoices ?? []).length + (input.automations ?? []).length + (input.stockRequests ?? []).length + (input.productViews ?? []).length + (input.signupCodes ?? []).length + (input.smsNumbers ?? []).length,
   };
 }
@@ -905,6 +926,15 @@ export function shapeExport(input: ExportInput): ExportFile {
         withdrawnAt: iso(c.withdrawnAt),
       })),
     ],
+    bids: (input.bids ?? []).map((b) => ({
+      work: b.work,
+      limit: money(b.limitMinor, b.currency),
+      placedAt: iso(b.placedAt),
+      removedAt: iso(b.removedAt),
+      lot: b.lot,
+      lotEndsAt: iso(b.lotEndsAt),
+      leads: b.leads,
+    })),
     reviews: (input.reviews ?? []).map((r) => ({
       product: r.product,
       rating: r.rating,
@@ -1093,6 +1123,7 @@ export function validateExport(file: unknown): string[] {
     reviews: listOf(sections.reviews),
     comments: listOf(sections.comments),
     courses: listOf(sections.courses),
+    bids: listOf(sections.bids),
   };
   for (const [s, n] of Object.entries(expected)) {
     if (counts[s] !== n) out.push(`counts.${s} is ${String(counts[s])} but the section holds ${n}`);

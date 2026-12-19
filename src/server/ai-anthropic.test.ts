@@ -289,6 +289,39 @@ describe("Claude through Anthropic's own API (D958)", () => {
     await expect(ai.chatWithTools(claude(), [{ role: "user", content: "Hi" }], [])).rejects.toThrow(/cut off/);
   });
 
+  it("caches the first of several system messages alone, so what changes between turns after it keeps the rest cached (FA1)", async () => {
+    const calls = fakeAnthropic({ body: message([{ type: "text", text: "Hello." }]) });
+    const messages: { role: "system" | "user"; content: string }[] = [
+      { role: "system", content: "You manage a shop." },
+      { role: "system", content: "It is Saturday." },
+      { role: "user", content: "Hi" },
+    ];
+    await ai.chatWithTools(claude(), messages, [{ name: "look", description: "Looks.", parameters: { type: "object", properties: {} } }]);
+    expect(calls[0].body.system).toEqual([
+      { type: "text", text: "You manage a shop.", cache_control: { type: "ephemeral" } },
+      { type: "text", text: "It is Saturday." },
+    ]);
+    // Without the cache the two are one text, as before.
+    const single = fakeAnthropic({ body: message([{ type: "text", text: "Hello." }]) });
+    await ai.completeText(claude(), messages);
+    expect(single[0].body.system).toBe("You manage a shop.\n\nIt is Saturday.");
+  });
+
+  it("joins system messages that follow one another for an OpenAI-style provider, which may take one only (FA1)", () => {
+    expect(
+      ai.openAiMessages([
+        { role: "system", content: "Rules." },
+        { role: "system", content: "Now." },
+        { role: "user", content: "Hi" },
+        { role: "tool", tool_call_id: "t1", content: "{}" },
+      ]).map((m) => [m.role, m.role === "tool" ? "framed" : m.content]),
+    ).toEqual([
+      ["system", "Rules.\n\nNow."],
+      ["user", "Hi"],
+      ["tool", "framed"],
+    ]);
+  });
+
   it("makes no vectors: search by meaning needs another provider", async () => {
     const calls = fakeAnthropic({ body: {} });
     await expect(ai.embedTexts({ ...claude(), embeddingModel: "voyage-3" }, ["mug"])).rejects.toThrow(/no embedding model/);

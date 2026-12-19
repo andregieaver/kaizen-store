@@ -23,8 +23,8 @@ type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
  * saved addresses, support conversations, Work clients, deals (D464) and activities (D468), the tags and notes of the other address, custom field values the kept account has
  * none of, and the bonus balance as an entry granted to the kept account (never an edit of the ledger; the removed account's entries
  * go with it). The removed account is then deleted, which signs it out everywhere. A merge that would lose something is refused before anything changes, with a reason
- * staff read (`MergeRefusal`): a company, standing lists, reviews, the referral program, gift cards, credits still pending, or more
- * addresses or tags than one person may hold. The only writer of a merge; audited `customer.merged` with the counts, never a name or email.
+ * staff read (`MergeRefusal`): a company, standing lists, reviews, the referral program, gift cards, credits still pending, a card saved for
+ * bidding on each account (D1058), or more addresses or tags than one person may hold. The only writer of a merge; audited `customer.merged` with the counts, never a name or email.
  */
 
 export type MergePlan = { ok: true; keep: string; remove: string; counts: MergeCounts } | { ok: false; refusal: MergeRefusal };
@@ -67,13 +67,17 @@ async function planIn(tx: Tx, storeId: string, keep: string, remove: string): Pr
       (select count(*)::int from commerce.subscriptions where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid) as subscriptions,
       (select count(*)::int from commerce.wishlists where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid) as wishlists,
       (select count(*)::int from commerce.customer_notes where store_id = ${storeId}::uuid and email = ${String(removed.email)}) as notes,
-      (select count(*)::int from commerce.field_values where store_id = ${storeId}::uuid and entity = 'customer' and entity_id = ${remove}::uuid) as fields
+      (select count(*)::int from commerce.field_values where store_id = ${storeId}::uuid and entity = 'customer' and entity_id = ${remove}::uuid) as fields,
+      -- A card saved for bidding (D1058) is detached at Stripe when it goes, which a merge does not do: two of them cannot become one.
+      (select count(*)::int from commerce.auction_bidders
+        where store_id = ${storeId}::uuid and customer_id in (${keep}::uuid, ${remove}::uuid) and payment_method is not null) as bidding_cards
   `);
   if (count(f, "deliveries") > 0) return { ok: false, refusal: "deliveries" };
   if (count(f, "reviews") > 0) return { ok: false, refusal: "reviews" };
   if (count(f, "gift_cards") > 0) return { ok: false, refusal: "gift_cards" };
   if (f?.referrals) return { ok: false, refusal: "referrals" };
   if (count(f, "bonus_pending") > 0) return { ok: false, refusal: "bonus_pending" };
+  if (count(f, "bidding_cards") > 1) return { ok: false, refusal: "bidding_cards" };
   const addresses = await addressCount(tx, storeId, remove);
   if (addresses + (await addressCount(tx, storeId, keep)) > ADDRESSES_MAX) return { ok: false, refusal: "addresses" };
   if ((await tagsTogether(tx, storeId, String(kept.email), String(removed.email))) > TAGS_PER_PERSON) return { ok: false, refusal: "tags" };
@@ -158,6 +162,20 @@ export async function mergeCustomers(member: Membership, keep: string, remove: s
     await tx.execute(sql`update commerce.carts set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     await tx.execute(sql`update commerce.wishlists set customer_id = ${keep}::uuid, updated_at = now() where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     await tx.execute(sql`update commerce.wishlist_cart_adds set customer_id = ${keep}::uuid where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
+    // Their bids in the store's auctions (D1055) become the kept account's, and a lot still open is worked out again: nobody bids against themself.
+    await tx.execute(sql`select commerce.move_bidder(${storeId}::uuid, ${remove}::uuid, ${keep}::uuid)`);
+    // What they keep to bid (D1058): the row with the card is the one that stays (the plan refused two cards); a saving never finished goes.
+    await tx.execute(sql`
+      delete from commerce.auction_bidders k
+       where k.store_id = ${storeId}::uuid and k.customer_id = ${keep}::uuid and k.payment_method is null
+         and exists (select 1 from commerce.auction_bidders r where r.store_id = k.store_id and r.customer_id = ${remove}::uuid and r.payment_method is not null)
+    `);
+    await tx.execute(sql`
+      update commerce.auction_bidders r set customer_id = ${keep}::uuid, updated_at = now()
+       where r.store_id = ${storeId}::uuid and r.customer_id = ${remove}::uuid
+         and not exists (select 1 from commerce.auction_bidders k where k.store_id = r.store_id and k.customer_id = ${keep}::uuid)
+    `);
+    await tx.execute(sql`delete from commerce.auction_bidders where store_id = ${storeId}::uuid and customer_id = ${remove}::uuid`);
     // Lessons done (D995): one the kept account has not done moves; one it has goes with the removed account.
     await tx.execute(sql`
       update commerce.course_progress p set customer_id = ${keep}::uuid

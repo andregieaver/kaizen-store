@@ -73,6 +73,22 @@ designs come later.
   (`buyingSentence()`) in place of the button, or the last moment beside it. The door says the showroom's own dates by the visitor's
   clock (`useBuyingState()`), since the page is kept for hours. Moments are written in the store's time zone with the zone's name
   (`momentWords()`). Held is not sold: the stock's facts and the sticker are untouched. A store's own: Kaizena Flow's pages set none.
+- **Sold by auction (D1055; in the database so far, S7.1).** A showroom that says `auction` beside an end date and chosen works is an
+  auction: there is no table of auctions, and its dates are the dates above. A work becomes a lot with its first bid
+  (`commerce.auction_lots`); the lot keeps its country, currency, starting price and end, and never reads the page again. A bid is
+  the most its bidder will pay (`commerce.auction_bids.max_minor`): `commerce.place_bid()` takes it under the lot's lock and
+  `commerce.replay_lot()` works the lot out from its bids in order, so the higher limit leads at one step
+  (`commerce.bid_step()`) over the other's and the earlier of two equal limits wins. A bid in a lot's last three minutes (the
+  lot's `soft_seconds`) moves its end three minutes from the bid. A work on auction is bought nowhere else:
+  `commerce.buying_dates()` holds it before, during and after the bidding, and while a lot holds it whatever became of the page.
+  `commerce.auction_state()` tells a page what such a work stands at, and its asker whether they lead: never a name, never
+  another's limit. A bidder's bids are in their export, left with nobody on them by an erasure (`commerce.forget_bidder()`) and
+  moved by a merge (`commerce.move_bidder()`). What a bidder keeps to bid is one row a person and store (`commerce.auction_bidders`,
+  D1058): where a work they win is sent, and the card saved at Stripe on the store's account as a weekly delivery's is, with when
+  they agreed to be charged if they win. The address is in their export and the agreement among their consents; an erasure
+  detaches the card and deletes the row; a merge keeps the row with the card and is refused when each account has one; a customer
+  with a card is not deleted outright. No page can say `auction` before the builder's switch (S7.5), so none of it is reached
+  yet. A store's own: Kaizena Flow's pages hold no auction.
 - **A link to one work** is the page's address with `#showroom=<the product's handle>`: it opens the room in front of that work.
 - **The store's tags** hear `view_item_list` once, `view_item` for each work stepped up to and `add_to_cart`, with the ids the
   product's own page uses (`showroomFacts().tagIds`), and only in a store that has a tag.
@@ -104,6 +120,7 @@ designs come later.
 | `src/components/showroom-room.tsx` | The room over the page: the dialog, the label, the keys, the tags |
 | `src/server/showroom.ts` | `showroomFacts()`: whether the room opens, the pictures' shapes, the tags' ids, the works' sizes |
 | `src/lib/buying-dates.ts`, `src/components/buying-state.ts` | Pure: the dates' shapes, sentences and moments (D1053); the door's clock |
+| `supabase/migrations/20261218202633_auction_bidding.sql`, `src/db/auction.test.ts` | The database's functions of an auction, and what holds them (D1055) |
 | `src/server/product-conditions.ts`, `catalog.ts` | `WITHIN_BUYING_DATES`, asked wherever a work is sold; `stockAndDatesOf()`, the dates read with the stock; `datesSentence()`, their words, loaded only for a product with dates |
 | `src/components/admin/product-editor.tsx` | A variant's width, height and frame, under its details (D1050) |
 | `src/components/admin/showroom-fields.tsx`, `showroom-stand-in.tsx` | The builder's settings and its canvas |
@@ -118,7 +135,12 @@ designs come later.
 | S4 | The AI manager's tool: hang a collection, with wall texts written only from product facts | |
 | S5 | Dates the works can be bought between: outside them the room stays open to look at, and the cart and checkout refuse the works wherever they are found (the owner, 18 December 2026; D1053) | `page_buy_windows_fn`, `overjoyed_lethal_legion`, `buying_dates_fn` |
 | S6 | A sticker on a work that is sold, in the owner's own words ("Bought", "Acquired"); it keeps hanging, and how many there are to sell is its stock (the owner, 18 December 2026; D1052) | none |
-| S7 | A true auction: bids from the label, the highest bid beside the work. A bidder is signed in with a card kept, and the winner is charged when it ends (the owner, 18 December 2026) | |
+| S7 | A true auction: bids from the label, the highest bid beside the work. A bidder is signed in with a card kept, and the winner is charged when it ends (the owner, 18 December 2026), in five parts: | |
+| S7.1 | The database: lots, bids as limits, the three minutes, the hold on the works, what a page is told, a bidder's bids in the privacy tools. Nothing reaches a visitor yet (D1055) | `mighty_nextwave`, `auction_bidding` |
+| S7.2 | What a bidder keeps: the table of a card and a delivery address, and a person's rights over it (export, erasure, merge, delete). No page saves a card yet (D1058) | `glamorous_kylun` |
+| S7.3 | Bidding in the storefront, in two halves. Done: the Bidding page under My account, where the card and the address are kept, changed and removed (D1059). To do: the bid from the label and the product's page, the highest bid beside the work, the email to a bidder who is outbid | none |
+| S7.4 | Ended lots settled: the winner's order at the winning bid, the charge, a pay link when the card fails, the work let go when nobody pays | |
+| S7.5 | The builder's switch, and the owner's screen of lots and bids: take out a bid, cancel a lot | |
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on
 the product's own page, in the product file and from the AI manager's product tools.
