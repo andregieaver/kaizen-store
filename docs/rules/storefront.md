@@ -1002,7 +1002,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   rooms and the words; the sticker and the buying dates are under *Selling*, the rest under *Customise* (`ShowroomFields`).
 - **Tests press once**, after the door writes `data-ready` on `[data-showroom]`.
 
-## Showroom sold by auction (D1055, D1058, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/db/auction.test.ts`)
+## Showroom sold by auction (D1055, D1058, D1059, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 
 A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; no page
 can say `auction` before the builder's switch (S7.5).
@@ -1022,4 +1022,8 @@ can say `auction` before the builder's switch (S7.5).
   card saved at Stripe on the store's account. Never a card number, and never Stripe's ids in an export. Whoever deletes a customer
   deletes the row first. A card leaves Stripe only when it is detached, which an erasure does (`endExternal()`): so a merge
   refuses two cards (`bidding_cards`) and `deleteCustomers()` keeps a customer who has one.
+- **A card is saved, changed and removed only through `src/server/auction-bidders.ts`** (D1059, the Bidding page under My
+  account), with the steps every kept card takes (`src/server/saved-cards.ts`). A bid is taken only from a person `getBidder()`
+  calls `ready`. `removeBidderCard()` forgets a card only when Stripe has let it go, and never while a bid of theirs stands on a
+  work that is not settled. The page is there only in a store that holds an auction or for a person who keeps details.
 - **Store-only:** Kaizena Flow sells plans, not goods, so its own pages hold no auction.

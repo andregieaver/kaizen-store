@@ -13,7 +13,6 @@ import { ERASED, tracePatterns } from "@/lib/erasure-traces";
 import { erasedEmailKey } from "@/lib/privacy-request";
 import { erasureConfirmationEmail, privacyLanguage } from "@/lib/privacy-text";
 import { reviewsTag } from "@/lib/reviews";
-import type { PaymentModeName } from "@/lib/stripe-account";
 
 import { audit } from "./auth";
 import type { DataDeps } from "./data-job-store";
@@ -27,6 +26,7 @@ import { notifyOwners } from "./privacy-notices";
 import { privacyStore, resolveSubject, type PrivacyStore, type PrivacySubject, type SubjectRef } from "./privacy-subject";
 import { retentionRules } from "./retention";
 import { textList, uuidList } from "./sql-arrays";
+import { detachCard } from "./saved-cards";
 import { platformStripe } from "./stripe";
 import { closeSession, completeOrderPayment } from "./checkout";
 import { getCheckoutAccount } from "./settings";
@@ -402,11 +402,6 @@ export const isUniqueViolation = (error: unknown): boolean => {
   return e?.code === "23505" || e?.cause?.code === "23505";
 };
 
-const isGone = (error: unknown): boolean => {
-  const e = error as { code?: string; raw?: { code?: string }; message?: string } | null;
-  return e?.code === "resource_missing" || e?.raw?.code === "resource_missing" || /No such PaymentMethod|not attached/i.test(e?.message ?? "");
-};
-
 /**
  * The Stripe Checkout sessions of the subject's orders that are still waiting for payment are expired, so nothing can be paid for an order that is about
  * to be cancelled (the same closing `startCheckout()` does for a shopper who checks out again). A session paid in the meantime completes its order (a sale,
@@ -488,14 +483,10 @@ async function endExternal(subject: PrivacySubject): Promise<{ subscriptions: nu
       where store_id = ${subject.storeId}::uuid and customer_id = ${subject.customerId}::uuid and payment_method is not null
     `);
     for (const list of lists) {
-      const stripe = list.mode ? platformStripe(list.mode as PaymentModeName) : null;
-      if (!stripe || !list.stripe_account) throw new ExternalFailure("no Stripe client for a saved card");
-      try {
-        await stripe.paymentMethods.detach(String(list.payment_method), {}, { stripeAccount: String(list.stripe_account) });
-        cards++;
-      } catch (error) {
-        if (!isGone(error)) throw new ExternalFailure("a saved card could not be detached");
-      }
+      const done = await detachCard(list.mode, list.stripe_account, list.payment_method);
+      if (done === "no_client") throw new ExternalFailure("no Stripe client for a saved card");
+      if (done === "failed") throw new ExternalFailure("a saved card could not be detached");
+      if (done === "detached") cards++;
     }
   }
   return { subscriptions: cancelled, cards };

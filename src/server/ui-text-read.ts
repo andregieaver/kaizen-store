@@ -35,7 +35,7 @@ export const RETURNS_KEYS = new Set(catalogOf("ui", { returns: enReturns }).map(
  * (D928, `adventText()`), a lock's (D974, `lockText()`), a course's (D995, `courseText()`) and a showroom's (D1047, `showroomText()`). A
  * reader that lays `registeredTexts()` over a group missing here shows English: `ui-text-groups.scan.test.ts` fails for one.
  */
-export const KEPT_UI_GROUPS = ["advent", "lock", "course", "showroom"] as const;
+export const KEPT_UI_GROUPS = ["advent", "lock", "course", "showroom", "auction"] as const;
 const KEPT_PREFIXES = KEPT_UI_GROUPS.map((group) => `ui:${group}.`);
 
 /** How long an instance goes between looks at the version stamp. */
