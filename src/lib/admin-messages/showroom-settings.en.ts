@@ -37,7 +37,7 @@ export const showroomSettingsEn = {
   datesOrder: "The last time must come after the first.",
   auction: "Sell by auction",
   auctionHint: "Signed-in visitors with a card kept bid for each work until the Until time; the highest bid wins, is charged and gets an order. Bidding starts at the work's price.",
-  auctionNeedsWorks: "First choose a category or a tag under Which works hang: the works on auction.",
+  auctionNeedsWorks: "An auction sells the works of a category or a tag: choose one under Which works hang.",
   auctionNeeds: "An auction needs an Until time, when bidding ends.",
   bidding: "How bidding works",
   biddings: { hidden: "Hidden limits", open: "Open bidding" },

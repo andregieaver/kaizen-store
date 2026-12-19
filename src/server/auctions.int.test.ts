@@ -149,15 +149,15 @@ describe("open bidding, chosen by the owner (D1062)", () => {
   });
 
   it("takes each bid as the amount offered and lists every bid, bidders numbered and only the asker's own marked", async () => {
+    // The demo lamp: one variant, as a work is; given stock to send.
     const [other] = await db().execute<Row>(sql`
-      select p.id, min(cp.amount_minor) as price
+      select p.id, v.id as variant, cp.amount_minor as price
       from commerce.products p
       join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
       join commerce.current_prices cp on cp.variant_id = v.id and cp.market_code = 'NO'
-      where p.store_id = ${storeId}::uuid and p.status = 'active' and p.kind = 'goods' and p.id <> ${work.id}::uuid
-        and not p.subscription_only and not p.price_on_request
-      group by p.id having count(*) = 1 order by p.id limit 1
+      where p.store_id = ${storeId}::uuid and v.sku = 'DEMO-LAMP'
     `);
+    await db().execute(sql`update commerce.inventory_levels set on_hand = 3 where store_id = ${storeId}::uuid and variant_id = ${String(other.variant)}::uuid`);
     const open = { id: String(other.id), price: Number(other.price) };
     const [term] = await db().execute<Row>(sql`
       insert into commerce.terms (store_id, content_type, kind, name, slug) values (${storeId}::uuid, 'product', 'tag', 'Åpen', ${`apen-${run}`}) returning id
