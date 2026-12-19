@@ -35,10 +35,26 @@ import {
   type StudioMessage,
   type StudioResult,
 } from "@/lib/page-ai";
-import { pageBlocks, pageInput, reservedPageSlugs, richTextPlain, type PageContent, type PageRow } from "@/lib/page-content";
+import {
+  pageBlocks,
+  pageInput,
+  reservedPageSlugs,
+  richTextPlain,
+  type PageContent,
+  type PageRow,
+} from "@/lib/page-content";
 import { marketPath } from "@/lib/paths";
 
-import { AiError, aiAbilities, aiFor, completeText, speakText, transcribeAudio, type AiConnection, type ChatMessage } from "./ai";
+import {
+  AiError,
+  aiAbilities,
+  aiFor,
+  completeText,
+  speakText,
+  transcribeAudio,
+  type AiConnection,
+  type ChatMessage,
+} from "./ai";
 import { makePicture } from "./ai-pictures";
 import { audit, type Account } from "./auth";
 import { brandOf } from "./brand";
@@ -46,8 +62,12 @@ import { getGoogleSettings } from "./google-reviews";
 import { ownerLanguages, savePage } from "./pages";
 import { publishedPageIndex } from "./page-reads";
 import { getStore } from "./stores";
+import { featureOn } from "@/lib/store-features";
+import { storeExtensionOn } from "@/lib/extensions";
+import { SHOWROOM_WORKS_DEFAULT } from "@/lib/showroom-choices";
 import { siteTerms } from "./taxonomy";
 import { owned } from "./owned";
+import { col, typedRows } from "./typed-rows";
 
 type Row = Record<string, unknown>;
 
@@ -61,8 +81,11 @@ type Row = Record<string, unknown>;
  */
 
 /** Whose page: a store's (with its slug) or Kaizen's, and who is building it. */
-export type StudioOwner = { storeId: string | null; storeSlug: string | null; account: Account };
-
+export type StudioOwner = {
+  storeId: string | null;
+  storeSlug: string | null;
+  account: Account;
+};
 
 /** At most this many of the site's products are described to the model. */
 const PRODUCTS_TOLD = 40;
@@ -89,10 +112,18 @@ const summary = (text: string) =>
  * address a page may link to; and what it can have (pictures, a product
  * grid, articles, Google reviews).
  */
-export async function siteFacts(owner: StudioOwner, connection: AiConnection | null): Promise<SiteFacts | null> {
+export async function siteFacts(
+  owner: StudioOwner,
+  connection: AiConnection | null,
+): Promise<SiteFacts | null> {
   const languages = await ownerLanguages(owner.storeId);
   const main = languages[0] ?? { locale: "en", name: "English" };
-  const language = { locale: main.locale, name: new Intl.DisplayNames(["en"], { type: "language" }).of(main.locale) ?? main.locale };
+  const language = {
+    locale: main.locale,
+    name:
+      new Intl.DisplayNames(["en"], { type: "language" }).of(main.locale) ??
+      main.locale,
+  };
   const articles = await publishedPageIndex(owner.storeId, "article");
   const pages = await publishedPageIndex(owner.storeId, "page");
   const pictures = Boolean(connection?.image);
@@ -101,32 +132,51 @@ export async function siteFacts(owner: StudioOwner, connection: AiConnection | n
     const links: SiteLink[] = [
       { label: "Kaizena Flow's front page", href: "/" },
       { label: "Start a store (sign up)", href: "/sign-up" },
-      ...pages.map((page) => ({ label: `Page: ${page.title}`, href: `/${page.slug}` })),
+      ...pages.map((page) => ({
+        label: `Page: ${page.title}`,
+        href: `/${page.slug}`,
+      })),
       ...(articles.length > 0 ? [{ label: "The blog", href: "/blog" }] : []),
-      ...articles.slice(0, 10).map((article) => ({ label: `Article: ${article.title}`, href: `/blog/${article.slug}` })),
+      ...articles
+        .slice(0, 10)
+        .map((article) => ({
+          label: `Article: ${article.title}`,
+          href: `/blog/${article.slug}`,
+        })),
     ];
     return {
       kind: "kaizen",
       name: "Kaizena Flow",
       language,
-      about: "Kaizena Flow is an AI-native platform for online stores selling across the EU.",
+      about:
+        "Kaizena Flow is an AI-native platform for online stores selling across the EU.",
       audience: null,
       contact: { email: null, address: null },
       links,
       products: [],
       productCategories: [],
       tint: null,
-      can: { pictures, productGrid: false, articleGrid: articles.length > 0, googleReviews: Boolean((await getGoogleSettings(null))?.place) },
+      // Kaizena Flow's own pages hang a chosen store's works (`ShowroomBlock.from`), which the studio does not choose: the builder does.
+      can: {
+        pictures,
+        productGrid: false,
+        articleGrid: articles.length > 0,
+        googleReviews: Boolean((await getGoogleSettings(null))?.place),
+        showroom: false,
+      },
       brand: await brandOf(null),
     };
   }
 
   const store = owner.storeSlug ? await getStore(owner.storeSlug) : null;
   if (!store || store.id !== owner.storeId) return null;
-  const market = store.markets.find((m) => m.locale === main.locale) ?? store.markets[0];
+  const market =
+    store.markets.find((m) => m.locale === main.locale) ?? store.markets[0];
   if (!market) return null;
   const at = (path: string) => marketPath(store.slug, market.slug, path);
-  const categories = (await siteTerms(store.id, "product")).filter((term) => term.kind === "category");
+  const categories = (await siteTerms(store.id, "product")).filter(
+    (term) => term.kind === "category",
+  );
   const products = await db().execute<Row>(sql`
     select p.handle, t.title, t.description from commerce.products p
     join commerce.product_translations t on t.product_id = p.id and t.locale = ${main.locale}
@@ -134,38 +184,93 @@ export async function siteFacts(owner: StudioOwner, connection: AiConnection | n
     order by p.created_at desc
     limit ${PRODUCTS_TOLD}
   `);
-  const told = products.map((row) => ({ title: String(row.title), href: at(`/p/${String(row.handle)}`), summary: summary(String(row.description ?? "")) }));
+  const told = products.map((row) => ({
+    title: String(row.title),
+    href: at(`/p/${String(row.handle)}`),
+    summary: summary(String(row.description ?? "")),
+  }));
   const links: SiteLink[] = [
     { label: "The store's front page", href: at("") },
     { label: "All products", href: at("/products") },
-    ...categories.map((category) => ({ label: `Category: ${category.name}`, href: at(`/category/${category.slug}`) })),
-    ...pages.map((page) => ({ label: `Page: ${page.title}`, href: at(`/${page.slug}`) })),
+    ...categories.map((category) => ({
+      label: `Category: ${category.name}`,
+      href: at(`/category/${category.slug}`),
+    })),
+    ...pages.map((page) => ({
+      label: `Page: ${page.title}`,
+      href: at(`/${page.slug}`),
+    })),
     ...(articles.length > 0 ? [{ label: "The blog", href: at("/blog") }] : []),
-    ...articles.slice(0, 10).map((article) => ({ label: `Article: ${article.title}`, href: at(`/blog/${article.slug}`) })),
-    ...told.map((product) => ({ label: `Product: ${product.title}`, href: product.href })),
-    ...(store.details.contactEmail ? [{ label: "Email the store", href: `mailto:${store.details.contactEmail}` }] : []),
+    ...articles
+      .slice(0, 10)
+      .map((article) => ({
+        label: `Article: ${article.title}`,
+        href: at(`/blog/${article.slug}`),
+      })),
+    ...told.map((product) => ({
+      label: `Product: ${product.title}`,
+      href: product.href,
+    })),
+    ...(store.details.contactEmail
+      ? [
+          {
+            label: "Email the store",
+            href: `mailto:${store.details.contactEmail}`,
+          },
+        ]
+      : []),
   ];
   // Tinted sections take the theme's surface where the theme has one colour scheme; a fixed colour would not follow a visitor's dark mode.
   const theme = store.theme.settings;
-  const tint = theme.mode === "light" ? theme.light.surface : theme.mode === "dark" ? theme.dark.surface : null;
+  const tint =
+    theme.mode === "light"
+      ? theme.light.surface
+      : theme.mode === "dark"
+        ? theme.dark.surface
+        : null;
   return {
     kind: "store",
     name: store.name,
     language,
-    about: store.seo.description[main.locale] ?? Object.values(store.seo.description)[0] ?? "",
+    about:
+      store.seo.description[main.locale] ??
+      Object.values(store.seo.description)[0] ??
+      "",
     audience: store.audience,
-    contact: { email: store.details.contactEmail, address: store.details.postalAddress },
+    contact: {
+      email: store.details.contactEmail,
+      address: store.details.postalAddress,
+    },
     links,
     products: told,
-    productCategories: categories.map((category) => ({ id: category.id, name: category.name, slug: category.slug })),
+    productCategories: categories.map((category) => ({
+      id: category.id,
+      name: category.name,
+      slug: category.slug,
+    })),
     tint,
-    can: { pictures, productGrid: true, articleGrid: articles.length > 0, googleReviews: Boolean((await getGoogleSettings(store.id))?.place) },
+    can: {
+      pictures,
+      productGrid: true,
+      articleGrid: articles.length > 0,
+      googleReviews: Boolean((await getGoogleSettings(store.id))?.place),
+      // A showroom (D1047, step S4) where the builder offers one: the shop on and the account with the extension.
+      showroom: featureOn(store, "shop") && storeExtensionOn(store, "showroom"),
+    },
     brand: await brandOf(store.id),
   };
 }
 
 /** What the studio can do on the site: talk (a text model), make pictures, and hear and speak. */
-export async function studioAbilities(storeId: string | null): Promise<{ text: boolean; sees: boolean; pictures: boolean; hear: boolean; speak: boolean }> {
+export async function studioAbilities(
+  storeId: string | null,
+): Promise<{
+  text: boolean;
+  sees: boolean;
+  pictures: boolean;
+  hear: boolean;
+  speak: boolean;
+}> {
   const a = await aiAbilities(storeId);
   return {
     text: a.text,
@@ -177,13 +282,19 @@ export async function studioAbilities(storeId: string | null): Promise<{ text: b
   };
 }
 
-async function textConnection(storeId: string | null): Promise<AiConnection | string> {
+async function textConnection(
+  storeId: string | null,
+): Promise<AiConnection | string> {
   const connection = await aiFor(storeId, { feature: "page_studio" });
-  return connection?.textModel ? connection : "Set up an AI text model under AI settings to build pages with AI.";
+  return connection?.textModel
+    ? connection
+    : "Set up an AI text model under AI settings to build pages with AI.";
 }
 
 const problemOf = (error: unknown) =>
-  error instanceof AiError ? `The site's AI did not answer: ${error.message}` : "Something went wrong. Try again.";
+  error instanceof AiError
+    ? `The site's AI did not answer: ${error.message}`
+    : "Something went wrong. Try again.";
 
 /** What the owner has said, the only facts besides the site's the page may state. */
 const ownerWords = (history: StudioMessage[]) =>
@@ -198,18 +309,26 @@ const ownerWords = (history: StudioMessage[]) =>
 // ---------------------------------------------------------------------------
 
 /** The AI's next turn in the interview: what it says, the brief so far, and whether it can plan the page. */
-export async function interviewTurn(owner: StudioOwner, history: StudioMessage[], brief: PageBrief): Promise<StudioResult<{ reply: InterviewReply }>> {
+export async function interviewTurn(
+  owner: StudioOwner,
+  history: StudioMessage[],
+  brief: PageBrief,
+): Promise<StudioResult<{ reply: InterviewReply }>> {
   const connection = await textConnection(owner.storeId);
   if (typeof connection === "string") return { ok: false, problem: connection };
   const facts = await siteFacts(owner, connection);
   if (!facts) return { ok: false, problem: "The store could not be read." };
   try {
-    const { text } = await completeText(connection, interviewMessages(facts, brief, history), {
-      maxTokens: 2000,
-      temperature: 0.6,
-      reasoningEffort: "low",
-      timeoutMs: 90_000,
-    });
+    const { text } = await completeText(
+      connection,
+      interviewMessages(facts, brief, history),
+      {
+        maxTokens: 2000,
+        temperature: 0.6,
+        reasoningEffort: "low",
+        timeoutMs: 90_000,
+      },
+    );
     return { ok: true, reply: readInterviewReply(text, brief) };
   } catch (error) {
     if (!(error instanceof AiError)) throw error;
@@ -240,15 +359,38 @@ export async function planPage(
   const messages: ChatMessage[] = planMessages(facts, brief, words, change);
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const { text } = await completeText(connection, messages, { maxTokens: 8000, temperature: 0.5, timeoutMs: 150_000 });
+      const { text } = await completeText(connection, messages, {
+        maxTokens: 8000,
+        temperature: 0.5,
+        timeoutMs: 150_000,
+      });
       const read = readPlan(text);
       if (read.ok) {
         const checked = checkPlan(read.plan, facts, words);
-        return { ok: true, plan: { ...checked.plan, title: withoutClaims(checked.plan.title, facts.brand?.avoid) || checked.plan.title }, notes: checked.notes };
+        return {
+          ok: true,
+          plan: {
+            ...checked.plan,
+            title:
+              withoutClaims(checked.plan.title, facts.brand?.avoid) ||
+              checked.plan.title,
+          },
+          notes: checked.notes,
+        };
       }
-      messages.push({ role: "assistant", content: text.slice(0, 8000) }, { role: "user", content: `That could not be read (${read.problem}). Answer again with the JSON only.` });
+      messages.push(
+        { role: "assistant", content: text.slice(0, 8000) },
+        {
+          role: "user",
+          content: `That could not be read (${read.problem}). Answer again with the JSON only.`,
+        },
+      );
     }
-    return { ok: false, problem: "The site's AI did not answer with a plan Kaizena Flow could read. Try again, or choose another text model." };
+    return {
+      ok: false,
+      problem:
+        "The site's AI did not answer with a plan Kaizena Flow could read. Try again, or choose another text model.",
+    };
   } catch (error) {
     if (!(error instanceof AiError)) throw error;
     return { ok: false, problem: problemOf(error) };
@@ -259,27 +401,70 @@ export async function planPage(
 // Building
 // ---------------------------------------------------------------------------
 
+/**
+ * The works a showroom of the studio hangs, newest first as `buildSection()` sorts them: the products of its category (all the store's
+ * when it has none), in the page's language, their titles and descriptions only (never a price or stock), as the site's products are told.
+ */
+async function hungWorks(
+  storeId: string,
+  facts: SiteFacts,
+  section: PlanSection,
+): Promise<SiteFacts["products"]> {
+  const category = section.category
+    ? facts.productCategories.find((c) => c.slug === section.category)
+    : undefined;
+  const rows = await typedRows(
+    z.object({ title: col.text, description: col.textOrNull }),
+    sql`
+    select t.title, t.description from commerce.products p
+    join commerce.product_translations t on t.product_id = p.id and t.locale = ${facts.language.locale}
+    where p.store_id = ${storeId}::uuid and p.status = 'active' and p.kind not in ('plan', 'pass')
+      ${category ? sql`and exists (select 1 from commerce.product_terms pt where pt.store_id = p.store_id and pt.product_id = p.id and pt.term_id = ${category.id}::uuid)` : sql``}
+    order by p.created_at desc
+    limit ${section.limit ?? SHOWROOM_WORKS_DEFAULT}
+  `,
+  );
+  return rows.map((row) => ({
+    title: row.title,
+    href: "",
+    summary: summary(row.description ?? ""),
+  }));
+}
+
 /** A section's words, asked again once when they cannot be read or carry a claim; a claim still there goes with its sentence. */
 async function writeSection(
   connection: AiConnection,
-  facts: SiteFacts,
+  site: SiteFacts,
   brief: PageBrief,
   plan: PagePlan,
   index: number,
   words: string,
+  storeId: string | null,
 ): Promise<{ copy: SectionCopy; note: string | null }> {
   const name = plan.sections[index].name;
+  // A showroom's words are written from the works that hang in it, and only from them (D1047, step S4).
+  const facts =
+    plan.sections[index].pattern === "showroom" && storeId
+      ? {
+          ...site,
+          products: await hungWorks(storeId, site, plan.sections[index]),
+        }
+      : site;
   let copy: SectionCopy | null = null;
   let claims: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     const retry = claims.length > 0 ? { claims } : undefined;
     try {
-      const { text } = await completeText(connection, copyMessages(facts, brief, plan, index, words, retry), {
-        maxTokens: 4000,
-        temperature: 0.7,
-        reasoningEffort: "low",
-        timeoutMs: 120_000,
-      });
+      const { text } = await completeText(
+        connection,
+        copyMessages(facts, brief, plan, index, words, retry),
+        {
+          maxTokens: 4000,
+          temperature: 0.7,
+          reasoningEffort: "low",
+          timeoutMs: 120_000,
+        },
+      );
       const read = readCopy(text);
       if (!read) continue;
       copy = read;
@@ -288,14 +473,29 @@ async function writeSection(
       claims = found.map((claim) => `"${claim.phrase}" (${claim.where})`);
     } catch (error) {
       if (!(error instanceof AiError)) throw error;
-      if (attempt === 1) return { copy: copy ? copyWithoutClaims(copy, facts.brand?.avoid) : EMPTY_COPY, note: `"${name}" could not be written (${error.message}); write it in the builder.` };
+      if (attempt === 1)
+        return {
+          copy: copy ? copyWithoutClaims(copy, facts.brand?.avoid) : EMPTY_COPY,
+          note: `"${name}" could not be written (${error.message}); write it in the builder.`,
+        };
     }
   }
-  if (!copy) return { copy: EMPTY_COPY, note: `"${name}" could not be written; write it in the builder.` };
-  return { copy: copyWithoutClaims(copy, facts.brand?.avoid), note: `"${name}": sentences with claims the site may not make, or words the brand avoids, were left out (${claims.join(", ")}).` };
+  if (!copy)
+    return {
+      copy: EMPTY_COPY,
+      note: `"${name}" could not be written; write it in the builder.`,
+    };
+  return {
+    copy: copyWithoutClaims(copy, facts.brand?.avoid),
+    note: `"${name}": sentences with claims the site may not make, or words the brand avoids, were left out (${claims.join(", ")}).`,
+  };
 }
 
-async function inTurns<T, R>(items: T[], size: number, work: (item: T, index: number) => Promise<R>): Promise<R[]> {
+async function inTurns<T, R>(
+  items: T[],
+  size: number,
+  work: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let next = 0;
   await Promise.all(
@@ -320,7 +520,9 @@ export async function buildDraft(
   history: StudioMessage[],
   brief: PageBrief,
   planned: PagePlan,
-): Promise<StudioResult<{ pageId: string; pictures: PictureJob[]; notes: string[] }>> {
+): Promise<
+  StudioResult<{ pageId: string; pictures: PictureJob[]; notes: string[] }>
+> {
   const connection = await textConnection(owner.storeId);
   if (typeof connection === "string") return { ok: false, problem: connection };
   const facts = await siteFacts(owner, connection);
@@ -328,27 +530,56 @@ export async function buildDraft(
   const words = ownerWords(history);
   // The plan comes back from the browser: checked again as when it was made.
   const { plan, notes } = checkPlan(planned, facts, words);
-  const written = await inTurns(plan.sections, WRITING_AT_ONCE, (_, index) => writeSection(connection, facts, brief, plan, index, words));
-  const taken = await db().execute<Row>(sql`select slug from commerce.pages where ${owned(owner.storeId)} and type = 'page'`);
-  const built = buildPage(plan, written.map((w) => w.copy), facts, {
-    newId: randomUUID,
-    takenSlugs: taken.map((row) => String(row.slug)),
-    reservedSlugs: reservedPageSlugs(owner.storeId, "page"),
-  });
+  const written = await inTurns(plan.sections, WRITING_AT_ONCE, (_, index) =>
+    writeSection(connection, facts, brief, plan, index, words, owner.storeId),
+  );
+  const taken = await db().execute<Row>(
+    sql`select slug from commerce.pages where ${owned(owner.storeId)} and type = 'page'`,
+  );
+  const built = buildPage(
+    plan,
+    written.map((w) => w.copy),
+    facts,
+    {
+      newId: randomUUID,
+      takenSlugs: taken.map((row) => String(row.slug)),
+      reservedSlugs: reservedPageSlugs(owner.storeId, "page"),
+    },
+  );
   // Alt texts are the page's words too: a claim goes (colours are what a picture looks like, not claims).
   const pictures = built.pictures.map((job) => ({
     ...job,
     prompt: picturePrompt({ prompt: job.prompt, alt: job.alt }, brief),
     alt: findClaims(job.alt, { colours: false }).length > 0 ? "" : job.alt,
   }));
-  const saved = await savePage(owner.account, owner.storeId, null, built.content, { publish: false, type: "page" });
-  if (!saved.ok) return { ok: false, problem: `The page could not be saved: ${saved.problems.join(" ")}` };
-  await audit(owner.account.id, owner.storeId, `${owner.storeId ? "store" : "platform"}.page_ai_built`, {
-    page: saved.id,
-    sections: plan.sections.map((section) => section.pattern),
-    pictures: pictures.length,
-  });
-  return { ok: true, pageId: saved.id, pictures, notes: [...notes, ...written.flatMap((w) => (w.note ? [w.note] : []))] };
+  const saved = await savePage(
+    owner.account,
+    owner.storeId,
+    null,
+    built.content,
+    { publish: false, type: "page" },
+  );
+  if (!saved.ok)
+    return {
+      ok: false,
+      problem: `The page could not be saved: ${saved.problems.join(" ")}`,
+    };
+  await audit(
+    owner.account.id,
+    owner.storeId,
+    `${owner.storeId ? "store" : "platform"}.page_ai_built`,
+    {
+      page: saved.id,
+      sections: plan.sections.map((section) => section.pattern),
+      pictures: pictures.length,
+    },
+  );
+  return {
+    ok: true,
+    pageId: saved.id,
+    pictures,
+    notes: [...notes, ...written.flatMap((w) => (w.note ? [w.note] : []))],
+  };
 }
 
 /** What a row of a page that is there is called for the copywriter: its first heading's words, else its first words. */
@@ -362,7 +593,13 @@ function rowName(row: PageRow, index: number): string {
           const text = blocks.find((block) => block.type === "richText");
           return text?.type === "richText" ? richTextPlain(text.doc) : "";
         })();
-  return words.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || `Row ${index + 1}`;
+  return (
+    words
+      .replace(/<[^>]*>/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80) || `Row ${index + 1}`
+  );
 }
 
 /** Rows of the page around a new section, as sections of the plan its words are written in: a few before it and a few after. */
@@ -380,23 +617,63 @@ export async function sectionForPage(
   wanted: PlanSection,
   words: string,
   at: number,
-): Promise<StudioResult<{ rows: PageRow[]; pictures: PictureJob[]; notes: string[] }>> {
+): Promise<
+  StudioResult<{ rows: PageRow[]; pictures: PictureJob[]; notes: string[] }>
+> {
   const connection = await textConnection(owner.storeId);
   if (typeof connection === "string") return { ok: false, problem: connection };
   const facts = await siteFacts(owner, connection);
   if (!facts) return { ok: false, problem: "The store could not be read." };
-  const around = (rows: PageRow[], from: number) => rows.map((row, offset): PlanSection => ({ pattern: "text", name: rowName(row, from + offset), brief: "" }));
-  const before = around(page.rows.slice(Math.max(0, at - AROUND_SECTION), at), Math.max(0, at - AROUND_SECTION));
+  const around = (rows: PageRow[], from: number) =>
+    rows.map(
+      (row, offset): PlanSection => ({
+        pattern: "text",
+        name: rowName(row, from + offset),
+        brief: "",
+      }),
+    );
+  const before = around(
+    page.rows.slice(Math.max(0, at - AROUND_SECTION), at),
+    Math.max(0, at - AROUND_SECTION),
+  );
   const after = around(page.rows.slice(at, at + AROUND_SECTION), at);
   const asked = [...before, wanted, ...after];
-  const { plan, notes } = checkPlan({ title: page.title, slug: page.slug, description: "", sections: asked }, facts, words);
+  const { plan, notes } = checkPlan(
+    { title: page.title, slug: page.slug, description: "", sections: asked },
+    facts,
+    words,
+  );
   // The rows around it are always kept: one fewer means the new section was left out, and the note says why.
-  if (plan.sections.length < asked.length) return { ok: false, problem: notes.join(" ") || `"${wanted.name}" cannot be added to this page.` };
+  if (plan.sections.length < asked.length)
+    return {
+      ok: false,
+      problem:
+        notes.join(" ") || `"${wanted.name}" cannot be added to this page.`,
+    };
   const index = wanted.pattern === "hero" ? 0 : before.length;
-  const brief = pageBrief.parse({ title: page.title, purpose: wanted.brief, facts: words.split("\n") });
-  const written = await writeSection(connection, facts, brief, plan, index, words);
-  if (written.copy === EMPTY_COPY) return { ok: false, problem: written.note ?? `"${wanted.name}" could not be written.` };
-  const built = buildSection(plan.sections[index], written.copy, facts, { newId: randomUUID, first: at === 0 });
+  const brief = pageBrief.parse({
+    title: page.title,
+    purpose: wanted.brief,
+    facts: words.split("\n"),
+  });
+  const written = await writeSection(
+    connection,
+    facts,
+    brief,
+    plan,
+    index,
+    words,
+    owner.storeId,
+  );
+  if (written.copy === EMPTY_COPY)
+    return {
+      ok: false,
+      problem: written.note ?? `"${wanted.name}" could not be written.`,
+    };
+  const built = buildSection(plan.sections[index], written.copy, facts, {
+    newId: randomUUID,
+    first: at === 0,
+  });
   const pictures = built.pictures.map((job) => ({
     ...job,
     // A picture added later never becomes the page's own: that stays the owner's.
@@ -404,7 +681,12 @@ export async function sectionForPage(
     prompt: picturePrompt({ prompt: job.prompt, alt: job.alt }, brief),
     alt: findClaims(job.alt, { colours: false }).length > 0 ? "" : job.alt,
   }));
-  return { ok: true, rows: built.rows, pictures, notes: [...notes, ...(written.note ? [written.note] : [])] };
+  return {
+    ok: true,
+    rows: built.rows,
+    pictures,
+    notes: [...notes, ...(written.note ? [written.note] : [])],
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -425,13 +707,24 @@ export const pictureJobInput = z.object({
 });
 
 /** Where the picture goes in the page, if that place is still there and still empty. */
-function placePicture(content: PageContent, job: z.infer<typeof pictureJobInput>, picture: { url: string; width: number; height: number }): PageContent | null {
+function placePicture(
+  content: PageContent,
+  job: z.infer<typeof pictureJobInput>,
+  picture: { url: string; width: number; height: number },
+): PageContent | null {
   let placed = false;
   const rows = content.rows.map((row) => {
     if (job.target.kind === "row") {
       if (row.id !== job.target.rowId || row.background) return row;
       placed = true;
-      return { ...row, background: { type: "image" as const, image: picture, overlay: { color: "#000000", opacity: 60 } } }; // 60 %: white words read at 4.5:1 over any picture (PSI ACC-04).
+      return {
+        ...row,
+        background: {
+          type: "image" as const,
+          image: picture,
+          overlay: { color: "#000000", opacity: 60 },
+        },
+      }; // 60 %: white words read at 4.5:1 over any picture (PSI ACC-04).
     }
     const blockId = job.target.blockId;
     return {
@@ -439,7 +732,12 @@ function placePicture(content: PageContent, job: z.infer<typeof pictureJobInput>
       columns: row.columns.map((column) => ({
         ...column,
         blocks: column.blocks.map((block) => {
-          if (block.id !== blockId || block.type !== "image" || block.image !== null) return block;
+          if (
+            block.id !== blockId ||
+            block.type !== "image" ||
+            block.image !== null
+          )
+            return block;
           placed = true;
           return { ...block, image: { ...picture, alt: job.alt } };
         }),
@@ -447,7 +745,14 @@ function placePicture(content: PageContent, job: z.infer<typeof pictureJobInput>
     };
   });
   if (!placed) return null;
-  return { ...content, rows, thumbnail: job.thumbnail && !content.thumbnail ? { ...picture, alt: job.alt } : content.thumbnail };
+  return {
+    ...content,
+    rows,
+    thumbnail:
+      job.thumbnail && !content.thumbnail
+        ? { ...picture, alt: job.alt }
+        : content.thumbnail,
+  };
 }
 
 /**
@@ -460,28 +765,59 @@ function placePicture(content: PageContent, job: z.infer<typeof pictureJobInput>
  * A picture's outcome; a failure that trying again would not change says so (`outcome`): `gone` when its page or its place is no longer
  * there, `final` when the site cannot make pictures. The AI manager's job (D308) keeps trying the others.
  */
-export type PictureFill = { ok: true; url: string } | { ok: false; problem: string; outcome?: "gone" | "final" };
+export type PictureFill =
+  | { ok: true; url: string }
+  | { ok: false; problem: string; outcome?: "gone" | "final" };
 
-export async function fillPicture(owner: StudioOwner, pageId: string, raw: unknown): Promise<PictureFill> {
+export async function fillPicture(
+  owner: StudioOwner,
+  pageId: string,
+  raw: unknown,
+): Promise<PictureFill> {
   const parsed = pictureJobInput.safeParse(raw);
-  if (!parsed.success) return { ok: false, problem: "The picture could not be read.", outcome: "final" };
+  if (!parsed.success)
+    return {
+      ok: false,
+      problem: "The picture could not be read.",
+      outcome: "final",
+    };
   const job = parsed.data;
-  const connection = await aiFor(owner.storeId, { feature: "page_studio", accountId: owner.account.id });
-  if (!connection?.image) return { ok: false, problem: "Set up a picture model under AI settings to make pictures.", outcome: "final" };
+  const connection = await aiFor(owner.storeId, {
+    feature: "page_studio",
+    accountId: owner.account.id,
+  });
+  if (!connection?.image)
+    return {
+      ok: false,
+      problem: "Set up a picture model under AI settings to make pictures.",
+      outcome: "final",
+    };
   const [page] = await db().execute<Row>(sql`
     select id from commerce.pages where id = ${pageId}::uuid and ${owned(owner.storeId)} and type in ('page', 'article')
   `);
-  if (!page) return { ok: false, problem: "The page is gone.", outcome: "gone" };
+  if (!page)
+    return { ok: false, problem: "The page is gone.", outcome: "gone" };
 
   let made: Awaited<ReturnType<typeof makePicture>>;
   try {
-    made = await makePicture(connection, { storeId: owner.storeId, accountId: owner.account.id }, { prompt: job.prompt, alt: job.alt, shape: job.shape });
+    made = await makePicture(
+      connection,
+      { storeId: owner.storeId, accountId: owner.account.id },
+      { prompt: job.prompt, alt: job.alt, shape: job.shape },
+    );
   } catch (error) {
     if (!(error instanceof AiError)) throw error;
-    return { ok: false, problem: `The picture could not be made: ${error.message}` };
+    return {
+      ok: false,
+      problem: `The picture could not be made: ${error.message}`,
+    };
   }
   if (!made.ok) return { ok: false, problem: made.problem };
-  const picture = { url: made.picture.url, width: made.picture.width, height: made.picture.height };
+  const picture = {
+    url: made.picture.url,
+    width: made.picture.width,
+    height: made.picture.height,
+  };
 
   const placed = await db().transaction(async (tx) => {
     const [row] = await tx.execute<Row>(sql`
@@ -498,7 +834,13 @@ export async function fillPicture(owner: StudioOwner, pageId: string, raw: unkno
     return true;
   });
   // The picture stays in the library either way, for the owner to use.
-  if (!placed) return { ok: false, problem: "The picture was made and kept in the media library, but its place on the page has changed.", outcome: "gone" };
+  if (!placed)
+    return {
+      ok: false,
+      problem:
+        "The picture was made and kept in the media library, but its place on the page has changed.",
+      outcome: "gone",
+    };
   return { ok: true, url: picture.url };
 }
 
@@ -507,14 +849,36 @@ export async function fillPicture(owner: StudioOwner, pageId: string, raw: unkno
 // ---------------------------------------------------------------------------
 
 /** What the owner said, written down by the site's speech-to-text model. */
-export async function hearOwner(storeId: string | null, audio: Blob): Promise<StudioResult<{ text: string }>> {
+export async function hearOwner(
+  storeId: string | null,
+  audio: Blob,
+): Promise<StudioResult<{ text: string }>> {
   const connection = await aiFor(storeId, { feature: "ai_manager" });
-  if (!connection?.transcriptionModel) return { ok: false, problem: "Set up a speech-to-text model under AI settings to talk to the AI." };
+  if (!connection?.transcriptionModel)
+    return {
+      ok: false,
+      problem:
+        "Set up a speech-to-text model under AI settings to talk to the AI.",
+    };
   const type = audio.type || "audio/webm";
-  const extension = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : type.includes("wav") ? "wav" : "webm";
+  const extension = type.includes("mp4")
+    ? "mp4"
+    : type.includes("ogg")
+      ? "ogg"
+      : type.includes("wav")
+        ? "wav"
+        : "webm";
   try {
-    const text = (await transcribeAudio(connection, audio, `message.${extension}`, null)).slice(0, 4000);
-    return text ? { ok: true, text } : { ok: false, problem: "Nothing was heard. Try again, a little closer to the microphone." };
+    const text = (
+      await transcribeAudio(connection, audio, `message.${extension}`, null)
+    ).slice(0, 4000);
+    return text
+      ? { ok: true, text }
+      : {
+          ok: false,
+          problem:
+            "Nothing was heard. Try again, a little closer to the microphone.",
+        };
   } catch (error) {
     if (!(error instanceof AiError)) throw error;
     return { ok: false, problem: problemOf(error) };
@@ -522,14 +886,22 @@ export async function hearOwner(storeId: string | null, audio: Blob): Promise<St
 }
 
 /** The AI's words read out by the site's text-to-speech model, as MP3 in base64. */
-export async function speakToOwner(storeId: string | null, text: string): Promise<StudioResult<{ audio: string }>> {
+export async function speakToOwner(
+  storeId: string | null,
+  text: string,
+): Promise<StudioResult<{ audio: string }>> {
   const connection = await aiFor(storeId, { feature: "ai_manager" });
-  if (!connection?.speechModel || !connection.speechVoice) return { ok: false, problem: "No voice is set up." };
+  if (!connection?.speechModel || !connection.speechVoice)
+    return { ok: false, problem: "No voice is set up." };
   try {
-    return { ok: true, audio: Buffer.from(await speakText(connection, text.slice(0, 1500))).toString("base64") };
+    return {
+      ok: true,
+      audio: Buffer.from(
+        await speakText(connection, text.slice(0, 1500)),
+      ).toString("base64"),
+    };
   } catch (error) {
     if (!(error instanceof AiError)) throw error;
     return { ok: false, problem: problemOf(error) };
   }
 }
-

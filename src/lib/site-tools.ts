@@ -89,7 +89,7 @@ export const pageChange = z.discriminatedUnion("do", [
     picture: planPicture.optional().describe("Its picture, for the designs that have one."),
     pictures: z.array(planPicture).max(4).optional().describe("A gallery's pictures."),
     links: z.array(z.string().trim().max(500)).max(2).optional().describe("Addresses its buttons go to: only the site's own."),
-    category: z.string().trim().max(100).optional().describe("A product grid's category, by its address (slug)."),
+    category: z.string().trim().max(100).optional().describe("A product grid's or showroom's category, by slug."),
   }),
   z.object({ do: z.literal("remove_row"), row: z.string().trim().min(1).max(100).describe("The row's id, as get_page gives it.") }),
   z.object({

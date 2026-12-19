@@ -132,7 +132,7 @@ designs come later.
 | S1 | The component, the room, the label, the list, the builder's settings and canvas, Kaizena Flow's own pages, the extension's row (not offered) (D1047) | `bright_vector`, `showroom_extension` |
 | S2 | Artwork size on products: width, height and framed or not, on the label, the plaque and the wall, and named in the door's words; a work without a frame hangs bare (D1050) | `colossal_madame_web`, `validate_variant_size`, `copy_variant_size` |
 | S3 | The extension offered: €29 a month, €19 founding, in the Everything bundle and the Advanced and Plus plans; the marker in the builder's palette, the landing page (a draft) and the help article (D1063) | `showroom_offered` |
-| S4 | The AI manager's tool: hang a collection, with wall texts written only from product facts | |
+| S4 | The AI manager hangs a collection: a showroom is one of the page studio's designs, added by `edit_page` or planned by `build_page`, its heading and words written only from the works that hang (D1066) | none |
 | S5 | Dates the works can be bought between: outside them the room stays open to look at, and the cart and checkout refuse the works wherever they are found (the owner, 18 December 2026; D1053) | `page_buy_windows_fn`, `overjoyed_lethal_legion`, `buying_dates_fn` |
 | S6 | A sticker on a work that is sold, in the owner's own words ("Bought", "Acquired"); it keeps hanging, and how many there are to sell is its stock (the owner, 18 December 2026; D1052) | none |
 | S7 | A true auction: bids from the label, the highest bid beside the work. A bidder is signed in with a card kept, and the winner is charged when it ends (the owner, 18 December 2026), in five parts: | |

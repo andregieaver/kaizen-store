@@ -22,6 +22,10 @@ Kaizena Flow's own site's alerts on the home and in the briefing, D757).
 Nothing left: kaizenaflow.com is served from Kaizena Flow's store since the switch (D484, on in production), so every page of a store's
 Website section is the site's (see *Built for both*).
 
+| Store page | Kaizena Flow today | Comes by |
+|---|---|---|
+| A showroom added by the AI manager (D1066) | Pages without a store (`store_id is null`) hang a chosen store's works, added in the builder only | A `store` argument for the platform's `edit_page`, if wanted |
+
 ### Marketing
 
 Nothing left: Kaizena Flow's sign-ups and paid plans go to the ad platforms as conversions (D523), its plans have timed prices (D524),

@@ -579,7 +579,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   past a blocking accessibility issue or in a running test; run as the autopilot on a store's live page with enough traffic, an A/B test of the
   change instead, E4.1); changes go through the builder's own functions (`mapTexts()`,
   `replaceInPage()`, the row edits), tried first by `dryRunEdits()`, never inside a global part (`sharedTextKeys()`); sections are
-  the page studio's (`sectionForPage()`, `buildDraft()`). A build and every picture run after the answer as rows of
+  the page studio's (`sectionForPage()`, `buildDraft()`); a showroom is one (D1066), offered where the builder offers it
+  (`SiteFacts.can.showroom`), its words written only from the works that hang (`hungWorks()`). A build and every picture run after the answer as rows of
   `commerce.page_ai_jobs` (`runPageJobs()`: `after()` and `/api/cron/page-jobs`), in the name of who asked, who must still be
   allowed to change the site, never for a store that is not open; never make a page or a picture from a tool inside the turn. The
   Pages and Articles lists show the jobs still going, *Being made by AI* (`PageJobsPanel`, `runningPageJobs()` in
