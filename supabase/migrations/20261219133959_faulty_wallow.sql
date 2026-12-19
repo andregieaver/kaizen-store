@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."draft_orders" DROP CONSTRAINT "draft_orders_source";--> statement-breakpoint
+ALTER TABLE "commerce"."draft_orders" ADD CONSTRAINT "draft_orders_source" CHECK ("commerce"."draft_orders"."source" in ('staff', 'quote', 'auction'));

@@ -18329,7 +18329,7 @@ export const draftOrders = commerce.table(
     ),
     check("draft_orders_valid_days", sql`${t.validDays} is null or ${t.validDays} between ${lit(DRAFT_VALID_DAYS_MIN)} and ${lit(DRAFT_VALID_DAYS_MAX)}`),
     check("draft_orders_pay_sends", sql`${t.paySendsToday} >= 0`),
-    check("draft_orders_source", sql`${t.source} in ('staff', 'quote')`),
+    check("draft_orders_source", sql`${t.source} in ('staff', 'quote', 'auction')`),
     check("draft_orders_request_company", sql`${t.requestCompany} is null or (${t.source} = 'quote' and char_length(${t.requestCompany}) <= ${lit(QUOTE_COMPANY_MAX)})`),
     check(
       "draft_orders_quote",

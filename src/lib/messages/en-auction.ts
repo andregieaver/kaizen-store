@@ -37,6 +37,11 @@ export const enAuction = {
     outbidIntro: "Another bidder has placed a higher bid on {work} at {store}. The work now stands at {price}.",
     outbidEnds: "Bidding ends {date}.",
     bidAgain: "Place a new bid",
+    paySubject: "Pay for {work}",
+    payHeading: "You won {work}",
+    payIntro: "Your bid of {price} won {work} at {store}. Your card could not be charged, so pay with the button below.",
+    payKept: "The work is kept for you until {date}.",
+    payButton: "Pay now",
   },
   bid: {
     leading: "You have the highest bid.",

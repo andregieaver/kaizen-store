@@ -34,6 +34,11 @@ export const daAuction: AuctionMessages = {
     outbidIntro: "En anden byder har afgivet et højere bud på {work} hos {store}. Værket står nu i {price}.",
     outbidEnds: "Budgivningen slutter {date}.",
     bidAgain: "Afgiv et nyt bud",
+    paySubject: "Betal for {work}",
+    payHeading: "Du vandt {work}",
+    payIntro: "Dit bud på {price} vandt {work} hos {store}. Dit kort kunne ikke trækkes, så betal med knappen nedenfor.",
+    payKept: "Værket holdes til dig indtil {date}.",
+    payButton: "Betal nu",
   },
   bid: {
     leading: "Du har det højeste bud.",
