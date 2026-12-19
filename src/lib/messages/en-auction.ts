@@ -53,6 +53,7 @@ export const enAuction = {
     payKept: "The work is kept for you until {date}.",
     payButton: "Pay now",
   },
+  bids: { heading: "Bids", bidder: "Bidder {n}", you: "you" },
   bid: {
     leading: "You have the highest bid.",
     outbid: "You have been outbid.",
@@ -62,6 +63,8 @@ export const enAuction = {
     elsewhereLink: "Go to bidding",
     limit: "Your highest bid ({currency})",
     limitHelp: "Write the most you would pay. We bid for you, only as much as it takes to lead, up to this amount. Nobody else sees it.",
+    amount: "Your bid ({currency})",
+    amountHelp: "Your bid is exactly this amount. Every bid is shown beside the work, with bidders numbered, never named.",
     least: "At least {price}",
     binding: "A bid is binding. If you win, your card ({card}) is charged your winning bid plus delivery when bidding ends.",
     place: "Place bid",

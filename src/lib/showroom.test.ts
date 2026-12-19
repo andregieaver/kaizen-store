@@ -251,6 +251,20 @@ describe("a showroom on a page", () => {
     expect(pageBlockSchema.safeParse({ ...block, stickerText: "x".repeat(SHOWROOM_STICKER_MAX + 1) }).success).toBe(false);
   });
 
+  it("sells by auction only a store's own category or tag until an end, with hidden limits unless the owner opens the bidding (D1062)", () => {
+    const block = { ...newBlock("showroom", nextId), categories: ["2c9e1f4a-5b6d-4e7f-8a9b-0c1d2e3f4a5b"], buyUntil: "2027-01-10T18:00:00.000Z" };
+    expect(block).not.toHaveProperty("auction");
+    expect(pageBlockSchema.parse({ ...block, auction: true })).toMatchObject({ auction: true });
+    expect(pageBlockSchema.parse({ ...block, auction: true })).not.toHaveProperty("bidding");
+    expect(pageBlockSchema.parse({ ...block, auction: true, bidding: "open" })).toMatchObject({ auction: true, bidding: "open" });
+    expect(pageBlockSchema.safeParse({ ...block, auction: true, bidding: "closed" }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, auction: false }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, auction: true, buyUntil: undefined }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, auction: true, categories: [] }).success).toBe(false);
+    const from = { storeId: "0b2f3d0e-6f1c-4b53-9f0e-1c2d3e4f5a6b", market: "NO" };
+    expect(pageBlockSchema.safeParse({ ...block, auction: true, from }).success).toBe(false);
+  });
+
   it("keeps the sticker switched off through the builder's merge, and takes the key out when it is switched on again", () => {
     const row = newRow("1", nextId);
     const block = newBlock("showroom", nextId) as ShowroomBlock;

@@ -118,7 +118,8 @@ function clockMoment(text: string, timeZone: string): string | undefined {
  * differs from the room as it comes, so a showroom nobody customised stays the three words it started as. On Kaizena Flow's own pages the
  * store and the market are chosen first, as a product grid's are. Under *Selling*: the sticker a sold work gets, on unless switched off,
  * and its words (D1052); and on a store's own pages the times the works can be bought between (D1053), typed on the store's clock, which
- * need a category or a tag chosen: a room of every product would close the whole store.
+ * need a category or a tag chosen: a room of every product would close the whole store. There too, the switch that sells the works by
+ * auction and, once on, how bidding works: hidden limits as it comes, or open bidding (D1062).
  */
 export function ShowroomFields({ block, grid, onChange }: { block: ShowroomBlock; grid: GridContext; onChange: (patch: Partial<ShowroomBlock>) => void }) {
   const w = useShowroomWords(grid.showroomWords);
@@ -272,6 +273,28 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
                 ))}
               </div>
             </fieldset>
+          )}
+          {/* An auction (D1055, D1062): a store's own chosen works only, as the times are; off, the keys go, so a room never sold so stays as it was. */}
+          {zone && (
+            <div className="flex flex-col gap-3" data-showroom-auction="">
+              <Check
+                label={w.auction}
+                hint={chosenWorks ? w.auctionHint : w.auctionNeedsWorks}
+                checked={block.auction === true}
+                disabled={!chosenWorks}
+                onChange={(on) => onChange(on ? { auction: true } : { auction: undefined, bidding: undefined })}
+              />
+              {block.auction && !block.buyUntil && <p className="text-xs text-danger-text">{w.auctionNeeds}</p>}
+              {block.auction && (
+                <Choices
+                  legend={w.bidding}
+                  hint={w.biddingHints[block.bidding ?? "hidden"]}
+                  options={(["hidden", "open"] as const).map((key) => ({ value: key, label: w.biddings[key] }))}
+                  value={block.bidding ?? "hidden"}
+                  onChange={(key) => onChange({ bidding: key === "open" ? "open" : undefined })}
+                />
+              )}
+            </div>
           )}
         </div>
       </details>

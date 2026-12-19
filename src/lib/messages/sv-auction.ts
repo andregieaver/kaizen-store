@@ -50,6 +50,7 @@ export const svAuction: AuctionMessages = {
     payKept: "Verket hålls åt dig till {date}.",
     payButton: "Betala nu",
   },
+  bids: { heading: "Bud", bidder: "Budgivare {n}", you: "du" },
   bid: {
     leading: "Du har det högsta budet.",
     outbid: "Du är överbjuden.",
@@ -59,6 +60,8 @@ export const svAuction: AuctionMessages = {
     elsewhereLink: "Gå till budgivningen",
     limit: "Ditt högsta bud ({currency})",
     limitHelp: "Skriv det högsta du vill betala. Vi bjuder åt dig, bara så mycket som krävs för att leda, upp till det här beloppet. Ingen annan ser det.",
+    amount: "Ditt bud ({currency})",
+    amountHelp: "Ditt bud är exakt detta belopp. Alla bud visas vid verket, med budgivarna numrerade, aldrig namngivna.",
     least: "Minst {price}",
     binding: "Ett bud är bindande. Om du vinner debiteras ditt kort ({card}) det vinnande budet plus leverans när budgivningen är slut.",
     place: "Lägg bud",

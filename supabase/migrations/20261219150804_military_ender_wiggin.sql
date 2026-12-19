@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."auction_lots" ADD COLUMN "open_bids" boolean DEFAULT false NOT NULL;
