@@ -11,7 +11,8 @@ yet, in name order. Each file runs in its own transaction together with its row 
 and the run stops there. Rules it enforces:
 
 - a file that was applied and edited since is refused (a new migration, never an edit);
-- one run at a time (an advisory lock), `lock_timeout` 30 s and `statement_timeout` 10 min per file;
+- one run at a time (an advisory lock), `lock_timeout` 30 s and `statement_timeout` 10 min per file, and those are the file's limits:
+  the 60 s production's `postgres` role allows a whole transaction (`transaction_timeout`) is lifted for it (D1057);
 - a file whose first line is `-- kaizen:no-transaction` runs outside a transaction (below);
 - a file whose first line is `-- kaizen:baseline-through=<file>` is recorded without running where the ledger has `<file>` (below);
 - `MIGRATE_EXPECT` (the project ref) must appear in the connection string, so a wrong secret never
@@ -42,7 +43,9 @@ compares with `supabase/migrations`. After a run that applied everything, `db-mi
 than the oldest file (a squash's) move to `supabase_migrations.schema_migrations_squashed`, kept and never read, and every file has its
 row, a baseline recorded without running included. The squash of 11 November left 841 such versions and no baseline rows, so the check
 was red on every push until they were moved by hand on 18 December 2026 (the same statements). The ledger stays the record; a failure to
-align is printed and changes nothing else.
+align is printed and changes nothing else. It is one statement whatever the folder holds, run after the result is said: once every
+pending file is applied and recorded, nothing the run still does can fail it (D1057: run 2494 failed there, on a transaction of an
+INSERT a file that outlasted the role's 60 s, and on the driver's own ROLLBACK down the connection that closed).
 
 With that check green, the integration applies a pushed migration to production itself, seconds after the push and before any check here
 has run (its Deploy to production option; D1056). Its row holds the statements it ran, and `db-migrate.mjs` reads them: a pending file
@@ -71,7 +74,7 @@ migration therefore:
 - builds an index `concurrently` (`create index concurrently if not exists …`), in a file of its own whose **first line is
   `-- kaizen:no-transaction`**. Postgres refuses a concurrent build inside a transaction, so `db-migrate.mjs` (and `db-setup.mjs`,
   `db-template.mjs` and the tests' PGlite) run such a file statement by statement, split at `--> statement-breakpoint`, outside a
-  transaction, with `lock_timeout` 30 s and `statement_timeout` 30 min; its ledger row follows the last statement. When one fails,
+  transaction, with `lock_timeout` 30 s and `statement_timeout` 30 min (D1057: not the role's 60 s); its ledger row follows the last statement. When one fails,
   the statements before it stay applied (so each is written to run again: `if not exists`), and an index the file names that was
   left half built (invalid) is dropped again, concurrently, so the next run starts clean. `pnpm db:generate` writes a plain
   `create index`: move it out of the generated file into a custom one (`pnpm exec drizzle-kit generate --custom --name …`) with the
