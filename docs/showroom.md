@@ -138,7 +138,7 @@ designs come later.
 | S7 | A true auction: bids from the label, the highest bid beside the work. A bidder is signed in with a card kept, and the winner is charged when it ends (the owner, 18 December 2026), in five parts: | |
 | S7.1 | The database: lots, bids as limits, the three minutes, the hold on the works, what a page is told, a bidder's bids in the privacy tools. Nothing reaches a visitor yet (D1055) | `mighty_nextwave`, `auction_bidding` |
 | S7.2 | What a bidder keeps: the table of a card and a delivery address, and a person's rights over it (export, erasure, merge, delete). No page saves a card yet (D1058) | `glamorous_kylun` |
-| S7.3 | Bidding in the storefront: the card and the address asked before a first bid and changed under the account, the bid from the label and the product's page, the highest bid beside the work, the email to a bidder who is outbid | |
+| S7.3 | Bidding in the storefront, in two halves. Done: the Bidding page under My account, where the card and the address are kept, changed and removed (D1059). To do: the bid from the label and the product's page, the highest bid beside the work, the email to a bidder who is outbid | none |
 | S7.4 | Ended lots settled: the winner's order at the winning bid, the charge, a pay link when the card fails, the work let go when nobody pays | |
 | S7.5 | The builder's switch, and the owner's screen of lots and bids: take out a bid, cancel a lot | |
 

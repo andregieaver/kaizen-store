@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/money";
 import { marketHome, marketPath } from "@/lib/paths";
 import { shopperPrivacyText } from "@/lib/privacy-text";
 import { renewalState, type PlanInterval } from "@/lib/subscriptions";
+import { biddingShown } from "@/server/auction-bidders";
 import { avatarFor } from "@/server/avatars";
 import {
   getCustomer,
@@ -67,7 +68,7 @@ async function Account({ store, market, query }: { store: Store; market: Market;
     );
   }
 
-  const [orders, subscriptions, lastAddress, mine, bonus, referrals, news, catalogue, creators, q, sms] = await Promise.all([
+  const [orders, subscriptions, lastAddress, mine, bonus, referrals, news, catalogue, creators, q, sms, bidding] = await Promise.all([
     listCustomerOrders(store.id, customer.id),
     // Subscriptions (D178): the list is there while the feature is on; switching it off waits until none runs, and each one's own link
     // from its emails keeps working.
@@ -84,6 +85,8 @@ async function Account({ store, market, query }: { store: Store; market: Market;
     query,
     // Marketing texts (D565): offered only by a store with SMS on.
     accountSms(store.id, customer.id),
+    // Bidding (D1059): in a store that sells by auction, or for a person who keeps a card from one that did.
+    biddingShown(store.id, customer.id),
   ]);
   const date = (iso: string) => dateIn(store, iso, "day", market.locale);
   const base = marketPath(store.slug, market.slug);
@@ -95,6 +98,8 @@ async function Account({ store, market, query }: { store: Store; market: Market;
   const avatarColours = "bg-accent text-accent-foreground";
   const shopOn = featureOn(store, "shop");
 
+  // Bidding's words (D1059) are loaded only where its card is shown.
+  const bidWords = bidding ? (await import("@/lib/auction-text")).auctionText(market.lang) : null;
   // Courses' words (D995) are loaded where the store has courses only: every other account page keeps them out.
   const courseWords = coursesOn(store) ? (await import("@/lib/course-text")).courseText(market.lang) : null;
 
@@ -118,6 +123,7 @@ async function Account({ store, market, query }: { store: Store; market: Market;
     creators && <Shortcut key="creator" href={`${base}/account/creator`} title={m.creator.title} text={m.creator.card} />,
     // Courses (D995): the courses the customer has started, while the store has courses on.
     courseWords && <Shortcut key="courses" href={`${base}/account/courses`} title={courseWords.yours} text={courseWords.yoursCard} />,
+    bidWords && <Shortcut key="bidding" href={`${base}/account/bidding`} title={bidWords.title} text={bidWords.accountCard} />,
   ].filter(Boolean);
 
   const orderRows = (shown: CustomerOrder[]) => (

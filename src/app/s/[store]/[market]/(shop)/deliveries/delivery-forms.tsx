@@ -39,7 +39,10 @@ function Submit({ label, pending }: { label: string; pending: string }) {
   );
 }
 
-/** Starting a weekly delivery, or changing its day, address and card (D102): agreement, then Stripe saves the card. */
+/**
+ * Starting a weekly delivery, or changing its day, address and card (D102): agreement, then Stripe saves the card. With no delivery days it
+ * is the same step with no day to choose: a bidder's address and card (D1059).
+ */
 export function DeliverySetupForm({
   action,
   schedules,
@@ -63,15 +66,17 @@ export function DeliverySetupForm({
   const [state, formAction] = useActionState(action, { problem: null });
   return (
     <form action={formAction} className="flex flex-col gap-6">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 font-medium">{labels.deliveryDay}</legend>
-        {schedules.map((schedule, i) => (
-          <label key={schedule.id} className="flex min-h-11 items-center gap-3 rounded-button border border-border px-3 has-checked:border-foreground">
-            <input type="radio" name="scheduleId" value={schedule.id} defaultChecked={chosen ? chosen === schedule.id : i === 0} required />
-            {schedule.label}
-          </label>
-        ))}
-      </fieldset>
+      {schedules.length > 0 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-medium">{labels.deliveryDay}</legend>
+          {schedules.map((schedule, i) => (
+            <label key={schedule.id} className="flex min-h-11 items-center gap-3 rounded-button border border-border px-3 has-checked:border-foreground">
+              <input type="radio" name="scheduleId" value={schedule.id} defaultChecked={chosen ? chosen === schedule.id : i === 0} required />
+              {schedule.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-medium">{labels.address}</legend>
         <AddressFields values={address} labels={labels} />
