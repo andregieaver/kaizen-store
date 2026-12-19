@@ -457,9 +457,8 @@ const memoryLine = (m: Memory) => `- [${m.id}] ${m.kind}${m.storeId ? "" : ", ev
 
 export type Waiting = { id: string; summary: string };
 
-export function managerPrompt(
-  p: Principal,
-  options: {
+/** What `managerPrompt()` takes: the person's surroundings, and the time (a test's fixed day). */
+export type ManagerPromptOptions = {
     now?: Date;
     withLife?: boolean;
     /** The person lets their assistants work together (D517): the AI manager may hand Kaizen Life a task (docs/assistants-together.md). */
@@ -471,8 +470,24 @@ export function managerPrompt(
     savedSkills?: string;
     /** The name of the outside assistant asking through the owner MCP (D96, D439), as its client calls itself. */
     outside?: string;
-  } = {},
-): string {
+};
+
+/**
+ * The AI manager's instructions as one text: `managerPromptParts()` joined as the model reads them (the agents' eval and the prompt's
+ * version draw this).
+ */
+export function managerPrompt(p: Principal, options: ManagerPromptOptions = {}): string {
+  const { rules, now } = managerPromptParts(p, options);
+  return `${rules}\n\n${now}`;
+}
+
+/**
+ * The AI manager's instructions in two parts (code review FA1): `rules`, which stay the same from turn to turn for one person (who they
+ * work for, how, the skills, the admin's map), and `now`, what changes between turns (the time, the page they are on, the changes
+ * waiting, what is remembered). A turn sends them as two system messages, so Claude reads the tools and the rules from its cache on
+ * every turn, not only on the rounds of one (`askClaude()` marks the first).
+ */
+export function managerPromptParts(p: Principal, options: ManagerPromptOptions = {}): { rules: string; now: string } {
   const { store, account } = p;
   const now = options.now ?? new Date();
   const timeZone = zoneOf(store);
@@ -482,7 +497,7 @@ export function managerPrompt(
   const intro = store
     ? [
         `You are the AI manager of ${store.name}, an online store on Kaizena Flow, working for its owner${who} in the store's admin: their guide to the admin, their analyst and their right hand.`,
-        `It is ${today} in the store's time zone (${timeZone}). The store sells in ${store.markets.map((m) => `${m.name} (${m.currency}, ${m.lang})`).join(", ") || "no countries yet"}${store.status === "active" ? "" : "; it is not open yet"}.`,
+        `The store sells in ${store.markets.map((m) => `${m.name} (${m.currency}, ${m.lang})`).join(", ") || "no countries yet"}${store.status === "active" ? "" : "; it is not open yet"}.`,
         // A demo store (D1045): its figures are for showing and trying Kaizena Flow, so the manager never reads them as a business's.
         ...(store.demo
           ? ["This is a demo store: its figures are not a real business's. Say so when you report them."]
@@ -490,10 +505,10 @@ export function managerPrompt(
       ]
     : [
         `You are Kaizena Flow's AI manager, working for a platform admin${who} in Kaizena Flow's platform admin, where Kaizena Flow's team runs the platform: access requests, stores and their plans and fees, and Kaizena Flow's own site. You are their guide to the admin, their analyst and their right hand.`,
-        `It is ${today} (${timeZone}).`,
       ];
+  const time = store ? `Now: ${today} in the store's time zone (${timeZone}).` : `Now: ${today} (${timeZone}).`;
   const memories = options.memories ?? [];
-  return [
+  const rules = [
     ...intro,
     "",
     "How you work:",
@@ -569,10 +584,6 @@ export function managerPrompt(
     "",
     `The admin (section: page [id]):`,
     adminMapText(area, siteFlags(p)),
-    ...(options.where ? ["", "Where they are now:", options.where] : []),
-    ...(options.waiting?.length
-      ? ["", "Changes waiting for their yes (id: what it does):", ...options.waiting.map((w) => `- [${w.id}] ${w.summary.replace(/\s+/g, " ").slice(0, 300)}`)]
-      : []),
     ...(options.voice
       ? [
           "",
@@ -584,10 +595,19 @@ export function managerPrompt(
           "- When a change waits for their yes, say in one sentence what it will do and ask them to say yes or no.",
         ]
       : []),
+  ].join("\n");
+  // What changes between turns comes last, after the cache's mark.
+  const changing = [
+    time,
+    ...(options.where ? ["", "Where they are now:", options.where] : []),
+    ...(options.waiting?.length
+      ? ["", "Changes waiting for their yes (id: what it does):", ...options.waiting.map((w) => `- [${w.id}] ${w.summary.replace(/\s+/g, " ").slice(0, 300)}`)]
+      : []),
     "",
     "What you know about them:",
     memories.length ? memories.map(memoryLine).join("\n") : "Nothing yet.",
   ].join("\n");
+  return { rules, now: changing };
 }
 
 /**
@@ -884,20 +904,23 @@ export async function runTurn(input: TurnInput): Promise<void> {
     tools = toolsNow();
     return { loaded: tools.map((t) => t.name).filter((name) => !before.has(name)) };
   };
+  const prompt = managerPromptParts(p, {
+    withLife,
+    withHandoffs,
+    where: whereText(p, input.path),
+    memories,
+    savedSkills,
+    voice: input.voice,
+    waiting: waiting.map((row) => ({ id: String(row.id), summary: String(row.summary) })),
+    // The outside assistant asking (D439), Kaizen Life's or another: named, so the model knows whose words it reads.
+    outside: input.outside?.client,
+  });
   const messages: ToolChatMessage[] = [
+    // The rules first, alone, so Claude caches them with the tools across turns; then what changes (FA1).
+    { role: "system", content: prompt.rules },
     {
       role: "system",
-      content: managerPrompt(p, {
-        withLife,
-        withHandoffs,
-        where: whereText(p, input.path),
-        memories,
-        savedSkills,
-        voice: input.voice,
-        waiting: waiting.map((row) => ({ id: String(row.id), summary: String(row.summary) })),
-        // The outside assistant asking (D439), Kaizen Life's or another: named, so the model knows whose words it reads.
-        outside: input.outside?.client,
-      }) +
+      content: prompt.now +
       (autopilot ? `\n\n${autopilot.review ? REVIEW_LINES : autopilot.event ? EVENT_LINES[autopilot.event] : AUTOPILOT_LINES}` : "") +
       (autopilot?.settings.challenge ? `\n\n${CHALLENGE_LINES}` : ""),
     },
@@ -978,8 +1001,8 @@ export async function runTurn(input: TurnInput): Promise<void> {
         step,
         tools: sent.length,
         toolChars: JSON.stringify(sent).length,
-        promptChars: String(messages[0].content ?? "").length,
-        messageChars: messages.slice(1).reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : 0), 0),
+        promptChars: messages.reduce((n, m) => n + (m.role === "system" ? m.content.length : 0), 0),
+        messageChars: messages.reduce((n, m) => n + (m.role !== "system" && typeof m.content === "string" ? m.content.length : 0), 0),
         inputTokens: roundUsage.inputTokens,
         outputTokens: roundUsage.outputTokens,
         cachedTokens: roundUsage.cachedInputTokens,
