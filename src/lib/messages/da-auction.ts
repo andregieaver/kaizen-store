@@ -28,6 +28,16 @@ export const daAuction: AuctionMessages = {
     sold: "Solgt for {price}",
     over: "Budgivningen er slut",
   },
+  mine: {
+    heading: "Dine bud",
+    leading: "Du fører med {price}. Budgivningen slutter {date}.",
+    outbid: "Du er blevet overbudt: værket står i {price}. Budgivningen slutter {date}.",
+    ending: "Budgivningen er slut. Resultatet kommer om få minutter.",
+    pay: "Du vandt med {price}. Betal med linket i din e-mail senest {date}.",
+    won: "Du vandt med {price}.",
+    lost: "Budgivningen er slut. En anden byder vandt.",
+    ended: "Budgivningen er slut.",
+  },
   email: {
     outbidSubject: "Du er blevet overbudt på {work}",
     outbidHeading: "Du er blevet overbudt",

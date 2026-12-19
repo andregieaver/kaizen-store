@@ -30,7 +30,7 @@ const fake = vi.hoisted(() => {
 });
 vi.mock("./stripe", () => ({ platformStripe: () => fake.client }));
 
-const { placeBid } = await import("./auctions");
+const { myBids, placeBid } = await import("./auctions");
 const { settleAuctions, settleLot } = await import("./auction-settle");
 
 const run = Date.now().toString(36);
@@ -159,5 +159,13 @@ describe("an ended lot is settled (D1061)", () => {
     await end(won.lotId!);
     expect(await settleLot(storeId, won.lotId!)).toBe("lapsed");
     expect((await lot(won.lotId!)).order_id).toBeNull();
+  });
+
+  it("tells each bidder, on their Bidding page, where their own bids stand and nobody else's", async () => {
+    expect((await myBids(storeId, ola, "nb-NO")).map((b) => b.bid.standing)).toEqual(["won"]);
+    // Kari's three lots, newest first: two let go, and the first, which Ola won.
+    const kari_ = await myBids(storeId, kari, "nb-NO");
+    expect(kari_.map((b) => b.bid.standing)).toEqual(["ended", "ended", "lost"]);
+    expect(kari_[2].bid.priceMinor).toBeGreaterThan(work.price);
   });
 });

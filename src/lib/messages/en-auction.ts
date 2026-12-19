@@ -31,6 +31,16 @@ export const enAuction = {
     sold: "Sold for {price}",
     over: "Bidding has ended",
   },
+  mine: {
+    heading: "Your bids",
+    leading: "You lead at {price}. Bidding ends {date}.",
+    outbid: "You have been outbid: the work stands at {price}. Bidding ends {date}.",
+    ending: "Bidding has ended. The result comes in a few minutes.",
+    pay: "You won at {price}. Pay with the link in your email by {date}.",
+    won: "You won at {price}.",
+    lost: "Bidding has ended. Another bidder won.",
+    ended: "Bidding has ended.",
+  },
   email: {
     outbidSubject: "You have been outbid on {work}",
     outbidHeading: "You have been outbid",
