@@ -24,7 +24,14 @@ export type AuctionState = {
   bids: number;
   /** What the asker is to the lot: never said of anyone else. */
   mine: "leading" | "outbid" | null;
+  /** Open bidding (D1062): each bid is the amount offered and every bid is listed; false, each bid is a hidden limit. */
+  open: boolean;
+  /** Its lot, once a first bid has made one. */
+  lotId: string | null;
 };
+
+/** A bid on a lot with open bidding (D1062), as every visitor sees it: bidders by number in the order they first bid, never by name. */
+export type OpenBid = { bidder: number; amountMinor: number; at: string; mine: boolean };
 
 /** The sentences a work on auction is said with: `{date}` a moment, `{price}` an amount, `{n}` a number of bids. */
 export type AuctionWords = { soon: string; open: string; liveOne: string; liveMany: string; closing: string; closingNone: string; sold: string; over: string };

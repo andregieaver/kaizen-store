@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { myBidStanding, type AuctionState, type AuctionStatus, type MyBid } from "@/lib/auction";
+import { myBidStanding, type AuctionState, type AuctionStatus, type MyBid, type OpenBid } from "@/lib/auction";
 import type { Market } from "@/lib/markets";
 import { canOffer } from "@/lib/stock-words";
 
@@ -20,6 +20,7 @@ import { col, typedRow, typedRows } from "./typed-rows";
 
 const stateRow = z.object({
   product_id: col.uuid,
+  lot_id: col.uuid.nullable(),
   status: col.text,
   currency: col.textOrNull,
   opens_at: col.timestampOrNull,
@@ -28,6 +29,7 @@ const stateRow = z.object({
   min_minor: col.minorOrNull,
   bid_count: col.int,
   mine: col.textOrNull,
+  open: col.bool,
 });
 
 /**
@@ -39,7 +41,7 @@ export async function auctionStates(storeId: string, productIds: readonly string
   const rows = await typedRows(
     stateRow,
     sql`
-      select a.product_id, a.status, trim(a.currency) as currency, a.opens_at, a.ends_at, a.price_minor, a.min_minor, a.bid_count, a.mine
+      select a.product_id, a.lot_id, a.status, trim(a.currency) as currency, a.opens_at, a.ends_at, a.price_minor, a.min_minor, a.bid_count, a.mine, a.open
       from commerce.auction_state(${storeId}::uuid, ${`{${productIds.join(",")}}`}::uuid[], ${customerId}::uuid) a
     `,
   );
@@ -55,9 +57,25 @@ export async function auctionStates(storeId: string, productIds: readonly string
         minMinor: r.min_minor,
         bids: r.bid_count,
         mine: r.mine === "leading" || r.mine === "outbid" ? r.mine : null,
+        open: r.open,
+        lotId: r.lot_id,
       },
     ]),
   );
+}
+
+const openBidRow = z.object({ bidder: col.int, amount_minor: col.minor, placed_at: col.timestamp, mine: col.bool });
+
+/**
+ * Every bid on a lot with open bidding (D1062), newest first, as `commerce.auction_bid_list()` says them: bidders numbered, never named,
+ * and `mine` only for `customerId`. None for a lot with hidden limits, whose bids nobody sees.
+ */
+export async function openBids(storeId: string, lotId: string, customerId: string | null): Promise<OpenBid[]> {
+  const rows = await typedRows(
+    openBidRow,
+    sql`select b.bidder, b.amount_minor, b.placed_at, b.mine from commerce.auction_bid_list(${storeId}::uuid, ${lotId}::uuid, ${customerId}::uuid) b`,
+  );
+  return rows.map((r) => ({ bidder: r.bidder, amountMinor: r.amount_minor, at: r.placed_at, mine: r.mine }));
 }
 
 /**

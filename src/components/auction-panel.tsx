@@ -4,13 +4,14 @@ import { AuctionBidForm } from "@/components/lazy/auction";
 import { PolicyLink } from "@/components/policy-link";
 import { fill } from "@/lib/auction";
 import { auctionText } from "@/lib/auction-text";
+import { momentWords } from "@/lib/buying-dates";
 import { homeMarket, isNative, type Market } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
 import { marketPath } from "@/lib/paths";
 import { placeBidAction } from "@/app/s/[store]/[market]/(shop)/account/bidding/actions";
 import { getBidder } from "@/server/auction-bidders";
 import { saidOf } from "@/server/auction-said";
-import { auctionStates } from "@/server/auctions";
+import { auctionStates, openBids } from "@/server/auctions";
 import type { ProductDetail } from "@/server/catalog";
 import { getCustomer } from "@/server/customers";
 import type { Store } from "@/server/stores";
@@ -64,9 +65,10 @@ export async function auctionPanel({ store, market, product }: { store: Store; m
           <AuctionBidForm
             action={placeBidAction.bind(null, store.slug, market.slug, product.id)}
             labels={{
-              limit: fill(w.bid.limit, { currency }),
+              // Open bidding (D1062) takes each bid as the amount offered; hidden limits take the most the bidder would pay.
+              limit: fill(state.open ? w.bid.amount : w.bid.limit, { currency }),
               least: least === null ? "" : fill(w.bid.least, { price: formatMoney(least, currency, market.locale, market.priceStyle) }),
-              help: w.bid.limitHelp,
+              help: state.open ? w.bid.amountHelp : w.bid.limitHelp,
               binding: fill(w.bid.binding, { card: bidder.cardLabel }),
               place: w.bid.place,
               placing: w.bid.placing,
@@ -76,6 +78,8 @@ export async function auctionPanel({ store, market, product }: { store: Store; m
       }
     }
   }
+  // Open bidding shows every bid on the lot, numbered, never named (D1062); hidden limits show none.
+  const bids = state.open && state.lotId ? await openBids(store.id, state.lotId, customer?.id ?? null) : [];
   return (
     <div className="flex flex-col gap-4" data-auction={state.status}>
       <p className="font-medium" data-auction-stands="">
@@ -87,6 +91,23 @@ export async function auctionPanel({ store, market, product }: { store: Store; m
         </p>
       )}
       {next}
+      {bids.length > 0 && (
+        <section aria-label={w.bids.heading} className="flex flex-col gap-2" data-auction-bids="">
+          <h2 className="text-sm font-medium">{w.bids.heading}</h2>
+          <ol className="flex flex-col divide-y divide-border text-sm">
+            {bids.map((bid) => (
+              <li key={`${bid.bidder}-${bid.at}`} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2" data-auction-bid-row={bid.mine ? "mine" : ""}>
+                <span>
+                  {fill(w.bids.bidder, { n: String(bid.bidder) })}
+                  {bid.mine && <span className="text-muted"> ({w.bids.you})</span>}
+                </span>
+                <span className="font-medium tabular-nums">{formatMoney(bid.amountMinor, state.currency ?? market.nativeCurrency, market.locale, market.priceStyle)}</span>
+                <span className="w-full text-muted">{momentWords(bid.at, market.locale, store.timeZone)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }

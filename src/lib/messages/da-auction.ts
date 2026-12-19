@@ -50,6 +50,7 @@ export const daAuction: AuctionMessages = {
     payKept: "Værket holdes til dig indtil {date}.",
     payButton: "Betal nu",
   },
+  bids: { heading: "Bud", bidder: "Byder {n}", you: "dig" },
   bid: {
     leading: "Du har det højeste bud.",
     outbid: "Du er blevet overbudt.",
@@ -59,6 +60,8 @@ export const daAuction: AuctionMessages = {
     elsewhereLink: "Gå til budgivningen",
     limit: "Dit højeste bud ({currency})",
     limitHelp: "Skriv det højeste, du vil betale. Vi byder for dig, kun så meget som der skal til for at føre, op til dette beløb. Ingen andre ser det.",
+    amount: "Dit bud ({currency})",
+    amountHelp: "Dit bud er præcis dette beløb. Alle bud vises ved værket, med budgiverne nummereret, aldrig navngivet.",
     least: "Mindst {price}",
     binding: "Et bud er bindende. Vinder du, trækkes vinderbuddet plus levering på dit kort ({card}), når budgivningen slutter.",
     place: "Afgiv bud",

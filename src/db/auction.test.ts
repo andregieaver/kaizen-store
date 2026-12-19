@@ -59,7 +59,7 @@ async function category(of = store): Promise<string> {
 const place = (productId: string, termId: string, of = store) =>
   db.query("insert into commerce.product_terms (store_id, product_id, term_id) values ($1, $2, $3)", [of, productId, termId]);
 
-type Showroom = { categories?: string[]; tags?: string[]; buyFrom?: string; buyUntil?: string; auction?: unknown };
+type Showroom = { categories?: string[]; tags?: string[]; buyFrom?: string; buyUntil?: string; auction?: unknown; bidding?: string };
 const showroom = (id: string, s: Showroom) => ({ id, type: "showroom", categories: s.categories ?? [], tags: s.tags ?? [], sort: "newest", limit: 24, title: "", text: "", ...s });
 const content = (...blocks: unknown[]) => ({ title: "Show", rows: [{ id: "r1", columns: [{ id: "c1", blocks }] }] });
 async function page(blocks: unknown[], of = store): Promise<string> {
@@ -77,12 +77,12 @@ const unpublish = (pageId: string) => db.query("update commerce.pages set publis
 const read = async (published: unknown) => (await one<{ w: unknown }>("select commerce.page_buy_windows($1::jsonb) as w", [JSON.stringify(published)])).w;
 
 /** A work in a category of its own, and the page whose showroom sells that category by auction between the days given. */
-async function onAuction({ from = -1, until = 7 }: { from?: number | null; until?: number } = {}) {
+async function onAuction({ from = -1, until = 7, open = false }: { from?: number | null; until?: number; open?: boolean } = {}) {
   const termId = await category();
   const made = await work();
   await place(made.id, termId);
   const ends = inDays(until);
-  const block = showroom("b1", { categories: [termId], ...(from === null ? {} : { buyFrom: inDays(from) }), buyUntil: ends, auction: true });
+  const block = showroom("b1", { categories: [termId], ...(from === null ? {} : { buyFrom: inDays(from) }), buyUntil: ends, auction: true, ...(open ? { bidding: "open" } : {}) });
   return { ...made, category: termId, ends, block, page: await page([block]) };
 }
 
@@ -108,10 +108,11 @@ type State = {
   min: number | null;
   bids: number;
   mine: string | null;
+  open: boolean;
 };
 async function state(products: string[], who: string | null = null, of = store): Promise<Map<string, State>> {
   const { rows } = await db.query<State>(
-    `select product_id, lot_id, status, market_code, currency, opens_at, ends_at, price_minor::float8 as price, min_minor::float8 as min, bid_count as bids, mine
+    `select product_id, lot_id, status, market_code, currency, opens_at, ends_at, price_minor::float8 as price, min_minor::float8 as min, bid_count as bids, mine, open
        from commerce.auction_state($1, $2::uuid[], $3)`,
     [of, `{${products.join(",")}}`, who],
   );
@@ -509,7 +510,7 @@ describe("what the storefront is told (commerce.auction_state, D1055)", () => {
     // The leader is told the least that raises her own limit, which is hers to know.
     expect((await state([made.id], anna)).get(made.id)).toMatchObject({ ...shown, min: 500_001, mine: "leading" });
     const row = (await db.query("select * from commerce.auction_state($1, $2::uuid[], $3)", [store, `{${made.id}}`, bjorn])).rows[0] as Record<string, unknown>;
-    expect(Object.keys(row).sort()).toEqual(["bid_count", "currency", "ends_at", "lot_id", "market_code", "min_minor", "mine", "opens_at", "price_minor", "product_id", "status"]);
+    expect(Object.keys(row).sort()).toEqual(["bid_count", "currency", "ends_at", "lot_id", "market_code", "min_minor", "mine", "open", "opens_at", "price_minor", "product_id", "status"]);
     expect(JSON.stringify(row)).not.toContain("500000");
     expect(JSON.stringify(row)).not.toContain(anna);
     await unpublish(made.page);
@@ -726,5 +727,56 @@ describe("what a bidder keeps with the store (commerce.auction_bidders, D1058)",
     await expect(db.query("delete from commerce.customers where id = $1", [dag])).rejects.toThrow(/auction_bidders_customer_fk/);
     await db.query("delete from commerce.auction_bidders where store_id = $1 and customer_id = $2", [store, dag]);
     await db.query("delete from commerce.customers where id = $1", [dag]);
+  });
+});
+
+describe("open bidding, chosen by the owner (D1062)", () => {
+  type Listed = { bidder: number; amount: number; mine: boolean };
+  const list = async (lotId: string, who: string | null = null) =>
+    (await db.query<Listed>("select bidder, amount_minor::float8 as amount, mine from commerce.auction_bid_list($1, $2, $3)", [store, lotId, who])).rows;
+
+  it("is said before a first bid, from the showroom, and kept by the lot its first bid makes", async () => {
+    const made = await onAuction({ open: true });
+    expect((await state([made.id])).get(made.id)).toMatchObject({ status: "live", open: true, lot_id: null });
+    const first = await bid(made, anna, START + 50_000);
+    expect(first).toMatchObject({ outcome: "leading", price: START + 50_000, bids: 1 });
+    expect((await state([made.id])).get(made.id)).toMatchObject({ open: true, price: START + 50_000 });
+    // The owner switching the page to hidden limits changes nothing for the lot its bidders were told was open.
+    await republish(made.page, [{ ...made.block, bidding: undefined }]);
+    expect((await state([made.id])).get(made.id)).toMatchObject({ open: true });
+    await unpublish(made.page);
+  });
+
+  it("takes each bid at the amount offered: the highest leads at its own amount, and a lower one is refused", async () => {
+    const made = await onAuction({ open: true });
+    await bid(made, anna, START);
+    const over = await bid(made, bjorn, START + 100_000);
+    expect(over).toMatchObject({ outcome: "leading", price: START + 100_000, bids: 2, outbid: anna });
+    // Not a step over what it stands at: refused, and told the least.
+    const low = await bid(made, cecilie, START + 100_000 + bidStep(START + 100_000) - 1);
+    expect(low).toMatchObject({ outcome: "low", min: START + 100_000 + bidStep(START + 100_000) });
+    // The leader does not bid against themself.
+    expect(await bid(made, bjorn, START + 900_000)).toMatchObject({ outcome: "leading", price: START + 100_000, bids: 2 });
+    expect((await lotOf(made.id)).leader).toBe(bjorn);
+    await unpublish(made.page);
+  });
+
+  it("lists every bid, newest first, its bidders numbered and never named; nothing of a lot with hidden limits", async () => {
+    const made = await onAuction({ open: true });
+    const first = await bid(made, anna, START);
+    await bid(made, bjorn, START + 20_000);
+    await bid(made, anna, START + 40_000);
+    expect(await list(first.lot_id!, anna)).toEqual([
+      { bidder: 1, amount: START + 40_000, mine: true },
+      { bidder: 2, amount: START + 20_000, mine: false },
+      { bidder: 1, amount: START, mine: true },
+    ]);
+    expect(JSON.stringify(await list(first.lot_id!))).not.toContain(anna);
+    const hidden = await onAuction();
+    const kept = await bid(hidden, anna, START + 500_000);
+    expect(await list(kept.lot_id!, anna)).toEqual([]);
+    expect((await state([hidden.id])).get(hidden.id)).toMatchObject({ open: false });
+    await unpublish(made.page);
+    await unpublish(hidden.page);
   });
 });

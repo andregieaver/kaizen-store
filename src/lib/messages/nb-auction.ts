@@ -50,6 +50,7 @@ export const nbAuction: AuctionMessages = {
     payKept: "Verket holdes av til deg til {date}.",
     payButton: "Betal nå",
   },
+  bids: { heading: "Bud", bidder: "Budgiver {n}", you: "deg" },
   bid: {
     leading: "Du har det høyeste budet.",
     outbid: "Du er overbudt.",
@@ -59,6 +60,8 @@ export const nbAuction: AuctionMessages = {
     elsewhereLink: "Gå til budgivningen",
     limit: "Ditt høyeste bud ({currency})",
     limitHelp: "Skriv det meste du vil betale. Vi byr for deg, bare så mye som trengs for å lede, opp til dette beløpet. Ingen andre ser det.",
+    amount: "Ditt bud ({currency})",
+    amountHelp: "Budet ditt er nøyaktig dette beløpet. Alle bud vises ved verket, med budgiverne nummerert, aldri navngitt.",
     least: "Minst {price}",
     binding: "Et bud er bindende. Vinner du, belastes kortet ditt ({card}) for vinnerbudet pluss levering når budgivningen er over.",
     place: "Legg inn bud",

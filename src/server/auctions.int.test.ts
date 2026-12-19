@@ -139,3 +139,48 @@ describe("a bid from the storefront (D1060)", () => {
     expect(said.get(work.id)).toMatch(/^Høyeste bud .+kr \(3 bud\)\. Budgivningen slutter /);
   });
 });
+
+describe("open bidding, chosen by the owner (D1062)", () => {
+  it("lists no bids of a lot with hidden limits, and says it is not open", async () => {
+    const hidden = (await auctions.auctionStates(storeId, [work.id], null)).get(work.id)!;
+    expect(hidden).toMatchObject({ open: false });
+    expect(hidden.lotId).toBeTruthy();
+    expect(await auctions.openBids(storeId, hidden.lotId!, kari)).toEqual([]);
+  });
+
+  it("takes each bid as the amount offered and lists every bid, bidders numbered and only the asker's own marked", async () => {
+    const [other] = await db().execute<Row>(sql`
+      select p.id, min(cp.amount_minor) as price
+      from commerce.products p
+      join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
+      join commerce.current_prices cp on cp.variant_id = v.id and cp.market_code = 'NO'
+      where p.store_id = ${storeId}::uuid and p.status = 'active' and p.kind = 'goods' and p.id <> ${work.id}::uuid
+        and not p.subscription_only and not p.price_on_request
+      group by p.id having count(*) = 1 order by p.id limit 1
+    `);
+    const open = { id: String(other.id), price: Number(other.price) };
+    const [term] = await db().execute<Row>(sql`
+      insert into commerce.terms (store_id, content_type, kind, name, slug) values (${storeId}::uuid, 'product', 'tag', 'Åpen', ${`apen-${run}`}) returning id
+    `);
+    await db().execute(sql`insert into commerce.product_terms (store_id, product_id, term_id) values (${storeId}::uuid, ${open.id}::uuid, ${String(term.id)}::uuid)`);
+    const showroom = { id: "b2", type: "showroom", categories: [], tags: [String(term.id)], auction: true, bidding: "open", buyUntil: "2099-01-01T00:00:00.000Z" };
+    const content = JSON.stringify({ title: "Open", rows: [{ id: "r1", columns: [{ id: "c1", blocks: [showroom] }] }] });
+    await db().execute(sql`
+      insert into commerce.pages (store_id, type, slug, draft, published, published_at) values (${storeId}::uuid, 'page', ${`open-${run}`}, ${content}::jsonb, ${content}::jsonb, now())
+    `);
+    expect((await auctions.auctionStates(storeId, [open.id], null)).get(open.id)).toMatchObject({ status: "live", open: true, lotId: null });
+
+    expect(await auctions.placeBid(shop(), kari, open.id, open.price + 50_000)).toMatchObject({ said: "leading", priceMinor: open.price + 50_000 });
+    const second = await auctions.placeBid(shop(), ola, open.id, open.price + 70_000);
+    expect(second).toMatchObject({ said: "leading", priceMinor: open.price + 70_000, outbid: kari });
+    const state = (await auctions.auctionStates(storeId, [open.id], kari)).get(open.id)!;
+    expect(state).toMatchObject({ open: true, mine: "outbid", priceMinor: open.price + 70_000, bids: 2 });
+    const bids = await auctions.openBids(storeId, state.lotId!, kari);
+    expect(bids.map(({ bidder, amountMinor, mine }) => ({ bidder, amountMinor, mine }))).toEqual([
+      { bidder: 2, amountMinor: open.price + 70_000, mine: false },
+      { bidder: 1, amountMinor: open.price + 50_000, mine: true },
+    ]);
+    // Everyone else sees the same bids, none of them their own.
+    expect((await auctions.openBids(storeId, state.lotId!, null)).every((bid) => !bid.mine)).toBe(true);
+  });
+});

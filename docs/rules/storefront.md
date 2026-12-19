@@ -1002,16 +1002,18 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   rooms and the words; the sticker and the buying dates are under *Selling*, the rest under *Customise* (`ShowroomFields`).
 - **Tests press once**, after the door writes `data-ready` on `[data-showroom]`.
 
-## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
+## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 
-A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; no page
-can say `auction` before the builder's switch (S7.5).
+A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; the
+builder's switch says it (D1062), on a store's own showroom only.
 
 - **Only `commerce.place_bid()` takes a bid, and only it makes a lot.** Never insert into `auction_lots` or `auction_bids` from
   code. Its caller has made sure the shopper may buy the work in the market and passes the price it starts at, read as any reader
   that sells reads a price (`current_prices`). Whoever takes a bid out works the lot out again under its lock
   (`commerce.replay_lot()`).
-- **A bid is a limit** (`max_minor`) and belongs to its bidder: it never reaches a page, a log or an email of anyone else. What a
+- **A bid is a limit** (`max_minor`) and belongs to its bidder: it never reaches a page, a log or an email of anyone else. With
+  open bidding (`bidding: "open"`, a lot's `open_bids`, D1062) a bid is the amount offered and every bid is shown, only through
+  `commerce.auction_bid_list()`: bidders by number, never a name or an id. A lot keeps the way its first bid was taken. What a
   page shows is `commerce.auction_state()`'s answer, and nothing read from the tables.
 - **A work on auction is held by `commerce.buying_dates()`** (`WITHIN_BUYING_DATES`): add no second gate. A winning bid is never
   written as a price (`commerce.set_price`): it goes on the winner's order.

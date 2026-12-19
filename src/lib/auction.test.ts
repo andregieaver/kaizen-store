@@ -5,7 +5,7 @@ import { enAuction } from "./messages/en-auction";
 
 const money = (minor: number) => `${minor / 100} kr`;
 const moment = (at: string | null) => (at ? `<${at.slice(0, 10)}>` : "");
-const state = (over: Partial<AuctionState>): AuctionState => ({ status: "live", currency: "NOK", opensAt: null, endsAt: "2026-12-20T17:00:00.000Z", priceMinor: null, minMinor: null, bids: 0, mine: null, ...over });
+const state = (over: Partial<AuctionState>): AuctionState => ({ status: "live", currency: "NOK", opensAt: null, endsAt: "2026-12-20T17:00:00.000Z", priceMinor: null, minMinor: null, bids: 0, mine: null, open: false, lotId: null, ...over });
 const say = (over: Partial<AuctionState>) => auctionSentence(state(over), enAuction.state, money, moment);
 
 describe("what a work on auction says (D1060)", () => {

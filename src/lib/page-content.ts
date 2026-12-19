@@ -2274,6 +2274,10 @@ export type ShowroomBlock = PartBase & {
    */
   buyFrom?: string;
   buyUntil?: string;
+  /** Sold by auction (D1055): a store's own chosen works, bid for until `buyUntil` (`commerce.auction_windows()`), never put in a cart. */
+  auction?: true;
+  /** How bidding works (D1062): "open", each bid the amount offered and every bid shown; none, each bid a hidden limit. Kept by a lot from its first bid. */
+  bidding?: "open";
   /**
    * On Kaizena Flow's own pages: whose works hang, and in which market, as a product grid there names a store (`GridSource`). A store's own
    * page hangs its own in the shopper's market, and keeps none.
@@ -4546,6 +4550,10 @@ const showroomBlock = z
     stickerText: z.string().trim().max(SHOWROOM_STICKER_MAX, `Keep the sticker's words under ${SHOWROOM_STICKER_MAX} characters.`).optional().transform((v) => v || undefined),
     buyFrom: showroomMoment("when the works can first be bought"),
     buyUntil: showroomMoment("when the works can last be bought"),
+    /** Sold by auction (D1055, D1062): the works are bid for until `buyUntil`, never put in a cart. */
+    auction: z.literal(true).optional(),
+    /** Open bidding (D1062): each bid is what the bidder offers and every bid is shown; left out, each bid is a hidden limit. */
+    bidding: z.literal("open").optional(),
     from: z
       .object({ storeId: z.uuid("Choose the store whose works hang in the showroom."), market: z.string().regex(/^[A-Z]{2}$/, "Choose the market whose prices the showroom shows.") })
       .optional(),
@@ -4554,6 +4562,13 @@ const showroomBlock = z
   .superRefine((block, ctx) => {
     if (block.buyFrom && block.buyUntil && block.buyUntil <= block.buyFrom) {
       ctx.addIssue({ code: "custom", message: "The last moment the works can be bought must come after the first.", path: ["buyUntil"] });
+    }
+    if (block.auction) {
+      if (!block.buyUntil) ctx.addIssue({ code: "custom", message: "An auction needs a moment when bidding ends.", path: ["buyUntil"] });
+      if (!block.categories?.length && !block.tags?.length) {
+        ctx.addIssue({ code: "custom", message: "An auction sells the works of a category or tag: choose one.", path: ["auction"] });
+      }
+      if (block.from) ctx.addIssue({ code: "custom", message: "Only a store's own works can be sold by auction.", path: ["auction"] });
     }
   });
 

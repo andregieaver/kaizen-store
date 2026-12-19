@@ -25309,6 +25309,8 @@ export const auctionLots = commerce
       startMinor: money("start_minor"),
       priceMinor: money("price_minor"),
       softSeconds: integer("soft_seconds").notNull(),
+      /** Open bidding (D1062): each bid is the amount offered and every bid is shown; false, each bid is a hidden limit bid for by steps. Set by the first bid from its showroom. */
+      openBids: boolean("open_bids").notNull().default(false),
       endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
       /** The bid that leads (`auction_bids.id`); null only once every bid was taken out. */
       leaderBidId: uuid("leader_bid_id"),
