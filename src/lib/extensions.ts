@@ -61,8 +61,8 @@ export const EXTENSION_PATHS: Record<ExtensionId, readonly string[]> = {
   courses: ["courses"],
   // Company insight (D1031): which companies visited, and finding companies in the public register.
   companies: ["companies/find", "analytics/companies"],
-  // Showroom (D1047): a component of the store's pages, with no screens of its own in the admin.
-  showroom: [],
+  // Showroom (D1047): a component of the store's pages; its one screen is the store's auctions (D1062).
+  showroom: ["orders/auctions"],
 };
 
 /** The extension whose folder a store admin path (after `/admin/{store}/`) is in, if any. */

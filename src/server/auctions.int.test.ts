@@ -11,6 +11,7 @@ vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTa
 vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
 
 const auctions = await import("./auctions");
+const auctionLots = await import("./auction-lots");
 const { auctionSaid } = await import("./auction-said");
 const { sendAuctionOutbid } = await import("./shopper-emails");
 const { tileFacts } = await import("./shop-tiles");
@@ -182,5 +183,36 @@ describe("open bidding, chosen by the owner (D1062)", () => {
     ]);
     // Everyone else sees the same bids, none of them their own.
     expect((await auctions.openBids(storeId, state.lotId!, null)).every((bid) => !bid.mine)).toBe(true);
+  });
+});
+
+describe("the store's auctions as its owner sees them (D1062)", () => {
+  it("lists each lot with its bids, a hidden limit never shown, and lets the owner take out a bid and start a work again", async () => {
+    const lots = await auctionLots.listLots(storeId, "nb-NO");
+    const hidden = lots.find((l) => !l.open)!;
+    const open = lots.find((l) => l.open)!;
+    expect(hidden).toMatchObject({ status: "open", currency: "NOK" });
+    expect(hidden.bids.length).toBeGreaterThan(0);
+    expect(hidden.bids.every((b) => b.amountMinor === null)).toBe(true);
+    expect(hidden.bids.map((b) => b.name)).toEqual(expect.arrayContaining(["kari", "ola"]));
+    expect(open.bids.map((b) => b.amountMinor)).toEqual(open.bids.map((b) => b.amountMinor).filter((a) => a !== null));
+    expect(open.bids.filter((b) => b.leading)).toHaveLength(1);
+
+    // Ola leads the open lot; taking his bid out gives it back to Kari at her own amount.
+    const olas = open.bids.find((b) => b.leading)!;
+    expect(olas.name).toBe("ola");
+    expect(await auctionLots.takeOutBid(storeId, olas.id)).toBe("done");
+    expect(await auctionLots.takeOutBid(storeId, olas.id)).toBe("gone");
+    const after = (await auctionLots.listLots(storeId, "nb-NO")).find((l) => l.id === open.id)!;
+    expect(after.bids.find((b) => b.id === olas.id)).toMatchObject({ takenOut: true, leading: false });
+    expect(after.bids.find((b) => b.leading)?.name).toBe("kari");
+    expect(after.bidCount).toBe(1);
+
+    expect(await auctionLots.cancelLot(storeId, open.id)).toBe("done");
+    expect(await auctionLots.cancelLot(storeId, open.id)).toBe("closed");
+    expect((await auctionLots.listLots(storeId, "nb-NO")).find((l) => l.id === open.id)).toMatchObject({ status: "cancelled" });
+    // Another store reaches none of it.
+    expect(await auctionLots.cancelLot("00000000-0000-4000-8000-000000000001", hidden.id)).toBe("gone");
+    expect(await auctionLots.listLots("00000000-0000-4000-8000-000000000001", "nb-NO")).toEqual([]);
   });
 });

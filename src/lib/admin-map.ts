@@ -146,6 +146,12 @@ const PAGES: readonly MapEntry[] = [
     keywords: ["draft", "quote", "manual order", "phone order", "payment link", "pay link", "invoice a customer", "create order", "utkast"],
     feature: "shop",
   }),
+  store("orders.auctions", "/orders/auctions", "Auctions", "The works your showrooms sell by auction (D1062): what each stands at, how many bids, when bidding ends and the order its winner got; who bid and when, with what they offered where bidding is open. Take out a bid, or start a work's bidding again.", {
+    tasks: ["See what a work on auction stands at", "Take out a bid", "Start a work's bidding again"],
+    keywords: ["auction", "bids", "bidding", "lots", "showroom", "auksjon", "bud"],
+    feature: "shop",
+    extension: "showroom",
+  }),
   store("orders.draft.new", "/orders/drafts/new", "New draft order", "Starts a draft order in a market (the country, language and currency it is priced in).", {
     keywords: ["new draft", "create order", "manual order"],
     feature: "shop",

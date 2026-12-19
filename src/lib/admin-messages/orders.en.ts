@@ -18,6 +18,7 @@ export const ordersEn = {
     tools: "Order tools",
     makeDraft: "Make a draft order",
     drafts: "Draft orders",
+    auctions: "Auctions",
     emails: "Emails to customers",
     export: "Export",
     loading: "Loading the orders…",
