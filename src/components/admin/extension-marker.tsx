@@ -11,9 +11,10 @@ import type { ExtensionOffer } from "./page-context";
 /**
  * An extension's marker where a part of it would be (D748 section 5, D1063): its name, its line in words for what the owner gets, and one
  * press to try it free; a member who cannot buy reads "Ask your account owner". Never a greyed-out copy of the part. Once the trial starts
- * the page's context offers the part itself and the marker is gone. The first is the Showroom in the page builder's palette.
+ * the page's context offers the part itself and the marker is gone. The first is the Showroom in the page builder's palette; a list of
+ * them (the Features page, D1065) names the way to every extension once, not on each card (`link={false}`).
  */
-export function ExtensionMarker({ extension, offer }: { extension: ExtensionId; offer: ExtensionOffer }) {
+export function ExtensionMarker({ extension, offer, link = true }: { extension: ExtensionId; offer: ExtensionOffer; link?: boolean }) {
   const w = useAdminText("common").extensions;
   return (
     <aside data-extension-marker={extension} aria-label={w.names[extension]} className="flex flex-col gap-2 rounded-panel border border-dashed border-line p-3 text-sm">
@@ -24,9 +25,11 @@ export function ExtensionMarker({ extension, offer }: { extension: ExtensionId; 
           <ActionForm action={offer.tryFree}>
             <SubmitButton>{fillWords(w.tryFree, { days: EXTENSION_TRIAL_DAYS })}</SubmitButton>
           </ActionForm>
-          <AdminLink href="/admin/account/extensions" className="text-xs underline underline-offset-2">
-            {w.allExtensions}
-          </AdminLink>
+          {link && (
+            <AdminLink href="/admin/account/extensions" className="text-xs underline underline-offset-2">
+              {w.allExtensions}
+            </AdminLink>
+          )}
         </div>
       ) : (
         <p className="text-xs text-muted">{w.askOwner}</p>

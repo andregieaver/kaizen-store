@@ -19,6 +19,7 @@ import { memberCan, requirePermission } from "@/server/permissions";
 import { featureFacts, featureOffer } from "@/server/store-features";
 import { extensionOffer } from "@/server/extension-marker";
 import { ExtensionMarker } from "@/components/admin/extension-marker";
+import { AdminLink } from "@/components/admin/ui/link";
 import { EXTENSION_IDS, STORE_ONLY_EXTENSIONS, storeExtensionOn } from "@/lib/extensions";
 
 import { saveBookingSettingsAction, switchFeatureAction } from "./actions";
@@ -73,11 +74,16 @@ export default async function FeaturesPage({ params }: PageProps<"/admin/[store]
             <h2 id="extensions-heading" className="text-title text-ink">
               {all.features.extensions.title}
             </h2>
-            <p className="text-sm text-muted">{all.features.extensions.text}</p>
+            <p className="text-sm text-muted">
+              {all.features.extensions.text}{" "}
+              <AdminLink href="/admin/account/extensions" className="underline underline-offset-2">
+                {COMMON_WORDS[lang].extensions.allExtensions}
+              </AdminLink>
+            </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {offered.map((e) => (
-              <ExtensionMarker key={e.id} extension={e.id} offer={e.offer} />
+              <ExtensionMarker key={e.id} extension={e.id} offer={e.offer} link={false} />
             ))}
           </div>
         </section>
