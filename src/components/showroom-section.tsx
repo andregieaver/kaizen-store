@@ -11,7 +11,7 @@ import { LARGEST_PICTURE_WIDTH, MEDIUM_COPY_WIDTH, SMALL_COPY_WIDTH } from "@/li
 import { isPlatformLang, PLATFORM_LANG_FACTS } from "@/lib/platform-lang";
 import { majorAmount } from "@/lib/shop-events";
 import { fillWords, showroomPassage, sizeWords, stickerWords, type ShowroomWork } from "@/lib/showroom";
-import { showroomList } from "@/lib/showroom-choices";
+import { borrowedWorks, showroomList } from "@/lib/showroom-choices";
 import { SHOWROOM_CSS } from "@/lib/showroom-css";
 import { showroomText } from "@/lib/showroom-text";
 import { featureOn } from "@/lib/store-features";
@@ -96,7 +96,7 @@ export async function ShowroomSection({ block, place, eager = false }: { block: 
   // hangs that store's works as Kaizena Flow's other pages do, in the language the page is drawn in. Any other store hangs only its own.
   if (place.owner && block.from && block.from.storeId !== place.owner) {
     const home = await storeAndMarket(place.owner, place.market ?? null);
-    if (home?.store.house) {
+    if (home && borrowedWorks(block, place.owner, home.store.house)) {
       const lang = isPlatformLang(home.market.lang) ? home.market.lang : "en";
       return <ShowroomSection block={block} place={{ pageId: place.pageId, owner: null, lang }} eager={eager} />;
     }

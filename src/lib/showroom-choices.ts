@@ -96,3 +96,11 @@ export function showroomList(block: ShowroomBlock, own: boolean, under: boolean)
     gap: 24,
   };
 }
+
+/**
+ * The store whose works a showroom hangs in place of the page's own (D1063): only on Kaizena Flow's own store, whose pages are its site
+ * (D484), and only a store the showroom names (`from`) other than the page's. Every other store's showroom hangs its own works.
+ */
+export function borrowedWorks(block: Pick<ShowroomBlock, "from">, owner: string | null, ownerIsHouse: boolean): ShowroomBlock["from"] | null {
+  return owner !== null && ownerIsHouse && block.from && block.from.storeId !== owner ? block.from : null;
+}

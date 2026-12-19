@@ -43,6 +43,7 @@ import {
   SHOWROOM_WORKS_DEFAULT,
   SHOWROOM_WORKS_MAX,
   showroomList,
+  borrowedWorks,
   type ShowroomLook,
 } from "./showroom-choices";
 import { SHOWROOM_CSS } from "./showroom-css";
@@ -356,5 +357,18 @@ describe("a drawing among the works", () => {
     expect(isDrawing("https://pictures.example/store/print.svg#frame")).toBe(true);
     expect(isDrawing("https://pictures.example/store/svg.webp")).toBe(false);
     expect(isDrawing("https://pictures.example/store/print.svg.png")).toBe(false);
+  });
+});
+
+describe("whose works a showroom on a store's page hangs (D1063)", () => {
+  const from = { storeId: "798341eb-7421-4327-b4f6-1eb2d41d4732", market: "NO" };
+  const house = "316da88c-73eb-40c6-990e-792997cf21fe";
+  it("hangs the named store's works only on Kaizena Flow's own store", () => {
+    expect(borrowedWorks({ from }, house, true)).toEqual(from);
+    expect(borrowedWorks({ from }, "1b1f0f4e-0000-4000-8000-000000000001", false)).toBeNull();
+    expect(borrowedWorks({}, house, true)).toBeNull();
+    expect(borrowedWorks({ from: { ...from, storeId: house } }, house, true)).toBeNull();
+    // The platform's own pages have no owner: they read `from` as before.
+    expect(borrowedWorks({ from }, null, false)).toBeNull();
   });
 });
