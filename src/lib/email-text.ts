@@ -18,6 +18,13 @@ const text = {
     // Request a quote (D431): `quote`.
     ...QUOTE_EMAIL_TEXT.nb,
     ...APPROVAL_EMAIL_TEXT.nb,
+    auction: {
+      outbidSubject: (work: string) => `Du er overbudt på ${work}`,
+      outbidHeading: "Du er overbudt",
+      outbidIntro: (work: string, store: string, price: string) => `En annen budgiver har lagt inn et høyere bud på ${work} hos ${store}. Verket står nå i ${price}.`,
+      outbidEnds: (date: string) => `Budgivningen slutter ${date}.`,
+      bidAgain: "Legg inn et nytt bud",
+    },
     deliveries: {
       startedSubject: (store: string) => `Abonnementsboksen din fra ${store} er klar`,
       startedHeading: "Abonnementsboksen din er klar",
@@ -322,6 +329,13 @@ const text = {
     // Request a quote (D431): `quote`.
     ...QUOTE_EMAIL_TEXT.sv,
     ...APPROVAL_EMAIL_TEXT.sv,
+    auction: {
+      outbidSubject: (work: string) => `Du är överbjuden på ${work}`,
+      outbidHeading: "Du är överbjuden",
+      outbidIntro: (work: string, store: string, price: string) => `En annan budgivare har lagt ett högre bud på ${work} hos ${store}. Verket står nu i ${price}.`,
+      outbidEnds: (date: string) => `Budgivningen slutar ${date}.`,
+      bidAgain: "Lägg ett nytt bud",
+    },
     deliveries: {
       startedSubject: (store: string) => `Din prenumerationsbox från ${store} är klar`,
       startedHeading: "Din prenumerationsbox är klar",
@@ -626,6 +640,13 @@ const text = {
     // Request a quote (D431): `quote`.
     ...QUOTE_EMAIL_TEXT.da,
     ...APPROVAL_EMAIL_TEXT.da,
+    auction: {
+      outbidSubject: (work: string) => `Du er blevet overbudt på ${work}`,
+      outbidHeading: "Du er blevet overbudt",
+      outbidIntro: (work: string, store: string, price: string) => `En anden byder har afgivet et højere bud på ${work} hos ${store}. Værket står nu i ${price}.`,
+      outbidEnds: (date: string) => `Budgivningen slutter ${date}.`,
+      bidAgain: "Afgiv et nyt bud",
+    },
     deliveries: {
       startedSubject: (store: string) => `Din abonnementsboks fra ${store} er klar`,
       startedHeading: "Din abonnementsboks er klar",
@@ -930,6 +951,13 @@ const text = {
     // Request a quote (D431): `quote`.
     ...QUOTE_EMAIL_TEXT.en,
     ...APPROVAL_EMAIL_TEXT.en,
+    auction: {
+      outbidSubject: (work: string) => `You have been outbid on ${work}`,
+      outbidHeading: "You have been outbid",
+      outbidIntro: (work: string, store: string, price: string) => `Another bidder has placed a higher bid on ${work} at ${store}. The work now stands at ${price}.`,
+      outbidEnds: (date: string) => `Bidding ends ${date}.`,
+      bidAgain: "Place a new bid",
+    },
     deliveries: {
       startedSubject: (store: string) => `Your subscription box from ${store} is set up`,
       startedHeading: "Your subscription box is set up",

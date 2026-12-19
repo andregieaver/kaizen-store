@@ -1,0 +1,141 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { closeDb, db } from "@/db/client";
+import { toMarket } from "@/lib/markets";
+
+type Row = Record<string, unknown>;
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTag: () => {}, revalidateTag: () => {}, refresh: () => {} }));
+vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
+
+const auctions = await import("./auctions");
+const { auctionSaid } = await import("./auction-said");
+const { sendAuctionOutbid } = await import("./shopper-emails");
+const { tileFacts } = await import("./shop-tiles");
+
+const run = Date.now().toString(36);
+const slug = `bids-${run}`;
+const no = toMarket({ code: "NO", currency: "NOK", defaultLocale: "nb-NO" });
+let storeId: string;
+let work: { id: string; variant: string; price: number };
+let kari: string;
+let ola: string;
+let stranger: string;
+
+const shop = () => ({ storeId, market: no });
+
+async function bidder(name: string, ready: boolean): Promise<string> {
+  const [made] = await db().execute<Row>(sql`
+    insert into commerce.customers (store_id, email, name) values (${storeId}::uuid, ${`${name}-${run}@example.com`}, ${name}) returning id
+  `);
+  if (ready) {
+    await db().execute(sql`
+      insert into commerce.auction_bidders (store_id, customer_id, shipping_address, stripe_account, mode, stripe_customer, payment_method, card_label, consent_at)
+      values (${storeId}::uuid, ${String(made.id)}::uuid, '{"name":"N","line1":"Storgata 1","postalCode":"0155","city":"Oslo","country":"NO"}'::jsonb,
+        ${`acct_${run}`}, 'test', 'cus_x', ${`pm_${name}`}, 'Visa •••• 4242', now())
+    `);
+  }
+  return String(made.id);
+}
+
+beforeAll(async () => {
+  const [request] = await db().execute<Row>(sql`
+    insert into commerce.access_requests (email, name, store_name) values (${`${slug}@example.com`}, 'Test', 'Test') returning id
+  `);
+  const [store] = await db().execute<Row>(sql`select commerce.approve_access_request(${String(request.id)}::uuid, ${slug}, 'Galleriet', null) as id`);
+  storeId = String(store.id);
+  await db().execute(sql`
+    insert into commerce.stripe_accounts (store_id, mode, account_id, card_payments, requirements_due) values (${storeId}::uuid, 'test', ${`acct_${run}`}, 'active', false)
+  `);
+  await db().execute(sql`update commerce.payment_providers set enabled = true, active_mode = 'test' where store_id = ${storeId}::uuid`);
+  // Bids are taken in the store's own country (`commerce.place_bid()`).
+  await db().execute(sql`update commerce.stores set country = 'NO' where id = ${storeId}::uuid`);
+  // A work the store sells as one thing in Norway: goods with one active variant, a price there and stock to send.
+  const [found] = await db().execute<Row>(sql`
+    select p.id, min(v.id::text) as variant, min(cp.amount_minor) as price
+    from commerce.products p
+    join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
+    join commerce.current_prices cp on cp.variant_id = v.id and cp.market_code = 'NO'
+    where p.store_id = ${storeId}::uuid and p.status = 'active' and p.kind = 'goods' and v.sku = 'DEMO-TOTE'
+    group by p.id having count(*) = 1 order by p.id limit 1
+  `);
+  work = { id: String(found.id), variant: String(found.variant), price: Number(found.price) };
+  const [term] = await db().execute<Row>(sql`
+    insert into commerce.terms (store_id, content_type, kind, name, slug) values (${storeId}::uuid, 'product', 'category', 'Auksjon', ${`auksjon-${run}`}) returning id
+  `);
+  await db().execute(sql`insert into commerce.product_terms (store_id, product_id, term_id) values (${storeId}::uuid, ${work.id}::uuid, ${String(term.id)}::uuid)`);
+  const showroom = { id: "b1", type: "showroom", categories: [String(term.id)], tags: [], auction: true, buyUntil: "2099-01-01T00:00:00.000Z" };
+  const content = JSON.stringify({ title: "Show", rows: [{ id: "r1", columns: [{ id: "c1", blocks: [showroom] }] }] });
+  await db().execute(sql`
+    insert into commerce.pages (store_id, type, slug, draft, published, published_at) values (${storeId}::uuid, 'page', ${`auction-${run}`}, ${content}::jsonb, ${content}::jsonb, now())
+  `);
+  kari = await bidder("kari", true);
+  ola = await bidder("ola", true);
+  stranger = await bidder("ny", false);
+});
+
+afterAll(async () => {
+  await closeDb();
+});
+
+describe("a bid from the storefront (D1060)", () => {
+  it("says a work on auction is open before any bid, and nothing of a product no showroom sells that way", async () => {
+    const states = await auctions.auctionStates(storeId, [work.id, "00000000-0000-4000-8000-000000000009"], null);
+    expect([...states.keys()]).toEqual([work.id]);
+    expect(states.get(work.id)).toMatchObject({ status: "live", priceMinor: null, bids: 0, mine: null });
+    const said = await auctionSaid(storeId, [work.id], no, "Europe/Oslo");
+    expect(said.get(work.id)).toMatch(/^Budgivningen er åpen til 1\. januar 2099 kl\. 01:00 CET\. Første bud er prisen som vises\.$/);
+  });
+
+  it("takes no bid from a person with no address and card kept, and none in a currency that is not the country's own", async () => {
+    expect(await auctions.placeBid(shop(), stranger, work.id, work.price * 2)).toMatchObject({ said: "not_ready", lotId: null });
+    expect(await auctions.placeBid({ storeId, market: { ...no, currency: "EUR" } }, kari, work.id, work.price * 2)).toMatchObject({ said: "elsewhere" });
+    expect(await auctions.placeBid(shop(), kari, "00000000-0000-4000-8000-000000000009", work.price)).toMatchObject({ said: "unavailable" });
+    expect((await db().execute<Row>(sql`select 1 from commerce.auction_lots where store_id = ${storeId}::uuid`)).length).toBe(0);
+  });
+
+  it("starts at the work's own price, read from the market's current price: a lower bid is told the least", async () => {
+    expect(await auctions.placeBid(shop(), kari, work.id, work.price - 1)).toMatchObject({ said: "low", minMinor: work.price, lotId: null });
+    const first = await auctions.placeBid(shop(), kari, work.id, work.price + 100_000);
+    expect(first).toMatchObject({ said: "leading", priceMinor: work.price, outbid: null });
+    expect(first.lotId).toBeTruthy();
+    // The leader is told they lead, and the least they could raise to; everyone else what the next bid must be.
+    expect((await auctions.auctionStates(storeId, [work.id], kari)).get(work.id)).toMatchObject({ status: "live", currency: "NOK", priceMinor: work.price, bids: 1, mine: "leading", minMinor: work.price + 100_001 });
+    const others = (await auctions.auctionStates(storeId, [work.id], null)).get(work.id)!;
+    expect(others.mine).toBeNull();
+    expect(others.minMinor).toBeGreaterThan(work.price);
+    expect(others.minMinor).toBeLessThan(work.price + 100_000);
+  });
+
+  it("says a bid under the leader's limit is outbid, and a higher one leads and names who led for the email", async () => {
+    const under = await auctions.placeBid(shop(), ola, work.id, work.price + 50_000);
+    expect(under).toMatchObject({ said: "outbid", outbid: null });
+    expect(under.priceMinor).toBeGreaterThanOrEqual(work.price + 50_000);
+    expect((await auctions.auctionStates(storeId, [work.id], ola)).get(work.id)).toMatchObject({ mine: "outbid" });
+
+    const over = await auctions.placeBid(shop(), ola, work.id, work.price + 300_000);
+    expect(over).toMatchObject({ said: "leading", outbid: kari });
+    expect((await auctions.auctionStates(storeId, [work.id], kari)).get(work.id)).toMatchObject({ mine: "outbid" });
+    // The leader raising their own limit moves nothing and outbids nobody.
+    expect(await auctions.placeBid(shop(), ola, work.id, work.price + 400_000)).toMatchObject({ said: "raised", priceMinor: over.priceMinor, outbid: null });
+
+    // The email to the bidder who led: the work, what it stands at and a link to bid again; nobody's name or limit.
+    expect(await sendAuctionOutbid(storeId, over.lotId!, kari)).toBeTruthy();
+    const [email] = await db().execute<Row>(sql`
+      select to_address, subject, text from commerce.email_messages where store_id = ${storeId}::uuid and kind = 'auction.outbid'
+    `);
+    expect(email.to_address).toBe(`kari-${run}@example.com`);
+    expect(String(email.subject)).toMatch(/^Du er overbudt på /);
+    expect(String(email.text)).toContain("Verket står nå i");
+    expect(String(email.text)).not.toContain("ola");
+    // The work's tile and its label in the room say the same, with nothing to press: no button buys a work on auction.
+    const tile = (await tileFacts(storeId, no, [work.id])).facts[work.id];
+    expect(tile.buy).toBeNull();
+    expect(tile.buying).toMatchObject({ open: false });
+    expect(tile.buying?.text).toMatch(/^Høyeste bud .+kr \(3 bud\)\. Budgivningen slutter /);
+    const said = await auctionSaid(storeId, [work.id], no, "Europe/Oslo");
+    expect(said.get(work.id)).toMatch(/^Høyeste bud .+kr \(3 bud\)\. Budgivningen slutter /);
+  });
+});

@@ -4,12 +4,18 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import type { BidFormState } from "@/components/auction-bid-form";
+import { parseBid } from "@/lib/auction";
+import { auctionText } from "@/lib/auction-text";
 import { addressOfForm } from "@/lib/delivery-address";
 import { homeMarket } from "@/lib/markets";
+import { formatMoney } from "@/lib/money";
 import { marketPath } from "@/lib/paths";
 import { siteUrl } from "@/lib/site";
 import { removeBidderCard, setBidderAddress, startBidderCard } from "@/server/auction-bidders";
+import { placeBid } from "@/server/auctions";
 import { getCustomer } from "@/server/customers";
+import { log } from "@/server/log";
 import { resolveShop } from "@/server/shop";
 
 import type { AddressState, StartState } from "../../deliveries/actions";
@@ -58,4 +64,50 @@ export async function removeBidderCardAction(storeSlug: string, marketSlug: stri
   if (!found) return;
   const result = await removeBidderCard(found.shop.store.id, found.customer.id);
   redirect(marketPath(storeSlug, marketSlug, `/account/bidding?card=${result}`));
+}
+
+/**
+ * A bid on a work sold by auction (D1060), from its product page: the amount is the most the signed-in bidder would pay. What came of it
+ * is said in one sentence; a bidder who led until now is emailed that they are outbid, after the bid stands.
+ */
+export async function placeBidAction(storeSlug: string, marketSlug: string, productId: string, _state: BidFormState, form: FormData): Promise<BidFormState> {
+  const shop = await resolveShop(storeSlug, marketSlug);
+  const customer = shop && (await getCustomer(shop.store.id));
+  const lang = shop?.market.lang ?? "en";
+  const said = auctionText(lang).bid.said;
+  if (!shop || !customer) return { ok: false, text: said.notReady };
+  const { store, market } = shop;
+  const amount = parseBid(String(form.get("amount") ?? ""), market.nativeCurrency);
+  if (amount === null) return { ok: false, text: said.amount };
+  if (!/^[0-9a-f-]{36}$/.test(productId)) return { ok: false, text: said.unavailable };
+  const result = await placeBid({ storeId: store.id, market }, customer.id, productId, amount);
+  if (result.outbid && result.lotId) {
+    try {
+      await (await import("@/server/shopper-emails")).sendAuctionOutbid(store.id, result.lotId, result.outbid);
+    } catch (error) {
+      // The bid stands whether or not the email went: the page says where the work stands to whoever opens it.
+      log("error", "auction.outbid_email", { storeId: store.id, lotId: result.lotId }, error);
+    }
+  }
+  refresh();
+  const money = (minor: number | null) => (minor === null ? "" : formatMoney(minor, market.nativeCurrency, market.locale, market.priceStyle));
+  const price = (sentence: string, minor: number | null) => sentence.replace("{price}", money(minor));
+  switch (result.said) {
+    case "leading":
+      return { ok: true, text: price(said.leading, result.priceMinor) };
+    case "raised":
+      return { ok: true, text: price(said.raised, result.priceMinor) };
+    case "outbid":
+      return { ok: false, text: price(said.outbid, result.priceMinor) };
+    case "low":
+      return { ok: false, text: price(said.low, result.minMinor) };
+    case "soon":
+      return { ok: false, text: said.soon };
+    case "over":
+      return { ok: false, text: said.over };
+    case "not_ready":
+      return { ok: false, text: said.notReady };
+    default:
+      return { ok: false, text: said.unavailable };
+  }
 }

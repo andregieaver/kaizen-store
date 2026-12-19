@@ -1062,6 +1062,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1057 | **A release's bookkeeping after its migrations cannot fail it, and a migration is not cut at the role's 60 seconds** | 2026-12-19 | [text](decisions/D1057.md) |
 | D1058 | **An auction's bidder keeps a card and a delivery address, and what a person may ask of them** | 2026-12-19 | [text](decisions/D1058.md) |
 | D1059 | **Showroom auction: the bidding page under My account, where a bidder keeps a card and an address (S7.3)** | 2026-12-19 | [text](decisions/D1059.md) |
+| D1060 | **Showroom auction: the bid from the product page, the highest bid beside the work, and the email to a bidder who is outbi** | 2026-12-19 | [text](decisions/D1060.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark

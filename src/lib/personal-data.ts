@@ -656,6 +656,7 @@ export const EMAIL_KINDS: Record<string, EmailClass> = {
   "account.welcome": "shopper",
   "company.joined": "shopper",
   "company.ended": "shopper",
+  "auction.outbid": "shopper",
   "delivery.started": "shopper",
   "delivery.prepared": "shopper",
   "delivery.card_failed": "shopper",
