@@ -780,3 +780,48 @@ describe("open bidding, chosen by the owner (D1062)", () => {
     await unpublish(hidden.page);
   });
 });
+
+describe("what the store's owner may do to a lot (commerce.take_out_bid, commerce.cancel_lot, D1062)", () => {
+  const takeOut = async (bidId: string, of = store) => (await one<{ said: string }>("select commerce.take_out_bid($1, $2) as said", [of, bidId])).said;
+  const cancel = async (lotId: string, of = store) => (await one<{ said: string }>("select commerce.cancel_lot($1, $2) as said", [of, lotId])).said;
+  const bidOf = async (lotId: string, who: string) =>
+    (await one<{ id: string }>("select id from commerce.auction_bids where lot_id = $1 and customer_id = $2 order by placed_at desc limit 1", [lotId, who])).id;
+
+  it("takes out a bid, works the lot out again from the bids left, and does it once", async () => {
+    const made = await onAuction();
+    const first = await bid(made, anna, 500_000);
+    await bid(made, bjorn, 400_000);
+    const annas = await bidOf(first.lot_id!, anna);
+    // Another store's owner reaches no bid of this one.
+    expect(await takeOut(annas, "00000000-0000-4000-8000-000000000001")).toBe("gone");
+    expect(await takeOut(annas)).toBe("done");
+    expect(await lotOf(made.id)).toMatchObject({ price: START, bids: 1, leader: bjorn });
+    expect(await takeOut(annas)).toBe("gone");
+    await unpublish(made.page);
+  });
+
+  it("touches no lot whose bidding has ended", async () => {
+    const made = await onAuction();
+    const first = await bid(made, anna, 500_000);
+    await setLot(first.lot_id!, "settling");
+    expect(await takeOut(await bidOf(first.lot_id!, anna))).toBe("closed");
+    expect(await cancel(first.lot_id!)).toBe("closed");
+    expect(await lotOf(made.id)).toMatchObject({ status: "settling", bids: 1, leader: anna });
+    await setLot(first.lot_id!, "lapsed");
+    await unpublish(made.page);
+  });
+
+  it("cancels a lot: nobody wins it, and while its showroom still sells the work the next bid starts again at its price", async () => {
+    const made = await onAuction();
+    const first = await bid(made, anna, 500_000);
+    await bid(made, bjorn, 600_000);
+    expect(await cancel(first.lot_id!, "00000000-0000-4000-8000-000000000001")).toBe("gone");
+    expect(await cancel(first.lot_id!)).toBe("done");
+    expect(await cancel(first.lot_id!)).toBe("closed");
+    expect((await state([made.id])).get(made.id)).toMatchObject({ status: "live", lot_id: null, bids: 0 });
+    const again = await bid(made, cecilie, START);
+    expect(again).toMatchObject({ outcome: "leading", price: START, bids: 1 });
+    expect(again.lot_id).not.toBe(first.lot_id);
+    await unpublish(made.page);
+  });
+});

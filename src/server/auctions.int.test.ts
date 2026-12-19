@@ -11,6 +11,7 @@ vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTa
 vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
 
 const auctions = await import("./auctions");
+const auctionLots = await import("./auction-lots");
 const { auctionSaid } = await import("./auction-said");
 const { sendAuctionOutbid } = await import("./shopper-emails");
 const { tileFacts } = await import("./shop-tiles");
@@ -149,15 +150,15 @@ describe("open bidding, chosen by the owner (D1062)", () => {
   });
 
   it("takes each bid as the amount offered and lists every bid, bidders numbered and only the asker's own marked", async () => {
+    // The demo lamp: one variant, as a work is; given stock to send.
     const [other] = await db().execute<Row>(sql`
-      select p.id, min(cp.amount_minor) as price
+      select p.id, v.id as variant, cp.amount_minor as price
       from commerce.products p
       join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
       join commerce.current_prices cp on cp.variant_id = v.id and cp.market_code = 'NO'
-      where p.store_id = ${storeId}::uuid and p.status = 'active' and p.kind = 'goods' and p.id <> ${work.id}::uuid
-        and not p.subscription_only and not p.price_on_request
-      group by p.id having count(*) = 1 order by p.id limit 1
+      where p.store_id = ${storeId}::uuid and v.sku = 'DEMO-LAMP'
     `);
+    await db().execute(sql`update commerce.inventory_levels set on_hand = 3 where store_id = ${storeId}::uuid and variant_id = ${String(other.variant)}::uuid`);
     const open = { id: String(other.id), price: Number(other.price) };
     const [term] = await db().execute<Row>(sql`
       insert into commerce.terms (store_id, content_type, kind, name, slug) values (${storeId}::uuid, 'product', 'tag', 'Åpen', ${`apen-${run}`}) returning id
@@ -182,5 +183,36 @@ describe("open bidding, chosen by the owner (D1062)", () => {
     ]);
     // Everyone else sees the same bids, none of them their own.
     expect((await auctions.openBids(storeId, state.lotId!, null)).every((bid) => !bid.mine)).toBe(true);
+  });
+});
+
+describe("the store's auctions as its owner sees them (D1062)", () => {
+  it("lists each lot with its bids, a hidden limit never shown, and lets the owner take out a bid and start a work again", async () => {
+    const lots = await auctionLots.listLots(storeId, "nb-NO");
+    const hidden = lots.find((l) => !l.open)!;
+    const open = lots.find((l) => l.open)!;
+    expect(hidden).toMatchObject({ status: "open", currency: "NOK" });
+    expect(hidden.bids.length).toBeGreaterThan(0);
+    expect(hidden.bids.every((b) => b.amountMinor === null)).toBe(true);
+    expect(hidden.bids.map((b) => b.name)).toEqual(expect.arrayContaining(["kari", "ola"]));
+    expect(open.bids.map((b) => b.amountMinor)).toEqual(open.bids.map((b) => b.amountMinor).filter((a) => a !== null));
+    expect(open.bids.filter((b) => b.leading)).toHaveLength(1);
+
+    // Ola leads the open lot; taking his bid out gives it back to Kari at her own amount.
+    const olas = open.bids.find((b) => b.leading)!;
+    expect(olas.name).toBe("ola");
+    expect(await auctionLots.takeOutBid(storeId, olas.id)).toBe("done");
+    expect(await auctionLots.takeOutBid(storeId, olas.id)).toBe("gone");
+    const after = (await auctionLots.listLots(storeId, "nb-NO")).find((l) => l.id === open.id)!;
+    expect(after.bids.find((b) => b.id === olas.id)).toMatchObject({ takenOut: true, leading: false });
+    expect(after.bids.find((b) => b.leading)?.name).toBe("kari");
+    expect(after.bidCount).toBe(1);
+
+    expect(await auctionLots.cancelLot(storeId, open.id)).toBe("done");
+    expect(await auctionLots.cancelLot(storeId, open.id)).toBe("closed");
+    expect((await auctionLots.listLots(storeId, "nb-NO")).find((l) => l.id === open.id)).toMatchObject({ status: "cancelled" });
+    // Another store reaches none of it.
+    expect(await auctionLots.cancelLot("00000000-0000-4000-8000-000000000001", hidden.id)).toBe("gone");
+    expect(await auctionLots.listLots("00000000-0000-4000-8000-000000000001", "nb-NO")).toEqual([]);
   });
 });

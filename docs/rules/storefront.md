@@ -1035,4 +1035,6 @@ builder's switch says it (D1062), on a store's own showroom only.
 - **An ended lot is settled by `settleLot()`** (`src/server/auction-settle.ts`, D1061) and nowhere else: the winner's order is a draft
   (`source = 'auction'`) at the lot's price, never their limit and never a new price for the work; their kept card is charged only on
   the store's current Stripe account, else they get `sendAuctionPay()`'s link and the work is held until it runs out.
+- **The store's owner changes a lot only through `commerce.take_out_bid()` and `commerce.cancel_lot()`** (`src/server/auction-lots.ts`,
+  D1062), and only while it takes bids. The owner's screen shows who bid, never a hidden limit.
 - **Store-only:** Kaizena Flow sells plans, not goods, so its own pages hold no auction.

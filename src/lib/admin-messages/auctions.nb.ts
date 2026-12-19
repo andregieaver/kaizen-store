@@ -1,0 +1,30 @@
+import type { AuctionsMessages } from "./auctions.en";
+
+/** Auksjonsskjermen på norsk (D1062). */
+export const auctionsNb: AuctionsMessages = {
+  title: "Auksjoner",
+  orders: "Ordrer",
+  description: "Verkene showroomene dine selger ved auksjon: hva hvert står i, hvem som har budt, og ordren vinneren får.",
+  none: "Ingen auksjon ennå",
+  noneHint: "Slå på Selg ved auksjon under Salg i et showrooms innstillinger. Hvert verk får en auksjon her med sitt første bud.",
+  status: { open: "Tar imot bud", settling: "Avsluttes", unpaid: "Venter på betaling", sold: "Solgt", lapsed: "Ikke solgt", cancelled: "Kansellert" },
+  bidding: { open: "Åpen budgivning", hidden: "Skjulte grenser" },
+  standsAt: "Står i {price}",
+  bids: { one: "{n} bud", many: "{n} bud" },
+  ends: "Slutter {date}",
+  ended: "Sluttet {date}",
+  order: "Ordre {number}",
+  bidder: "Budgiver",
+  forgotten: "En budgiver som er glemt",
+  leading: "Leder",
+  takenOut: "Tatt ut",
+  hiddenLimit: "Skjulte grenser: det hver budgiver har tilbudt, forblir deres eget, som et lukket bud.",
+  takeOut: "Ta ut",
+  takeOutQuestion: "Ta ut budet til {name}? Verkets høyeste bud regnes ut på nytt fra de andre. De får ikke beskjed.",
+  takenOutSaid: "Budet er tatt ut.",
+  startAgain: "Start budgivningen på nytt",
+  startAgainQuestion: "Starte budgivningen på {work} på nytt? Alle bud på det legges til side og ingen vinner dem; neste bud starter på verkets pris. Budgiverne får ikke beskjed.",
+  startedAgain: "Budgivningen starter på nytt med neste bud.",
+  closed: "Budgivningen på dette verket er over, så det kan ikke endres. Ordren endres som enhver ordre.",
+  gone: "Det finnes ikke lenger. Listen er oppdatert nå.",
+};

@@ -7,6 +7,7 @@ import { OrderListView } from "@/components/admin/orders/order-list-view";
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
 import { tableRowsOf } from "@/lib/order-list-admin";
 import { staffStoreHref } from "@/lib/paths";
+import { storeExtensionOn } from "@/lib/extensions";
 import { featureOn } from "@/lib/store-features";
 import { ordersListReads } from "@/server/admin-screens";
 import { memberCan, requirePermission } from "@/server/permissions";
@@ -62,6 +63,12 @@ export default async function OrdersPage({ params, searchParams }: Props) {
               <Link href={`/admin/${store.slug}/orders/drafts`} className={menuItem}>
                 {w.drafts}
               </Link>
+              {/* A store's auctions (D1062): only where its showrooms can sell by auction. */}
+              {storeExtensionOn(store, "showroom") && (
+                <Link href={`/admin/${store.slug}/orders/auctions`} className={menuItem}>
+                  {w.auctions}
+                </Link>
+              )}
               <Link href={`/admin/${store.slug}/emails`} className={menuItem}>
                 {w.emails}
               </Link>

@@ -31,6 +31,10 @@ export const PAGES_NB: Record<string, { title: string; keywords: string[] }> = {
   "store:orders.packing-slips": { title: "Pakksedler", keywords: ["pakksedler", "pakkseddel", "skriv ut flere", "plukk"] },
   "store:orders.pick-list": { title: "Plukkliste", keywords: ["plukking", "plukk", "lager"] },
   "store:orders.labels": { title: "Etiketter", keywords: ["fraktetiketter", "skriv ut etiketter"] },
+  "store:orders.auctions": {
+    title: "Auksjoner",
+    keywords: ["auksjon", "bud", "budgivning", "showroom", "ta ut bud"],
+  },
   "store:orders.drafts": {
     title: "Utkast til bestillinger",
     keywords: ["tilbud", "manuell ordre", "telefonordre", "betalingslenke", "opprett bestilling"],

@@ -7,6 +7,7 @@ export const ordersNb: OrdersMessages = {
     tools: "Verktøy for bestillinger",
     makeDraft: "Lag et utkast til bestilling",
     drafts: "Utkast til bestillinger",
+    auctions: "Auksjoner",
     emails: "E-post til kunder",
     export: "Eksporter",
     loading: "Henter bestillingene …",
