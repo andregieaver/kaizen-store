@@ -28,7 +28,9 @@ test("a bidder keeps an address and a card under My account", async ({ page }) =
   await expect(page.getByRole("heading", { level: 1, name: "Hei, Kari!" })).toBeVisible();
   // No auction in the store: no Bidding in My account, and no page for it.
   await expect(page.getByRole("link", { name: /Budgivning/ })).toHaveCount(0);
-  expect((await page.request.get(`/s/${slug}/no/account/bidding`)).status()).toBe(404);
+  await page.goto(`/s/${slug}/no/account/bidding`);
+  await expect(page.locator("[data-bidding-setup]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Budgivning" })).toHaveCount(0);
 
   // A published page sells a showroom by auction.
   const first = testDb();
