@@ -1,5 +1,5 @@
 {
-  "dispatcherJobs": 101,
+  "dispatcherJobs": 102,
   "minuteRoutes": 9,
   "pages": 649,
   "routeHandlers": 340,
@@ -1283,6 +1283,12 @@
       "from": 628,
       "to": 629,
       "decision": "D1058"
+    },
+    {
+      "count": "dispatcherJobs",
+      "from": 101,
+      "to": 102,
+      "decision": "D1061"
     }
   ]
 }

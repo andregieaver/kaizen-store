@@ -99,6 +99,9 @@ export const DISPATCHER_JOBS = {
   // SMS marketing (D565): checkout consents whose order was paid become subscriptions, and texts whose recipient's hours have come are sent.
   sms: async () => (await import("@/server/sms")).runSms({ deadline: Date.now() + 120_000 }),
   draftExpiry: async () => (await import("@/server/draft-orders")).expireDrafts(),
+  // Showroom auctions (D1061): lots whose bidding ended settled (the winner's order, their kept card charged or a pay link sent), and lots
+  // waiting for payment marked sold or let go as their order is paid or runs out.
+  auctions: async () => (await import("@/server/auction-settle")).settleAuctions(),
   // Company orders (D321 C.2) that waited for approval, or for payment after it, longer than the window: cancelled, their stock let go.
   approvalExpiry: async () => (await import("@/server/company-approvals")).expireApprovals(),
   autoArchive: async () => (await import("@/server/order-archive")).archiveFinishedOrders(),

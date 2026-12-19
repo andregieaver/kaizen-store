@@ -34,6 +34,11 @@ export const nbAuction: AuctionMessages = {
     outbidIntro: "En annen budgiver har lagt inn et høyere bud på {work} hos {store}. Verket står nå i {price}.",
     outbidEnds: "Budgivningen slutter {date}.",
     bidAgain: "Legg inn et nytt bud",
+    paySubject: "Betal for {work}",
+    payHeading: "Du vant {work}",
+    payIntro: "Budet ditt på {price} vant {work} hos {store}. Kortet ditt kunne ikke belastes, så betal med knappen under.",
+    payKept: "Verket holdes av til deg til {date}.",
+    payButton: "Betal nå",
   },
   bid: {
     leading: "Du har det høyeste budet.",

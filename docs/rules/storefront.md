@@ -1002,7 +1002,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   rooms and the words; the sticker and the buying dates are under *Selling*, the rest under *Customise* (`ShowroomFields`).
 - **Tests press once**, after the door writes `data-ready` on `[data-showroom]`.
 
-## Showroom sold by auction (D1055, D1058, D1059, D1060, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
+## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 
 A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; no page
 can say `auction` before the builder's switch (S7.5).
@@ -1030,4 +1030,7 @@ can say `auction` before the builder's switch (S7.5).
   in stock, and its bidder ready, then asks the database. What a work says is `auctionSentence()` over `auctionStates()`; a read
   that answers every visitor alike (the tiles) passes no customer. Bidding's code is loaded with `import()` only for a work
   `maybeOnAuction()` names.
+- **An ended lot is settled by `settleLot()`** (`src/server/auction-settle.ts`, D1061) and nowhere else: the winner's order is a draft
+  (`source = 'auction'`) at the lot's price, never their limit and never a new price for the work; their kept card is charged only on
+  the store's current Stripe account, else they get `sendAuctionPay()`'s link and the work is held until it runs out.
 - **Store-only:** Kaizena Flow sells plans, not goods, so its own pages hold no auction.

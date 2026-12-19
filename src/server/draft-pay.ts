@@ -42,8 +42,8 @@ export type PayPage =
       terms: Store["termsAtCheckout"];
     };
 
-/** Who made the draft (`draft_orders.source`, D431). */
-export type DraftSource = "staff" | "quote";
+/** Who made the draft (`draft_orders.source`, D431): `auction` is a won work's (D1061), worded as staff's. */
+export type DraftSource = "staff" | "quote" | "auction";
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -54,7 +54,7 @@ const DRAFT_ROW = z.object({
   order_id: col.uuid.nullable(),
   note_to_buyer: col.textOrNull,
   expires_at: col.timestampOrNull,
-  source: z.enum(["staff", "quote"]),
+  source: z.enum(["staff", "quote", "auction"]),
 });
 
 /** The draft behind a token, within this store: null for any token that is not the current one of one of its drafts. */
