@@ -195,6 +195,16 @@ describe("shaping an export", () => {
     // The same address typed with other case and spaces is the same address.
     const again = collectAddresses({ ...input, orders: [order({ shippingAddress: { line1: " STORGATA 1 ", city: "oslo", postalCode: "0155", country: "no" } })], subscriptions: [], profile: null, standingLists: [] });
     expect(again.map((a) => a.sources.length)).toEqual([2]);
+    // Where a work they win is sent (D1058) is an address like the others: its own entry, or one more source of one already there.
+    const line1 = (a: (typeof addresses)[number]) => (a.address as Record<string, unknown>).line1;
+    const bidding = collectAddresses({ ...input, bidder: { shippingAddress: { line1: "Auksjonsveien 7", city: "Oslo" } } });
+    expect(bidding).toHaveLength(4);
+    expect(bidding.find((a) => line1(a) === "Auksjonsveien 7")?.sources).toEqual([{ source: "bidder", reference: null }]);
+    const known = collectAddresses({ ...input, bidder: { shippingAddress: { line1: "bygata 2", city: "Bergen" } } });
+    expect(known).toHaveLength(3);
+    expect(known.find((a) => line1(a) === "Bygata 2")?.sources.map((s) => s.source)).toEqual(["standing_list", "bidder"]);
+    expect(collectAddresses({ ...input, bidder: null })).toHaveLength(3);
+    expect(collectAddresses({ ...input, bidder: { shippingAddress: {} } })).toHaveLength(3);
   });
 
   it("gives a person with no data a file saying so: every section present, every count zero, a guest", () => {

@@ -159,6 +159,10 @@ export async function buildSubject(fx: Fixture, label = "subject", opts: { email
   await db().execute(sql`insert into commerce.auction_bids (store_id, lot_id, customer_id, max_minor, placed_at) values (${s}::uuid, ${String(lot.id)}::uuid, ${customerId}::uuid, 15000, now() - interval '3 days')`);
   await db().execute(sql`insert into commerce.auction_bids (store_id, lot_id, customer_id, max_minor, placed_at) values (${s}::uuid, ${String(lot.id)}::uuid, ${String(rival.id)}::uuid, 98765400, now() - interval '2 days')`);
   await db().execute(sql`select commerce.replay_lot(${String(lot.id)}::uuid)`);
+  // What they keep to bid with (D1058): a delivery address of its own, and a saved card they agreed to be charged.
+  await db().execute(sql`
+    insert into commerce.auction_bidders (store_id, customer_id, shipping_address, stripe_account, mode, stripe_customer, payment_method, card_label, consent_at)
+    values (${s}::uuid, ${customerId}::uuid, ${j({ name: "Kari Nordmann", line1: "Auksjonsveien 7", postalCode: "0368", city: "Oslo", country: "NO" })}::jsonb, ${fx.account}, 'test', 'cus_1g_bid', 'pm_1g_bid', 'Mastercard ••5454', now() - interval '4 days')`);
 
   // Bonus credits and a referral.
   await db().execute(sql`insert into commerce.bonus_settings (store_id, enabled, earn_bps, currency) values (${s}::uuid, true, 500, 'NOK') on conflict (store_id) do update set enabled = true`);

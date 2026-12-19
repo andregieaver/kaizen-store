@@ -101,6 +101,22 @@ describe("deleting customers", () => {
     expect(await count(sql`select count(*) as n from commerce.auction_bids where store_id = ${store.storeId}::uuid and customer_id = ${bidder}::uuid`)).toBe(1);
   });
 
+  it("keeps a customer with a card saved for bidding, and takes one who only gave an address (D1058)", async () => {
+    const carded = await customer(store, "carded");
+    const addressed = await customer(store, "addressed");
+    await db().execute(sql`
+      insert into commerce.auction_bidders (store_id, customer_id, shipping_address, stripe_account, mode, stripe_customer, payment_method, card_label, consent_at)
+      values (${store.storeId}::uuid, ${carded}::uuid, '{"line1": "Storgata 1"}'::jsonb, ${store.account}, 'test', 'cus_bid', 'pm_bid', 'Visa •••• 4242', now())
+    `);
+    await db().execute(sql`insert into commerce.auction_bidders (store_id, customer_id, shipping_address) values (${store.storeId}::uuid, ${addressed}::uuid, '{"line1": "Bygata 2"}'::jsonb)`);
+    const result = await deleteCustomers(store.member, [mail("carded"), mail("addressed")]);
+    // The card is at Stripe until it is detached, which only an erasure does: its owner stays, and is said to.
+    expect(result).toMatchObject({ ok: true, deleted: 1, kept: [{ email: mail("carded"), why: "records" }] });
+    expect(await count(sql`select count(*) as n from commerce.customers where id in (${carded}::uuid, ${addressed}::uuid)`)).toBe(1);
+    const left = await db().execute<Row>(sql`select customer_id, payment_method from commerce.auction_bidders where store_id = ${store.storeId}::uuid and customer_id in (${carded}::uuid, ${addressed}::uuid)`);
+    expect(left).toEqual([{ customer_id: carded, payment_method: "pm_bid" }]);
+  });
+
   it("refuses without customers:write, with nobody, and past one page", async () => {
     const readOnly = { ...store.member, role: "read_only" as const, permissions: [] };
     expect(await deleteCustomers(readOnly as never, [mail("x")])).toEqual({ ok: false, problem: "forbidden" });

@@ -25367,3 +25367,43 @@ export const auctionBids = commerce
   )
   .enableRLS();
 
+/**
+ * What a person keeps with a store to bid in its auctions (D1058, `docs/showroom.md` S7.2): where a work they win is sent, and the card
+ * it is charged to when the bidding ends, saved on the store's connected account (`stripe_account`, in `mode`) with their consent
+ * (`consent_at`). One row a customer and store, from the first time they set out to bid; a row without `payment_method` is a saving
+ * that was never finished.
+ */
+export const auctionBidders = commerce
+  .table(
+    "auction_bidders",
+    {
+      storeId: storeId().references(() => stores.id, { onDelete: "cascade" }),
+      customerId: uuid("customer_id").notNull(),
+      /** `{ name, line1, line2, postalCode, city, phone, country }`, the country being the store's own (a bid is in its home market). */
+      shippingAddress: jsonb("shipping_address").notNull().default({}),
+      stripeAccount: text("stripe_account"),
+      mode: text("mode"),
+      stripeCustomer: text("stripe_customer"),
+      paymentMethod: text("payment_method"),
+      /** How the card reads to the person: "Visa •••• 4242". */
+      cardLabel: text("card_label").notNull().default(""),
+      /** The Stripe Checkout session saving the card, until it is done. */
+      setupSession: text("setup_session"),
+      /** When the person agreed that the card is charged what a bid of theirs wins at, with its delivery (evidence). */
+      consentAt: timestamp("consent_at", { withTimezone: true }),
+      createdAt: createdAt(),
+      updatedAt: updatedAt(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.storeId, t.customerId] }),
+      customerRef("auction_bidders_customer_fk", t),
+      check("auction_bidders_mode", sql`${t.mode} is null or ${t.mode} in ('test', 'live')`),
+      // A kept card is one somebody agreed to, on an account that can charge it.
+      check(
+        "auction_bidders_card",
+        sql`${t.paymentMethod} is null or (${t.stripeAccount} is not null and ${t.mode} is not null and ${t.stripeCustomer} is not null and ${t.consentAt} is not null)`,
+      ),
+    ],
+  )
+  .enableRLS();
+

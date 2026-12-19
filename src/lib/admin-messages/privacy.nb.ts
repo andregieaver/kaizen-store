@@ -240,6 +240,7 @@ export const privacyNb: PrivacyMessages = {
       standing_orders: "Faste lister",
       standing_deliveries: "Faste leveringer",
       auction_bids: "Bud i en auksjon",
+      auction_bidders: "Adresse og kort lagret for budgivning",
       customer_sessions: "Påloggede nettlesere",
       customer_codes: "Påloggingskoder",
       customer_sign_in_links: "Påloggingslenker",

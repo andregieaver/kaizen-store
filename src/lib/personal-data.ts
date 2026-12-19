@@ -150,6 +150,7 @@ export const PERSONAL_DATA: PersonalEntry[] = [
   entry("standing_deliveries", "shopper", via("standing_order", "standing_order_id", "order_id"), ["standing_order_id"], "deliveries", "delete", "The record of each delivery goes with the standing list; the order it made is an order."),
   // A showroom's auction (D1055): the bids are a person's; a work's lot is the store's (NOT_PERSONAL).
   entry("auction_bids", "shopper", via("customer", "customer_id"), ["customer_id", "max_minor"], "bids", "anonymise", "A bid in a showroom's auction: the most the person said they would pay for a work, and when. On erasure the bid stays with nobody on it; a lot that is still open is worked out again without them, and one that has ended keeps its result (the order it made is an order)."),
+  entry("auction_bidders", "shopper", via("customer", "customer_id"), ["shipping_address", "card_label", "stripe_customer", "payment_method"], "addresses", "delete", "What a person keeps with a store to bid in its auctions (D1058): where a work they win is sent, and the card it is charged to. The row is deleted and the saved card is detached at Stripe.", { also: ["consents"] }),
   entry("checkout_accounts", "shopper", via("customer", "customer_id", "order_id"), ["customer_id", "password_hash"], null, "delete", "The password chosen at checkout; deleted (never exported: a secret)."),
 
   // Sign-in ---------------------------------------------------------------------------------------------------------------------------

@@ -277,8 +277,6 @@ export const experimentsNb: ExperimentsMessages = {
     save: "Lagre innstillingene",
     saved: "Lagret.",
     step3: "3. Start testen",
-    startIntro:
-      "Besøkende som har godtatt informasjonskapsler for statistikk, får se versjonene fra neste sidevisning. Testen varer i minst {days} dager, og du kan stoppe den når som helst. Selve siden endres ikke før du velger en vinner.",
     startNow: "Start testen nå",
     orAt: "Eller start den",
     schedule: "Planlegg starten",

@@ -1002,7 +1002,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   rooms and the words; the sticker and the buying dates are under *Selling*, the rest under *Customise* (`ShowroomFields`).
 - **Tests press once**, after the door writes `data-ready` on `[data-showroom]`.
 
-## Showroom sold by auction (D1055, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `src/db/auction.test.ts`)
+## Showroom sold by auction (D1055, D1058, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/db/auction.test.ts`)
 
 A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; no page
 can say `auction` before the builder's switch (S7.5).
@@ -1018,4 +1018,8 @@ can say `auction` before the builder's switch (S7.5).
 - **The step and the three minutes are the database's** (`commerce.bid_step()`, the lot's `soft_seconds`): a page reads the
   least the next bid must be from `commerce.auction_state()` and never works it out itself.
 - **A person's bids** are in their export, forgotten by `commerce.forget_bidder()` and moved by `commerce.move_bidder()`.
+- **What a bidder keeps** (`commerce.auction_bidders`, D1058): one row a person and store, where a work they win is sent and the
+  card saved at Stripe on the store's account. Never a card number, and never Stripe's ids in an export. Whoever deletes a customer
+  deletes the row first. A card leaves Stripe only when it is detached, which an erasure does (`endExternal()`): so a merge
+  refuses two cards (`bidding_cards`) and `deleteCustomers()` keeps a customer who has one.
 - **Store-only:** Kaizena Flow sells plans, not goods, so its own pages hold no auction.

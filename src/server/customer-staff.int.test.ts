@@ -204,6 +204,51 @@ describe("merging two customers", () => {
     expect(await customerRow(theirs.id)).toBeDefined();
   });
 
+  it("keeps the one card saved for bidding with its address, and refuses two cards, changing nothing (D1058)", async () => {
+    const address = (id: string, line1: string) =>
+      db().execute(sql`insert into commerce.auction_bidders (store_id, customer_id, shipping_address) values (${store.storeId}::uuid, ${id}::uuid, ${JSON.stringify({ line1 })}::jsonb)`);
+    const card = (id: string, line1: string, method: string) =>
+      db().execute(sql`
+        insert into commerce.auction_bidders (store_id, customer_id, shipping_address, stripe_account, mode, stripe_customer, payment_method, card_label, consent_at)
+        values (${store.storeId}::uuid, ${id}::uuid, ${JSON.stringify({ line1 })}::jsonb, ${store.account}, 'test', ${`cus_${method}`}, ${method}, 'Visa •••• 4242', now())
+      `);
+    const kept = (...ids: string[]) =>
+      db().execute<Row>(sql`
+        select customer_id, shipping_address->>'line1' as line1, payment_method as card, stripe_customer as person
+        from commerce.auction_bidders where store_id = ${store.storeId}::uuid and customer_id = any(${`{${ids.join(",")}}`}::uuid[]) order by created_at
+      `);
+    const pair = async (name: string) => [await created({ email: mail(`${name}-a`) }), await created({ email: mail(`${name}-b`) })] as const;
+
+    // The other account saved the card; the kept one had only begun: the card stays, with the address it was saved with.
+    const [k1, r1] = await pair("bid-moves");
+    await address(k1, "Begun 1");
+    await card(r1, "Carded 1", "pm_moves");
+    expect((await merge.mergeCustomers(store.member, k1, r1)).ok).toBe(true);
+    expect(await kept(k1, r1)).toEqual([{ customer_id: k1, line1: "Carded 1", card: "pm_moves", person: "cus_pm_moves" }]);
+
+    // The kept account has the card: the other's address goes with the other account.
+    const [k2, r2] = await pair("bid-stays");
+    await card(k2, "Carded 2", "pm_stays");
+    await address(r2, "Begun 2");
+    expect((await merge.mergeCustomers(store.member, k2, r2)).ok).toBe(true);
+    expect(await kept(k2, r2)).toEqual([{ customer_id: k2, line1: "Carded 2", card: "pm_stays", person: "cus_pm_stays" }]);
+
+    // Only the other account ever gave an address: it is the kept account's now.
+    const [k3, r3] = await pair("bid-address");
+    await address(r3, "Only 3");
+    expect((await merge.mergeCustomers(store.member, k3, r3)).ok).toBe(true);
+    expect(await kept(k3, r3)).toEqual([{ customer_id: k3, line1: "Only 3", card: null, person: null }]);
+
+    // A card on each: one of them would be left at Stripe with nobody able to remove it, so the merge is refused before anything changes.
+    const [k4, r4] = await pair("bid-two");
+    await card(k4, "Carded 4a", "pm_two_a");
+    await card(r4, "Carded 4b", "pm_two_b");
+    expect(await merge.mergePreview(store.member, k4, r4)).toEqual({ ok: false, refusal: "bidding_cards" });
+    expect(await merge.mergeCustomers(store.member, k4, r4)).toEqual({ ok: false, refusal: "bidding_cards" });
+    expect(await customerRow(r4)).toBeDefined();
+    expect((await kept(k4, r4)).map((row) => row.card)).toEqual(["pm_two_a", "pm_two_b"]);
+  });
+
   it("refuses when the two would hold more tags than one person may", async () => {
     const keep = await created({ email: mail("tagged-a") });
     const remove = await created({ email: mail("tagged-b") });

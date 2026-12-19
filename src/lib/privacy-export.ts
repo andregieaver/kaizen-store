@@ -337,6 +337,12 @@ export type CourseCertificateExportRow = { course: string; name: string | null; 
  */
 export type BidExportRow = { work: string; limitMinor: number; currency: string; placedAt: Ts; removedAt: Ts | null; lot: string; lotEndsAt: Ts; leads: boolean };
 
+/**
+ * What the person keeps with the store to bid (D1058): the delivery address, which the file lists with their other addresses. The card
+ * they agreed to be charged is in the consents, by its label.
+ */
+export type BidderExportRow = { shippingAddress: unknown };
+
 export type ReviewExportRow = {
   product: string;
   rating: number;
@@ -402,6 +408,8 @@ export type ExportInput = {
   courseCertificates?: CourseCertificateExportRow[];
   /** The person's bids in the store's auctions (D1055); absent is none. */
   bids?: BidExportRow[];
+  /** What the person keeps to bid with (D1058); absent or null is nothing. */
+  bidder?: BidderExportRow | null;
   /** Staff's tags on the person (D296); absent is none. */
   customerTags?: string[];
   /** Staff's notes on the person (D366): the words and when, never who wrote them; absent is none. */
@@ -445,7 +453,7 @@ export type ExportInput = {
 
 export type AddressEntry = {
   address: Json;
-  sources: { source: "account" | "saved" | "order_billing" | "order_shipping" | "subscription" | "standing_list"; reference: string | null }[];
+  sources: { source: "account" | "saved" | "order_billing" | "order_shipping" | "subscription" | "standing_list" | "bidder"; reference: string | null }[];
 };
 
 export type ExportSections = {
@@ -548,8 +556,11 @@ const canonical = (v: Json): string => {
   return typeof v === "string" ? JSON.stringify(v.trim().toLowerCase()) : JSON.stringify(v);
 };
 
-/** The distinct addresses, with where each came from (the account, an order's billing or delivery address, a subscription, a standing list). */
-export function collectAddresses(input: Pick<ExportInput, "profile" | "savedAddresses" | "orders" | "subscriptions" | "standingLists">): AddressEntry[] {
+/**
+ * The distinct addresses, with where each came from (the account, an order's billing or delivery address, a subscription, a standing list,
+ * what the person keeps to bid with).
+ */
+export function collectAddresses(input: Pick<ExportInput, "profile" | "savedAddresses" | "orders" | "subscriptions" | "standingLists" | "bidder">): AddressEntry[] {
   const found = new Map<string, AddressEntry>();
   const add = (raw: unknown, source: AddressEntry["sources"][number]["source"], reference: string | null) => {
     const address = addressOf(raw);
@@ -567,6 +578,7 @@ export function collectAddresses(input: Pick<ExportInput, "profile" | "savedAddr
   }
   for (const s of input.subscriptions) add(s.shippingAddress, "subscription", s.number);
   for (const l of input.standingLists) add(l.shippingAddress, "standing_list", l.scheduleName);
+  if (input.bidder) add(input.bidder.shippingAddress, "bidder", null);
   return [...found.values()];
 }
 

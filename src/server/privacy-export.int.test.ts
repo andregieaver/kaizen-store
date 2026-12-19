@@ -98,6 +98,8 @@ describe("a person with one of every kind of data (G1)", () => {
     expect(orders.find((o) => o.id === subject.ids.otherEmailOrder.orderId)).toMatchObject({ email: subject.otherEmail });
     // The addresses section lists each distinct address once, with where it came from.
     expect(file.sections.addresses.length).toBeGreaterThan(1);
+    // Where a work they win is sent (D1058) is one of them.
+    expect(file.sections.addresses.find((a) => (a.address as { line1?: string }).line1 === "Auksjonsveien 7")?.sources).toEqual([{ source: "bidder", reference: null }]);
   });
 
   it("gives the emails sent to every address of the person, without the sign-in code's body", () => {
@@ -113,6 +115,10 @@ describe("a person with one of every kind of data (G1)", () => {
     expect(fields.find((f) => f.entity === "order")).toMatchObject({ value: "Gift wrap please", reference: subject.ids.signedInOrder.number });
     const kinds = (file.sections.consents as unknown as { kind: string }[]).map((c) => c.kind);
     expect(kinds).toEqual(expect.arrayContaining(["email_opt_out", "newsletter_sign_up", "withdrawal_acknowledged", "standing_order_card_consent"]));
+    // The card a bid that wins is charged to (D1058): the consent, with the card as the person knows it and never its id at Stripe.
+    expect(file.sections.consents).toContainEqual(expect.objectContaining({ kind: "bidding_card_consent", source: "auction", detail: "Mastercard ••5454" }));
+    expect(JSON.stringify(file)).not.toContain("pm_1g_bid");
+    expect(JSON.stringify(file)).not.toContain("cus_1g_bid");
   });
 });
 

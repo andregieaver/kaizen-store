@@ -99,7 +99,6 @@ export const customersEn = {
     deleteCustomerQuestion: "Delete {name}? Their own deals, notes and tags go too.",
     deleteCustomerKept: "{name} has orders or subscriptions, so they are kept. To erase them, use Privacy requests.",
     firstOrder: "First order {date}",
-    accountSince: "Account since {date}",
     lastSignIn: "Last signed in {date}",
     // Round 3 (D603): the page's chips, its one next step, what they bought and the folds.
     newThisMonth: "New this month",
@@ -314,7 +313,6 @@ export const customersEn = {
     accounts: "{members} of {max} accounts",
     active: "Active",
     switchedOff: "Switched off",
-    newCompany: "New company",
     make: "Make company",
   },
   company: {
@@ -655,6 +653,7 @@ export const customersEn = {
         gift_cards: "The other account holds gift cards. Merging would move money; leave both accounts.",
         referrals: "The other account takes part in the referral program, which follows one account. Leave both accounts.",
         bonus_pending: "The other account has bonus credits that are not yet available. Merge when they are.",
+        bidding_cards: "Both accounts have a card saved for bidding. Ask the customer to remove one of them first, under their account.",
         addresses: "Together they would have more saved addresses than one person may. Delete some first.",
         tags: "Together they would have more tags than one person may. Remove some first.",
       },

@@ -83,7 +83,11 @@ designs come later.
   `commerce.buying_dates()` holds it before, during and after the bidding, and while a lot holds it whatever became of the page.
   `commerce.auction_state()` tells a page what such a work stands at, and its asker whether they lead: never a name, never
   another's limit. A bidder's bids are in their export, left with nobody on them by an erasure (`commerce.forget_bidder()`) and
-  moved by a merge (`commerce.move_bidder()`). No page can say `auction` before the builder's switch (S7.5), so none of it is reached
+  moved by a merge (`commerce.move_bidder()`). What a bidder keeps to bid is one row a person and store (`commerce.auction_bidders`,
+  D1058): where a work they win is sent, and the card saved at Stripe on the store's account as a weekly delivery's is, with when
+  they agreed to be charged if they win. The address is in their export and the agreement among their consents; an erasure
+  detaches the card and deletes the row; a merge keeps the row with the card and is refused when each account has one; a customer
+  with a card is not deleted outright. No page can say `auction` before the builder's switch (S7.5), so none of it is reached
   yet. A store's own: Kaizena Flow's pages hold no auction.
 - **A link to one work** is the page's address with `#showroom=<the product's handle>`: it opens the room in front of that work.
 - **The store's tags** hear `view_item_list` once, `view_item` for each work stepped up to and `add_to_cart`, with the ids the
@@ -133,8 +137,8 @@ designs come later.
 | S6 | A sticker on a work that is sold, in the owner's own words ("Bought", "Acquired"); it keeps hanging, and how many there are to sell is its stock (the owner, 18 December 2026; D1052) | none |
 | S7 | A true auction: bids from the label, the highest bid beside the work. A bidder is signed in with a card kept, and the winner is charged when it ends (the owner, 18 December 2026), in five parts: | |
 | S7.1 | The database: lots, bids as limits, the three minutes, the hold on the works, what a page is told, a bidder's bids in the privacy tools. Nothing reaches a visitor yet (D1055) | `mighty_nextwave`, `auction_bidding` |
-| S7.2 | A bidder's kept card and delivery address, asked before a first bid | |
-| S7.3 | Bidding in the storefront: the bid from the label and the product's page, the highest bid beside the work, the email to a bidder who is outbid | |
+| S7.2 | What a bidder keeps: the table of a card and a delivery address, and a person's rights over it (export, erasure, merge, delete). No page saves a card yet (D1058) | `glamorous_kylun` |
+| S7.3 | Bidding in the storefront: the card and the address asked before a first bid and changed under the account, the bid from the label and the product's page, the highest bid beside the work, the email to a bidder who is outbid | |
 | S7.4 | Ended lots settled: the winner's order at the winning bid, the charge, a pay link when the card fails, the work let go when nobody pays | |
 | S7.5 | The builder's switch, and the owner's screen of lots and bids: take out a bid, cancel a lot | |
 

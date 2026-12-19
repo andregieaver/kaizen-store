@@ -6,8 +6,8 @@ import { createTestDatabase } from "./testing";
 /**
  * A showroom sold by auction (D1055), against every migration applied to a real Postgres (PGlite): which showrooms sell by auction
  * (`commerce.page_buy_windows()`), how a bid is judged (`commerce.place_bid()`, `commerce.replay_lot()`, `commerce.bid_step()`), that a work
- * on auction is bought nowhere else (`commerce.buying_dates()`), what the storefront is told (`commerce.auction_state()`) and what is left
- * of a bidder who is erased (`commerce.forget_bidder()`).
+ * on auction is bought nowhere else (`commerce.buying_dates()`), what the storefront is told (`commerce.auction_state()`), what is left
+ * of a bidder who is erased (`commerce.forget_bidder()`), and what a bidder keeps with the store to bid (`commerce.auction_bidders`, D1058).
  */
 
 let db: PGlite;
@@ -680,5 +680,51 @@ describe("a bidder who is erased (commerce.forget_bidder, D1055)", () => {
     await bid(made, dag, 500_000);
     await expect(db.query("delete from commerce.customers where id = $1", [dag])).rejects.toThrow(/auction_bids_customer_fk/);
     await unpublish(made.page);
+  });
+});
+
+describe("what a bidder keeps with the store (commerce.auction_bidders, D1058)", () => {
+  const ADDRESS = JSON.stringify({ name: "Dag Berg", line1: "Storgata 1", postalCode: "0155", city: "Oslo", country: "NO" });
+  /** A saved card as the store's Stripe account holds it; `without` leaves one of the things a card needs out. */
+  const withCard = (who: string, without: "stripe_account" | "mode" | "stripe_customer" | "consent_at" | null = null, mode = "test") => {
+    const card = { stripe_account: "acct_1", mode, stripe_customer: "cus_1", consent_at: new Date().toISOString() };
+    const value = (key: keyof typeof card) => (key === without ? null : card[key]);
+    return db.query(
+      `insert into commerce.auction_bidders (store_id, customer_id, shipping_address, stripe_account, mode, stripe_customer, payment_method, card_label, consent_at)
+       values ($1, $2, $3::jsonb, $4, $5, $6, 'pm_1', 'Visa •••• 4242', $7)`,
+      [store, who, ADDRESS, value("stripe_account"), value("mode"), value("stripe_customer"), value("consent_at")],
+    );
+  };
+
+  it("is one row a person and store, and an address needs no card", async () => {
+    const dag = await customer();
+    await db.query("insert into commerce.auction_bidders (store_id, customer_id, shipping_address) values ($1, $2, $3::jsonb)", [store, dag, ADDRESS]);
+    const kept = await one<{ card: string | null; label: string; consent: string | null }>(
+      "select payment_method as card, card_label as label, consent_at as consent from commerce.auction_bidders where store_id = $1 and customer_id = $2",
+      [store, dag],
+    );
+    expect(kept).toEqual({ card: null, label: "", consent: null });
+    await expect(db.query("insert into commerce.auction_bidders (store_id, customer_id) values ($1, $2)", [store, dag])).rejects.toThrow(/auction_bidders_store_id_customer_id_pk/);
+  });
+
+  it("keeps no card without the account it is on, its mode, the person at Stripe and their consent", async () => {
+    const dag = await customer();
+    for (const missing of ["stripe_account", "mode", "stripe_customer", "consent_at"] as const) {
+      await expect(withCard(dag, missing), missing).rejects.toThrow(/auction_bidders_card/);
+    }
+    await expect(withCard(dag, null, "sandbox")).rejects.toThrow(/auction_bidders_mode/);
+    await withCard(dag);
+    expect((await one<{ n: number }>("select count(*)::int as n from commerce.auction_bidders where customer_id = $1 and payment_method = 'pm_1'", [dag])).n).toBe(1);
+  });
+
+  it("is a customer of this store's, and holds them: the card is detached at Stripe before the person goes", async () => {
+    const elsewhere = (await one<{ id: string }>("insert into commerce.stores (slug, name, country) values ('bidders-elsewhere', 'Elsewhere', 'NO') returning id")).id;
+    const theirs = await customer(elsewhere);
+    await expect(withCard(theirs)).rejects.toThrow(/auction_bidders_customer_fk/);
+    const dag = await customer();
+    await withCard(dag);
+    await expect(db.query("delete from commerce.customers where id = $1", [dag])).rejects.toThrow(/auction_bidders_customer_fk/);
+    await db.query("delete from commerce.auction_bidders where store_id = $1 and customer_id = $2", [store, dag]);
+    await db.query("delete from commerce.customers where id = $1", [dag]);
   });
 });
