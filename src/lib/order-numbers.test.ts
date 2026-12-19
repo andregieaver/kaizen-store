@@ -60,9 +60,9 @@ describe("where the order operations write (wave 3, D173)", () => {
     expect(writers(/insert\s+into\s+commerce\.order_tags\b/i)).toEqual(["src/server/order-tags.ts"]);
     // The draft modules: the editor, the send, the jobs; the pay link and the email only read; the erasure deletes the draft's copy of a person's data;
     // a merge of two customers (D366) gives an open draft to the customer kept; a shopper's request for a quote (D431) makes one, and its
-    // decline marks it.
+    // decline marks it; an ended auction (D1061) makes the winner's, and takes back one it could not place.
     const draftWriters = writers(/(insert\s+into|update|delete\s+from)\s+commerce\.draft_orders\b/i);
-    expect(draftWriters).toEqual(["src/server/customer-merge.ts", "src/server/draft-orders.ts", "src/server/privacy-erasure.ts", "src/server/quote-requests.ts"]);
+    expect(draftWriters).toEqual(["src/server/auction-settle.ts", "src/server/customer-merge.ts", "src/server/draft-orders.ts", "src/server/privacy-erasure.ts", "src/server/quote-requests.ts"]);
   });
 
   it("a payment taken outside Kaizena Flow is inserted only by the draft's paid-outside function, an order change's (D174), an exchange's difference (D239) and an invoice on payment terms (D293)", () => {
