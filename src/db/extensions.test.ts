@@ -61,6 +61,7 @@ describe("the extension catalogue (D748 E2)", () => {
       ["email_automation", 11900],
       ["email_automation", 19900],
       ["projects", 2500],
+      ["showroom", 2900],
       ["social", 3900],
       ["support_desk", 3900],
       ["work", 3500],
@@ -86,7 +87,7 @@ describe("the extension catalogue (D748 E2)", () => {
     );
     expect(bundles).toEqual([
       { name: "Customers", members: ["deals", "email_automation", "support_desk"], eur: 8500 },
-      { name: "Everything", members: ["ab_testing", "companies", "courses", "deals", "email_automation", "projects", "social", "support_desk", "work"], eur: 11900 },
+      { name: "Everything", members: ["ab_testing", "companies", "courses", "deals", "email_automation", "projects", "showroom", "social", "support_desk", "work"], eur: 11900 },
     ]);
   });
 
@@ -150,14 +151,22 @@ describe("the extension catalogue (D748 E2)", () => {
     expect(await one("select standalone, store_only from commerce.extensions where id = 'companies'")).toEqual({ standalone: false, store_only: true });
   });
 
-  // D1047: its price, the plans that include it and its bundles are the platform admin's to set at Platform -> Plans -> Extensions.
-  it("keeps the showroom (D1047) off sale until it is priced: one size, no price, in no plan and no bundle, only with a store", async () => {
-    expect(await one("select active, standalone, store_only from commerce.extensions where id = 'showroom'")).toEqual({ active: false, standalone: false, store_only: true });
+  // D1063 (S3): offered since; its grants to Advanced and Plus are written where plans of those names are offered (production), as Courses' are.
+  it("sells the showroom (D1047, D1063) for every showroom at €29 and €19 founding, in the Everything bundle, only with a store", async () => {
+    expect(await one("select active, standalone, store_only from commerce.extensions where id = 'showroom'")).toEqual({ active: true, standalone: false, store_only: true });
     expect(await rows("select allowances, label, position from commerce.extension_sizes where extension_id = 'showroom'")).toEqual([{ allowances: {}, label: "Every showroom", position: 0 }]);
-    expect(await rows("select p.id from commerce.extension_prices p join commerce.extension_sizes s on s.id = p.size_id where s.extension_id = 'showroom'")).toEqual([]);
+    const prices = await rows<{ currency: string; interval: string; amount: number; founding: number }>(
+      `select p.currency, p.interval, p.amount_minor::int as amount, p.founding_minor::int as founding
+         from commerce.extension_prices p join commerce.extension_sizes s on s.id = p.size_id
+        where s.extension_id = 'showroom' and p.active order by p.currency, p.interval`,
+    );
+    expect(prices).toEqual([
+      { currency: "EUR", interval: "month", amount: 2900, founding: 1900 },
+      { currency: "EUR", interval: "year", amount: 29000, founding: 19000 },
+      { currency: "NOK", interval: "month", amount: 29000, founding: 19000 },
+      { currency: "NOK", interval: "year", amount: 290000, founding: 190000 },
+    ]);
     expect(await rows("select unit from commerce.extension_extra_prices where extension_id = 'showroom'")).toEqual([]);
-    expect(await rows("select plan_id from commerce.plan_extension_grants where extension_id = 'showroom'")).toEqual([]);
-    expect(await rows("select bundle_id from commerce.extension_bundle_members where extension_id = 'showroom'")).toEqual([]);
     // The catalogue still refuses an id the code does not know.
     await expect(db.query("insert into commerce.extensions (id, name) values ('gallery', 'Gallery')")).rejects.toThrow(/extensions_known/);
   });

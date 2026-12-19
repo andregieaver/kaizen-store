@@ -121,7 +121,8 @@ import { type StartVideo } from "./video-upload";
 import { LaterWords, warmLaterWords } from "./later-words";
 import { LayoutLockNote } from "./layout-lock-note";
 import { WordsOnly } from "./words-only";
-import type { PageOwnerContext } from "./page-context";
+import type { ExtensionOffer, PageOwnerContext } from "./page-context";
+import { ExtensionMarker } from "./extension-marker";
 import { FloatingPanel as SettingsPanel } from "./floating-panel";
 import { Modal } from "./modal";
 import { InlineMarkupEditor, InlineRichEditor, RichTextEditor, warmEditors } from "./lazy/editors";
@@ -341,6 +342,8 @@ export type GridContext = {
   planGroups?: PlanGroup[];
   /** A showroom (D1047) is offered here: the palette has it, and one on the page opens its room on the site. */
   showroom?: boolean;
+  /** The Showroom's marker in the palette where a showroom would be but the account lacks the extension (D1063, `PageOwnerContext.showroomOffer`). */
+  showroomOffer?: ExtensionOffer | null;
   /** The editor's words action, which a showroom's settings ask their words of when they first open (`PageOwnerContext.panelWords`). */
   showroomWords?: PageOwnerContext["panelWords"];
   /** The clock a showroom's buying dates are typed and shown on (D1053): the store's own zone (`PageOwnerContext.timeZone`). */
@@ -1468,6 +1471,7 @@ export function PageBuilder({
             search={grid.owner !== null && !productParts && !siteParts}
             // A showroom (D1047): where the page's owner is offered one, never in a header, a footer or a product's layout.
             showroom={grid.showroom === true && !productParts && !siteParts}
+            showroomOffer={!productParts && !siteParts ? (grid.showroomOffer ?? null) : null}
             // Plans: Kaizena Flow's on its own pages (D142), a store's own on its pages (D912).
             plans={grid.plans !== null && !productParts && !siteParts}
             ownPlans={grid.ownPlans === true}
@@ -1961,6 +1965,7 @@ function Sidebar({
   siteParts,
   search,
   showroom,
+  showroomOffer,
   plans,
   ownPlans,
   themeStoreParts,
@@ -2008,6 +2013,8 @@ function Sidebar({
   search: boolean;
   /** A showroom can be added (D1047): the page's owner is offered one (`GridContext.showroom`). */
   showroom: boolean;
+  /** The Showroom's marker, where a showroom would be but the account lacks it (D1063). */
+  showroomOffer: ExtensionOffer | null;
   /** The Plans component can be added (D142, D912). */
   plans: boolean;
   /** It shows the store's own plans (D912): Kaizena Flow's own parts (extensions, the domain search) are not offered. */
@@ -2275,6 +2282,7 @@ function Sidebar({
                     />
                   ))}
               </div>
+              {showroomOffer && <ExtensionMarker extension="showroom" offer={showroomOffer} />}
             </>
           )}
           {t.key === "rows" && (

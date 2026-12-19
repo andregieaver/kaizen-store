@@ -62,12 +62,20 @@ describe("an extension's trial (D748 E5)", () => {
     expect(await extensions.startExtensionTrial(owner, organisation, "deals")).toEqual({ ok: false, refusal: "had_trial" });
   });
 
-  it("never starts for an extension the catalogue does not offer (D1047: the showroom, built and not yet priced)", async () => {
+  it("never starts for an extension the catalogue does not offer (D1047), and starts the showroom's once it is offered (D1063)", async () => {
     const [row] = await db().execute<Row>(sql`select active from commerce.extensions where id = 'showroom'`);
-    expect(row).toEqual({ active: false });
-    expect(await extensions.startExtensionTrial(owner, organisation, "showroom")).toEqual({ ok: false, refusal: "not_offered" });
-    const listed = await extensions.accountExtensions(organisation, "NOK");
-    expect(listed.map((e) => e.id)).not.toContain("showroom");
+    expect(row).toEqual({ active: true });
+    await db().execute(sql`update commerce.extensions set active = false where id = 'showroom'`);
+    try {
+      expect(await extensions.startExtensionTrial(owner, organisation, "showroom")).toEqual({ ok: false, refusal: "not_offered" });
+      const listed = await extensions.accountExtensions(organisation, "NOK");
+      expect(listed.map((e) => e.id)).not.toContain("showroom");
+    } finally {
+      await db().execute(sql`update commerce.extensions set active = true where id = 'showroom'`);
+    }
+    expect(await extensions.startExtensionTrial(owner, organisation, "showroom")).toEqual({ ok: true });
+    expect((await extensions.accountExtensions(organisation, "NOK")).map((e) => e.id)).toContain("showroom");
+    await db().execute(sql`delete from commerce.organisation_extensions where organisation_id = ${organisation}::uuid and extension_id = 'showroom'`);
   });
 
   it("opens a showroom's room only while the store's account has the extension, and reads a picture's shape and the tags' ids (D1047)", async () => {

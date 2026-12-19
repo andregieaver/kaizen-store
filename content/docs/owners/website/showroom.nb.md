@@ -1,0 +1,72 @@
+---
+title: Heng opp verkene dine i et visningsrom
+summary: Et gallerirom i 3D på nettstedet ditt der besøkende går fra verk til verk og kjøper fra etiketten ved hvert av dem, med kjøpsdatoer, rød lapp på solgte verk og auksjoner.
+track: owners
+section: website
+kind: how-to
+areas: [website, products]
+features: [shop]
+plans: []
+admin: /admin/{store}/pages
+order: 35
+checked: 2026-12-19
+sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063]
+---
+
+## Hva det er
+
+Et visningsrom er en komponent på sidene dine. Produktene dine henger som verk i et gallerirom som besøkende går gjennom i 3D. Ved
+hvert verk står en etikett med tittel, størrelse og pris, og **Legg i handlekurv** for et produkt som ikke trenger noe valg. De samme
+produktene står også i en liste under rommet, så søkemotorer, skjermlesere og telefoner uten 3D ser alle verkene.
+
+Visningsrommet er en utvidelse: 290 kr i måneden, 190 kr i måneden til grunnleggerpris, og med i planene Advanced og Plus. Kontoens
+eier kan prøve det gratis i 14 dager.
+
+## Prøv det
+
+Åpne en side i sidebyggeren: [Sider](/admin/{store}/pages). Under **Komponenter** ser kontoens eier **Visningsrom** med **Prøv gratis
+i 14 dager**. Trykk på den, så kommer visningsrommet blant komponentene med en gang. Andre i teamet leser *Spør kontoens eier*. Alle
+utvidelsene, og hva de koster, finner du under **Konto**, **Utvidelser**.
+
+## Heng opp et rom
+
+1. Dra **Visningsrom** inn på siden, eller trykk på **+**.
+2. Under **Hvilke verk som henger** velger du en kategori eller et stikkord. Velger du ingen, henger alle produkter med bilde.
+3. Velg et **Rom**: Galleri, Kveld eller Mørkt. Trykk **Publiser**.
+
+Mer trenger ikke et rom. Hvert verk henger i bildets egen form. Bredden, høyden og om verket har ramme, setter du på produktet, under
+detaljene, og de vises på etiketten.
+
+**Tilpass** har resten: lyset, veggene, taket og gulvet med egen farge, glans og struktur, rammene, om et verk er bak glass eller på
+lerret, de tre lampene med lysstyrke og farge, og et rom til med en passasje når det er flere verk enn ett rom rommer.
+
+## Selg fra det
+
+Under **Salg**:
+
+- **Rød lapp på et verk som er solgt**: et verk det ikke er flere av på lager, blir hengende med en rød lapp ved siden av. Skriv lappens
+  egne ord, som *Ervervet*, eller la feltet stå tomt for *Solgt*. Hvor mange det finnes av et verk, er lagerantallet på produktet: 1 for
+  et unikt verk.
+- **Når verkene kan kjøpes**: en **Fra** og en **Til** etter butikkens klokke. Utenfor disse tidene er rommet åpent for å se, og verkene
+  i det kan ikke kjøpes noe sted i butikken. Velg en kategori eller et stikkord først.
+
+## Selg ved auksjon
+
+Slå på **Selg ved auksjon** for å la besøkende by i stedet for å kjøpe. En auksjon trenger en kategori eller et stikkord under **Hvilke
+verk som henger**, og et **Til**-tidspunkt, når budgivningen slutter. Budgivningen starter på verkets pris.
+
+- En budgiver logger inn og lagrer et kort og en leveringsadresse under **Min konto**, **Budgivning**. Ingenting belastes mens de byr.
+- **Slik foregår budgivningen**: med *Skjulte grenser* oppgir hver budgiver det meste de vil betale, og den som leder, betaler ett steg
+  over nest høyeste. Med *Åpen budgivning* vises alle bud ved verket, med budgiverne nummerert og aldri navngitt, og høyeste bud vinner
+  til sitt eget beløp.
+- En budgiver som blir overbudt, får en e-post. Et bud de siste tre minuttene flytter slutten til tre minutter etter budet.
+- Når budgivningen slutter, får vinneren en ordre til vinnerbudet, og kortet belastes. Hvis kortet ikke går gjennom, får de en lenke
+  for å betale.
+
+Følg budgivningen på hvert verk under [Auksjoner](/admin/{store}/orders/auctions), fra **Mer** på Ordre-siden. Der kan du ta ut et bud,
+eller starte budgivningen på et verk på nytt.
+
+## Hvis utvidelsen slutter
+
+Ingenting du har publisert, forsvinner. Uten utvidelsen viser siden de samme verkene som et produktrutenett, og rommet kommer tilbake
+når kontoen har utvidelsen igjen.

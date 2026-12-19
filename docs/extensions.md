@@ -234,7 +234,7 @@ Prices are per month, excluding VAT; NOK is ×10 and yearly is 10× monthly, as 
 | Deals and contracts | €35 | **€29** | 3 people | €8 per person |
 | Projects (D904, 26 November 2026) | €25 | **€19** | 5 people | €4 per person |
 | Social media manager (D870 S1.6) | €39 | — | Every channel | — |
-| Showroom (D1047) | not set (14.6) | — | Every showroom | — |
+| Showroom (D1047, D1063) | €29 | **€19** | Every showroom | — |
 | Bundle **Customers** (Support + Email + Deals) | €85 | **€59** | as each part | — |
 | Bundle **Everything** | €119 | **€89** | as each part | — |
 
@@ -607,5 +607,5 @@ Settled by the owner when the step that needs it starts:
 4. How long read-only data is kept for an account that never comes back: while the account lives (proposed), then the usual
    closing rules (D171, D377).
 5. ~~A store's own sending domain: core or Email automation?~~ Settled 23 November 2026: every plan (it sends the order emails too).
-6. The Showroom's price, and which plans include it (D1047, `docs/showroom.md` 5). Until the owner sets them its catalogue row is
-   not offered: no account is asked to pay, no trial starts, and it is in no plan.
+6. ~~The Showroom's price, and which plans include it.~~ Settled 19 December 2026 (D1063): €29, €19 founding, in Everything, Advanced
+   and Plus.
