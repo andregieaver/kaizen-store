@@ -49,6 +49,13 @@ export const svAuction: AuctionMessages = {
     payIntro: "Ditt bud på {price} vann {work} hos {store}. Ditt kort kunde inte debiteras, så betala med knappen nedan.",
     payKept: "Verket hålls åt dig till {date}.",
     payButton: "Betala nu",
+    takenOutSubject: "Ditt bud på {work} har tagits bort",
+    takenOutHeading: "Ditt bud har tagits bort",
+    takenOutIntro: "{store} har tagit bort ditt bud på {work} från auktionen, så det räknas inte längre.",
+    restartSubject: "Budgivningen på {work} har börjat om",
+    restartHeading: "Budgivningen har börjat om",
+    restartIntro: "{store} har startat om budgivningen på {work}, så tidigare bud räknas inte längre.",
+    restartAgain: "Lägg ett nytt bud för att fortsätta buda.",
   },
   bids: { heading: "Bud", bidder: "Budgivare {n}", you: "du" },
   bid: {

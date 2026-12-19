@@ -13,7 +13,7 @@ vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
 const auctions = await import("./auctions");
 const auctionLots = await import("./auction-lots");
 const { auctionSaid } = await import("./auction-said");
-const { sendAuctionOutbid } = await import("./shopper-emails");
+const { sendAuctionBidTakenOut, sendAuctionOutbid, sendAuctionRestarted } = await import("./shopper-emails");
 const { tileFacts } = await import("./shop-tiles");
 
 const run = Date.now().toString(36);
@@ -207,9 +207,27 @@ describe("the store's auctions as its owner sees them (D1062)", () => {
     expect(after.bids.find((b) => b.id === olas.id)).toMatchObject({ takenOut: true, leading: false });
     expect(after.bids.find((b) => b.leading)?.name).toBe("kari");
     expect(after.bidCount).toBe(1);
+    // Ola is emailed that his bid no longer counts, with a link to bid again; once for that bid (D1064).
+    const emailsOf = async (kind: string) =>
+      db().execute<Row>(sql`select to_address, subject, text from commerce.email_messages where store_id = ${storeId}::uuid and kind = ${kind}`);
+    expect(await sendAuctionBidTakenOut(storeId, olas.id)).toBeTruthy();
+    const [out] = await emailsOf("auction.bid_taken_out");
+    expect(out.to_address).toBe(`ola-${run}@example.com`);
+    expect(String(out.subject)).toMatch(/^Budet ditt på .+ er tatt ut$/);
+    expect(String(out.text)).toContain("teller ikke lenger");
+    expect(String(out.text)).not.toContain("kari");
+    // No email for a bid still standing.
+    expect(await sendAuctionBidTakenOut(storeId, after.bids.find((b) => b.leading)!.id)).toBeNull();
 
     expect(await auctionLots.cancelLot(storeId, open.id)).toBe("done");
     expect(await auctionLots.cancelLot(storeId, open.id)).toBe("closed");
+    // Started again: each bidder whose bid still stood is told, Kari only (Ola's was taken out and he was told then).
+    expect(await sendAuctionRestarted(storeId, open.id)).toBe(1);
+    const restarted = await emailsOf("auction.restarted");
+    expect(restarted.map((e) => e.to_address)).toEqual([`kari-${run}@example.com`]);
+    expect(String(restarted[0].subject)).toMatch(/^Budgivningen på .+ har startet på nytt$/);
+    // A lot still taking bids is not one started again.
+    expect(await sendAuctionRestarted(storeId, hidden.id)).toBe(0);
     expect((await auctionLots.listLots(storeId, "nb-NO")).find((l) => l.id === open.id)).toMatchObject({ status: "cancelled" });
     // Another store reaches none of it.
     expect(await auctionLots.cancelLot("00000000-0000-4000-8000-000000000001", hidden.id)).toBe("gone");

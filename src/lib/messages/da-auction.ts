@@ -49,6 +49,13 @@ export const daAuction: AuctionMessages = {
     payIntro: "Dit bud på {price} vandt {work} hos {store}. Dit kort kunne ikke trækkes, så betal med knappen nedenfor.",
     payKept: "Værket holdes til dig indtil {date}.",
     payButton: "Betal nu",
+    takenOutSubject: "Dit bud på {work} er taget ud",
+    takenOutHeading: "Dit bud er taget ud",
+    takenOutIntro: "{store} har taget dit bud på {work} ud af auktionen, så det tæller ikke længere.",
+    restartSubject: "Budgivningen på {work} er startet forfra",
+    restartHeading: "Budgivningen er startet forfra",
+    restartIntro: "{store} har startet budgivningen på {work} forfra, så tidligere bud tæller ikke længere.",
+    restartAgain: "Afgiv et nyt bud for at byde videre.",
   },
   bids: { heading: "Bud", bidder: "Byder {n}", you: "dig" },
   bid: {

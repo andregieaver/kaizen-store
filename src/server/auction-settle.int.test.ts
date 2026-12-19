@@ -118,6 +118,12 @@ describe("an ended lot is settled (D1061)", () => {
       where o.id = ${String(settled.order_id)}::uuid
     `);
     expect(order).toMatchObject({ status: "paid", customer_id: ola, city: "Oslo", source: "draft", draft_source: "auction", quantity: 1 });
+    // The orders list and the order's own page say Auction, not staff-made (D1064).
+    const { listOrdersPage, loadOrderListContext } = await import("./order-list");
+    const { parseOrderListParams } = await import("@/lib/order-list");
+    const listed = (await listOrdersPage(storeId, parseOrderListParams({}), await loadOrderListContext(storeId))).rows.find((r) => r.id === String(settled.order_id));
+    expect(listed).toMatchObject({ auction: true, source: "draft" });
+    expect((await (await import("./order-admin")).getOrderAdmin(storeId, String(settled.order_id)))?.auction).toBe(true);
     // The price is the lot's (one step over the second limit), not Ola's limit.
     expect(Number(order.unit_price_minor)).toBe(Number(settled.price_minor));
     expect(Number(order.unit_price_minor)).toBeLessThan(work.price + 300_000);

@@ -34,6 +34,8 @@ export type OrderListItem = {
   /** `draft` for a staff-made order (D173), with its draft's number (`D-12`) while the draft still exists. */
   source: "checkout" | "draft" | "exchange" | "replacement";
   draftNumber: string | null;
+  /** Made by a showroom's auction (D1064): its draft's source is `auction`, so it says Auction, not staff-made. */
+  auction?: boolean;
   gift: boolean;
   /** The person's data was erased or restricted (D162): `email` and `name` are then null. */
   erased: boolean;

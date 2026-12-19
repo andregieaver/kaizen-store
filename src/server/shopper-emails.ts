@@ -43,7 +43,8 @@ import { ensureUi } from "./ui-text-read";
 import { withdrawalInfoBlocks, withdrawBlocks } from "./withdraw-link";
 import { getOrder, type OrderBooking, type OrderView } from "./orders";
 import { knowStoreAddress, type Store } from "./stores";
-import { col, typedRow } from "./typed-rows";
+import { log } from "./log";
+import { col, typedRow, typedRows } from "./typed-rows";
 import type { SubscriptionChange, SubscriptionView } from "./subscriptions";
 
 type Row = Record<string, unknown>;
@@ -1666,8 +1667,8 @@ type AuctionWords = import("@/lib/messages/en-auction").AuctionMessages["email"]
  */
 async function sendAuctionEmail(
   storeId: string,
-  row: { email: string; market_code: string; default_locale: string; currency: string; price_minor: number; work: string; at: string },
-  kind: "auction.outbid" | "auction.pay",
+  row: { email: string; market_code: string; default_locale: string; currency: string; price_minor: number | null; work: string; at: string },
+  kind: "auction.outbid" | "auction.pay" | "auction.bid_taken_out" | "auction.restarted",
   idempotencyKey: string,
   words: (a: AuctionWords) => { subject: string; heading: string; intro: string; dated: string; button: string },
   url: (store: EmailStore, market: Market) => string,
@@ -1677,7 +1678,12 @@ async function sendAuctionEmail(
   const { store, market } = ctx;
   const [{ auctionText }, { fill }, { momentWords }] = await Promise.all([import("@/lib/auction-text"), import("@/lib/auction"), import("@/lib/buying-dates")]);
   const w = words(auctionText(ctx.lang).email);
-  const values = { work: row.work, store: store.name, price: formatMoney(row.price_minor, row.currency, market.locale, market.priceStyle), date: momentWords(row.at, market.locale, store.timeZone) };
+  const values = {
+    work: row.work,
+    store: store.name,
+    price: row.price_minor === null ? "" : formatMoney(row.price_minor, row.currency, market.locale, market.priceStyle),
+    date: momentWords(row.at, market.locale, store.timeZone),
+  };
   const intro = fill(w.intro, values);
   const email = renderEmail({
     subject: fill(w.subject, values),
@@ -1720,6 +1726,83 @@ export async function sendAuctionOutbid(storeId: string, lotId: string, customer
     (a) => ({ subject: a.outbidSubject, heading: a.outbidHeading, intro: a.outbidIntro, dated: a.outbidEnds, button: a.bidAgain }),
     (store, market) => marketUrl(store.slug, market.slug, `/p/${row.handle}`),
   );
+}
+
+const lotForBidder = z.object({
+  email: col.textOrNull,
+  market_code: col.text,
+  default_locale: col.text,
+  currency: col.currency,
+  price_minor: col.minorOrNull,
+  ends_at: col.timestamp,
+  handle: col.text,
+  title: col.textOrNull,
+});
+
+/** A lot and the work it sells, for one of its bidders, in the lot's market's language. */
+const lotForBidderSql = (storeId: string, lotId: string, customerId: string, status: "open" | "cancelled") => sql`
+  select c.email, l.market_code::text as market_code, m.default_locale, l.currency, l.price_minor, l.ends_at, p.handle,
+    (select t.title from commerce.product_translations t where t.product_id = p.id order by (t.locale = m.default_locale) desc, t.locale limit 1) as title
+  from commerce.auction_lots l
+  join commerce.customers c on c.store_id = l.store_id and c.id = ${customerId}::uuid
+  join commerce.markets m on m.store_id = l.store_id and m.code = l.market_code
+  join commerce.products p on p.store_id = l.store_id and p.id = l.product_id
+  where l.store_id = ${storeId}::uuid and l.id = ${lotId}::uuid and l.status = ${status}
+`;
+
+/**
+ * A bidder whose bid the store took out of a lot still taking bids (D1064): it no longer counts, when bidding ends, and a link to bid
+ * again. Never why, never anyone else's bid. One email a bid taken out.
+ */
+export async function sendAuctionBidTakenOut(storeId: string, bidId: string): Promise<SendOutcome | null> {
+  const bid = await typedRow(
+    z.object({ lot_id: col.uuid, customer_id: col.uuid }),
+    sql`select lot_id, customer_id from commerce.auction_bids where store_id = ${storeId}::uuid and id = ${bidId}::uuid and removed_at is not null`,
+  );
+  const row = bid && (await typedRow(lotForBidder, lotForBidderSql(storeId, bid.lot_id, bid.customer_id, "open")));
+  if (!row?.email) return null;
+  return sendAuctionEmail(
+    storeId,
+    { ...row, email: row.email, work: row.title ?? row.handle, at: row.ends_at },
+    "auction.bid_taken_out",
+    `auction-bid-taken-out:${bidId}`,
+    (a) => ({ subject: a.takenOutSubject, heading: a.takenOutHeading, intro: a.takenOutIntro, dated: a.outbidEnds, button: a.bidAgain }),
+    (store, market) => marketUrl(store.slug, market.slug, `/p/${row.handle}`),
+  );
+}
+
+/**
+ * The bidders of a lot the store started again (D1064): each one whose bid still stood is told that earlier bids no longer count, and
+ * given a link to bid again. One email a bidder a lot; a failed one is logged and the next bidder still told. Answers how many went.
+ */
+export async function sendAuctionRestarted(storeId: string, lotId: string): Promise<number> {
+  const bidders = await typedRows(
+    z.object({ customer_id: col.uuid }),
+    sql`
+      select distinct b.customer_id from commerce.auction_bids b
+      join commerce.auction_lots l on l.store_id = b.store_id and l.id = b.lot_id and l.status = 'cancelled'
+      where b.store_id = ${storeId}::uuid and b.lot_id = ${lotId}::uuid and b.removed_at is null
+    `,
+  );
+  let sent = 0;
+  for (const { customer_id } of bidders) {
+    try {
+      const row = await typedRow(lotForBidder, lotForBidderSql(storeId, lotId, customer_id, "cancelled"));
+      if (!row?.email) continue;
+      const outcome = await sendAuctionEmail(
+        storeId,
+        { ...row, email: row.email, work: row.title ?? row.handle, at: row.ends_at },
+        "auction.restarted",
+        `auction-restarted:${lotId}:${customer_id}`,
+        (a) => ({ subject: a.restartSubject, heading: a.restartHeading, intro: a.restartIntro, dated: a.restartAgain, button: a.bidAgain }),
+        (store, market) => marketUrl(store.slug, market.slug, `/p/${row.handle}`),
+      );
+      if (outcome) sent += 1;
+    } catch (error) {
+      log("error", "auction.restarted_email", { storeId, lotId }, error);
+    }
+  }
+  return sent;
 }
 
 /**

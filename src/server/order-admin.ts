@@ -124,6 +124,8 @@ export type OrderAdmin = Omit<OrderView, "lines"> & {
   /** An exchange's order (D239): the exchange, its return and the original order it replaces goods of. */
   exchange: { id: string; returnId: string; returnNumber: string; originalOrderId: string; originalOrderNumber: string } | null;
   draft: { id: string; number: string | null } | null;
+  /** Made by a showroom's auction (D1064): the order page says Auction and links the store's auctions, not a draft. */
+  auction: boolean;
   madeBy: { id: string; email: string } | null;
   /** What is sent, withdrawn and left to send of each line, the order's state, and the basis a parcel form sends back (D174). */
   fulfilment: OrderFulfilment;
@@ -200,7 +202,7 @@ export async function getOrderAdmin(storeId: string, orderId: string): Promise<O
     `),
     getOrderTags(storeId, orderId),
     db().execute<Row>(sql`
-      select o.archived_at, o.source, o.draft_id, d.number as draft_number, o.made_by, a.email as made_by_email,
+      select o.archived_at, o.source, o.draft_id, d.number as draft_number, d.source as draft_source, o.made_by, a.email as made_by_email,
         x.id as exchange_id, x.return_id as exchange_return_id, xr.number as exchange_return_number, x.order_id as exchange_original_id, xo.number as exchange_original_number,
         ro.id as replaces_id, ro.number as replaces_number, rb.id as replaced_by_id, rb.number as replaced_by_number
       from commerce.orders o
@@ -291,6 +293,7 @@ export async function getOrderAdmin(storeId: string, orderId: string): Promise<O
           originalOrderNumber: String(origin.exchange_original_number),
         }
       : null,
+    auction: origin?.draft_source === "auction",
     draft: origin?.draft_id ? { id: String(origin.draft_id), number: origin.draft_number ? String(origin.draft_number) : null } : null,
     madeBy: origin?.made_by ? { id: String(origin.made_by), email: String(origin.made_by_email ?? "") } : null,
     fulfilment: fulfilment ?? { orderId, lines: [], hasShipment: false, legacy: false, state: "none", unitsToSend: 0, editPending: false, basis: "0:0" },

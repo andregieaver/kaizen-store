@@ -52,6 +52,13 @@ export const enAuction = {
     payIntro: "Your bid of {price} won {work} at {store}. Your card could not be charged, so pay with the button below.",
     payKept: "The work is kept for you until {date}.",
     payButton: "Pay now",
+    takenOutSubject: "Your bid on {work} was taken out",
+    takenOutHeading: "Your bid was taken out",
+    takenOutIntro: "{store} has taken your bid on {work} out of the auction, so it no longer counts.",
+    restartSubject: "Bidding on {work} has started again",
+    restartHeading: "Bidding has started again",
+    restartIntro: "{store} has started the bidding on {work} again, so earlier bids no longer count.",
+    restartAgain: "To keep bidding, place a new bid.",
   },
   bids: { heading: "Bids", bidder: "Bidder {n}", you: "you" },
   bid: {

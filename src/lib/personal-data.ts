@@ -658,6 +658,8 @@ export const EMAIL_KINDS: Record<string, EmailClass> = {
   "company.ended": "shopper",
   "auction.outbid": "shopper",
   "auction.pay": "shopper",
+  "auction.bid_taken_out": "shopper",
+  "auction.restarted": "shopper",
   "delivery.started": "shopper",
   "delivery.prepared": "shopper",
   "delivery.card_failed": "shopper",

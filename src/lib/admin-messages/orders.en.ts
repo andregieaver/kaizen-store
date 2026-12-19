@@ -164,6 +164,7 @@ export const ordersEn = {
       staffMadeNumber: "Staff-made {number}",
       exchange: "Exchange",
       replacement: "Replacement",
+      auction: "Auction",
       waiting: "Waiting for stock",
       preorderFrom: "Pre-order, ships from {date}",
       editPending: "Change awaiting payment",

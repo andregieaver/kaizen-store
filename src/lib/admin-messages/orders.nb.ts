@@ -168,6 +168,7 @@ export const ordersNb: OrdersMessages = {
       staffMadeNumber: "Laget av ansatte {number}",
       exchange: "Bytte",
       replacement: "Erstatning",
+      auction: "Auksjon",
       waiting: "Venter på varer",
       preorderFrom: "Forhåndsbestilling, sendes fra {date}",
       editPending: "Endring venter på betaling",

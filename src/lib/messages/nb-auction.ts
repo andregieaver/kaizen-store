@@ -49,6 +49,13 @@ export const nbAuction: AuctionMessages = {
     payIntro: "Budet ditt på {price} vant {work} hos {store}. Kortet ditt kunne ikke belastes, så betal med knappen under.",
     payKept: "Verket holdes av til deg til {date}.",
     payButton: "Betal nå",
+    takenOutSubject: "Budet ditt på {work} er tatt ut",
+    takenOutHeading: "Budet ditt er tatt ut",
+    takenOutIntro: "{store} har tatt budet ditt på {work} ut av auksjonen, så det teller ikke lenger.",
+    restartSubject: "Budgivningen på {work} har startet på nytt",
+    restartHeading: "Budgivningen har startet på nytt",
+    restartIntro: "{store} har startet budgivningen på {work} på nytt, så tidligere bud teller ikke lenger.",
+    restartAgain: "Legg inn et nytt bud for å by videre.",
   },
   bids: { heading: "Bud", bidder: "Budgiver {n}", you: "deg" },
   bid: {

@@ -68,7 +68,7 @@ export async function listOrdersTool({ store }: Ctx, input: ListOrdersInput) {
       ...(o.erased || o.tags.length === 0 ? {} : { tags: o.tags.map((t) => t.label) }),
       ...(o.archived ? { archived: true } : {}),
       ...(o.gift ? { gift: true } : {}),
-      ...(o.source === "draft" ? { staff_made: true, ...(o.draftNumber ? { draft: o.draftNumber } : {}) } : {}),
+      ...(o.auction ? { auction: true } : o.source === "draft" ? { staff_made: true, ...(o.draftNumber ? { draft: o.draftNumber } : {}) } : {}),
       // History copied from another store (D129): read-only, and in no sales figure.
       ...(o.copied ? { copied_history: true } : {}),
     })),
