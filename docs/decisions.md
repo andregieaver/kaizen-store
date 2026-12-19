@@ -1060,6 +1060,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1055 | **A showroom sold by auction: the lots, the bids and the hold on its works** | 2026-12-18 | [text](decisions/D1055.md) |
 | D1056 | **A migration Supabase's GitHub integration applied first is recorded, never run twice** | 2026-12-18 | [text](decisions/D1056.md) |
 | D1057 | **A release's bookkeeping after its migrations cannot fail it, and a migration is not cut at the role's 60 seconds** | 2026-12-19 | [text](decisions/D1057.md) |
+| D1058 | **An auction's bidder keeps a card and a delivery address, and what a person may ask of them** | 2026-12-19 | [text](decisions/D1058.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
