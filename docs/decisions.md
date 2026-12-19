@@ -1066,6 +1066,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1061 | **Showroom auction: an ended lot is settled: the winner's order at the winning bid, their kept card charged or a link to p** | 2026-12-19 | [text](decisions/D1061.md) |
 | D1062 | **Showroom auction: the builder's switch, open or hidden bidding chosen by the owner, and the owner's screen of lots (S7.5** | 2026-12-19 | [text](decisions/D1062.md) |
 | D1063 | **Showroom offered: price, plans, trial, the builder's marker, the landing page and the help article (S3)** | 2026-12-19 | [text](decisions/D1063.md) |
+| D1064 | **Showroom auction: bidders told when their bid is taken out or a work's bidding starts again, and the Auction badge on or** | 2026-12-19 | [text](decisions/D1064.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
