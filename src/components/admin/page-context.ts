@@ -262,6 +262,12 @@ export type PageOwnerContext = {
    * that starts it. Absent or null: no marker.
    */
   showroomOffer?: ExtensionOffer | null;
+  /**
+   * The Christmas calendar is a paid extension (D1065) the store's account lacks: the palette leaves it out and offers its marker
+   * (`adventOffer`) where the catalogue offers it. Absent or false: the calendar is offered as before (an account with it, Kaizena Flow's pages).
+   */
+  adventLocked?: boolean;
+  adventOffer?: ExtensionOffer | null;
   /** The store's product categories holding plans (D914), for a Plans component that shows one category's; absent or empty offers no choice. */
   planGroups?: PlanGroup[];
   /** The extensions and bundles the Extensions component can switch off (D748 E8), where it is offered; absent elsewhere. */

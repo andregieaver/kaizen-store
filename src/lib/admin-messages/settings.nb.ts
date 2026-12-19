@@ -205,6 +205,7 @@ export const settingsNb: SettingsMessages = {
       },
       listSeparator: ", ",
     },
+    extensions: { title: "Utvidelser", text: "Mer til butikken, hver gratis i 14 dager før du velger." },
     times: {
       title: "Tidssone og påminnelser",
       text: "Hvor butikkens tider gjelder: timeavtaler, opphold og utleie og fristene for abonnementskasser vises i denne tidssonen.",

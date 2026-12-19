@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import type { AdventBlock } from "@/lib/page-content";
 import { marketPath } from "@/lib/paths";
 import { featureOn } from "@/lib/store-features";
+import { adventOpen } from "@/server/advent-open";
 import { storeAndMarket, type GridPlace } from "@/server/content-grid";
 
 import type { AdventWords } from "./advent-calendar";
@@ -21,7 +22,8 @@ import { AdventCalendar } from "./lazy/blocks";
 export async function AdventSection({ block, place }: { block: AdventBlock; place: GridPlace }) {
   if (!place.owner || !place.pageId) return null;
   const shop = await storeAndMarket(place.owner, place.market ?? null);
-  if (!shop || !featureOn(shop.store, "shop")) return null;
+  // A website (the online shop off) and an account without the Christmas calendar extension (D1065) draw nothing.
+  if (!shop || !featureOn(shop.store, "shop") || !(await adventOpen(shop.store.id))) return null;
   const { store, market } = shop;
   const m = t(market.lang);
   const a = adventText(market.lang);

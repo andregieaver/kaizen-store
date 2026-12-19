@@ -15,7 +15,7 @@ import { signupAdSignals } from "@/lib/platform-ad-conversions";
 import { houseStoreId } from "@/server/house-customers";
 import { createAccessRequest, type AccessRequestInput } from "@/server/platform";
 import { getPublicExtensions } from "@/server/public-extensions";
-import { isExtensionId, STANDALONE_SIGNUP_OPEN, type ExtensionId } from "@/lib/extensions";
+import { isExtensionId, signUpWantsStore, STANDALONE_SIGNUP_OPEN, STORE_ONLY_EXTENSIONS, type ExtensionId } from "@/lib/extensions";
 import { signupFirstTouch } from "@/server/platform-channels";
 import { addressOf } from "@/server/analytics-visits";
 import { recordSignup } from "@/server/experiments";
@@ -121,9 +121,11 @@ export async function requestExtensions(_state: FormState, formData: FormData): 
   const x = w.extensions;
   if (!STANDALONE_SIGNUP_OPEN) return { status: "error", messages: [w.failed] };
   if (String(formData.get("website") ?? "") !== "") return { status: "ok", messages: [x.received] };
-  const wantsStore = formData.get("store") === "on";
   const catalogue = await getPublicExtensions();
-  const offered = catalogue.extensions.filter((e) => wantsStore || e.standalone).map((e) => e.id);
+  // An extension that needs a store, ticked on its own (D1065), brings the store: nobody has to know it needs one.
+  const needsStore = catalogue.extensions.filter((e) => !e.standalone || STORE_ONLY_EXTENSIONS.includes(e.id)).map((e) => e.id);
+  const wantsStore = signUpWantsStore(formData.get("store") === "on", formData.getAll("extension").map(String), needsStore);
+  const offered = catalogue.extensions.map((e) => e.id);
   // A bundle chosen (D859) brings every one of its parts, those that work once a store is added too: their trials start with the rest.
   const chosen = new Set(formData.getAll("bundle").map(String));
   const bundled = catalogue.bundles.filter((b) => chosen.has(b.id)).flatMap((b) => b.members);

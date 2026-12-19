@@ -1,6 +1,6 @@
 {
-  "id": "348f4581-e491-474a-bfda-8ce86a681040",
-  "prevId": "b708c195-deb9-46d2-a38d-3a38835f93f5",
+  "id": "c49ea0f1-0455-4dc6-a08b-b68a1c35856d",
+  "prevId": "528315e0-c6c7-4fa3-bc86-6090b5afabe9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -936,7 +936,7 @@
         },
         "access_requests_extensions": {
           "name": "access_requests_extensions",
-          "value": "\"commerce\".\"access_requests\".\"extensions\" <@ array['ab_testing', 'support_desk', 'email_automation', 'work', 'deals', 'social', 'projects', 'courses', 'companies', 'showroom']::text[]"
+          "value": "\"commerce\".\"access_requests\".\"extensions\" <@ array['ab_testing', 'support_desk', 'email_automation', 'work', 'deals', 'social', 'projects', 'courses', 'companies', 'showroom', 'advent']::text[]"
         },
         "access_requests_wants_something": {
           "name": "access_requests_wants_something",
@@ -43188,7 +43188,7 @@
       "checkConstraints": {
         "extensions_known": {
           "name": "extensions_known",
-          "value": "\"commerce\".\"extensions\".\"id\" in ('ab_testing', 'support_desk', 'email_automation', 'work', 'deals', 'social', 'projects', 'courses', 'companies', 'showroom')"
+          "value": "\"commerce\".\"extensions\".\"id\" in ('ab_testing', 'support_desk', 'email_automation', 'work', 'deals', 'social', 'projects', 'courses', 'companies', 'showroom', 'advent')"
         },
         "extensions_name_present": {
           "name": "extensions_name_present",

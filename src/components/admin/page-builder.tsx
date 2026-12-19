@@ -344,6 +344,9 @@ export type GridContext = {
   showroom?: boolean;
   /** The Showroom's marker in the palette where a showroom would be but the account lacks the extension (D1063, `PageOwnerContext.showroomOffer`). */
   showroomOffer?: ExtensionOffer | null;
+  /** The Christmas calendar's extension is lacking (D1065, `PageOwnerContext.adventLocked`), and its marker where the catalogue offers it. */
+  adventLocked?: boolean;
+  adventOffer?: ExtensionOffer | null;
   /** The editor's words action, which a showroom's settings ask their words of when they first open (`PageOwnerContext.panelWords`). */
   showroomWords?: PageOwnerContext["panelWords"];
   /** The clock a showroom's buying dates are typed and shown on (D1053): the store's own zone (`PageOwnerContext.timeZone`). */
@@ -1472,6 +1475,8 @@ export function PageBuilder({
             // A showroom (D1047): where the page's owner is offered one, never in a header, a footer or a product's layout.
             showroom={grid.showroom === true && !productParts && !siteParts}
             showroomOffer={!productParts && !siteParts ? (grid.showroomOffer ?? null) : null}
+            adventLocked={grid.adventLocked === true}
+            adventOffer={!productParts && !siteParts ? (grid.adventOffer ?? null) : null}
             // Plans: Kaizena Flow's on its own pages (D142), a store's own on its pages (D912).
             plans={grid.plans !== null && !productParts && !siteParts}
             ownPlans={grid.ownPlans === true}
@@ -1966,6 +1971,8 @@ function Sidebar({
   search,
   showroom,
   showroomOffer,
+  adventLocked,
+  adventOffer,
   plans,
   ownPlans,
   themeStoreParts,
@@ -2015,6 +2022,9 @@ function Sidebar({
   showroom: boolean;
   /** The Showroom's marker, where a showroom would be but the account lacks it (D1063). */
   showroomOffer: ExtensionOffer | null;
+  /** The Christmas calendar's extension is lacking (D1065): the calendar is left out, and its marker shown where offered. */
+  adventLocked: boolean;
+  adventOffer: ExtensionOffer | null;
   /** The Plans component can be added (D142, D912). */
   plans: boolean;
   /** It shows the store's own plans (D912): Kaizena Flow's own parts (extensions, the domain search) are not offered. */
@@ -2257,7 +2267,7 @@ function Sidebar({
                 <h3 className="text-xs font-medium tracking-wide text-muted uppercase">{sw.more}</h3>
               )}
               <div className="grid grid-cols-2 gap-3">
-                {[...BLOCK_TYPES, ...(search && partFeatureOn({ type: "search" }, features) ? (["search"] as const) : []), ...(search && (pageType === "page" || pageType === "article") && partFeatureOn({ type: "advent" }, features) ? (["advent"] as const) : []), ...(showroom ? (["showroom"] as const) : []), ...(plans ? (ownPlans ? (["plans"] as const) : (["plans", "extensions", "domainSearch"] as const)) : []), ...(customFields ? (["customField", "fieldLoop"] as const) : [])].map((type) => (
+                {[...BLOCK_TYPES, ...(search && partFeatureOn({ type: "search" }, features) ? (["search"] as const) : []), ...(search && !adventLocked && (pageType === "page" || pageType === "article") && partFeatureOn({ type: "advent" }, features) ? (["advent"] as const) : []), ...(showroom ? (["showroom"] as const) : []), ...(plans ? (ownPlans ? (["plans"] as const) : (["plans", "extensions", "domainSearch"] as const)) : []), ...(customFields ? (["customField", "fieldLoop"] as const) : [])].map((type) => (
                   <PaletteTile
                     key={type}
                     id={`palette:block:${type}`}
@@ -2283,6 +2293,7 @@ function Sidebar({
                   ))}
               </div>
               {showroomOffer && <ExtensionMarker extension="showroom" offer={showroomOffer} />}
+              {adventOffer && <ExtensionMarker extension="advent" offer={adventOffer} />}
             </>
           )}
           {t.key === "rows" && (

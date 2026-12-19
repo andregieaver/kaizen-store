@@ -42,7 +42,7 @@ export function trialReminderDue(startedAt: Date, endsAt: Date, now: Date): numb
 }
 
 /** The extensions, in the order the owner named them. A new one is an id here, its row in a migration and its gates (step E3). */
-export const EXTENSION_IDS = ["ab_testing", "support_desk", "email_automation", "work", "deals", "social", "projects", "courses", "companies", "showroom"] as const;
+export const EXTENSION_IDS = ["ab_testing", "support_desk", "email_automation", "work", "deals", "social", "projects", "courses", "companies", "showroom", "advent"] as const;
 export type ExtensionId = (typeof EXTENSION_IDS)[number];
 
 /**
@@ -63,6 +63,8 @@ export const EXTENSION_PATHS: Record<ExtensionId, readonly string[]> = {
   companies: ["companies/find", "analytics/companies"],
   // Showroom (D1047): a component of the store's pages; its one screen is the store's auctions (D1062).
   showroom: ["orders/auctions"],
+  // The Christmas calendar (D928, D1065): a component of the store's pages, with no screen of its own.
+  advent: [],
 };
 
 /** The extension whose folder a store admin path (after `/admin/{store}/`) is in, if any. */
@@ -83,16 +85,24 @@ export const EXTENSION_NAMES: Record<ExtensionId, string> = {
   courses: "Courses",
   companies: "Company insight",
   showroom: "Showroom",
+  advent: "Christmas calendar",
 };
 
 export const isExtensionId = (value: unknown): value is ExtensionId => (EXTENSION_IDS as readonly unknown[]).includes(value);
 
 /**
  * The extensions that need a store's site (A/B testing tries two versions of its pages; the social media manager writes from its products and figures;
- * Company insight (D1031) finds companies in the site's counted visits; a showroom (D1047) hangs a store's products on its pages): never offered in a standalone account's workspace (D748 E7). Courses (D995) were until a workspace got a course site of its own (D1005). The
+ * Company insight (D1031) finds companies in the site's counted visits; a showroom (D1047) hangs a store's products on its pages, and a Christmas calendar (D1065) opens a door of them a day): never offered in a standalone account's workspace (D748 E7). Courses (D995) were until a workspace got a course site of its own (D1005). The
  * catalogue's `extensions.store_only` says the same and the platform admin cannot change it (`src/db/extensions.test.ts`).
  */
-export const STORE_ONLY_EXTENSIONS: readonly ExtensionId[] = ["ab_testing", "social", "companies", "showroom"];
+export const STORE_ONLY_EXTENSIONS: readonly ExtensionId[] = ["ab_testing", "social", "companies", "showroom", "advent"];
+
+/**
+ * Whether a sign-up for extensions makes an online store (D1065): its box ticked, or any extension ticked that needs one, so a person who
+ * ticks the Showroom gets the store it hangs in without knowing it needs one.
+ */
+export const signUpWantsStore = (boxTicked: boolean, ticked: readonly string[], needsStore: readonly string[]): boolean =>
+  boxTicked || ticked.some((id) => needsStore.includes(id));
 
 /** The extensions a workspace can have, in the catalogue's order. */
 export const WORKSPACE_EXTENSIONS: readonly ExtensionId[] = EXTENSION_IDS.filter((id) => !STORE_ONLY_EXTENSIONS.includes(id));
@@ -117,6 +127,7 @@ export const ALLOWANCES_OF: Record<ExtensionId, readonly AllowanceKey[]> = {
   courses: [],
   companies: [],
   showroom: [],
+  advent: [],
 };
 
 /** Reads a size's allowances from its stored JSON, keeping only known keys with whole numbers of zero or more. */

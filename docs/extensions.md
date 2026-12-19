@@ -64,6 +64,7 @@ deliver, invoice an order and report its VAT stays.
 | **Company insight** (D1031) | Which companies visited (`company_visits`, D890, through Kaizena Flow's Leadfeeder connection) and Find companies (D893, nothing kept) | The do-not-contact list every store and the platform share (`platform_do_not_contact`), company facts from the register (D891) | No: it finds companies in a site's counted visits |
 | **Social media manager** (D870 S1.6) | Social posts and their pictures (`social_posts`), the adviser and its weekly review (`social_advice`, `social_reviews`), the Facebook Page and the posts' figures (`facebook_pages`, `social_post_insights`), and the AI manager's social tools | The Instagram feed on a store's pages (D560) and tagged links' visits in analytics | No: it writes from a store's products, pages and figures |
 | **Showroom** (D1047, `docs/showroom.md`) | The 3D gallery room a `showroom` page component opens, its wall labels and its settings; no table of its own: the works are the store's products | The same works as a product grid on the page (what shows without the extension), the products, their prices and the cart | No: it hangs a store's products |
+| **Christmas calendar** (D928, D1065) | The `advent` page component's doors on the site and their answers (`/api/shop/advent`); no table of its own: the doors are the store's products and campaigns | The page keeps the calendar; without the extension it draws nothing | No: it opens a store's products |
 
 The store features (D178) stay as they are, **under** the entitlement: an extension decides whether a switch exists at all; the
 store's own switch (such as `sales` for Deals, or Work switched on per store) still says whether that store uses it.
@@ -235,6 +236,7 @@ Prices are per month, excluding VAT; NOK is ×10 and yearly is 10× monthly, as 
 | Projects (D904, 26 November 2026) | €25 | **€19** | 5 people | €4 per person |
 | Social media manager (D870 S1.6) | €39 | — | Every channel | — |
 | Showroom (D1047, D1063) | €29 | **€19** | Every showroom | — |
+| Christmas calendar (D1065) | €19 | **€12** | Every calendar | — |
 | Bundle **Customers** (Support + Email + Deals) | €85 | **€59** | as each part | — |
 | Bundle **Everything** | €119 | **€89** | as each part | — |
 

@@ -48,7 +48,7 @@ export function ExtensionPicker({
   lang,
   w,
 }: {
-  /** The extensions sold on their own, to tick. */
+  /** Every priced extension, to tick; one in `needsStore` ticks the form's store box with it (D1065). */
   extensions: PickerExtension[];
   bundles: PickerBundle[];
   /** Every extension's name, for a bundle's parts that are not ticked here. */
@@ -80,10 +80,13 @@ export function ExtensionPicker({
       setCountry(select?.value || null);
       setWithStore(Boolean(store?.checked));
     };
+    // A link that ticked an extension needing a store (`?with=showroom`) ticks the store too (D1065).
+    const store = form.querySelector<HTMLInputElement>('input[name="store"]');
+    if (store && !store.checked && initial.some((id) => needsStore.includes(id))) store.checked = true;
     read();
     form.addEventListener("change", read);
     return () => form.removeEventListener("change", read);
-  }, []);
+  }, [initial, needsStore]);
 
   const priced = useMemo(() => [...new Set([...extensions, ...bundles].flatMap((x) => Object.keys(x.prices)))].sort(), [extensions, bundles]);
   const currency = signUpCurrency(country ? (currencies[country] ?? null) : null, priced);
@@ -115,6 +118,14 @@ export function ExtensionPicker({
   }
 
   const change = (next: State) => setState(settle({ ...next, switched: null }));
+
+  /** Ticks the form's own store box, as the person would: an extension that needs a store brings it (D1065). */
+  function bringStore() {
+    const store = box.current?.closest("form")?.querySelector<HTMLInputElement>('input[name="store"]');
+    if (!store || store.checked) return;
+    store.checked = true;
+    store.dispatchEvent(new Event("change", { bubbles: true }));
+  }
   const up = upsellOf(state);
   const inBundle = (id: ExtensionId) => bundles.find((b) => state.chosen.includes(b.id) && b.members.includes(id));
   const nameOf = (id: string) => bundles.find((b) => b.id === id)?.name ?? "";
@@ -177,7 +188,10 @@ export function ExtensionPicker({
               value={e.id}
               checked={Boolean(held) || state.ticked.includes(e.id)}
               disabled={Boolean(held)}
-              onChange={(event) => change({ ...state, ticked: event.target.checked ? [...state.ticked, e.id] : state.ticked.filter((id) => id !== e.id) })}
+              onChange={(event) => {
+                if (event.target.checked && needsStore.includes(e.id)) bringStore();
+                change({ ...state, ticked: event.target.checked ? [...state.ticked, e.id] : state.ticked.filter((id) => id !== e.id) });
+              }}
               className="mt-0.5 size-5 shrink-0 accent-foreground"
             />
             <span className="flex flex-col gap-1">
@@ -186,6 +200,7 @@ export function ExtensionPicker({
                 {price !== undefined && <span className="font-normal text-muted"> · {fill(w.price, { price: money(price) })}</span>}
               </span>
               <span className="text-muted">{held ? fill(w.inBundle, { bundle: held.name }) : e.description}</span>
+              {!held && needsStore.includes(e.id) && <span className="text-muted">{w.withStore}</span>}
             </span>
           </label>
         );

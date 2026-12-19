@@ -11,5 +11,6 @@ export const extensionPitchNb: ExtensionPitchMessages = {
   projects: "Teamets prosjekter og sjekklister: hvem gjør hva, og innen når.",
   courses: "Kurs med leksjoner på nettstedet, med hver deltakers plass husket.",
   companies: "Se hvilke bedrifter som besøker nettstedet og hva de ser på, og finn bedrifter i det offentlige registeret som passer dem du vil nå.",
+  advent: "En julekalender på nettstedet: hver dag åpner en luke ett av produktene dine, gjerne til en dagspris.",
   showroom: "Heng produktene dine i et 3D-gallerirom på nettstedet, der besøkende går fra verk til verk og handler rett fra veggen.",
 };

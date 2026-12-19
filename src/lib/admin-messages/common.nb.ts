@@ -52,6 +52,7 @@ export const commonNb: CommonMessages = {
       courses: "Kurs",
       companies: "Bedriftsinnsikt",
       showroom: "Visningsrom",
+      advent: "Julekalender",
     },
   },
   features: {

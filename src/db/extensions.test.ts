@@ -35,11 +35,11 @@ const sizeOf = async (extension: string, position = 0) =>
   (await one<{ id: string }>("select id from commerce.extension_sizes where extension_id = $1 and position = $2", [extension, position])).id;
 
 describe("the extension catalogue (D748 E2)", () => {
-  it("has the ten extensions in code's order, A/B testing, the social media manager, Company insight and the showroom only with a store and the other six, Courses (D1005) among them, also on their own", async () => {
+  it("has the eleven extensions in code's order, A/B testing, the social media manager, Company insight, the showroom and the Christmas calendar only with a store and the other six, Courses (D1005) among them, also on their own", async () => {
     const found = await rows<{ id: string; standalone: boolean; store_only: boolean }>("select id, standalone, store_only from commerce.extensions order by position");
     expect(found.map((e) => e.id)).toEqual([...EXTENSION_IDS]);
     expect(found.filter((e) => e.standalone).map((e) => e.id)).toEqual(["support_desk", "email_automation", "work", "deals", "projects", "courses"]);
-    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social", "companies", "showroom"]);
+    expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual(["ab_testing", "social", "companies", "showroom", "advent"]);
     // A workspace (D748 E7) is never offered one: the code's list is the catalogue's.
     expect(found.filter((e) => e.store_only).map((e) => e.id)).toEqual([...STORE_ONLY_EXTENSIONS]);
   });
@@ -53,6 +53,7 @@ describe("the extension catalogue (D748 E2)", () => {
     const eurMonth = prices.filter((p) => p.currency === "EUR" && p.interval === "month").map((p) => [p.extension_id, p.amount_minor]);
     expect(eurMonth).toEqual([
       ["ab_testing", 2900],
+      ["advent", 1900],
       ["companies", 4900],
       ["courses", 2900],
       ["deals", 3500],
@@ -87,7 +88,7 @@ describe("the extension catalogue (D748 E2)", () => {
     );
     expect(bundles).toEqual([
       { name: "Customers", members: ["deals", "email_automation", "support_desk"], eur: 8500 },
-      { name: "Everything", members: ["ab_testing", "companies", "courses", "deals", "email_automation", "projects", "showroom", "social", "support_desk", "work"], eur: 11900 },
+      { name: "Everything", members: ["ab_testing", "advent", "companies", "courses", "deals", "email_automation", "projects", "showroom", "social", "support_desk", "work"], eur: 11900 },
     ]);
   });
 
@@ -169,6 +170,23 @@ describe("the extension catalogue (D748 E2)", () => {
     expect(await rows("select unit from commerce.extension_extra_prices where extension_id = 'showroom'")).toEqual([]);
     // The catalogue still refuses an id the code does not know.
     await expect(db.query("insert into commerce.extensions (id, name) values ('gallery', 'Gallery')")).rejects.toThrow(/extensions_known/);
+  });
+
+  // D1065: the Christmas calendar (D928) became a paid extension; calendars already made keep opening through a trial past Christmas.
+  it("sells the Christmas calendar (D1065) for every calendar at €19 and €12 founding, in the Everything bundle, only with a store", async () => {
+    expect(await one("select active, standalone, store_only from commerce.extensions where id = 'advent'")).toEqual({ active: true, standalone: false, store_only: true });
+    expect(await rows("select allowances, label, position from commerce.extension_sizes where extension_id = 'advent'")).toEqual([{ allowances: {}, label: "Every calendar", position: 0 }]);
+    const prices = await rows<{ currency: string; interval: string; amount: number; founding: number }>(
+      `select p.currency, p.interval, p.amount_minor::int as amount, p.founding_minor::int as founding
+         from commerce.extension_prices p join commerce.extension_sizes s on s.id = p.size_id
+        where s.extension_id = 'advent' and p.active order by p.currency, p.interval`,
+    );
+    expect(prices).toEqual([
+      { currency: "EUR", interval: "month", amount: 1900, founding: 1200 },
+      { currency: "EUR", interval: "year", amount: 19000, founding: 12000 },
+      { currency: "NOK", interval: "month", amount: 19000, founding: 12000 },
+      { currency: "NOK", interval: "year", amount: 190000, founding: 120000 },
+    ]);
   });
 
   it("refuses an unknown extension, a store-only one sold on its own, and a second price on offer", async () => {

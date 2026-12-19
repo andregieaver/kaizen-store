@@ -17,6 +17,9 @@ import { SETTINGS_FEATURES_WORDS } from "@/lib/admin-words/settings-features";
 import { REMINDER_HOURS, storeTimeZones } from "@/server/bookings";
 import { memberCan, requirePermission } from "@/server/permissions";
 import { featureFacts, featureOffer } from "@/server/store-features";
+import { extensionOffer } from "@/server/extension-marker";
+import { ExtensionMarker } from "@/components/admin/extension-marker";
+import { EXTENSION_IDS, STORE_ONLY_EXTENSIONS, storeExtensionOn } from "@/lib/extensions";
 
 import { saveBookingSettingsAction, switchFeatureAction } from "./actions";
 
@@ -39,7 +42,13 @@ export default async function FeaturesPage({ params }: PageProps<"/admin/[store]
   const reminderText = (hours: number, option = false) =>
     hours === 0 ? (option ? w.sendNone : all.features.phone.noReminder) : hours < 48 ? countWords(hours, { one: w.hoursBefore, many: w.hoursBefore }) : countWords(hours / 24, { one: w.daysBefore, many: w.daysBefore });
   const locale = ADMIN_LANG_FACTS[lang].locale;
-  const [facts, offer] = await Promise.all([featureFacts(store.id), featureOffer(store.id)]);
+  const [facts, offer, extensions] = await Promise.all([
+    featureFacts(store.id),
+    featureOffer(store.id),
+    // The extensions the store's account lacks and the catalogue offers (D1065), each with its line and a press to try it free.
+    Promise.all(EXTENSION_IDS.filter((id) => !storeExtensionOn(store, id) && !(store.workspace && STORE_ONLY_EXTENSIONS.includes(id))).map(async (id) => ({ id, offer: await extensionOffer(store.slug, id, "settings:read") }))),
+  ]);
+  const offered = extensions.flatMap((e) => (e.offer ? [{ id: e.id, offer: e.offer }] : []));
   const rows = featureRows(store, facts, (minor, currency) => formatMoney(minor, currency, locale), words);
   // A feature the platform opens step by step (Deals, D464) is shown where it is offered, or already kept on.
   const shown = (id: FeatureId) => featureOffered(id, offer) || featureKept(store, id);
@@ -57,6 +66,22 @@ export default async function FeaturesPage({ params }: PageProps<"/admin/[store]
         count={featureCount(store, shown)}
         onSwitch={switchFeatureAction.bind(null, store.slug)}
       />
+
+      {offered.length > 0 && (
+        <section aria-labelledby="extensions-heading" data-feature-extensions className="flex flex-col gap-3">
+          <div>
+            <h2 id="extensions-heading" className="text-title text-ink">
+              {all.features.extensions.title}
+            </h2>
+            <p className="text-sm text-muted">{all.features.extensions.text}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {offered.map((e) => (
+              <ExtensionMarker key={e.id} extension={e.id} offer={e.offer} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Round 34 (D708): on a phone the time zone and the reminder are one row saying what is set. */}
       <div className="max-sm:overflow-hidden max-sm:rounded-panel">

@@ -38,9 +38,10 @@ export async function ExtensionsSignUpRoute({ lang, ticked }: { lang: PlatformLa
   const [catalogue, countries, referrals, nearPercent] = await Promise.all([getPublicExtensions(), listCountries(), referralPublicSettings(), publicUpsellPercent()]);
   const words = extensionsIn(catalogue, lang);
   const founding = foundingShown(catalogue);
-  // The picker (D859): the bundles over the extensions sold on their own, each priced a month in every currency the price list has.
+  // The picker (D859): the bundles over every priced extension, each a month in every currency the price list has. One that needs a store
+  // (D1065) is ticked as the others; ticking it ticks the online store too.
   const picker = {
-    extensions: words.extensions.filter((e) => e.standalone && e.size).map((e) => ({ id: e.id, name: e.name, description: e.description, prices: paidMonthly(e.size!.prices, founding) })),
+    extensions: words.extensions.filter((e) => e.size).map((e) => ({ id: e.id, name: e.name, description: e.description, prices: paidMonthly(e.size!.prices, founding) })),
     bundles: words.bundles.map((b) => ({ id: b.id, name: b.name, description: b.description, members: b.members, prices: paidMonthly(b.prices, founding) })),
     names: Object.fromEntries(words.extensions.map((e) => [e.id, e.name])),
     partPrices: Object.fromEntries(words.extensions.map((e) => [e.id, e.size ? paidMonthly(e.size.prices, founding) : {}])),

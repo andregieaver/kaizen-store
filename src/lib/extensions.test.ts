@@ -10,6 +10,7 @@ import {
   extensionLife,
   extensionOn,
   extensionOfPath,
+  signUpWantsStore,
   extensionState,
   readAllowances,
   readExtensionFacts,
@@ -197,5 +198,15 @@ describe("trialReminderDue", () => {
   it("sends only the latest reminder after a missed day, and none once the trial has ended", () => {
     expect(trialReminderDue(started, days(59), days(57))).toBe(3);
     expect(trialReminderDue(started, days(59), days(59))).toBeNull();
+  });
+});
+
+describe("the sign-up for extensions' store (D1065)", () => {
+  it("makes a store when its box is ticked, or when an extension that needs one is ticked, and not for the others alone", () => {
+    const needs = ["showroom", "ab_testing"];
+    expect(signUpWantsStore(false, ["showroom"], needs)).toBe(true);
+    expect(signUpWantsStore(false, ["support_desk", "ab_testing"], needs)).toBe(true);
+    expect(signUpWantsStore(false, ["support_desk"], needs)).toBe(false);
+    expect(signUpWantsStore(true, [], needs)).toBe(true);
   });
 });

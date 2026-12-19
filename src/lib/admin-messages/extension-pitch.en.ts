@@ -14,6 +14,7 @@ export const extensionPitchEn = {
   projects: "The team's projects and checklists: who does what, by when.",
   courses: "Courses of lessons on your site, each learner's place kept.",
   companies: "See which companies visit your site and what they look at, and find companies in the public register that fit whom you want to reach.",
+  advent: "A Christmas calendar on your site: a door a day opens one of your products, at a day price if you like.",
   showroom: "Hang your products in a 3D gallery room on your site, where visitors walk from work to work and buy from the wall.",
 };
 

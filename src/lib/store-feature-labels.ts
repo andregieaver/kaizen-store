@@ -197,6 +197,7 @@ export const FEATURE_SETTINGS_EN = {
     },
     listSeparator: ", ",
   },
+  extensions: { title: "Extensions", text: "More for your store, each free for 14 days before you choose." },
   times: {
     title: "Time zone and reminders",
     text: "Where the store's times are: appointments, stays and rentals, and subscription boxes' cutoffs are shown in it.",

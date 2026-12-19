@@ -238,6 +238,9 @@ export async function storePageContext(
     showroom: showroomPlace && storeExtensionOn(store, "showroom"),
     // Its marker in the palette (D1063) where it would be, while the account lacks it and the catalogue offers it.
     showroomOffer: showroomPlace && !storeExtensionOn(store, "showroom") ? await extensionOffer(store.slug, "showroom") : null,
+    // The Christmas calendar (D1065), a paid extension: left out of the palette while the account lacks it, with its marker where offered.
+    adventLocked: !storeExtensionOn(store, "advent"),
+    adventOffer: showroomPlace && !storeExtensionOn(store, "advent") ? await extensionOffer(store.slug, "advent") : null,
     // The product categories holding the store's plans (D914), for a Plans component that shows one product's plans.
     planGroups: !store.house && featureOn(store, "subscriptions") && store.markets[0]
       ? planGroups((await getStorePlans(store.id, store.markets[0])).plans, await listTerms({ storeId: store.id, contentType: "product" }))

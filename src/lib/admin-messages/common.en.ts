@@ -55,6 +55,7 @@ export const commonEn = {
       courses: "Courses",
       companies: "Company insight",
       showroom: "Showroom",
+      advent: "Christmas calendar",
     },
   },
   features: { ...FEATURE_COMMON_EN },
