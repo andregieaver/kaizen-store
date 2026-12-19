@@ -1679,19 +1679,20 @@ export async function sendAuctionOutbid(storeId: string, lotId: string, customer
   const ctx = await context(storeId, row.market_code, row.default_locale);
   if (!ctx) return null;
   const { store, market, text } = ctx;
-  const a = text.auction;
+  const [{ auctionText }, { fill }] = await Promise.all([import("@/lib/auction-text"), import("@/lib/auction")]);
+  const a = auctionText(ctx.lang).email;
   const work = row.title ?? row.handle;
   const { momentWords } = await import("@/lib/buying-dates");
-  const intro = a.outbidIntro(work, store.name, formatMoney(row.price_minor, row.currency, market.locale, market.priceStyle));
+  const intro = fill(a.outbidIntro, { work, store: store.name, price: formatMoney(row.price_minor, row.currency, market.locale, market.priceStyle) });
   const email = renderEmail({
-    subject: a.outbidSubject(work),
+    subject: fill(a.outbidSubject, { work }),
     preview: intro,
     lang: ctx.lang,
     footer: footer(store, text),
     blocks: [
       { type: "heading", text: a.outbidHeading },
       { type: "paragraph", text: intro },
-      { type: "paragraph", text: a.outbidEnds(momentWords(row.ends_at, market.locale, store.timeZone)) },
+      { type: "paragraph", text: fill(a.outbidEnds, { date: momentWords(row.ends_at, market.locale, store.timeZone) }) },
       { type: "button", text: a.bidAgain, url: marketUrl(store.slug, market.slug, `/p/${row.handle}`) },
     ],
   });

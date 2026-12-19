@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { AuctionBidForm } from "@/components/lazy/auction";
 import { PolicyLink } from "@/components/policy-link";
+import { fill } from "@/lib/auction";
 import { auctionText } from "@/lib/auction-text";
 import { homeMarket, isNative, type Market } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
@@ -14,7 +15,6 @@ import type { ProductDetail } from "@/server/catalog";
 import { getCustomer } from "@/server/customers";
 import type { Store } from "@/server/stores";
 
-const fill = (sentence: string, values: Record<string, string>) => sentence.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
 
 /**
  * A work on auction on its own page (D1060), where everything that buys would stand: what it stands at, what the visitor is to it, and

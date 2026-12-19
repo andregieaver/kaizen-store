@@ -28,6 +28,13 @@ export const nbAuction: AuctionMessages = {
     sold: "Solgt for {price}",
     over: "Budgivningen er over",
   },
+  email: {
+    outbidSubject: "Du er overbudt på {work}",
+    outbidHeading: "Du er overbudt",
+    outbidIntro: "En annen budgiver har lagt inn et høyere bud på {work} hos {store}. Verket står nå i {price}.",
+    outbidEnds: "Budgivningen slutter {date}.",
+    bidAgain: "Legg inn et nytt bud",
+  },
   bid: {
     leading: "Du har det høyeste budet.",
     outbid: "Du er overbudt.",

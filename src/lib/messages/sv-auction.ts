@@ -28,6 +28,13 @@ export const svAuction: AuctionMessages = {
     sold: "Såld för {price}",
     over: "Budgivningen är avslutad",
   },
+  email: {
+    outbidSubject: "Du är överbjuden på {work}",
+    outbidHeading: "Du är överbjuden",
+    outbidIntro: "En annan budgivare har lagt ett högre bud på {work} hos {store}. Verket står nu i {price}.",
+    outbidEnds: "Budgivningen slutar {date}.",
+    bidAgain: "Lägg ett nytt bud",
+  },
   bid: {
     leading: "Du har det högsta budet.",
     outbid: "Du är överbjuden.",

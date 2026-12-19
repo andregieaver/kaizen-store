@@ -29,7 +29,8 @@ export type AuctionState = {
 /** The sentences a work on auction is said with: `{date}` a moment, `{price}` an amount, `{n}` a number of bids. */
 export type AuctionWords = { soon: string; open: string; liveOne: string; liveMany: string; closing: string; closingNone: string; sold: string; over: string };
 
-const fill = (sentence: string, values: Record<string, string>) => sentence.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
+/** A sentence with its `{name}` places filled. */
+export const fill = (sentence: string, values: Record<string, string>) => sentence.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
 
 /**
  * What a shopper is told of a work on auction, where a button to buy it would stand: when bidding opens, what it stands at and when it ends,
