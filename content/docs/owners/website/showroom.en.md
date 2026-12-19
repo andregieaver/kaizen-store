@@ -1,0 +1,70 @@
+---
+title: Hang your works in a showroom
+summary: A 3D gallery room on your site where visitors walk from work to work and buy from the label beside each one, with buying dates, a sold sticker and auctions.
+track: owners
+section: website
+kind: how-to
+areas: [website, products]
+features: [shop]
+plans: []
+admin: /admin/{store}/pages
+order: 35
+checked: 2026-12-19
+sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063]
+---
+
+## What it is
+
+A showroom is a component of your pages. Your products hang as works in a gallery room that visitors walk through in 3D. Beside each
+work is a label with its title, size and price, and **Add to cart** for a product that needs no choice. The same products are also listed
+under the room, so search engines, screen readers and phones without 3D see every work.
+
+The showroom is an extension: €29 a month, €19 a month at the founding price, and included in the Advanced and Plus plans. The
+account's owner can try it free for 14 days.
+
+## Try it
+
+Open a page in the page builder: [Pages](/admin/{store}/pages). Under **Components**, the account's owner sees **Showroom** with
+**Try free for 14 days**. Press it and the showroom joins the components at once. Anyone else on the team reads *Ask your account
+owner*. Every extension, and what it costs, is under **Account**, **Extensions**.
+
+## Hang a room
+
+1. Drag **Showroom** onto the page, or press its **+**.
+2. Under **Which works hang**, choose a category or a tag. None chosen hangs every product with a picture.
+3. Choose a **Room**: Gallery, Evening or Dark. Press **Publish**.
+
+That is all a room needs. Each work hangs in its picture's own shape. A product's width, height and whether it is framed are set on the
+product, under its details, and shown on the label.
+
+**Customise** holds the rest: the light, the walls, the ceiling and the floor with their own colour, shine and grain, the frames,
+whether a work is behind glass or on canvas, the three lamps with their brightness and colour, and a second room joined by a passage
+when there are more works than one room holds.
+
+## Sell from it
+
+Under **Selling**:
+
+- **A sticker on a work that is sold**: a work with none left in stock keeps hanging, with a red sticker beside it. Write the sticker's
+  own words, such as *Acquired*, or leave it empty for *Sold*. How many there are of a work is its product's stock: 1 for a one-off.
+- **When the works can be bought**: a **From** and an **Until** on your store's clock. Outside them the room stays open to look at, and
+  its works cannot be bought anywhere in your store. Choose a category or a tag first.
+
+## Sell by auction
+
+Turn on **Sell by auction** to let visitors bid instead of buy. An auction needs a category or a tag under **Which works hang**, and
+an **Until** time, when bidding ends. Bidding starts at the work's price.
+
+- A bidder signs in and keeps a card and a delivery address under **My account**, **Bidding**. Nothing is charged while they bid.
+- **How bidding works**: with *Hidden limits* each bidder gives the most they would pay and the leader pays one step above the next
+  highest. With *Open bidding* every bid is shown beside the work, bidders numbered and never named, and the highest wins at its own amount.
+- A bidder who is outbid gets an email. A bid in the last three minutes moves the end to three minutes after it.
+- When bidding ends, the winner gets an order at the winning bid and their card is charged. If the card fails they get a link to pay.
+
+Follow each work's bidding under [Auctions](/admin/{store}/orders/auctions), from **More** on the Orders page. There you can take out
+a bid, or start a work's bidding again.
+
+## If the extension ends
+
+Nothing you published disappears. Without the extension, the page shows the same works as a product grid, and the room comes back
+when the account has the extension again.

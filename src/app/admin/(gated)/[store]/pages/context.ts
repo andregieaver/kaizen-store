@@ -81,6 +81,7 @@ import { builderForms } from "@/server/forms-admin";
 import { planChoices } from "@/lib/plan-offer";
 import { extensionChoices } from "@/lib/extension-offer";
 import { getPublicExtensions } from "@/server/public-extensions";
+import { extensionOffer } from "@/server/extension-marker";
 import { getPublicPlans } from "@/server/public-plans";
 import { storeExtensionOn } from "@/lib/extensions";
 
@@ -115,6 +116,8 @@ export async function storePageContext(
   // What the store has to choose from, listed only when some field points at it.
   const lookups = needsLookups(fieldGroups) ? await fieldLookups(store.id) : EMPTY_LOOKUPS;
   const bind = <A extends unknown[], R>(action: (slug: string, ...args: A) => R) => action.bind(null, store.slug);
+  // Where a showroom (D1047) may hang: a page or an article (a version of one too) of a store with its shop on.
+  const showroomPlace = ["page", "article"].includes(variantOf ?? type) && featureOn(store, "shop");
   // The actions for pages or articles (D57): the type is bound after the store.
   const typed = <A extends unknown[], R>(action: (slug: string, type: PageType, ...args: A) => R) =>
     action.bind(null, store.slug, type);
@@ -232,7 +235,9 @@ export async function storePageContext(
         : null,
     ownPlans: !store.house,
     // A showroom (D1047) hangs the store's products on a page or an article (a version of one too), while its account has the extension.
-    showroom: ["page", "article"].includes(variantOf ?? type) && featureOn(store, "shop") && storeExtensionOn(store, "showroom"),
+    showroom: showroomPlace && storeExtensionOn(store, "showroom"),
+    // Its marker in the palette (D1063) where it would be, while the account lacks it and the catalogue offers it.
+    showroomOffer: showroomPlace && !storeExtensionOn(store, "showroom") ? await extensionOffer(store.slug, "showroom") : null,
     // The product categories holding the store's plans (D914), for a Plans component that shows one product's plans.
     planGroups: !store.house && featureOn(store, "subscriptions") && store.markets[0]
       ? planGroups((await getStorePlans(store.id, store.markets[0])).plans, await listTerms({ storeId: store.id, contentType: "product" }))

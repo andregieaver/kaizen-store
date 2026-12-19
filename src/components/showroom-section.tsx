@@ -8,7 +8,7 @@ import { t, type Messages } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import type { ShowroomBlock } from "@/lib/page-content";
 import { LARGEST_PICTURE_WIDTH, MEDIUM_COPY_WIDTH, SMALL_COPY_WIDTH } from "@/lib/picture-sizes";
-import { PLATFORM_LANG_FACTS } from "@/lib/platform-lang";
+import { isPlatformLang, PLATFORM_LANG_FACTS } from "@/lib/platform-lang";
 import { majorAmount } from "@/lib/shop-events";
 import { fillWords, showroomPassage, sizeWords, stickerWords, type ShowroomWork } from "@/lib/showroom";
 import { showroomList } from "@/lib/showroom-choices";
@@ -92,6 +92,15 @@ function workOf(item: GridItem, facts: ShowroomFacts, tagged: boolean, m: Messag
  * shows a store's products: its labels link to the product and sell nothing, since Kaizena Flow has no cart of goods.
  */
 export async function ShowroomSection({ block, place, eager = false }: { block: ShowroomBlock; place: GridPlace; /** It may be on the first screen. */ eager?: boolean }) {
+  // Kaizena Flow's site is its own store's pages (D484): a showroom there that names a store (`from`, D1063: the Showroom's landing page)
+  // hangs that store's works as Kaizena Flow's other pages do, in the language the page is drawn in. Any other store hangs only its own.
+  if (place.owner && block.from && block.from.storeId !== place.owner) {
+    const home = await storeAndMarket(place.owner, place.market ?? null);
+    if (home?.store.house) {
+      const lang = isPlatformLang(home.market.lang) ? home.market.lang : "en";
+      return <ShowroomSection block={block} place={{ pageId: place.pageId, owner: null, lang }} eager={eager} />;
+    }
+  }
   const storeId = place.owner ?? block.from?.storeId ?? null;
   if (!storeId) return null;
   const shop = await storeAndMarket(storeId, place.owner ? (place.market ?? null) : (block.from?.market ?? null));

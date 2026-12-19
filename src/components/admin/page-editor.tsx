@@ -920,6 +920,7 @@ export function PageEditor({
           ownPlans: context.ownPlans,
           planGroups: context.planGroups ?? [],
           showroom: context.showroom === true,
+          showroomOffer: context.showroomOffer ?? null,
           showroomWords: context.panelWords ?? null,
           timeZone: context.timeZone,
           extensionChoices: context.extensionChoices ?? null,

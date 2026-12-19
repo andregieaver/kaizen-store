@@ -131,7 +131,7 @@ designs come later.
 |---|---|---|
 | S1 | The component, the room, the label, the list, the builder's settings and canvas, Kaizena Flow's own pages, the extension's row (not offered) (D1047) | `bright_vector`, `showroom_extension` |
 | S2 | Artwork size on products: width, height and framed or not, on the label, the plaque and the wall, and named in the door's words; a work without a frame hangs bare (D1050) | `colossal_madame_web`, `validate_variant_size`, `copy_variant_size` |
-| S3 | The extension offered: its price and plans, the marker, the landing page and the help article | |
+| S3 | The extension offered: €29 a month, €19 founding, in the Everything bundle and the Advanced and Plus plans; the marker in the builder's palette, the landing page (a draft) and the help article (D1063) | `showroom_offered` |
 | S4 | The AI manager's tool: hang a collection, with wall texts written only from product facts | |
 | S5 | Dates the works can be bought between: outside them the room stays open to look at, and the cart and checkout refuse the works wherever they are found (the owner, 18 December 2026; D1053) | `page_buy_windows_fn`, `overjoyed_lethal_legion`, `buying_dates_fn` |
 | S6 | A sticker on a work that is sold, in the owner's own words ("Bought", "Acquired"); it keeps hanging, and how many there are to sell is its stock (the owner, 18 December 2026; D1052) | none |
@@ -147,5 +147,6 @@ the product's own page, in the product file and from the AI manager's product to
 
 ## 5. Still open
 
-1. The price, and which plans include it: the owner's (`docs/extensions.md` 14). Until then the catalogue row is not offered: no account
-   is asked to pay, no trial starts, and the accounts that have every extension (Kaizena Flow's own, its owners', D1046) can use it.
+1. ~~The price, and which plans include it.~~ Settled 19 December 2026 (D1063): €29 a month, €19 founding, in the Everything bundle and
+   Advanced and Plus; the platform admin changes any of it at Platform → Plans → Extensions.
+2. The landing page `/showroom` is a draft: the owner publishes it, and adds it to the menu's *Sell* column and the footer if wanted.

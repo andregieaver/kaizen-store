@@ -9,6 +9,7 @@ import type { CanvaField } from "@/lib/canva-paths";
 import type { Breakpoints } from "@/lib/breakpoints";
 import type { ColourSwatch } from "@/lib/colour";
 import type { CSSProperties } from "react";
+import type { FormState } from "./action-form";
 
 import type { GridData } from "@/lib/content-grid";
 import type { PagePass, PassInput } from "@/lib/content-lock";
@@ -255,6 +256,12 @@ export type PageOwnerContext = {
    * Kaizena Flow's own pages and articles. Absent or false, the palette leaves it out and one already on the page says what opens it.
    */
   showroom?: boolean;
+  /**
+   * The Showroom's marker in the palette (D748 section 5, D1063): where a showroom would be offered but the account lacks the extension
+   * and the catalogue offers it. Its line in the member's language, whether they may start the trial (the account's owner) and the press
+   * that starts it. Absent or null: no marker.
+   */
+  showroomOffer?: ExtensionOffer | null;
   /** The store's product categories holding plans (D914), for a Plans component that shows one category's; absent or empty offers no choice. */
   planGroups?: PlanGroup[];
   /** The extensions and bundles the Extensions component can switch off (D748 E8), where it is offered; absent elsewhere. */
@@ -405,3 +412,6 @@ export type PassContext = {
   markets: { code: string; name: string; currency: string }[];
   action: LockAction;
 };
+
+/** An extension's marker where a part of it would be (D748 section 5): its line, whether the member may try it, and the press that does. */
+export type ExtensionOffer = { pitch: string; owner: boolean; tryFree: (state: FormState, form: FormData) => Promise<FormState> };

@@ -16,6 +16,7 @@ the platform's rows (`store_id` null, `commerce.platform_page_roles`), edited at
 | Sell | `/selling-bookings` | `selling-bookings.test.ts` | `1be8ba8f-2cc3-484f-94f4-3ba433ae4da4` |
 | Sell | `/selling-appointments` | `selling-appointments.test.ts` | `48814ad0-1a1f-4849-abde-f0c41efed9ac` |
 | Sell | `/online-courses` | `online-courses.test.ts` | `d882ae76-dea2-47af-a437-ee2aec8622b4` (new) |
+| Sell | `/showroom` | `showroom.test.ts` | `a59f2c3b-b65b-41d1-8add-d7a2a3cbdc09` (new) |
 | Sell | `/selling-drop-shipping` | `selling-drop-shipping.test.ts` | `0d5d488f-bc63-4dc4-8704-b022ece35c4d` |
 | Sell | `/b2b-b2c` | `b2b-b2c.test.ts` | `3e6af650-057e-4542-9eeb-7766f467fd70` |
 | Sell | `/languages-and-currencies` | `languages-and-currencies.test.ts` | `77b0e9f4-f8f8-42bb-b787-634ce8a18c3d` |
