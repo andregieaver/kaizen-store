@@ -33,7 +33,6 @@ import { audit, type Membership } from "./auth";
 import { storeFeeBps } from "./billing";
 import { cancelUnpaidOrder, completeOrderPayment, placeOrder } from "./checkout";
 import type { Address } from "./orders";
-import { cardAccount, cardLabel, detachCard, openCardSetup, savedCard } from "./saved-cards";
 import { sendDeliveryCard, sendDeliveryPrepared, sendDeliveryStarted } from "./shopper-emails";
 import { platformStripe } from "./stripe";
 import { OFFERED, STORE_AUDIENCE, WITHIN_BUYING_DATES } from "./product-conditions";
@@ -443,7 +442,7 @@ export async function setListStatus(storeId: string, customerId: string, change:
     returning stripe_account, mode, payment_method
   `);
   // An ended list's card is no longer kept for the store. Already gone, or Stripe unreachable: the list no longer uses it either way.
-  if (change === "cancel" && row?.payment_method && row.stripe_account && row.mode) await detachCard(row.mode, row.stripe_account, row.payment_method);
+  if (change === "cancel" && row?.payment_method && row.stripe_account && row.mode) await (await savedCards()).detachCard(row.mode, row.stripe_account, row.payment_method);
   return { ok: true, quantity: 0 };
 }
 
@@ -461,6 +460,9 @@ export async function setListAddress(storeId: string, customerId: string, addres
 // ---------------------------------------------------------------------------
 // Starting a list: the card, saved on the store's Stripe account
 // ---------------------------------------------------------------------------
+
+/** The steps every kept card takes (D1059), loaded where a card is saved or let go: checkout reaches this file and saves none. */
+const savedCards = () => import("./saved-cards");
 
 export type StartProblem = "schedule" | "consent" | "payments_off" | "payment_error" | "address";
 export type StartResult = { ok: true; url: string } | { ok: false; problem: StartProblem };
@@ -484,7 +486,7 @@ export async function startCardSetup(
     where d.store_id = ${shop.storeId}::uuid and d.id = ${input.scheduleId}::uuid and d.active and d.market_code = ${shop.market.code}
   `);
   if (!schedule) return { ok: false, problem: "schedule" };
-  const account = await cardAccount(shop.storeId);
+  const account = await (await savedCards()).cardAccount(shop.storeId);
   if (!account) return { ok: false, problem: "payments_off" };
   const { accountId } = account;
   const address = JSON.stringify({ ...input.address, country: shop.market.code });
@@ -504,7 +506,7 @@ export async function startCardSetup(
   const base = `${storeOrigin(shop.storeSlug) ?? origin}${marketPath(shop.storeSlug, shop.market.slug)}`;
   try {
     // The shopper as the store's Stripe customer, once per account and mode.
-    const session = await openCardSetup(account, {
+    const session = await (await savedCards()).openCardSetup(account, {
       storeId: shop.storeId,
       person: customer,
       stripeCustomer: list.stripe_customer && list.stripe_account === accountId ? String(list.stripe_customer) : null,
@@ -538,7 +540,7 @@ export async function finishCardSetup(storeId: string, customerId: string, sessi
   `);
   if (!row?.stripe_account || !row.mode) return false;
   const stripe = platformStripe(row.mode as PaymentModeName);
-  const card = stripe && (await savedCard(stripe, String(row.stripe_account), sessionId));
+  const card = stripe && (await (await savedCards()).savedCard(stripe, String(row.stripe_account), sessionId));
   if (!card) return false;
   const methodId = card.methodId;
   const first = row.status === "setup";
@@ -550,7 +552,7 @@ export async function finishCardSetup(storeId: string, customerId: string, sessi
     where store_id = ${storeId}::uuid and id = ${String(row.id)}::uuid
   `);
   // The card it replaces is no longer kept.
-  if (row.payment_method && row.payment_method !== methodId) await detachCard(row.mode, row.stripe_account, row.payment_method);
+  if (row.payment_method && row.payment_method !== methodId) await (await savedCards()).detachCard(row.mode, row.stripe_account, row.payment_method);
   if (first) await sendDeliveryStarted(storeId, String(row.id));
   return true;
 }
@@ -957,9 +959,10 @@ export async function adoptDeliveryCard(storeId: string, orderId: string, sessio
     const method = intent.payment_method as Stripe.PaymentMethod | string | null;
     const methodId = typeof method === "string" ? method : method?.id;
     if (!methodId || methodId === row.payment_method) return;
+    const label = typeof method === "object" ? (await savedCards()).cardLabel(method) : "";
     await db().execute(sql`
       update commerce.standing_orders set payment_method = ${methodId},
-        card_label = ${typeof method === "object" ? cardLabel(method) : ""}, updated_at = now()
+        card_label = ${label}, updated_at = now()
       where store_id = ${storeId}::uuid and id = ${String(row.id)}::uuid
     `);
   } catch {
