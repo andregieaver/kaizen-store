@@ -1658,6 +1658,56 @@ export async function sendDeliveryPrepared(storeId: string, listId: string, date
   });
 }
 
+/**
+ * A bidder who led a work on auction is told that another bid is higher (D1060): what the work stands at now, when bidding ends, and a
+ * link to bid again. Never who outbid them, and never anyone's limit. One email for each time they are outbid.
+ */
+export async function sendAuctionOutbid(storeId: string, lotId: string, customerId: string): Promise<SendOutcome | null> {
+  const row = await typedRow(
+    z.object({ email: col.textOrNull, market_code: col.text, default_locale: col.text, currency: col.currency, price_minor: col.minor, ends_at: col.timestamp, bid_count: col.int, handle: col.text, title: col.textOrNull }),
+    sql`
+      select c.email, l.market_code::text as market_code, m.default_locale, l.currency, l.price_minor, l.ends_at, l.bid_count, p.handle,
+        (select t.title from commerce.product_translations t where t.product_id = p.id order by (t.locale = m.default_locale) desc, t.locale limit 1) as title
+      from commerce.auction_lots l
+      join commerce.customers c on c.store_id = l.store_id and c.id = ${customerId}::uuid
+      join commerce.markets m on m.store_id = l.store_id and m.code = l.market_code
+      join commerce.products p on p.store_id = l.store_id and p.id = l.product_id
+      where l.store_id = ${storeId}::uuid and l.id = ${lotId}::uuid and l.status = 'open'
+    `,
+  );
+  if (!row?.email) return null;
+  const ctx = await context(storeId, row.market_code, row.default_locale);
+  if (!ctx) return null;
+  const { store, market, text } = ctx;
+  const [{ auctionText }, { fill }] = await Promise.all([import("@/lib/auction-text"), import("@/lib/auction")]);
+  const a = auctionText(ctx.lang).email;
+  const work = row.title ?? row.handle;
+  const { momentWords } = await import("@/lib/buying-dates");
+  const intro = fill(a.outbidIntro, { work, store: store.name, price: formatMoney(row.price_minor, row.currency, market.locale, market.priceStyle) });
+  const email = renderEmail({
+    subject: fill(a.outbidSubject, { work }),
+    preview: intro,
+    lang: ctx.lang,
+    footer: footer(store, text),
+    blocks: [
+      { type: "heading", text: a.outbidHeading },
+      { type: "paragraph", text: intro },
+      { type: "paragraph", text: fill(a.outbidEnds, { date: momentWords(row.ends_at, market.locale, store.timeZone) }) },
+      { type: "button", text: a.bidAgain, url: marketUrl(store.slug, market.slug, `/p/${row.handle}`) },
+    ],
+  });
+  return sendEmail({
+    storeId,
+    kind: "auction.outbid",
+    to: row.email,
+    email,
+    fromName: store.name,
+    replyTo: store.details.contactEmail,
+    replyToDesk: true,
+    idempotencyKey: `auction-outbid:${lotId}:${customerId}:${row.bid_count}`,
+  });
+}
+
 /** The card did not pay for a delivery being sent: a link to pay, and to use another card from now on. */
 export async function sendDeliveryCard(storeId: string, orderId: string): Promise<SendOutcome | null> {
   const [row] = await db().execute<Row>(sql`

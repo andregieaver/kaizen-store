@@ -59,7 +59,7 @@ import { db } from "@/db/client";
 import { memberDiscountFor } from "@/server/customer-tiers";
 import { getCustomer } from "@/server/customers";
 import { appointmentSlots, getAppointmentOffer } from "@/server/appointments";
-import { datesSentence, getBuyingDates, getVariantStock, withinDates, type EconomicOperator, type ProductDetail } from "@/server/catalog";
+import { datesSentence, getBuyingDates, getVariantStock, maybeOnAuction, withinDates, type EconomicOperator, type ProductDetail } from "@/server/catalog";
 import { relatedProducts } from "@/server/listing";
 import { priceBreaksFor } from "@/server/price-breaks";
 import { expressAreaFor, klarnaMessaging } from "@/server/express-checkout";
@@ -1051,6 +1051,10 @@ async function VariantsWithStock({
   // A showroom's own words say them: loaded only for a product with dates (the storefront messages budget).
   const datesSaid = dates ? (await datesSentence(market.lang, market.locale, store.timeZone))(dates) : "";
   if (!withinDates(dates)) {
+    // A work a showroom sells by auction (D1060) says what it stands at and takes a bid here: read, with bidding's words, only for a work
+    // its dates hold with no date to say.
+    const auction = maybeOnAuction(dates) ? await (await import("./auction-panel")).auctionPanel({ store, market, product }) : null;
+    if (auction) return auction;
     return (
       <p className="text-sm" data-buying-dates="closed">
         {datesSaid}

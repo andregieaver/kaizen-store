@@ -1,0 +1,69 @@
+import { minorUnitDigits } from "./money";
+
+/**
+ * A work a showroom sells by auction (D1055, D1060), as a page says it. Pure.
+ *
+ * Nothing here decides a bid: the database does (`commerce.place_bid()`), and it tells a page what a work stands at
+ * (`commerce.auction_state()`). These are the shapes that answer arrives in and the words it is said with.
+ */
+
+export type AuctionStatus = "soon" | "live" | "closing" | "sold" | "over";
+
+/** The database's answer for a work on auction; a work no showroom sells that way has none. */
+export type AuctionState = {
+  status: AuctionStatus;
+  /** Its lot's currency, once a first bid has made one; before that the store's own. */
+  currency: string | null;
+  /** When bidding opens, said only until it has. An ISO moment. */
+  opensAt: string | null;
+  endsAt: string | null;
+  /** What the lot stands at; null before a first bid, when the work's own price is where it starts. */
+  priceMinor: number | null;
+  /** The least the next bid must be, while bids are taken on a lot. */
+  minMinor: number | null;
+  bids: number;
+  /** What the asker is to the lot: never said of anyone else. */
+  mine: "leading" | "outbid" | null;
+};
+
+/** The sentences a work on auction is said with: `{date}` a moment, `{price}` an amount, `{n}` a number of bids. */
+export type AuctionWords = { soon: string; open: string; liveOne: string; liveMany: string; closing: string; closingNone: string; sold: string; over: string };
+
+/** A sentence with its `{name}` places filled. */
+export const fill = (sentence: string, values: Record<string, string>) => sentence.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
+
+/**
+ * What a shopper is told of a work on auction, where a button to buy it would stand: when bidding opens, what it stands at and when it ends,
+ * or how it ended. `money` writes an amount of the lot's currency and `moment` a time on the store's clock.
+ */
+export function auctionSentence(state: AuctionState, words: AuctionWords, money: (minor: number) => string, moment: (at: string | null) => string): string {
+  const price = state.priceMinor === null ? "" : money(state.priceMinor);
+  switch (state.status) {
+    case "soon":
+      return fill(words.soon, { date: moment(state.opensAt) });
+    case "live":
+      if (state.priceMinor === null || state.bids === 0) return fill(words.open, { date: moment(state.endsAt) });
+      return fill(state.bids === 1 ? words.liveOne : words.liveMany, { price, n: String(state.bids), date: moment(state.endsAt) });
+    case "closing":
+      return price ? fill(words.closing, { price }) : words.closingNone;
+    case "sold":
+      return price ? fill(words.sold, { price }) : words.over;
+    default:
+      return words.over;
+  }
+}
+
+/**
+ * The amount a bidder wrote, in the currency's smallest unit: digits with at most the currency's decimals after a comma or a point, spaces
+ * between thousands allowed. Null for anything else, so a slip of the hand is asked again and never guessed.
+ */
+export function parseBid(text: string, currency: string): number | null {
+  const digits = minorUnitDigits(currency);
+  const plain = text.replace(/[\s\u00a0\u202f]/g, "");
+  const found = /^(\d{1,12})(?:[.,](\d+))?$/.exec(plain);
+  if (!found) return null;
+  const decimals = found[2] ?? "";
+  if (decimals.length > digits) return null;
+  const minor = Number(found[1]) * 10 ** digits + Number(decimals.padEnd(digits, "0") || "0");
+  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
+}
