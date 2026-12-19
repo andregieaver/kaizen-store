@@ -139,7 +139,7 @@ designs come later.
 | S7.1 | The database: lots, bids as limits, the three minutes, the hold on the works, what a page is told, a bidder's bids in the privacy tools. Nothing reaches a visitor yet (D1055) | `mighty_nextwave`, `auction_bidding` |
 | S7.2 | What a bidder keeps: the table of a card and a delivery address, and a person's rights over it (export, erasure, merge, delete). No page saves a card yet (D1058) | `glamorous_kylun` |
 | S7.3 | Bidding in the storefront: the Bidding page under My account, where the card and the address are kept, changed and removed (D1059); the bid from the work's own page, the highest bid beside the work on its label, tile and page, the email to a bidder who is outbid (D1060) | none |
-| S7.4 | Ended lots settled: the winner's order at the winning bid, the charge, a pay link when the card fails, the work let go when nobody pays | |
+| S7.4 | Ended lots settled: the winner's order at the winning bid, the charge, a pay link when the card fails, the work let go when nobody pays (D1061) | none |
 | S7.5 | The builder's switch, and the owner's screen of lots and bids: take out a bid, cancel a lot | |
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on

@@ -1,6 +1,6 @@
 {
-  "id": "7fa7678c-e9a9-4ea8-9950-0375a68e012e",
-  "prevId": "d06d903e-b427-4ad2-bfce-3a584a06f596",
+  "id": "5da9c820-3c4e-4dd3-9376-9ec050bb0cec",
+  "prevId": "7fa7678c-e9a9-4ea8-9950-0375a68e012e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -38288,7 +38288,7 @@
         },
         "draft_orders_source": {
           "name": "draft_orders_source",
-          "value": "\"commerce\".\"draft_orders\".\"source\" in ('staff', 'quote')"
+          "value": "\"commerce\".\"draft_orders\".\"source\" in ('staff', 'quote', 'auction')"
         },
         "draft_orders_request_company": {
           "name": "draft_orders_request_company",

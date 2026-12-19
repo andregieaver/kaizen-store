@@ -34,6 +34,11 @@ export const svAuction: AuctionMessages = {
     outbidIntro: "En annan budgivare har lagt ett högre bud på {work} hos {store}. Verket står nu i {price}.",
     outbidEnds: "Budgivningen slutar {date}.",
     bidAgain: "Lägg ett nytt bud",
+    paySubject: "Betala för {work}",
+    payHeading: "Du vann {work}",
+    payIntro: "Ditt bud på {price} vann {work} hos {store}. Ditt kort kunde inte debiteras, så betala med knappen nedan.",
+    payKept: "Verket hålls åt dig till {date}.",
+    payButton: "Betala nu",
   },
   bid: {
     leading: "Du har det högsta budet.",
