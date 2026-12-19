@@ -28,6 +28,16 @@ export const svAuction: AuctionMessages = {
     sold: "Såld för {price}",
     over: "Budgivningen är avslutad",
   },
+  mine: {
+    heading: "Dina bud",
+    leading: "Du leder med {price}. Budgivningen slutar {date}.",
+    outbid: "Du har blivit överbjuden: verket står i {price}. Budgivningen slutar {date}.",
+    ending: "Budgivningen är avslutad. Resultatet kommer om några minuter.",
+    pay: "Du vann med {price}. Betala med länken i din e-post senast {date}.",
+    won: "Du vann med {price}.",
+    lost: "Budgivningen är avslutad. En annan budgivare vann.",
+    ended: "Budgivningen är avslutad.",
+  },
   email: {
     outbidSubject: "Du är överbjuden på {work}",
     outbidHeading: "Du är överbjuden",

@@ -166,4 +166,9 @@ test("a bidder with a card kept bids from the work's page", async ({ page }) => 
   await expect(form.getByText("Du har det høyeste budet, på 199,00 kr.")).toBeVisible();
   await expect(page.locator("[data-auction-stands]")).toContainText("(1 bud)");
   await expect(page.locator('[data-auction-mine="leading"]')).toBeVisible();
+  // The Bidding page lists the bid from her side, with a link back to the work (D1061).
+  await page.goto(`/s/${slug}/no/account/bidding`);
+  const mine = page.getByRole("region", { name: "Budene dine" });
+  await expect(mine.locator('[data-my-bid="leading"]')).toContainText("Du leder med 199,00 kr. Budgivningen slutter");
+  await expect(mine.getByRole("link", { name: /handlenett/i })).toBeVisible();
 });

@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import type { AuctionState, AuctionStatus } from "@/lib/auction";
+import { myBidStanding, type AuctionState, type AuctionStatus, type MyBid } from "@/lib/auction";
 import type { Market } from "@/lib/markets";
 import { canOffer } from "@/lib/stock-words";
 
@@ -105,4 +105,55 @@ export async function placeBid(shop: { storeId: string; market: Market }, custom
   if (!row || row.outcome === "none") return nothing("unavailable");
   if (row.outcome === "market") return nothing("elsewhere");
   return { said: row.outcome as BidSaid, lotId: row.lot_id, priceMinor: row.price_minor, minMinor: row.min_minor, outbid: row.outbid };
+}
+
+const myBidRow = z.object({
+  lot_id: col.uuid,
+  handle: col.text,
+  title: col.text,
+  status: col.text,
+  currency: col.currency,
+  price_minor: col.minorOrNull,
+  ends_at: col.timestamp,
+  leading: z.boolean(),
+  paid: z.boolean(),
+  kept_until: col.timestampOrNull,
+});
+
+export type MyBidRow = { lotId: string; handle: string; title: string; currency: string; bid: MyBid };
+
+/**
+ * The works a person has bid on in this store (D1061), newest first: where each stands from their side, the amount it stands at or was won
+ * at, and the date that matters to them (when bidding ends, or until when a won work waits for their payment). Never anyone else's bid.
+ */
+export async function myBids(storeId: string, customerId: string, locale: string, limit = 20): Promise<MyBidRow[]> {
+  const rows = await typedRows(
+    myBidRow,
+    sql`
+      select l.id as lot_id, p.handle, l.status, l.currency, l.price_minor, l.ends_at,
+        coalesce((select t.title from commerce.product_translations t where t.product_id = p.id order by (t.locale = ${locale}) desc, t.locale limit 1), p.handle) as title,
+        coalesce(lb.customer_id = ${customerId}::uuid, false) as leading,
+        coalesce(o.status in ('paid', 'fulfilled', 'closed'), false) as paid,
+        d.expires_at as kept_until
+      from commerce.auction_lots l
+      join commerce.products p on p.store_id = l.store_id and p.id = l.product_id
+      left join commerce.auction_bids lb on lb.store_id = l.store_id and lb.id = l.leader_bid_id and lb.removed_at is null
+      left join commerce.orders o on o.store_id = l.store_id and o.id = l.order_id
+      left join commerce.draft_orders d on d.store_id = l.store_id and d.order_id = l.order_id and d.source = 'auction'
+      where l.store_id = ${storeId}::uuid
+        and exists (select 1 from commerce.auction_bids b where b.store_id = l.store_id and b.lot_id = l.id and b.customer_id = ${customerId}::uuid and b.removed_at is null)
+      order by l.ends_at desc
+      limit ${limit}
+    `,
+  );
+  return rows.map((r) => {
+    const standing = myBidStanding(r.status, r.leading, r.paid);
+    return {
+      lotId: r.lot_id,
+      handle: r.handle,
+      title: r.title,
+      currency: r.currency,
+      bid: { standing, priceMinor: r.price_minor, at: standing === "pay" ? r.kept_until : r.ends_at },
+    };
+  });
 }

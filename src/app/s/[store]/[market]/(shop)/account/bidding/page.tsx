@@ -4,12 +4,16 @@ import { Suspense } from "react";
 
 import { ConfirmButton, DeliveryAddressForm, DeliverySetupForm } from "@/components/lazy/deliveries";
 import { PolicyLink } from "@/components/policy-link";
+import { myBidSentence } from "@/lib/auction";
 import { auctionText } from "@/lib/auction-text";
+import { momentWords } from "@/lib/buying-dates";
 import { accountsShown } from "@/lib/customer-accounts";
 import { t } from "@/lib/i18n";
 import { homeMarket, inView, isNative } from "@/lib/markets";
+import { formatMoney } from "@/lib/money";
 import { marketPath } from "@/lib/paths";
 import { finishBidderCard, getBidder } from "@/server/auction-bidders";
+import { myBids } from "@/server/auctions";
 import { getCustomer } from "@/server/customers";
 import { resolveShop } from "@/server/shop";
 import { pageShopOrMoved } from "@/server/shop-page";
@@ -65,8 +69,9 @@ async function AccountBidding({ params, searchParams }: Pick<Props, "params" | "
   if (query.card === "bidding") notice = w.removeBidding;
   if (query.card === "try_again") notice = w.removeTryAgain;
 
-  const bidder = await getBidder(store.id, customer.id, market.code);
+  const [bidder, bids] = await Promise.all([getBidder(store.id, customer.id, market.code), myBids(store.id, customer.id, market.locale)]);
   if (!bidder.holds && !bidder.known) notFound();
+  const { heading: bidsHeading, ...bidWords } = w.mine;
   const here = bidder.address.country === market.code ? bidder.address : {};
   const address = {
     name: here.name ?? customer.name,
@@ -99,6 +104,25 @@ async function AccountBidding({ params, searchParams }: Pick<Props, "params" | "
         <p role="status" className="rounded-lg bg-accent px-4 py-3 text-accent-foreground" data-bidding-notice>
           {notice}
         </p>
+      )}
+      {bids.length > 0 && (
+        <section aria-labelledby="bidding-mine" className={card} data-bidding-mine>
+          <h2 id="bidding-mine" className="text-xl font-heading">
+            {bidsHeading}
+          </h2>
+          <ul className="flex flex-col divide-y divide-border">
+            {bids.map((row) => (
+              <li key={row.lotId} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0" data-my-bid={row.bid.standing}>
+                <PolicyLink policy="intent" href={marketPath(store.slug, market.slug, `/p/${row.handle}`)} className="font-medium underline">
+                  {row.title}
+                </PolicyLink>
+                <span className="text-sm text-muted">
+                  {myBidSentence(row.bid, bidWords, (minor) => formatMoney(minor, row.currency, market.locale, market.priceStyle), (at) => (at ? momentWords(at, market.locale, store.timeZone) : ""))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {bidder.ready ? (
         <>

@@ -67,3 +67,27 @@ export function parseBid(text: string, currency: string): number | null {
   const minor = Number(found[1]) * 10 ** digits + Number(decimals.padEnd(digits, "0") || "0");
   return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
 }
+
+/** Where one of a person's bids stands (D1061), from their side: `won` once their order is paid, `pay` while it waits for them. */
+export type MyBid = {
+  standing: "leading" | "outbid" | "ending" | "pay" | "won" | "lost" | "ended";
+  priceMinor: number | null;
+  /** When bidding ends while it is open; until when the work is kept for them while they `pay`. An ISO moment. */
+  at: string | null;
+};
+
+/** The sentences a person's own bids are said with on the Bidding page: `{price}` an amount, `{date}` a moment. */
+export type MyBidWords = Record<MyBid["standing"], string>;
+
+/** What the Bidding page says of one of the person's bids, from the lot's status, who leads it and whose order it made. */
+export function myBidStanding(status: string, leading: boolean, paid: boolean): MyBid["standing"] {
+  if (status === "open") return leading ? "leading" : "outbid";
+  if (status === "settling") return "ending";
+  if (status === "unpaid" || status === "sold") return !leading ? "lost" : paid || status === "sold" ? "won" : "pay";
+  return "ended";
+}
+
+/** One of a person's bids as the Bidding page says it. */
+export function myBidSentence(bid: MyBid, words: MyBidWords, money: (minor: number) => string, moment: (at: string | null) => string): string {
+  return fill(words[bid.standing], { price: bid.priceMinor === null ? "" : money(bid.priceMinor), date: moment(bid.at) });
+}
