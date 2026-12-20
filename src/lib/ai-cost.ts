@@ -14,6 +14,8 @@ export type ModelPrice = {
   model: string;
   /** US dollars per million input tokens. */
   inputPerMillion: number;
+  /** US dollars per million input tokens read from the provider's cache; null or left out: they cost the input price. */
+  cachedInputPerMillion?: number | null;
   /** US dollars per million output tokens. */
   outputPerMillion: number;
   /** US dollars per picture made; null or left out: no price for pictures. */
@@ -28,12 +30,13 @@ export type ModelPrice = {
 };
 
 /** What one call (or a sum of them) used. */
-export type CallAmounts = { inputTokens?: number; outputTokens?: number; images?: number; audioSeconds?: number; characters?: number; searches?: number };
+export type CallAmounts = { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; images?: number; audioSeconds?: number; characters?: number; searches?: number };
 
 /**
  * What a call comes to at a price, and whether it could be priced: `micros` is what the price covers, `priced` is false
  * when there is no price, or the call made pictures, listened or spoke where the price has none for that. A unit counts
- * only where the call reported no tokens (a model billed by tokens for its pictures or audio is priced by them). The
+ * only where the call reported no tokens (a model billed by tokens for its pictures or audio is priced by them). Input tokens
+ * read from the provider's cache (never more than the input) cost the cached price, or the input price where there is none. The
  * database works the same sums (`src/server/ai-price-sql.ts`).
  */
 export function callCost(a: CallAmounts, price: ModelPrice | null): { micros: Micros; priced: boolean } {
@@ -44,8 +47,11 @@ export function callCost(a: CallAmounts, price: ModelPrice | null): { micros: Mi
   const searches = Math.max(0, a.searches ?? 0);
   const did = tokens + images + seconds + characters + searches > 0;
   if (!price) return { micros: 0, priced: !did };
+  const input = Math.max(0, a.inputTokens ?? 0);
+  const cached = Math.min(input, Math.max(0, a.cachedInputTokens ?? 0));
   const micros = Math.round(
-    Math.max(0, a.inputTokens ?? 0) * price.inputPerMillion +
+    (input - cached) * price.inputPerMillion +
+      cached * (price.cachedInputPerMillion ?? price.inputPerMillion) +
       Math.max(0, a.outputTokens ?? 0) * price.outputPerMillion +
       images * (price.perImage ?? 0) * 1_000_000 +
       (seconds * (price.perAudioMinute ?? 0) * 1_000_000) / 60 +
@@ -99,6 +105,8 @@ export type PriceInput = {
   provider: string;
   model: string;
   inputPerMillion: number;
+  /** Null: cached input costs the input price. */
+  cachedInputPerMillion: number | null;
   outputPerMillion: number;
   perImage: number | null;
   perAudioMinute: number | null;
@@ -133,11 +141,12 @@ export function parsePriceForm(form: { get(name: string): FormDataEntryValue | n
     if (n === null) problems.push(`Give the price ${words} in dollars, between 0 and ${PRICE_MAX.toLocaleString("en-US")}, or leave it empty if the model has none.`);
     return n;
   };
+  const cachedInputPerMillion = unit("cached_input", "per million cached input tokens");
   const perImage = unit("per_image", "per picture");
   const perAudioMinute = unit("per_audio_minute", "per minute of audio");
   const perMillionCharacters = unit("per_million_characters", "per million characters spoken");
   const perThousandSearches = unit("per_thousand_searches", "per thousand web searches");
   const note = text("note").slice(0, 300);
   if (problems.length > 0 || input === null || output === null) return { ok: false, problems };
-  return { ok: true, price: { provider, model, inputPerMillion: input, outputPerMillion: output, perImage, perAudioMinute, perMillionCharacters, perThousandSearches, note } };
+  return { ok: true, price: { provider, model, inputPerMillion: input, cachedInputPerMillion, outputPerMillion: output, perImage, perAudioMinute, perMillionCharacters, perThousandSearches, note } };
 }

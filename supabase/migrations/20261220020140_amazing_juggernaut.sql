@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."ai_model_prices" ADD COLUMN "cached_input_per_million" numeric(14, 6);--> statement-breakpoint
+ALTER TABLE "commerce"."ai_model_prices" ADD CONSTRAINT "ai_model_prices_cached" CHECK ("commerce"."ai_model_prices"."cached_input_per_million" >= 0);

@@ -101,6 +101,10 @@ export default async function PlatformAiPricesPage({ searchParams }: PageProps<"
             <input name="input" required inputMode="decimal" placeholder="0.40" className={`${input} w-40`} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-medium">
+            {w.cachedInput}
+            <input name="cached_input" inputMode="decimal" placeholder={w.sameAsInput} className={`${input} w-48`} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium">
             {w.output}
             <input name="output" required inputMode="decimal" placeholder="1.60" className={`${input} w-40`} />
           </label>
@@ -153,11 +157,12 @@ export default async function PlatformAiPricesPage({ searchParams }: PageProps<"
             ))}
           </ul>
           <div className="mt-3 overflow-x-auto max-sm:hidden">
-            <table className="w-full min-w-[56rem] text-left text-sm">
+            <table className="w-full min-w-[62rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-muted">
                   <th scope="col" className="px-2 py-2 font-normal">{w.providerAndModel}</th>
                   <th scope="col" className="px-2 py-2 text-right font-normal">{w.inputPerMillion}</th>
+                  <th scope="col" className="px-2 py-2 text-right font-normal">{w.cachedInputPerMillion}</th>
                   <th scope="col" className="px-2 py-2 text-right font-normal">{w.outputPerMillion}</th>
                   <th scope="col" className="px-2 py-2 text-right font-normal">{w.perPicture}</th>
                   <th scope="col" className="px-2 py-2 text-right font-normal">{w.perAudioMinute}</th>
@@ -176,6 +181,7 @@ export default async function PlatformAiPricesPage({ searchParams }: PageProps<"
                         <span className="block text-xs text-muted">{line.provider}{line.current ? "" : w.earlier}</span>
                       </th>
                       <td className="px-2 py-2 text-right tabular-nums">{formatPerMillion(line.inputPerMillion)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{line.cachedInputPerMillion === null ? w.sameAsInput : formatPerMillion(line.cachedInputPerMillion)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatPerMillion(line.outputPerMillion)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatUnitPrice(line.perImage)}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{formatUnitPrice(line.perAudioMinute)}</td>

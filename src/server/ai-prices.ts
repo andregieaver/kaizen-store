@@ -20,6 +20,8 @@ export type PriceLine = {
   provider: string;
   model: string;
   inputPerMillion: number;
+  /** Null: cached input costs the input price. */
+  cachedInputPerMillion: number | null;
   outputPerMillion: number;
   /** Null: no price for this unit. */
   perImage: number | null;
@@ -35,7 +37,8 @@ export type PriceLine = {
 /** Every price, the model's current one marked, newest first within a model. */
 export async function listPrices(): Promise<PriceLine[]> {
   const rows = await db().execute<Row>(sql`
-    select p.id, p.provider, p.model, p.input_per_million::float8 as input_per_million, p.output_per_million::float8 as output_per_million,
+    select p.id, p.provider, p.model, p.input_per_million::float8 as input_per_million,
+      p.cached_input_per_million::float8 as cached_input_per_million, p.output_per_million::float8 as output_per_million,
       p.per_image::float8 as per_image, p.per_audio_minute::float8 as per_audio_minute, p.per_million_characters::float8 as per_million_characters,
       p.per_thousand_searches::float8 as per_thousand_searches, p.effective_from, p.note,
       p.effective_from = (
@@ -50,6 +53,7 @@ export async function listPrices(): Promise<PriceLine[]> {
     provider: String(r.provider),
     model: String(r.model),
     inputPerMillion: Number(r.input_per_million),
+    cachedInputPerMillion: r.cached_input_per_million === null ? null : Number(r.cached_input_per_million),
     outputPerMillion: Number(r.output_per_million),
     perImage: r.per_image === null ? null : Number(r.per_image),
     perAudioMinute: r.per_audio_minute === null ? null : Number(r.per_audio_minute),
@@ -101,8 +105,8 @@ export async function setPrice(account: Account, form: { get(name: string): Form
   const [known] = await db().execute<Row>(sql`select 1 as one from commerce.ai_model_prices where provider = ${p.provider} and model = ${p.model} limit 1`);
   const first = !known;
   await db().execute(sql`
-    insert into commerce.ai_model_prices (provider, model, input_per_million, output_per_million, per_image, per_audio_minute, per_million_characters, per_thousand_searches, effective_from, note, created_by)
-    values (${p.provider}, ${p.model}, ${p.inputPerMillion}, ${p.outputPerMillion}, ${p.perImage}, ${p.perAudioMinute}, ${p.perMillionCharacters}, ${p.perThousandSearches}, ${first ? sql`${BEGINNING}::timestamptz` : sql`now()`}, ${p.note}, ${account.id}::uuid)
+    insert into commerce.ai_model_prices (provider, model, input_per_million, cached_input_per_million, output_per_million, per_image, per_audio_minute, per_million_characters, per_thousand_searches, effective_from, note, created_by)
+    values (${p.provider}, ${p.model}, ${p.inputPerMillion}, ${p.cachedInputPerMillion}, ${p.outputPerMillion}, ${p.perImage}, ${p.perAudioMinute}, ${p.perMillionCharacters}, ${p.perThousandSearches}, ${first ? sql`${BEGINNING}::timestamptz` : sql`now()`}, ${p.note}, ${account.id}::uuid)
   `);
   // A first price counts from the beginning, so it prices this month's days already measured: they are measured again, oldest first, so
   // the month's AI cost (`limits.ts`: the measured days plus a live part) sees it. A later price counts from now and changes no past day.
@@ -110,6 +114,6 @@ export async function setPrice(account: Account, form: { get(name: string): Form
     const now = new Date();
     for (let day = monthOf(now).start; day < utcDay(now); day = utcDay(new Date(`${day}T00:00:00Z`), 1)) await measureDay(day, false);
   }
-  await audit(account.id, null, "platform.ai_price_set", { provider: p.provider, model: p.model, input: p.inputPerMillion, output: p.outputPerMillion, image: p.perImage, audio_minute: p.perAudioMinute, million_characters: p.perMillionCharacters, thousand_searches: p.perThousandSearches, first });
+  await audit(account.id, null, "platform.ai_price_set", { provider: p.provider, model: p.model, input: p.inputPerMillion, cached_input: p.cachedInputPerMillion, output: p.outputPerMillion, image: p.perImage, audio_minute: p.perAudioMinute, million_characters: p.perMillionCharacters, thousand_searches: p.perThousandSearches, first });
   return { ok: true, first };
 }

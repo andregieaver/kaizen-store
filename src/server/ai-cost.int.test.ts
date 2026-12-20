@@ -93,6 +93,30 @@ describe("what the AI costs (D145)", () => {
     expect(matchPrice(list, provider, "gpt-c-2026-05-01", new Date())?.inputPerMillion).toBe(3);
   });
 
+  it("prices input read from the cache at the cached price, in the database as in code, and at the input price where there is none", async () => {
+    await db().execute(sql`
+      insert into commerce.ai_model_prices (provider, model, input_per_million, cached_input_per_million, output_per_million, effective_from)
+      values (${provider}, 'cache-c', 3, 0.3, 15, now() - interval '40 days'), (${provider}, 'cache-none', 3, null, 15, now() - interval '40 days')
+    `);
+    for (const model of ["cache-c", "cache-none"]) {
+      await db().execute(sql`
+        insert into commerce.ai_usage (created_at, store_id, source, provider, model, kind, feature, input_tokens, cached_input_tokens, output_tokens)
+        values (now() - interval '1 day', null, 'platform', ${provider}, ${model}, 'text', 'other', 1000000, 800000, 100000)
+      `);
+    }
+    const rows = await mine();
+    const of = (model: string) => rows.find((r) => r.model === model)!;
+    // 200,000 at $3, 800,000 at $0.30 and 100,000 out at $15: $0.60 + $0.24 + $1.50.
+    expect(of("cache-c").costMicros).toBe(2_340_000);
+    expect(of("cache-c").costMicros).toBe(callCost({ inputTokens: 1_000_000, cachedInputTokens: 800_000, outputTokens: 100_000 }, { provider, model: "cache-c", inputPerMillion: 3, cachedInputPerMillion: 0.3, outputPerMillion: 15, effectiveFrom: new Date(0) }).micros);
+    expect(of("cache-none").costMicros).toBe(4_500_000);
+    const form = (entries: Record<string, string>) => ({ get: (name: string) => entries[name] ?? null });
+    expect(await prices.setPrice(admin, form({ provider, model: "cache-set", input: "2", cached_input: "0.2", output: "8", note: "" }))).toMatchObject({ ok: true });
+    expect((await prices.listPrices()).find((p) => p.provider === provider && p.model === "cache-set")).toMatchObject({ inputPerMillion: 2, cachedInputPerMillion: 0.2 });
+    expect((await prices.listPrices()).find((p) => p.provider === provider && p.model === "cache-c")).toMatchObject({ cachedInputPerMillion: 0.3 });
+    expect((await prices.listPrices()).find((p) => p.provider === provider && p.model === "cache-none")).toMatchObject({ cachedInputPerMillion: null });
+  });
+
   it("lists models used without a price, and prices them from the beginning when a price is first set, but later ones only from now", async () => {
     expect((await prices.unpricedModels()).filter((m) => m.provider === provider).map((m) => m.model)).toEqual(["nameless"]);
     const form = (entries: Record<string, string>) => ({ get: (name: string) => entries[name] ?? null });
@@ -109,7 +133,7 @@ describe("what the AI costs (D145)", () => {
     expect(lines.map((l) => [l.inputPerMillion, l.current])).toEqual([[20, true], [2, false]]);
     expect(await prices.setPrice(admin, form({ provider, model: "", input: "x", output: "1" }))).toMatchObject({ ok: false });
     const [audited] = await db().execute<Row>(sql`select count(*)::int as n from commerce.audit_log where action = 'platform.ai_price_set' and account_id = ${admin.id}::uuid`);
-    expect(Number(audited.n)).toBe(2);
+    expect(Number(audited.n)).toBe(3);
   });
 
   // On the 1st of a month no past day of the month is measured (bloat review 0.21).

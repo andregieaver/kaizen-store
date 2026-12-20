@@ -10284,6 +10284,11 @@ export const aiModelPrices = commerce.table(
     inputPerMillion: numeric("input_per_million", { precision: 14, scale: 6 }).notNull(),
     /** US dollars per million output tokens. */
     outputPerMillion: numeric("output_per_million", { precision: 14, scale: 6 }).notNull(),
+    /**
+     * US dollars per million input tokens read from the provider's cache (`ai_usage.cached_input_tokens`); null: the cache has no
+     * price of its own, so those tokens cost the input price.
+     */
+    cachedInputPerMillion: numeric("cached_input_per_million", { precision: 14, scale: 6 }),
     /** US dollars per picture made; null: the model has no per-picture price (usage in pictures is unpriced). */
     perImage: numeric("per_image", { precision: 14, scale: 6 }),
     /** US dollars per minute of audio (speech to text, live voice calls); null: none. */
@@ -10304,6 +10309,7 @@ export const aiModelPrices = commerce.table(
       "ai_model_prices_amounts",
       sql`${t.inputPerMillion} >= 0 and ${t.outputPerMillion} >= 0 and ${t.perImage} >= 0 and ${t.perAudioMinute} >= 0 and ${t.perMillionCharacters} >= 0 and ${t.perThousandSearches} >= 0`,
     ),
+    check("ai_model_prices_cached", sql`${t.cachedInputPerMillion} >= 0`),
     check("ai_model_prices_names", sql`length(${t.provider}) between 1 and 60 and length(${t.model}) between 1 and 200`),
   ],
 );

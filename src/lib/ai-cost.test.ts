@@ -20,6 +20,18 @@ describe("what a call costs", () => {
   });
 });
 
+describe("what cached input costs", () => {
+  it("prices input read from the provider's cache at its own price, and at the input price where the model has none", () => {
+    // 1,000,000 input tokens of which 800,000 cached: 200,000 at $3 and 800,000 at $0.30 is $0.60 + $0.24.
+    const cachedPrice = { ...price("m", 3, 15), cachedInputPerMillion: 0.3 };
+    expect(callCost({ inputTokens: 1_000_000, cachedInputTokens: 800_000 }, cachedPrice)).toEqual({ micros: 840_000, priced: true });
+    expect(callCost({ inputTokens: 1_000_000, cachedInputTokens: 800_000 }, price("m", 3, 15))).toEqual({ micros: 3_000_000, priced: true });
+    // Never more cached than input, and a free cache is free.
+    expect(callCost({ inputTokens: 100, cachedInputTokens: 500 }, cachedPrice)).toEqual({ micros: 30, priced: true });
+    expect(callCost({ inputTokens: 1_000, cachedInputTokens: 1_000 }, { ...cachedPrice, cachedInputPerMillion: 0 })).toEqual({ micros: 0, priced: true });
+  });
+});
+
 describe("what web searches cost (D329)", () => {
   it("is the price per thousand searches, in millionths of a dollar, and unpriced without one", () => {
     // 7 searches at $5 per thousand is three and a half cents.
@@ -92,7 +104,7 @@ describe("the price form", () => {
   it("reads a price, accepting a comma for the point", () => {
     expect(parsePriceForm(form({ provider: " openai ", model: "gpt-5-mini", input: "0,25", output: "2", note: "list" }))).toEqual({
       ok: true,
-      price: { provider: "openai", model: "gpt-5-mini", inputPerMillion: 0.25, outputPerMillion: 2, perImage: null, perAudioMinute: null, perMillionCharacters: null, perThousandSearches: null, note: "list" },
+      price: { provider: "openai", model: "gpt-5-mini", inputPerMillion: 0.25, cachedInputPerMillion: null, outputPerMillion: 2, perImage: null, perAudioMinute: null, perMillionCharacters: null, perThousandSearches: null, note: "list" },
     });
   });
 
@@ -100,6 +112,8 @@ describe("the price form", () => {
     const read = parsePriceForm(form({ provider: "a", model: "b", input: "0", output: "0", per_image: "0,04", per_audio_minute: "0", per_million_characters: " 15 " }));
     expect(read).toMatchObject({ ok: true, price: { perImage: 0.04, perAudioMinute: 0, perMillionCharacters: 15, perThousandSearches: null } });
     expect(parsePriceForm(form({ provider: "brave", model: "web-search", input: "0", output: "0", per_thousand_searches: "5" }))).toMatchObject({ ok: true, price: { perThousandSearches: 5 } });
+    expect(parsePriceForm(form({ provider: "a", model: "b", input: "3", output: "15", cached_input: "0,3" }))).toMatchObject({ ok: true, price: { cachedInputPerMillion: 0.3 } });
+    expect(parsePriceForm(form({ provider: "a", model: "b", input: "3", output: "15", cached_input: "less" })).ok).toBe(false);
     expect(parsePriceForm(form({ provider: "a", model: "b", input: "0", output: "0", per_image: "cheap" })).ok).toBe(false);
     expect(parsePriceForm(form({ provider: "a", model: "b", input: "0", output: "0", per_audio_minute: "99999" })).ok).toBe(false);
     expect(formatUnitPrice(null)).toBe("–");
