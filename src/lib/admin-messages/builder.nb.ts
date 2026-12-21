@@ -1481,7 +1481,7 @@ export const builderNb: BuilderMessages = {
     reading: "Leser versjonene …",
     none: "Ingen versjoner ennå: den første tas vare på når siden lagres.",
     listLabel: "Versjoner, nyeste først",
-    kinds: { saved: "Utkast lagret", published: "Publisert", site_text: "Tekst endret på nettstedet", site_css: "CSS endret på nettstedet" },
+    kinds: { saved: "Utkast lagret", published: "Publisert", site_text: "Tekst endret på nettstedet", site_css: "CSS endret på nettstedet", site_showroom: "Showroom endret på nettstedet" },
     newest: "Nyeste",
     opening: "Åpner …",
     use: "Bruk denne versjonen",

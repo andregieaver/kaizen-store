@@ -4,6 +4,7 @@ import { z } from "zod";
 import { cleanHeadingText } from "@/lib/inline-edit";
 import { cleanRichText } from "@/lib/page-content";
 import { sameSite } from "@/lib/same-site";
+import { invalid, reply } from "@/server/editor-replies";
 import { readPageText, savePageText } from "@/server/page-text-edit";
 
 /**
@@ -13,11 +14,7 @@ import { readPageText, savePageText } from "@/server/page-text-edit";
  * and whether the signed-in person may change its website (`src/server/page-text-edit.ts`); nothing is cached.
  */
 
-const HEADERS = { "Cache-Control": "private, no-store" };
 const BODY_MAX = 400_000;
-
-const reply = (body: Record<string, unknown>, status: number) => Response.json(body, { status, headers: HEADERS });
-const invalid = (message = "That could not be read. Reload the page and try again.") => reply({ ok: false, code: "invalid", message }, 400);
 
 const where = {
   /** A store's slug, or none for Kaizen's own pages. */

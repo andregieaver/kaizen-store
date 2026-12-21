@@ -10230,7 +10230,7 @@ export const pageVersions = commerce.table(
     pageId: uuid("page_id")
       .notNull()
       .references(() => pages.id, { onDelete: "cascade" }),
-    /** What made it: `saved`, `published`, `site_text` (D192) or `site_css` (D306). */
+    /** What made it: `saved`, `published`, `site_text` (D192), `site_css` (D306) or `site_showroom` (D1067). */
     kind: text("kind").notNull(),
     content: jsonb("content").notNull(),
     createdAt: createdAt(),
@@ -10240,7 +10240,7 @@ export const pageVersions = commerce.table(
     index("page_versions_page_idx").on(t.pageId, t.createdAt),
     index("page_versions_store_idx").on(t.storeId),
     index("page_versions_created_by_idx").on(t.createdBy),
-    check("page_versions_kind", sql`${t.kind} in ('saved', 'published', 'site_text', 'site_css')`),
+    check("page_versions_kind", sql`${t.kind} in ('saved', 'published', 'site_text', 'site_css', 'site_showroom')`),
   ],
 );
 

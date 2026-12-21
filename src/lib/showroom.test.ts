@@ -15,6 +15,7 @@ import {
   mixColours,
   pictureSteps,
   roomChoices,
+  roomSettings,
   SHOWROOM_AS_IT_COMES,
   SHOWROOM_LAMPS,
   SHOWROOM_ONE_ROOM_MAX,
@@ -47,7 +48,7 @@ import {
   type ShowroomLook,
 } from "./showroom-choices";
 import { SHOWROOM_CSS } from "./showroom-css";
-import { CEILING_FINISH, CEILINGS, FLOOR_GRAIN, FLOORS, FRAMES, LAMPS, MOODS, PASSAGES, PLAQUE, STICKER, SURFACES, TINTS, WALL_FINISH, WALLS, type RoomChoices } from "./showroom/options";
+import { CEILING_FINISH, CEILINGS, finishChoices, FLOOR_GRAIN, FLOORS, FRAMES, lampChoices, LAMPS, MOODS, PASSAGES, PLAQUE, STICKER, SURFACES, TINTS, WALL_FINISH, WALLS, type RoomChoices } from "./showroom/options";
 
 const keys = (table: object) => Object.keys(table).sort();
 const sorted = (names: readonly string[]) => [...names].sort();
@@ -91,6 +92,72 @@ describe("a showroom's names are the room's own (D1047)", () => {
     // The lens is the page's layer over the picture, not the room's.
     expect(choices).not.toHaveProperty("lens");
     expect(roomChoices(undefined, 3)).toEqual({ glow: true, passage: "none", count: 3, stats: false });
+  });
+});
+
+describe("an open room set to another look (D1067: Customise inside the room)", () => {
+  // A room's settings as `createRoom()` starts them, and what it takes of what it is handed, at its opening and at each `set()`: the
+  // names it knows, then the lamps' and the finishes' own checks. A setting it is not handed stays as it was.
+  const AS_BUILT = {
+    mood: "daylight",
+    walls: "chalk",
+    wallColour: WALLS.chalk.colour,
+    wallShine: WALL_FINISH.shine,
+    wallGrain: WALL_FINISH.grain,
+    ceiling: "white",
+    ceilingColour: CEILINGS.white.colour,
+    ceilingShine: CEILING_FINISH.shine,
+    ceilingGrain: CEILING_FINISH.grain,
+    ceilingTint: "clear",
+    floor: "concrete",
+    floorColour: FLOORS.concrete.tone,
+    floorShine: FLOORS.concrete.shine,
+    floorGrain: FLOOR_GRAIN,
+    floorTint: "clear",
+    frames: "black",
+    surface: "glass",
+    passage: "black",
+    glow: true,
+    ...Object.fromEntries(SHOWROOM_LAMPS.flatMap((lamp) => [[lamp, LAMPS[lamp].level], [`${lamp}Colour`, LAMPS[lamp].colour]])),
+  };
+  const taken = (asked: RoomChoices) => ({
+    ...(asked.mood ? { mood: asked.mood } : {}),
+    ...(asked.frames ? { frames: asked.frames } : {}),
+    ...(asked.passage ? { passage: asked.passage } : {}),
+    ...lampChoices(asked),
+    ...finishChoices(asked),
+  });
+  const openedWith = (look: ShowroomLook | undefined) => ({ ...AS_BUILT, ...taken(roomChoices(look, 12)) });
+
+  const looks: (ShowroomLook | undefined)[] = [
+    undefined,
+    {},
+    { ...SHOWROOM_ROOMS.evening },
+    { ...SHOWROOM_ROOMS.dark },
+    { mood: "evening", walls: "clay", wallColour: "#445566", wallShine: 0.6, wallGrain: 0.1, frames: "white", surface: "canvas", passage: "slats" },
+    { ceiling: "mirror", ceilingTint: "gold", floor: "mirror", floorTint: "smoke", passage: "none" },
+    { ceiling: "ink", ceilingColour: "#102030", ceilingShine: 0.8, ceilingGrain: 1, floor: "oak", floorColour: "#aa8855", floorShine: 0.9, floorGrain: 0 },
+    { floor: "marble", strips: 0, stripsColour: "#ff0000", halo: 1, haloColour: "#00ff00", spots: 0.15, spotsColour: "#0000ff", glow: false, lens: false },
+  ];
+
+  it("leaves the room as one opened with that look, whatever look it had: a setting taken away goes back to the room's own", () => {
+    for (const from of looks) {
+      for (const to of looks) {
+        const set: RoomChoices = roomSettings(to, 12);
+        // A mirror has no paint: the colour the ceiling had stays kept under it, unseen, until a paint is chosen again.
+        const seen = ({ ceilingColour, ...rest }: Record<string, unknown>) => (rest.ceiling === "mirror" ? rest : { ...rest, ceilingColour });
+        expect(seen({ ...openedWith(from), ...taken(set) })).toEqual(seen(openedWith(to)));
+      }
+    }
+  });
+
+  it("says every setting of the room's, the lens left to the page's own layer", () => {
+    const all = roomSettings(undefined, 3);
+    expect(all).toMatchObject({ mood: "daylight", walls: "chalk", ceiling: "white", floor: "concrete", frames: "black", surface: "glass", glow: true, passage: "none", count: 3, stats: false });
+    expect(roomSettings({ lens: false }, 3)).not.toHaveProperty("lens");
+    // A paint's and a floor's own colour, and a floor's own shine and grain, come back with their name: said only where the look has its own.
+    for (const key of ["wallColour", "ceilingColour", "floorColour", "floorShine", "floorGrain"]) expect(all).not.toHaveProperty(key);
+    expect(roomSettings({ floorShine: 0.2 }, 3)).toMatchObject({ floor: "concrete", floorShine: 0.2 });
   });
 });
 

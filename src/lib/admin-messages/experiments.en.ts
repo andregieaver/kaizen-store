@@ -302,7 +302,6 @@ export const experimentsEn = {
     startNow: "Start now",
     backToDraft: "Back to a draft",
     running: "Running",
-    runningText: "Stopping ends the test for everyone: they see your page as it is again, and what was counted is kept. Only stop when you want to decide.",
     plannedEnd: " It is planned to run until {date}.",
     stopAsk: "Stop the test now?",
     stop: "Stop the test",

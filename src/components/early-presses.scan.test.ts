@@ -22,6 +22,7 @@ const DRAWN_AFTER_SCRIPTS: Record<string, string> = {
   "src/components/chat/sign-in-card.tsx": "a card in the opened chat",
   "src/components/docs/docs-feedback.tsx": "its form shows once Yes or No is pressed",
   "src/components/docs/docs-guide-panel.tsx": "the docs guide, loaded and drawn when it is opened",
+  "src/components/inline-edit/showroom-customise.tsx": "staff's panel in an open showroom (D1067), fetched once the room is seen and drawn when Customise is pressed",
 };
 
 function files(dir: string): string[] {

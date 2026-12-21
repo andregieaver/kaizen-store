@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "@/db/client";
 import { applyBlockEdit, blockWords, inlineProblem, locateBlock, type BlockEdit } from "@/lib/inline-edit";
@@ -18,6 +19,7 @@ import { checkPageTypeAccess, checkPassPageTypeAccess } from "./permissions";
 import { refreshTagNow } from "./refresh";
 import { listTextStyles } from "./text-styles";
 import { owned } from "./owned";
+import { col, typedRow } from "./typed-rows";
 
 /**
  * Editing a page's words on the live site (D192): signed-in staff who may change the website press a heading or a text on the page
@@ -38,7 +40,9 @@ export type PageTextFailure = {
   message: string;
 };
 
-const fail = (status: PageTextFailure["status"], code: PageTextFailure["code"], message: string): PageTextFailure => ({ ok: false, status, code, message });
+/** A refusal of a change on the live site, as its routes answer it. */
+export const pageFailure = (status: PageTextFailure["status"], code: PageTextFailure["code"], message: string): PageTextFailure => ({ ok: false, status, code, message });
+const fail = pageFailure;
 
 const FORBIDDEN = fail(403, "forbidden", "You cannot edit this page.");
 const runningTest = (name: string) => fail(409, "running_test", `This page is in the running A/B test "${name}". Changing it now would spoil its results: stop the test first.`);
@@ -69,6 +73,67 @@ export async function authorise(store: string | null, row: Row): Promise<{ accou
   return member && member.store.id === String(row.store_id) ? { account: member.account, owner: member.store.id } : null;
 }
 
+/**
+ * The page visitors see, as it is stored now (null when it is not published), and whether its draft's layout is locked (D986): for
+ * someone `authorise()` already let in. The one read of the live page that the tools on the site share (its words, a showroom's look).
+ */
+export async function livePage(page: string): Promise<{ published: PageContent | null; draftLocked: boolean }> {
+  const row = await typedRow(
+    z.object({ published: z.unknown(), draft_locked: col.bool }),
+    sql`
+      select published, coalesce(draft -> 'layoutLocked' = 'true'::jsonb, false) as draft_locked
+      from commerce.pages where id = ${page}::uuid
+    `,
+  );
+  return { published: parsePageContent(row?.published), draftLocked: row?.draft_locked ?? false };
+}
+
+/** What a change makes of the live page: the page to store (null: nothing changed, nothing is written) and the draft where it follows. */
+type LiveChange<Made> = ({ ok: true; next: PageContent | null; nextDraft: PageContent | null } & Made) | PageTextFailure;
+
+/**
+ * One change to the page visitors see, made on the site (its words D191, a showroom's look D1067), for someone already allowed to. In
+ * one transaction under the page's lock: `change` is handed the page and its draft as they are stored and answers the page to store and
+ * the draft where it follows (null leaves the draft as it is), or the reason not to; what is stored is kept as a version of `kind`.
+ */
+export async function changeLivePage<Made extends object>(input: {
+  account: Account;
+  owner: string | null;
+  page: string;
+  kind: "site_text" | "site_showroom";
+  change: (published: PageContent, draft: PageContent | null) => LiveChange<Made>;
+}): Promise<{ ok: true; made: Made & { next: PageContent | null }; draftKept: boolean; slug: string; type: PageType } | PageTextFailure> {
+  const { account, owner, page } = input;
+  return db().transaction(async (tx) => {
+    const row = await typedRow(
+      z.object({ slug: col.text, type: col.text, draft: z.unknown(), published: z.unknown() }),
+      sql`
+        select slug, type, draft, published from commerce.pages
+        where id = ${page}::uuid and ${owned(owner)} and type in ('page', 'article')
+        for update
+      `,
+      tx,
+    );
+    if (!row) return GONE;
+    const published = parsePageContent(row.published);
+    if (!published) return fail(409, "not_published", "This page is not published, so there is nothing live to edit. Use the page builder.");
+    const draft = parsePageContent(row.draft);
+    const made = input.change(published, draft);
+    if (!made.ok) return made;
+    if (made.next !== null) {
+      await tx.execute(sql`
+        update commerce.pages set
+          published = ${JSON.stringify(made.next)}::jsonb,
+          draft = case when ${made.nextDraft !== null}::boolean then ${JSON.stringify(made.nextDraft ?? {})}::jsonb else draft end,
+          updated_at = now(), updated_by = ${account.id}::uuid
+        where id = ${page}::uuid and ${owned(owner)}
+      `);
+      await keepVersion(tx, { owner, page, kind: input.kind, content: JSON.stringify(made.next), account: account.id });
+    }
+    return { ok: true, made, draftKept: draft !== null && made.next !== null && made.nextDraft === null, slug: row.slug, type: row.type as PageType };
+  });
+}
+
 /** What the page shows now, and the words of one of its blocks to edit. */
 export type PageTextRead = (
   | { ok: true; kind: "heading"; text: string; rev: string }
@@ -87,8 +152,7 @@ export async function readPageText(input: { store: string | null; page: string; 
   // Told before anything is typed, not after.
   const test = who.owner === null ? null : await runningTestOf(who.owner, input.page);
   if (test) return runningTest(test.name);
-  const [live] = await db().execute<Row>(sql`select published from commerce.pages where id = ${input.page}::uuid`);
-  const published = parsePageContent(live?.published);
+  const { published } = await livePage(input.page);
   if (!published) return fail(409, "not_published", "This page is not published, so there is nothing live to edit. Use the page builder.");
   const problem = inlineProblem(published.rows, input.block);
   if (problem) return fail(422, "refused", problem);
@@ -118,47 +182,35 @@ export async function applyPageText(input: {
     const test = await runningTestOf(owner, page);
     if (test) return runningTest(test.name);
   }
-  const outcome = await db().transaction(async (tx): Promise<{ ok: true; draftKept: boolean; slug: string; title: string; type: PageType; site: boolean } | PageTextFailure> => {
-    const [row] = await tx.execute<Row>(sql`
-      select slug, type, draft, published from commerce.pages
-      where id = ${page}::uuid and ${owned(owner)} and type in ('page', 'article')
-      for update
-    `);
-    if (!row) return GONE;
-    const published = parsePageContent(row.published);
-    if (!published) return fail(409, "not_published", "This page is not published, so there is nothing live to edit. Use the page builder.");
-    const live = locateBlock(published.rows, block);
-    if (!live) return GONE;
-    if (revisionOf(blockWords(live.block)) !== rev) {
-      return fail(409, "conflict", "This text was changed by someone else while you were editing it. Reload the page to see their version.");
-    }
-    const edited = applyBlockEdit(published, block, edit);
-    if (!edited.ok) return fail(422, "refused", edited.problem);
-    const checked = pageInput.safeParse(edited.content);
-    if (!checked.success) return fail(422, "invalid", [...new Set(checked.error.issues.map((issue) => issue.message))].join(" "));
-    const next: PageContent = checked.data;
+  const outcome = await changeLivePage({
+    account,
+    owner,
+    page,
+    kind: "site_text",
+    change: (published, draft) => {
+      const live = locateBlock(published.rows, block);
+      if (!live) return GONE;
+      if (revisionOf(blockWords(live.block)) !== rev) {
+        return fail(409, "conflict", "This text was changed by someone else while you were editing it. Reload the page to see their version.");
+      }
+      const edited = applyBlockEdit(published, block, edit);
+      if (!edited.ok) return fail(422, "refused", edited.problem);
+      const checked = pageInput.safeParse(edited.content);
+      if (!checked.success) return fail(422, "invalid", [...new Set(checked.error.issues.map((issue) => issue.message))].join(" "));
+      const next: PageContent = checked.data;
 
-    // The draft keeps its own work: it takes the words only where it still has the ones the page had.
-    const draft = parsePageContent(row.draft);
-    const draftBlock = draft ? locateBlock(draft.rows, block) : null;
-    const follows = Boolean(draft && draftBlock && draftBlock.block.type === live.block.type && blockWords(draftBlock.block) === blockWords(live.block));
-    let nextDraft: PageContent | null = null;
-    if (draft && follows) {
-      const drafted = applyBlockEdit(draft, block, edit);
-      const rechecked = drafted.ok ? pageInput.safeParse(drafted.content) : null;
-      nextDraft = rechecked?.success ? rechecked.data : null;
-    }
-    await tx.execute(sql`
-      update commerce.pages set
-        published = ${JSON.stringify(next)}::jsonb,
-        draft = case when ${nextDraft !== null}::boolean then ${JSON.stringify(nextDraft ?? {})}::jsonb else draft end,
-        updated_at = now(), updated_by = ${account.id}::uuid
-      where id = ${page}::uuid
-    `);
-    await keepVersion(tx, { owner, page, kind: "site_text", content: JSON.stringify(next), account: account.id });
-    // A heading's or a text's words can be the page's excerpt (`pageExcerpt()`), which other pages show (bloat review step 2.14).
-    const site = !sameListFacts(listFacts(published), listFacts(next));
-    return { ok: true, draftKept: draft !== null && nextDraft === null, slug: String(row.slug), title: next.title, type: String(row.type) as PageType, site };
+      // The draft keeps its own work: it takes the words only where it still has the ones the page had.
+      const draftBlock = draft ? locateBlock(draft.rows, block) : null;
+      const follows = Boolean(draft && draftBlock && draftBlock.block.type === live.block.type && blockWords(draftBlock.block) === blockWords(live.block));
+      let nextDraft: PageContent | null = null;
+      if (draft && follows) {
+        const drafted = applyBlockEdit(draft, block, edit);
+        const rechecked = drafted.ok ? pageInput.safeParse(drafted.content) : null;
+        nextDraft = rechecked?.success ? rechecked.data : null;
+      }
+      // A heading's or a text's words can be the page's excerpt (`pageExcerpt()`), which other pages show (bloat review step 2.14).
+      return { ok: true, next, nextDraft, title: next.title, site: !sameListFacts(listFacts(published), listFacts(next)) };
+    },
   });
   if (!outcome.ok) return outcome;
   // Written down with where and what kind, never the words.
@@ -166,13 +218,13 @@ export async function applyPageText(input: {
     account.id,
     owner,
     `${owner === null ? "platform" : "store"}.${outcome.type}_text_edited`,
-    { label: outcome.title, page, slug: outcome.slug, block, kind: edit.kind, draftKept: outcome.draftKept },
+    { label: outcome.made.title, page, slug: outcome.slug, block, kind: edit.kind, draftKept: outcome.draftKept },
     { target: { type: "page", id: page } },
   );
   // The storefront's cached page at once, as the person is looking at the page they changed; its menus, grids and lists only when what
   // they show of it changed (bloat review step 2.14).
   refreshTagNow(pageTag(page));
-  if (outcome.site) refreshTagNow(pagesTag(owner));
+  if (outcome.made.site) refreshTagNow(pagesTag(owner));
   return { ok: true, draftKept: outcome.draftKept };
 }
 

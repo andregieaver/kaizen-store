@@ -71,5 +71,17 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   glow: "Et skjær rundt lampene og takvinduet",
   lens: "Kameraets mørkere hjørner og fine korn",
   asItComes: "Tilbake til rommet slik det kommer",
+  live: {
+    intro: "Endre rommet og se det med en gang. Besøkende ser det når du lagrer.",
+    save: "Lagre",
+    saving: "Lagrer …",
+    saved: "Lagret. Besøkende ser dette rommet nå.",
+    savedDraftKept: "Lagret. Besøkende ser dette rommet nå. Sidens utkast har andre endringer i dette visningsrommet og beholder dem.",
+    undo: "Angre endringene",
+    close: "Lukk",
+    reset: "Tilbakestill",
+    failed: "Det kunne ikke lagres. Prøv igjen.",
+    builder: "Hvilke verk som henger, sidens tekst og hvordan verkene selges, stilles inn i sidebyggeren.",
+  },
   closed: "Rommet åpner mens kontoen din har utvidelsen Visningsrom. Inntil da viser nettstedet disse produktene som et rutenett.",
 };

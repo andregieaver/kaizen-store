@@ -13,7 +13,7 @@ import { PLATFORM_NAVIGATION_TAG } from "./platform-navigation";
 import { pageTag } from "@/lib/cache-tags";
 import { checkPassPermission, checkPermission } from "./permissions";
 import { refreshTagNow } from "./refresh";
-import { authorise, pageRow, revisionOf, type PageTextFailure } from "./page-text-edit";
+import { authorise, pageRow, revisionOf, type PageTextFailure, pageFailure as fail } from "./page-text-edit";
 import { saveSiteCss } from "./site-css";
 import { storeTag } from "./stores";
 import { owned } from "./owned";
@@ -25,7 +25,6 @@ import { owned } from "./owned";
  * has the CSS the page had (as the words do), and every change is kept as a version of the page (D305).
  */
 
-const fail = (status: PageTextFailure["status"], code: PageTextFailure["code"], message: string): PageTextFailure => ({ ok: false, status, code, message });
 const FORBIDDEN = fail(403, "forbidden", "You cannot edit this page.");
 const GONE = fail(404, "not_found", "This page is no longer here. Reload the page.");
 
@@ -41,7 +40,7 @@ async function maySiteCss(store: string | null, account: Account): Promise<boole
 }
 
 /** Whether the person may change a locked page's layout, its CSS with it (D986): the platform's owners, else the store's settings key. */
-async function mayLockLayout(store: string | null, account: Account): Promise<boolean> {
+export async function mayLockLayout(store: string | null, account: Account): Promise<boolean> {
   if (store === null) return platformCan(account, "settings");
   return Boolean((await checkPermission(store, "settings:write")) ?? (await checkPassPermission(store, "settings:write")));
 }

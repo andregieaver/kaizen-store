@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { CSS_MAX } from "@/lib/custom-css";
 import { sameSite } from "@/lib/same-site";
+import { invalid, reply } from "@/server/editor-replies";
 import { readPageCss, readSiteOnlyCss, savePageCss, saveSiteOnlyCss } from "@/server/page-css-edit";
 
 /**
@@ -12,11 +13,6 @@ import { readPageCss, readSiteOnlyCss, savePageCss, saveSiteOnlyCss } from "@/se
  * (`src/server/page-css-edit.ts`); on a store's own domain the editing pass answers as for the words (D193); nothing is cached.
  * Without a page (a product, a category, the cart: pages not built in the page builder) it is the whole site's CSS alone.
  */
-
-const HEADERS = { "Cache-Control": "private, no-store" };
-
-const reply = (body: Record<string, unknown>, status: number) => Response.json(body, { status, headers: HEADERS });
-const invalid = (message = "That could not be read. Reload the page and try again.") => reply({ ok: false, code: "invalid", message }, 400);
 
 const where = {
   /** A store's slug, or none for Kaizena Flow's own pages. */

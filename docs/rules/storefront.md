@@ -1003,6 +1003,33 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   rooms and the words; the sticker and the buying dates are under *Selling*, the rest under *Customise* (`ShowroomFields`).
 - **Tests press once**, after the door writes `data-ready` on `[data-showroom]`.
 
+## Showroom: Customise inside the room (D1067, `showroom-customise.tsx`, `src/server/page-showroom-edit.ts`, `docs/showroom.md`)
+
+- Staff who may change the page's website change a showroom's look from inside the room and save it to the published page. Only
+  the look: works, words and selling stay the builder's.
+- The page is the same for everyone: it says only which showroom of which page a door is (`ShowroomEditAt`, where `PageArticle`
+  is `editable` and the showroom is the page's own, not a shared part). The room, once it is seen, looks at the browser alone
+  (`staffOf()`: the admin's session cookie, a pass's note, a hand-over from the admin) and only then fetches the panel. A visitor's
+  room never loads it and never asks the route (`e2e/signed-in/showroom-customise.spec.ts`).
+- The panel sets the open room with `roomSettings()`, never `roomChoices()`: `Room.set()` takes a setting it is not handed as
+  "leave it". Its words are the settings' own, picked on the server in the person's admin language (`showroomLiveWords()`); its
+  styles are its own (`kfsc-`), not in `SHOWROOM_CSS`. A new choice of the look joins the panel with the builder's settings.
+- The save (`/api/platform/editor/showroom`) is the live site's words' save with another change in it (`authorise()` says who
+  may): under the page's lock, with the fingerprint the look was read at (409 when it moved on), checked by `pageInput`, to the
+  published page and to a draft whose showroom had the same look (otherwise the draft keeps its own and the person is told),
+  audited as `{store|platform}.{page|article}_showroom_edited` with which settings and never their values, and
+  `refreshTagNow(pageTag())`. Both go through `changeLivePage()` and read with `livePage()` (`page-text-edit.ts`): a new tool
+  that changes the published page on the site does too, and adds no read of a whole page document of its own.
+- Refused: a page that is not published, a page in a running A/B test, a showroom shared with other pages, and a locked layout
+  (D986) unless the person may change the site's settings (`mayLockLayout()`). The look is layout, never words: a new setting a
+  person changes on the live site that is not words or media is refused on a locked page the same way.
+- Its version is the kind `site_showroom`: a new kind is a migration of the `page_versions_kind` check with `VERSION_KINDS`
+  (`src/db/page-version-kinds.test.ts`).
+- On a store's own domain the route opens to the editing pass (D193) as `text` does, and the chip asks the admin for one. A pass
+  asked for something other than the page's words says so for the tab (`rememberEditAim()` in `src/lib/edit-link.ts`): the part
+  it names opens by it once (`takeEditAim()`), and `PageEditLink` leaves the words shut for that visit
+  (`e2e/showroom-customise-hosts.spec.ts`).
+
 ## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 
 A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; the

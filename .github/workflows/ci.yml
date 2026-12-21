@@ -293,7 +293,7 @@ jobs:
       - name: The routing rules are as many as without store domains
         run: node scripts/timed.mjs route-rules-hosts -- node scripts/route-budget.mjs --store-domains
       - run: pnpm exec playwright install chromium
-      - run: node scripts/timed.mjs hosts --playwright-report=playwright-report.json -- pnpm exec playwright test e2e/store-hosts.spec.ts e2e/inline-edit-hosts.spec.ts e2e/theme-host.spec.ts e2e/docs-host.spec.ts e2e/house-site.spec.ts
+      - run: node scripts/timed.mjs hosts --playwright-report=playwright-report.json -- pnpm exec playwright test e2e/store-hosts.spec.ts e2e/inline-edit-hosts.spec.ts e2e/showroom-customise-hosts.spec.ts e2e/theme-host.spec.ts e2e/docs-host.spec.ts e2e/house-site.spec.ts
         env:
           E2E_CUSTOM_HOSTS: "1"
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report.json

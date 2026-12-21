@@ -292,7 +292,6 @@ export const experimentsNb: ExperimentsMessages = {
     startNow: "Start nå",
     backToDraft: "Tilbake til utkast",
     running: "Pågår",
-    runningText: "Når du stopper, avsluttes testen for alle: de ser siden din som den er igjen, og det som er telt, beholdes. Stopp bare når du vil avgjøre.",
     plannedEnd: " Den er planlagt å vare til {date}.",
     stopAsk: "Stoppe testen nå?",
     stop: "Stopp testen",

@@ -76,6 +76,19 @@ export const showroomSettingsEn = {
   glow: "A glow round the lamps and the skylight",
   lens: "The camera's darker corners and fine grain",
   asItComes: "Back to the room as it comes",
+  /** *Customise* inside the room on the live site (D1067), for staff who may change the website: answered by `/api/platform/editor/showroom`. */
+  live: {
+    intro: "Change the room and see it at once. Visitors see it when you save.",
+    save: "Save",
+    saving: "Saving …",
+    saved: "Saved. Visitors see this room now.",
+    savedDraftKept: "Saved. Visitors see this room now. The page's draft has other changes to this showroom and keeps them.",
+    undo: "Undo changes",
+    close: "Close",
+    reset: "Reset",
+    failed: "That could not be saved. Try again.",
+    builder: "Which works hang, the page's words and how the works are sold are set in the page builder.",
+  },
   closed: "The room opens while your account has the Showroom extension. Until then the site shows these products as a grid.",
 } as const;
 

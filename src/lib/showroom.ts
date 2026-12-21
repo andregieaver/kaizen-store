@@ -70,6 +70,36 @@ export function roomChoices(look: ShowroomLook | undefined, works: number) {
   return { ...own, glow: look?.glow !== false, passage: showroomPassage(look, works), count: works, stats: false };
 }
 
+/**
+ * A look as an open room is set to it (`Room.set()`, D1067: *Customise* inside the room): every setting said, one the look leaves out as
+ * the room comes, since the room takes a setting it is not handed as "leave it as it is". A paint's and a floor's own colour, and a
+ * floor's own shine and grain, come back with their name (`finishChoices()`), so they are said only where the look has its own.
+ */
+export function roomSettings(look: ShowroomLook | undefined, works: number) {
+  const usual = SHOWROOM_AS_IT_COMES;
+  return {
+    mood: "daylight",
+    walls: "chalk",
+    wallShine: usual.wall.shine,
+    wallGrain: usual.wall.grain,
+    ceiling: "white",
+    ceilingShine: usual.ceiling.shine,
+    ceilingGrain: usual.ceiling.grain,
+    ceilingTint: "clear",
+    floor: "concrete",
+    floorTint: "clear",
+    frames: "black",
+    surface: "glass",
+    strips: usual.lamps.strips,
+    stripsColour: usual.lampColour,
+    halo: usual.lamps.halo,
+    haloColour: usual.lampColour,
+    spots: usual.lamps.spots,
+    spotsColour: usual.lampColour,
+    ...roomChoices(look, works),
+  } satisfies Omit<ShowroomLook, "lens" | "glow" | "passage"> & { glow: boolean; passage: string; count: number; stats: boolean };
+}
+
 /** A work's own size in centimetres, where its product has one (D1050: every variant on sale has the same width and height). */
 export type ShowroomSize = { widthCm: number; heightCm: number };
 
@@ -123,6 +153,13 @@ export type ShowroomWork = {
   /** What the store's tags call it, as its product page and the feeds do: its one variant's SKU, else that variant's id. Only in a store with a tag. */
   sku?: string;
 };
+
+/**
+ * Which showroom of which page a door is (D1067), for staff who may change its look from inside the room: the page's store as its
+ * addresses name it (none for Kaizena Flow's own pages), the page, the showroom's id in it, and where the admin is (empty on its own
+ * host). The same for every visitor; who may change it is asked in the browser (`/api/platform/editor/showroom`).
+ */
+export type ShowroomEditAt = { store: string | null; page: string; block: string; admin: string };
 
 /** The widths the room asks a work's pictures by, small to large: the known ones, else 480, 800 and 1,600 as the library makes them. */
 export function pictureSteps(pictures: ShowroomWork["pictures"]): number[] {

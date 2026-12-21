@@ -36,6 +36,14 @@ designs come later.
   list of lazy parts (123 bytes). The room (`ShowroomRoom`, 31 kB) is fetched as a pointer, a touch or the keyboard reaches *Enter*,
   and Three.js with the engine (730 kB, 194 kB compressed) on the press, behind a dark veil. Three.js comes from the platform's own
   build, never from another host. `e2e/showroom.spec.ts` holds a page to no 3D before the press.
+- **Customise inside the room** (D1067). Staff who may change the page's website get a chip *Customise* beside *Leave*: three rooms
+  and the light in front, the walls, the ceiling, the floor, the frames, the lamps and a second room one press away, each choice
+  seen in the room at once and nothing changed for visitors until *Save*, which writes the look to that showroom of the published
+  page (a version is kept; a draft with the same look follows). The panel is fetched only by a browser that may be staff's, after
+  the room is seen (about 5 kB compressed); a visitor's room fetches nothing more and asks no server. On a store's own domain the
+  press asks the admin for the editing pass and comes back into the room with the panel open. Which works hang, the words and how
+  they are sold stay in the page builder. `e2e/signed-in/showroom-customise.spec.ts` holds it, and
+  `e2e/showroom-customise-hosts.spec.ts` the pass and the return on a store's own host.
 - **What opens the room.** On a store's page: the online shop is on and the store's account has the Showroom extension
   (`showroomFacts().open`, kept with the store's tag and no longer than the extension lasts by date). Without it the page shows the same
   works as a product grid, so nothing an owner published disappears when a trial ends. A browser without scripts or 3D, a fetch that failed
@@ -124,6 +132,7 @@ designs come later.
 | `src/server/product-conditions.ts`, `catalog.ts` | `WITHIN_BUYING_DATES`, asked wherever a work is sold; `stockAndDatesOf()`, the dates read with the stock; `datesSentence()`, their words, loaded only for a product with dates |
 | `src/components/admin/product-editor.tsx` | A variant's width, height and frame, under its details (D1050) |
 | `src/components/admin/showroom-fields.tsx`, `showroom-stand-in.tsx` | The builder's settings and its canvas |
+| `src/components/inline-edit/showroom-customise.tsx`, `src/server/page-showroom-edit.ts`, `src/app/api/platform/editor/showroom/route.ts` | *Customise* inside the room on the live site, for staff: the panel, what it may save and the route between them (D1067) |
 
 ## 4. Steps
 
@@ -142,6 +151,13 @@ designs come later.
 | S7.4 | Ended lots settled: the winner's order at the winning bid, the charge, a pay link when the card fails, the work let go when nobody pays (D1061) | none |
 | S7.5 | The builder's switch, open bidding or hidden limits chosen by the owner, and the owner's screen of lots and bids: take out a bid, start a work's bidding again (D1062) | none |
 | S7.6 | Bidders emailed when the store takes out their bid or starts a work's bidding again; the Auction badge on orders an auction made (D1064) | none |
+| S8 | *Customise* inside the room on the live site: staff who may change the page's website set the room's look where they stand, see each choice at once and save it to the published page, without the builder; on a store's own domain through the editing pass (the owner, 21 December 2026; D1067) | `black_molten_man` |
+
+S8's tests: `src/server/page-showroom-edit.int.test.ts` (who may, each refusal, the draft that follows or keeps its own, the version,
+the audit), `src/app/api/platform/editor/showroom/route.test.ts`, `src/db/page-version-kinds.test.ts`,
+`e2e/signed-in/showroom-customise.spec.ts` (the owner's whole round in the room, a phone, a Read-only member, a visitor who fetches
+neither the script nor the route) and `e2e/showroom-customise-hosts.spec.ts` in CI's `hosts` job (the chip's press, the pass and the
+return into the room on a store's own host).
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on
 the product's own page, in the product file and from the AI manager's product tools.

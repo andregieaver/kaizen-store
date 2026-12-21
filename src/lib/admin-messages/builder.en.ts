@@ -1498,7 +1498,7 @@ export const builderEn = {
     reading: "Reading the versions…",
     none: "No versions yet: the first is kept when the page is saved.",
     listLabel: "Versions, newest first",
-    kinds: { saved: "Draft saved", published: "Published", site_text: "Text changed on the site", site_css: "CSS changed on the site" },
+    kinds: { saved: "Draft saved", published: "Published", site_text: "Text changed on the site", site_css: "CSS changed on the site", site_showroom: "Showroom changed on the site" },
     newest: "Newest",
     opening: "Opening…",
     use: "Use this version",

@@ -3,8 +3,9 @@
 import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from "react";
 
 import type { DoorDates } from "@/lib/buying-dates";
+import { showroomAim, takeEditAim } from "@/lib/edit-link";
 import type { TileFactsAnswer } from "@/lib/shop-tiles";
-import { isSold, workInHash, type ShowroomWork } from "@/lib/showroom";
+import { isSold, workInHash, type ShowroomEditAt, type ShowroomWork } from "@/lib/showroom";
 import type { ShowroomLook } from "@/lib/showroom-choices";
 
 import { useBuyingState } from "./buying-state";
@@ -40,6 +41,8 @@ export type ShowroomDoorProps = {
   /** The dates its works can be bought between (D1053), each state's sentence written out; null for a showroom with none. */
   dates: DoorDates | null;
   track: string | null;
+  /** Which showroom of which page it is, where staff may change its look from inside the room (D1067); null where they may not. */
+  edit?: ShowroomEditAt | null;
   /** It may be on the first screen: the still picture's works load at once. */
   eager?: boolean;
 };
@@ -55,14 +58,14 @@ export type ShowroomDoorProps = {
  * sticker (D1052), and each time the room opens, for its labels. A showroom with dates its works can be bought between (D1053) says them
  * under its words, by the visitor's own clock; whether a work can be bought is the answer's, never the door's.
  */
-export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, eager = false }: ShowroomDoorProps) {
+export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, edit = null, eager = false }: ShowroomDoorProps) {
   const root = useRef<HTMLDivElement>(null);
   // What the door says of its dates now: when buying opens, the last moment to buy, or that the works are no longer for sale.
   const state = useBuyingState(dates);
   const said = dates && state ? dates[state] : "";
   const [Room, setRoom] = useState<ComponentType<ShowroomRoomProps> | null>(null);
-  // The room is open, or on its way: the work it starts at, by key, or the door.
-  const [at, setAt] = useState<{ start: string | null } | null>(null);
+  // The room is open, or on its way: the work it starts at, by key, or the door; and whether it opens with Customise (D1067).
+  const [at, setAt] = useState<{ start: string | null; customise: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [facts, setFacts] = useState<TileFactsAnswer | null>(null);
@@ -106,7 +109,7 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
     return () => seen.disconnect();
   }, [stickers]);
 
-  const enter = async (start: string | null) => {
+  const enter = async (start: string | null, customise = false) => {
     // On the builder's canvas and in a theme's preview a press opens nothing.
     if (busy || root.current?.closest("[data-theme-canvas], [data-theme-preview]")) return;
     setNote("");
@@ -114,7 +117,7 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
     try {
       const View = Room ?? (await loadRoom());
       setRoom(() => View);
-      setAt({ start });
+      setAt({ start, customise });
     } catch {
       setBusy(false);
       setNote(words.failed);
@@ -124,8 +127,15 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
   // A link to one work opens the room in front of it, and leaves the visitor at the showroom when they step out: as the page arrives,
   // and when a link on the page itself names a work.
   const arrive = useEffectEvent(() => {
+    if (at !== null) return;
+    // Back from the admin with the pass this showroom's Customise asked for (D1067): the room opens again, and Customise with it.
+    if (edit && takeEditAim(showroomAim(edit.block))) {
+      root.current?.scrollIntoView({ block: "center" });
+      void enter(null, true);
+      return;
+    }
     const key = workInHash(window.location.hash);
-    if (!key || at !== null || !works.some((work) => work.key === key)) return;
+    if (!key || !works.some((work) => work.key === key)) return;
     root.current?.scrollIntoView({ block: "center" });
     void enter(key);
   });
@@ -188,6 +198,8 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
           facts={facts}
           sticker={sticker}
           track={track}
+          edit={edit}
+          customise={at?.customise ?? false}
           onShown={() => setBusy(false)}
           onClose={closed}
         />

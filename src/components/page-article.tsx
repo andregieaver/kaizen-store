@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { blockFonts, blockHasContent, blockShowsUnbound, columnLines, columnsAsRow, pageBlocks, partFonts, rowShows, type AdventBlock, type ColumnsBlock, type PageBlock, type PageColumn, type PageContent, type PageRow, type ShowroomBlock, type SpotsBlock, type StorePartBlock, type ThemeStoreBlock, type UnlockBlock } from "@/lib/page-content";
 import { splitAtGate, type RowGate } from "@/lib/content-lock";
 import { phoneShare } from "@/lib/column-share";
-import { inlineMarkOf } from "@/lib/inline-edit";
+import { inlineMarkOf, isSharedBlock } from "@/lib/inline-edit";
 
 import { withoutBindings } from "@/lib/field-binding";
 import { t } from "@/lib/i18n";
@@ -274,7 +274,7 @@ async function AdventPart(props: { block: AdventBlock; place: GridPlace }) {
 }
 
 /** A showroom (D1047): the server code that reads its works is loaded where one is drawn, as a calendar's (bloat review step 0.6). */
-async function ShowroomPart(props: { block: ShowroomBlock; place: GridPlace; eager: boolean }) {
+async function ShowroomPart(props: { block: ShowroomBlock; place: GridPlace; eager: boolean; edit: boolean }) {
   const { ShowroomSection } = await import("./showroom-section");
   return <ShowroomSection {...props} />;
 }
@@ -488,6 +488,8 @@ function RowMarkup({
           if (own === null || themePartLeftOut(block, place)) return null;
           // A heading or text of the page's own that signed-in staff may edit where it stands (D192): marked for them, never on a preview.
           const mark = editable && !preview && place.pageId ? inlineMarkOf({ row, column: outer ?? column, block }, inPanel) : null;
+          // A showroom of the page's own, where staff's tools are drawn beside the page: its look can be changed from inside the room (D1067).
+          const lookEdit = block.type === "showroom" && Boolean(editable && !preview && place.pageId) && !inPanel && !isSharedBlock({ row, column: outer ?? column, block });
           // A preview link's review page (D975): each component named by its builder id, for a client's comment to point at.
           const pin = preview && place.pins ? block.id : undefined;
           return (
@@ -511,7 +513,7 @@ function RowMarkup({
               ) : block.type === "spots" ? (
                 <SpotsPart block={block} place={place} />
               ) : block.type === "showroom" ? (
-                <ShowroomPart block={block} place={place} eager={eager} />
+                <ShowroomPart block={block} place={place} eager={eager} edit={lookEdit} />
               ) : block.type === "plans" ? (
                 <PlansSection block={block} place={place} back={row.gate ? place.pageId : null} />
               ) : block.type === "extensions" ? (

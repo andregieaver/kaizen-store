@@ -9,8 +9,9 @@ import { formatMoney } from "@/lib/money";
 import type { ShowroomBlock } from "@/lib/page-content";
 import { LARGEST_PICTURE_WIDTH, MEDIUM_COPY_WIDTH, SMALL_COPY_WIDTH } from "@/lib/picture-sizes";
 import { isPlatformLang, PLATFORM_LANG_FACTS } from "@/lib/platform-lang";
+import { adminOrigin } from "@/lib/paths";
 import { majorAmount } from "@/lib/shop-events";
-import { fillWords, showroomPassage, sizeWords, stickerWords, type ShowroomWork } from "@/lib/showroom";
+import { fillWords, showroomPassage, sizeWords, stickerWords, type ShowroomEditAt, type ShowroomWork } from "@/lib/showroom";
 import { borrowedWorks, showroomList } from "@/lib/showroom-choices";
 import { SHOWROOM_CSS } from "@/lib/showroom-css";
 import { showroomText } from "@/lib/showroom-text";
@@ -91,14 +92,31 @@ function workOf(item: GridItem, facts: ShowroomFacts, tagged: boolean, m: Messag
  * ever disappears. On Kaizena Flow's own pages it hangs a chosen store's works in a chosen market (`block.from`), as a product grid there
  * shows a store's products: its labels link to the product and sell nothing, since Kaizena Flow has no cart of goods.
  */
-export async function ShowroomSection({ block, place, eager = false }: { block: ShowroomBlock; place: GridPlace; /** It may be on the first screen. */ eager?: boolean }) {
+export async function ShowroomSection({
+  block,
+  place,
+  eager = false,
+  edit = false,
+}: {
+  block: ShowroomBlock;
+  place: GridPlace;
+  /** It may be on the first screen. */
+  eager?: boolean;
+  /**
+   * It is the page's own, on a page staff's tools are drawn beside (D1067): the door is told which showroom of which page it is, so staff
+   * who may change the website can change its look from inside the room. The same for every visitor: who may is asked in the browser.
+   * Given as the place itself where the page's store is already known (a showroom of Kaizena Flow's own store hanging another's works).
+   */
+  edit?: boolean | ShowroomEditAt;
+}) {
   // Kaizena Flow's site is its own store's pages (D484): a showroom there that names a store (`from`, D1063: the Showroom's landing page)
   // hangs that store's works as Kaizena Flow's other pages do, in the language the page is drawn in. Any other store hangs only its own.
   if (place.owner && block.from && block.from.storeId !== place.owner) {
     const home = await storeAndMarket(place.owner, place.market ?? null);
     if (home && borrowedWorks(block, place.owner, home.store.house)) {
       const lang = isPlatformLang(home.market.lang) ? home.market.lang : "en";
-      return <ShowroomSection block={block} place={{ pageId: place.pageId, owner: null, lang }} eager={eager} />;
+      const editAt = edit && place.pageId ? { store: home.store.slug, page: place.pageId, block: block.id, admin: adminOrigin(home.store.slug) } : false;
+      return <ShowroomSection block={block} place={{ pageId: place.pageId, owner: null, lang }} eager={eager} edit={editAt} />;
     }
   }
   const storeId = place.owner ?? block.from?.storeId ?? null;
@@ -138,6 +156,13 @@ export async function ShowroomSection({ block, place, eager = false }: { block: 
   const sized = works.every((work) => work.size !== null);
   // The dates the works can be bought between (D1053) are a store's own: a showroom on Kaizena Flow's page, which sells nothing, says none.
   const dates = own ? blockDates(block) : null;
+  // Which showroom of which page this is, for staff: a store's own page is its store's, Kaizena Flow's own page nobody's but its admins'.
+  const editAt: ShowroomEditAt | null =
+    typeof edit === "object"
+      ? edit
+      : edit && place.pageId
+        ? { store: own ? store.slug : null, page: place.pageId, block: block.id, admin: own ? adminOrigin(store.slug) : "" }
+        : null;
   return (
     <>
       <style href="kf-showroom" precedence="medium">
@@ -165,6 +190,7 @@ export async function ShowroomSection({ block, place, eager = false }: { block: 
         sticker={stickerWords(block, s.sold)}
         dates={dates ? doorDates(dates, s, data.locale, store.timeZone) : null}
         track={tagged ? currency : null}
+        edit={editAt}
         eager={eager}
       />
       <h3 className="kfs-list font-heading">{s.list}</h3>

@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."page_versions" DROP CONSTRAINT "page_versions_kind";--> statement-breakpoint
+ALTER TABLE "commerce"."page_versions" ADD CONSTRAINT "page_versions_kind" CHECK ("commerce"."page_versions"."kind" in ('saved', 'published', 'site_text', 'site_css', 'site_showroom'));

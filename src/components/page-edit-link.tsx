@@ -4,9 +4,9 @@ import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { handedOffPath, hasSessionCookie } from "@/lib/admin-return";
-import { EDIT_HASH, editPassActive, forgetEditPass, grantUrl, rememberEditPass } from "@/lib/edit-link";
+import { EDIT_HASH, editAim, editPassActive, forgetEditPass, grantUrl, rememberEditPass } from "@/lib/edit-link";
 
-import { STAFF_EVENT } from "./back-to-admin";
+import { onStaff, STAFF_EVENT } from "./back-to-admin";
 import { StaffDock, useStaffDockItems, type StaffDockItem } from "./staff-dock";
 
 // The editor for the page's words is fetched only when the person turns the mode on (D192): visitors never load it.
@@ -18,10 +18,6 @@ const SiteCssEditor = dynamic(() => import("./inline-edit/site-css-editor"), { s
 type EditWords = { lang: string; editText: string; doneEditing: string; customCss: string; editPage: string };
 const ENGLISH: EditWords = { lang: "en", editText: "Edit text", doneEditing: "Done editing", customCss: "Custom CSS", editPage: "Edit page" };
 
-const onStaff = (onChange: () => void) => {
-  window.addEventListener(STAFF_EVENT, onChange);
-  return () => window.removeEventListener(STAFF_EVENT, onChange);
-};
 
 /**
  * "Edit page" for those who may edit the page they are looking at: platform
@@ -55,8 +51,9 @@ export function PageEditLink({
 }) {
   const [member, setMember] = useState(false);
   const [words, setWords] = useState<EditWords>(ENGLISH);
-  // Back from the admin with a pass (D193), the page opens in editing; the mark is taken out of the address below.
-  const [editing, setEditing] = useState(() => typeof window !== "undefined" && window.location.hash === EDIT_HASH);
+  // Back from the admin with a pass (D193), the page opens in editing; the mark is taken out of the address below. Not when the pass was
+  // asked for something else (D1067: a showroom's look, from inside its room), which opens by itself.
+  const [editing, setEditing] = useState(() => typeof window !== "undefined" && window.location.hash === EDIT_HASH && editAim() === null);
   const [notice, setNotice] = useState<string | null>(null);
   const [css, setCss] = useState(false);
   const handedOver = useSyncExternalStore(onStaff, () => Boolean(store && adminOrigin && handedOffPath(store)), () => false);

@@ -11,6 +11,12 @@ import { StaffDock, useStaffDockItems } from "./staff-dock";
 /** Told when the admin's handover is kept, as the storage event only fires in other tabs. */
 export const STAFF_EVENT = "kaizen:staff";
 
+/** Hears each change of who the browser may be (`STAFF_EVENT`), as `useSyncExternalStore()` asks to be told. */
+export const onStaff = (onChange: () => void) => {
+  window.addEventListener(STAFF_EVENT, onChange);
+  return () => window.removeEventListener(STAFF_EVENT, onChange);
+};
+
 const subscribe = (onChange: () => void) => {
   window.addEventListener("storage", onChange);
   window.addEventListener("focus", onChange);

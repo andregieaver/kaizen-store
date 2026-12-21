@@ -253,9 +253,11 @@ const MEDIAN_BYTES_MAX = 900_000;
  * builder's two names for a showroom: 1 471 271 bytes. On 19 December (D1058) three words no code read went (a customer's account-since
  * line, the companies' New company and an experiment's start text), which made room for a merge's refusal of two cards saved for bidding:
  * 1 470 888 bytes. On 21 December (code review FF8) two words of the Reports page no code read went (the ready reports' description and the
- * empty saved list's line), which made room for choosing the header's search as its field: 1 470 672 bytes.
+ * empty saved list's line), which made room for choosing the header's search as its field: 1 470 672 bytes. On 21 December (D1067) a
+ * sentence of a running test that no code read went, which made room for the version list's name for a showroom changed on the site:
+ * 1 470 449 bytes.
  */
-const LARGEST_MAX = { areas: 22, bytes: 1_470_672 };
+const LARGEST_MAX = { areas: 22, bytes: 1_470_449 };
 /** The most areas any entry reaches (26 on 20 November, under step 2.50's line of 28; 24, an order's page, on 28 November); it only falls. */
 const MOST_AREAS_MAX = 24;
 

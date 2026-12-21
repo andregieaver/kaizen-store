@@ -75,3 +75,53 @@ export function forgetEditPass(storeSlug: string): void {
     // Nothing to forget.
   }
 }
+
+// ---------------------------------------------------------------------------
+// What the pass was asked for, when it was not the page's words (session storage: this tab, on its way to the admin and back)
+// ---------------------------------------------------------------------------
+
+const AIM_KEY = "kaizen-edit-aim";
+/** How long the note is good for: the visit to the admin is a moment, unless it asks for a sign-in first. */
+export const AIM_MINUTES = 3;
+
+type Aim = { aim: string; at: number; taken?: true };
+
+function readAim(now: number): Aim | null {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(AIM_KEY) ?? "null") as Partial<Aim> | null;
+    if (!value || typeof value.aim !== "string" || typeof value.at !== "number") return null;
+    return now - value.at <= AIM_MINUTES * 60_000 && now >= value.at ? (value as Aim) : null;
+  } catch {
+    return null; // Storage can be unavailable (private mode) or hold junk.
+  }
+}
+
+/**
+ * Keeps what the person was about to do as they are sent to the admin for a pass (D1067: `showroom:{id}`, a showroom's look changed
+ * from inside its room), so the page they come back to opens that, and not its words for typing.
+ */
+export function rememberEditAim(aim: string, now = Date.now()): void {
+  try {
+    sessionStorage.setItem(AIM_KEY, JSON.stringify({ aim, at: now } satisfies Aim));
+  } catch {
+    // Nothing to keep it in: the page comes back with its words open for typing, as it always did.
+  }
+}
+
+/** What the pass was asked for, while the note is fresh; null when it was the page's words. */
+export const editAim = (now = Date.now()): string | null => readAim(now)?.aim ?? null;
+
+/** Whether the pass was asked for this, answered yes once: the part that opens by it takes it, so a reload does not open it again. */
+export function takeEditAim(aim: string, now = Date.now()): boolean {
+  const kept = readAim(now);
+  if (!kept || kept.aim !== aim || kept.taken) return false;
+  try {
+    sessionStorage.setItem(AIM_KEY, JSON.stringify({ ...kept, taken: true } satisfies Aim));
+  } catch {
+    // It was read, so this cannot fail in practice; the note runs out by itself.
+  }
+  return true;
+}
+
+/** The aim of a showroom's look, by the showroom's id in its page. */
+export const showroomAim = (block: string): string => `showroom:${block}`;

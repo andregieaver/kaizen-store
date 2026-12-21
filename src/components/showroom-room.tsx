@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 
+import { handedOffPath, hasSessionCookie } from "@/lib/admin-return";
+import { editPassActive } from "@/lib/edit-link";
 import type { ShowroomMessages } from "@/lib/messages/en-showroom";
 import { LIST_ITEMS_MAX, trackShop } from "@/lib/shop-events";
 import type { TileFact, TileFactsAnswer } from "@/lib/shop-tiles";
-import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, SHOWROOM_HASH, type ShowroomWork } from "@/lib/showroom";
+import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, roomSettings, SHOWROOM_HASH, type ShowroomEditAt, type ShowroomWork } from "@/lib/showroom";
 import { SHOWROOM_STICKER_RED, type ShowroomLook } from "@/lib/showroom-choices";
 import type { Room } from "@/lib/showroom/options";
 
 import { AddToCart, type AddToCartLabels } from "./add-to-cart";
+import { onStaff } from "./back-to-admin";
 import { BlockLink } from "./block-link";
+import type { ShowroomCustomiseProps } from "./inline-edit/showroom-customise";
 import { TrackContext } from "./shop-track";
 import { useCart } from "./shopper-own";
 
@@ -44,9 +48,25 @@ export type ShowroomRoomProps = {
   sticker: string | null;
   /** The store has a tag (D303 I1): the currency its events carry. */
   track: string | null;
+  /** Which showroom of which page it is, where staff may change its look from inside the room (D1067); null where they may not. */
+  edit: ShowroomEditAt | null;
+  /** It opens with Customise: back from the admin with the pass Customise asked for. */
+  customise: boolean;
   onShown: () => void;
   onClose: (why?: ShowroomClosed) => void;
 };
+
+/**
+ * Whether this browser may be staff's (D1067), found without asking a server, so a visitor's room asks nothing: `ask` with the admin's
+ * session or a pass for the store's own domain (D193), where the server then says whether they may change this page; `pass` for staff
+ * who came from the admin of another host, who ask it for a pass first; `none` for everyone else.
+ */
+type Staff = "none" | "ask" | "pass";
+function staffOf(edit: ShowroomEditAt | null): Staff {
+  if (!edit) return "none";
+  if (hasSessionCookie(document.cookie) || (edit.store !== null && editPassActive(edit.store))) return "ask";
+  return edit.store !== null && edit.admin !== "" && handedOffPath(edit.store) ? "pass" : "none";
+}
 
 type Hung = { work: ShowroomWork; aspect: number; /** A drawing's picture with a size, kept as this page's own (`sizedDrawing()`). */ drawing?: string };
 
@@ -184,7 +204,7 @@ function grainPicture(): { image: string; size: string } {
  * opens and never cached); any other work links to its page. A work that is sold keeps hanging: its label says so in the owner's words,
  * and the same sticker hangs over its plaque (D1052). Escape steps back from a work first and leaves next; the arrow keys walk the works.
  */
-export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, line, words, shop, facts, sticker, track, onShown, onClose }: ShowroomRoomProps) {
+export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideCm, name, line, words, shop, facts, sticker, track, edit, customise, onShown, onClose }: ShowroomRoomProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLElement>(null);
@@ -204,6 +224,15 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
   // A fresh canvas after the browser took the graphics memory back: the old one can draw nothing more.
   const [stageKey, setStageKey] = useState(0);
   const cart = useCart();
+  // Staff's Customise (D1067): fetched only for a browser that may be theirs, once the room is seen; the look as they change it, which
+  // the room then has in place of the page's; and its panel, which the work in front stays clear of as it does of the label.
+  const staff = useSyncExternalStore(onStaff, () => staffOf(edit), () => "none" as const);
+  const [Customise, setCustomise] = useState<ComponentType<ShowroomCustomiseProps> | null>(null);
+  const [customising, setCustomising] = useState(false);
+  const [ownLook, setOwnLook] = useState<ShowroomLook | null>(null);
+  const [chips, setChips] = useState<HTMLElement | null>(null);
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  const look = ownLook ?? pageLook;
   const lens = look?.lens !== false;
 
   // Tells the room which part of the screen the label leaves free, so a work is shown whole beside or above it.
@@ -212,8 +241,10 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
     if (!made || !canvas || !card || !out) return;
     const [all, taken] = [canvas.getBoundingClientRect(), card.getBoundingClientRect()];
     const top = out.getBoundingClientRect().bottom - all.top + 10;
-    if (window.matchMedia(WIDE).matches) made.setSafeArea({ left: taken.right - all.left + 28, right: 28, top, bottom: 28 });
-    else made.setSafeArea({ left: 14, right: 14, top, bottom: all.bottom - taken.top + 14 });
+    // Customise's panel (D1067) stands at the right of a wide screen and over the label on a phone.
+    const side = panel?.getBoundingClientRect();
+    if (window.matchMedia(WIDE).matches) made.setSafeArea({ left: taken.right - all.left + 28, right: side ? all.right - side.left + 28 : 28, top, bottom: 28 });
+    else made.setSafeArea({ left: 14, right: 14, top, bottom: all.bottom - Math.min(taken.top, side?.top ?? taken.top) + 14 });
   });
 
   const closed = useEffectEvent((why?: ShowroomClosed) => onClose(why));
@@ -280,6 +311,7 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
       if (!live()) return;
       setLifted(true);
       setHint(true);
+      if (customise) setCustomising(true);
       onShown();
       stage.current?.focus({ preventScroll: true });
     } catch (error) {
@@ -347,6 +379,37 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
     window.addEventListener("keydown", heard);
     return () => window.removeEventListener("keydown", heard);
   }, [open]);
+
+  // Staff's Customise is fetched once the room is seen, and only by a browser that may be theirs: a visitor's room never asks for it.
+  useEffect(() => {
+    if (!lifted || staff === "none" || Customise) return;
+    let on = true;
+    void import("./inline-edit/showroom-customise").then(
+      (module) => (on ? setCustomise(() => module.ShowroomCustomise) : undefined),
+      () => {},
+    );
+    return () => {
+      on = false;
+    };
+  }, [lifted, staff, Customise]);
+
+  // The look as staff change it: the room is set to it at once, every setting said, so one taken away goes back to the room's own.
+  const setLook = (next: ShowroomLook) => {
+    setOwnLook(next);
+    const made = room.current;
+    if (!made) return;
+    made.set(roomSettings(next, made.count()));
+    setRooms(made.rooms());
+  };
+
+  // The work in front stays clear of Customise's panel too, as it comes, goes and changes its size.
+  useEffect(() => {
+    report();
+    if (!panel) return;
+    const watch = new ResizeObserver(() => report());
+    watch.observe(panel);
+    return () => watch.disconnect();
+  }, [panel]);
 
   // The hint goes by itself.
   useEffect(() => {
@@ -421,7 +484,12 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
       aria-label={words.room}
       data-showroom-room=""
       onCancel={(event) => {
-        // Escape steps back from the work first, and leaves the room next.
+        // Escape closes Customise first, steps back from the work next, and leaves the room last.
+        if (customising) {
+          event.preventDefault();
+          setCustomising(false);
+          return;
+        }
         const made = room.current;
         if (made && made.focused() !== null) {
           event.preventDefault();
@@ -449,6 +517,8 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
           </svg>
           {words.leave}
         </button>
+        {/* Staff's Customise puts its chip here (D1067); empty, and no box of its own, for everyone else. */}
+        {edit && <span ref={setChips} style={{ display: "contents" }} />}
         {shop && (
           <BlockLink href={shop.cart} className="kfs-chip kfs-glass">
             {words.cart}
@@ -456,6 +526,9 @@ export function ShowroomRoom({ open, start, works, prices, look, sideCm, name, l
           </BlockLink>
         )}
       </div>
+      {Customise && edit && staff !== "none" && lifted && (
+        <Customise at={edit} staff={staff} open={customising} onOpen={setCustomising} chips={chips} onLook={setLook} onPanel={setPanel} />
+      )}
 
       <p className="kfs-hint kfs-glass" data-gone={hint ? undefined : ""} aria-hidden="true">
         {words.hint}

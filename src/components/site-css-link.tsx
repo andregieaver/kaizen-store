@@ -6,16 +6,12 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { hasSessionCookie } from "@/lib/admin-return";
 import { editPassActive } from "@/lib/edit-link";
 
-import { STAFF_EVENT } from "./back-to-admin";
+import { onStaff } from "./back-to-admin";
 import { StaffDock, useStaffDockHas, useStaffDockItems } from "./staff-dock";
 
 // The panel is fetched only when it is opened (D306): visitors never load it.
 const SiteCssEditor = dynamic(() => import("./inline-edit/site-css-editor"), { ssr: false });
 
-const onStaff = (onChange: () => void) => {
-  window.addEventListener(STAFF_EVENT, onChange);
-  return () => window.removeEventListener(STAFF_EVENT, onChange);
-};
 
 /**
  * *Custom CSS* for the whole site on every page of it, also those not built in the page builder (a product, a category, the cart),
