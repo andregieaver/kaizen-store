@@ -1069,6 +1069,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1064 | **Showroom auction: bidders told when their bid is taken out or a work's bidding starts again, and the Auction badge on orders** | 2026-12-19 | [text](decisions/D1064.md) |
 | D1065 | **Extensions offered where owners look: every priced one at sign-up, the Features page's Extensions, and the Christmas calendar a pai…** | 2026-12-19 | [text](decisions/D1065.md) |
 | D1066 | **Showroom S4: the AI manager hangs a collection in a showroom, its words from the works' own facts** | 2026-12-19 | [text](decisions/D1066.md) |
+| D1067 | **Showroom: staff customise a showroom's look from inside the room on the live site** | 2026-12-21 | [text](decisions/D1067.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
