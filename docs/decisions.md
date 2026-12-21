@@ -1070,6 +1070,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1065 | **Extensions offered where owners look: every priced one at sign-up, the Features page's Extensions, and the Christmas calendar a pai…** | 2026-12-19 | [text](decisions/D1065.md) |
 | D1066 | **Showroom S4: the AI manager hangs a collection in a showroom, its words from the works' own facts** | 2026-12-19 | [text](decisions/D1066.md) |
 | D1067 | **Showroom: staff customise a showroom's look from inside the room on the live site** | 2026-12-21 | [text](decisions/D1067.md) |
+| D1068 | **Showroom: the works hung by hand, each moved and resized on the wall, inside the room and from the page builder** | 2026-12-21 | [text](decisions/D1068.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
