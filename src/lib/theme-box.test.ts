@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BOX_KINDS, BOX_RULES_MAX, BOX_WIDTH, boxCss, boxMark, ownBoxCss } from "./part-css";
+import { BOX_KINDS, BOX_RULES_MAX, BOX_WIDTH, boxCss, boxMark, boxOf, ownBoxCss } from "./part-css";
 import { siteBoxSchema } from "./theme-schema";
 import { boxTabValue as themeTabValue, cleanBox, withBoxTab as withThemeTab } from "./site-box-tab";
 import { templateSettings, THEME_TEMPLATE_KEYS } from "./theme";
@@ -99,5 +99,19 @@ describe("a boxed site (D1051)", () => {
     expect(siteBoxSchema.safeParse({ boxed: true, width: BOX_WIDTH.min - 1 }).success).toBe(false);
     expect(siteBoxSchema.safeParse({ boxed: true, rules: [...rules, rules[0]] }).success).toBe(false);
     for (const kind of BOX_KINDS) expect(siteBoxSchema.safeParse({ boxed: true, rules: [{ kind, boxed: false }] }).success).toBe(true);
+  });
+
+  it("gives the canvas the box the site's rules give a page, in their order", () => {
+    const site = { boxed: true, width: 1100, outside: "#eeeeee", rules: [{ kind: "product" as const, boxed: false }, { term: CAT, boxed: true, width: 900 }] };
+    expect(boxOf(undefined, "page", [])).toBeNull();
+    expect(boxOf(site, "page", [])).toEqual({ width: 1100, outside: "#eeeeee" });
+    expect(boxOf(site, "product", [])).toBeNull();
+    // A category's exception wins over its kind's; the page's own wins over both.
+    expect(boxOf(site, "product", [CAT.toUpperCase()])).toEqual({ width: 900, outside: "#eeeeee" });
+    expect(boxOf(site, "product", [CAT], { boxed: false })).toBeNull();
+    expect(boxOf(site, "page", [], { boxed: true })).toEqual({ width: 1100, outside: "#eeeeee" });
+    // Not boxed, an exception boxes its pages at the site's width or 1280, and an odd width is held in bounds.
+    expect(boxOf({ boxed: false, rules: [{ kind: "article", boxed: true }] }, "article", [])).toEqual({ width: BOX_WIDTH.fallback });
+    expect(boxOf({ boxed: true, width: 99999 }, "page", [])).toEqual({ width: BOX_WIDTH.max });
   });
 });

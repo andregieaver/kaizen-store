@@ -1190,6 +1190,22 @@ export function boxCss(box: SiteBox | undefined): string {
 /** The rules of a page's own choice (`PageContent.box`), drawn by the page: the most specific, over every exception. */
 export const ownBoxCss = (own: BoxChoice | undefined): string => (own ? boxLevel(own, "[data-box-own]", ":root:root") : "");
 
+/**
+ * The box a page is drawn in, as the theme's sheet and the page's own rule decide it (`boxCss()`, `ownBoxCss()`), for the builder's
+ * canvas: the page's own choice, else the last exception for one of its categories or tags, else the last for its kind, else the site's;
+ * null where that leaves it full width. Its width is the choice's, else the site's, else 1280; the colour around it the site's, if set.
+ */
+export function boxOf(box: SiteBox | undefined, kind: BoxKind, terms: readonly string[], own?: BoxChoice): { width: number; outside?: string } | null {
+  const ids = new Set(terms.map((id) => id.toLowerCase()));
+  const rules = box?.rules ?? [];
+  const last = (match: (rule: BoxRule) => boolean): BoxRule | undefined => rules.filter(match).pop();
+  const choice =
+    own ?? last((rule) => rule.term !== undefined && ids.has(rule.term.toLowerCase())) ?? last((rule) => rule.term === undefined && rule.kind === kind) ?? box;
+  if (!choice?.boxed) return null;
+  const width = parseInt(boxPx(choice.width) ?? boxPx(box?.width) ?? `${BOX_WIDTH.fallback}`, 10);
+  return { width, ...(box?.outside && BOX_HEX.test(box.outside) && { outside: box.outside }) };
+}
+
 /** The attributes that say what a page is, on its outermost element: its kind, its categories' and tags' ids, and whether it chose for itself. */
 export function boxMark(kind: BoxKind, terms: readonly string[] = [], own?: BoxChoice): Record<string, string> {
   const ids = terms.filter((id) => BOX_ID.test(id)).map((id) => id.toLowerCase());

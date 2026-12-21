@@ -4,7 +4,7 @@ import { ButtonHoverField } from "./hover-fields";
 import { OPTIONS_FROM } from "@/lib/variant-options";
 import { QUANTITY_PICKERS, isQuantityPicker } from "@/lib/quantity-stepper";
 import { DEFAULT_BREAKPOINTS, PAGE_CONTAINER, type Breakpoints, type Size } from "@/lib/breakpoints";
-import { breakpointClassCss, canvasHiddenCss, partCss, rowCarousel, rowCarouselAt } from "@/lib/part-css";
+import { boxOf, breakpointClassCss, canvasHiddenCss, partCss, rowCarousel, rowCarouselAt, type BoxChoice, type BoxKind, type SiteBox } from "@/lib/part-css";
 import { boxTabValue, withBoxTab } from "@/lib/site-box-tab";
 import { themeAttributes, themeCss, type StoreTheme, type ThemeSettings, type ThemeTabValue } from "@/lib/theme";
 import { ROW_GAP, meetsAbove } from "@/lib/row-join";
@@ -705,6 +705,7 @@ export function PageBuilder({
   onTestPart,
   checks = null,
   themeTab = null,
+  box = null,
   onThemeState,
   dual = null,
   openPart = null,
@@ -740,6 +741,11 @@ export function PageBuilder({
   onThemeState?: (state: { dirty: boolean; save: () => Promise<string[] | null> }) => void;
   /** The Theme tab beside Building blocks (D182): a store's theme for rows, headings, text, lists and buttons; null on Kaizen's own pages. */
   themeTab?: ThemeTabContext | null;
+  /**
+   * What the page is for the boxed site (D1051): its kind, categories and tags, its own choice and the site's box as saved. The canvas
+   * draws the box it gets, with the Theme tab's box as it is edited; null: drawn full width (a header, a footer, a layout of a list).
+   */
+  box?: { kind: BoxKind; terms: readonly string[]; own?: BoxChoice; site?: SiteBox } | null;
   /** The page checker's tab (wave 1, 1e): how many problems it found and its panel; null where there is none (a translated view). */
   checks?: { count: number; panel: ReactNode } | null;
   /** Offers "A/B test this" on a row, column or component (D148); undefined where the page cannot be tested (not a published store page). */
@@ -979,6 +985,8 @@ export function PageBuilder({
   const [themeValue, setThemeValue] = useState<ThemeTabValue | null>(() => (themeTab ? boxTabValue(themeTab.settings) : null));
   const [themeSaved, setThemeSaved] = useState<ThemeTabValue | null>(themeValue);
   const themeNow = useMemo(() => (themeTab && themeValue ? withBoxTab(themeTab.settings, themeValue) : null), [themeTab, themeValue]);
+  // The box the canvas draws the page in (D1051), as the site would: the Theme tab's box as edited, else the site's as saved.
+  const canvasBox = useMemo(() => (box ? boxOf(themeNow ? themeNow.layout.box : box.site, box.kind, box.terms, box.own) : null), [box, themeNow]);
   const shownRows = useMemo(() => themedRows(rows, themeValue?.elements, themeValue?.sections), [rows, themeValue]);
   const saveTheme = async (): Promise<string[] | null> => {
     if (!themeTab || !themeValue) return null;
@@ -1578,6 +1586,7 @@ export function PageBuilder({
               onStartFromLayout={startFromLayout}
               blank={blankPage}
               measuring={measureOn && !translate}
+              box={canvasBox}
             />
           </div>
   );
@@ -2665,6 +2674,7 @@ function Canvas({
   onStartFromLayout,
   blank,
   measuring = false,
+  box = null,
 }: {
   /** Responsive mode (D179): the page at this width and height, zoomed; null is as wide as the canvas is. */
   view?: CanvasView | null;
@@ -2678,6 +2688,8 @@ function Canvas({
   blank: boolean;
   /** Measure is on (D977): the page moves down to give its ruler a lane of its own above the first row's tools. */
   measuring?: boolean;
+  /** The site's box around the page (D1051): its rows at most this wide, the colour around them; null: full width. */
+  box?: { width: number; outside?: string } | null;
 }) {
   const w = useAdminText("builder");
   // Two canvases share one drag and drop in a dual page (D412): each one's ids carry its side.
@@ -2710,7 +2722,17 @@ function Canvas({
       // At a size the page is that wide and the section that much zoomed, so the part rules' container queries see that width. While
       // Measure is on, 80 px above the page instead of 40: the first row's tools reach 44 px above it, and the ruler (`RULER_TOP` in
       // builder-precision.tsx) and its screen marks sit above them. Only the top: the page keeps its width, so what is measured does not change.
-      style={view || measuring ? { ...(view && { zoom: view.zoom / 100, minHeight: view.height }), ...(measuring && { paddingTop: 80 }) } : undefined}
+      style={
+        view || measuring || box
+          ? {
+              ...(view && { zoom: view.zoom / 100, minHeight: view.height }),
+              ...(measuring && { paddingTop: 80 }),
+              // The colour around the box, as the site's `html` takes it (`boxCss()`).
+              ...(box && { background: box.outside ?? "color-mix(in oklab,var(--background) 88%,var(--foreground))" }),
+            }
+          : undefined
+      }
+      data-builder-box-width={box?.width}
     >
       <h2 id={headingId} className="sr-only">
         {w.canvas.content}
@@ -2723,7 +2745,11 @@ function Canvas({
         style={{ containerType: "inline-size", containerName: PAGE_CONTAINER, ...(view && { width: view.width, ...screenWidth(view.width) }) }}
       >
         <SortableContext items={rows.map((r) => p + r.id)} strategy={verticalListSortingStrategy}>
-          <ol className="flex flex-col gap-8">
+          <ol
+            className="flex flex-col gap-8"
+            // In the site's box (D1051): the rows, full-width ones too, at most its width, in the middle, on the page's colour.
+            style={box ? { maxWidth: box.width, width: "100%", marginInline: "auto", background: "var(--background)" } : undefined}
+          >
             {rows.map((row, index) => (
               <RowItem
                 key={row.id}
