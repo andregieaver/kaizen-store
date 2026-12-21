@@ -28,6 +28,12 @@ export const SHOWROOM_TINTS = ["clear", "smoke", "amber", "gold"] as const;
 export const SHOWROOM_FRAMES = ["black", "oak", "white"] as const;
 export const SHOWROOM_SURFACES = ["glass", "canvas"] as const;
 export const SHOWROOM_PASSAGES = ["black", "slats", "none"] as const;
+/** The glass in the roof (D1069): clear as it comes, or a grey glass that keeps most of the sun out. */
+export const SHOWROOM_SKYLIGHTS = ["clear", "tinted"] as const;
+/** The season in the garden outside (D1069): summer as it comes. */
+export const SHOWROOM_SEASONS = ["spring", "summer", "autumn", "winter"] as const;
+/** What hangs before a window wall (D1069): nothing as it comes. */
+export const SHOWROOM_BLINDS = ["none", "vertical"] as const;
 
 export type ShowroomMood = (typeof SHOWROOM_MOODS)[number];
 
@@ -47,6 +53,7 @@ export type ShowroomLook = {
   ceilingShine?: number;
   ceilingGrain?: number;
   ceilingTint?: (typeof SHOWROOM_TINTS)[number];
+  skylight?: (typeof SHOWROOM_SKYLIGHTS)[number];
   floor?: (typeof SHOWROOM_FLOORS)[number];
   floorColour?: string;
   floorShine?: number;
@@ -66,6 +73,19 @@ export type ShowroomLook = {
   glow?: false;
   /** The camera's darker corners and fine grain over the room; on unless `false`. */
   lens?: false;
+  /**
+   * A garden outside (D1069), seen through glass that is there only when set: `garden`, the first room's right-hand wall as a window from
+   * floor to ceiling; `cornerWest` and `cornerEast`, a corner window by the entrance on a visitor's left and on their right, each by itself.
+   */
+  garden?: true;
+  cornerWest?: true;
+  cornerEast?: true;
+  season?: (typeof SHOWROOM_SEASONS)[number];
+  /** Blinds before the window wall: how far their slats are turned (0 open, 1 shut), their cloth's colour and how much light it lets through. */
+  blinds?: (typeof SHOWROOM_BLINDS)[number];
+  blindTurn?: number;
+  blindColour?: string;
+  blindSheer?: number;
 };
 
 /** The walls a work can be hung on by hand (D1068), as a compass names them: north is the wall a visitor faces as they arrive. */

@@ -75,6 +75,22 @@ export const showroomSettingsEn = {
   lampColour: "{lamp}: colour",
   glow: "A glow round the lamps and the skylight",
   lens: "The camera's darker corners and fine grain",
+  // Glass on a garden outside (D1069): each piece is there only when switched on.
+  skylight: "Glass in the roof",
+  skylights: { clear: "Clear", tinted: "Tinted" },
+  windows: "Windows and garden",
+  windowsHint: "Glass from floor to ceiling, with a garden outside. The works move to the walls that are left.",
+  glass: {
+    garden: "The right-hand wall as a window",
+    cornerWest: "A corner window by the door, on the left",
+    cornerEast: "A corner window by the door, on the right",
+  },
+  season: "Season in the garden",
+  seasons: { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" },
+  blinds: "Blinds",
+  blindsOn: "Vertical blinds at the window wall",
+  blindTurn: "Blinds: how far shut",
+  blindSheer: "Blinds: light through the cloth",
   asItComes: "Back to the room as it comes",
   /** *Customise* inside the room on the live site (D1067), for staff who may change the website: answered by `/api/platform/editor/showroom`. */
   live: {

@@ -1065,6 +1065,32 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - Neither a visitor's room nor the builder's first scripts carry the tool or its styles (`kfsa-`, `SHOWROOM_PANEL_CSS`):
   `e2e/signed-in/showroom-customise.spec.ts` reads every script a visitor fetched for them.
 
+## Showroom: glass on a garden (D1069, `src/lib/showroom/garden.ts`, `wantGarden()`, `withGlass()`, `SHOWROOM_GLASS`, `docs/showroom.md`)
+
+- A room has glass only where its look says so: `garden` (the first room's right-hand wall as a window), `cornerWest` and
+  `cornerEast` (a corner window by the door on each side), each `true` or left out. A new piece of glass is off until switched on,
+  a switch of its own, named in `SHOWROOM_GLASS`, and the room's own name for it is in `GARDEN_KEYS`.
+- **A room without glass fetches nothing of the garden.** `garden.ts` and its four files are reached only through
+  `import("./garden")` in `wantGarden()`: never import them statically, from the room or anywhere else. The pictures are the
+  platform's own files under `public/showroom/garden/` (`GARDEN_BASE`), asked for by whole addresses against the page's own, so
+  they come from whichever host the page is read on. A new picture there is public domain or made for it, never a photograph with
+  a licence to keep track of.
+- A wall is glass only once the garden is there behind it (`windowed()`, `cornered()`): nobody looks out on nothing. A room that
+  opens with glass is ready when its garden has come or is known not to (`Room.ready`), and a garden that did not come leaves the
+  walls as walls.
+- `ShowroomRoom` says the garden's state on the room (`data-garden`: `coming`, `here`, `failed`), absent for a room without glass:
+  the test that a visitor's room fetches no garden reads it (`e2e/signed-in/showroom-customise.spec.ts`).
+- What only one piece of glass shows goes with it (`withGlass()`): the blinds with the window wall, the season with the last
+  glass. Both panels switch glass through it, so a look never keeps a setting nothing shows.
+- Staff who switch a window on are stood before it (`Room.lookOut()`, `lookingOut()` in `hanging.ts`): at once where the garden
+  is planted, else when it has come.
+- **The plan decides what hangs** (`planHanging()` with `garden` and `corners`): nothing on glass, and `builtStretch()` says how
+  much of a wall is built. A new kind of glass is added there first, with its test in `hanging.test.ts`, then drawn.
+- The roof's glass is clear as it comes and `tinted` by the look's `skylight`; the room's tables (`SKYLIGHTS`, `SEASONS`,
+  `BLINDS`) are held to the look's names by `showroom.test.ts`.
+- The garden is drawn by the engine as the prototype drew it. Change how it looks in `garden.ts` and its shaders, and compare
+  pictures before and after: it has no unit test of its look.
+
 ## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 
 A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; the

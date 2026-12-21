@@ -7,7 +7,7 @@ import { editPassActive } from "@/lib/edit-link";
 import type { ShowroomMessages } from "@/lib/messages/en-showroom";
 import { LIST_ITEMS_MAX, trackShop } from "@/lib/shop-events";
 import type { TileFact, TileFactsAnswer } from "@/lib/shop-tiles";
-import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, roomHanging, roomSettings, SHOWROOM_HASH, type ShowroomEditAt, type ShowroomWork } from "@/lib/showroom";
+import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, roomHanging, roomSettings, SHOWROOM_GLASS, SHOWROOM_HASH, type ShowroomEditAt, type ShowroomGlass, type ShowroomWork } from "@/lib/showroom";
 import type { ArrangeScene } from "@/lib/showroom-arrange";
 import { SHOWROOM_STICKER_RED, type ShowroomHanging, type ShowroomLook } from "@/lib/showroom-choices";
 import type { Room } from "@/lib/showroom/options";
@@ -246,6 +246,18 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const look = ownLook ?? pageLook;
   const lens = look?.lens !== false;
+  // The window staff just switched on (D1069), which they are stood before: at once where the garden is planted, else when it has come.
+  // The garden's own state is said on the room (`data-garden`): it is fetched only by a room that has glass on it.
+  const lookingAt = useRef<ShowroomGlass | null>(null);
+  const [garden, setGarden] = useState<"coming" | "here" | "failed" | null>(null);
+  const lookOut = () => {
+    if (lookingAt.current && room.current?.lookOut(lookingAt.current)) lookingAt.current = null;
+  };
+  const gardenTold = useEffectEvent((state: "coming" | "here" | "failed") => {
+    setGarden(state);
+    // The walls turn to glass in the same breath: the look out waits for the room as it then is.
+    if (state === "here") void Promise.resolve().then(lookOut);
+  });
 
   // Tells the room which part of the screen the label leaves free, so a work is shown whole beside or above it.
   const report = useEffectEvent(() => {
@@ -269,6 +281,7 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
     setScene(null);
     setFront(null);
     setLifted(false);
+    setGarden(null);
     onClose("lost");
   });
 
@@ -307,6 +320,7 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
           options: { ...roomChoices(look, hanging.length), ...roomHanging(ownHang === undefined ? pageHang : (ownHang ?? undefined), hanging.map(({ work }) => work.id)) },
           onFocus: (index, shown) => setFront(index !== null && shown ? { index, key: shown.key } : null),
           onLost: () => lost(),
+          onGarden: (state) => gardenTold(state),
         });
         room.current = made;
         setHung(hanging);
@@ -414,6 +428,8 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
     if (!made) return;
     made.set(roomSettings(next, made.count()));
     setRooms(made.rooms());
+    lookingAt.current = SHOWROOM_GLASS.find((glass) => next[glass] && !look?.[glass]) ?? null;
+    lookOut();
   };
 
   // The work in front stays clear of Customise's panel too, as it comes, goes and changes its size.
@@ -497,6 +513,7 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
       className="kfs-room"
       aria-label={words.room}
       data-showroom-room=""
+      data-garden={garden ?? undefined}
       // In the page builder it is a piece of the store drawn inside the admin, which the admin's look leaves alone (`admin.css`).
       data-theme-preview={tool ? "" : undefined}
       onCancel={(event) => {

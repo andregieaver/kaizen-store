@@ -23,6 +23,24 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
     return made;
   }
 
+  // A stretch of such a sheet, from so far along it to so far: it keeps its pattern and its shading where
+  // the whole sheet has them.
+  function stretch(width: number, height: number, from: number, to: number) {
+    const made = keep(new THREE.PlaneGeometry(to - from, height));
+    made.translate((from + to - width) / 2, 0, 0);
+    const { position } = made.attributes;
+    const uv = made.attributes.uv;
+    const uv1 = new THREE.BufferAttribute(new Float32Array(uv.count * 2), 2);
+    for (let i = 0; i < uv.count; i += 1) {
+      const along = position.getX(i) + width / 2;
+      const up = position.getY(i) + height / 2;
+      uv.setXY(i, along, up);
+      uv1.setXY(i, along / width, up / height);
+    }
+    made.setAttribute("uv1", uv1);
+    return made;
+  }
+
   // The same sheet with a strip off both ends: what is left keeps its pattern where it was.
   function trimmed(width: number, height: number, off: number) {
     const made = sheet(width, height);
@@ -296,5 +314,5 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
     return plasterShape;
   }
 
-  return { sheet, trimmed, placed, local, spot, turn, size, noTurn, quarterRound, at, instanced, gathered, frameBars, band, seatShape, doorway, ceilings, doorwayPlaster };
+  return { sheet, stretch, trimmed, placed, local, spot, turn, size, noTurn, quarterRound, at, instanced, gathered, frameBars, band, seatShape, doorway, ceilings, doorwayPlaster };
 }

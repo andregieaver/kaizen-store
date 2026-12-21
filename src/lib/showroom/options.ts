@@ -4,7 +4,8 @@
 
 import type * as THREE from "three";
 import { FRAMES } from "./hanging";
-import type { FloorHit, FrameKey, HangingPlan, Pin, RoundedPath, Vec3 } from "./hanging";
+import type { Garden } from "./garden";
+import type { FloorHit, FrameKey, GlassName, HangingPlan, Pin, RoundedPath, Vec3 } from "./hanging";
 import type { Bench, Fonts } from "./textures";
 
 export { FRAMES };
@@ -17,6 +18,8 @@ export interface Mood extends Choice { sky: string; ground: string; light: numbe
 export interface Lamp extends ColourChoice { level: number }
 export interface WallPaint extends ColourChoice { ink: string }
 export interface CeilingChoice extends Choice { colour?: string }
+export interface RoofGlass extends Choice { sun: number; pass: number; room: number; tone: string }
+export interface RoofSky { high: Triple; rim: Triple; lit: Triple; dark: Triple; cover: number; disc: Triple; glow: Triple; stars: number }
 export type FloorPaint = "concrete" | "oak" | "stone" | "marble" | "tiles" | "parquet" | "flat";
 export interface Floor extends Choice { paint: FloorPaint; tile: number; turn?: number; rough: number; gloss: Triple; env: number; tone: string; cloud: number; shine: number; veins?: boolean; mirror?: boolean }
 export interface Finish { shine: number; grain: number }
@@ -28,6 +31,9 @@ export type WallKey = keyof typeof WALLS;
 export type CeilingKey = "white" | "clay" | "ink" | "mirror";
 export type CeilingTable = Record<Exclude<CeilingKey, "mirror">, ColourChoice> & { mirror: CeilingChoice };
 export type TintKey = keyof typeof TINTS;
+export type SkylightKey = keyof typeof SKYLIGHTS;
+export type SeasonKey = keyof typeof SEASONS;
+export type BlindKey = keyof typeof BLINDS;
 export type SurfaceKey = keyof typeof SURFACES;
 export type FloorKey = "concrete" | "oak" | "stone" | "marble" | "tiles" | "parquet" | "mirror";
 export type Quality = "auto" | "high" | "low";
@@ -43,6 +49,7 @@ export type RoomOptions = LampSettings & {
   ceilingShine: number;
   ceilingGrain: number;
   ceilingTint: TintKey;
+  skylight: SkylightKey;
   floor: FloorKey;
   floorColour: string;
   floorShine: number;
@@ -59,6 +66,16 @@ export type RoomOptions = LampSettings & {
   hang: readonly (RoomHang | null)[];
   /** The rooms are never narrower than this, in metres: the width they had as the works were hung by hand. */
   atLeast: number;
+  /** A garden outside (D1069): the first room's east wall is glass from floor to ceiling. */
+  garden: boolean;
+  /** A corner window by the entrance, on the visitor's left as they walk in (`cornerWest`) and on their right: each by itself. */
+  cornerWest: boolean;
+  cornerEast: boolean;
+  season: SeasonKey;
+  blinds: BlindKey;
+  blindTurn: number;
+  blindColour: string;
+  blindSheer: number;
 };
 /** One work hung by hand: where its middle is (`Pin`), and its size beside the size it comes in (1 is as it comes). */
 export interface RoomHang { pin?: Pin; scale?: number }
@@ -82,8 +99,13 @@ export interface RoomStats {
   passage: { x: number; h: number; length: number } | null;
   eye: { x: number; z: number; yaw: number; open: number };
   pictures: Record<number, number>;
+  /** Whether the picture on show is the one drawn at rest, as sharp as it comes; and the step "Auto" settled on, with how long a frame took there. */
+  atRest: boolean;
+  tuned: { level: string; ms: number } | null;
+  sky: { ticks: number; every: number; sun: number; cover: number; clock: number; glass: SkylightKey };
+  blinds: { slats: number; turned: number; colour: string; sheer: number; sky: number; sun: number; gardenDrawn: boolean } | null;
 }
-export interface RoomMeasure extends RoomStats { frames: number; seconds: number; average: number; usual: number; slow: number; slowest: number; card: string; screenRatio: number }
+export interface RoomMeasure extends RoomStats { frames: number; seconds: number; average: number; usual: number; slow: number; slowest: number; card: string; screenRatio: number; parts: { whole: number; garden: number; leaves: number; room: number } | null }
 export interface RoomSetup {
   works: RoomWork[];
   name: string;
@@ -97,6 +119,10 @@ export interface RoomSetup {
   onStats?: (stats: RoomStats) => void;
   onLevel?: (stats: RoomStats) => void;
   onLost?: () => void;
+  /** The garden outside is being fetched, has come, or did not come (D1069). */
+  onGarden?: (state: "coming" | "here" | "failed", error?: unknown) => void;
+  /** Where the garden's pictures lie, with the slash at its end; the platform's own folder when not given. */
+  gardenBase?: string;
 }
 export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; zoom: number; ox: number; oy: number }
 export type StandPose = Partial<Eye>;
@@ -128,6 +154,12 @@ export interface Room {
   setSold(keys: readonly string[]): void;
   redraw(): void;
   plan(): HangingPlan | null;
+  /** The garden outside, when the room has one and it has come. */
+  garden(): Garden | null;
+  /** Stands the visitor a few steps inside a piece of glass, facing it (D1069); false where the room has no such glass now. */
+  lookOut(glass: GlassName): boolean;
+  /** The room's own clouds as they stand so many seconds on: for a picture that must come out the same twice. */
+  skyClock(seconds: number): void;
   /** The line of sight through a point of the page, for whoever hangs the works by hand (D1068): where the eye is and which way it looks. */
   rayAt(clientX: number, clientY: number): { origin: Vec3; direction: Vec3 } | null;
   /** Where a place in the room is on the page, in its points; null when it is behind the visitor. */
@@ -152,6 +184,9 @@ export type Look = {
   skyCloud: THREE.Color;
   skyLow: THREE.Color;
   well: number;
+  roofPass: number;
+  roofSun: number;
+  roofTone: THREE.Color;
   envSky: number;
   shadow: number;
   glow: number;
@@ -185,6 +220,31 @@ export const PASSAGES = {
   none: { label: "None", rooms: 1 },
 } satisfies Record<string, PassageChoice>;
 
+// A garden outside: one side wall of the first room is glass from floor to ceiling, and these are its seasons.
+// The garden itself is another file (`garden.ts`), fetched only when a room is given one.
+export const SEASONS = {
+  spring: { label: "Spring" },
+  summer: { label: "Summer" },
+  autumn: { label: "Autumn" },
+  winter: { label: "Winter" },
+} satisfies Record<string, Choice>;
+// The window wall: a pane about so wide between two mullions, each mullion so wide and so deep, a head
+// under the ceiling and a sill on the floor. `shadow` is half the width of the shadow a mullion throws: wider
+// than the mullion, because the sun comes at it from the side.
+export const WINDOW = { pane: 1.75, wide: 0.05, deep: 0.13, head: 0.09, sill: 0.02, shadow: 0.062 };
+// Vertical blinds before the window wall: slats of cloth so wide, hung so far apart from a rail at the
+// ceiling, on a line so far inside the glass, ending so far over the floor in a hem so high. `twist` is how
+// far a slat hangs off from its neighbours, at most. Turned all the way (`most`, in degrees from standing
+// square to the glass) they lie over one another like shingles and nothing is seen between them.
+export const BLIND = { wide: 0.089, apart: 0.079, inside: 0.125, rail: 0.034, railWide: 0.046, foot: 0.014, hem: 0.045, twist: 0.024, bow: 0.0022, most: 87 };
+export const BLINDS = {
+  none: { label: "None" },
+  vertical: { label: "Vertical blinds" },
+} satisfies Record<string, Choice>;
+// The blinds as they are first hung: half turned, the way that lets the sun in as stripes, in a light warm
+// grey cloth that glows a little with the light behind it.
+export const BLIND_LOOK = { turn: 0.76, colour: "#d9d6cf", sheer: 0.3 };
+
 // The light of the room itself. `light` is how strongly the room is lit, `glow` how much of a work's own
 // brightness comes from the spot over it rather than from the room, `wash` how much colour dim light takes
 // out of a painted wall (without it a clay wall turns orange at dusk), `day` how much of the light comes
@@ -198,6 +258,29 @@ export const MOODS = {
   evening: { label: "Evening", sky: "#fff0df", ground: "#a59c91", light: 1.3, glass: "#4d5a74", glassPower: 0.42, glow: 0.42, picture: 0.98, shadow: 0.44, envSky: 0.3, wash: 0.38, day: 0.3, clear: ["#4d5a74", 0.42], cloud: ["#444c5f", 0.36], low: ["#5c5f6e", 0.9], well: 3.5 },
   spotlight: { label: "Spotlight", sky: "#ffead4", ground: "#746c63", light: 0.33, glass: "#0d0f14", glassPower: 0.4, glow: 0.8, picture: 1, shadow: 0.5, envSky: 0.03, wash: 0.46, day: 0, clear: ["#0d0f14", 0.4], cloud: ["#14161d", 0.4], low: ["#1c1d25", 0.5], well: 2 },
 } satisfies Record<string, Mood>;
+
+// The glass in the roof. Clear glass lets the sun in and shows the sky as it is, clouds and all; tinted glass
+// (a grey solar glass) keeps most of the sun out and shows the sky darker. `sun` is how much of the sun's
+// own light it lets through, `pass` how much of the sky is seen through it, `room` how much of the room's
+// daylight is left under it, `tone` the colour the glass gives to what passes.
+export const SKYLIGHTS = {
+  clear: { label: "Clear", sun: 1, pass: 1, room: 1, tone: "#ffffff" },
+  tinted: { label: "Tinted", sun: 0.28, pass: 0.4, room: 0.88, tone: "#d2d6db" },
+} satisfies Record<string, RoofGlass>;
+// The sun a room without a garden has by day: high in the south-east, so that its patch lies on the floor
+// (a garden brings its own sun, which stands lower). `cloud` is how much of it a passing cloud takes, `wind`
+// the way the clouds drift.
+export const ROOF_SUN: { round: number; high: number; light: Triple; cloud: number; wind: Pair } = { round: 62, high: 58, light: [2.15, 1.97, 1.64], cloud: 0.36, wind: [Math.cos(0.5), Math.sin(0.5)] };
+// The sky as the roof glass shows it by day, at dusk and at night: overhead and low down, a cloud where the
+// sun is on it and its underside, how much of the sky the clouds take, the sun's own disc (the moon's at
+// night), the glow round it, and how brightly the stars show. By day it is the garden's summer sky (`garden.ts`).
+export const ROOF_SKIES: Record<"day" | "dusk" | "night", RoofSky> = {
+  day: { high: [0.3, 0.43, 0.575], rim: [0.6, 0.68, 0.757], lit: [1.8, 1.77, 1.7], dark: [0.58, 0.62, 0.7], cover: 0.42, disc: [70, 64, 52], glow: [1.1, 1.0, 0.86], stars: 0 },
+  dusk: { high: [0.178, 0.213, 0.306], rim: [0.59, 0.46, 0.42], lit: [0.95, 0.52, 0.42], dark: [0.15, 0.15, 0.22], cover: 0.45, disc: [0, 0, 0], glow: [0.5, 0.26, 0.16], stars: 0.12 },
+  night: { high: [0.0065, 0.0195, 0.036], rim: [0.018, 0.023, 0.031], lit: [0.03, 0.035, 0.05], dark: [0.008, 0.01, 0.016], cover: 0, disc: [2.4, 2.5, 2.7], glow: [0.012, 0.015, 0.022], stars: 1 },
+};
+export const CLOUD_HIGH = 900; // metres: how high the clouds drift
+export const SEAT_HIGH = 0.425; // the middle of a bench's seat
 
 // The lamps, each with a dimmer (0 to 1) and a colour of its own: LED strips where the walls meet the
 // ceiling, along the four long edges of the passage and under the benches; a strip behind every frame; and
@@ -215,6 +298,8 @@ export const LAMPS = {
 export const LAMP_POWER = { wash: 1.1, line: 5, fill: 0.1, halo: 1.35, spot: 0.69 };
 export const LAMP_NAMES = Object.keys(LAMPS) as LampKey[];
 export const HEX = /^#[0-9a-f]{6}$/i;
+/** Where the garden's pictures lie (D1069): the platform's own files, on whichever host the page is read from. */
+export const GARDEN_BASE = "/showroom/garden/";
 export const PICTURE_GAP = 50; // milliseconds: the lacquer's picture is taken again this often at most while a light changes
 
 // `ink` is the colour of the lettering on that wall. The three are paints to start from: the wall's own
@@ -328,16 +413,26 @@ export const HEAD_PROFILE: Triple[] = [
 export const HEAD_RADIUS = 0.036;
 export const HEAD_BACK = 0.064;
 
-// Sharpness steps, best first: the share of the screen's own pixels drawn (at most `ratio` per point) and
-// whether the floor mirrors the room. "Auto" starts at the top and steps down while the room is not smooth.
-// A mirror that has to be sharp (a mirror ceiling, a mirror floor) is shown a picture of the room with this
-// share of the screen's pixels each way.
+// Sharpness steps, best first: the share of the best that is drawn, and whether the floor mirrors the room.
+// The best is `TOP_RATIO` dots each way for every point of the page, on any screen. A phone, whose own dots
+// are that small, shows them as they are. A desktop screen, whose dots are a point wide, shows each of its
+// own as the mean of the four drawn for it, and that is what keeps a leaf's edge, a frame's corner and the
+// fine detail of a work clean there: one dot a point looks coarse on a screen that size. Never more than
+// `MOST_DOTS` are drawn in all, and a step down does not go under one dot a point unless the page is larger
+// than `LEAST_DOTS`. "Auto" times this device and starts at the best step it can walk smoothly at.
+// A mirror that has to be sharp (a mirror ceiling, a mirror floor) is shown a picture of the room with
+// `SHARP_SHARE` of the dots each way.
 export const SHARP_SHARE = 0.75;
+export const TOP_RATIO = 2;
+export const MOST_DOTS = 3840 * 2160;
+export const LEAST_DOTS = 2560 * 1440;
+export const SMOOTH_DRAW = 12; // milliseconds a frame may take to draw for a walk at sixty frames a second
+export const REST_WAIT = 220; // milliseconds of stillness before a room that had stepped down is drawn once at its best
 export const LEVELS = [
-  { ratio: 2, mirror: true, name: "full" },
-  { ratio: 1.5, mirror: true, name: "three quarters" },
-  { ratio: 1.25, mirror: false, name: "reduced" },
-  { ratio: 1, mirror: false, name: "lowest" },
+  { share: 1, mirror: true, name: "full" },
+  { share: 0.75, mirror: true, name: "three quarters" },
+  { share: 0.625, mirror: false, name: "reduced" },
+  { share: 0.5, mirror: false, name: "lowest" },
 ];
 
 export const RAIL_OFFSET = 1.25; // the lamp rail hangs this far out from each wall
@@ -350,7 +445,7 @@ export const STICKER = { high: 0.042, wide: 0.26, gap: 0.02 };
 export const PANEL_WIDTH = 0.6; // one lacquer panel of the passage
 export const LOOK_AHEAD = 2.2; // metres along a walk: how far in front of their feet the visitor looks
 export const LACQUER_COLOUR = "#0b0b0d";
-export const PASSAGE_PICTURE = 512; // the side of the picture the lacquer mirrors, in pixels
+export const PASSAGE_PICTURE = 512; // the side of the picture the lacquer mirrors, in pixels: twice that on a page larger than a phone's
 
 
 // As three.js counts them (`MathUtils`), so a number worked out here is the number the room works out.
@@ -414,7 +509,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
 // The same for the colour and finish of the walls, the ceiling and the floor, the works' surface and the
 // glow: whatever is not a choice is left out. Choosing a paint again without a colour puts the wall (or the
 // ceiling) back to that paint's colour; choosing a floor puts its colour, shine and grain back to its own.
-export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "glow"];
+export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "skylight", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "glow"];
 export function finishChoices(from: RoomChoices): RoomChoices {
   const found: RoomChoices = {};
   const known = (key: keyof RoomOptions, table: Record<string, Choice>) => typeof from[key] === "string" && Object.hasOwn(table, from[key]);
@@ -439,7 +534,29 @@ export function finishChoices(from: RoomChoices): RoomChoices {
     if (typeof from[key] === "number" && Number.isFinite(from[key])) found[key] = clamp(from[key], 0, 1);
   }
   for (const key of ["ceilingTint", "floorTint"] as const) if (known(key, TINTS)) found[key] = from[key];
+  if (known("skylight", SKYLIGHTS)) found.skylight = from.skylight;
   if (known("surface", SURFACES)) found.surface = from.surface;
   if (typeof from.glow === "boolean") found.glow = from.glow;
+  return found;
+}
+
+// The same for the blinds: whether they hang, how far they are turned, their cloth's colour and how much light it lets through.
+export const BLIND_KEYS: (keyof RoomOptions)[] = ["blinds", "blindTurn", "blindColour", "blindSheer"];
+export function blindChoices(from: RoomChoices): RoomChoices {
+  const found: RoomChoices = {};
+  if (typeof from.blinds === "string" && Object.hasOwn(BLINDS, from.blinds)) found.blinds = from.blinds;
+  for (const key of ["blindTurn", "blindSheer"] as const) {
+    if (typeof from[key] === "number" && Number.isFinite(from[key])) found[key] = clamp(from[key], 0, 1);
+  }
+  if (typeof from.blindColour === "string" && HEX.test(from.blindColour)) found.blindColour = from.blindColour.toLowerCase();
+  return found;
+}
+
+// The same for the glass to the garden (D1069): the window wall, each corner window by itself, and the season outside.
+export const GARDEN_KEYS: (keyof RoomOptions)[] = ["garden", "cornerWest", "cornerEast", "season"];
+export function gardenChoices(from: RoomChoices): RoomChoices {
+  const found: RoomChoices = {};
+  for (const key of ["garden", "cornerWest", "cornerEast"] as const) if (typeof from[key] === "boolean") found[key] = from[key];
+  if (typeof from.season === "string" && Object.hasOwn(SEASONS, from.season)) found.season = from.season;
   return found;
 }

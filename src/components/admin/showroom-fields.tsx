@@ -10,6 +10,7 @@ import type { ShowroomBlock } from "@/lib/page-content";
 import { wallClock } from "@/lib/page-schedules";
 import {
   SHOWROOM_AS_IT_COMES,
+  SHOWROOM_GLASS,
   SHOWROOM_LAMPS,
   SHOWROOM_ONE_ROOM_MAX,
   SHOWROOM_ROOMS,
@@ -17,6 +18,7 @@ import {
   STILL_WALLS,
   showroomRoomOf,
   stillOf,
+  withGlass,
   type ShowroomRoomKey,
 } from "@/lib/showroom";
 import {
@@ -25,7 +27,9 @@ import {
   SHOWROOM_FRAMES,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
+  SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
+  SHOWROOM_SKYLIGHTS,
   SHOWROOM_SORTS,
   SHOWROOM_STICKER_MAX,
   SHOWROOM_STICKER_RED,
@@ -118,7 +122,8 @@ function clockMoment(text: string, timeZone: string): string | undefined {
  * A showroom's settings (D1047). For Homer: which works hang (the store's categories and tags, none for all of them), one of three rooms,
  * and the heading and words on the page. For Lisa, under *Customise*: the order and number of works, when a second room opens, the light,
  * the walls, the ceiling and the floor (each its material, its own colour, its shine and its grain; a mirror its tint), the frames, what a
- * work is seen through, how large a work hangs, each lamp's dimmer and colour, the glow and the camera's lens. A key is kept only where it
+ * work is seen through, how large a work hangs, each lamp's dimmer and colour, the glow and the camera's lens, the glass in the roof, and
+ * the windows on a garden outside with its season and the window wall's blinds (D1069). A key is kept only where it
  * differs from the room as it comes, so a showroom nobody customised stays the three words it started as. On Kaizena Flow's own pages the
  * store and the market are chosen first, as a product grid's are. Under *Selling*: the sticker a sold work gets, on unless switched off,
  * and its words (D1052); and on a store's own pages the times the works can be bought between (D1053), typed on the store's clock, which
@@ -447,6 +452,7 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
               onChange={(value) => setLook({ ceilingTint: value === "clear" ? undefined : value })}
             />
           )}
+          <Choices legend={w.skylight} options={SHOWROOM_SKYLIGHTS.map((value) => ({ value, label: w.skylights[value] }))} value={look.skylight ?? "clear"} onChange={(value) => setLook({ skylight: value === "clear" ? undefined : value })} />
 
           <Choices
             legend={w.floor}
@@ -507,6 +513,36 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
           <Check label={w.glow} checked={look.glow !== false} onChange={(on) => setLook({ glow: on ? undefined : false })} />
           <Check label={w.lens} checked={look.lens !== false} onChange={(on) => setLook({ lens: on ? undefined : false })} />
 
+          {/* Glass on a garden outside (D1069): each piece by itself, and off unless switched on. */}
+          <fieldset className="flex flex-col gap-4" data-showroom-windows="">
+            <legend className="float-left mb-2 w-full text-sm font-medium">{w.windows}</legend>
+            <p className="-mt-2 text-xs text-muted">{w.windowsHint}</p>
+            {SHOWROOM_GLASS.map((glass) => (
+              <Check key={glass} label={w.glass[glass]} checked={look[glass] === true} onChange={(on) => setLook(withGlass(look, glass, on))} />
+            ))}
+            {SHOWROOM_GLASS.some((glass) => look[glass]) && (
+              <Choices legend={w.season} options={SHOWROOM_SEASONS.map((value) => ({ value, label: w.seasons[value] }))} value={look.season ?? "summer"} onChange={(value) => setLook({ season: value === "summer" ? undefined : value })} />
+            )}
+            {look.garden && (
+              <Check
+                label={w.blindsOn}
+                checked={look.blinds === "vertical"}
+                onChange={(on) => setLook(on ? { blinds: "vertical" } : { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined })}
+              />
+            )}
+            {look.garden && look.blinds === "vertical" && (
+              <div className="flex flex-col gap-3 rounded-md bg-sunken p-3">
+                <Share label={w.blindTurn} value={look.blindTurn} usual={SHOWROOM_AS_IT_COMES.blinds.turn} step={1} onChange={(blindTurn) => setLook({ blindTurn })} />
+                <ColorField
+                  label={fillWords(w.ownColour, { part: w.blinds })}
+                  value={look.blindColour ?? SHOWROOM_AS_IT_COMES.blinds.colour}
+                  onChange={(colour) => setLook({ blindColour: colour === SHOWROOM_AS_IT_COMES.blinds.colour ? undefined : colour })}
+                />
+                <Share label={w.blindSheer} value={look.blindSheer} usual={SHOWROOM_AS_IT_COMES.blinds.sheer} onChange={(blindSheer) => setLook({ blindSheer })} />
+              </div>
+            )}
+          </fieldset>
+
           {block.look !== undefined && (
             <div>
               <Button kind="secondary" size="dense" onClick={() => onChange({ look: undefined })}>
@@ -521,7 +557,7 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
 }
 
 /** A share from nothing to all of it, as a slider in per cent: unset while it is what the room comes with. */
-function Share({ label, value, usual, onChange }: { label: string; value: number | undefined; usual: number; onChange: (value: number | undefined) => void }) {
+function Share({ label, value, usual, step = 5, onChange }: { label: string; value: number | undefined; usual: number; step?: number; onChange: (value: number | undefined) => void }) {
   const percent = Math.round((value ?? usual) * 100);
   return (
     <div className="flex flex-col gap-1">
@@ -529,7 +565,7 @@ function Share({ label, value, usual, onChange }: { label: string; value: number
         {label}
         <span className="font-normal text-muted tabular-nums">{percent} %</span>
       </span>
-      <PixelRange value={percent} min={0} max={100} step={5} unit=" %" label={label} onChange={(next) => onChange(next / 100 === usual ? undefined : next / 100)} className="max-w-64" />
+      <PixelRange value={percent} min={0} max={100} step={step} unit=" %" label={label} onChange={(next) => onChange(next / 100 === usual ? undefined : next / 100)} className="max-w-64" />
     </div>
   );
 }

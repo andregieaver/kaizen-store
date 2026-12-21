@@ -7,13 +7,15 @@ import { createPortal } from "react-dom";
 import { hasSessionCookie } from "@/lib/admin-return";
 import { forgetEditPass, grantUrl, rememberEditAim, showroomAim } from "@/lib/edit-link";
 import { hangKey, hangRoom, type ArrangeScene } from "@/lib/showroom-arrange";
-import { fillWords, SHOWROOM_AS_IT_COMES, SHOWROOM_LAMPS, SHOWROOM_ROOMS, showroomRoomOf, STILL_FLOORS, STILL_WALLS, stillOf, type ShowroomEditAt, type ShowroomRoomKey } from "@/lib/showroom";
+import { fillWords, SHOWROOM_AS_IT_COMES, SHOWROOM_GLASS, SHOWROOM_LAMPS, SHOWROOM_ROOMS, showroomRoomOf, STILL_FLOORS, STILL_WALLS, stillOf, withGlass, type ShowroomEditAt, type ShowroomRoomKey } from "@/lib/showroom";
 import {
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
+  SHOWROOM_SEASONS,
+  SHOWROOM_SKYLIGHTS,
   SHOWROOM_SURFACES,
   SHOWROOM_TINTS,
   SHOWROOM_WALLS,
@@ -29,7 +31,7 @@ import { SHOWROOM_PANEL_CSS } from "./showroom-panel-css";
 /**
  * *Customise* inside a showroom's room on the live site (D1067), for staff who may change the page's website: a chip beside Leave, and a
  * panel with the room's look as the page builder's Customise sets it (the room to start from, the light, the walls, the ceiling, the
- * floor, the frames, the lamps, a second room). Each choice is seen in the room at once (`onLook`), and nothing reaches visitors until
+ * floor, the frames, the lamps, the windows on a garden (D1069), a second room). Each choice is seen in the room at once (`onLook`), and nothing reaches visitors until
  * Save, which writes the look to that showroom of the published page (`/api/platform/editor/showroom`, where every call finds out again
  * whether the person may). Fetched by the room only for a browser that may be staff's, so a visitor's room never loads it; its words come
  * from the server in the person's admin language, and its styles are its own, not the room's.
@@ -119,7 +121,7 @@ function Choices<T extends string>({
 }
 
 /** A share from nothing to all of it, as a slider in per cent: unset while it is what the room comes with. */
-function Share({ label, name, value, usual, onChange }: { label: string; name: string; value: number | undefined; usual: number; onChange: (value: number | undefined) => void }) {
+function Share({ label, name, value, usual, step = 5, onChange }: { label: string; name: string; value: number | undefined; usual: number; step?: number; onChange: (value: number | undefined) => void }) {
   const id = useId();
   const percent = Math.round((value ?? usual) * 100);
   return (
@@ -136,7 +138,7 @@ function Share({ label, name, value, usual, onChange }: { label: string; name: s
         type="range"
         min={0}
         max={100}
-        step={5}
+        step={step}
         value={percent}
         aria-valuetext={`${percent} %`}
         onChange={(event) => {
@@ -369,7 +371,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
    * One of the look's named choices as its pills take it: the room's own while it is unset, and unset again when the room's own is
    * chosen. `also` is what choosing takes away with it (a paint's own colour).
    */
-  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "floor" | "floorTint" | "frames" | "surface" | "passage", U extends string>(
+  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "floor" | "floorTint" | "frames" | "surface" | "passage" | "season", U extends string>(
     key: K,
     usualName: U,
     also: Partial<ShowroomLook> = {},
@@ -494,6 +496,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
                   ) : (
                     <Choices legend={w.tint} name="ceilingTint" options={tints} {...named("ceilingTint", "clear")} />
                   )}
+                  <Choices legend={w.skylight} name="skylight" options={SHOWROOM_SKYLIGHTS.map((value) => ({ value, label: w.skylights[value] }))} {...named("skylight", "clear")} />
                 </Part>
 
                 <Part name="floor" title={w.floor}>
@@ -527,6 +530,32 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
                   })}
                   <Check label={w.glow} name="glow" checked={look.glow !== false} onChange={(on) => change({ glow: on ? undefined : false })} />
                   <Check label={w.lens} name="lens" checked={look.lens !== false} onChange={(on) => change({ lens: on ? undefined : false })} />
+                </Part>
+
+                <Part name="windows" title={w.windows}>
+                  <p>{w.windowsHint}</p>
+                  {SHOWROOM_GLASS.map((glass) => (
+                    <Check key={glass} label={w.glass[glass]} name={glass} checked={look[glass] === true} onChange={(on) => setLook(withGlass(look, glass, on))} />
+                  ))}
+                  {SHOWROOM_GLASS.some((glass) => look[glass]) && (
+                    <Choices legend={w.season} name="season" options={SHOWROOM_SEASONS.map((value) => ({ value, label: w.seasons[value] }))} {...named("season", "summer")} />
+                  )}
+                  {/* Blinds hang at the window wall: offered with it, and their settings once they hang. */}
+                  {look.garden && (
+                    <Check
+                      label={w.blindsOn}
+                      name="blinds"
+                      checked={look.blinds === "vertical"}
+                      onChange={(on) => change(on ? { blinds: "vertical" } : { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined })}
+                    />
+                  )}
+                  {look.garden && look.blinds === "vertical" && (
+                    <>
+                      <Share label={w.blindTurn} name="blindTurn" value={look.blindTurn} usual={usual.blinds.turn} step={1} onChange={(blindTurn) => change({ blindTurn })} />
+                      <Colour label={fillWords(w.ownColour, { part: w.blinds })} name="blindColour" value={look.blindColour} usual={usual.blinds.colour} reset={w.live.reset} onChange={(blindColour) => change({ blindColour })} />
+                      <Share label={w.blindSheer} name="blindSheer" value={look.blindSheer} usual={usual.blinds.sheer} onChange={(blindSheer) => change({ blindSheer })} />
+                    </>
+                  )}
                 </Part>
 
                 <Part name="passage" title={w.passage}>

@@ -71,6 +71,21 @@ export function roomChoices(look: ShowroomLook | undefined, works: number) {
   return { ...own, glow: look?.glow !== false, passage: showroomPassage(look, works), count: works, stats: false };
 }
 
+/** The glass a room can have on its garden (D1069), each a switch that is off unless set. */
+export const SHOWROOM_GLASS = ["garden", "cornerWest", "cornerEast"] as const;
+export type ShowroomGlass = (typeof SHOWROOM_GLASS)[number];
+
+/**
+ * A look with one piece of glass switched on or off (D1069). What only that glass shows goes with it: the blinds with the window wall
+ * they hang at, and the season with the last piece of glass.
+ */
+export function withGlass(look: ShowroomLook, glass: ShowroomGlass, on: boolean): ShowroomLook {
+  const next: ShowroomLook = { ...look, [glass]: on ? true : undefined };
+  if (!next.garden) Object.assign(next, { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined });
+  if (!SHOWROOM_GLASS.some((one) => next[one])) next.season = undefined;
+  return next;
+}
+
 /**
  * A look as an open room is set to it (`Room.set()`, D1067: *Customise* inside the room): every setting said, one the look leaves out as
  * the room comes, since the room takes a setting it is not handed as "leave it as it is". A paint's and a floor's own colour, and a
@@ -87,6 +102,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     ceilingShine: usual.ceiling.shine,
     ceilingGrain: usual.ceiling.grain,
     ceilingTint: "clear",
+    skylight: "clear",
     floor: "concrete",
     floorTint: "clear",
     frames: "black",
@@ -97,8 +113,16 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     haloColour: usual.lampColour,
     spots: usual.lamps.spots,
     spotsColour: usual.lampColour,
+    garden: false,
+    cornerWest: false,
+    cornerEast: false,
+    season: "summer",
+    blinds: "none",
+    blindTurn: usual.blinds.turn,
+    blindColour: usual.blinds.colour,
+    blindSheer: usual.blinds.sheer,
     ...roomChoices(look, works),
-  } satisfies Omit<ShowroomLook, "lens" | "glow" | "passage"> & { glow: boolean; passage: string; count: number; stats: boolean };
+  } satisfies Omit<ShowroomLook, "lens" | "glow" | "passage" | ShowroomGlass> & Record<ShowroomGlass, boolean> & { glow: boolean; passage: string; count: number; stats: boolean };
 }
 
 /**
@@ -249,6 +273,7 @@ export const SHOWROOM_AS_IT_COMES = {
   floorGrain: 0.5,
   lamps: { strips: 0.7, halo: 0.6, spots: 0.8 },
   lampColour: "#ffe6cc",
+  blinds: { turn: 0.76, colour: "#d9d6cf", sheer: 0.3 },
 } as const satisfies {
   ceilings: Record<Exclude<(typeof SHOWROOM_CEILINGS)[number], "mirror">, string>;
   wall: { shine: number; grain: number };
@@ -257,6 +282,7 @@ export const SHOWROOM_AS_IT_COMES = {
   floorGrain: number;
   lamps: Record<ShowroomLamp, number>;
   lampColour: string;
+  blinds: { turn: number; colour: string; sheer: number };
 };
 /** How much of the room's light each mood leaves on the wall, and how strongly a lamp pools on each work. */
 const STILL_LIGHT: Record<ShowroomMood, { wall: number; pool: number }> = {

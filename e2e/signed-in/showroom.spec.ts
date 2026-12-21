@@ -12,7 +12,7 @@ import { ADMIN, E2E_STORE, OWNER } from "./accounts";
  * A showroom in the page builder (D1047). Homer adds it from the sidebar and is done: every product hangs in the gallery as it comes, and
  * the canvas shows a still picture of that room with the store's own works, without loading 3D. What he may want to change is in front of
  * him (which works, three rooms, a heading and words); a sold work's sticker and its words are under Selling (D1052), and Lisa's settings
- * (order, how many, a second room, sizes, light, walls, ceiling, floor, frames, lamps) are one press away under Customise. Published, the
+ * (order, how many, a second room, sizes, light, walls, ceiling, floor, frames, lamps, windows on a garden) are one press away under Customise. Published, the
  * page shows the door as the owner set it. Under Selling too are the times the works can be bought between (D1053): typed on the store's
  * own clock wherever the owner sits, and only for a showroom of chosen works. Kaizena Flow's own builder has the same component, which
  * names the store whose works hang (the platform has no products of its own, and sets no such times).
@@ -94,6 +94,17 @@ test.describe("in a store's builder", () => {
     await panel.getByText("Black", { exact: true }).click();
     await expect(panel.getByRole("radio", { name: "Black", exact: true })).toBeChecked();
     await expect.poll(() => property(still, "--kfs-frame")).not.toBe(frame);
+    // Glass on a garden outside (D1069): each piece a switch of its own, off until it is pressed; the season comes with the first, and
+    // the blinds only with the window wall they hang at.
+    const windows = panel.locator("[data-showroom-windows]");
+    await expect(windows.getByRole("checkbox")).toHaveCount(3);
+    await expect(windows.getByRole("checkbox", { checked: true })).toHaveCount(0);
+    await expect(windows.getByRole("radio", { name: "Autumn" })).toHaveCount(0);
+    await windows.getByRole("checkbox", { name: "A corner window by the door, on the left" }).check();
+    await expect(windows.getByRole("checkbox", { checked: true })).toHaveCount(1);
+    await expect(windows.getByRole("radio", { name: "Summer" })).toBeChecked();
+    await windows.getByText("Autumn", { exact: true }).click();
+    await expect(windows.getByRole("checkbox", { name: "Vertical blinds at the window wall" })).toHaveCount(0);
     await shot(page, "showroom-builder-3-customise");
     await panel.getByRole("button", { name: "Done" }).click();
 
@@ -112,7 +123,7 @@ test.describe("in a store's builder", () => {
       const kept = await sql`
         select 1 from commerce.pages p join commerce.stores s on s.id = p.store_id
          where s.slug = ${E2E_STORE} and p.slug = ${title.toLowerCase().replace(" ", "-")}
-           and jsonb_path_exists(p.published::jsonb, '$.** ? (@.type == "showroom" && @.stickerText == "Ervervet")')`;
+           and jsonb_path_exists(p.published::jsonb, '$.** ? (@.type == "showroom" && @.stickerText == "Ervervet" && @.look.cornerWest == true && @.look.season == "autumn")')`;
       expect(kept).toHaveLength(1);
     } finally {
       await sql.end();

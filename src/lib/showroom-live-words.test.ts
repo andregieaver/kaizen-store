@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { showroomSettingsEn } from "./admin-messages/showroom-settings.en";
 import { showroomSettingsNb } from "./admin-messages/showroom-settings.nb";
 import { SHOWROOM_LIVE_KEYS, showroomLiveWords } from "./showroom-live-words";
-import { SHOWROOM_LAMPS, SHOWROOM_ROOMS } from "./showroom";
-import { SHOWROOM_CEILINGS, SHOWROOM_FLOORS, SHOWROOM_FRAMES, SHOWROOM_MOODS, SHOWROOM_PASSAGES, SHOWROOM_SURFACES, SHOWROOM_TINTS, SHOWROOM_WALLS } from "./showroom-choices";
+import { SHOWROOM_GLASS, SHOWROOM_LAMPS, SHOWROOM_ROOMS } from "./showroom";
+import { SHOWROOM_CEILINGS, SHOWROOM_FLOORS, SHOWROOM_FRAMES, SHOWROOM_MOODS, SHOWROOM_PASSAGES, SHOWROOM_SEASONS, SHOWROOM_SKYLIGHTS, SHOWROOM_SURFACES, SHOWROOM_TINTS, SHOWROOM_WALLS } from "./showroom-choices";
 
 /**
  * The words *Customise* inside a showroom's room is handed on the live site (D1067): the room's look and nothing of the builder's other
@@ -32,6 +32,9 @@ describe("the words of Customise inside the room", () => {
       expect(named(words.surfaces, SHOWROOM_SURFACES)).toBe(true);
       expect(named(words.passages, ["auto", ...SHOWROOM_PASSAGES])).toBe(true);
       expect(named(words.lampNames, SHOWROOM_LAMPS)).toBe(true);
+      expect(named(words.skylights, SHOWROOM_SKYLIGHTS)).toBe(true);
+      expect(named(words.glass, SHOWROOM_GLASS)).toBe(true);
+      expect(named(words.seasons, SHOWROOM_SEASONS)).toBe(true);
       expect(named(words.live, ["intro", "save", "saving", "saved", "savedDraftKept", "undo", "close", "reset", "failed", "builder"])).toBe(true);
       // The sentences that take a name still have its place.
       for (const key of ["ownColour", "shine", "grain"] as const) expect(words[key]).toContain("{part}");

@@ -5,8 +5,10 @@ import {
   FRAMES,
   HANGING,
   arrival,
+  builtStretch,
   clearWalk,
   floorAt,
+  lookingOut,
   onFloor,
   outerSize,
   planHanging,
@@ -17,6 +19,7 @@ import {
   standpoint,
   walkable,
   wallSegments,
+  wallsOf,
   workAt,
   type FrameKey,
   type Rect,
@@ -295,3 +298,110 @@ describe("works hung by hand", () => {
   });
 });
 
+/**
+ * Glass in the first room (D1069): a window from floor to ceiling in place of its east wall, and a corner window at either end of the
+ * wall behind the arriving visitor, each by itself. No work hangs on glass or closer to it than to a corner, no wall is built where
+ * glass stands, and a room without glass is planned as it always was.
+ */
+describe("the first room's windows", () => {
+  const works = (count: number) => Array.from({ length: count }, () => outerSize(0.6, 0.8, FRAMES.black));
+  const plain = planHanging(works(10), { rooms: 2 });
+  // Where a work's two ends are along the whole wall it hangs on, from that wall's start.
+  const alongWhole = (plan: typeof plain, p: (typeof plain.placements)[number]) => {
+    const wall = wallsOf(plan.rooms[p.room]).find((one) => one.name === p.run)!;
+    const s = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
+    return { wall, from: s - p.w / 2, to: s + p.w / 2 };
+  };
+
+  it("plans a room without glass as before, and says it has none", () => {
+    expect(plain.window).toBeNull();
+    expect(plain.corners).toEqual([]);
+    expect(planHanging(works(10), { rooms: 2, garden: false, corners: { west: false, east: false } })).toEqual(plain);
+    expect(planHanging(works(10), { rooms: 2, corners: null })).toEqual(plain);
+  });
+
+  it("hangs nothing on the east wall of the first room when it is a window, and hangs the wall behind the visitor sooner", () => {
+    for (const rooms of [1, 2] as const) {
+      const plan = planHanging(works(10), { rooms, garden: true });
+      const first = plan.rooms[0];
+      expect(plan.window).toEqual({ x: first.cx + first.x / 2, z0: first.cz - first.z / 2, z1: first.cz + first.z / 2, h: first.h });
+      expect(plan.placements).toHaveLength(10);
+      expect(plan.placements.some((p) => p.room === 0 && p.run === "east")).toBe(false);
+      expect(plan.runs.some((run) => run.room === 0 && run.name === "south")).toBe(true);
+    }
+    expect(planHanging(works(6), { rooms: 1, garden: true }).runs.some((run) => run.name === "south")).toBe(false);
+    expect(plain.runs.some((run) => run.name === "south")).toBe(false);
+  });
+
+  it("gives each corner its glass by itself, and keeps every work off it by a corner's distance", () => {
+    for (const corners of [{ west: true }, { east: true }, { west: true, east: true }]) {
+      for (const count of [10, 20]) {
+        const plan = planHanging(works(count), { rooms: 2, corners });
+        expect(plan.corners.map((corner) => corner.side)).toEqual((["west", "east"] as const).filter((side) => corners[side as keyof typeof corners]));
+        expect(plan.placements).toHaveLength(count);
+        for (const p of plan.placements) {
+          if (p.room !== 0) continue;
+          const { wall, from, to } = alongWhole(plan, p);
+          const [built0, built1] = builtStretch(plan, plan.rooms[0], wall);
+          expect(from).toBeGreaterThanOrEqual(built0 + HANGING.corner - 1e-9);
+          expect(to).toBeLessThanOrEqual(built1 - HANGING.corner + 1e-9);
+        }
+      }
+    }
+    const both = planHanging(works(10), { rooms: 2, corners: { west: true, east: true } });
+    const first = both.rooms[0];
+    expect(both.corners).toEqual([
+      { side: "west", x: first.cx - first.x / 2, z: first.cz + first.z / 2, sign: 1, wide: HANGING.cornerGlass, h: first.h, flank: true },
+      { side: "east", x: first.cx + first.x / 2, z: first.cz + first.z / 2, sign: -1, wide: HANGING.cornerGlass, h: first.h, flank: true },
+    ]);
+  });
+
+  it("stands a visitor a few steps inside a piece of glass, facing it, and nowhere for glass the room has not", () => {
+    const all = planHanging(works(10), { rooms: 2, garden: true, corners: { west: true, east: true } });
+    const first = all.rooms[0];
+    const inside = (pose: { x: number; z: number }) => Math.abs(pose.x - first.cx) < first.x / 2 && Math.abs(pose.z - first.cz) < first.z / 2;
+    const wall = lookingOut(all, "garden")!;
+    // Facing east, level with the middle of the glass.
+    expect(wall).toMatchObject({ z: first.cz, yaw: -Math.PI / 2, pitch: 0 });
+    expect(wall.x).toBeLessThan(all.window!.x - 1);
+    expect(inside(wall)).toBe(true);
+    const west = lookingOut(all, "cornerWest")!;
+    const east = lookingOut(all, "cornerEast")!;
+    // Each stands on the diagonal from its corner and looks back along it: the west corner to the left of south, the east to the right.
+    expect(inside(west) && inside(east)).toBe(true);
+    expect(west.x - all.corners[0].x).toBeCloseTo(all.corners[0].z - west.z);
+    expect(west.yaw).toBeCloseTo(Math.PI * 0.75);
+    expect(east.yaw).toBeCloseTo(-Math.PI * 0.75);
+    for (const glass of ["garden", "cornerWest", "cornerEast"] as const) expect(lookingOut(plain, glass)).toBeNull();
+    expect(lookingOut(planHanging(works(10), { rooms: 2, corners: { east: true } }), "cornerWest")).toBeNull();
+  });
+
+  it("builds no wall where glass stands: the end of each wall at a corner window, and none of a side wall that is all window", () => {
+    const both = planHanging(works(10), { rooms: 2, corners: { west: true, east: true } });
+    const [west, north, east, south] = wallsOf(both.rooms[0]);
+    expect(builtStretch(both, both.rooms[0], west)).toEqual([HANGING.cornerGlass, west.length]);
+    expect(builtStretch(both, both.rooms[0], north)).toEqual([0, north.length]);
+    expect(builtStretch(both, both.rooms[0], east)).toEqual([0, east.length - HANGING.cornerGlass]);
+    expect(builtStretch(both, both.rooms[0], south)).toEqual([HANGING.cornerGlass, south.length - HANGING.cornerGlass]);
+    expect(builtStretch(both, both.rooms[1], wallsOf(both.rooms[1])[0])).toEqual([0, west.length]);
+    const length = (list: ReturnType<typeof wallSegments>) => list.reduce((sum, wall) => sum + Math.hypot(wall.x1 - wall.x0, wall.z1 - wall.z0), 0);
+    expect(length(wallSegments(plain)) - length(wallSegments(both))).toBeCloseTo(4 * HANGING.cornerGlass, 9);
+    // Beside a window wall the east corner's side glass is the wall's own: the corner says so, and takes the south wall's end alone.
+    const glazed = planHanging(works(10), { rooms: 2, garden: true, corners: { east: true } });
+    expect(glazed.corners).toHaveLength(1);
+    expect(glazed.corners[0].flank).toBe(false);
+    expect(builtStretch(glazed, glazed.rooms[0], wallsOf(glazed.rooms[0])[2])).toEqual([0, east.length]);
+  });
+
+  it("keeps a work hung by hand on the wall beside a corner window, clear of the glass", () => {
+    const hung = planHanging(
+      works(6).map((item, i) => (i === 0 ? { ...item, pin: { room: 0, wall: "west" as const, s: -9, y: 1.5 } } : item)),
+      { rooms: 1, corners: { west: true } },
+    );
+    const { wall, from } = alongWhole(hung, hung.placements[0]);
+    expect(hung.placements[0].byHand).toBe(true);
+    expect(wall.name).toBe("west");
+    expect(from).toBeCloseTo(HANGING.cornerGlass + HANGING.edge, 9);
+    expect(hung.corners.map((corner) => corner.side)).toEqual(["west"]);
+  });
+});

@@ -9,8 +9,8 @@ features: [shop]
 plans: []
 admin: /admin/{store}/pages
 order: 35
-checked: 2026-12-19
-sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063]
+checked: 2026-12-21
+sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063, D1067, D1069]
 ---
 
 ## Hva det er
@@ -39,6 +39,20 @@ detaljene, og de vises på etiketten.
 
 **Tilpass** har resten: lyset, veggene, taket og gulvet med egen farge, glans og struktur, rammene, om et verk er bak glass eller på
 lerret, de tre lampene med lysstyrke og farge, og et rom til med en passasje når det er flere verk enn ett rom rommer.
+
+## Vinduer og hage
+
+Under **Tilpass** gir **Vinduer og hage** rommet glass fra gulv til tak, med en levende hage utenfor. Hver del er sin egen bryter, og
+alle er av til du slår en på:
+
+- **Høyre vegg som vindu**: hele den høyre veggen i det første rommet. Den kan få **lamellgardiner**, med en glidebryter for hvor
+  lukket de er, stoffets farge og hvor mye lys som slipper gjennom det.
+- **Hjørnevindu ved døren**, til venstre eller til høyre: to glassflater som møtes uten stolpe mellom seg.
+
+Med ett av dem velger du **årstiden i hagen**. Verk som hang der glasset nå er, flyttes til veggene som er igjen. Under **Tak** er
+**glasset i taket** klart, eller tonet for å holde det meste av solen ute.
+
+Du kan stille inn det samme fra inne i rommet på ditt eget nettsted: logget inn i adminen åpner du rommet og trykker **Tilpass**.
 
 ## Selg fra det
 

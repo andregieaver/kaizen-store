@@ -18,6 +18,9 @@ import { openBlockSettings } from "./builder-tools";
  * The page builder opens the same room from a showroom's settings (*Arrange on the walls*), with that tool alone: Done keeps the
  * hanging in the page's draft, Cancel keeps nothing, and the page is published as it was hung.
  *
+ * Under *Windows and garden* the room gets glass on a garden outside (D1069): a corner window by itself, the window wall, the season,
+ * blinds at the window wall and a tinted roof. The garden is fetched only then, and a room saved with glass opens with it.
+ *
  * With `E2E_SHOTS` set to a folder, each step is also kept there as a picture, drawn at twice the pixels.
  */
 
@@ -42,9 +45,13 @@ const HANG_ADDRESS = `/s/${E2E_STORE}/${HANG_SLUG}`;
 // And one the page builder hangs by hand.
 const WALLS_SLUG = `vegger-${RUN}`;
 const WALLS_ADDRESS = `/s/${E2E_STORE}/${WALLS_SLUG}`;
+// And one that is given glass on a garden (D1069).
+const GARDEN_SLUG = `hage-${RUN}`;
+const GARDEN_ADDRESS = `/s/${E2E_STORE}/${GARDEN_SLUG}`;
 let pageId = "";
 let hangPageId = "";
 let wallsPageId = "";
+let gardenPageId = "";
 
 async function shot(page: Page, name: string) {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join(process.env.E2E_SHOTS, `${name}.png`) });
@@ -79,6 +86,11 @@ test.beforeAll(async () => {
       insert into commerce.pages (store_id, slug, draft, published, published_at)
       values (${store.id}, ${WALLS_SLUG}, ${sql.json(walls as never)}, ${sql.json(walls as never)}, now()) returning id`;
     wallsPageId = String(third.id);
+    const garden = { ...content, title: "Hage", slug: GARDEN_SLUG };
+    const [fourth] = await sql`
+      insert into commerce.pages (store_id, slug, draft, published, published_at)
+      values (${store.id}, ${GARDEN_SLUG}, ${sql.json(garden as never)}, ${sql.json(garden as never)}, now()) returning id`;
+    gardenPageId = String(fourth.id);
   } finally {
     await sql.end();
   }
@@ -409,6 +421,91 @@ test.describe("the store's owner", () => {
     } finally {
       await after.end();
     }
+    expect(failed).toEqual([]);
+  });
+
+  test("gives the room glass on a garden: a corner window by itself, the window wall with blinds, the season and a tinted roof, saved to the live page", async ({ page }) => {
+    test.setTimeout(480_000);
+    const failed: string[] = [];
+    page.on("pageerror", (error) => failed.push(String(error)));
+    // The garden's own pictures, which only a room with glass asks for.
+    const fetched: string[] = [];
+    page.on("request", (request) => {
+      const at = new URL(request.url()).pathname;
+      if (at.startsWith("/showroom/garden/")) fetched.push(at);
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(GARDEN_ADDRESS);
+    const { room, chip, panel } = parts(page);
+    await enterRoom(page);
+    await expect(chip).toBeVisible({ timeout: STEP_MS });
+    await chip.click();
+    await expect(panel).toBeVisible();
+    await panel.locator('details[data-part="windows"] > summary').click();
+    const west = panel.getByRole("checkbox", { name: "A corner window by the door, on the left" });
+    const east = panel.getByRole("checkbox", { name: "A corner window by the door, on the right" });
+    const glassWall = panel.getByRole("checkbox", { name: "The right-hand wall as a window" });
+    const blinds = panel.getByRole("checkbox", { name: "Vertical blinds at the window wall" });
+    const season = panel.locator('[data-setting="season"]');
+
+    // A room without glass has no garden: nothing of one was fetched, and nothing is offered that only glass shows.
+    for (const glass of [west, east, glassWall]) await expect(glass).not.toBeChecked();
+    await expect(season).toHaveCount(0);
+    await expect(blinds).toHaveCount(0);
+    expect(fetched).toEqual([]);
+    expect(await room.getAttribute("data-garden")).toBeNull();
+
+    // One corner by itself: the garden is fetched and planted, that corner alone is glass, and its season is summer as it comes.
+    await west.check();
+    await expect(room).toHaveAttribute("data-garden", "here", { timeout: ROOM_MS });
+    expect(fetched.length).toBeGreaterThan(10);
+    await expect(east).not.toBeChecked();
+    await expect(glassWall).not.toBeChecked();
+    await expect(season.getByRole("radio", { name: "Summer" })).toBeChecked();
+    await expect(blinds).toHaveCount(0);
+    await shot(page, "windows-1-corner");
+
+    // The window wall too, with blinds half shut, in autumn.
+    await glassWall.check();
+    await blinds.check();
+    await panel.locator('[data-setting="blindTurn"]').getByRole("slider").fill("40");
+    await expect(panel.locator('[data-setting="blindTurn"] [data-value]')).toHaveText("40 %");
+    await season.getByRole("radio", { name: "Autumn" }).check();
+    await shot(page, "windows-2-wall");
+
+    // The glass in the roof, tinted.
+    await panel.locator('details[data-part="ceiling"] > summary').click();
+    await panel.getByRole("radio", { name: "Tinted" }).check();
+
+    const save = panel.getByRole("button", { name: "Save", exact: true });
+    await save.click();
+    await expect(panel.locator(".kfsc-note")).toHaveText("Saved. Visitors see this room now.", { timeout: STEP_MS });
+    const kept = { cornerWest: true, garden: true, blinds: "vertical", blindTurn: 0.4, season: "autumn", skylight: "tinted" };
+    const sql = testDb();
+    try {
+      const [row] = await sql`select published #> '{rows,0,columns,0,blocks,0,look}' as live from commerce.pages where id = ${gardenPageId}`;
+      expect(row.live).toEqual(kept);
+    } finally {
+      await sql.end();
+    }
+
+    // The window wall off: its blinds go with it. The last glass off: the season goes too. Undo changes brings the saved room back.
+    await glassWall.uncheck();
+    await expect(blinds).toHaveCount(0);
+    await expect(season).toHaveCount(1);
+    await west.uncheck();
+    await expect(season).toHaveCount(0);
+    await panel.getByRole("button", { name: "Undo changes" }).click();
+    await expect(glassWall).toBeChecked();
+    await expect(blinds).toBeChecked();
+    await expect(season.getByRole("radio", { name: "Autumn" })).toBeChecked();
+    await expect(save).toBeDisabled();
+
+    // A fresh load: the room opens with its glass, the garden there as the veil lifts.
+    await page.reload();
+    await enterRoom(page);
+    await expect(room).toHaveAttribute("data-garden", "here", { timeout: ROOM_MS });
+    await shot(page, "windows-3-opened");
     expect(failed).toEqual([]);
   });
 

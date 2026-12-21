@@ -4,20 +4,20 @@
 
 
 import * as THREE from "three";
-
-import { arrival, BARE, FRAMES, HANGING, inRoom, matWidth, onFloor, outerSize, planHanging, regionOf, roundedPath, route, standpoint, wallSegments, wallsOf } from "./hanging";
-import type { Frame, HangingPlan, Point, Vec3, Work } from "./hanging";
+import { arrival, BARE, FRAMES, HANGING, inRoom, lookingOut, onFloor, outerSize, planHanging, regionOf, roundedPath, route, standpoint } from "./hanging";
+import type { Garden } from "./garden";
+import type { HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { fittingMaterials } from "./materials";
-import { BAR_COLOUR, BOUNCE, CEILING_COLOUR, CEILING_FINISH, CEILINGS, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, FRAME_SINK, GLASS_SHARE, HEAD_BACK, HEAD_PROFILE, HEAD_RADIUS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LOOK_AHEAD, MOODS, MOUNT_CARD, MOUNT_COLOUR, PANEL_WIDTH, PASSAGE_PICTURE, PASSAGES, PICTURE_GAP, PLAQUE, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, RoomError, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WALL_FINISH, WALLS, WELL_DEEP } from "./options";
-import type { Choice, Disposable, Eye, FloorKey, Glide, LampColourKey, LampKey, Look, LookFade, MoveOptions, OpeningKey, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, TextureOptions } from "./options";
+import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { pictureLoader } from "./pictures";
 import { pointerInput } from "./pointer";
-import { CEILING_PAINT, CEILING_PARS, DECAL_VERTEX, FLOOR_MIRROR, FLOOR_PAINT, FLOOR_PARS, GLARE_FRAGMENT, GLARE_VERTEX, GLASS_FRAGMENT, GLASS_VERTEX, LACQUER_FRAGMENT, LACQUER_VERTEX, LAMP_ON, LAMP_PARS, LAMP_PLACE, ROOM_SEEN, SHADOW_FRAGMENT, WALL_PAINT } from "./shaders";
-import type { LampSurface } from "./shaders";
+import { GARDEN_GLASS } from "./shaders";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
-import type { WallSkylight } from "./textures";
+import { roomBase } from "./room-base";
+import { buildHanging, buildShell } from "./room-build";
+import type { BlindRow, Building, RoofBuilt } from "./room-build";
 
 const { clamp, lerp, degToRad, smoothstep } = THREE.MathUtils;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -30,6 +30,7 @@ const stride = (t: number) => {
   return top * (t - ramp / 2);
 };
 const shortTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 
 /**
  * Opens the room on a canvas.
@@ -39,322 +40,30 @@ const shortTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle)
  *   onFocus?: Function, onStats?: Function, onLevel?: Function, onLost?: Function}}
  */
 export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
-  const options = {
-    mood: "daylight",
-    walls: "chalk",
-    wallColour: WALLS.chalk.colour,
-    wallShine: WALL_FINISH.shine,
-    wallGrain: WALL_FINISH.grain,
-    ceiling: "white",
-    ceilingColour: CEILINGS.white.colour,
-    ceilingShine: CEILING_FINISH.shine,
-    ceilingGrain: CEILING_FINISH.grain,
-    ceilingTint: "clear",
-    floor: "concrete",
-    floorColour: FLOORS.concrete.tone,
-    floorShine: FLOORS.concrete.shine,
-    floorGrain: FLOOR_GRAIN,
-    floorTint: "clear",
-    frames: "black",
-    surface: "glass",
-    passage: "black",
-    count: setup.works.length,
-    quality: "auto",
-    stats: false,
-    glow: true,
-    hang: [] as RoomOptions["hang"],
-    atLeast: 0,
-  } satisfies Omit<RoomOptions, LampKey | LampColourKey> as RoomOptions;
-  // Each lamp's dimmer under its own name ("strips") and its colour beside it ("stripsColour").
-  for (const name of LAMP_NAMES) {
-    options[name] = LAMPS[name].level;
-    options[`${name}Colour`] = LAMPS[name].colour;
-  }
-  // The choices to open with, when the page remembers some. Whatever it does not know keeps its default,
-  // so choices saved by an older version of the page can never break the room.
-  const asked = setup.options ?? {};
-  for (const [key, table] of Object.entries({ mood: MOODS, frames: FRAMES, passage: PASSAGES }) as [OpeningKey, Record<string, Choice>][]) {
-    if (typeof asked[key] === "string" && Object.hasOwn(table, asked[key])) (options as Record<OpeningKey, string>)[key] = asked[key];
-  }
-  Object.assign(options, finishChoices(asked));
-  if (Number.isInteger(asked.count) && asked.count! >= 1 && asked.count! <= 60) options.count = asked.count!;
-  if (["auto", "high", "low"].includes(asked.quality!)) options.quality = asked.quality!;
-  if (typeof asked.stats === "boolean") options.stats = asked.stats;
-  Object.assign(options, lampChoices(asked), hangChoices(asked));
+  // What the room is made of (`room-base.ts`).
+  const base = roomBase(canvas, setup);
+  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBox, gapBox, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
 
-  let renderer: THREE.WebGLRenderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  } catch (error) {
-    throw new RoomError("no-webgl", error);
-  }
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.setClearColor(0x14120f);
-  renderer.info.autoReset = false; // one frame is two drawings (the mirror picture, then the room): count both
-
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.25, 90);
-  camera.rotation.order = "YXZ";
-  const hemisphere = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
-  scene.add(hemisphere);
-
-  const shell = new THREE.Group(); // walls, floor, ceiling, rails
-  const hanging = new THREE.Group(); // the works and what belongs to them
-  // The room again, upside down under the floor. It is drawn first, small, into a picture of its own;
-  // the floor then lays that picture over itself, blurred, which is all a mirror floor is.
-  const below = new THREE.Group();
-  below.scale.y = -1;
-  below.visible = false;
-  scene.add(shell, hanging, below);
-  const mirror = new THREE.WebGLRenderTarget(2, 2);
-  mirror.texture.colorSpace = THREE.SRGBColorSpace;
-  mirror.texture.generateMipmaps = true;
-  mirror.texture.minFilter = THREE.LinearMipmapLinearFilter;
-  const mirrorWall = new THREE.Color(); // what the mirror picture shows where there is nothing: the wall's tone
-  const roomDark = new THREE.Color(0x14120f);
-  // A mirror that has to be sharp is not shown that copy but the room itself, from the far side of the
-  // mirror: an eye as far behind it as the visitor's is in front of it sees just what the mirror shows, the
-  // other way up. One such picture for a mirror ceiling, one for a mirror floor; each is only given its size
-  // while its mirror is there.
-  const sharpPicture = () => {
-    const made = new THREE.WebGLRenderTarget(2, 2, { samples: 4 });
-    made.texture.colorSpace = THREE.SRGBColorSpace;
-    return made;
-  };
-  const overhead = sharpPicture();
-  const underfoot = sharpPicture();
-  const beyond = new THREE.PerspectiveCamera(50, 1, 0.25, 90); // the eye behind a mirror
-  beyond.rotation.order = "YXZ";
-  const mirrorSize = { value: new THREE.Vector2(2, 2) }; // the pixels the room itself is drawn with
-
-  // ---------------------------------------------------------------- surfaces
-
-  const sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const textureOf = (source: HTMLCanvasElement, { colour = true, repeat = false, aniso = 1 }: TextureOptions = {}) => {
-    const made = new THREE.CanvasTexture(source);
-    if (colour) made.colorSpace = THREE.SRGBColorSpace;
-    if (repeat) made.wrapS = made.wrapT = THREE.RepeatWrapping;
-    made.anisotropy = aniso;
-    return made;
-  };
-
-  const plasterMap = textureOf(paint.plaster(), { repeat: true, aniso: Math.min(4, sharp) });
-  plasterMap.repeat.set(1 / 3.2, 1 / 3.2);
-  const grainMap = textureOf(paint.oakStrip(), { repeat: true, aniso: Math.min(4, sharp) });
-  const plankMap = textureOf(paint.plank(), { aniso: Math.min(4, sharp) });
-  const detailMap = textureOf(paint.detail(), { colour: false, repeat: true, aniso: Math.min(4, sharp) });
-  const ringMap = textureOf(paint.ring());
-  const floorMaps: Partial<Record<FloorKey, THREE.CanvasTexture>> = {};
-
-  // What the lamps give, for every surface they light: a colour times a strength. The shaders are handed
-  // these very objects, so a dimmer or a colour wheel only writes numbers here.
-  const lamp = {
-    uStrip: { value: new THREE.Vector3() }, // the LED strips' light on what is beside them
-    uStripLine: { value: new THREE.Vector3() }, // the strips themselves
-    uHalo: { value: new THREE.Vector3() }, // the strips behind the frames
-    uSpot: { value: new THREE.Vector3() }, // the ceiling spots
-    uRoom: { value: new THREE.Vector3(1, 1, 1) }, // one room: across, high, deep
-    uPassage: { value: new THREE.Vector2(1, 1) }, // the passage: half across, high
-    uDetail: { value: detailMap }, // what makes a surface uneven
-    uDay: { value: 0 }, // how much of the daylight has a direction
-    uBounce: { value: new THREE.Color(0, 0, 0) }, // what the floor throws back up the walls, beyond what any floor does
-    uWallBounce: { value: new THREE.Color(0, 0, 0) }, // the same from the walls onto the ceiling
-    uSkyGlow: { value: new THREE.Color(0, 0, 0) }, // the glare round the skylight
-    uGlow: { value: 1 }, // whether bright things have a halo
-    uGrain: { value: WALL_FINISH.grain }, // how coarse the walls' plaster is
-    uShine: { value: new THREE.Vector2(0, 0.2) }, // how much a wall mirrors, and how blurred
-  };
-  // What a mirror shows of the room (ROOM_SEEN), for the glass over the works and for walls with a shine.
-  const seen = {
-    uSeenSky: { value: new THREE.Color() },
-    uSeenLine: { value: new THREE.Color() },
-    uSeenWash: { value: new THREE.Color() },
-    uSeenWall: { value: new THREE.Color() },
-    uSeenCeiling: { value: new THREE.Color() },
-    uSeenFloor: { value: new THREE.Color() },
-    uSeenRoom: lamp.uRoom,
-    uRooms: { value: new THREE.Vector2(-1e5, 0) }, // where the second room starts (north of this) and the middle of its floor
-  };
-  // A work's surface, the same for every work: the glass or the canvas, the shade of the frame's lip, the
-  // sheen of its spot, and how far the eye has opened up.
-  const surface = {
-    uGlass: { value: new THREE.Vector2(0, 0) },
-    uCanvas: { value: 0 },
-    uLip: { value: new THREE.Vector4(0.012, 0.004, 0.003, 0.4) },
-    uSheen: { value: new THREE.Color(0, 0, 0) },
-    uWorkGain: { value: 1 },
-    uWorkOn: { value: 1 },
-  };
-
-  // The ceiling's own finish and, when it is a mirror, what it shows.
-  const ceil = {
-    uCeilGrain: { value: CEILING_FINISH.grain }, // how coarse its plaster is
-    uCeilShine: { value: new THREE.Vector2(0, 0.2) }, // how much its paint mirrors, and how blurred
-    uCeilMirror: { value: 0 }, // how much of it is mirror: 0 paint, 1 mirror, in between while one fades into the other
-    uCeilTint: { value: new THREE.Color(1, 1, 1) }, // what the mirror is tinted with
-    uCeilPicture: { value: 0 }, // whether the picture taken from above the ceiling is there to be shown
-    uOverhead: { value: overhead.texture },
-    uMirrorSize: mirrorSize,
-  };
-
-  // Gives one of three.js's own materials the lamps: `kind` says which surface it is.
-  function lamplit<M extends THREE.Material>(material: M, kind: LampSurface, more: Record<string, THREE.IUniform> = {}): M {
-    const wall = kind === "wall";
-    const well = kind === "ceiling"; // a ceiling carries the wells of its skylights
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, lamp, wall || well ? seen : {}, more);
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", `#include <common>\nvarying vec3 vLampAt;\nvarying vec3 vLampFace;${well ? "\nattribute vec3 aWell;\nvarying vec3 vWell;" : ""}`)
-        .replace("#include <project_vertex>", `#include <project_vertex>\n${LAMP_PLACE}${well ? "\nvWell = aWell;" : ""}`);
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", `#include <common>\n${wall || well ? ROOM_SEEN : ""}\n${LAMP_PARS}${well ? `\n${CEILING_PARS}` : ""}`)
-        .replace("#include <aomap_fragment>", `#include <aomap_fragment>\n${LAMP_ON[kind]}`);
-      if (wall) shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>\n${WALL_PAINT}`);
-      if (well) shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>\n${CEILING_PAINT}`);
-    };
-    material.customProgramCacheKey = () => `lamps on a ${kind}`;
-    return material;
-  }
-
-  // Every wall has a material of its own, because each has its own picture of what the lamps throw on it.
-  // They are made once and kept from one build of the room to the next, so no shader is compiled twice.
-  const wallMats: THREE.MeshLambertMaterial[] = [];
-  function wallMaterial(index: number) {
-    while (wallMats.length <= index) {
-      const lamps: THREE.IUniform<THREE.Texture | null> = { value: null };
-      const made = lamplit(new THREE.MeshLambertMaterial({ map: plasterMap, dithering: true }), "wall", { uLamps: lamps });
-      made.userData.lamps = lamps;
-      wallMats.push(made);
-    }
-    return wallMats[index];
-  }
-  const skyWell = { value: new THREE.Color(0, 0, 0) }; // what of the sky lights the sides of a skylight's well
-  const ceilingMat = lamplit(new THREE.MeshLambertMaterial({ map: plasterMap, color: CEILING_COLOUR, dithering: true }), "ceiling", { uSkyWell: skyWell, ...ceil });
-  const floorMat = new THREE.MeshStandardMaterial({ metalness: 0, dithering: true });
-  const gloss = { value: new THREE.Vector3(0.04, 0.8, 2) };
-  const mirrorOn = { value: 0 }; // whether the floor's mirror picture is there to be shown
-  // A floor's own look and its mirror: the colour it is given and the colour it is as it comes, how strongly
-  // its pattern shows, whether the room's plain tones stand in where it has no picture to show, whether its
-  // picture is the sharp one (which is the other way up), and what its mirror is tinted with.
-  const floorLook = {
-    uFloorColour: { value: new THREE.Color(FLOORS.concrete.tone) },
-    uFloorTone: { value: new THREE.Color(FLOORS.concrete.tone) },
-    uFloorGrain: { value: FLOOR_GRAIN },
-    uFloorVeins: { value: 0 },
-    uMirrorStand: { value: 0 },
-    uMirrorFlip: { value: 0 },
-    uMirrorTint: { value: new THREE.Color(1, 1, 1) },
-    uMirror: { value: mirror.texture },
-  };
-  // The floor shows more of the mirrored room the flatter it is looked along, as a polished floor does:
-  // next to nothing at the visitor's feet, most of it far down the room.
-  // `floorCloud` is how big one repeat of the floor's cloudiness is, counted in repeats of its own pattern,
-  // and how much of it this floor has.
-  const floorCloud = { value: new THREE.Vector2(1, 1) };
-  floorMat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, seen, floorLook);
-    shader.uniforms.uGloss = gloss;
-    shader.uniforms.uMirrorOn = mirrorOn;
-    shader.uniforms.uMirrorSize = mirrorSize;
-    shader.uniforms.uStrip = lamp.uStrip;
-    shader.uniforms.uDay = lamp.uDay;
-    shader.uniforms.uDetail = lamp.uDetail;
-    shader.uniforms.uFloorCloud = floorCloud;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vFloorAt;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvFloorAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${ROOM_SEEN}\n${FLOOR_PARS}`)
-      .replace("#include <map_fragment>", `#include <map_fragment>\n${FLOOR_PAINT}`)
-      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\n${LAMP_ON.floor}`)
-      .replace("#include <opaque_fragment>", `${FLOOR_MIRROR}\n#include <opaque_fragment>`);
-  };
-  floorMat.customProgramCacheKey = () => "a floor";
-  // A skylight's glass: the sky by the way the visitor looks, and what the glass mirrors of the room.
-  const skyGlass = {
-    uSkyClear: { value: new THREE.Color() },
-    uSkyCloud: { value: new THREE.Color() },
-    uSkyLow: { value: new THREE.Color() },
-    uSeenWell: { value: new THREE.Color() },
-    uWellDeep: { value: WELL_DEEP },
-    uDetail: lamp.uDetail,
-  };
-  const glassMat = new THREE.ShaderMaterial({ uniforms: { ...seen, ...skyGlass }, vertexShader: GLASS_VERTEX, fragmentShader: GLASS_FRAGMENT });
-  const barMat = new THREE.MeshLambertMaterial({ color: BAR_COLOUR });
-  // The lamp rails and the spots, a frame's bars and a mount (`materials.ts`).
-  const { trackMat, headGlow, headMat, frameMat, frameJoint, mountMat } = fittingMaterials(lamp.uStrip);
-  const plaqueMat = new THREE.MeshLambertMaterial({ emissive: "#ffffff", emissiveIntensity: 0 });
-  // A sold work's sticker (D1052): one small picture, painted once, hung over the plaque of each work that is sold and lit as a plaque is.
-  const stickerPicture = setup.sticker ? paint.sticker(setup.sticker.text, setup.sticker.colour, setup.fonts) : null;
-  const stickerMap = stickerPicture ? textureOf(stickerPicture.canvas, { aniso: Math.min(4, sharp) }) : null;
-  const stickerMat = new THREE.MeshLambertMaterial({ map: stickerMap, emissiveMap: stickerMap, emissive: "#ffffff", emissiveIntensity: 0, transparent: true, depthWrite: false });
-  const benchTopMat = new THREE.MeshStandardMaterial({ map: plankMap, roughness: 0.5, metalness: 0 });
-  // The plaster of a wall where the doorway cuts through it: darker the deeper in, painted on its corners.
-  const revealMat = new THREE.MeshLambertMaterial({ map: plasterMap, vertexColors: true, dithering: true });
-  const glare = { uColour: { value: new THREE.Color(0, 0, 0) }, uSize: { value: 0.5 } };
-  const glareMat = new THREE.ShaderMaterial({ uniforms: glare, vertexShader: GLARE_VERTEX, fragmentShader: GLARE_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const benchLegMat = new THREE.MeshStandardMaterial({ color: "#1a1918", roughness: 0.5, metalness: 0.35 });
-  const letterMat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false });
-  const ringMat = new THREE.MeshBasicMaterial({ map: ringMap, transparent: true, depthWrite: false, opacity: 0, toneMapped: false });
-  const stripMat = new THREE.MeshBasicMaterial(); // an LED strip seen bare: the one under each bench
+  // The garden outside the window wall, once its code and its pictures are here. Until then, and whenever
+  // the owner has not asked for one, that wall is a wall.
+  let garden: Garden | null = null;
+  let gardenAsked = false;
+  let gardenShown = false; // whether any of it is in view this frame
+  let blindRow: BlindRow | null = null;
+  let blindSky = 1;
+  let gone = false; // the room has been closed
+  const windowed = () => options.garden && garden !== null;
+  // A corner window, like the window wall, is glass once the garden is there to be seen through it.
+  const glassAsked = () => options.garden || options.cornerWest || options.cornerEast;
+  const cornered = () => (garden !== null ? { west: options.cornerWest, east: options.cornerEast } : null);
+  // Whether this build of the room has any glass on the garden: the window wall or a corner window.
+  const glassy = () => Boolean(plan && (plan.window || plan.corners.length > 0));
 
   // The lining of the passage: oak slats, or black lacquer that mirrors a picture of what is around it.
   let slatMap: THREE.CanvasTexture | null = null;
-  const slatMat = lamplit(new THREE.MeshLambertMaterial({ dithering: true }), "lining");
-  const pictureOptions = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace };
   let passagePicture: THREE.WebGLCubeRenderTarget | null = null;
   let passageStale = false; // the picture is to be taken again
-  let pictureCamera: THREE.CubeCamera | null = null; // made with the picture it takes, the first time a passage is lined in lacquer
-  const lacquer = {
-    uPicture: { value: null as THREE.Texture | null },
-    uBoxLow: { value: new THREE.Vector3() },
-    uBoxHigh: { value: new THREE.Vector3() },
-    uNorthLow: { value: new THREE.Vector3() },
-    uNorthHigh: { value: new THREE.Vector3() },
-    uSouthLow: { value: new THREE.Vector3() },
-    uSouthHigh: { value: new THREE.Vector3() },
-    uTakenAt: { value: new THREE.Vector3() },
-    uBody: { value: new THREE.Color() },
-    uPanel: { value: PANEL_WIDTH },
-    uFlat: { value: 0 },
-    uLed: lamp.uStrip,
-    uLedLine: lamp.uStripLine,
-    uGlow: lamp.uGlow,
-  };
-  const lacquerOf = (side: number) => new THREE.ShaderMaterial({ uniforms: { ...lacquer, uSide: { value: side } }, vertexShader: LACQUER_VERTEX, fragmentShader: LACQUER_FRAGMENT });
-  const lacquerMat = lacquerOf(1);
-  const lacquerMatBelow = lacquerOf(-1);
-
-  const decal = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
-  const shadowStrength = { value: 0.3 };
-  const shadowShare = { value: new THREE.Vector2(1, 1) };
-  const shadowMat = new THREE.ShaderMaterial({ ...decal, uniforms: { uStrength: shadowStrength, uShare: shadowShare, uSide: { value: 1 } }, vertexShader: DECAL_VERTEX, fragmentShader: SHADOW_FRAGMENT });
-
-  const unitPlane = new THREE.PlaneGeometry(1, 1);
-  const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  const headShape = new THREE.LatheGeometry(HEAD_PROFILE.map(([radius, along]) => new THREE.Vector2(radius, along)), 18);
-  headShape.setAttribute("aGlow", new THREE.BufferAttribute(Float32Array.from({ length: headShape.attributes.position.count }, (_, n) => HEAD_PROFILE[n % HEAD_PROFILE.length][2]), 1));
-  const ringMesh = new THREE.Mesh(unitPlane, ringMat);
-  ringMesh.rotation.x = -Math.PI / 2;
-  ringMesh.scale.setScalar(0.46);
-  ringMesh.renderOrder = 30;
-  ringMesh.visible = false;
-  scene.add(ringMesh);
-
-  // ---------------------------------------------------------------- what the shiny things reflect
-
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const around = new THREE.Scene();
-  const aroundMats = {
-    wall: new THREE.MeshBasicMaterial({ side: THREE.BackSide }),
-    ceiling: new THREE.MeshBasicMaterial({ side: THREE.BackSide }),
-    floor: new THREE.MeshBasicMaterial({ side: THREE.BackSide }),
-    glass: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
-  };
-  const aroundBox = new THREE.Mesh(unitBox, [aroundMats.wall, aroundMats.wall, aroundMats.ceiling, aroundMats.floor, aroundMats.wall, aroundMats.wall]);
-  const aroundGlass = new THREE.Mesh(unitPlane, aroundMats.glass);
-  aroundGlass.rotation.x = Math.PI / 2;
-  around.add(aroundBox, aroundGlass);
+  let pictureCamera: THREE.CubeCamera | null = null;
   let aroundTarget: THREE.WebGLRenderTarget | null = null;
 
   // Only the glossy things (floor, frames, rails, benches) are given these surroundings, for their sheen.
@@ -397,16 +106,108 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   const around2 = new THREE.Color(); // the light from all round: half sky, half ground
 
+  // The sky a roof window shows and the sun it lets in. With a garden outside both are the garden's own: the
+  // sky that hangs over it this season (deep blue in spring, white with cloud in winter), its sun, its wind
+  // and its clock, so the cloud that dims the terrace dims the floor in here. Without a garden the room has
+  // a summer's day of its own, and a clock of its own for its clouds.
+  let skyLook: Look | null = null;
+  const skyOver = { value: new THREE.Color(1, 1, 1) };
+  const skyCover = { value: -1 }; // how much of its sky the garden's clouds take; under 0 while it has not said
+  const floorKept = new THREE.Color(0.5, 0.5, 0.5); // the floor's colour as it is now
+  const skyNow = new THREE.Color();
+  const roofTint = new THREE.Color();
+  const ownSunWay = new THREE.Vector3(
+    Math.cos((ROOF_SUN.high * Math.PI) / 180) * Math.cos((ROOF_SUN.round * Math.PI) / 180),
+    Math.sin((ROOF_SUN.high * Math.PI) / 180),
+    Math.cos((ROOF_SUN.high * Math.PI) / 180) * Math.sin((ROOF_SUN.round * Math.PI) / 180),
+  );
+  let roofClock = 108; // seconds the room's own clouds have drifted: it opens with the sun out
+  let roofLast = 0; // when they were last moved on
+  let roofBuilt: RoofBuilt | null = null; // what the sun needs to know of the rooms as they are built (buildShell)
+  // How much of the room's own sun gets past its clouds just now: the garden's cloudOver (`garden.ts`), over
+  // the middle of the first room.
+  function cloudOwn() {
+    const qx = -ROOF_SUN.wind[0] * roofClock * 0.085;
+    const qy = -ROOF_SUN.wind[1] * roofClock * 0.085;
+    const n = 0.5 + 0.27 * Math.sin(qx * 1.7 + 1.3 * Math.sin(qy * 1.3 + 0.5)) + 0.23 * Math.sin(qy * 2.3 - qx * 0.9 + 2.0 + 0.8 * Math.sin(qx * 0.7));
+    const t = clamp((n - 0.5) / 0.35, 0, 1);
+    return 1 - ROOF_SUN.cloud * t * t * (3 - 2 * t);
+  }
+  // The room's own clouds drift on by the time that has passed; a garden's go by the garden's clock.
+  function driftOn(now: number) {
+    if (!setup.reducedMotion && roofLast) roofClock += clamp((now - roofLast) / 1000, 0, 0.5);
+    roofLast = now;
+  }
+  function skyOverhead() {
+    if (!skyLook) return;
+    const look = skyLook;
+    const outside = Boolean(garden && glassAsked() && roofBuilt && roofBuilt.glazed);
+    skyNow.copy(look.skyClear);
+    if (outside) skyNow.multiply(skyOver.value);
+    skyWell.value.copy(skyNow).add(look.skyCloud).multiplyScalar(0.5 * look.well * look.roofPass);
+    // What the floor throws back where the sun lies on it: the sun's light, as much of it as falls on a flat
+    // floor and gets past the mullions and the trees outside, in the floor's own colour.
+    win.uWinBounce.value.copy(win.uWinSun.value).multiply(floorKept).multiplyScalar(0.7 * Math.max(0, win.uWinSunWay.value.y));
+
+    // How far the day has gone: from dusk (0) to full day (1), and from night (0) to dusk (1).
+    const day = clamp((look.day - 0.3) / 0.7, 0, 1);
+    const dusk = clamp(look.day / 0.3, 0, 1);
+    const between = (night: number, evening: number, noon: number) => lerp(lerp(night, evening, dusk), noon, day);
+    const sky = (into: THREE.Color, key: SkyTone) => into.setRGB(...(ROOF_SKIES.day[key].map((v, k) => between(ROOF_SKIES.night[key][k], ROOF_SKIES.dusk[key][k], v)) as Triple));
+    // Glass keeps a little of what passes through it, tinted glass most of it.
+    roofTint.copy(look.roofTone).multiplyScalar(0.94 * look.roofPass);
+    sky(skyGlass.uSkyHigh.value, "high");
+    if (outside) skyGlass.uSkyHigh.value.multiply(skyOver.value);
+    skyGlass.uSkyHigh.value.multiply(roofTint);
+    sky(skyGlass.uSkyRim.value, "rim").multiply(roofTint);
+    sky(skyGlass.uCloudLit.value, "lit").multiply(roofTint);
+    sky(skyGlass.uCloudDark.value, "dark").multiply(roofTint);
+    sky(skyGlass.uSunSeen.value, "disc").multiply(roofTint);
+    sky(skyGlass.uSunGlow.value, "glow").multiply(roofTint);
+    skyGlass.uStars.value = between(ROOF_SKIES.night.stars, ROOF_SKIES.dusk.stars, ROOF_SKIES.day.stars) * look.roofPass;
+
+    let cover = between(ROOF_SKIES.night.cover, ROOF_SKIES.dusk.cover, ROOF_SKIES.day.cover);
+    let windX = ROOF_SUN.wind[0];
+    let windZ = ROOF_SUN.wind[1];
+    const way = roof.uRoofSunWay.value;
+    if (outside) {
+      way.copy(win.uWinSunWay.value);
+      roof.uRoofSun.value.copy(win.uWinSun.value);
+      roofClock = win.uWinTime.value;
+      windX = win.uWinWind.value.x;
+      windZ = win.uWinWind.value.y;
+      if (skyCover.value >= 0) cover = skyCover.value;
+    } else {
+      way.copy(ownSunWay);
+      roof.uRoofSun.value.setRGB(...ROOF_SUN.light).multiplyScalar(day * cloudOwn());
+    }
+    roof.uRoofSun.value.multiply(look.roofTone).multiplyScalar(look.roofSun);
+    skyGlass.uRoofCloud.value.set(cover, roofClock, windX, windZ);
+
+    // The lower the sun, the wider the shadow of a glazing bar (4 cm wide, 5.5 cm under the glass) and of a
+    // bench's seat (5 cm thick).
+    const slant = 1 / Math.max(way.y, 0.05);
+    roof.uRoofBars.value.y = 0.02 + 0.0275 * slant * Math.abs(way.x);
+    roof.uRoofBars.value.z = 0.02 + 0.0275 * slant * Math.abs(way.z);
+    const seats = roofBuilt ? roofBuilt.seats : [];
+    roof.uRoofBench.value.forEach((seat, n) => {
+      if (seats[n]) seat.set(seats[n][0], seats[n][1], seats[n][2] + 0.025 * slant * Math.abs(way.x), seats[n][3] + 0.025 * slant * Math.abs(way.z));
+      else seat.set(0, 0, 0, 0);
+    });
+    // The passage takes its sun from the room on the sun's side of it.
+    if (roofBuilt && roofBuilt.north !== null && roofBuilt.south !== null) roof.uRoofRooms.value.x = way.z > 0 ? roofBuilt.north - 0.005 : roofBuilt.south + 0.005;
+  }
+  // The sun's strength through the roof just now: a cloud going over changes it.
+  const sunStrength = () => roof.uRoofSun.value.r + roof.uRoofSun.value.g + roof.uRoofSun.value.b;
+
   function applyLook(look: Look) {
     for (const material of wallMats) material.color.copy(look.wall);
     revealMat.color.copy(look.wall);
     ceilingMat.color.copy(look.ceiling);
     ceil.uCeilMirror.value = look.ceilMirror;
     ceil.uCeilTint.value.copy(look.ceilTint);
-    skyGlass.uSkyClear.value.copy(look.skyClear);
-    skyGlass.uSkyCloud.value.copy(look.skyCloud);
-    skyGlass.uSkyLow.value.copy(look.skyLow);
-    skyWell.value.copy(look.skyClear).add(look.skyCloud).multiplyScalar(0.5 * look.well);
+    skyLook = look;
+    skyOverhead();
     letterMat.color.copy(look.ink);
     shadowStrength.value = look.shadow;
     const fall = look.light / Math.PI;
@@ -420,14 +221,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // by, which throw back no colour to speak of.
     lamp.uDay.value = DAY_SHARE * look.day;
     const floorNow = floorTone(toned);
+    floorKept.copy(floorNow);
     const plainFloor = new THREE.Color(FLOOR_REFERENCE);
     lamp.uBounce.value.setRGB(floorNow.r - plainFloor.r, floorNow.g - plainFloor.g, floorNow.b - plainFloor.b).multiply(look.sky).multiplyScalar(BOUNCE * fall);
     lamp.uWallBounce.value.setRGB(look.wall.r - look.wallPlain.r, look.wall.g - look.wallPlain.g, look.wall.b - look.wallPlain.b).multiply(around2).multiplyScalar(BOUNCE);
-    lamp.uSkyGlow.value.copy(look.glass).multiplyScalar(options.glow ? 0.2 : 0);
+    lamp.uSkyGlow.value.copy(look.glass).multiplyScalar(options.glow ? 0.2 * look.roofPass : 0);
 
     // What a mirror shows of the room. The skylight is far brighter than anything it lights, more so than a
     // screen can show: in a mirror that only gives back a hundredth it is what is still seen.
-    seen.uSeenSky.value.copy(look.glass).multiplyScalar(SEEN_BRIGHT.sky);
+    seen.uSeenSky.value.copy(look.glass).multiplyScalar(SEEN_BRIGHT.sky * look.roofPass);
     seen.uSeenWall.value.copy(mirrorWall);
     floorTone(seen.uSeenFloor.value).multiply(look.sky).multiplyScalar(0.8 * fall);
     // A mirror ceiling, seen in another mirror, gives back the floor and the walls under it.
@@ -544,6 +346,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const shareOf = (key: "r" | "g" | "b") => look.picture * Math.min(1.12, ((1 - lit) * (1 + fill * strips * stripTint[key]) + lit * gain * spotTint[key]) / usual);
     mixing.setRGB(shareOf("r"), shareOf("g"), shareOf("b"));
     for (const picture of pictures.values()) picture.material.color.copy(mixing);
+    // Seen from the terrace the room is one wide lamp: mostly its strips and its spots, thrown back by its
+    // walls. By day that is nothing beside the sun.
+    roomGlow.value
+      .copy(stripsNow)
+      .multiplyScalar(strips * LAMP_POWER.wash * 1.25)
+      .add(mixing.copy(spotsNow).multiplyScalar(spots * LAMP_POWER.spot))
+      .add(mixing.copy(haloNow).multiplyScalar(powerOf("halo") * LAMP_POWER.halo * 0.12))
+      .multiplyScalar(1 - look.day * look.day);
+    roomGlowFull.copy(roomGlow.value);
+    blindShares();
     retakePassage();
   }
 
@@ -614,7 +426,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   const { pictureOf, want } = pictureLoader({
     pictures,
-    uniforms: [seen, surface, { uDetail: lamp.uDetail }],
+    uniforms: [seen, surface, roof, { uDetail: lamp.uDetail }],
     sharp,
     appeared: () => retakePassage(), // a work has appeared on a wall: the lacquer shows it too
     changed: () => invalidate(),
@@ -641,409 +453,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   };
 
   function clearBuild() {
+    blindRow = null;
+    blindParts.length = 0;
     for (const group of [shell, hanging, below]) group.clear();
     for (const thing of built.splice(0)) thing.dispose();
   }
 
   // The makers of the room's shapes (`shapes.ts`); `placed` is the place of the work being hung.
-  const { sheet, trimmed, placed, local, spot, turn, size, noTurn, quarterRound, at, instanced, gathered, frameBars, band, seatShape, doorway, ceilings, doorwayPlaster } = shapeTools(keep);
-
-  function addBoth(mesh: THREE.Object3D, mirrored: THREE.Object3D) {
-    hanging.add(mesh);
-    if (mirrored) below.add(mirrored);
-  }
-
-  function buildShell() {
-    const { rooms, passage, placements } = plan!;
-    const first = rooms[0];
-    lamp.uRoom.value.set(first.x, first.h, first.z);
-    if (passage) lamp.uPassage.value.set(passage.x / 2, passage.h);
-    seen.uRooms.value.set(passage ? (passage.south + passage.north) / 2 : -1e5, rooms[1] ? rooms[1].cz : 0);
-
-    // Benches, for a sense of the rooms' size: a wooden seat on two thin steel frames, with an LED strip
-    // under the seat. A single room has them down its middle. With a passage they stand against the wall on
-    // either side of it, clear of the walk from room to room.
-    benches = [];
-    if (passage) {
-      const aside = (first.x + passage.x) / 4;
-      for (const [z, out] of [[passage.south, 1], [passage.north, -1]]) {
-        for (const x of [-aside, aside]) benches.push({ x, z: z + out * 0.36, turned: true, inTheWay: false });
-      }
-    } else {
-      for (const z of first.z > 13 ? [-first.z / 5, first.z / 5] : [0]) benches.push({ x: first.cx, z: first.cz + z, turned: false, inTheWay: true });
-    }
-
-    // How the room's light falls on a wall: one picture for the two walls that run across the room and one
-    // for the two that run its depth, since the skylight (0.36 of the room across, 0.62 of its depth, in the
-    // middle of the ceiling) lies differently to each.
-    const shadeOf = (length: number, glass: WallSkylight) => {
-      const made = keep(textureOf(paint.wallShade(length, first.h, glass), { colour: false }));
-      made.channel = 1;
-      return made;
-    };
-    const shadeAcross = shadeOf(first.x, { s0: 0.32 * first.x, s1: 0.68 * first.x, out0: 0.19 * first.z, out1: 0.81 * first.z });
-    const shadeDeep = shadeOf(first.z, { s0: 0.19 * first.z, s1: 0.81 * first.z, out0: 0.32 * first.x, out1: 0.68 * first.x });
-    let walled = 0;
-    for (const room of rooms) {
-      for (const wall of wallsOf(room)) {
-        // What the lamps throw on this wall: the works that hang on it, and a bench that stands against it.
-        const along = (x: number, z: number) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz;
-        const out = (x: number, z: number) => (x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz;
-        const hung = placements.filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz).map((p) => ({ s: along(p.x, p.z), y: p.y, w: p.w, h: p.h }));
-        const seated = benches
-          .filter((bench) => bench.turned === (wall.dz === 0) && out(bench.x, bench.z) > 0 && out(bench.x, bench.z) < 0.6 && along(bench.x, bench.z) > 0 && along(bench.x, bench.z) < wall.length)
-          .map((bench) => along(bench.x, bench.z));
-        const material = wallMaterial(walled);
-        walled += 1;
-        material.userData.lamps.value = keep(textureOf(paint.wallLamps(wall.length, room.h, hung, seated), { colour: false }));
-        material.aoMap = wall.dz === 0 ? shadeAcross : shadeDeep;
-        material.needsUpdate = true;
-        // The wall the passage goes through is built round its doorway.
-        const opened = passage && wall.dz === 0 && (Math.abs(wall.oz - passage.south) < 1e-6 || Math.abs(wall.oz - passage.north) < 1e-6);
-        // The sheet laps half a millimetre over the plaster in the doorway: two shapes that only met edge to
-        // edge would let the dark behind them show through as a dotted hairline.
-        const jamb = opened ? (wall.length - passage.x) / 2 + PROUD + 0.0005 : 0;
-        const shape = opened ? doorway(wall.length, room.h, jamb, wall.length - jamb, passage.h - PROUD - 0.0005) : sheet(wall.length, room.h);
-        for (const group of [shell, below]) {
-          const mesh = new THREE.Mesh(shape, material);
-          mesh.position.set(wall.ox + (wall.dx * wall.length) / 2, room.h / 2, wall.oz + (wall.dz * wall.length) / 2);
-          mesh.rotation.y = Math.atan2(wall.nx, wall.nz);
-          group.add(mesh);
-        }
-      }
-    }
-
-    // One floor under everything: the rectangle around all the rooms. The part of it beside the passage lies
-    // behind walls and is never seen.
-    const west = Math.min(...rooms.map((room) => room.cx - room.x / 2));
-    const east = Math.max(...rooms.map((room) => room.cx + room.x / 2));
-    const north = Math.min(...rooms.map((room) => room.cz - room.z / 2));
-    const south = Math.max(...rooms.map((room) => room.cz + room.z / 2));
-    const floorShade = keep(textureOf(paint.floorShade(rooms, passage, wallSegments(plan!), 0.56, 1.6, benches), { colour: false }));
-    floorShade.channel = 1;
-    floorMat.aoMap = floorShade;
-    floorMat.needsUpdate = true;
-    const floor = new THREE.Mesh(sheet(east - west, south - north), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set((west + east) / 2, 0, (north + south) / 2);
-    shell.add(floor);
-    floorMesh = floor;
-
-    const ceilingShade = keep(textureOf(paint.slabShade(first.x, first.z, 0.72, 1.2), { colour: false }));
-    ceilingShade.channel = 1;
-    ceilingMat.aoMap = ceilingShade;
-    ceilingMat.needsUpdate = true;
-    // Every room's ceiling in one shape, the glass over it, and where its glazing bars lie (`shapes.ts`).
-    const { slabShape, panesShape, barList } = ceilings(rooms, first);
-    overCeiling = [];
-    for (const group of [shell, below]) {
-      const parts = [new THREE.Mesh(slabShape, ceilingMat), new THREE.Mesh(panesShape, glassMat)];
-      group.add(...parts);
-      if (group === shell) overCeiling.push(...parts);
-    }
-    const glazing = instanced(unitBox, barMat, barList.length);
-    overCeiling.push(glazing);
-    barList.forEach(([x, y, z, sx, sy, sz], n) => {
-      local.compose(spot.set(x, y, z), noTurn, size.set(sx, sy, sz));
-      glazing.setMatrixAt(n, local);
-    });
-    shell.add(glazing);
-
-    aroundBox.scale.set(first.x, first.h, first.z);
-    aroundBox.position.set(first.cx, first.h / 2, first.cz);
-    aroundGlass.scale.set(first.x * 0.36, first.z * 0.62, 1);
-    aroundGlass.position.set(first.cx, first.h - 0.05, first.cz);
-
-    // The passage: two walls and a ceiling, lower than the rooms, in oak slats or in black lacquer.
-    if (passage) {
-      const middle = (passage.south + passage.north) / 2;
-      const slatted = options.passage === "slats";
-      if (slatted) {
-        slatMap ??= textureOf(paint.slats(), { repeat: true, aniso: sharp });
-        slatMap.repeat.set(1 / 0.48, 1 / 0.96);
-        const liningShade = keep(textureOf(paint.liningShade(passage.length), { colour: false }));
-        liningShade.channel = 1;
-        slatMat.map = slatMap;
-        slatMat.aoMap = liningShade;
-        slatMat.needsUpdate = true;
-      } else {
-        const [south, north] = rooms;
-        lacquer.uBoxLow.value.set(-passage.x / 2, 0, passage.north);
-        lacquer.uBoxHigh.value.set(passage.x / 2, passage.h, passage.south);
-        lacquer.uNorthLow.value.set(north.cx - north.x / 2, 0, north.cz - north.z / 2);
-        lacquer.uNorthHigh.value.set(north.cx + north.x / 2, north.h, passage.north);
-        lacquer.uSouthLow.value.set(south.cx - south.x / 2, 0, passage.south);
-        lacquer.uSouthHigh.value.set(south.cx + south.x / 2, south.h, south.cz + south.z / 2);
-        lacquer.uTakenAt.value.set(0, passage.h / 2, middle);
-        passagePicture ??= new THREE.WebGLCubeRenderTarget(PASSAGE_PICTURE, pictureOptions);
-        pictureCamera ??= new THREE.CubeCamera(0.05, 90, passagePicture);
-        pictureCamera.position.copy(lacquer.uTakenAt.value);
-        pictureCamera.updateMatrixWorld();
-        lacquer.uPicture.value = passagePicture.texture;
-        retakePassage();
-      }
-      // A wall is thick: the plaster seen in each doorway before the lining starts (`shapes.ts`).
-      const plasterShape = doorwayPlaster(passage);
-      for (const group of [shell, below]) group.add(new THREE.Mesh(plasterShape, revealMat));
-
-      // The lining starts behind the plaster, half way into it: an edge of it lying in the very face of the
-      // wall would flicker there as a dotted line.
-      const sideShape = trimmed(passage.length, passage.h, REVEAL / 2);
-      const lidShape = trimmed(passage.length, passage.x, REVEAL / 2);
-      // The floor blurs its mirror picture, and beside a wall the blur reaches up into the wall itself: the
-      // passage's walls are drawn into that picture the right way up as well, or the bright colour the
-      // picture is cleared to would shine along the foot of the dark lining.
-      const upright = new THREE.Group();
-      upright.scale.y = -1;
-      below.add(upright);
-      [shell, below, upright].forEach((group, n) => {
-        const lining = slatted ? slatMat : n === 1 ? lacquerMatBelow : lacquerMat;
-        const westSide = new THREE.Mesh(sideShape, lining);
-        westSide.position.set(-passage.x / 2, passage.h / 2, middle);
-        westSide.rotation.y = Math.PI / 2;
-        const eastSide = new THREE.Mesh(sideShape, lining);
-        eastSide.position.set(passage.x / 2, passage.h / 2, middle);
-        eastSide.rotation.y = -Math.PI / 2;
-        group.add(westSide, eastSide);
-        if (group === upright) return;
-        const lid = new THREE.Mesh(lidShape, lining);
-        lid.position.set(0, passage.h, middle);
-        lid.rotation.set(Math.PI / 2, 0, Math.PI / 2); // facing down, its length along the passage
-        group.add(lid);
-      });
-    }
-
-    // The benches themselves. The strip under each seat is hidden from above; the polished floor shows it.
-    const seat = seatShape(0.42, 0.05, 1.6, 0.006);
-    for (const group of [shell, below]) {
-      const seats = instanced(seat, benchTopMat, benches.length);
-      const legs = instanced(unitBox, benchLegMat, benches.length * 6);
-      const strips = instanced(unitBox, stripMat, benches.length);
-      benches.forEach((bench, n) => {
-        placed.compose(spot.set(bench.x, 0, bench.z), bench.turned ? quarterRound : noTurn, size.set(1, 1, 1));
-        seats.setMatrixAt(n, at(0, 0.425, 0, 1, 1, 1));
-        strips.setMatrixAt(n, at(0, 0.397, 0, 0.07, 0.006, 1.48));
-        [-0.6, 0.6].forEach((end, e) => {
-          const leg = n * 6 + e * 3;
-          legs.setMatrixAt(leg, at(-0.175, 0.2, end, 0.026, 0.4, 0.026));
-          legs.setMatrixAt(leg + 1, at(0.175, 0.2, end, 0.026, 0.4, 0.026));
-          legs.setMatrixAt(leg + 2, at(0, 0.013, end, 0.376, 0.026, 0.026));
-        });
-      });
-      group.add(seats, legs, strips);
-    }
-  }
-
-  function buildHanging(items: Work[], frame: Frame) {
-    const { rooms, placements } = plan!;
-    const first = rooms[0];
-    const count = placements.length;
-    const hungSouth = placements.some((p) => p.run === "south");
-    const lampsFirst = 8 * rooms.length; // each room's four rails and their slots come before what the lamps hang by
-
-    const bars = gathered({ aMitre: 2, aLit: 1 });
-    // A mount's card, and the sides of a work that hangs without a frame, are one shape of painted card.
-    const card = gathered({ color: 3 });
-    const framedSunk = frame.depth - FRAME_SINK; // how far off the wall a framed work lies, or the face of its mount
-    const toLamp = new THREE.Vector3();
-    const glareAt = new Float32Array(count * 3);
-    const glareAim = new Float32Array(count * 3);
-    // The rails and what hangs from them, all of it boxes drawn in one go: for each room four rails with
-    // the slot along their underside, for each lamp the adapter in the rail, the stem down from it and the
-    // joint the head turns on. `shade` is how light a part is beside the rail itself.
-    const fixtures = instanced(unitBox, trackMat, lampsFirst + 3 * count);
-    const heads = instanced(headShape, headMat, count);
-    const tone = new THREE.Color();
-    const fixture = (n: number, matrix: THREE.Matrix4, shade: number) => {
-      fixtures.setMatrixAt(n, matrix);
-      fixtures.setColorAt(n, tone.setScalar(shade));
-    };
-
-    const shadowShape = keep(new THREE.PlaneGeometry(1, 1));
-    const shadowQuad = new Float32Array((count + benches.length) * 2);
-    const shadowForm = new Float32Array((count + benches.length) * 4);
-    const shadows = instanced(shadowShape, shadowMat, count + benches.length);
-    shadows.renderOrder = 10;
-
-    const plaqueSheet = paint.plaques(shown.map((work) => ({ title: work.title, lines: work.lines })), setup.fonts);
-    const plaqueMap = keep(textureOf(plaqueSheet.canvas, { aniso: Math.min(4, sharp) }));
-    plaqueMat.map = plaqueMap;
-    plaqueMat.emissiveMap = plaqueMap;
-    plaqueMat.needsUpdate = true;
-    const plaquePoints = new Float32Array(count * 12);
-    const plaqueNormals = new Float32Array(count * 12);
-    const plaqueUv = new Float32Array(count * 8);
-    const plaqueIndex: number[] = [];
-    const corner = new THREE.Vector3();
-
-    const aim = new THREE.Vector3();
-    const down = new THREE.Vector3(0, -1, 0);
-
-    placements.forEach((p, i) => {
-      const work = shown[i];
-      const item = items[i];
-      const mat = work.bare ? 0 : matWidth(work.width, work.height, frame);
-      const sunk = work.bare ? BARE.depth : framedSunk;
-      placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      const room = rooms[p.room];
-      const hy = room.h - 0.21; // the height of the lamp over this work
-
-      // The frame: four bars cut on the mitre, each face shaded by how it lies to the lamp.
-      const b = frame.bar;
-      toLamp.set(0, hy - p.y, RAIL_OFFSET).normalize();
-      if (work.bare) {
-        // Sold without a frame (D1050): the work as it is, a canvas on its stretcher. Its sides catch the light from above.
-        const face = { l: -item.w / 2, r: item.w / 2, b: -item.h / 2, t: item.h / 2, z: sunk };
-        band(card, face, { ...face, z: 0 }, { top: [1, 0.94], side: [0.8, 0.72], foot: [0.52, 0.44] }, true);
-      } else {
-        frameBars(bars, item.w, item.h, frame, sunk, toLamp, i);
-      }
-
-      // The mount: card with a window cut on the slant. The frame's lip shades its edge, most along the top;
-      // the slant shows the card's white core, lit from above.
-      if (mat) {
-        const opening = { l: -item.w / 2 + b - 0.001, r: item.w / 2 - b + 0.001, b: -item.h / 2 + b - 0.001, t: item.h / 2 - b + 0.001, z: sunk };
-        const shade = { l: opening.l + 0.0045, r: opening.r - 0.0045, b: opening.b + 0.003, t: opening.t - 0.013, z: sunk };
-        const cut = { l: -work.width / 2 - MOUNT_CARD, r: work.width / 2 + MOUNT_CARD, b: -work.height / 2 - MOUNT_CARD, t: work.height / 2 + MOUNT_CARD, z: sunk };
-        const back = { l: -work.width / 2, r: work.width / 2, b: -work.height / 2, t: work.height / 2, z: sunk - MOUNT_CARD };
-        band(card, opening, shade, { top: [0.56, 1], side: [0.8, 1], foot: [0.88, 1] });
-        band(card, shade, cut, { top: [1, 1], side: [1, 1], foot: [1, 1] });
-        band(card, cut, back, { top: [0.74, 0.74], side: [0.9, 0.9], foot: [1, 1] });
-      }
-
-      // The picture itself, with a copy under the floor.
-      const picture = pictureOf(work);
-      for (const group of [hanging, below]) {
-        const mesh = new THREE.Mesh(unitPlane, picture.material);
-        at(0, 0, mat ? sunk - MOUNT_CARD : sunk, work.width, work.height, 1).decompose(mesh.position, mesh.quaternion, mesh.scale);
-        group.add(mesh);
-      }
-
-      // The shadow of the frame on the wall.
-      const margin = 0.42;
-      shadows.setMatrixAt(i, at(0, 0, 0.004, item.w + margin * 2, item.h + margin * 2, 1));
-      shadowQuad.set([item.w + margin * 2, item.h + margin * 2], i * 2);
-      shadowForm.set([item.w / 2, item.h / 2, -0.007, -0.045], i * 4);
-
-      // The lamp: an adapter in the rail, a stem down from it and a head turned to the work. (Its pool of
-      // light is the wall's own.)
-      const hx = p.x + p.nx * RAIL_OFFSET;
-      const hz = p.z + p.nz * RAIL_OFFSET;
-      aim.set(p.x - hx, p.y - hy, p.z - hz).normalize();
-      glareAt.set([hx + aim.x * 0.05, hy + aim.y * 0.05, hz + aim.z * 0.05], i * 3);
-      glareAim.set([aim.x, aim.y, aim.z], i * 3);
-      turn.setFromUnitVectors(down, aim);
-      local.compose(spot.set(hx, hy, hz), turn, size.set(1, 1, 1));
-      heads.setMatrixAt(i, local);
-      // The stem meets the head where the head is highest: on its side, or on its back when it hangs steeply.
-      const steep = -aim.y;
-      const joint = hy + Math.min(HEAD_RADIUS / Math.max(Math.sqrt(1 - steep * steep), 1e-3), HEAD_BACK / Math.max(steep, 1e-3));
-      const under = room.h - RAIL_HIGH - 0.026; // the underside of the adapter
-      fixture(lampsFirst + i * 3, at(0, under + 0.013 - p.y, RAIL_OFFSET, 0.11, 0.026, RAIL_WIDE - 0.004), 0.9);
-      fixture(lampsFirst + i * 3 + 1, at(0, (under + joint) / 2 - p.y, RAIL_OFFSET, 0.012, under - joint + 0.006, 0.012), 1);
-      fixture(lampsFirst + i * 3 + 2, at(0, joint - p.y, RAIL_OFFSET, 0.04, 0.018, 0.02), 1.15);
-
-      // The plaque to the right of the work, all plaques in one shape.
-      const cell = plaqueSheet.cells[i];
-      const pw = PLAQUE.wide;
-      const ph = pw / plaqueSheet.aspect;
-      const px = item.w / 2 + PLAQUE.off;
-      const py = PLAQUE.y - p.y;
-      [
-        [px - pw / 2, py - ph / 2, cell.u0, cell.v0],
-        [px + pw / 2, py - ph / 2, cell.u1, cell.v0],
-        [px - pw / 2, py + ph / 2, cell.u0, cell.v1],
-        [px + pw / 2, py + ph / 2, cell.u1, cell.v1],
-      ].forEach(([x, y, u, v], n) => {
-        corner.set(x, y, 0.005).applyMatrix4(placed);
-        plaquePoints.set([corner.x, corner.y, corner.z], i * 12 + n * 3);
-        plaqueNormals.set([p.nx, 0, p.nz], i * 12 + n * 3);
-        plaqueUv.set([u, v], i * 8 + n * 2);
-      });
-      plaqueIndex.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
-    });
-
-    // The rails: in each room a rectangle under the ceiling, the same distance from every wall.
-    rooms.forEach((room, r) => {
-      const rx = room.x / 2 - RAIL_OFFSET;
-      const rz = room.z / 2 - RAIL_OFFSET;
-      [
-        [-rx, 0, RAIL_WIDE, rz * 2 + RAIL_WIDE],
-        [rx, 0, RAIL_WIDE, rz * 2 + RAIL_WIDE],
-        [0, -rz, rx * 2 + RAIL_WIDE, RAIL_WIDE],
-        [0, rz, rx * 2 + RAIL_WIDE, RAIL_WIDE],
-      ].forEach(([x, z, sx, sz], n) => {
-        // A rail lies against the ceiling, and a hair into it. The slot the adapters go in runs along its underside.
-        local.compose(spot.set(room.cx + x, room.h - RAIL_HIGH / 2 + 0.002, room.cz + z), noTurn, size.set(sx, RAIL_HIGH + 0.004, sz));
-        fixture(r * 8 + n, local, 1);
-        local.compose(spot.set(room.cx + x, room.h - RAIL_HIGH, room.cz + z), noTurn, size.set(sx > sz ? sx : 0.013, 0.0006, sx > sz ? 0.013 : sz));
-        fixture(r * 8 + 4 + n, local, 0.22);
-      });
-    });
-
-    // The shadow under each bench, with the same soft shape laid on the floor.
-    const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
-    const flatTurned = quarterRound.clone().multiply(flat);
-    benches.forEach((bench, n) => {
-      local.compose(spot.set(bench.x, 0.004, bench.z), bench.turned ? flatTurned : flat, size.set(1.5, 2.7, 1));
-      shadows.setMatrixAt(count + n, local);
-      shadowQuad.set([1.5, 2.7], (count + n) * 2);
-      shadowForm.set([0.19, 0.78, 0, 0], (count + n) * 4);
-    });
-
-    shadowShape.setAttribute("aQuad", new THREE.InstancedBufferAttribute(shadowQuad, 2));
-    shadowShape.setAttribute("aShape", new THREE.InstancedBufferAttribute(shadowForm, 4));
-
-    const plaqueShape = keep(new THREE.BufferGeometry());
-    plaqueShape.setAttribute("position", new THREE.BufferAttribute(plaquePoints, 3));
-    plaqueShape.setAttribute("normal", new THREE.BufferAttribute(plaqueNormals, 3));
-    plaqueShape.setAttribute("uv", new THREE.BufferAttribute(plaqueUv, 2));
-    plaqueShape.setIndex(plaqueIndex);
-
-    // Every frame is one shape and all the card another, each drawn once in the room and once under the floor.
-    if (shown.some((work) => !work.bare)) {
-      const barsShape = bars.shape();
-      addBoth(new THREE.Mesh(barsShape, frameMat), new THREE.Mesh(barsShape, frameMat));
-    }
-    if (frame.mat || shown.some((work) => work.bare)) {
-      const cardShape = card.shape();
-      addBoth(new THREE.Mesh(cardShape, mountMat), new THREE.Mesh(cardShape, mountMat));
-    }
-    // The glare of each lamp's lens: a disc that turns to the visitor.
-    const glareShape = keep(new THREE.InstancedBufferGeometry().copy(unitPlane as THREE.BufferGeometry as THREE.InstancedBufferGeometry));
-    glareShape.instanceCount = count;
-    glareShape.setAttribute("aAt", new THREE.InstancedBufferAttribute(glareAt, 3));
-    glareShape.setAttribute("aAim", new THREE.InstancedBufferAttribute(glareAim, 3));
-    glareMesh = new THREE.Mesh(glareShape, glareMat);
-    glareMesh.frustumCulled = false;
-    glareMesh.renderOrder = 20;
-    glareMesh.visible = options.glow;
-    hanging.add(shadows, fixtures, heads, new THREE.Mesh(plaqueShape, plaqueMat), glareMesh);
-
-    // The stickers of the works that are sold: one shape, drawn once however many there are.
-    outer = items;
-    plaqueTop = PLAQUE.y + PLAQUE.wide / plaqueSheet.aspect / 2;
-    stickers = stickerPicture ? instanced(unitPlane, stickerMat, count) : null;
-    if (stickers) {
-      stickers.renderOrder = 12;
-      hanging.add(stickers);
-      hangStickers();
-    }
-
-    // The store's name on the wall a visitor arrives by, unless works hang there.
-    if (!hungSouth) {
-      const words = paint.lettering(setup.name, setup.line, setup.fonts);
-      const map = keep(textureOf(words.canvas, { aniso: Math.min(4, sharp) }));
-      letterMat.map = map;
-      letterMat.needsUpdate = true;
-      const width = Math.min(first.x * 0.5, 3.6);
-      const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(width, width / words.aspect)), letterMat);
-      sign.position.set(first.cx, 1.82, first.cz + first.z / 2 - 0.005);
-      sign.rotation.y = Math.PI;
-      sign.renderOrder = 12;
-      hanging.add(sign);
-    }
-  }
+  const tools = shapeTools(keep);
+  const { placed, at } = tools;
 
   // A sold work's sticker hangs on the wall over its plaque, from the plaque's left edge.
   function hangStickers() {
@@ -1073,10 +491,285 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     });
     const frame = FRAMES[options.frames];
     const items = shown.map((work, i): Work => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin }));
-    plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast });
+    plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, garden: windowed(), corners: cornered() });
     clearBuild();
-    buildShell();
-    buildHanging(items, frame);
+    // The walls and what hangs on them are built in `room-build.ts`, of what this room is made of.
+    const kit: Building = {
+      ...base,
+      ...tools,
+      keep,
+      view,
+      setup,
+      pictureOf,
+      retakePassage,
+      roofIs: (roofNow) => {
+        roofBuilt = roofNow;
+        skyOverhead();
+      },
+    };
+    ({ benches, blindRow, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
+    ({ glareMesh, stickers, outer, plaqueTop } = buildHanging(kit, plan, shown, benches, items, frame));
+    hangStickers();
+    placeGarden();
+    applyBlinds();
+  }
+
+  // ---------------------------------------------------------------- the blinds
+
+  // How far the slats are turned from standing square to the glass.
+  const blindAngle = () => ((clamp(options.blindTurn, 0, 1) * 2 - 1) * BLIND.most * Math.PI) / 180;
+  const blindsHung = () => Boolean(plan && plan.window && blindRow && options.blinds !== "none");
+  // How much of what comes at the row along a line that leans so (z for each x) gets between the slats.
+  const blindOpen = (angle: number, lean: number) => clamp(1 - (BLIND.wide * Math.abs(Math.sin(angle) - Math.cos(angle) * lean)) / blindRow!.pitch, 0, 1);
+
+  // Shows or hides the blinds and turns them: the slats themselves, and everything that reckons with them
+  // (the stripes of sun on the floor, the light in the room, what the mirrors show).
+  function applyBlinds() {
+    const row = blindsHung() ? blindRow : null;
+    for (const part of blindParts) part.visible = row !== null;
+    if (!row) {
+      blind.uBlind.value.w = 0;
+      blind.uBlindLight.value.set(1, 1, 0, 0);
+      blind.uBlindTint.value.setRGB(1, 1, 1);
+      blindSky = 1;
+      roomGlow.value.copy(roomGlowFull);
+      return;
+    }
+    const angle = blindAngle();
+    blind.uBlind.value.set(row.x, row.z, row.pitch, BLIND.wide / 2);
+    blind.uBlindTurn.value.set(Math.cos(angle), Math.sin(angle), options.blindSheer, row.top);
+    blindMat.color.set(options.blindColour);
+    // The sky is all over the garden: its light comes at the row from every side, most of it squarely.
+    const steps = 48;
+    let sum = 0;
+    for (let k = 0; k < steps; k += 1) {
+      const from = ((k + 0.5) / steps - 0.5) * Math.PI;
+      sum += blindOpen(angle, Math.tan(from)) * Math.cos(from);
+    }
+    blindSky = (sum * Math.PI) / steps / 2;
+    blindShares();
+  }
+
+  // What gets past the blinds just now. The sun moves with the season and the hour, and the room's own
+  // light with its lamps, so this is reckoned again whenever either may have changed.
+  function blindShares() {
+    if (!blindsHung()) {
+      roomGlow.value.copy(roomGlowFull);
+      return;
+    }
+    const angle = blindAngle();
+    const cloth = blindMat.color;
+    const tone = (cloth.r + cloth.g + cloth.b) / 3;
+    const sheer = options.blindSheer;
+    // What does not get between the slats is partly let through by the cloth and partly thrown on into
+    // the room by a slat's face, in the cloth's colour.
+    const byCloth = (1 - blindSky) * (0.5 * sheer + 0.2 * Math.cos(angle));
+    const way = win.uWinSunWay.value;
+    const sunBetween = way.x > 0.03 ? blindOpen(angle, way.z / way.x) : 0;
+    const sunByCloth = 0.26 * sheer * tone;
+    blind.uBlindLight.value.set(blindSky, sunBetween + (1 - sunBetween) * (sunByCloth + 0.12 * tone * Math.cos(angle)), sunByCloth, byCloth * tone);
+    const all = Math.max(blindSky + byCloth * tone, 1e-4);
+    blind.uBlindTint.value.setRGB((blindSky + byCloth * cloth.r) / all, (blindSky + byCloth * cloth.g) / all, (blindSky + byCloth * cloth.b) / all);
+    // The slats as a mirror shows them: the room's light on them, and the garden's through them.
+    const inside = hemisphere.intensity / Math.PI;
+    const outside = 0.25 * (0.3 + 0.7 * sheer);
+    blind.uBlindSeen.value.setRGB(
+      cloth.r * (0.5 * (hemisphere.color.r + hemisphere.groundColor.r) * inside * 0.7 + (win.uWinSky.value.r + win.uWinGround.value.r) * outside),
+      cloth.g * (0.5 * (hemisphere.color.g + hemisphere.groundColor.g) * inside * 0.7 + (win.uWinSky.value.g + win.uWinGround.value.g) * outside),
+      cloth.b * (0.5 * (hemisphere.color.b + hemisphere.groundColor.b) * inside * 0.7 + (win.uWinSky.value.b + win.uWinGround.value.b) * outside),
+    );
+    // The terrace sees as much of the room's lamps as gets out between the slats and through their cloth.
+    roomGlow.value.copy(roomGlowFull).multiplyScalar(Math.min(1, blindSky + byCloth * tone));
+  }
+
+  // Whether anything of the garden can be seen between the slats from where the eye is. Shut, or turned away
+  // from the eye, they hide all of it, and then the garden is not drawn at all. The eye looks at each gap
+  // along a line that leans so; a slat hides the row for half its width times | sin - cos * lean | either
+  // side of where it hangs, and a gap is open while the two slats beside it hide less than they hang apart.
+  // Each slat is asked with its own small twist, as the slats themselves are turned (SLAT_TURN). Only the
+  // gaps in the picture are asked (windowInView has just set `inView` and the window's height with its
+  // mirrors): shut slats do open to an eye that looks along them, far off to one side.
+  function blindsLetSee() {
+    const row = blindsHung() ? blindRow : null;
+    if (!row) return true;
+    const reach = row.x - camera.position.x;
+    if (reach < 0.02) return true;
+    const angle = blindAngle();
+    const loose = 0.25 + 0.75 * Math.cos(angle) ** 2;
+    const hides = (k: number, lean: number) => {
+      const turned = angle + row.own[k] * loose;
+      return (BLIND.wide / 2) * Math.abs(Math.sin(turned) - Math.cos(turned) * lean);
+    };
+    const last = row.own.length - 1;
+    const leanAt = (z: number) => (z - camera.position.z) / reach;
+    const pictured = (z: number) => {
+      gapBox.min.set(row.x - 0.05, windowBox.min.y, z - row.pitch);
+      gapBox.max.set(row.x + 0.05, windowBox.max.y, z + row.pitch);
+      return inView.intersectsBox(gapBox);
+    };
+    // Between the wall and the slat next to it, at either end.
+    if (pictured(row.z0) && hides(0, leanAt(row.z0)) < row.pitch * 0.507) return true;
+    if (pictured(row.z1) && hides(last, leanAt(row.z1)) < row.pitch * 0.507) return true;
+    for (let k = 0; k < last; k += 1) {
+      const z = row.z + (k + 0.5) * row.pitch;
+      const lean = leanAt(z);
+      if (hides(k, lean) + hides(k + 1, lean) < row.pitch * 1.015 && pictured(z)) return true;
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- the garden
+
+  // Stands the garden before the window wall, or takes the window's light away where there is none.
+  function placeGarden() {
+    const { window: glazed, rooms, corners } = plan!;
+    win.uWindow.value.set(glazed ? glazed.x : 0, glazed ? glazed.z0 : 0, glazed ? glazed.z1 : 0, glazed ? glazed.h : 0);
+    seen.uSeenOut.value = glazed ? 1 : 0;
+    seen.uSeenGlass.value.copy(win.uWindow.value);
+    // The garden reaches to the hills: the eye sees that far while there is one.
+    camera.far = glassy() ? 480 : 90;
+    beyond.far = camera.far;
+    if (!garden) return;
+    garden.group.visible = false;
+    gardenShown = false;
+    if (!glassy()) return;
+    // The garden lies before the first room's east wall, whether that wall is glass or only a corner of the
+    // room is, and its grounds go round the south and the west of the house.
+    const first = rooms[0];
+    const east = first.cx + first.x / 2;
+    // Its grounds are only laid where a corner window shows them.
+    const last = rooms[rooms.length - 1];
+    const house = corners.length > 0 ? { wide: first.x, long: first.cz + first.z / 2 - (last.cz - last.z / 2) } : null;
+    garden.layout({ x: east, y: 0, z: first.cz }, first.z, first.h, house);
+    if (glazed) {
+      windowBox.min.set(glazed.x - 0.2, 0, glazed.z0);
+      windowBox.max.set(glazed.x + 0.2, glazed.h, glazed.z1);
+    } else {
+      windowBox.makeEmpty();
+    }
+  }
+
+  // Fetches the garden when a room is first given one. The wall turns to glass once the garden is ready
+  // behind it, so nobody looks out on nothing.
+  function wantGarden() {
+    if (!glassAsked() || garden || gardenAsked) return;
+    gardenAsked = true;
+    setup.onGarden?.("coming");
+    import("./garden")
+      .then(async (code) => {
+        const made = code.createGarden(renderer, {
+          // The garden asks for each picture by its whole address: the folder is read against the page's own.
+          base: new URL(setup.gardenBase ?? GARDEN_BASE, document.baseURI).href,
+          inside: {
+            shade: win.uWinShade,
+            shadeSize: win.uWinShadeSize,
+            wind: win.uWinWind,
+            time: win.uWinTime,
+            sunWay: win.uWinSunWay,
+            sunLight: win.uWinSun,
+            skyLight: win.uWinSky,
+            groundLight: win.uWinGround,
+            seenHigh: seen.uSeenOutHigh,
+            seenLow: seen.uSeenOutLow,
+            veil: glassVeil,
+            glow: roomGlow,
+            over: skyOver,
+            cover: skyCover,
+            seen: seen.uSeenGarden,
+            seenAt: seen.uSeenGardenAt,
+          },
+          glass: { pars: GARDEN_GLASS, uniforms: { ...seen, uWindow: win.uWindow, uCorners: win.uCorners, uGlassVeil: glassVeil } },
+          season: options.season,
+          mood: options.mood,
+          // A page larger than a phone's: the garden's picture of itself is worth taking finer.
+          roomy: view.w * view.h > 600000,
+          onChange: invalidate,
+          // The garden has taken a new picture of itself: the passage's own picture has the garden in its floor.
+          onPicture: () => {
+            retakePassage();
+            invalidate();
+          },
+        });
+        await made.ready;
+        if (gone) {
+          made.dispose();
+          return;
+        }
+        garden = made;
+        tuneAsked = true;
+        garden.setDetail(level, canvas.width * canvas.height);
+        garden.setSeason(options.season, true);
+        garden.setMood(options.mood, true);
+        if (setup.reducedMotion) garden.pause(true);
+        scene.add(garden.group);
+        setup.onGarden?.("here");
+        if (glassAsked()) rebuilt();
+      })
+      .catch((error) => {
+        gardenAsked = false;
+        options.garden = false;
+        options.cornerWest = false;
+        options.cornerEast = false;
+        console.error("The garden did not come:", error);
+        setup.onGarden?.("failed", error);
+      })
+      .finally(() => {
+        gardenDue = false;
+        readyIf();
+      });
+  }
+
+  // Whether any of the window wall is in the picture: itself, or in a floor or a ceiling that mirrors.
+  function windowInView() {
+    const needed = mirrorsNow();
+    const h = plan!.rooms[0].h;
+    const low = needed.floorCopy || needed.floorSharp ? -h : 0;
+    const high = needed.ceiling ? 2 * h : h;
+    camera.updateMatrixWorld();
+    inView.setFromProjectionMatrix(seenThrough.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    let seenNow = false;
+    if (plan!.window) {
+      windowBox.min.y = low;
+      windowBox.max.y = high;
+      seenNow = inView.intersectsBox(windowBox);
+    }
+    for (const box of cornerBoxes) {
+      box.min.y = low;
+      box.max.y = high;
+      seenNow = seenNow || inView.intersectsBox(box);
+    }
+    return seenNow;
+  }
+  // Whether any corner window is in the picture: no blinds hang before those.
+  function cornerInView() {
+    return cornerBoxes.some((box) => inView.intersectsBox(box));
+  }
+  // Which parts of the garden the glass in view looks at, and so which are drawn (the garden's `parts`). The
+  // wall of glass and an east pane look at what lies before them; a west pane at what lies round the house; a
+  // south pane at that and, for an eye far enough to its side, at the south end of what lies before the glass
+  // wall. Asked after windowInView(), which says what is in view.
+  function gardenParts() {
+    if (!garden || !plan) return;
+    const first = plan.rooms[0];
+    const eastWall = first.cx + first.x / 2;
+    const south = first.cz + first.z / 2;
+    const far = first.cz + garden.reach();
+    const at = camera.position;
+    let east = plan.window !== null && inView.intersectsBox(windowBox);
+    let round = false;
+    for (const box of cornerBoxes) {
+      if (!inView.intersectsBox(box)) continue;
+      if (box.faces === "east") east = true;
+      else if (box.faces === "west") round = true;
+      else {
+        round = true;
+        const edge = box.max.x;
+        if (edge >= eastWall - 0.01 || (at.x < edge && at.x + (edge - at.x) * ((far - at.z) / Math.max(0.05, south - at.z)) >= eastWall)) east = true;
+      }
+    }
+    camera.layers.set(0);
+    if (east) camera.layers.enable(garden.parts.east);
+    if (round) camera.layers.enable(garden.parts.round);
   }
 
   // ---------------------------------------------------------------- the visitor
@@ -1305,6 +998,18 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let frameAsked = 0;
   let lastFrame = 0;
   let level = options.quality === "low" ? LEVELS.length - 1 : 0;
+  let atRest = false; // the picture on show is the one drawn at rest, as sharp as it comes
+  let restTimer = 0;
+  let skyTimer = 0; // a room at rest is to be drawn again: the clouds over it have moved on
+  let skyDrawn = 0; // the sun's strength through the roof in the picture on show
+  let skyTicks = 0; // how many pictures were drawn for the clouds alone
+  let restCost = 0; // milliseconds one picture of the room alone takes, as sharp as it comes, once "Auto" has timed it
+  let walked = 0; // milliseconds from one frame to the next while the visitor last moved
+  const roofBox = new THREE.Box3();
+  let tuneAsked = true; // "Auto" is to time this device before the next frame
+  let tuneTimer = 0;
+  let tunedAt: { level: string; ms: number } | null = null; // the step it settled on, and how long a frame took there
+  const sized = { w: 0, h: 0 };
   let recent: number[] = []; // the lengths of the last frames drawn one after another, in milliseconds
   let measuring: { frames: number[]; start: number } | null = null;
   let autoBefore: number | null = null; // the frame length before the last automatic step down
@@ -1326,22 +1031,186 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (!frameAsked && active) frameAsked = requestAnimationFrame(frame);
   }
 
+  // The room is ready once every work's first picture is drawn and, where it opens with glass on a garden, once the garden has come or
+  // is known not to: the walls are glass from the first look, never a wall that turns to glass a moment later.
+  let gardenDue = false;
+  function readyIf() {
+    if (firstDrawn && !gardenDue) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
+  }
+
   function firstPictureDone() {
     firstPictures += 1;
     if (firstPictures >= setup.works.length && !firstDrawn) {
       firstDrawn = true;
       invalidate();
-      requestAnimationFrame(() => requestAnimationFrame(resolveReady));
+      readyIf();
     }
   }
 
-  function applyLevel() {
-    const step = LEVELS[level];
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, step.ratio));
+  // How many dots each way are drawn for a point of the page at a step.
+  function ratioAt(step: { share: number }) {
+    const points = Math.max(1, view.w * view.h);
+    const top = Math.min(TOP_RATIO, Math.sqrt(MOST_DOTS / points));
+    const least = Math.min(1, top, Math.sqrt(LEAST_DOTS / points));
+    return Math.max(least, top * step.share);
+  }
+
+  // Gives the picture its size, and the mirrors' pictures theirs: at rest (see `rest`) as sharp as it comes.
+  function sizeDrawing() {
+    const ratio = ratioAt(LEVELS[atRest ? 0 : level]);
+    if (Math.abs(renderer.getPixelRatio() - ratio) < 0.001 && sized.w === view.w && sized.h === view.h) return;
+    sized.w = view.w;
+    sized.h = view.h;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(view.w, view.h, false);
     sizeMirror();
+  }
+
+  function applyLevel() {
+    sizeDrawing();
+    garden?.setDetail(level, canvas.width * canvas.height);
     setup.onLevel?.(describe());
     invalidate();
+  }
+
+  // "Auto" does not guess what this device can do: it draws the room a few times at a step, waits for the
+  // graphics card to finish each, and takes a step down while one frame takes too long for a smooth walk.
+  // It looks at the heaviest thing on show, the garden when there is one, and it is asked again whenever
+  // what is on show changes much: the garden comes or goes, the rooms are built again, the page is resized.
+  // All of it happens between two frames, so the visitor sees none of the trial pictures.
+  function tune() {
+    tuneAsked = false;
+    if (options.quality !== "auto" || !plan || measuring || gone) return;
+    const gl = renderer.getContext();
+    const dot = new Uint8Array(4);
+    const once = () => {
+      draw();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+    };
+    const timed = () => {
+      once(); // the first also builds whatever this step needs
+      const start = performance.now();
+      let count = 0;
+      do {
+        once();
+        count += 1;
+      } while (count < 3 && performance.now() - start < 150);
+      return (performance.now() - start) / count;
+    };
+    // What asking the card costs by itself is not the room's doing: it is measured and left out.
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+    const asked = performance.now();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+    const asking = Math.min(4, performance.now() - asked);
+    const before = { ...eye };
+    const shown = garden ? garden.group.visible : false;
+    if (garden && glassy()) {
+      // Timed looking out: at the window wall, or at a corner window where the room has only those.
+      const out = plan.window ? -Math.PI / 2 : facing({ x: 0, y: 0, z: 0 }, { x: plan.corners[0].x, y: 0, z: plan.corners[0].z }).yaw;
+      Object.assign(eye, { x: 0, z: 0, y: HANGING.eyeHeight, yaw: out, pitch: 0, zoom: 1, ox: 0, oy: 0 });
+      placeCamera();
+      gardenShown = true;
+      garden.group.visible = true;
+      camera.layers.enableAll(); // timed with every part of the garden drawn
+      garden.update(performance.now());
+      skyOverhead();
+    }
+    atRest = false;
+    level = 0;
+    autoBefore = null;
+    autoHeld = false;
+    for (;;) {
+      sizeDrawing();
+      garden?.setDetail(level, canvas.width * canvas.height);
+      const took = Math.max(0, timed() - asking);
+      tunedAt = { level: LEVELS[level].name, ms: took };
+      if (took <= SMOOTH_DRAW || level >= LEVELS.length - 1) break;
+      // A frame is mostly dots: a step with this share of them takes about this share of the time.
+      let next = level + 1;
+      while (next < LEVELS.length - 1 && took * (ratioAt(LEVELS[next]) / ratioAt(LEVELS[level])) ** 2 > SMOOTH_DRAW) next += 1;
+      level = next;
+    }
+    Object.assign(eye, before);
+    placeCamera();
+    // What one more picture of the room alone costs at this step, and so (a picture is mostly dots) as sharp
+    // as it comes: it says how often the clouds over the roof glass can be drawn again at rest (skyWait).
+    let alone = tunedAt.ms;
+    if (garden && glassy()) {
+      gardenShown = false;
+      garden.group.visible = false;
+      alone = Math.max(0, timed() - asking);
+    }
+    restCost = alone * (ratioAt(LEVELS[0]) / ratioAt(LEVELS[level])) ** 2;
+    if (garden) garden.group.visible = shown;
+    recent = [];
+    lastFrame = 0;
+    setup.onLevel?.(describe());
+  }
+
+  // At rest there is all the time in the world. A room that stepped down to walk smoothly is drawn once
+  // more, as sharp as it comes, a moment after it has come to a stop, and steps down again when it moves.
+  function rest() {
+    restTimer = 0;
+    if (frameAsked || !active || !plan || gone || options.quality !== "auto" || level === 0) return;
+    atRest = true;
+    sizeDrawing();
+    placeCamera();
+    draw();
+  }
+
+  // A room at rest is still drawn again now and then while clouds drift over its roof glass: often enough
+  // for them to glide while the glass is in view, and otherwise only once a cloud has changed the sun's
+  // patch. Each of those pictures is as sharp as the one it takes the place of, and together they take no
+  // more than a quarter of the graphics card's time. Nothing moves for a visitor who asked for stillness.
+  function skyWait() {
+    clearTimeout(skyTimer);
+    skyTimer = 0;
+    if (!active || !plan || gone || setup.reducedMotion) return;
+    if (skyGlass.uRoofCloud.value.x < 0.003) return; // a sky without clouds stands still
+    skyTimer = window.setTimeout(skyTick, skyEvery());
+  }
+  // How long to wait between two such pictures: four times what one costs. "Auto" has timed the room; on a
+  // fixed setting the frames of the last walk tell (a walk is drawn as sharp as the room at rest there).
+  function skyEvery() {
+    const cost = options.quality === "auto" ? restCost || walked : walked || restCost;
+    return clamp((cost || 20) * 4, 83, 400);
+  }
+  function skyTick() {
+    skyTimer = 0;
+    if (frameAsked || !active || !plan || gone) return; // a frame is on its way, and draws the sky as it is by then
+    requestAnimationFrame((now) => {
+      if (frameAsked || !active || !plan || gone || measuring) return;
+      driftOn(now);
+      // The garden is out of sight here, so its clock may take the whole wait in one step: its clouds are
+      // the ones over the roof glass, and they keep their pace.
+      if (garden && glassy()) garden.update(now, 0.5);
+      skyOverhead();
+      if (roofInView() || Math.abs(sunStrength() - skyDrawn) > 0.012) {
+        draw();
+        skyDrawn = sunStrength();
+        skyTicks += 1;
+      }
+      skyWait();
+    });
+  }
+  // Whether any of the roof glass is in the picture: itself, or in a floor that mirrors.
+  function roofInView() {
+    const needed = mirrorsNow();
+    camera.updateMatrixWorld();
+    inView.setFromProjectionMatrix(seenThrough.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const room of plan!.rooms) {
+      const a = room.x * 0.18;
+      const b = room.z * 0.31;
+      roofBox.min.set(room.cx - a, room.h, room.cz - b);
+      roofBox.max.set(room.cx + a, room.h + WELL_DEEP, room.cz + b);
+      if (inView.intersectsBox(roofBox)) return true;
+      if (needed.floorCopy || needed.floorSharp) {
+        roofBox.min.y = -room.h - WELL_DEEP;
+        roofBox.max.y = -room.h;
+        if (inView.intersectsBox(roofBox)) return true;
+      }
+    }
+    return false;
   }
 
   function sizeMirror() {
@@ -1379,6 +1248,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (!pictureCamera || !passagePicture) return;
     const ringShown = ringMesh.visible;
     const mirrored = mirrorOn.value;
+    const gardenThere = garden ? garden.group.visible : false;
+    if (garden) garden.group.visible = false; // the lacquer looks the garden up in the garden's own picture (GARDEN_SEEN)
     ringMesh.visible = false;
     mirrorOn.value = 0; // the floor's mirror picture belongs to the visitor's own view, not to this one
     floorLook.uMirrorStand.value = FLOORS[options.floor].mirror ? 1 : 0;
@@ -1390,6 +1261,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     lacquer.uFlat.value = 0;
     mirrorOn.value = mirrored;
     ringMesh.visible = ringShown;
+    if (garden) garden.group.visible = gardenThere;
   }
 
   // Takes the picture a sharp mirror shows: the room as an eye as far behind the mirror as the visitor's is
@@ -1425,6 +1297,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // would go on for ever.
     mirrorOn.value = 0;
     ceil.uCeilPicture.value = 0;
+    // The garden: its sky hangs round the visitor's eye, and the sun's shadows are taken first. Its pool
+    // mirrors the picture the floor mirrors (the garden is in it, upside down), so that picture is taken
+    // while the garden shows even under a floor that mirrors nothing.
+    if (gardenShown && garden) {
+      garden.follow(camera);
+      garden.shadows();
+      garden.mirror(null); // no picture is looked at while it is being taken
+    }
     if (needed.ceiling) {
       floorLook.uMirrorStand.value = 1;
       takeBeyond(overhead, plan!.rooms[0].h, overCeiling);
@@ -1432,12 +1312,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     floorLook.uMirrorStand.value = allMirror ? 1 : 0;
     if (needed.floorSharp) {
       takeBeyond(underfoot, 0, [floorMesh!]);
-    } else if (needed.floorCopy) {
+      if (gardenShown) garden!.mirror(underfoot.texture, true, mirrorSize.value);
+    } else if (needed.floorCopy || (gardenShown && LEVELS[level].mirror)) {
       const ringShown = ringMesh.visible;
       shell.visible = false;
       hanging.visible = false;
       ringMesh.visible = false;
-      below.visible = true;
+      below.visible = needed.floorCopy;
+      if (gardenShown) garden!.flip(true);
       surface.uWorkOn.value = 0; // the floor blurs what it mirrors: what the glass over a work mirrors would be lost in it
       renderer.setClearColor(mirrorWall);
       renderer.setRenderTarget(mirror);
@@ -1449,6 +1331,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       shell.visible = true;
       hanging.visible = true;
       ringMesh.visible = ringShown;
+      if (gardenShown) {
+        garden!.flip(false);
+        garden!.mirror(mirror.texture, false, mirrorSize.value);
+      }
     }
     mirrorOn.value = needed.floorSharp || needed.floorCopy ? 1 : 0;
     ceil.uCeilPicture.value = needed.ceiling ? 1 : 0;
@@ -1466,6 +1352,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   function frame(now: number) {
     frameAsked = 0;
     if (!active || !plan) return;
+    if (restTimer) {
+      clearTimeout(restTimer);
+      restTimer = 0;
+    }
+    if (atRest) {
+      atRest = false;
+      sizeDrawing();
+    }
+    if (tuneAsked && firstDrawn) tune();
     // `lastFrame` is cleared whenever the room comes to rest, so a gap here is one frame after another.
     const gap = lastFrame ? now - lastFrame : 0;
     lastFrame = now;
@@ -1544,13 +1439,28 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
 
     placeCamera();
+    driftOn(now);
+    // The garden lives: while any of it is in view the room is drawn again and again, as it is on a walk.
+    if (garden && glassy()) {
+      gardenShown = windowInView() && (cornerInView() || blindsLetSee());
+      garden.group.visible = gardenShown;
+      gardenParts();
+      const lively = garden.update(now);
+      if ((gardenShown && lively) || garden.fading()) moving = true;
+    }
+    skyOverhead();
+    blindShares();
     draw();
+    skyDrawn = sunStrength();
 
     // "Auto" gives up sharpness when the room stutters while it moves. When a step down does not make it
     // faster the limit is somewhere else (a phone saving power draws 30 frames a second whatever it is
     // shown), so the step is taken back and "Auto" leaves the room alone.
-    if (options.quality === "auto" && !autoHeld && !measuring && moving && recent.length >= 40) {
-      const mean = recent.reduce((sum, value) => sum + value, 0) / recent.length;
+    // It waits for some forty frames of a smooth walk, and for no more than a second of a crawl.
+    const meanNow = recent.length >= 8 ? recent.reduce((sum, value) => sum + value, 0) / recent.length : 0;
+    if (meanNow) walked = meanNow;
+    if (options.quality === "auto" && !autoHeld && !measuring && moving && recent.length >= clamp(Math.round(1200 / Math.max(meanNow, 1)), 8, 40)) {
+      const mean = meanNow;
       if (autoBefore !== null) {
         if (mean > autoBefore * 0.85) {
           level -= 1;
@@ -1562,7 +1472,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       }
       if (!autoHeld && mean > 24 && level < LEVELS.length - 1) {
         autoBefore = mean;
-        level += 1;
+        // Where the room crawls (under 18 frames a second) it steps down twice at once.
+        level += mean > 55 && level < LEVELS.length - 2 ? 2 : 1;
         recent = [];
         applyLevel();
       }
@@ -1572,7 +1483,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       setup.onStats?.(describe());
     }
     if (moving || measuring || pointer.held()) invalidate();
-    else lastFrame = 0;
+    else {
+      lastFrame = 0;
+      if (options.quality === "auto" && level > 0) restTimer = window.setTimeout(rest, REST_WAIT);
+      skyWait();
+    }
   }
 
   function describe(): RoomStats {
@@ -1584,6 +1499,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       fps: mean ? 1000 / mean : null,
       ratio: renderer.getPixelRatio(),
       level: LEVELS[level].name,
+      atRest,
+      tuned: tunedAt,
+      sky: { ticks: skyTicks, every: skyEvery(), sun: Number(sunStrength().toFixed(3)), cover: Number(skyGlass.uRoofCloud.value.x.toFixed(2)), clock: Number(skyGlass.uRoofCloud.value.y.toFixed(1)), glass: options.skylight },
       mirror: LEVELS[level].mirror && gloss.value.y > 0.001,
       mirrorCeiling: LEVELS[level].mirror && options.ceiling === "mirror",
       quality: options.quality,
@@ -1595,6 +1513,17 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       passage: plan && plan.passage ? { x: plan.passage.x, h: plan.passage.h, length: plan.passage.length } : null,
       eye: { x: eye.x, z: eye.z, yaw: eye.yaw, open: eyeOpen },
       pictures: held,
+      blinds: blindsHung()
+        ? {
+            slats: blindRow ? Math.round((blindRow.z1 - blindRow.z0) / blindRow.pitch) : 0,
+            turned: Math.round((blindAngle() * 180) / Math.PI),
+            colour: options.blindColour,
+            sheer: options.blindSheer,
+            sky: Number((blind.uBlindLight.value.x + blind.uBlindLight.value.w).toFixed(3)),
+            sun: Number(blind.uBlindLight.value.y.toFixed(3)),
+            gardenDrawn: gardenShown,
+          }
+        : null,
     };
   }
 
@@ -1622,6 +1551,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     setup.reducedMotion = still;
     const frames = measuring.frames.slice().sort((a, b) => a - b);
     const seconds = (performance.now() - measuring.start) / 1000;
+    const parts = partsOf();
     measuring = null;
     focused = beforeFocus;
     await moveTo(before, { instant: true });
@@ -1637,7 +1567,54 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       slowest: frames.length ? frames[frames.length - 1] : 0,
       card: cardName(),
       screenRatio: window.devicePixelRatio || 1,
+      parts,
     };
+  }
+
+  // Where a frame's time goes while the visitor looks out at the garden: it is drawn whole, then without
+  // the garden's leaves, birds and spray, then without the garden, and each is timed. Told with the
+  // smoothness, so that what is slow on a machine can be seen and not guessed at.
+  function partsOf() {
+    if (!garden || !plan?.window || gone) return null; // timed looking out through the window wall
+    const gl = renderer.getContext();
+    const dot = new Uint8Array(4);
+    const once = () => {
+      draw();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+    };
+    const timed = () => {
+      once();
+      const start = performance.now();
+      let count = 0;
+      do {
+        once();
+        count += 1;
+      } while (count < 5 && performance.now() - start < 250);
+      return (performance.now() - start) / count;
+    };
+    const before = { ...eye };
+    const shown = garden.group.visible;
+    const was = gardenShown;
+    Object.assign(eye, { x: 0, z: 0, y: HANGING.eyeHeight, yaw: -Math.PI / 2, pitch: 0, zoom: 1, ox: 0, oy: 0 });
+    placeCamera();
+    gardenShown = true;
+    garden.group.visible = true;
+    camera.layers.enableAll();
+    garden.update(performance.now());
+    skyOverhead();
+    const whole = timed();
+    const many = garden.group.children.filter((child) => (child as THREE.InstancedMesh).isInstancedMesh && child.visible);
+    for (const child of many) child.visible = false;
+    const bare = timed();
+    for (const child of many) child.visible = true;
+    gardenShown = false;
+    garden.group.visible = false;
+    const room = timed();
+    gardenShown = was;
+    garden.group.visible = shown;
+    Object.assign(eye, before);
+    placeCamera();
+    return { whole, garden: Math.max(0, whole - room), leaves: Math.max(0, whole - bare), room };
   }
 
   // ---------------------------------------------------------------- size, settings, lifetime
@@ -1652,9 +1629,17 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     view.fov = w >= h ? 50 : Math.min(72, 50 + (h / w - 1) * 19);
     camera.fov = view.fov;
     camera.aspect = w / h;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LEVELS[level].ratio));
-    renderer.setSize(w, h, false);
-    sizeMirror();
+    atRest = false;
+    sizeDrawing();
+    garden?.setDetail(level, canvas.width * canvas.height);
+    // A page of another size is another load: "Auto" times it again once the size has settled.
+    if (firstDrawn && options.quality === "auto") {
+      clearTimeout(tuneTimer);
+      tuneTimer = window.setTimeout(() => {
+        tuneAsked = true;
+        invalidate();
+      }, 400);
+    }
     if (plan) {
       if (focused !== null) Object.assign(eye, viewOfWork(focused));
       placeCamera();
@@ -1673,34 +1658,37 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     for (const key of FINISH_KEYS) delete patch[key];
     delete patch.hang;
     delete patch.atLeast;
-    Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices(asked));
+    for (const key of [...BLIND_KEYS, ...GARDEN_KEYS]) delete patch[key];
+    Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices(asked), blindChoices(asked), gardenChoices(asked));
     const changed = (key: keyof RoomOptions) => patch[key] !== undefined && patch[key] !== options[key];
-    const rebuild = changed("count") || changed("frames") || changed("passage");
+    const regarden = changed("garden") || changed("cornerWest") || changed("cornerEast");
+    const reseason = changed("season");
+    const remood = changed("mood");
+    // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
+    const rebuild = changed("count") || changed("frames") || changed("passage") || (regarden && garden !== null);
     // The works hung another way (D1068): the room is built again round a visitor who stays where they stand.
     const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
-    const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint");
+    const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");
     const repaint = (changed("wallColour") || changed("ceilingColour")) && !relight;
     const refinish = (["wallShine", "wallGrain", "ceilingShine", "ceilingGrain", "surface", "glow", "frames"] as const).some(changed);
     const refloor = changed("floor");
     const repolish = !refloor && (["floorColour", "floorShine", "floorGrain", "floorTint"] as const).some(changed);
     const requality = changed("quality");
     const relamp = LAMP_NAMES.some((name) => changed(name) || changed(`${name}Colour`));
+    const reblind = BLIND_KEYS.some(changed);
     Object.assign(options, patch);
     if (refinish) applyFinish();
-    if (rebuild) {
-      applyFrames();
-      stopGlide();
-      build();
-      if (focused !== null && focused >= plan!.placements.length) focused = null;
-      // The label counts the works, so it is told again even when the same work stays in front.
-      setup.onFocus?.(focused, focused !== null ? shown[focused] : null);
-      Object.assign(eye, focused !== null ? viewOfWork(focused) : viewOfArrival());
-      applyLook(lookNow);
-      paintSurroundings(lookNow);
-      settle();
+    // The blinds are turned by a slider: they follow the finger.
+    if (reblind) applyBlinds();
+    if (regarden) {
+      wantGarden();
+      skyOverhead();
     }
+    if (reseason) garden?.setSeason(options.season, setup.reducedMotion === true);
+    if (remood) garden?.setMood(options.mood, setup.reducedMotion === true);
+    if (rebuild) rebuilt();
     if (rehang) {
       stopGlide();
       build();
@@ -1733,9 +1721,28 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       autoBefore = null;
       autoHeld = false;
       recent = [];
+      atRest = false;
+      tuneAsked = options.quality === "auto";
       applyLevel();
     }
     if (patch.stats !== undefined) setup.onStats?.(describe());
+    invalidate();
+  }
+
+  // The rooms built again for other works, other frames, another passage or a garden: the visitor is stood
+  // where they were, before the same work or at the door.
+  function rebuilt() {
+    applyFrames();
+    stopGlide();
+    build();
+    tuneAsked = true;
+    if (focused !== null && focused >= plan!.placements.length) focused = null;
+    // The label counts the works, so it is told again even when the same work stays in front.
+    setup.onFocus?.(focused, focused !== null ? shown[focused] : null);
+    Object.assign(eye, focused !== null ? viewOfWork(focused) : viewOfArrival());
+    applyLook(lookNow);
+    paintSurroundings(lookNow);
+    settle();
     invalidate();
   }
 
@@ -1753,14 +1760,26 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (on) {
       lastFrame = 0;
       invalidate();
-    } else if (frameAsked) {
-      cancelAnimationFrame(frameAsked);
+    } else {
+      if (frameAsked) cancelAnimationFrame(frameAsked);
       frameAsked = 0;
+      clearTimeout(restTimer);
+      restTimer = 0;
+      clearTimeout(skyTimer);
+      skyTimer = 0;
     }
   }
 
   function dispose() {
+    gone = true;
     setActive(false);
+    clearTimeout(tuneTimer);
+    if (garden) {
+      scene.remove(garden.group);
+      garden.dispose();
+      garden = null;
+      win.uWinShade.value = null;
+    }
     pointer.dispose();
     canvas.removeEventListener("webglcontextlost", onLost);
     clearBuild();
@@ -1768,6 +1787,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       for (const held of picture.textures.values()) held.dispose();
       picture.material.dispose();
     }
+    glassEdgeMat.dispose();
+    blindMat.dispose();
+    railMat.dispose();
+    wandShape.dispose();
     for (const material of wallMats) material.dispose();
     stickerMat.dispose();
     stickerMap?.dispose();
@@ -1804,6 +1827,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   Object.assign(eye, viewOfArrival());
   placeCamera();
   for (const work of setup.works) want(pictureOf(work), 0);
+  gardenDue = glassAsked();
+  wantGarden();
 
   return {
     ready,
@@ -1817,6 +1842,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       return moveTo({ ...eye, y: HANGING.eyeHeight, zoom: 1, ox: 0, oy: restOy(), ...pose }, how);
     },
     back: stepBack,
+    lookOut: (glass) => {
+      const pose = plan ? lookingOut(plan, glass) : null;
+      if (!pose) return false;
+      focused = null;
+      setup.onFocus?.(null, null);
+      void moveTo({ ...eye, y: HANGING.eyeHeight, zoom: 1, ox: 0, oy: restOy(), ...pose });
+      return true;
+    },
     // Where the middle of a work is on the screen, in the page's points; null when it is behind the visitor.
     pointOf: (index) => {
       const p = plan?.placements[index];
@@ -1852,5 +1885,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     },
     redraw: invalidate,
     plan: () => plan,
+    // The garden outside, when the room has one and it has come: for a look at it from the console.
+    garden: () => garden,
+    // The room's own clouds as they stand so many seconds on: for a look at them from the console.
+    skyClock: (seconds: number) => {
+      roofClock = seconds;
+      invalidate();
+    },
   };
 }

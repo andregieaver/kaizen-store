@@ -18,6 +18,7 @@ import {
   resized,
   roomSettings,
   SHOWROOM_AS_IT_COMES,
+  SHOWROOM_GLASS,
   SHOWROOM_LAMPS,
   SHOWROOM_ONE_ROOM_MAX,
   SHOWROOM_ROOMS,
@@ -28,15 +29,19 @@ import {
   STILL_FLOORS,
   STILL_WALLS,
   stillOf,
+  withGlass,
   workInHash,
 } from "./showroom";
 import {
+  SHOWROOM_BLINDS,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
+  SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
+  SHOWROOM_SKYLIGHTS,
   SHOWROOM_STICKER_MAX,
   SHOWROOM_STICKER_RED,
   SHOWROOM_SURFACES,
@@ -50,7 +55,33 @@ import {
   type ShowroomLook,
 } from "./showroom-choices";
 import { SHOWROOM_CSS } from "./showroom-css";
-import { CEILING_FINISH, CEILINGS, finishChoices, hangChoices, FLOOR_GRAIN, FLOORS, FRAMES, lampChoices, LAMPS, MOODS, PASSAGES, PLAQUE, STICKER, SURFACES, TINTS, WALL_FINISH, WALLS, type RoomChoices } from "./showroom/options";
+import {
+  BLIND_LOOK,
+  blindChoices,
+  BLINDS,
+  CEILING_FINISH,
+  CEILINGS,
+  finishChoices,
+  gardenChoices,
+  GARDEN_KEYS,
+  hangChoices,
+  FLOOR_GRAIN,
+  FLOORS,
+  FRAMES,
+  lampChoices,
+  LAMPS,
+  MOODS,
+  PASSAGES,
+  PLAQUE,
+  SEASONS,
+  SKYLIGHTS,
+  STICKER,
+  SURFACES,
+  TINTS,
+  WALL_FINISH,
+  WALLS,
+  type RoomChoices,
+} from "./showroom/options";
 
 const keys = (table: object) => Object.keys(table).sort();
 const sorted = (names: readonly string[]) => [...names].sort();
@@ -66,6 +97,11 @@ describe("a showroom's names are the room's own (D1047)", () => {
     expect(sorted(SHOWROOM_SURFACES)).toEqual(keys(SURFACES));
     expect(sorted(SHOWROOM_PASSAGES)).toEqual(keys(PASSAGES));
     expect(sorted(SHOWROOM_LAMPS)).toEqual(keys(LAMPS));
+    // The glass on a garden (D1069): the roof's, the seasons outside, the blinds, and each switch as the room names it.
+    expect(sorted(SHOWROOM_SKYLIGHTS)).toEqual(keys(SKYLIGHTS));
+    expect(sorted(SHOWROOM_SEASONS)).toEqual(keys(SEASONS));
+    expect(sorted(SHOWROOM_BLINDS)).toEqual(keys(BLINDS));
+    expect(sorted([...SHOWROOM_GLASS, "season"])).toEqual(sorted(GARDEN_KEYS));
   });
 
   it("paints the still picture's walls and floors in the room's colours", () => {
@@ -74,7 +110,8 @@ describe("a showroom's names are the room's own (D1047)", () => {
   });
 
   it("knows the room as it comes: what the settings show for a key nobody set", () => {
-    const { ceilings, wall, ceiling, floorShine, floorGrain, lamps, lampColour } = SHOWROOM_AS_IT_COMES;
+    const { ceilings, wall, ceiling, floorShine, floorGrain, lamps, lampColour, blinds } = SHOWROOM_AS_IT_COMES;
+    expect(blinds).toEqual(BLIND_LOOK);
     for (const key of ["white", "clay", "ink"] as const) expect(ceilings[key]).toBe(CEILINGS[key].colour);
     expect(wall).toEqual(WALL_FINISH);
     expect(ceiling).toEqual(CEILING_FINISH);
@@ -94,6 +131,22 @@ describe("a showroom's names are the room's own (D1047)", () => {
     // The lens is the page's layer over the picture, not the room's.
     expect(choices).not.toHaveProperty("lens");
     expect(roomChoices(undefined, 3)).toEqual({ glow: true, passage: "none", count: 3, stats: false });
+    // Glass on a garden (D1069) is handed on only where the look has it: a room without it never asks for a garden.
+    const glazed: RoomChoices = roomChoices({ garden: true, cornerWest: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, skylight: "tinted" }, 3);
+    expect(glazed).toMatchObject({ garden: true, cornerWest: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, skylight: "tinted" });
+    for (const glass of SHOWROOM_GLASS) expect(roomChoices({ mood: "evening" }, 3)).not.toHaveProperty(glass);
+  });
+
+  it("switches each piece of glass by itself, the blinds going with the window wall and the season with the last glass", () => {
+    expect(withGlass({}, "cornerWest", true)).toEqual({ cornerWest: true });
+    expect(withGlass({ cornerWest: true }, "cornerEast", true)).toMatchObject({ cornerWest: true, cornerEast: true });
+    const hung: ShowroomLook = { mood: "evening", garden: true, cornerEast: true, season: "winter", blinds: "vertical", blindTurn: 0.2, blindColour: "#112233", blindSheer: 0.5 };
+    const kept = (look: ShowroomLook) => Object.fromEntries(Object.entries(look).filter(([, value]) => value !== undefined));
+    // The window wall off: its blinds go, the corner window and its season stay.
+    expect(kept(withGlass(hung, "garden", false))).toEqual({ mood: "evening", cornerEast: true, season: "winter" });
+    // The last glass off: the season goes too, and the rest of the look is as it was.
+    expect(kept(withGlass(withGlass(hung, "garden", false), "cornerEast", false))).toEqual({ mood: "evening" });
+    expect(kept(withGlass(hung, "cornerEast", false))).toEqual({ mood: "evening", garden: true, season: "winter", blinds: "vertical", blindTurn: 0.2, blindColour: "#112233", blindSheer: 0.5 });
   });
 });
 
@@ -111,6 +164,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     ceilingShine: CEILING_FINISH.shine,
     ceilingGrain: CEILING_FINISH.grain,
     ceilingTint: "clear",
+    skylight: "clear",
     floor: "concrete",
     floorColour: FLOORS.concrete.tone,
     floorShine: FLOORS.concrete.shine,
@@ -120,6 +174,14 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     surface: "glass",
     passage: "black",
     glow: true,
+    garden: false,
+    cornerWest: false,
+    cornerEast: false,
+    season: "summer",
+    blinds: "none",
+    blindTurn: BLIND_LOOK.turn,
+    blindColour: BLIND_LOOK.colour,
+    blindSheer: BLIND_LOOK.sheer,
     ...Object.fromEntries(SHOWROOM_LAMPS.flatMap((lamp) => [[lamp, LAMPS[lamp].level], [`${lamp}Colour`, LAMPS[lamp].colour]])),
   };
   const taken = (asked: RoomChoices) => ({
@@ -128,6 +190,8 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     ...(asked.passage ? { passage: asked.passage } : {}),
     ...lampChoices(asked),
     ...finishChoices(asked),
+    ...gardenChoices(asked),
+    ...blindChoices(asked),
   });
   const openedWith = (look: ShowroomLook | undefined) => ({ ...AS_BUILT, ...taken(roomChoices(look, 12)) });
 
@@ -140,6 +204,8 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     { ceiling: "mirror", ceilingTint: "gold", floor: "mirror", floorTint: "smoke", passage: "none" },
     { ceiling: "ink", ceilingColour: "#102030", ceilingShine: 0.8, ceilingGrain: 1, floor: "oak", floorColour: "#aa8855", floorShine: 0.9, floorGrain: 0 },
     { floor: "marble", strips: 0, stripsColour: "#ff0000", halo: 1, haloColour: "#00ff00", spots: 0.15, spotsColour: "#0000ff", glow: false, lens: false },
+    { skylight: "tinted", garden: true, season: "winter", blinds: "vertical", blindTurn: 0.1, blindColour: "#334455", blindSheer: 0.9 },
+    { cornerWest: true, cornerEast: true, season: "spring" },
   ];
 
   it("leaves the room as one opened with that look, whatever look it had: a setting taken away goes back to the room's own", () => {
@@ -295,6 +361,12 @@ describe("a showroom on a page", () => {
     const block = { ...newBlock("showroom", nextId), look: { mood: "evening", floor: "parquet", floorTint: "gold", wallShine: 0.4, glow: false } };
     expect(pageBlockSchema.safeParse(block).success).toBe(true);
     expect(pageBlockSchema.safeParse({ ...block, look: { mood: "midnight" } }).success).toBe(false);
+    // Glass on a garden (D1069): each switch is kept only as on, and the season, the blinds and the roof's glass by their names.
+    const glazed = { ...block, look: { garden: true, cornerWest: true, cornerEast: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, blindColour: "#aabbcc", blindSheer: 0.2, skylight: "tinted" } };
+    expect(pageBlockSchema.parse(glazed)).toEqual(glazed);
+    for (const look of [{ garden: false }, { cornerWest: "yes" }, { season: "monsoon" }, { blinds: "roller" }, { blindTurn: 1.5 }, { blindColour: "grey" }, { skylight: "frosted" }]) {
+      expect(pageBlockSchema.safeParse({ ...block, look }).success).toBe(false);
+    }
     expect(pageBlockSchema.safeParse({ ...block, look: { wallShine: 2 } }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, look: { wallColour: "red" } }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, limit: SHOWROOM_WORKS_MAX + 1 }).success).toBe(false);

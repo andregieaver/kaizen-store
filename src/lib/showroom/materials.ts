@@ -1,16 +1,18 @@
-// The materials of what lights a work and what holds it: the lamp rails and the spots, a frame's bars and a mount.
+// The materials of what lights a work and what holds it: the lamp rails and the spots, a frame's bars and a mount; and of what
+// stands in a window on the garden: the edge where two panes meet, and the blinds.
 
 import * as THREE from "three";
 
-import { FIXTURE_COLOUR, MOUNT_COLOUR } from "./options";
+import { BLIND_LOOK, FIXTURE_COLOUR, MOUNT_COLOUR } from "./options";
 import type { Shader } from "./options";
-import { FIXTURE_SHEEN, FRAME_JOINT, FRAME_PLACE } from "./shaders";
+import { FIXTURE_SHEEN, FRAME_JOINT, FRAME_PLACE, SLAT_BEGIN, SLAT_CLOTH, SLAT_LIT, SLAT_PARS, SLAT_PARS_FRAGMENT, SLAT_PLACE, SLAT_TURN } from "./shaders";
 
 /**
  * Made once for a room and kept from one build to the next, so no shader is compiled twice. `strip` is the room's own measure of the LED
- * strips' light on what is beside them: handed over as it is, so a dimmer or a colour wheel reaches the metal too.
+ * strips' light on what is beside them: handed over as it is, so a dimmer or a colour wheel reaches the metal too. `sunlit` gives a
+ * material the sun through the roof glass, on top of the light it has.
  */
-export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>) {
+export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>, sunlit: (shader: Shader) => void) {
   // The lamp rails and the spots are black anodised metal, which shows a sheen: it mirrors the room, dimly.
   function fixtureMetal(name: string, more: (shader: Shader) => void = () => {}) {
     const made = new THREE.MeshStandardMaterial({ color: FIXTURE_COLOUR, roughness: 0.5, metalness: 0.85, envMapIntensity: 1.4 });
@@ -50,6 +52,7 @@ export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>) {
       .replace("#include <common>", "#include <common>\nvarying vec2 vMitre;\nvarying float vFrameLit;\nuniform float uJoint;")
       .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAME_JOINT}`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vFrameLit;");
+    sunlit(shader);
   };
   frameMat.customProgramCacheKey = () => "a frame cut on the mitre";
   // A mount's own shading (the shade of the frame's lip along its edge) is painted on its corners; the glow
@@ -57,7 +60,32 @@ export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>) {
   const mountMat = new THREE.MeshLambertMaterial({ color: MOUNT_COLOUR, emissive: MOUNT_COLOUR, emissiveIntensity: 0, vertexColors: true });
   mountMat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;");
+    sunlit(shader);
   };
   mountMat.customProgramCacheKey = () => "a mount";
   return { trackMat, headGlow, headMat, frameMat, frameJoint, mountMat };
+}
+
+/** What stands in a window on the garden, made once for a room. `win` is the room's own uniforms of the window wall (`WINDOW_PARS`). */
+export function windowMaterials(win: Record<string, THREE.IUniform>) {
+  // Where two panes of a corner window meet: the edge of the glass itself, dark and a little green.
+  const glassEdgeMat = new THREE.MeshBasicMaterial({ color: 0x1c2a26, transparent: true, opacity: 0.55, depthWrite: false });
+  // The blinds' cloth, lit from both sides (SLAT_LIT), and the pale rail and wand they hang from.
+  const blindMat = new THREE.MeshLambertMaterial({ color: BLIND_LOOK.colour, side: THREE.DoubleSide, dithering: true });
+  blindMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, win);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", `#include <common>\n${SLAT_PARS}`)
+      .replace("#include <beginnormal_vertex>", SLAT_TURN)
+      .replace("#include <begin_vertex>", SLAT_BEGIN)
+      .replace("#include <project_vertex>", `#include <project_vertex>\n${SLAT_PLACE}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\n${SLAT_PARS_FRAGMENT}`)
+      .replace("#include <map_fragment>", `#include <map_fragment>\n${SLAT_CLOTH}`)
+      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\n${SLAT_LIT}`);
+  };
+  blindMat.customProgramCacheKey = () => "a slat of the blinds";
+  const railMat = new THREE.MeshLambertMaterial({ color: "#dedcd6", dithering: true });
+  const wandShape = new THREE.CylinderGeometry(0.0045, 0.0045, 1, 10).translate(0, -0.5, 0);
+  return { glassEdgeMat, blindMat, railMat, wandShape };
 }

@@ -59,6 +59,7 @@ import { slugify } from "./slug";
 import type { ShopTiles } from "./shop-tiles";
 import { SHOP_PART_KEYS, type ShopPart } from "./store-parts";
 import {
+  SHOWROOM_BLINDS,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
@@ -66,7 +67,9 @@ import {
   SHOWROOM_PASSAGES,
   SHOWROOM_HUNG_MAX,
   SHOWROOM_SCALE,
+  SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
+  SHOWROOM_SKYLIGHTS,
   SHOWROOM_SORTS,
   SHOWROOM_STICKER_MAX,
   SHOWROOM_SURFACES,
@@ -4505,6 +4508,7 @@ const showroomName = <const Names extends readonly [string, ...string[]]>(names:
 const showroomShare = z.number().min(0).max(1).optional();
 const showroomColour = color.optional();
 const showroomOff = z.literal(false).optional();
+const showroomOn = z.literal(true).optional();
 
 // A moment a showroom's works can be bought from or until (D1053), kept in the one form the database compares as text (`commerce.page_buy_windows()`).
 const showroomMoment = (what: string) =>
@@ -4537,6 +4541,7 @@ const showroomBlock = z
         ceilingShine: showroomShare,
         ceilingGrain: showroomShare,
         ceilingTint: showroomName(SHOWROOM_TINTS),
+        skylight: showroomName(SHOWROOM_SKYLIGHTS),
         floor: showroomName(SHOWROOM_FLOORS),
         floorColour: showroomColour,
         floorShine: showroomShare,
@@ -4553,6 +4558,15 @@ const showroomBlock = z
         spotsColour: showroomColour,
         glow: showroomOff,
         lens: showroomOff,
+        // The glass on a garden (D1069), each there only when set.
+        garden: showroomOn,
+        cornerWest: showroomOn,
+        cornerEast: showroomOn,
+        season: showroomName(SHOWROOM_SEASONS),
+        blinds: showroomName(SHOWROOM_BLINDS),
+        blindTurn: showroomShare,
+        blindColour: showroomColour,
+        blindSheer: showroomShare,
       })
       .optional(),
     sideCm: z

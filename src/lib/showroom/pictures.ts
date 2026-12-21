@@ -4,7 +4,7 @@
 import * as THREE from "three";
 
 import type { FetchJob, Picture, RoomWork } from "./options";
-import { ROOM_SEEN, WORK_PARS, WORK_PLACE, WORK_SURFACE } from "./shaders";
+import { ROOF_PARS, ROOM_SEEN, WORK_PARS, WORK_PLACE, WORK_SURFACE } from "./shaders";
 
 export function pictureLoader({
   pictures,
@@ -63,7 +63,7 @@ export function pictureLoader({
           .replace("#include <common>", "#include <common>\nvarying vec3 vWorkAt;\nvarying vec3 vWorkMiddle;\nvarying vec3 vWorkFace;\nvarying vec2 vWorkUv;")
           .replace("#include <project_vertex>", `#include <project_vertex>\n${WORK_PLACE}`);
         shader.fragmentShader = shader.fragmentShader
-          .replace("#include <common>", `#include <common>\n${ROOM_SEEN}\n${WORK_PARS}`)
+          .replace("#include <common>", `#include <common>\n${ROOM_SEEN}\n${WORK_PARS}\n${ROOF_PARS}`)
           .replace("#include <opaque_fragment>", `${WORK_SURFACE}\n#include <opaque_fragment>`);
       };
       material.customProgramCacheKey = () => "a work's surface";

@@ -9,8 +9,8 @@ features: [shop]
 plans: []
 admin: /admin/{store}/pages
 order: 35
-checked: 2026-12-19
-sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063]
+checked: 2026-12-21
+sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063, D1067, D1069]
 ---
 
 ## What it is
@@ -40,6 +40,20 @@ product, under its details, and shown on the label.
 **Customise** holds the rest: the light, the walls, the ceiling and the floor with their own colour, shine and grain, the frames,
 whether a work is behind glass or on canvas, the three lamps with their brightness and colour, and a second room joined by a passage
 when there are more works than one room holds.
+
+## Windows and a garden
+
+Under **Customise**, **Windows and garden** gives the room glass from floor to ceiling, with a living garden outside. Each piece is
+its own switch, and all are off until you turn one on:
+
+- **The right-hand wall as a window**: the whole right-hand wall of the first room. It can have **vertical blinds**, with a slider
+  for how far shut they are, the cloth's colour and how much light comes through it.
+- **A corner window by the door**, on the left or on the right: two panes of glass that meet with no post between them.
+
+With any of them you choose the **season in the garden**. Works that hung where the glass now is move to the walls that are left.
+Under **Ceiling**, the **glass in the roof** is clear, or tinted to keep most of the sun out.
+
+You can set the same from inside the room on your own site: signed in to the admin, open the room and press **Customise**.
 
 ## Sell from it
 

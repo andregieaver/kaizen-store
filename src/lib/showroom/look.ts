@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 
-import { CEILING_COLOUR, INK_ON_DARK, INK_ON_LIGHT, MOODS, TINTS, WALLS } from "./options";
+import { CEILING_COLOUR, INK_ON_DARK, INK_ON_LIGHT, MOODS, SKYLIGHTS, TINTS, WALLS } from "./options";
 import type { Look, LookValues, RoomOptions } from "./options";
 
 const { lerp } = THREE.MathUtils;
@@ -30,12 +30,17 @@ export function lookOf(options: RoomOptions): Look {
   const mood = MOODS[options.mood];
   const preset = WALLS[options.walls];
   const mirrored = options.ceiling === "mirror";
+  const roofGlass = SKYLIGHTS[options.skylight];
   // The lettering is the paint's own while the wall is that paint; on any other colour it is whichever reads.
   const ink = options.wallColour === preset.colour ? preset.ink : greyOf(new THREE.Color(options.wallColour)) < 0.3 ? INK_ON_DARK : INK_ON_LIGHT;
   return {
     sky: new THREE.Color(mood.sky),
     ground: new THREE.Color(mood.ground),
-    light: mood.light,
+    // Tinted glass in the roof leaves the room a little less of the day.
+    light: mood.light * lerp(1, roofGlass.room, mood.day),
+    roofPass: roofGlass.pass,
+    roofSun: roofGlass.sun,
+    roofTone: new THREE.Color(roofGlass.tone),
     wall: washed(options.wallColour, mood.wash),
     wallPlain: washed(WALLS.chalk.colour, mood.wash), // the wall the room's own light was set by
     // Round a mirror ceiling the wells of the skylights are white plaster.
