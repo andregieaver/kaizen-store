@@ -779,6 +779,20 @@ describe("open bidding, chosen by the owner (D1062)", () => {
     await unpublish(made.page);
     await unpublish(hidden.page);
   });
+
+  it("keeps that order for bids that carry the same moment: the higher one is the later one", async () => {
+    const made = await onAuction({ open: true });
+    const first = await bid(made, anna, START);
+    await bid(made, bjorn, START + 20_000);
+    await bid(made, anna, START + 40_000);
+    await db.query("update commerce.auction_bids set placed_at = (select min(placed_at) from commerce.auction_bids where lot_id = $1) where lot_id = $1", [first.lot_id]);
+    expect(await list(first.lot_id!, bjorn)).toEqual([
+      { bidder: 1, amount: START + 40_000, mine: false },
+      { bidder: 2, amount: START + 20_000, mine: true },
+      { bidder: 1, amount: START, mine: false },
+    ]);
+    await unpublish(made.page);
+  });
 });
 
 describe("what the store's owner may do to a lot (commerce.take_out_bid, commerce.cancel_lot, D1062)", () => {

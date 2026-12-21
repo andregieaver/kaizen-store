@@ -2493,6 +2493,13 @@
       "when": 1797868366185,
       "tag": "20261221155246_black_molten_man",
       "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1797873882156,
+      "tag": "20261221172442_auction_bid_list_order",
+      "breakpoints": true
     }
   ]
 }
