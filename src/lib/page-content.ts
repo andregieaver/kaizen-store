@@ -927,6 +927,11 @@ export type SiteBlock = PartBase & {
    * there. It is drawn at the logo's height, so it is framed on the logo itself. The site's logo stays what every other place shows.
    */
   animation?: AnimationFile;
+  /**
+   * The search part as its field in the header (code review FF8): a shopper types at once, suggestions coming as they type; on phones it
+   * stays the icon to the search page. Unset, the icon everywhere, as before.
+   */
+  searchField?: boolean;
   /** The countries as links: side by side (the default) or one under another. */
   direction?: "row" | "column";
   /** The countries: a drop-down list (the default) or links to each. */
@@ -3588,6 +3593,7 @@ const siteBlock = z.object({
   animation: animationFile.optional(),
   direction: z.enum(["row", "column"]).optional(),
   display: z.enum(["dropdown", "list"]).optional(),
+  searchField: z.boolean().optional(),
   switcher: z.enum(["row", "column", "dropdown"]).optional(),
   langText: z.enum(["name", "code", "none"]).optional(),
   langFlag: z.boolean().optional(),

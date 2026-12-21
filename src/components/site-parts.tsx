@@ -24,7 +24,7 @@ import type { SiteLayout } from "@/server/site-layouts";
 import type { Store } from "@/server/stores";
 
 import { ReportContentLink } from "./report-content-link";
-import { LanguageSwitch } from "./lazy/blocks";
+import { LanguageSwitch, SearchBox } from "./lazy/blocks";
 import { BuyerSwitch } from "./buyer";
 import { StoreColorSwitch } from "./store-color-switch";
 import { CartLink } from "./cart-link-live";
@@ -152,13 +152,25 @@ function StorePart({ block, ctx }: { block: SiteBlock; ctx: Extract<SiteContext,
       return <StoreBrand store={store} market={market} size={place} height={logoHeight(block)} animation={block.animation} />;
     case "menuButton":
       return <MenuButton label={m.openMenu} block={block} />;
-    case "search":
-      return (
-        <PolicyLink policy="intent" href={`${base}/search`} className={ICON_LINK}>
+    case "search": {
+      const icon = (
+        <PolicyLink policy="intent" href={`${base}/search`} className={block.searchField ? `${ICON_LINK} kzb-md-hidden` : ICON_LINK}>
           <Icon name="search" />
           <span className="sr-only">{m.search.title}</span>
         </PolicyLink>
       );
+      if (!block.searchField) return icon;
+      // The field itself on larger screens (code review FF8): a plain form to the search page, which suggests once its script loads.
+      const labels = { label: m.search.label, placeholder: m.search.placeholder, submit: m.search.submit, suggestions: m.search.suggestions, showAll: m.search.showAll("#") };
+      return (
+        <>
+          <div className="hidden w-64 kzb-md-flex">
+            <SearchBox store={store.slug} market={market.slug} base={base} labels={labels} compact />
+          </div>
+          {icon}
+        </>
+      );
+    }
     case "account":
       return (
         <PolicyLink policy="intent" href={`${base}/account`} className={ICON_LINK}>

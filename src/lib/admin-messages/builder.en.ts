@@ -1162,6 +1162,8 @@ export const builderEn = {
     logoHeight: "pixels, {min} to {max}; empty: the usual size",
     shownAs: "Shown as",
     dropdown: "A list to open",
+    searchIcon: "An icon",
+    searchField: "The field (an icon on phones)",
     switcher: {
       layout: "Languages",
       row: "Side by side",

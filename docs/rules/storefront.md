@@ -181,7 +181,8 @@ the path, component or table you change, or list the rules with a search for lin
   trigram indexes (`pg_trgm` lives in the `extensions` schema, so call
   `extensions.word_similarity()` and use `extensions.gin_trgm_ops`). The
   search page is `/s/{store}/{market}/search`, type-ahead goes through
-  `suggestAction` (keyword only, never a model call), and page searches are
+  `suggestAction` (keyword only, never a model call; the header's search part
+  can be the field itself, `searchField`, an icon on phones: code review FF8), and page searches are
   logged in `search_queries` for 90 days. AI search parts (Phase 2, S2–S5)
   must fall back to this when their model is unavailable. Search by meaning
   (D74): product translations' vectors are in `product_embeddings` (pgvector

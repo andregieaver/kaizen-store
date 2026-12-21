@@ -124,9 +124,7 @@ export const customReportsEn = {
     title: "Reports",
     description: "Your sales cut the way you need them. Start from a ready report, or build your own and save it.",
     readyTitle: "Ready reports",
-    readyDescription: "One press each. Every one can be changed and saved.",
     savedTitle: "Your reports",
-    savedEmpty: "No saved reports yet. Open a ready report, change it if you like, and save it.",
     newReport: "New report",
     open: "Open",
     ready: {

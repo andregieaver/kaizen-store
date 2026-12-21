@@ -1150,6 +1150,8 @@ export const builderNb: BuilderMessages = {
     logoHeight: "piksler, {min} til {max}; tom: vanlig størrelse",
     shownAs: "Vises som",
     dropdown: "En liste å åpne",
+    searchIcon: "Et ikon",
+    searchField: "Feltet (et ikon på mobil)",
     switcher: {
       layout: "Språk",
       row: "Side om side",

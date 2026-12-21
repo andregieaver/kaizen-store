@@ -6447,6 +6447,17 @@ function SiteFields({
           onChange={(display) => onChange({ display: display === "dropdown" ? undefined : display, direction: undefined })}
         />
       )}
+      {block.part === "search" && (
+        <Choices
+          legend={sw.shownAs}
+          options={[
+            { value: "icon" as const, label: sw.searchIcon },
+            { value: "field" as const, label: sw.searchField },
+          ]}
+          value={block.searchField ? "field" : "icon"}
+          onChange={(shown) => onChange({ searchField: shown === "field" ? true : undefined })}
+        />
+      )}
       {block.part === "languages" && <LanguageSwitcherFields block={block} onChange={onChange} />}
       {isDrawerPart(block.part) && (
         <MenuDrawerFields part={block.part} drawer={block.drawer} upload={context.upload} menus={context.menus} onChange={(drawer) => onChange({ drawer })} />

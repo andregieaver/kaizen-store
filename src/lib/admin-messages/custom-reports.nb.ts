@@ -118,9 +118,7 @@ export const customReportsNb: CustomReportsMessages = {
     title: "Rapporter",
     description: "Salget ditt fordelt slik du trenger det. Start fra en ferdig rapport, eller lag din egen og lagre den.",
     readyTitle: "Ferdige rapporter",
-    readyDescription: "Ett trykk hver. Alle kan endres og lagres.",
     savedTitle: "Dine rapporter",
-    savedEmpty: "Ingen lagrede rapporter ennå. Åpne en ferdig rapport, endre den om du vil, og lagre den.",
     newReport: "Ny rapport",
     open: "Åpne",
     ready: {

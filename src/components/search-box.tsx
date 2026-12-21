@@ -32,6 +32,7 @@ export function SearchBox({
   autoFocus = false,
   labels,
   suggest = true,
+  compact = false,
 }: {
   store: string;
   market: string;
@@ -42,6 +43,8 @@ export function SearchBox({
   labels: SearchBoxLabels;
   /** Products suggested as the visitor types: off on a website, which has none (D1027 part 3). */
   suggest?: boolean;
+  /** In a header (code review FF8): the field fills its place and the button is the icon alone, its word read to screen readers. */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
@@ -94,7 +97,7 @@ export function SearchBox({
   }
 
   return (
-    <form action={`${base}/search`} method="get" role="search" className="relative flex max-w-xl gap-2">
+    <form action={`${base}/search`} method="get" role="search" className={compact ? "relative flex w-full items-center gap-1" : "relative flex max-w-xl gap-2"}>
       <label htmlFor={`${id}-input`} className="sr-only">
         {labels.label}
       </label>
@@ -126,10 +129,17 @@ export function SearchBox({
         aria-activedescendant={shown && active >= 0 ? `${id}-option-${active}` : undefined}
         className="min-h-11 w-full rounded-button border border-border bg-background px-4"
       />
-      <button type="submit" className="flex min-h-11 items-center gap-2 button-primary rounded-button px-4 text-sm font-medium">
-        <Icon name="search" className="size-5" />
-        <span>{labels.submit}</span>
-      </button>
+      {compact ? (
+        <button type="submit" className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-current/5">
+          <Icon name="search" />
+          <span className="sr-only">{labels.submit}</span>
+        </button>
+      ) : (
+        <button type="submit" className="flex min-h-11 items-center gap-2 button-primary rounded-button px-4 text-sm font-medium">
+          <Icon name="search" className="size-5" />
+          <span>{labels.submit}</span>
+        </button>
+      )}
       <ul
         id={listId}
         role="listbox"
