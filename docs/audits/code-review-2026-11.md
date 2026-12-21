@@ -97,7 +97,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 2.11 | A Basic view in the builder | FB3 | M | Open | |
 | 2.12 | Select parts in the builder | FB4 | M | Open | |
 | 2.13 | A trail on the storefront | FF7 | S | Done | 11 Dec 2026, cb13f07 (incident 4e7bbdef): trail and breadcrumbs with the category; search and categories on the 404 |
-| 2.14 | Search in the header | FF8 | M | Done | 21 Dec 2026 (incident 784d8ac6): the header's search part can be shown as its field (Shown as: The field), a plain GET form to the search page that suggests once its script loads; an icon on phones, and the icon stays the default. The phone's field opening in place is left for later. |
+| 2.14 | Search in the header | FF8 | M | Done | 21 Dec 2026, 21b9491 (incident 784d8ac6): the search part can be the field (a GET form that suggests with its script), an icon on phones; the icon stays the default. |
 | 2.15 | Filters that work without script | FF6 | M | Open | |
 | 2.16 | Show what the AI changed | FA7 | M | Done | 6 Dec 2026, this change (incident 8970f912): translated tool names after the answer, *Changed* with a link, *Undo* for `edit_page`; rule *What an answer changed* in `ai.md` |
 
