@@ -25,6 +25,8 @@ export const siteBoxEn = {
   page: "Layout",
   pageChoices: { site: "As the site", boxed: "Boxed", full: "Full width" },
   pageHint: "Boxed puts this page, its header and its footer in a box in the middle of the window.",
+  /** A carousel row's arrows (D1049), here because the builder's own words have no room left (`admin-text-reach.scan.test.ts`). */
+  arrowStep: "Columns an arrow moves",
 } as const;
 
 export type SiteBoxMessages = Widen<typeof siteBoxEn>;

@@ -4936,7 +4936,7 @@ function Dialogs({
                   onLeave={() => onRows((current) => fromGrid(current, row.id))}
                 />
                 <RowLayoutFields row={row} onChange={(patch) => onRows((current) => patchRow(current, row.id, patch))} />
-                <RowCarouselFields row={row} onChange={(patch) => onRows((current) => patchRow(current, row.id, patch))} />
+                <RowCarouselFields row={row} load={grid.showroomWords} onChange={(patch) => onRows((current) => patchRow(current, row.id, patch))} />
               </>
             ),
             contentFolds: (

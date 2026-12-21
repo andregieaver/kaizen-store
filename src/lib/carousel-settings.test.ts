@@ -18,7 +18,7 @@ const row = (tiles: number, width: number, tile: number, gap = 0, scroll = 0): T
 describe("settings and their defaults", () => {
   it("is arrows only when nothing is set, as before", () => {
     expect(resolveCarousel()).toEqual(DEFAULT_CAROUSEL);
-    expect(resolveCarousel(null)).toEqual({ arrows: true, dots: false, snap: "start", rewind: false, autoplay: null });
+    expect(resolveCarousel(null)).toEqual({ arrows: true, dots: false, snap: "start", rewind: false, autoplay: null, step: null });
     expect(resolveCarousel({})).toEqual(DEFAULT_CAROUSEL);
     expect(snapAttribute()).toBeUndefined();
     expect(snapAttribute({ snap: "start" })).toBeUndefined();
@@ -27,7 +27,7 @@ describe("settings and their defaults", () => {
   });
 
   it("fills in what is unset and reads an odd value as the default", () => {
-    expect(resolveCarousel({ dots: true, autoplay: { seconds: 8 } })).toEqual({ arrows: true, dots: true, snap: "start", rewind: false, autoplay: { seconds: 8 } });
+    expect(resolveCarousel({ dots: true, autoplay: { seconds: 8 } })).toEqual({ arrows: true, dots: true, snap: "start", rewind: false, autoplay: { seconds: 8 }, step: null });
     expect(resolveCarousel({ arrows: false })).toMatchObject({ arrows: false });
     expect(resolveCarousel({ snap: "spin" as never }).snap).toBe("start");
     expect(resolveCarousel({ autoplay: { seconds: 99 } }).autoplay).toEqual({ seconds: 15 });
@@ -140,5 +140,14 @@ describe("pages of tiles, for the dots", () => {
     expect(activePage(offsets, 600)).toBe(2);
     expect(activePage(offsets, 700)).toBe(3);
     expect(activePage([], 40)).toBe(0);
+  });
+
+  it("keeps an arrow's step as a whole number of tiles from 1 to 8, and none for anything else", () => {
+    expect(resolveCarousel({ step: 2 }).step).toBe(2);
+    expect(resolveCarousel({ step: 20 }).step).toBe(8);
+    expect(resolveCarousel({ step: 0 }).step).toBeNull();
+    expect(resolveCarousel({ step: 1.5 }).step).toBeNull();
+    expect(cleanCarousel({ step: 3 })).toEqual({ step: 3 });
+    expect(cleanCarousel({ step: undefined })).toBeUndefined();
   });
 });

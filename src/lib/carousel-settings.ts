@@ -12,6 +12,9 @@ export type CarouselSnap = keyof typeof CAROUSEL_SNAPS;
 /** Seconds on each page when a carousel plays by itself: from 3 to 15. */
 export const AUTOPLAY_SECONDS = { min: 3, max: 15, fallback: 5 } as const;
 
+/** The most tiles an arrow moves at a click: a grid's most columns (`GRID_COLUMNS_MAX.desktop`). */
+export const ARROW_STEP_MAX = 8;
+
 export type CarouselSettings = {
   /** Previous and next buttons; shown unless off. */
   arrows?: boolean;
@@ -23,6 +26,8 @@ export type CarouselSettings = {
   rewind?: boolean;
   /** Moves by itself every `seconds` (3 to 15) until the visitor does anything; off unless set. */
   autoplay?: { seconds: number };
+  /** Tiles an arrow moves at a click (1 to 8), never more than are in view; a screenful unless set. */
+  step?: number;
 };
 
 /** Every setting, with what unset means. */
@@ -32,9 +37,10 @@ export type ResolvedCarousel = {
   snap: CarouselSnap;
   rewind: boolean;
   autoplay: { seconds: number } | null;
+  step: number | null;
 };
 
-export const DEFAULT_CAROUSEL: ResolvedCarousel = { arrows: true, dots: false, snap: "start", rewind: false, autoplay: null };
+export const DEFAULT_CAROUSEL: ResolvedCarousel = { arrows: true, dots: false, snap: "start", rewind: false, autoplay: null, step: null };
 
 /** A number of seconds as autoplay takes it: a whole number from 3 to 15; anything that is not a number is 5. */
 export function normalizeSeconds(value: unknown): number {
@@ -51,6 +57,7 @@ export function resolveCarousel(settings?: CarouselSettings | null): ResolvedCar
     snap: given.snap === "center" || given.snap === "none" ? given.snap : "start",
     rewind: given.rewind === true,
     autoplay: given.autoplay ? { seconds: normalizeSeconds(given.autoplay.seconds) } : null,
+    step: typeof given.step === "number" && Number.isInteger(given.step) && given.step >= 1 ? Math.min(ARROW_STEP_MAX, given.step) : null,
   };
 }
 
@@ -63,6 +70,7 @@ export function cleanCarousel(settings?: CarouselSettings | null): CarouselSetti
     ...(resolved.snap !== "start" && { snap: resolved.snap }),
     ...(resolved.rewind && { rewind: true }),
     ...(resolved.autoplay && { autoplay: resolved.autoplay }),
+    ...(resolved.step !== null && { step: resolved.step }),
   };
   return Object.keys(clean).length > 0 ? clean : undefined;
 }

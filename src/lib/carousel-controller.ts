@@ -1,4 +1,4 @@
-import { activePage, pageOffsets, type ResolvedCarousel, type TrackMetrics } from "./carousel-settings";
+import { activePage, pageOffsets, tilesPerScreen, type ResolvedCarousel, type TrackMetrics } from "./carousel-settings";
 
 /**
  * What a carousel does when a button is pressed or time passes (D155, B): the
@@ -43,6 +43,10 @@ export type CarouselState = {
 
 /** How far an arrow moves: a screenful, less a little so the next tile shows what came before. */
 export const ARROW_STEP = 0.9;
+
+/** How far an arrow moves: the tiles it is set to move (never more than are in view), else a screenful (`ARROW_STEP`). */
+const arrowDistance = (m: TrackMetrics, step: number | null): number =>
+  step !== null && m.pitch > 0 ? Math.min(step, tilesPerScreen(m)) * m.pitch : m.width * ARROW_STEP;
 
 export type CarouselController = {
   state(): CarouselState;
@@ -151,7 +155,7 @@ export function createCarouselController(options: {
       if (settings.rewind) scroller.scrollTo(0, smooth());
       return;
     }
-    scroller.scrollBy(m.width * ARROW_STEP, smooth());
+    scroller.scrollBy(arrowDistance(m, settings.step), smooth());
   };
 
   const controller: CarouselController = {
@@ -170,7 +174,7 @@ export function createCarouselController(options: {
       interact();
       const m = scroller.metrics();
       if (m.scroll <= 1) return;
-      scroller.scrollBy(-m.width * ARROW_STEP, smooth());
+      scroller.scrollBy(-arrowDistance(m, settings.step), smooth());
     },
     goTo(page) {
       interact();

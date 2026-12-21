@@ -37,7 +37,7 @@ const asked = new Map<AdminLang, Promise<Words | null>>();
 const came = new Map<AdminLang, Words>();
 
 /** The words; null while they are on their way or where there are none to read. */
-function useBoxWords(load: LoadWords | undefined): Words | null {
+export function useBoxWords(load: LoadWords | undefined): Words | null {
   const lang = useAdminLang();
   const [got, setGot] = useState<{
     lang: AdminLang;

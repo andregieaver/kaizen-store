@@ -58,6 +58,20 @@ afterEach(() => {
 });
 
 describe("the arrows", () => {
+  it("moves the tiles it is set to move, never more than are in view (D1049)", () => {
+    const { row, controller } = make({ step: 1 });
+    controller.next();
+    expect(row.scroll).toBe(100);
+    controller.next();
+    expect(row.scroll).toBe(200);
+    controller.prev();
+    expect(row.scroll).toBe(100);
+    // Three in view: a step of eight moves three.
+    const wide = make({ step: 8 });
+    wide.controller.next();
+    expect(wide.row.scroll).toBe(300);
+  });
+
   it("are off at either end: previous at the start, next at the last tile", () => {
     const { row, controller } = make();
     expect(controller.state()).toMatchObject({ atStart: true, atEnd: false, canPrev: false, canNext: true });

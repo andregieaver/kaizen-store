@@ -4,8 +4,11 @@ import { GRID_COLUMNS_MAX, type PageRow } from "@/lib/page-content";
 import type { RowPatch } from "@/lib/page-rows";
 import { carouselAnywhere, carouselAt, setAt, sizeSource } from "@/lib/responsive";
 import { carouselFits, inViewAt } from "@/lib/part-css";
+import { cleanCarousel } from "@/lib/carousel-settings";
 
 import { useAdminText } from "./admin-text";
+import type { PageOwnerContext } from "./page-context";
+import { useBoxWords } from "./site-box-fields";
 import { CarouselFields, Check, Choices } from "./block-fields";
 import { SizeMark, inheritedClass, useSizeEdit } from "./responsive-edit";
 
@@ -14,8 +17,18 @@ import { SizeMark, inheritedClass, useSizeEdit } from "./responsive-edit";
  * in view at once, part of the next showing, and the carousel's own settings (`CarouselFields`). In the content grid's words. Only
  * on a row that can be one (`carouselFits()`: no grid row, no modal; a row of several lines is one track of all its columns).
  */
-export function RowCarouselFields({ row, onChange }: { row: PageRow; onChange: (patch: RowPatch) => void }) {
+export function RowCarouselFields({
+  row,
+  onChange,
+  load,
+}: {
+  row: PageRow;
+  onChange: (patch: RowPatch) => void;
+  /** The editor's words action: the arrows' step is named in a catalogue it answers (`site-box.{en,nb}.ts`); the field waits for it. */
+  load?: PageOwnerContext["panelWords"];
+}) {
   const { size } = useSizeEdit();
+  const lw = useBoxWords(load ?? undefined);
   const gw = useAdminText("builder").grid;
   if (!carouselFits(row)) return null;
   const carousel = carouselAt(row, size);
@@ -49,6 +62,18 @@ export function RowCarouselFields({ row, onChange }: { row: PageRow; onChange: (
               options={Array.from({ length: Math.min(GRID_COLUMNS_MAX.desktop, Math.max(row.columns.length, 1)) }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
               value={String(Math.min(inViewAt(row, size), row.columns.length))}
               onChange={(n) => onChange(setAt(row, size, { inView: Number(n) }))}
+            />
+          )}
+          {carousel && lw && (
+            // How many columns an arrow moves (one setting, every size): the columns in view unless set, and never more than they are.
+            <Choices
+              legend={lw.arrowStep}
+              options={Array.from({ length: Math.min(inViewAt(row, size), row.columns.length) }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
+              value={String(Math.min(row.carousel?.step ?? inViewAt(row, size), inViewAt(row, size), row.columns.length))}
+              onChange={(n) => {
+                const step = Number(n) >= Math.min(inViewAt(row, size), row.columns.length) ? undefined : Number(n);
+                onChange({ carousel: cleanCarousel({ ...row.carousel, step }) });
+              }}
             />
           )}
           <Check label={gw.peek} checked={row.peek === true} onChange={(peek) => onChange({ peek: peek || undefined })} />

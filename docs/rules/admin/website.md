@@ -1294,7 +1294,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
 - A row's columns as a carousel (D1049, `rowCarousel()` in `src/lib/part-css.ts`, `RowCarousel` in `page-parts.tsx`, `RowCarouselFields`): as a content grid's tiles
   (D155), `display: "carousel"` per screen size (`"grid"` at a smaller size: columns there), `inView` columns at once per size
   (`ROW_IN_VIEW`, 3, 3, 2, 1 unless set), `peek` and `carousel` (`CarouselSettings`: arrows, dots, rest, rewind, autoplay, with its
-  safety rules). Only on a row that is no grid row and no modal (`carouselFits()`); a row of several lines is one track of
+  safety rules, `step`: columns an arrow moves, at most and unless set those in view). Only on a row that is no grid row and no modal (`carouselFits()`); a row of several lines is one track of
   all its columns, line after line (its lines `display: contents` there, the controls measuring their columns as tiles). The row's grid is the track
   (`data-carousel-track`) inside the grid's own `Carousel`, on the site and on the canvas; `rowGridStyle()` names the track to beat
   its base rules, lays it still where it is no carousel and hides its controls there, and sticks no column while it scrolls. On the canvas the track keeps room above its columns for their tools (`builder.css`). The

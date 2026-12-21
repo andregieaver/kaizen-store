@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AUTOPLAY_SECONDS, CAROUSEL_SNAPS, type CarouselSnap } from "./carousel-settings";
+import { ARROW_STEP_MAX, AUTOPLAY_SECONDS, CAROUSEL_SNAPS, type CarouselSnap } from "./carousel-settings";
 
 /**
  * The schemas of `carousel-settings.ts`, apart from it so the browser's parts that use its plain helpers do not load zod (D211,
@@ -22,4 +22,5 @@ export const carouselSettingsSchema = z.object({
         .max(AUTOPLAY_SECONDS.max, `A carousel stays on a page at most ${AUTOPLAY_SECONDS.max} seconds.`),
     })
     .optional(),
+  step: z.number().int().min(1).max(ARROW_STEP_MAX, `An arrow moves at most ${ARROW_STEP_MAX} tiles.`).optional(),
 });

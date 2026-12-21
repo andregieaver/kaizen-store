@@ -1884,7 +1884,7 @@ function TestimonialsFields({ block, onChange, context }: BlockEditorProps<Testi
  */
 export function CarouselFields({ value, onChange }: { value: CarouselSettings | undefined; onChange: (settings: CarouselSettings | undefined) => void }) {
   const resolved = resolveCarousel(value);
-  const set = (patch: Partial<CarouselSettings>) => onChange(cleanCarousel({ ...resolved, ...patch, autoplay: "autoplay" in patch ? patch.autoplay : (resolved.autoplay ?? undefined) }));
+  const set = (patch: Partial<CarouselSettings>) => onChange(cleanCarousel({ ...resolved, ...patch, autoplay: "autoplay" in patch ? patch.autoplay : (resolved.autoplay ?? undefined), step: "step" in patch ? patch.step : (resolved.step ?? undefined) }));
   const seconds = resolved.autoplay?.seconds;
   const id = useId();
   // What is typed in the seconds field until it is a number in range; it settles on leaving the field.

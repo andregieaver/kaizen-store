@@ -22,4 +22,5 @@ export const siteBoxNb: SiteBoxMessages = {
   page: "Oppsett",
   pageChoices: { site: "Som nettstedet", boxed: "I boks", full: "Full bredde" },
   pageHint: "I boks legger denne siden, toppen og bunnen dens i en boks midt i vinduet.",
+  arrowStep: "Kolonner en pil flytter",
 };
