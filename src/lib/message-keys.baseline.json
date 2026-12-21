@@ -1,7 +1,5 @@
 {
   "unread": [
-    "admin-messages/custom-reports.en.ts#customReportsEn.page.readyDescription",
-    "admin-messages/custom-reports.en.ts#customReportsEn.page.savedEmpty",
     "admin-messages/discounts.en.ts#discountsEn.amounts.amountOffEach",
     "admin-messages/discounts.en.ts#discountsEn.amounts.minimumOrder",
     "admin-messages/discounts.en.ts#discountsEn.amounts.stepAmount",
