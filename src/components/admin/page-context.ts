@@ -32,6 +32,7 @@ import type { Term, TermKind } from "@/lib/taxonomy";
 import type { StandardMenus } from "@/lib/site-layout";
 import type { StoreTheme, ThemeSettings } from "@/lib/theme";
 import type { GridStore } from "@/server/content-grid";
+import type { ShowroomRoomData } from "@/server/showroom-works";
 import type { ItemLinkTargets } from "@/server/link-targets";
 import type { PlanChoice } from "@/lib/plan-offer";
 import type { ExtensionChoice } from "@/lib/extension-offer";
@@ -372,7 +373,11 @@ export type PageOwnerContext = {
     createPart: (input: unknown) => Promise<SavedResult>;
     updatePart: (id: string, input: unknown) => Promise<SavedResult>;
     deletePart: (id: string) => Promise<SavedResult>;
-    gridPreview: (block: unknown, pageId: string | null) => Promise<GridData | { problem: string }>;
+    /**
+     * A grid's items as the site will show them, for the canvas. Asked with a showroom itself, a store's and Kaizena Flow's builders
+     * answer its `room` too: its works as its room hangs them, for hanging them by hand from its settings (D1068).
+     */
+    gridPreview: (block: unknown, pageId: string | null) => Promise<(GridData & { room?: ShowroomRoomData }) | { problem: string }>;
     /** A store's product categories and tags, for a grid of its products. */
     gridTerms: (storeId: string) => Promise<Term[]>;
     /** What a custom grid item's link can point at (D155): the owner's pages, products, articles, categories and tags, by address. */

@@ -6,7 +6,7 @@ import type { DoorDates } from "@/lib/buying-dates";
 import { showroomAim, takeEditAim } from "@/lib/edit-link";
 import type { TileFactsAnswer } from "@/lib/shop-tiles";
 import { isSold, workInHash, type ShowroomEditAt, type ShowroomWork } from "@/lib/showroom";
-import type { ShowroomLook } from "@/lib/showroom-choices";
+import type { ShowroomHanging, ShowroomLook } from "@/lib/showroom-choices";
 
 import { useBuyingState } from "./buying-state";
 import type { ShowroomClosed, ShowroomRoomProps, ShowroomShop, ShowroomWords } from "./showroom-room";
@@ -24,6 +24,8 @@ export type ShowroomDoorProps = {
   prices: Record<string, ReactNode>;
   look: ShowroomLook | undefined;
   sideCm: number | undefined;
+  /** The works as the owner hung them by hand (D1068); none: the room hangs them. */
+  hang?: ShowroomHanging;
   /** The store's name, lettered on the wall a visitor arrives by, and the owner's own heading under it when they wrote one. */
   name: string;
   line: string;
@@ -58,7 +60,7 @@ export type ShowroomDoorProps = {
  * sticker (D1052), and each time the room opens, for its labels. A showroom with dates its works can be bought between (D1053) says them
  * under its words, by the visitor's own clock; whether a work can be bought is the answer's, never the door's.
  */
-export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, edit = null, eager = false }: ShowroomDoorProps) {
+export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, edit = null, eager = false }: ShowroomDoorProps) {
   const root = useRef<HTMLDivElement>(null);
   // What the door says of its dates now: when buying opens, the last moment to buy, or that the works are no longer for sale.
   const state = useBuyingState(dates);
@@ -191,6 +193,7 @@ export function ShowroomDoor({ works, prices, look, sideCm, name, line, title, t
           prices={prices}
           look={look}
           sideCm={sideCm}
+          hang={hang}
           name={name}
           line={line}
           words={words}

@@ -68,6 +68,32 @@ export type ShowroomLook = {
   lens?: false;
 };
 
+/** The walls a work can be hung on by hand (D1068), as a compass names them: north is the wall a visitor faces as they arrive. */
+export const SHOWROOM_WALL_NAMES = ["west", "north", "east", "south"] as const;
+export type ShowroomWallName = (typeof SHOWROOM_WALL_NAMES)[number];
+/** The least and the most a work's size is multiplied by. */
+export const SHOWROOM_SCALE = { min: 0.25, max: 4 } as const;
+/** At most this many works are kept as hung by hand: the works a showroom hangs, and as many that left it and may come back. */
+export const SHOWROOM_HUNG_MAX = 60;
+
+/** One work as the owner hung it by hand (D1068). */
+export type ShowroomHung = {
+  /**
+   * Where it was put: the room (0, or 1 for the second), the wall, its middle along the wall in centimetres from the wall's own middle
+   * (to the right as a visitor faces the wall), and how high its middle hangs over the floor. Left out: it hangs by the plan.
+   */
+  at?: { room: 0 | 1; wall: ShowroomWallName; x: number; y: number };
+  /** Its size beside the size it comes in: 1.5 is half as large again. Left out: as it comes. */
+  scale?: number;
+};
+
+/**
+ * The works as the owner hung them by hand (D1068), by product id. `width` is how wide the rooms were then, in centimetres: they are
+ * never narrower, so every wall is as long as it was. A work that is not named (one added to the collection since) hangs by the plan,
+ * on the wall that is left free; a named work that left the collection is kept, for when it comes back.
+ */
+export type ShowroomHanging = { width?: number; works: Record<string, ShowroomHung> };
+
 /** The longest side a work hangs at when its product has no size, in centimetres, and the least and most an owner may set. */
 export const SHOWROOM_SIDE_CM = { usual: 70, min: 20, max: 200 } as const;
 

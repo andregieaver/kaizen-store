@@ -4,7 +4,7 @@
 
 import type * as THREE from "three";
 import { FRAMES } from "./hanging";
-import type { FloorHit, FrameKey, HangingPlan, RoundedPath } from "./hanging";
+import type { FloorHit, FrameKey, HangingPlan, Pin, RoundedPath, Vec3 } from "./hanging";
 import type { Bench, Fonts } from "./textures";
 
 export { FRAMES };
@@ -55,7 +55,15 @@ export type RoomOptions = LampSettings & {
   quality: Quality;
   stats: boolean;
   glow: boolean;
+  /** The works as the owner hung them by hand (D1068), in the works' own order; a work without one hangs by the plan, at the size it comes in. */
+  hang: readonly (RoomHang | null)[];
+  /** The rooms are never narrower than this, in metres: the width they had as the works were hung by hand. */
+  atLeast: number;
 };
+/** One work hung by hand: where its middle is (`Pin`), and its size beside the size it comes in (1 is as it comes). */
+export interface RoomHang { pin?: Pin; scale?: number }
+/** The least and the most a work's size is multiplied by. */
+export const HANG_SCALE = { min: 0.25, max: 4 };
 export type RoomChoices = Partial<RoomOptions>;
 /** One work to hang. `bare`: it is sold without a frame, and hangs without the room's. */
 export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[]; bare?: boolean }
@@ -120,6 +128,10 @@ export interface Room {
   setSold(keys: readonly string[]): void;
   redraw(): void;
   plan(): HangingPlan | null;
+  /** The line of sight through a point of the page, for whoever hangs the works by hand (D1068): where the eye is and which way it looks. */
+  rayAt(clientX: number, clientY: number): { origin: Vec3; direction: Vec3 } | null;
+  /** Where a place in the room is on the page, in its points; null when it is behind the visitor. */
+  screenOf(place: Vec3): ScreenPoint | null;
 }
 export interface FrameLook { colour: string; rough: number; grain: boolean; joint: number }
 export interface Polish { gloss: Triple; rough: number; env: number }
@@ -377,6 +389,25 @@ export function lampChoices(from: RoomChoices): RoomChoices {
     if (typeof level === "number" && Number.isFinite(level)) found[name] = clamp(level, 0, 1);
     if (typeof colour === "string" && HEX.test(colour)) found[`${name}Colour`] = colour.toLowerCase();
   }
+  return found;
+}
+
+// The works as they were hung by hand, out of a list of choices (D1068): whatever is not a place on a wall or a size is left out, so
+// a hanging saved by another version of the page can never break the room.
+export function hangChoices(from: RoomChoices): RoomChoices {
+  const found: RoomChoices = {};
+  const number = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+  if (Array.isArray(from.hang)) {
+    found.hang = from.hang.slice(0, 60).map((one: RoomHang | null): RoomHang | null => {
+      if (!one || typeof one !== "object") return null;
+      const pin = one.pin;
+      const placed = pin && (pin.room === 0 || pin.room === 1) && ["west", "north", "east", "south"].includes(pin.wall) && number(pin.s) && number(pin.y);
+      const scale = number(one.scale) ? clamp(one.scale, HANG_SCALE.min, HANG_SCALE.max) : 1;
+      if (!placed && scale === 1) return null;
+      return { ...(placed ? { pin: { room: pin.room, wall: pin.wall, s: pin.s, y: pin.y } } : {}), ...(scale !== 1 ? { scale } : {}) };
+    });
+  }
+  if (number(from.atLeast)) found.atLeast = clamp(from.atLeast, 0, 60);
   return found;
 }
 

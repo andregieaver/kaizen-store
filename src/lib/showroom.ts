@@ -13,6 +13,7 @@ import {
   type SHOWROOM_FRAMES,
   type SHOWROOM_PASSAGES,
   type SHOWROOM_WALLS,
+  type ShowroomHanging,
   type ShowroomLook,
   type ShowroomMood,
 } from "./showroom-choices";
@@ -99,6 +100,29 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     ...roomChoices(look, works),
   } satisfies Omit<ShowroomLook, "lens" | "glow" | "passage"> & { glow: boolean; passage: string; count: number; stats: boolean };
 }
+
+/**
+ * The works hung by hand as the room takes them (D1068): each work's place and size in the order the room hangs the works (`ids`, their
+ * products), in metres, and the least width of the rooms. A work the hanging does not name hangs by the plan.
+ */
+export function roomHanging(hang: ShowroomHanging | undefined, ids: readonly string[]) {
+  const works = hang?.works ?? {};
+  return {
+    hang: ids.map((id) => {
+      const one = Object.hasOwn(works, id) ? works[id] : undefined;
+      if (!one || (!one.at && one.scale === undefined)) return null;
+      const { at, scale } = one;
+      return { ...(at ? { pin: { room: at.room, wall: at.wall, s: at.x / 100, y: at.y / 100 } } : {}), ...(scale !== undefined ? { scale } : {}) };
+    }),
+    atLeast: (hang?.width ?? 0) / 100,
+  };
+}
+
+/** Whether a work hangs at another size than it comes in (D1068): the size its label says is then not the size on the wall. */
+export const resized = (hang: ShowroomHanging | undefined, id: string): boolean => {
+  const scale = hang && Object.hasOwn(hang.works, id) ? hang.works[id].scale : undefined;
+  return scale !== undefined && scale !== 1;
+};
 
 /** A work's own size in centimetres, where its product has one (D1050: every variant on sale has the same width and height). */
 export type ShowroomSize = { widthCm: number; heightCm: number };

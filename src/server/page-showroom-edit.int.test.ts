@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { closeDb, db } from "@/db/client";
 import { locateBlock } from "@/lib/inline-edit";
 import { newPageContent, parsePageContent, type PageBlock, type PageContent } from "@/lib/page-content";
-import type { ShowroomLook } from "@/lib/showroom-choices";
+import type { ShowroomHanging, ShowroomLook } from "@/lib/showroom-choices";
 
 import type { Account } from "./auth";
 
@@ -86,6 +86,10 @@ const lookOf = (page: PageContent | null, block = "showroom-1"): ShowroomLook | 
   const found = page ? locateBlock(page.rows, block)?.block : null;
   return found?.type === "showroom" ? found.look : undefined;
 };
+const hangOf = (page: PageContent | null, block = "showroom-1"): ShowroomHanging | undefined => {
+  const found = page ? locateBlock(page.rows, block)?.block : null;
+  return found?.type === "showroom" ? found.hang : undefined;
+};
 const versions = async (id: string) =>
   (await db().execute<Row>(sql`select kind from commerce.page_versions where page_id = ${id}::uuid order by created_at desc, id desc`)).map((row) => String(row.kind));
 
@@ -146,7 +150,7 @@ describe("changing a showroom's look on the live page", () => {
 
     const look = { mood: "evening", walls: "clay", wallColour: "#335577", wallShine: 0.4, spots: 0.25, lens: false } as const;
     const saved = await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev: read.rev, look });
-    expect(saved).toEqual({ ok: true, draftKept: false, look: edit.keptLook(look), rev: edit.lookRevision(look) });
+    expect(saved).toEqual({ ok: true, draftKept: false, look: edit.keptLook(look), hang: null, rev: edit.lookRevision(look) });
     const after = await stored(id);
     expect(lookOf(after.published)).toEqual(look);
     expect(lookOf(after.draft)).toEqual(look);
@@ -159,7 +163,7 @@ describe("changing a showroom's look on the live page", () => {
     // The next save starts from the look as it was kept.
     if (!saved.ok) throw new Error("not saved");
     const again = await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev: saved.rev, look: {} });
-    expect(again).toEqual({ ok: true, draftKept: false, look: {}, rev: edit.lookRevision({}) });
+    expect(again).toEqual({ ok: true, draftKept: false, look: {}, hang: null, rev: edit.lookRevision({}) });
     // The room as it comes keeps no look at all.
     expect(locateBlock((await stored(id)).published!.rows, "showroom-1")!.block).not.toHaveProperty("look");
   });
@@ -253,6 +257,99 @@ describe("changing a showroom's look on the live page", () => {
     expect(await edit.readShowroomLook({ store: null, page: id, block: "showroom-1" })).toMatchObject({ ok: false, status: 422, code: "refused", account: { id: admin.id } });
     expect(await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev: edit.lookRevision({}), look: { walls: "ink" } })).toMatchObject({ ok: false, status: 422, code: "refused" });
     expect(lookOf((await stored(id)).published)).toBeUndefined();
+  });
+});
+
+describe("hanging a showroom's works by hand on the live page (D1068)", () => {
+  const [first, second] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+  const hung: ShowroomHanging = { width: 650, works: { [second]: { scale: 1.5 }, [first]: { at: { room: 0, wall: "north", x: -120.5, y: 160 }, scale: 0.8 } } };
+
+  it("keeps a hanging as one thing however its works were named, and none as nothing", () => {
+    expect(Object.keys(edit.keptHang(hung)!.works)).toEqual([first, second]);
+    expect(edit.keptHang({ works: {} })).toBeNull();
+    expect(edit.keptHang(undefined)).toBeNull();
+    expect(edit.keptHang("north")).toBeNull();
+    // A room with a hanging reads as another room than the same look without one, and a look alone reads as it always did.
+    expect(edit.lookRevision({ walls: "ink" }, hung)).not.toBe(edit.lookRevision({ walls: "ink" }));
+    expect(edit.lookRevision({ walls: "ink" }, { works: {} })).toBe(edit.lookRevision({ walls: "ink" }));
+    expect(edit.lookRevision({}, hung)).toBe(edit.lookRevision({}, { works: { [first]: hung.works[first], [second]: hung.works[second] }, width: 650 }));
+  });
+
+  it("saves where each work hangs and how large with the look, for visitors and in the draft, and writes down how many", async () => {
+    asked.account = admin;
+    const id = await make(`hang-${run}`, true);
+    const saved = await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev: edit.lookRevision({}), look: { walls: "ink" }, hang: hung });
+    expect(saved).toEqual({ ok: true, draftKept: false, look: { walls: "ink" }, hang: edit.keptHang(hung), rev: edit.lookRevision({ walls: "ink" }, hung) });
+    const after = await stored(id);
+    expect(hangOf(after.published)).toEqual(hung);
+    expect(hangOf(after.draft)).toEqual(hung);
+    expect(lookOf(after.published)).toEqual({ walls: "ink" });
+    const [entry] = await db().execute<Row>(sql`select details from commerce.audit_log where target_id = ${id} and action like '%_showroom_edited'`);
+    expect(entry.details).toMatchObject({ hung: 2, settings: ["walls"] });
+    // Where the works hang is never written down.
+    expect(JSON.stringify(entry.details)).not.toContain("north");
+
+    // It is read back for the next person, with the fingerprint of the room as it now is.
+    const read = await edit.readShowroomLook({ store: null, page: id, block: "showroom-1" });
+    expect(read).toMatchObject({ ok: true, look: { walls: "ink" }, hang: edit.keptHang(hung), rev: edit.lookRevision({ walls: "ink" }, hung) });
+  });
+
+  it("leaves the works as they hang when a save hands in no hanging, and hangs them by the plan again when it hands in none", async () => {
+    asked.account = admin;
+    const id = await make(`hangkeep-${run}`, true, content(`hangkeep-${run}`, { ...showroom(), hang: hung } as PageBlock));
+    const rev = edit.lookRevision({}, hung);
+    // A look alone, as a panel that knows nothing of hangings sends it.
+    const looked = await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev, look: { floor: "oak" } });
+    expect(looked).toMatchObject({ ok: true, look: { floor: "oak" }, hang: edit.keptHang(hung) });
+    expect(hangOf((await stored(id)).published)).toEqual(hung);
+    if (!looked.ok) throw new Error("not saved");
+
+    const evenly = await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev: looked.rev, look: { floor: "oak" }, hang: null });
+    expect(evenly).toEqual({ ok: true, draftKept: false, look: { floor: "oak" }, hang: null, rev: edit.lookRevision({ floor: "oak" }) });
+    const after = await stored(id);
+    expect(locateBlock(after.published!.rows, "showroom-1")!.block).not.toHaveProperty("hang");
+    expect(locateBlock(after.draft!.rows, "showroom-1")!.block).not.toHaveProperty("hang");
+    expect(lookOf(after.published)).toEqual({ floor: "oak" });
+  });
+
+  it("refuses a hanging that moved on since it was read, and one whose places are none", async () => {
+    asked.account = admin;
+    const id = await make(`hangstale-${run}`, true);
+    const rev = edit.lookRevision({});
+    expect((await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev, look: {}, hang: hung })).ok).toBe(true);
+    // The look is the same, the works were hung since: the fingerprint of the look alone is stale.
+    expect(await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev, look: {}, hang: null })).toMatchObject({ ok: false, status: 409, code: "conflict" });
+    expect(hangOf((await stored(id)).published)).toEqual(hung);
+
+    const now = edit.lookRevision({}, hung);
+    const place = { room: 0, wall: "north", x: 0, y: 150 };
+    for (const works of [
+      { [first]: { at: { ...place, wall: "roof" } } },
+      { [first]: { at: { ...place, room: 2 } } },
+      { [first]: { at: { ...place, x: 99999 } } },
+      { [first]: { at: { ...place, y: -4 } } },
+      { [first]: { scale: 9 } },
+      { [first]: { scale: "large" } },
+      { "not-a-product": { scale: 2 } },
+      Object.fromEntries(Array.from({ length: 61 }, (_, i) => [`33333333-3333-4333-8333-${String(i).padStart(12, "0")}`, { scale: 2 }])),
+    ]) {
+      expect(await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev: now, look: {}, hang: { works } })).toMatchObject({ ok: false, status: 422, code: "invalid" });
+    }
+    expect(hangOf((await stored(id)).published)).toEqual(hung);
+  });
+
+  it("leaves a draft whose works hang another way alone, and says so", async () => {
+    asked.account = admin;
+    const slug = `hangdraft-${run}`;
+    const id = await make(slug, true);
+    const other: ShowroomHanging = { works: { [first]: { scale: 2 } } };
+    expect((await pages.savePage(admin, null, id, content(slug, { ...showroom(), hang: other } as PageBlock), { publish: false })).ok).toBe(true);
+
+    const saved = await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev: edit.lookRevision({}), look: {}, hang: hung });
+    expect(saved).toMatchObject({ ok: true, draftKept: true });
+    const after = await stored(id);
+    expect(hangOf(after.published)).toEqual(hung);
+    expect(hangOf(after.draft)).toEqual(other);
   });
 });
 

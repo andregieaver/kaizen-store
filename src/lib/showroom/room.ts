@@ -9,7 +9,7 @@ import { arrival, BARE, FRAMES, HANGING, inRoom, matWidth, onFloor, outerSize, p
 import type { Frame, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
 import { fittingMaterials } from "./materials";
-import { BAR_COLOUR, BOUNCE, CEILING_COLOUR, CEILING_FINISH, CEILINGS, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, FLOORS, FRAME_LOOKS, FRAME_SINK, GLASS_SHARE, HEAD_BACK, HEAD_PROFILE, HEAD_RADIUS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LOOK_AHEAD, MOODS, MOUNT_CARD, MOUNT_COLOUR, PANEL_WIDTH, PASSAGE_PICTURE, PASSAGES, PICTURE_GAP, PLAQUE, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, RoomError, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WALL_FINISH, WALLS, WELL_DEEP } from "./options";
+import { BAR_COLOUR, BOUNCE, CEILING_COLOUR, CEILING_FINISH, CEILINGS, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, FRAME_SINK, GLASS_SHARE, HEAD_BACK, HEAD_PROFILE, HEAD_RADIUS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LOOK_AHEAD, MOODS, MOUNT_CARD, MOUNT_COLOUR, PANEL_WIDTH, PASSAGE_PICTURE, PASSAGES, PICTURE_GAP, PLAQUE, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, RoomError, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WALL_FINISH, WALLS, WELL_DEEP } from "./options";
 import type { Choice, Disposable, Eye, FloorKey, Glide, LampColourKey, LampKey, Look, LookFade, MoveOptions, OpeningKey, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, TextureOptions } from "./options";
 import { pictureLoader } from "./pictures";
 import { pointerInput } from "./pointer";
@@ -62,6 +62,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     quality: "auto",
     stats: false,
     glow: true,
+    hang: [] as RoomOptions["hang"],
+    atLeast: 0,
   } satisfies Omit<RoomOptions, LampKey | LampColourKey> as RoomOptions;
   // Each lamp's dimmer under its own name ("strips") and its colour beside it ("stripsColour").
   for (const name of LAMP_NAMES) {
@@ -78,7 +80,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   if (Number.isInteger(asked.count) && asked.count! >= 1 && asked.count! <= 60) options.count = asked.count!;
   if (["auto", "high", "low"].includes(asked.quality!)) options.quality = asked.quality!;
   if (typeof asked.stats === "boolean") options.stats = asked.stats;
-  Object.assign(options, lampChoices(asked));
+  Object.assign(options, lampChoices(asked), hangChoices(asked));
 
   let renderer: THREE.WebGLRenderer;
   try {
@@ -1062,10 +1064,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   }
 
   function build() {
-    shown = Array.from({ length: options.count }, (_, i) => setup.works[i % setup.works.length]);
+    // A work the owner made larger or smaller (D1068) is that size from here on: its frame, its lamp and its plaque follow.
+    const hungBy = (i: number) => options.hang[i % setup.works.length] ?? null;
+    shown = Array.from({ length: options.count }, (_, i) => {
+      const work = setup.works[i % setup.works.length];
+      const scale = hungBy(i)?.scale ?? 1;
+      return scale === 1 ? work : { ...work, width: work.width * scale, height: work.height * scale };
+    });
     const frame = FRAMES[options.frames];
-    const items = shown.map((work) => outerSize(work.width, work.height, work.bare ? BARE : frame));
-    plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms });
+    const items = shown.map((work, i): Work => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin }));
+    plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast });
     clearBuild();
     buildShell();
     buildHanging(items, frame);
@@ -1663,9 +1671,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     // The same for the colour and finish of the walls, the ceiling and the floor, the works' surface and the glow.
     for (const key of FINISH_KEYS) delete patch[key];
-    Object.assign(patch, lampChoices(asked), finishChoices(asked));
+    delete patch.hang;
+    delete patch.atLeast;
+    Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices(asked));
     const changed = (key: keyof RoomOptions) => patch[key] !== undefined && patch[key] !== options[key];
     const rebuild = changed("count") || changed("frames") || changed("passage");
+    // The works hung another way (D1068): the room is built again round a visitor who stays where they stand.
+    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint");
@@ -1685,6 +1697,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       // The label counts the works, so it is told again even when the same work stays in front.
       setup.onFocus?.(focused, focused !== null ? shown[focused] : null);
       Object.assign(eye, focused !== null ? viewOfWork(focused) : viewOfArrival());
+      applyLook(lookNow);
+      paintSurroundings(lookNow);
+      settle();
+    }
+    if (rehang) {
+      stopGlide();
+      build();
+      // The rooms may have grown or shrunk under them.
+      Object.assign(eye, onFloor(eye.x, eye.z, plan!));
+      placeCamera();
       applyLook(lookNow);
       paintSurroundings(lookNow);
       settle();
@@ -1760,6 +1782,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     renderer.dispose();
   }
 
+  // Where a place in the room is on the page, in its points; null when it is behind the visitor.
+  function screenOf(place: Vec3) {
+    placeCamera();
+    camera.updateMatrixWorld();
+    const spot = new THREE.Vector3(place.x, place.y, place.z).project(camera);
+    if (spot.z > 1) return null;
+    const box = canvas.getBoundingClientRect();
+    return { x: box.left + ((spot.x + 1) / 2) * box.width, y: box.top + ((1 - spot.y) / 2) * box.height };
+  }
+
   // ---------------------------------------------------------------- opening
 
   resize();
@@ -1788,13 +1820,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // Where the middle of a work is on the screen, in the page's points; null when it is behind the visitor.
     pointOf: (index) => {
       const p = plan?.placements[index];
-      if (!p) return null;
+      return p ? screenOf(p) : null;
+    },
+    screenOf,
+    rayAt: (clientX, clientY) => {
+      if (!plan) return null;
+      const box = canvas.getBoundingClientRect();
       placeCamera();
       camera.updateMatrixWorld();
-      const spot = new THREE.Vector3(p.x, p.y, p.z).project(camera);
-      if (spot.z > 1) return null;
-      const box = canvas.getBoundingClientRect();
-      return { x: box.left + ((spot.x + 1) / 2) * box.width, y: box.top + ((1 - spot.y) / 2) * box.height };
+      const direction = new THREE.Vector3(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize();
+      return { origin: { x: camera.position.x, y: camera.position.y, z: camera.position.z }, direction: { x: direction.x, y: direction.y, z: direction.z } };
     },
     next: () => focus(focused === null ? 0 : (focused + 1) % plan!.placements.length),
     previous: () => focus(focused === null ? plan!.placements.length - 1 : (focused - 1 + plan!.placements.length) % plan!.placements.length),

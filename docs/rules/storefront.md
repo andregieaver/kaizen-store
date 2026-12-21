@@ -1030,6 +1030,41 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   it names opens by it once (`takeEditAim()`), and `PageEditLink` leaves the words shut for that visit
   (`e2e/showroom-customise-hosts.spec.ts`).
 
+## Showroom: works hung by hand (D1068, `showroom-arrange.tsx`, `src/lib/showroom-arrange.ts`, `src/lib/showroom/hanging.ts`, `docs/showroom.md`)
+
+- A showroom's works may hang where a person put them, at the size they pulled them to: `ShowroomBlock.hang` (`ShowroomHanging`),
+  by product id: `at` (room 0 or 1, the wall by name, centimetres from the wall's middle and of the work's middle above the floor)
+  and `scale` (`SHOWROOM_SCALE`, against the size the work would hang at), with the rooms' `width` when first hung. At most
+  `SHOWROOM_HUNG_MAX` works, each id a uuid. Without `hang` the room hangs them (`planHanging()`).
+- The plan decides what fits, never the page or the tool: `roomHanging()` hands the room pins and scales in metres, and
+  `planByHand()` settles them. On one wall the work to the left keeps its place and the others move along; nothing crosses a
+  corner (`HANGING.edge` at the left, `HANGING.end` at the right, where the plaque hangs), the floor or the ceiling; the rooms
+  grow until every wall holds its works and are never narrower than when first hung (`atLeast`); a work without a pin, or with one
+  on a wall the rooms no longer have, goes on wall left free. A new part of the room that takes wall (a window, a door) is taken
+  out of the plan's runs there, so every door to the tool obeys it.
+- One tool, `ShowroomArrange`, behind both doors; it only says what the hanging is (`onHang`). The room is set first
+  (`hangRoom()`) and the hanging is read back from the room's plan (`hangingOf()`): the first change pins every work shown where it
+  hangs, and works pushed aside are kept where they went. What it computes is `src/lib/showroom-arrange.ts` (the point of a wall
+  under the pointer, a work's corners on the screen, how far a pull may go), tested without a browser. A new gesture joins it
+  there and gets a field that does the same for a keyboard.
+- While the tool is drawn, a press on a work is the tool's (taken in the capture phase on the room's dialog); a press anywhere
+  else stays the room's own. A work chosen from the list or placed by a field is looked at from the middle of its room
+  (`Room.stand()`), never walked up to: up close a work made larger does not fit the screen.
+- On the live site it is Customise's view *The works* (D1067): the save carries `hang` beside `look` (`null` takes it away,
+  absent leaves it) under the same lock, fingerprint, refusals and audit (`hung`: how many, never where). `lookRevision()` covers
+  both, so a hanging changed elsewhere meanwhile is a 409.
+- In the builder, *Arrange on the walls* in a showroom's settings opens the room itself (`ShowroomArrangeRoom`: the page's
+  `ShowroomRoom` with its `tool` slot, which sells nothing and links nowhere), fetched on that press. Its works come from
+  `showroomRoomData()`, read through `showroomHung()` as `ShowroomSection` reads them: one read of what hangs, so the builder's
+  room and the site's cannot differ. It is answered by the builder's grid preview action asked with the showroom itself
+  (`storeGridPreviewAction`, `gridPreviewAction`: `room` on the grid's data), never by an action of its own: a showroom adds no
+  entry to the action manifest (`scripts/route-budget.mjs`). Done, Leave and Escape keep the hanging in the draft; Cancel keeps
+  nothing. The button is there only where the room would open.
+- A work that is resized no longer hangs at its product's size (D1050): `resized()` takes the promise of true sizes out of the
+  door's words.
+- Neither a visitor's room nor the builder's first scripts carry the tool or its styles (`kfsa-`, `SHOWROOM_PANEL_CSS`):
+  `e2e/signed-in/showroom-customise.spec.ts` reads every script a visitor fetched for them.
+
 ## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 
 A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; the

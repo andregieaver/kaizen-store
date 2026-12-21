@@ -64,14 +64,18 @@ import {
   SHOWROOM_FRAMES,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
+  SHOWROOM_HUNG_MAX,
+  SHOWROOM_SCALE,
   SHOWROOM_SIDE_CM,
   SHOWROOM_SORTS,
   SHOWROOM_STICKER_MAX,
   SHOWROOM_SURFACES,
   SHOWROOM_TEXT_MAX,
   SHOWROOM_TINTS,
+  SHOWROOM_WALL_NAMES,
   SHOWROOM_WALLS,
   SHOWROOM_WORKS_MAX,
+  type ShowroomHanging,
   type ShowroomLook,
   type ShowroomSort,
 } from "./showroom-choices";
@@ -2268,6 +2272,8 @@ export type ShowroomBlock = PartBase & {
   look?: ShowroomLook;
   /** The longest side a work without a size of its own hangs at, in centimetres; none: `SHOWROOM_SIDE_CM.usual`. */
   sideCm?: number;
+  /** The works as the owner hung them by hand (D1068): each one's wall, place and size; none: the room hangs them all. */
+  hang?: ShowroomHanging;
   /** A work that is sold keeps hanging, with a sticker (D1052); `false` hangs none. */
   sticker?: false;
   /** The sticker's words, the owner's own ("Acquired"); none: the page language's "Sold". */
@@ -3153,10 +3159,13 @@ const partBase = {
   ),
 };
 
+// One side of a picture or a film in pixels. One rule for every part that keeps a size: the page model is in every builder screen's first
+// scripts, where each copy of a rule is paid for again.
+const pictureSide = z.number().int().min(1).max(10_000);
 const picture = z.object({
   url: z.url({ protocol: /^https?$/, error: "A background picture has an invalid address." }).max(1000),
-  width: z.number().int().min(1).max(10_000),
-  height: z.number().int().min(1).max(10_000),
+  width: pictureSide,
+  height: pictureSide,
 });
 const overlay = z.object({ color, opacity: z.number().int().min(0).max(100) }).nullable();
 const blur = z.number().int().min(1).max(BLUR_MAX).optional();
@@ -3236,8 +3245,8 @@ const imageBlock = z.object({
   image: z
     .object({
       url: z.url({ protocol: /^https?$/, error: "A picture has an invalid address." }).max(1000),
-      width: z.number().int().min(1).max(10_000),
-      height: z.number().int().min(1).max(10_000),
+      width: pictureSide,
+      height: pictureSide,
       alt: z.string().trim().max(ALT_MAX, `Keep a picture's description under ${ALT_MAX} characters.`),
       focus: focusSchema.optional(),
     })
@@ -3261,8 +3270,8 @@ const imageBlock = z.object({
 const blockPicture = z
   .object({
     url: z.url({ protocol: /^https?$/, error: "A picture has an invalid address." }).max(1000),
-    width: z.number().int().min(1).max(10_000),
-    height: z.number().int().min(1).max(10_000),
+    width: pictureSide,
+    height: pictureSide,
     alt: z.string().trim().max(ALT_MAX, `Keep a picture's description under ${ALT_MAX} characters.`),
   })
   .nullable();
@@ -3272,7 +3281,7 @@ const animationSide = z.number().int().min(ANIMATION_SIDE_MIN).max(10_000);
 
 const animationFile = z.object({
   video: z.object({ url: animationAddress("video") }),
-  still: z.object({ url: animationAddress("picture"), width: z.number().int().min(1).max(10_000), height: z.number().int().min(1).max(10_000) }),
+  still: z.object({ url: animationAddress("picture"), width: pictureSide, height: pictureSide }),
   width: animationSide,
   height: animationSide,
 });
@@ -3379,8 +3388,8 @@ export const customGridItemSchema = z.object({
           const problem = customPictureProblem(url);
           if (problem) ctx.addIssue({ code: "custom", message: problem });
         }),
-      width: z.number().int().min(1).max(10_000),
-      height: z.number().int().min(1).max(10_000),
+      width: pictureSide,
+      height: pictureSide,
       alt: z.string().trim().max(CUSTOM_ALT_MAX, `Keep a picture's description under ${CUSTOM_ALT_MAX} characters.`),
     })
     .nullable()
@@ -3851,8 +3860,8 @@ const videoBlock = z
     poster: z
       .object({
         url: z.url({ protocol: /^https?$/, error: "A video's picture has an invalid address." }).max(1000),
-        width: z.number().int().min(1).max(10_000),
-        height: z.number().int().min(1).max(10_000),
+        width: pictureSide,
+        height: pictureSide,
       })
       .nullable(),
     title: z.string().trim().max(VIDEO_TITLE_MAX, `Keep a video's title under ${VIDEO_TITLE_MAX} characters.`).default(""),
@@ -3895,8 +3904,8 @@ const testimonialsBlock = z.object({
         picture: z
           .object({
             url: z.url({ protocol: /^https?$/, error: "A testimonial's picture has an invalid address." }).max(1000),
-            width: z.number().int().min(1).max(10_000),
-            height: z.number().int().min(1).max(10_000),
+            width: pictureSide,
+            height: pictureSide,
           })
           .nullable(),
       }),
@@ -4012,8 +4021,8 @@ const cardsBlock = z.object({
         picture: z
           .object({
             url: z.url({ protocol: /^https?$/, error: "A card's picture has an invalid address." }).max(1000),
-            width: z.number().int().min(1).max(10_000),
-            height: z.number().int().min(1).max(10_000),
+            width: pictureSide,
+            height: pictureSide,
             alt: z.string().trim().max(300).default(""),
           })
           .nullable()
@@ -4148,8 +4157,8 @@ const tableColour = z.string().regex(/^#[0-9a-fA-F]{6}$/, "A colour is written a
 const galleryPicture = z
   .object({
     url: z.url({ protocol: /^https?$/, error: "A picture in the gallery has an invalid address." }).max(1000),
-    width: z.number().int().min(1).max(10_000),
-    height: z.number().int().min(1).max(10_000),
+    width: pictureSide,
+    height: pictureSide,
   })
   .nullable();
 
@@ -4207,8 +4216,8 @@ const brandsBlock = z.object({
         picture: z
           .object({
             url: z.url({ protocol: /^https?$/, error: "A logo has an invalid address." }).max(1000),
-            width: z.number().int().min(1).max(10_000),
-            height: z.number().int().min(1).max(10_000),
+            width: pictureSide,
+            height: pictureSide,
           })
           .nullable(),
       }),
@@ -4432,8 +4441,8 @@ const storyBlock = z.object({
         picture: z
           .object({
             url: z.url({ protocol: /^https?$/, error: "A story step's picture has an invalid address." }).max(1000),
-            width: z.number().int().min(1).max(10_000),
-            height: z.number().int().min(1).max(10_000),
+            width: pictureSide,
+            height: pictureSide,
             alt: z.string().trim().max(300).default(""),
           })
           .nullable()
@@ -4452,8 +4461,8 @@ const spinBlock = z.object({
     .array(
       z.object({
         url: z.url({ protocol: /^https?$/, error: "A spin's photo has an invalid address." }).max(1000),
-        width: z.number().int().min(1).max(10_000),
-        height: z.number().int().min(1).max(10_000),
+        width: pictureSide,
+        height: pictureSide,
       }),
     )
     .max(SPIN_FRAMES_MAX, `A spin holds at most ${SPIN_FRAMES_MAX} photos.`),
@@ -4552,6 +4561,25 @@ const showroomBlock = z
       .min(SHOWROOM_SIDE_CM.min, `A work hangs at least ${SHOWROOM_SIDE_CM.min} cm wide or tall.`)
       .max(SHOWROOM_SIDE_CM.max, `A work without a size hangs at most ${SHOWROOM_SIDE_CM.max} cm wide or tall.`)
       .optional(),
+    // The works as hung by hand (D1068): kept only while it names a work.
+    hang: z
+      .object({
+        width: z.number().min(100).max(6000).optional(),
+        works: z
+          .record(
+            z.uuid(),
+            z.object({
+              at: z
+                .object({ room: z.literal([0, 1]), wall: z.enum(SHOWROOM_WALL_NAMES), x: z.number().min(-3000).max(3000), y: z.number().min(0).max(1000) })
+                .optional(),
+              scale: z.number().min(SHOWROOM_SCALE.min).max(SHOWROOM_SCALE.max).optional(),
+            }),
+          )
+          // No words of its own: the tool that hangs them never keeps more (`hangingOf()`).
+          .refine((works) => Object.keys(works).length <= SHOWROOM_HUNG_MAX),
+      })
+      .optional()
+      .transform((hang) => (hang && Object.keys(hang.works).length > 0 ? hang : undefined)),
     sticker: showroomOff,
     stickerText: z.string().trim().max(SHOWROOM_STICKER_MAX, `Keep the sticker's words under ${SHOWROOM_STICKER_MAX} characters.`).optional().transform((v) => v || undefined),
     buyFrom: showroomMoment("when the works can first be bought"),
@@ -4850,8 +4878,8 @@ export const pageInput = z.preprocess(
       thumbnail: z
         .object({
           url: z.url({ protocol: /^https?$/, error: "The picture has an invalid address." }).max(1000),
-          width: z.number().int().min(1).max(10_000),
-          height: z.number().int().min(1).max(10_000),
+          width: pictureSide,
+          height: pictureSide,
           alt: z.string().trim().max(ALT_MAX, `Keep the picture's description under ${ALT_MAX} characters.`),
         })
         .nullable(),

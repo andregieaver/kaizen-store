@@ -15,6 +15,7 @@ import {
   mixColours,
   pictureSteps,
   roomChoices,
+  resized,
   roomSettings,
   SHOWROOM_AS_IT_COMES,
   SHOWROOM_LAMPS,
@@ -45,10 +46,11 @@ import {
   SHOWROOM_WORKS_MAX,
   showroomList,
   borrowedWorks,
+  type ShowroomHanging,
   type ShowroomLook,
 } from "./showroom-choices";
 import { SHOWROOM_CSS } from "./showroom-css";
-import { CEILING_FINISH, CEILINGS, finishChoices, FLOOR_GRAIN, FLOORS, FRAMES, lampChoices, LAMPS, MOODS, PASSAGES, PLAQUE, STICKER, SURFACES, TINTS, WALL_FINISH, WALLS, type RoomChoices } from "./showroom/options";
+import { CEILING_FINISH, CEILINGS, finishChoices, hangChoices, FLOOR_GRAIN, FLOORS, FRAMES, lampChoices, LAMPS, MOODS, PASSAGES, PLAQUE, STICKER, SURFACES, TINTS, WALL_FINISH, WALLS, type RoomChoices } from "./showroom/options";
 
 const keys = (table: object) => Object.keys(table).sort();
 const sorted = (names: readonly string[]) => [...names].sort();
@@ -297,6 +299,38 @@ describe("a showroom on a page", () => {
     expect(pageBlockSchema.safeParse({ ...block, look: { wallColour: "red" } }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, limit: SHOWROOM_WORKS_MAX + 1 }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, sideCm: 5 }).success).toBe(false);
+  });
+
+  it("keeps where its works were hung by hand, by product, and refuses a place or a size no room has (D1068)", () => {
+    const id = "0b9f6a52-3f1c-4a8e-9d64-2f6f0c1e7a11";
+    const hang: ShowroomHanging = { width: 700, works: { [id]: { at: { room: 0, wall: "north", x: -120, y: 160 }, scale: 1.5 } } };
+    const block = { ...newBlock("showroom", nextId), hang };
+    const kept = pageBlockSchema.safeParse(block);
+    expect(kept.success && kept.data.type === "showroom" ? kept.data.hang : null).toEqual(hang);
+    // A hanging that names no work is none: the room hangs them all.
+    const none = pageBlockSchema.safeParse({ ...block, hang: { width: 700, works: {} } });
+    expect(none.success && none.data.type === "showroom" ? none.data.hang : null).toBeUndefined();
+    const refused = [
+      { works: { "the-first-work": { scale: 2 } } },
+      { works: { [id]: { scale: 9 } } },
+      { works: { [id]: { at: { room: 2, wall: "north", x: 0, y: 150 } } } },
+      { works: { [id]: { at: { room: 0, wall: "ceiling", x: 0, y: 150 } } } },
+      { works: { [id]: { at: { room: 0, wall: "north", x: 0, y: -5 } } } },
+      { width: 50, works: { [id]: { scale: 2 } } },
+    ];
+    expect(refused.map((one) => pageBlockSchema.safeParse({ ...block, hang: one }).success)).toEqual(refused.map(() => false));
+    // A work at another size than its own is resized; one only moved, or named by nothing, is not.
+    expect(resized(hang, id)).toBe(true);
+    expect(resized({ works: { [id]: { at: hang.works[id].at, scale: 1 } } }, id)).toBe(false);
+    expect(resized(hang, "constructor")).toBe(false);
+    expect(resized(undefined, id)).toBe(false);
+  });
+
+  it("hands the open room only places on a room's own walls and sizes within its limits", () => {
+    const pin = { room: 0 as const, wall: "north" as const, s: 1.2, y: 1.5 };
+    const asked = { hang: [{ pin, scale: 9 }, { pin: { ...pin, room: 3 } }, null, { scale: 1 }, { scale: 0.1 }], atLeast: 900 } as unknown as RoomChoices;
+    expect(hangChoices(asked)).toEqual({ hang: [{ pin, scale: 4 }, null, null, null, { scale: 0.25 }], atLeast: 60 });
+    expect(hangChoices({})).toEqual({});
   });
 
   it("is listed as a product grid of the same works: the store's own, or the store and market it names", () => {

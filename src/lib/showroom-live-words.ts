@@ -37,6 +37,7 @@ export const SHOWROOM_LIVE_KEYS = [
   "lens",
   "asItComes",
   "live",
+  "hang",
 ] as const satisfies readonly (keyof ShowroomSettingsMessages)[];
 
 export type ShowroomLiveWords = Pick<ShowroomSettingsMessages, (typeof SHOWROOM_LIVE_KEYS)[number]> & {

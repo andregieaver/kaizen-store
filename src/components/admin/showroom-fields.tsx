@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type CSSProperties } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
 import type { AdminLang } from "@/lib/admin-lang";
@@ -38,6 +38,7 @@ import {
   type ShowroomSort,
 } from "@/lib/showroom-choices";
 import type { Term } from "@/lib/taxonomy";
+import type { ShowroomRoomData } from "@/server/showroom-works";
 
 import { useAdminLang, useAdminText } from "./admin-text";
 import { Choices, ColorField, NumberField, TextField } from "./block-fields";
@@ -45,6 +46,7 @@ import { Check } from "./check-field";
 import { TermChecks } from "./lazy/builder-fields";
 import type { GridContext } from "./page-builder";
 import { PixelRange } from "./pixel-range";
+import type { ShowroomArrangeRoom } from "./showroom-arrange-room";
 import { Button } from "./ui/button";
 import { EmptyState } from "./ui/empty-state";
 import { Field, Select, TextInput } from "./ui/field";
@@ -52,6 +54,8 @@ import { Field, Select, TextInput } from "./ui/field";
 type Look = ShowroomLook;
 type Words = ShowroomSettingsMessages;
 type LoadWords = GridContext["showroomWords"];
+/** The room being opened to hang the works by hand (D1068), open with what the server read for it, or the note that it could not. */
+type Arranging = "opening" | "nothing" | "failed" | { Room: ComponentType<Parameters<typeof ShowroomArrangeRoom>[0]>; data: ShowroomRoomData } | null;
 
 /**
  * The settings' words (`showroom-settings.{en,nb}.ts`), asked of the editor's own words action once per language and page load, when a
@@ -120,6 +124,10 @@ function clockMoment(text: string, timeZone: string): string | undefined {
  * and its words (D1052); and on a store's own pages the times the works can be bought between (D1053), typed on the store's clock, which
  * need a category or a tag chosen: a room of every product would close the whole store. There too, the switch that sells the works by
  * auction and, once on, how bidding works: hidden limits as it comes, or open bidding (D1062).
+ *
+ * *Arrange on the walls* (D1068) opens the room itself, where each work is dragged to its place and pulled to its size
+ * (`showroom-arrange-room.tsx`, fetched on that press); what is hung there is kept in the page's draft with the rest, and *Hang them all
+ * evenly again* gives the hanging back to the room. Offered where the room would open: the account has the extension, a store is chosen.
  */
 export function ShowroomFields({ block, grid, onChange }: { block: ShowroomBlock; grid: GridContext; onChange: (patch: Partial<ShowroomBlock>) => void }) {
   const w = useShowroomWords(grid.showroomWords);
@@ -143,6 +151,28 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
     if (storeId) loadTerms(storeId);
   }, [storeId]);
   const terms = storeId && storeTerms?.storeId === storeId ? storeTerms.terms : [];
+  const lang = useAdminLang();
+  const [arranging, setArranging] = useState<Arranging>(null);
+  const arrange = async () => {
+    setArranging("opening");
+    try {
+      // The builder's grid preview, asked with the showroom itself, answers its room too (`showroomRoomData()`).
+      const [made, answer] = await Promise.all([import("./showroom-arrange-room"), grid.actions.gridPreview(block, grid.pageId)]);
+      const data = "problem" in answer ? undefined : answer.room;
+      // No room: nothing hangs in it (no product with a picture is chosen).
+      setArranging(data ? { Room: made.ShowroomArrangeRoom, data } : "nothing");
+    } catch {
+      setArranging("failed");
+    }
+  };
+  // The room is a modal dialog: once it is gone, the focus goes back to the button that opened it.
+  const opener = useRef<HTMLDivElement>(null);
+  const roomOpen = arranging !== null && typeof arranging === "object";
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !roomOpen) opener.current?.querySelector("button")?.focus({ preventScroll: true });
+    wasOpen.current = roomOpen;
+  }, [roomOpen]);
 
   const look: Look = block.look ?? {};
   /** Sets keys of the look; one set to undefined goes back to the room's own, and a look with none left is no look. */
@@ -229,6 +259,41 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
           if (key !== "own") onChange({ look: Object.keys(SHOWROOM_ROOMS[key]).length > 0 ? { ...SHOWROOM_ROOMS[key] } : undefined });
         }}
       />
+
+      {(own ? grid.showroom === true : store !== undefined) && (
+        <div ref={opener} className="flex flex-col gap-2" data-showroom-arrange="">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button kind="secondary" size="dense" disabled={arranging === "opening"} aria-busy={arranging === "opening" || undefined} onClick={() => void arrange()}>
+              {arranging === "opening" ? w.hang.loading : w.hang.open}
+            </Button>
+            {block.hang && (
+              <Button kind="quiet" size="dense" onClick={() => onChange({ hang: undefined })}>
+                {w.hang.even}
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted">{block.hang ? w.hang.byHand : w.hang.openHint}</p>
+          {(arranging === "failed" || arranging === "nothing") && (
+            <p className="text-xs text-danger-text" role="status">
+              {w.hang[arranging]}
+            </p>
+          )}
+          {roomOpen && (
+            <arranging.Room
+              block={block}
+              data={arranging.data}
+              words={w.hang}
+              lang={lang}
+              onDone={(hang) => {
+                onChange({ hang: hang ?? undefined });
+                setArranging(null);
+              }}
+              onCancel={() => setArranging(null)}
+              onFailed={() => setArranging("failed")}
+            />
+          )}
+        </div>
+      )}
 
       <TextField label={w.title} hint={w.wordsHint} value={block.title} max={SHOWROOM_TEXT_MAX} placeholder={w.titleExample} onChange={(title) => onChange({ title })} />
       <TextField label={w.text} value={block.text} max={SHOWROOM_TEXT_MAX} placeholder={w.textExample} multiline onChange={(text) => onChange({ text })} />

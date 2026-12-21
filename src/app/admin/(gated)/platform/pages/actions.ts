@@ -30,6 +30,7 @@ import type { TemplateItem, TemplateSource } from "@/lib/templates";
 import { PLATFORM_NAVIGATION_TAG } from "@/server/platform-navigation";
 import { createTerm, deleteTerm, listTerms, termsTag, updateTerm, type TermsResult } from "@/server/taxonomy";
 import { gridData } from "@/server/content-grid";
+import { showroomRoomData, type ShowroomRoomData } from "@/server/showroom-works";
 import { itemLinkTargets, type ItemLinkTargets } from "@/server/link-targets";
 import type { GridData } from "@/lib/content-grid";
 import { PAGE_TYPES, pageBlockSchema, type PageType, termContentOf } from "@/lib/page-content";
@@ -255,14 +256,20 @@ export async function deletePageTermAction(type: PageType, id: string): Promise<
 // Content grids (D51): what the builder's preview shows
 // ---------------------------------------------------------------------------
 
-/** A grid's items as the site will show them, for the canvas. */
-export async function gridPreviewAction(block: unknown, pageId: string | null): Promise<GridData | { problem: string }> {
+/**
+ * A grid's items as the site will show them, for the canvas. Asked with a showroom itself, its works as its room hangs them, for
+ * hanging them by hand (D1068): one action for both, so the builder's pages carry no second entry in the action manifest
+ * (`scripts/route-budget.mjs`).
+ */
+export async function gridPreviewAction(block: unknown, pageId: string | null): Promise<(GridData & { room?: ShowroomRoomData }) | { problem: string }> {
   await requirePlatform("website");
   const parsed = pageBlockSchema.safeParse(block);
+  const place = { pageId: pageId !== null && isId(pageId) ? pageId : null, owner: null };
+  if (parsed.success && parsed.data.type === "showroom") return (await showroomRoomData(parsed.data, place)) ?? { problem: "" };
   if (!parsed.success || parsed.data.type !== "contentGrid") {
     return { problem: parsed.success ? (await platformActionWords()).notGrid : parsed.error.issues[0].message };
   }
-  return gridData(parsed.data, { pageId: pageId !== null && isId(pageId) ? pageId : null, owner: null });
+  return gridData(parsed.data, place);
 }
 
 /** A store's product categories and tags, for a grid of its products. */

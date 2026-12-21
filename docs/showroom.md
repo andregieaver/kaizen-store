@@ -133,6 +133,8 @@ designs come later.
 | `src/components/admin/product-editor.tsx` | A variant's width, height and frame, under its details (D1050) |
 | `src/components/admin/showroom-fields.tsx`, `showroom-stand-in.tsx` | The builder's settings and its canvas |
 | `src/components/inline-edit/showroom-customise.tsx`, `src/server/page-showroom-edit.ts`, `src/app/api/platform/editor/showroom/route.ts` | *Customise* inside the room on the live site, for staff: the panel, what it may save and the route between them (D1067) |
+| `src/components/inline-edit/showroom-arrange.tsx`, `src/lib/showroom-arrange.ts`, `src/components/admin/showroom-arrange-room.tsx` | Hanging the works by hand (D1068): the tool, what it computes, and the room the builder opens it in |
+| `src/server/showroom-works.ts` | The works a showroom hangs, read once for the page and for the builder's room (`showroomHung()`, `showroomRoomData()`) |
 
 ## 4. Steps
 
@@ -152,12 +154,18 @@ designs come later.
 | S7.5 | The builder's switch, open bidding or hidden limits chosen by the owner, and the owner's screen of lots and bids: take out a bid, start a work's bidding again (D1062) | none |
 | S7.6 | Bidders emailed when the store takes out their bid or starts a work's bidding again; the Auction badge on orders an auction made (D1064) | none |
 | S8 | *Customise* inside the room on the live site: staff who may change the page's website set the room's look where they stand, see each choice at once and save it to the published page, without the builder; on a store's own domain through the editing pass (the owner, 21 December 2026; D1067) | `black_molten_man` |
+| S9 | The works hung by hand: each dragged to its place and pulled to its size on the wall, or set by its fields, from *Customise* inside the room on the live site and from *Arrange on the walls* in the page builder; *Hang them all evenly again* gives the hanging back to the room (the owner, 21 December 2026; D1068) | none |
 
 S8's tests: `src/server/page-showroom-edit.int.test.ts` (who may, each refusal, the draft that follows or keeps its own, the version,
 the audit), `src/app/api/platform/editor/showroom/route.test.ts`, `src/db/page-version-kinds.test.ts`,
 `e2e/signed-in/showroom-customise.spec.ts` (the owner's whole round in the room, a phone, a Read-only member, a visitor who fetches
 neither the script nor the route) and `e2e/showroom-customise-hosts.spec.ts` in CI's `hosts` job (the chip's press, the pass and the
 return into the room on a store's own host).
+
+S9's tests: `src/lib/showroom/hanging.test.ts` (the plan with works hung by hand), `src/lib/showroom-arrange.test.ts` (the tool's
+arithmetic), `src/server/page-showroom-edit.int.test.ts` (the hanging saved with the look, left, taken away and refused) and
+`e2e/signed-in/showroom-customise.spec.ts` (a work dragged, pulled by a corner and set by its fields in the room, saved and hung
+evenly again; the builder's room: Cancel, Done, published, and evenly again from the settings).
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on
 the product's own page, in the product file and from the AI manager's product tools.

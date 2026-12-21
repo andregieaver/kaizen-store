@@ -22,6 +22,7 @@ import { builderPanelTexts, type BuilderPanelTexts } from "@/server/builder-pane
 import type { SiteBoxMessages } from "@/lib/admin-messages/site-box.en";
 import type { ShowroomSettingsMessages } from "@/lib/admin-messages/showroom-settings.en";
 import { showroomSettingsWords, siteBoxWords } from "@/server/showroom-words";
+import { showroomRoomData, type ShowroomRoomData } from "@/server/showroom-works";
 import type { VisibilityChoices } from "@/lib/visibility";
 import { ruleChoices } from "@/server/visibility";
 import { fieldsTag, pageFacts, saveFieldData } from "@/server/custom-fields";
@@ -356,18 +357,18 @@ export async function storeGridPreviewAction(
   storeSlug: string,
   block: unknown,
   pageId: string | null,
-): Promise<GridData | { problem: string }> {
+): Promise<(GridData & { room?: ShowroomRoomData }) | { problem: string }> {
   const member = await requireAnyPermission(storeSlug, BUILDER_READ);
   const parsed = pageBlockSchema.safeParse(block);
+  const place = { pageId: pageId !== null && isId(pageId) ? pageId : null, owner: member.store.id, market: member.store.markets[0]?.code };
+  // Asked with a showroom itself: its works as its room hangs them, for hanging them by hand (D1068). One action for both, so the
+  // builder's pages carry no second entry in the action manifest (`scripts/route-budget.mjs`).
+  if (parsed.success && parsed.data.type === "showroom") return (await showroomRoomData(parsed.data, place)) ?? { problem: "" };
   if (!parsed.success || parsed.data.type !== "contentGrid") {
     return { problem: parsed.success ? (await said()).notGrid : parsed.error.issues[0].message };
   }
   // A grid that recommends (D139) previews what the page shows everyone before a shopper's own session.
-  return recommendedGridData(parsed.data, {
-    pageId: pageId !== null && isId(pageId) ? pageId : null,
-    owner: member.store.id,
-    market: member.store.markets[0]?.code,
-  });
+  return recommendedGridData(parsed.data, place);
 }
 
 /** The store's own product categories and tags, whatever store the grid names. */

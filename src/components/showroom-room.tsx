@@ -7,8 +7,9 @@ import { editPassActive } from "@/lib/edit-link";
 import type { ShowroomMessages } from "@/lib/messages/en-showroom";
 import { LIST_ITEMS_MAX, trackShop } from "@/lib/shop-events";
 import type { TileFact, TileFactsAnswer } from "@/lib/shop-tiles";
-import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, roomSettings, SHOWROOM_HASH, type ShowroomEditAt, type ShowroomWork } from "@/lib/showroom";
-import { SHOWROOM_STICKER_RED, type ShowroomLook } from "@/lib/showroom-choices";
+import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, roomHanging, roomSettings, SHOWROOM_HASH, type ShowroomEditAt, type ShowroomWork } from "@/lib/showroom";
+import type { ArrangeScene } from "@/lib/showroom-arrange";
+import { SHOWROOM_STICKER_RED, type ShowroomHanging, type ShowroomLook } from "@/lib/showroom-choices";
 import type { Room } from "@/lib/showroom/options";
 
 import { AddToCart, type AddToCartLabels } from "./add-to-cart";
@@ -36,6 +37,8 @@ export type ShowroomRoomProps = {
   prices: Record<string, ReactNode>;
   look: ShowroomLook | undefined;
   sideCm: number | undefined;
+  /** The works as the owner hung them by hand (D1068); none: the room hangs them. */
+  hang: ShowroomHanging | undefined;
   /** Lettered on the wall a visitor arrives by: the store's name and a line under it. */
   name: string;
   line: string;
@@ -52,6 +55,11 @@ export type ShowroomRoomProps = {
   edit: ShowroomEditAt | null;
   /** It opens with Customise: back from the admin with the pass Customise asked for. */
   customise: boolean;
+  /**
+   * The page builder's room (D1068): a panel of its own over the room, handed the open room and its works to hang them by hand, and
+   * telling where it stands so the work in front stays clear of it. A room with one sells nothing and links nowhere.
+   */
+  tool?: (scene: ArrangeScene, onPanel: (panel: HTMLElement | null) => void) => ReactNode;
   onShown: () => void;
   onClose: (why?: ShowroomClosed) => void;
 };
@@ -204,7 +212,7 @@ function grainPicture(): { image: string; size: string } {
  * opens and never cached); any other work links to its page. A work that is sold keeps hanging: its label says so in the owner's words,
  * and the same sticker hangs over its plaque (D1052). Escape steps back from a work first and leaves next; the arrow keys walk the works.
  */
-export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideCm, name, line, words, shop, facts, sticker, track, edit, customise, onShown, onClose }: ShowroomRoomProps) {
+export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideCm, hang: pageHang, name, line, words, shop, facts, sticker, track, edit, customise, tool, onShown, onClose }: ShowroomRoomProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLElement>(null);
@@ -230,6 +238,10 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
   const [Customise, setCustomise] = useState<ComponentType<ShowroomCustomiseProps> | null>(null);
   const [customising, setCustomising] = useState(false);
   const [ownLook, setOwnLook] = useState<ShowroomLook | null>(null);
+  // The works as staff hang them by hand (D1068), which the room then has in place of the page's (null: by the plan again), and the
+  // open room with its works, which their tool moves them in.
+  const [ownHang, setOwnHang] = useState<ShowroomHanging | null | undefined>(undefined);
+  const [scene, setScene] = useState<ArrangeScene | null>(null);
   const [chips, setChips] = useState<HTMLElement | null>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const look = ownLook ?? pageLook;
@@ -254,6 +266,7 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
     room.current?.dispose();
     room.current = null;
     setStageKey((key) => key + 1);
+    setScene(null);
     setFront(null);
     setLifted(false);
     onClose("lost");
@@ -291,12 +304,13 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
           fonts,
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           sticker: sticker ? { text: sticker, colour: SHOWROOM_STICKER_RED } : undefined,
-          options: roomChoices(look, hanging.length),
+          options: { ...roomChoices(look, hanging.length), ...roomHanging(ownHang === undefined ? pageHang : (ownHang ?? undefined), hanging.map(({ work }) => work.id)) },
           onFocus: (index, shown) => setFront(index !== null && shown ? { index, key: shown.key } : null),
           onLost: () => lost(),
         });
         room.current = made;
         setHung(hanging);
+        if (edit || tool) setScene({ room: made, stage: canvas, works: hanging.map(({ work, drawing }) => ({ id: work.id, title: work.title, picture: drawing ?? work.pictures[0].url })) });
         setRooms(made.rooms());
         await Promise.race([made.ready, wait(READY_WAIT_MS)]);
         if (!live()) return;
@@ -483,6 +497,8 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
       className="kfs-room"
       aria-label={words.room}
       data-showroom-room=""
+      // In the page builder it is a piece of the store drawn inside the admin, which the admin's look leaves alone (`admin.css`).
+      data-theme-preview={tool ? "" : undefined}
       onCancel={(event) => {
         // Escape closes Customise first, steps back from the work next, and leaves the room last.
         if (customising) {
@@ -527,8 +543,22 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
         )}
       </div>
       {Customise && edit && staff !== "none" && lifted && (
-        <Customise at={edit} staff={staff} open={customising} onOpen={setCustomising} chips={chips} onLook={setLook} onPanel={setPanel} />
+        <Customise
+          at={edit}
+          staff={staff}
+          open={customising}
+          onOpen={setCustomising}
+          chips={chips}
+          onLook={setLook}
+          onPanel={setPanel}
+          scene={scene}
+          onHang={(next) => {
+            setOwnHang(next);
+            setRooms(room.current?.rooms() ?? 1);
+          }}
+        />
       )}
+      {tool && scene && lifted && tool(scene, setPanel)}
 
       <p className="kfs-hint kfs-glass" data-gone={hint ? undefined : ""} aria-hidden="true">
         {words.hint}
@@ -557,7 +587,7 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
                 </p>
               )}
               <div className="kfs-acts">
-                {shop && buy ? (
+                {tool ? null : shop && buy ? (
                   <TrackContext.Provider
                     value={track && work.amount !== null ? { name: work.title, currency: track, variants: { [buy.variantId]: { id: work.sku ?? buy.variantId, price: work.amount } } } : null}
                   >
@@ -573,9 +603,11 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
                     {words.view}
                   </BlockLink>
                 )}
-                <button type="button" className="kfs-link" onClick={() => void share(work)}>
-                  {words.share}
-                </button>
+                {!tool && (
+                  <button type="button" className="kfs-link" onClick={() => void share(work)}>
+                    {words.share}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="kfs-link"

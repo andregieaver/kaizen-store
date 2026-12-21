@@ -9,14 +9,16 @@ import { readShowroomLook, saveShowroomLook } from "@/server/page-showroom-edit"
 import { showroomSettingsWords } from "@/server/showroom-words";
 
 /**
- * A showroom's look changed on the live site (D1067): the look of one showroom of a published page, read for the person who may change
- * it with the panel's words in their admin language (GET), and the look they chose saved (POST). Asked by *Customise* inside the room,
+ * A showroom's look changed on the live site (D1067), and its works hung by hand (D1068): the look and the hanging of one showroom of a
+ * published page, read for the person who may change them with the panel's words in their admin language (GET), and what they chose
+ * saved (POST). Asked by *Customise* inside the room,
  * which appears only for them, so the pages themselves stay the same for everyone and cached. Each call finds out again whose page it
  * is and whether the person may change its website (`src/server/page-showroom-edit.ts`); on a store's own domain the editing pass
  * answers as for the words (D193); nothing is cached.
  */
 
-const BODY_MAX = 4000;
+// A look, and thirty works' places on the walls (D1068) with as many kept for works that left the collection.
+const BODY_MAX = 12_000;
 
 const where = {
   /** A store's slug, or none for Kaizena Flow's own pages. */
@@ -25,8 +27,14 @@ const where = {
   block: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
 };
 const readInput = z.object(where);
-// The look itself is checked as the page builder's save checks it (`pageInput`, in `saveShowroomLook()`): here only its shape.
-const saveInput = z.object({ ...where, rev: z.string().regex(/^[0-9a-f]{16}$/), look: z.record(z.string().max(40), z.union([z.string().max(40), z.number(), z.boolean()])) });
+// The look and the hanging are checked as the page builder's save checks them (`pageInput`, in `saveShowroomLook()`): here only their
+// shape. A hanging left out leaves the works as they hang; `null` hangs them by the plan again.
+const saveInput = z.object({
+  ...where,
+  rev: z.string().regex(/^[0-9a-f]{16}$/),
+  look: z.record(z.string().max(40), z.union([z.string().max(40), z.number(), z.boolean()])),
+  hang: z.object({ width: z.number().optional(), works: z.record(z.string().max(40), z.record(z.string().max(8), z.unknown())) }).nullable().optional(),
+});
 
 export async function GET(request: Request) {
   if (!sameSite(request)) return reply({ ok: false, code: "forbidden", message: "You cannot edit this page." }, 403);
