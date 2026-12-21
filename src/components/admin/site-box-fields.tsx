@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { fillWords } from "@/lib/admin-fill";
 import type { AdminLang } from "@/lib/admin-lang";
@@ -438,12 +438,11 @@ export function PageBoxField({
  * What a page, article or product layout is for the boxed site (D1051): its kind, categories, tags and own choice, with the site's
  * box as saved, so the builder's canvas draws the box the site would (`boxOf()`); null for any other kind of page.
  */
-export function useCanvasBox(
+export function canvasBox(
   type: string,
   content: { categories?: string[]; tags?: string[]; box?: BoxChoice },
   site: SiteBox | undefined,
 ): { kind: BoxKind; terms: string[]; own?: BoxChoice; site?: SiteBox } | null {
-  const kind: BoxKind | null = type === "page" ? "page" : type === "article" ? "article" : type === "product_layout" ? "product" : null;
-  const { categories, tags, box } = content;
-  return useMemo(() => (kind ? { kind, terms: [...(categories ?? []), ...(tags ?? [])], own: box, site } : null), [kind, categories, tags, box, site]);
+  const kind = ({ page: "page", article: "article", product_layout: "product" } as Record<string, BoxKind>)[type];
+  return kind ? { kind, terms: [...(content.categories ?? []), ...(content.tags ?? [])], own: content.box, site } : null;
 }

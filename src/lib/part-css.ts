@@ -1194,16 +1194,13 @@ export const ownBoxCss = (own: BoxChoice | undefined): string => (own ? boxLevel
  * The box a page is drawn in, as the theme's sheet and the page's own rule decide it (`boxCss()`, `ownBoxCss()`), for the builder's
  * canvas: the page's own choice, else the last exception for one of its categories or tags, else the last for its kind, else the site's;
  * null where that leaves it full width. Its width is the choice's, else the site's, else 1280; the colour around it the site's, if set.
+ * Kept small, as every editor loads it: the ids are the database's (lower case) and the colour is checked where it is saved.
  */
 export function boxOf(box: SiteBox | undefined, kind: BoxKind, terms: readonly string[], own?: BoxChoice): { width: number; outside?: string } | null {
-  const ids = new Set(terms.map((id) => id.toLowerCase()));
   const rules = box?.rules ?? [];
-  const last = (match: (rule: BoxRule) => boolean): BoxRule | undefined => rules.filter(match).pop();
-  const choice =
-    own ?? last((rule) => rule.term !== undefined && ids.has(rule.term.toLowerCase())) ?? last((rule) => rule.term === undefined && rule.kind === kind) ?? box;
-  if (!choice?.boxed) return null;
-  const width = parseInt(boxPx(choice.width) ?? boxPx(box?.width) ?? `${BOX_WIDTH.fallback}`, 10);
-  return { width, ...(box?.outside && BOX_HEX.test(box.outside) && { outside: box.outside }) };
+  const last = (match: (rule: BoxRule) => boolean) => rules.filter(match).pop();
+  const choice = own ?? last((rule) => !!rule.term && terms.includes(rule.term)) ?? last((rule) => !rule.term && rule.kind === kind) ?? box;
+  return choice?.boxed ? { width: Math.min(BOX_WIDTH.max, Math.max(BOX_WIDTH.min, choice.width ?? box?.width ?? BOX_WIDTH.fallback)), outside: box?.outside } : null;
 }
 
 /** The attributes that say what a page is, on its outermost element: its kind, its categories' and tags' ids, and whether it chose for itself. */

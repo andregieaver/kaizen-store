@@ -22,5 +22,5 @@ export const carouselSettingsSchema = z.object({
         .max(AUTOPLAY_SECONDS.max, `A carousel stays on a page at most ${AUTOPLAY_SECONDS.max} seconds.`),
     })
     .optional(),
-  step: z.number().int().min(1).max(ARROW_STEP_MAX, `An arrow moves at most ${ARROW_STEP_MAX} tiles.`).optional(),
+  step: z.number().int().min(1).max(ARROW_STEP_MAX).optional(),
 });

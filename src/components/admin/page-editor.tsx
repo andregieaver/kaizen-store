@@ -11,7 +11,7 @@ import { LaterWords } from "@/components/admin/later-words";
 import { samePageLayout } from "@/lib/layout-lock";
 import { LayoutLockField, LayoutOpenBar } from "./layout-lock-note";
 import { HeaderOverlayFields, LanguageField, PageHeaderField } from "./page-editor-sections";
-import { PageBoxField, useCanvasBox } from "./site-box-fields";
+import { canvasBox, PageBoxField } from "./site-box-fields";
 import { useLivePage } from "./page-live";
 import { usePagePresence } from "./page-presence";
 import { CoEditBar, CssPanel } from "@/components/admin/lazy/builder-panels";
@@ -312,7 +312,6 @@ export function PageEditor({
   // that timed out; a saved template of a dual page keeps none. A draft is of the version saved when it was made (`updatedAt`).
   const [opened] = useState(() => ({ content, fields: initialFieldData, slugFollows }));
   const keptValue = useMemo(() => ({ content, fields: fieldData, slugFollows }), [content, fieldData, slugFollows]);
-  const canvasBox = useCanvasBox(context.type, content, context.theme?.settings?.layout.box);
   const browserDraft = useBrowserDraft({
     key: template ? null : draftKey("page", context.owner ?? "platform", context.type, saved?.id ?? "new"),
     base: () => saved?.updatedAt ?? "new",
@@ -907,7 +906,7 @@ export function PageEditor({
           theme.current = state;
           setThemeDirty(state.dirty);
         }}
-        box={canvasBox}
+        box={canvasBox(context.type, content, context.theme?.settings?.layout.box)}
         themeTab={context.theme?.settings && context.actions.saveThemeTab ? { settings: context.theme.settings, save: context.actions.saveThemeTab } : null}
         grid={{
           pageId: saved?.id ?? null,

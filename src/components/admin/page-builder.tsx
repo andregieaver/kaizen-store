@@ -986,7 +986,7 @@ export function PageBuilder({
   const [themeSaved, setThemeSaved] = useState<ThemeTabValue | null>(themeValue);
   const themeNow = useMemo(() => (themeTab && themeValue ? withBoxTab(themeTab.settings, themeValue) : null), [themeTab, themeValue]);
   // The box the canvas draws the page in (D1051), as the site would: the Theme tab's box as edited, else the site's as saved.
-  const canvasBox = useMemo(() => (box ? boxOf(themeNow ? themeNow.layout.box : box.site, box.kind, box.terms, box.own) : null), [box, themeNow]);
+  const canvasBox = box && boxOf(themeNow ? themeNow.layout.box : box.site, box.kind, box.terms, box.own);
   const shownRows = useMemo(() => themedRows(rows, themeValue?.elements, themeValue?.sections), [rows, themeValue]);
   const saveTheme = async (): Promise<string[] | null> => {
     if (!themeTab || !themeValue) return null;
@@ -2722,17 +2722,12 @@ function Canvas({
       // At a size the page is that wide and the section that much zoomed, so the part rules' container queries see that width. While
       // Measure is on, 80 px above the page instead of 40: the first row's tools reach 44 px above it, and the ruler (`RULER_TOP` in
       // builder-precision.tsx) and its screen marks sit above them. Only the top: the page keeps its width, so what is measured does not change.
-      style={
-        view || measuring || box
-          ? {
-              ...(view && { zoom: view.zoom / 100, minHeight: view.height }),
-              ...(measuring && { paddingTop: 80 }),
-              // The colour around the box, as the site's `html` takes it (`boxCss()`).
-              ...(box && { background: box.outside ?? "color-mix(in oklab,var(--background) 88%,var(--foreground))" }),
-            }
-          : undefined
-      }
-      data-builder-box-width={box?.width}
+      // In the site's box (D1051), the colour around it as the site's `html` takes it (`boxCss()`).
+      style={{
+        ...(view && { zoom: view.zoom / 100, minHeight: view.height }),
+        ...(measuring && { paddingTop: 80 }),
+        ...(box && { background: box.outside ?? "color-mix(in oklab,var(--background) 88%,var(--foreground))" }),
+      }}
     >
       <h2 id={headingId} className="sr-only">
         {w.canvas.content}
@@ -2745,11 +2740,8 @@ function Canvas({
         style={{ containerType: "inline-size", containerName: PAGE_CONTAINER, ...(view && { width: view.width, ...screenWidth(view.width) }) }}
       >
         <SortableContext items={rows.map((r) => p + r.id)} strategy={verticalListSortingStrategy}>
-          <ol
-            className="flex flex-col gap-8"
-            // In the site's box (D1051): the rows, full-width ones too, at most its width, in the middle, on the page's colour.
-            style={box ? { maxWidth: box.width, width: "100%", marginInline: "auto", background: "var(--background)" } : undefined}
-          >
+          {/* In the site's box (D1051): the rows, full-width ones too, at most its width, in the middle, on the page's colour. */}
+          <ol className={`flex flex-col gap-8 ${box ? "mx-auto w-full bg-background" : ""}`} style={box ? { maxWidth: box.width } : undefined}>
             {rows.map((row, index) => (
               <RowItem
                 key={row.id}

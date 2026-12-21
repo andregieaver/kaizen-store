@@ -107,11 +107,11 @@ describe("a boxed site (D1051)", () => {
     expect(boxOf(site, "page", [])).toEqual({ width: 1100, outside: "#eeeeee" });
     expect(boxOf(site, "product", [])).toBeNull();
     // A category's exception wins over its kind's; the page's own wins over both.
-    expect(boxOf(site, "product", [CAT.toUpperCase()])).toEqual({ width: 900, outside: "#eeeeee" });
+    expect(boxOf(site, "product", [CAT])).toEqual({ width: 900, outside: "#eeeeee" });
     expect(boxOf(site, "product", [CAT], { boxed: false })).toBeNull();
     expect(boxOf(site, "page", [], { boxed: true })).toEqual({ width: 1100, outside: "#eeeeee" });
     // Not boxed, an exception boxes its pages at the site's width or 1280, and an odd width is held in bounds.
-    expect(boxOf({ boxed: false, rules: [{ kind: "article", boxed: true }] }, "article", [])).toEqual({ width: BOX_WIDTH.fallback });
-    expect(boxOf({ boxed: true, width: 99999 }, "page", [])).toEqual({ width: BOX_WIDTH.max });
+    expect(boxOf({ boxed: false, rules: [{ kind: "article", boxed: true }] }, "article", [])).toEqual({ width: BOX_WIDTH.fallback, outside: undefined });
+    expect(boxOf({ boxed: true, width: 99999 }, "page", [])).toEqual({ width: BOX_WIDTH.max, outside: undefined });
   });
 });
