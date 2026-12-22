@@ -1072,6 +1072,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1067 | **Showroom: staff customise a showroom's look from inside the room on the live site** | 2026-12-21 | [text](decisions/D1067.md) |
 | D1068 | **Showroom: the works hung by hand, each moved and resized on the wall, inside the room and from the page builder** | 2026-12-21 | [text](decisions/D1068.md) |
 | D1069 | **Showroom: a garden outside, seen through a window wall and corner windows** | 2026-12-21 | [text](decisions/D1069.md) |
+| D1070 | **--help** | 2026-12-22 | [text](decisions/D1070.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
