@@ -1077,6 +1077,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1072 | **Showroom: the corner windows get blinds of their own, and the passage's lacquer mirrors them** | 2026-12-22 | [text](decisions/D1072.md) |
 | D1073 | **A product asks only what a sale needs: SKU, variant and file are optional** | 2026-12-22 | [text](decisions/D1073.md) |
 | D1074 | **Showroom: clouds in layers that form and fade, a skylight of real glazing bars, and a frameless canvas** | 2026-12-22 | [text](decisions/D1074.md) |
+| D1075 | **Digital goods the store delivers itself: Mark as delivered, and the right of withdrawal ends then** | 2026-12-22 | [text](decisions/D1075.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
