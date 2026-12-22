@@ -1118,6 +1118,9 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - The passage's lacquer mirrors the rooms from one picture and the garden from another (`uPicture`, `uPictureOut`): the rooms'
   picture is open where glass is. Whatever stands in the room before glass must be drawn into the rooms' picture as a shape
   (the blinds are), or the lacquer shows the garden through it.
+- That picture is taken when asked for (`retakePassage()`), not every frame: a setting that changes how anything in a room
+  looks asks for it in `Room.set()`. The corner blinds once did not, and the lacquer kept the bare window until a lamp was
+  dimmed (the owner, 22 December 2026). A setting tried only as the room is made hides this: try it on a room already up.
 - With the switch off nothing may change: compare the engine's pictures with the released engine's before a release.
 
 ## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)

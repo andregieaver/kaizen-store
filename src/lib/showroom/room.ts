@@ -1601,10 +1601,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const requality = changed("quality");
     const relamp = LAMP_NAMES.some((name) => changed(name) || changed(`${name}Colour`));
     const reblind = BLIND_KEYS.some(changed);
+    const rehung = changed("cornerBlinds");
+    const reslat = (["cornerBlindTurn", "blindColour", "blindSheer"] as const).some(changed);
     Object.assign(options, patch);
     if (refinish) applyFinish();
-    // The blinds are turned by a slider: they follow the finger.
+    // The blinds are turned by a slider: they follow the finger. A corner window's slats are in the picture the
+    // lacquer mirrors (a window wall's are the lacquer's own lines), so that picture is taken again with them.
     if (reblind) applyBlinds();
+    if (rehung || (reslat && cornerBlindsHung())) retakePassage();
     if (regarden) {
       wantGarden();
       skyOverhead();
