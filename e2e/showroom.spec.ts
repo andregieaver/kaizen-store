@@ -346,6 +346,31 @@ test("while its dates hold a work is sold with the last moment to buy said, and 
   await expect(door.locator('.kfs-dates[data-dates="ended"]')).toHaveText("Verkene er ikke lenger til salgs");
 });
 
+test("a showroom saved with a corner window opens on its garden: nothing of it is fetched before the room is entered, and it is there as the veil lifts", async ({ page }) => {
+  test.setTimeout(240_000);
+  const failed: string[] = [];
+  page.on("pageerror", (error) => failed.push(String(error)));
+  // The garden's own pictures, which only a room with glass asks for (D1069).
+  const fetched: string[] = [];
+  page.on("request", (request) => {
+    const at = new URL(request.url()).pathname;
+    if (at.startsWith("/showroom/garden/")) fetched.push(at);
+  });
+  // A small page: this browser draws the garden in software, which costs by the dot (ci-red #184).
+  await page.setViewportSize({ width: 960, height: 600 });
+  await page.goto(await storePageWith("visningsrom-hage", [{ ...showroom("hage"), look: { cornerWest: true } }]));
+  const { door, room } = parts(page);
+  await expect(door).toBeVisible();
+  expect(fetched).toEqual([]);
+
+  // The room is ready when its garden has come: a visitor never looks out on nothing.
+  await enterRoom(page);
+  await expect(room).toHaveAttribute("data-garden", "here");
+  expect(fetched.length).toBeGreaterThan(10);
+  await shot(page, "garden-1-opened");
+  expect(failed).toEqual([]);
+});
+
 test("in a browser without 3D the door says so and the works stay in the list under it", async ({ page }) => {
   const url = await storePageWith("visningsrom-uten-3d", [showroom("visning")]);
   // A browser that gives no 3D drawing surface, as an old phone or a locked-down computer.

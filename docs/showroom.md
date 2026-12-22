@@ -176,8 +176,9 @@ evenly again; the builder's room: Cancel, Done, published, and evenly again from
 S10's tests: `src/lib/showroom/hanging.test.ts` (no work on glass, each corner by itself, where to stand to look out),
 `src/lib/showroom.test.ts` (the names are the room's, the schema, `withGlass()`, a room set to and from a look with glass) and
 `e2e/signed-in/showroom-customise.spec.ts` (a room without glass fetches no garden; a corner by itself, the window wall with
-blinds, the season and a tinted roof, saved; a room saved with glass opens with its garden) and `e2e/signed-in/showroom.spec.ts`
-(the builder's switches, published).
+blinds, the season and a tinted roof, saved), `e2e/showroom.spec.ts` (a visitor's room saved with glass opens on its garden) and
+`e2e/signed-in/showroom.spec.ts` (the builder's switches, published). The two that draw the garden keep a small page and few
+steps: the test browser draws in software, which costs by the dot (ci-red #184).
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on
 the product's own page, in the product file and from the AI manager's product tools.

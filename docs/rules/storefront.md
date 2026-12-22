@@ -1079,7 +1079,8 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   opens with glass is ready when its garden has come or is known not to (`Room.ready`), and a garden that did not come leaves the
   walls as walls.
 - `ShowroomRoom` says the garden's state on the room (`data-garden`: `coming`, `here`, `failed`), absent for a room without glass:
-  the test that a visitor's room fetches no garden reads it (`e2e/signed-in/showroom-customise.spec.ts`).
+  the tests read it, that a room without glass fetches no garden (`e2e/signed-in/showroom-customise.spec.ts`) and that a
+  visitor's room with glass opens on its garden (`e2e/showroom.spec.ts`).
 - What only one piece of glass shows goes with it (`withGlass()`): the blinds with the window wall, the season with the last
   glass. Both panels switch glass through it, so a look never keeps a setting nothing shows.
 - Staff who switch a window on are stood before it (`Room.lookOut()`, `lookingOut()` in `hanging.ts`): at once where the garden
@@ -1090,6 +1091,11 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   `BLINDS`) are held to the look's names by `showroom.test.ts`.
 - The garden is drawn by the engine as the prototype drew it. Change how it looks in `garden.ts` and its shaders, and compare
   pictures before and after: it has no unit test of its look.
+- **The room's trial of this device (`tune()` in `room.ts`) holds the page still while it draws**, so it tries its lowest step
+  first and stays there where even that is not smooth; only a device that draws it smoothly is tried from the sharpest step down.
+  Without a graphics card the sharper trials held the page for over a minute when the garden came (ci-red #184). The browser
+  tests of the glass keep a small page and few steps for the same reason: a picture drawn in software costs by the dot, and the
+  signed-in suite has minutes to spare. What needs no browser is tested without one (`withGlass()` in `showroom.test.ts`).
 
 ## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 

@@ -1077,7 +1077,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // graphics card to finish each, and takes a step down while one frame takes too long for a smooth walk.
   // It looks at the heaviest thing on show, the garden when there is one, and it is asked again whenever
   // what is on show changes much: the garden comes or goes, the rooms are built again, the page is resized.
-  // All of it happens between two frames, so the visitor sees none of the trial pictures.
+  // All of it happens between two frames, so the visitor sees none of the trial pictures, and the page
+  // stands still meanwhile: so the lowest step is tried first, and where even its quickest picture takes too
+  // long (a browser that draws without a graphics card) the room stays there. The sharper steps, each of
+  // which would hold the page still for as many times longer as it has dots, are then never drawn.
   function tune() {
     tuneAsked = false;
     if (options.quality !== "auto" || !plan || measuring || gone) return;
@@ -1087,12 +1090,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       draw();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
     };
+    let quickest = 0; // the shortest of the pictures last timed
     const timed = () => {
       once(); // the first also builds whatever this step needs
       const start = performance.now();
       let count = 0;
+      quickest = Infinity;
       do {
+        const from = performance.now();
         once();
+        quickest = Math.min(quickest, performance.now() - from);
         count += 1;
       } while (count < 3 && performance.now() - start < 150);
       return (performance.now() - start) / count;
@@ -1116,25 +1123,34 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       skyOverhead();
     }
     atRest = false;
-    level = 0;
     autoBefore = null;
     autoHeld = false;
-    for (;;) {
+    const trial = () => {
       sizeDrawing();
       garden?.setDetail(level, canvas.width * canvas.height);
       const took = Math.max(0, timed() - asking);
       tunedAt = { level: LEVELS[level].name, ms: took };
-      if (took <= SMOOTH_DRAW || level >= LEVELS.length - 1) break;
-      // A frame is mostly dots: a step with this share of them takes about this share of the time.
-      let next = level + 1;
-      while (next < LEVELS.length - 1 && took * (ratioAt(LEVELS[next]) / ratioAt(LEVELS[level])) ** 2 > SMOOTH_DRAW) next += 1;
-      level = next;
+      return took;
+    };
+    level = LEVELS.length - 1;
+    let took = trial();
+    if (quickest - asking <= SMOOTH_DRAW) {
+      // This device draws the lowest step smoothly: the best step it does is found from the sharpest down.
+      level = 0;
+      for (;;) {
+        took = trial();
+        if (took <= SMOOTH_DRAW || level >= LEVELS.length - 1) break;
+        // A frame is mostly dots: a step with this share of them takes about this share of the time.
+        let next = level + 1;
+        while (next < LEVELS.length - 1 && took * (ratioAt(LEVELS[next]) / ratioAt(LEVELS[level])) ** 2 > SMOOTH_DRAW) next += 1;
+        level = next;
+      }
     }
     Object.assign(eye, before);
     placeCamera();
     // What one more picture of the room alone costs at this step, and so (a picture is mostly dots) as sharp
     // as it comes: it says how often the clouds over the roof glass can be drawn again at rest (skyWait).
-    let alone = tunedAt.ms;
+    let alone = took;
     if (garden && glassy()) {
       gardenShown = false;
       garden.group.visible = false;
