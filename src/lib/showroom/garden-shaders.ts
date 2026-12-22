@@ -116,12 +116,12 @@ uniform vec3 uBounceStone; // what laid stone and gravel throw back of the light
 uniform vec3 uBounceLawn;  // and what the lawns do
 uniform samplerCube uOwnPicture; // the garden's picture of itself, taken six ways from before the glass
 uniform vec4 uOwnPictureAt;      // where it was taken, and how fine it is (0: there is none, 1: 512 dots a side, 2: 1,024)
-uniform vec4 uLaid;              // from the axis to the side hedges, from the glass to the far hedge
+uniform vec4 uLaid;              // from the axis to the south hedge, from the glass to the far hedge, from the axis to the north hedge
 
 // What a mirror out in the garden shows along a ray: the ray is followed to the hedges round the garden (or
 // up to the sky) and that place is looked up in the garden's picture of itself.
 vec3 gMirrored( vec3 from, vec3 way, float blurred ) {
-  vec3 low = uOrigin + vec3( -8.0, -0.5, -uLaid.x );
+  vec3 low = uOrigin + vec3( -8.0, -0.5, -uLaid.z );
   vec3 high = uOrigin + vec3( uLaid.y + 2.0, 90.0, uLaid.x );
   vec3 safe = mix( vec3( -1.0 ), vec3( 1.0 ), step( 0.0, way ) ) * max( abs( way ), vec3( 0.0001 ) );
   vec3 reach = ( mix( low, high, step( 0.0, way ) ) - from ) / safe;

@@ -48,10 +48,15 @@ export const BARE: Frame = { label: "", bar: 0, depth: 0.02, mat: 0 };
 
 export type HangingSettings = typeof HANGING;
 /** `atLeast`: the rooms are never narrower than this, so walls hung by hand stay as long as they were (D1068). */
-/** Which of the first room's two corners at the entrance end are glass: the south-west and the south-east, each by itself. */
+/**
+ * Which of a room's two outer corners are glass, each by itself: the first room's at the entrance end (the south-west and the
+ * south-east), the second room's at the far end (the north-west and the north-east).
+ */
 export interface CornerChoice { west?: boolean; east?: boolean }
-/** `garden`: the east wall of the first room is a window from floor to ceiling. `corners`: its corner windows. */
-export interface Glazing { garden?: boolean; corners?: CornerChoice | null }
+/** One room's glass. `garden`: its east wall is a window from floor to ceiling. `corners`: its corner windows. */
+export interface RoomGlass { garden?: boolean; corners?: CornerChoice | null }
+/** The first room's glass, and the second room's (`second`) where there are two rooms. */
+export interface Glazing extends RoomGlass { second?: RoomGlass | null }
 export type HangingOptions = Partial<HangingSettings> & Glazing & { rooms?: 1 | 2; atLeast?: number };
 type Laid = HangingSettings & Glazing;
 export interface Frame { label: string; bar: number; depth: number; mat: number }
@@ -70,18 +75,21 @@ export interface Wall { name: WallName; ox: number; oz: number; dx: number; dz: 
 export interface RoomBounds { x: number; z: number; cx?: number; cz?: number }
 export interface PlanRoom { index: number; cx: number; cz: number; x: number; z: number; h: number }
 export interface Passage { x: number; h: number; length: number; south: number; north: number }
-export interface HangingRun extends Wall { room: number; count?: number }
+/** `axis`: where the line of sight through the passage meets the wall, in metres from its left end, where that is not its middle. */
+export interface HangingRun extends Wall { room: number; count?: number; axis?: number }
 /** `s` is its middle along its wall from the wall's left end; `byHand` where the owner put it there (D1068). */
 export interface HungWork { index: number; room: number; run: WallName; s: number; x: number; y: number; z: number; nx: number; nz: number; yaw: number; w: number; h: number; byHand?: true }
-/** The glass wall: where it stands (`x`), from where to where it runs (`z0` north, `z1` south) and how high it is. */
-export interface PlanWindow { x: number; z0: number; z1: number; h: number }
+/** A glass wall: the room whose east wall it is, where it stands (`x`), from where to where it runs (`z0` north, `z1` south) and how high it is. */
+export interface PlanWindow { room: number; x: number; z0: number; z1: number; h: number }
 /**
- * A corner window: where the two walls meet (`x`, `z`), which way the room lies from there along the south wall (`sign`: -1 for the
- * east corner), how far the glass runs along each wall and how high it is. `flank`: the side wall's glass is the corner's own, which
- * it is not where that whole wall is a window.
+ * A corner window: its room, where the two walls meet (`x`, `z`), which way the room lies from there along its end wall (`sign`: -1
+ * for the east corner) and along its side wall (`end`: 1 where the corner is at the room's south end, and the room lies north of it;
+ * -1 at its north end), how far the glass runs along each wall and how high it is. `flank`: the side wall's glass is the corner's
+ * own, which it is not where that whole wall is a window.
  */
-export interface PlanCorner { side: "west" | "east"; x: number; z: number; sign: number; wide: number; h: number; flank: boolean }
-export interface HangingPlan { rooms: PlanRoom[]; passage: Passage | null; runs: HangingRun[]; placements: HungWork[]; focal: number | null; window: PlanWindow | null; corners: PlanCorner[] }
+export interface PlanCorner { room: number; side: "west" | "east"; x: number; z: number; sign: number; end: 1 | -1; wide: number; h: number; flank: boolean }
+/** `windows`: the glass walls, the first room's first. `corners`: the corner windows. */
+export interface HangingPlan { rooms: PlanRoom[]; passage: Passage | null; runs: HangingRun[]; placements: HungWork[]; focal: number | null; windows: PlanWindow[]; corners: PlanCorner[] }
 export type FloorPlan = Pick<HangingPlan, "rooms" | "passage"> & { corners?: readonly PlanCorner[] };
 export interface Pose { x: number; y: number; z: number; tx: number; ty: number; tz: number }
 export interface Standpoint extends Pose { distance: number }
@@ -124,38 +132,44 @@ export function wallsOf(room: RoomBounds): [Wall, Wall, Wall, Wall] {
 }
 
 // The rooms of one size, and the walls that take works in the order they are walked. `axis` is the wall seen
-// from the first room through the passage, or -1. With a garden the east wall of the first room is glass
+// from the first room through the passage, or -1. With a garden the east wall of a room is glass
 // from floor to ceiling and takes no works; the wall behind the arriving visitor is hung sooner to make up for it.
-// A corner window (`o.corners`: the first room's south-west and south-east corners, each by itself) takes the
+// A corner window (a room's `corners`: its two outer corners, each by itself) takes the
 // end of both walls that meet there: what is left of each wall takes works.
 function layout(x: number, count: number, o: Laid, two: boolean): Layout {
   const made = wholeWalls(x, count, o, two);
   const glass = o.cornerGlass;
-  const west = Boolean(o.corners && o.corners.west);
-  const east = Boolean(o.corners && o.corners.east);
-  if (!west && !east) return made;
-  made.runs = made.runs.map((run) => {
-    if (run.room !== 0) return run;
-    let from = 0;
-    let to = run.length;
-    if (run.name === "west" && west) from = glass; // read from the south-west corner
-    if (run.name === "east" && east) to -= glass; // read to the south-east corner
-    if (run.name === "south") {
-      // read from the south-east corner to the south-west
-      if (east) from = glass;
-      if (west) to -= glass;
-    }
+  made.runs = made.runs.map((run, k) => {
+    const corners = glassIn(o, run.room, two)?.corners;
+    const west = Boolean(corners && corners.west);
+    const east = Boolean(corners && corners.east);
+    if (!west && !east) return run;
+    // A wall is read from left to right by whoever faces it: the first room's west wall from its south-west
+    // corner and its south wall from its south-east; the second room's west wall to its north-west corner
+    // and its north wall from there to its north-east.
+    const starts = run.room === 0 ? (run.name === "west" ? west : run.name === "south" && east) : run.name === "east" ? east : run.name === "north" && west;
+    const ends = run.room === 0 ? (run.name === "east" ? east : run.name === "south" && west) : run.name === "west" ? west : run.name === "north" && east;
+    const from = starts ? glass : 0;
+    const to = run.length - (ends ? glass : 0);
     if (from === 0 && to === run.length) return run;
-    return { ...run, ox: run.ox + run.dx * from, oz: run.oz + run.dz * from, length: to - from };
+    const cut: HangingRun = { ...run, ox: run.ox + run.dx * from, oz: run.oz + run.dz * from, length: to - from };
+    // The line of sight through the passage meets its wall where it did, which is no longer that wall's middle.
+    if (k === made.axis && from !== run.length - to) cut.axis = run.length / 2 - from;
+    return cut;
   });
   return made;
+}
+
+/** The glass of one room, as the options have it: the second room's only where there are two rooms. */
+function glassIn(o: Glazing, room: number, two: boolean): RoomGlass | null {
+  return room === 0 ? o : two ? (o.second ?? null) : null;
 }
 
 function wholeWalls(x: number, count: number, o: Laid, two: boolean): Layout {
   const z = x * (two ? o.proportionOfTwo : o.proportion);
   const first = { index: 0, cx: 0, cz: 0, x, z } satisfies Omit<PlanRoom, "h"> as PlanRoom;
   const tagged = (wall: Wall, room: number): HangingRun => ({ ...wall, room });
-  const south = count >= (o.garden ? o.southFromWithGarden : o.southFrom);
+  const south = count >= (o.garden || (two && o.second?.garden) ? o.southFromWithGarden : o.southFrom);
   if (!two) {
     const [west, north, east, behind] = wallsOf(first);
     const walls = [west, north];
@@ -166,7 +180,8 @@ function wholeWalls(x: number, count: number, o: Laid, two: boolean): Layout {
   const second = { index: 1, cx: 0, cz: -(z + o.passageLength), x, z } satisfies Omit<PlanRoom, "h"> as PlanRoom;
   const [aWest, , aEast, aSouth] = wallsOf(first);
   const [bWest, bNorth, bEast] = wallsOf(second);
-  const runs = [tagged(aWest, 0), tagged(bWest, 1), tagged(bNorth, 1), tagged(bEast, 1)];
+  const runs = [tagged(aWest, 0), tagged(bWest, 1), tagged(bNorth, 1)];
+  if (!o.second?.garden) runs.push(tagged(bEast, 1));
   if (!o.garden) runs.push(tagged(aEast, 0));
   if (south) runs.push(tagged(aSouth, 0));
   // `south` and `north` are where the passage opens into the first and the second room.
@@ -243,21 +258,25 @@ function spreadAbout(group: readonly number[], items: readonly Work[], run: Hang
   if (n % 2 === 0) return null;
   const m = (n - 1) / 2;
   const widths = group.map((i) => items[i].w);
+  // Where the line of sight meets the wall: its middle, but for a wall one of whose ends is a corner window.
+  const mid = run.axis ?? run.length / 2;
   const half = run.length / 2 - widths[m] / 2;
   let gap = Math.min(o.gapMax, (run.length - sum(widths)) / (n + 1));
+  if (run.axis !== undefined && Math.min(mid, run.length - mid) - widths[m] / 2 < o.corner - 1e-9) return null;
   if (m > 0) {
     const sides = [sum(widths.slice(0, m)), sum(widths.slice(m + 1))];
-    gap = Math.min(gap, ...sides.map((side) => (half - o.corner - side) / m));
+    const room = run.axis === undefined ? [half, half] : [mid - widths[m] / 2, run.length - mid - widths[m] / 2];
+    gap = Math.min(gap, ...sides.map((side, k) => (room[k] - o.corner - side) / m));
     if (gap < o.gap - 1e-9) return null;
   }
   const centres = new Array<number>(n);
-  centres[m] = run.length / 2;
-  let left = run.length / 2 - widths[m] / 2;
+  centres[m] = mid;
+  let left = mid - widths[m] / 2;
   for (let i = m - 1; i >= 0; i -= 1) {
     left -= gap + widths[i];
     centres[i] = left + widths[i] / 2;
   }
-  let right = run.length / 2 + widths[m] / 2;
+  let right = mid + widths[m] / 2;
   for (let i = m + 1; i < n; i += 1) {
     right += gap;
     centres[i] = right + widths[i] / 2;
@@ -270,9 +289,10 @@ function spreadAbout(group: readonly number[], items: readonly Work[], run: Hang
  * Plans the rooms for a list of works.
  * @param {{w: number, h: number}[]} items each work's size on the wall, frame included, in metres
  * @param options one room, or two joined by a passage; with `garden` the east wall of the first room is a window; `corners` turns
- *   the first room's south-west and south-east corners to glass, each by itself
- * @returns `focal` is the work on the line of sight through the passage, when one hangs there. `window` is the glass wall, when
- *   there is one, and `corners` the corner windows.
+ *   the first room's south-west and south-east corners to glass, each by itself; `second` is the second room's glass, said the same
+ *   way (its corners are the north-west and the north-east)
+ * @returns `focal` is the work on the line of sight through the passage, when one hangs there. `windows` are the glass walls and
+ *   `corners` the corner windows.
  */
 export function planHanging(items: readonly Work[], options: HangingOptions = {}): HangingPlan {
   const o = { ...HANGING, ...options };
@@ -324,32 +344,38 @@ export function planHanging(items: readonly Work[], options: HangingOptions = {}
   return { rooms, passage, runs, placements, focal, ...glassOf(rooms, o, h) };
 }
 
-// The glass a plan has: the window wall, and the corner windows.
-function glassOf(rooms: readonly PlanRoom[], o: Laid, h: number): Pick<HangingPlan, "window" | "corners"> {
-  const glazed = o.garden ? rooms[0] : null;
-  const window = glazed ? { x: glazed.cx + glazed.x / 2, z0: glazed.cz - glazed.z / 2, z1: glazed.cz + glazed.z / 2, h } : null;
+// The glass a plan has: the window walls, and the corner windows. A room's corner windows are at its end away
+// from the passage: the first room's south end, the second room's north end.
+function glassOf(rooms: readonly PlanRoom[], o: Laid, h: number): Pick<HangingPlan, "windows" | "corners"> {
+  const windows: PlanWindow[] = [];
   const corners: PlanCorner[] = [];
-  for (const side of ["west", "east"] as const) {
-    if (!o.corners || !o.corners[side]) continue;
-    const out = side === "west" ? -1 : 1;
-    corners.push({ side, x: rooms[0].cx + (out * rooms[0].x) / 2, z: rooms[0].cz + rooms[0].z / 2, sign: -out, wide: o.cornerGlass, h, flank: !(side === "east" && o.garden) });
+  for (const room of rooms) {
+    const glass = glassIn(o, room.index, rooms.length > 1);
+    if (!glass) continue;
+    if (glass.garden) windows.push({ room: room.index, x: room.cx + room.x / 2, z0: room.cz - room.z / 2, z1: room.cz + room.z / 2, h });
+    const end = room.index === 0 ? 1 : -1;
+    for (const side of ["west", "east"] as const) {
+      if (!glass.corners || !glass.corners[side]) continue;
+      const out = side === "west" ? -1 : 1;
+      corners.push({ room: room.index, side, x: room.cx + (out * room.x) / 2, z: room.cz + (end * room.z) / 2, sign: -out, end, wide: o.cornerGlass, h, flank: !(side === "east" && glass.garden) });
+    }
   }
-  return { window, corners };
+  return { windows, corners };
 }
 
 /** The stretch of a wall that is built, in metres from its start: all of it but what a corner window takes. */
 export function builtStretch(plan: Pick<FloorPlan, "corners">, room: Pick<PlanRoom, "index">, wall: Wall): [number, number] {
   let from = 0;
   let to = wall.length;
-  if (room.index !== 0) return [from, to];
   for (const corner of plan.corners ?? []) {
-    if (wall.name === "south") {
-      if (corner.side === "east") from = corner.wide;
-      else to = wall.length - corner.wide;
-    } else if (wall.name === corner.side && corner.flank) {
-      if (corner.side === "west") from = corner.wide;
-      else to = wall.length - corner.wide;
-    }
+    if (corner.room !== room.index) continue;
+    // A wall is read from left to right by whoever faces it (`wallsOf`): which of its ends the corner is at.
+    let atStart: boolean;
+    if (wall.name === (corner.end > 0 ? "south" : "north")) atStart = (corner.side === "east") === corner.end > 0;
+    else if (wall.name === corner.side && corner.flank) atStart = (corner.side === "west") === corner.end > 0;
+    else continue;
+    if (atStart) from = corner.wide;
+    else to = wall.length - corner.wide;
   }
   return [from, to];
 }
@@ -451,7 +477,7 @@ function planByHand(items: readonly Work[], o: Laid, two: boolean, atLeast: numb
       run.count = placements.filter((p) => p.room === run.room && p.run === run.name).length;
     });
     // The work on the line of sight through the passage, where one hangs in the middle of that wall.
-    const seen = axis < 0 ? undefined : placements.find((p) => p.room === runs[axis].room && p.run === runs[axis].name && Math.abs(p.s - runs[axis].length / 2) < 0.05);
+    const seen = axis < 0 ? undefined : placements.find((p) => p.room === runs[axis].room && p.run === runs[axis].name && Math.abs(p.s - (runs[axis].axis ?? runs[axis].length / 2)) < 0.05);
     return { rooms, passage, runs, placements, focal: seen ? seen.index : null, ...glassOf(rooms, o, h) };
   }
   return null;
@@ -484,8 +510,16 @@ export function standpoint(p: HungWork, room: RoomBounds, view: StandView, optio
   return { x: stand.x, y: p.y, z: stand.z, tx: p.x, ty: p.y, tz: p.z, distance };
 }
 
-/** A piece of glass on the garden, as the room's settings name it. */
-export type GlassName = "garden" | "cornerWest" | "cornerEast";
+/** A piece of glass on the garden, as the room's settings name it: the first room's, and the second room's. */
+export type GlassName = "garden" | "cornerWest" | "cornerEast" | "garden2" | "corner2West" | "corner2East";
+const GLASS_AT: Record<GlassName, { room: number; side: "west" | "east" | null }> = {
+  garden: { room: 0, side: null },
+  cornerWest: { room: 0, side: "west" },
+  cornerEast: { room: 0, side: "east" },
+  garden2: { room: 1, side: null },
+  corner2West: { room: 1, side: "west" },
+  corner2East: { room: 1, side: "east" },
+};
 /** A place to stand and a way to look: `yaw` 0 is north, and a quarter turn to the left is west. */
 export interface LookOut { x: number; z: number; yaw: number; pitch: number }
 
@@ -493,13 +527,15 @@ export interface LookOut { x: number; z: number; yaw: number; pitch: number }
  * Where a visitor stands to look out through a piece of glass: a few steps inside the room, facing the middle of the window wall or
  * straight into a corner window. Null where the plan has no such glass.
  */
-export function lookingOut(plan: Pick<HangingPlan, "rooms" | "window" | "corners">, glass: GlassName): LookOut | null {
-  if (glass === "garden") {
-    const pane = plan.window;
-    return pane ? { x: pane.x - Math.min(5.5, plan.rooms[0].x * 0.7), z: (pane.z0 + pane.z1) / 2, yaw: -Math.PI / 2, pitch: 0 } : null;
+export function lookingOut(plan: Pick<HangingPlan, "rooms" | "windows" | "corners">, glass: GlassName): LookOut | null {
+  const { room, side } = GLASS_AT[glass];
+  if (!side) {
+    const pane = plan.windows.find((one) => one.room === room);
+    return pane ? { x: pane.x - Math.min(5.5, plan.rooms[room].x * 0.7), z: (pane.z0 + pane.z1) / 2, yaw: -Math.PI / 2, pitch: 0 } : null;
   }
-  const corner = plan.corners.find((one) => one.side === (glass === "cornerWest" ? "west" : "east"));
-  return corner ? { x: corner.x + corner.sign * 2.5, z: corner.z - 2.5, yaw: corner.sign * Math.PI * 0.75, pitch: 0 } : null;
+  const corner = plan.corners.find((one) => one.room === room && one.side === side);
+  // Three quarters of the way round from north to look out of a south corner, a quarter to look out of a north one.
+  return corner ? { x: corner.x + corner.sign * 2.5, z: corner.z - corner.end * 2.5, yaw: corner.sign * Math.PI * (corner.end > 0 ? 0.75 : 0.25), pitch: 0 } : null;
 }
 
 /** Where a visitor arrives: by the south wall of the first room, looking north. */

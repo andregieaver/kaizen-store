@@ -12,7 +12,7 @@ import type { LampSurface } from "./shaders";
 import * as paint from "./textures";
 
 /** One pane of a corner window, as the box round it, and the way it looks out. */
-type PaneBox = THREE.Box3 & { faces: "south" | "west" | "east" };
+type PaneBox = THREE.Box3 & { faces: "south" | "north" | "west" | "east" };
 
 /** Makes all of that for one canvas. The names are the room's own: `createRoom` takes them apart again. */
 export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
@@ -45,6 +45,9 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     garden: false,
     cornerWest: false,
     cornerEast: false,
+    garden2: false,
+    corner2West: false,
+    corner2East: false,
     season: "summer",
     blinds: "none",
     blindTurn: BLIND_LOOK.turn,
@@ -115,14 +118,14 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   const mirrorSize = { value: new THREE.Vector2(2, 2) }; // the pixels the room itself is drawn with // where the blinds hang in this build of the room, when it has a window wall
   const blindParts: THREE.Object3D[] = []; // their slats, rail and wand, in the room and in its copy under the floor // how much of the sky's light gets between the slats as they are turned now
   const roomGlowFull = new THREE.Color(0, 0, 0); // the room's light on the terrace with nothing before the glass
-  const cornerBoxes: PaneBox[] = []; // each corner window's two panes, for asking whether any is in the picture // each corner window's two panes, for asking whether any is in the picture
+  const cornerBoxes: PaneBox[] = []; // each corner window's two panes, for asking whether any is in the picture
   // How much of the room the window's glass is seen to mirror: little against a sunlit garden, as a camera
   // set for the daylight outside would show it, and all there is to see once it is dark out there.
   const glassVeil = { value: 0.16 };
   // What the room's lamps send out through the window wall onto the terrace, for the garden to light itself by.
   const roomGlow = { value: new THREE.Color(0, 0, 0) };
-  const windowBox = new THREE.Box3();
-  const gapBox = new THREE.Box3(); // one gap between two slats of the blinds, floor to rail // one gap between two slats of the blinds, floor to rail
+  const windowBoxes: THREE.Box3[] = []; // each window wall, for asking the same
+  const gapBox = new THREE.Box3(); // one gap between two slats of the blinds, floor to rail
   const inView = new THREE.Frustum();
   const seenThrough = new THREE.Matrix4();
 
@@ -180,10 +183,10 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     uSeenCeiling: { value: new THREE.Color() },
     uSeenFloor: { value: new THREE.Color() },
     uSeenRoom: lamp.uRoom,
-    uRooms: { value: new THREE.Vector2(-1e5, 0) }, // where the second room starts (north of this) and the middle of its floor
+    uRooms: { value: new THREE.Vector2(-1e5, 0) }, // the middle of the passage (the second room lies north of it) and the middle of the second room's floor
     uSeenOutHigh: { value: new THREE.Color() }, // the garden as a mirror shows it through the window wall: its sky
     uSeenOutLow: { value: new THREE.Color() }, // and its ground
-    uSeenOut: { value: 0 }, // whether there is a window wall
+    uSeenOut: { value: new THREE.Vector2(0, 0) }, // whether the first room's east wall is a window, and the second room's
     uSeenGarden: { value: null as THREE.Texture | null }, // the garden's own picture of itself (GARDEN_SEEN), once it has taken one
     uSeenGardenAt: { value: new THREE.Vector4(0, 0, 0, 0) },
     uSeenGlass: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -192,8 +195,10 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   };
   // The window wall and what comes in through it (WINDOW_PARS). The garden keeps the light's numbers up to date.
   const win = {
+    uRooms: seen.uRooms,
     uWindow: { value: new THREE.Vector4(0, 0, 0, 0) },
     uWinBars: { value: new THREE.Vector4(WINDOW.pane, WINDOW.shadow, WINDOW.head, 0) },
+    uGlass2: { value: new THREE.Vector4(0, 0, 0, 1) }, // the second room's glass, which stands as the first room's does seen in a mirror (ROOMS_PARS)
     uWinSunWay: { value: new THREE.Vector3(0.6, 0.6, -0.4) },
     uWinSun: { value: new THREE.Color(0, 0, 0) },
     uWinSky: { value: new THREE.Color(0, 0, 0) },
@@ -201,10 +206,12 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     uWinBounce: { value: new THREE.Color(0, 0, 0) },
     uWinShade: { value: null as THREE.Texture | null },
     uWinShadeSize: { value: new THREE.Vector2(1, 0) },
+    uWinShadeOn: { value: new THREE.Vector2(0, 1) },
     uWinWind: { value: new THREE.Vector4(1, 0, 0, 0) },
     uWinTime: { value: 0 },
     uCorners: { value: new THREE.Vector4(0, 0, 0, 0) },
     uCornerWide: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uCornerWide2: { value: new THREE.Vector4(0, 0, 0, 0) },
     ...blind,
   };
   // The sun through the glass in the roof (ROOF_PARS), on whatever it reaches.
@@ -384,6 +391,8 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     uSeenGardenAt: seen.uSeenGardenAt,
     uSeenGlass: seen.uSeenGlass,
     uSeenBars: seen.uSeenBars,
+    uSeenOut: seen.uSeenOut,
+    uRooms: seen.uRooms,
     ...blind,
   };
   const lacquerOf = (side: number) => new THREE.ShaderMaterial({ uniforms: { ...lacquer, uSide: { value: side } }, vertexShader: LACQUER_VERTEX, fragmentShader: LACQUER_FRAGMENT });
@@ -421,7 +430,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   aroundGlass.rotation.x = Math.PI / 2;
   around.add(aroundBox, aroundGlass);
 
-  return { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBox, gapBox, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, wallMaterial, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, glassMat, barMat, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, glareMat, benchLegMat, letterMat, ringMat, stripMat, slatMat, pictureOptions, lacquer, lacquerMat, lacquerMatBelow, shadowStrength, shadowShare, shadowMat, unitPlane, unitBox, headShape, ringMesh, pmrem, around, aroundMats, aroundBox, aroundGlass };
+  return { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBoxes, gapBox, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, wallMaterial, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, glassMat, barMat, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, glareMat, benchLegMat, letterMat, ringMat, stripMat, slatMat, pictureOptions, lacquer, lacquerMat, lacquerMatBelow, shadowStrength, shadowShare, shadowMat, unitPlane, unitBox, headShape, ringMesh, pmrem, around, aroundMats, aroundBox, aroundGlass };
 }
 /** What a room is made of, by name. */
 export type RoomBase = ReturnType<typeof roomBase>;

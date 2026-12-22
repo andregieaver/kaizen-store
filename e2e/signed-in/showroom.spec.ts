@@ -95,9 +95,9 @@ test.describe("in a store's builder", () => {
     await expect(panel.getByRole("radio", { name: "Black", exact: true })).toBeChecked();
     await expect.poll(() => property(still, "--kfs-frame")).not.toBe(frame);
     // Glass on a garden outside (D1069): each piece a switch of its own, off until it is pressed; the season comes with the first, and
-    // the blinds only with the window wall they hang at.
+    // the blinds only with the window wall they hang at. Each room has its own three (D1070).
     const windows = panel.locator("[data-showroom-windows]");
-    await expect(windows.getByRole("checkbox")).toHaveCount(3);
+    await expect(windows.getByRole("checkbox")).toHaveCount(6);
     await expect(windows.getByRole("checkbox", { checked: true })).toHaveCount(0);
     await expect(windows.getByRole("radio", { name: "Autumn" })).toHaveCount(0);
     await windows.getByRole("checkbox", { name: "A corner window by the door, on the left" }).check();
@@ -105,6 +105,16 @@ test.describe("in a store's builder", () => {
     await expect(windows.getByRole("radio", { name: "Summer" })).toBeChecked();
     await windows.getByText("Autumn", { exact: true }).click();
     await expect(windows.getByRole("checkbox", { name: "Vertical blinds at the window wall" })).toHaveCount(0);
+    // The second room's glass is its own: a window wall there brings the blinds, and takes them away with it; a corner stays.
+    const second = windows.locator('[data-showroom-glass-room="2"]');
+    await expect(second.getByRole("checkbox")).toHaveCount(3);
+    await expect(second).toContainText("Seen when the showroom has a second room.");
+    await second.getByRole("checkbox", { name: "Its right-hand wall as a window" }).check();
+    await expect(windows.getByRole("checkbox", { name: "Vertical blinds at the window wall" })).toHaveCount(1);
+    await second.getByRole("checkbox", { name: "Its right-hand wall as a window" }).uncheck();
+    await expect(windows.getByRole("checkbox", { name: "Vertical blinds at the window wall" })).toHaveCount(0);
+    await second.getByRole("checkbox", { name: "A corner window at its far end, on the right" }).check();
+    await expect(windows.getByRole("checkbox", { checked: true })).toHaveCount(2);
     await shot(page, "showroom-builder-3-customise");
     await panel.getByRole("button", { name: "Done" }).click();
 
@@ -123,7 +133,7 @@ test.describe("in a store's builder", () => {
       const kept = await sql`
         select 1 from commerce.pages p join commerce.stores s on s.id = p.store_id
          where s.slug = ${E2E_STORE} and p.slug = ${title.toLowerCase().replace(" ", "-")}
-           and jsonb_path_exists(p.published::jsonb, '$.** ? (@.type == "showroom" && @.stickerText == "Ervervet" && @.look.cornerWest == true && @.look.season == "autumn")')`;
+           and jsonb_path_exists(p.published::jsonb, '$.** ? (@.type == "showroom" && @.stickerText == "Ervervet" && @.look.cornerWest == true && @.look.corner2East == true && !exists(@.look.garden2) && @.look.season == "autumn")')`;
       expect(kept).toHaveLength(1);
     } finally {
       await sql.end();

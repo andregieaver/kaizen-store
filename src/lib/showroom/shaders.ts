@@ -68,25 +68,39 @@ float blindGap( float z, float lean, float soft ) {
 }
 #endif`;
 
+// A showroom of two rooms: the second stands as the first does seen in a mirror across the middle of the
+// passage. Whatever is written for the first room's glass serves the second room's by that: a place there is
+// asked about as its mirror image (z turned about that line), with the second room's own glass.
+export const ROOMS_PARS = `
+#ifndef ROOMS_PARS_IN
+#define ROOMS_PARS_IN
+uniform vec2 uRooms; // the middle of the passage (the second room lies north of it), and the middle of the second room's floor
+#endif`;
+
 export const GARDEN_SEEN = `
 ${BLIND_PARS}
+${ROOMS_PARS}
 uniform samplerCube uSeenGarden;
 uniform vec4 uSeenGardenAt; // where the garden's picture was taken, and how fine it is (0: there is none, 1: 512 dots a side, 2: 1,024)
-uniform vec4 uSeenGlass;    // the glass: where it stands (x), from where to where it runs (z), its height
+uniform vec4 uSeenGlass;    // the first room's east wall: where it stands (x), from where to where it runs (z), its height
 uniform vec3 uSeenBars;     // a pane's width, half a mullion's width, the height of the head
+uniform vec2 uSeenOut;      // whether that wall is a window, and whether the second room's east wall is
 // on: the place on the glass; soft: metres of blur for each metre; blur: metres of blur at the glass.
 vec3 gardenSeen( vec3 on, vec3 way, float soft, float blur ) {
   float reach = way.y < -0.0005 ? min( on.y / -way.y, 45.0 ) : 45.0;
   vec3 there = on + way * reach;
   float fine = max( uSeenGardenAt.w, 1.0 );
   vec3 garden = textureLod( uSeenGarden, there - uSeenGardenAt.xyz, log2( max( soft, 0.0031 / fine ) * 326.0 * fine ) ).rgb;
-  float bar = abs( mod( on.z - uSeenGlass.y + 0.5 * uSeenBars.x, uSeenBars.x ) - 0.5 * uSeenBars.x );
+  // The second room's glass, asked about as the first room's (ROOMS_PARS).
+  float turn = on.z > uRooms.x ? 1.0 : -1.0;
+  float along = turn > 0.0 ? on.z : 2.0 * uRooms.x - on.z;
+  float bar = abs( mod( along - uSeenGlass.y + 0.5 * uSeenBars.x, uSeenBars.x ) - 0.5 * uSeenBars.x );
   float glass = smoothstep( uSeenBars.y - blur, uSeenBars.y + blur, bar ) * smoothstep( -blur, blur, uSeenGlass.w - uSeenBars.z - on.y );
   vec3 shown = mix( vec3( 0.012 ), garden, glass );
   // Blinds hang inside the glass: the mirror shows the garden between their slats.
   if ( uBlind.w > 0.0 && way.x > 0.001 ) {
-    float lean = way.z / way.x;
-    shown = mix( uBlindSeen, shown, blindGap( on.z - ( uSeenGlass.x - uBlind.x ) * lean, lean, blur + 0.003 ) );
+    float lean = turn * way.z / way.x;
+    shown = mix( uBlindSeen, shown, blindGap( along - ( uSeenGlass.x - uBlind.x ) * lean, lean, blur + 0.003 ) );
   }
   return shown;
 }`;
@@ -103,10 +117,8 @@ uniform vec3 uSeenWall;
 uniform vec3 uSeenCeiling;
 uniform vec3 uSeenFloor;
 uniform vec3 uSeenRoom;
-uniform vec2 uRooms;
 uniform vec3 uSeenOutHigh;
 uniform vec3 uSeenOutLow;
-uniform float uSeenOut;
 ${GARDEN_SEEN}
 // The LED strip's wash on what is beside it, so far from the strip.
 float seenWash( float off ) {
@@ -144,9 +156,9 @@ vec3 roomSeen( vec3 from, vec3 way, float soft ) {
     float glass = smoothstep( -blur, blur, inGlass.x ) * smoothstep( -blur, blur, inGlass.y );
     return mix( uSeenCeiling + uSeenWash * seenWash( edge ), uSeenSky, glass ) + uSeenLine * seenLine( edge, blur );
   }
-  // The first room's east wall may be glass: a mirror shows the garden through it. Until the garden has
+  // A room's east wall may be glass: a mirror shows the garden through it. Until the garden has
   // handed over its picture, its sky's colour, and its ground's lower down.
-  if ( uSeenOut > 0.5 && from.z > uRooms.x && way.x > 0.0 && reach.x <= reach.z ) {
+  if ( ( from.z > uRooms.x ? uSeenOut.x : uSeenOut.y ) > 0.5 && way.x > 0.0 && reach.x <= reach.z ) {
     if ( uSeenGardenAt.w < 0.5 ) return mix( uSeenOutLow, uSeenOutHigh, smoothstep( -0.03, 0.1, way.y ) );
     return gardenSeen( hit + vec3( middle.x, 0.0, middle.y ), way, soft, blur + 0.0005 );
   }
@@ -156,8 +168,10 @@ vec3 roomSeen( vec3 from, vec3 way, float soft ) {
 // What comes in through the window wall: the sky's light, more of it the more of the glass a place sees, and
 // the sun itself, in patches between the shadows of the mullions and of whatever stands in the garden.
 export const WINDOW_PARS = `
-uniform vec4 uWindow;       // the glass: where it stands (x), from where to where it runs (z) and its height; none when that is 0
+${ROOMS_PARS}
+uniform vec4 uWindow;       // the first room's east wall: where it stands (x), from where to where it runs (z), and the height of its glass; no window when that is 0
 uniform vec4 uWinBars;      // a pane's width, half a mullion's shadow, the height of the head; 1 where no post stands at the south end
+uniform vec4 uGlass2;       // the second room's glass: the height of its window wall (0: none), 1 where no post stands at that wall's north end, the height of its corner windows (0: none), what its blinds let past of the sun's patch on the floor
 uniform vec3 uWinSunWay;
 uniform vec3 uWinSun;
 uniform vec3 uWinSky;
@@ -165,15 +179,51 @@ uniform vec3 uWinGround;
 uniform vec3 uWinBounce;    // what the floor throws back where the sun lies on it
 uniform sampler2D uWinShade;  // the garden's picture of the sun's light on the glass: how much comes through each place (red), how far the shadows there give to the wind (green)
 uniform vec2 uWinShadeSize;   // whether there is one (y)
+uniform vec2 uWinShadeOn;     // the stretch of the east wall that picture is of: from where to where it runs (z)
 uniform vec4 uWinWind;        // the garden's wind and its clock: its shadows sway on the room's floor as they do on the terrace
 uniform float uWinTime;
+uniform vec4 uCorners;     // the first room's west wall (x), its east wall (x), its south wall (z) and the height of its corner windows' glass; none when that is 0
+uniform vec4 uCornerWide;  // how far the glass runs: the west corner's along the south wall and along the west wall, the east corner's along the south wall and along the east wall
+uniform vec4 uCornerWide2; // the same for the second room's corners, along its north wall and along its side walls
 ${BLIND_PARS}
+// The glass of the room a place is in (ROOMS_PARS): winRoom() is asked first, sets these and gives the place
+// back as it is asked about from then on; winTurn() does the same for a direction.
+vec4 wWindow;     // uWindow, with the height of this room's window wall
+float wNoPost;    // 1 where no post stands at the window wall's outer end
+vec4 wCorners;    // uCorners, with the height of this room's corner windows
+vec4 wCornerWide;
+vec3 wSunWay;     // the sun's way as it stands to the place asked about
+float wTurn;      // -1 in the second room
+float wBlindSun;  // what the blinds let past of the sun's patch on the floor: the sun meets each room's slats its own way
+vec3 winRoom( vec3 p ) {
+  if ( p.z > uRooms.x ) {
+    wTurn = 1.0;
+    wBlindSun = uBlindLight.y;
+    wWindow = uWindow;
+    wNoPost = uWinBars.w;
+    wCorners = uCorners;
+    wCornerWide = uCornerWide;
+    wSunWay = uWinSunWay;
+    return p;
+  }
+  wTurn = -1.0;
+  wBlindSun = uGlass2.w;
+  wWindow = vec4( uWindow.xyz, uGlass2.x );
+  wNoPost = uGlass2.y;
+  wCorners = vec4( uCorners.xyz, uGlass2.z );
+  wCornerWide = uCornerWide2;
+  wSunWay = vec3( uWinSunWay.xy, -uWinSunWay.z );
+  return vec3( p.xy, 2.0 * uRooms.x - p.z );
+}
+vec3 winTurn( vec3 n ) {
+  return vec3( n.xy, wTurn * n.z );
+}
 // What the slats let through of the window's light to a place. Near them it comes from every side; far
 // into the room it comes most from where the slats are turned that place's way.
 float blindPass( vec3 p ) {
   if ( uBlind.w <= 0.0 || p.x > uBlind.x ) return 1.0;
   float from = max( uBlind.x - p.x, 0.1 );
-  vec4 along = mix( vec4( uWindow.y ), vec4( uWindow.z ), vec4( 0.1, 0.37, 0.63, 0.9 ) ) - p.z;
+  vec4 along = mix( vec4( wWindow.y ), vec4( wWindow.z ), vec4( 0.1, 0.37, 0.63, 0.9 ) ) - p.z;
   vec4 gap = clamp( 1.0 - 2.0 * uBlind.w * abs( uBlindTurn.y - uBlindTurn.x * along / from ) / uBlind.z, 0.0, 1.0 );
   vec4 weigh = 1.0 / ( from * from + along * along );
   float turned = dot( gap, weigh ) / dot( weigh, vec4( 1.0 ) );
@@ -202,53 +252,54 @@ float winEdge( vec3 a, vec3 b, vec3 n ) {
 }
 // How much of the window a place sees, facing n: the whole sky over an open field would be 1.
 float winSeen( vec3 p, vec3 n ) {
-  if ( p.x > uWindow.x - 0.02 ) return 0.0;
-  vec3 a = normalize( vec3( uWindow.x, 0.0, uWindow.y ) - p );
-  vec3 b = normalize( vec3( uWindow.x, 0.0, uWindow.z ) - p );
-  vec3 c = normalize( vec3( uWindow.x, uWindow.w, uWindow.z ) - p );
-  vec3 d = normalize( vec3( uWindow.x, uWindow.w, uWindow.y ) - p );
+  if ( p.x > wWindow.x - 0.02 ) return 0.0;
+  vec3 a = normalize( vec3( wWindow.x, 0.0, wWindow.y ) - p );
+  vec3 b = normalize( vec3( wWindow.x, 0.0, wWindow.z ) - p );
+  vec3 c = normalize( vec3( wWindow.x, wWindow.w, wWindow.z ) - p );
+  vec3 d = normalize( vec3( wWindow.x, wWindow.w, wWindow.y ) - p );
   return max( 0.0, ( winEdge( a, d, n ) + winEdge( d, c, n ) + winEdge( c, b, n ) + winEdge( b, a, n ) ) * 0.1591549 ) * blindPass( p );
 }
 // The sun lies on the floor in a long patch beside the glass: the window laid down along the sun's way. That
 // patch is the brightest thing in the room, and it lights the ceiling over it and the walls beside it. This
 // is how much of it a place sees, facing n.
 float winPatch( vec3 p, vec3 n ) {
-  if ( uWinSunWay.y < 0.05 || uWinSunWay.x < 0.03 ) return 0.0;
-  vec3 lay = uWinSunWay * ( ( uWindow.w - uWinBars.z ) / uWinSunWay.y );
-  float far = uWindow.x - lay.x;
-  vec3 a = vec3( uWindow.x, 0.0, uWindow.y );
-  vec3 b = vec3( uWindow.x, 0.0, uWindow.z );
-  vec3 c = vec3( far, 0.0, clamp( uWindow.z - lay.z, uWindow.y, uWindow.z ) );
-  vec3 d = vec3( far, 0.0, clamp( uWindow.y - lay.z, uWindow.y, uWindow.z ) );
+  if ( wSunWay.y < 0.05 || wSunWay.x < 0.03 ) return 0.0;
+  vec3 lay = wSunWay * ( ( wWindow.w - uWinBars.z ) / wSunWay.y );
+  float far = wWindow.x - lay.x;
+  vec3 a = vec3( wWindow.x, 0.0, wWindow.y );
+  vec3 b = vec3( wWindow.x, 0.0, wWindow.z );
+  vec3 c = vec3( far, 0.0, clamp( wWindow.z - lay.z, wWindow.y, wWindow.z ) );
+  vec3 d = vec3( far, 0.0, clamp( wWindow.y - lay.z, wWindow.y, wWindow.z ) );
   a = normalize( a - p );
   b = normalize( b - p );
   c = normalize( c - p );
   d = normalize( d - p );
-  return min( abs( winEdge( a, b, n ) + winEdge( b, c, n ) + winEdge( c, d, n ) + winEdge( d, a, n ) ) * 0.1591549, 1.0 ) * uBlindLight.y;
+  return min( abs( winEdge( a, b, n ) + winEdge( b, c, n ) + winEdge( c, d, n ) + winEdge( d, a, n ) ) * 0.1591549, 1.0 ) * wBlindSun;
 }
 // How much of the sun reaches a place past the glass, the mullions and the garden, with no blinds hung.
 float winSunBare( vec3 p ) {
-  if ( uWinSunWay.x < 0.03 ) return 0.0;
-  float t = ( uWindow.x - p.x ) / uWinSunWay.x;
+  if ( wSunWay.x < 0.03 ) return 0.0;
+  float t = ( wWindow.x - p.x ) / wSunWay.x;
   if ( t < 0.0 ) return 0.0;
-  vec3 hit = p + uWinSunWay * t;
+  vec3 hit = p + wSunWay * t;
   // The sun is a disc: the further a shadow falls, the softer its edge.
   float soft = 0.004 + t * 0.006;
-  float lit = smoothstep( -soft, soft, uWindow.w - uWinBars.z - hit.y ) * smoothstep( -soft, soft, hit.z - uWindow.y ) * smoothstep( -soft, soft, uWindow.z - hit.z );
+  float lit = smoothstep( -soft, soft, wWindow.w - uWinBars.z - hit.y ) * smoothstep( -soft, soft, hit.z - wWindow.y ) * smoothstep( -soft, soft, wWindow.z - hit.z );
   if ( lit < 0.001 ) return 0.0;
-  float bar = abs( mod( hit.z - uWindow.y + 0.5 * uWinBars.x, uWinBars.x ) - 0.5 * uWinBars.x );
-  if ( uWinBars.w > 0.5 && hit.z > uWindow.z - 0.5 * uWinBars.x ) bar = 1.0;
+  float bar = abs( mod( hit.z - wWindow.y + 0.5 * uWinBars.x, uWinBars.x ) - 0.5 * uWinBars.x );
+  if ( wNoPost > 0.5 && hit.z > wWindow.z - 0.5 * uWinBars.x ) bar = 1.0;
   lit *= smoothstep( uWinBars.y - soft, uWinBars.y + soft, bar );
   if ( uWinShadeSize.y > 0.5 ) {
     // What stands in the garden: read from its picture of the light on the glass, where this ray crosses it.
-    vec2 pane = vec2( uWindow.z - uWindow.y, uWindow.w );
-    vec2 at = vec2( hit.z - uWindow.y, hit.y ) / pane;
+    // The picture is of the wall as it stands: the place is looked up where it really is.
+    vec2 pane = vec2( uWinShadeOn.y - uWinShadeOn.x, wWindow.w );
+    vec2 at = vec2( ( wTurn > 0.0 ? hit.z : 2.0 * uRooms.x - hit.z ) - uWinShadeOn.x, hit.y ) / pane;
     vec2 here = texture2D( uWinShade, at ).rg;
     float sun = here.r;
     if ( here.g > 0.004 ) {
       // The wind moves a shadow over the ground: it crosses the glass moved along it and up it, by as much
       // as the sun's way has it. Reckoned at the ground this ray lands on, as the garden does for its own.
-      vec2 lands = p.xz - uWinSunWay.xz * ( max( p.y, 0.0 ) / max( uWinSunWay.y, 0.2 ) );
+      vec2 lands = vec2( p.x, wTurn > 0.0 ? p.z : 2.0 * uRooms.x - p.z ) - uWinSunWay.xz * ( max( p.y, 0.0 ) / max( uWinSunWay.y, 0.2 ) );
       vec3 way = uWinSunWay / max( uWinSunWay.x, 0.25 );
       vec2 a = winDrift( lands, 0.0 ) * here.g;
       vec2 b = winDrift( lands, 1.0 ) * here.g;
@@ -262,20 +313,18 @@ float winSunBare( vec3 p ) {
 // How much of the sun reaches a place in the room: between the slats of the blinds it comes in stripes,
 // sharp beside them and run together far from them, and a little of it comes through their cloth.
 float winSun( vec3 p ) {
-  float t = ( uBlind.x - p.x ) / max( uWinSunWay.x, 0.03 );
-  float crossed = p.z + uWinSunWay.z * t;
+  float t = ( uBlind.x - p.x ) / max( wSunWay.x, 0.03 );
+  float crossed = p.z + wSunWay.z * t;
   // Seen from far off or along the floor the stripes are finer than a dot of the picture: they run together.
   float fine = fwidth( crossed );
   float lit = winSunBare( p );
   if ( uBlind.w <= 0.0 || lit < 0.001 || p.x > uBlind.x ) return lit;
-  float between = blindGap( crossed, uWinSunWay.z / max( uWinSunWay.x, 0.03 ), 0.0012 + t * 0.0052 + 0.55 * fine );
+  float between = blindGap( crossed, wSunWay.z / max( wSunWay.x, 0.03 ), 0.0012 + t * 0.0052 + 0.55 * fine );
   return lit * ( between + ( 1.0 - between ) * uBlindLight.z );
 }
-// A corner window: glass along the end of the south wall and of the side wall that meets it, the two panes
-// joined with no post between them. The sky's light comes in through it as through the window wall, and the
-// sun stands in the south-east, so it lies on the floor inside each of them.
-uniform vec4 uCorners;     // the first room's west wall (x), its east wall (x), its south wall (z) and the height of the glass; none when that is 0
-uniform vec4 uCornerWide;  // how far the glass runs: the west corner's along the south wall and along the west wall, the east corner's along the south wall and along the east wall
+// A corner window: glass along the end of the room's end wall and of the side wall that meets it, the two
+// panes joined with no post between them. The sky's light comes in through it as through the window wall, and
+// the sun stands in the south-east, so it lies on the floor inside each pane it reaches.
 // How much of a pane of glass a place sees, facing n. Its corners are named as seen from inside the room:
 // bottom left, top left, top right, bottom right.
 float winQuad( vec3 p, vec3 n, vec3 a, vec3 b, vec3 c, vec3 d ) {
@@ -287,12 +336,12 @@ float winQuad( vec3 p, vec3 n, vec3 a, vec3 b, vec3 c, vec3 d ) {
 }
 float cornerSeen( vec3 p, vec3 n ) {
   float seen = 0.0;
-  float h = uCorners.w;
-  float s = uCorners.z;
-  if ( uCornerWide.x > 0.0 ) seen += winQuad( p, n, vec3( uCorners.x + uCornerWide.x, 0.0, s ), vec3( uCorners.x + uCornerWide.x, h, s ), vec3( uCorners.x, h, s ), vec3( uCorners.x, 0.0, s ) );
-  if ( uCornerWide.y > 0.0 ) seen += winQuad( p, n, vec3( uCorners.x, 0.0, s ), vec3( uCorners.x, h, s ), vec3( uCorners.x, h, s - uCornerWide.y ), vec3( uCorners.x, 0.0, s - uCornerWide.y ) );
-  if ( uCornerWide.z > 0.0 ) seen += winQuad( p, n, vec3( uCorners.y, 0.0, s ), vec3( uCorners.y, h, s ), vec3( uCorners.y - uCornerWide.z, h, s ), vec3( uCorners.y - uCornerWide.z, 0.0, s ) );
-  if ( uCornerWide.w > 0.0 ) seen += winQuad( p, n, vec3( uCorners.y, 0.0, s - uCornerWide.w ), vec3( uCorners.y, h, s - uCornerWide.w ), vec3( uCorners.y, h, s ), vec3( uCorners.y, 0.0, s ) );
+  float h = wCorners.w;
+  float s = wCorners.z;
+  if ( wCornerWide.x > 0.0 ) seen += winQuad( p, n, vec3( wCorners.x + wCornerWide.x, 0.0, s ), vec3( wCorners.x + wCornerWide.x, h, s ), vec3( wCorners.x, h, s ), vec3( wCorners.x, 0.0, s ) );
+  if ( wCornerWide.y > 0.0 ) seen += winQuad( p, n, vec3( wCorners.x, 0.0, s ), vec3( wCorners.x, h, s ), vec3( wCorners.x, h, s - wCornerWide.y ), vec3( wCorners.x, 0.0, s - wCornerWide.y ) );
+  if ( wCornerWide.z > 0.0 ) seen += winQuad( p, n, vec3( wCorners.y, 0.0, s ), vec3( wCorners.y, h, s ), vec3( wCorners.y - wCornerWide.z, h, s ), vec3( wCorners.y - wCornerWide.z, 0.0, s ) );
+  if ( wCornerWide.w > 0.0 ) seen += winQuad( p, n, vec3( wCorners.y, 0.0, s - wCornerWide.w ), vec3( wCorners.y, h, s - wCornerWide.w ), vec3( wCorners.y, h, s ), vec3( wCorners.y, 0.0, s ) );
   return seen;
 }
 // Whether a line crosses one pane: it comes to the wall so far along it, the pane starts there and is so
@@ -305,21 +354,21 @@ float cornerPane( float at, float from, float wide, float soft ) {
 // How much of the sun reaches a place through the corner glass.
 float cornerSun( vec3 p ) {
   float lit = 0.0;
-  float top = uCorners.w - uWinBars.z;
-  if ( uWinSunWay.z > 0.03 ) {
-    float t = ( uCorners.z - p.z ) / uWinSunWay.z;
+  float top = wCorners.w - uWinBars.z;
+  if ( wSunWay.z > 0.03 ) {
+    float t = ( wCorners.z - p.z ) / wSunWay.z;
     if ( t > 0.0 ) {
-      vec3 hit = p + uWinSunWay * t;
+      vec3 hit = p + wSunWay * t;
       float soft = 0.004 + t * 0.006;
-      lit += smoothstep( -soft, soft, top - hit.y ) * ( cornerPane( hit.x, uCorners.x, uCornerWide.x, soft ) + cornerPane( hit.x, uCorners.y - uCornerWide.z, uCornerWide.z, soft ) );
+      lit += smoothstep( -soft, soft, top - hit.y ) * ( cornerPane( hit.x, wCorners.x, wCornerWide.x, soft ) + cornerPane( hit.x, wCorners.y - wCornerWide.z, wCornerWide.z, soft ) );
     }
   }
-  if ( uWinSunWay.x > 0.03 && uCornerWide.w > 0.0 ) {
-    float t = ( uCorners.y - p.x ) / uWinSunWay.x;
+  if ( wSunWay.x > 0.03 && wCornerWide.w > 0.0 ) {
+    float t = ( wCorners.y - p.x ) / wSunWay.x;
     if ( t > 0.0 ) {
-      vec3 hit = p + uWinSunWay * t;
+      vec3 hit = p + wSunWay * t;
       float soft = 0.004 + t * 0.006;
-      lit += smoothstep( -soft, soft, top - hit.y ) * cornerPane( hit.z, uCorners.z - uCornerWide.w, uCornerWide.w, soft );
+      lit += smoothstep( -soft, soft, top - hit.y ) * cornerPane( hit.z, wCorners.z - wCornerWide.w, wCornerWide.w, soft );
     }
   }
   return min( lit, 1.0 ) * 0.88;
@@ -425,7 +474,8 @@ vec3 transformed = vec3( position.x * slatTurn.x - slatBow * slatTurn.y, positio
 
 export const SLAT_PLACE = `
 vSlatAt = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz;
-vSlat = vec4( position.x, slatTurn, aHang.z );`;
+// A row hung in the second room is the first room's seen in a mirror: its slats turn the other way.
+vSlat = vec4( position.x, slatTurn.x, slatTurn.y * sign( instanceMatrix[ 2 ][ 2 ] ), aHang.z );`;
 
 // What lights a slat. Each face looks out of the channel between it and the next slat: through one end at
 // the room, through the other at the garden, and at its neighbour between the two. How much of each it sees
@@ -485,8 +535,9 @@ export const SLAT_LIT = `
   vec3 slatNear = slatSees( slatTo, vSlat.x );
   vec3 slatFar = slatSees( -slatTo, vSlat.x );
   vec3 slatRoom = reflectedLight.indirectDiffuse;
-  vec3 slatOut = diffuseColor.rgb * mix( uWinGround, uWinSky, 0.5 + 0.2 * slatAt.y / max( uWindow.w, 1.0 ) ) * 0.88;
-  vec3 slatSun = slatNear.z + slatFar.z > 0.0 ? diffuseColor.rgb * uWinSun * winSunBare( slatAt ) : vec3( 0.0 );
+  vec3 slatIn = winRoom( slatAt );
+  vec3 slatOut = diffuseColor.rgb * mix( uWinGround, uWinSky, 0.5 + 0.2 * slatAt.y / max( wWindow.w, 1.0 ) ) * 0.88;
+  vec3 slatSun = slatNear.z + slatFar.z > 0.0 ? diffuseColor.rgb * uWinSun * winSunBare( slatIn ) : vec3( 0.0 );
   vec3 slatNearLit = slatRoom * slatNear.x + slatOut * slatNear.y + slatSun * slatNear.z;
   vec3 slatFarLit = slatRoom * slatFar.x + slatOut * slatFar.y + slatSun * slatFar.z;
   // The next slat's face looks back at this one, lit as this slat's other face is, and throws some of it on.
@@ -506,32 +557,38 @@ export const GARDEN_GLASS = `
 ${ROOM_SEEN}
 uniform vec4 uWindow;
 uniform vec4 uCorners;
+uniform vec4 uGlass2;
 uniform float uGlassVeil;
 vec3 gGlass( vec3 seen, vec3 p ) {
-  if ( uFlip < 0.0 || ( uWindow.w < 0.5 && uCorners.w < 0.5 ) ) return seen;
+  if ( uFlip < 0.0 || ( uWindow.w < 0.5 && uCorners.w < 0.5 && uGlass2.x < 0.5 && uGlass2.z < 0.5 ) ) return seen;
   vec3 eye = cameraPosition;
   vec3 to = p - eye;
-  // The glass the eye looks out through: the east wall's, or a corner window's in the west or the south
-  // wall, whichever the line to what is seen comes to first. None when the eye is outside itself.
-  float east = uWindow.w > 0.5 ? uWindow.x : uCorners.y;
-  float tE = to.x > 0.0001 ? ( east - eye.x ) / to.x : 2.0;
-  float tW = uCorners.w > 0.5 && to.x < -0.0001 ? ( uCorners.x - eye.x ) / to.x : 2.0;
+  // The glass the eye looks out through: the east wall's, or a corner window's in the west wall, in the
+  // first room's south wall or in the second room's north wall, whichever the line to what is seen comes to
+  // first. None when the eye is outside itself.
+  bool corners = uCorners.w > 0.5 || uGlass2.z > 0.5;
+  float tE = to.x > 0.0001 ? ( uCorners.y - eye.x ) / to.x : 2.0;
+  float tW = corners && to.x < -0.0001 ? ( uCorners.x - eye.x ) / to.x : 2.0;
   float tS = uCorners.w > 0.5 && to.z > 0.0001 ? ( uCorners.z - eye.z ) / to.z : 2.0;
+  float tN = uGlass2.z > 0.5 && to.z < -0.0001 ? ( 2.0 * uRooms.x - uCorners.z - eye.z ) / to.z : 2.0;
   if ( tE <= 0.0001 ) tE = 2.0;
   if ( tW <= 0.0001 ) tW = 2.0;
   if ( tS <= 0.0001 ) tS = 2.0;
-  float t = min( tE, min( tW, tS ) );
+  if ( tN <= 0.0001 ) tN = 2.0;
+  float t = min( min( tE, tN ), min( tW, tS ) );
   if ( t >= 1.0 ) return seen;
   bool eastGlass = t == tE;
-  vec3 out_ = eastGlass ? vec3( 1.0, 0.0, 0.0 ) : t == tW ? vec3( -1.0, 0.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 );
+  vec3 out_ = eastGlass ? vec3( 1.0, 0.0, 0.0 ) : t == tW ? vec3( -1.0, 0.0, 0.0 ) : t == tS ? vec3( 0.0, 0.0, 1.0 ) : vec3( 0.0, 0.0, -1.0 );
   vec3 look = normalize( to );
   vec3 on = eye + to * t;
   float share = 0.075 + 0.925 * pow( 1.0 - clamp( dot( look, out_ ), 0.0, 1.0 ), 5.0 );
   vec3 mirrored = roomSeen( on - out_ * 0.03, reflect( look, out_ ), 0.02 );
   // Blinds hang between the glass and the room: the glass mirrors their backs, and the room between them.
-  if ( uBlind.w > 0.0 && eastGlass && uWindow.w > 0.5 ) {
-    float lean = look.z / max( look.x, 0.001 );
-    mirrored = mix( uBlindSeen * 0.5, mirrored, blindGap( on.z + ( uWindow.x - uBlind.x ) * lean, -lean, 0.006 ) );
+  // The second room's row is asked about as the first room's (ROOMS_PARS).
+  float turn = on.z > uRooms.x ? 1.0 : -1.0;
+  if ( uBlind.w > 0.0 && eastGlass && ( turn > 0.0 ? uWindow.w : uGlass2.x ) > 0.5 ) {
+    float lean = turn * look.z / max( look.x, 0.001 );
+    mirrored = mix( uBlindSeen * 0.5, mirrored, blindGap( ( turn > 0.0 ? on.z : 2.0 * uRooms.x - on.z ) + ( uWindow.x - uBlind.x ) * lean, -lean, 0.006 ) );
   }
   return seen * 0.9 * ( 1.0 - share ) + mirrored * share * uGlassVeil;
 }`;
@@ -634,17 +691,18 @@ float lampDown = uRoom.y - lampUp;
 reflectedLight.indirectDiffuse *= 1.0 + uDay * ( texture2D( aoMap, vAoMapUv ).g * 2.0 - 1.0 );
 // The floor throws its own colour back up the wall, most of it low down.
 reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * ( 0.5 - 0.5 * lampUp / sqrt( lampUp * lampUp + 16.0 ) );
-// The window wall lights the walls beside and across from it, and the sun lies on them in patches.
-if ( uWindow.w > 0.5 && vLampAt.z > uRooms.x ) {
-  vec3 winAt = vec3( vLampAt.x, lampUp, vLampAt.z );
-  vec3 winFace = normalize( vec3( vLampFace.x, 0.0, vLampFace.z ) );
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * ( uBlindTint * mix( uWinGround, uWinSky, 0.5 ) * winSeen( winAt, winFace ) + uWinSun * winSun( winAt + winFace * 0.01 ) * max( dot( winFace, uWinSunWay ), 0.0 ) + uWinBounce * winPatch( winAt, winFace ) );
-}
-// A corner window lights the walls beside it the same way, and the sun comes in by it.
-if ( uCorners.w > 0.5 && vLampAt.z > uRooms.x ) {
-  vec3 cornerAt = vec3( vLampAt.x, lampUp, vLampAt.z );
-  vec3 cornerFace = normalize( vec3( vLampFace.x, 0.0, vLampFace.z ) );
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * ( mix( uWinGround, uWinSky, 0.5 ) * cornerSeen( cornerAt, cornerFace ) + uWinSun * cornerSun( cornerAt + cornerFace * 0.01 ) * max( dot( cornerFace, uWinSunWay ), 0.0 ) );
+// A window wall lights the walls beside and across from it, and the sun lies on them in patches: the glass
+// of the room this wall is in (winRoom).
+{
+  vec3 winAt = winRoom( vec3( vLampAt.x, lampUp, vLampAt.z ) );
+  vec3 winFace = winTurn( normalize( vec3( vLampFace.x, 0.0, vLampFace.z ) ) );
+  if ( wWindow.w > 0.5 ) {
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * ( uBlindTint * mix( uWinGround, uWinSky, 0.5 ) * winSeen( winAt, winFace ) + uWinSun * winSun( winAt + winFace * 0.01 ) * max( dot( winFace, wSunWay ), 0.0 ) + uWinBounce * winPatch( winAt, winFace ) );
+  }
+  // A corner window lights the walls beside it the same way, and the sun comes in by it.
+  if ( wCorners.w > 0.5 ) {
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * ( mix( uWinGround, uWinSky, 0.5 ) * cornerSeen( winAt, winFace ) + uWinSun * cornerSun( winAt + winFace * 0.01 ) * max( dot( winFace, wSunWay ), 0.0 ) );
+  }
 }
 // The sun through the roof lies on a wall in a patch, between the shadows of the well and of the glazing bars.
 {
@@ -742,8 +800,9 @@ if ( vWell.x > -0.5 ) {
   float lampRough = 1.0 + 0.7 * ceilRelief.r * exp( -lampEdge / 0.5 );
   reflectedLight.indirectDiffuse += lampOn( diffuseColor.rgb ) * uStrip * lampCove * lampRough;
   // What the garden's ground throws up through the window wall lies on the ceiling beside it.
-  if ( uWindow.w > 0.5 && vLampAt.z > uRooms.x ) reflectedLight.indirectDiffuse += diffuseColor.rgb * ( uBlindTint * uWinGround * winSeen( vec3( vLampAt.x, uRoom.y - 0.01, vLampAt.z ), vec3( 0.0, -1.0, 0.0 ) ) + uWinBounce * winPatch( vec3( vLampAt.x, uRoom.y - 0.01, vLampAt.z ), vec3( 0.0, -1.0, 0.0 ) ) );
-  if ( uCorners.w > 0.5 && vLampAt.z > uRooms.x ) reflectedLight.indirectDiffuse += diffuseColor.rgb * uWinGround * cornerSeen( vec3( vLampAt.x, uRoom.y - 0.01, vLampAt.z ), vec3( 0.0, -1.0, 0.0 ) );
+  vec3 winAt = winRoom( vec3( vLampAt.x, uRoom.y - 0.01, vLampAt.z ) );
+  if ( wWindow.w > 0.5 ) reflectedLight.indirectDiffuse += diffuseColor.rgb * ( uBlindTint * uWinGround * winSeen( winAt, vec3( 0.0, -1.0, 0.0 ) ) + uWinBounce * winPatch( winAt, vec3( 0.0, -1.0, 0.0 ) ) );
+  if ( wCorners.w > 0.5 ) reflectedLight.indirectDiffuse += diffuseColor.rgb * uWinGround * cornerSeen( winAt, vec3( 0.0, -1.0, 0.0 ) );
   // The lamp rail lies against the ceiling: a soft shadow runs along both its sides.
   vec2 lampRail = abs( lampIn - 0.5 * uRoom.xz ) - ( 0.5 * uRoom.xz - ${RAIL_OFFSET.toFixed(3)} );
   float lampToRail = max( abs( length( max( lampRail, 0.0 ) ) + min( max( lampRail.x, lampRail.y ), 0.0 ) ) - ${(RAIL_WIDE / 2).toFixed(4)}, 0.0 );
@@ -777,15 +836,17 @@ totalEmissiveRadiance += uStripLine * ( lampLine( lampNear - 0.014, 0.028 ) + la
 vec3 lampFloor = texture2D( aoMap, vAoMapUv ).rgb;
 reflectedLight.indirectDiffuse *= 1.0 + uDay * ( lampFloor.b * 2.0 - 1.0 );
 reflectedLight.indirectDiffuse += ( diffuseColor.rgb * 0.94 + 0.06 ) * uStrip * lampFloor.g * lampFloor.g;
-// The sky's light through the window wall, and the sun in long patches between the mullions' shadows.
-if ( uWindow.w > 0.5 && vFloorAt.z > uRooms.x ) {
-  vec3 winAt = vec3( vFloorAt.x, 0.01, vFloorAt.z );
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * ( uBlindTint * uWinSky * winSeen( winAt, vec3( 0.0, 1.0, 0.0 ) ) + uWinSun * winSun( winAt ) * uWinSunWay.y );
-}
-// The same through a corner window.
-if ( uCorners.w > 0.5 && vFloorAt.z > uRooms.x ) {
-  vec3 cornerAt = vec3( vFloorAt.x, 0.01, vFloorAt.z );
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * ( uWinSky * cornerSeen( cornerAt, vec3( 0.0, 1.0, 0.0 ) ) + uWinSun * cornerSun( cornerAt ) * uWinSunWay.y );
+// The sky's light through the window wall of the room this floor is in, and the sun in long patches between
+// the mullions' shadows.
+{
+  vec3 winAt = winRoom( vec3( vFloorAt.x, 0.01, vFloorAt.z ) );
+  if ( wWindow.w > 0.5 ) {
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * ( uBlindTint * uWinSky * winSeen( winAt, vec3( 0.0, 1.0, 0.0 ) ) + uWinSun * winSun( winAt ) * uWinSunWay.y );
+  }
+  // The same through a corner window.
+  if ( wCorners.w > 0.5 ) {
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * ( uWinSky * cornerSeen( winAt, vec3( 0.0, 1.0, 0.0 ) ) + uWinSun * cornerSun( winAt ) * uWinSunWay.y );
+  }
 }
 // The sun through the roof lies on the floor in a patch, the bars of the glazing across it.
 reflectedLight.indirectDiffuse += diffuseColor.rgb * uRoofSun * roofSun( vec3( vFloorAt.x, 0.004, vFloorAt.z ) ) * uRoofSunWay.y;`,
@@ -1141,8 +1202,8 @@ void main() {
         vec3 high = way.z < 0.0 ? uNorthHigh : uSouthHigh;
         vec3 further = toWalls(at, way, low, high);
         vec3 end = at + way * max(0.0, min(further.x, min(further.y, further.z)));
-        // The first room's east wall may be glass: the garden is mirrored through it, where it really stands.
-        if (uSeenGardenAt.w > 0.5 && uSeenGlass.w > 0.5 && way.z > 0.0 && way.x > 0.0 && further.x <= min(further.y, further.z)) colour += share * gardenSeen(end, way, 0.003, 0.012);
+        // The east wall of the room it looks into may be glass: the garden is mirrored through it, where it really stands.
+        if (uSeenGardenAt.w > 0.5 && (way.z > 0.0 ? uSeenOut.x : uSeenOut.y) > 0.5 && way.x > 0.0 && further.x <= min(further.y, further.z)) colour += share * gardenSeen(end, way, 0.003, 0.012);
         else colour += share * seen(end);
         break;
       }

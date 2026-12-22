@@ -49,6 +49,10 @@ alle er av til du slår en på:
   lukket de er, stoffets farge og hvor mye lys som slipper gjennom det.
 - **Hjørnevindu ved døren**, til venstre eller til høyre: to glassflater som møtes uten stolpe mellom seg.
 
+Et visningsrom med **et rom til** har de samme tre bryterne for det rommet, under **Det andre rommet**: rommets høyre vegg som
+vindu, og et hjørnevindu innerst i rommet til venstre eller til høyre. Slik kan ett rom ha glassveggen og det andre bare
+hjørnevinduer, eller begge det samme. Hagen utenfor er én hage: den ligger langs hele huset.
+
 Med ett av dem velger du **årstiden i hagen**. Verk som hang der glasset nå er, flyttes til veggene som er igjen. Under **Tak** er
 **glasset i taket** klart, eller tonet for å holde det meste av solen ute.
 

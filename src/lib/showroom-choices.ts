@@ -76,10 +76,15 @@ export type ShowroomLook = {
   /**
    * A garden outside (D1069), seen through glass that is there only when set: `garden`, the first room's right-hand wall as a window from
    * floor to ceiling; `cornerWest` and `cornerEast`, a corner window by the entrance on a visitor's left and on their right, each by itself.
+   * A second room has its own (D1070), seen while there is one: `garden2`, its right-hand wall; `corner2West` and `corner2East`, a corner
+   * window at its far end on a visitor's left and on their right.
    */
   garden?: true;
   cornerWest?: true;
   cornerEast?: true;
+  garden2?: true;
+  corner2West?: true;
+  corner2East?: true;
   season?: (typeof SHOWROOM_SEASONS)[number];
   /** Blinds before the window wall: how far their slats are turned (0 open, 1 shut), their cloth's colour and how much light it lets through. */
   blinds?: (typeof SHOWROOM_BLINDS)[number];

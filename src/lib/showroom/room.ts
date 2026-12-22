@@ -6,9 +6,9 @@
 import * as THREE from "three";
 import { arrival, BARE, FRAMES, HANGING, inRoom, lookingOut, onFloor, outerSize, planHanging, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
-import type { HangingPlan, Point, Vec3, Work } from "./hanging";
+import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { pictureLoader } from "./pictures";
 import { pointerInput } from "./pointer";
@@ -17,6 +17,7 @@ import { shapeTools } from "./shapes";
 import * as paint from "./textures";
 import { roomBase } from "./room-base";
 import { buildHanging, buildShell } from "./room-build";
+import { gardenSite, roomGlass } from "./room-glass";
 import type { BlindRow, Building, RoofBuilt } from "./room-build";
 
 const { clamp, lerp, degToRad, smoothstep } = THREE.MathUtils;
@@ -42,22 +43,25 @@ type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What the room is made of (`room-base.ts`).
   const base = roomBase(canvas, setup);
-  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBox, gapBox, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
+  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, roomGlowFull, glassVeil, roomGlow, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
 
   // The garden outside the window wall, once its code and its pictures are here. Until then, and whenever
   // the owner has not asked for one, that wall is a wall.
   let garden: Garden | null = null;
   let gardenAsked = false;
   let gardenShown = false; // whether any of it is in view this frame
-  let blindRow: BlindRow | null = null;
-  let blindSky = 1;
+  let blindRows: BlindRow[] = []; // where the blinds hang: a row for each window wall
   let gone = false; // the room has been closed
-  const windowed = () => options.garden && garden !== null;
-  // A corner window, like the window wall, is glass once the garden is there to be seen through it.
-  const glassAsked = () => options.garden || options.cornerWest || options.cornerEast;
-  const cornered = () => (garden !== null ? { west: options.cornerWest, east: options.cornerEast } : null);
-  // Whether this build of the room has any glass on the garden: the window wall or a corner window.
-  const glassy = () => Boolean(plan && (plan.window || plan.corners.length > 0));
+  // A window wall or a corner window is glass once the garden is there to be seen through it. The second
+  // room's glass is asked for by itself, and counts only while there is a second room.
+  const twoRooms = () => PASSAGES[options.passage].rooms > 1;
+  const glassAsked = () => options.garden || options.cornerWest || options.cornerEast || (twoRooms() && (options.garden2 || options.corner2West || options.corner2East));
+  const glazing = (): Glazing =>
+    garden === null
+      ? {}
+      : { garden: options.garden, corners: { west: options.cornerWest, east: options.cornerEast }, second: { garden: options.garden2, corners: { west: options.corner2West, east: options.corner2East } } };
+  // Whether this build of the room has any glass on the garden: a window wall or a corner window.
+  const glassy = () => Boolean(plan && (plan.windows.length > 0 || plan.corners.length > 0));
 
   // The lining of the passage: oak slats, or black lacquer that mirrors a picture of what is around it.
   let slatMap: THREE.CanvasTexture | null = null;
@@ -453,7 +457,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   };
 
   function clearBuild() {
-    blindRow = null;
+    blindRows = [];
     blindParts.length = 0;
     for (const group of [shell, hanging, below]) group.clear();
     for (const thing of built.splice(0)) thing.dispose();
@@ -491,7 +495,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     });
     const frame = FRAMES[options.frames];
     const items = shown.map((work, i): Work => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin }));
-    plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, garden: windowed(), corners: cornered() });
+    plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glazing() });
     clearBuild();
     // The walls and what hangs on them are built in `room-build.ts`, of what this room is made of.
     const kit: Building = {
@@ -507,125 +511,25 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
         skyOverhead();
       },
     };
-    ({ benches, blindRow, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
+    ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
     ({ glareMesh, stickers, outer, plaqueTop } = buildHanging(kit, plan, shown, benches, items, frame));
     hangStickers();
     placeGarden();
     applyBlinds();
   }
 
-  // ---------------------------------------------------------------- the blinds
+  // ---------------------------------------------------------------- the glass on the garden
 
-  // How far the slats are turned from standing square to the glass.
-  const blindAngle = () => ((clamp(options.blindTurn, 0, 1) * 2 - 1) * BLIND.most * Math.PI) / 180;
-  const blindsHung = () => Boolean(plan && plan.window && blindRow && options.blinds !== "none");
-  // How much of what comes at the row along a line that leans so (z for each x) gets between the slats.
-  const blindOpen = (angle: number, lean: number) => clamp(1 - (BLIND.wide * Math.abs(Math.sin(angle) - Math.cos(angle) * lean)) / blindRow!.pitch, 0, 1);
+  // The blinds before a window wall and which of the glass is in the picture (`room-glass.ts`).
+  const { applyBlinds, blindAngle, blindShares, blindsHung, blindsLetSee, cornerInView, gardenParts, windowInView } = roomGlass(base, {
+    plan: () => plan,
+    rows: () => blindRows,
+    garden: () => garden,
+    mirrors: () => mirrorsNow(),
+  });
 
-  // Shows or hides the blinds and turns them: the slats themselves, and everything that reckons with them
-  // (the stripes of sun on the floor, the light in the room, what the mirrors show).
-  function applyBlinds() {
-    const row = blindsHung() ? blindRow : null;
-    for (const part of blindParts) part.visible = row !== null;
-    if (!row) {
-      blind.uBlind.value.w = 0;
-      blind.uBlindLight.value.set(1, 1, 0, 0);
-      blind.uBlindTint.value.setRGB(1, 1, 1);
-      blindSky = 1;
-      roomGlow.value.copy(roomGlowFull);
-      return;
-    }
-    const angle = blindAngle();
-    blind.uBlind.value.set(row.x, row.z, row.pitch, BLIND.wide / 2);
-    blind.uBlindTurn.value.set(Math.cos(angle), Math.sin(angle), options.blindSheer, row.top);
-    blindMat.color.set(options.blindColour);
-    // The sky is all over the garden: its light comes at the row from every side, most of it squarely.
-    const steps = 48;
-    let sum = 0;
-    for (let k = 0; k < steps; k += 1) {
-      const from = ((k + 0.5) / steps - 0.5) * Math.PI;
-      sum += blindOpen(angle, Math.tan(from)) * Math.cos(from);
-    }
-    blindSky = (sum * Math.PI) / steps / 2;
-    blindShares();
-  }
-
-  // What gets past the blinds just now. The sun moves with the season and the hour, and the room's own
-  // light with its lamps, so this is reckoned again whenever either may have changed.
-  function blindShares() {
-    if (!blindsHung()) {
-      roomGlow.value.copy(roomGlowFull);
-      return;
-    }
-    const angle = blindAngle();
-    const cloth = blindMat.color;
-    const tone = (cloth.r + cloth.g + cloth.b) / 3;
-    const sheer = options.blindSheer;
-    // What does not get between the slats is partly let through by the cloth and partly thrown on into
-    // the room by a slat's face, in the cloth's colour.
-    const byCloth = (1 - blindSky) * (0.5 * sheer + 0.2 * Math.cos(angle));
-    const way = win.uWinSunWay.value;
-    const sunBetween = way.x > 0.03 ? blindOpen(angle, way.z / way.x) : 0;
-    const sunByCloth = 0.26 * sheer * tone;
-    blind.uBlindLight.value.set(blindSky, sunBetween + (1 - sunBetween) * (sunByCloth + 0.12 * tone * Math.cos(angle)), sunByCloth, byCloth * tone);
-    const all = Math.max(blindSky + byCloth * tone, 1e-4);
-    blind.uBlindTint.value.setRGB((blindSky + byCloth * cloth.r) / all, (blindSky + byCloth * cloth.g) / all, (blindSky + byCloth * cloth.b) / all);
-    // The slats as a mirror shows them: the room's light on them, and the garden's through them.
-    const inside = hemisphere.intensity / Math.PI;
-    const outside = 0.25 * (0.3 + 0.7 * sheer);
-    blind.uBlindSeen.value.setRGB(
-      cloth.r * (0.5 * (hemisphere.color.r + hemisphere.groundColor.r) * inside * 0.7 + (win.uWinSky.value.r + win.uWinGround.value.r) * outside),
-      cloth.g * (0.5 * (hemisphere.color.g + hemisphere.groundColor.g) * inside * 0.7 + (win.uWinSky.value.g + win.uWinGround.value.g) * outside),
-      cloth.b * (0.5 * (hemisphere.color.b + hemisphere.groundColor.b) * inside * 0.7 + (win.uWinSky.value.b + win.uWinGround.value.b) * outside),
-    );
-    // The terrace sees as much of the room's lamps as gets out between the slats and through their cloth.
-    roomGlow.value.copy(roomGlowFull).multiplyScalar(Math.min(1, blindSky + byCloth * tone));
-  }
-
-  // Whether anything of the garden can be seen between the slats from where the eye is. Shut, or turned away
-  // from the eye, they hide all of it, and then the garden is not drawn at all. The eye looks at each gap
-  // along a line that leans so; a slat hides the row for half its width times | sin - cos * lean | either
-  // side of where it hangs, and a gap is open while the two slats beside it hide less than they hang apart.
-  // Each slat is asked with its own small twist, as the slats themselves are turned (SLAT_TURN). Only the
-  // gaps in the picture are asked (windowInView has just set `inView` and the window's height with its
-  // mirrors): shut slats do open to an eye that looks along them, far off to one side.
-  function blindsLetSee() {
-    const row = blindsHung() ? blindRow : null;
-    if (!row) return true;
-    const reach = row.x - camera.position.x;
-    if (reach < 0.02) return true;
-    const angle = blindAngle();
-    const loose = 0.25 + 0.75 * Math.cos(angle) ** 2;
-    const hides = (k: number, lean: number) => {
-      const turned = angle + row.own[k] * loose;
-      return (BLIND.wide / 2) * Math.abs(Math.sin(turned) - Math.cos(turned) * lean);
-    };
-    const last = row.own.length - 1;
-    const leanAt = (z: number) => (z - camera.position.z) / reach;
-    const pictured = (z: number) => {
-      gapBox.min.set(row.x - 0.05, windowBox.min.y, z - row.pitch);
-      gapBox.max.set(row.x + 0.05, windowBox.max.y, z + row.pitch);
-      return inView.intersectsBox(gapBox);
-    };
-    // Between the wall and the slat next to it, at either end.
-    if (pictured(row.z0) && hides(0, leanAt(row.z0)) < row.pitch * 0.507) return true;
-    if (pictured(row.z1) && hides(last, leanAt(row.z1)) < row.pitch * 0.507) return true;
-    for (let k = 0; k < last; k += 1) {
-      const z = row.z + (k + 0.5) * row.pitch;
-      const lean = leanAt(z);
-      if (hides(k, lean) + hides(k + 1, lean) < row.pitch * 1.015 && pictured(z)) return true;
-    }
-    return false;
-  }
-
-  // ---------------------------------------------------------------- the garden
-
-  // Stands the garden before the window wall, or takes the window's light away where there is none.
+  // Stands the garden before the glass, or sees no further than the walls where there is none.
   function placeGarden() {
-    const { window: glazed, rooms, corners } = plan!;
-    win.uWindow.value.set(glazed ? glazed.x : 0, glazed ? glazed.z0 : 0, glazed ? glazed.z1 : 0, glazed ? glazed.h : 0);
-    seen.uSeenOut.value = glazed ? 1 : 0;
-    seen.uSeenGlass.value.copy(win.uWindow.value);
     // The garden reaches to the hills: the eye sees that far while there is one.
     camera.far = glassy() ? 480 : 90;
     beyond.far = camera.far;
@@ -633,20 +537,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     garden.group.visible = false;
     gardenShown = false;
     if (!glassy()) return;
-    // The garden lies before the first room's east wall, whether that wall is glass or only a corner of the
-    // room is, and its grounds go round the south and the west of the house.
-    const first = rooms[0];
-    const east = first.cx + first.x / 2;
-    // Its grounds are only laid where a corner window shows them.
-    const last = rooms[rooms.length - 1];
-    const house = corners.length > 0 ? { wide: first.x, long: first.cz + first.z / 2 - (last.cz - last.z / 2) } : null;
-    garden.layout({ x: east, y: 0, z: first.cz }, first.z, first.h, house);
-    if (glazed) {
-      windowBox.min.set(glazed.x - 0.2, 0, glazed.z0);
-      windowBox.max.set(glazed.x + 0.2, glazed.h, glazed.z1);
-    } else {
-      windowBox.makeEmpty();
-    }
+    // It lies before the east wall of the rooms that have glass, and its grounds go round the ends of the
+    // house that a corner window sees (`gardenSite`). The trees' shade on the glass is a picture of that stretch.
+    const site = gardenSite(plan!);
+    win.uWinShadeOn.value.set(site.north, site.south);
+    garden.layout(site.origin, site.length, site.height, site.house);
   }
 
   // Fetches the garden when a room is first given one. The wall turns to glass once the garden is ready
@@ -678,7 +573,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
             seen: seen.uSeenGarden,
             seenAt: seen.uSeenGardenAt,
           },
-          glass: { pars: GARDEN_GLASS, uniforms: { ...seen, uWindow: win.uWindow, uCorners: win.uCorners, uGlassVeil: glassVeil } },
+          glass: { pars: GARDEN_GLASS, uniforms: { ...seen, uWindow: win.uWindow, uCorners: win.uCorners, uGlass2: win.uGlass2, uGlassVeil: glassVeil } },
           season: options.season,
           mood: options.mood,
           // A page larger than a phone's: the garden's picture of itself is worth taking finer.
@@ -707,9 +602,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       })
       .catch((error) => {
         gardenAsked = false;
-        options.garden = false;
-        options.cornerWest = false;
-        options.cornerEast = false;
+        for (const key of GLASS_KEYS) options[key] = false;
         console.error("The garden did not come:", error);
         setup.onGarden?.("failed", error);
       })
@@ -717,59 +610,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
         gardenDue = false;
         readyIf();
       });
-  }
-
-  // Whether any of the window wall is in the picture: itself, or in a floor or a ceiling that mirrors.
-  function windowInView() {
-    const needed = mirrorsNow();
-    const h = plan!.rooms[0].h;
-    const low = needed.floorCopy || needed.floorSharp ? -h : 0;
-    const high = needed.ceiling ? 2 * h : h;
-    camera.updateMatrixWorld();
-    inView.setFromProjectionMatrix(seenThrough.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    let seenNow = false;
-    if (plan!.window) {
-      windowBox.min.y = low;
-      windowBox.max.y = high;
-      seenNow = inView.intersectsBox(windowBox);
-    }
-    for (const box of cornerBoxes) {
-      box.min.y = low;
-      box.max.y = high;
-      seenNow = seenNow || inView.intersectsBox(box);
-    }
-    return seenNow;
-  }
-  // Whether any corner window is in the picture: no blinds hang before those.
-  function cornerInView() {
-    return cornerBoxes.some((box) => inView.intersectsBox(box));
-  }
-  // Which parts of the garden the glass in view looks at, and so which are drawn (the garden's `parts`). The
-  // wall of glass and an east pane look at what lies before them; a west pane at what lies round the house; a
-  // south pane at that and, for an eye far enough to its side, at the south end of what lies before the glass
-  // wall. Asked after windowInView(), which says what is in view.
-  function gardenParts() {
-    if (!garden || !plan) return;
-    const first = plan.rooms[0];
-    const eastWall = first.cx + first.x / 2;
-    const south = first.cz + first.z / 2;
-    const far = first.cz + garden.reach();
-    const at = camera.position;
-    let east = plan.window !== null && inView.intersectsBox(windowBox);
-    let round = false;
-    for (const box of cornerBoxes) {
-      if (!inView.intersectsBox(box)) continue;
-      if (box.faces === "east") east = true;
-      else if (box.faces === "west") round = true;
-      else {
-        round = true;
-        const edge = box.max.x;
-        if (edge >= eastWall - 0.01 || (at.x < edge && at.x + (edge - at.x) * ((far - at.z) / Math.max(0.05, south - at.z)) >= eastWall)) east = true;
-      }
-    }
-    camera.layers.set(0);
-    if (east) camera.layers.enable(garden.parts.east);
-    if (round) camera.layers.enable(garden.parts.round);
   }
 
   // ---------------------------------------------------------------- the visitor
@@ -787,6 +627,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const dy = to.y - from.y;
     const dz = to.z - from.z;
     return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+  }
+  // Where the room is timed from looking out: the middle of a room with a window wall, facing it, or of a
+  // room with a corner window, facing that, where the rooms have only those.
+  function lookOutFrom() {
+    const pane = plan!.windows[0];
+    const corner = plan!.corners[0];
+    const stood = plan!.rooms[pane ? pane.room : corner.room];
+    const at = { x: stood.cx, y: 0, z: stood.cz };
+    return { x: at.x, z: at.z, yaw: pane ? -Math.PI / 2 : facing(at, { x: corner.x, y: 0, z: corner.z }).yaw };
   }
 
   function placeCamera() {
@@ -1115,8 +964,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const shown = garden ? garden.group.visible : false;
     if (garden && glassy()) {
       // Timed looking out: at the window wall, or at a corner window where the room has only those.
-      const out = plan.window ? -Math.PI / 2 : facing({ x: 0, y: 0, z: 0 }, { x: plan.corners[0].x, y: 0, z: plan.corners[0].z }).yaw;
-      Object.assign(eye, { x: 0, z: 0, y: HANGING.eyeHeight, yaw: out, pitch: 0, zoom: 1, ox: 0, oy: 0 });
+      const from = lookOutFrom();
+      Object.assign(eye, { x: from.x, z: from.z, y: HANGING.eyeHeight, yaw: from.yaw, pitch: 0, zoom: 1, ox: 0, oy: 0 });
       placeCamera();
       gardenShown = true;
       garden.group.visible = true;
@@ -1554,7 +1403,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       pictures: held,
       blinds: blindsHung()
         ? {
-            slats: blindRow ? Math.round((blindRow.z1 - blindRow.z0) / blindRow.pitch) : 0,
+            slats: blindRows.reduce((sum, row) => sum + row.own.length, 0),
             turned: Math.round((blindAngle() * 180) / Math.PI),
             colour: options.blindColour,
             sheer: options.blindSheer,
@@ -1614,7 +1463,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // the garden's leaves, birds and spray, then without the garden, and each is timed. Told with the
   // smoothness, so that what is slow on a machine can be seen and not guessed at.
   function partsOf() {
-    if (!garden || !plan?.window || gone) return null; // timed looking out through the window wall
+    if (!garden || !plan?.windows.length || gone) return null; // timed looking out through a window wall
     const gl = renderer.getContext();
     const dot = new Uint8Array(4);
     const once = () => {
@@ -1700,7 +1549,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     for (const key of [...BLIND_KEYS, ...GARDEN_KEYS]) delete patch[key];
     Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices(asked), blindChoices(asked), gardenChoices(asked));
     const changed = (key: keyof RoomOptions) => patch[key] !== undefined && patch[key] !== options[key];
-    const regarden = changed("garden") || changed("cornerWest") || changed("cornerEast");
+    const regarden = GLASS_KEYS.some(changed);
     const reseason = changed("season");
     const remood = changed("mood");
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.

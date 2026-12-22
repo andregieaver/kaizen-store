@@ -84,6 +84,13 @@ export const showroomSettingsEn = {
     garden: "The right-hand wall as a window",
     cornerWest: "A corner window by the door, on the left",
     cornerEast: "A corner window by the door, on the right",
+    // A second room's own glass (D1070), under its own heading.
+    first: "The first room",
+    second: "The second room",
+    secondHint: "Seen when the showroom has a second room.",
+    garden2: "Its right-hand wall as a window",
+    corner2West: "A corner window at its far end, on the left",
+    corner2East: "A corner window at its far end, on the right",
   },
   season: "Season in the garden",
   seasons: { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" },

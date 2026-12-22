@@ -7,7 +7,23 @@ import { createPortal } from "react-dom";
 import { hasSessionCookie } from "@/lib/admin-return";
 import { forgetEditPass, grantUrl, rememberEditAim, showroomAim } from "@/lib/edit-link";
 import { hangKey, hangRoom, type ArrangeScene } from "@/lib/showroom-arrange";
-import { fillWords, SHOWROOM_AS_IT_COMES, SHOWROOM_GLASS, SHOWROOM_LAMPS, SHOWROOM_ROOMS, showroomRoomOf, STILL_FLOORS, STILL_WALLS, stillOf, withGlass, type ShowroomEditAt, type ShowroomRoomKey } from "@/lib/showroom";
+import {
+  fillWords,
+  hasWindowWall,
+  SHOWROOM_AS_IT_COMES,
+  SHOWROOM_GLASS,
+  SHOWROOM_GLASS_BY_ROOM,
+  SHOWROOM_LAMPS,
+  SHOWROOM_ROOMS,
+  showroomPassage,
+  showroomRoomOf,
+  STILL_FLOORS,
+  STILL_WALLS,
+  stillOf,
+  withGlass,
+  type ShowroomEditAt,
+  type ShowroomRoomKey,
+} from "@/lib/showroom";
 import {
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
@@ -391,6 +407,8 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
   const floor = look.floor ?? "concrete";
   const floorTone = STILL_FLOORS[floor];
   const usual = SHOWROOM_AS_IT_COMES;
+  // A second room's own glass is offered while the works fill two rooms (the room is open: it knows how many hang).
+  const twoRooms = !scene || showroomPassage(look, scene.works.length) !== "none";
 
   return (
     <>
@@ -534,14 +552,20 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
 
                 <Part name="windows" title={w.windows}>
                   <p>{w.windowsHint}</p>
-                  {SHOWROOM_GLASS.map((glass) => (
-                    <Check key={glass} label={w.glass[glass]} name={glass} checked={look[glass] === true} onChange={(on) => setLook(withGlass(look, glass, on))} />
+                  {/* Each room's own glass (D1070): the second room's is offered while the works fill two rooms. */}
+                  {SHOWROOM_GLASS_BY_ROOM.slice(0, twoRooms ? 2 : 1).map((glasses, n) => (
+                    <fieldset key={glasses[0]} className="kfsc-set" data-glass-room={n + 1}>
+                      {twoRooms && <legend>{n === 0 ? w.glass.first : w.glass.second}</legend>}
+                      {glasses.map((glass) => (
+                        <Check key={glass} label={w.glass[glass]} name={glass} checked={look[glass] === true} onChange={(on) => setLook(withGlass(look, glass, on))} />
+                      ))}
+                    </fieldset>
                   ))}
                   {SHOWROOM_GLASS.some((glass) => look[glass]) && (
                     <Choices legend={w.season} name="season" options={SHOWROOM_SEASONS.map((value) => ({ value, label: w.seasons[value] }))} {...named("season", "summer")} />
                   )}
-                  {/* Blinds hang at the window wall: offered with it, and their settings once they hang. */}
-                  {look.garden && (
+                  {/* Blinds hang at a window wall: offered with one, and their settings once they hang. */}
+                  {hasWindowWall(look) && (
                     <Check
                       label={w.blindsOn}
                       name="blinds"
@@ -549,7 +573,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
                       onChange={(on) => change(on ? { blinds: "vertical" } : { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined })}
                     />
                   )}
-                  {look.garden && look.blinds === "vertical" && (
+                  {hasWindowWall(look) && look.blinds === "vertical" && (
                     <>
                       <Share label={w.blindTurn} name="blindTurn" value={look.blindTurn} usual={usual.blinds.turn} step={1} onChange={(blindTurn) => change({ blindTurn })} />
                       <Colour label={fillWords(w.ownColour, { part: w.blinds })} name="blindColour" value={look.blindColour} usual={usual.blinds.colour} reset={w.live.reset} onChange={(blindColour) => change({ blindColour })} />

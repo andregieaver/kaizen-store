@@ -11,11 +11,13 @@ import { wallClock } from "@/lib/page-schedules";
 import {
   SHOWROOM_AS_IT_COMES,
   SHOWROOM_GLASS,
+  SHOWROOM_GLASS_BY_ROOM,
   SHOWROOM_LAMPS,
   SHOWROOM_ONE_ROOM_MAX,
   SHOWROOM_ROOMS,
   STILL_FLOORS,
   STILL_WALLS,
+  hasWindowWall,
   showroomRoomOf,
   stillOf,
   withGlass,
@@ -517,20 +519,27 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
           <fieldset className="flex flex-col gap-4" data-showroom-windows="">
             <legend className="float-left mb-2 w-full text-sm font-medium">{w.windows}</legend>
             <p className="-mt-2 text-xs text-muted">{w.windowsHint}</p>
-            {SHOWROOM_GLASS.map((glass) => (
-              <Check key={glass} label={w.glass[glass]} checked={look[glass] === true} onChange={(on) => setLook(withGlass(look, glass, on))} />
+            {/* Each room's own glass (D1070). The builder does not know how many works will hang, so the second room's is always offered. */}
+            {SHOWROOM_GLASS_BY_ROOM.map((glasses, n) => (
+              <fieldset key={glasses[0]} className="flex flex-col gap-3" data-showroom-glass-room={n + 1}>
+                <legend className="float-left mb-1 w-full text-xs font-medium">{n === 0 ? w.glass.first : w.glass.second}</legend>
+                {n > 0 && <p className="-mt-2 text-xs text-muted">{w.glass.secondHint}</p>}
+                {glasses.map((glass) => (
+                  <Check key={glass} label={w.glass[glass]} checked={look[glass] === true} onChange={(on) => setLook(withGlass(look, glass, on))} />
+                ))}
+              </fieldset>
             ))}
             {SHOWROOM_GLASS.some((glass) => look[glass]) && (
               <Choices legend={w.season} options={SHOWROOM_SEASONS.map((value) => ({ value, label: w.seasons[value] }))} value={look.season ?? "summer"} onChange={(value) => setLook({ season: value === "summer" ? undefined : value })} />
             )}
-            {look.garden && (
+            {hasWindowWall(look) && (
               <Check
                 label={w.blindsOn}
                 checked={look.blinds === "vertical"}
                 onChange={(on) => setLook(on ? { blinds: "vertical" } : { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined })}
               />
             )}
-            {look.garden && look.blinds === "vertical" && (
+            {hasWindowWall(look) && look.blinds === "vertical" && (
               <div className="flex flex-col gap-3 rounded-md bg-sunken p-3">
                 <Share label={w.blindTurn} value={look.blindTurn} usual={SHOWROOM_AS_IT_COMES.blinds.turn} step={1} onChange={(blindTurn) => setLook({ blindTurn })} />
                 <ColorField

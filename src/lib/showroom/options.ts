@@ -71,6 +71,10 @@ export type RoomOptions = LampSettings & {
   /** A corner window by the entrance, on the visitor's left as they walk in (`cornerWest`) and on their right: each by itself. */
   cornerWest: boolean;
   cornerEast: boolean;
+  /** The second room's own glass, where there are two rooms: its east wall, and a corner window at its far end on the visitor's left (`corner2West`) and on their right. */
+  garden2: boolean;
+  corner2West: boolean;
+  corner2East: boolean;
   season: SeasonKey;
   blinds: BlindKey;
   blindTurn: number;
@@ -558,11 +562,12 @@ export function blindChoices(from: RoomChoices): RoomChoices {
   return found;
 }
 
-// The same for the glass to the garden (D1069): the window wall, each corner window by itself, and the season outside.
-export const GARDEN_KEYS: (keyof RoomOptions)[] = ["garden", "cornerWest", "cornerEast", "season"];
+// The same for the glass to the garden (D1069): each room's window wall, each corner window by itself, and the season outside.
+export const GLASS_KEYS = ["garden", "cornerWest", "cornerEast", "garden2", "corner2West", "corner2East"] as const satisfies readonly GlassName[];
+export const GARDEN_KEYS: (keyof RoomOptions)[] = [...GLASS_KEYS, "season"];
 export function gardenChoices(from: RoomChoices): RoomChoices {
   const found: RoomChoices = {};
-  for (const key of ["garden", "cornerWest", "cornerEast"] as const) if (typeof from[key] === "boolean") found[key] = from[key];
+  for (const key of GLASS_KEYS) if (typeof from[key] === "boolean") found[key] = from[key];
   if (typeof from.season === "string" && Object.hasOwn(SEASONS, from.season)) found.season = from.season;
   return found;
 }

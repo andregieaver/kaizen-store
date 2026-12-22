@@ -11,8 +11,8 @@ import * as THREE from "three";
 import * as S from "./garden-shaders";
 import { SONGBIRD, SWALLOW } from "./garden-birds";
 import type { Birds, BirdsDescribed, Crown, Perch } from "./garden-birds";
-import { GARDEN_DEEP, GROUNDS, cardShapes, layGarden } from "./garden-layout";
-import type { CardsHow, Card, Laid, PartName, Quad } from "./garden-layout";
+import { GARDEN_DEEP, GROUNDS, cardShapes, halvesFor, layGarden } from "./garden-layout";
+import type { CardsHow, Card, GardenHouse, Laid, PartName, Quad } from "./garden-layout";
 import { clamp, ease, lerp } from "./garden-plants";
 import type { Pair, Triple } from "./options";
 
@@ -160,15 +160,15 @@ export interface Garden {
   /** The garden is ready when its pictures and its first sky are here. */
   ready: Promise<void>;
   /**
-   * Lays the garden out before a glass wall so long (along z) and so high, standing at `origin`. `house` is
-   * the house behind that wall, where the room looks out of it on other sides too (a corner window): how
-   * wide it is (west of the glass) and how long (north from the south end of the glass). The garden's
-   * grounds then go round its south and its west: a terrace, lawns, a bed, hedges and trees.
+   * Lays the garden out before a stretch of the house's east wall so long (along z) and so high, its middle
+   * at `origin`: the wall of the rooms that have glass. `house` is the house behind it, where a room looks
+   * out of it on other sides too (a corner window, `GardenHouse`). The garden's grounds then go round the
+   * ends of the house that have one, and its west: a terrace, lawns, a bed, hedges and trees.
    */
-  layout(origin: { x: number; y: number; z: number }, length: number, height: number, house?: { wide: number; long: number } | null): void;
+  layout(origin: { x: number; y: number; z: number }, length: number, height: number, house?: GardenHouse | null): void;
   /** The layer each part of the garden is on, round a house; and how far from the middle of the glass wall, along it, the part before it stands. */
   parts: { east: number; round: number };
-  reach(): number;
+  reach(side?: number): number;
   /** Moves the garden on to `at` (milliseconds). True while something in it moves. */
   update(at: number, most?: number): boolean;
   /**
@@ -231,7 +231,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
   let clock = OPENS_AT;
   let lastNow = 0;
   let paused = false;
-  let half = 15; // from the axis to the hedge on either side
+  let halves = { north: 15, south: 15 }; // from the axis to the hedge on either side
   // The house the garden lies round, when the room has a corner window to see more of it than lies before the
   // glass wall: how far its grounds reach west of the glass, and none while there is nothing to see there.
   let around = 0;
@@ -719,16 +719,16 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
   }
 
   /**
-   * Lays the garden out before a glass wall so long (along z) and so high, standing at `origin`. `house` is
-   * the house behind that wall, where the room looks out of it on other sides too (a corner window): how
-   * wide it is (west of the glass) and how long (north from the south end of the glass). The garden's
-   * grounds then go round its south and its west: a terrace, lawns, a bed, hedges and trees.
+   * Lays the garden out before a stretch of the house's east wall so long (along z) and so high, its middle
+   * at `origin`: the wall of the rooms that have glass. `house` is the house behind it, where a room looks
+   * out of it on other sides too (a corner window, `GardenHouse`). The garden's grounds then go round the
+   * ends of the house that have one, and its west: a terrace, lawns, a bed, hedges and trees.
    */
-  function layout(origin: { x: number; y: number; z: number }, length: number, height: number, house: { wide: number; long: number } | null = null) {
+  function layout(origin: { x: number; y: number; z: number }, length: number, height: number, house: GardenHouse | null = null) {
     glass = { length, height };
     // The same garden stands before any wall of about this length: it is only moved.
-    const wanted = Math.max(15, Math.ceil(length / 2 + 4.5));
-    const key = house ? `${wanted}/${house.wide.toFixed(2)}/${house.long.toFixed(2)}/${length.toFixed(2)}` : wanted;
+    const wanted = halvesFor(length, house);
+    const key = house ? `${wanted.north}/${wanted.south}/${house.wide.toFixed(2)}/${house.north.toFixed(2)}/${house.south.toFixed(2)}/${house.ends.north ? "n" : ""}${house.ends.south ? "s" : ""}/${length.toFixed(2)}` : `${wanted.north}`;
     if (laidFor === key) {
       lampsStale = true;
       place(origin);
@@ -736,12 +736,12 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     }
     laidFor = key;
     clear();
-    half = wanted;
+    halves = wanted;
     // The grounds round the house reach so far west of the glass (`GROUNDS` beyond its west wall).
     around = house ? house.wide + GROUNDS : 0;
-    U.uLaid.value.set(half, GARDEN_DEEP, 0, 0);
+    U.uLaid.value.set(halves.south, GARDEN_DEEP, halves.north, 0);
     // What is planted and built, and where, is in `garden-layout.ts`.
-    const made = layGarden({ M, houseMat, add, flat, cards, partAt, glints, perches, roofs, shapes }, { length, height, house, half, around });
+    const made = layGarden({ M, houseMat, add, flat, cards, partAt, glints, perches, roofs, shapes }, { length, height, house, halves, around });
     jetAt = made.jetAt;
     laidLamps = made.laid;
     lampsStale = true;
@@ -938,7 +938,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     const high = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
     for (const x of [around ? -around - 6 : -6, 50]) {
       for (const y of [-0.5, 16]) {
-        for (const z of [-half - 9, half + 9]) {
+        for (const z of [-halves.north - 9, halves.south + 9]) {
           corner.set(o.x + x, o.y + y, o.z + z).applyMatrix4(seenFrom);
           low.min(corner);
           high.max(corner);
@@ -999,7 +999,8 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     blockData = new THREE.DataTexture(blockNumbers, 2, Math.max(1, blocks.length), THREE.RGBAFormat, THREE.FloatType);
     lampData.needsUpdate = true;
     blockData.needsUpdate = true;
-    const wide = 2 * (half + 8);
+    const wide = halves.north + halves.south + 16;
+    const from = -halves.north - 8;
     const across = LAMP_BOX.long * 2;
     const deep = Math.round(wide * 2);
     if (!lampAir || !lampWay || !lampGround || lampAir.width !== across || lampAir.height !== deep) {
@@ -1035,12 +1036,12 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     U.uLampGround.value = null;
     U.uLampFrom.value.w = 0;
     const target = renderer.getRenderTarget();
-    work.uFrom.value.set(LAMP_BOX.from, 0.01, -wide / 2);
+    work.uFrom.value.set(LAMP_BOX.from, 0.01, from);
     work.uWhat.value = 0;
     renderer.setRenderTarget(lampGround);
     renderer.render(lampWork, lightCamera);
     for (let k = 0; k < LAMP_BOX.levels; k += 1) {
-      work.uFrom.value.set(LAMP_BOX.from, LAMP_BOX.high * ((k + 0.5) / LAMP_BOX.levels) ** 2, -wide / 2);
+      work.uFrom.value.set(LAMP_BOX.from, LAMP_BOX.high * ((k + 0.5) / LAMP_BOX.levels) ** 2, from);
       work.uWhat.value = 1;
       renderer.setRenderTarget(lampAir, k);
       renderer.render(lampWork, lightCamera);
@@ -1052,7 +1053,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     U.uLampAir.value = lampAir.texture;
     U.uLampWay.value = lampWay.texture;
     U.uLampGround.value = lampGround.texture;
-    U.uLampFrom.value.set(LAMP_BOX.from, 0, -wide / 2, 1);
+    U.uLampFrom.value.set(LAMP_BOX.from, 0, from, 1);
     U.uLampOver.value.set(1 / LAMP_BOX.long, 1 / LAMP_BOX.high, 1 / wide);
     lampsWorked += 1;
     seenStale = true;
@@ -1065,8 +1066,8 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     const target = renderer.getRenderTarget();
     const x0 = o.x - (around ? around + 2.5 : 7);
     const x1 = o.x + 37;
-    const z0 = o.z - half - 2.5;
-    const z1 = o.z + half + 2.5;
+    const z0 = o.z - halves.north - 2.5;
+    const z1 = o.z + halves.south + 2.5;
     stretch.uFrom.value.set(x0, o.y + 0.02, z0);
     stretch.uAcross.value.set(x1 - x0, 0, 0);
     stretch.uUp.value.set(0, 0, z1 - z0);
@@ -1131,8 +1132,8 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     const o = U.uOrigin.value;
     const x0 = o.x - (around ? around + 6 : 3);
     const x1 = o.x + 49;
-    const z0 = o.z - half - 9;
-    const z1 = o.z + half + 9;
+    const z0 = o.z - halves.north - 9;
+    const z1 = o.z + halves.south + 9;
     roofCamera.position.set((x0 + x1) / 2, o.y + 30, (z0 + z1) / 2);
     roofCamera.up.set(0, 0, -1);
     roofCamera.lookAt((x0 + x1) / 2, o.y, (z0 + z1) / 2);
@@ -1315,7 +1316,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     layout,
     /** The layer each part of the garden is on, round a house; and how far from the middle of the glass wall, along it, the part before it stands. */
     parts: PARTS,
-    reach: () => half + 9,
+    reach: (side = 1) => (side < 0 ? halves.north : halves.south) + 9,
     update,
     shadows,
     /** The garden upside down, for the picture the floor mirrors; or the right way up again. */
@@ -1378,7 +1379,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
       mood,
       cards: built.filter((mesh) => mesh.isInstancedMesh && mesh.material.colorWrite).reduce((sum, mesh) => sum + mesh.count, 0),
       shapes: built.length,
-      half,
+      half: Math.max(halves.north, halves.south),
       leaves: !depthsFirstAsked ? "not asked yet" : built.some((mesh) => mesh.userData.first) ? "depths first" : "plain",
       pictures: seenTaken,
       frames,

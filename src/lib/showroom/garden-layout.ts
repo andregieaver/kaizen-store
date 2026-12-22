@@ -45,8 +45,25 @@ export interface Laying {
   roofs: Crown[];
   shapes: CardShapes;
 }
-/** Where it is laid: the glass wall's length and height, the house behind it where the room looks out of it on other sides too (how wide, west of the glass, and how long, north from the south end of the glass), from the axis to the hedge on either side, and how far the grounds reach west of the glass (0 with no house). */
-export interface LaidWhere { length: number; height: number; house: { wide: number; long: number } | null; half: number; around: number }
+/**
+ * The house behind the glass, where a room looks out of it on other sides too (a corner window): how wide it is (west of the
+ * glass), how far it goes on beyond the north and the south end of the stretch the garden lies before, and which of its ends
+ * have corner windows. An end that has them is the stretch's own end.
+ */
+export interface GardenHouse { wide: number; north: number; south: number; ends: { north: boolean; south: boolean } }
+/** From the axis to the hedge on the garden's north side and on its south. */
+export interface Halves { north: number; south: number }
+/** Where it is laid: the length and the height of the stretch of wall it lies before, the house behind it, from the axis to the hedge on either side, and how far the grounds reach west of the glass (0 with no house). */
+export interface LaidWhere { length: number; height: number; house: GardenHouse | null; halves: Halves; around: number }
+/**
+ * From the axis to the hedge on either side, before a stretch so long. An end of the house that has a corner
+ * window has a terrace, a lawn and a bed between its wall and the hedge: that side is as wide as they need,
+ * however far the house goes on beyond the stretch.
+ */
+export function halvesFor(length: number, house: GardenHouse | null): Halves {
+  const side = (beyond: number, glazed: boolean) => Math.max(15, Math.ceil(length / 2 + 4.5), glazed ? Math.ceil(length / 2 + beyond + 9.4) : 0);
+  return { north: side(house?.north ?? 0, house?.ends.north ?? false), south: side(house?.south ?? 0, house?.ends.south ?? false) };
+}
 
 function geometryOf(mesh: Shape) {
   const made = new THREE.BufferGeometry();
@@ -130,14 +147,28 @@ const TREES: Record<TreeKind, Grown> = {
 export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt: Quad[]; birds: Birds } {
   const { M, houseMat, add, flat, cards, partAt, glints, perches, roofs } = tools;
   const { sprayCard, farCard, fuzzCard, tuftCard, quad } = tools.shapes;
-  const { length, height, house, half, around } = where;
+  const { length, height, house, halves, around } = where;
+  // A side of the garden is its north (-1) or its south (1). From the axis to the hedge on a side, to the
+  // beds before it and to the hedge's inner face:
+  const halfAt = (side: number) => (side < 0 ? halves.north : halves.south);
+  const bedAt = (side: number) => halfAt(side) - 3.7;
+  const hedgeAt = (side: number) => halfAt(side) - 1.1;
   const westWall = house ? -house.wide : 0; // the house's west wall
-  const southWall = length / 2; // and its south wall
+  // The house's end wall on a side, from the axis: the end of the stretch, or where the house goes on to.
+  const wallAt = (side: number) => length / 2 + (house ? (side < 0 ? house.north : house.south) : 0);
+  // The ends of the house that have corner windows: 1 the south end, -1 the north. What is laid at the south
+  // end is laid at the north as in a mirror (`span`), and what lies along the west wall runs between them.
+  const ends = around && house ? [house.ends.south ? 1 : 0, house.ends.north ? -1 : 0].filter((end) => end !== 0) : [];
+  const [atSouth, atNorth] = [ends.includes(1), ends.includes(-1)];
+  const span = (end: number, a: number, b: number): Pair => (end > 0 ? [a, b] : [-b, -a]);
   const deep = GARDEN_DEEP;
   const rand = chance(20261221);
   const lawnIn = 5.2; // the lawns start this far from the axis
-  const bedIn = half - 3.7; // and the beds this far
-  const hedgeIn = half - 1.1;
+  // A place on one side of the axis or the other, by chance: so far from it as that side has it.
+  const beside = (z: (side: number) => number) => {
+    const side = rand() < 0.5 ? -1 : 1;
+    return side * z(side);
+  };
 
   // --- the sky, the country beyond
   const dome = add(new THREE.SphereGeometry(1, 48, 24), M.sky, { casts: false, order: 100 });
@@ -170,19 +201,22 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
 
   // --- the ground
   flat(-1, 420, -420, 420, -0.03, M.meadow);
-  flat(0, lawnIn, -hedgeIn, hedgeIn, 0, M.paving);
-  // Round the house: the terrace goes on along its south and its west walls, lawn lies beyond it as far as
-  // the hedges, and a bed runs along the south hedge.
-  const terrace = Math.min(4.2, hedgeIn - southWall - 2.2); // the terrace is so wide there
+  flat(0, lawnIn, -hedgeAt(-1), hedgeAt(1), 0, M.paving);
+  // Round the house: the terrace goes on along the end that has a corner window and along the west wall,
+  // lawn lies beyond it as far as the hedges, and a bed runs along the hedge at that end.
+  const terraceAt = (end: number) => Math.min(4.2, hedgeAt(end) - wallAt(end) - 2.2); // the terrace is so wide at an end
+  const terrace = Math.min(4.2, ...ends.map(terraceAt)); // and along the west wall
   const westEnd = westWall - GROUNDS; // where the west hedge stands
   if (around) {
-    flat(-420, -1, southWall - 0.5, 420, -0.03, M.meadow);
-    flat(-420, westWall + 0.5, -420, southWall - 0.5, -0.03, M.meadow);
-    flat(westWall - terrace, 0, southWall, southWall + terrace, 0, M.paving);
-    flat(westWall - terrace, westWall, -hedgeIn, southWall, 0, M.paving);
-    flat(westEnd + 1.1, 0, southWall + terrace, bedIn, 0, M.lawn);
-    flat(westEnd + 1.1, westWall - terrace, -half - 5, southWall + terrace, 0, M.lawn);
-    flat(westEnd + 1.1, 0, bedIn, hedgeIn, 0, M.soil);
+    // The meadow lies everywhere but under the house: beyond each end that has glass, and west of the house.
+    if (atSouth) flat(-420, -1, wallAt(1) - 0.5, 420, -0.03, M.meadow);
+    if (atNorth) flat(-420, -1, -420, -wallAt(-1) + 0.5, -0.03, M.meadow);
+    flat(-420, westWall + 0.5, atNorth ? -wallAt(-1) + 0.5 : -420, atSouth ? wallAt(1) - 0.5 : 420, -0.03, M.meadow);
+    for (const end of ends) flat(westWall - terrace, 0, ...span(end, wallAt(end), wallAt(end) + terraceAt(end)), 0, M.paving);
+    flat(westWall - terrace, westWall, atNorth ? -wallAt(-1) : -hedgeAt(-1), atSouth ? wallAt(1) : hedgeAt(1), 0, M.paving);
+    for (const end of ends) flat(westEnd + 1.1, 0, ...span(end, wallAt(end) + terraceAt(end), bedAt(end)), 0, M.lawn);
+    flat(westEnd + 1.1, westWall - terrace, atNorth ? -wallAt(-1) - terraceAt(-1) : -halfAt(-1) - 5, atSouth ? wallAt(1) + terraceAt(1) : halfAt(1) + 5, 0, M.lawn);
+    for (const end of ends) flat(westEnd + 1.1, 0, ...span(end, bedAt(end), hedgeAt(end)), 0, M.soil);
   }
   const poolX = [8.6, 29.4];
   const poolZ = 2.1;
@@ -193,6 +227,7 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
   flat(poolX[0] - rim, poolX[1] + rim, poolZ + rim, lawnIn, 0, M.gravel);
   flat(poolX[0] - rim, poolX[1] + rim, -lawnIn, -poolZ - rim, 0, M.gravel);
   for (const side of [-1, 1]) {
+    const [bedIn, hedgeIn] = [bedAt(side), hedgeAt(side)];
     const z0 = side < 0 ? -bedIn : lawnIn;
     const z1 = side < 0 ? -lawnIn : bedIn;
     flat(lawnIn, poolX[1] + rim, z0, z1, 0, M.lawn);
@@ -212,9 +247,9 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
   block(stone, [plinth[0] - 0.8, 0, plinth[1] - 0.8], [plinth[0] + 0.8, 1.0, plinth[1] + 0.8], 1.1);
   block(stone, [plinth[0] - 0.97, 0, plinth[1] - 0.97], [plinth[0] + 0.97, 0.16, plinth[1] + 0.97], 1.1);
   const planters = [[3.5, -3.6], [3.5, 3.6]];
-  if (half > 17) planters.push([3.5, -10.6], [3.5, 10.6]);
+  for (const side of [-1, 1]) if (halfAt(side) > 17) planters.push([3.5, side * 10.6]);
   // One at each outer corner of the terrace round the house.
-  if (around && terrace > 2) planters.push([westWall - terrace + 0.8, southWall + terrace - 0.8], [-0.8, southWall + terrace - 0.8]);
+  for (const end of ends) if (terraceAt(end) > 2) planters.push([westWall - terrace + 0.8, end * (wallAt(end) + terraceAt(end) - 0.8)], [-0.8, end * (wallAt(end) + terraceAt(end) - 0.8)]);
   for (const [x, z] of planters) block(stone, [x - 0.5, 0, z - 0.5], [x + 0.5, 0.72, z + 0.5], 0.9);
   // Path lights at the edge of the gravel walks, one before each ball of box: a slim post of dark bronze, a
   // band of lens round its top and a cap over that, which keeps the light out of the eye and sends it down.
@@ -231,7 +266,7 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
   add(geometryOf(darkStone), M.dark);
   if (around && house) {
     const walls = shape();
-    block(walls, [westWall, 0, southWall - house.long], [0, height + 0.3, southWall]);
+    block(walls, [westWall, 0, -wallAt(-1)], [0, height + 0.3, wallAt(1)]);
     add(geometryOf(walls), houseMat);
   }
 
@@ -248,6 +283,7 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
   const yew = shape();
   const box = shape();
   for (const side of [-1, 1]) {
+    const [half, bedIn, hedgeIn] = [halfAt(side), bedAt(side), hedgeAt(side)];
     const z0 = side < 0 ? -half : hedgeIn;
     hedgeBox(beech, [0.3, 0, z0], [deep + 1.2, 2.7, z0 + 1.1], { cell: 0.45 });
     const b0 = side < 0 ? -half : 8.2;
@@ -255,11 +291,15 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
     const e0 = side < 0 ? -bedIn - 0.42 : bedIn;
     hedgeBox(box, [lawnIn + 0.4, 0, e0], [deep - 0.6, 0.45, e0 + 0.42], { round: 0.07, cell: 0.3 });
   }
-  // Round the house the south hedge goes on westwards and turns north along the west lawn.
+  // Round the house the hedge at an end goes on westwards and turns along the west lawn, as far as the other
+  // end's hedge where that end has glass too.
   const beechRound = shape();
   if (around) {
-    hedgeBox(beechRound, [westEnd, 0, hedgeIn], [0.3, 2.7, half], { cell: 0.45 });
-    hedgeBox(beechRound, [westEnd, 0, -half - 5], [westEnd + 1.1, 2.7, hedgeIn], { cell: 0.45 });
+    for (const end of ends) {
+      const [z0, z1] = span(end, hedgeAt(end), halfAt(end));
+      hedgeBox(beechRound, [westEnd, 0, z0], [0.3, 2.7, z1], { cell: 0.45 });
+    }
+    hedgeBox(beechRound, [westEnd, 0, atNorth ? -hedgeAt(-1) : -halfAt(-1) - 5], [westEnd + 1.1, 2.7, atSouth ? hedgeAt(1) : halfAt(1) + 5], { cell: 0.45 });
   }
   // The curved hedge at the far end opens on the axis: the sculpture stands against the country beyond,
   // and the pool has sky to mirror.
@@ -269,10 +309,11 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
   const cones: Pair[] = [];
   const balls: Quad[] = [];
   for (let k = 0; k < 5; k += 1) for (const side of [-1, 1]) cones.push([10.5 + k * 4.5, side * (lawnIn + 1.15)]);
-  // A cone on the lawn before each corner of the house, and two along the west terrace.
+  // A cone on the lawn before each corner of the house, and two along the west terrace: both in from the end
+  // that has glass, or one in from each where both have.
   if (around) {
-    cones.push([westWall + 1.2, southWall + terrace + 1.25], [-1.2, southWall + terrace + 1.25]);
-    cones.push([westWall - terrace - 1.15, southWall - 6.2], [westWall - terrace - 1.15, southWall - 11.6]);
+    for (const end of ends) cones.push([westWall + 1.2, end * (wallAt(end) + terraceAt(end) + 1.25)], [-1.2, end * (wallAt(end) + terraceAt(end) + 1.25)]);
+    for (const end of ends) for (const inward of ends.length > 1 ? [6.2] : [6.2, 11.6]) cones.push([westWall - terrace - 1.15, end * (wallAt(end) - inward)]);
   }
   for (let k = 0; k < 4; k += 1) for (const side of [-1, 1]) balls.push([12.75 + k * 4.5, 0, side * (lawnIn + 1.15), 0.52]);
   for (const [x, z] of planters) balls.push([x, 0.62, z, 0.6]);
@@ -283,7 +324,7 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
     perches.push({ x, y: 2.56, z, ground: false, roam: 0, kind: "top" });
   }
   const spires: Pair[] = [];
-  for (const side of [-1, 1]) spires.push([deep - 1.4, side * (bedIn - 1.6)], [deep - 1.4, side * 9.6]);
+  for (const side of [-1, 1]) spires.push([deep - 1.4, side * (bedAt(side) - 1.6)], [deep - 1.4, side * 9.6]);
   for (const [x, z] of spires) {
     turned(yew, [x, 0, z], (t) => [0.78 * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.14)) ** 0.75 * (1 - 0.35 * t) + 0.02, 7.4 * t], { rings: 22, sides: 20 });
   }
@@ -368,22 +409,30 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
       }
     }
   }
-  const lawnMid = (lawnIn + bedIn) / 2 + 0.9;
+  // The cherries and the maples stand as far from the axis on either side, however wide a side is.
+  const lawnMid = (lawnIn + Math.min(bedAt(-1), bedAt(1))) / 2 + 0.9;
   plant("cherry", 12.2, -lawnMid, 101, 1, 0.4);
   plant("cherry", 12.2, lawnMid, 102, 1.06, 2.1);
   plant("maple", 25.2, -lawnMid - 0.2, 103, 1, 1.2);
   plant("maple", 25.2, lawnMid + 0.2, 104, 1.08, 4.0);
   for (let k = 0; k < 6; k += 1) {
-    for (const side of [-1, 1]) plant("lime", 3 + k * 7 + (rand() - 0.5) * 1.6, side * (half + 3.4 + rand() * 1.2), 200 + k * 2 + (side > 0 ? 1 : 0), lerp(0.9, 1.15, rand()), rand() * 6);
+    for (const side of [-1, 1]) plant("lime", 3 + k * 7 + (rand() - 0.5) * 1.6, side * (halfAt(side) + 3.4 + rand() * 1.2), 200 + k * 2 + (side > 0 ? 1 : 0), lerp(0.9, 1.15, rand()), rand() * 6);
   }
   [[deep + 9, -16.5], [deep + 13, -10], [deep + 11.5, 9.5], [deep + 8.5, 16], [deep + 19, 14], [deep + 20, -14.5]].forEach(([x, z], k) => plant("great", x, z, 300 + k, lerp(0.88, 1.12, rand()), rand() * 6));
   if (around) {
-    // A cherry on the south lawn between the two corners of the house, a maple on the west lawn, and limes
-    // behind the hedges as on the garden's other sides.
-    plant("cherry", westWall / 2, southWall + terrace + 2.1, 105, 0.96, 3.3);
-    plant("maple", westWall - terrace - 3.4, southWall - 1.2, 106, 1.02, 5.1);
-    for (let k = 0; k < 2; k += 1) plant("lime", westEnd + 4.5 + k * 9.5 + (rand() - 0.5) * 1.4, half + 3.4 + rand() * 1.2, 230 + k, lerp(0.9, 1.15, rand()), rand() * 6);
-    for (let k = 0; k < 2; k += 1) plant("lime", westEnd - 3.2 - rand() * 1.2, 6.5 - k * 11 + (rand() - 0.5) * 1.4, 240 + k, lerp(0.9, 1.15, rand()), rand() * 6);
+    // A cherry on the lawn at each end that has glass, between the two corners of the house, a maple on the
+    // west lawn beside it, and limes behind the hedges as on the garden's other sides.
+    for (const end of ends) {
+      const seeds = end > 0 ? 0 : 20;
+      plant("cherry", westWall / 2, end * (wallAt(end) + terraceAt(end) + 2.1), 105 + seeds, 0.96, 3.3);
+      plant("maple", westWall - terrace - 3.4, end * (wallAt(end) - 1.2), 106 + seeds, 1.02, 5.1);
+      for (let k = 0; k < 2; k += 1) plant("lime", westEnd + 4.5 + k * 9.5 + (rand() - 0.5) * 1.4, end * (halfAt(end) + 3.4 + rand() * 1.2), 230 + seeds + k, lerp(0.9, 1.15, rand()), rand() * 6);
+    }
+    // Two behind the west hedge beside each such end.
+    for (const end of ends) {
+      const beyond = wallAt(end) - length / 2;
+      for (let k = 0; k < 2; k += 1) plant("lime", westEnd - 3.2 - rand() * 1.2, end * (6.5 - k * 11 + beyond + (rand() - 0.5) * 1.4), (end > 0 ? 240 : 260) + k, lerp(0.9, 1.15, rand()), rand() * 6);
+    }
   }
   for (let k = 0; k < 15; k += 1) {
     let a = lerp(-1.55, 1.55, (k + rand() * 0.8) / 15);
@@ -419,7 +468,7 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
   const beds: Card[] = [];
   const plumes: Card[] = [];
   for (const side of [-1, 1]) {
-    const z = (off: number) => side * (bedIn + off);
+    const z = (off: number) => side * (bedAt(side) + off);
     for (let x = lawnIn + 0.9; x < deep - 0.8; x += 0.42) {
       beds.push({ p: [x + rand() * 0.3, 0, z(0.62 + rand() * 0.25)], d: [0, 1, 0], s: lerp(0.5, 0.7, rand()), h: lerp(0.5, 0.68, rand()), cell: rand() < 0.5 ? 2 : 3, flex: 0.4 });
       beds.push({ p: [x + rand() * 0.3, 0, z(1.05 + rand() * 0.3)], d: [0, 1, 0], s: lerp(0.75, 1.0, rand()), h: lerp(0.6, 0.8, rand()), cell: 0, flex: 0.5 });
@@ -429,9 +478,9 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
       if (rand() < 0.5) plumes.push({ p: [x + rand() * 0.3, 0, z(1.9 + rand() * 0.4)], d: [0, 1, 0], s: lerp(0.7, 1.0, rand()), h: lerp(0.6, 0.9, rand()), cell: 0, flex: 0.8 });
     }
   }
-  if (around) {
-    // The bed along the south hedge, west of the terrace before the glass wall: the same planting.
-    const z = (off: number) => bedIn + off;
+  for (const end of ends) {
+    // The bed along the hedge at an end of the house, west of the terrace before the glass wall: the same planting.
+    const z = (off: number) => end * (bedAt(end) + off);
     for (let x = westEnd + 1.6; x < -0.5; x += 0.46) {
       beds.push({ p: [x + rand() * 0.3, 0, z(0.42 + rand() * 0.25)], d: [0, 1, 0], s: lerp(0.5, 0.7, rand()), h: lerp(0.5, 0.68, rand()), cell: rand() < 0.5 ? 2 : 3, flex: 0.4 });
       beds.push({ p: [x + rand() * 0.3, 0, z(0.95 + rand() * 0.3)], d: [0, 1, 0], s: lerp(0.75, 1.0, rand()), h: lerp(0.6, 0.8, rand()), cell: 0, flex: 0.5 });
@@ -472,7 +521,7 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
   };
   fall(M.petals, 900, within(crowns.cherry), [0.45, 0.8, 0.035, 0.05], 14).userData.kind = "petals";
   fall(M.leaves, 700, within([...crowns.maple, ...crowns.lime, ...crowns.cherry]), [0.7, 1.3, 0.07, 0.11], 16).userData.kind = "leaves";
-  fall(M.flakes, 2600, () => [lerp(-1, 46, rand()), lerp(9, 16, rand()), lerp(-half - 6, half + 6, rand())], [0.8, 1.5, 0.025, 0.05], 0).userData.kind = "flakes";
+  fall(M.flakes, 2600, () => [lerp(-1, 46, rand()), lerp(9, 16, rand()), lerp(-halfAt(-1) - 6, halfAt(1) + 6, rand())], [0.8, 1.5, 0.025, 0.05], 0).userData.kind = "flakes";
 
   // --- the fountains: one tall jet towards the far end of the pool, two low ones before it
   const jetAt: Quad[] = [[25.2, 0, 2.25, 1], [18.4, 0, 0.8, 0.55], [12.6, 0, 0.8, 0.55]];
@@ -557,6 +606,7 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
     for (const [x, y, z, r] of balls) if (y === 0) blocks.push({ kind: 1, low: [x, r - 0.04, z], high: [r, 0, 0] });
     for (const [x, z] of cones) for (const [y, r] of [[0.55, 0.62], [1.15, 0.46], [1.7, 0.3], [2.15, 0.16]]) blocks.push({ kind: 1, low: [x, y, z], high: [r, 0, 0] });
     for (const side of [-1, 1]) {
+      const [half, bedIn, hedgeIn] = [halfAt(side), bedAt(side), hedgeAt(side)];
       const z0 = side < 0 ? -half : hedgeIn;
       blocks.push({ kind: 0, low: [0.3, 0, z0], high: [deep + 1.2, 2.7, z0 + 1.1] });
       const b0 = side < 0 ? -half : 8.2;
@@ -586,7 +636,7 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
     geometry.instanceCount = spots.length;
     return add(geometry, mat, { casts: false, order: 6 });
   };
-  const fireflies = glow(M.fireflies, Array.from({ length: 70 }, () => [lerp(6, 32, rand()), lerp(0.4, 1.7, rand()), (rand() < 0.5 ? -1 : 1) * lerp(lawnIn + 0.5, bedIn + 2, rand()), rand()]));
+  const fireflies = glow(M.fireflies, Array.from({ length: 70 }, () => [lerp(6, 32, rand()), lerp(0.4, 1.7, rand()), beside((side) => lerp(lawnIn + 0.5, bedAt(side) + 2, rand())), rand()]));
   fireflies.userData.kind = "fireflies";
   fireflies.userData.lives = true;
 
@@ -594,8 +644,8 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
   {
     const homes: Triple[] = [];
     for (const [x, z] of planters) for (let k = 0; k < 2; k += 1) homes.push([x + (rand() - 0.5) * 1.2, 1.5 + rand() * 0.5, z + (rand() - 0.5) * 1.2]);
-    for (let k = 0; k < 6; k += 1) homes.push([lerp(6, 14, rand()), 0.7 + rand() * 0.6, (rand() < 0.5 ? -1 : 1) * lerp(lawnIn + 0.8, bedIn - 0.5, rand())]);
-    for (let k = 0; k < 8; k += 1) homes.push([lerp(7, 30, rand()), 0.8 + rand() * 0.5, (rand() < 0.5 ? -1 : 1) * (bedIn + 0.6 + rand() * 1.2)]);
+    for (let k = 0; k < 6; k += 1) homes.push([lerp(6, 14, rand()), 0.7 + rand() * 0.6, beside((side) => lerp(lawnIn + 0.8, bedAt(side) - 0.5, rand()))]);
+    for (let k = 0; k < 8; k += 1) homes.push([lerp(7, 30, rand()), 0.8 + rand() * 0.5, beside((side) => bedAt(side) + 0.6 + rand() * 1.2)]);
     const coats = [[0.92, 0.9, 0.8], [0.95, 0.82, 0.25], [0.85, 0.42, 0.1], [0.55, 0.62, 0.9], [0.93, 0.93, 0.9]];
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.index = quad.index;
@@ -612,10 +662,10 @@ export function layGarden(tools: Laying, where: LaidWhere): { laid: Laid; jetAt:
   // --- where birds land: the pool's rim, the lawns, the terrace, the plinth, the hedge tops
   const perch = (x: number, y: number, z: number, kind: PerchKind, roam = 0, ground = true) => perches.push({ x, y, z, ground, roam, kind });
   for (let k = 0; k < 6; k += 1) perch(lerp(poolX[0], poolX[1], rand()), 0.05, (rand() < 0.5 ? -1 : 1) * (poolZ + 0.16), "rim");
-  for (let k = 0; k < 12; k += 1) perch(lerp(6, 30, rand()), 0, (rand() < 0.5 ? -1 : 1) * lerp(lawnIn + 1.4, bedIn - 1.7, rand()), "lawn", 1.2);
+  for (let k = 0; k < 12; k += 1) perch(lerp(6, 30, rand()), 0, beside((side) => lerp(lawnIn + 1.4, bedAt(side) - 1.7, rand())), "lawn", 1.2);
   for (let k = 0; k < 7; k += 1) perch(lerp(1.6, 4.3, rand()), 0, lerp(-length / 2 + 0.9, length / 2 - 0.9, rand()) * (k % 2 ? 1 : 0.45), "terrace", 0.75);
   perch(plinth[0] - 0.4, 0.96, plinth[1] + 0.5, "top");
-  for (let k = 0; k < 6; k += 1) perch(lerp(4, deep, rand()), 2.72, (rand() < 0.5 ? -1 : 1) * (hedgeIn + 0.55), "hedge", 0, false);
+  for (let k = 0; k < 6; k += 1) perch(lerp(4, deep, rand()), 2.72, beside((side) => hedgeAt(side) + 0.55), "hedge", 0, false);
   for (const [x, z] of planters) perch(x + 0.42, 0.73, z + 0.3, "top");
   const birds = createBirds({ materials: { song: M.bird, swallow: M.swallow, shade: M.birdShade }, perches, pool: { x0: poolX[0], x1: poolX[1], z: poolZ }, crowns: roofs, rand });
   return { laid, jetAt, birds };

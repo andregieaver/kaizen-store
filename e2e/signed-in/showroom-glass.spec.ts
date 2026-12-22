@@ -7,7 +7,7 @@ import { enterRoom, parts, ROOM_MS, shot, showroomPage, SOFTWARE_3D, STEP_MS } f
 /**
  * Glass on a garden outside (D1069), from *Customise* inside the room: under *Windows and garden* a corner window by itself, the
  * window wall, the season, blinds at the window wall and a tinted roof. The garden is fetched only then, and a room saved with
- * glass opens with it.
+ * glass opens with it. A second room's own glass (D1070) is offered only where there is a second room.
  *
  * This file holds that one test and nothing after it: the garden is the heaviest thing the suite draws, and a room opened in the
  * browser that had just drawn one waited over half a minute for it on CI's machine (ci-red #184). What it shares with the room's
@@ -59,6 +59,8 @@ test.describe("the store's owner", () => {
     const season = panel.locator('[data-setting="season"]');
 
     // A room without glass has no garden: nothing of one was fetched, and nothing is offered that only glass shows.
+    // Nor a second room's glass (D1070) where the works fit one room.
+    await expect(panel.locator("[data-glass-room]")).toHaveCount(1);
     for (const glass of [west, east, glassWall]) await expect(glass).not.toBeChecked();
     await expect(season).toHaveCount(0);
     await expect(blinds).toHaveCount(0);

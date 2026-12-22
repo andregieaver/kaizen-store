@@ -50,6 +50,10 @@ its own switch, and all are off until you turn one on:
   for how far shut they are, the cloth's colour and how much light comes through it.
 - **A corner window by the door**, on the left or on the right: two panes of glass that meet with no post between them.
 
+A showroom with **a second room** has the same three switches for that room, under **The second room**: its right-hand wall as a
+window, and a corner window at its far end on the left or on the right. So one room can have the wall of glass and the other only
+corner windows, or both the same. The garden outside is one garden: it lies along the whole house.
+
 With any of them you choose the **season in the garden**. Works that hung where the glass now is move to the walls that are left.
 Under **Ceiling**, the **glass in the roof** is clear, or tinted to keep most of the sun out.
 

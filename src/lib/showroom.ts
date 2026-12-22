@@ -71,17 +71,26 @@ export function roomChoices(look: ShowroomLook | undefined, works: number) {
   return { ...own, glow: look?.glow !== false, passage: showroomPassage(look, works), count: works, stats: false };
 }
 
-/** The glass a room can have on its garden (D1069), each a switch that is off unless set. */
-export const SHOWROOM_GLASS = ["garden", "cornerWest", "cornerEast"] as const;
+/**
+ * The glass each room can have on the garden (D1069, D1070), each a switch that is off unless set: the first room's, then the second
+ * room's. In each: the right-hand wall as a window, then a corner window on a visitor's left and one on their right.
+ */
+export const SHOWROOM_GLASS_BY_ROOM = [
+  ["garden", "cornerWest", "cornerEast"],
+  ["garden2", "corner2West", "corner2East"],
+] as const;
+export const SHOWROOM_GLASS = [...SHOWROOM_GLASS_BY_ROOM[0], ...SHOWROOM_GLASS_BY_ROOM[1]] as const;
 export type ShowroomGlass = (typeof SHOWROOM_GLASS)[number];
+/** Whether a look has a window wall, in either room: blinds hang at those. */
+export const hasWindowWall = (look: ShowroomLook | undefined): boolean => Boolean(look?.garden || look?.garden2);
 
 /**
- * A look with one piece of glass switched on or off (D1069). What only that glass shows goes with it: the blinds with the window wall
- * they hang at, and the season with the last piece of glass.
+ * A look with one piece of glass switched on or off (D1069). What only that glass shows goes with it: the blinds with the last window
+ * wall they hang at, and the season with the last piece of glass.
  */
 export function withGlass(look: ShowroomLook, glass: ShowroomGlass, on: boolean): ShowroomLook {
   const next: ShowroomLook = { ...look, [glass]: on ? true : undefined };
-  if (!next.garden) Object.assign(next, { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined });
+  if (!hasWindowWall(next)) Object.assign(next, { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined });
   if (!SHOWROOM_GLASS.some((one) => next[one])) next.season = undefined;
   return next;
 }
@@ -116,6 +125,9 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     garden: false,
     cornerWest: false,
     cornerEast: false,
+    garden2: false,
+    corner2West: false,
+    corner2East: false,
     season: "summer",
     blinds: "none",
     blindTurn: usual.blinds.turn,

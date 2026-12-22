@@ -26,7 +26,8 @@ designs come later.
 - **Windows and a garden** (D1069), under *Windows and garden* in *Customise*: the first room's right-hand wall as a window from
   floor to ceiling, a corner window by the door on the left and one on the right, each switched on by itself. Outside is a living
   garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider. The roof's glass is clear, or
-  tinted.
+  tinted. A second room has the same three of its own (D1070): its right-hand wall, and a corner window at its far end on each
+  side. One garden lies along the whole house.
 - **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
   as an ordinary product list under it. In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
   the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
@@ -127,6 +128,7 @@ designs come later.
 | `src/lib/showroom-choices.ts` | Pure: what a page keeps (`ShowroomLook`, the names its settings take, its limits) and `showroomList()` |
 | `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
 | `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
+| `src/lib/showroom/room-glass.ts` | What a room's glass asks of it (D1070): where the garden lies (`gardenSite()`), which of it is in view, and the blinds |
 | `src/lib/showroom/garden.ts`, `garden-layout.ts`, `garden-plants.ts`, `garden-birds.ts`, `garden-shaders.ts`, `public/showroom/garden/` | The garden outside (D1069) and its pictures: a chunk of its own, fetched only by a room with glass |
 | `src/components/showroom-section.tsx` | The server's part: the works, the prices, the door and the list |
 | `src/components/showroom-door.tsx`, `showroom-still.tsx` | The door on the page and its still picture |
@@ -161,6 +163,7 @@ designs come later.
 | S8 | *Customise* inside the room on the live site: staff who may change the page's website set the room's look where they stand, see each choice at once and save it to the published page, without the builder; on a store's own domain through the editing pass (the owner, 21 December 2026; D1067) | `black_molten_man` |
 | S9 | The works hung by hand: each dragged to its place and pulled to its size on the wall, or set by its fields, from *Customise* inside the room on the live site and from *Arrange on the walls* in the page builder; *Hang them all evenly again* gives the hanging back to the room (the owner, 21 December 2026; D1068) | none |
 | S10 | Glass on a garden outside: the first room's right-hand wall as a window, a corner window by the door on each side, each by itself and off until switched on; the season, blinds at the window wall, and a clear or tinted roof (the owner, 21 December 2026; D1069) | none |
+| S11 | The second room's own glass: its right-hand wall as a window and a corner window at its far end on each side, each by itself; one garden along the whole house, one season and one set of blinds (the owner, 21 December 2026; D1070) | none |
 
 S8's tests: `src/server/page-showroom-edit.int.test.ts` (who may, each refusal, the draft that follows or keeps its own, the version,
 the audit), `src/app/api/platform/editor/showroom/route.test.ts`, `src/db/page-version-kinds.test.ts`,
@@ -170,17 +173,24 @@ return into the room on a store's own host).
 
 S9's tests: `src/lib/showroom/hanging.test.ts` (the plan with works hung by hand), `src/lib/showroom-arrange.test.ts` (the tool's
 arithmetic), `src/server/page-showroom-edit.int.test.ts` (the hanging saved with the look, left, taken away and refused) and
-`e2e/signed-in/showroom-customise.spec.ts` (a work dragged, pulled by a corner and set by its fields in the room, saved and hung
+`e2e/signed-in/showroom-arrange.spec.ts` (a work dragged, pulled by a corner and set by its fields in the room, saved and hung
 evenly again; the builder's room: Cancel, Done, published, and evenly again from the settings).
 
 S10's tests: `src/lib/showroom/hanging.test.ts` (no work on glass, each corner by itself, where to stand to look out),
 `src/lib/showroom.test.ts` (the names are the room's, the schema, `withGlass()`, a room set to and from a look with glass) and
-`e2e/signed-in/showroom-customise.spec.ts` (a room without glass fetches no garden; a corner by itself, the window wall with
+`e2e/signed-in/showroom-glass.spec.ts` (a room without glass fetches no garden; a corner by itself, the window wall with
 blinds, the season and a tinted roof, saved), `e2e/showroom.spec.ts` (a visitor's room saved with glass opens on its garden) and
 `e2e/signed-in/showroom.spec.ts` (the builder's switches, published). The two that draw the garden keep a small page and few
 steps: the test browser draws in software, which costs by the dot (ci-red #184). For the same reason a room draws nothing by
 itself that takes long: the sharper picture at rest keeps to `REST_MOST`, and the clouds and the garden stand still on a device
-that takes longer than `LIVE_MOST` over a picture.
+that takes longer than `LIVE_MOST` over a picture. The signed-in specs that open the room are three files and not one
+(`showroom-customise`, `showroom-arrange`, `showroom-glass`, sharing `e2e/signed-in/showroom-room.ts`), so two workers share
+them at the suite's end, and the test that draws the garden is alone in its file: no room opens in a browser that has just drawn one.
+
+S11's tests: `src/lib/showroom/hanging.test.ts` (the second room's plan is the first room's in a mirror: nothing on its glass,
+each corner by itself, where to stand), `src/lib/showroom.test.ts` (`SHOWROOM_GLASS_BY_ROOM`, `withGlass()` with either room's
+window wall, the schema) and `e2e/signed-in/showroom.spec.ts` (the builder's switches for the second room, published). The
+engine's pictures of looks that existed before were compared with the released engine's, dot for dot; the new looks were looked at.
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on
 the product's own page, in the product file and from the AI manager's product tools.

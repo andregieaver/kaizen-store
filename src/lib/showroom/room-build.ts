@@ -13,8 +13,12 @@ import * as paint from "./textures";
 import type { WallSkylight } from "./textures";
 import type { RoomBase } from "./room-base";
 
-/** Where the blinds hang in one build of the room: their line, the first slat, the ends of the row, how far apart the slats hang, their top, and each slat's own twist. */
-export interface BlindRow { x: number; z: number; z0: number; z1: number; pitch: number; top: number; own: number[] }
+/**
+ * Where a row of blinds hangs in one build of the room: its line, the first slat, the ends of the row, how far apart the slats hang,
+ * their top, and each slat's own twist. The second room's row is the first room's seen in a mirror across the middle of the passage
+ * (`turn` -1), and is told as the first room's would be: a place `z` along it really is at `across - z`.
+ */
+export interface BlindRow { x: number; z: number; z0: number; z1: number; pitch: number; top: number; own: number[]; turn: 1 | -1; across: number }
 /** What the sun through the roof needs to know of the rooms as they are built: whether any glass looks on the garden, where the passage runs, and the benches' seats. */
 export interface RoofBuilt { glazed: boolean; north: number | null; south: number | null; seats: number[][] }
 /**
@@ -34,11 +38,11 @@ export type Building = RoomBase & ReturnType<typeof shapeTools> & {
 /** What is made once and kept from one build to the next: the passage's slats, and the picture its lacquer mirrors with the eye that takes it. */
 export interface ShellKept { slatMap: THREE.CanvasTexture | null; passagePicture: THREE.WebGLCubeRenderTarget | null; pictureCamera: THREE.CubeCamera | null }
 
-/** Builds the rooms themselves. Gives back the benches, where the blinds hang (null with no window wall), the floor, what lies over the ceiling, and what is kept for the next build. */
+/** Builds the rooms themselves. Gives back the benches, where the blinds hang (a row for each window wall), the floor, what lies over the ceiling, and what is kept for the next build. */
 export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
-  const { aroundBox, aroundGlass, at, barMat, below, benchLegMat, benchTopMat, blindMat, blindParts, ceilingMat, ceilings, cornerBoxes, doorway, doorwayPlaster, floorMat, glassEdgeMat, glassMat, instanced, keep, lacquer, lacquerMat, lacquerMatBelow, lamp, local, noTurn, options, pictureOptions, placed, quarterRound, railMat, retakePassage, revealMat, roof, roofIs, seatShape, seen, sharp, sheet, shell, size, slatMat, spot, stretch, stripMat, textureOf, trackMat, trimmed, unitBox, view, wallMaterial, wandShape, win } = kit;
+  const { aroundBox, aroundGlass, at, barMat, below, benchLegMat, benchTopMat, blindMat, blindParts, ceilingMat, ceilings, cornerBoxes, windowBoxes, doorway, doorwayPlaster, floorMat, glassEdgeMat, glassMat, instanced, keep, lacquer, lacquerMat, lacquerMatBelow, lamp, local, noTurn, options, pictureOptions, placed, quarterRound, railMat, retakePassage, revealMat, roof, roofIs, seatShape, seen, sharp, sheet, shell, size, slatMat, spot, stretch, stripMat, textureOf, trackMat, trimmed, unitBox, view, wallMaterial, wandShape, win } = kit;
   let { slatMap, passagePicture, pictureCamera } = kept;
-  let blindRow: BlindRow | null = null;
+  const blindRows: BlindRow[] = [];
 
   const { rooms, passage, placements } = plan;
   const first = rooms[0];
@@ -66,7 +70,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   }
   // A seat is 0.42 m by 1.6 m: it throws a shadow where the sun through the roof finds it.
   roofIs({
-    glazed: Boolean(plan.window || plan.corners.length > 0),
+    glazed: plan.windows.length > 0 || plan.corners.length > 0,
     north: passage ? passage.north : null,
     south: passage ? passage.south : null,
     seats: benches.slice(0, 4).map((bench) => [bench.x, bench.z, bench.turned ? 0.8 : 0.21, bench.turned ? 0.21 : 0.8]),
@@ -83,11 +87,11 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   const shadeAcross = shadeOf(first.x, { s0: 0.32 * first.x, s1: 0.68 * first.x, out0: 0.19 * first.z, out1: 0.81 * first.z });
   const shadeDeep = shadeOf(first.z, { s0: 0.19 * first.z, s1: 0.81 * first.z, out0: 0.32 * first.x, out1: 0.68 * first.x });
   let walled = 0;
-  const { window: glazed, corners } = plan;
+  const { windows, corners } = plan;
   for (const room of rooms) {
     for (const wall of wallsOf(room)) {
-      // The window wall is glass from the floor to the ceiling: there is no plaster to build.
-      if (glazed && room.index === 0 && wall.name === "east") continue;
+      // A window wall is glass from the floor to the ceiling: there is no plaster to build.
+      if (wall.name === "east" && windows.some((pane) => pane.room === room.index)) continue;
       // What the lamps throw on this wall: the works that hang on it, and a bench that stands against it.
       const along = (x: number, z: number) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz;
       const out = (x: number, z: number) => (x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz;
@@ -118,23 +122,43 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     }
   }
 
-  // The window wall: slim metal mullions from the floor to the ceiling, a head under the ceiling and a sill
+  // The second room's glass stands as the first room's does seen in a mirror across the middle of the passage
+  // (ROOMS_PARS), and the room's shading asks about it so: these are the first room's numbers, with each
+  // room's own switches beside them.
+  const east = first.cx + first.x / 2;
+  const across = passage ? passage.south + passage.north : 0;
+  const inRoom = (index: number) => ({ window: windows.find((pane) => pane.room === index) ?? null, corners: corners.filter((corner) => corner.room === index) });
+  const [glassA, glassB] = [inRoom(0), inRoom(1)];
+  const turnsAt = (index: number) => corners.some((corner) => corner.room === index && corner.side === "east");
+  win.uWindow.value.set(east, first.cz - first.z / 2, first.cz + first.z / 2, glassA.window ? first.h : 0);
+  win.uCorners.value.set(first.cx - first.x / 2, east, first.cz + first.z / 2, glassA.corners.length > 0 ? first.h : 0);
+  win.uGlass2.value.set(glassB.window ? first.h : 0, turnsAt(1) ? 1 : 0, glassB.corners.length > 0 ? first.h : 0, win.uGlass2.value.w);
+  win.uWinBars.value.w = glassA.window && turnsAt(0) ? 1 : 0;
+  seen.uSeenOut.value.set(glassA.window ? 1 : 0, glassB.window ? 1 : 0);
+  seen.uSeenGlass.value.set(east, first.cz - first.z / 2, first.cz + first.z / 2, first.h);
+
+  // A window wall: slim metal mullions from the floor to the ceiling, a head under the ceiling and a sill
   // on the floor. The glass between them is not a shape of its own: the garden is drawn as seen through it.
-  if (glazed) {
+  windowBoxes.length = 0;
+  for (const glazed of windows) {
+    const turn = glazed.room === 0 ? 1 : -1;
+    // A place along the wall, told as the first room's, where it really is.
+    const real = (z: number) => (turn > 0 ? z : across - z);
+    const [z0, z1] = turn > 0 ? [glazed.z0, glazed.z1] : [across - glazed.z1, across - glazed.z0];
+    windowBoxes.push(new THREE.Box3(new THREE.Vector3(glazed.x - 0.2, 0, glazed.z0), new THREE.Vector3(glazed.x + 0.2, glazed.h, glazed.z1)));
     // An odd number of panes: the garden's long axis is looked down through glass, not into a mullion.
-    const panes = Math.max(3, 2 * Math.round(((glazed.z1 - glazed.z0) / WINDOW.pane - 1) / 2) + 1);
-    const every = (glazed.z1 - glazed.z0) / panes;
-    win.uWinBars.value.set(every, WINDOW.shadow, WINDOW.head, 0);
+    const panes = Math.max(3, 2 * Math.round(((z1 - z0) / WINDOW.pane - 1) / 2) + 1);
+    const every = (z1 - z0) / panes;
+    win.uWinBars.value.set(every, WINDOW.shadow, WINDOW.head, win.uWinBars.value.w);
     seen.uSeenBars.value.set(every, WINDOW.wide / 2, WINDOW.head);
     const middle = (glazed.z0 + glazed.z1) / 2;
     const bars = [
-      [glazed.x, glazed.h - WINDOW.head / 2, middle, WINDOW.deep, WINDOW.head, glazed.z1 - glazed.z0],
-      [glazed.x, WINDOW.sill / 2, middle, WINDOW.deep + 0.07, WINDOW.sill, glazed.z1 - glazed.z0],
+      [glazed.x, glazed.h - WINDOW.head / 2, middle, WINDOW.deep, WINDOW.head, z1 - z0],
+      [glazed.x, WINDOW.sill / 2, middle, WINDOW.deep + 0.07, WINDOW.sill, z1 - z0],
     ];
-    // Where the glass goes on round the corner there is no post at the wall's south end: glass meets glass.
-    const turns = corners.some((corner) => corner.side === "east");
-    win.uWinBars.value.w = turns ? 1 : 0;
-    for (let k = 0; k <= panes - (turns ? 1 : 0); k += 1) bars.push([glazed.x, glazed.h / 2, glazed.z0 + k * every, WINDOW.deep, glazed.h, k === 0 || k === panes ? WINDOW.wide * 2 : WINDOW.wide]);
+    // Where the glass goes on round the corner there is no post at the wall's outer end: glass meets glass.
+    const turns = turnsAt(glazed.room);
+    for (let k = 0; k <= panes - (turns ? 1 : 0); k += 1) bars.push([glazed.x, glazed.h / 2, real(z0 + k * every), WINDOW.deep, glazed.h, k === 0 || k === panes ? WINDOW.wide * 2 : WINDOW.wide]);
     for (const group of [shell, below]) {
       const frame = instanced(unitBox, trackMat, bars.length);
       bars.forEach(([x, y, z, sx, sy, sz], n) => {
@@ -146,12 +170,12 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
 
     // Blinds hang before the glass whether or not they are asked for: asking only shows them, so they
     // come and go at once. The row runs from wall to wall, a whole number of slats evenly spread.
-    const slatCount = Math.max(2, Math.round((glazed.z1 - glazed.z0) / BLIND.apart));
-    const pitch = (glazed.z1 - glazed.z0) / slatCount;
+    const slatCount = Math.max(2, Math.round((z1 - z0) / BLIND.apart));
+    const pitch = (z1 - z0) / slatCount;
     const line = glazed.x - BLIND.inside;
     const top = glazed.h - BLIND.rail + 0.002;
-    const row: BlindRow = { x: line, z: glazed.z0 + pitch / 2, z0: glazed.z0, z1: glazed.z1, pitch, top, own: [] };
-    blindRow = row;
+    const row: BlindRow = { x: line, z: z0 + pitch / 2, z0, z1, pitch, top, own: [], turn, across };
+    blindRows.push(row);
     const strip = keep(new THREE.PlaneGeometry(BLIND.wide, 1, 4, 1).translate(0, 0.5, 0));
     const chance = (n: number) => {
       const far = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -167,17 +191,18 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     for (const group of [shell, below]) {
       const slats = instanced(strip, blindMat, slatCount);
       for (let k = 0; k < slatCount; k += 1) {
-        local.compose(spot.set(line, BLIND.foot, glazed.z0 + (k + 0.5) * pitch), noTurn, size.set(1, top - BLIND.foot, 1));
+        // The second room's slats are the first room's in the mirror: they turn the other way (SLAT_PLACE).
+        local.compose(spot.set(line, BLIND.foot, real(z0 + (k + 0.5) * pitch)), noTurn, size.set(1, top - BLIND.foot, turn));
         slats.setMatrixAt(k, local);
       }
       // Drawn before the garden, which then need not be worked out where a slat hides it.
       slats.renderOrder = -1;
       const rail = new THREE.Mesh(unitBox, railMat);
       rail.position.set(line, glazed.h - BLIND.rail / 2, middle);
-      rail.scale.set(BLIND.railWide, BLIND.rail, glazed.z1 - glazed.z0 - 0.004);
+      rail.scale.set(BLIND.railWide, BLIND.rail, z1 - z0 - 0.004);
       // The wand that turns them hangs from the rail at the far end, on the room's side.
       const wand = new THREE.Mesh(wandShape, railMat);
-      wand.position.set(line - 0.05, glazed.h - BLIND.rail, glazed.z1 - 0.07);
+      wand.position.set(line - 0.05, glazed.h - BLIND.rail, real(z1 - 0.07));
       wand.scale.y = Math.min(1.5, glazed.h * 0.4);
       group.add(slats, rail, wand);
       blindParts.push(slats, rail, wand);
@@ -188,8 +213,8 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   // meeting with no post between them. Each has a head under the ceiling and a sill on the floor, a jamb
   // where the plaster starts and one slim bar down the middle of each pane; where the glass meets glass
   // there is only its own edge, seen as a thin dark line.
-  win.uCorners.value.set(first.cx - first.x / 2, first.cx + first.x / 2, first.cz + first.z / 2, corners.length > 0 ? first.h : 0);
   win.uCornerWide.value.set(0, 0, 0, 0);
+  win.uCornerWide2.value.set(0, 0, 0, 0);
   cornerBoxes.length = 0;
   if (corners.length > 0) {
     const bars: number[][] = [];
@@ -197,28 +222,30 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     for (const corner of corners) {
       const wide = corner.wide;
       const h = corner.h;
-      // Along the south wall, towards the middle of the room.
+      const widths = corner.room === 0 ? win.uCornerWide.value : win.uCornerWide2.value;
+      // Along the room's end wall, towards the middle of the room.
       const sx = corner.x + (corner.sign * wide) / 2;
       bars.push([sx, h - WINDOW.head / 2, corner.z, wide, WINDOW.head, WINDOW.deep]);
       bars.push([sx, WINDOW.sill / 2, corner.z, wide, WINDOW.sill, WINDOW.deep + 0.07]);
       bars.push([corner.x + corner.sign * wide, h / 2, corner.z, WINDOW.wide * 2, h, WINDOW.deep]);
       bars.push([sx, h / 2, corner.z, WINDOW.wide * 0.7, h, WINDOW.deep * 0.8]);
       // Each pane's own box says which way it looks out (gardenParts).
-      const southPane = new THREE.Box3(new THREE.Vector3(Math.min(corner.x, corner.x + corner.sign * wide), 0, corner.z - 0.2), new THREE.Vector3(Math.max(corner.x, corner.x + corner.sign * wide), h, corner.z + 0.2));
-      cornerBoxes.push(Object.assign(southPane, { faces: "south" as const }));
-      if (corner.side === "west") win.uCornerWide.value.x = wide;
-      else win.uCornerWide.value.z = wide;
+      const endPane = new THREE.Box3(new THREE.Vector3(Math.min(corner.x, corner.x + corner.sign * wide), 0, corner.z - 0.2), new THREE.Vector3(Math.max(corner.x, corner.x + corner.sign * wide), h, corner.z + 0.2));
+      cornerBoxes.push(Object.assign(endPane, { faces: corner.end > 0 ? ("south" as const) : ("north" as const) }));
+      if (corner.side === "west") widths.x = wide;
+      else widths.z = wide;
       if (corner.flank) {
-        // Along the side wall, northwards.
-        const sz = corner.z - wide / 2;
+        // Along the side wall, into the room.
+        const inner = corner.z - corner.end * wide;
+        const sz = (corner.z + inner) / 2;
         bars.push([corner.x, h - WINDOW.head / 2, sz, WINDOW.deep, WINDOW.head, wide]);
         bars.push([corner.x, WINDOW.sill / 2, sz, WINDOW.deep + 0.07, WINDOW.sill, wide]);
-        bars.push([corner.x, h / 2, corner.z - wide, WINDOW.deep, h, WINDOW.wide * 2]);
+        bars.push([corner.x, h / 2, inner, WINDOW.deep, h, WINDOW.wide * 2]);
         bars.push([corner.x, h / 2, sz, WINDOW.deep * 0.8, h, WINDOW.wide * 0.7]);
-        const sidePane = new THREE.Box3(new THREE.Vector3(corner.x - 0.2, 0, corner.z - wide), new THREE.Vector3(corner.x + 0.2, h, corner.z));
+        const sidePane = new THREE.Box3(new THREE.Vector3(corner.x - 0.2, 0, Math.min(corner.z, inner)), new THREE.Vector3(corner.x + 0.2, h, Math.max(corner.z, inner)));
         cornerBoxes.push(Object.assign(sidePane, { faces: corner.side }));
-        if (corner.side === "west") win.uCornerWide.value.y = wide;
-        else win.uCornerWide.value.w = wide;
+        if (corner.side === "west") widths.y = wide;
+        else widths.w = wide;
       }
       edges.push([corner.x, h / 2, corner.z, 0.012, h - WINDOW.head - WINDOW.sill, 0.012]);
     }
@@ -240,11 +267,10 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   // One floor under everything: the rectangle around all the rooms. The part of it beside the passage lies
   // behind walls and is never seen.
   const west = Math.min(...rooms.map((room) => room.cx - room.x / 2));
-  const east = Math.max(...rooms.map((room) => room.cx + room.x / 2));
   const north = Math.min(...rooms.map((room) => room.cz - room.z / 2));
   const south = Math.max(...rooms.map((room) => room.cz + room.z / 2));
-  // No wall stands where the window is, so none darkens the floor along its foot.
-  const standing = wallSegments(plan).filter((wall) => !(glazed && wall.x0 === glazed.x && wall.x1 === glazed.x && Math.min(wall.z0, wall.z1) >= glazed.z0 - 1e-6));
+  // No wall stands where a window is, so none darkens the floor along its foot.
+  const standing = wallSegments(plan).filter((wall) => !windows.some((glazed) => wall.x0 === glazed.x && wall.x1 === glazed.x && Math.min(wall.z0, wall.z1) >= glazed.z0 - 1e-6 && Math.max(wall.z0, wall.z1) <= glazed.z1 + 1e-6));
   const floorShade = keep(textureOf(paint.floorShade(rooms, passage, standing, 0.56, 1.6, benches), { colour: false }));
   floorShade.channel = 1;
   floorMat.aoMap = floorShade;
@@ -357,7 +383,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     });
     group.add(seats, legs, strips);
   }
-  return { benches, blindRow, floorMesh: floor, overCeiling, slatMap, passagePicture, pictureCamera };
+  return { benches, blindRows, floorMesh: floor, overCeiling, slatMap, passagePicture, pictureCamera };
 }
 
 /** Hangs the works. Gives back the glare of the lamps' lenses, the stickers of the works that are sold (null where the room has no sticker), each work with its frame as it was hung, and how high a plaque's upper edge hangs. */
