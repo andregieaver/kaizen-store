@@ -412,11 +412,7 @@ export function productProblems(input: ProductInput, context: PublishContext): s
   // A plan (D912) has no page to show a picture on.
   if (input.media.length === 0 && input.kind !== "plan") problems.push("Add at least one picture before publishing the product.");
   const active = input.variants.filter((v) => v.active);
-  for (const variant of active.filter((v) => v.delivery === "digital" && input.kind !== "gift_card")) {
-    if (!input.files.some((f) => f.variantSku === null || f.variantSku === variant.sku)) {
-      problems.push(`${variantLabel(variant.options)} is digital: add a file for shoppers to download.`);
-    }
-  }
+  // A digital variant needs no file (D1073): the store may deliver it another way, and the order says so (`digitalDelivery()`).
   if (active.length === 0) problems.push("Switch on at least one variant before publishing the product.");
   const priced =
     (input.kind === "bundle" && input.bundle?.pricing === "computed") ||

@@ -1024,8 +1024,8 @@ export const da: Messages = {
   toPay: "At betale",
   digitalConsent:
     "Jeg giver samtykke til, at downloaden bliver tilgængelig straks efter betalingen, og er indforstået med, at fortrydelsesretten dermed bortfalder.",
-  digitalDelivery: "Digital download",
-  instantDownload: "Download straks efter betalingen",
+  digitalDelivery: "Digital levering",
+  instantDownload: "Leveres digitalt efter betalingen",
   digitalWithdrawal: "Downloads har ingen fortrydelsesret, når du har givet samtykke til levering straks.",
   downloads: "Downloads",
   download: "Download",

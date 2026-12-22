@@ -1024,8 +1024,8 @@ export const sv: Messages = {
   toPay: "Att betala",
   digitalConsent:
     "Jag samtycker till att nedladdningen blir tillgänglig direkt efter betalningen och förstår att ångerrätten då upphör.",
-  digitalDelivery: "Digital nedladdning",
-  instantDownload: "Ladda ned direkt efter betalningen",
+  digitalDelivery: "Digital leverans",
+  instantDownload: "Levereras digitalt efter betalningen",
   digitalWithdrawal: "Nedladdningar har ingen ångerrätt när du har samtyckt till leverans direkt.",
   downloads: "Nedladdningar",
   download: "Ladda ned",

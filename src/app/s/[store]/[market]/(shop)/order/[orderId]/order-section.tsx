@@ -33,7 +33,8 @@ import { shopperFulfilment } from "@/server/fulfilment";
 import { parcelTrackingFor } from "@/server/shipment-tracking";
 import { exchangeOfOrder } from "@/server/exchanges";
 import { getOrderDocuments } from "@/server/invoices";
-import { getCheckoutInfo, getOrderDownloads, getShopperOrder, type OrderDownload } from "@/server/orders";
+import { deliveredByStore } from "@/lib/digital-delivery-text";
+import { digitalDelivery, getCheckoutInfo, getOrderDownloads, getShopperOrder, type OrderDownload } from "@/server/orders";
 import { listOrderReturns } from "@/server/returns";
 import { perRequest } from "@/server/request-memo";
 import type { Store } from "@/server/stores";
@@ -66,8 +67,10 @@ async function loadOrderView(store: Store, market: Market, orderId: string, quer
   const digital = delivered.some((line) => !passes.variantIds.includes(line.variantId!));
   // A course bought (D998) is linked in its own words, loaded only for an order that bought one.
   const courseWords = passes.pages.some((pass) => pass.course) ? (await import("@/lib/course-text")).courseText(market.lang) : null;
-  const [downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, app] = await Promise.all([
+  const [downloads, delivery, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, app] = await Promise.all([
     digital && paid ? getOrderDownloads(store.id, order.id) : [],
+    // What has a file and what the store delivers itself (D1073).
+    digital ? digitalDelivery(store.id, order.id) : null,
     order.subscriptionId ? getSubscriptionForOrder(store.id, order.id) : null,
     getCheckoutAccount(store.id, order.id),
     // The order's own key has just been checked, so its returns (withdrawal and return requests, D153) are the visitor's to see.
@@ -91,7 +94,7 @@ async function loadOrderView(store: Store, market: Market, orderId: string, quer
       ? await getCheckoutInfo(store.id, order.marketCode).then((info) => info.paymentsOn && info.provider === "stripe")
       : false;
   const payFailed = (await query).pay === "failed";
-  return { store, market, order, sessionId, m, money, digital, paid, passes: passes.pages, courseWords, downloads, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, termsPay, payFailed, app };
+  return { store, market, order, sessionId, m, money, digital, paid, passes: passes.pages, courseWords, downloads, delivery, subscription, account, returns, terms, documents, fulfilment, tracking, exchange, termsPay, payFailed, app };
 }
 
 const FRAME = "rounded-lg border border-border p-4";
@@ -424,8 +427,25 @@ function downloadsBlock(view: OrderView) {
   );
 }
 
-function filesBlock({ store, market, order, m, digital, paid, downloads }: OrderView) {
-  if (!digital || order.status === "cancelled") return null;
+function filesBlock(view: OrderView) {
+  if (!view.delivery || view.order.status === "cancelled") return null;
+  const { files, direct } = view.delivery;
+  if (direct.length === 0) return files || view.downloads.length > 0 ? downloadList(view) : null;
+  return (
+    <div className="flex flex-col gap-4">
+      {files && downloadList(view)}
+      <section aria-labelledby="direct-heading">
+        <h2 id="direct-heading" className="mb-2 font-medium">
+          {view.m.digitalDelivery}
+        </h2>
+        <p>{direct.join(", ")}</p>
+        <p className="text-sm text-muted">{deliveredByStore(view.market.lang)}</p>
+      </section>
+    </div>
+  );
+}
+
+function downloadList({ store, market, m, paid, downloads }: OrderView) {
   return (
     <section aria-labelledby="downloads-heading">
       <h2 id="downloads-heading" className="mb-2 font-medium">

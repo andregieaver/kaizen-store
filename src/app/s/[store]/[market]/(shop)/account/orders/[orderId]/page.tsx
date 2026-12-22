@@ -27,7 +27,8 @@ import { shopperFulfilment } from "@/server/fulfilment";
 import { parcelTrackingFor } from "@/server/shipment-tracking";
 import { getOrderDocuments } from "@/server/invoices";
 import { getOrderAdmin } from "@/server/order-admin";
-import { getOrderDownloads } from "@/server/orders";
+import { deliveredByStore } from "@/lib/digital-delivery-text";
+import { digitalDelivery, getOrderDownloads } from "@/server/orders";
 import { listOrderReturns } from "@/server/returns";
 import { reviewableLines } from "@/server/reviews";
 import { resolveAfterSaleShop } from "@/server/shop";
@@ -57,9 +58,10 @@ async function AccountOrder({ params }: { params: Props["params"] }) {
   const customer = await getCustomer(store.id);
   if (!customer) redirect(`${base}/account`);
   if (!z.uuid().safeParse(orderId).success || !(await ownsOrder(store.id, customer.id, orderId))) notFound();
-  const [order, downloads, subscription, returns, documents, fulfilment, tracking] = await Promise.all([
+  const [order, downloads, delivery, subscription, returns, documents, fulfilment, tracking] = await Promise.all([
     getOrderAdmin(store.id, orderId),
     getOrderDownloads(store.id, orderId),
+    digitalDelivery(store.id, orderId),
     getSubscriptionForOrder(store.id, orderId),
     // The order is the signed-in customer's own (checked above): its withdrawals and returns (D153).
     listOrderReturns(store.id, orderId),
@@ -193,6 +195,14 @@ async function AccountOrder({ params }: { params: Props["params"] }) {
       />
 
       <OrderReturns m={m.returns} base={base} order={order} orderKey={null} returns={returns} />
+
+      {delivery.direct.length > 0 && order.status !== "cancelled" && (
+        <section aria-labelledby="direct-heading" className="rounded-lg border border-border p-4">
+          <h2 id="direct-heading" className="mb-2 font-medium">{m.digitalDelivery}</h2>
+          <p>{delivery.direct.join(", ")}</p>
+          <p className="text-sm text-muted">{deliveredByStore(market.lang)}</p>
+        </section>
+      )}
 
       {downloads.length > 0 && (
         <section aria-labelledby="downloads-heading" className="rounded-lg border border-border p-4">

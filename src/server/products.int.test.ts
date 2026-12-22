@@ -589,11 +589,43 @@ describe("digital products (D24)", () => {
     expect(foreign.ok).toBe(false);
   });
 
-  it("needs a file before a download goes on sale", async () => {
+  it("goes on sale without a file: the store delivers it its own way (D1073)", async () => {
     const result = await saveProduct(store, context, null, ebook({ handle: `tom-${run}`, files: [], variants: [
       { ...ebook().variants[0], sku: `TOM-${run}` },
     ] }));
-    expect(result).toEqual({ ok: false, problems: ["Default is digital: add a file for shoppers to download."] });
+    expect(result).toMatchObject({ ok: true });
+  });
+});
+
+describe("a SKU and a variant nobody typed (D1073)", () => {
+  const plain = (over: Partial<ProductInput> = {}) => mug({ handle: `uten-${run}`, options: [], variants: [{ ...mug().variants[0], sku: "", options: {} }], ...over });
+  const saved = async (id: string | null, input: ProductInput) => {
+    const result = await saveProduct(store, context, id, input);
+    if (!result.ok) throw new Error(result.problems.join(" "));
+    return { id: result.productId, product: (await getProductForEdit(store, context, result.productId))! };
+  };
+
+  it("makes a SKU from the web address, numbered when the store has it, and keeps it when it is cleared", async () => {
+    const first = await saved(null, plain());
+    const made = first.product.variants[0].sku;
+    expect(made).toBe(`UTEN-${run}`.toUpperCase());
+    await saved(null, plain({ handle: `annet-${run}`, variants: [{ ...mug().variants[0], options: {}, sku: `TATT-${run}` }] }));
+    const second = await saved(null, plain({ handle: `tatt-${run}` }));
+    expect(second.product.variants[0].sku).toBe(`TATT-${run}-2`.toUpperCase());
+    const again = await saved(first.id, { ...first.product, variants: [{ ...first.product.variants[0], sku: "" }] });
+    expect(again.product.variants[0]).toMatchObject({ id: first.product.variants[0].id, sku: made });
+  });
+
+  it("puts a product without options on sale though its one variant was switched off", async () => {
+    const draft = await saved(null, plain({ handle: `av-${run}`, status: "draft", variants: [{ ...mug().variants[0], sku: "", options: {}, active: false }] }));
+    const live = await saved(draft.id, { ...draft.product, status: "active" });
+    expect(live.product).toMatchObject({ status: "active", variants: [{ active: true }] });
+  });
+
+  it("gives each option value its own SKU", async () => {
+    const variants = ["S", "M"].map((size) => ({ ...mug().variants[0], sku: "", options: { Size: size } }));
+    const { product } = await saved(null, plain({ handle: `st-${run}`, options: [{ name: "Size", values: ["S", "M"] }], variants }));
+    expect(product.variants.map((v) => v.sku).sort()).toEqual([`ST-${run}-M`, `ST-${run}-S`].map((sku) => sku.toUpperCase()));
   });
 });
 

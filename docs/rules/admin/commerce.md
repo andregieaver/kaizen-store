@@ -36,6 +36,16 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   keep stock (`keepsStock`, read on the server), as the cart, the stock alerts and `inStockNow()` read it: a plan (D912), a download, a service, a
   booking or a gift card is never sold out or short of stock, and says so ("A plan, no stock kept").
 
+## What a product may leave out (D1073, `src/lib/variant-skus.ts`, `digitalDelivery()` in `src/server/orders.ts`)
+
+- Nothing is asked that a sale does not need (D1073). A SKU is optional: every variant still has one, unique in the store, so `saveProduct()`
+  fills an empty one (`withSkus()`, `src/lib/variant-skus.ts`: the variant's own, else made from the web address and its options), before
+  anything finds a variant by it; the browser names the fields of a variant without one by its place (`variantFieldsKey()`). The product
+  import still asks for a SKU: it is how a row finds its variant. A product without options is its one variant: the editor names no
+  variant and shows no *For sale*, and publishing switches it on. A digital product needs no file: `digitalDelivery()`
+  (`src/server/orders.ts`) says which of an order's digital goods have files and which the store delivers itself, read by the order
+  page, the account, the confirmation and the admin's order.
+
 ## A first product in four fields (D941, `src/lib/quick-product.ts`, `src/server/quick-product.ts`, `QuickProductForm`)
 
 - While a store has no product of its own (`getSetupProgress().counts.ownProducts === 0`), the setup path's Products step and

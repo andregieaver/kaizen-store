@@ -42,9 +42,11 @@ produkt. Et nytt produkt starter der som utkast: kundene ser det ikke før du pu
    tom, ser kundene der teksten på hovedspråket.
 2. **Bilder og videoer.** Det første bildet er det kundene ser i lister. Bilder gjøres mindre i nettleseren før de lastes opp, så store
    filer går fint. Beskriv hvert bilde med noen ord, for kunder som ikke kan se det.
-3. **Hvordan det leveres.** *Fysisk* for varer du sender, *Digitalt* for filer kundene laster ned etter at de har betalt.
+3. **Hvordan det leveres.** *Fysisk* for varer du sender, *Digitalt* for det som ikke sendes: filer kundene laster ned etter at de har
+   betalt, eller noe du leverer på din egen måte, som et kurs eller en lisensnøkkel.
 4. **Pris og lager.** En pris for hvert land du selger i, med mva. Et land uten pris selger ikke produktet. Kommer produktet i størrelser
-   eller farger, krysser du av for at det har valg, og hver variant får sin egen pris, sitt eget varenummer og sitt eget lager.
+   eller farger, krysser du av for at det har valg, og hver variant får sin egen pris og sitt eget lager.
+   Varenummer er valgfritt: lar du det stå tomt, lages et for deg.
 5. **Produktsikkerhet**, for fysiske varer: produsenten, og når produsenten er utenfor EU, en ansvarlig person i EU. EUs regler for
    produktsikkerhet krever dem på produktsiden.
 
@@ -58,8 +60,10 @@ Sett statusen til **Publisert** og trykk **Lagre**. Et produkt kan publiseres n�
 
 - minst ett bilde,
 - en pris i minst ett land,
-- for fysiske varer, en produsent (og en ansvarlig person i EU når produsenten er utenfor EU),
-- for digitale varer, en fil å laste ned.
+- for fysiske varer, en produsent (og en ansvarlig person i EU når produsenten er utenfor EU).
+
+Et digitalt produkt trenger ingen fil. Uten fil sier bestillingssiden og bekreftelsen til kunden at du leverer det direkte, og
+bestillingen i administrasjonen minner deg på det.
 
 Mangler noe, lagres ingenting ennå, og redigeringen viser hva du må rette. Trykk deretter **Se det i butikken** for å se siden.
 

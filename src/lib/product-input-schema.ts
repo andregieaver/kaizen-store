@@ -236,7 +236,8 @@ export const productInput = z.object({
       z.object({
         id: z.uuid().nullable(),
         options: z.record(z.string(), z.string()),
-        sku: text(64).min(1, "Every variant needs a SKU (your stock-keeping code)."),
+        /** The owner's own code, or empty: `saveProduct()` then keeps the variant's or makes one (D1073, `withSkus()`). */
+        sku: text(64),
         gtin: optionalText(14).refine((v) => v === null || /^[0-9]{8,14}$/.test(v), {
           message: "A barcode (GTIN/EAN) is 8 to 14 digits.",
         }),

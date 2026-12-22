@@ -1059,8 +1059,8 @@ export const en = {
   toPay: "To pay",
   digitalConsent:
     "I agree that the download becomes available straight after payment, and understand that I then lose the right of withdrawal.",
-  digitalDelivery: "Digital download",
-  instantDownload: "Download straight after payment",
+  digitalDelivery: "Digital delivery",
+  instantDownload: "Delivered digitally after payment",
   digitalWithdrawal: "Downloads have no right of withdrawal once you agree to immediate delivery.",
   downloads: "Downloads",
   download: "Download",

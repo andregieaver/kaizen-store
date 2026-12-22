@@ -26,6 +26,7 @@ import { slugify } from "./slug";
 import { TERM_NAME_MAX } from "./taxonomy";
 import { UNITS } from "./unit-price";
 import { VAT_CATEGORY_CODE } from "./vat";
+import { skuFor } from "./variant-skus";
 
 /**
  * The AI manager's catalogue tools (D308, unit A1, `docs/ai-autopilot.md` 3): their arguments, and how they become the product editor's own
@@ -345,12 +346,6 @@ export function pricesByMarket(given: Record<string, string> | undefined, market
     out[market.code] = price;
   }
   return out;
-}
-
-/** A variant's code from the product's address and its option values: `LINEN-SHIRT-M-BLUE`, at most 64 characters. */
-export function skuFor(handle: string, options: Record<string, string>): string {
-  const parts = [handle, ...Object.values(options).map((v) => slugify(v, 20))].filter(Boolean);
-  return parts.join("-").toUpperCase().slice(0, 64).replace(/-+$/, "");
 }
 
 /**

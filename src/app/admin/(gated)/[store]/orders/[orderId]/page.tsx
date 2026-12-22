@@ -97,7 +97,8 @@ import { DELIVERY_BOOKING_CARRIERS, STAFF_CHOSEN, staffServices } from "@/server
 import { carrierInfo } from "@/lib/shipping-carriers";
 import { collectionHours } from "@/lib/carrier-collection";
 import { deliveryOfOrder } from "@/server/standing-orders";
-import { getOrderDownloads, getOrderEvents, getOrderTreatment, type Address, type OrderEvent } from "@/server/orders";
+import { DELIVER_YOURSELF } from "@/lib/digital-delivery-text";
+import { digitalDelivery, getOrderDownloads, getOrderEvents, getOrderTreatment, type Address, type OrderEvent } from "@/server/orders";
 import { archiveFactsFor } from "@/server/order-archive";
 import { mayRecordOutsidePayment } from "@/server/order-settings";
 import { tagSuggestions } from "@/server/order-tags";
@@ -160,10 +161,11 @@ export default async function OrderPage({ params }: PageProps<"/admin/[store]/or
   // The admin's own locale for the dates the page wrote in English (D312); money and times keep the store's.
   const adminLocale = ADMIN_LANG_FACTS[lang].locale;
   if (!z.uuid().safeParse(orderId).success) notFound();
-  const [order, events, downloads, emails, customer, fromWishlists, weekly, attribution, returns, treatment, documents, privacy, archiveFacts, tagChoices, deal, tasksHere] = await Promise.all([
+  const [order, events, downloads, delivery, emails, customer, fromWishlists, weekly, attribution, returns, treatment, documents, privacy, archiveFacts, tagChoices, deal, tasksHere] = await Promise.all([
     getOrderAdmin(store.id, orderId),
     getOrderEvents(store.id, orderId),
     getOrderDownloads(store.id, orderId),
+    digitalDelivery(store.id, orderId),
     listEmails({ storeId: store.id, orderId }),
     customerSummary(store.id, orderId),
     listCartAdds(store.id, { orderId }),
@@ -1111,8 +1113,10 @@ export default async function OrderPage({ params }: PageProps<"/admin/[store]/or
             <section aria-labelledby="downloads" className={`${card} text-sm`}>
               <h2 id="downloads" className="mb-2 text-title text-ink">{w.downloads}</h2>
               <p className="mb-2 text-muted">{fillWords(w.consent, { when: when(order.digitalConsentAt) })}</p>
+              {/* What has no file (D1073) is the store's to deliver. */}
+              {delivery.direct.length > 0 && <p className="mb-2 text-ink">{fillWords(DELIVER_YOURSELF[lang], { products: delivery.direct.join(", ") })}</p>}
               {downloads.length === 0 ? (
-                <p className="text-muted">{w.linksLater}</p>
+                delivery.files && <p className="text-muted">{w.linksLater}</p>
               ) : (
                 <ul className="flex flex-col gap-1">
                   {downloads.map((file) => (

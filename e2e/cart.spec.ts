@@ -383,7 +383,7 @@ test("a download needs no stock or shipping", async ({ page }) => {
   }
 
   await page.goto(`/s/demo/no/p/${handle}`);
-  await expect(page.getByText("Last ned rett etter betaling")).toBeVisible();
+  await expect(page.getByText("Leveres digitalt etter betaling")).toBeVisible();
   await expect(page.getByText("Nedlastinger har ikke angrerett")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sikkerhet og produsent" })).toHaveCount(0);
   const offer = page.locator('script[type="application/ld+json"]');

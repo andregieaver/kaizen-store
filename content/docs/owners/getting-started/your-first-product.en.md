@@ -42,9 +42,11 @@ new product there starts as a draft: shoppers do not see it until you publish it
    one empty and shoppers there see the main language's.
 2. **Pictures and videos.** The first picture is the one shoppers see in lists. Pictures are made smaller in your browser before they are
    uploaded, so large files are fine. Describe each picture in a few words, for shoppers who cannot see it.
-3. **How it is delivered.** *Physical* for goods you ship, *Digital* for files shoppers download after paying.
+3. **How it is delivered.** *Physical* for goods you ship, *Digital* for what is not sent: files shoppers download after paying, or something
+   you deliver your own way, such as a course or a licence key.
 4. **Price and stock.** A price for each country you sell in, with VAT included. A country without a price does not sell the product.
-   If the product comes in sizes or colours, tick that it comes in options and each variant gets its own price, SKU and stock.
+   If the product comes in sizes or colours, tick that it comes in options and each variant gets its own price and stock.
+   A SKU is optional: leave it empty and one is made for you.
 5. **Product safety**, for physical goods: the manufacturer, and where the manufacturer is outside the EU, a responsible person in the EU.
    EU product-safety rules require them on the listing.
 
@@ -58,8 +60,10 @@ Set the status to **Published** and press **Save**. A product can be published o
 
 - at least one picture,
 - a price in at least one country,
-- for physical goods, a manufacturer (and an EU responsible person when the manufacturer is outside the EU),
-- for digital goods, a file to download.
+- for physical goods, a manufacturer (and an EU responsible person when the manufacturer is outside the EU).
+
+A digital product needs no file. Without one, the order page and the confirmation tell the buyer that you deliver it directly, and the
+order in your admin reminds you to.
 
 If something is missing, nothing is saved yet and the editor lists what to fix. Then press **See it in your store** to look at its page.
 

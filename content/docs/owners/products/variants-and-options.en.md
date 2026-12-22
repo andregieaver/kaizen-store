@@ -19,7 +19,7 @@ An **option** is what a shopper chooses, such as *Colour* or *Size*. Each option
 A **variant** is one combination of values, such as *White, M*: the thing you actually stock and send. A product can have up to three
 options.
 
-A product without options has one variant, so it still has a SKU, a price and stock.
+A product without options has nothing to set up here: you give it a price and stock, and that is all.
 
 ## Add options to a product
 
@@ -36,12 +36,13 @@ combination starts with the first variant's prices, so you do not have to type e
 Each row of the table has:
 
 - **Variant**: its values, with its picture.
-- **SKU**: your own code for it. Every variant needs one, and no two variants in your store can share one.
+- **SKU**: your own code for it. It is optional: leave it empty and one is made from the product's web
+  address and the variant's values when you save. No two variants in your store can share one.
 - **Stock**: how many you have.
 - **A price for each country** you sell in, with VAT included. See [Prices](/docs/owners/products/prices).
 - **For sale**: ticked while you sell it.
 
-Press **Save** when you are done. If something is missing, such as a SKU, nothing is saved and the editor lists what to fix.
+Press **Save** when you are done. If something is wrong, such as a SKU used twice, nothing is saved and the editor lists what to fix.
 
 ### A picture for each variant
 
@@ -63,7 +64,7 @@ Under each row are three lines you can open:
 ## Stop selling a variant
 
 Untick **For sale** on its row and save. Shoppers no longer see it, and its stock and prices are kept for when you tick it again. A
-product needs at least one variant for sale before it can be published.
+product with options needs at least one variant for sale before it can be published.
 
 A variant is never deleted. If you remove a value or an option, the variants that had it are switched off when you save: your orders and
 the price history still refer to them.

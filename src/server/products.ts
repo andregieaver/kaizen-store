@@ -36,6 +36,7 @@ import { unitPriceProblems } from "@/lib/unit-price-rules";
 import { limitRefusal } from "@/lib/usage-format";
 import { LIMIT_REFUSALS } from "@/lib/usage-labels";
 import { featureOn, kindFeature } from "@/lib/store-features";
+import { variantFieldsKey } from "@/lib/variant-skus";
 import { featureOffText } from "@/lib/feature-labels";
 import { FEATURE_COMMON_EN } from "@/lib/feature-common-labels";
 import { MEDIA_KINDS, mediaFileOk, type MediaItemKind, type VideoSource } from "@/lib/product-media";
@@ -58,6 +59,7 @@ import { listVatCategories, ratesNow } from "./vat-categories";
 import type { Store } from "./stores";
 import { withStockContext } from "./stock-context";
 import { listTerms, scopedTermIds } from "./taxonomy";
+import { filledSkus } from "./variant-skus";
 import { categoryMarks } from "./unit-price-gaps";
 import { standardShownOf, taxonomy } from "./product-taxonomy";
 import { deriveForProducts, marketPriceRules } from "./market-prices";
@@ -761,6 +763,8 @@ async function saveAppointment(tx: Tx, storeId: string, productId: string, input
   }
 }
 
+const isFieldsByVariant = (given: unknown): given is Record<string, unknown> => typeof given === "object" && given !== null && !Array.isArray(given);
+
 export type SaveProductResult = { ok: true; productId: string } | { ok: false; problems: string[] };
 
 /**
@@ -775,7 +779,7 @@ export async function saveProduct(
   given: ProductInput,
   /** What was entered in the product's custom fields (D118), as the editor sends it; saved with the rest. */
   fields?: unknown,
-  /** What was entered in its variants' custom fields, by the variant's SKU, in the same shape. */
+  /** What was entered in its variants' custom fields, by the variant's SKU (`variantFieldsKey()`), in the same shape. */
   variantFields?: unknown,
   /** Who saves it, for the activity log (wave 1, 1f): a product, and each price that changed, is written down when it is given. */
   actor?: { id: string },
@@ -802,6 +806,21 @@ export async function saveProduct(
   }
   const subscriptionsOn = featureOn(store, "subscriptions");
   const input = asKind(subscriptionsOn ? given : { ...given, subscriptionOnly: Boolean(stored?.subscription_only) });
+  // A product without options is its one variant (D1073): on sale is what Published says, never a second switch.
+  if (input.status === "active" && input.options.length === 0 && input.variants.length === 1) input.variants[0].active = true;
+  // A SKU left empty is made here (D1073), before anything finds a variant by it.
+  const unnamed = input.variants.flatMap((v, index) => (v.sku === "" ? [index] : []));
+  if (unnamed.length > 0) {
+    input.variants = await filledSkus(store.id, productId, input);
+    if (isFieldsByVariant(variantFields)) {
+      variantFields = Object.fromEntries(
+        Object.entries(variantFields).map(([key, value]) => {
+          const index = unnamed.find((i) => variantFieldsKey("", i) === key);
+          return [index === undefined ? key : input.variants[index].sku, value];
+        }),
+      );
+    }
+  }
   // Ship goods off (D1025): nothing is sent by post, so no variant is physical and no bundle is made (a bundle is sent).
   if (!featureOn(store, "shipping") && (input.kind === "bundle" || input.variants.some((v) => v.delivery === "physical"))) {
     return { ok: false, problems: [`${featureOffText("shipping", FEATURE_COMMON_EN)} ${NOT_SENT}`] };
@@ -965,12 +984,12 @@ export async function saveProduct(
         if (fieldProblems.length > 0) throw new FieldProblems(fieldProblems);
       }
       // And each variant's own (by SKU; one that is gone or not sold has nothing to keep).
-      if (typeof variantFields === "object" && variantFields !== null && !Array.isArray(variantFields)) {
+      if (isFieldsByVariant(variantFields)) {
         const rows = await tx.execute<Row>(sql`
           select id, sku from commerce.product_variants where store_id = ${store.id}::uuid and product_id = ${saved}::uuid and active
         `);
         const bySku = new Map(rows.map((row) => [String(row.sku), String(row.id)]));
-        for (const [sku, raw] of Object.entries(variantFields as Record<string, unknown>)) {
+        for (const [sku, raw] of Object.entries(variantFields)) {
           const variantId = bySku.get(sku);
           const variantRuleFacts = variantId ? await variantFacts(tx, store.id, variantId) : null;
           if (!variantId || !variantRuleFacts) continue;

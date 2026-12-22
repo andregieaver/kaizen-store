@@ -1030,8 +1030,8 @@ export const nb: Messages = {
   toPay: "Å betale",
   digitalConsent:
     "Jeg samtykker i at nedlastingen blir tilgjengelig straks etter betaling, og forstår at angreretten da faller bort.",
-  digitalDelivery: "Digital nedlasting",
-  instantDownload: "Last ned rett etter betaling",
+  digitalDelivery: "Digital levering",
+  instantDownload: "Leveres digitalt etter betaling",
   digitalWithdrawal: "Nedlastinger har ikke angrerett når du har samtykket til levering straks.",
   downloads: "Nedlastinger",
   download: "Last ned",

@@ -389,11 +389,9 @@ describe("productProblems", () => {
       expect([base.downloadLimit, base.downloadDays]).toEqual([5, 30]);
     });
 
-    it("needs a file for each digital variant on sale, and no manufacturer", () => {
+    it("needs neither a file nor a manufacturer for a digital variant on sale (D1073)", () => {
       const digital: ProductInput = { ...base, delivery: "digital", variants: [ebook], manufacturer: null };
-      expect(productProblems(digital, context)).toEqual([
-        "Default is digital: add a file for shoppers to download.",
-      ]);
+      expect(productProblems(digital, context)).toEqual([]);
       expect(productProblems({ ...digital, files: [file] }, context)).toEqual([]);
     });
 

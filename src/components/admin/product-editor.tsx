@@ -99,6 +99,7 @@ import { ADMIN_LANG_FACTS } from "@/lib/admin-lang";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { contentState, withoutContentWhereNotGoods } from "@/lib/unit-price-editor";
 import { GRID_FROM, filterVariants, setForShown, skuPatternProblem, type GridChange, type VariantFilter } from "@/lib/variant-grid";
+import { variantFieldsKey } from "@/lib/variant-skus";
 import { useVirtualRows } from "@/components/admin/virtual-rows";
 import { MAX_MODELS, MAX_VIDEOS, MODEL_MAX_MB, PRODUCT_VIDEO_MAX_MB, pictureItem } from "@/lib/product-media";
 import { AddMedia, OtherLanguageWords, kindWords } from "@/components/admin/product-media-tools";
@@ -266,14 +267,16 @@ export function ProductEditor(props: Props) {
       ...product,
       // A content left empty is no content (unit price, D160).
       variants: product.variants.map((v) => (v.measure && v.measure.amount.trim() === "" ? { ...v, measure: null } : v)),
+      // An option begun without a value is no option yet (D1073): the product is saved as its one variant.
+      options: product.options.filter((option) => option.values.length > 0),
       handle: product.handle || slugify(title) || "product",
       fields: changesFrom(fieldGroups.flatMap((group) => group.fields), fieldData, context.locales),
-      // Each variant's, by its SKU as it is now.
+      // Each variant's, by its SKU as it is now, or its place while it has none.
       variantFields:
         variantGroups.length > 0
           ? Object.fromEntries(
-              product.variants.map((variant) => [
-                variant.sku,
+              product.variants.map((variant, index) => [
+                variantFieldsKey(variant.sku, index),
                 changesFrom(variantGroups.flatMap((group) => group.fields), variantData[variantKey(variant)] ?? EMPTY_DATA, context.locales),
               ]),
             )
@@ -1342,13 +1345,19 @@ function VariantsSection({
   // Downloads and appointments (D65) have no stock.
   const allDigital = product.variants.every((v) => v.delivery !== "physical");
   const service = isBooked(product.kind) || product.kind === "plan";
+  // A product without options is its one variant (D1073): nothing is named or switched on, Published says whether it is sold.
+  const single = product.options.length === 0 && product.variants.length === 1;
 
   const setOptions = (options: ProductInput["options"]) =>
     update((p) => ({ ...p, options, variants: variantsFor(options, p.variants, p.delivery, p.options) }));
   // An option's name only names it: its variants keep their SKUs, prices and purchase options, even while the name is cleared to retype it.
   const renameOption = (index: number, name: string) =>
     update((p) => {
-      const options = p.options.map((o, i) => (i === index ? { ...o, name } : o));
+      // The name may be typed before its values (D1073), when the product does not have the option yet.
+      const options = Array.from({ length: Math.max(p.options.length, index + 1) }, (_, i) => {
+        const option = p.options[i] ?? { name: "", values: [] };
+        return i === index ? { ...option, name } : option;
+      });
       const rename = renamedOptions(p.options, options);
       return { ...p, options, variants: p.variants.map((v) => ({ ...v, options: rename(v.options) })) };
     });
@@ -1509,7 +1518,7 @@ function VariantsSection({
                       const next = [...drafts];
                       next[index] = e.target.value;
                       setDrafts(next);
-                      const options = [...product.options];
+                      const options = next.map((_, i) => product.options[i] ?? { name: "", values: [] });
                       options[index] = { name: option.name, values: parseValues(e.target.value) };
                       setOptions(options);
                     }}
@@ -1568,7 +1577,7 @@ function VariantsSection({
           <thead className="max-sm:hidden">
             <tr className="border-b border-line">
               <th scope="col" className="py-2 pr-3 font-medium">
-                {w.variants.variant}
+                {single ? <span className="sr-only">{w.variants.variant}</span> : w.variants.variant}
               </th>
               {/* The price first (D937): what every product needs, never the column a narrow card cuts off. One country's is just "Price". */}
               {context.markets.map((market) => (
@@ -1600,9 +1609,11 @@ function VariantsSection({
                   {w.variants.rentedBy}
                 </th>
               )}
-              <th scope="col" className="py-2 font-medium">
-                {w.variants.forSale}
-              </th>
+              {!single && (
+                <th scope="col" className="py-2 font-medium">
+                  {w.variants.forSale}
+                </th>
+              )}
             </tr>
           </thead>
           {before > 0 && (
@@ -1614,7 +1625,7 @@ function VariantsSection({
           )}
           {shown.slice(start, end).map((index, at) => {
               const variant = product.variants[index];
-              const name = Object.keys(variant.options).length > 0 ? variantLabel(variant.options) : w.variants.defaultName;
+              const name = Object.keys(variant.options).length > 0 ? variantLabel(variant.options) : single ? w.variants.thisProduct : w.variants.defaultName;
               const key = rowKeys[start + at];
               // Each variant's rows are a body of their own, measured as one while drawn (`useVirtualRows()`).
               return (
@@ -1631,6 +1642,7 @@ function VariantsSection({
                   showDelivery={mixed}
                   showPeriod={product.kind === "rental"}
                   showStock={!allDigital}
+                  single={single}
                   stockHref={context.activeLocations > 1 ? `/admin/${storeSlug}/inventory?q=${encodeURIComponent(variant.sku)}` : null}
                   locations={context.activeLocations > 1 && product.kind !== "bundle" ? (context.locations ?? []) : null}
                   content={product.kind === "goods" ? contentContext : null}
@@ -1909,6 +1921,7 @@ function VariantRow({
   showDelivery,
   showPeriod = false,
   showStock,
+  single,
   stockHref,
   locations = null,
   content,
@@ -1944,6 +1957,8 @@ function VariantRow({
   /** A rental's variants are each booked by the day, half day or hour (D69). */
   showPeriod?: boolean;
   showStock: boolean;
+  /** The product's one variant, without options (D1073): it has no name of its own and no switch. */
+  single: boolean;
   /** With several active stock locations the number is the total and read-only (wave 3, D172): the link goes to the Inventory page for this SKU. */
   stockHref: string | null;
   /** The active locations when there are several (D397): the variant's stock at each is typed in its details; null otherwise. */
@@ -1963,7 +1978,7 @@ function VariantRow({
   const shut = open ? "" : "max-sm:hidden";
   const firstPrice = markets[0] ? variant.prices[markets[0].code] : "";
   const summary = [showStock ? (digital ? r.notNeeded : fillWords(r.inStock, { n: variant.stock })) : null, firstPrice ? `${firstPrice} ${markets[0]?.currency ?? ""}`.trim() : null].filter(Boolean).join(" · ");
-  const columns = 3 + Number(showDelivery) + Number(showPeriod) + Number(showStock) + markets.length;
+  const columns = 2 + Number(!single) + Number(showDelivery) + Number(showPeriod) + Number(showStock) + markets.length;
   return (
     <>
       <tr className="border-b border-line align-top max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-2 max-sm:border-0" aria-rowindex={rowIndex}>
@@ -1977,7 +1992,7 @@ function VariantRow({
               onChange={(image) => onChange({ image })}
             />
             <span className="flex min-w-0 flex-1 flex-col">
-              {name}
+              <span className={single ? "sm:sr-only" : undefined}>{name}</span>
               <span className="text-caption text-ink-2 sm:hidden">{summary}</span>
             </span>
             <button type="button" aria-expanded={open} onClick={() => setOpen((shown) => !shown)} className="min-h-10 shrink-0 text-sm font-medium text-ink underline underline-offset-2 sm:hidden">
@@ -2041,12 +2056,14 @@ function VariantRow({
           </td>
         )}
         <td className={`py-2 pr-3 max-sm:order-5 max-sm:col-span-2 max-sm:p-0 ${shut}`}>
-          <span className="mb-1 block text-caption text-muted sm:hidden">{w.variants.sku}</span>
+          <span className="mb-1 block text-caption text-muted sm:hidden">
+            {w.variants.sku}
+          </span>
           <input
             value={variant.sku}
             onChange={(e) => onChange({ sku: e.target.value })}
             aria-label={fillWords(r.skuFor, { name })}
-            required
+            placeholder={w.variants.skuMade}
             className={`${cell} font-mono`}
           />
         </td>
@@ -2077,18 +2094,20 @@ function VariantRow({
             </select>
           </td>
         )}
-        <td className={`py-2 max-sm:order-3 max-sm:self-end max-sm:p-0 ${shut}`}>
-          <label className="flex items-center gap-2 max-sm:min-h-10">
-            <span className="text-caption text-ink-2 sm:hidden">{r.soldLabel}</span>
-            <input
-              type="checkbox"
-              checked={variant.active}
-              onChange={(e) => onChange({ active: e.target.checked })}
-              aria-label={fillWords(r.forSale, { name })}
-              className="size-4"
-            />
-          </label>
-        </td>
+        {!single && (
+          <td className={`py-2 max-sm:order-3 max-sm:self-end max-sm:p-0 ${shut}`}>
+            <label className="flex items-center gap-2 max-sm:min-h-10">
+              <span className="text-caption text-ink-2 sm:hidden">{r.soldLabel}</span>
+              <input
+                type="checkbox"
+                checked={variant.active}
+                onChange={(e) => onChange({ active: e.target.checked })}
+                aria-label={fillWords(r.forSale, { name })}
+                className="size-4"
+              />
+            </label>
+          </td>
+        )}
       </tr>
       <tr className={`border-b border-line max-sm:block max-sm:border-0 ${shut}`}>
         <td colSpan={columns} className="pb-3 max-sm:block max-sm:pt-2 max-sm:pb-0">
@@ -2768,6 +2787,8 @@ function DigitalSection({ storeSlug, product, update, uploads }: SectionProps & 
         <p className="mt-2 text-xs text-muted">{w.removeNote}</p>
       )}
 
+      {/* The limits are the files': nothing to set while there is none (D1073). */}
+      {product.files.length > 0 && (
       <div className="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
         <label className={label}>
           <span>
@@ -2798,6 +2819,7 @@ function DigitalSection({ storeSlug, product, update, uploads }: SectionProps & 
           />
         </label>
       </div>
+      )}
     </section>
   );
 }

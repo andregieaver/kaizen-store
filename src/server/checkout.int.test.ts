@@ -12,7 +12,7 @@ import { toMarket } from "@/lib/markets";
 import { encryptSecret } from "@/lib/secret-box";
 
 import { placeOrder } from "./checkout";
-import { getOrderDownloads, takeDownload } from "./orders";
+import { digitalDelivery, getOrderDownloads, takeDownload } from "./orders";
 import { applySession } from "./stripe-webhooks";
 
 type Row = Record<string, unknown>;
@@ -419,6 +419,26 @@ describe("downloads (D24)", () => {
       select 1 from commerce.order_downloads where order_id = ${result.order.orderId}::uuid
     `);
     expect(rows).toHaveLength(0);
+    expect(await digitalDelivery(storeId, result.order.orderId)).toEqual({ files: true, direct: [] });
+  });
+
+  it("says what the store delivers itself when a digital product has no file (D1073)", async () => {
+    await db().execute(sql`update commerce.product_files set removed_at = now() where store_id = ${storeId}::uuid`);
+    const result = await placeOrder({ storeId, market: no }, await cart(no, [["DEMO-LAMP", 1], ["DEMO-TOTE", 1]]), { digital: true });
+    if (!result.ok) throw new Error(result.problem);
+    const { orderId, totalMinor } = result.order;
+    const [line] = await db().execute<Row>(sql`select title from commerce.order_lines where order_id = ${orderId}::uuid and sku = 'DEMO-LAMP'`);
+    const lamp = String(line.title);
+    expect(await digitalDelivery(storeId, orderId)).toEqual({ files: false, direct: [lamp] });
+    await db().execute(sql`
+      insert into commerce.payments (store_id, order_id, provider, provider_reference, amount_minor, currency)
+      values (${storeId}::uuid, ${orderId}::uuid, 'stripe', ${`cs_direct_${run}`}, ${totalMinor}, 'NOK')
+    `);
+    await applySession(storeId, session(`cs_direct_${run}`, { status: "complete", payment_status: "paid" }));
+    // A file added later is not this buyer's.
+    await db().execute(sql`update commerce.product_files set removed_at = null, created_at = now() where store_id = ${storeId}::uuid`);
+    expect(await getOrderDownloads(storeId, orderId)).toEqual([]);
+    expect(await digitalDelivery(storeId, orderId)).toEqual({ files: false, direct: [lamp] });
   });
 });
 

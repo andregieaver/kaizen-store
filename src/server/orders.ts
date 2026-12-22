@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "@/db/client";
 
@@ -22,6 +23,7 @@ import { snapshotMeasureFromColumns } from "@/lib/unit-price-rules";
 import { perRequest } from "./request-memo";
 import { mollieAppOn } from "./mollie";
 import { platformModes } from "./stripe-keys";
+import { col, typedRows } from "./typed-rows";
 
 type Row = Record<string, unknown>;
 
@@ -423,6 +425,46 @@ export async function getOrder(storeId: string, orderId: string): Promise<OrderV
     `),
   ]);
   return order ? toOrder(order, lines) : null;
+}
+
+export type DigitalDelivery = {
+  /** Something bought is a file to download (or will be, once the order is paid). */
+  files: boolean;
+  /** The titles of what has no file: the store delivers it itself. */
+  direct: string[];
+};
+
+/**
+ * How an order's digital goods reach the buyer (D1073): a product needs no file, so what has none is delivered by the store its own way, and
+ * the order's page, its email and the admin say so. A file added after the order is not the buyer's, so it does not count. Gift cards and
+ * passes are delivered by their own code and are left out.
+ */
+export async function digitalDelivery(storeId: string, orderId: string): Promise<DigitalDelivery> {
+  const rows = await typedRows(
+    z.object({ title: col.text, paid: col.bool, linked: col.bool, has_file: col.bool }),
+    sql`
+    select l.title, o.status in ('paid', 'fulfilled', 'closed') as paid,
+      exists (
+        select 1 from commerce.order_downloads d join commerce.product_files f on f.store_id = d.store_id and f.id = d.file_id
+        where d.store_id = o.store_id and d.order_id = o.id and f.product_id = p.id and (f.variant_id is null or f.variant_id = v.id)
+      ) as linked,
+      exists (
+        select 1 from commerce.product_files f
+        where f.store_id = p.store_id and f.product_id = p.id and (f.variant_id is null or f.variant_id = v.id) and f.removed_at is null
+          and (o.status in ('pending_payment', 'authorized') or f.created_at <= o.placed_at)
+      ) as has_file
+    from commerce.order_lines l
+    join commerce.orders o on o.store_id = l.store_id and o.id = l.order_id and o.copied_from is null
+    join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
+    join commerce.products p on p.store_id = v.store_id and p.id = v.product_id and p.kind = 'goods'
+    where l.store_id = ${storeId}::uuid and l.order_id = ${orderId}::uuid and l.delivery = 'digital'
+    order by l.title
+  `,
+  );
+  return {
+    files: rows.some((row) => row.linked || (!row.paid && row.has_file)),
+    direct: [...new Set(rows.filter((row) => !row.linked && !row.has_file).map((row) => row.title))],
+  };
 }
 
 /** The paid order's download links, in the files' order. */

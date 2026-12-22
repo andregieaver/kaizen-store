@@ -19,7 +19,7 @@ Et **valg** er det kunden velger, for eksempel *Farge* eller *Størrelse*. Hvert
 En **variant** er én kombinasjon av verdier, for eksempel *Hvit, M*: det du faktisk har på lager og sender. Et produkt kan ha opptil tre
 valg.
 
-Et produkt uten valg har én variant, så det har likevel et varenummer, en pris og et lager.
+Et produkt uten valg har ingenting å sette opp her: du gir det en pris og et lager, og det er alt.
 
 ## Gi et produkt valg
 
@@ -36,12 +36,13 @@ starter med prisene til den første varianten, så du slipper å skrive inn hver
 Hver rad i tabellen har:
 
 - **Variant**: verdiene, med bildet.
-- **Varenummer**: din egen kode for varianten. Hver variant må ha et varenummer, og to varianter i butikken kan ikke ha samme.
+- **Varenummer**: din egen kode for varianten. Det er valgfritt: lar du det stå tomt, lages et av produktets
+  nettadresse og variantens verdier når du lagrer. To varianter i butikken kan ikke ha samme.
 - **Lager**: hvor mange du har.
 - **En pris for hvert land** du selger i, med mva. Se [Priser](/docs/owners/products/prices).
 - **Til salgs**: krysset av så lenge du selger den.
 
-Trykk **Lagre** når du er ferdig. Mangler noe, for eksempel et varenummer, lagres ingenting, og redigeringen viser hva du må rette.
+Trykk **Lagre** når du er ferdig. Er noe galt, for eksempel et varenummer som er brukt to ganger, lagres ingenting, og redigeringen viser hva du må rette.
 
 ### Et bilde for hver variant
 
@@ -62,7 +63,7 @@ Under hver rad er det tre linjer du kan åpne:
 ## Slutt å selge en variant
 
 Fjern haken for **Til salgs** på raden og lagre. Kundene ser den ikke lenger, og lageret og prisene beholdes til du krysser av igjen. Et
-produkt må ha minst én variant til salgs før det kan publiseres.
+produkt med valg må ha minst én variant til salgs før det kan publiseres.
 
 En variant slettes aldri. Fjerner du en verdi eller et valg, slås variantene som hadde det, av når du lagrer: bestillingene og
 prishistorikken viser fortsatt til dem.

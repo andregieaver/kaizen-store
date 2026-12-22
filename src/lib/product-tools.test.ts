@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { GENERAL_TAX_CODE, type ProductInput } from "./product-input";
 import { productInput } from "./product-input-schema";
+import { skuFor } from "./variant-skus";
 import {
   createProductInput,
   factsOf,
@@ -14,7 +15,6 @@ import {
   pricesAsChange,
   productApprovalSummary,
   setPricesInput,
-  skuFor,
   textJobs,
   toProductInput,
   updateProductInput,
