@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, db } from "@/db/client";
 import { checkoutConsents } from "@/lib/checkout-consents";
+import { storeDeliversConsent } from "@/lib/digital-delivery-text";
 import { t } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 
@@ -165,13 +166,16 @@ describe("Buy now past the cart page (D915)", () => {
     const before = fake.created.length;
     expect(await press([])).toBeNull();
     expect(fake.created.length).toBe(before);
-    const to = await press([m.digitalConsent]);
+    // It has no file, so the store delivers it itself and asks its own sentence (D1075): a download's is not enough.
+    const own = storeDeliversConsent(shop().market.lang);
+    expect(await press([m.digitalConsent])).toBeNull();
+    const to = await press([own]);
     // The payment page: Stripe's own, or the store's checkout page holding Stripe's form (D22).
     expect(to).toMatch(PAYMENT_PAGE);
     expect(fake.created.length).toBe(before + 1);
     // A product that needs the cart keeps it for the whole basket, whatever the button said.
     await changeLine(shop(), needsCart, 1, "add");
-    expect(await press([m.digitalConsent])).toBeNull();
+    expect(await press([own])).toBeNull();
   });
 
   it("says a plan's renewals at the price the basket renews at", async () => {

@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."order_lines" ADD COLUMN "store_delivers" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."order_lines" ADD COLUMN "store_delivered_at" timestamp with time zone;

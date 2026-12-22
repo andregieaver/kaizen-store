@@ -63,7 +63,8 @@ Sett statusen til **Publisert** og trykk **Lagre**. Et produkt kan publiseres n�
 - for fysiske varer, en produsent (og en ansvarlig person i EU når produsenten er utenfor EU).
 
 Et digitalt produkt trenger ingen fil. Uten fil sier bestillingssiden og bekreftelsen til kunden at du leverer det direkte, og
-bestillingen i administrasjonen minner deg på det.
+bestillingen i administrasjonen minner deg på det. Trykk **Merk som levert** på bestillingen når du har levert: frem til da kan kunden
+angre kjøpet, i inntil 14 dager etter bestillingen. **Angre** tar merket bort igjen.
 
 Mangler noe, lagres ingenting ennå, og redigeringen viser hva du må rette. Trykk deretter **Se det i butikken** for å se siden.
 

@@ -20,6 +20,8 @@ export type WithdrawalEmailFacts = {
   whoPays: "shopper" | "store" | null;
   /** A booked service with the right (not `dated_service`). */
   services: boolean;
+  /** Digital goods the store delivers itself (D1075): the right stands until it does, as the consent below says. */
+  storeDelivers?: boolean;
   /** The words the customer ticked at checkout, when they did: a download delivered at once, a service begun inside the 14 days. */
   consents: string[];
 };
@@ -47,7 +49,8 @@ export function withdrawalInformation(f: WithdrawalEmailFacts): EmailBlock[] {
   const m = STARTER_TEXTS[lang].m;
   const say = (key: string) => fill(m[key], f.seller);
   const blocks: EmailBlock[] = [];
-  if (f.goods || f.services) {
+  const hasRight = f.goods || f.services || Boolean(f.storeDelivers);
+  if (hasRight) {
     blocks.push(
       { type: "heading", text: m["h.withdrawal_info.right"] },
       { type: "paragraph", text: [say("withdrawal.right.1"), ...(f.goods ? [say("withdrawal.right.2")] : []), ...(f.services ? [say("withdrawal.right.services")] : [])].join(" ") },
@@ -67,7 +70,7 @@ export function withdrawalInformation(f: WithdrawalEmailFacts): EmailBlock[] {
     );
   }
   for (const consent of f.consents) blocks.push({ type: "paragraph", text: `${CONSENT_LEAD[lang]} «${consent}»` });
-  if (f.goods || f.services) {
+  if (hasRight) {
     blocks.push(
       { type: "heading", text: m["h.withdrawal_info.model_form"] },
       {

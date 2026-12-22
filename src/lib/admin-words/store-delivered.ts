@@ -1,0 +1,33 @@
+import type { AdminLang } from "../admin-lang";
+
+/** What staff read on an order with digital goods the store delivers itself (D1073, D1075), in the admin's languages. */
+const en = {
+  deliverYourself: "{products}: no file to download, so deliver it to the customer yourself.",
+  mark: "Mark as delivered",
+  markNamed: "Mark {product} as delivered",
+  ends: "Press when you have delivered it. The customer can withdraw from the purchase until then, for up to 14 days after ordering.",
+  delivered: "{product}: delivered {when}.",
+  undo: "Undo",
+  undoNamed: "Undo the delivery of {product}",
+  marked: "Marked as delivered. The customer's right of withdrawal has ended.",
+  undone: "No longer marked as delivered. The customer has the right of withdrawal again until you deliver.",
+  gone: "This can no longer be changed. Reload the page to see the order as it is now.",
+  withdrawing: "The customer is withdrawing from this purchase, so it cannot be marked as delivered now.",
+};
+export type StoreDeliveredWords = typeof en;
+
+const nb: StoreDeliveredWords = {
+  deliverYourself: "{products}: ingen fil å laste ned, så lever det til kunden selv.",
+  mark: "Merk som levert",
+  markNamed: "Merk {product} som levert",
+  ends: "Trykk når du har levert. Kunden kan angre kjøpet frem til da, i inntil 14 dager etter bestillingen.",
+  delivered: "{product}: levert {when}.",
+  undo: "Angre",
+  undoNamed: "Angre leveringen av {product}",
+  marked: "Merket som levert. Kundens angrerett er falt bort.",
+  undone: "Ikke lenger merket som levert. Kunden har angrerett igjen til du leverer.",
+  gone: "Dette kan ikke endres lenger. Last siden på nytt for å se ordren slik den er nå.",
+  withdrawing: "Kunden er i ferd med å angre dette kjøpet, så det kan ikke merkes som levert nå.",
+};
+
+export const STORE_DELIVERED_WORDS: Record<AdminLang, StoreDeliveredWords> = { en, nb };

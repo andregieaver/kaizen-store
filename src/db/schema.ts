@@ -5825,6 +5825,13 @@ export const orderLines = commerce.table(
     withdrawalExclusion: withdrawalExclusion("withdrawal_exclusion").notNull().default("none"),
     /** How the line is delivered, as sold. */
     delivery: delivery("delivery").notNull().default("physical"),
+    /**
+     * Digital goods sold without a file (D1075): the store delivers them itself, and the buyer agreed that the right of withdrawal ends when
+     * that begins. Set when the order is placed, so a file added later changes nothing; false for lines from before.
+     */
+    storeDelivers: boolean("store_delivers").notNull().default(false),
+    /** When staff marked such a line as delivered; the line's `withdrawal_exclusion` is `digital_content` from then. Null while it waits. */
+    storeDeliveredAt: timestamp("store_delivered_at", { withTimezone: true }),
     /** A subscription line: the purchase option and how often it renews, as sold (D25). */
     sellingPlanId: uuid("selling_plan_id"),
     planInterval: planInterval("plan_interval"),

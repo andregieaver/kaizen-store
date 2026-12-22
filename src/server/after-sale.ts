@@ -10,7 +10,7 @@ import { afterSaleIsOpen, type AfterSale } from "@/lib/store-features";
 import { MAX_WINDOW_DAYS, lineEligibility, type WithdrawalOrder } from "@/lib/withdrawal";
 import { afterSaleTag } from "@/lib/cache-tags";
 
-import { GIFT_CARD_LINE_FACTS, giftCardFactsOf, SERVICE_LINE_FACTS, serviceFactsOf } from "./return-facts";
+import { GIFT_CARD_LINE_FACTS, giftCardFactsOf, SERVICE_LINE_FACTS, serviceFactsOf, storeDeliversFactsOf } from "./return-facts";
 import { toSettings } from "./return-settings";
 
 /**
@@ -83,6 +83,7 @@ export async function afterSaleOf(storeId: string, now: Date = new Date()): Prom
         takenQuantity: Number(row.taken),
         giftCard: giftCardFactsOf(row),
         service: serviceFactsOf(row),
+        storeDelivers: storeDeliversFactsOf(row),
       },
       order,
       settings,

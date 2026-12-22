@@ -166,6 +166,10 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
   // A basket of pages' passes (D981) asks its own withdrawal consent: the page opens (a course's pass, D998: the course), nothing downloads.
   // Its words come with such a basket only.
   const pagesConsent = summary.digitalPages ? await (await import("@/server/pass-consent")).passConsent(store.id, market.lang, summary.passVariants) : null;
+  // What the store delivers itself (D1075) asks its own sentence, after the downloads' or passes' when the basket has both.
+  const digitalWords = summary.storeDelivers
+    ? (await import("@/lib/digital-delivery-text")).withStoreDelivers(summary.otherDigital ? (pagesConsent ?? m.digitalConsent) : null, market.lang)
+    : pagesConsent;
   return {
     empty: false as const,
     home,
@@ -185,7 +189,7 @@ async function loadCartView(store: Store, market: Market, m: Messages) {
     companyNeeded,
     company,
     terms,
-    pagesConsent,
+    digitalWords,
     vatWords,
     onTerms,
     cardsPayAll,

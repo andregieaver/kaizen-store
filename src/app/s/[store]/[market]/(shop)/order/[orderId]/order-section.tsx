@@ -33,7 +33,7 @@ import { shopperFulfilment } from "@/server/fulfilment";
 import { parcelTrackingFor } from "@/server/shipment-tracking";
 import { exchangeOfOrder } from "@/server/exchanges";
 import { getOrderDocuments } from "@/server/invoices";
-import { deliveredByStore } from "@/lib/digital-delivery-text";
+import { deliveredByStore, deliveredOn } from "@/lib/digital-delivery-text";
 import { digitalDelivery, getCheckoutInfo, getOrderDownloads, getShopperOrder, type OrderDownload } from "@/server/orders";
 import { listOrderReturns } from "@/server/returns";
 import { perRequest } from "@/server/request-memo";
@@ -430,7 +430,8 @@ function downloadsBlock(view: OrderView) {
 function filesBlock(view: OrderView) {
   if (!view.delivery || view.order.status === "cancelled") return null;
   const { files, direct } = view.delivery;
-  if (direct.length === 0) return files || view.downloads.length > 0 ? downloadList(view) : null;
+  const done = view.delivery.lines.filter((line) => line.deliveredAt);
+  if (direct.length === 0 && done.length === 0) return files || view.downloads.length > 0 ? downloadList(view) : null;
   return (
     <div className="flex flex-col gap-4">
       {files && downloadList(view)}
@@ -438,8 +439,17 @@ function filesBlock(view: OrderView) {
         <h2 id="direct-heading" className="mb-2 font-medium">
           {view.m.digitalDelivery}
         </h2>
-        <p>{direct.join(", ")}</p>
-        <p className="text-sm text-muted">{deliveredByStore(view.market.lang)}</p>
+        {direct.length > 0 && (
+          <>
+            <p>{direct.join(", ")}</p>
+            <p className="text-sm text-muted">{deliveredByStore(view.market.lang)}</p>
+          </>
+        )}
+        {done.map((line) => (
+          <p key={line.lineId}>
+            {line.title} <span className="block text-sm text-muted">{deliveredOn(view.market.lang, line.deliveredAt!, view.market.locale, view.store.timeZone)}</span>
+          </p>
+        ))}
       </section>
     </div>
   );

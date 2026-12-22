@@ -46,6 +46,16 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`src/server/orders.ts`) says which of an order's digital goods have files and which the store delivers itself, read by the order
   page, the account, the confirmation and the admin's order.
 
+## Digital goods the store delivers itself (D1075, `src/server/store-delivered.ts`, `src/lib/digital-delivery-text.ts`)
+
+- A digital line sold without a file (`STORE_DELIVERS`) is `order_lines.store_delivers`, set by `placeOrder()` and never changed. Its
+  buyer ticked that the right of withdrawal ends once delivery begins, so its `withdrawal_exclusion` is `none` until staff press *Mark
+  as delivered* (`setStoreDelivered()`: `digital_content` and `store_delivered_at`; *Undo* takes both back), refused while the buyer is
+  withdrawing. Until then the right lasts 14 days from the order (`lineEligibility()`). A download still loses it with its own tick.
+- The words are the owner's approved ones (22 December 2026), hand-written in four languages: never reword or translate them by AI.
+  A basket or product with both kinds says both sentences beside one tick (`withStoreDelivers()`), and the confirmation repeats what
+  was ticked. Orders from before, and a subscription's renewals, have no button: their buyers agreed to a download's words.
+
 ## A first product in four fields (D941, `src/lib/quick-product.ts`, `src/server/quick-product.ts`, `QuickProductForm`)
 
 - While a store has no product of its own (`getSetupProgress().counts.ownProducts === 0`), the setup path's Products step and

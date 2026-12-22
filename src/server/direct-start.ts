@@ -44,7 +44,7 @@ export async function startDirect(
   if (summary.blocked || !summary.checkout.paymentsOn || summary.checkout.provider === "mollie") return null;
   if (summary.nothingDue || summary.giftCards.coverAll || summary.atVenueOnly) return null;
   if (view.mustSignInFirst || view.companyNeeded || view.onTerms || view.companyBuy || view.questions.fields.length > 0) return null;
-  const asked = checkoutConsents(m, { digital: summary.digital, service: summary.serviceRequest, plan: summary.plan, renewal: summary.renewal, pages: view.pagesConsent }, view.money);
+  const asked = checkoutConsents(m, { digital: summary.digital, service: summary.serviceRequest, plan: summary.plan, renewal: summary.renewal, digitalWords: view.digitalWords }, view.money);
   if (!agreedAll(asked, shown)) return null;
   const customerId = (await getCustomer(store.id))?.id ?? null;
   if (!(await deliveryReady(cartShop, cartId, customerId)).ok) return null;

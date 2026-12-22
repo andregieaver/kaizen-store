@@ -97,7 +97,8 @@ import { DELIVERY_BOOKING_CARRIERS, STAFF_CHOSEN, staffServices } from "@/server
 import { carrierInfo } from "@/lib/shipping-carriers";
 import { collectionHours } from "@/lib/carrier-collection";
 import { deliveryOfOrder } from "@/server/standing-orders";
-import { DELIVER_YOURSELF } from "@/lib/digital-delivery-text";
+import { STORE_DELIVERED_WORDS } from "@/lib/admin-words/store-delivered";
+import { StoreDeliveredList } from "@/components/admin/orders/store-delivered";
 import { digitalDelivery, getOrderDownloads, getOrderEvents, getOrderTreatment, type Address, type OrderEvent } from "@/server/orders";
 import { archiveFactsFor } from "@/server/order-archive";
 import { mayRecordOutsidePayment } from "@/server/order-settings";
@@ -111,7 +112,7 @@ import { cancelOrderEditAction, recordWaitingEditPaidOutsideAction, resendOrderE
 import { archiveOrderAction, changeTagsAction, unarchiveOrderAction } from "../ops-actions";
 import { checkParcelNowAction, holdOrderAction, releaseHoldAction } from "../hold-actions";
 import { markDeliveredAction, registerWithdrawalAction } from "../../returns/actions";
-import { collectedAction, outForDeliveryAction, readyForPickupAction } from "../handover-actions";
+import { collectedAction, outForDeliveryAction, readyForPickupAction, storeDeliveredAction } from "../handover-actions";
 import { todayIn } from "@/lib/work-dates";
 import { PageHeader } from "@/components/admin/ui";
 import { AdminTextScope } from "@/components/admin/admin-text";
@@ -1113,8 +1114,14 @@ export default async function OrderPage({ params }: PageProps<"/admin/[store]/or
             <section aria-labelledby="downloads" className={`${card} text-sm`}>
               <h2 id="downloads" className="mb-2 text-title text-ink">{w.downloads}</h2>
               <p className="mb-2 text-muted">{fillWords(w.consent, { when: when(order.digitalConsentAt) })}</p>
-              {/* What has no file (D1073) is the store's to deliver. */}
-              {delivery.direct.length > 0 && <p className="mb-2 text-ink">{fillWords(DELIVER_YOURSELF[lang], { products: delivery.direct.join(", ") })}</p>}
+              {/* What has no file (D1073) is the store's to deliver, and to mark as delivered (D1075). */}
+              <StoreDeliveredList
+                delivery={delivery}
+                canWrite={canWrite}
+                when={when}
+                act={(lineId, delivered) => storeDeliveredAction.bind(null, store.slug, order.id, lineId, delivered)}
+                words={STORE_DELIVERED_WORDS[lang]}
+              />
               {downloads.length === 0 ? (
                 delivery.files && <p className="text-muted">{w.linksLater}</p>
               ) : (

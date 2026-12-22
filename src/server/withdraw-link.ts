@@ -77,21 +77,29 @@ export async function withdrawalInfoBlocks(
       exists (select 1 from commerce.order_lines l where l.store_id = o.store_id and l.order_id = o.id and l.delivery = 'physical'
               and l.withdrawal_exclusion in ('none', 'sealed_hygiene', 'sealed_media')) as goods,
       exists (select 1 from commerce.order_lines l where l.store_id = o.store_id and l.order_id = o.id and l.delivery = 'service'
-              and l.withdrawal_exclusion = 'none') as services
+              and l.withdrawal_exclusion = 'none') as services,
+      exists (select 1 from commerce.order_lines l where l.store_id = o.store_id and l.order_id = o.id and l.store_delivers) as store_delivers,
+      exists (select 1 from commerce.order_lines l where l.store_id = o.store_id and l.order_id = o.id and l.delivery = 'digital' and l.variant_id is not null
+              and not l.store_delivers and not exists (select 1 from commerce.gift_cards g where g.store_id = l.store_id and g.order_line_id = l.id)) as other_digital
     from commerce.orders o where o.store_id = ${storeId}::uuid and o.id = ${order.id}::uuid
   `);
   if (!facts) return [];
   const locale = String(facts.locale);
   const words = t(locale.split("-")[0]);
+  const direct = facts.store_delivers === true;
+  const digitalConsent = direct
+    ? (await import("@/lib/digital-delivery-text")).withStoreDelivers(facts.other_digital ? words.digitalConsent : null, locale.split("-")[0])
+    : words.digitalConsent;
   const blocks = withdrawalInformation({
     locale,
     seller: { name: store.details.legalName?.trim() || store.name, address: store.details.postalAddress?.trim() || null, email: store.details.contactEmail?.trim() || null },
     goods: Boolean(facts.goods),
     whoPays: facts.return_cost_payer === "shopper" || facts.return_cost_payer === "store" ? facts.return_cost_payer : null,
     services: Boolean(facts.services),
-    consents: [...(facts.digital ? [words.digitalConsent] : []), ...(facts.service ? [words.serviceRequest] : [])],
+    storeDelivers: direct,
+    consents: [...(facts.digital ? [digitalConsent] : []), ...(facts.service ? [words.serviceRequest] : [])],
   });
   if (blocks.length === 0) return [];
-  const withRight = Boolean(facts.goods) || Boolean(facts.services);
+  const withRight = Boolean(facts.goods) || Boolean(facts.services) || direct;
   return withRight ? [...blocks, { type: "button", text: text.returns.withdrawButton, url: await withdrawUrl(storeId, store, market, order) }] : blocks;
 }

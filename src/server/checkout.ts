@@ -66,6 +66,7 @@ import { openPaymentSession, paymentConnection } from "./payment-session";
 import { prepareCapture } from "./payment-capture";
 import { decideTerms, recordOrderTerms, termsFacts } from "./payment-terms";
 import { buyerFacts } from "./company-locations";
+import { STORE_DELIVERS } from "./store-delivers-sql";
 import { col, typedRow, typedRows } from "./typed-rows";
 
 type Row = Record<string, unknown>;
@@ -81,6 +82,7 @@ const ORDER_LINE_ROW = z.looseObject({
   signup_fee: col.minor,
   amount_minor: col.minorOrNull,
   cost_minor: col.minorOrNull,
+  store_delivers: col.bool,
 });
 const CART_ROW = z.looseObject({
   id: col.uuid,
@@ -113,7 +115,8 @@ const OPEN_CHECKOUT_ROW = z.object({
   seconds_left: col.int,
   changed: col.bool.nullable(),
   ships: col.bool.nullable(),
-  digital: col.bool.nullable(),
+  store_delivers: col.bool,
+  other_digital: col.bool,
   service_request: col.bool,
   interval: col.textOrNull,
   interval_count: col.int.nullable(),
@@ -303,7 +306,7 @@ function orderLineRows(
         commerce.vat_rate(${vatCountry}, p.vat_category) as vat_rate,
         coalesce(tl.title, tf.title, p.handle) as title,
         coalesce(bp.amount_minor, cp.amount_minor) as amount_minor, bp.list_id as price_list_id, bp.break_from, cl.starts_at, cl.resource_id, aps.payment, aps.deposit_percent,
-        p.kind, aps.check_in_time, aps.check_out_time, v.rental_period, p.host_id, v.cost_minor,
+        p.kind, aps.check_in_time, aps.check_out_time, v.rental_period, p.host_id, v.cost_minor, ${STORE_DELIVERS} as store_delivers,
         v.measure_amount, v.measure_unit, v.measure_base, v.stock_policy, v.backorder_days,
         qr.min_quantity, qr.max_quantity, qr.quantity_step,
         cl.gift_card_to, cl.gift_card_to_name, cl.gift_card_from, cl.gift_card_message, cl.gift_card_send_on,
@@ -1079,7 +1082,9 @@ export async function placeOrder(
         taxMinor: taxOfLine.get(String(i))?.taxMinor ?? 0,
         taxRate: p.rate,
         taxCode: String(p.line.tax_code),
-        withdrawalExclusion: lineWithdrawal(p.delivery, String(p.line.withdrawal_exclusion)),
+        // What the store delivers itself keeps the right until it does (D1075, `markStoreDelivered()`).
+        withdrawalExclusion: p.line.store_delivers ? "none" : lineWithdrawal(p.delivery, String(p.line.withdrawal_exclusion)),
+        storeDelivers: p.line.store_delivers,
         delivery: p.delivery,
         sellingPlanId: p.recurring ? String(p.line.selling_plan_id) : null,
         planInterval: p.recurring ? String(p.line.interval) : null,
@@ -1793,6 +1798,9 @@ export type OpenCheckout = {
   ships: boolean;
   /** The order has downloads, so starting again needs the shopper's consent. */
   digital: boolean;
+  /** Of them, some the store delivers itself (D1075), and some other digital goods: which consent the shopper reads. */
+  storeDelivers: boolean;
+  otherDigital: boolean;
   /** The order needs the shopper's request for a booked service inside the 14 days (D407), so starting again asks it again. */
   serviceRequest: boolean;
   /** The order starts a subscription: its schedule and what each renewal costs (D25). */
@@ -1858,10 +1866,12 @@ export async function getOpenCheckout(storeId: string, cartId: string): Promise<
       o.delivery_method <> 'pickup' and exists (select 1 from commerce.order_lines ol
                where ol.store_id = o.store_id and ol.order_id = o.id and ol.delivery = 'physical') as ships,
       exists (select 1 from commerce.order_lines ol
-               where ol.store_id = o.store_id and ol.order_id = o.id and ol.delivery = 'digital' and ol.variant_id is not null
+               where ol.store_id = o.store_id and ol.order_id = o.id and ol.delivery = 'digital' and ol.variant_id is not null and not ol.store_delivers
                  -- A gift card (D300) is emailed as a code, never a download: no tick for it.
                  and not exists (select 1 from commerce.product_variants v join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
-                                 where v.store_id = ol.store_id and v.id = ol.variant_id and p.kind = 'gift_card')) as digital,
+                                 where v.store_id = ol.store_id and v.id = ol.variant_id and p.kind = 'gift_card')) as other_digital,
+      -- What the store delivers itself (D1075) asks its own words.
+      exists (select 1 from commerce.order_lines ol where ol.store_id = o.store_id and ol.order_id = o.id and ol.store_delivers) as store_delivers,
       -- The order kept the shopper's request for a booked service inside the 14 days (D407): starting again asks it again.
       o.service_request_at is not null as service_request,
       s.interval, s.interval_count, s.total_minor as renewal_minor
@@ -1886,7 +1896,9 @@ export async function getOpenCheckout(storeId: string, cartId: string): Promise<
         secondsLeft: Number(row.seconds_left),
         changed: Boolean(row.changed),
         ships: Boolean(row.ships),
-        digital: Boolean(row.digital),
+        digital: row.other_digital || row.store_delivers,
+        storeDelivers: row.store_delivers,
+        otherDigital: row.other_digital,
         serviceRequest: Boolean(row.service_request),
         subscription: row.interval
           ? {

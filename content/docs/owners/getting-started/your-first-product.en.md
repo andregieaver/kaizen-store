@@ -63,7 +63,8 @@ Set the status to **Published** and press **Save**. A product can be published o
 - for physical goods, a manufacturer (and an EU responsible person when the manufacturer is outside the EU).
 
 A digital product needs no file. Without one, the order page and the confirmation tell the buyer that you deliver it directly, and the
-order in your admin reminds you to.
+order in your admin reminds you to. Press **Mark as delivered** on the order when you have: until then the buyer can withdraw from the
+purchase, for up to 14 days after ordering. **Undo** takes the mark back.
 
 If something is missing, nothing is saved yet and the editor lists what to fix. Then press **See it in your store** to look at its page.
 

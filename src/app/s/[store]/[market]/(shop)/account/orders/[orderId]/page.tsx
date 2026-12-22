@@ -78,6 +78,9 @@ async function AccountOrder({ params }: { params: Props["params"] }) {
   const exchangeOriginal = order.exchange && (await ownsOrder(store.id, customer.id, order.exchange.originalOrderId)) ? order.exchange.originalOrderId : null;
   const m = t(market.lang);
   const a = m.account;
+  // What the store delivers itself (D1073) and the day it did (D1075); the words come only with such an order.
+  const deliveredLines = delivery.lines.filter((line) => line.deliveredAt);
+  const directText = delivery.direct.length > 0 || deliveredLines.length > 0 ? await import("@/lib/digital-delivery-text") : null;
   const money = (minor: number) => formatMoney(minor, order.currency, market.locale, market.priceStyle);
   const date = (iso: string) => dateIn(store, iso, "long", market.locale);
   const address = order.shippingAddress;
@@ -195,11 +198,20 @@ async function AccountOrder({ params }: { params: Props["params"] }) {
 
       <OrderReturns m={m.returns} base={base} order={order} orderKey={null} returns={returns} />
 
-      {delivery.direct.length > 0 && order.status !== "cancelled" && (
+      {(delivery.direct.length > 0 || deliveredLines.length > 0) && order.status !== "cancelled" && (
         <section aria-labelledby="direct-heading" className="rounded-lg border border-border p-4">
           <h2 id="direct-heading" className="mb-2 font-medium">{m.digitalDelivery}</h2>
-          <p>{delivery.direct.join(", ")}</p>
-          <p className="text-sm text-muted">{(await import("@/lib/digital-delivery-text")).deliveredByStore(market.lang)}</p>
+          {delivery.direct.length > 0 && (
+            <>
+              <p>{delivery.direct.join(", ")}</p>
+              <p className="text-sm text-muted">{directText?.deliveredByStore(market.lang)}</p>
+            </>
+          )}
+          {deliveredLines.map((line) => (
+            <p key={line.lineId}>
+              {line.title} <span className="block text-sm text-muted">{directText?.deliveredOn(market.lang, line.deliveredAt!, market.locale, store.timeZone)}</span>
+            </p>
+          ))}
         </section>
       )}
 

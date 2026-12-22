@@ -796,7 +796,7 @@ function checkoutAction({ store, market, m, view }: Draw) {
           }}
           vat={vat}
           // A subscription that costs nothing (D913) charges nothing ever: no consent to charges is asked (`placeOrder()` asks none either).
-          consents={checkoutConsents(m, { digital, service: serviceRequest, plan, renewal, pages: view.pagesConsent }, money)}
+          consents={checkoutConsents(m, { digital, service: serviceRequest, plan, renewal, digitalWords: view.digitalWords }, money)}
         />
       ) : (
         // A store template (D175) is a preview: it says so instead of the button.

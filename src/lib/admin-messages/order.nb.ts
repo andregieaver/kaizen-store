@@ -188,6 +188,8 @@ export const orderNb: OrderMessages = {
     "order.restocked": "Lagt tilbake på lager",
     "order.cancelled_by_staff": "Kansellert og tilbakebetalt",
     "order.edited": "Kundens opplysninger endret",
+    "order.digital_delivered": "Digitale varer merket som levert",
+    "order.digital_undelivered": "Digitale varer ikke lenger merket som levert",
     "order.delivery_reopened": "Mottaksdato fjernet",
     "note.added": "Notat",
     "subscription.renewed": "Abonnementet fornyet",

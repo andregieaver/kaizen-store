@@ -430,20 +430,32 @@ export async function getOrder(storeId: string, orderId: string): Promise<OrderV
 export type DigitalDelivery = {
   /** Something bought is a file to download (or will be, once the order is paid). */
   files: boolean;
-  /** The titles of what has no file: the store delivers it itself. */
+  /** The titles of what has no file and waits: the store delivers it itself. */
   direct: string[];
+  /** The lines staff mark as delivered (D1075); none on an order from before, whose buyers agreed to other words. */
+  lines: { lineId: string; title: string; deliveredAt: string | null; canMark: boolean }[];
 };
 
 /**
  * How an order's digital goods reach the buyer (D1073): a product needs no file, so what has none is delivered by the store its own way, and
- * the order's page, its email and the admin say so. A file added after the order is not the buyer's, so it does not count. Gift cards and
- * passes are delivered by their own code and are left out.
+ * the order's page, its email and the admin say so, with the day once staff marked it (D1075). A file added after the order is not the
+ * buyer's, so it does not count. Gift cards and passes are delivered by their own code and are left out.
  */
 export async function digitalDelivery(storeId: string, orderId: string): Promise<DigitalDelivery> {
   const rows = await typedRows(
-    z.object({ title: col.text, paid: col.bool, linked: col.bool, has_file: col.bool }),
+    z.object({
+      id: col.uuid,
+      title: col.text,
+      paid: col.bool,
+      linked: col.bool,
+      has_file: col.bool,
+      store_delivers: col.bool,
+      store_delivered_at: col.timestampOrNull,
+      left: col.int,
+    }),
     sql`
-    select l.title, o.status in ('paid', 'fulfilled', 'closed') as paid,
+    select l.id, l.title, o.status in ('paid', 'fulfilled', 'closed') as paid, l.store_delivers, l.store_delivered_at,
+      l.quantity - commerce.returned_quantity(l.id) - commerce.closed_quantity(l.id) as left,
       exists (
         select 1 from commerce.order_downloads d join commerce.product_files f on f.store_id = d.store_id and f.id = d.file_id
         where d.store_id = o.store_id and d.order_id = o.id and f.product_id = p.id and (f.variant_id is null or f.variant_id = v.id)
@@ -458,12 +470,21 @@ export async function digitalDelivery(storeId: string, orderId: string): Promise
     join commerce.product_variants v on v.store_id = l.store_id and v.id = l.variant_id
     join commerce.products p on p.store_id = v.store_id and p.id = v.product_id and p.kind = 'goods'
     where l.store_id = ${storeId}::uuid and l.order_id = ${orderId}::uuid and l.delivery = 'digital'
-    order by l.title
+    order by l.title, l.id
   `,
   );
+  const direct = rows.filter((row) => (row.store_delivers ? !row.store_delivered_at && row.left > 0 : !row.linked && !row.has_file));
   return {
-    files: rows.some((row) => row.linked || (!row.paid && row.has_file)),
-    direct: [...new Set(rows.filter((row) => !row.linked && !row.has_file).map((row) => row.title))],
+    files: rows.some((row) => !row.store_delivers && (row.linked || (!row.paid && row.has_file))),
+    direct: [...new Set(direct.map((row) => row.title))],
+    lines: rows
+      .filter((row) => row.store_delivers)
+      .map((row) => ({
+        lineId: row.id,
+        title: row.title,
+        deliveredAt: row.store_delivered_at ? new Date(row.store_delivered_at).toISOString() : null,
+        canMark: row.paid && !row.store_delivered_at && row.left > 0,
+      })),
   };
 }
 

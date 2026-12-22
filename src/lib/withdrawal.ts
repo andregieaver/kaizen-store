@@ -128,6 +128,11 @@ export type WithdrawalLine = {
    * (CRD Art. 9(2)(a)), so from the order, not from a delivery. Absent or null for any other line.
    */
   service?: { startsAt: Instant; endsAt: Instant; status: string; orderedAt: Instant } | null;
+  /**
+   * Digital goods the store delivers itself (D1075): when the order was made, from which its 14 days count (CRD Art. 9(2)(c)). The buyer agreed
+   * that the right ends once delivery begins, so it stands until staff mark the line as delivered, which makes its exclusion `digital_content`.
+   */
+  storeDelivers?: { orderedAt: Instant } | null;
 };
 
 export type WithdrawalWindow = {
@@ -328,6 +333,11 @@ export function lineEligibility(
   const digitalLost = line.delivery === "digital" && Boolean(order.digitalConsent);
 
   if (line.delivery === "service") return serviceEligibility(line, order, timeZone, now, exclusion, none, some);
+  if (line.storeDelivers && !exclusion) {
+    if (order.business) return none("business_order");
+    if (dayIn(now, timeZone) > periodEnd(dayIn(line.storeDelivers.orderedAt, timeZone), order.country)) return none("period_over");
+    return some("withdrawal");
+  }
   if (exclusion === "digital_content" || digitalLost) return none("digital_content", exclusion);
   if (exclusion === "dated_service") return none("booking", exclusion);
   if (exclusion && !sealed) {

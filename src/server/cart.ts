@@ -28,6 +28,7 @@ import { LIST_PRICED, STORE_AUDIENCE, WITHIN_BUYING_DATES, offeredTo, plansOffer
 import { checkRange, linePrice, rangePricing } from "./ranges";
 import { refreshTag } from "./refresh";
 import { perRequest } from "./request-memo";
+import { STORE_DELIVERS } from "./store-delivers-sql";
 import { storeTag } from "./stores";
 import { col, typedRow, typedRows } from "./typed-rows";
 import { checkCartVatNumber, type CartVatDeps, type CartVatOutcome } from "./vat-checks";
@@ -152,6 +153,8 @@ export type CartLine = {
   delivery: Delivery;
   /** The product's withdrawal exclusion (D407): a booked service keeps the right unless it is `dated_service`. */
   withdrawalExclusion: string;
+  /** Digital goods without a file, which the store delivers itself (D1075). */
+  storeDelivers: boolean;
   /** A page's pass (D981): digital content that opens a locked page, whose consent speaks of the page and not of a download. */
   pass: boolean;
   /** Who the product is for (B2B), as kept; `companyRequired()` reads it with the store's audience. */
@@ -279,7 +282,7 @@ export async function getCart(
       v.measure_amount, v.measure_unit, v.measure_base,
       commerce.vat_rate(coalesce(c.vat_country, c.market_code), p.vat_category) as vat_rate,
       cl.starts_at, cl.resource_id, br.name as staff, st.time_zone, aps.payment, aps.deposit_percent,
-      p.kind, aps.check_in_time, aps.check_out_time, v.rental_period, p.host_id, p.withdrawal_exclusion,
+      p.kind, aps.check_in_time, aps.check_out_time, v.rental_period, p.host_id, p.withdrawal_exclusion, ${STORE_DELIVERS} as store_delivers,
       c.company_name, c.organisation_number, c.vat_number, vk.status as vat_status, vk.requested_at as vat_checked_at, trim(c.vat_country) as vat_country,
       c.is_gift, c.gift_to, c.gift_from, c.gift_message, c.company_location_id, c.po_number,
       (extract(epoch from c.updated_at) * 1000)::bigint as cart_changed_ms,
@@ -442,6 +445,7 @@ export async function getCart(
         status,
         delivery: parseDelivery(row.delivery),
         withdrawalExclusion: String(row.withdrawal_exclusion ?? "none"),
+        storeDelivers: row.store_delivers,
         pass: row.kind === "pass",
         audience: parseProductAudience(row.audience),
         vatRate: Number(row.vat_rate ?? 0),

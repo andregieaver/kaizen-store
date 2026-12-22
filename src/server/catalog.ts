@@ -28,6 +28,7 @@ import { bundleItemsOf } from "./bundles";
 import { fieldsTag, shownFieldsFor, shownFieldsForVariants } from "./custom-fields";
 import { OFFERED, STORE_AUDIENCE, inTerms, manualPlace, plansOffered } from "./product-conditions";
 import { perRequest } from "./request-memo";
+import { STORE_DELIVERS } from "./store-delivers-sql";
 import { col, typedRow, typedRows } from "./typed-rows";
 
 export { CATALOG_TAG, catalogTag } from "@/lib/cache-tags";
@@ -80,6 +81,8 @@ export type ProductVariant = {
   measure: ShownMeasure | null;
   /** Shipped, or downloaded after payment (D24). */
   delivery: Delivery;
+  /** Digital goods without a file, which the store delivers itself (D1075). */
+  storeDelivers?: boolean;
   /** How a rental's variant is booked (D69); "day" for everything else. */
   rentalPeriod: RentalPeriod;
   /**
@@ -531,11 +534,12 @@ export async function getProduct(storeId: string, market: Market, handle: string
     typedRows(
       VARIANT_ROW,
       sql`
-      select v.id, v.sku, v.gtin, v.options, v.delivery, v.rental_period, v.image_url, v.image_thumbnail_url,
+      select v.id, v.sku, v.gtin, v.options, v.delivery, v.rental_period, v.image_url, v.image_thumbnail_url, ${STORE_DELIVERS} as store_delivers,
         v.measure_amount, v.measure_unit, v.measure_base, v.min_quantity, v.max_quantity, v.quantity_step,
         coalesce(commerce.media_alt(v.image_url, ${locale}), '') as image_alt,
         cp.amount_minor, cp.currency, cp.prior_30d_minor
       from commerce.product_variants v
+      join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
       join commerce.current_prices cp
         on cp.variant_id = v.id and cp.market_code = ${marketCode}
       where v.store_id = ${storeId}::uuid and v.product_id = ${product.id} and v.active
@@ -606,6 +610,7 @@ export async function getProduct(storeId: string, market: Market, handle: string
       ),
       measure: shownMeasure(v, market),
       delivery: parseDelivery(v.delivery),
+      storeDelivers: v.store_delivers,
       rentalPeriod: parseRentalPeriod(v.rental_period),
       image: v.image_url ? { url: str(v.image_url), thumbnailUrl: str(v.image_thumbnail_url ?? v.image_url), alt: str(v.image_alt) } : null,
       rule: ruleForKind(product.kind, v),

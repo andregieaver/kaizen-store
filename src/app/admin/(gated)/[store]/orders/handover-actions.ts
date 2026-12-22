@@ -8,9 +8,11 @@ import { fillWords } from "@/lib/admin-fill";
 import { adminLangOf } from "@/lib/admin-lang";
 import { ORDER_WORDS } from "@/lib/admin-words/order";
 import { markOutForDelivery } from "@/server/local-delivery";
+import { STORE_DELIVERED_WORDS } from "@/lib/admin-words/store-delivered";
 import { checkPermission } from "@/server/permissions";
 import { actionAdminLang } from "@/server/admin-request-lang";
 import { markCollected, markReadyForPickup } from "@/server/pickup";
+import { setStoreDelivered } from "@/server/store-delivered";
 
 /**
  * The order page's buttons for a pickup or local-delivery order (D237, `docs/wave-3-shipping-methods.md` 2.2, 2.3): *Ready for pickup* (once, with
@@ -70,4 +72,15 @@ export async function outForDeliveryAction(storeSlug: string, orderId: string, _
   refresh();
   if (!done.ok) return error(done.message);
   return ok(fillWords(w.markedOut, { email: done.email ? w.emails[done.email] ?? "." : w.noEmailNeeded }));
+}
+
+/** *Mark as delivered* and its *Undo* on digital goods the store delivers itself (D1075): `setStoreDelivered()`. */
+export async function storeDeliveredAction(storeSlug: string, orderId: string, lineId: string, delivered: boolean): Promise<FormState> {
+  const m = await member(storeSlug, orderId);
+  if (!m) return noAccess();
+  const w = STORE_DELIVERED_WORDS[adminLangOf(m.account.adminLocale)];
+  if (!z.uuid().safeParse(lineId).success || typeof delivered !== "boolean") return error(w.gone);
+  const done = await setStoreDelivered(m.store.id, orderId, lineId, delivered, m.account.id);
+  refresh();
+  return done.ok ? ok(delivered ? w.marked : w.undone) : error(w[done.problem]);
 }

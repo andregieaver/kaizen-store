@@ -197,6 +197,19 @@ describe("a line's eligibility", () => {
     expect(at({ takenQuantity: 3 }, { deliveredAt: "2026-04-01T10:00:00Z" }).refusal).toBe("already_returned");
   });
 
+  it("keeps the right for digital goods the store delivers itself until it has, for 14 days from the order (D1075)", () => {
+    const own = { delivery: "digital", storeDelivers: { orderedAt: "2026-05-04T10:00:00Z" } };
+    const on = (now: string, over: Partial<WithdrawalLine> = {}, o: Partial<WithdrawalOrder> = {}) =>
+      lineEligibility(line({ ...own, ...over }), order({ digitalConsent: true, ...o }), settings(), OSLO, now);
+    expect(on("2026-05-10T09:00:00Z")).toMatchObject({ right: "withdrawal", refusal: null });
+    // Marked as delivered: the consent takes effect.
+    expect(on("2026-05-10T09:00:00Z", { withdrawalExclusion: "digital_content" })).toMatchObject({ right: "none", refusal: "digital_content" });
+    // Day 14 is the last, whatever the order's goods were received.
+    expect(on("2026-05-18T21:00:00Z").right).toBe("withdrawal");
+    expect(on("2026-05-19T09:00:00Z")).toMatchObject({ right: "none", refusal: "period_over" });
+    expect(on("2026-05-10T09:00:00Z", {}, { business: true }).refusal).toBe("business_order");
+  });
+
   it("takes away the right for digital content the shopper agreed to lose it for, and for a booking", () => {
     expect(at({ delivery: "digital" }, { digitalConsent: true })).toMatchObject({ right: "none", refusal: "digital_content" });
     expect(at({ delivery: "digital", withdrawalExclusion: "digital_content" })).toMatchObject({ right: "none", refusal: "digital_content" });

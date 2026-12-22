@@ -376,7 +376,11 @@ export function ProductPartView({ block, ctx }: { block: ProductBlock; ctx: Prod
         </>
       );
     case "withdrawal": {
-      const text = withdrawalText(product, m);
+      // What the store delivers itself (D1075) says its own, after the downloads' when the product has both.
+      const downloads = product.variants.some((v) => v.delivery === "digital" && !v.storeDelivers);
+      const text = product.variants.some((v) => v.storeDelivers)
+        ? (await import("@/lib/digital-delivery-text")).storeDeliversWithdrawal(downloads ? m.digitalWithdrawal : null, ctx.market.lang)
+        : withdrawalText(product, m);
       return text ? <p className="text-sm">{text}</p> : null;
     }
     case "safety":
@@ -1120,11 +1124,12 @@ async function VariantsWithStock({
   const money = (minor: number) => formatMoney(minor, market.currency, market.locale, market.priceStyle);
   // Its words are loaded only for a product that skips the cart (the storefront messages budget).
   const directWords = product.skipsCart ? (await import("@/lib/direct-buy-words")).directBuyWords(market.lang) : null;
+  const ownConsent = directWords && product.variants.some((v) => v.storeDelivers) ? (await import("@/lib/digital-delivery-text")).storeDeliversConsent(market.lang) : null;
   const direct = directWords
     ? {
         lead: directWords.lead,
         byVariant: Object.fromEntries(
-          product.kind === "gift_card" ? [] : product.variants.filter((v) => v.delivery === "digital").map((v) => [v.id, [m.digitalConsent]]),
+          product.kind === "gift_card" ? [] : product.variants.filter((v) => v.delivery === "digital").map((v) => [v.id, [v.storeDelivers && ownConsent ? ownConsent : m.digitalConsent]]),
         ),
         // A subscription sent by post adds shipping to each renewal, which the cart says: its terms are asked there.
         byPlan: Object.fromEntries(

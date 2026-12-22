@@ -88,6 +88,7 @@ export const SERVICE_LINE_FACTS = sql`
   (select jsonb_build_object('startsAt', b.starts_at, 'endsAt', b.ends_at, 'status', b.status)
      from commerce.bookings b where b.store_id = ol.store_id and b.order_line_id = ol.id and ol.delivery = 'service'
      order by b.created_at desc limit 1) as service_booking,
+  ol.store_delivers,
   coalesce((select min(e.created_at) from commerce.order_events e where e.store_id = ol.store_id and e.order_id = ol.order_id and e.type = 'order.paid'),
            (select x.created_at from commerce.orders x where x.store_id = ol.store_id and x.id = ol.order_id)) as service_ordered_at`;
 
@@ -96,6 +97,11 @@ export function serviceFactsOf(row: Row): { startsAt: Date; endsAt: Date; status
   const b = row.service_booking as { startsAt?: string; endsAt?: string; status?: string } | null | undefined;
   if (!b?.startsAt || !b.endsAt) return null;
   return { startsAt: new Date(b.startsAt), endsAt: new Date(b.endsAt), status: String(b.status), orderedAt: new Date(String(row.service_ordered_at)) };
+}
+
+/** When an order with digital goods the store delivers itself was made (D1075), read with `SERVICE_LINE_FACTS`; null for any other line. */
+export function storeDeliversFactsOf(row: Row): { orderedAt: Date } | null {
+  return row.store_delivers === true ? { orderedAt: new Date(String(row.service_ordered_at)) } : null;
 }
 
 /** The gift card facts of a row read with `GIFT_CARD_LINE_FACTS`; null for any other line. */
@@ -169,6 +175,7 @@ export async function loadFacts(storeId: string, orderId: string): Promise<Order
       gift: Boolean(line.gift),
       giftCard: giftCardFactsOf(line),
       service: serviceFactsOf(line),
+      storeDelivers: storeDeliversFactsOf(line),
     })),
     settings,
     timeZone: storeZoneOf(order.time_zone),
